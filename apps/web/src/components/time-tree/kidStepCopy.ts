@@ -52,7 +52,9 @@ export function periodicProgressLabel(step: WorkStep, atDeadline = false): strin
   if (progress.mode === 'count') return `${snapshot?.repetitions ?? progress.repetitions.length}/${progress.target} 次`
   const rows = step.practice?.items?.map(item => item.row) ?? []
   const rowUnit = periodicRowUnit(rows)
-  return `${(snapshot?.completed ?? progress.completed).length}/${progress.groups.length} ${rowUnit === '题' ? '讲' : '课'} · ${(snapshot?.checked ?? progress.checked).length}/${progress.groups.reduce((sum, group) => sum + group.rowIds.length, 0)} ${rowUnit}`
+  const checked = new Set(snapshot?.checked ?? progress.checked)
+  const rowIds = progress.groups.flatMap(group => group.rowIds)
+  return `${(snapshot?.completed ?? progress.completed).length}/${progress.groups.length} ${rowUnit === '题' ? '讲' : '课'} · ${rowIds.filter(id => checked.has(id)).length}/${rowIds.length} ${rowUnit}`
 }
 
 export function periodicRowUnit(rows: PracticeEntryRow[]): string {

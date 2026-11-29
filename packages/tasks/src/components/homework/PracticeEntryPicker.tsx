@@ -4,13 +4,19 @@ import { useState } from 'react'
 import { Button, Flex, Select, Text } from '@rosie/ui/themes'
 import { bindEntry, type PracticeBinding } from '../../practiceEntries'
 import type { HomeworkSubject } from '../../homework'
-import { periodCourseGroups } from '../../periodCourseGroups'
-import { usePracticeEntries } from '../../usePracticeEntries'
+import { refreshPracticeBinding } from '../../periodCourseGroups'
+import type { usePracticeEntries } from '../../usePracticeEntries'
 import PracticeStartPicker from './PracticeStartPicker'
 
-type Props = { period?: boolean; subject: HomeworkSubject; value: PracticeBinding | null; onChange: (value: PracticeBinding | null) => void }
-export default function PracticeEntryPicker({ subject, value, onChange, period = false }: Props) {
-  const { data, isLoading, error, refresh } = usePracticeEntries()
+type Props = {
+  period?: boolean
+  subject: HomeworkSubject
+  value: PracticeBinding | null
+  catalog: ReturnType<typeof usePracticeEntries>
+  onChange: (value: PracticeBinding | null, reset?: boolean) => void
+}
+export default function PracticeEntryPicker({ subject, value, catalog, onChange, period = false }: Props) {
+  const { data, isLoading, error, refresh } = catalog
   const [message, setMessage] = useState('')
   const entries = data.filter((item) => item.subject === subject)
   const storedEntry = data.find((item) => item.id === value?.entryId)
@@ -40,14 +46,8 @@ export default function PracticeEntryPicker({ subject, value, onChange, period =
     {!mismatched && !!value?.rows.length && <PracticeStartPicker key={`${value.key}:${period}`} purpose={period ? 'period' : 'start'} courseUnit={subject === 'math' ? '讲' : '课'} value={value} onChange={onChange} />}
     {entry && value && <Button type="button" size="1" variant="soft" onClick={() => {
       try {
-        let startId = entry.rows.find(row => row.id === value.startId)?.id ?? entry.rows[0]?.id ?? null
-        if (period) {
-          const previous = periodCourseGroups(value.rows).find(group => group.rows.some(row => row.id === value.startId))
-          const groups = periodCourseGroups(entry.rows)
-          startId = (groups.find(group => group.id === previous?.id) ?? groups[0])?.rows[0].id ?? null
-        }
-        onChange({ ...bindEntry(entry, startId), progression: value.progression })
-        setMessage('已同步入口内容，保存作业后生效。')
+        onChange(refreshPracticeBinding(value, entry, period), true)
+        setMessage('保存作业时将同步入口的最新内容。')
       }
       catch (cause) { setMessage(cause instanceof Error ? cause.message : '同步失败') }
     }}>同步入口内容并重设起点</Button>}

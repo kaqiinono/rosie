@@ -41,6 +41,10 @@ export default function PeriodicHomeworkProgress({ step, today, busy, save }: {
       {step.end && <Text size="2" color="green">
         {step.flowers?.complete ? dayOf(step.end) > step.deadline ? '补做完成' : '周期已完成' : '本次收工'} · {dayOf(step.end)}
       </Text>}
+      {!!progress.removedChecked?.length && <Flex direction="column" gap="1">
+        <Text size="2" weight="bold">已完成并移出本期清单</Text>
+        {progress.removedChecked.map(row => <Text key={row.id} size="2">{row.label}</Text>)}
+      </Flex>}
       {progress.mode === 'count' ? <>
         {progress.target <= 12 && <Flex gap="1" wrap="wrap" aria-hidden="true">
           {Array.from({ length: progress.target }, (_, i) => <span key={i} className={i < progress.repetitions.length ? undefined : 'grayscale opacity-50'}>🌸</span>)}

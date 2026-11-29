@@ -1,4 +1,4 @@
-import { practiceSelectionPath, type PracticeEntryRow } from './practiceEntries'
+import { bindEntry, practiceSelectionPath, type PracticeBinding, type PracticeEntry, type PracticeEntryRow } from './practiceEntries'
 
 type Path = NonNullable<PracticeEntryRow['selectionPath']>
 type Group = { id: string; label: string; rows: PracticeEntryRow[] }
@@ -67,6 +67,16 @@ export function periodCourseGroups(rows: PracticeEntryRow[], startId?: string | 
 
 export function periodCoursePath(row: PracticeEntryRow): Path {
   return course(row).path
+}
+
+export function refreshPracticeBinding(value: PracticeBinding, entry: PracticeEntry, period: boolean): PracticeBinding {
+  let startId = entry.rows.find(row => row.id === value.startId)?.id ?? entry.rows[0]?.id ?? null
+  if (period) {
+    const previous = periodCourseGroups(value.rows).find(group => group.rows.some(row => row.id === value.startId))
+    const groups = periodCourseGroups(entry.rows)
+    startId = (groups.find(group => group.id === previous?.id) ?? groups[0])?.rows[0].id ?? null
+  }
+  return { ...bindEntry(entry, startId), progression: value.progression }
 }
 
 export function hasPeriodCourse(rows: PracticeEntryRow[]): boolean {

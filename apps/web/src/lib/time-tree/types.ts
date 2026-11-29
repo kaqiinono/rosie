@@ -2,7 +2,7 @@ import type { PracticeProgress, StepPractice } from './practice'
 import type { Apple, CoreSubject, SubjectKey } from '@/components/tree-demo/garden/model'
 
 export const WEEKLY_SCHEDULE_VERSION = 1
-export const PRACTICE_SCHEDULE_VERSION = 2
+export const PRACTICE_SCHEDULE_VERSION = 3
 
 /** Cumulative snapshot at the end of the previous or current daily session. */
 export interface FlowerProgress {
@@ -19,6 +19,8 @@ export interface PeriodicProgress {
   groups: { id: string; label: string; rowIds: string[]; availableFrom: string }[]
   repetitions: { id: string; day: string }[]
   checked: string[]
+  /** Previously checked rows outside the current checklist, with their original labels. */
+  removedChecked?: { id: string; label: string }[]
   completed: string[]
   /** Preserve what was actually finished by the deadline, before accepting makeup. */
   atDeadline?: { repetitions: number; checked: string[]; completed: string[] }
@@ -111,7 +113,7 @@ export interface BoxWheelItem {
 }
 
 export interface TreeData {
-  periodicCourseAnchors?: Record<string, { key: string; start: string }>
+  periodicCourseAnchors?: Record<string, { key: string; start: string; effective?: string }>
   weeklyScheduleVersion?: number
   practiceScheduleVersion?: number
   mathQuestionProgress?: Record<string, { firstId: string; throughDay: string; completed: string[] }>

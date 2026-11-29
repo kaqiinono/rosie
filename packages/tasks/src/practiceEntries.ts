@@ -68,6 +68,8 @@ export function comparePracticeEntriesByUpdatedDesc(a: Pick<PracticeEntry, 'upda
 }
 export interface PracticeBinding {
   key: string
+  /** Only an explicit entry reset may revise an unfinished current checklist. */
+  checklistResetKey?: string
   entryId: string
   name: string
   path: string

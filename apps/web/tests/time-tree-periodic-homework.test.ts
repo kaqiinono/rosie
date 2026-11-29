@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { EMPTY_HOMEWORK, type Homework } from '../../../packages/tasks/src/homework'
 import { act, newTree, roll } from '@/lib/time-tree/engine'
 import { schedule } from '@/lib/time-tree/schedule'
+import { periodicProgressLabel } from '@/components/time-tree/kidStepCopy'
 
 const monday = '2026-11-16'
 const now = monday + 'T02:00:00Z'
@@ -15,6 +16,106 @@ function weekly(overrides: Partial<Homework> = {}): Homework {
 }
 
 describe('周期作业完成目标', () => {
+  it('keeps removed answers in history and counts only rows in the explicitly reset checklist', () => {
+    const tree = newTree(monday)
+    const rows = Array.from({ length: 15 }, (_, index) => {
+      const id = 'H' + (index + 1)
+      return { id, label: '第' + (index + 1) + '题', values: { grade: '2', seq: '14', section: 'homework', problemId: id } }
+    })
+    const binding = {
+      key: 'original', entryId: 'math', name: '课后巩固', path: '/math/{problemId}', rows, startId: 'H1',
+      progression: { enabled: true, mode: 'weekly' as const, weekday: 1, anchorDate: monday, skipWeekends: false },
+    }
+    const homework = weekly({ subject: 'math', completion_mode: 'checklist', practice_binding: binding })
+    schedule(tree, [homework], monday, monday)
+    const id = tree.steps[0].id
+    act(tree, { kind: 'periodicProgress', periodicEdit: 'check', id, rowId: 'H7' }, now)
+    const trimmed = { ...binding, key: 'trimmed', rows: rows.slice(7), startId: 'H8' }
+    schedule(tree, [{ ...homework, practice_binding: trimmed }], monday, monday)
+    expect(periodicProgressLabel(tree.steps[0])).toContain('1/15 题')
+    const reset = { ...homework, practice_binding: { ...trimmed, key: 'reset', checklistResetKey: 'reset' } }
+    schedule(tree, [reset], monday, monday)
+    schedule(tree, [reset], monday, monday)
+    const [step] = tree.steps
+    expect(step.id).toBe(id)
+    expect(step.practice?.items?.map(item => item.row.id)).toEqual(rows.slice(7).map(row => row.id))
+    expect(periodicProgressLabel(step)).toContain('0/8 题')
+    expect(step.periodic?.removedChecked).toEqual([{ id: 'H7', label: '第7题' }])
+    act(tree, { kind: 'periodicProgress', periodicEdit: 'check', id, rowId: 'H8' }, now)
+    schedule(tree, [{ ...homework, practice_binding: { ...binding, key: 'restored', checklistResetKey: 'restored' } }], monday, monday)
+    expect(periodicProgressLabel(tree.steps[0])).toContain('2/15 题')
+    expect(tree.steps[0].periodic?.removedChecked).toEqual([])
+  })
+
+  it.each([false, true])('starts a Friday–Wednesday checklist on the reset Sunday (already postponed: %s)', postponed => {
+    const friday = '2026-11-27'
+    const sunday = '2026-11-29'
+    const nextFriday = '2026-12-04'
+    const tree = newTree(friday)
+    const daily = weekly({ cycle: 'daily', completion_mode: null, include_weekends: true })
+    schedule(tree, [daily], friday, sunday)
+    roll(tree, sunday)
+    const history = structuredClone(tree.steps.filter(step => step.deadline < sunday))
+    const homework = weekly({
+      subject: 'math', name: '纳约作业', start_weekday: 5, end_weekday: 3, completion_mode: 'checklist',
+      practice_binding: {
+        key: 'reset', entryId: 'lessons', name: '数学课堂讲解', path: '/math/{seq}',
+        rows: ['14', '15'].map(seq => ({ id: seq, label: seq, values: { grade: '2', seq, section: 'lesson' } })),
+        startId: '14', progression: { enabled: true, mode: 'weekly', amount: 1, weekday: 5, anchorDate: sunday, skipWeekends: false },
+      },
+    })
+    if (postponed) {
+      // Previous releases persisted only next Friday's first course and no task for Sunday.
+      const later = newTree(nextFriday)
+      schedule(later, [homework], nextFriday, nextFriday)
+      const { key, start } = later.periodicCourseAnchors![homework.id]
+      tree.periodicCourseAnchors = { [homework.id]: { key, start } }
+      tree.steps = [...tree.steps.filter(step => step.deadline < sunday), ...later.steps]
+    }
+    schedule(tree, [homework], sunday, nextFriday)
+    schedule(tree, [homework], sunday, nextFriday)
+    expect(tree.steps.filter(step => step.deadline < sunday)).toEqual(history)
+    const current = tree.steps.filter(step => step.planned === sunday)
+    expect(current).toHaveLength(1)
+    expect(current[0]).toMatchObject({
+      name: '纳约作业', deadline: '2026-12-02', practice: { row: { id: '14' } },
+      periodic: { groups: [{ availableFrom: sunday }] },
+    })
+    expect(tree.steps.filter(step => step.planned === nextFriday).map(step => step.practice?.row?.id)).toEqual(['15'])
+  })
+
+  it('keeps the current daily session if it already started on the reset day', () => {
+    const today = '2026-11-29'
+    const tree = newTree(today)
+    const daily = weekly({ cycle: 'daily', completion_mode: null, include_weekends: true, estimated_minutes: 20 })
+    schedule(tree, [daily], today, today)
+    const session = tree.steps[0]
+    session.start = today + 'T02:00:00Z'
+    const started = structuredClone(session)
+    const homework = weekly({ start_weekday: 5, end_weekday: 3, updated_at: today + 'T03:00:00Z' })
+    schedule(tree, [homework], today, '2026-12-04')
+    expect(tree.steps.filter(step => step.planned === today)).toEqual([started])
+    expect(tree.steps.filter(step => step.periodic).map(step => step.planned)).toEqual(['2026-12-04'])
+  })
+
+  it('starts with the selected course in the remaining week of a two-week window', () => {
+    const tree = newTree(monday)
+    const reset = '2026-11-25'
+    roll(tree, reset)
+    const homework = weekly({
+      cycle: 'biweekly', completion_mode: 'checklist', start_date: monday, times_per_cycle: 1,
+      practice_binding: {
+        key: 'reading', entryId: 'sentences', name: '逐句听读', path: '/english/{key}',
+        rows: ['a', 'b', 'c'].map(key => ({ id: key, label: key, values: { key, sentenceId: '1' } })),
+        startId: 'a', progression: { enabled: true, mode: 'weekly', amount: 1, weekday: 1, anchorDate: reset, skipWeekends: false },
+      },
+    })
+    schedule(tree, [homework], reset, '2026-11-30')
+    expect(tree.steps.map(step => step.periodic?.groups.map(group => [group.rowIds[0], group.availableFrom]))).toEqual([
+      [['a', reset]], [['b', '2026-11-30'], ['c', '2026-12-07']],
+    ])
+  })
+
   it('counts several repetitions on one day and preserves the deadline result during makeup', () => {
     const tree = newTree(monday)
     schedule(tree, [weekly()], monday, '2026-11-23')

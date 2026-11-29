@@ -17,10 +17,18 @@ const store = createUserSessionStore<PracticeEntry[]>('task_practice_entries', {
     }
   },
 })
-export function usePracticeEntries() {
+export function usePracticeEntries(enabled = true) {
   const { user } = useAuth()
-  const state = store.useSessionData(user)
+  const state = store.useSessionData(enabled ? user : null)
   const data = useMemo(() => [...state.data].sort(comparePracticeEntriesByUpdatedDesc), [state.data])
+  async function readLatest(id: string): Promise<PracticeEntry> {
+    if (!user) throw new Error('请先登录')
+    const { data, error } = await supabase.from('task_practice_entries').select('*')
+      .eq('user_id', user.id).eq('id', id).maybeSingle()
+    if (error) throw error
+    if (!data) throw new Error('练习入口已删除，请重新选择。')
+    return data as PracticeEntry
+  }
   async function save(input: Pick<PracticeEntry, 'name' | 'subject' | 'path' | 'rows'>, existing?: PracticeEntry) {
     if (!user) throw new Error('请先登录')
     validateEntry(input)
@@ -41,5 +49,5 @@ export function usePracticeEntries() {
     if (!data?.length) throw new Error('入口已更新，请刷新后重试')
     store.patchSessionData(user.id, (rows) => rows.filter((r) => r.id !== entry.id))
   }
-  return { ...state, data, user, save, remove, refresh: () => user ? store.refreshInBackground(user.id) : Promise.resolve() }
+  return { ...state, data, user, save, remove, readLatest, refresh: () => user ? store.refreshInBackground(user.id) : Promise.resolve() }
 }

@@ -27,7 +27,8 @@ import {
 import PracticeEntryPicker from './PracticeEntryPicker'
 import { localDate } from '../../time'
 import { defaultPracticeProgression, validatePracticeProgression } from '../../practiceProgression'
-import { hasPeriodCourse, periodCourseGroups } from '../../periodCourseGroups'
+import { hasPeriodCourse, periodCourseGroups, refreshPracticeBinding } from '../../periodCourseGroups'
+import { usePracticeEntries } from '../../usePracticeEntries'
 import type { PracticeBinding, PracticeProgression } from '../../practiceEntries'
 import { homeworkScheduleSnapshot } from '../../homeworkSchedule'
 
@@ -100,6 +101,8 @@ export default function HomeworkEditor({ homework, onSave, onClose }: Props) {
   )
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const catalog = usePracticeEntries(draft.subject !== 'life')
+  const resetDraftKey = useRef<string | undefined>(undefined)
   const modeChosen = useRef(!!homework?.completion_mode)
   const eligible = supportsPeriodMode(draft)
   const period = eligible && !!draft.completion_mode
@@ -151,7 +154,8 @@ export default function HomeworkEditor({ homework, onSave, onClose }: Props) {
     }
   }
 
-  function changeBinding(practice_binding: PracticeBinding | null) {
+  function changeBinding(practice_binding: PracticeBinding | null, reset = false) {
+    if (reset) resetDraftKey.current = practice_binding?.key
     const changedEntry = practice_binding?.entryId !== draft.practice_binding?.entryId
     if (period && changedEntry && !practice_binding?.rows.length) {
       modeChosen.current = false
@@ -166,10 +170,6 @@ export default function HomeworkEditor({ homework, onSave, onClose }: Props) {
 
   async function submit() {
     const binding = input.practice_binding
-    if (input.completion_mode === 'checklist' && !binding?.rows.length) {
-      setError('内容清单需要选择有内容的练习入口和起始课程。')
-      return
-    }
     if (binding?.rows.length && !binding.rows.some((row) => row.id === binding.startId)) {
       setError(period ? '请选择起始课程。' : '请逐级选择到具体开始项。')
       return
@@ -184,6 +184,14 @@ export default function HomeworkEditor({ homework, onSave, onClose }: Props) {
     try {
       let practice_binding = input.practice_binding
       const previous = homework?.practice_binding
+      const explicitReset = !!practice_binding && resetDraftKey.current === practice_binding.key
+      if (explicitReset && practice_binding) {
+        const entry = await catalog.readLatest(practice_binding.entryId)
+        if (entry.subject !== input.subject) throw new Error('练习入口的科目已修改，请重新选择。')
+        practice_binding = refreshPracticeBinding(practice_binding, entry, period)
+      }
+      if (input.completion_mode === 'checklist' && !practice_binding?.rows.length)
+        throw new Error('内容清单需要选择有内容的练习入口和起始课程。')
       const changedMode = (homework?.completion_mode ?? null) !== (input.completion_mode ?? null)
       const keepCursor = !changedMode && !period && previous && previous.key === practice_binding?.key &&
         previous.startId === practice_binding?.startId && !previous.progression && !practice_binding?.progression
@@ -201,7 +209,11 @@ export default function HomeworkEditor({ homework, onSave, onClose }: Props) {
             ? homeworkScheduleSnapshot(previous.progression.schedule) : undefined)
         if (changed) progression.anchorDate = localDate()
         validatePracticeProgression(progression)
-        practice_binding = { ...practice_binding, key: changed ? crypto.randomUUID() : practice_binding.key, progression }
+        const key = changed ? crypto.randomUUID() : practice_binding.key
+        practice_binding = {
+          ...practice_binding, key, progression,
+          checklistResetKey: explicitReset && input.completion_mode === 'checklist' ? key : practice_binding.checklistResetKey,
+        }
       } else if (practice_binding && changedMode) {
         practice_binding = {
           ...practice_binding, key: crypto.randomUUID(),
@@ -489,7 +501,7 @@ export default function HomeworkEditor({ homework, onSave, onClose }: Props) {
 
           {nextDates && <Text as="p" size="2" aria-live="polite">{nextDates}</Text>}
 
-          {draft.subject !== 'life' && <PracticeEntryPicker key={draft.subject} subject={draft.subject} period={period} value={draft.practice_binding ?? null} onChange={changeBinding} />}
+          {draft.subject !== 'life' && <PracticeEntryPicker key={draft.subject} subject={draft.subject} period={period} catalog={catalog} value={draft.practice_binding ?? null} onChange={changeBinding} />}
 
           <Row label="备注" hint="可选">
             <TextArea

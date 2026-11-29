@@ -22,7 +22,7 @@ export function hasHomeworkProgress(step: WorkStep) {
   return !!(step.start || step.end || step.skipped || step.settled || step.audit.length || step.returned ||
     step.flowers?.availableFrom || step.flowers?.elapsedMs || step.flowers?.collected || step.flowers?.answered?.length ||
     step.practice?.questions || step.stages.some(stage => stage > 0) || step.periodic?.checked.length ||
-    step.periodic?.repetitions.length || step.periodic?.completed.length || step.periodic?.atDeadline)
+    step.periodic?.removedChecked?.length || step.periodic?.repetitions.length || step.periodic?.completed.length || step.periodic?.atDeadline)
 }
 
 const daysBetween = (later: string, earlier: string) => Math.round((Date.parse(later) - Date.parse(earlier)) / 86400000)
@@ -35,47 +35,67 @@ function firstWindow(t: Homework, date: string) {
   return p
 }
 
+function occupiesWindow(old: ExistingWindow, window: Window, t: PeriodicHomework, effective: string) {
+  // The same occurrence key cannot be reused, even when an edit extends its deadline.
+  if (old.start === window.start && old.peers[0].occurrence.split('/')[1] === t.cycle) return true
+  return old.start <= window.end && old.end >= window.start && old.end >= effective
+}
+
 function courseAnchor(tree: TreeData, t: PeriodicHomework, protectedWindows: ExistingWindow[]) {
   const binding = t.practice_binding
   const key = JSON.stringify([binding?.key, t.completion_mode, t.cycle, t.start_weekday, t.end_weekday, t.start_date])
   const saved = tree.periodicCourseAnchors?.[t.id]
-  if (saved?.key === key) return saved.start
-  const authored = binding?.progression?.anchorDate ?? dayOf(t.updated_at)
+  const authored = binding?.progression?.anchorDate ??
+    (saved?.key === key ? saved.effective ?? saved.start : dayOf(t.updated_at))
   const effective = [tree.firstDay, dayOf(t.created_at), authored].sort().at(-1)!
   let first = firstWindow(t, effective)
+  if (saved?.key === key) {
+    // Recover a postponed first window while it is still open and its future courses are untouched.
+    if (!first || saved.start <= first.start || tree.today > first.end ||
+      protectedWindows.some(w => w.start >= saved.start && w.peers.some(s =>
+        s.periodic && s.practice?.key === binding?.key && hasHomeworkProgress(s)))) {
+      // Older schedules counted every batch from their window start.
+      return { start: saved.start, effective: saved.effective ?? saved.start }
+    }
+  }
   // An edited template may have old in-progress work, including early work in a future window.
   while (first) {
     const window = first
-    const blocked = protectedWindows.some(({ start, end, peers }) => start <= window.end && end >= window.start &&
-      !peers.some(s => s.periodic?.mode === t.completion_mode && s.practice?.key === binding?.key &&
+    const blocked = protectedWindows.some(old => occupiesWindow(old, window, t, effective) &&
+      !old.peers.some(s => s.periodic?.mode === t.completion_mode && s.practice?.key === binding?.key &&
         s.occurrence === periodicOccurrence(t, window.start)))
     if (!blocked) break
     first = homeworkPeriod(t, shift(window.start, cycleDays(t)))
   }
   if (!first) return null
   const anchors = tree.periodicCourseAnchors ??= {}
-  anchors[t.id] = { key, start: first.start }
-  return first.start
+  const anchor = { key, start: first.start, effective }
+  anchors[t.id] = anchor
+  return anchor
 }
 
-function curriculum(t: PeriodicHomework, anchor: string) {
+function curriculum(t: PeriodicHomework, anchor: string, effective: string) {
   const binding = t.practice_binding
   const catalog = binding ? periodCourseGroups(binding.rows, binding.startId) : []
   const index = catalog.findIndex(group => group.rows.some(row => row.id === binding?.startId))
   const rule = binding?.progression
   const weekly = rule?.enabled && rule.mode === 'weekly'
   const amount = rule?.amount ?? 1
+  const stride = weekly ? 7 : cycleDays(t)
+  // A reset in week two or three starts with the selected course in that week's batch.
+  const firstBatch = shift(anchor, Math.max(0, Math.floor(daysBetween(effective, anchor) / stride)) * stride)
 
   return (start: string, end: string) => {
     const groups: PeriodicProgress['groups'] = []
     const items: NonNullable<NonNullable<WorkStep['practice']>['items']> = []
     if (binding && index >= 0) {
-      const stride = weekly ? 7 : cycleDays(t)
       for (let day = start; day <= end; day = shift(day, stride)) {
-        const offset = rule?.enabled ? Math.max(0, Math.floor(daysBetween(day, anchor) / stride)) : 0
+        if (day < firstBatch) continue
+        const offset = rule?.enabled ? Math.floor(daysBetween(day, firstBatch) / stride) : 0
         const begin = index + offset * amount
+        const availableFrom = day < effective ? effective : day
         for (const group of catalog.slice(begin, begin + amount)) {
-          groups.push({ id: group.id, label: group.label, rowIds: group.rows.map(row => row.id), availableFrom: day })
+          groups.push({ id: group.id, label: group.label, rowIds: group.rows.map(row => row.id), availableFrom })
           for (const row of group.rows) items.push({ row: structuredClone(row), href: entryHref(binding.path, row.values) })
         }
       }
@@ -108,8 +128,8 @@ export function previewPeriodicPractice(tree: TreeData, t: PeriodicHomework, win
   const existing = existingWindows(tree.steps, t.id)
   const anchor = courseAnchor({ ...tree, periodicCourseAnchors: { ...tree.periodicCourseAnchors } }, t,
     protectedCourseWindows(existing, t, tree.today))
-  if (!anchor || window.start < anchor) return null
-  const { practice, groups } = curriculum(t, anchor)(window.start, window.end)
+  if (!anchor || window.start < anchor.start) return null
+  const { practice, groups } = curriculum(t, anchor.start, anchor.effective)(window.start, window.end)
   if (!practice || !groups.length) return practice
   const available = new Set(groups.filter(group => group.availableFrom <= tree.today).flatMap(group => group.rowIds))
   const items = practice.items.filter(item => available.has(item.row.id))
@@ -118,16 +138,49 @@ export function previewPeriodicPractice(tree: TreeData, t: PeriodicHomework, win
 
 function protectedCourseWindows(windows: ExistingWindow[], template: Homework, today: string) {
   return windows.filter(w => w.peers.some(step =>
-    hasHomeworkProgress(step) || keepsPastPractice(step, today, template.practice_binding)))
+    hasHomeworkProgress(step) || ((!step.periodic || step.deadline < today) &&
+      keepsPastPractice(step, today, template.practice_binding))))
+}
+
+function refreshCurrentChecklist(tree: TreeData, t: PeriodicHomework) {
+  const binding = t.practice_binding
+  const reset = binding?.progression?.anchorDate
+  if (t.completion_mode !== 'checklist' || !binding || binding.checklistResetKey !== binding.key || !reset || reset > tree.today) return
+  const window = homeworkPeriod(t, reset)
+  if (!window || window.end < tree.today) return
+  const occurrence = periodicOccurrence(t, window.start)
+  const step = tree.steps.find(s => s.occurrence === occurrence && s.deadline === window.end &&
+    !s.end && !s.skipped && !s.settled && s.periodic?.mode === 'checklist')
+  const progress = step?.periodic
+  if (!step || !progress || progress.atDeadline || step.practice?.key === binding.key || !hasHomeworkProgress(step)) return
+
+  const { groups, practice } = curriculum(t, window.start, reset)(window.start, window.end)
+  if (!practice || !groups.length) return
+  const checked = new Map(progress.removedChecked?.map(row => [row.id, row.label]))
+  const labels = new Map(step.practice?.items?.map(({ row }) => [row.id, row.label]))
+  for (const id of progress.checked) checked.set(id, labels.get(id) ?? checked.get(id) ?? id)
+  const activeIds = new Set(groups.flatMap(group => group.rowIds))
+  progress.removedChecked = [...checked].filter(([id]) => !activeIds.has(id)).map(([id, label]) => ({ id, label }))
+  progress.completed = groups.filter(group => progress.completed.includes(group.id) && group.rowIds.every(id => checked.has(id)))
+    .map(group => group.id)
+  // Finishing the last course explicitly settles this occurrence and its rewards.
+  if (progress.completed.length === groups.length) progress.completed.pop()
+  progress.groups = groups
+  progress.target = groups.length
+  step.practice = practice
+  step.practiceEntryName = practice.name
+  step.name = t.name
 }
 
 /** Refresh whole untouched windows and keep all peers of a started window, including legacy receipts. */
 export function schedulePeriodicHomework(tree: TreeData, t: PeriodicHomework, from: string, through: string, fill: boolean) {
+  if (!fill) refreshCurrentChecklist(tree, t)
   const existing = existingWindows(tree.steps, t.id)
   const protectedWindows = protectedCourseWindows(existing, t, tree.today)
   const anchor = courseAnchor(tree, t, protectedWindows)
   if (!anchor) return
-  const resolve = curriculum(t, anchor)
+  const { effective } = anchor
+  const resolve = curriculum(t, anchor.start, effective)
   const removed = new Set<string>()
   let lastDay = through
   const windows = new Map<string, { window: Window; previous?: ExistingWindow }>()
@@ -143,7 +196,7 @@ export function schedulePeriodicHomework(tree: TreeData, t: PeriodicHomework, fr
     if (matches && p && p.end >= tree.today) windows.set(p.start, { window: p, previous: old })
     else if (old.end > lastDay) lastDay = old.end
   }
-  const firstDay = [tree.firstDay, dayOf(t.created_at), from, anchor].sort().at(-1)!
+  const firstDay = [from, effective, anchor.start].sort().at(-1)!
   let p = firstWindow(t, firstDay)
   while (p && p.start <= lastDay) {
     if (!windows.has(p.start)) windows.set(p.start, { window: p })
@@ -152,15 +205,16 @@ export function schedulePeriodicHomework(tree: TreeData, t: PeriodicHomework, fr
   const added: WorkStep[] = []
   for (const { window, previous } of windows.values()) {
     const { start, end } = window
-    if (start < anchor || occupied.has(start) ||
-      protectedWindows.some(old => old.start <= end && old.end >= start)) continue
+    if (start < anchor.start || occupied.has(start) ||
+      protectedWindows.some(old => occupiesWindow(old, window, t, effective))) continue
     const { groups, practice } = resolve(start, end)
     if (practice?.exhausted || (t.completion_mode === 'checklist' && !groups.length)) continue
     const occurrence = periodicOccurrence(t, start)
     const previousStep = previous?.peers.find(step => step.occurrence === occurrence)
-    const planned = previousStep?.planned ?? [start, from, tree.firstDay, dayOf(t.created_at)].sort().at(-1)!
+    const planned = previousStep?.planned && previousStep.planned >= effective
+      ? previousStep.planned : [start, from, effective].sort().at(-1)!
     const step = createWindowHomework(t, occurrence, end, planned)
-    step.scheduled = previousStep?.scheduled ?? planned
+    step.scheduled = previousStep?.scheduled && previousStep.scheduled >= effective ? previousStep.scheduled : planned
     step.slot = previousStep?.slot ?? null
     step.practice = practice
     step.practiceEntryName = practice?.name
