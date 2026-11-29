@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { AppDialog } from '@rosie/ui'
 import { Button, Flex, Select, Switch, Text, TextArea, TextField } from '@rosie/ui/themes'
 import {
@@ -13,11 +13,13 @@ import {
   HOMEWORK_PRIORITIES,
   describeNextHomeworkDates,
   needsCycleStart,
+  supportsPeriodMode,
   usesCycleCount,
   validateHomework,
   withCycle,
   type Homework,
   type HomeworkCycle,
+  type HomeworkCompletionMode,
   type HomeworkInput,
   type HomeworkPriority,
   type HomeworkSubject,
@@ -25,6 +27,8 @@ import {
 import PracticeEntryPicker from './PracticeEntryPicker'
 import { localDate } from '../../time'
 import { defaultPracticeProgression, validatePracticeProgression } from '../../practiceProgression'
+import { hasPeriodCourse, periodCourseGroups } from '../../periodCourseGroups'
+import type { PracticeBinding, PracticeProgression } from '../../practiceEntries'
 import { homeworkScheduleSnapshot } from '../../homeworkSchedule'
 
 type Props = {
@@ -40,6 +44,7 @@ function toInput(homework?: Homework): HomeworkInput {
     name: homework.name,
     subject: homework.subject,
     cycle: homework.cycle,
+    completion_mode: homework.completion_mode ?? null,
     include_weekends: homework.include_weekends ?? true,
     times_per_week: homework.times_per_week,
     times_per_cycle: homework.times_per_cycle,
@@ -52,6 +57,21 @@ function toInput(homework?: Homework): HomeworkInput {
     notes: homework.notes,
     enabled: homework.enabled,
     practice_binding: homework.practice_binding ?? null,
+  }
+}
+
+function defaultPeriodMode(binding?: PracticeBinding | null): HomeworkCompletionMode {
+  return binding && hasPeriodCourse(binding.rows) ? 'checklist' : 'count'
+}
+
+/** Convert an existing row start when the user adopts course-level progression. */
+function periodBinding(binding?: PracticeBinding | null): PracticeBinding | null {
+  if (!binding?.rows.length) return binding ?? null
+  const group = periodCourseGroups(binding.rows).find(item => item.rows.some(row => row.id === binding.startId))
+  return {
+    ...binding,
+    startId: group?.rows[0].id ?? null,
+    progression: defaultPracticeProgression(localDate(), true),
   }
 }
 
@@ -80,12 +100,17 @@ export default function HomeworkEditor({ homework, onSave, onClose }: Props) {
   )
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const modeChosen = useRef(!!homework?.completion_mode)
+  const eligible = supportsPeriodMode(draft)
+  const period = eligible && !!draft.completion_mode
   const weekly = draft.cycle === 'weekly'
+  const countLabel = `${HOMEWORK_CYCLES[draft.cycle]}完成次数`
   const frequencyLabel = weekly ? '每周计划组数' : '每周次数'
-  const minutesLabel = weekly ? '整周预计耗时' : '预计耗时'
+  const minutesLabel = period ? '整周期预计耗时' : weekly ? '整周预计耗时' : '预计耗时'
   const nextDates = describeNextHomeworkDates(draft)
   const input: HomeworkInput = {
     ...draft,
+    ...(draft.completion_mode === 'checklist' ? (weekly ? { times_per_week: 1 } : { times_per_cycle: 1 }) : {}),
     estimated_minutes: draft.subject === 'life'
       ? homework?.estimated_minutes ?? EMPTY_HOMEWORK.estimated_minutes
       : minutes.trim() === '' ? Number.NaN : Number(minutes),
@@ -96,10 +121,57 @@ export default function HomeworkEditor({ homework, onSave, onClose }: Props) {
     setError('')
   }
 
+  function changeCycle(cycle: HomeworkCycle) {
+    if (cycle === draft.cycle) return
+    const next = withCycle(draft, cycle, localDate())
+    if (!supportsPeriodMode(next)) {
+      patch({ ...next, completion_mode: null })
+    } else if (period) {
+      patch(next)
+    } else {
+      modeChosen.current = false
+      patch({ ...next, completion_mode: defaultPeriodMode(next.practice_binding), practice_binding: periodBinding(next.practice_binding) })
+    }
+  }
+
+  function changeSubject(subject: HomeworkSubject) {
+    if (subject === draft.subject) return
+    const next = { ...draft, subject, practice_binding: null }
+    const mode = supportsPeriodMode(next) ? 'count' : null
+    modeChosen.current = false
+    patch({ ...next, completion_mode: mode })
+  }
+
+  function changeMode(mode: HomeworkCompletionMode | 'legacy') {
+    modeChosen.current = true
+    if (mode === 'legacy') {
+      patch({ completion_mode: null, practice_binding: homework?.practice_binding ?? null })
+    } else {
+      patch({ completion_mode: mode, practice_binding: period ? draft.practice_binding : periodBinding(draft.practice_binding) })
+    }
+  }
+
+  function changeBinding(practice_binding: PracticeBinding | null) {
+    const changedEntry = practice_binding?.entryId !== draft.practice_binding?.entryId
+    if (period && changedEntry && !practice_binding?.rows.length) {
+      modeChosen.current = false
+      patch({ practice_binding, completion_mode: 'count' })
+      return
+    }
+    patch({
+      practice_binding,
+      ...(period && !modeChosen.current && changedEntry ? { completion_mode: defaultPeriodMode(practice_binding) } : {}),
+    })
+  }
+
   async function submit() {
     const binding = input.practice_binding
+    if (input.completion_mode === 'checklist' && !binding?.rows.length) {
+      setError('内容清单需要选择有内容的练习入口和起始课程。')
+      return
+    }
     if (binding?.rows.length && !binding.rows.some((row) => row.id === binding.startId)) {
-      setError('请逐级选择到具体开始项。')
+      setError(period ? '请选择起始课程。' : '请逐级选择到具体开始项。')
       return
     }
     const message = validateHomework(input)
@@ -111,14 +183,17 @@ export default function HomeworkEditor({ homework, onSave, onClose }: Props) {
     setError('')
     try {
       let practice_binding = input.practice_binding
-      if (practice_binding?.rows.length) {
-        const progression = {
-          ...(practice_binding.progression ?? defaultPracticeProgression(localDate())),
+      const previous = homework?.practice_binding
+      const changedMode = (homework?.completion_mode ?? null) !== (input.completion_mode ?? null)
+      const keepCursor = !changedMode && !period && previous && previous.key === practice_binding?.key &&
+        previous.startId === practice_binding?.startId && !previous.progression && !practice_binding?.progression
+      if (practice_binding?.rows.length && !keepCursor) {
+        const progression: PracticeProgression = {
+          ...(practice_binding.progression ?? defaultPracticeProgression(localDate(), period)),
           skipWeekends: input.cycle === 'daily' && input.include_weekends === false,
         }
-        progression.schedule = progression.mode === 'homework' ? homeworkScheduleSnapshot(input) : undefined
-        const previous = homework?.practice_binding
-        const changed = !previous || previous.key !== practice_binding.key || !previous.progression ||
+        progression.schedule = period || progression.mode === 'homework' ? homeworkScheduleSnapshot(input) : undefined
+        const changed = changedMode || !previous || previous.startId !== practice_binding.startId || previous.key !== practice_binding.key || !previous.progression ||
           progression.enabled !== previous.progression.enabled || progression.mode !== previous.progression.mode ||
           (progression.amount ?? 1) !== (previous.progression.amount ?? 1) ||
           progression.weekday !== previous.progression.weekday || progression.skipWeekends !== previous.progression.skipWeekends ||
@@ -127,6 +202,11 @@ export default function HomeworkEditor({ homework, onSave, onClose }: Props) {
         if (changed) progression.anchorDate = localDate()
         validatePracticeProgression(progression)
         practice_binding = { ...practice_binding, key: changed ? crypto.randomUUID() : practice_binding.key, progression }
+      } else if (practice_binding && changedMode) {
+        practice_binding = {
+          ...practice_binding, key: crypto.randomUUID(),
+          ...(practice_binding.progression ? { progression: { ...practice_binding.progression, anchorDate: localDate() } } : {}),
+        }
       }
       await onSave({ ...input, practice_binding })
       onClose()
@@ -178,9 +258,7 @@ export default function HomeworkEditor({ homework, onSave, onClose }: Props) {
               </Text>
               <Select.Root
                 value={draft.subject}
-                onValueChange={(value) => {
-                  if (value !== draft.subject) patch({ subject: value as HomeworkSubject, practice_binding: null })
-                }}
+                onValueChange={(value) => changeSubject(value as HomeworkSubject)}
               >
                 <Select.Trigger aria-label="所属科目" />
                 <Select.Content>
@@ -223,10 +301,7 @@ export default function HomeworkEditor({ homework, onSave, onClose }: Props) {
               </Text>
               <Select.Root
                 value={draft.cycle}
-                onValueChange={(value) => {
-                  setDraft((prev) => withCycle(prev, value as HomeworkCycle, localDate()))
-                  setError('')
-                }}
+                onValueChange={(value) => changeCycle(value as HomeworkCycle)}
               >
                 <Select.Trigger aria-label="作业周期" />
                 <Select.Content>
@@ -251,7 +326,25 @@ export default function HomeworkEditor({ homework, onSave, onClose }: Props) {
                 </label>
               </Flex>
             )}
-            {(draft.cycle === 'weekly' || draft.cycle === 'custom') && (
+            {eligible && <Flex direction="column" gap="1" flexGrow="1" flexBasis="10rem">
+              <Text size="2" weight="bold">完成方式</Text>
+              <Select.Root value={draft.completion_mode ?? 'legacy'} onValueChange={value => changeMode(value as HomeworkCompletionMode | 'legacy')}>
+                <Select.Trigger aria-label="完成方式" />
+                <Select.Content>
+                  {homework && !homework.completion_mode && supportsPeriodMode(homework) && draft.subject === homework.subject &&
+                    <Select.Item value="legacy">沿用原安排</Select.Item>}
+                  <Select.Item value="count">按次数完成</Select.Item>
+                  <Select.Item value="checklist">按内容清单完成</Select.Item>
+                </Select.Content>
+              </Select.Root>
+            </Flex>}
+            {period && draft.completion_mode === 'count' && <Flex direction="column" gap="1" flexGrow="1" flexBasis="10rem">
+              <Text size="2" weight="bold">{countLabel}</Text>
+              <TextField.Root aria-label={countLabel} type="number" min={1} step={1}
+                value={(weekly ? draft.times_per_week : draft.times_per_cycle) ?? ''}
+                onChange={event => patch({ [weekly ? 'times_per_week' : 'times_per_cycle']: event.target.value ? Number(event.target.value) : null })} />
+            </Flex>}
+            {!period && (draft.cycle === 'weekly' || draft.cycle === 'custom') && (
               <Flex direction="column" gap="1" flexGrow="1" flexBasis="10rem" minWidth="0">
                 <Text size="2" weight="bold">
                   {frequencyLabel}
@@ -272,7 +365,7 @@ export default function HomeworkEditor({ homework, onSave, onClose }: Props) {
                 </Select.Root>
               </Flex>
             )}
-            {usesCycleCount(draft.cycle) && (
+            {!period && usesCycleCount(draft.cycle) && (
               <Flex direction="column" gap="1" flexGrow="1" flexBasis="10rem" minWidth="0">
                 <Text size="2" weight="bold">
                   每周期完成次数
@@ -358,7 +451,7 @@ export default function HomeworkEditor({ homework, onSave, onClose }: Props) {
                   {minutesLabel}
                   <Text size="1" color="gray" weight="regular">
                     {' '}
-                    0–{MAX_HOMEWORK_MINUTES} 分钟，填 0 可点击气泡直接完成
+                    0–{MAX_HOMEWORK_MINUTES} 分钟{period ? '' : '，填 0 可点击气泡直接完成'}
                   </Text>
                 </Text>
                 <TextField.Root
@@ -396,7 +489,7 @@ export default function HomeworkEditor({ homework, onSave, onClose }: Props) {
 
           {nextDates && <Text as="p" size="2" aria-live="polite">{nextDates}</Text>}
 
-          {draft.subject !== 'life' && <PracticeEntryPicker key={draft.subject} subject={draft.subject} value={draft.practice_binding ?? null} onChange={(practice_binding) => patch({ practice_binding })} />}
+          {draft.subject !== 'life' && <PracticeEntryPicker key={draft.subject} subject={draft.subject} period={period} value={draft.practice_binding ?? null} onChange={changeBinding} />}
 
           <Row label="备注" hint="可选">
             <TextArea

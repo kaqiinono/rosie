@@ -21,6 +21,7 @@ import { blindBoxChances, isEarly, tomatoPrices, tomatoWallet } from '@/lib/time
 import { dayPlanMinutes, weeklyHomeworkStart } from '@/lib/time-tree/flowers'
 import { cycleAvailableFrom, cycleBubbleIds, cycleHomeworkProgress, homeworkCycleKey } from '@/lib/time-tree/cycleHomework'
 import { sceneState } from './sceneState'
+import { periodicProgressLabel } from './kidStepCopy'
 import { finishAndPop } from './finishStep'
 import { StepPanel, TreeWait } from './StepPanel'
 import { useFlowerRewardToast } from './useFlowerRewardToast'
@@ -161,7 +162,7 @@ function GroupedSteps({
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {groups.get(day)?.map((step) => {
                 const subject = bubbleSubject(step)
-                const durationLabel = `${weeklyHomeworkStart(step) ? '周目标' : '预计'} ${step.minutes} 分钟`
+                const durationLabel = step.periodic ? periodicProgressLabel(step) : `${weeklyHomeworkStart(step) ? '周目标' : '预计'} ${step.minutes} 分钟`
                 return (
                   <StickerCard key={step.id} asChild interactive tone="paper" size="sm" elevation="sm" radius="md">
                     {/* native-ok: 多行作业卡通过 StickerCard 提供外观，按钮提供整卡键盘操作。 */}
@@ -368,7 +369,7 @@ export default function LiveTree() {
   const cycleIds = cycleBubbleIds(tree, cycles)
   const air = tree.steps.filter((s) => s.slot !== null && (!homeworkCycleKey(s) || cycleIds.has(s.id)))
   const today = tree.today
-  const must = tree.steps.filter((s) => s.planned === tree.today && !s.skipped && isMustDo(s.priority) && !weeklyHomeworkStart(s))
+  const must = tree.steps.filter((s) => !s.periodic && s.planned === tree.today && !s.skipped && isMustDo(s.priority) && !weeklyHomeworkStart(s))
   const mustDone = must.filter((s) => s.end).length
   const wilted = tree.steps.filter((s) => !homeworkCycleKey(s) && s.subject !== 'life' && !s.skipped && !s.end && !!s.planned && s.planned < tree.today)
   const horizon = shift(tree.today, 6)
@@ -389,6 +390,7 @@ export default function LiveTree() {
   const bubbles = state.buds.flatMap(bud => {
     const step = airById.get(bud.id)
     if (!step) return []
+    if (step.periodic) return [{ ...bud, cycleLabel: periodicProgressLabel(step) }]
     const key = homeworkCycleKey(step)
     const progress = key && cycles.get(key)
     if (!progress) return [bud]
@@ -800,7 +802,7 @@ export default function LiveTree() {
             air.filter((s) => s.start && !s.end).map((s) => [s.id, s.start!]),
           )}
           onOpen={(id) => void clickBubble(id)}
-          onHoldFinish={(busy && !api.startingStepId) || savingBubble ? undefined : (id) => void completeRunning(id)}
+          onHoldFinish={(busy && !api.startingStepId) || savingBubble || air.some(step => step.periodic && step.start && !step.end) ? undefined : (id) => void completeRunning(id)}
           savingIds={savingIds}
           hiddenIds={hiddenTreeItems}
         />
@@ -996,7 +998,7 @@ export default function LiveTree() {
           onSelect={setStep}
         />
       )}
-      {step && (
+      {step && history.tree && (
         <StepPanel
           key={step.id}
           api={history}

@@ -7,6 +7,7 @@ import { Flex, Text } from '@rosie/ui/themes'
 
 import HomeworkJournal from '@/components/time-tree/HomeworkJournal'
 import HomeworkCardPreview from '@/components/time-tree/HomeworkCardPreview'
+import { availableCourseContent, periodicProgressLabel } from '@/components/time-tree/kidStepCopy'
 import { homeworkCardSummary } from '@/components/time-tree/homeworkCardSummary'
 import { useTimeTree, useTreeHistory } from '@/components/time-tree/useTimeTree'
 import { isDailyEnglishPlanPath } from '@/components/time-tree/weeklyPlanPractice'
@@ -24,7 +25,7 @@ export default function Page() {
     if (tree) {
       const since = shift(tree.today, -6)
       for (const item of homework) {
-        if (!item.practice_binding) continue
+        if (!item.practice_binding && !item.completion_mode) continue
         const window = homeworkCardWindow(tree, item)
         if (!window || window.start >= since || tree.steps.some(step => step.occurrence === window.occurrence)) continue
         cards.add(item.id)
@@ -43,7 +44,8 @@ export default function Page() {
   const cards = useMemo(() => {
     return new Map(homework.map(item => {
       const tree = history.cards.has(item.id) ? api.tree : scene.tree
-      const current = tree ? previewHomeworkCard(tree, item) : null
+      const preview = tree ? previewHomeworkCard(tree, item) : null
+      const current = tree && preview ? { ...preview, content: availableCourseContent(preview.step, preview.content, tree.today) } : null
       const summary = current ? homeworkCardSummary(current.content, current.date, plans) : null
       return [item.id, { current, summary, hasTree: !!tree }] as const
     }))
@@ -53,12 +55,15 @@ export default function Page() {
   const previewApi = preview && history.cards.has(preview.id) ? api : scene
 
   function renderPracticeSummary(item: Homework) {
-    if (!item.enabled || !item.practice_binding || item.subject === 'life') return null
+    if (!item.enabled || item.subject === 'life') return null
     const { current, summary, hasTree } = cards.get(item.id) ?? {}
+    const progress = current?.step?.periodic && periodicProgressLabel(current.step)
+    if (!item.practice_binding) return progress ? <Text size="2">本期完成 {progress}</Text> : null
     const loading = history.cards.has(item.id) ? api.isLoading : scene.isLoading
     const status = !hasTree ? (loading ? '正在读取…' : '暂时无法读取') : !current ? '本期暂无排期'
       : current.blocked ? '等待上次作业完成' : current.content?.exhausted ? '已到清单末尾' : !summary ? '暂无练习内容' : null
     return <Flex direction="column" gap="1" minWidth="0">
+      {progress && <Text as="p" size="2">本期完成 {progress}</Text>}
       <Text as="p" size="2" weight="bold">本期内容{!status && summary && summary.itemCount > 1 ? ` · 共 ${summary.itemCount} 项` : ''}</Text>
       {status ? <Text as="p" size="2" color="gray">{status}</Text> : <>
         {summary?.labels.slice(0, 2).map((label, index) =>
@@ -77,7 +82,7 @@ export default function Page() {
     <HomeworkPage onPreview={item => setPreviewId(item.id)} renderPracticeSummary={renderPracticeSummary}>
       <HomeworkJournal />
       {preview && <HomeworkCardPreview key={preview.id} homework={preview} current={selected?.current ?? null}
-        wordGroups={selected?.summary?.wordGroups} loading={!selected?.hasTree && previewApi.isLoading}
+        today={previewApi.tree?.today} wordGroups={selected?.summary?.wordGroups} loading={!selected?.hasTree && previewApi.isLoading}
         error={!selected?.hasTree && !previewApi.isLoading ? previewApi.message || '暂时无法读取本期内容。' : undefined}
         onRetry={previewApi.retry} onClose={() => setPreviewId(null)} />}
     </HomeworkPage>

@@ -13,6 +13,17 @@ export interface FlowerProgress {
   answered?: string[]
 }
 
+export interface PeriodicProgress {
+  mode: 'count' | 'checklist'
+  target: number
+  groups: { id: string; label: string; rowIds: string[]; availableFrom: string }[]
+  repetitions: { id: string; day: string }[]
+  checked: string[]
+  completed: string[]
+  /** Preserve what was actually finished by the deadline, before accepting makeup. */
+  atDeadline?: { repetitions: number; checked: string[]; completed: string[] }
+}
+
 export interface WorkStep {
   /** This completion earned the day's all-academic-work rainbow. */
   dailyRainbow?: true
@@ -20,6 +31,7 @@ export interface WorkStep {
   /** Number of whole occurrences planned for this multiweek period. */
   cycleTarget?: number
   flowers?: FlowerProgress
+  periodic?: PeriodicProgress
   practice?: StepPractice | null
   practiceBindingKey?: string
   practiceEntryName?: string
@@ -99,6 +111,7 @@ export interface BoxWheelItem {
 }
 
 export interface TreeData {
+  periodicCourseAnchors?: Record<string, { key: string; start: string }>
   weeklyScheduleVersion?: number
   practiceScheduleVersion?: number
   mathQuestionProgress?: Record<string, { firstId: string; throughDay: string; completed: string[] }>
@@ -158,6 +171,7 @@ export type ActionKind =
   | 'start'
   | 'stop'
   | 'collectFlowers'
+  | 'periodicProgress'
   | 'editMathQuestion'
   | 'answerHomeworkQuestion'
   | 'finish'
@@ -184,6 +198,8 @@ export interface TreeAction {
   tomatoPrice?: number
   name?: string
   flowerSelection?: { complete: boolean }
+  periodicEdit?: 'repeat' | 'undoRepeat' | 'check' | 'uncheck' | 'finishGroup'
+  expectedCount?: number
   questionEdit?: 'complete' | 'undo' | 'append' | 'remove'
   rowId?: string
   problemId?: string

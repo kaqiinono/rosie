@@ -246,7 +246,8 @@ export default function HomeworkManager({
                       {HOMEWORK_CYCLES[item.cycle]}
                     </Badge>
                     <Badge variant="soft" radius="full" color="gray">
-                      {item.subject === 'life' ? '不计时' : item.cycle === 'weekly'
+                      {item.subject === 'life' ? '不计时' : item.completion_mode
+                        ? `周期预计 ${item.estimated_minutes} 分钟` : item.cycle === 'weekly'
                         ? `周目标 ${item.estimated_minutes} 分钟` : `约 ${item.estimated_minutes} 分钟`}
                     </Badge>
                     {!item.enabled && (

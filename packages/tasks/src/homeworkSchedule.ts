@@ -4,7 +4,7 @@ export const WEEKLY_HOMEWORK_ORDINAL = 'week'
 
 /** The recurrence fields frozen with an occurrence-based course rule. */
 export type HomeworkSchedule = Pick<Homework,
-  'cycle' | 'include_weekends' | 'times_per_week' | 'times_per_cycle' |
+  'cycle' | 'completion_mode' | 'include_weekends' | 'times_per_week' | 'times_per_cycle' |
   'start_weekday' | 'end_weekday' | 'start_date' | 'end_date'>
 
 const diff = (a: string, b: string) => Math.round((Date.parse(a) - Date.parse(b)) / 86400000)
@@ -14,9 +14,11 @@ export const shiftHomeworkDate = (day: string, days: number) =>
 export function homeworkScheduleSnapshot(input: HomeworkSchedule): HomeworkSchedule {
   return {
     cycle: input.cycle,
+    ...(input.completion_mode ? { completion_mode: input.completion_mode } : {}),
     include_weekends: input.include_weekends ?? true,
-    times_per_week: input.times_per_week,
-    times_per_cycle: input.times_per_cycle,
+    // A periodic homework has one occurrence per window. Its repetition goal lives on the template.
+    times_per_week: input.completion_mode && input.cycle === 'weekly' ? 1 : input.times_per_week,
+    times_per_cycle: input.completion_mode && input.cycle !== 'weekly' ? 1 : input.times_per_cycle,
     start_weekday: input.start_weekday,
     end_weekday: input.end_weekday,
     start_date: input.start_date,

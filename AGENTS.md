@@ -413,7 +413,9 @@ Beijing-date rollover, flower settlement and pending homework changes to the aut
 maintenance endpoint. Template saves also request an owner-scoped sync. See the migration and
 Vault configuration in [tree.md](tree.md#凌晨结算与排期更新).
 
-Weekly academic assignments use one occurrence per configured week. Estimated minutes are the total weekly goal, and homework-based course progression groups the configured batches in that occurrence. Users choose when and how often to save progress. Normal sync consolidates open current/future weekly work and carries forward flowers already earned. Biweekly and three-weekly academic assignments still use per-occurrence flower collection. A versioned garden commit stores each session and its rewards. See `tree.md` and `packages/tasks/AGENTS.md`.
+Academic weekly, biweekly and three-weekly homework can count repetitions or require completion of a frozen lesson checklist. Course advancement is independent of the completion target. The nullable `task_homework.completion_mode` preserves legacy configurations. See `packages/tasks/AGENTS.md` and `tree.md`. Migration `20261128004743_periodic_homework_completion` is applied to rosie-tokyo.
+
+Legacy weekly academic assignments use one occurrence per configured week. Estimated minutes are the total weekly goal, and homework-based course progression groups the configured batches in that occurrence. Users choose when and how often to save progress. Normal sync consolidates open current/future weekly work and carries forward flowers already earned. Biweekly and three-weekly academic assignments still use per-occurrence flower collection. A versioned garden commit stores each session and its rewards. See `tree.md` and `packages/tasks/AGENTS.md`.
 
 Biweekly and three-weekly academic assignments share one bubble per cycle, keep each occurrence's availability date, and leave their progress in dated history at expiry without entering the wilt bin. The cycle projections require migration `20261120153920_time_tree_multiweek_cycle_bubbles`, applied to `rosie-tokyo`.
 
@@ -605,4 +607,3 @@ Task-entry rows also hold display content and multiple media references. Opening
 `preparePractice` to bind without starting its timer. Inline audio/video use the shared player;
 English sentence and Chinese reading/recognition/words/poem/accumulation content comes from
 existing source data. See `docs/task-practice-entries.md` for resource discovery and refresh behavior.
-

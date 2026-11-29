@@ -1,3 +1,5 @@
+import type { PracticePreview } from '@/lib/time-tree/practicePreview'
+import type { PracticeEntryRow } from '@rosie/tasks'
 import { completionReward } from '@/lib/time-tree/rewards'
 import { weeklyHomeworkStart } from '@/lib/time-tree/flowers'
 import { elapsed, type TreeData, type WorkStep } from '@/lib/time-tree/types'
@@ -42,3 +44,30 @@ export function kidReward(tree: TreeData, step: WorkStep, now: number) {
   return { flowers: step.stages.length, ...completionReward(tree, step, tree.today, early) }
 }
 
+
+export function periodicProgressLabel(step: WorkStep, atDeadline = false): string {
+  const progress = step.periodic
+  if (!progress) return ''
+  const snapshot = atDeadline ? progress.atDeadline : undefined
+  if (progress.mode === 'count') return `${snapshot?.repetitions ?? progress.repetitions.length}/${progress.target} 次`
+  const rows = step.practice?.items?.map(item => item.row) ?? []
+  const rowUnit = periodicRowUnit(rows)
+  return `${(snapshot?.completed ?? progress.completed).length}/${progress.groups.length} ${rowUnit === '题' ? '讲' : '课'} · ${(snapshot?.checked ?? progress.checked).length}/${progress.groups.reduce((sum, group) => sum + group.rowIds.length, 0)} ${rowUnit}`
+}
+
+export function periodicRowUnit(rows: PracticeEntryRow[]): string {
+  if (rows.length && rows.every(row => row.values.problemId)) return '题'
+  if (rows.length && rows.every(row => row.values.sentenceId)) return '句'
+  return '项'
+}
+
+export function availableCourseContent<T extends Pick<PracticePreview, 'row' | 'href' | 'items'>>(
+  step: WorkStep | undefined, content: T | null | undefined, today: string,
+): T | null {
+  const groups = step?.periodic?.groups
+  if (!groups?.length || !content || groups.every(group => group.availableFrom <= today)) return content ?? null
+  const available = new Set(groups.filter(group => group.availableFrom <= today).flatMap(group => group.rowIds))
+  const items = content.items?.filter(item => available.has(item.row.id)) ?? []
+  if (!items.length) return null
+  return { ...content, items, rows: items.map(item => item.row), row: items[0].row, href: items[0].href }
+}

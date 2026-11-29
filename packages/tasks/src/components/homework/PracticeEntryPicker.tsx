@@ -4,11 +4,12 @@ import { useState } from 'react'
 import { Button, Flex, Select, Text } from '@rosie/ui/themes'
 import { bindEntry, type PracticeBinding } from '../../practiceEntries'
 import type { HomeworkSubject } from '../../homework'
+import { periodCourseGroups } from '../../periodCourseGroups'
 import { usePracticeEntries } from '../../usePracticeEntries'
 import PracticeStartPicker from './PracticeStartPicker'
 
-type Props = { subject: HomeworkSubject; value: PracticeBinding | null; onChange: (value: PracticeBinding | null) => void }
-export default function PracticeEntryPicker({ subject, value, onChange }: Props) {
+type Props = { period?: boolean; subject: HomeworkSubject; value: PracticeBinding | null; onChange: (value: PracticeBinding | null) => void }
+export default function PracticeEntryPicker({ subject, value, onChange, period = false }: Props) {
   const { data, isLoading, error, refresh } = usePracticeEntries()
   const [message, setMessage] = useState('')
   const entries = data.filter((item) => item.subject === subject)
@@ -36,9 +37,18 @@ export default function PracticeEntryPicker({ subject, value, onChange }: Props)
         </Select.Content>
       </Select.Root>}
     {mismatched && <Flex direction="column" gap="1"><Text size="2" color="red">原入口不属于当前科目，请重新选择。</Text><Button type="button" variant="soft" onClick={() => onChange(null)}>移除原入口</Button></Flex>}
-    {!mismatched && !!value?.rows.length && <PracticeStartPicker key={value.key} value={value} onChange={onChange} />}
+    {!mismatched && !!value?.rows.length && <PracticeStartPicker key={`${value.key}:${period}`} purpose={period ? 'period' : 'start'} courseUnit={subject === 'math' ? '讲' : '课'} value={value} onChange={onChange} />}
     {entry && value && <Button type="button" size="1" variant="soft" onClick={() => {
-      try { onChange({ ...bindEntry(entry, entry.rows.some((r) => r.id === value.startId) ? value.startId : entry.rows[0]?.id ?? null), progression: value.progression }); setMessage('已同步入口内容，将从所选开始项重新递进；保存作业后生效。') }
+      try {
+        let startId = entry.rows.find(row => row.id === value.startId)?.id ?? entry.rows[0]?.id ?? null
+        if (period) {
+          const previous = periodCourseGroups(value.rows).find(group => group.rows.some(row => row.id === value.startId))
+          const groups = periodCourseGroups(entry.rows)
+          startId = (groups.find(group => group.id === previous?.id) ?? groups[0])?.rows[0].id ?? null
+        }
+        onChange({ ...bindEntry(entry, startId), progression: value.progression })
+        setMessage('已同步入口内容，保存作业后生效。')
+      }
       catch (cause) { setMessage(cause instanceof Error ? cause.message : '同步失败') }
     }}>同步入口内容并重设起点</Button>}
     {message && <Text size="2" role="status">{message}</Text>}

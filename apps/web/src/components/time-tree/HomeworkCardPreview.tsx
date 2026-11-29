@@ -4,12 +4,14 @@ import type { Homework } from '@rosie/tasks'
 import { AppDialog } from '@rosie/ui'
 import { Button, Flex, Text } from '@rosie/ui/themes'
 import type { previewHomeworkCard } from '@/lib/time-tree/practicePreview'
+import PeriodicHomeworkProgress from './PeriodicHomeworkProgress'
 import HomeworkContentPanel from './HomeworkContentPanel'
 import { hasWeeklyPlanPractice } from './weeklyPlanPractice'
 
-export default function HomeworkCardPreview({ homework, current, wordGroups, loading, error, onRetry, onClose }: {
+export default function HomeworkCardPreview({ homework, current, today, wordGroups, loading, error, onRetry, onClose }: {
   homework: Homework
   current: ReturnType<typeof previewHomeworkCard>
+  today?: string
   wordGroups?: { scope: string; words: string[] }[]
   loading: boolean
   error?: string
@@ -33,7 +35,8 @@ export default function HomeworkCardPreview({ homework, current, wordGroups, loa
         {hasPractice && current && !content && !loading && !error && <Text size="2">
           {current.blocked ? '等待上次作业完成。' : '暂无练习内容。'}
         </Text>}
-        {hasPractice && (content || loading || error) && (
+        {step?.periodic && today && <PeriodicHomeworkProgress step={step} today={today} busy={false} />}
+        {hasPractice && step?.periodic?.mode !== 'checklist' && (content || loading || error) && (
           <HomeworkContentPanel
             name={content?.name}
             row={content?.row}
@@ -48,7 +51,7 @@ export default function HomeworkCardPreview({ homework, current, wordGroups, loa
         )}
         {notes && <Text className="whitespace-pre-wrap break-words">{notes}</Text>}
         {step?.planNote && <Text className="whitespace-pre-wrap break-words">{step.planNote}</Text>}
-        {!hasPractice && !notes && !step?.planNote && (
+        {!step?.periodic && !hasPractice && !notes && !step?.planNote && (
           <Text size="2" color="gray">这项任务暂无补充说明。</Text>
         )}
         <Button variant="soft" onClick={onClose}>收起预览</Button>

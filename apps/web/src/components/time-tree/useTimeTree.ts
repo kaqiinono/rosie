@@ -346,8 +346,9 @@ export function useTreeHistory(api: TreeController, days: string[]): TreeControl
   const dates = [...new Set(days.filter(day => from && through && (day < from || day > through)))].sort().join(',')
   const owner = api.user?.id
   const revision = api.revision
-  const key = [owner, revision, dates].join('|')
-  const [result, setResult] = useState<{ key: string; pages?: HistoryPage[]; message?: string }>()
+  const range = [owner, dates].join('|')
+  const key = [range, revision].join('|')
+  const [result, setResult] = useState<{ range: string; key: string; pages?: HistoryPage[]; message?: string }>()
   const [readAttempt, setReadAttempt] = useState(0)
   useEffect(() => {
     if (!dates || !owner || revision === undefined) return
@@ -362,15 +363,15 @@ export function useTreeHistory(api: TreeController, days: string[]): TreeControl
         if (store.getSessionData(owner)?.revision === revision) throw new Error('进度正在同步，请重新打开日期。')
         return
       }
-      setResult({ key, pages })
+      setResult({ range, key, pages })
     }).catch(error => {
-      if (active) setResult({ key, message: error instanceof Error ? error.message : '历史记录读取失败。' })
+      if (active) setResult({ range, key, message: error instanceof Error ? error.message : '历史记录读取失败。' })
     })
     return () => { active = false }
-  }, [dates, key, owner, revision, readAttempt])
+  }, [dates, range, key, owner, revision, readAttempt])
   const tree = useMemo(() => {
     if (!dates || !api.tree) return api.tree
-    if (result?.key !== key || !result.pages) return null
+    if (result?.range !== range || !result.pages) return null
     const steps = new Map(api.tree.steps.map(step => [step.id, step]))
     const spends = new Map((api.tree.tomatoSpends ?? []).map(spend => [spend.id, spend]))
     for (const page of result.pages) {
@@ -378,13 +379,15 @@ export function useTreeHistory(api: TreeController, days: string[]): TreeControl
       for (const spend of page.spends) spends.set(spend.id, spend)
     }
     return visibleHomeworkTree({ ...api.tree, steps: [...steps.values()], tomatoSpends: [...spends.values()] })
-  }, [dates, key, result, api.tree])
+  }, [dates, range, result, api.tree])
   function retry() {
     if (!dates || !api.tree) return api.retry()
     setResult(undefined)
     setReadAttempt(attempt => attempt + 1)
   }
   const historyMessage = result?.key === key ? result.message : undefined
-  return { ...api, tree, retry, message: historyMessage || api.message,
+  // Retain the expanded course during a revision refresh for the same account and dates.
+  const reloading = !!dates && !!tree && result?.key !== key
+  return { ...api, tree, busy: api.busy || reloading, retry, message: historyMessage || api.message,
     isLoading: api.isLoading || Boolean(api.tree && !tree && !historyMessage) }
 }

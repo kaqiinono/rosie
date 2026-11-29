@@ -9,6 +9,7 @@ import { bubbleSubject, type SubjectKey } from '@/components/tree-demo/garden/mo
 import { dayOf, timing, type TreeData, type WorkStep } from '@/lib/time-tree/types'
 import { cycleAvailableFrom, cycleHomeworkProgress, homeworkCycleKey, isClosedHomeworkCycle } from '@/lib/time-tree/cycleHomework'
 import { previewPractice } from '@/lib/time-tree/practicePreview'
+import { availableCourseContent, periodicProgressLabel } from './kidStepCopy'
 import TaskLearningContent from './TaskLearningContent'
 
 type Props = {
@@ -53,6 +54,7 @@ function taskMood(step: WorkStep, today: string): { label: string; color: 'gray'
   if (step.end && step.flowers) return { label: step.flowers.complete ? '整份做完' : '本次已收工', color: 'green' }
   if (step.end) return { label: '做完啦', color: 'green' }
   if (step.start) return { label: '正在做呀', color: 'amber' }
+  if (step.periodic && step.deadline < today) return { label: '可以补做', color: 'orange' }
   if (isClosedHomeworkCycle(step, today)) return { label: '周期已结束', color: 'gray' }
   if (homeworkCycleKey(step) && cycleAvailableFrom(step) > today) return { label: '等待排期', color: 'gray' }
   if (homeworkCycleKey(step)) return { label: '等你开始', color: 'blue' }
@@ -65,6 +67,7 @@ function taskAction(step: WorkStep, day: string, today: string): string {
   if (step.crown) return '戳破完成'
   if (step.flowers?.availableFrom && step.flowers.availableFrom > today) return '查看进度'
   if (step.start) return '接着做'
+  if (step.periodic && step.deadline < today) return '补上它'
   if (isClosedHomeworkCycle(step, today)) return '看看记录'
   if (homeworkCycleKey(step)) return cycleAvailableFrom(step) > today ? '查看进度' : '开始吧'
   if (!step.planned) return '选一天'
@@ -166,7 +169,12 @@ export default function DayTasksDialog({ tree, days, onClose, onSelect, onPop, o
                 {endedCycles.map(([key, { step, done, total }]) => (
                   <StickerCard key={key} tone="paper" size="sm" elevation="flat" radius="md">
                     <Text weight="bold">{step.name}</Text>
-                    <Text as="p" size="2" color="gray">周期已结束 · 本周期完成 {done}/{total} 次</Text>
+                    {step.periodic ? <Flex direction="column" align="start" gap="2">
+                      <Text size="2">截止时完成 {periodicProgressLabel(step, true)}</Text>
+                      <Button variant="soft" disabled={busy} onClick={() => onSelect(step.id)}>
+                        {step.end || step.skipped ? '查看记录' : '打开原周期补做'}
+                      </Button>
+                    </Flex> : <Text as="p" size="2" color="gray">周期已结束 · 本周期完成 {done}/{total} 次</Text>}
                   </StickerCard>
                 ))}
                 {steps.length > 0 ? (
@@ -200,7 +208,7 @@ export default function DayTasksDialog({ tree, days, onClose, onSelect, onPop, o
                   const subject = bubbleSubject(step)
                   const done = !!step.end || !!step.skipped
                   const expanded = expandedId === step.id
-                  const content = expanded ? previewPractice(tree, step, templates.get(step.occurrence.split('/')[0])) : null
+                  const content = expanded ? availableCourseContent(step, previewPractice(tree, step, templates.get(step.occurrence.split('/')[0])), tree.today) : null
                   const needsTemplate = expanded && !done && step.practice === undefined && !tree.steps.some((peer) => peer.occurrence === step.occurrence && peer.practice !== undefined)
                   const contentLoading = needsTemplate && (homework.isLoading || refreshing)
                   const contentError = needsTemplate && (!!homework.error || refreshError)
@@ -228,14 +236,14 @@ export default function DayTasksDialog({ tree, days, onClose, onSelect, onPop, o
                         </span>
                         <span className="min-w-0 flex-1 break-words font-bold">{step.name}</span>
                         <Text size="2" color="gray" className="shrink-0">
-                          {step.subject === 'life' ? '不计时' : `${weeklyHomeworkStart(step) ? '周目标 ' : ''}${step.minutes} 分钟`}
+                          {step.periodic ? periodicProgressLabel(step) : step.subject === 'life' ? '不计时' : `${weeklyHomeworkStart(step) ? '周目标 ' : ''}${step.minutes} 分钟`}
                         </Text>
                         <Badge variant="soft" radius="full" color={badge.color} className="shrink-0">{badge.label}</Badge>
                         <ChevronDown aria-hidden="true" size={16} className={`shrink-0 ${expanded ? 'rotate-180' : ''}`} />
                       </Button>
                       {expanded && <Flex direction="column" gap="3" className="px-3 pb-3">
-                        <Text size="2" color="gray">{subject.label}{step.flowers && ` · 🌸 ${step.flowers.collected} 朵`}{questions && ` · ${questions.done}/${questions.total}`}</Text>
-                        {progress && <Text size="2" color="gray">本周期完成 {progress.done}/{progress.total} 次</Text>}
+                        <Text size="2" color="gray">{subject.label}{step.flowers && ` · ${step.periodic ? '时间花' : '🌸'} ${step.flowers.collected} 朵`}{questions && ` · ${questions.done}/${questions.total}`}</Text>
+                        {!step.periodic && progress && <Text size="2" color="gray">本周期完成 {progress.done}/{progress.total} 次</Text>}
                         {step.end && <Text size="2" color="gray">完成于 {dayOf(step.end)} · {timing(step)}</Text>}
                         <TaskLearningContent step={step} content={content} loading={contentLoading} error={contentError} />
                         {contentError && <Button variant="soft" loading={refreshing} onClick={() => void retryContents()}>再翻开一次</Button>}

@@ -1,6 +1,6 @@
 import { homeworkPeriod, WEEKLY_HOMEWORK_ORDINAL, type Homework } from '@rosie/tasks'
 import { MINUTES_PER_FLOWER } from './flowers'
-import { calendarPractice, type StepPractice } from './practice'
+import { calendarPractice, keepsPastPractice, type StepPractice } from './practice'
 import { dayOf, WEEKLY_SCHEDULE_VERSION, type TreeData, type WorkStep } from './types'
 
 export function weeklyOccurrence(templateId: string, start: string) {
@@ -11,9 +11,7 @@ export function usesWeeklyHomework(template: Homework) {
   return template.cycle === 'weekly' && template.subject !== 'life'
 }
 
-export function createWeeklyHomework(template: Homework, start: string, end: string, planned: string): WorkStep {
-  const occurrence = weeklyOccurrence(template.id, start)
-  const binding = template.practice_binding
+export function createWindowHomework(template: Homework, occurrence: string, end: string, planned: string): WorkStep {
   return {
     id: occurrence + '/0',
     occurrence,
@@ -36,6 +34,14 @@ export function createWeeklyHomework(template: Homework, start: string, end: str
     stages: template.estimated_minutes === 0 ? [0] : [],
     audit: [],
     ...(template.estimated_minutes > 0 ? { flowers: { collected: 0, elapsedMs: 0, complete: false } } : {}),
+  }
+}
+
+export function createWeeklyHomework(template: Homework, start: string, end: string, planned: string): WorkStep {
+  const occurrence = weeklyOccurrence(template.id, start)
+  const binding = template.practice_binding
+  return {
+    ...createWindowHomework(template, occurrence, end, planned),
     practiceBindingKey: binding?.progression ? undefined : binding?.key,
     practiceEntryName: binding?.name,
     practice: binding?.progression ? calendarPractice(binding, start, occurrence) : undefined,
@@ -86,6 +92,7 @@ export function syncWeeklyHomework(tree: TreeData, templates: Homework[]) {
   const consolidated: WorkStep[] = []
   for (const [occurrence, { template, start, end, count, peers }] of weeks) {
     const pending = peers.filter(step => !step.end && !step.skipped)
+    if (pending.some(step => keepsPastPractice(step, tree.today, template.practice_binding))) continue
     const resolved = new Set(peers.filter(step => step.skipped || step.end && (!step.flowers || step.flowers.complete))
       .map(step => step.occurrence))
     if (!pending.length && resolved.size >= count) continue

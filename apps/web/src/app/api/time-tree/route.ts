@@ -115,7 +115,7 @@ export async function POST(req: Request) {
     const command = input.kind === 'pop' ? { kind: 'pop', id: input.id } :
       Object.fromEntries(Object.entries(input).filter(([key]) => [
         'kind','id','name','day','notes','start','end','flowerSelection','questionEdit','rowId','problemId',
-        'popOnFinish','regenerate','color','rules','tomatoPrice',
+        'popOnFinish','regenerate','color','rules','tomatoPrice','periodicEdit','expectedCount',
       ].includes(key)))
     // Read the overlap window used for time records, keeping a distinct command hash.
     if (offlineCompletion) Object.assign(command, { kind: 'record', offline: true })
@@ -172,23 +172,25 @@ export async function POST(req: Request) {
       const revision = Number(saved?.revision ?? 0)
       const independent = input.kind === 'pop' || input.kind === 'pick' || (
         ['start','stop','finish','completeUntimed','return','move','nextDay','saveNotes','preparePractice','water',
-          'collectFlowers','editMathQuestion','answerHomeworkQuestion','skip','completeOffline'].includes(input.kind) &&
+          'collectFlowers','editMathQuestion','answerHomeworkQuestion','periodicProgress','skip','completeOffline'].includes(input.kind) &&
         targetVersion != null && Number.isSafeInteger(input.revision) && input.revision! <= revision && targetVersion <= input.revision!)
       if (input.kind !== 'sync' && !independent && revision !== input.revision)
         return failure('作业进度已更新，请查看最新状态后重试。', 409, 'stale_revision')
       const original = (saved?.tree ?? null) as TreeData | null
       const tree: TreeData = original ? structuredClone(original) : newTree(today)
       const previousDay = tree.today
+      let templates: Homework[] | undefined
       if (input.kind === 'regenerate') {
         if (previousDay !== today)
           return failure('日期已变化，请刷新作业后重新预览。', 409)
         const range = input.regenerate!
-        if (regenerationTargets(tree, range.from, range.through).count !== range.expectedCount)
+        templates = await loadHomeworkTemplates(db, user.id)
+        if (regenerationTargets(tree, range.from, range.through, templates).count !== range.expectedCount)
           return failure('待替换数量已变化，请重新预览后确认。', 409)
       }
       roll(tree, today)
       if (input.kind === 'school' || scheduleNeeded || input.kind === 'regenerate') {
-        const templates = await loadHomeworkTemplates(db, user.id)
+        templates ??= await loadHomeworkTemplates(db, user.id)
         if (input.kind === 'regenerate' && input.regenerate)
           regenerateHomework(tree, templates, input.regenerate.from, input.regenerate.through)
         else schedule(tree, templates, previousDay, shift(today, 6))
@@ -198,7 +200,7 @@ export async function POST(req: Request) {
         (step.start && step.start !== input.start))) return failure('这份作业状态已变化，请在生命树中核对。', 409, 'offline_conflict')
       const editingQuestions = input.kind === 'editMathQuestion'
       const instantPop = input.kind === 'pop' && step && isInstantHomework(step)
-      const settling = !step?.end && !step?.skipped && (instantPop || ['finish', 'completeUntimed', 'collectFlowers', 'record', 'skip'].includes(input.kind))
+      const settling = !step?.end && !step?.skipped && (instantPop || ['finish', 'completeUntimed', 'collectFlowers', 'periodicProgress', 'record', 'skip'].includes(input.kind))
       const needsBinding = step && step.practice === undefined && step.subject !== 'life' && !step.end &&
         (instantPop || editingQuestions || ['preparePractice', 'start', 'completeUntimed', 'collectFlowers', 'record'].includes(input.kind))
       let template: Homework | null = null

@@ -1,6 +1,8 @@
 import { entryHref, homeworkPeriod, scheduledPracticeRow, type Homework, type PracticeBinding, type PracticeEntryRow } from '@rosie/tasks'
 import { dayOf, shift, type TreeData, type WorkStep } from './types'
 import { usesWeeklyHomework, weeklyOccurrence } from './weeklyHomework'
+import { hasHomeworkProgress, periodicOccurrence, previewPeriodicPractice, usesPeriodicHomework } from './periodicHomework'
+import { isPastPracticeStep, stepPracticeBinding } from './practice'
 
 export type PracticePreview = {
   name: string
@@ -15,9 +17,34 @@ export type PracticePreview = {
 export function homeworkCardWindow(tree: TreeData, homework: Homework) {
   const { today } = tree
   const period = homeworkPeriod(homework, today)
-  if (!period || today > period.end) return null
   const created = dayOf(homework.created_at)
   if (created > today) return null
+  if (usesPeriodicHomework(homework)) {
+    // A frequency/window edit takes effect after any protected work in the overlapping window.
+    const current = tree.steps.filter(step => step.occurrence.startsWith(homework.id + '/') &&
+      step.occurrence.split('/')[2] <= today && step.deadline >= today)
+    const original = current.find(step => hasHomeworkProgress(step) &&
+      (!period || step.deadline !== period.end || !step.occurrence.startsWith(`${homework.id}/${homework.cycle}/${period.start}/`)))
+    if (original) {
+      const start = original.occurrence.split('/')[2]
+      const prefix = original.occurrence.split('/').slice(0, 3).join('/') + '/'
+      const step = current.find(s => s.occurrence.startsWith(prefix) && !s.end && !s.skipped && s.scheduled <= today) ?? original
+      return { occurrence: step.occurrence, start, practiceDay: step.scheduled }
+    }
+  }
+  if (!period || today > period.end) return null
+  if (usesPeriodicHomework(homework)) {
+    const occurrence = periodicOccurrence(homework, period.start)
+    const prefix = `${homework.id}/${homework.cycle}/${period.start}/`
+    const samePeriod = tree.steps.filter(step => step.occurrence.startsWith(prefix))
+    if (!samePeriod.length || samePeriod.some(step => step.occurrence === occurrence)) {
+      return { occurrence, start: period.start, practiceDay: period.start }
+    }
+    // An edited template can retain several legacy occurrences until their cycle ends.
+    const next = samePeriod.filter(step => !step.skipped && !step.end && step.scheduled <= today)
+      .sort((a, b) => Number(!!b.start) - Number(!!a.start) || a.scheduled.localeCompare(b.scheduled))[0]
+    if (next) return { occurrence: next.occurrence, start: period.start, practiceDay: next.scheduled }
+  }
   if (usesWeeklyHomework(homework)) {
     return { occurrence: weeklyOccurrence(homework.id, period.start), start: period.start, practiceDay: period.start }
   }
@@ -33,7 +60,7 @@ export function homeworkCardWindow(tree: TreeData, homework: Homework) {
 /** Management cards and their dialog resolve the same original occurrence, including completed work. */
 export function previewHomeworkCard(tree: TreeData, homework: Homework) {
   const binding = homework.practice_binding
-  if (!binding) {
+  if (!binding && !usesPeriodicHomework(homework)) {
     const step = tree.steps.filter(item => item.occurrence.startsWith(`${homework.id}/`) && !item.end && !item.skipped)
       .sort((a, b) => a.scheduled.localeCompare(b.scheduled) || a.id.localeCompare(b.id))[0]
     return step ? { step, content: null, date: step.scheduled, blocked: false } : null
@@ -43,8 +70,15 @@ export function previewHomeworkCard(tree: TreeData, homework: Homework) {
   const peers = tree.steps.filter(step => step.occurrence === window.occurrence)
   const step = peers.find(item => !item.end && !item.skipped) ??
     peers.find(item => item.flowers?.complete) ?? peers.find(item => item.practice) ?? peers[0]
-  const saved = step && (step.practice !== undefined || step.end || step.skipped) ? step
+  if (!binding) return step ? { step, content: previewPractice(tree, step, homework), date: step.scheduled, blocked: false } : null
+  const saved = step && (step.practice !== undefined || step.end || step.skipped ||
+    usesPeriodicHomework(homework) || isPastPracticeStep(step, tree.today)) ? step
     : peers.find(item => item.practice?.key === binding.key)
+  if (!saved && usesPeriodicHomework(homework) && window.occurrence === periodicOccurrence(homework, window.start)) {
+    const period = homeworkPeriod(homework, tree.today)!
+    const practice = previewPeriodicPractice(tree, homework, period)
+    return practice ? { step, content: { ...practice, provisional: true }, date: window.practiceDay, blocked: false } : null
+  }
   const active = !binding.progression && binding.rows.length ? tree.practiceProgress?.[binding.key]?.activeOccurrence : null
   const blocked = !saved && !!active && active !== window.occurrence
   const content = saved ? previewPractice(tree, saved, homework)
@@ -55,16 +89,18 @@ export function previewHomeworkCard(tree: TreeData, homework: Homework) {
 /** A list preview never reserves an occurrence, advances a cursor or changes a snapshot. */
 export function previewPractice(tree: TreeData, step: WorkStep, homework?: Homework): PracticePreview | null {
   if (step.subject === 'life') return null
+  const binding = stepPracticeBinding(tree, step, homework?.practice_binding, !!homework?.completion_mode && !step.periodic)
+  const key = binding?.key ?? step.practiceBindingKey
   const saved = step.practice !== undefined
     ? step
     : tree.steps.find((peer) => peer.occurrence === step.occurrence && peer.practice !== undefined &&
-      (step.end || step.skipped || peer.practice?.key === homework?.practice_binding?.key))
+      (step.end || step.skipped || peer.practice?.key === key))
   if (saved) return saved.practice ? {
     ...saved.practice, rows: saved.practice.items?.map((item) => item.row), provisional: false,
   } : null
   // Never replace a historical task's missing snapshot with today's curriculum.
   if (step.end || step.skipped) return null
-  return previewHomeworkPractice(tree, homework?.practice_binding, step.scheduled, step.occurrence)
+  return previewHomeworkPractice(tree, binding, step.scheduled, step.occurrence)
 }
 
 export function previewHomeworkPractice(

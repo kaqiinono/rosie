@@ -21,14 +21,14 @@ export function useFlowerRewardToast(placement: 'top' | 'bottom' = 'bottom') {
   const toast = reward && createPortal(
     <div key={reward.id} role="status" className={`pointer-events-none fixed inset-x-2 z-[120] flex justify-center ${position}`}>
       <StickerCard size="sm" tone={top ? 'success' : 'white'} elevation={top ? 'sm' : 'md'} radius={top ? 'md' : 'lg'}>
-        {top && (
+        {(top || reward.periodic) && (
           <div className="mb-1 flex items-center gap-2 text-sm font-bold">
             <Check aria-hidden="true" className="size-5 shrink-0 rounded-full bg-green-600 p-0.5 text-white" />
-            {reward.dailyRainbow ? '收获彩虹果！' : isEarly(reward) ? '提前完成，奖励翻倍！' : '完成啦！'}
+            {reward.dailyRainbow ? '收获彩虹果！' : reward.periodic ? reward.flowers?.complete ? '周期作业完成啦！' : '本次收工，进度已保存' : isEarly(reward) ? '提前完成，奖励翻倍！' : '完成啦！'}
           </div>
         )}
         <div className={`flex flex-wrap gap-x-3 tabular-nums ${top ? 'text-sm' : 'justify-center font-bold'}`}>
-          <span><span aria-hidden="true">🌸</span><span className="sr-only">花朵</span> +{reward.stages.length}</span>
+          <span><span aria-hidden="true">🌸</span>{reward.periodic ? '时间花' : <span className="sr-only">花朵</span>} +{reward.stages.length}</span>
           <span><span aria-hidden="true">☀️</span><span className="sr-only">阳光</span> +{reward.sun}</span>
           <span><span aria-hidden="true">💧</span><span className="sr-only">水滴</span> +{reward.water}</span>
           {(!top || !!reward.tomatoes) && (

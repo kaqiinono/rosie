@@ -257,6 +257,12 @@ MP4、MKV 和 RMVB，播放副本可记录文件 ID、名称及指纹。迁移�
 异步转写复用百炼配置，也可用 `THEATER_ASR_BASE_URL` 和
 `THEATER_ASR_API_KEY` 单独配置。实际影片转写待验收。
 
+## 周期作业完成方式
+
+迁移 `20261128004743_periodic_homework_completion.sql` 已应用到 `rosie-tokyo`。
+已核对远端版本、允许空值的 `task_homework.completion_mode`、生效的排期约束，以及周期历史和每日统计涉及的五个数据库函数。
+旧记录的空值保留原有排期。新模式的完成次数独立于周窗口天数。
+
 ## 数学专题随机卷
 
 迁移 `20261129080213_math_topic_worksheets.sql` 已应用到 `rosie-tokyo`。已核对远端版本、账号／专题／卷号联合主键、自动题数列和行级安全策略。登录用户可读取和新增自己的试卷快照，重复保存沿用首次记录。

@@ -5,8 +5,8 @@ import { homeworkPeriod, shiftHomeworkDate, WEEKLY_HOMEWORK_ORDINAL, type Homewo
 const DAY = 86400000
 const dateNumber = (day: string) => Date.parse(`${day}T00:00:00Z`)
 
-export function defaultPracticeProgression(day: string): PracticeProgression {
-  return { enabled: true, mode: 'daily', amount: 1, weekday: 1, anchorDate: day, skipWeekends: false }
+export function defaultPracticeProgression(day: string, periodic = false): PracticeProgression {
+  return { enabled: true, mode: periodic ? 'weekly' : 'daily', amount: 1, weekday: 1, anchorDate: day, skipWeekends: false }
 }
 
 export function validatePracticeProgression(rule: PracticeProgression): void {

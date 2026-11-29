@@ -3,6 +3,7 @@ import { dateAfter } from './time'
 
 export type HomeworkSubject = 'chinese' | 'math' | 'english' | 'life'
 export type HomeworkCycle = 'daily' | 'weekly' | 'biweekly' | 'three_weekly' | 'monthly' | 'custom'
+export type HomeworkCompletionMode = 'count' | 'checklist'
 export const HOMEWORK_PRIORITIES = ['P0', 'P1', 'P2', 'P3', 'P4'] as const
 export type HomeworkPriority = (typeof HOMEWORK_PRIORITIES)[number]
 
@@ -39,6 +40,8 @@ export interface Homework {
   subject: HomeworkSubject
   priority: HomeworkPriority
   cycle: HomeworkCycle
+  /** Null keeps the original occurrence and flower rules. */
+  completion_mode?: HomeworkCompletionMode | null
   /** Missing on legacy rows means weekends were included. Only applies to daily work. */
   include_weekends?: boolean
   times_per_week: number | null
@@ -79,14 +82,18 @@ export function needsCycleStart(cycle: HomeworkCycle): boolean {
   return cycle === 'biweekly' || cycle === 'three_weekly'
 }
 
+export function supportsPeriodMode(input: Pick<Homework, 'subject' | 'cycle'>): boolean {
+  return input.subject !== 'life' && (input.cycle === 'weekly' || needsCycleStart(input.cycle))
+}
+
 export function usesCycleCount(cycle: HomeworkCycle): boolean {
   return needsCycleStart(cycle) || cycle === 'monthly'
 }
 
 export function describeNextHomeworkDates(
-  item: Pick<Homework, 'cycle' | 'times_per_cycle' | 'start_date'>,
+  item: Pick<Homework, 'cycle' | 'times_per_cycle' | 'start_date' | 'completion_mode'>,
 ): string {
-  if (!needsCycleStart(item.cycle) || item.times_per_cycle !== 1 || !item.start_date) return ''
+  if (item.completion_mode || !needsCycleStart(item.cycle) || item.times_per_cycle !== 1 || !item.start_date) return ''
   const cycleDays = item.cycle === 'biweekly' ? 14 : 21
   const generatedOn = dateAfter(item.start_date, cycleDays)
   const endsOn = dateAfter(item.start_date, cycleDays + 7)
@@ -103,7 +110,8 @@ export function withCycle(
   return {
     ...input,
     cycle,
-    times_per_week: cycle === 'weekly' || cycle === 'custom' ? input.times_per_week ?? 1 : null,
+    times_per_week: cycle === 'weekly' ? input.times_per_week ?? 1 :
+      cycle === 'custom' ? Math.min(input.times_per_week ?? 1, 7) : null,
     times_per_cycle: usesCycleCount(cycle) ? input.times_per_cycle ?? 1 : null,
     start_weekday: cycle === 'weekly' ? input.start_weekday ?? 1 : null,
     end_weekday: cycle === 'weekly' ? input.end_weekday ?? 0 : null,
@@ -131,6 +139,8 @@ export function validateHomework(input: HomeworkInput): string {
     return `预计耗时应为 0–${MAX_HOMEWORK_MINUTES} 分钟。`
   }
   if (input.notes.length > 2000) return '备注最多 2000 个字。'
+  if (input.completion_mode != null &&
+      (!supportsPeriodMode(input) || !['checklist', 'count'].includes(input.completion_mode))) return '请选择适用于本周期的完成方式。'
   if (input.cycle === 'daily') return ''
   if (usesCycleCount(input.cycle)) {
     const count = input.times_per_cycle
@@ -142,14 +152,14 @@ export function validateHomework(input: HomeworkInput): string {
   if (
     !Number.isInteger(input.times_per_week) ||
     (input.times_per_week ?? 0) < 1 ||
-    (input.times_per_week ?? 0) > 7
+    (input.times_per_week ?? 0) > (input.completion_mode ? 2147483647 : 7)
   ) {
-    return '每周次数应为 1–7。'
+    return input.completion_mode ? '周期目标次数须为有效的正整数。' : '每周次数应为 1–7。'
   }
   if (input.cycle === 'weekly') {
     if (input.start_weekday == null || input.end_weekday == null)
       return '请选择开始星期和结束星期。'
-    if ((input.times_per_week ?? 0) > weekdaySpan(input.start_weekday, input.end_weekday))
+    if (!input.completion_mode && (input.times_per_week ?? 0) > weekdaySpan(input.start_weekday, input.end_weekday))
       return '每周次数不能超过生效时段内的天数。'
     return ''
   }
@@ -162,10 +172,17 @@ export function validateHomework(input: HomeworkInput): string {
 export function describeSchedule(
   item: Pick<
     Homework,
-    'cycle' | 'include_weekends' | 'times_per_week' | 'times_per_cycle' | 'start_weekday' | 'end_weekday' | 'start_date' | 'end_date'
+    'cycle' | 'completion_mode' | 'include_weekends' | 'times_per_week' | 'times_per_cycle' | 'start_weekday' | 'end_weekday' | 'start_date' | 'end_date'
   >,
   { compact = false, weeklyGroups = false }: { compact?: boolean; weeklyGroups?: boolean } = {},
 ): string {
+  if (item.completion_mode) {
+    const target = item.completion_mode === 'checklist' ? '内容清单' : `完成 ${item.times_per_week ?? item.times_per_cycle ?? 1} 次`
+    const range = item.cycle === 'weekly'
+      ? `${HOMEWORK_WEEKDAYS[item.start_weekday ?? 1]}至${HOMEWORK_WEEKDAYS[item.end_weekday ?? 0]}`
+      : `从 ${item.start_date} 起`
+    return [HOMEWORK_CYCLES[item.cycle], ...(compact ? [] : [range]), target].join(' · ')
+  }
   const weeklyCount = `每周 ${item.times_per_week ?? 1} ${weeklyGroups ? '组' : '次'}`
   if (compact) {
     if (item.cycle === 'daily') return item.include_weekends === false ? '工作日每天 1 次' : '每天 1 次'

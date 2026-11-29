@@ -81,7 +81,7 @@ function markDoneToday(tree: TreeData): void {
 function awardGoal(tree: TreeData, at: string): void {
   if (tree.goalAwardedOn === tree.today) return
   const must = tree.steps.filter((s) => s.planned === tree.today && !s.skipped && isMustDo(s.priority) &&
-    !weeklyHomeworkStart(s) && !isExhaustedPendingStep(tree, s))
+    !s.periodic && !weeklyHomeworkStart(s) && !isExhaustedPendingStep(tree, s))
   if (!must.length || must.some((s) => !s.end)) return
   tree.water += GOAL_WATER
   tree.goalAwardedOn = tree.today
@@ -203,7 +203,9 @@ function finish(tree: TreeData, s: WorkStep, end: string, offline = false) {
 function collectFlowers(tree: TreeData, step: WorkStep, action: TreeAction, end: string, now: string) {
   const progress = step.flowers!
   const { elapsedMs, slots, suggested } = flowerBudget(step, Date.parse(end))
-  const requestedCompletion = action.kind === 'record' ? false : action.flowerSelection?.complete
+  const requestedCompletion = action.kind === 'periodicProgress' || (action.kind !== 'record' && action.flowerSelection?.complete)
+  if (step.periodic && action.kind !== 'periodicProgress')
+    requireState(requestedCompletion === false && step.start, '请在作业清单记录完成情况，收工前请先开始计时。')
   requireState(typeof requestedCompletion === 'boolean', '请选择保存进度或完成作业。')
   const questions = flowerQuestionProgress(step)
   const complete = questions ? questions.done === questions.total : requestedCompletion
@@ -214,19 +216,67 @@ function collectFlowers(tree: TreeData, step: WorkStep, action: TreeAction, end:
   step.stages = Array.from({ length: added }, () => 0)
   step.popped = true
   if (!homeworkCycleKey(step)) step.slot = null
-  step.sun = added
-  step.water = added ? completionReward(tree, step, dayOf(end), false).water : 0
-  if (complete && step.start && step.minutes > 0 && action.kind === 'collectFlowers') {
+  if (complete && step.periodic && step.minutes === 0) {
+    step.stages = [0]
+    Object.assign(step, completionReward(tree, step, dayOf(end), false))
+  } else {
+    step.sun = added
+    step.water = added ? completionReward(tree, step, dayOf(end), false).water : 0
+  }
+  if (complete && step.minutes > 0 && (action.kind === 'collectFlowers' && step.start ||
+    action.kind === 'periodicProgress' && (step.start || elapsedMs > 0))) {
     awardTomatoes(tree, step, isTomatoDoubleEligible(step))
   }
   tree.sun += step.sun
   tree.water += step.water
   if (!complete) {
-    const sequence = weeklyHomeworkStart(step) ? tree.steps.filter(item => item.occurrence === step.occurrence).length : 0
+    const sequence = step.periodic || weeklyHomeworkStart(step) ? tree.steps.filter(item => item.occurrence === step.occurrence).length : 0
     tree.steps.push(nextFlowerSession(step, tree.today, sequence))
   }
   onCompleted(tree, step, now)
   fill(tree)
+}
+
+function recordPeriodicProgress(tree: TreeData, step: WorkStep, action: TreeAction, now: string) {
+  const progress = step.periodic
+  requireState(progress && step.flowers && !step.end && !step.settled && !step.skipped, '请选择尚未结束的周期作业。')
+  const day = tree.today
+  const periodStart = step.occurrence.split('/')[2]
+  requireState(periodStart <= day && !!step.planned && step.planned <= day, '尚未到这份作业的开始日期。')
+  if (day > step.deadline) {
+    progress.atDeadline ??= { repetitions: progress.repetitions.length, checked: [...progress.checked], completed: [...progress.completed] }
+  }
+  const { periodicEdit, rowId } = action
+  if (progress.mode === 'count') {
+    if (periodicEdit === 'repeat') {
+      requireState(action.expectedCount === progress.repetitions.length, '完成次数已更新，请查看后重试。')
+      requireState(progress.repetitions.length < progress.target, '已达到本周期目标。')
+      requireState(!progress.groups.length || progress.groups.some(group => group.availableFrom <= day), '课程尚未开始。')
+      progress.repetitions.push({ id: crypto.randomUUID(), day })
+    } else {
+      requireState(periodicEdit === 'undoRepeat' && progress.repetitions.some(item => item.id === rowId), '请选择要撤销的完成记录。')
+      progress.repetitions = progress.repetitions.filter(item => item.id !== rowId)
+    }
+    if (progress.repetitions.length < progress.target) return
+  } else {
+    const group = progress.groups.find(item => periodicEdit === 'finishGroup' ? item.id === rowId : !!rowId && item.rowIds.includes(rowId))
+    requireState(group && group.availableFrom <= day, '请选择本周期已开放的课程内容。')
+    if (periodicEdit === 'check' || periodicEdit === 'uncheck') {
+      requireState(rowId, '请选择具体内容。')
+      if (periodicEdit === 'check') {
+        if (!progress.checked.includes(rowId)) progress.checked.push(rowId)
+      } else {
+        progress.checked = progress.checked.filter(id => id !== rowId)
+        progress.completed = progress.completed.filter(id => id !== group.id)
+      }
+      return
+    }
+    requireState(periodicEdit === 'finishGroup' && group.rowIds.length && group.rowIds.every(id => progress.checked.includes(id)),
+      '请先完成本课的全部内容。')
+    if (!progress.completed.includes(group.id)) progress.completed.push(group.id)
+    if (progress.completed.length < progress.groups.length) return
+  }
+  collectFlowers(tree, step, action, now, now)
 }
 
 export function act(tree: TreeData, action: TreeAction, now: string) {
@@ -371,7 +421,11 @@ export function act(tree: TreeData, action: TreeAction, now: string) {
   if (s.skipped && kind === 'skip') return
   requireState(!s.skipped, '本次作业不用做。')
   requireState(!isExhaustedPendingStep(tree, s), '这项作业的练习内容已用完，请在作业设置中选择新的开始项。')
-  if (homeworkCycleKey(s) && !s.end) {
+  if (kind === 'periodicProgress') {
+    recordPeriodicProgress(tree, s, action, now)
+    return
+  }
+  if (homeworkCycleKey(s) && !s.end && !s.periodic) {
     const canFinishRunning = s.start && ['stop', 'finish', 'collectFlowers', 'answerHomeworkQuestion'].includes(kind)
     requireState(!isClosedHomeworkCycle(s, day) || canFinishRunning, '这个周期已结束。')
     if (!s.start && ['start', 'preparePractice', 'pop', 'completeUntimed', 'collectFlowers'].includes(kind))
@@ -380,6 +434,10 @@ export function act(tree: TreeData, action: TreeAction, now: string) {
       requireState(dayOf(action.start) >= s.scheduled, '补录时间须在本次作业的原排期或以后。')
   }
   if (s.flowers) {
+    if (s.periodic) {
+      requireState(kind !== 'answerHomeworkQuestion', '请在本课清单记录完成情况。')
+      if (kind === 'start') requireState(s.planned && s.planned <= day && s.minutes > 0, '这份作业当前不可开始计时。')
+    }
     requireState(!['completeUntimed', 'finish'].includes(kind), '请在花朵旁完成本次作业。')
     if (!s.end && s.flowers.availableFrom && s.flowers.availableFrom > day)
       requireState(!['start', 'collectFlowers', 'record', 'answerHomeworkQuestion'].includes(kind), '今天已收工，明天继续。')

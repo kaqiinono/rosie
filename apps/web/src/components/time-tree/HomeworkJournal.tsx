@@ -8,6 +8,7 @@ import { LearningIcon, StickerCard } from '@rosie/ui'
 import { Badge, Button, Flex, Text } from '@rosie/ui/themes'
 import { clock, dayOf, elapsed, shift, timing, type WorkStep } from '@/lib/time-tree/types'
 import { bubbleSubject } from '@/components/tree-demo/garden/model'
+import { periodicProgressLabel } from './kidStepCopy'
 import HomeworkChecklist from './HomeworkChecklist'
 import { treeDates, useTimeTree, useTreeHistory } from './useTimeTree'
 import { StepPanel, TreeWait } from './StepPanel'
@@ -58,9 +59,9 @@ function journalDays(steps: WorkStep[]) {
   }
   for (const parts of groups.values()) {
     const flowers = parts.find(part => part.flowers)?.flowers
-    const week = weeklyHomeworkStart(parts[0])
+    const period = parts[0].periodic || weeklyHomeworkStart(parts[0])
     const finished = flowers ? parts.some(part => part.flowers?.complete) : parts.every(part => part.end)
-    if (week) {
+    if (period) {
       const current = parts.find(part => !isWeeklyPartialReceipt(part))
       if (current?.planned) {
         entry(current.planned).plan++
@@ -78,7 +79,7 @@ function journalDays(steps: WorkStep[]) {
       .filter((d): d is string => !!d)
       .sort()
       .at(-1)
-    if (planned && !flowers && !week) {
+    if (planned && !flowers && !period) {
       entry(planned).plan++
       if (finished) entry(planned).done++
     }
@@ -126,6 +127,8 @@ export default function HomeworkJournal({ calendar = false }: { calendar?: boole
   }
   const step = tree.steps.find((s) => s.id === id)
   const planned = tree.steps.filter((s) => !s.skipped && s.planned === date && !isWeeklyPartialReceipt(s))
+  const due = tree.steps.filter(s => s.periodic && s.deadline === date && date < tree.today &&
+    !s.skipped && (!s.end || s.flowers?.complete))
   const finished = tree.steps.filter((s) => s.end && dayOf(s.end) === date)
   const parked = calendar
     ? tree.steps.filter((s) => !s.skipped && !s.end && s.planned === null && s.scheduled === date)
@@ -150,7 +153,9 @@ export default function HomeworkJournal({ calendar = false }: { calendar?: boole
             : s.planned
               ? `${weeklyHomeworkStart(s) ? '周目标 ' : ''}${s.minutes} 分钟`
               : '未排期'}
-        {s.flowers && ` · 🌸 ${s.flowers.collected}`}
+        {s.periodic && ` · ${periodicProgressLabel(s)}`}
+        {s.periodic && !s.end && s.deadline < tree.today && ' · 可补做'}
+        {s.flowers && ` · ${s.periodic ? '时间花 ' : '🌸 '}${s.flowers.collected}`}
         {questions && ` · ${questions.done}/${questions.total}`}
       </Button>
     )
@@ -247,6 +252,13 @@ export default function HomeworkJournal({ calendar = false }: { calendar?: boole
             <Flex gap="2" wrap="wrap">
               {planned.length ? planned.map(row) : <Text size="2">当天没有排入作业。</Text>}
             </Flex>
+            {due.length > 0 && <Flex direction="column" gap="2">
+              <Text weight="bold">周期截止记录</Text>
+              {due.map(s => <Flex key={s.id} direction="column" align="start" gap="1">
+                <Text size="2">截止时完成 {periodicProgressLabel(s, true)}</Text>
+                {row(s)}
+              </Flex>)}
+            </Flex>}
             <Text weight="bold">当天完成与收工记录</Text>
             <Flex gap="2" wrap="wrap">
               {finished.length ? finished.map(row) : <Text size="2">还没有完成记录。</Text>}

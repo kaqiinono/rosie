@@ -3,6 +3,8 @@ import type { PracticeBinding } from '@rosie/tasks'
 import { EMPTY_HOMEWORK, type Homework } from '../../../packages/tasks/src/homework'
 import { act, newTree, roll } from '@/lib/time-tree/engine'
 import { schedule } from '@/lib/time-tree/schedule'
+import { bindPractice } from '@/lib/time-tree/practice'
+import { previewPractice } from '@/lib/time-tree/practicePreview'
 
 function template(): Homework {
   return {
@@ -81,6 +83,48 @@ describe('homework content synchronization', () => {
     const after = structuredClone(tree)
     schedule(tree, [homework], '2026-11-16', '2026-11-18')
     expect(tree).toEqual(after)
+  })
+
+  it('resets from today by planned date and preserves wilted questions during makeup', () => {
+    const tree = newTree('2026-11-16')
+    const homework = template()
+    schedule(tree, [homework], tree.today, '2026-11-19')
+    const [movedToToday, today, wilted, future] = tree.steps
+    tree.today = '2026-11-17'
+    movedToToday.planned = tree.today
+    wilted.planned = '2026-11-16'
+    wilted.start = '2026-11-17T02:00:00Z'
+    wilted.practice!.questions = { completed: ['a'], added: [] }
+    const before = structuredClone(wilted)
+    homework.practice_binding = { ...homework.practice_binding!, key: 'new', name: '新入口',
+      startId: 'b', rows: [{ id: 'b', label: '新题', values: { key: 'b' } }] }
+
+    schedule(tree, [homework], tree.today, '2026-11-19')
+    expect(wilted).toEqual(before)
+    expect(previewPractice(tree, wilted, homework)?.row?.id).toBe('a')
+    bindPractice(tree, wilted, homework)
+    expect(wilted).toEqual(before)
+    for (const step of [movedToToday, today, future])
+      expect(step.practice).toMatchObject({ key: 'new', row: { id: 'b' } })
+  })
+
+  it('uses the original entry when previewing and starting unbound legacy makeup', () => {
+    const tree = newTree('2026-11-16')
+    const homework = template()
+    const original = homework.practice_binding!
+    homework.practice_binding = { ...original, key: '11111111-1111-4111-8111-111111111111', progression: undefined }
+    schedule(tree, [homework], tree.today, '2026-11-17')
+    const wilted = tree.steps[0]
+    tree.today = '2026-11-17'
+    homework.practice_binding = { ...original, key: '22222222-2222-4222-8222-222222222222',
+      startId: 'b', rows: [{ id: 'b', label: '新题', values: { key: 'b' } }] }
+    schedule(tree, [homework], tree.today, tree.today)
+
+    expect(wilted.practice).toBeUndefined()
+    expect(previewPractice(tree, wilted, homework)?.row?.id).toBe('a')
+    bindPractice(tree, wilted, homework)
+    expect(wilted.practice).toMatchObject({ row: { id: 'a' } })
+    expect(tree.steps[1].practice?.row?.id).toBe('b')
   })
 
   it('releases an obsolete legacy reservation when unfinished work changes to calendar content', () => {

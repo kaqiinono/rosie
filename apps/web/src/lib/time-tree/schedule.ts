@@ -2,10 +2,11 @@ import { homeworkPeriod as period, type Homework } from '@rosie/tasks'
 import { flowersForMinutes } from '@/components/tree-demo/garden/model'
 import { dayOf, isExhaustedPendingStep, PRACTICE_SCHEDULE_VERSION, shift, type TreeData, type WorkStep } from './types'
 import { planMathQuestions } from './mathQuestions'
-import { bindPractice, calendarPractice } from './practice'
+import { bindPractice, calendarPractice, isPastPracticeStep, keepsPastPractice, legacyPracticeCursor } from './practice'
 import { weeklyHomeworkStart } from './flowers'
 import { createWeeklyHomework, syncWeeklyHomework, usesWeeklyHomework, weeklyOccurrence } from './weeklyHomework'
 import { homeworkCycleKey, isMultiweekCycle } from './cycleHomework'
+import { hasHomeworkProgress, schedulePeriodicHomework, usesPeriodicHomework } from './periodicHomework'
 
 const diff = (a: string, b: string) => Math.round((Date.parse(a) - Date.parse(b)) / 86400000)
 const weekday = (day: string) => new Date(day + 'T12:00Z').getUTCDay()
@@ -34,8 +35,8 @@ function syncUntimedHomework(tree: TreeData, templates: Homework[]) {
     for (const [occurrence, peers] of groups) {
       const [templateId, cycle] = occurrence.split('/')
       const template = byId.get(templateId)
-      if (!template || peers.some(step => step.start || step.end || step.skipped || step.settled ||
-        step.audit.length || step.flowers?.availableFrom)) continue
+      if (!template || peers.some(step => step.periodic || step.start || step.end || step.skipped || step.settled ||
+        step.audit.length || step.flowers?.availableFrom || keepsPastPractice(step, tree.today, template.practice_binding))) continue
       const untimed = template.estimated_minutes === 0
       if (untimed === (peers[0].minutes === 0)) continue
       const [first, ...rest] = peers.sort((a, b) => a.id.localeCompare(b.id))
@@ -65,7 +66,7 @@ function syncUntimedHomework(tree: TreeData, templates: Homework[]) {
   if (tree.weekendExcludedSteps) tree.weekendExcludedSteps = sync(tree.weekendExcludedSteps)
 }
 
-/** Content follows template edits until completion; execution and placement stay intact. */
+/** Template metadata follows unfinished work. Practice resets start at today's planned tasks. */
 function syncHomeworkContent(tree: TreeData, templates: Homework[]) {
   const byId = new Map(templates.map(template => [template.id, template]))
   const groups = new Map<string, WorkStep[]>()
@@ -81,7 +82,9 @@ function syncHomeworkContent(tree: TreeData, templates: Homework[]) {
     const day = peers.map(step => step.scheduled).sort()[0]
     const pending = peers.filter(step => !step.end && !step.skipped && !step.settled)
     for (const step of pending) {
-      if (step.scheduled < tree.today && (!step.planned || step.planned < tree.today) && isExhaustedPendingStep(tree, step)) continue
+      if (step.periodic) continue
+      const past = isPastPracticeStep(step, tree.today)
+      if (keepsPastPractice(step, tree.today, binding) || (past && isExhaustedPendingStep(tree, step))) continue
       // The next session inherits the exact same work, even after template edits.
       if (step.flowers && (step.start || step.flowers.availableFrom || template.subject === 'life')) continue
       const index = Number(step.id.split('/').at(-1))
@@ -89,14 +92,16 @@ function syncHomeworkContent(tree: TreeData, templates: Homework[]) {
       step.notes = template.notes
       step.subject = template.subject
       step.priority = template.priority
-      step.practiceBindingKey = binding?.progression ? undefined : binding?.key
-      step.practiceEntryName = binding?.name
       if (step.minutes > 0 && template.estimated_minutes > 0 && weeklyHomeworkStart(step) && usesWeeklyHomework(template))
         step.minutes = template.estimated_minutes
+      if (past) continue
+      step.practiceBindingKey = binding?.progression ? undefined : binding?.key
+      step.practiceEntryName = binding?.name
       // A stable binding keeps its authored date snapshot, including after manual moves.
       if (binding && step.practice?.key === binding.key) continue
       const previous = step.practice && tree.practiceProgress?.[step.practice.key]
-      if (previous?.activeOccurrence === occurrence) previous.activeOccurrence = null
+      if (previous?.activeOccurrence === occurrence && !peers.some(peer => isPastPracticeStep(peer, tree.today) &&
+        !peer.end && !peer.skipped && peer.practice?.key === step.practice?.key)) previous.activeOccurrence = null
       if (!binding) step.practice = null
       else if (binding.progression) step.practice = calendarPractice(binding, day, occurrence)
       else delete step.practice
@@ -104,7 +109,7 @@ function syncHomeworkContent(tree: TreeData, templates: Homework[]) {
     // A running legacy task must keep a valid reservation for completion. Pending
     // legacy work continues to bind lazily, rather than reserving every future day.
     for (const step of pending) {
-      if (step.start && step.practice === undefined) bindPractice(tree, step, template)
+      if (step.start && step.practice === undefined && !isPastPracticeStep(step, tree.today)) bindPractice(tree, step, template)
     }
   }
 }
@@ -217,6 +222,22 @@ export function schedule(tree: TreeData, templates: Homework[], from: string, th
   templates = templates.map(t => t.subject === 'life'
     ? { ...t, cycle: 'daily', include_weekends: true, estimated_minutes: 0, practice_binding: null }
     : t)
+  const periodic = templates.filter(usesPeriodicHomework)
+  const regular = templates.filter(t => !usesPeriodicHomework(t))
+  if (!fillCurrentWindow) {
+    // Leaving a periodic schedule retires only untouched snapshots. Saved work keeps its original rules.
+    const regularIds = new Set(regular.map(t => t.id))
+    if (tree.periodicCourseAnchors) {
+      for (const id of regularIds) delete tree.periodicCourseAnchors[id]
+    }
+    const protectedOccurrences = new Set(tree.steps.filter(hasHomeworkProgress).map(s => s.occurrence))
+    tree.steps = tree.steps.filter(step => !step.periodic || !regularIds.has(step.occurrence.split('/')[0]) ||
+      step.deadline < tree.today || protectedOccurrences.has(step.occurrence))
+  }
+  for (const template of periodic) {
+    if (template.enabled) schedulePeriodicHomework(tree, template, from, through, fillCurrentWindow)
+  }
+  templates = regular
   if (!fillCurrentWindow) {
     syncWeekendTasks(tree, templates)
     syncWeeklyHomework(tree, templates)
@@ -252,19 +273,22 @@ export function schedule(tree: TreeData, templates: Homework[], from: string, th
     (a, b) => Number(b.cycle === 'daily') - Number(a.cycle === 'daily'),
   )) {
     const binding = t.practice_binding
-    if (binding && !binding.progression && tree.practiceProgress?.[binding.key]?.exhausted) continue
+    // Keep the original catalog for legacy makeup even if the entry changes before its first use.
+    if (binding && !binding.progression && legacyPracticeCursor(tree, binding).exhausted) continue
     const segmented = usesFlowerSessions(t)
     const currentWindow = isMultiweekCycle(t.cycle) ? period(t, tree.today) : null
     const scheduleThrough = !fillCurrentWindow && currentWindow && currentWindow.end > through ? currentWindow.end : through
     const mathCanRefill = t.subject === 'math' && !segmented && binding?.progression?.enabled && binding.progression.mode !== 'homework' &&
       binding.rows.some(row => row.values.problemId)
     const first = dayOf(t.created_at) > tree.firstDay ? dayOf(t.created_at) : tree.firstDay
+    const retainedPeriods = tree.steps.filter(step => step.periodic && step.occurrence.startsWith(t.id + '/'))
     for (let day = from; day <= scheduleThrough; day = shift(day, 1)) {
       if (t.subject === 'life' && (day !== tree.today || tree.steps.some(s =>
         s.occurrence.startsWith(t.id + '/') && s.scheduled === day && s.end))) continue
       if (day < first) continue
       const p = period(t, day)
       if (!p || day > p.end) continue
+      if (retainedPeriods.some(step => step.occurrence.split('/')[2] <= p.end && step.deadline >= p.start)) continue
       if (usesWeeklyHomework(t)) {
         const occurrence = weeklyOccurrence(t.id, p.start)
         if (existing.has(occurrence) || day !== [p.start, first, from].sort().at(-1)) continue
@@ -339,7 +363,7 @@ export function schedule(tree: TreeData, templates: Homework[], from: string, th
   for (const step of tree.steps) {
     const [templateId, cycle, start] = step.occurrence.split('/')
     const template = multiweekTemplates.get(templateId)
-    if (!step.cycleTarget && step.deadline >= tree.today && homeworkCycleKey(step) && template?.cycle === cycle) {
+    if (!step.periodic && !step.cycleTarget && step.deadline >= tree.today && homeworkCycleKey(step) && template?.cycle === cycle) {
       const window = period(template, start)
       if (window && window.start === start && window.end === step.deadline)
         step.cycleTarget = cycleTargets.get(`${templateId}/${cycle}/${start}/${step.deadline}`) ?? window.count

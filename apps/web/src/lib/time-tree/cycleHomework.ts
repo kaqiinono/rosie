@@ -6,7 +6,7 @@ export function isMultiweekCycle(cycle: string | undefined): boolean {
 
 export function homeworkCycleKey(step: WorkStep): string | undefined {
   const [template, cycle, start] = step.occurrence.split('/')
-  if (step.subject !== 'life' && isMultiweekCycle(cycle) && start) return `${template}/${cycle}/${start}`
+  if (step.subject !== 'life' && (step.periodic || isMultiweekCycle(cycle)) && start) return `${template}/${cycle}/${start}`
 }
 
 export function cycleAvailableFrom(step: WorkStep): string {
@@ -32,6 +32,16 @@ export function cycleHomeworkProgress(steps: WorkStep[]) {
     cycles.set(key, cycle)
   }
   return new Map([...cycles].map(([key, { step, occurrences, target }]) => {
+    if (step.periodic) {
+      const sessions = occurrences.get(step.occurrence)!
+      const current = sessions.find(s => !s.end && !s.skipped) ??
+        sessions.find(s => s.flowers?.complete) ?? sessions.at(-1)!
+      const progress = current.periodic!
+      const done = progress.mode === 'count'
+        ? progress.atDeadline?.repetitions ?? progress.repetitions.length
+        : (progress.atDeadline?.completed ?? progress.completed).length
+      return [key, { step: current, done, total: progress.target }] as const
+    }
     const done = [...occurrences.values()].filter(parts =>
       parts.every(part => part.end && !part.skipped && dayOf(part.end) <= part.deadline) &&
       parts.some(part => !part.flowers || part.flowers.complete),
@@ -46,7 +56,8 @@ export function cycleBubbleIds(tree: TreeData, progress = cycleHomeworkProgress(
   const rank = (step: WorkStep) => step.end ? 1 : step.start ? 0 : 2
   for (const step of tree.steps) {
     const key = homeworkCycleKey(step)
-    if (!key || key.split('/')[2] > tree.today || isClosedHomeworkCycle(step, tree.today) || step.skipped ||
+    const runningMakeup = step.periodic && step.start && !step.end
+    if (!key || key.split('/')[2] > tree.today || (isClosedHomeworkCycle(step, tree.today) && !runningMakeup) || step.skipped ||
       isExhaustedPendingStep(tree, step) || (step.end && (step.popped || dayOf(step.end) !== tree.today))) continue
     const cycle = progress.get(key)
     if (cycle && cycle.done >= cycle.total && !step.end && !step.start) continue

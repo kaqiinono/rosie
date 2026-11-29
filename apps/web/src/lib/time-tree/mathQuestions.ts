@@ -104,7 +104,8 @@ export function planMathQuestions(tree: TreeData, template: Homework) {
 export function settleMathQuestions(tree: TreeData, step: WorkStep, template: Homework | null) {
   const practice = step.practice
   if (!practice?.row || !hasMathQuestions(step)) return
-  const peers = tree.steps.filter(peer => peer.occurrence === step.occurrence)
+  const peers = tree.steps.filter(peer => peer.occurrence === step.occurrence &&
+    (peer.practice?.key ?? peer.practiceBindingKey) === practice.key)
   if (peers.some(peer => !peer.end && !peer.skipped)) return
   const cursor = tree.practiceProgress?.[practice.key]
   if (cursor?.activeOccurrence === step.occurrence) cursor.activeOccurrence = null
@@ -133,5 +134,5 @@ export function settleMathQuestions(tree: TreeData, step: WorkStep, template: Ho
     cursor.nextId = next?.id ?? null
     cursor.exhausted = !next
   }
-  if (template) planMathQuestions(tree, template)
+  if (template?.practice_binding?.key === practice.key) planMathQuestions(tree, template)
 }

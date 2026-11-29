@@ -10,6 +10,7 @@ import { isWeeklyPartialReceipt, weeklyHomeworkStart } from '@/lib/time-tree/flo
 import { previewPractice } from '@/lib/time-tree/practicePreview'
 import { dayOf, isInstantHomework, timeZone, type TreeData, type WorkStep } from '@/lib/time-tree/types'
 import { homeworkCardSummary } from './homeworkCardSummary'
+import { availableCourseContent, periodicProgressLabel } from './kidStepCopy'
 import { StepPanel } from './StepPanel'
 import type { TreeController } from './useTimeTree'
 
@@ -78,7 +79,7 @@ export default function HomeworkChecklist({ api, tree, onFinished }: {
 
   const cards = (view === 'today' ? todaySteps : pendingSteps).map(step => {
     const eligible = canQuickAct(step, today)
-    return { step, canComplete: eligible && !step.flowers, canSkip: eligible && !runningOccurrences.has(step.occurrence) }
+    return { step, canComplete: eligible && !step.periodic && !step.flowers, canSkip: eligible && !runningOccurrences.has(step.occurrence) }
   })
   const selected = cards.filter(({ step, canComplete, canSkip }) => selectedIds.has(step.id) && (canComplete || canSkip))
   const selectedSteps = selected.map(card => card.step)
@@ -211,9 +212,9 @@ export default function HomeworkChecklist({ api, tree, onFinished }: {
             const parts = pendingPartCounts.get(step.occurrence) ?? 0
             const skipLabel = parts > 1 ? `本次作业未完成的 ${parts} 段都不用做` : '本次作业不用做'
             const date = new Date(`${step.planned}T12:00:00Z`)
-            const duration = `${weeklyHomeworkStart(step) ? '周目标' : '预计'} ${step.minutes} 分钟`
+            const duration = step.periodic ? periodicProgressLabel(step) : `${weeklyHomeworkStart(step) ? '周目标' : '预计'} ${step.minutes} 分钟`
             const template = templates.get(step.occurrence.split('/')[0])
-            const preview = previewPractice(tree, step, template)
+            const preview = availableCourseContent(step, previewPractice(tree, step, template), today)
             const summary = homeworkCardSummary(preview, step.scheduled)
             const words = summary?.wordGroups[0]
             const content = summary?.labels[0] || [words?.scope, words?.words.slice(0, 3).join('、')].filter(Boolean).join('，') ||
