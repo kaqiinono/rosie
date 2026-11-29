@@ -13,6 +13,7 @@ export type {
 export default createFilterPanel(
   {
     base: '/math/ny/2/15',
+    worksheetHref: '/math/ny/worksheets/g2-15',
     title: '🎯 综合题库 · 第15讲',
     theme: {
       btnOn: 'border-teal-600 bg-teal-600 text-white',

@@ -12,6 +12,7 @@ export type {
 export default createFilterPanel(
   {
     base: '/math/ny/2/3',
+    worksheetHref: '/math/ny/worksheets/g2-3',
     title: '🎯 综合题库 · 第51讲',
     theme: {
       btnOn: 'border-emerald-600 bg-emerald-600 text-white',

@@ -41,6 +41,10 @@ never depend on math.
 的练习」顶替当前练习。详见 `.cursor/rules/math-draft-via-attempt.mdc` 与
 `docs/superpowers/specs/2026-08-04-math-practice-attempt-draft-design.md`。
 
+## 专题随机卷
+
+综合组卷页 `/math/ny/quiz` 的「专题随机卷」按保存时间倒序展示当前账号的试卷。预览页保存题干、题序、题型和答案到 `math_topic_worksheets`。账号、专题和卷号共同标识一份卷，重复保存沿用首次快照。列表只读取摘要，打开原卷时再读取快照。逐讲随机卷还冻结变式、来源、图示和换卷选项。历史鸡兔卷沿用原有格式和链接。
+
 ## Layout
 
 ```

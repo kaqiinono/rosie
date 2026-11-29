@@ -745,11 +745,11 @@ const HOMEWORK: Problem[] = [
     tagLabel: '图形编码',
     difficulty: 4,
     text: '观察图形与数字关系：△上□内=68，▽上○内=91，○上○内=11，□上△内=86，○上□内=18，▽上△内=?',
-    analysis: ['方向与形状编码', '▽上△内=<strong>69</strong>'],
+    analysis: ['由▽上○内=91可知▽对应9，由△上□内=68可知△对应6。', '▽上△内=<strong>96</strong>'],
     type: 'none',
     finalQ: '? 填',
     finalUnit: '',
-    finalAns: 69,
+    finalAns: 96,
   },
   {
     id: '2-5-H21',

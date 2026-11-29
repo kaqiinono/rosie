@@ -36,6 +36,8 @@
 
 导航：`LessonAppHeader` / `LessonSidebar` / `LessonBottomNav`，wrapper 里设 canonical `basePath`。见 [`navigation.md`](add-new-lesson/navigation.md)。
 
+**专题随机卷：** 新增讲次或补充题型时，同步更新变式目录、随机模板、原题映射及综合题库入口。流程见 [add-lesson 技能](../.agents/skills/add-lesson/SKILL.md#专题随机卷新讲和已有讲次补题都适用)。
+
 **连续练习：** 注册后各学习模块「开始练习」、综合题库筛选练习、错题「一键练习」由共享 `PracticeQueue` 自动提供，**无需每讲额外代码**。见 [`practice-queue.md`](add-new-lesson/practice-queue.md)。
 
 ---

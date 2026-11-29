@@ -57,6 +57,7 @@ interface FilterPanelTheme {
 export interface FilterPanelConfig {
   base: string
   title: string
+  worksheetHref?: string
   theme: FilterPanelTheme
   sourceBtns: { key: string; label: string }[]
   typeBtns: { key: string; label: string }[]
@@ -357,7 +358,7 @@ export function createFilterPanel(
               <span className={theme.dotColor}>·</span>
               <span>共 {total} 题</span>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <div
                 className={`relative h-[6px] flex-1 overflow-hidden rounded-full ${theme.progressTrack}`}
               >
@@ -381,6 +382,11 @@ export function createFilterPanel(
               >
                 开始练习
               </Button>
+              {config.worksheetHref && (
+                <Button asChild size="1" radius="full" variant="soft" className="shrink-0">
+                  <a href={config.worksheetHref}>随机出题</a>
+                </Button>
+              )}
               <Button
                 type="button"
                 size="1"

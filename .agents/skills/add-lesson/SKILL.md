@@ -1,13 +1,14 @@
 ---
 name: add-lesson
-description: Add new math lessons to the Rosie platform. Reads one per-lesson source file docs/math/lessons/{lessonKey}.md (template docs/math/new-lesson-template.md) — extracting complete questions and solutions from linked PDFs or supplied images when needed — confirms problem counts and grade before entering data, and generates package files + registry entries following docs/add-new-lesson/. Must complete full registration (not just the md file) or the grade homepage card will not appear.
-version: 5.6.1
+description: Add or extend math lessons, question types, and their printable random worksheet variants on the Rosie platform. Reads one per-lesson source file docs/math/lessons/{lessonKey}.md (template docs/math/new-lesson-template.md) — extracting complete questions and solutions from linked PDFs or supplied images when needed — confirms problem counts and grade before entering data, and generates package files + registry entries following docs/add-new-lesson/. Must complete full registration (not just the md file) or the grade homepage card will not appear.
+version: 5.7.0
 trigger: /add-lesson
 ---
 
 # /add-lesson — 新增讲次
 
 用法：`/add-lesson <lessonKey>` —— 只处理该讲（如 `2-8`），读取 `docs/math/lessons/2-8.md`。
+用户指定给已有讲次补题或扩展题型时，只处理指定讲次，并执行下文「专题随机卷」的同步更新。
 不带参数的 `/add-lesson` —— 处理 `docs/math/lessons/` 下**全部** `.md` 文件。
 
 > **省 token：** 单讲只读 `docs/math/lessons/{lessonKey}.md`；先读索引 `docs/add-new-lesson.md`，再按阶段读 `docs/add-new-lesson/*.md` 单个详情文件。
@@ -25,6 +26,7 @@ trigger: /add-lesson
 | 点进去空/报错 | 缺 `g2/lesson8-data.ts` 或 Provider/组件 wrapper |
 | `/admin/math` 题型筛选为空 | 缺 `sea-data.ts` 项，或 `PROBLEM_TYPES[].tag` 与题目 `tag` 不一致 |
 | 计划/组卷选不到讲 | plan / quiz / MathWeeklyPractice 键不是 **lessonKey** |
+| 新讲缺少随机卷，或新增问法抽不到 | 同步该讲随机卷的目录、模板、原题映射、加载器和题库按钮，见下文「专题随机卷」 |
 | 综合题库缺少某个来源 | `FilterPanel` 的 `sourceBtns` 或 `lesson-source-btns.ts` 未同步该非空模块 |
 | 草稿纸答题区空白 / 无竖式 | 自定义答题组件未按 [`components.md`](../../../docs/add-new-lesson/components.md) 挂 `verticalPuzzle` 或 `figureNode` + `checkAnswer` |
 | 分模块无「开始练习」 | 缺 `lesson-module-registry` 注册或 `PROBLEMS` 键与 Sidebar 不一致；分模块连刷由 `SectionListPage` 自动提供，见 [`routes.md`](../../../docs/add-new-lesson/routes.md) |
@@ -149,9 +151,17 @@ import { createLessonProvider } from '@rosie/math-kit/components/shared/createLe
 | 3 | [`registration.md`](../../../docs/add-new-lesson/registration.md) | registry + module-registry + 全部入口 |
 | 4 | [`figures.md`](../../../docs/add-new-lesson/figures.md) | 宫格 / 图形组件目录 |
 | 5 | [`components.md`](../../../docs/add-new-lesson/components.md) | **答题区自定义组件**（竖式谜、宫格）数据 + ProblemDetail + 草稿纸 |
+| 6 | 下文「专题随机卷」 | 本讲随机卷、题型变式、原题映射、综合题库入口 |
 | — | [`routes.md`](../../../docs/add-new-lesson/routes.md) | **只读** — 连续练习已由共享层提供，新讲次无需额外代码 |
 
 **不再执行：** `apps/web/src/app/math/ny/N/**` 静态路由。见 [`routes.md`](../../../docs/add-new-lesson/routes.md)。
+
+### 专题随机卷（新讲和已有讲次补题都适用）
+
+1. 新增讲次时同时接入「随机出题」。更新已有讲次时逐题对照已有主题型和变式。只换数值或情境的原题映射到已有变式；改变已知条件、所求量、计数规则或解题步骤的问法，新增可单独勾选的变式。新增主题型还要加入普通卷的覆盖目录。
+2. 二年级在 `packages/math-content/src/utils/g2/worksheets/lesson{seq}.ts` 维护稳定的分组、变式 ID、中文标签、随机模板及匹配的原题 ID 后缀。从该讲真实 ID 取后缀（包括多段后缀），不用显示编号。每个模板从卷号随机源取参数，提供完整题干、答案和必要图示，多问原题给全答案。没有合适原题的变式也要提供生成模板。
+3. 新讲登记到同目录 `catalog.ts` 和 `banks.ts`，在本讲的 `FilterPanel` 配置 `worksheetHref`，链接到筛选页 `/math/ny/worksheets/g2-{seq}`。用户选好组卷方式、变式和题目来源，点击「生成试卷」后才进入预览。其他年级新增讲次时，扩展同一组卷流程的年级路由、目录和题库加载器，使用该年级的真实标识。复用专题试卷预览、答案打印和保存快照。
+4. 将普通卷、全变式卷、原题不足回退、本次新增变式单选、题卷/答案卷图示和旧保存卷回看列入用户手动验收。新增类型、拆分变式或修正错题时，在同一改动中维护题库数据、随机出题逻辑和映射，保留已有变式 ID 与历史试卷。
 
 ### 连续练习（无需每讲实现）
 

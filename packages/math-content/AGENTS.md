@@ -41,6 +41,10 @@ Lesson files now live here (not in `@rosie/math`). After creating them, register
 TOP package's aggregators: `packages/math/src/utils/lesson-module-registry.ts` and `sea-data.ts`.
 See `docs/add-new-lesson/` + the `add-lesson` skill (both must reflect this two-package flow).
 
+二年级逐讲随机卷的目录、参数模板和原题映射在 `utils/g2/worksheets/`。新增讲次需要登记目录与原题加载器并配置综合题库的 `worksheetHref`。每次新增题型、拆分变式或修正题目，要同步修改该讲随机模板、原题归属和答案。普通卷每个主题型一道，全变式卷每个已选变式一道。
+
+第 10 讲通过「随机出题」覆盖经典鸡兔 24 型及扩展变式。普通卷按主题型抽题，全变式卷为每个勾选的变式各出一道。旧版 24 型卷继续通过原链接和试卷列表查看、打印。
+
 ## Question numbering
 
 Follow `docs/add-new-lesson/data.md#题目-id`: preserve textbook numbers and gaps, example1 practice is L1-1/L1-2, split items use letters (L1a/L1-1a). New lessons use canonical real IDs without displayId. Existing IDs and array order must not change; only confirmed legacy classroom corrections receive an explicit short displayId. Infer practice parentage from example grouping, titles, problem types and textbook order; a regular example/practice sequence is sufficient without an explicit parent label. Separate independent practices (-1/-2) from subquestions of one practice (-1a/-1b), and distinguish globally corresponding practice numbers from local ordinals. Only conflicting or cross-group-ambiguous cases stay unchanged in `scripts/math-problem-numbering-review.json`; avoid display collisions with unresolved old questions.

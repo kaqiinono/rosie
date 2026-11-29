@@ -34,6 +34,7 @@ import {
 } from '@rosie/math/utils/quiz-lesson-meta'
 import type { QuizProblemItem } from '@rosie/math/hooks/useMathQuiz'
 import { Button, IconButton, TextField } from '@rosie/ui/themes'
+import SavedTopicWorksheets from './SavedTopicWorksheets'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -923,6 +924,8 @@ export default function QuizPage() {
             </div>
           )}
 
+          {user && <SavedTopicWorksheets key={user.id} userId={user.id} />}
+
           {/* Records list */}
           <div>
             <p className="mb-3 text-xs font-bold tracking-widest text-slate-400 uppercase">
@@ -951,7 +954,7 @@ export default function QuizPage() {
                     <line x1="9" y1="15" x2="15" y2="15" />
                   </svg>
                 </div>
-                <p className="text-sm font-semibold text-slate-500">还没有保存过试卷</p>
+                <p className="text-sm font-semibold text-slate-500">还没有保存过综合试卷</p>
                 <p className="mt-1 text-xs text-slate-400">
                   点击「随机出题」或「精准出题」开始组卷
                 </p>

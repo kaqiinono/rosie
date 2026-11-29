@@ -1,0 +1,287 @@
+import { group, variant, type Original, type WorksheetFigure, type WorksheetLesson, type WorksheetRandom } from './model'
+
+type Point = [number, number]
+type Path = { d: string; fill?: string; stroke?: string; dash?: string }
+type Label = { x: number; y: number; text: string }
+const svg = (viewBox: string, paths: Path[], labels: Label[] = []): WorksheetFigure => ({ kind: 'svg', viewBox, paths, labels })
+const polygon = (points: Point[]) => 'M' + points.map(p => p.join(' ')).join('L') + 'Z'
+const cell = (x: number, y: number, size: number) => `M${x} ${y}h${size}v${size}h-${size}Z`
+
+function samples(r: WorksheetRandom) {
+  const shapes: [string, Point[]][] = [
+    ['正方形', [[-14, -14], [14, -14], [14, 14], [-14, 14]]],
+    ['长方形', [[-21, -12], [21, -12], [21, 12], [-21, 12]]],
+    ['菱形', [[-21, 0], [0, -12], [21, 0], [0, 12]]],
+    ['平行四边形', [[-21, 13], [5, 13], [21, -13], [-5, -13]]],
+    ['梯形', [[-21, 13], [21, 13], [12, -13], [-7, -13]]],
+    ['三角形', [[-20, 13], [18, 13], [-4, -15]]],
+  ]
+  for (let i = shapes.length - 1; i > 0; i--) {
+    const j = r.int(0, i)
+    ;[shapes[i], shapes[j]] = [shapes[j], shapes[i]]
+  }
+  const target = r.pick(['三角形', '平行四边形', '菱形', '长方形', '正方形'])
+  const classes: Record<string, string[]> = {
+    三角形: ['三角形'], 菱形: ['菱形', '正方形'], 平行四边形: ['正方形', '长方形', '菱形', '平行四边形'],
+    长方形: ['正方形', '长方形'], 正方形: ['正方形'],
+  }
+  const matches = shapes.flatMap(([name], i) => classes[target].includes(name) ? [i + 1] : [])
+  return {
+    text: `哪些编号的图形属于${target}？写出所有符合的编号。`,
+    figure: svg('0 0 300 65', shapes.map(([, vertices], i) => ({ d: polygon(vertices.map(([x, y]) => [25 + i * 50 + x, 25 + y])) })), shapes.map((_, i) => ({ x: 25 + i * 50, y: 57, text: String(i + 1) }))),
+    answer: matches.join('、') + '号',
+  }
+}
+
+function net(r: WorksheetRandom, target: 'opposite' | 'adjacent') {
+  const upper = r.int(0, 3), lower = r.int(0, 3)
+  const coords = [[0, 1], [1, 1], [2, 1], [3, 1], [upper, 0], [lower, 2]]
+  const letters = 'ABCDEF'.split('')
+  for (let i = 5; i > 0; i--) {
+    const j = r.int(0, i)
+    ;[letters[i], letters[j]] = [letters[j], letters[i]]
+  }
+  const face = r.int(0, 5), opposite = [2, 3, 0, 1, 5, 4][face]
+  const isOpposite = target === 'opposite'
+  return {
+    text: `把图中的展开图折成正方体。与${letters[face]}面${isOpposite ? '相对的是哪一面' : '有公共棱的是哪四个面'}？`,
+    figure: svg('0 0 108 82', coords.map(([x, y]) => ({ d: cell(4 + 25 * x, 4 + 25 * y, 25) })), coords.map(([x, y], i) => ({ x: 17 + x * 25, y: 20 + y * 25, text: letters[i] }))),
+    answer: isOpposite ? letters[opposite] + '面' : letters.filter((_, i) => i !== face && i !== opposite).sort().join('、') + '面',
+  }
+}
+
+function netCandidate(r: WorksheetRandom, folds: boolean) {
+  const upper = r.int(0, 3), other = r.int(0, 2)
+  const positions = [[0, 1], [1, 1], [2, 1], [3, 1], [upper, 0], [folds ? other : (upper + other + 1) % 4, folds ? 2 : 0]]
+  return {
+    text: '沿图中相邻方格的边折叠，这张纸能围成正方体吗？说明你的判断。',
+    figure: svg('0 0 108 82', positions.map(([x, y]) => ({ d: cell(4 + 25 * x, 4 + 25 * y, 25) }))),
+    answer: folds ? '能。四格长条围成一圈，其余两格分别封住上、下两面。' : '不能。四格长条围成一圈后，同侧两格会盖住同一个面。',
+  }
+}
+
+function fragments(r: WorksheetRandom) {
+  const pieces: Record<string, Point[]> = {
+    L: [[0, 0], [0, 1], [0, 2], [1, 2]],
+    T: [[0, 0], [1, 0], [2, 0], [1, 1]],
+    Z: [[0, 0], [1, 0], [1, 1], [2, 1]],
+  }
+  const names = r.pick([['L', 'T', 'Z'], ['T', 'Z', 'L'], ['Z', 'L', 'T']])
+  const which = r.int(0, 2), hole = pieces[names[which]], rotated = r.int(0, 3)
+  let positions = hole.map(([x, y]): Point => [x, y])
+  for (let i = 0; i < rotated; i++) positions = positions.map(([x, y]) => [2 - y, x])
+  const paths: Path[] = [], labels: Label[] = []
+  for (let x = 0; x < 3; x++) for (let y = 0; y < 3; y++) {
+    const blank = positions.some(([a, b]) => x === a && y === b)
+    paths.push({ d: cell(5 + x * 14, 5 + y * 14, 14), fill: blank ? 'white' : '#aab4c0' })
+  }
+  names.forEach((name, i) => {
+    pieces[name].forEach(([x, y]) => paths.push({ d: cell(67 + i * 56 + x * 14, 5 + y * 14, 14) }))
+    labels.push({ x: 84 + i * 56, y: 62, text: 'ABC'[i] })
+  })
+  return { text: '左边正方形中的灰色格子已经铺好。右边哪一块能刚好盖住所有白格？可以转动纸片。', figure: svg('0 0 226 68', paths, labels), answer: `${'ABC'[which]}块` }
+}
+
+type PaintPattern = 'all' | 'five' | 'corner'
+function painted(r: WorksheetRandom, faces: number, pattern: PaintPattern) {
+  const n = r.int(3, 9)
+  const layers = n - 2
+  const counts = {
+    all: [layers ** 3, 6 * layers ** 2, 12 * layers, 8],
+    five: [layers ** 2 * (n - 1), 5 * layers ** 2 + 4 * layers, 8 * layers + 4, 4],
+    corner: [(n - 1) ** 3, 3 * (n - 1) ** 2, 3 * (n - 1), 1],
+  }[pattern]
+  const projection = (x: number, y: number, z: number): Point => [10 + 58 * x + 20 * y, 26 - 16 * y + 58 * (1 - z)]
+  const paths: Path[] = []
+  const facesOnPaper = [
+    (a: number, b: number) => projection(a, 0, b),
+    (a: number, b: number) => projection(1, a, b),
+    (a: number, b: number) => projection(a, b, 1),
+  ]
+  for (const side of facesOnPaper) {
+    paths.push({ d: polygon([side(0, 0), side(1, 0), side(1, 1), side(0, 1)]), fill: '#f4b9b9' })
+    for (let i = 1; i < n; i++) {
+      const line = (a: Point, b: Point) => 'M' + a.join(' ') + 'L' + b.join(' ')
+      paths.push({ d: line(side(i / n, 0), side(i / n, 1)) + line(side(0, i / n), side(1, i / n)), stroke: '#8a6767' })
+    }
+  }
+  const dimensions = r.int(1, 3)
+  const paintRule = { all: '六个面都涂红', five: '除了底面，其余五个面都涂红', corner: '只把相交于同一顶点的三个面（上面、正面、右面）涂红' }[pattern]
+  return { text: `把棱长${n * dimensions}厘米的正方体${paintRule}，再切成棱长${dimensions}厘米的小正方体。${faces ? `恰有${faces}个面涂红` : '完全没有涂色'}的小正方体有多少块？`, answer: `${counts[faces]}块`, figure: svg('0 0 99 93', paths) }
+}
+
+function paintVariant(faces: number, pattern: PaintPattern, originals: Original[] = []) {
+  const name = { all: '六面全染', five: '五个面染色', corner: '同一顶点的三个面染色' }[pattern]
+  return variant(pattern + '-' + faces, name + '，求' + faces + '面染色块数', r => painted(r, faces, pattern), originals)
+}
+
+export default {
+  seq: 15, title: '几何图形认知',
+  groups: [
+    group('plane', '平面图形', [
+      variant('classify', '按边和角辨认图形', samples, [{ id: 'L1', answer: '三角形④⑦，正方形①，平行四边形①②③⑥，菱形①⑥。' }]),
+      variant('positive', '举正例并说明性质', r => {
+        const [question, reason] = r.pick([
+          ['画一个既是菱形又是长方形的图形。', '画正方形。它四边等长，四个角都是直角。'],
+          ['画一个既是三角形又有两条等长边的图形。', '画等腰三角形，并在两条等长边上标记。'],
+          ['画一个既是四边形又只有一组对边平行的图形。', '画梯形，例如上下底长度不同、互相平行的直角梯形。'],
+        ])
+        return { text: question + '说明它为什么符合条件。', answer: reason }
+      }),
+      variant('counterexample', '画反例推翻说法', r => {
+        const length = r.int(4, 9), short = r.int(1, 3)
+        const [statement, example] = r.pick([
+          ['只要有四个直角，就一定是正方形', `画长${length}厘米、宽${short}厘米的长方形。它有四个直角，但邻边不等。`],
+          ['梯形上面的底一定比较短', `画上底${length}厘米、下底${short}厘米的梯形。`],
+          ['两组对边分别平行的四边形四边一定一样长', `画长${length}厘米、宽${short}厘米的长方形。两组对边平行，邻边不等。`],
+        ])
+        return { text: `小明说：“${statement}。”请画一个图形推翻这种说法，并说明理由。`, answer: example }
+      }, [{ id: 'S1', answer: '①× 长底可以朝上；②× 梯形可转动使两底位于左右；③× 斜腰两端可一锐一钝；④× 平行四边形有两组对边平行；⑤√ ⑥√ ⑦√ ⑧√ ⑨√；⑩× 非矩形的平行四边形可有相邻的锐角和钝角。' }]),
+      variant('angles', '数公共顶点处的角', r => {
+        const rays = r.int(3, 7)
+        const paths = Array.from({ length: rays }, (_, i) => {
+          const angle = (15 + i * 145 / (rays - 1)) * Math.PI / 180
+          return { d: `M68 65L${68 + 58 * Math.cos(angle)} ${65 - 58 * Math.sin(angle)}` }
+        })
+        return { text: '从同一个顶点引出下图中的射线。任取两条作为角的两边，一共能找到多少个小于180°的角？', figure: svg('0 0 136 76', paths), answer: `${rays * (rays - 1) / 2}个` }
+      }, ['L2']),
+      variant('polygon-series', '按边数补画图形', r => {
+        const first = r.int(3, 6), paths: Path[] = []
+        for (let k = 0; k < 3; k++) {
+          const n = first + k
+          paths.push({ d: polygon(Array.from({ length: n }, (_, i) => [22 + k * 46 + 16 * Math.sin(i * 2 * Math.PI / n), 22 - 16 * Math.cos(i * 2 * Math.PI / n)])) })
+        }
+        return { text: '图形的边数每次增加同样多。请接着画一个图形，并写出它有几条边。', figure: svg('0 0 192 46', paths, [{ x: 160, y: 26, text: '？' }]), answer: `画一个${first + 3}边形，有${first + 3}条边。` }
+      }, ['L1-1']),
+    ]),
+    group('compose', '图形剪拼', [
+      variant('fit', '选择能填补缺口的碎片', fragments),
+      variant('rearrange', '用两块三角形拼成目标', r => {
+        const a = r.int(2, 4), b = r.int(5, 8)
+        const width = b * 6, height = a * 6
+        const isRectangle = r.int(0, 1) === 1
+        const target = isRectangle ? '长方形' : '等腰三角形'
+        return { text: `图中两块相同纸片的直角边分别长${a}厘米和${b}厘米。请用完两块纸片拼成一个${target}，画出外框和拼缝。`,
+          figure: svg('0 0 145 45', [8, 83].map(x => ({ d: `M${x} 35h${width}l-${width} -${height}Z` }))),
+          answer: isRectangle ? `把两条斜边重合，两直角顶点分居斜边两侧，得到${a}厘米×${b}厘米长方形，拼缝是对角线。` : `以一条${a}厘米直角边为拼缝镜像拼合，可得底长${2 * b}厘米、高${a}厘米的等腰三角形。以另一条直角边为拼缝也可以。` }
+      }, [{ id: 'L4', answer: '等腰三角形2种，分别沿两种直角边镜像拼合。平行四边形3种，分别以三条边为拼缝半转拼合。' }]),
+      variant('draw-cut', '在原图上画切线', r => {
+        const n = r.int(2, 6), vertical = r.int(0, 1) === 1
+        const w = vertical ? 2 * n : n, h = vertical ? n : 2 * n
+        const paths: Path[] = [{ d: `M5 5h${w * 8}v${h * 8}h-${w * 8}Z` }]
+        for (let i = 1; i < w; i++) paths.push({ d: `M${5 + i * 8} 5v${h * 8}`, stroke: '#bec4cb' })
+        for (let i = 1; i < h; i++) paths.push({ d: `M5 ${5 + i * 8}h${w * 8}`, stroke: '#bec4cb' })
+        return { text: '每小格边长1厘米。在图上画一条直切线，把纸片剪成两个完全相同的正方形。每个正方形的边长是几厘米？', figure: svg(`0 0 ${w * 8 + 10} ${h * 8 + 10}`, paths), answer: `连接两条长边的中点，画一条${vertical ? '竖' : '横'}线。小正方形边长${n}厘米。` }
+      }),
+      variant('cut-and-rejoin', '沿虚线剪开再重新拼合', r => {
+        const n = r.int(2, 8)
+        return { text: `图中等腰直角三角形的两条直角边各长${2 * n}厘米。虚线从底边的中点连到斜边的中点。沿虚线剪开，再移动小三角形，拼成一个长方形。画出拼法并标出长和宽。`,
+          figure: svg('0 0 90 85', [{ d: 'M8 8V72H72Z' }, { d: 'M40 40V72', dash: '3 2' }]),
+          answer: `将右边的小三角形绕虚线上端转半圈，补到梯形右上方。长方形的长为${2 * n}厘米，宽为${n}厘米。` }
+      }, [{ id: 'L3', answer: '①②③④，可以拼成等腰直角三角形、长方形、斜平行四边形和等腰梯形。' }]),
+    ]),
+    group('triangle', '三角形边长', [
+      variant('valid', '验证三边能围成', r => {
+        const a = r.int(2, 8), b = r.int(a + 1, a + 6), c = r.int(b, a + b - 1)
+        return { text: `三根小棒分别长${a}、${b}、${c}厘米。首尾相接能围成三角形吗？为什么？`, answer: `能。两条较短边的和${a + b}厘米大于最长边${c}厘米。` }
+      }),
+      variant('invalid', '识别两边和等于或小于第三边', r => {
+        const a = r.int(2, 8), b = r.int(a, a + 5), c = a + b + r.int(0, 4)
+        return { text: `三根小棒长${b}、${c}、${a}厘米。它们能围成三角形吗？写出理由。`, answer: `不能。两短边之和为${a + b}厘米，${c === a + b ? '等于' : '小于'}第三边。` }
+      }),
+      variant('swap', '腰底互换，两种都成立', r => {
+        const a = r.int(3, 8), b = r.int(a + 1, 2 * a - 1)
+        return { text: `等腰三角形有两条边长分别为${a}和${b}厘米。它的周长可能是多少？写出全部可能。`, answer: `${2 * a + b}厘米或${a + 2 * b}厘米` }
+      }, [{ id: 'L5', answer: '第一组13厘米或14厘米，第二组只有25厘米。' }]),
+      variant('reject-short-waist', '腰底互换，排除一种', r => {
+        const a = r.int(2, 7), b = 2 * a + r.int(0, 4)
+        return { text: `等腰三角形有两条边分别长${b}厘米和${a}厘米。试一试哪条边可以作腰，并求周长。`, answer: `只有${b}厘米可作腰，周长${2 * b + a}厘米。两条${a}厘米长的腰之和不大于${b}厘米。` }
+      }),
+      variant('integer-side', '枚举整数第三边', r => {
+        const a = r.int(2, 7), b = r.int(a + 1, a + 6)
+        return { text: `三角形的两条边长为${a}和${b}厘米，第三边是整厘米数。最短和最长各是多少厘米？共有几种可能？`, answer: `最短${b - a + 1}厘米，最长${a + b - 1}厘米，${2 * a - 1}种。` }
+      }, ['L7']),
+      variant('perimeter', '按周长枚举整数腰', r => {
+        const perimeter = r.int(12, 30)
+        const possible = []
+        for (let waist = Math.floor(perimeter / 4) + 1; waist * 2 < perimeter; waist++) possible.push(waist)
+        return { text: `等腰三角形周长${perimeter}厘米，三边都是整厘米数（包括等边三角形）。写出所有可能的腰长。`, answer: possible.join('、') + '厘米' }
+      }, ['L6']),
+    ]),
+    group('solid', '立体图形', [
+      variant('prism', '数棱柱的面、棱与顶点', r => {
+        const sides = r.int(3, 7)
+        return { text: `一个棱柱有两个相同的${sides}边形底面，中间用长方形连接。这个棱柱有几个面、几条棱、几个顶点？`, answer: `${sides + 2}个面，${3 * sides}条棱，${2 * sides}个顶点` }
+      }),
+      variant('pyramid', '数棱锥的面、棱与顶点', r => {
+        const sides = r.int(3, 8)
+        return { text: `一个棱锥的底是${sides}边形，从底面每个顶点都连一条棱到同一个塔尖。它有几个顶点、几条棱、几个面？`, answer: `${sides + 1}个顶点，${2 * sides}条棱，${sides + 1}个面` }
+      }, [{ id: 'L8', answer: '金字塔有5个顶点、8条棱、5个面。正八面体有6个顶点、12条棱、8个面。' }]),
+      variant('paper-model', '从展开纸片数立体的面、棱与顶点', r => {
+        const n = r.int(3, 7)
+        const vertices: Point[] = Array.from({ length: n }, (_, i) => [58 + 21 * Math.sin(i * 2 * Math.PI / n), 58 - 21 * Math.cos(i * 2 * Math.PI / n)])
+        const paths: Path[] = [{ d: polygon(vertices), dash: '3 2' }]
+        vertices.forEach(([x, y], i) => {
+          const [u, v] = vertices[(i + 1) % n]
+          const tip: Point = [58 + 2.3 * ((x + u) / 2 - 58), 58 + 2.3 * ((y + v) / 2 - 58)]
+          paths.push({ d: `M${x} ${y}L${tip.join(' ')}L${u} ${v}` })
+        })
+        return { text: '沿虚线把四周的三角形向上折，使它们的尖端碰到同一点，再贴合相邻的边。折成的立体有几个面、几条棱和几个顶点？', figure: svg('0 0 116 116', paths), answer: `${n + 1}个面，${2 * n}条棱，${n + 1}个顶点。` }
+      }, ['L9']),
+      variant('combined', '两棱锥底面对接', r => {
+        const sides = r.int(3, 8)
+        return { text: `两个底面完全相同的${sides}棱锥底对底粘好，上下各一个尖顶，中间的${sides}条底边仍是外棱。新模型的外表有几个面、几条棱、几个顶点？`, answer: `${2 * sides}个面，${3 * sides}条棱，${sides + 2}个顶点` }
+      }),
+    ]),
+    group('cube', '正方体展开与转动', [
+      variant('valid-net', '辨认能折成的展开图', r => netCandidate(r, true)),
+      variant('invalid-net', '识别重叠的伪展开图', r => netCandidate(r, false), [{ id: 'L11', answer: '第10幅和第12幅。' }]),
+      variant('opposite', '从展开图找对面', r => net(r, 'opposite'), [{ id: 'S2', answer: 'A面（编号1）' }]),
+      variant('adjacent', '从展开图找四个邻面', r => net(r, 'adjacent')),
+      variant('opposite-colors', '根据相邻颜色找对面', r => {
+        const colors = ['红', '黄', '蓝', '绿', '白', '黑'], face = r.int(0, 5), opposite = (face + r.int(1, 5)) % 6
+        return { text: `一个正方体六个面分别涂红、黄、蓝、绿、白、黑。观察到${colors[face]}面分别与${colors.filter((_, i) => i !== face && i !== opposite).join('、')}面共棱。与${colors[face]}面相对的面是什么颜色？`, answer: colors[opposite] + '色' }
+      }, [{ id: 'L12', answer: '红对绿（6），黄对蓝（3），黑对白（4）。' }]),
+      variant('rolling', '改变方向连续滚动', r => {
+        const east = r.int(1, 5), north = r.int(1, 4), west = r.int(1, 4)
+        let [up, down, e, w, n, s] = 'ABCDEF'.split('')
+        for (let i = 0; i < east; i++) [up, down, e, w] = [w, e, up, down]
+        for (let i = 0; i < north; i++) [up, down, n, s] = [s, n, up, down]
+        for (let i = 0; i < west; i++) [up, down, e, w] = [e, w, down, up]
+        return { text: `方块最初上A、下B、东C、西D、北E、南F。贴着桌面向东滚${east}格，再向北滚${north}格，最后向西滚${west}格。每格滚动四分之一圈，最终哪个面朝上？`, answer: up + '面' }
+      }, [{ id: 'L10', answer: 'F面（编号6）' }]),
+    ]),
+    group('paint', '立体染色', [
+      paintVariant(0, 'all'), paintVariant(1, 'all'), paintVariant(2, 'all'),
+      paintVariant(3, 'all', [{ id: 'L13', answer: '三面8块，两面24块，一面24块，零面8块。' }]),
+      ...[0, 1, 2, 3].map(faces => paintVariant(faces, 'five')),
+      ...[0, 1, 2, 3].map(faces => paintVariant(faces, 'corner')),
+      variant('terraces', '台阶模型的外露面', r => {
+        const layers = r.int(3, 6), sizes = Array.from({ length: layers }, (_, i) => 2 * (layers - i) - 1)
+        const target = r.int(2, 3)
+        let count = 0
+        const paths: Path[] = []
+        sizes.forEach((side, i) => {
+          const offset = i * 8 + 6, y = 8 * (layers - i)
+          for (let j = 0; j < side; j++) paths.push({ d: cell(offset + j * 8, y, 8) })
+          for (let x = 0; x < side; x++) for (let y = 0; y < side; y++) {
+            const borderX = Number(x === 0) + Number(x === side - 1)
+            const borderY = Number(y === 0) + Number(y === side - 1)
+            const top = Number(borderX + borderY > 0), bottom = Number(i === 0)
+            if (borderX + borderY + top + bottom === target) count++
+          }
+        })
+        return { text: `用单位小方块摆台阶模型。每层都厚一块，从底层到顶层依次摆${sizes.map(side => side + '×' + side).join('、')}的正方形，上层居中。图是正面看到的台阶轮廓。将所有外露面（包括底面）涂红后拆开，恰有${target}面红的有几块？`, figure: svg(`0 0 ${sizes[0] * 8 + 12} ${layers * 8 + 16}`, paths), answer: `${count}块` }
+      }, ['L14']),
+      variant('reverse', '由两面染色反推棱长', r => {
+        const n = r.int(4, 10), k = n - 2
+        return { text: `正方体除顶面外五面都涂红，切成棱长1厘米的小正方体。恰有两面涂红的有${8 * k + 4}块。原来的棱长是多少厘米？恰好一面涂红的有多少块？`, answer: `棱长${n}厘米，恰有一面涂红的有${5 * k * k + 4 * k}块。` }
+      }, ['S3']),
+      variant('adjacent-faces', '长方体相邻两面染色求最大值', r => {
+        const a = r.int(2, 5), b = a + r.int(1, 3), c = b + r.int(1, 3)
+        const choices = [a * (b + c - 2), b * (a + c - 2), c * (a + b - 2)]
+        return { text: `一个${a}×${b}×${c}厘米的长方体，只选相邻的两个面染红。再切成棱长1厘米的小块，恰好一面红的小块最多有多少块？`, answer: `${Math.max(...choices)}块` }
+      }, ['S4']),
+    ]),
+  ],
+} satisfies WorksheetLesson
