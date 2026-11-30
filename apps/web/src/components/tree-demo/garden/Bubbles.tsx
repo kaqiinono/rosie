@@ -53,13 +53,34 @@ export type BubblesProps = {
   onHoldFinish?: (budId: string) => void
   /** 正在记账时不要开始新的按住完成。 */
   holdLocked?: boolean
-  positions?: Record<string, { x: number; y: number }>
+  positions?: Record<string, { x: number; y: number; diameter?: number; hitCell?: string }>
 }
 
 type BubbleStyle = CSSProperties & Record<'--tg-size' | '--tg-tint' | '--tg-bubble-reflection' | '--tg-dur' | '--tg-delay' | '--tg-drift-x' | '--tg-drift-y', string>
 
 export function isGroundBubble(bud: Pick<Bud, 'subject' | 'crown'>) {
   return bud.subject === 'life' || !!bud.crown
+}
+
+function compactName(name: string, diameter: number) {
+  const lineWidth = diameter - 16
+  let lines = 1
+  let width = 0
+  for (const letter of name.trim()) {
+    const advance = letter.codePointAt(0)! < 128 ? 8 : 13
+    if (width + advance > lineWidth) {
+      lines++
+      width = 0
+    }
+    width += advance
+  }
+  if (lines <= (diameter >= 68 ? 2 : 1)) return name
+  const specific = name.replace(/^(每日|每天|今日|每周|本周|厚海)/, '').trim() || name
+  if (/workbook/i.test(specific)) return 'WB'
+  const repeated = specific.match(/^(.)(?:一|了)\1$/u)
+  if (repeated) return repeated[1]
+  const keyword = specific.match(/口算|单词|作文|写话|阅读|听力|复习|预习|书包|上床/u)
+  return keyword?.[0] ?? Array.from(specific).slice(0, 2).join('')
 }
 
 type HoldGesture = {
@@ -386,13 +407,17 @@ export default function Bubbles({ bubbles, slots, states, startedAt, clockOffset
           : null
         const stateLabel = countdown ? `${countdown.caption} ${countdown.time}` : status ? bubbleStates[status].label : ''
         const small = isGroundBubble(bud)
+        const originalSize = small ? GROUND_BUBBLE_DIAMETER : ACADEMIC_BUBBLE_DIAMETER
+        const position = positions?.[bud.id]
+        const diameter = position?.diameter ?? originalSize
+        const compact = diameter < originalSize
         const palette = BUBBLE_COLORS[bud.priority]
         const label = small || bud.crown ? '点一下完成' : bud.cycleLabel && status === 'ready' ? bud.cycleLabel
           : status === 'running' && bud.overdue ? stateLabel + ' · 补做' : stateLabel
         const holdable = !disabled && status === 'running' && !!onHoldFinish
         const hint = saving ? '，正在开花，请稍候' : holdable ? '，按住开花，点一下查看' : status === 'running' ? '，点击查看详情' : ''
         const style: BubbleStyle = {
-          '--tg-size': `${small ? GROUND_BUBBLE_DIAMETER : ACADEMIC_BUBBLE_DIAMETER}px`,
+          '--tg-size': `${diameter}px`,
           '--tg-tint': bud.crown ? meta.tint : SUBJECT_TINT[bud.subject],
           '--tg-bubble-reflection': small ? 'var(--tg-tint)' : `color-mix(in srgb, var(--tg-tint) 75%, ${palette.reflection} 25%)`,
           '--tg-dur': `${positions ? 6.4 + (slot % 7) * 0.73 : 3.8 + (slot % 3) * 0.7}s`,
@@ -401,7 +426,7 @@ export default function Bubbles({ bubbles, slots, states, startedAt, clockOffset
           '--tg-drift-y': `${6 + slot % 3}px`,
         }
         return (
-          <div key={bud.id} className="tg-bslot" data-slot={slot} style={positions?.[bud.id] ? { left: positions[bud.id].x, top: positions[bud.id].y } : undefined}>
+          <div key={bud.id} className="tg-bslot" data-slot={slot} style={position ? { left: position.x, top: position.y } : undefined}>
             {/* native-ok: 泡泡是游戏物件，不是标准按钮，用 div + role=button 并支持键盘 */}
             <div
               role="button"
@@ -411,6 +436,9 @@ export default function Bubbles({ bubbles, slots, states, startedAt, clockOffset
               aria-busy={saving}
               aria-disabled={disabled}
               data-bubble-id={bud.id}
+              data-compact={compact || undefined}
+              data-hit-cell={position?.hitCell ? true : undefined}
+              title={compact ? bud.name : undefined}
               data-holdable={holdable || undefined}
               data-holding={holdingId === bud.id ? 'true' : undefined}
               aria-label={`${meta.label}：${bud.name}，${n} 朵花 ${label}${
@@ -439,8 +467,9 @@ export default function Bubbles({ bubbles, slots, states, startedAt, clockOffset
               }}
             >
               {!small && <BubbleDurationArc minutes={bud.minutes} elapsedMs={elapsedMs} color={palette.arc} />}
-              {bud.subject === 'life' && !bud.crown && <LifeBubbleWings />}
-              {bud.crown && (
+              {position?.hitCell && <span aria-hidden="true" className="tg-bubble-hit" style={{ clipPath: position.hitCell }} />}
+              {!compact && bud.subject === 'life' && !bud.crown && <LifeBubbleWings />}
+              {!compact && bud.crown && (
                 <span className="tg-bubble-crown" aria-hidden="true">
                   <BubbleTaskIcon subject={bud.subject} crown size={28} />
                 </span>
@@ -458,7 +487,7 @@ export default function Bubbles({ bubbles, slots, states, startedAt, clockOffset
                 <RunningTimer minutes={bud.minutes} elapsedMs={elapsedMs} color={meta.color} />
               )}
               {holdRing?.id === bud.id && <HoldRing progress={holdRing.progress} color={meta.color} />}
-              {bud.makeupDate && (
+              {!compact && bud.makeupDate && (
                 <>
                   <svg className="tg-makeup-bow" viewBox="0 0 48 36" aria-hidden="true">
                     <g stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
@@ -474,7 +503,12 @@ export default function Bubbles({ bubbles, slots, states, startedAt, clockOffset
                   </span>
                 </>
               )}
-              <span className="tg-bubble-in">
+              {compact ? (
+                <span className="tg-bubble-compact-name">
+                  {compactName(bud.name, diameter)}
+                  {countdown && diameter >= 68 && <small className="block tabular-nums">{countdown.time}</small>}
+                </span>
+              ) : <span className="tg-bubble-in">
                 {!bud.crown && (
                   <BubbleTaskIcon subject={bud.subject} className="tg-bubble-subject-icon" />
                 )}
@@ -502,7 +536,7 @@ export default function Bubbles({ bubbles, slots, states, startedAt, clockOffset
                 ) : !small && (status !== 'ready' || bud.cycleLabel) && (
                   <span className="block text-[calc(var(--tg-size)*0.1)] leading-none tracking-wider">{label || '🌸'.repeat(n)}</span>
                 )}
-              </span>
+              </span>}
             </div>
           </div>
         )

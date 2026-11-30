@@ -5,7 +5,7 @@ import { planMathQuestions } from './mathQuestions'
 import { bindPractice, calendarPractice, isPastPracticeStep, keepsPastPractice, legacyPracticeCursor } from './practice'
 import { weeklyHomeworkStart } from './flowers'
 import { createWeeklyHomework, syncWeeklyHomework, usesWeeklyHomework, weeklyOccurrence } from './weeklyHomework'
-import { homeworkCycleKey, isMultiweekCycle } from './cycleHomework'
+import { homeworkCycleKey, isCycleHomework, isMultiweekCycle, taskLeafDay } from './cycleHomework'
 import { hasHomeworkProgress, schedulePeriodicHomework, usesPeriodicHomework } from './periodicHomework'
 
 const diff = (a: string, b: string) => Math.round((Date.parse(a) - Date.parse(b)) / 86400000)
@@ -359,7 +359,7 @@ export function schedule(tree: TreeData, templates: Homework[], from: string, th
   }
   for (const template of templates) planMathQuestions(tree, template)
   const multiweekTemplates = new Map(active.filter(t => isMultiweekCycle(t.cycle)).map(t => [t.id, t]))
-  // A missed session remains available until the deadline.
+  // Carry each unfinished cycle occurrence forward without changing its course or deadline.
   for (const step of tree.steps) {
     const [templateId, cycle, start] = step.occurrence.split('/')
     const template = multiweekTemplates.get(templateId)
@@ -368,10 +368,7 @@ export function schedule(tree: TreeData, templates: Homework[], from: string, th
       if (window && window.start === start && window.end === step.deadline)
         step.cycleTarget = cycleTargets.get(`${templateId}/${cycle}/${start}/${step.deadline}`) ?? window.count
     }
-    const flexible = step.flowers || weeklyHomeworkStart(step) || (step.minutes === 0 && isMultiweekCycle(cycle))
-    if (!flexible || step.start || step.end || step.skipped || !step.planned) continue
-    if (step.planned < tree.today && tree.today <= step.deadline) step.planned = tree.today
-    if (step.flowers?.availableFrom && step.flowers.availableFrom > step.deadline &&
-        step.planned === step.flowers.availableFrom && tree.today >= step.planned) step.planned = step.deadline
+    if (step.planned && !step.end && !step.skipped && isCycleHomework(step))
+      step.planned = taskLeafDay(step, tree.today)
   }
 }

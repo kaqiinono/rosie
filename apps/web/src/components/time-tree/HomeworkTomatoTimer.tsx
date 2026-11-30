@@ -70,7 +70,7 @@ export default function HomeworkTomatoTimer({ progress }: { progress: ReturnType
           </ol>
         </div>
         <Text size="2" color="gray" role="status" className="hidden md:block">
-          {completed === rounds ? `番茄都熟啦，做完后收 ${rounds} 颗` : `提前做完可收 ${rounds * 2} 颗番茄`}
+          {progress.doublesNow ? `现在完成整份可收双倍，共 ${rounds * 2} 颗番茄` : `计划 ${rounds} 轮，每轮 1 颗番茄`}
         </Text>
       </div>
     </StickerCard>

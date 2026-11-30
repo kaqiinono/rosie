@@ -8,9 +8,9 @@ import {
   tomatoPrices,
   tomatoWallet,
 } from './rewards'
-import { awardDailyRainbow, harvestSteps } from './harvest'
-import { cycleAvailableFrom, cycleBubbleIds, homeworkCycleKey, isClosedHomeworkCycle } from './cycleHomework'
+import { cycleAvailableFrom, cycleBubbleIds, homeworkCycleKey, isCycleHomework, taskLeafDay } from './cycleHomework'
 import { CORE_SUBJECTS } from '@/components/tree-demo/garden/model'
+import { harvestCompletedLeaves } from './harvest'
 import {
   SUN_MAGIC_COST,
   canGrowWithSun,
@@ -78,7 +78,7 @@ function markDoneToday(tree: TreeData): void {
   tree.lastDoneDay = tree.today
 }
 
-function awardGoal(tree: TreeData, at: string): void {
+export function awardGoal(tree: TreeData, at: string): void {
   if (tree.goalAwardedOn === tree.today) return
   const must = tree.steps.filter((s) => s.planned === tree.today && !s.skipped && isMustDo(s.priority) &&
     !s.periodic && !weeklyHomeworkStart(s) && !isExhaustedPendingStep(tree, s))
@@ -88,18 +88,18 @@ function awardGoal(tree: TreeData, at: string): void {
   remember(tree, '🎯', '今天要做的都完成啦，奖励水滴 +2', at)
 }
 
-export function awardCompletedDay(tree: TreeData, step: WorkStep, at: string): void {
-  awardGoal(tree, at)
-  if (awardDailyRainbow(tree, step)) {
-    remember(tree, '🌈', '今天的学习任务全部完成！最后一颗苹果变成彩虹果，自选一种学科宝石。', at)
-  }
+export function settleTreeLeaves(tree: TreeData, at: string, completedId?: string): void {
+  for (const day of harvestCompletedLeaves(tree, completedId))
+    remember(tree, '🌈', `${day} 的固定学习任务全部完成，叶片结出了彩虹果！`, at)
 }
 
+
 function onCompleted(tree: TreeData, step: WorkStep, at: string): void {
+  if (isCycleHomework(step) && step.end) step.planned = dayOf(step.end)
   const makeup = !!step.planned && step.planned < tree.today
   remember(tree, makeup ? '🍂' : '🌸', `${step.flowers && !step.flowers.complete ? '本次收工' : makeup ? '补做完成' : '做完了'}「${step.name}」`, at)
   markDoneToday(tree)
-  awardCompletedDay(tree, step, at)
+  awardGoal(tree, at)
 }
 
 /** 今天还没做完的，以及正在做的，全部飞成泡泡。过期还没开始的留在枯萎箱。 */
@@ -161,7 +161,8 @@ export function roll(tree: TreeData, today: string) {
   tree.steps = tree.steps.filter(retain)
   tree.weekendExcludedSteps = tree.weekendExcludedSteps?.filter(retain)
   for (const step of tree.steps) {
-    if (!step.start && !step.end && isClosedHomeworkCycle(step, today)) expired.add(step.occurrence)
+    if (!step.end && !step.skipped && step.planned && isCycleHomework(step))
+      step.planned = taskLeafDay(step, today)
   }
   for (const progress of Object.values(tree.practiceProgress ?? {})) {
     if (progress.activeOccurrence && expired.has(progress.activeOccurrence)) progress.activeOccurrence = null
@@ -173,11 +174,12 @@ export function roll(tree: TreeData, today: string) {
   }
   if (today > tree.today) {
     tree.afterSchool = false
-    for (const s of tree.steps) if ((!s.start || s.end) && !homeworkCycleKey(s)) s.slot = null
+    for (const s of tree.steps) {
+      if ((!s.start || s.end) && !homeworkCycleKey(s)) s.slot = null
+      if (s.end && !s.popped && dayOf(s.end) < today) s.popped = true
+    }
     tree.today = today
   }
-  const due = tree.steps.filter((s) => s.end && !s.settled && dayOf(s.end) < today)
-  harvestSteps(tree, due)
 }
 
 function awardTomatoes(tree: TreeData, step: WorkStep, early: boolean) {
@@ -223,8 +225,8 @@ function collectFlowers(tree: TreeData, step: WorkStep, action: TreeAction, end:
     step.sun = added
     step.water = added ? completionReward(tree, step, dayOf(end), false).water : 0
   }
-  if (complete && step.minutes > 0 && (action.kind === 'collectFlowers' && step.start ||
-    action.kind === 'periodicProgress' && (step.start || elapsedMs > 0))) {
+  if (complete && step.minutes > 0 && action.kind !== 'record' &&
+    (step.start || elapsedMs > 0 || isTomatoDoubleEligible(step))) {
     awardTomatoes(tree, step, isTomatoDoubleEligible(step))
   }
   tree.sun += step.sun
@@ -280,6 +282,12 @@ function recordPeriodicProgress(tree: TreeData, step: WorkStep, action: TreeActi
 }
 
 export function act(tree: TreeData, action: TreeAction, now: string) {
+  applyTreeAction(tree, action, now)
+  settleTreeLeaves(tree, now, action.id)
+}
+
+/** Server commands settle the leaves after the bound practice cursor has advanced. */
+export function applyTreeAction(tree: TreeData, action: TreeAction, now: string) {
   const { kind, id } = action
   const day = tree.today
   if (kind === 'sync') return
@@ -426,8 +434,6 @@ export function act(tree: TreeData, action: TreeAction, now: string) {
     return
   }
   if (homeworkCycleKey(s) && !s.end && !s.periodic) {
-    const canFinishRunning = s.start && ['stop', 'finish', 'collectFlowers', 'answerHomeworkQuestion'].includes(kind)
-    requireState(!isClosedHomeworkCycle(s, day) || canFinishRunning, '这个周期已结束。')
     if (!s.start && ['start', 'preparePractice', 'pop', 'completeUntimed', 'collectFlowers'].includes(kind))
       requireState(!!s.planned && cycleAvailableFrom(s) <= day, `下次 ${cycleAvailableFrom(s).slice(5).replace('-', '/')} 可做。`)
     if (kind === 'record' && action.start && !Number.isNaN(Date.parse(action.start)))
@@ -504,6 +510,7 @@ export function act(tree: TreeData, action: TreeAction, now: string) {
       requireState(!s.start, '正在计时，请使用「完成了」。')
       s.end = day
       Object.assign(s, completionReward(tree, s, day, false))
+      if (s.minutes > 0 && isCycleHomework(s) && isTomatoDoubleEligible(s)) awardTomatoes(tree, s, true)
       tree.sun += s.sun
       tree.water += s.water
       s.popped = instant || s.slot === null || action.popOnFinish === true

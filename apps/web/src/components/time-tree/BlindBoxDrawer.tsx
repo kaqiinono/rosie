@@ -11,6 +11,7 @@ import type { TreeController } from './useTimeTree'
 
 const CHANNEL = 'rosie-draw-v1'
 type Prize = NonNullable<TreeData['prize']>
+export type BoxDraw = { kind: 'openBox' } | { kind: 'openTomatoBox'; tomatoPrice: number }
 type WheelPayload = {
   entries: BoxWheelItem[]
   preferences: { soundOn?: boolean; voiceOn?: boolean; noRepeatMode?: boolean }
@@ -39,14 +40,16 @@ async function readWheel(owner: string) {
   }
 }
 
-function BoxWheel({ owner, draw, onSpinEnd }: { owner: string; draw: () => Promise<Prize>; onSpinEnd: () => void }) {
+function BoxWheel({ owner, startOnLoad, draw, onSpinEnd }: {
+  owner: string; startOnLoad: boolean; draw: () => Promise<Prize>; onSpinEnd: () => void
+}) {
   const frame = useRef<HTMLIFrameElement>(null)
-  const handlers = useRef({ draw, onSpinEnd })
+  const handlers = useRef({ startOnLoad, draw, onSpinEnd })
   const [ready, setReady] = useState(false)
   const [empty, setEmpty] = useState(false)
   const [error, setError] = useState('')
   const [generation, setGeneration] = useState(0)
-  useEffect(() => { handlers.current = { draw, onSpinEnd } }, [draw, onSpinEnd])
+  useEffect(() => { handlers.current = { startOnLoad, draw, onSpinEnd } }, [startOnLoad, draw, onSpinEnd])
 
   useEffect(() => {
     let mounted = true
@@ -93,7 +96,7 @@ function BoxWheel({ owner, draw, onSpinEnd }: { owner: string; draw: () => Promi
         if (action === 'read') {
           snapshot = await readWheel(owner)
           if (mounted) setEmpty(snapshot.entries.length === 0)
-          reply(id, { snapshot })
+          reply(id, { snapshot, startSpin: handlers.current.startOnLoad && snapshot.entries.length > 0 })
         } else if (snapshot?.entries.length) {
           const prize = await handlers.current.draw()
           if (!mounted) return
@@ -129,7 +132,7 @@ function BoxWheel({ owner, draw, onSpinEnd }: { owner: string; draw: () => Promi
   const showFrame = ready && hasFrameSpace
   return (
     <div className={hasFrameSpace ? 'relative h-[min(55dvh,440px)]' : 'relative'}>
-      <iframe key={generation} ref={frame} title="盲盒奖励转盘" src="/draw-wheel/index.html?mode=tree&v=3" allow="autoplay"
+      <iframe key={generation} ref={frame} title="盲盒奖励转盘" src="/draw-wheel/index.html?mode=tree&v=4" allow="autoplay"
         className={hasFrameSpace ? `block h-full w-full border-0 ${ready ? '' : 'invisible'}` : 'invisible pointer-events-none absolute size-px'}
         aria-hidden={!showFrame} tabIndex={showFrame ? 0 : -1} />
       {!ready && hasFrameSpace && <LoadingOverlay visible placement="content" />}
@@ -146,7 +149,10 @@ function BoxWheel({ owner, draw, onSpinEnd }: { owner: string; draw: () => Promi
   )
 }
 
-export default function BlindBoxDrawer({ api, close }: { api: TreeController; close: () => void }) {
+export default function BlindBoxDrawer({ api, initialDraw, close }: {
+  api: TreeController; initialDraw: BoxDraw | null; close: () => void
+}) {
+  const [requestedDraw, setRequestedDraw] = useState(initialDraw)
   const [spinning, setSpinning] = useState(false)
   const [received, setReceived] = useState(false)
   const tree = api.tree!
@@ -156,10 +162,14 @@ export default function BlindBoxDrawer({ api, close }: { api: TreeController; cl
   async function draw() {
     if (prize) throw new Error('请先领取上一次抽中的奖励。')
     if (chances.total === 0) throw new Error('现在没有可用的抽奖机会。')
+    const action: BoxDraw = requestedDraw ?? (chances.ordinary
+      ? { kind: 'openBox' }
+      : { kind: 'openTomatoBox', tomatoPrice: chances.price })
+    setRequestedDraw(null)
     setReceived(false)
     setSpinning(true)
     try {
-      const next = await api.run(chances.ordinary ? { kind: 'openBox' } : { kind: 'openTomatoBox', tomatoPrice: chances.price }, api.revision)
+      const next = await api.run(action, api.revision)
       if (!next) throw new Error('抽奖暂时无法确认，请查看盲盒后重试。')
       if (!next.prize) throw new Error('奖励池暂时没有可抽奖品，本次未扣除机会。')
       if (!next.prize.wheel) setSpinning(false)
@@ -181,6 +191,7 @@ export default function BlindBoxDrawer({ api, close }: { api: TreeController; cl
                 {prize.wheel?.emoji ?? <Gift aria-hidden="true" size={20} className="inline-block align-middle" />} {prize.name}
               </Text>
               <Button loading={api.busy} onClick={async () => {
+                setRequestedDraw(null)
                 if (await api.run({ kind: 'acceptBox', id: prize.ticket })) setReceived(true)
               }}>收下奖励</Button>
             </Flex>
@@ -190,7 +201,7 @@ export default function BlindBoxDrawer({ api, close }: { api: TreeController; cl
             <Text align="center" size="2" color="gray">
               {spinning ? '正在抽奖…' : `还能抽 ${chances.total} 次 · ${chances.ordinary ? '本次使用普通机会' : `本次消耗 ${chances.price} 颗番茄`}`}
             </Text>
-            {api.user && <BoxWheel owner={api.user.id} draw={draw} onSpinEnd={() => setSpinning(false)} />}
+            {api.user && <BoxWheel owner={api.user.id} startOnLoad={!!requestedDraw} draw={draw} onSpinEnd={() => setSpinning(false)} />}
           </>
         ) : (
           <Text size="2" color="gray">摘下彩虹果可获得普通机会，也可用 {chances.price} 颗番茄抽一次。</Text>

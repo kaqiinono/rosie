@@ -1,7 +1,26 @@
 import { dayOf, isExhaustedPendingStep, type TreeData, type WorkStep } from './types'
+import type { CoreSubject } from '@/components/tree-demo/garden/model'
 
 export function isMultiweekCycle(cycle: string | undefined): boolean {
   return cycle === 'biweekly' || cycle === 'three_weekly'
+}
+
+export function isCycleHomework(step: WorkStep): boolean {
+  const cycle = step.occurrence.split('/')[1]
+  return step.subject !== 'life' && (!!step.periodic || cycle === 'weekly' || isMultiweekCycle(cycle))
+}
+
+export function isFixedLearningTask(step: WorkStep): step is WorkStep & { subject: CoreSubject } {
+  return !!step.planned && step.subject !== 'life' && !isCycleHomework(step)
+}
+
+/** The assigned leaf for fixed work, the actual session day for flexible homework. */
+export function taskLeafDay(step: WorkStep, today: string): string {
+  const planned = step.planned ?? step.scheduled
+  if (!isCycleHomework(step)) return planned
+  if (step.end) return dayOf(step.end)
+  const available = cycleAvailableFrom(step)
+  return available < today ? today : available
 }
 
 export function homeworkCycleKey(step: WorkStep): string | undefined {
@@ -13,10 +32,6 @@ export function cycleAvailableFrom(step: WorkStep): string {
   return [step.scheduled, step.planned, step.flowers?.availableFrom].reduce<string>(
     (latest, date) => date && date > latest ? date : latest, step.scheduled,
   )
-}
-
-export function isClosedHomeworkCycle(step: WorkStep, today: string): boolean {
-  return !!homeworkCycleKey(step) && step.deadline < today
 }
 
 export function cycleHomeworkProgress(steps: WorkStep[]) {
@@ -38,12 +53,12 @@ export function cycleHomeworkProgress(steps: WorkStep[]) {
         sessions.find(s => s.flowers?.complete) ?? sessions.at(-1)!
       const progress = current.periodic!
       const done = progress.mode === 'count'
-        ? progress.atDeadline?.repetitions ?? progress.repetitions.length
-        : (progress.atDeadline?.completed ?? progress.completed).length
+        ? progress.repetitions.length
+        : progress.completed.length
       return [key, { step: current, done, total: progress.target }] as const
     }
     const done = [...occurrences.values()].filter(parts =>
-      parts.every(part => part.end && !part.skipped && dayOf(part.end) <= part.deadline) &&
+      parts.every(part => part.end && !part.skipped) &&
       parts.some(part => !part.flowers || part.flowers.complete),
     ).length
     return [key, { step, done, total: target || occurrences.size }] as const
@@ -56,8 +71,7 @@ export function cycleBubbleIds(tree: TreeData, progress = cycleHomeworkProgress(
   const rank = (step: WorkStep) => step.end ? 1 : step.start ? 0 : 2
   for (const step of tree.steps) {
     const key = homeworkCycleKey(step)
-    const runningMakeup = step.periodic && step.start && !step.end
-    if (!key || key.split('/')[2] > tree.today || (isClosedHomeworkCycle(step, tree.today) && !runningMakeup) || step.skipped ||
+    if (!key || key.split('/')[2] > tree.today || step.skipped ||
       isExhaustedPendingStep(tree, step) || (step.end && (step.popped || dayOf(step.end) !== tree.today))) continue
     const cycle = progress.get(key)
     if (cycle && cycle.done >= cycle.total && !step.end && !step.start) continue

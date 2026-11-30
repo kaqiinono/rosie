@@ -161,7 +161,7 @@ function itemsOfDates(state: GardenState, keys: string[], keepBubbleBuds = false
     ...state.flowers.filter((f) => set.has(f.dateKey)).map((f): RegionItem => ({ kind: 'flower', id: f.id })),
     ...state.buds
       .filter((b) => b.dateKey !== null && set.has(b.dateKey))
-      .filter((b) => !state.bubbles.includes(b.id) || (keepBubbleBuds && b.subject !== 'life'))
+      .filter((b) => keepBubbleBuds || !state.bubbles.includes(b.id))
       .map((b): RegionItem => ({ kind: 'bud', id: b.id })),
   ]
 }

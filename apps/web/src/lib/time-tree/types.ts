@@ -143,6 +143,7 @@ export interface TreeData {
   goalAwardedOn?: string | null
   /** Server-issued once per day; persists after the rainbow is picked. */
   dailyRainbowDay?: string
+  rainbowLeafDays?: string[]
   diary?: DiaryNote[]
   exchanges: string[]
   boxReady: boolean

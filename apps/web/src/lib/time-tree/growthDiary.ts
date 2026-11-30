@@ -1,5 +1,5 @@
 import { SUBJECTS } from '@/components/tree-demo/garden/model'
-import { isEarly, tomatoWallet } from './rewards'
+import { homeworkTomatoReward, tomatoWallet } from './rewards'
 import { dayOf, shift, type DiaryNote, type TreeData, type WorkStep } from './types'
 
 type GrowthDiaryEntry = DiaryNote & { tomatoChange?: number; doubled?: boolean; detail?: string }
@@ -36,7 +36,7 @@ export function growthDiary(tree: TreeData) {
     const day = dayByDate.get(dayOf(step.end))
     if (day) day.tomatoes += step.tomatoes
     const totalMs = step.flowers?.elapsedMs ?? sessionMs
-    const doubled = step.flowers ? totalMs < step.minutes * 60_000 : isEarly(step)
+    const doubled = step.tomatoes === homeworkTomatoReward(step.minutes, true)
     entries.push({
       id: `harvest:${step.id}`,
       t: step.end,

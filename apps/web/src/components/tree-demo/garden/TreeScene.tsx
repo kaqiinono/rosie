@@ -184,6 +184,18 @@ function FlowerShape({ flower }: { flower: Flower }) {
 function BudShape({ bud }: { bud: Bud }) {
   const meta = bubbleSubject(bud)
   const gray = bud.overdue
+  if (bud.subject === 'life') {
+    const stroke = gray ? '#8a8478' : meta.deep
+    return (
+      <g stroke={stroke} strokeWidth="1.9" strokeLinejoin="round">
+        <path d="M0 4 C-4 7 -13 2 -13 -5 C-13 -11 -4 -10 -1 -4 Q1 -1 0 4Z"
+          fill={gray ? '#c6c1b5' : meta.tint} />
+        <path d="M0 4 C-2 -2 3 -12 10 -12 C16 -12 14 -4 10 0 Q6 4 0 4Z"
+          fill={gray ? '#aaa598' : meta.color} />
+        <path d="M0 13 Q1 7 0 3" fill="none" strokeWidth="2.4" strokeLinecap="round" />
+      </g>
+    )
+  }
   return (
     <g>
       <path
@@ -210,7 +222,9 @@ function itemLabel(kind: ItemKind, state: GardenState, id: string): string {
     return f ? `${SUBJECTS[f.subject].label}花：${f.name}` : '花'
   }
   const b = state.buds.find((x) => x.id === id)
-  return b ? `${b.overdue ? '灰色花苞' : '花苞'}：${b.name}` : '花苞'
+  if (!b) return '花苞'
+  const shape = b.subject === 'life' ? `${bubbleSubject(b).label}嫩芽` : '花苞'
+  return `${b.overdue ? '灰色' : ''}${shape}：${b.name}`
 }
 
 function RegionLabel({ region, onOpen }: { region: Region; onOpen?: () => void }) {

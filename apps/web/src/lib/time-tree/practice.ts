@@ -1,5 +1,6 @@
 import { entryHref, scheduledPracticeRow, validateEntry, type Homework, type PracticeBinding, type PracticeEntryRow } from '@rosie/tasks'
 import type { TreeData, WorkStep } from './types'
+import { isCycleHomework } from './cycleHomework'
 
 export interface PracticeProgress {
   binding: PracticeBinding
@@ -20,7 +21,7 @@ export interface StepPractice {
 }
 
 export function isPastPracticeStep(step: WorkStep, today: string) {
-  return (step.planned ?? step.scheduled) < today
+  return (step.planned ?? step.scheduled) < today || (isCycleHomework(step) && step.deadline < today)
 }
 
 export function keepsPastPractice(step: WorkStep, today: string, binding: Homework['practice_binding']) {

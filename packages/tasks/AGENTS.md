@@ -33,7 +33,7 @@ Life execution normalizes the stored estimate to zero, and list/date totals excl
 Life templates are daily persistent switches: while enabled, generate one current-day bubble,
 including weekends, irrespective of the template's academic recurrence window or duration.
 They never split, start a timer or bind practice. A pop atomically completes and grants ordinary
-sun/water rewards, leaves a flower and settles a life fruit through the existing daily roll.
+sun/water rewards, opens a flower on its leaf and settles a life fruit when the fixed academic tasks on that leaf are complete.
 Unpopped life instances expire at Shanghai midnight without rewards or diary entries; they
 never enter wilted work or historical buds. Disable/delete removes their unfinished instances
 on sync. Completed records and their flowers/fruits/rewards remain. Academic rules are unchanged.
@@ -41,11 +41,13 @@ The homework tab and /today/calendar share the execution records via /api/time-t
 The protocol-2 release loads weekly/monthly history by Beijing calendar date and includes
 the other steps of each matching occurrence. Edits return the changed rows and account
 fields. Storage migration and coordinated rollback are documented in `tree.md`.
-Completing today's final non-life, non-skipped task grants one daily rainbow reward atomically
-with the garden commit. `time-tree/harvest.ts` settles today's academic flowers early and upgrades
-the last academic apple (guarantees one rainbow if below the fruit threshold). `dailyRainbowDay`
-and the triggering step's `dailyRainbow` flag prevent repeat rewards; settled flowers are never
-counted again at midnight. Partial flower sessions do not qualify as whole-task completion.
+Completing a leaf's fixed academic work settles its flowers in the same revision. Life and
+weekly, biweekly or three-weekly academic work do not block settlement. Fixed tasks flower on
+their assigned date and cycle sessions flower on their actual completion date. Unfinished cycle
+tasks roll forward with their original deadline and progress. Each qualifying leaf earns its
+rainbow once. Periodic homework earns double tomatoes on whole-task completion if cumulative
+timed work is at least half the estimate and below the estimate, or completion is on a Beijing
+date before the original deadline. The two conditions do not stack.
 Shared StepPanel and the life tree highlight the reward. Existing twelve-apple and blind-box
 cooldown rules remain. No migration or historical backfill; see `tree.md` for manual acceptance.
 Saving, disabling or deleting a homework template patches its list and requests an owner-scoped

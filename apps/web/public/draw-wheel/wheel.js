@@ -1434,4 +1434,5 @@ try {
   resizeWheelCanvas(); resizeConfettiCanvas();
   requestAnimationFrame(animate);
   signal('ready');
+  if (treeEmbed && response.startSpin) void launchSpin();
 } catch (error) { signal('fatal', {error:error instanceof Error ? error.message : '读取奖池失败。'}); }

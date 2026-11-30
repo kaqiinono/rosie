@@ -7,7 +7,7 @@ import { previewPractice } from '@/lib/time-tree/practicePreview'
 import { AppDialog, LoadingOverlay, Moon, StickerCard, StatTile, Timer, X, type StatTileTone } from '@rosie/ui'
 import { Avatar, Badge, Button, Flex, Grid, Heading, IconButton, Text, TextField } from '@rosie/ui/themes'
 import { flowerBudget, flowerQuestionProgress, weeklyHomeworkStart } from '@/lib/time-tree/flowers'
-import { cycleAvailableFrom, cycleHomeworkProgress, homeworkCycleKey, isClosedHomeworkCycle } from '@/lib/time-tree/cycleHomework'
+import { cycleAvailableFrom, cycleHomeworkProgress, homeworkCycleKey, isCycleHomework } from '@/lib/time-tree/cycleHomework'
 import { homeworkTomatoProgress } from '@/lib/time-tree/rewards'
 import {
   clock,
@@ -114,7 +114,7 @@ export function StepPanel({
   const running = tree.steps.find((s) => s.start && !s.end)
   const finishBlocked = api.busy && api.startingStepId !== step.id
   const cycle = homeworkCycleKey(step)
-  const overdue = step.periodic ? step.deadline < tree.today : !cycle && !!step.planned && step.planned < tree.today
+  const overdue = isCycleHomework(step) ? step.deadline < tree.today : !cycle && !!step.planned && step.planned < tree.today
   const canMoveNext = !cycle || shift(step.planned && step.planned > tree.today ? step.planned : tree.today, 1) <= step.deadline
   const instant = !step.start && isInstantHomework(step)
   useEffect(() => {
@@ -298,12 +298,10 @@ export function StepPanel({
     </Flex>
   ) : undefined
   const taskIcon = <BubbleTaskIcon subject={step.subject} crown={step.crown} />
-  const cycleClosed = isClosedHomeworkCycle(step, tree.today)
   const cycleNext = cycle ? cycleAvailableFrom(step) : null
-  if (!step.periodic && cycle && cycleNext && !step.start && !step.end && !step.skipped && (cycleClosed || cycleNext > tree.today)) {
+  if (!step.periodic && cycle && cycleNext && !step.start && !step.end && !step.skipped && cycleNext > tree.today) {
     const progress = cycleHomeworkProgress(tree.steps).get(cycle)
-    const status = cycleClosed ? '这个周期已结束。' : cycleNext > step.deadline
-      ? '今天已收工，本周期即将结束。' : `下次 ${cycleNext.slice(5).replace('-', '/')} 可做。`
+    const status = `下次 ${cycleNext.slice(5).replace('-', '/')} 可做。`
     return (
       <AppDialog open title={step.name} icon={taskIcon} onOpenChange={open => { if (!open) close() }}>
         <Flex direction="column" gap="3">
@@ -687,7 +685,7 @@ export function StepPanel({
           </>
         )}
         {(step.skipped || step.end || step.start) && !manual && !finishing && noteButton}
-        {homework && !step.periodic && !instant && !manual && !step.skipped && !step.end && !cycleClosed && (
+        {homework && !step.periodic && !instant && !manual && !step.skipped && !step.end && (
           <Button variant="ghost" onClick={() => setManual(true)}>
             家长补录
           </Button>

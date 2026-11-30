@@ -1,9 +1,7 @@
 import type { TreeData, WorkStep } from '@/lib/time-tree/types'
 import { dayOf } from '@/lib/time-tree/types'
-import { cycleAvailableFrom, cycleBubbleIds, cycleHomeworkProgress, homeworkCycleKey, isClosedHomeworkCycle } from '@/lib/time-tree/cycleHomework'
+import { cycleAvailableFrom, cycleBubbleIds, cycleHomeworkProgress, homeworkCycleKey, taskLeafDay } from '@/lib/time-tree/cycleHomework'
 import { BUBBLE_PRIORITIES, type GardenState, type Bud, type Flower } from '@/components/tree-demo/garden/model'
-
-const VISIBLE_BUBBLES = 8
 
 export function nextBubbleDay(step: WorkStep, today: string) {
   if (step.start || step.end) return
@@ -15,8 +13,7 @@ function taskRank(step: WorkStep, today: string) {
   if (step.skipped) return 5
   if (step.end) return step.slot !== null && !step.popped ? 1 : 5
   if (step.start) return 0
-  if (!step.planned || nextBubbleDay(step, today) || (step.subject === 'life' && step.scheduled !== today) ||
-    (!step.periodic && isClosedHomeworkCycle(step, today))) return 4
+  if (!step.planned || nextBubbleDay(step, today) || (step.subject === 'life' && step.scheduled !== today)) return 4
   return step.deadline <= today ? 2 : 3
 }
 
@@ -33,7 +30,7 @@ export function sceneBubbleQueue(tree: TreeData, buds: Bud[]) {
   const air = tree.steps.filter(step => step.slot !== null && budIds.has(step.id) &&
     (!homeworkCycleKey(step) || cycleIds.has(step.id)))
   air.sort((a, b) => compareTreeTasks(a, b, tree.today))
-  return { cycles, air, visible: air.slice(0, VISIBLE_BUBBLES), stored: air.slice(VISIBLE_BUBBLES) }
+  return { cycles, air }
 }
 
 export function sceneBud(s: TreeData['steps'][number], today: string): Bud {
@@ -46,7 +43,7 @@ export function sceneBud(s: TreeData['steps'][number], today: string): Bud {
     priority: BUBBLE_PRIORITIES.find(priority => priority === s.priority) ?? 'P2',
     minutes: s.minutes,
     recordedElapsedMs: s.flowers?.elapsedMs ?? (s.start && s.end ? Math.max(0, Date.parse(s.end) - Date.parse(s.start)) : 0),
-    dateKey: s.planned,
+    dateKey: s.planned && taskLeafDay(s, today),
     makeupDate: !cycle && s.subject !== 'life' && s.scheduled < today ? s.scheduled : undefined,
     overdue: !cycle && !!s.planned && s.planned < today,
   }
@@ -60,7 +57,7 @@ export function sceneState(tree: TreeData): GardenState {
           id: s.id + '#' + i,
           subject: s.subject,
           name: s.name,
-          dateKey: dayOf(s.end!),
+          dateKey: taskLeafDay(s, tree.today),
           stage,
           makeup: dayOf(s.end!) !== s.planned,
         }))
@@ -68,7 +65,7 @@ export function sceneState(tree: TreeData): GardenState {
   )
   const air = tree.steps.filter((s) => s.slot !== null)
   const history = new Set(
-    [...buds.map((b) => b.dateKey), ...tree.apples.map((a) => a.dateKey)].filter(
+    [...buds.map((b) => b.dateKey), ...flowers.map(f => f.dateKey), ...tree.apples.map((a) => a.dateKey)].filter(
       (d): d is string => !!d && d < tree.today,
     ),
   )

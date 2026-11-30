@@ -5,10 +5,10 @@ import { useHomeworkData } from '@rosie/tasks'
 import { Check, CircleMinus, StickerCard } from '@rosie/ui'
 import { Button, Checkbox, Flex, IconButton, SegmentedControl, Switch, Text, Tooltip } from '@rosie/ui/themes'
 import { bubbleSubject } from '@/components/tree-demo/garden/model'
-import { cycleAvailableFrom, homeworkCycleKey, isClosedHomeworkCycle, isMultiweekCycle } from '@/lib/time-tree/cycleHomework'
+import { cycleAvailableFrom, homeworkCycleKey, isCycleHomework, taskLeafDay } from '@/lib/time-tree/cycleHomework'
 import { isWeeklyPartialReceipt, weeklyHomeworkStart } from '@/lib/time-tree/flowers'
 import { previewPractice } from '@/lib/time-tree/practicePreview'
-import { dayOf, isInstantHomework, timeZone, type TreeData, type WorkStep } from '@/lib/time-tree/types'
+import { isInstantHomework, timeZone, type TreeData, type WorkStep } from '@/lib/time-tree/types'
 import { homeworkCardSummary } from './homeworkCardSummary'
 import { availableCourseContent, periodicProgressLabel } from './kidStepCopy'
 import { StepPanel } from './StepPanel'
@@ -23,16 +23,11 @@ type QuickAction = 'complete' | 'skip'
 function canQuickAct(step: WorkStep, today: string) {
   if (step.start || step.end || step.skipped || !step.planned) return false
   if (step.subject === 'life') return step.scheduled === today
-  return !homeworkCycleKey(step) || (!isClosedHomeworkCycle(step, today) && cycleAvailableFrom(step) <= today)
+  return !homeworkCycleKey(step) || cycleAvailableFrom(step) <= today
 }
 
 function taskOrder(step: WorkStep) {
   return step.end ? 2 : step.start ? 0 : 1
-}
-
-function usesCycleDeadline(step: WorkStep) {
-  const [, cycle] = step.occurrence.split('/')
-  return step.subject !== 'life' && (cycle === 'weekly' || isMultiweekCycle(cycle))
 }
 
 export default function HomeworkChecklist({ api, tree, onFinished }: {
@@ -64,13 +59,10 @@ export default function HomeworkChecklist({ api, tree, onFinished }: {
     return {
       todaySteps: steps.filter(step => {
         if (step.skipped || isWeeklyPartialReceipt(step) || (!showHabits && step.subject === 'life')) return false
-        if (!usesCycleDeadline(step)) return step.planned === today
-        if (step.end) return step.planned === today || dayOf(step.end) === today
-        if (!step.planned || step.deadline < today) return false
-        return step.planned === today || (step.planned < today && (!!step.start || cycleAvailableFrom(step) <= today))
+        return !!step.planned && taskLeafDay(step, today) === today
       }).sort((a, b) => taskOrder(a) - taskOrder(b)),
       pendingSteps: steps.filter(step => step.subject !== 'life' && !step.skipped && !step.end &&
-        step.planned && (usesCycleDeadline(step) ? step.deadline < today : step.planned < today))
+        step.planned && !isCycleHomework(step) && step.planned < today)
         .sort((a, b) => (a.planned ?? '').localeCompare(b.planned ?? '')),
       runningOccurrences,
       pendingPartCounts,

@@ -3,6 +3,7 @@ import { EMPTY_HOMEWORK, type Homework } from '../../../packages/tasks/src/homew
 import { act, newTree, roll } from '@/lib/time-tree/engine'
 import { schedule } from '@/lib/time-tree/schedule'
 import { periodicProgressLabel } from '@/components/time-tree/kidStepCopy'
+import { sceneState } from '@/components/time-tree/sceneState'
 
 const monday = '2026-11-16'
 const now = monday + 'T02:00:00Z'
@@ -16,6 +17,63 @@ function weekly(overrides: Partial<Homework> = {}): Homework {
 }
 
 describe('周期作业完成目标', () => {
+  it.each([
+    { deadlineWeekday: 5, elapsedMinutes: 0, expected: 16 },
+    { deadlineWeekday: 5, elapsedMinutes: 50, expected: 16 },
+    { deadlineWeekday: 5, elapsedMinutes: 25, expected: 16 },
+    { deadlineWeekday: 1, elapsedMinutes: 20, expected: 16 },
+    { deadlineWeekday: 1, elapsedMinutes: 19, expected: 8 },
+    { deadlineWeekday: 1, elapsedMinutes: 40, expected: 8 },
+  ])('awards whole-task tomatoes once for $deadlineWeekday / $elapsedMinutes minutes', ({ deadlineWeekday, elapsedMinutes, expected }) => {
+    const tree = newTree(monday)
+    schedule(tree, [weekly({ subject: 'english', estimated_minutes: 40, times_per_week: 2, end_weekday: deadlineWeekday })], monday, monday)
+    const step = tree.steps[0]
+    if (elapsedMinutes) act(tree, { kind: 'start', id: step.id }, now)
+    const end = new Date(Date.parse(now) + elapsedMinutes * 60_000).toISOString()
+    const repeat = (expectedCount: number) => act(tree, { kind: 'periodicProgress', periodicEdit: 'repeat', expectedCount, id: step.id }, end)
+    repeat(0)
+    expect(tree.tomatoWallet?.earned).toBe(0)
+    repeat(1)
+    expect(step.tomatoes).toBe(expected)
+    expect(tree.tomatoWallet?.earned).toBe(expected)
+    act(tree, { kind: 'sync' }, end)
+    expect(tree.tomatoWallet?.earned).toBe(expected)
+  })
+
+  it('keeps flowers on an unfinished leaf across midnight and ripens it when the final fixed task is made up', () => {
+    const tree = newTree(monday)
+    const fixed = weekly({ id: 'words', subject: 'english', cycle: 'daily', completion_mode: null, estimated_minutes: 10 })
+    schedule(tree, [fixed, { ...fixed, id: 'review' }, weekly({ subject: 'math' })], monday, monday)
+    const tasks = tree.steps.filter(step => step.occurrence.includes('/daily/'))
+    const period = tree.steps.find(step => step.periodic)!
+    act(tree, { kind: 'completeUntimed', id: tasks[0].id, popOnFinish: true }, now)
+    roll(tree, '2026-11-17')
+    expect(period.planned).toBe('2026-11-17')
+    expect(sceneState(tree).flowers[0].dateKey).toBe(monday)
+    expect(tree.apples).toHaveLength(0)
+    act(tree, { kind: 'completeUntimed', id: tasks[1].id, popOnFinish: true }, '2026-11-17T03:00:00Z')
+    expect(tree.rainbowLeafDays).toEqual([monday])
+    expect(tree.apples.some(apple => apple.kind === 'rainbow' && apple.dateKey === monday)).toBe(true)
+    expect(period.end).toBeNull()
+  })
+
+  it('places a moved task and a carried cycle session on their new leaf', () => {
+    const tree = newTree(monday)
+    const next = '2026-11-17'
+    const at = next + 'T03:00:00Z'
+    const fixed = weekly({ id: 'words', subject: 'english', cycle: 'daily', completion_mode: null, estimated_minutes: 10 })
+    schedule(tree, [fixed, weekly({ subject: 'math', times_per_week: 1 })], monday, monday)
+    const period = tree.steps.find(step => step.periodic)!
+    const words = tree.steps.find(step => !step.periodic)!
+    roll(tree, next)
+    act(tree, { kind: 'move', id: words.id, day: next }, at)
+    act(tree, { kind: 'periodicProgress', id: period.id, periodicEdit: 'repeat', expectedCount: 0 }, at)
+    expect(sceneState(tree).flowers.map(f => f.dateKey)).toEqual([next])
+    act(tree, { kind: 'completeUntimed', id: words.id, popOnFinish: true }, at)
+    expect(tree.rainbowLeafDays).toEqual([next])
+    expect(tree.apples.every(apple => apple.dateKey === next)).toBe(true)
+  })
+
   it('keeps removed answers in history and counts only rows in the explicitly reset checklist', () => {
     const tree = newTree(monday)
     const rows = Array.from({ length: 15 }, (_, index) => {

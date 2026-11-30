@@ -5,8 +5,7 @@ import { AppDialog, LearningIcon, StatTile, StickerCard } from '@rosie/ui'
 import { Button, Flex, Text, TextField } from '@rosie/ui/themes'
 import type { TreeData } from '@/lib/time-tree/types'
 import { dayPlanMinutes, isWeeklyPartialReceipt } from '@/lib/time-tree/flowers'
-import { cycleHomeworkProgress, isClosedHomeworkCycle } from '@/lib/time-tree/cycleHomework'
-import { periodicProgressLabel } from './kidStepCopy'
+import { cycleHomeworkProgress, isFixedLearningTask, taskLeafDay } from '@/lib/time-tree/cycleHomework'
 import { compareTreeTasks } from './sceneState'
 import TaskCardList from './TaskCardList'
 import { completionPreview, type TaskCompletions } from './useTaskCompletions'
@@ -71,14 +70,15 @@ export default function DayTasksDialog({ tree, days, onClose, onSelect, completi
         {message && <Text size="2" color="red" role="alert">{message}</Text>}
         {dates.map((day) => {
           const steps = tree.steps
-            .filter(step => (step.planned ?? step.scheduled) === day && !isWeeklyPartialReceipt(step))
+            .filter(step => taskLeafDay(step, tree.today) === day && !isWeeklyPartialReceipt(step))
             .sort((a, b) => compareTreeTasks(a, b, tree.today))
           const required = steps.filter((step) => !step.skipped)
           const completed = required.filter(step => completionPreview(step, completions.attemptFor(step)).complete)
+          const fixed = required.filter(isFixedLearningTask)
+          const fixedDone = fixed.filter(step => completionPreview(step, completions.attemptFor(step)).complete).length
           const doneMinutes = completed.reduce((sum, step) => sum + dayPlanMinutes(step), 0)
           const totalMinutes = required.reduce((sum, step) => sum + dayPlanMinutes(step), 0)
           const finished = required.length > 0 && completed.length === required.length
-          const endedCycles = [...cycles.entries()].filter(([, item]) => item.step.deadline === day && day < tree.today)
           const mood = dates.length > 1 ? dayMood(day, tree.today) : null
           return (
             <section key={day} aria-label={`${dayTitle(day)} 的任务`}>
@@ -114,17 +114,6 @@ export default function DayTasksDialog({ tree, days, onClose, onSelect, completi
                 {single && day === tree.today && goalAdded && !message && (
                   <Text size="2" color="green" role="status">添加成功</Text>
                 )}
-                {endedCycles.map(([key, { step, done, total }]) => (
-                  <StickerCard key={key} tone="paper" size="sm" elevation="flat" radius="md">
-                    <Text weight="bold">{step.name}</Text>
-                    {step.periodic ? <Flex direction="column" align="start" gap="2">
-                      <Text size="2">截止时完成 {periodicProgressLabel(step, 'deadline')}</Text>
-                      <Button variant="soft" disabled={busy} onClick={() => onSelect(step.id)}>
-                        {step.end || step.skipped ? '查看记录' : '打开原周期补做'}
-                      </Button>
-                    </Flex> : <Text as="p" size="2" color="gray">周期已结束 · 本周期完成 {done}/{total} 次</Text>}
-                  </StickerCard>
-                ))}
                 {steps.length > 0 ? (
                   <>
                     <div className="grid grid-cols-2 gap-2">
@@ -134,6 +123,7 @@ export default function DayTasksDialog({ tree, days, onClose, onSelect, completi
                         label="🌟 做完了"
                         value={`${completed.length}/${required.length}`}
                         unit="件"
+                        hint={fixed.length ? `结果进度 · 固定作业 ${fixedDone}/${fixed.length}` : '没有固定作业'}
                       />
                       <StatTile
                         size="sm"
@@ -144,14 +134,13 @@ export default function DayTasksDialog({ tree, days, onClose, onSelect, completi
                         hint="已完成任务 / 全部任务"
                       />
                     </div>
-                    <Text size="2">{endedCycles.length > 0 && required.every(step => step.end || isClosedHomeworkCycle(step, tree.today))
-                      ? '当天的任务记录在下面。' : cheer(completed.length, required.length)}</Text>
+                    <Text size="2">{cheer(completed.length, required.length)}</Text>
                   </>
-                ) : endedCycles.length === 0 ? (
+                ) : (
                   <StickerCard tone="info" size="sm" elevation="flat" radius="md">
                     <Text size="3" weight="bold">这一天还是空的，树叶在晒太阳。</Text>
                   </StickerCard>
-                ) : null}
+                )}
                 {steps.length > 0 && <TaskCardList tree={tree} steps={steps} cycles={cycles} busy={busy} completions={completions} onSelect={onSelect} />}
               </Flex>
             </section>

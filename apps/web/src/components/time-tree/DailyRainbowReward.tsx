@@ -19,7 +19,7 @@ export default function DailyRainbowReward() {
           ))}
           <svg className="tg-victory-apple" viewBox="-40 -40 80 80"><RainbowAppleArt /></svg>
         </div>
-        <Badge color="amber" size="3">今日学习任务全部完成！</Badge>
+        <Badge color="amber" size="3">这片叶子的固定学习任务全部完成！</Badge>
         <Text size="5" weight="bold">最后一颗苹果变成彩虹果啦！</Text>
         <Text>每一份努力都算数，你做到了！</Text>
         <Text weight="bold">摘下彩虹果，自选 1 颗红、黄或蓝宝石。</Text>

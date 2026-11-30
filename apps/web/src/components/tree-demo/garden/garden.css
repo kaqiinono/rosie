@@ -566,6 +566,14 @@
      Measured controls, panels and day leaves supply the actual obstacles. */
   inset: 0;
 }
+/* Live positions already include drift and contact. Interpolating slots would cross occupied space on resize. */
+.tg-scene--responsive-rail .tg-bubble-area--scattered .tg-bslot {
+  transition: none;
+}
+.tg-scene--responsive-rail .tg-bubble-area--scattered .tg-bubble,
+.tg-scene--responsive-rail .tg-bubble-area--scattered .tg-bubble:not([data-saving]) .tg-bubble-in {
+  animation: none;
+}
 .tg-scene--responsive-rail .tg-stone-rail {
   display: flex;
   flex-direction: column;
@@ -813,6 +821,45 @@
   pointer-events: none;
   padding: 8px;
   animation: tg-wobble 3.6s ease-in-out infinite;
+}
+.tg-bubble-compact-name {
+  position: relative;
+  z-index: 2;
+  width: calc(var(--tg-size) - 16px);
+  color: #1e293b;
+  font-size: 13px;
+  line-height: 1.15;
+  font-weight: 800;
+  text-align: center;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.tg-bubble-area .tg-bubble[data-compact] {
+  border-width: 2px;
+}
+.tg-bubble[data-compact] :is(.tg-bubble-timer, .tg-bubble-hold) {
+  width: 94%;
+  height: 94%;
+}
+.tg-bubble[data-compact] .tg-bubble-saving-ring {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.tg-bubble-area[data-overlapping] .tg-bslot,
+.tg-bubble-area[data-overlapping] .tg-bubble[data-hit-cell] {
+  pointer-events: none;
+}
+.tg-bubble-area[data-overlapping] .tg-bubble {
+  pointer-events: auto;
+  backdrop-filter: none;
+}
+.tg-bubble-hit {
+  position: absolute;
+  inset: -2px;
+  z-index: 4;
+  border-radius: 50%;
+  pointer-events: auto;
 }
 .tg-bubble-subject-icon {
   --tg-icon-size: clamp(24px, calc(var(--tg-size) * 0.29), 28px);

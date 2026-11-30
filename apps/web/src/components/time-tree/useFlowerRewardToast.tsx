@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, StickerCard } from '@rosie/ui'
-import { isEarly } from '@/lib/time-tree/rewards'
+import { homeworkTomatoReward, isEarly } from '@/lib/time-tree/rewards'
 import type { WorkStep } from '@/lib/time-tree/types'
 
 export function useFlowerRewardToast(placement: 'top' | 'bottom' = 'bottom') {
@@ -32,7 +32,9 @@ export function useFlowerRewardToast(placement: 'top' | 'bottom' = 'bottom') {
           <span><span aria-hidden="true">☀️</span><span className="sr-only">阳光</span> +{reward.sun}</span>
           <span><span aria-hidden="true">💧</span><span className="sr-only">水滴</span> +{reward.water}</span>
           {(!top || !!reward.tomatoes) && (
-            <span><span aria-hidden="true">🍅</span><span className="sr-only">番茄</span> +{reward.tomatoes ?? 0}</span>
+            <span><span aria-hidden="true">🍅</span><span className="sr-only">番茄</span> +{reward.tomatoes ?? 0}
+              {!!reward.tomatoes && reward.tomatoes === homeworkTomatoReward(reward.minutes, true) && '（双倍）'}
+            </span>
           )}
         </div>
       </StickerCard>

@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Homework } from '@rosie/tasks'
-import { newTree, placeTodayBubbles, roll } from './engine'
+import { newTree, placeTodayBubbles, roll, settleTreeLeaves } from './engine'
 import { hasRowChanges, rowChanges } from './rowChanges'
 import { schedule } from './schedule'
 import { dayOf, shift, PRACTICE_SCHEDULE_VERSION, WEEKLY_SCHEDULE_VERSION, type TreeData } from './types'
@@ -36,6 +36,7 @@ export async function maintainTimeTree(db: SupabaseClient, userId: string): Prom
       const templates = await loadHomeworkTemplates(db, userId)
       schedule(tree, templates, previousDay, shift(today, 6))
     }
+    await settleSavedLeaves(db, userId, tree, new Date().toISOString())
     placeTodayBubbles(tree)
     const delta = rowChanges(original, tree)
     if (!data.schedule && !hasRowChanges(delta)) return false
@@ -48,4 +49,22 @@ export async function maintainTimeTree(db: SupabaseClient, userId: string): Prom
     if (result.error.message !== 'tree_changed') throw result.error
   }
   throw new Error('tree_changed')
+}
+
+export async function settleSavedLeaves(db: SupabaseClient, userId: string, tree: TreeData, at: string, completedId?: string) {
+  // Old accounts kept only the most recent award in account state. Earlier receipts
+  // survive picking the apple, but settled rows can be outside the command projection.
+  if (!tree.rainbowLeafDays && tree.dailyRainbowDay) {
+    const awarded = new Set([tree.dailyRainbowDay])
+    for (let offset = 0; ; offset += 500) {
+      const { data, error } = await db.from('time_tree_steps').select('finished_day')
+        .eq('user_id', userId).eq('body->>dailyRainbow', 'true')
+        .order('step_id').range(offset, offset + 499)
+      if (error) throw error
+      for (const row of data) if (row.finished_day) awarded.add(row.finished_day)
+      if (data.length < 500) break
+    }
+    tree.rainbowLeafDays = [...awarded]
+  }
+  settleTreeLeaves(tree, at, completedId)
 }

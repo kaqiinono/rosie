@@ -3,171 +3,155 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import Bubbles, { isGroundBubble, type BubblesProps } from '@/components/tree-demo/garden/Bubbles'
 import { ACADEMIC_BUBBLE_DIAMETER, GROUND_BUBBLE_DIAMETER } from '@/components/tree-demo/garden/model'
+import { driftBubbles, movingBubble, overlapHitCells, packBubbles, releaseBubbles, type BubbleSpace, type BubbleSpec, type MovingBubble } from './bubbleLayout'
 
-type Box = { left: number; top: number; right: number; bottom: number; ellipse?: boolean }
-type Point = { x: number; y: number }
-type BubbleSpec = { id: string; nearGround: boolean }
-type Placement = { id: string; x: number; y: number; size: number; clearance: number }
-const CLEARANCE = 26 // Floating motion and the outer hold-to-finish ring.
-const SWAY_TOLERANCE = 6 // A small obstacle movement should not relocate an existing bubble.
+type Layout = { space: BubbleSpace; bodies: MovingBubble[]; overlapping: boolean; hitCells: Record<string, string> }
 
-function clearanceAt(x: number, y: number, width: number, height: number, obstacles: Box[]) {
-  let clearance = Math.min(x, width - x, y, height - y)
-  let leafDistance = Infinity
-  for (const box of obstacles) {
-    const dx = x - Math.max(box.left, Math.min(x, box.right))
-    const dy = y - Math.max(box.top, Math.min(y, box.bottom))
-    let distance = Math.hypot(dx, dy)
-    if (box.ellipse) {
-      const rx = (box.right - box.left) / 2
-      const ry = (box.bottom - box.top) / 2
-      const normalized = Math.hypot((x - box.left - rx) / rx, (y - box.top - ry) / ry)
-      distance = Math.max(0, normalized - 1) * Math.min(rx, ry)
-      leafDistance = Math.min(leafDistance, distance)
-    }
-    clearance = Math.min(clearance, distance)
-  }
-  return { clearance, leafDistance }
-}
-
-function placeBubbles(width: number, height: number, ground: Point, obstacles: Box[], specs: BubbleSpec[], previous: Placement[]): Placement[] {
-  const placements: Placement[] = []
-  const prior = new Map(previous.map(placement => [placement.id, placement] as const))
-  const unplaced: { id: string; size: number; nearGround: boolean; prior?: Placement }[] = []
-  const groundY = Math.min(ground.y, height - GROUND_BUBBLE_DIAMETER / 2 - CLEARANCE)
-  for (const { id, nearGround } of specs) {
-    const size = nearGround ? GROUND_BUBBLE_DIAMETER : ACADEMIC_BUBBLE_DIAMETER
-    const anchor = prior.get(id)
-    if (anchor && (!nearGround || Math.abs(anchor.y - groundY) <= size * 2)) {
-      const { x, y } = anchor
-      const { clearance } = clearanceAt(x, y, width, height, obstacles)
-      const minimum = Math.min(size / 2, anchor.clearance) - SWAY_TOLERANCE
-      if (clearance > 0 && clearance >= minimum) {
-        placements.push({ ...anchor, size })
-        continue
-      }
-    }
-    unplaced.push({ id, size, nearGround, prior: anchor })
-  }
-  if (!unplaced.length) return placements
-
-  const leaves = obstacles.filter(box => box.ellipse)
-  const centerX = leaves.length
-    ? (Math.min(...leaves.map(box => box.left)) + Math.max(...leaves.map(box => box.right))) / 2
-    : width / 2
-  const candidates: { x: number; y: number; clearance: number; leafDistance: number }[] = []
-  for (let y = CLEARANCE; y <= height - CLEARANCE; y += 6) {
-    for (let x = CLEARANCE; x <= width - CLEARANCE; x += 6) {
-      const { clearance, leafDistance } = clearanceAt(x, y, width, height, obstacles)
-      if (clearance > CLEARANCE) candidates.push({ x, y, clearance, leafDistance })
-    }
-  }
-  for (const { id, size, nearGround, prior: anchor } of unplaced) {
-    const radius = size / 2 + CLEARANCE
-    const seed = Array.from(id).reduce((value, char) => (value * 31 + char.charCodeAt(0)) | 0, 0)
-    // Stable per-task variation: timers/re-renders must not reshuffle the scene.
-    const randomHeight = Math.sin(seed * 0.73) * 43758.5453
-    const preferredY = nearGround ? groundY : radius + (randomHeight - Math.floor(randomHeight)) * size * 0.75
-    const safe = candidates.filter(point => point.clearance >= radius)
-    // Keep full-size bubbles during constrained/transient measurements. The
-    // fallback maximizes clearance rather than silently dropping a task.
-    const pool = safe.length ? safe : candidates
-    let best: Placement | undefined
-    let score = Infinity
-    for (const point of pool) {
-      const overlap = placements.reduce((sum, other) => {
-        const distance = Math.hypot(point.x - other.x, point.y - other.y)
-        // Prefer a small gap; allow overlap only when obstacle-free space is tight.
-        const intrusion = Math.max(0, (size + other.size) / 2 + 8 - distance)
-        return sum + intrusion * intrusion
-      }, 0)
-      const alignment = placements.reduce((sum, other) => {
-        if (Math.abs(point.x - other.x) > (size + other.size) * 0.8) return sum
-        return sum + Math.max(0, Math.min(size, other.size) * 0.3 - Math.abs(point.y - other.y))
-      }, 0)
-      const noise = (Math.sin(seed + point.x * 0.047 + point.y * 0.063) + 1) * 16
-      const edgeGap = Number.isFinite(point.leafDistance) ? Math.abs(point.leafDistance - radius) : 0
-      const movement = anchor ? Math.hypot(point.x - anchor.x, point.y - anchor.y) : 0
-      const position = nearGround
-        ? Math.abs(point.y - preferredY) * 2 + Math.abs(point.x - ground.x) * 0.55
-        : point.y * 0.25 + Math.abs(point.y - preferredY) * 0.9 + Math.abs(point.x - centerX) * 0.45 + edgeGap * 0.15
-      const value = position + overlap * 0.65 + alignment * 1.2 + movement * 0.45 + noise +
-        Math.max(0, radius - point.clearance) * 1000
-      if (value < score) {
-        best = { id, x: point.x, y: point.y, size, clearance: point.clearance }
-        score = value
-      }
-    }
-    const x = nearGround ? ground.x : width / 2
-    const y = nearGround ? Math.max(height / 2, groundY) : Math.min(radius, height / 2)
-    placements.push(best ?? { id, x, y, size, clearance: clearanceAt(x, y, width, height, obstacles).clearance })
-  }
-  return placements
-}
-
-export default function ScatteredBubbles({ hasBubbleBox, ...props }: BubblesProps & { hasBubbleBox: boolean }) {
+export default function ScatteredBubbles({ onVisibleChange, released, ...props }: BubblesProps & {
+  onVisibleChange: (ids: ReadonlySet<string>) => void
+  released: boolean
+}) {
   const area = useRef<HTMLDivElement>(null)
-  const [placements, setPlacements] = useState<Placement[]>([])
-  // Only layout inputs trigger measurement; timer updates do not move bubbles.
-  const signature = JSON.stringify([...props.bubbles]
-    .sort((a, b) => (props.slots[a.id] ?? 0) - (props.slots[b.id] ?? 0))
-    .map(bud => ({ id: bud.id, nearGround: isGroundBubble(bud) })))
+  const motion = useRef<MovingBubble[]>([])
+  const normalPositions = useRef<MovingBubble[]>([])
+  const membership = useRef<Set<string> | null>(null)
+  const [layout, setLayout] = useState<Layout | null>(null)
+  // Include the visible decorations in the contact radius. Timers changing their text do not resize a bubble.
+  const signature = JSON.stringify(props.bubbles.map(bud => {
+    const nearGround = isGroundBubble(bud)
+    const radius = (nearGround ? GROUND_BUBBLE_DIAMETER : ACADEMIC_BUBBLE_DIAMETER) / 2
+    const trim = bud.crown ? 22 : nearGround ? 15
+      : props.states?.[bud.id] === 'running' || bud.makeupDate ? 20 : props.savingIds?.has(bud.id) ? 10 : 1
+    return { id: bud.id, diameter: radius * 2, radius: radius + trim, nearGround }
+  }))
+  const hidden = JSON.stringify(props.bubbles.filter(bud => props.hiddenIds?.has(bud.id)).map(bud => bud.id))
+
   useLayoutEffect(() => {
     const element = area.current
     const scene = element?.closest<HTMLElement>('.tg-scene')
     if (!element || !scene) return
     const specs: BubbleSpec[] = JSON.parse(signature)
     let frame = 0
+    let lastGeometry = ''
     const measure = () => {
-      cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(() => {
-        const header = scene.querySelector('header')?.getBoundingClientRect()
-        if (header) scene.style.setProperty('--tg-header-height', `${header.bottom - scene.getBoundingClientRect().top + 8}px`)
-        const bounds = element.getBoundingClientRect()
-        const groundRect = scene.querySelector('[data-tree-ground]')?.getBoundingClientRect()
-        const ground = groundRect && groundRect.width > 0
-          ? { x: groundRect.left + groundRect.width / 2 - bounds.left, y: groundRect.bottom - bounds.top }
-          : { x: bounds.width / 2, y: bounds.height }
-        const obstacles = Array.from(scene.querySelectorAll('[data-tree-obstacle]')).flatMap((node) => {
-          const rect = node.getBoundingClientRect()
-          if (!rect.width || !rect.height) return []
-          // Day leaves and labels sway with the tree; protect their full bounds plus a margin.
-          return [{ left: rect.left - bounds.left - 12, right: rect.right - bounds.left + 12,
-            top: rect.top - bounds.top - 12, bottom: rect.bottom - bounds.top + 12, ellipse: node.getAttribute('data-tree-obstacle') === 'day-region' }]
-        })
-        setPlacements(previous => placeBubbles(bounds.width, bounds.height, ground, obstacles, specs, previous))
-      })
+      const header = scene.querySelector('header')?.getBoundingClientRect()
+      if (header) scene.style.setProperty('--tg-header-height', `${header.bottom - scene.getBoundingClientRect().top + 8}px`)
+      const bounds = element.getBoundingClientRect()
+      const groundRect = scene.querySelector('[data-tree-ground]')?.getBoundingClientRect()
+      const ground = groundRect?.width
+        ? { x: groundRect.left + groundRect.width / 2 - bounds.left, y: groundRect.bottom - bounds.top }
+        : { x: bounds.width / 2, y: bounds.height }
+      const obstacle = (node: Element) => {
+        const rect = node.getBoundingClientRect()
+        if (!rect.width || !rect.height) return []
+        return [{ left: rect.left - bounds.left - 12, right: rect.right - bounds.left + 12,
+          top: rect.top - bounds.top - 12, bottom: rect.bottom - bounds.top + 12,
+          ellipse: node.getAttribute('data-tree-obstacle') === 'day-region' }]
+      }
+      const space: BubbleSpace = { width: bounds.width, height: bounds.height, ground,
+        obstacles: Array.from(scene.querySelectorAll('[data-tree-obstacle]')).flatMap(obstacle) }
+      const box = scene.querySelector('[data-tree-bubble-box]')
+      const boxObstacles = box ? obstacle(box) : []
+      const geometry = JSON.stringify([space, boxObstacles])
+      if (geometry === lastGeometry) return
+      lastGeometry = geometry
+      const previous = released ? motion.current : normalPositions.current
+      if (released) space.obstacles.push(...boxObstacles)
+      const packed = released ? releaseBubbles(specs, space, previous)
+        : { placements: packBubbles(specs, space, previous), overlapping: false }
+      let { placements } = packed
+      if (!released && boxObstacles.length && placements.length < specs.length) {
+        space.obstacles.push(...boxObstacles)
+        placements = packBubbles(specs, space, previous)
+      }
+      const old = new Map(motion.current.map(body => [body.id, body]))
+      const bodies = placements.map(item => movingBubble(item, old.get(item.id)))
+      motion.current = bodies
+      if (!released) normalPositions.current = bodies
+      setLayout({ space, bodies, overlapping: packed.overlapping, hitCells: packed.overlapping ? overlapHitCells(placements) : {} })
+      const ids = new Set(bodies.map(body => body.id))
+      const last = membership.current
+      if (!last || ids.size !== last.size || bodies.some(body => !last.has(body.id))) {
+        membership.current = ids
+        onVisibleChange(ids)
+      }
     }
-    const observer = new ResizeObserver(measure)
+    const schedule = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(measure)
+    }
+    const observer = new ResizeObserver(schedule)
     const observeObstacles = () => {
       observer.disconnect()
       observer.observe(element)
-      const header = scene.querySelector('header')
-      if (header) observer.observe(header)
-      const treeWrap = scene.querySelector('.tg-tree-wrap')
-      if (treeWrap) observer.observe(treeWrap)
-      scene.querySelectorAll('[data-tree-obstacle]').forEach((node) => observer.observe(node))
-      measure()
+      scene.querySelectorAll('header, .tg-tree-wrap, [data-tree-obstacle], [data-tree-bubble-box]').forEach(node => observer.observe(node))
     }
     observeObstacles()
+    measure()
+    const changes = new MutationObserver(() => { observeObstacles(); schedule() })
     const tree = scene.querySelector('.tg-tree-wrap')
-    const changes = new MutationObserver(observeObstacles)
-    if (tree) changes.observe(tree, { childList: true, subtree: true, characterData: true })
+    if (tree) changes.observe(tree, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-tree-obstacle'] })
     const sky = scene.querySelector('.tg-sky')
     if (sky) changes.observe(sky, { childList: true, subtree: true })
-    window.addEventListener('resize', measure)
+    changes.observe(scene, { attributes: true, attributeFilter: ['data-panels-packed'] })
+    window.addEventListener('resize', schedule)
     return () => {
       cancelAnimationFrame(frame)
       observer.disconnect()
       changes.disconnect()
-      window.removeEventListener('resize', measure)
+      window.removeEventListener('resize', schedule)
     }
-  }, [signature, hasBubbleBox])
+  }, [signature, onVisibleChange, released])
 
-  const positions = Object.fromEntries(placements.map((item) => [item.id, { x: item.x, y: item.y }]))
+  useLayoutEffect(() => {
+    if (!layout || !area.current) return
+    const { bodies, space, overlapping } = layout
+    const nodes = new Map(Array.from(area.current.querySelectorAll<HTMLElement>('[data-bubble-id]'),
+      el => [el.dataset.bubbleId!, el] as const))
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const hover = window.matchMedia('(hover: hover)')
+    let frame = 0
+    let previous = 0
+    function paint() {
+      for (const body of bodies) {
+        const slot = nodes.get(body.id)?.parentElement
+        if (slot) slot.style.translate = `${body.x - body.homeX}px ${body.y - body.homeY}px`
+      }
+    }
+    function tick(now: number) {
+      for (const body of bodies) {
+        const el = nodes.get(body.id)
+        body.pinned = !el || el.matches(':active, :focus-visible, [data-holding], [data-saving]') || (hover.matches && el.matches(':hover'))
+      }
+      driftBubbles(bodies, space, previous ? Math.min((now - previous) / 1000, 0.04) : 0)
+      paint()
+      previous = now
+      frame = requestAnimationFrame(tick)
+    }
+    function resume() {
+      cancelAnimationFrame(frame)
+      previous = 0
+      if (!document.hidden && !reduce.matches && !overlapping && nodes.size) {
+        frame = requestAnimationFrame(tick)
+      }
+    }
+    paint()
+    resume()
+    reduce.addEventListener('change', resume)
+    document.addEventListener('visibilitychange', resume)
+    return () => {
+      cancelAnimationFrame(frame)
+      reduce.removeEventListener('change', resume)
+      document.removeEventListener('visibilitychange', resume)
+    }
+  }, [layout, hidden])
+
+  const positions = Object.fromEntries((layout?.bodies ?? []).map(body => [body.id, {
+    x: body.homeX, y: body.homeY, diameter: body.diameter, hitCell: layout?.hitCells[body.id],
+  }]))
   return (
-    <div ref={area} className="tg-bubble-area tg-bubble-area--scattered">
-      <Bubbles {...props} bubbles={props.bubbles.filter(bubble => positions[bubble.id])} positions={positions} />
+    <div ref={area} className="tg-bubble-area tg-bubble-area--scattered" data-overlapping={layout?.overlapping || undefined}>
+      <Bubbles {...props} bubbles={props.bubbles.filter(bud => positions[bud.id])} positions={positions} />
     </div>
   )
 }

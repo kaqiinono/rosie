@@ -1,16 +1,14 @@
 import { CORE_SUBJECTS } from '@/components/tree-demo/garden/model'
-import { weeklyHomeworkStart } from './flowers'
+import { isFixedLearningTask, taskLeafDay } from './cycleHomework'
 import { dayOf, defaultRules, isExhaustedPendingStep, type TreeData, type WorkStep } from './types'
 
-/** Settle each flower receipt exactly once, both at midnight and on a perfect day. */
-export function harvestSteps(tree: TreeData, steps: WorkStep[]) {
+function harvestSteps(tree: TreeData, steps: WorkStep[], dateKey: string) {
   const due = steps.filter(step => step.end && !step.settled).sort((a, b) =>
     dayOf(a.end!).localeCompare(dayOf(b.end!)) ||
     CORE_SUBJECTS.findIndex(key => key === a.subject) - CORE_SUBJECTS.findIndex(key => key === b.subject) ||
     a.id.localeCompare(b.id),
   )
   for (const step of due) {
-    const dateKey = dayOf(step.end!)
     step.settled = step.popped = true
     step.slot = null
     if (step.subject === 'life') {
@@ -30,24 +28,42 @@ export function harvestSteps(tree: TreeData, steps: WorkStep[]) {
   }
 }
 
-export function awardDailyRainbow(tree: TreeData, step: WorkStep): boolean {
-  const today = tree.today
-  if (tree.dailyRainbowDay === today || step.subject === 'life' || step.planned !== today ||
-    !step.end || dayOf(step.end) !== today || (step.flowers && !step.flowers.complete)) return false
-  const academic = tree.steps.filter(item => item.subject !== 'life' && !item.skipped && item.planned === today &&
-    ((!item.periodic && !weeklyHomeworkStart(item)) || !item.flowers || item.flowers.complete) && !isExhaustedPendingStep(tree, item))
-  if (!academic.length || academic.some(item => !item.end || (item.flowers && !item.flowers.complete))) return false
-
-  // Settle today's flowers now so the reward can be seen and picked immediately.
-  harvestSteps(tree, tree.steps.filter(item => item.subject !== 'life' && item.end && dayOf(item.end) === today))
-  const last = [...tree.apples].reverse().find(apple => apple.dateKey === today && apple.kind !== 'life')
-  if (last) last.kind = 'rainbow'
-  else {
-    // A short day still earns its promised rainbow; unspent flowers remain carried forward.
-    tree.appleCount++
-    tree.apples.push({ id: crypto.randomUUID(), kind: 'rainbow', from: step.subject, dateKey: today })
+/** The command projection contains all open steps and unsettled flowers, including old leaves. */
+export function harvestCompletedLeaves(tree: TreeData, completedId?: string): string[] {
+  const blocked = new Set<string>()
+  const flowers = new Map<string, WorkStep[]>()
+  for (const step of tree.steps) {
+    if (step.skipped || step.settled || isExhaustedPendingStep(tree, step)) continue
+    const day = taskLeafDay(step, tree.today)
+    if (!step.end) {
+      if (isFixedLearningTask(step)) blocked.add(day)
+      continue
+    }
+    const group = flowers.get(day) ?? []
+    group.push(step)
+    flowers.set(day, group)
   }
-  tree.dailyRainbowDay = today
-  step.dailyRainbow = true
-  return true
+
+  const awards = tree.rainbowLeafDays ??= tree.dailyRainbowDay ? [tree.dailyRainbowDay] : []
+  const newAwards: string[] = []
+  for (const day of [...flowers.keys()].sort()) {
+    if (blocked.has(day)) continue
+    const receipts = flowers.get(day)!
+    harvestSteps(tree, receipts, day)
+    const fixed = receipts.filter(isFixedLearningTask)
+    if (!fixed.length || awards.includes(day)) continue
+    const last = [...tree.apples].reverse().find(apple => apple.dateKey === day && apple.kind !== 'life')
+    const trigger = fixed.find(step => step.id === completedId) ??
+      fixed.reduce((latest, step) => step.end! >= latest.end! ? step : latest)
+    if (last) last.kind = 'rainbow'
+    else {
+      tree.appleCount++
+      tree.apples.push({ id: crypto.randomUUID(), kind: 'rainbow', from: trigger.subject, dateKey: day })
+    }
+    awards.push(day)
+    tree.dailyRainbowDay = day
+    trigger.dailyRainbow = true
+    newAwards.push(day)
+  }
+  return newAwards
 }

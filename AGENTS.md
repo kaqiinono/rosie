@@ -403,9 +403,11 @@ Migration `20261114122234_draw_wheel_workshop` is applied to the hosted database
 ### Life tree
 
 `/time-tree` and `/dev-preview/time-tree-bubbles` share the academic bubble renderer. The
-scene passes each step's priority and estimated minutes to its fixed 96px bubble. A segmented
+scene passes each step's priority and estimated minutes to its standard 96px academic bubble. A segmented
 inner arc shows priority and duration. The live scene ranks eligible bubbles by task state,
-urgency and priority, shows up to eight, and lists the rest in the fishbowl. See `tree.md`.
+urgency and priority. The fishbowl toggles between the normal queue and all eligible bubbles on one screen.
+Released bubbles shrink to fit, down to 44px, then share space with stationary overlapping rims.
+Date labels open task lists. See `tree.md`.
 
 The row-storage release of `/api/time-tree` requires migration `20261119121651_time_tree_row_storage`
 and protocol 2 together. Bubbles use owner-scoped step rows, practice cursors use binding rows,
@@ -414,7 +416,7 @@ separate projections. Commands return idempotent deltas. See the cutover, rollba
 acceptance instructions in [tree.md](tree.md#生命树分行存储与切换).
 
 The first scene, polling, history and retry read saved data. Supabase Cron dispatches daily
-Beijing-date rollover, flower settlement and pending homework changes to the authenticated
+Beijing-date rollover and pending homework changes to the authenticated
 maintenance endpoint. Template saves also request an owner-scoped sync. See the migration and
 Vault configuration in [tree.md](tree.md#凌晨结算与排期更新).
 
@@ -422,7 +424,7 @@ Academic weekly, biweekly and three-weekly homework can count repetitions or req
 
 Legacy weekly academic assignments use one occurrence per configured week. Estimated minutes are the total weekly goal, and homework-based course progression groups the configured batches in that occurrence. Users choose when and how often to save progress. Normal sync consolidates open current/future weekly work and carries forward flowers already earned. Biweekly and three-weekly academic assignments still use per-occurrence flower collection. A versioned garden commit stores each session and its rewards. See `tree.md` and `packages/tasks/AGENTS.md`.
 
-Biweekly and three-weekly academic assignments share one bubble per cycle, keep each occurrence's availability date, and leave their progress in dated history at expiry without entering the wilt bin. The cycle projections require migration `20261120153920_time_tree_multiweek_cycle_bubbles`, applied to `rosie-tokyo`.
+Biweekly and three-weekly academic assignments share one bubble per cycle, keep each occurrence's availability date, and carry unfinished work onto the nearest available date after rollover. Flowers belong to the assigned leaf for fixed tasks and the actual completion date for cycles. A leaf settles as soon as its fixed academic tasks are complete. The cycle projections require migration `20261120153920_time_tree_multiweek_cycle_bubbles`, applied to `rosie-tokyo`.
 
 Daily homework supports an owner-saved `include_weekends` option, defaulting off for new definitions
 and remaining on for existing definitions. Migration `20261115104319_task_homework_include_weekends.sql`
@@ -457,7 +459,7 @@ homework receipts and defaults to 10 tomatoes per gem and 100 per blind-box draw
 the blind box have separate PIN-protected prices that take effect the next Beijing calendar day.
 The existing garden commit charges the draw only when it reserves a prize. The growth diary reads
 tomato earnings from homework receipts and writes gem or blind-box spending alongside the debit.
-Parent PIN gates time entry, wish redemption and next-day settings at `/setting/time-tree`.
+Children redeem eligible wishes directly. Parent PIN gates time entry and next-day settings.
 See `tree.md` for the live rules.
 
 ### Dev previews

@@ -2,8 +2,8 @@ import { NextResponse } from 'next/server'
 import type { Homework } from '@rosie/tasks'
 import { createAdminSupabase, lookupUserFromClaims, lookupUserFromRequest } from '@/lib/api-auth'
 import { isValidParentPin, verifyParentPin } from '@/lib/parent-pin'
-import { act, awardCompletedDay, newTree, placeTodayBubbles, roll, TreeConflict } from '@/lib/time-tree/engine'
-import { loadHomeworkTemplates } from '@/lib/time-tree/maintenance'
+import { applyTreeAction, awardGoal, newTree, placeTodayBubbles, roll, TreeConflict } from '@/lib/time-tree/engine'
+import { loadHomeworkTemplates, settleSavedLeaves } from '@/lib/time-tree/maintenance'
 import { bindPractice, settlePractice } from '@/lib/time-tree/practice'
 import { editMathQuestion, hasMathQuestions, settleMathQuestions } from '@/lib/time-tree/mathQuestions'
 import { schedule } from '@/lib/time-tree/schedule'
@@ -11,7 +11,6 @@ import { regenerateHomework, regenerationTargets } from '@/lib/time-tree/regener
 import { tomatoPrices } from '@/lib/time-tree/rewards'
 import { hasRowChanges, rowChanges } from '@/lib/time-tree/rowChanges'
 import { dayOf, isInstantHomework, shift, PRACTICE_SCHEDULE_VERSION, WEEKLY_SCHEDULE_VERSION, type TreeAction, type TreeData } from '@/lib/time-tree/types'
-import { isClosedHomeworkCycle, isMultiweekCycle } from '@/lib/time-tree/cycleHomework'
 import { canCompleteOffline, signTreeOfflineWork, verifyTreeOfflineWork } from '@/lib/offline/tree-proof'
 
 export const dynamic = 'force-dynamic'
@@ -119,12 +118,6 @@ export async function POST(req: Request) {
       ].includes(key)))
     // Read the overlap window used for time records, keeping a distinct command hash.
     if (offlineCompletion) Object.assign(command, { kind: 'record', offline: true })
-    // Popping a cycle task also hands the bubble over to the next occurrence.
-    if (input.kind === 'pop' && typeof input.id === 'string' && !isMultiweekCycle(input.id.split('/')[1])) {
-      const fast = await db.rpc('pop_time_tree_step', { p_user: user.id, p_id: input.id, p_operation: input.operationId })
-      if (fast.error) throw fast.error
-      if (fast.data) return reply(fast.data)
-    }
     if (input.kind === 'addCrown') {
       if (typeof input.name !== 'string' || !input.name.trim() || input.name.trim().length > 120)
         return failure('请输入 1 到 120 个字的小目标。', 400)
@@ -136,7 +129,7 @@ export async function POST(req: Request) {
       if (fast.error) throw fast.error
       if (fast.data) return reply(fast.data)
     }
-    if (['settings', 'record', 'exchange'].includes(input.kind)) {
+    if (['settings', 'record'].includes(input.kind)) {
       if (!isValidParentPin(input.pin)) return failure('请输入六位家长密码。', 403)
       const { data, error } = await db
         .from('user_parent_pins')
@@ -217,16 +210,16 @@ export async function POST(req: Request) {
       }
       if (editingQuestions) {
         if (!step) throw new TreeConflict('找不到这份作业，请刷新。')
-        if (isClosedHomeworkCycle(step, today)) throw new TreeConflict('这个周期已结束。')
         editMathQuestion(tree, step, template?.practice_binding ?? undefined, input)
-      } else if (input.kind !== 'regenerate') act(tree, input, now)
+      } else if (input.kind !== 'regenerate') applyTreeAction(tree, input, now)
       if (step && settling) {
         if (hasMathQuestions(step) && (step.end || step.practice?.questions)) {
           if (step.practice && !step.practice.questions) step.practice.questions = { completed: [], added: [] }
           settleMathQuestions(tree, step, template)
         } else settlePractice(tree, step)
-        if (step.end && dayOf(step.end) === tree.today) awardCompletedDay(tree, step, now)
+        if (step.end && dayOf(step.end) === tree.today) awardGoal(tree, now)
       }
+      await settleSavedLeaves(db, user.id, tree, now, input.id)
       placeTodayBubbles(tree)
       const delta = rowChanges(original, tree)
       if (input.kind === 'sync' && !scheduleNeeded && original && !hasRowChanges(delta))

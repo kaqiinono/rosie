@@ -1,4 +1,5 @@
 import { dayOf, type Rules, type TomatoPrices, type TreeData, type WorkStep } from './types'
+import { isCycleHomework } from './cycleHomework'
 
 export function blindBoxChances(tree: TreeData) {
   const wallet = tomatoWallet(tree)
@@ -30,6 +31,12 @@ export function homeworkTomatoReward(minutes: number, early: boolean) {
   return homeworkTomatoRoundCount(minutes) * (early ? 2 : 1)
 }
 
+function doublesTomatoes(step: WorkStep, elapsedMs: number, finishDay: string) {
+  const budgetMs = step.minutes * 60_000
+  return budgetMs > 0 && ((elapsedMs >= budgetMs / 2 && elapsedMs < budgetMs) ||
+    (isCycleHomework(step) && finishDay < step.deadline))
+}
+
 export function homeworkTomatoProgress(step: WorkStep, now: number) {
   const budgetMs = step.minutes * 60_000
   const sessionMs = step.start ? Math.max(0, now - Date.parse(step.start)) : 0
@@ -44,6 +51,7 @@ export function homeworkTomatoProgress(step: WorkStep, now: number) {
   const ripenedAtMs = Math.min(budgetMs, completed * TOMATO_ROUND_MS)
 
   return {
+    doublesNow: doublesTomatoes(step, totalElapsedMs, dayOf(new Date(now))),
     started: !!step.start,
     rounds,
     completed,
@@ -60,14 +68,13 @@ export function isEarly(step: WorkStep): boolean {
 }
 
 export function isTomatoDoubleEligible(step: WorkStep): boolean {
-  const budgetMs = step.minutes * 60_000
-  if (!budgetMs) return false
+  if (!step.end) return false
   const elapsedMs = step.flowers
     ? step.flowers.elapsedMs
     : step.start && step.end
       ? Date.parse(step.end) - Date.parse(step.start)
       : 0
-  return elapsedMs >= budgetMs / 2 && elapsedMs < budgetMs
+  return doublesTomatoes(step, elapsedMs, dayOf(step.end))
 }
 
 export function completionReward(tree: TreeData, step: WorkStep, day: string, early: boolean) {
