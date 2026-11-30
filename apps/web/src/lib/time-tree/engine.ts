@@ -506,7 +506,7 @@ export function act(tree: TreeData, action: TreeAction, now: string) {
       Object.assign(s, completionReward(tree, s, day, false))
       tree.sun += s.sun
       tree.water += s.water
-      s.popped = instant || s.slot === null
+      s.popped = instant || s.slot === null || action.popOnFinish === true
       if (s.popped && !homeworkCycleKey(s)) s.slot = null
       onCompleted(tree, s, now)
       break

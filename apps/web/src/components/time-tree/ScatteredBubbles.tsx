@@ -105,7 +105,7 @@ function placeBubbles(width: number, height: number, ground: Point, obstacles: B
   return placements
 }
 
-export default function ScatteredBubbles(props: BubblesProps) {
+export default function ScatteredBubbles({ hasBubbleBox, ...props }: BubblesProps & { hasBubbleBox: boolean }) {
   const area = useRef<HTMLDivElement>(null)
   const [placements, setPlacements] = useState<Placement[]>([])
   // Only layout inputs trigger measurement; timer updates do not move bubbles.
@@ -162,7 +162,7 @@ export default function ScatteredBubbles(props: BubblesProps) {
       changes.disconnect()
       window.removeEventListener('resize', measure)
     }
-  }, [signature])
+  }, [signature, hasBubbleBox])
 
   const positions = Object.fromEntries(placements.map((item) => [item.id, { x: item.x, y: item.y }]))
   return (

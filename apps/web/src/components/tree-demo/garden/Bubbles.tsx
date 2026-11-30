@@ -163,7 +163,7 @@ function HoldRing({ progress, color }: { progress: number; color: string }) {
   )
 }
 
-/** 飘在树上的作业泡泡。生命树会一次放出当天全部，原型仍用四个固定位置。 */
+/** 飘在树上的作业泡泡。正式场景传入选中的任务和位置。 */
 export default function Bubbles({ bubbles, slots, states, startedAt, clockOffsetMs = 0, onOpen, savingIds, hiddenIds, onHoldFinish, holdLocked = false, positions }: BubblesProps) {
   const timing = bubbles.some((bud) => states?.[bud.id] === 'running' && startedAt?.[bud.id])
   const [localNow, setNow] = useState(() => Date.now())

@@ -50,8 +50,8 @@ async function requireSuccessfulResponse(response: Response) {
   throw new TimeTreeRequestError(result?.message || result?.error || '读取生命树失败，请重试。', response.status, result?.code)
 }
 
-async function readWindow(token: string, query = '') {
-  const response = await fetch('/api/time-tree' + query, { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store' })
+async function readWindow(token: string, query = '', signal?: AbortSignal) {
+  const response = await fetch('/api/time-tree' + query, { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store', signal })
   await requireSuccessfulResponse(response)
   return response
 }
@@ -61,11 +61,11 @@ function readClockOffset(response: Response) {
   return Number.isFinite(serverTime) ? serverTime - Date.now() : 0
 }
 
-async function readScene(token: string, cached?: Snapshot): Promise<Snapshot> {
+async function readScene(token: string, cached?: Snapshot, signal?: AbortSignal): Promise<Snapshot> {
   const query = cached
     ? '?' + new URLSearchParams({ knownRevision: String(cached.revision), knownDay: cached.tree.today })
     : ''
-  const response = await readWindow(token, query)
+  const response = await readWindow(token, query, signal)
   const clockOffsetMs = readClockOffset(response)
   const scene: Snapshot = response.status === 204 && cached ? cached : await response.json()
   return { ...scene, clockOffsetMs }
@@ -75,6 +75,7 @@ async function fetchSnapshot(
   userId: string,
   action?: TreeAction,
   revision?: number,
+  operationId?: string,
 ): Promise<Snapshot> {
   const { data } = await supabase.auth.getSession()
   if (!data.session || data.session.user.id !== userId) throw new TimeTreeRequestError('请重新登录。')
@@ -90,11 +91,12 @@ async function fetchSnapshot(
     body: JSON.stringify({
       ...action,
       protocol: 2,
-      operationId: crypto.randomUUID(),
+      operationId: operationId ?? crypto.randomUUID(),
       revision,
     }),
   }
-  const response = await fetch('/api/time-tree', options).catch(() => fetch('/api/time-tree', options))
+  const post = () => fetch('/api/time-tree', { ...options, signal: operationId ? AbortSignal.timeout(12_000) : undefined })
+  const response = operationId ? await post() : await post().catch(post)
   await requireSuccessfulResponse(response)
   const clockOffsetMs = readClockOffset(response)
   const result: Snapshot | RowReceipt = await response.json()
@@ -106,14 +108,14 @@ async function fetchSnapshot(
     result.delta.stepFields?.some(patch => !latest.tree.steps.some(step => step.id === patch.id)) !== true)
     return { ...latest, clockOffsetMs, revision: result.revision, tree: applyRowChanges(latest.tree, result.delta),
       historyMinutes: { ...latest.historyMinutes, ...result.delta.historyMinutes } }
-  return readScene(token)
+  return readScene(token, undefined, operationId ? AbortSignal.timeout(12_000) : undefined)
 }
 
-async function request(userId: string, action?: TreeAction, revision?: number): Promise<Snapshot> {
+async function request(userId: string, action?: TreeAction, revision?: number, operationId?: string): Promise<Snapshot> {
   const polling = getPollingState(userId)
   polling.pendingRequests += 1
   try {
-    const snapshot = await fetchSnapshot(userId, action, revision)
+    const snapshot = await fetchSnapshot(userId, action, revision, operationId)
     if (!action || action.kind === 'sync') {
       polling.retryDelay = POLL_INTERVAL_MS
       polling.nextPollAt = Date.now() + POLL_INTERVAL_MS
@@ -214,7 +216,7 @@ export function useTimeTree() {
     setActionError(null)
     void store.refreshInBackground(id).catch(() => {})
   }
-  function run(action: TreeAction, expectedRevision?: number): Promise<TreeData | null> {
+  function run(action: TreeAction, expectedRevision?: number, operationId?: string): Promise<TreeData | null> {
     const start = startRequest.current
     const followsStart = (action.kind === 'finish' || action.kind === 'stop') && start && start.owner === id && start.stepId === action.id
     if (!id || (lock.current && !followsStart && action.kind !== 'pick' && action.kind !== 'pop')) {
@@ -231,7 +233,7 @@ export function useTimeTree() {
         if (!confirmed?.start || confirmed.end || confirmed.skipped) return null
         if (action.kind === 'stop') return execute({ ...action, start: confirmed.start }, expectedRevision)
       }
-      return execute(action, expectedRevision)
+      return execute(action, expectedRevision, operationId)
     })
     if (followsStart) startRequest.current = null // Queue at most one finish or stop behind this start.
     if (action.kind === 'start' && action.id) {
@@ -253,7 +255,7 @@ export function useTimeTree() {
       }
     })
   }
-  async function execute(action: TreeAction, expectedRevision?: number) {
+  async function execute(action: TreeAction, expectedRevision?: number, operationId?: string) {
     if (!id) return null
     setActionError(null)
     try {
@@ -272,7 +274,7 @@ export function useTimeTree() {
           setPending({ owner: id, revision: saved.revision, tree })
         }
       }
-      const next = await request(id, action, revision)
+      const next = await request(id, action, revision, operationId)
       if ((store.getSessionData(id)?.revision ?? 0) <= next.revision)
         store.replaceSessionData(id, next)
       if (action.kind === 'acceptBox') invalidateSessionStore('draw_pool_entries')
@@ -282,6 +284,8 @@ export function useTimeTree() {
       }
       return visibleHomeworkTree(next.tree)
     } catch (e) {
+      // Quick completion reconciles this command and reports its outcome on the task row.
+      if (operationId) return null
       if (action.kind === 'start') setStarting(null)
       setActionError(e instanceof Error ? e : new Error('保存失败，请重试。'))
       setPending(null)
@@ -292,6 +296,21 @@ export function useTimeTree() {
       setPending(null)
     }
   }
+  async function readCompletion(stepId: string, day: string) {
+    const { data: auth } = await supabase.auth.getSession()
+    if (!id || !auth.session || auth.session.user.id !== id) throw new Error('请重新登录。')
+    const token = auth.session.access_token
+    const signal = AbortSignal.timeout(10_000)
+    const scene = await readScene(token, store.getSessionData(id) ?? undefined, signal)
+    const latest = store.getSessionData(id)
+    const saved = latest && latest.revision > scene.revision ? latest : scene
+    if (saved === scene) store.replaceSessionData(id, scene)
+    if (saved.tree.steps.some(step => step.id === stepId)) return saved.tree
+    const response = await readWindow(token, '?days=' + day, signal)
+    const page: HistoryPage = await response.json()
+    const step = page.steps.find(item => item.id === stepId)
+    return step ? { ...saved.tree, steps: [...saved.tree.steps, step] } : saved.tree
+  }
   return {
     tree,
     startingStepId,
@@ -301,6 +320,7 @@ export function useTimeTree() {
     user,
     busy,
     run,
+    readCompletion,
     retry,
     message: actionError?.message || (error instanceof TimeTreeRequestError ? error.message : error ? '无法读取生命树，请重试。' : ''),
     syncDeferred: data?.syncDeferred === true,

@@ -11,6 +11,7 @@ import WiltBin from '@/components/tree-demo/garden/WiltBin'
 import Sky, { daypartOf } from '@/components/tree-demo/garden/Sky'
 import type { BubbleState } from '@/components/tree-demo/garden/Bubbles'
 import ScatteredBubbles from './ScatteredBubbles'
+import { BubbleBox, BubbleBoxDrawer } from './BubbleBox'
 import StonePanel, { Gem } from '@/components/tree-demo/garden/StonePanel'
 import { buildRegions, todayCenter, type Region } from '@/components/tree-demo/garden/layout'
 import { bubbleSubject, CORE_SUBJECTS, CROWN_BUBBLE_BURST_COLOR, SUBJECTS, type Apple, type CoreSubject, type SubjectKey } from '@/components/tree-demo/garden/model'
@@ -19,8 +20,8 @@ import { SUN_MAGIC_COST, canGrowWithSun, dayOf, isInstantHomework, isMustDo, lif
 import { DiaryDialog } from '@/components/tree-demo/garden/GardenDialogs'
 import { blindBoxChances, isEarly, tomatoPrices, tomatoWallet } from '@/lib/time-tree/rewards'
 import { dayPlanMinutes, weeklyHomeworkStart } from '@/lib/time-tree/flowers'
-import { cycleAvailableFrom, cycleBubbleIds, cycleHomeworkProgress, homeworkCycleKey } from '@/lib/time-tree/cycleHomework'
-import { sceneState } from './sceneState'
+import { cycleAvailableFrom, homeworkCycleKey } from '@/lib/time-tree/cycleHomework'
+import { sceneBubbleQueue, sceneState } from './sceneState'
 import { periodicProgressLabel } from './kidStepCopy'
 import { finishAndPop } from './finishStep'
 import { StepPanel, TreeWait } from './StepPanel'
@@ -28,6 +29,7 @@ import { useFlowerRewardToast } from './useFlowerRewardToast'
 import DailyRainbowReward from './DailyRainbowReward'
 import BlindBoxDrawer from './BlindBoxDrawer'
 import DayTasksDialog from './DayTasksDialog'
+import { useTaskCompletions } from './useTaskCompletions'
 import { treeDates, useTimeTree, useTreeHistory } from './useTimeTree'
 import { MinimizeTimeTreeButton } from './TimeTreeLauncher'
 import '@/components/tree-demo/garden/garden.css'
@@ -213,12 +215,13 @@ export default function LiveTree() {
   const [packedPreference, setPackedPreference] = useLocalStorage<boolean | null>('rosie:time-tree:panels-packed', null)
   const panelsPacked = packedPreference ?? true
   const [taskDays, setTaskDays] = useState<string[] | null>(null)
-  const [dialog, show] = useState<'' | 'wilt' | 'later' | 'diary' | 'box' | 'wish' | 'flower' | 'fruitList' | 'tomato'>('')
+  const [dialog, show] = useState<'' | 'wilt' | 'later' | 'diary' | 'box' | 'bubbles' | 'wish' | 'flower' | 'fruitList' | 'tomato'>('')
   const [diaryPage, setDiaryPage] = useState(0)
   const diaryThrough = tree && shift(tree.today, -30 * diaryPage)
   const diaryFrom = diaryThrough && shift(diaryThrough, -29)
   const history = useTreeHistory(api, dialog === 'diary' && diaryFrom && diaryThrough
     ? treeDates(diaryFrom, diaryThrough) : taskDays ?? [])
+  const completions = useTaskCompletions(history, showTaskCompletion)
   const [rainbowAt, setRainbowAt] = useState<{ id: string; x: number; y: number } | null>(null)
   const [floats, setFloats] = useState<{ id: number; x: number; y: number; text: string; color: string }[]>([])
   const [itemId, setItem] = useState('')
@@ -251,6 +254,7 @@ export default function LiveTree() {
   const rail = useRef<HTMLElement>(null)
   const scene = useRef<HTMLDivElement>(null)
   const state = useMemo(() => (tree ? sceneState(tree) : null), [tree])
+  const queue = useMemo(() => tree && state && sceneBubbleQueue(tree, state.buds), [tree, state])
   const previousRegions = useRef<Region[]>([])
   const regions = useMemo(() => {
     if (!state || !tree) return []
@@ -359,15 +363,13 @@ export default function LiveTree() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [rainbowAt])
-  if (!tree || !state)
+  if (!tree || !state || !queue)
     return (
       <main className="flex min-h-dvh flex-col">
         <TreeWait api={api} />
       </main>
     )
-  const cycles = cycleHomeworkProgress(tree.steps)
-  const cycleIds = cycleBubbleIds(tree, cycles)
-  const air = tree.steps.filter((s) => s.slot !== null && (!homeworkCycleKey(s) || cycleIds.has(s.id)))
+  const { air, cycles, visible, stored } = queue
   const today = tree.today
   const must = tree.steps.filter((s) => !s.periodic && s.planned === tree.today && !s.skipped && isMustDo(s.priority) && !weeklyHomeworkStart(s))
   const mustDone = must.filter((s) => s.end).length
@@ -386,9 +388,9 @@ export default function LiveTree() {
             : 'ready',
     ]),
   )
-  const airById = new Map(air.map(step => [step.id, step]))
+  const visibleById = new Map(visible.map(step => [step.id, step]))
   const bubbles = state.buds.flatMap(bud => {
-    const step = airById.get(bud.id)
+    const step = visibleById.get(bud.id)
     if (!step) return []
     if (step.periodic) return [{ ...bud, cycleLabel: periodicProgressLabel(step, 'bubble') }]
     const key = homeworkCycleKey(step)
@@ -608,6 +610,10 @@ export default function LiveTree() {
       endPop(id)
     }
   }
+  function showTaskCompletion(finished: WorkStep, snapshot: TreeData, bloom: boolean) {
+    if (bloom) sow(finished, snapshot, true)
+    flowerReward.showReward(finished)
+  }
   async function completeRunning(id: string) {
     if ((busy && api.startingStepId !== id) || completingBubble.current) return
     const step = air.find((item) => item.id === id)
@@ -795,6 +801,7 @@ export default function LiveTree() {
       </div>
         <ScatteredBubbles
           bubbles={bubbles}
+          hasBubbleBox={stored.length > 0}
           slots={state.bubbleSlots}
           states={states}
           clockOffsetMs={api.clockOffsetMs}
@@ -914,6 +921,7 @@ export default function LiveTree() {
         >
           <WiltBin count={wilted.length} />
         </IconButton>
+        <BubbleBox visible={visible} stored={stored} onOpen={() => show('bubbles')} />
         <IconButton
           data-tree-obstacle
           ref={chestRef}
@@ -990,10 +998,10 @@ export default function LiveTree() {
         <DayTasksDialog
           tree={history.tree}
           days={taskDays}
-          busy={busy}
-          message={api.message}
+          busy={history.busy}
+          message={history.message}
           onAdd={async (day, name, id) => Boolean(await run({ kind: 'addCrown', day, name, id }))}
-          onPop={id => void clickBubble(id)}
+          completions={completions}
           onClose={() => setTaskDays(null)}
           onSelect={setStep}
         />
@@ -1005,10 +1013,7 @@ export default function LiveTree() {
           step={step}
           select={setStep}
           close={() => setStep(null)}
-          onFinished={(finished, snapshot, bloom) => {
-            if (bloom) sow(finished, snapshot, true)
-            flowerReward.showReward(finished)
-          }}
+          onFinished={showTaskCompletion}
           onFinishBubble={(current) => {
             if ((busy && api.startingStepId !== current.id) || completingBubble.current) return
             setStep(null)
@@ -1041,8 +1046,11 @@ export default function LiveTree() {
             newer: diaryPage ? () => setDiaryPage(diaryPage - 1) : undefined }} />
       )}
       {dialog === 'box' && <BlindBoxDrawer api={api} close={close} />}
+      {dialog === 'bubbles' && !step && !rewardStep && (
+        <BubbleBoxDrawer steps={stored} tree={tree} cycles={cycles} completions={completions} busy={api.busy} onSelect={setStep} onClose={close} />
+      )}
       <AppDialog
-        open={!!dialog && dialog !== 'diary' && dialog !== 'box'}
+        open={!!dialog && dialog !== 'diary' && dialog !== 'box' && dialog !== 'bubbles'}
         closeDisabled={busy && dialog !== 'wilt' && dialog !== 'later' && dialog !== 'diary'}
         onOpenChange={(open) => {
           if (!open) close()
@@ -1054,6 +1062,7 @@ export default function LiveTree() {
             later: '更后面的作业',
             diary: '成长日记',
             box: '盲盒',
+            bubbles: '泡泡箱',
             tomato: '🍅 番茄兑换',
             wish: '兑换心愿',
             flower: flower?.name,

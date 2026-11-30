@@ -514,6 +514,42 @@
   height: var(--tg-chest-height);
   align-items: flex-end;
 }
+.tg-scene .tg-fishbowl-button {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  width: min(32%, clamp(104px, 15vw, 144px));
+  height: auto;
+  aspect-ratio: 160 / 112;
+  pointer-events: auto;
+}
+.tg-scene .tg-fishbowl-button[data-empty='true'] {
+  visibility: hidden;
+  pointer-events: none;
+  transition: visibility 0s 480ms;
+}
+.tg-fishbowl-dot {
+  transition: transform 460ms ease-in-out, opacity 240ms ease-out;
+}
+.tg-fishbowl-dot[data-on-tree='true'] {
+  transition-delay: 0s, 210ms;
+}
+.tg-fishbowl-drift {
+  animation: tg-fishbowl-drift 5s ease-in-out infinite alternate;
+}
+.tg-fishbowl-dot[data-on-tree='true'] .tg-fishbowl-drift {
+  animation-play-state: paused;
+}
+@keyframes tg-fishbowl-drift {
+  from { transform: translate(-0.25px, 0.32px); }
+  to { transform: translate(0.25px, -0.32px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tg-fishbowl-drift { animation: none; }
+  .tg-fishbowl-dot,
+  .tg-scene .tg-fishbowl-button[data-empty='true'] { transition: none; }
+}
 .tg-status-panel :is(.rt-BaseButton, .rt-Badge) {
   flex-shrink: 0;
   white-space: nowrap;

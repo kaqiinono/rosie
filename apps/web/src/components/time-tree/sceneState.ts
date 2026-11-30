@@ -1,7 +1,40 @@
-import type { TreeData } from '@/lib/time-tree/types'
+import type { TreeData, WorkStep } from '@/lib/time-tree/types'
 import { dayOf } from '@/lib/time-tree/types'
-import { homeworkCycleKey } from '@/lib/time-tree/cycleHomework'
+import { cycleAvailableFrom, cycleBubbleIds, cycleHomeworkProgress, homeworkCycleKey, isClosedHomeworkCycle } from '@/lib/time-tree/cycleHomework'
 import { BUBBLE_PRIORITIES, type GardenState, type Bud, type Flower } from '@/components/tree-demo/garden/model'
+
+const VISIBLE_BUBBLES = 8
+
+export function nextBubbleDay(step: WorkStep, today: string) {
+  if (step.start || step.end) return
+  const available = homeworkCycleKey(step) ? cycleAvailableFrom(step) : step.flowers?.availableFrom
+  if (available && available > today) return available
+}
+
+function taskRank(step: WorkStep, today: string) {
+  if (step.skipped) return 5
+  if (step.end) return step.slot !== null && !step.popped ? 1 : 5
+  if (step.start) return 0
+  if (!step.planned || nextBubbleDay(step, today) || (step.subject === 'life' && step.scheduled !== today) ||
+    (!step.periodic && isClosedHomeworkCycle(step, today))) return 4
+  return step.deadline <= today ? 2 : 3
+}
+
+export function compareTreeTasks(a: WorkStep, b: WorkStep, today: string) {
+  return taskRank(a, today) - taskRank(b, today) ||
+    a.priority.localeCompare(b.priority) || a.deadline.localeCompare(b.deadline) ||
+    (a.slot ?? Number.MAX_SAFE_INTEGER) - (b.slot ?? Number.MAX_SAFE_INTEGER) || a.id.localeCompare(b.id)
+}
+
+export function sceneBubbleQueue(tree: TreeData, buds: Bud[]) {
+  const cycles = cycleHomeworkProgress(tree.steps)
+  const cycleIds = cycleBubbleIds(tree, cycles)
+  const budIds = new Set(buds.map(bud => bud.id))
+  const air = tree.steps.filter(step => step.slot !== null && budIds.has(step.id) &&
+    (!homeworkCycleKey(step) || cycleIds.has(step.id)))
+  air.sort((a, b) => compareTreeTasks(a, b, tree.today))
+  return { cycles, air, visible: air.slice(0, VISIBLE_BUBBLES), stored: air.slice(VISIBLE_BUBBLES) }
+}
 
 export function sceneBud(s: TreeData['steps'][number], today: string): Bud {
   const cycle = homeworkCycleKey(s)

@@ -404,7 +404,8 @@ Migration `20261114122234_draw_wheel_workshop` is applied to the hosted database
 
 `/time-tree` and `/dev-preview/time-tree-bubbles` share the academic bubble renderer. The
 scene passes each step's priority and estimated minutes to its fixed 96px bubble. A segmented
-inner arc shows priority and duration. See `tree.md` for the scale and ground-bubble sizing.
+inner arc shows priority and duration. The live scene ranks eligible bubbles by task state,
+urgency and priority, shows up to eight, and lists the rest in the fishbowl. See `tree.md`.
 
 The row-storage release of `/api/time-tree` requires migration `20261119121651_time_tree_row_storage`
 and protocol 2 together. Bubbles use owner-scoped step rows, practice cursors use binding rows,
