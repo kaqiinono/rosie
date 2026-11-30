@@ -71,6 +71,8 @@ export interface Bud {
   name: string
   subject: SubjectKey
   minutes: number
+  /** Saved time, excluding any session currently running. */
+  recordedElapsedMs?: number
   /** null 表示在「先不做」里 */
   dateKey: string | null
   /** 过了计划那天还没做完 */

@@ -390,7 +390,7 @@ export default function LiveTree() {
   const bubbles = state.buds.flatMap(bud => {
     const step = airById.get(bud.id)
     if (!step) return []
-    if (step.periodic) return [{ ...bud, cycleLabel: periodicProgressLabel(step) }]
+    if (step.periodic) return [{ ...bud, cycleLabel: periodicProgressLabel(step, 'bubble') }]
     const key = homeworkCycleKey(step)
     const progress = key && cycles.get(key)
     if (!progress) return [bud]

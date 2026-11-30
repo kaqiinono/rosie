@@ -110,19 +110,15 @@ function pointInside(el: HTMLElement, x: number, y: number): boolean {
 
 function RunningTimer({
   minutes,
-  startedAt,
-  now,
+  elapsedMs,
   color,
 }: {
   minutes: number
-  startedAt: string
-  now: number
+  elapsedMs: number
   color: string
 }) {
-  const started = Date.parse(startedAt)
-  if (!Number.isFinite(started) || minutes <= 0) return null
-  const ratio = Math.min(1, Math.max(0, (now - started) / (minutes * 60000)))
-  const arc = now - started >= minutes * 60000 ? OVERTIME : color
+  const ratio = Math.min(1, elapsedMs / (minutes * 60000))
+  const arc = ratio === 1 ? OVERTIME : color
   const drawn = ratio * 100
   return (
     <svg className="tg-bubble-timer" viewBox="0 0 100 100" aria-hidden="true">
@@ -383,8 +379,10 @@ export default function Bubbles({ bubbles, slots, states, startedAt, clockOffset
         const disabled = saving || holdLocked
         const start = status === 'running' ? startedAt?.[bud.id] : undefined
         const startedMs = start ? Date.parse(start) : NaN
+        const liveMs = Number.isFinite(startedMs) ? Math.max(0, now - startedMs) : 0
+        const elapsedMs = (bud.recordedElapsedMs ?? 0) + liveMs
         const countdown = Number.isFinite(startedMs) && bud.minutes > 0
-          ? countdownDisplay(Math.max(0, now - startedMs), bud.minutes)
+          ? countdownDisplay(elapsedMs, bud.minutes)
           : null
         const stateLabel = countdown ? `${countdown.caption} ${countdown.time}` : status ? bubbleStates[status].label : ''
         const small = isGroundBubble(bud)
@@ -417,7 +415,7 @@ export default function Bubbles({ bubbles, slots, states, startedAt, clockOffset
               data-holding={holdingId === bud.id ? 'true' : undefined}
               aria-label={`${meta.label}：${bud.name}，${n} 朵花 ${label}${
                 small ? '' : `，优先级 ${bud.priority}，预计 ${bud.minutes} 分钟`
-              }${bud.cycleLabel && status !== 'ready' ? `，${bud.cycleLabel}` : ''}${bud.makeupDate ? `，补做，原任务日期 ${bud.makeupDate}` : ''}${hint}`}
+              }${!small && elapsedMs >= 60000 ? `，已用 ${Math.floor(elapsedMs / 60000)} 分钟` : ''}${bud.cycleLabel && status !== 'ready' ? `，${bud.cycleLabel}` : ''}${bud.makeupDate ? `，补做，原任务日期 ${bud.makeupDate}` : ''}${hint}`}
               className="tg-bubble"
               style={style}
               onClick={disabled ? undefined : event => {
@@ -440,7 +438,7 @@ export default function Bubbles({ bubbles, slots, states, startedAt, clockOffset
                 }
               }}
             >
-              {!small && <BubbleDurationArc minutes={bud.minutes} color={palette.arc} />}
+              {!small && <BubbleDurationArc minutes={bud.minutes} elapsedMs={elapsedMs} color={palette.arc} />}
               {bud.subject === 'life' && !bud.crown && <LifeBubbleWings />}
               {bud.crown && (
                 <span className="tg-bubble-crown" aria-hidden="true">
@@ -456,8 +454,8 @@ export default function Bubbles({ bubbles, slots, states, startedAt, clockOffset
                   </g>
                 </svg>
               )}
-              {start && (
-                <RunningTimer minutes={bud.minutes} startedAt={start} now={now} color={meta.color} />
+              {countdown && (
+                <RunningTimer minutes={bud.minutes} elapsedMs={elapsedMs} color={meta.color} />
               )}
               {holdRing?.id === bud.id && <HoldRing progress={holdRing.progress} color={meta.color} />}
               {bud.makeupDate && (

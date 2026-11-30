@@ -255,7 +255,7 @@ export default function HomeworkJournal({ calendar = false }: { calendar?: boole
             {due.length > 0 && <Flex direction="column" gap="2">
               <Text weight="bold">周期截止记录</Text>
               {due.map(s => <Flex key={s.id} direction="column" align="start" gap="1">
-                <Text size="2">截止时完成 {periodicProgressLabel(s, true)}</Text>
+                <Text size="2">截止时完成 {periodicProgressLabel(s, 'deadline')}</Text>
                 {row(s)}
               </Flex>)}
             </Flex>}

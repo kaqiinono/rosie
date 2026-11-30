@@ -45,16 +45,18 @@ export function kidReward(tree: TreeData, step: WorkStep, now: number) {
 }
 
 
-export function periodicProgressLabel(step: WorkStep, atDeadline = false): string {
+export function periodicProgressLabel(step: WorkStep, view: 'detail' | 'bubble' | 'deadline' = 'detail'): string {
   const progress = step.periodic
   if (!progress) return ''
-  const snapshot = atDeadline ? progress.atDeadline : undefined
+  const snapshot = view === 'deadline' ? progress.atDeadline : undefined
   if (progress.mode === 'count') return `${snapshot?.repetitions ?? progress.repetitions.length}/${progress.target} 次`
   const rows = step.practice?.items?.map(item => item.row) ?? []
   const rowUnit = periodicRowUnit(rows)
   const checked = new Set(snapshot?.checked ?? progress.checked)
   const rowIds = progress.groups.flatMap(group => group.rowIds)
-  return `${(snapshot?.completed ?? progress.completed).length}/${progress.groups.length} ${rowUnit === '题' ? '讲' : '课'} · ${rowIds.filter(id => checked.has(id)).length}/${rowIds.length} ${rowUnit}`
+  const items = `${rowIds.filter(id => checked.has(id)).length}/${rowIds.length} ${rowUnit}`
+  if (view === 'bubble') return items
+  return `${(snapshot?.completed ?? progress.completed).length}/${progress.groups.length} ${rowUnit === '题' ? '讲' : '课'} · ${items}`
 }
 
 export function periodicRowUnit(rows: PracticeEntryRow[]): string {

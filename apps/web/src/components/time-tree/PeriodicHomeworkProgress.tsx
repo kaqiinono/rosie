@@ -36,7 +36,7 @@ export default function PeriodicHomeworkProgress({ step, today, busy, save }: {
       </Flex>
       <Text size="2" color="gray">{start} 至 {step.deadline}</Text>
       {overdue && (!closed || progress.atDeadline) && <Text size="2" color="orange">
-        截止时完成 {periodicProgressLabel(step, true)}{!closed && ' · 可继续补做'}
+        截止时完成 {periodicProgressLabel(step, 'deadline')}{!closed && ' · 可继续补做'}
       </Text>}
       {step.end && <Text size="2" color="green">
         {step.flowers?.complete ? dayOf(step.end) > step.deadline ? '补做完成' : '周期已完成' : '本次收工'} · {dayOf(step.end)}

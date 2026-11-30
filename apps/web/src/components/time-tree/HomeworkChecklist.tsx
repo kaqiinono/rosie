@@ -97,8 +97,8 @@ export default function HomeworkChecklist({ api, tree, onFinished }: {
 
   function restoreFocus(id?: string) {
     requestAnimationFrame(() => {
-      const target = id ? document.getElementById(cardButtonId(id)) : batchToolbar.current
-      (target ?? activeFilter.current)?.focus({ preventScroll: true })
+      const target = (id ? document.getElementById(cardButtonId(id)) : batchToolbar.current) ?? activeFilter.current
+      target?.focus({ preventScroll: true })
     })
   }
 

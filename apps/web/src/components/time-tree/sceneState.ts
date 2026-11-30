@@ -12,6 +12,7 @@ export function sceneBud(s: TreeData['steps'][number], today: string): Bud {
     subject: s.subject,
     priority: BUBBLE_PRIORITIES.find(priority => priority === s.priority) ?? 'P2',
     minutes: s.minutes,
+    recordedElapsedMs: s.flowers?.elapsedMs ?? (s.start && s.end ? Math.max(0, Date.parse(s.end) - Date.parse(s.start)) : 0),
     dateKey: s.planned,
     makeupDate: !cycle && s.subject !== 'life' && s.scheduled < today ? s.scheduled : undefined,
     overdue: !cycle && !!s.planned && s.planned < today,

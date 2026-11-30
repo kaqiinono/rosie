@@ -170,7 +170,7 @@ export default function DayTasksDialog({ tree, days, onClose, onSelect, onPop, o
                   <StickerCard key={key} tone="paper" size="sm" elevation="flat" radius="md">
                     <Text weight="bold">{step.name}</Text>
                     {step.periodic ? <Flex direction="column" align="start" gap="2">
-                      <Text size="2">截止时完成 {periodicProgressLabel(step, true)}</Text>
+                      <Text size="2">截止时完成 {periodicProgressLabel(step, 'deadline')}</Text>
                       <Button variant="soft" disabled={busy} onClick={() => onSelect(step.id)}>
                         {step.end || step.skipped ? '查看记录' : '打开原周期补做'}
                       </Button>
