@@ -402,6 +402,10 @@ Migration `20261114122234_draw_wheel_workshop` is applied to the hosted database
 
 ### Life tree
 
+`/time-tree` and `/dev-preview/time-tree-bubbles` share the academic bubble renderer. The
+scene passes each step's priority and estimated minutes to its fixed 96px bubble. A segmented
+inner arc shows priority and duration. See `tree.md` for the scale and ground-bubble sizing.
+
 The row-storage release of `/api/time-tree` requires migration `20261119121651_time_tree_row_storage`
 and protocol 2 together. Bubbles use owner-scoped step rows, practice cursors use binding rows,
 and fruit, diary and tomato spending use individual object rows. The scene and dated history use

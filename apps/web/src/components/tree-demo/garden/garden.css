@@ -618,7 +618,7 @@
   cursor: pointer;
   background:
     radial-gradient(circle at 31% 26%, rgba(255, 255, 255, 0.95) 0 5%, rgba(255, 255, 255, 0.4) 11%, transparent 30%), /* visual-ok: 插画 */
-    radial-gradient(circle at 72% 80%, var(--tg-tint) 0%, transparent 58%), /* visual-ok: 插画 */
+    radial-gradient(circle at 72% 80%, var(--tg-bubble-reflection, var(--tg-tint)) 0%, transparent 58%), /* visual-ok: 插画 */
     radial-gradient(circle at 50% 45%, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0.07) 62%, rgba(255, 255, 255, 0.25)); /* visual-ok: 插画 */
   border: 2px solid rgba(255, 255, 255, 0.8);
   box-shadow:
@@ -1006,7 +1006,8 @@
   }
 }
 
-.tg-scene .tg-bubble[data-state] {
+.tg-scene .tg-bubble[data-state],
+.tg-bubble-area--scattered .tg-bubble[data-state] {
   background-color: color-mix(in srgb, var(--tg-tint) 30%, transparent);
 }
 .tg-bubble[data-state='running'] {

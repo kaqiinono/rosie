@@ -13,6 +13,7 @@ import { hasWeeklyPlanPractice, isDailyEnglishPlanPath, weeklyPlanPracticeTarget
 
 const MathPracticeContent = dynamic(() => import('./MathPracticeContent'), { loading: () => <Flex direction="column" minHeight="256px"><LoadingOverlay visible placement="content" /></Flex> })
 const EmbeddedCalcStartPanel = dynamic(() => import('@rosie/calc/components/EmbeddedCalcStartPanel'), { loading: () => <Flex direction="column" minHeight="256px"><LoadingOverlay visible placement="content" /></Flex> })
+const DailyHomeworkWordList = dynamic(() => import('./DailyHomeworkWordList'))
 const HomeworkWeeklyPlanPractice = dynamic(() => import('./HomeworkWeeklyPlanPractice'), { loading: () => <Flex position="relative" minHeight="256px"><LoadingOverlay visible placement="content" /></Flex> })
 
 type Props = {
@@ -55,6 +56,7 @@ function PracticeItemCard({ row, href, disabled, onCorrect, title, expanded, tog
   if (calc) return <EmbeddedCalcStartPanel disabled={disabled} />
   if (scheduledDate && isDailyEnglishPlanPath(href)) return (
     <Flex direction="column" gap="3" minWidth="0">
+      <DailyHomeworkWordList date={scheduledDate} />
       <Button type="button" size="3" variant="soft" disabled={disabled} aria-expanded={expanded} aria-controls={detailId}
         onClick={() => { setOpened(true); toggle() }}>
         {expanded ? '收起单词练习' : opened ? '继续单词练习' : '开始单词练习'}

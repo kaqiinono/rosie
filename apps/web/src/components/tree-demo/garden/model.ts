@@ -57,7 +57,12 @@ export function bubbleSubject(task: { subject: SubjectKey; crown?: true }) {
   return task.crown ? CROWN_SUBJECT : SUBJECTS[task.subject]
 }
 
+export const BUBBLE_PRIORITIES = ['P0', 'P1', 'P2', 'P3', 'P4'] as const
+export const ACADEMIC_BUBBLE_DIAMETER = 96
+export const GROUND_BUBBLE_DIAMETER = 64
+
 export interface Bud {
+  priority: (typeof BUBBLE_PRIORITIES)[number]
   crown?: true
   cycleLabel?: string
   id: string

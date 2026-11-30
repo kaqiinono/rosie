@@ -1,7 +1,7 @@
 import type { TreeData } from '@/lib/time-tree/types'
 import { dayOf } from '@/lib/time-tree/types'
 import { homeworkCycleKey } from '@/lib/time-tree/cycleHomework'
-import type { GardenState, Bud, Flower } from '@/components/tree-demo/garden/model'
+import { BUBBLE_PRIORITIES, type GardenState, type Bud, type Flower } from '@/components/tree-demo/garden/model'
 
 export function sceneBud(s: TreeData['steps'][number], today: string): Bud {
   const cycle = homeworkCycleKey(s)
@@ -10,6 +10,7 @@ export function sceneBud(s: TreeData['steps'][number], today: string): Bud {
     crown: s.crown,
     name: s.name,
     subject: s.subject,
+    priority: BUBBLE_PRIORITIES.find(priority => priority === s.priority) ?? 'P2',
     minutes: s.minutes,
     dateKey: s.planned,
     makeupDate: !cycle && s.subject !== 'life' && s.scheduled < today ? s.scheduled : undefined,

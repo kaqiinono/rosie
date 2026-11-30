@@ -12,6 +12,12 @@ const demos = [
     icon: <span className="text-2xl">🌳</span>,
   },
   {
+    href: '/dev-preview/time-tree-bubbles',
+    title: '生命树泡泡',
+    description: '比较五档优先级颜色和 5 至 180 分钟的时长刻度。',
+    icon: <span className="text-2xl">🫧</span>,
+  },
+  {
     href: '/dev-preview/homework-content',
     title: '作业内容',
     description: '选择已保存的作业内容，预览生命树里的内容面板。',

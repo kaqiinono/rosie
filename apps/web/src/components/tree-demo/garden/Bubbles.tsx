@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { Badge } from '@rosie/ui/themes'
 import BubbleTaskIcon from './BubbleTaskIcon'
-import { bubbleSubject, flowersOfBud, type Bud } from './model'
+import { BUBBLE_COLORS, BubbleDurationArc } from './BubbleDurationArc'
+import { ACADEMIC_BUBBLE_DIAMETER, GROUND_BUBBLE_DIAMETER, bubbleSubject, flowersOfBud, type Bud } from './model'
 
 /** 泡泡底色按科目区分（语文红 / 数学黄 / 英语蓝 / 生活绿）；状态由文案和边框表达，见 garden.css */
 export const bubbleStates = {
@@ -52,14 +53,10 @@ export type BubblesProps = {
   onHoldFinish?: (budId: string) => void
   /** 正在记账时不要开始新的按住完成。 */
   holdLocked?: boolean
-  /** 排成一排时用较小尺寸。 */
-  compact?: boolean
   positions?: Record<string, { x: number; y: number }>
-  /** Actual responsive diameters, shared with collision placement. */
-  sizes?: Record<string, number>
 }
 
-type BubbleStyle = CSSProperties & Record<'--tg-size' | '--tg-tint' | '--tg-dur' | '--tg-delay' | '--tg-drift-x' | '--tg-drift-y', string>
+type BubbleStyle = CSSProperties & Record<'--tg-size' | '--tg-tint' | '--tg-bubble-reflection' | '--tg-dur' | '--tg-delay' | '--tg-drift-x' | '--tg-drift-y', string>
 
 export function isGroundBubble(bud: Pick<Bud, 'subject' | 'crown'>) {
   return bud.subject === 'life' || !!bud.crown
@@ -171,7 +168,7 @@ function HoldRing({ progress, color }: { progress: number; color: string }) {
 }
 
 /** 飘在树上的作业泡泡。生命树会一次放出当天全部，原型仍用四个固定位置。 */
-export default function Bubbles({ bubbles, slots, states, startedAt, clockOffsetMs = 0, onOpen, savingIds, hiddenIds, onHoldFinish, holdLocked = false, compact = false, positions, sizes }: BubblesProps) {
+export default function Bubbles({ bubbles, slots, states, startedAt, clockOffsetMs = 0, onOpen, savingIds, hiddenIds, onHoldFinish, holdLocked = false, positions }: BubblesProps) {
   const timing = bubbles.some((bud) => states?.[bud.id] === 'running' && startedAt?.[bud.id])
   const [localNow, setNow] = useState(() => Date.now())
   const now = localNow + clockOffsetMs
@@ -390,14 +387,16 @@ export default function Bubbles({ bubbles, slots, states, startedAt, clockOffset
           ? countdownDisplay(Math.max(0, now - startedMs), bud.minutes)
           : null
         const stateLabel = countdown ? `${countdown.caption} ${countdown.time}` : status ? bubbleStates[status].label : ''
-        const small = !!positions && isGroundBubble(bud)
+        const small = isGroundBubble(bud)
+        const palette = BUBBLE_COLORS[bud.priority]
         const label = small || bud.crown ? '点一下完成' : bud.cycleLabel && status === 'ready' ? bud.cycleLabel
           : status === 'running' && bud.overdue ? stateLabel + ' · 补做' : stateLabel
         const holdable = !disabled && status === 'running' && !!onHoldFinish
         const hint = saving ? '，正在开花，请稍候' : holdable ? '，按住开花，点一下查看' : status === 'running' ? '，点击查看详情' : ''
         const style: BubbleStyle = {
-          '--tg-size': sizes?.[bud.id] ? `${sizes[bud.id]}px` : compact ? '4.35rem' : `clamp(${72 + n * 4}px, ${12 + n}vw, ${104 + n * 10}px)`,
+          '--tg-size': `${small ? GROUND_BUBBLE_DIAMETER : ACADEMIC_BUBBLE_DIAMETER}px`,
           '--tg-tint': bud.crown ? meta.tint : SUBJECT_TINT[bud.subject],
+          '--tg-bubble-reflection': small ? 'var(--tg-tint)' : `color-mix(in srgb, var(--tg-tint) 75%, ${palette.reflection} 25%)`,
           '--tg-dur': `${positions ? 6.4 + (slot % 7) * 0.73 : 3.8 + (slot % 3) * 0.7}s`,
           '--tg-delay': `${-slot * 1.37}s`,
           '--tg-drift-x': `${(slot % 2 ? -1 : 1) * (5 + slot % 4)}px`,
@@ -417,7 +416,7 @@ export default function Bubbles({ bubbles, slots, states, startedAt, clockOffset
               data-holdable={holdable || undefined}
               data-holding={holdingId === bud.id ? 'true' : undefined}
               aria-label={`${meta.label}：${bud.name}，${n} 朵花 ${label}${
-                Number.isFinite(startedMs) ? `，预计 ${bud.minutes} 分钟` : ''
+                small ? '' : `，优先级 ${bud.priority}，预计 ${bud.minutes} 分钟`
               }${bud.cycleLabel && status !== 'ready' ? `，${bud.cycleLabel}` : ''}${bud.makeupDate ? `，补做，原任务日期 ${bud.makeupDate}` : ''}${hint}`}
               className="tg-bubble"
               style={style}
@@ -441,6 +440,7 @@ export default function Bubbles({ bubbles, slots, states, startedAt, clockOffset
                 }
               }}
             >
+              {!small && <BubbleDurationArc minutes={bud.minutes} color={palette.arc} />}
               {bud.subject === 'life' && !bud.crown && <LifeBubbleWings />}
               {bud.crown && (
                 <span className="tg-bubble-crown" aria-hidden="true">
@@ -480,7 +480,7 @@ export default function Bubbles({ bubbles, slots, states, startedAt, clockOffset
                 {!bud.crown && (
                   <BubbleTaskIcon subject={bud.subject} className="tg-bubble-subject-icon" />
                 )}
-                <span className={`mt-0.5 line-clamp-2 block font-extrabold leading-tight text-[#4a3728] ${small ? 'text-xs' : 'text-[calc(var(--tg-size)*0.13)]'}`}>
+                <span className={`mt-0.5 line-clamp-2 font-extrabold leading-tight ${small ? 'text-xs text-[#4a3728]' : 'text-[14px] text-[#1e293b]'}`}>
                   {countdown && bud.overdue ? '补做 · ' : ''}{bud.name}
                 </span>
                 {bud.cycleLabel && countdown && !saving && (
@@ -501,7 +501,7 @@ export default function Bubbles({ bubbles, slots, states, startedAt, clockOffset
                       <strong className="tabular-nums">{countdown.time}</strong>
                     </span>
                   </Badge>
-                ) : !small && (
+                ) : !small && (status !== 'ready' || bud.cycleLabel) && (
                   <span className="block text-[calc(var(--tg-size)*0.1)] leading-none tracking-wider">{label || '🌸'.repeat(n)}</span>
                 )}
               </span>

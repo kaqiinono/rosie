@@ -2,31 +2,14 @@
 
 import { useLayoutEffect, useRef, useState } from 'react'
 import Bubbles, { isGroundBubble, type BubblesProps } from '@/components/tree-demo/garden/Bubbles'
+import { ACADEMIC_BUBBLE_DIAMETER, GROUND_BUBBLE_DIAMETER } from '@/components/tree-demo/garden/model'
 
 type Box = { left: number; top: number; right: number; bottom: number; ellipse?: boolean }
 type Point = { x: number; y: number }
-type BubbleSpec = { id: string; minutes: number; nearGround: boolean }
+type BubbleSpec = { id: string; nearGround: boolean }
 type Placement = { id: string; x: number; y: number; size: number; clearance: number }
-type BubbleLayout = { placements: Placement[]; sizes: Record<string, number> }
-const DURATION_TIERS = [5, 10, 15, 20, 25, 30, 40, 60, 90, 120]
-const SMALL_BUBBLE_DIAMETER = 64
 const CLEARANCE = 26 // Floating motion and the outer hold-to-finish ring.
 const SWAY_TOLERANCE = 6 // A small obstacle movement should not relocate an existing bubble.
-
-function bubbleDiameter(minutes: number, viewport: number) {
-  const duration = Number.isFinite(minutes) ? Math.max(minutes, DURATION_TIERS[0]) : DURATION_TIERS[0]
-  const upper = DURATION_TIERS.findIndex(limit => duration <= limit)
-  let tier = DURATION_TIERS.length - 1
-  if (upper === 0) tier = 0
-  if (upper > 0) {
-    const lowerMinutes = DURATION_TIERS[upper - 1]
-    tier = upper - 1 + (duration - lowerMinutes) / (DURATION_TIERS[upper] - lowerMinutes)
-  }
-  const phone = 81 + 5 * tier
-  const desktop = 86 + 6 * tier
-  const screenRatio = Math.max(0, Math.min(1, (viewport - 640) / (1024 - 640)))
-  return phone + (desktop - phone) * screenRatio
-}
 
 function clearanceAt(x: number, y: number, width: number, height: number, obstacles: Box[]) {
   let clearance = Math.min(x, width - x, y, height - y)
@@ -47,15 +30,13 @@ function clearanceAt(x: number, y: number, width: number, height: number, obstac
   return { clearance, leafDistance }
 }
 
-function placeBubbles(width: number, height: number, viewport: number, ground: Point, obstacles: Box[], specs: BubbleSpec[], previous: BubbleLayout | null): BubbleLayout {
+function placeBubbles(width: number, height: number, ground: Point, obstacles: Box[], specs: BubbleSpec[], previous: Placement[]): Placement[] {
   const placements: Placement[] = []
-  const sizes: Record<string, number> = {}
-  const prior = new Map(previous?.placements.map(placement => [placement.id, placement] as const))
+  const prior = new Map(previous.map(placement => [placement.id, placement] as const))
   const unplaced: { id: string; size: number; nearGround: boolean; prior?: Placement }[] = []
-  const groundY = Math.min(ground.y, height - SMALL_BUBBLE_DIAMETER / 2 - CLEARANCE)
-  for (const { id, minutes, nearGround } of specs) {
-    const size = nearGround ? SMALL_BUBBLE_DIAMETER : bubbleDiameter(minutes, viewport)
-    sizes[id] = size
+  const groundY = Math.min(ground.y, height - GROUND_BUBBLE_DIAMETER / 2 - CLEARANCE)
+  for (const { id, nearGround } of specs) {
+    const size = nearGround ? GROUND_BUBBLE_DIAMETER : ACADEMIC_BUBBLE_DIAMETER
     const anchor = prior.get(id)
     if (anchor && (!nearGround || Math.abs(anchor.y - groundY) <= size * 2)) {
       const { x, y } = anchor
@@ -68,7 +49,7 @@ function placeBubbles(width: number, height: number, viewport: number, ground: P
     }
     unplaced.push({ id, size, nearGround, prior: anchor })
   }
-  if (!unplaced.length) return { placements, sizes }
+  if (!unplaced.length) return placements
 
   const leaves = obstacles.filter(box => box.ellipse)
   const centerX = leaves.length
@@ -121,16 +102,16 @@ function placeBubbles(width: number, height: number, viewport: number, ground: P
     const y = nearGround ? Math.max(height / 2, groundY) : Math.min(radius, height / 2)
     placements.push(best ?? { id, x, y, size, clearance: clearanceAt(x, y, width, height, obstacles).clearance })
   }
-  return { placements, sizes }
+  return placements
 }
 
 export default function ScatteredBubbles(props: BubblesProps) {
   const area = useRef<HTMLDivElement>(null)
-  const [layout, setLayout] = useState<BubbleLayout | null>(null)
+  const [placements, setPlacements] = useState<Placement[]>([])
   // Only layout inputs trigger measurement; timer updates do not move bubbles.
   const signature = JSON.stringify([...props.bubbles]
     .sort((a, b) => (props.slots[a.id] ?? 0) - (props.slots[b.id] ?? 0))
-    .map(bud => ({ id: bud.id, minutes: bud.minutes, nearGround: isGroundBubble(bud) })))
+    .map(bud => ({ id: bud.id, nearGround: isGroundBubble(bud) })))
   useLayoutEffect(() => {
     const element = area.current
     const scene = element?.closest<HTMLElement>('.tg-scene')
@@ -154,8 +135,7 @@ export default function ScatteredBubbles(props: BubblesProps) {
           return [{ left: rect.left - bounds.left - 12, right: rect.right - bounds.left + 12,
             top: rect.top - bounds.top - 12, bottom: rect.bottom - bounds.top + 12, ellipse: node.getAttribute('data-tree-obstacle') === 'day-region' }]
         })
-        const viewport = window.innerWidth
-        setLayout(previous => placeBubbles(bounds.width, bounds.height, viewport, ground, obstacles, specs, previous))
+        setPlacements(previous => placeBubbles(bounds.width, bounds.height, ground, obstacles, specs, previous))
       })
     }
     const observer = new ResizeObserver(measure)
@@ -184,10 +164,10 @@ export default function ScatteredBubbles(props: BubblesProps) {
     }
   }, [signature])
 
-  const positions = Object.fromEntries((layout?.placements ?? []).map((item) => [item.id, { x: item.x, y: item.y }]))
+  const positions = Object.fromEntries(placements.map((item) => [item.id, { x: item.x, y: item.y }]))
   return (
     <div ref={area} className="tg-bubble-area tg-bubble-area--scattered">
-      <Bubbles {...props} bubbles={props.bubbles.filter(bubble => positions[bubble.id])} positions={positions} sizes={layout?.sizes} />
+      <Bubbles {...props} bubbles={props.bubbles.filter(bubble => positions[bubble.id])} positions={positions} />
     </div>
   )
 }
