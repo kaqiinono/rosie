@@ -13,7 +13,6 @@ const DECOS: { emoji: string; style: { left?: string; right?: string; bottom: st
   { emoji: '🌼', style: { left: '6%', bottom: '6%', animationDelay: '0s' } },
   { emoji: '🍄', style: { left: '16%', bottom: '12%', fontSize: 22, animationDelay: '0.8s' } },
   { emoji: '🌱', style: { right: '8%', bottom: '8%', animationDelay: '1.4s' } },
-  { emoji: '🌷', style: { right: '20%', bottom: '14%', fontSize: 22, animationDelay: '0.4s' } },
   { emoji: '🌿', style: { left: '40%', bottom: '4%', animationDelay: '2s' } },
 ]
 

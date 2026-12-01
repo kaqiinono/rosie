@@ -47,9 +47,10 @@ export default function ScatteredBubbles({ onVisibleChange, released, playBubble
       const obstacle = (node: Element) => {
         const rect = node.getBoundingClientRect()
         if (!rect.width || !rect.height) return []
+        const kind = node.getAttribute('data-tree-obstacle')
         return [{ left: rect.left - bounds.left - 12, right: rect.right - bounds.left + 12,
           top: rect.top - bounds.top - 12, bottom: rect.bottom - bounds.top + 12,
-          ellipse: node.getAttribute('data-tree-obstacle') === 'day-region' }]
+          ellipse: kind === 'day-region', decoration: kind === 'decoration' || undefined }]
       }
       const space: BubbleSpace = { width: bounds.width, height: bounds.height, ground,
         obstacles: Array.from(scene.querySelectorAll('[data-tree-obstacle]')).flatMap(obstacle) }

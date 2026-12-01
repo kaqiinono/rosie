@@ -2,27 +2,30 @@
 
 import { useState } from 'react'
 import { PageShell, StickerCard } from '@rosie/ui'
-import { Button, Flex, Text, TextField } from '@rosie/ui/themes'
+import { Button, Flex, Tabs, Text, TextField } from '@rosie/ui/themes'
 import { CORE_SUBJECTS, SUBJECTS } from '@/components/tree-demo/garden/model'
+import { decorationOffers, decorationPriceTiers, defaultDecorationPrices, maxDecorationBasePrice } from '@/lib/time-tree/decorations'
 import { tomatoPrices } from '@/lib/time-tree/rewards'
 import { lifeWishThreshold, type Rules } from '@/lib/time-tree/types'
 import { TreeWait } from './StepPanel'
 import { useTimeTree, type TreeController } from './useTimeTree'
 
-function TomatoPriceField({ label, current, value, onChange }: {
+function PriceField({ label, current, value, onChange, unit = '颗番茄', max = Number.MAX_SAFE_INTEGER }: {
   label: string
   current: number
   value: number
   onChange: (value: number) => void
+  unit?: string
+  max?: number
 }) {
   return (
     <label>
-      {label} · 当前 {current} 颗番茄
+      {label} · 当前 {current} {unit}
       <TextField.Root
         type="number"
         inputMode="numeric"
         min={1}
-        max={Number.MAX_SAFE_INTEGER}
+        max={max}
         step={1}
         value={value || ''}
         onChange={event => onChange(Number(event.target.value))}
@@ -31,8 +34,15 @@ function TomatoPriceField({ label, current, value, onChange }: {
   )
 }
 
+const priceTiers = Object.keys(decorationPriceTiers) as (keyof typeof decorationPriceTiers)[]
+
 function Form({ api, initial }: { api: TreeController; initial: Rules }) {
-  const [rules, setRules] = useState(() => ({ ...initial, wishLife: lifeWishThreshold(initial), tomatoPrices: tomatoPrices(initial) }))
+  const [rules, setRules] = useState(() => ({
+    ...initial,
+    wishLife: lifeWishThreshold(initial),
+    tomatoPrices: tomatoPrices(initial),
+    decorationPrices: { ...defaultDecorationPrices, ...initial.decorationPrices },
+  }))
   const [pin, setPin] = useState('')
   const [notice, setNotice] = useState('')
   const labels = {
@@ -42,6 +52,7 @@ function Form({ api, initial }: { api: TreeController; initial: Rules }) {
     wish: '心愿所需红、黄、蓝宝石（每色）',
   }
   const currentPrices = tomatoPrices(api.tree!.rules)
+  const currentDecorationPrices = { ...defaultDecorationPrices, ...api.tree!.rules.decorationPrices }
   return (
     <StickerCard>
       <Flex direction="column" gap="3">
@@ -74,7 +85,7 @@ function Form({ api, initial }: { api: TreeController; initial: Rules }) {
           <Text asChild size="3" weight="bold"><legend>番茄兑换</legend></Text>
           <Flex direction="column" gap="2" mt="2">
             {CORE_SUBJECTS.map(color => (
-              <TomatoPriceField key={color} label={`兑换 1 颗${SUBJECTS[color].stone}`}
+              <PriceField key={color} label={`兑换 1 颗${SUBJECTS[color].stone}`}
                 current={currentPrices.gems[color]} value={rules.tomatoPrices.gems[color]}
                 onChange={value => setRules(previous => ({
                   ...previous,
@@ -84,12 +95,50 @@ function Form({ api, initial }: { api: TreeController; initial: Rules }) {
                   },
                 }))} />
             ))}
-            <TomatoPriceField label="抽 1 次盲盒" current={currentPrices.box} value={rules.tomatoPrices.box}
+            <PriceField label="抽 1 次盲盒" current={currentPrices.box} value={rules.tomatoPrices.box}
               onChange={value => setRules(previous => ({
                 ...previous,
                 tomatoPrices: { ...previous.tomatoPrices, box: value },
               }))} />
           </Flex>
+        </fieldset>
+        <fieldset>
+          <Text asChild size="3" weight="bold"><legend>摆件兑换</legend></Text>
+          <Text as="p" size="2" color="gray" className="mt-1">
+            设置首次兑换 7 天的价格。14 天为 1.5 倍，30 天为 2.5 倍，续期按所选档位半价。两种资源分别向上取整。
+          </Text>
+          <Tabs.Root defaultValue="plant" className="mt-2">
+            <Tabs.List size="1" aria-label="摆件价格类别" className="flex flex-wrap">
+              {priceTiers.map(tier => (
+                <Tabs.Trigger key={tier} value={tier}>{decorationPriceTiers[tier].label}</Tabs.Trigger>
+              ))}
+            </Tabs.List>
+            {priceTiers.map(tier => (
+              <Tabs.Content key={tier} value={tier}>
+                <div className="mt-3 grid gap-3">
+                  {decorationOffers.filter(offer => offer.tier === tier).map(({ id, name }) => (
+                    <fieldset key={id} className="min-w-0">
+                      <Text asChild size="2" weight="bold"><legend>{name}</legend></Text>
+                      <div className="mt-1 grid gap-2 sm:grid-cols-2">
+                        {(['sun', 'water'] as const).map(resource => (
+                          <PriceField key={resource} label={resource === 'sun' ? '阳光基价' : '水滴基价'}
+                            unit={resource === 'sun' ? '点' : '滴'} max={maxDecorationBasePrice}
+                            current={currentDecorationPrices[id][resource]} value={rules.decorationPrices[id][resource]}
+                            onChange={value => setRules(previous => ({
+                              ...previous,
+                              decorationPrices: {
+                                ...previous.decorationPrices,
+                                [id]: { ...previous.decorationPrices[id], [resource]: value },
+                              },
+                            }))} />
+                        ))}
+                      </div>
+                    </fieldset>
+                  ))}
+                </div>
+              </Tabs.Content>
+            ))}
+          </Tabs.Root>
         </fieldset>
         <label>
           家长密码

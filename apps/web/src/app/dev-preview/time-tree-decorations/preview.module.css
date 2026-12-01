@@ -1,0 +1,137 @@
+.demo {
+  display: grid;
+  align-items: start;
+  gap: 1rem;
+}
+
+.scenario {
+  min-width: 0;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.scene:global(.tg-scene) {
+  position: relative;
+  inset: auto;
+  aspect-ratio: 1.15;
+  max-height: 65dvh;
+  border: 2px solid var(--kid-line);
+  border-radius: 1.25rem;
+}
+
+.tree:global(.tg-tree-wrap) {
+  position: absolute;
+  inset: 12% 2% 2%;
+  z-index: 2;
+}
+
+.dense :global(.tg-tree-sway) {
+  animation: none;
+}
+
+.denseBubbles > :global(.tg-bubble-area) {
+  inset: 0;
+}
+
+.denseBubbles :global(.tg-bslot) {
+  transition: none;
+}
+
+.denseBubbles :global(.tg-bubble),
+.denseBubbles :global(.tg-bubble-in) {
+  animation: none;
+}
+
+.bubbles:global(.tg-bubble-area) {
+  inset: 0;
+}
+
+.bubbles :global(.tg-bslot[data-slot='0']) {
+  left: 16%;
+  top: 37%;
+}
+
+.bubbles :global(.tg-bslot[data-slot='1']) {
+  left: 84%;
+  top: 31%;
+}
+
+.bubbles :global(.tg-bslot[data-slot='2']) {
+  left: 51%;
+  top: 18%;
+}
+
+.sample {
+  min-height: 1.25rem;
+  margin-top: 0.25rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  text-align: center;
+}
+
+.tabs {
+  display: flex;
+}
+
+.tabs > * {
+  flex: 1;
+  min-width: 0;
+  padding-inline: 0.375rem;
+}
+
+.options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.option:global(.rt-Button) {
+  height: auto;
+  min-height: 5.5rem;
+  flex-direction: column;
+  gap: 0.125rem;
+  padding: 0.25rem;
+  line-height: 1.2;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.thumbnail {
+  display: block;
+  width: min(100%, 3.75rem);
+  aspect-ratio: 1;
+}
+
+@media (min-width: 64rem) {
+  .demo {
+    grid-template-columns: minmax(0, 1.65fr) minmax(20rem, 1fr);
+  }
+}
+
+@media (max-width: 39.9375rem) {
+  .scene:global(.tg-scene) {
+    max-height: 42dvh;
+  }
+
+  .dense:global(.tg-scene) {
+    aspect-ratio: 0.83;
+    max-height: 57dvh;
+  }
+
+  .bubbles :global(.tg-bslot[data-slot='0']) {
+    left: 19%;
+  }
+
+  .bubbles :global(.tg-bslot[data-slot='1']) {
+    left: 81%;
+  }
+}
+

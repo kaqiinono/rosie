@@ -1,4 +1,5 @@
 import type { PracticeProgress, StepPractice } from './practice'
+import type { DecorationCollection, DecorationPrices, DecorationPurchase, DecorationVisibility } from './decorations'
 import type { Apple, CoreSubject, SubjectKey } from '@/components/tree-demo/garden/model'
 
 export const WEEKLY_SCHEDULE_VERSION = 2
@@ -95,6 +96,7 @@ export interface Rules {
   wish: number
   wishLife?: number
   tomatoPrices?: TomatoPrices
+  decorationPrices?: DecorationPrices
 }
 const DEFAULT_WISH_LIFE = 20
 export const defaultRules: Rules = { chinese: 7, math: 4, english: 3, wish: 4, wishLife: DEFAULT_WISH_LIFE }
@@ -134,6 +136,7 @@ export interface TreeData {
   upcoming: { day: string; rules: Rules } | null
   sun: number
   water: number
+  decorations?: DecorationCollection
   tomatoWallet?: { earned: number; spent: number }
   playWallet?: PlayWallet
   tomatoSpends?: TomatoSpend[]
@@ -198,12 +201,16 @@ export type ActionKind =
   | 'pick'
   | 'exchange'
   | 'exchangeTomatoes'
+  | 'buyDecoration'
+  | 'setDecorationShown'
   | 'settings'
   | 'openBox'
   | 'openTomatoBox'
   | 'acceptBox'
 export interface TreeAction {
   kind: ActionKind
+  decorationPurchase?: DecorationPurchase
+  decorationVisibility?: DecorationVisibility
   playRoundId?: string
   tomatoPrice?: number
   name?: string

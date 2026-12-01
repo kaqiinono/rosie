@@ -12,6 +12,12 @@ const demos = [
     icon: <span className="text-2xl">🫧</span>,
   },
   {
+    href: '/dev-preview/time-tree-decorations',
+    title: '生命树装饰',
+    description: '试摆 13 件小装饰，演练阳光和水滴兑换。',
+    icon: <span className="text-2xl">🏡</span>,
+  },
+  {
     href: '/dev-preview/homework-content',
     title: '作业内容',
     description: '选择已保存的作业内容，预览生命树里的内容面板。',

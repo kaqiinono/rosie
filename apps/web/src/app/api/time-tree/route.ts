@@ -106,6 +106,7 @@ export async function POST(req: Request) {
   try {
     const db = createAdminSupabase()
     const offlineCompletion = input.kind === 'completeOffline'
+    const decorating = input.kind === 'buyDecoration' || input.kind === 'setDecorationShown'
     if (offlineCompletion && (
       typeof input.id !== 'string' || !Number.isSafeInteger(input.revision) ||
       typeof input.day !== 'string' || typeof input.start !== 'string' || typeof input.end !== 'string' ||
@@ -116,6 +117,7 @@ export async function POST(req: Request) {
       Object.fromEntries(Object.entries(input).filter(([key]) => [
         'kind','id','name','day','notes','start','end','flowerSelection','questionEdit','rowId','problemId',
         'popOnFinish','regenerate','color','rules','tomatoPrice','periodicEdit','expectedCount','playRoundId',
+        'decorationPurchase','decorationVisibility',
       ].includes(key)))
     // Read the overlap window used for time records, keeping a distinct command hash.
     if (offlineCompletion) Object.assign(command, { kind: 'record', offline: true })
@@ -169,7 +171,8 @@ export async function POST(req: Request) {
           'collectFlowers','editMathQuestion','answerHomeworkQuestion','periodicProgress','skip','completeOffline'].includes(input.kind) &&
         targetVersion != null && Number.isSafeInteger(input.revision) && input.revision! <= revision && targetVersion <= input.revision!)
       if (input.kind !== 'sync' && !independent && revision !== input.revision)
-        return failure('作业进度已更新，请查看最新状态后重试。', 409, 'stale_revision')
+        return failure(decorating ? '生命树有新变化，请查看最新状态后重试。' :
+          '作业进度已更新，请查看最新状态后重试。', 409, 'stale_revision')
       const original = (saved?.tree ?? null) as TreeData | null
       const tree: TreeData = original ? structuredClone(original) : newTree(today)
       const previousDay = tree.today
@@ -221,7 +224,7 @@ export async function POST(req: Request) {
         if (step.end && dayOf(step.end) === tree.today) awardGoal(tree, now)
       }
       if (step) awardPlayCompletion(tree, original?.steps.find(previous => previous.id === step.id), step)
-      if (!isPlayAction(input.kind) || scheduleNeeded || previousDay !== today) {
+      if ((!isPlayAction(input.kind) && !decorating) || scheduleNeeded || previousDay !== today) {
         await settleSavedLeaves(db, user.id, tree, now, input.id)
         placeTodayBubbles(tree)
       }

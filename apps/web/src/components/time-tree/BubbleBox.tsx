@@ -10,7 +10,8 @@ export function BubbleBox({ visible, stored, released, onToggle }: {
 }) {
   const count = stored.length
   const empty = !count && !released
-  const label = released ? '泡泡箱，收回多余的泡泡' : `泡泡箱，放出全部 ${count} 颗箱中泡泡`
+  const label = released ? `泡泡箱，收回多余的泡泡${count ? `，箱中还有 ${count} 颗` : ''}`
+    : `泡泡箱，放出箱中 ${count} 颗泡泡`
   const columns = Math.max(1, Math.ceil(Math.sqrt(count * 1.3)))
   const rows = Math.max(1, Math.ceil(count / columns))
   const cellWidth = 96 / columns
@@ -55,7 +56,7 @@ export function BubbleBox({ visible, stored, released, onToggle }: {
         })}
         <rect x="44" y="88" width="66" height="21" rx="8" fill="#fff3d5" stroke="#936e58" strokeWidth="2" />
         <text x="77" y="104" textAnchor="middle" fontSize="16" fontWeight="800" fill="#674d40">{released ? '收回' : '泡泡箱'}</text>
-        {!released && <g>
+        {(!released || count > 0) && <g>
           <rect x={158 - badgeWidth} y="2" width={badgeWidth} height="22" rx="11" fill="#98457d" stroke="#fff3dc" strokeWidth="2" />
           <text x={158 - badgeWidth / 2} y="18" textAnchor="middle" fontSize="15" fontWeight="800" fill="white">{count}</text>
         </g>}

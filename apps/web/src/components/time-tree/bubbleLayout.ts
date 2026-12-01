@@ -1,5 +1,5 @@
 type Point = { x: number; y: number }
-export type Obstacle = { left: number; top: number; right: number; bottom: number; ellipse: boolean }
+export type Obstacle = { left: number; top: number; right: number; bottom: number; ellipse: boolean; decoration?: boolean }
 export type BubbleSpace = { width: number; height: number; ground: Point; obstacles: Obstacle[] }
 export type BubbleSpec = { id: string; diameter: number; radius: number; nearGround: boolean }
 export type Placement = Point & BubbleSpec
@@ -94,19 +94,25 @@ function spreadCenters(specs: BubbleSpec[], space: BubbleSpace, previous: Moving
     const inset = Math.min(radius, space.width / 2, space.height / 2)
     if (!sites.length) sites = sampleSpace(controls, inset, stride, 1)
     if (!sites.length) sites = sampleSpace(controls, inset, stride, 0)
-    if (sites.length < specs.length) {
+    const decorations = controls.obstacles.filter(box => box.decoration)
+    const decorationSpace = { ...space, obstacles: decorations }
+    const clearsDecorations = ({ x, y }: Point) => !decorations.length || clearance(x, y, decorationSpace) >= radius
+    sites = sites.filter(clearsDecorations)
+    if (sites.length > 0 && sites.length < specs.length) {
       const divisions = Math.ceil(Math.sqrt(specs.length / sites.length))
       const refined: Candidate[] = []
       for (const site of sites) {
         const span = Math.min(stride / 2, Math.max(1, site.free - radius))
         for (let j = 0; j < divisions * divisions; j++) {
-          refined.push({ ...site, x: site.x + ((j % divisions + 0.5) / divisions - 0.5) * span,
-            y: site.y + ((Math.floor(j / divisions) + 0.5) / divisions - 0.5) * span })
+          const point = { ...site, x: site.x + ((j % divisions + 0.5) / divisions - 0.5) * span,
+            y: site.y + ((Math.floor(j / divisions) + 0.5) / divisions - 0.5) * span }
+          if (clearsDecorations(point)) refined.push(point)
         }
       }
-      sites = refined
+      if (refined.length) sites = refined
     }
   }
+  if (!sites.length) return []
   const prior = new Map(previous.map(body => [body.id, body]))
   const nearest = new Float64Array(sites.length).fill(Infinity)
   return specs.map(spec => {
@@ -141,7 +147,8 @@ export function releaseBubbles(specs: BubbleSpec[], space: BubbleSpace, previous
   const smallest = resized(0)
   placements = packBubbles(smallest, space, previous, samples)
   if (placements.length < specs.length) {
-    return { placements: spreadCenters(smallest, space, previous, samples), overlapping: true }
+    const spread = spreadCenters(smallest, space, previous, samples)
+    return spread.length ? { placements: spread, overlapping: true } : { placements, overlapping: false }
   }
 
   // Find a roomy fit in the measured gaps. All probes reuse the same wall-clearance samples.

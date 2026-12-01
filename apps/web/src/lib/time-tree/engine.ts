@@ -13,6 +13,10 @@ import { CORE_SUBJECTS } from '@/components/tree-demo/garden/model'
 import { harvestCompletedLeaves } from './harvest'
 import { isPlayAction, updatePlayWallet } from './playTime'
 import {
+  decorationOffers, decorationShortage, getDecorationOffer, getDecorationQuote, isDecorationDuration,
+  maxDecorationBasePrice, withOwnedDecoration, type DecorationPrices,
+} from './decorations'
+import {
   SUN_MAGIC_COST,
   canGrowWithSun,
   dayOf,
@@ -362,7 +366,22 @@ export function applyTreeAction(tree: TreeData, action: TreeAction, now: string)
     )
     const wishLife = r.wishLife === undefined ? lifeWishThreshold(tree.upcoming?.rules ?? tree.rules) : r.wishLife
     requireState(Number.isSafeInteger(wishLife) && wishLife > 0, '绿松石兑换门槛须为正整数。')
-    tree.upcoming = { day: shift(day, 1), rules: { ...r, wishLife, tomatoPrices: prices } }
+    let decorationPrices = tree.upcoming?.rules.decorationPrices ?? tree.rules.decorationPrices
+    const savedPrices = r.decorationPrices
+    if (savedPrices !== undefined) {
+      requireState(savedPrices && typeof savedPrices === 'object' && !Array.isArray(savedPrices), '请选择有效的摆件价格。')
+      const updated: DecorationPrices = { ...decorationPrices }
+      for (const { id } of decorationOffers) {
+        if (!Object.hasOwn(savedPrices, id)) continue
+        const price = savedPrices[id]
+        requireState(price && [price.sun, price.water].every(value =>
+          Number.isSafeInteger(value) && value >= 1 && value <= maxDecorationBasePrice),
+        '摆件价格须为有效的正整数。')
+        updated[id] = { sun: price.sun, water: price.water }
+      }
+      decorationPrices = updated
+    }
+    tree.upcoming = { day: shift(day, 1), rules: { ...r, wishLife, tomatoPrices: prices, decorationPrices } }
     return
   }
   if (kind === 'exchange') {
@@ -390,6 +409,30 @@ export function applyTreeAction(tree: TreeData, action: TreeAction, now: string)
     tree.stones[color]++
     const spends = tree.tomatoSpends ??= []
     spends.unshift({ id: crypto.randomUUID(), t: now, kind: 'gem', color, amount: price })
+    return
+  }
+  if (kind === 'buyDecoration') {
+    const purchase = action.decorationPurchase
+    const offer = getDecorationOffer(purchase?.id)
+    requireState(purchase && offer && isDecorationDuration(purchase.days), '请选择有效的摆件和展示时长。')
+    const owned = tree.decorations?.[offer.id]
+    requireState(purchase.previousExpiry === (owned?.expiresAt ?? null), '摆件状态已更新，请查看最新报价。')
+    const quote = getDecorationQuote(tree, owned, offer, purchase.days, Date.parse(now), tree.rules.decorationPrices)
+    requireState(purchase.sun === quote.sun && purchase.water === quote.water, '摆件价格已更新，请查看最新报价。')
+    const shortage = decorationShortage(quote)
+    requireState(!shortage, `还差 ${shortage}。`)
+    tree.sun -= quote.sun
+    tree.water -= quote.water
+    tree.decorations = withOwnedDecoration(tree.decorations, offer, { expiresAt: quote.expiresAt, shown: quote.shown })
+    return
+  }
+  if (kind === 'setDecorationShown') {
+    const visibility = action.decorationVisibility
+    const offer = getDecorationOffer(visibility?.id)
+    requireState(offer && visibility && typeof visibility.shown === 'boolean', '请选择有效的摆件。')
+    const owned = tree.decorations?.[offer.id]
+    requireState(owned && owned.expiresAt > Date.parse(now), '这个摆件已到期，请先续期。')
+    tree.decorations = withOwnedDecoration(tree.decorations, offer, { ...owned, shown: visibility.shown })
     return
   }
   if (kind === 'openTomatoBox') {

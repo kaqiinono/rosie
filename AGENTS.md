@@ -463,6 +463,9 @@ the blind box have separate PIN-protected prices that take effect the next Beiji
 The existing garden commit charges the draw only when it reserves a prize. The growth diary reads
 tomato earnings from homework receipts and writes gem or blind-box spending alongside the debit.
 Children redeem eligible wishes directly. Parent PIN gates time entry and next-day settings.
+The decoration book spends sunlight and water in the existing account commit. It keeps ownership
+and expiry in the account state. The browser hides expired decorations using calibrated server
+time. Parents set each decoration's seven-day base price in the existing PIN-protected settings.
 See `tree.md` for the live rules.
 
 ### Dev previews

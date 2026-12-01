@@ -1,0 +1,162 @@
+.viewport {
+  container-type: inline-size;
+}
+
+.animalButton {
+  cursor: pointer;
+  outline: none;
+}
+
+.animalButton:focus-visible .animalHit {
+  stroke: #a46b1a;
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+
+.animalRange {
+  x: min(0px, var(--animal-distance, 0px));
+  y: calc(0px - var(--animal-lift, 0px));
+  width: calc(72px + var(--animal-travel, 0px));
+  height: calc(72px + var(--animal-lift, 0px));
+}
+
+.snailRange {
+  x: calc(0px - var(--snail-back, 0px));
+  y: calc(22px - var(--snail-rise, 0px));
+  width: calc(72px + var(--snail-back, 0px) + var(--snail-forward, 0px));
+  height: calc(50px + var(--snail-rise, 0px) + var(--snail-drop, 0px));
+}
+
+.toLeft {
+  --animal-distance: calc(0px - var(--animal-travel, 0px));
+}
+
+.toRight {
+  --animal-distance: var(--animal-travel, 0px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rabbit {
+    --rabbit-height: 23px;
+    --animal-lift: 30px;
+  }
+
+  .squirrel {
+    --animal-travel: 38px;
+    --animal-lift: 6px;
+  }
+
+  .hedgehog {
+    --animal-travel: 23px;
+    --animal-lift: 2px;
+  }
+
+  .snailRoute {
+    --snail-back: 28px;
+    --snail-forward: 125px;
+    --snail-rise: 20px;
+    --snail-drop: 12px;
+  }
+
+  .animalArt {
+    transform-box: fill-box;
+    transform-origin: center bottom;
+  }
+
+  .rabbit .playing .animalArt {
+    animation: rabbit-hop 560ms linear 3;
+  }
+
+  .rabbit .playing [data-rabbit-head] {
+    transform-box: fill-box;
+    transform-origin: 50% 85%;
+    animation: rabbit-head 560ms ease-in-out 3;
+  }
+
+  .rabbit .playing .rabbitShadow {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: rabbit-shadow 560ms ease-in-out 3;
+  }
+
+  .squirrel .playing .animalArt {
+    animation: squirrel-run 1.55s linear;
+  }
+
+  .hedgehog .playing .animalArt {
+    animation: animal-walk 2.6s linear;
+  }
+
+  @container (max-width: 430px) {
+    .rabbit {
+      --rabbit-height: 16px;
+      --animal-lift: 22px;
+    }
+
+    .squirrel {
+      --animal-travel: 20px;
+      --animal-lift: 4px;
+    }
+
+    .hedgehog {
+      --animal-travel: 12px;
+    }
+
+    .snailRoute {
+      --snail-back: 16px;
+      --snail-forward: 108px;
+      --snail-rise: 12px;
+      --snail-drop: 8px;
+    }
+  }
+}
+
+@keyframes rabbit-hop {
+  0%, 100% { transform: translateY(0) scale(1); }
+  14% { transform: translateY(0) scale(1.09, 0.84); }
+  26% {
+    transform: translateY(calc(var(--rabbit-height) * -0.5)) rotate(-3deg) scale(0.94, 1.1);
+    animation-timing-function: ease-out;
+  }
+  49% {
+    transform: translateY(calc(0px - var(--rabbit-height))) rotate(-2deg) scale(1);
+    animation-timing-function: ease-in;
+  }
+  76% { transform: translateY(0) rotate(2deg) scale(1.06, 0.88); }
+  88% { transform: translateY(0) scale(0.99, 1.02); }
+}
+
+@keyframes rabbit-head {
+  0%, 100% { transform: rotate(0); }
+  17% { transform: rotate(5deg); }
+  39% { transform: rotate(-6deg); }
+  76% { transform: rotate(4deg); }
+}
+
+@keyframes rabbit-shadow {
+  0%, 76%, 100% { transform: scale(1); opacity: 0.27; }
+  14% { transform: scaleX(1.08); opacity: 0.3; }
+  48% { transform: scale(0.67); opacity: 0.12; }
+}
+
+@keyframes squirrel-run {
+  0% { transform: scaleX(-1); }
+  10% { transform: translate(calc(var(--animal-distance) * 0.25), calc(var(--animal-lift) * -1)) scaleX(-1); }
+  20% { transform: translateX(calc(var(--animal-distance) * 0.5)) scaleX(-1); }
+  30% { transform: translate(calc(var(--animal-distance) * 0.75), calc(var(--animal-lift) * -1)) scaleX(-1); }
+  40%, 49.9% { transform: translateX(var(--animal-distance)) scaleX(-1); }
+  50%, 57% { transform: translateX(var(--animal-distance)); }
+  67% { transform: translate(calc(var(--animal-distance) * 0.75), calc(var(--animal-lift) * -1)); }
+  77% { transform: translateX(calc(var(--animal-distance) * 0.5)); }
+  87% { transform: translate(calc(var(--animal-distance) * 0.25), calc(var(--animal-lift) * -1)); }
+  97%, 100% { transform: translateX(0); }
+}
+
+@keyframes animal-walk {
+  0% { transform: scaleX(-1); }
+  20% { transform: translate(calc(var(--animal-distance) * 0.45), -2px) scaleX(-1); }
+  44%, 49.9% { transform: translateX(var(--animal-distance)) scaleX(-1); }
+  50%, 56% { transform: translateX(var(--animal-distance)); }
+  76% { transform: translate(calc(var(--animal-distance) * 0.45), -2px); }
+  100% { transform: translateX(0); }
+}

@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState, type ReactNode } from 'react'
+import { useId, useRef, useState, type ReactNode } from 'react'
 import { AppDialog } from '@rosie/ui'
 import { Button, Flex, Select, Switch, Text, TextArea, TextField } from '@rosie/ui/themes'
 import {
@@ -95,6 +95,7 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
 
 export default function HomeworkEditor({ homework, onSave, onClose }: Props) {
   const editing = !!homework
+  const formId = useId()
   const [draft, setDraft] = useState<HomeworkInput>(() => toInput(homework))
   const [minutes, setMinutes] = useState(
     String(homework?.estimated_minutes ?? EMPTY_HOMEWORK.estimated_minutes),
@@ -239,8 +240,26 @@ export default function HomeworkEditor({ homework, onSave, onClose }: Props) {
       onOpenChange={(open) => {
         if (!open && !saving) onClose()
       }}
+      footer={
+        <Flex direction="column" gap="2">
+          {error && (
+            <Text role="alert" size="2" color="red">
+              {error}
+            </Text>
+          )}
+          <Flex justify="end" gap="2">
+            <Button type="button" variant="soft" color="gray" disabled={saving} onClick={onClose}>
+              取消
+            </Button>
+            <Button type="submit" form={formId} loading={saving} disabled={saving}>
+              保存
+            </Button>
+          </Flex>
+        </Flex>
+      }
     >
       <form
+        id={formId}
         noValidate
         onSubmit={(e) => {
           e.preventDefault()
@@ -524,21 +543,6 @@ export default function HomeworkEditor({ homework, onSave, onClose }: Props) {
               <Text weight="bold">{draft.enabled ? '已启用' : '已停用'}</Text>
             </Flex>
           </Text>
-
-          {error && (
-            <Text role="alert" size="2" color="red">
-              {error}
-            </Text>
-          )}
-
-          <Flex justify="end" gap="2">
-            <Button type="button" variant="soft" color="gray" disabled={saving} onClick={onClose}>
-              取消
-            </Button>
-            <Button type="submit" loading={saving} disabled={saving}>
-              保存
-            </Button>
-          </Flex>
         </Flex>
       </form>
     </AppDialog>

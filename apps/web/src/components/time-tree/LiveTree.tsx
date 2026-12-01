@@ -7,6 +7,8 @@ import { useLocalStorage } from '@rosie/core'
 import { AppDialog, Gift, LearningIcon, StickerCard, Sun } from '@rosie/ui'
 import { Badge, Button, Flex, IconButton, Text, Theme } from '@rosie/ui/themes'
 import TreeScene, { type ItemKind, type TreeSceneHandle } from '@/components/tree-demo/garden/TreeScene'
+import SceneDecorations, { visibleSceneDecorations } from '@/components/tree-demo/garden/SceneDecorations'
+import decorationStyles from '@/components/tree-demo/garden/SceneDecorations.module.css'
 import WiltBin from '@/components/tree-demo/garden/WiltBin'
 import Sky, { daypartOf } from '@/components/tree-demo/garden/Sky'
 import type { BubbleState } from '@/components/tree-demo/garden/Bubbles'
@@ -17,6 +19,7 @@ import StonePanel, { Gem } from '@/components/tree-demo/garden/StonePanel'
 import { buildRegions, todayCenter, type Region } from '@/components/tree-demo/garden/layout'
 import { bubbleSubject, CORE_SUBJECTS, CROWN_BUBBLE_BURST_COLOR, SUBJECTS, type Apple, type CoreSubject, type SubjectKey } from '@/components/tree-demo/garden/model'
 import { GardenFx } from '@/components/tree-demo/garden/fx'
+import { nextDecorationExpiry } from '@/lib/time-tree/decorations'
 import { SUN_MAGIC_COST, canGrowWithSun, dayOf, isInstantHomework, isMustDo, lifeWishThreshold, shift, timing, type TreeData, type WorkStep } from '@/lib/time-tree/types'
 import { DiaryDialog } from '@/components/tree-demo/garden/GardenDialogs'
 import { blindBoxChances, isEarly, tomatoPrices, tomatoWallet } from '@/lib/time-tree/rewards'
@@ -30,6 +33,7 @@ import { useFlowerRewardToast } from './useFlowerRewardToast'
 import DailyRainbowReward from './DailyRainbowReward'
 import BlindBoxDrawer, { type BoxDraw } from './BlindBoxDrawer'
 import DayTasksDialog from './DayTasksDialog'
+import DecorationBook from './DecorationBook'
 import TaskCardList, { type TaskCardListProps } from './TaskCardList'
 import { useTaskCompletions } from './useTaskCompletions'
 import { treeDates, useTimeTree, useTreeHistory } from './useTimeTree'
@@ -85,7 +89,9 @@ interface StatusContentProps {
   laterCount: number
   sunRef: RefObject<HTMLSpanElement | null>
   waterRef: RefObject<HTMLSpanElement | null>
+  decorationsRef: RefObject<HTMLButtonElement | null>
   tomatoControl: ReactNode
+  onDecorations: () => void
   onDiary: () => void
   onLater: () => void
 }
@@ -99,7 +105,9 @@ function TreeStatusContent({
   laterCount,
   sunRef,
   waterRef,
+  decorationsRef,
   tomatoControl,
+  onDecorations,
   onDiary,
   onLater,
 }: StatusContentProps) {
@@ -118,6 +126,7 @@ function TreeStatusContent({
         💧 {water}
       </Badge>
       {tomatoControl}
+      <Button ref={decorationsRef} size="1" variant="soft" onClick={onDecorations}>装饰册</Button>
       <Button size="1" variant="soft" onClick={onDiary}>
         📔 日记
       </Button>
@@ -221,7 +230,7 @@ export default function LiveTree() {
   const [packedPreference, setPackedPreference] = useLocalStorage<boolean | null>('rosie:time-tree:panels-packed', null)
   const panelsPacked = packedPreference ?? true
   const [taskDays, setTaskDays] = useState<string[] | null>(null)
-  const [activeDialog, show] = useState<'' | 'wilt' | 'later' | 'diary' | 'box' | 'flower' | 'fruitList' | 'tomato' | BoxDraw>('')
+  const [activeDialog, show] = useState<'' | 'wilt' | 'later' | 'diary' | 'box' | 'flower' | 'fruitList' | 'tomato' | 'decorations' | BoxDraw>('')
   const dialog = typeof activeDialog === 'string' ? activeDialog : 'box'
   const [diaryPage, setDiaryPage] = useState(0)
   const diaryThrough = tree && shift(tree.today, -30 * diaryPage)
@@ -243,12 +252,15 @@ export default function LiveTree() {
   const skyTime = new Date(skyNow + api.clockOffsetMs)
   const skyDay = dayOf(skyTime)
   const hour = Number(skyTime.toLocaleString('en-GB', { timeZone: 'Asia/Shanghai', hour: '2-digit', hourCycle: 'h23' }))
+  const daypart = daypartOf(hour)
+  const decorations = tree?.decorations
   const [fresh, setFresh] = useState<Record<string, 'born'>>({})
   const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set())
   const fx = useRef<GardenFx | null>(null)
   const treeRef = useRef<TreeSceneHandle>(null)
   const sunRef = useRef<HTMLSpanElement>(null)
   const waterRef = useRef<HTMLSpanElement>(null)
+  const decorationsRef = useRef<HTMLButtonElement>(null)
   const chestRef = useRef<HTMLButtonElement>(null)
   const packing = useRef<Animation[] | null>(null)
   const piles = useRef<Partial<Record<SubjectKey, HTMLElement | null>>>({})
@@ -293,7 +305,8 @@ export default function LiveTree() {
       setSkyNow(now)
       const corrected = now + api.clockOffsetMs
       const midnight = Date.parse(`${shift(dayOf(new Date(corrected)), 1)}T00:00:00+08:00`)
-      timer = setTimeout(update, Math.max(1, Math.min(60000, midnight - corrected)))
+      const expiry = nextDecorationExpiry(decorations, corrected)
+      timer = setTimeout(update, Math.max(1, Math.min(60000, midnight - corrected, expiry - corrected)))
     }
     update()
     window.addEventListener('focus', update)
@@ -303,7 +316,7 @@ export default function LiveTree() {
       window.removeEventListener('focus', update)
       document.removeEventListener('visibilitychange', update)
     }
-  }, [api.clockOffsetMs])
+  }, [api.clockOffsetMs, decorations])
   useEffect(() => {
     if (!ready || !canvas.current || !rail.current) return
     const effects = new GardenFx()
@@ -450,7 +463,9 @@ export default function LiveTree() {
         laterCount={laterSteps.length}
         sunRef={sunRef}
         waterRef={waterRef}
+        decorationsRef={decorationsRef}
         tomatoControl={tomatoControl}
+        onDecorations={() => { notify(''); show('decorations') }}
         onDiary={() => show('diary')}
         onLater={() => show('later')}
       />
@@ -787,7 +802,7 @@ export default function LiveTree() {
     <div
       ref={scene}
       className="tg-scene tg-scene--responsive-rail z-40"
-      data-daypart={daypartOf(hour)}
+      data-daypart={daypart}
       data-panels-packed={panelsPacked}
       onPointerDownCapture={(event) => {
         if (!rainbowAt) return
@@ -797,14 +812,16 @@ export default function LiveTree() {
         setRainbowAt(null)
       }}
     >
-      <Sky daypart={daypartOf(hour)} />
-      <div className="tg-tree-wrap">
+      <Sky daypart={daypart} />
+      <div className={`tg-tree-wrap ${decorationStyles.viewport}`}>
         <TreeScene
           ref={treeRef}
           state={state}
           regions={regions}
           fresh={fresh}
           hidden={hiddenTreeItems}
+          decorations={decorations && <SceneDecorations
+            displayed={visibleSceneDecorations(decorations, skyTime.getTime())} night={daypart === 'night'} spread />}
           onItem={openItem}
           onRegion={(region) => setTaskDays(region.dateKey ? [region.dateKey] : region.mergedKeys)}
         />
@@ -1061,8 +1078,23 @@ export default function LiveTree() {
             newer: diaryPage ? () => setDiaryPage(diaryPage - 1) : undefined }} />
       )}
       {dialog === 'box' && <BlindBoxDrawer api={api} initialDraw={typeof activeDialog === 'string' ? null : activeDialog} close={close} />}
+      {dialog === 'decorations' && (
+        <DecorationBook
+          key={api.user?.id}
+          tree={tree}
+          now={skyTime.getTime()}
+          night={daypart === 'night'}
+          prices={(tree.upcoming && tree.upcoming.day <= skyDay ? tree.upcoming.rules : tree.rules).decorationPrices}
+          busy={busy}
+          message={api.message}
+          returnFocusRef={decorationsRef}
+          run={action => run(action, api.revision)}
+          onClose={close}
+          onPurchased={message => { notify(message); close() }}
+        />
+      )}
       <AppDialog
-        open={!!dialog && dialog !== 'diary' && dialog !== 'box' && (dialog !== 'wilt' || (!step && !rewardStep))}
+        open={!!dialog && dialog !== 'diary' && dialog !== 'box' && dialog !== 'decorations' && (dialog !== 'wilt' || (!step && !rewardStep))}
         closeDisabled={busy && dialog !== 'wilt' && dialog !== 'later' && dialog !== 'diary'}
         onOpenChange={(open) => {
           if (!open) close()
@@ -1075,6 +1107,7 @@ export default function LiveTree() {
             diary: '成长日记',
             box: '盲盒',
             tomato: '🍅 番茄兑换',
+            decorations: '装饰册',
             flower: flower?.name,
             fruitList: '待摘的苹果',
           }[dialog] || '生命树'

@@ -28,6 +28,7 @@ type Props = {
   fresh: Record<string, FreshKind>
   /** 种子还在飞的花，先不画 */
   hidden: ReadonlySet<string>
+  decorations?: ReactNode
   onItem: (kind: ItemKind, id: string, rect: DOMRect) => void
   onRegion?: (region: Region) => void
 }
@@ -306,7 +307,7 @@ const FILL_PUFFS: [number, number, number, number][] = [
 ]
 
 const TreeScene = forwardRef<TreeSceneHandle, Props>(function TreeScene(
-  { state, regions, fresh, hidden, onItem, onRegion },
+  { state, regions, fresh, hidden, decorations, onItem, onRegion },
   ref,
 ) {
   const svgRef = useRef<SVGSVGElement>(null)
@@ -415,6 +416,7 @@ const TreeScene = forwardRef<TreeSceneHandle, Props>(function TreeScene(
 
         {/* 树干 */}
         <path
+          data-snail-obstacle=""
           d={`M276 ${GROUND_Y + 4} C284 520 294 450 300 380 C304 330 304 300 306 ${TRUNK_TOP_Y} L334 ${TRUNK_TOP_Y} C336 300 336 330 340 380 C346 450 356 520 364 ${GROUND_Y + 4} C340 ${GROUND_Y + 12} 300 ${GROUND_Y + 12} 276 ${GROUND_Y + 4} Z`}
           fill="url(#tg-trunk)"
           stroke="#6d3f24"
@@ -454,6 +456,8 @@ const TreeScene = forwardRef<TreeSceneHandle, Props>(function TreeScene(
             <ellipse key={`fp-${i}`} cx={cx} cy={cy} rx={rx} ry={ry} fill="url(#tg-leaf-front)" />
           ))}
         </g>
+
+        {decorations && <g pointerEvents="none">{decorations}</g>}
 
         {/* 叶区：历史 → 远的天 → 今天 */}
         {regions.map((r) => {
