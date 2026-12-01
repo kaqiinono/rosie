@@ -7,6 +7,7 @@ import Bubbles from '@/components/tree-demo/garden/Bubbles'
 import { minutesPerCircle, minutesPerSegment } from '@/components/tree-demo/garden/BubbleDurationArc'
 import { ACADEMIC_BUBBLE_DIAMETER, BUBBLE_PRIORITIES, CORE_SUBJECTS, SUBJECTS, type Bud, type CoreSubject } from '@/components/tree-demo/garden/model'
 import '@/components/tree-demo/garden/garden.css'
+import PlayBubbleDemo from './PlayBubbleDemo'
 
 const titles = { chinese: '朗读课文', math: '口算练习', english: '单词跟读' }
 const durations = [5, 10, 15, 20, 25, 30, 45, 60, 90, 120, 150, minutesPerCircle]
@@ -83,6 +84,10 @@ export default function TimeTreeBubblesPreview() {
               <BubbleSample key={duration} slot={BUBBLE_PRIORITIES.length + index} subject={subject} priority="P2" minutes={duration} caption={`${duration} 分钟`} />
             ))}
           </div>
+        </StickerCard>
+        <StickerCard as="section" tone="violet">
+          <h2 className="text-lg font-extrabold">玩耍泡泡</h2>
+          <PlayBubbleDemo />
         </StickerCard>
       </div>
     </PageShell>

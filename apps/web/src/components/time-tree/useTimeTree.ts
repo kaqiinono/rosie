@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createUserSessionStore, invalidateSessionStore, supabase, useAuth } from '@rosie/core'
 import { placeTodayBubbles } from '@/lib/time-tree/engine'
 import { applyRowChanges, type RowReceipt } from '@/lib/time-tree/rowChanges'
+import { isPlayAction } from '@/lib/time-tree/playTime'
 import { isExhaustedPendingStep, shift, type Snapshot, type TreeAction, type TreeData } from '@/lib/time-tree/types'
 
 const POLL_INTERVAL_MS = 45_000
@@ -219,7 +220,7 @@ export function useTimeTree() {
   function run(action: TreeAction, expectedRevision?: number, operationId?: string): Promise<TreeData | null> {
     const start = startRequest.current
     const followsStart = (action.kind === 'finish' || action.kind === 'stop') && start && start.owner === id && start.stepId === action.id
-    if (!id || (lock.current && !followsStart && action.kind !== 'pick' && action.kind !== 'pop')) {
+    if (!id || (lock.current && !followsStart && action.kind !== 'pick' && action.kind !== 'pop' && !isPlayAction(action.kind))) {
       return Promise.resolve(null)
     }
     queuedCount.current += 1

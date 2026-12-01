@@ -59,6 +59,7 @@ export interface WorkStep {
   sun: number
   water: number
   tomatoes?: number
+  playReward?: { milliseconds: number; day: string }
   stages: number[]
   audit: { at: string; previousStart: string | null; previousEnd: string | null }[]
 }
@@ -134,6 +135,7 @@ export interface TreeData {
   sun: number
   water: number
   tomatoWallet?: { earned: number; spent: number }
+  playWallet?: PlayWallet
   tomatoSpends?: TomatoSpend[]
   /** 连续有完成记录的天数 */
   streak?: number
@@ -167,6 +169,10 @@ export function isExhaustedPendingStep(tree: Pick<TreeData, 'practiceProgress'>,
 
 export type ActionKind =
   | 'sync'
+  | 'playAdd'
+  | 'playPause'
+  | 'playResume'
+  | 'playStop'
   | 'regenerate'
   | 'addCrown'
   | 'preparePractice'
@@ -198,6 +204,7 @@ export type ActionKind =
   | 'acceptBox'
 export interface TreeAction {
   kind: ActionKind
+  playRoundId?: string
   tomatoPrice?: number
   name?: string
   flowerSelection?: { complete: boolean }
@@ -218,6 +225,10 @@ export interface TreeAction {
   pin?: string
   offlineProof?: string
 }
+export type PlayRound = { id: string } & (
+  { startedAt: number; endsAt: number } | { pausedMs: number }
+)
+export type PlayWallet = { earnedMs: number; spentMs: number; round?: PlayRound }
 export interface Snapshot {
   historyMinutes?: Record<string, { completed: number; total: number }>
   clockOffsetMs?: number

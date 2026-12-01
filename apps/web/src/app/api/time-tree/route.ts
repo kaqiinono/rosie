@@ -9,6 +9,7 @@ import { editMathQuestion, hasMathQuestions, settleMathQuestions } from '@/lib/t
 import { schedule } from '@/lib/time-tree/schedule'
 import { regenerateHomework, regenerationTargets } from '@/lib/time-tree/regenerate'
 import { tomatoPrices } from '@/lib/time-tree/rewards'
+import { awardPlayCompletion, isPlayAction } from '@/lib/time-tree/playTime'
 import { hasRowChanges, rowChanges } from '@/lib/time-tree/rowChanges'
 import { dayOf, isInstantHomework, shift, PRACTICE_SCHEDULE_VERSION, WEEKLY_SCHEDULE_VERSION, type TreeAction, type TreeData } from '@/lib/time-tree/types'
 import { canCompleteOffline, signTreeOfflineWork, verifyTreeOfflineWork } from '@/lib/offline/tree-proof'
@@ -114,7 +115,7 @@ export async function POST(req: Request) {
     const command = input.kind === 'pop' ? { kind: 'pop', id: input.id } :
       Object.fromEntries(Object.entries(input).filter(([key]) => [
         'kind','id','name','day','notes','start','end','flowerSelection','questionEdit','rowId','problemId',
-        'popOnFinish','regenerate','color','rules','tomatoPrice','periodicEdit','expectedCount',
+        'popOnFinish','regenerate','color','rules','tomatoPrice','periodicEdit','expectedCount','playRoundId',
       ].includes(key)))
     // Read the overlap window used for time records, keeping a distinct command hash.
     if (offlineCompletion) Object.assign(command, { kind: 'record', offline: true })
@@ -163,7 +164,7 @@ export async function POST(req: Request) {
       if (read.data.receipt) return reply(read.data.receipt)
       const { saved, schedule: scheduleNeeded, homeworkRevision, targetVersion } = read.data
       const revision = Number(saved?.revision ?? 0)
-      const independent = input.kind === 'pop' || input.kind === 'pick' || (
+      const independent = input.kind === 'pop' || input.kind === 'pick' || isPlayAction(input.kind) || (
         ['start','stop','finish','completeUntimed','return','move','nextDay','saveNotes','preparePractice','water',
           'collectFlowers','editMathQuestion','answerHomeworkQuestion','periodicProgress','skip','completeOffline'].includes(input.kind) &&
         targetVersion != null && Number.isSafeInteger(input.revision) && input.revision! <= revision && targetVersion <= input.revision!)
@@ -219,8 +220,11 @@ export async function POST(req: Request) {
         } else settlePractice(tree, step)
         if (step.end && dayOf(step.end) === tree.today) awardGoal(tree, now)
       }
-      await settleSavedLeaves(db, user.id, tree, now, input.id)
-      placeTodayBubbles(tree)
+      if (step) awardPlayCompletion(tree, original?.steps.find(previous => previous.id === step.id), step)
+      if (!isPlayAction(input.kind) || scheduleNeeded || previousDay !== today) {
+        await settleSavedLeaves(db, user.id, tree, now, input.id)
+        placeTodayBubbles(tree)
+      }
       const delta = rowChanges(original, tree)
       if (input.kind === 'sync' && !scheduleNeeded && original && !hasRowChanges(delta))
         return input.returnScene === false ? reply(null, 204) :

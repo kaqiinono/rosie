@@ -85,6 +85,31 @@ export function previewOccurrences(data: Pick<TimetableData, 'courses' | 'except
   }
   return [...result.values()].sort((a, b) => +new Date(a.starts_at) - +new Date(b.starts_at) || a.id.localeCompare(b.id))
 }
+
+/** Beijing evening availability after clipping class and travel intervals to the window. */
+export function homeworkAvailabilityMinutes(data: Parameters<typeof previewOccurrences>[0], date: string): number {
+  const start = Date.parse(atTime(date, '18:00'))
+  const end = Date.parse(atTime(date, '21:00'))
+  const minute = 60_000
+  const courses = new Map(data.courses.map(course => [course.id, course]))
+  const occupied = previewOccurrences(data, dateAfter(date, -1), dateAfter(date, 1))
+    .filter(occurrence => occurrence.status !== 'cancelled')
+    .flatMap(occurrence => {
+      const course = courses.get(occurrence.course_id)
+      if (!course) return []
+      const from = Math.max(start, Date.parse(occurrence.starts_at) - (course.travel_outbound_minutes ?? 0) * minute)
+      const to = Math.min(end, Date.parse(occurrence.ends_at) + (course.travel_return_minutes ?? 0) * minute)
+      return from < to ? [{ from, to }] : []
+    })
+    .sort((a, b) => a.from - b.from)
+  let busy = 0
+  let through = start
+  for (const { from, to } of occupied) {
+    busy += Math.max(0, to - Math.max(from, through))
+    through = Math.max(through, to)
+  }
+  return Math.floor((end - start - busy) / minute)
+}
 export function recurrenceLabel(rule: Omit<TimetableRule, 'id' | 'user_id' | 'course_id' | 'start_time' | 'end_time'>): string {
   if (rule.recurrence === 'once') return '仅一次'
   if (rule.recurrence === 'weeks') return `第 ${(rule.teaching_weeks || []).join('、')} 周`

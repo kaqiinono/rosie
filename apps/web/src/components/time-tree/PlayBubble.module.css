@@ -1,0 +1,45 @@
+.bubble {
+  --tg-size: 7rem;
+  --tg-tint: #91c9ff;
+  --tg-bubble-reflection: #83b9f4;
+  width: var(--tg-size);
+  height: var(--tg-size);
+}
+
+.compact {
+  --tg-size: 4.5rem;
+}
+
+.float {
+  animation: play-bubble-drift 5.5s ease-in-out infinite;
+}
+
+.bubble .globe {
+  position: absolute;
+  inset: 0;
+  background-color: #daedff;
+  pointer-events: none;
+  animation: none;
+}
+
+.float:focus-within {
+  animation-play-state: paused;
+}
+
+@media (hover: hover) {
+  .float:hover {
+    animation-play-state: paused;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .float,
+  .bubble .globe::after {
+    animation: none;
+  }
+}
+
+@keyframes play-bubble-drift {
+  0%, 100% { transform: translate(-7px, 3px); }
+  50% { transform: translate(7px, -10px); }
+}

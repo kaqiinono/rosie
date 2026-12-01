@@ -8,5 +8,7 @@ export * from './practiceProgression'
 export * from './homeworkSchedule'
 export { usePracticeEntries } from './usePracticeEntries'
 export { useHomeworkData } from './useHomeworkData'
+export { useTimetableData } from './useTimetableData'
+export { homeworkAvailabilityMinutes } from './timetable'
 
 export { default as PracticeStartPicker } from './components/homework/PracticeStartPicker'

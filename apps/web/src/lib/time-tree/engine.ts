@@ -11,6 +11,7 @@ import {
 import { cycleAvailableFrom, cycleBubbleIds, homeworkCycleKey, isCycleHomework, taskLeafDay } from './cycleHomework'
 import { CORE_SUBJECTS } from '@/components/tree-demo/garden/model'
 import { harvestCompletedLeaves } from './harvest'
+import { isPlayAction, updatePlayWallet } from './playTime'
 import {
   SUN_MAGIC_COST,
   canGrowWithSun,
@@ -300,6 +301,11 @@ export function applyTreeAction(tree: TreeData, action: TreeAction, now: string)
   const { kind, id } = action
   const day = tree.today
   if (kind === 'sync') return
+  if (isPlayAction(kind)) {
+    const wallet = updatePlayWallet(tree.playWallet, action, Date.parse(now))
+    if (wallet) tree.playWallet = wallet
+    return
+  }
   if (kind === 'addCrown') {
     requireState(action.day === day, '只能给今天添加皇冠泡泡。')
     const name = typeof action.name === 'string' ? action.name.trim() : ''

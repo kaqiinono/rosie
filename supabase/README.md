@@ -58,6 +58,10 @@ directory. Do not also run it through the retired custom runner.
 The legacy files and snapshot are retained for audit and recovery. Existing
 references to old file paths should point to `legacy-migrations/`.
 
+## Course travel times
+
+`20261201074606_task_course_travel_times.sql` is applied to `rosie-tokyo`. It adds per-course outbound and return travel in minutes and keeps timetable saves, travel-only edits and semester copies owner-scoped. The regular courses 厚海英语, 纳约 and 舞蹈 were initialized to 15/15, 30/30 and 30/30 minutes respectively on the daily learning account.
+
 ## Audio alignment
 
 `20261125083627_audio_alignment.sql` was applied to `rosie-tokyo` on 2026-11-25

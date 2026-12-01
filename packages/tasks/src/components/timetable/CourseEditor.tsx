@@ -237,8 +237,14 @@ export default function CourseEditor({
     [error, setError] = useState('')
   const initialPriority = course?.priority ?? DEFAULT_COURSE_PRIORITY
   const [priority, setPriority] = useState(initialPriority)
+  const [outbound, setOutbound] = useState(String(course?.travel_outbound_minutes ?? ''))
+  const [returnTime, setReturnTime] = useState(String(course?.travel_return_minutes ?? ''))
+  const travelOutbound = Number(outbound)
+  const travelReturn = Number(returnTime)
+  const travelValid = [travelOutbound, travelReturn].every(value => Number.isInteger(value) && value >= 0 && value <= 720)
+  const travelChanged = travelOutbound !== (course?.travel_outbound_minutes ?? 0) || travelReturn !== (course?.travel_return_minutes ?? 0)
   const priorityChanged = priority !== initialPriority
-  const priorityOnly = editing && priorityChanged && !dirty
+  const preferencesOnly = editing && (priorityChanged || travelChanged) && !dirty
   const edit = (patch: Partial<CourseInput>) => {
     setDraft((prev) => ({ ...prev, ...patch }))
     setDirty(true)
@@ -393,7 +399,7 @@ export default function CourseEditor({
       : []
   const close = () => {
     if (!saving) {
-      if (dirty || priorityChanged) setDiscard(true)
+      if (dirty || priorityChanged || travelChanged) setDiscard(true)
       else onClose()
     }
   }
@@ -431,31 +437,42 @@ export default function CourseEditor({
         onSubmit={async (e) => {
           e.preventDefault()
           if (saving) return
+          if (!travelValid) {
+            setError('去程和返程请分别填写 0–720 的整数分钟。')
+            return
+          }
           const invalid = e.currentTarget.querySelector<
             HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
           >('input:invalid, select:invalid, textarea:invalid')
-          if (!priorityOnly && !e.currentTarget.checkValidity()) {
+          if (!preferencesOnly && !e.currentTarget.checkValidity()) {
             invalid?.setAttribute('aria-invalid', 'true')
             invalid?.setAttribute('aria-describedby', 'course-save-error')
             invalid?.focus()
             setError('请检查必填项、日期范围和输入长度。')
             return
           }
-          if (!priorityOnly && (!draft.name.trim() || validation.error)) {
+          if (!preferencesOnly && (!draft.name.trim() || validation.error)) {
             setError(validation.error || '请输入课程名称。')
             return
           }
           setSaving(true)
           setError('')
           try {
-            if (priorityOnly) {
-              await api.setCoursePriority(course, priority)
-              notify('课程优先级已保存')
+            if (preferencesOnly) {
+              if (travelChanged) {
+                await api.setCoursePreferences(course, priority, travelOutbound, travelReturn)
+                notify('课程设置已保存')
+              } else {
+                await api.setCoursePriority(course, priority)
+                notify('课程优先级已保存')
+              }
             } else {
               const payload = {
                 ...draft,
                 name: draft.name.trim(),
                 priority,
+                travel_outbound_minutes: travelOutbound,
+                travel_return_minutes: travelReturn,
                 ...(editing ? { id: course.id } : { create_id: createId }),
               }
               await api.saveCourse(payload, validation.rules, editing ? effective : undefined)
@@ -493,7 +510,7 @@ export default function CourseEditor({
           <Button
             type="submit"
             loading={saving}
-            disabled={saving || (!priorityOnly && (!!validation.error || !draft.name.trim()))}
+            disabled={saving || (!preferencesOnly && (!!validation.error || !draft.name.trim()))}
             className="justify-self-end"
           >
             保存
@@ -980,6 +997,14 @@ export default function CourseEditor({
                   value={draft.location ?? ''}
                   onChange={(e) => edit({ location: e.target.value })}
                 />
+              </Field>
+              <Field label="去程通勤（分钟）">
+                <TextField.Root size="2" type="number" min="0" max="720" step="1" placeholder="0"
+                  value={outbound} onChange={(event) => setOutbound(event.target.value)} />
+              </Field>
+              <Field label="返程通勤（分钟）">
+                <TextField.Root size="2" type="number" min="0" max="720" step="1" placeholder="0"
+                  value={returnTime} onChange={(event) => setReturnTime(event.target.value)} />
               </Field>
               {!flexible && reminderOn && (
                 <Field label="提醒时间">

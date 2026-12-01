@@ -6,15 +6,9 @@ export const metadata: Metadata = { title: 'Demo 总入口 · Rosie' }
 
 const demos = [
   {
-    href: '/dev-preview/time-tree-organic',
-    title: '生命树场景',
-    description: '查看 3D 树形、泡泡和果实交互。',
-    icon: <span className="text-2xl">🌳</span>,
-  },
-  {
     href: '/dev-preview/time-tree-bubbles',
     title: '生命树泡泡',
-    description: '比较五档优先级颜色和 5 至 180 分钟的时长刻度。',
+    description: '比较学科泡泡的优先级和时长刻度，试用玩耍泡泡。',
     icon: <span className="text-2xl">🫧</span>,
   },
   {

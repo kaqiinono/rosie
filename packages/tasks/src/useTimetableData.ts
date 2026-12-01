@@ -64,6 +64,9 @@ export function useTimetableData() {
     mutateRpc('task_save_course', { p_course: course, p_rules: rules, p_effective_from: effective ?? null })
   const setCoursePriority = (course: TimetableCourse, priority: CoursePriority) =>
     mutateRpc('task_set_course_priority', { p_course: course.id, p_revision: course.rules_revision ?? null, p_priority: priority })
+  const setCoursePreferences = (course: TimetableCourse, priority: CoursePriority, outbound: number, returnMinutes: number) =>
+    mutateRpc('task_set_course_preferences', { p_course: course.id, p_revision: course.rules_revision ?? null,
+      p_priority: priority, p_outbound: outbound, p_return: returnMinutes })
   const setArchived = (course: TimetableCourse, archived: boolean) =>
     mutateRpc('task_set_course_archived', { p_course: course.id, p_revision: course.rules_revision, p_archived: archived })
   const copyCalendar = async (source: string, target: string, name: string, start: string, end: string | null) =>
@@ -88,5 +91,5 @@ export function useTimetableData() {
     await store.refreshInBackground(userId).catch(() => {})
   }
 
-  return { ...state, user, refresh, save, saveCourse, setCoursePriority, setArchived, copyCalendar, removeException }
+  return { ...state, user, refresh, save, saveCourse, setCoursePriority, setCoursePreferences, setArchived, copyCalendar, removeException }
 }

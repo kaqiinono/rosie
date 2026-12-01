@@ -11,6 +11,7 @@ import WiltBin from '@/components/tree-demo/garden/WiltBin'
 import Sky, { daypartOf } from '@/components/tree-demo/garden/Sky'
 import type { BubbleState } from '@/components/tree-demo/garden/Bubbles'
 import ScatteredBubbles from './ScatteredBubbles'
+import LivePlayBubble from './LivePlayBubble'
 import { BubbleBox } from './BubbleBox'
 import StonePanel, { Gem } from '@/components/tree-demo/garden/StonePanel'
 import { buildRegions, todayCenter, type Region } from '@/components/tree-demo/garden/layout'
@@ -819,6 +820,7 @@ export default function LiveTree() {
           bubbles={bubbles}
           released={bubblesReleased}
           onVisibleChange={setVisibleBubbleIds}
+          playBubble={<LivePlayBubble key={api.user?.id} tree={tree} clockOffsetMs={api.clockOffsetMs} run={run} />}
           slots={state.bubbleSlots}
           states={states}
           clockOffsetMs={api.clockOffsetMs}

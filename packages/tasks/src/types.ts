@@ -28,6 +28,8 @@ export const DEFAULT_COURSE_PRIORITY: CoursePriority = 'P2'
 export type TimetableCourse = OwnedRow & {
   credits?: number | null
   reminder_minutes?: number | null
+  travel_outbound_minutes?: number
+  travel_return_minutes?: number
   effective_from?: string | null
   rules_revision?: number
   course_type?: 'timetabled' | 'flexible'

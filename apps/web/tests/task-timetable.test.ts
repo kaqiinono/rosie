@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { automaticCourseEffectiveDate, layoutOccurrences, previewOccurrences, ruleOccursOn, timetableStats } from '../../../packages/tasks/src/timetable'
+import { automaticCourseEffectiveDate, homeworkAvailabilityMinutes, layoutOccurrences, previewOccurrences, ruleOccursOn, timetableStats } from '../../../packages/tasks/src/timetable'
 import { atTime } from '../../../packages/tasks/src/time'
 import type { CourseOccurrence, TimetableCourse, TimetableData, TimetableRule } from '../../../packages/tasks/src/types'
 
@@ -64,4 +64,16 @@ it('excludes flexible rules from calendars while retaining their recurrence', ()
  const flexible = { ...rule, kind: 'flexible' as const, start_time: null, end_time: null }
  expect(ruleOccursOn(flexible, '2026-10-23')).toBe(true)
  expect(previewOccurrences({ ...data(), rules: [flexible] }, '2026-10-23', '2026-10-23')).toEqual([])
+})
+
+it('clips outbound and return travel and merges overlaps in the homework window', () => {
+  const date = '2026-10-23'
+  const commute = { ...course, travel_outbound_minutes: 20, travel_return_minutes: 30 }
+  const first = { ...rule, start_time: '17:30', end_time: '19:00' }
+  const second = { ...rule, id: 'r2', start_time: '19:40', end_time: '20:00' }
+  const late = { ...rule, id: 'r3', start_time: '21:10', end_time: '21:40' }
+  expect(homeworkAvailabilityMinutes({ ...data([first]), courses: [commute] }, date)).toBe(90)
+  expect(homeworkAvailabilityMinutes({ ...data([first, second, late]), courses: [commute] }, date)).toBe(20)
+  const cancelled = { id: 'e', user_id: 'u', rule_id: first.id, original_date: date, cancelled: true, starts_at: null, ends_at: null }
+  expect(homeworkAvailabilityMinutes({ ...data([first]), courses: [commute], exceptions: [cancelled] }, date)).toBe(180)
 })
