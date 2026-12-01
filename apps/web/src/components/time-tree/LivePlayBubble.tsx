@@ -1,10 +1,11 @@
 'use client'
 
 import { useMemo, useRef, useState } from 'react'
-import { homeworkAvailabilityMinutes, useTimetableData } from '@rosie/tasks'
+import { useTimetableData } from '@rosie/tasks'
 import { playHomeworkRows } from '@/lib/time-tree/playTime'
 import type { TreeAction, TreeData } from '@/lib/time-tree/types'
 import { PlayBubbleDetails, PlayBubbleFace, usePlayClock, type PlayBubbleFaceProps } from './PlayBubble'
+import { PlayAvailabilityCountdown } from './PlayAvailabilityCountdown'
 import type { TreeController } from './useTimeTree'
 
 export default function LivePlayBubble({ tree, clockOffsetMs, run }: {
@@ -18,10 +19,6 @@ export default function LivePlayBubble({ tree, clockOffsetMs, run }: {
   const timetable = useTimetableData()
   const view = usePlayClock(tree.playWallet, clockOffsetMs)
   const rows = useMemo(() => playHomeworkRows(tree), [tree])
-  const homeworkMinutes = useMemo(
-    () => !timetable.isLoading && !timetable.error ? homeworkAvailabilityMinutes(timetable.data, tree.today) : undefined,
-    [timetable.data, timetable.error, timetable.isLoading, tree.today],
-  )
 
   async function act(kind: TreeAction['kind']) {
     if (kind === 'playAdd' || kind === 'playResume') view.activateSound()
@@ -30,7 +27,10 @@ export default function LivePlayBubble({ tree, clockOffsetMs, run }: {
   }
 
   const face: PlayBubbleFaceProps = {
-    ...view, ended: view.endedAt !== undefined, open, labelRef, homeworkMinutes, compact: true,
+    ...view, ended: view.endedAt !== undefined, open, labelRef, compact: true,
+    availability: !timetable.isLoading && !timetable.error
+      ? <PlayAvailabilityCountdown timetable={timetable.data} clockOffsetMs={clockOffsetMs} />
+      : undefined,
     addTime: () => {
       if (!view.running || view.left !== view.balance) void act('playAdd')
     }, openDetails: () => {

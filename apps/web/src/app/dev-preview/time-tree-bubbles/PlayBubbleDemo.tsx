@@ -49,7 +49,7 @@ export default function PlayBubbleDemo() {
     return { id: task.id, name: task.name, received, milliseconds: received ? task.earned : task.forecast }
   })
   const face: PlayBubbleFaceProps = {
-    ...view, ended: view.endedAt !== undefined, open, labelRef, homeworkMinutes: 90, floating: true,
+    ...view, ended: view.endedAt !== undefined, open, labelRef, availability: '1小时20分', floating: true,
     addTime: () => act('playAdd'), openDetails: () => setOpen(true),
   }
 

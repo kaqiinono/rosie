@@ -87,7 +87,7 @@ export function previewOccurrences(data: Pick<TimetableData, 'courses' | 'except
 }
 
 /** Beijing evening availability after clipping class and travel intervals to the window. */
-export function homeworkAvailabilityMinutes(data: Parameters<typeof previewOccurrences>[0], date: string): number {
+export function homeworkAvailabilityWindows(data: Parameters<typeof previewOccurrences>[0], date: string) {
   const start = Date.parse(atTime(date, '18:00'))
   const end = Date.parse(atTime(date, '21:00'))
   const minute = 60_000
@@ -102,13 +102,19 @@ export function homeworkAvailabilityMinutes(data: Parameters<typeof previewOccur
       return from < to ? [{ from, to }] : []
     })
     .sort((a, b) => a.from - b.from)
-  let busy = 0
+  const windows: { from: number; to: number }[] = []
   let through = start
   for (const { from, to } of occupied) {
-    busy += Math.max(0, to - Math.max(from, through))
+    if (through < from) windows.push({ from: through, to: from })
     through = Math.max(through, to)
   }
-  return Math.floor((end - start - busy) / minute)
+  if (through < end) windows.push({ from: through, to: end })
+  return windows
+}
+
+export function homeworkAvailabilityMinutes(data: Parameters<typeof previewOccurrences>[0], date: string): number {
+  const availableMs = homeworkAvailabilityWindows(data, date).reduce((total, { from, to }) => total + to - from, 0)
+  return Math.floor(availableMs / 60_000)
 }
 export function recurrenceLabel(rule: Omit<TimetableRule, 'id' | 'user_id' | 'course_id' | 'start_time' | 'end_time'>): string {
   if (rule.recurrence === 'once') return '仅一次'

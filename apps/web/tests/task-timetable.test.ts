@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { automaticCourseEffectiveDate, homeworkAvailabilityMinutes, layoutOccurrences, previewOccurrences, ruleOccursOn, timetableStats } from '../../../packages/tasks/src/timetable'
+import { automaticCourseEffectiveDate, homeworkAvailabilityMinutes, homeworkAvailabilityWindows, layoutOccurrences, previewOccurrences, ruleOccursOn, timetableStats } from '../../../packages/tasks/src/timetable'
 import { atTime } from '../../../packages/tasks/src/time'
 import type { CourseOccurrence, TimetableCourse, TimetableData, TimetableRule } from '../../../packages/tasks/src/types'
 
@@ -76,4 +76,14 @@ it('clips outbound and return travel and merges overlaps in the homework window'
   expect(homeworkAvailabilityMinutes({ ...data([first, second, late]), courses: [commute] }, date)).toBe(20)
   const cancelled = { id: 'e', user_id: 'u', rule_id: first.id, original_date: date, cancelled: true, starts_at: null, ends_at: null }
   expect(homeworkAvailabilityMinutes({ ...data([first]), courses: [commute], exceptions: [cancelled] }, date)).toBe(180)
+})
+
+it('keeps the two evening gaps on either side of class and travel', () => {
+  const date = '2026-10-23'
+  const commute = { ...course, travel_outbound_minutes: 20, travel_return_minutes: 30 }
+  const lesson = { ...rule, start_time: '18:50', end_time: '19:40' }
+  expect(homeworkAvailabilityWindows({ ...data([lesson]), courses: [commute] }, date)).toEqual([
+    { from: Date.parse(atTime(date, '18:00')), to: Date.parse(atTime(date, '18:30')) },
+    { from: Date.parse(atTime(date, '20:10')), to: Date.parse(atTime(date, '21:00')) },
+  ])
 })

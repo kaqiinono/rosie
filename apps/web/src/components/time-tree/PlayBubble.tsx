@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { AppDialog, StickerCard } from '@rosie/ui'
 import { Button } from '@rosie/ui/themes'
 import { playWalletView } from '@/lib/time-tree/playTime'
@@ -54,7 +54,7 @@ export type PlayBubbleFaceProps = {
   addTime: () => void
   openDetails: () => void
   labelRef: RefObject<HTMLButtonElement | null>
-  homeworkMinutes?: number
+  availability?: ReactNode
   compact?: boolean
   floating?: boolean
 }
@@ -127,13 +127,9 @@ function BlueWings() {
   )
 }
 
-export function PlayBubbleFace({ balance, left, fraction, ended, open, addTime, openDetails, labelRef, homeworkMinutes, compact = false, floating = false }: PlayBubbleFaceProps) {
+export function PlayBubbleFace({ balance, left, fraction, ended, open, addTime, openDetails, labelRef, availability, compact = false, floating = false }: PlayBubbleFaceProps) {
   const status = ended ? '玩耍时间到啦！' : left !== null && left === balance && balance > 0 ? '已加到全部余额' : ''
   const time = clock(left ?? balance, left !== null)
-  const hours = Math.floor((homeworkMinutes ?? 0) / 60)
-  const remainder = (homeworkMinutes ?? 0) % 60
-  const homeworkLabel = homeworkMinutes === undefined ? '—' :
-    [hours && `${hours} 小时`, remainder && `${remainder} 分`].filter(Boolean).join(' ') || '0 分'
 
   return (
     <div className={`${styles.bubble} ${compact ? styles.compact : ''} ${floating ? styles.float : ''} relative grid place-items-center select-none`}>
@@ -158,7 +154,7 @@ export function PlayBubbleFace({ balance, left, fraction, ended, open, addTime, 
       <div className="pointer-events-none absolute top-full left-1/2 mt-1 -translate-x-1/2">
         <Button ref={labelRef} type="button" color="sky" variant="surface" size="1"
           className={`pointer-events-auto whitespace-nowrap ${compact ? 'min-h-8' : 'min-h-11'}`} aria-haspopup="dialog" aria-expanded={open} onClick={openDetails}>
-          今日作业空档 {homeworkLabel}
+          空档 {availability ?? '—'}
         </Button>
       </div>
     </div>

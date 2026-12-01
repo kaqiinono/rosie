@@ -10,6 +10,73 @@
   --tg-size: 88px;
 }
 
+.flipClock {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.flipDigit {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  overflow: hidden;
+  inline-size: 0.9rem;
+  block-size: 1.25rem;
+  border: 1px solid var(--accent-7);
+  border-radius: 0.25rem;
+  background: var(--accent-3);
+  color: var(--accent-12);
+}
+
+.flipDigit::after {
+  position: absolute;
+  inset: 50% 0 auto;
+  border-block-start: 1px solid var(--accent-a5);
+  pointer-events: none;
+  content: '';
+}
+
+.flipPages {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: inherit;
+  perspective: 2rem;
+}
+
+.flipOutgoing,
+.flipIncoming {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: inherit;
+  background: inherit;
+  backface-visibility: hidden;
+}
+
+.flipOutgoing {
+  animation: play-availability-flip-out 110ms ease-in both;
+}
+
+.flipIncoming {
+  animation: play-availability-flip-in 130ms ease-out 110ms both;
+}
+
+@keyframes play-availability-flip-out {
+  from { transform: rotateX(0); }
+  to { transform: rotateX(-90deg); visibility: hidden; }
+}
+
+@keyframes play-availability-flip-in {
+  from { transform: rotateX(90deg); }
+  to { transform: rotateX(0); }
+}
+
 .wing {
   transform-box: view-box;
   transform-origin: 49px 38px;
@@ -39,6 +106,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .flipPages {
+    display: none;
+  }
+
   .float,
   .wing,
   .bubble .globe::after {
