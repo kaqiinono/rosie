@@ -1,7 +1,7 @@
 import type { PracticeProgress, StepPractice } from './practice'
 import type { Apple, CoreSubject, SubjectKey } from '@/components/tree-demo/garden/model'
 
-export const WEEKLY_SCHEDULE_VERSION = 1
+export const WEEKLY_SCHEDULE_VERSION = 2
 export const PRACTICE_SCHEDULE_VERSION = 3
 
 /** Cumulative snapshot at the end of the previous or current daily session. */
@@ -17,7 +17,7 @@ export interface PeriodicProgress {
   mode: 'count' | 'checklist'
   target: number
   groups: { id: string; label: string; rowIds: string[]; availableFrom: string }[]
-  repetitions: { id: string; day: string }[]
+  repetitions: { id: string; day: string; flower?: true }[]
   checked: string[]
   /** Previously checked rows outside the current checklist, with their original labels. */
   removedChecked?: { id: string; label: string }[]
@@ -201,7 +201,7 @@ export interface TreeAction {
   tomatoPrice?: number
   name?: string
   flowerSelection?: { complete: boolean }
-  periodicEdit?: 'repeat' | 'undoRepeat' | 'check' | 'uncheck' | 'finishGroup'
+  periodicEdit?: 'repeat' | 'saveRepeat' | 'undoRepeat' | 'check' | 'uncheck' | 'finishGroup'
   expectedCount?: number
   questionEdit?: 'complete' | 'undo' | 'append' | 'remove'
   rowId?: string

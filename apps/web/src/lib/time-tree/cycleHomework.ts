@@ -1,4 +1,5 @@
 import { dayOf, isExhaustedPendingStep, type TreeData, type WorkStep } from './types'
+import { savedCountFlowerToday } from './flowers'
 import type { CoreSubject } from '@/components/tree-demo/garden/model'
 
 export function isMultiweekCycle(cycle: string | undefined): boolean {
@@ -71,7 +72,7 @@ export function cycleBubbleIds(tree: TreeData, progress = cycleHomeworkProgress(
   const rank = (step: WorkStep) => step.end ? 1 : step.start ? 0 : 2
   for (const step of tree.steps) {
     const key = homeworkCycleKey(step)
-    if (!key || key.split('/')[2] > tree.today || step.skipped ||
+    if (!key || key.split('/')[2] > tree.today || step.skipped || savedCountFlowerToday(step, tree.today) ||
       isExhaustedPendingStep(tree, step) || (step.end && (step.popped || dayOf(step.end) !== tree.today))) continue
     const cycle = progress.get(key)
     if (cycle && cycle.done >= cycle.total && !step.end && !step.start) continue

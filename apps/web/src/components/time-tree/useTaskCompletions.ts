@@ -11,7 +11,8 @@ type Attempt = {
 
 function recorded(step: WorkStep, action: TreeAction) {
   if (step.skipped) return false
-  if (action.periodicEdit === 'repeat') return (step.periodic?.repetitions.length ?? 0) > (action.expectedCount ?? 0)
+  if (action.periodicEdit === 'repeat' || action.periodicEdit === 'saveRepeat')
+    return (step.periodic?.repetitions.length ?? 0) > (action.expectedCount ?? 0)
   if (action.periodicEdit === 'finishGroup') return !!action.rowId && !!step.periodic?.completed.includes(action.rowId)
   return !!step.end && (!step.flowers || step.flowers.complete)
 }
@@ -22,7 +23,7 @@ export function completionPreview(step: WorkStep, attempt?: Attempt) {
   let complete = !!step.end && !step.skipped
   let count: number | undefined
   if (action && !step.skipped && !complete) {
-    if (periodic && action.periodicEdit === 'repeat') {
+    if (periodic && (action.periodicEdit === 'repeat' || action.periodicEdit === 'saveRepeat')) {
       count = Math.max(periodic.repetitions.length, (action.expectedCount ?? 0) + 1)
       complete = count >= periodic.target
     } else if (periodic && action.periodicEdit === 'finishGroup' && action.rowId) {

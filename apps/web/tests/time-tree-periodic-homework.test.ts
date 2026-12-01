@@ -4,6 +4,7 @@ import { act, newTree, roll } from '@/lib/time-tree/engine'
 import { schedule } from '@/lib/time-tree/schedule'
 import { periodicProgressLabel } from '@/components/time-tree/kidStepCopy'
 import { sceneState } from '@/components/time-tree/sceneState'
+import { savedCountFlowerToday } from '@/lib/time-tree/flowers'
 
 const monday = '2026-11-16'
 const now = monday + 'T02:00:00Z'
@@ -172,6 +173,43 @@ describe('周期作业完成目标', () => {
     expect(tree.steps.map(step => step.periodic?.groups.map(group => [group.rowIds[0], group.availableFrom]))).toEqual([
       [['a', reset]], [['b', '2026-11-30'], ['c', '2026-12-07']],
     ])
+  })
+
+  it('carries a started weekly goal into three dated flower saves and pays tomatoes only once', () => {
+    const tree = newTree(monday)
+    const template = weekly({ end_weekday: 7, estimated_minutes: 10 })
+    schedule(tree, [{ ...template, completion_mode: null }], monday, monday)
+    const id = tree.steps[0].id
+    act(tree, { kind: 'start', id }, now)
+    schedule(tree, [template], monday, monday)
+    const save = (expectedCount: number, at: string) => {
+      const step = tree.steps.find(item => !item.end && item.periodic)!
+      const action = { kind: 'periodicProgress', periodicEdit: 'saveRepeat', expectedCount, id: step.id } as const
+      act(tree, action, at)
+      expect(step.stages).toEqual([0])
+      expect(() => act(tree, action, at)).toThrow()
+      return step
+    }
+    const first = save(0, monday + 'T02:04:00Z')
+    expect(first.id).toBe(id)
+    expect(first.flowers?.elapsedMs).toBe(240000)
+    let active = tree.steps.find(step => !step.end)!
+    expect(savedCountFlowerToday(active, monday)).toBe(true)
+    expect(active.slot).toBeNull()
+    expect(sceneState(tree).buds.some(bud => bud.id === active.id)).toBe(false)
+    save(1, monday + 'T04:00:00Z')
+    expect(tree.tomatoWallet?.earned).toBe(0)
+    const nextDay = '2026-11-17'
+    roll(tree, nextDay)
+    act(tree, { kind: 'school' }, nextDay + 'T01:00:00Z')
+    active = tree.steps.find(step => !step.end)!
+    expect(savedCountFlowerToday(active, nextDay)).toBe(false)
+    expect(active.slot).not.toBeNull()
+    const final = save(2, nextDay + 'T02:00:00Z')
+    expect(final.periodic?.repetitions.map(item => item.day)).toEqual([monday, monday, nextDay])
+    expect(final.flowers?.complete).toBe(true)
+    expect(tree.steps.some(step => !step.end)).toBe(false)
+    expect(tree.tomatoWallet?.earned).toBe(4)
   })
 
   it('counts several repetitions on one day and preserves the deadline result during makeup', () => {

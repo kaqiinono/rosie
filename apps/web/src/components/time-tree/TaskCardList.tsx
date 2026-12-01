@@ -7,7 +7,7 @@ import { Badge, Button, Flex, IconButton, Text } from '@rosie/ui/themes'
 import { bubbleSubject, type SubjectKey } from '@/components/tree-demo/garden/model'
 import { dayOf, isInstantHomework, timing, type TreeAction, type TreeData, type WorkStep } from '@/lib/time-tree/types'
 import { cycleAvailableFrom, cycleHomeworkProgress, homeworkCycleKey, isCycleHomework } from '@/lib/time-tree/cycleHomework'
-import { flowerQuestionProgress, weeklyHomeworkStart } from '@/lib/time-tree/flowers'
+import { flowerQuestionProgress, usesCountFlowers, weeklyHomeworkStart } from '@/lib/time-tree/flowers'
 import { previewPractice } from '@/lib/time-tree/practicePreview'
 import { availableCourseContent, periodicProgressLabel } from './kidStepCopy'
 import { completionPreview, type TaskCompletions } from './useTaskCompletions'
@@ -51,7 +51,8 @@ function dayCompletion(step: WorkStep, today: string, questions: ReturnType<type
     const count = progress.repetitions.length
     if (count >= progress.target || (progress.groups.length && !progress.groups.some(group => group.availableFrom <= today)))
       return { label: '当前无法记录次数' }
-    return { label: `完成第 ${count + 1} 次`, action: { kind: 'periodicProgress', periodicEdit: 'repeat', expectedCount: count } }
+    return { label: `完成第 ${count + 1} 次`, action: { kind: 'periodicProgress',
+      periodicEdit: usesCountFlowers(step) ? 'saveRepeat' : 'repeat', expectedCount: count } }
   }
   if (progress) {
     const ready = progress.groups.find(group => group.availableFrom <= today && !progress.completed.includes(group.id) &&

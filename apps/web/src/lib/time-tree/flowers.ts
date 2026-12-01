@@ -18,6 +18,17 @@ export function isWeeklyPartialReceipt(step: WorkStep) {
   return (!!step.periodic || !!weeklyHomeworkStart(step)) && !!step.end && !!step.flowers && !step.flowers.complete
 }
 
+/** An unbound weekly count is recorded one flower at a time. */
+export function usesCountFlowers(step: WorkStep) {
+  return !!weeklyHomeworkStart(step) && step.periodic?.mode === 'count' && !step.periodic.groups.length &&
+    !step.practice && !step.practiceBindingKey && !step.practiceEntryName
+}
+
+export function savedCountFlowerToday(step: WorkStep, today: string) {
+  const last = step.periodic?.repetitions.at(-1)
+  return !step.start && !step.end && !step.skipped && last?.flower === true && last.day === today
+}
+
 export function flowerQuestionProgress(step: WorkStep,
   practice: Pick<StepPractice, 'items' | 'row' | 'exhausted'> | null | undefined = step.practice,
 ) {

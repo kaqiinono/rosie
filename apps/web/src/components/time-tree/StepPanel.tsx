@@ -6,7 +6,7 @@ import { describeSchedule, useHomeworkData } from '@rosie/tasks'
 import { previewPractice } from '@/lib/time-tree/practicePreview'
 import { AppDialog, LoadingOverlay, Moon, StickerCard, StatTile, Timer, X, type StatTileTone } from '@rosie/ui'
 import { Avatar, Badge, Button, Flex, Grid, Heading, IconButton, Text, TextField } from '@rosie/ui/themes'
-import { flowerBudget, flowerQuestionProgress, weeklyHomeworkStart } from '@/lib/time-tree/flowers'
+import { flowerBudget, flowerQuestionProgress, usesCountFlowers, weeklyHomeworkStart } from '@/lib/time-tree/flowers'
 import { cycleAvailableFrom, cycleHomeworkProgress, homeworkCycleKey, isCycleHomework } from '@/lib/time-tree/cycleHomework'
 import { homeworkTomatoProgress } from '@/lib/time-tree/rewards'
 import {
@@ -199,7 +199,7 @@ export function StepPanel({
     finishingRef.current = true
     try {
       const result = await api.run({ kind: 'periodicProgress', id: step.id, periodicEdit, rowId,
-        expectedCount: periodicEdit === 'repeat' ? step.periodic.repetitions.length : undefined })
+        expectedCount: periodicEdit === 'repeat' || periodicEdit === 'saveRepeat' ? step.periodic.repetitions.length : undefined })
       const saved = result?.steps.find(item => item.id === step.id)
       if (result && saved?.end && mounted.current) {
         onFinished(saved, result, step.slot !== null)
@@ -255,17 +255,18 @@ export function StepPanel({
   )
   const flowerReadOnly = !!step.end || !!step.skipped || waitingForTomorrow
   const timer = step.periodic && step.flowers ? flowerBudget(step, now) : null
+  const countFlowers = usesCountFlowers(step)
   const completionFooter = step.periodic ? step.flowers && timer && step.minutes > 0 && (
     <Flex direction="column" gap="2" px="4" pt="3" pb="4" className="border-t-2 border-kid-line">
       <Text size="2" color="gray">
         累计计时 {Math.floor(timer.elapsedMs / 60000)} 分钟
-        {' · '}已收时间花 {step.flowers.collected} 朵
-        {step.start && !step.end && timer.suggested > step.flowers.collected && ` · 本次收工可收 ${timer.suggested - step.flowers.collected} 朵`}
+        {!countFlowers && ` · 已收时间花 ${step.flowers.collected} 朵`}
+        {!countFlowers && step.start && !step.end && timer.suggested > step.flowers.collected && ` · 本次收工可收 ${timer.suggested - step.flowers.collected} 朵`}
       </Text>
       {step.start && !step.end && <Flex gap="2" justify="end" wrap="wrap">
         {stopButton}
         <Button type="button" size="3" variant="soft" color="violet" loading={finishing}
-          disabled={api.busy} onClick={() => void collect({ complete: false })}>本次收工</Button>
+          disabled={api.busy} onClick={() => void collect({ complete: false })}>{countFlowers ? '仅保存计时' : '本次收工'}</Button>
       </Flex>}
       {api.message && <Text color="red" role="alert">{api.message}</Text>}
     </Flex>

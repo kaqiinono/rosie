@@ -175,6 +175,18 @@ function refreshCurrentChecklist(tree: TreeData, t: PeriodicHomework) {
 /** Refresh whole untouched windows and keep all peers of a started window, including legacy receipts. */
 export function schedulePeriodicHomework(tree: TreeData, t: PeriodicHomework, from: string, through: string, fill: boolean) {
   if (!fill) refreshCurrentChecklist(tree, t)
+  // Allow an already-started, unbound weekly goal to switch to counting in place.
+  // Its timed sessions and paid flowers remain on the original dated receipts.
+  if (!fill && t.cycle === 'weekly' && t.completion_mode === 'count' && !t.practice_binding) {
+    const window = homeworkPeriod(t, tree.today)
+    const current = window && tree.steps.find(step => step.occurrence === weeklyOccurrence(t.id, window.start) &&
+      step.deadline === window.end && step.deadline >= tree.today && !step.periodic && !step.end && !step.skipped &&
+      !step.practice && !step.practiceBindingKey && !step.practiceEntryName)
+    if (current) {
+      current.periodic = { mode: 'count', target: t.times_per_week ?? 1, groups: [], repetitions: [], checked: [], completed: [] }
+      current.flowers ??= { collected: 0, elapsedMs: 0, complete: false }
+    }
+  }
   const existing = existingWindows(tree.steps, t.id)
   const protectedWindows = protectedCourseWindows(existing, t, tree.today)
   const anchor = courseAnchor(tree, t, protectedWindows)

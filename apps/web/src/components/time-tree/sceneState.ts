@@ -1,5 +1,6 @@
 import type { TreeData, WorkStep } from '@/lib/time-tree/types'
 import { dayOf } from '@/lib/time-tree/types'
+import { savedCountFlowerToday } from '@/lib/time-tree/flowers'
 import { cycleAvailableFrom, cycleBubbleIds, cycleHomeworkProgress, homeworkCycleKey, taskLeafDay } from '@/lib/time-tree/cycleHomework'
 import { BUBBLE_PRIORITIES, type GardenState, type Bud, type Flower } from '@/components/tree-demo/garden/model'
 
@@ -50,7 +51,8 @@ export function sceneBud(s: TreeData['steps'][number], today: string): Bud {
 }
 
 export function sceneState(tree: TreeData): GardenState {
-  const buds = tree.steps.filter((s) => !s.skipped && (s.subject !== 'life' || s.scheduled === tree.today) && (!s.end || !s.popped)).map((s) => sceneBud(s, tree.today))
+  const buds = tree.steps.filter((s) => !s.skipped && !savedCountFlowerToday(s, tree.today) &&
+    (s.subject !== 'life' || s.scheduled === tree.today) && (!s.end || !s.popped)).map((s) => sceneBud(s, tree.today))
   const flowers: Flower[] = tree.steps.flatMap((s) =>
     s.end && !s.settled && s.popped
       ? s.stages.map((stage, i) => ({

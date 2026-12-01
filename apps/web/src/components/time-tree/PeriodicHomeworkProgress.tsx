@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { ChevronDown, StickerCard } from '@rosie/ui'
 import { Badge, Button, Checkbox, Flex, Heading, Text } from '@rosie/ui/themes'
 import { dayOf, type TreeAction, type WorkStep } from '@/lib/time-tree/types'
+import { usesCountFlowers } from '@/lib/time-tree/flowers'
 import HomeworkContentPanel from './HomeworkContentPanel'
 import { periodicProgressLabel, periodicRowUnit } from './kidStepCopy'
 
@@ -16,6 +17,7 @@ export default function PeriodicHomeworkProgress({ step, today, busy, save }: {
   save?: (edit: Edit, rowId?: string) => Promise<void>
 }) {
   const [expanded, setExpanded] = useState<string | null>(null)
+  const [selectedFlower, selectFlower] = useState<number | null>(null)
   const progress = step.periodic!
   const start = step.occurrence.split('/')[2]
   const upcoming = !step.planned || step.planned > today || start > today
@@ -23,6 +25,7 @@ export default function PeriodicHomeworkProgress({ step, today, busy, save }: {
   const editable = !!save && !closed
   const disabled = busy || !editable || upcoming
   const next = progress.repetitions.length + 1
+  const countFlowers = usesCountFlowers(step)
   const firstCourseDay = progress.groups[0]?.availableFrom
   const period = step.occurrence.split('/')[1] === 'weekly' ? '本周' : '本周期'
   const items = new Map(step.practice?.items?.map(item => [item.row.id, item]))
@@ -46,17 +49,33 @@ export default function PeriodicHomeworkProgress({ step, today, busy, save }: {
         {progress.removedChecked.map(row => <Text key={row.id} size="2">{row.label}</Text>)}
       </Flex>}
       {progress.mode === 'count' ? <>
-        {progress.target <= 12 && <Flex gap="1" wrap="wrap" aria-hidden="true">
+        {countFlowers && <Flex gap="2" align="center" wrap="wrap" role="group" aria-label="每周完成次数">
+          {(progress.target <= 12 ? Array.from({ length: progress.target }, (_, i) => i + 1) : [Math.min(next, progress.target)]).map(n => {
+            const saved = n < next
+            const selected = !saved && n === selectedFlower
+            return <Button key={n} type="button" size="2" variant={saved || selected ? 'solid' : 'soft'}
+              color={saved || selected ? 'crimson' : 'gray'} aria-pressed={saved || selected}
+              aria-label={`第 ${n} 次${saved ? '，已保存' : ''}`}
+              disabled={disabled || n !== next} onClick={() => selectFlower(selected ? null : n)}>
+              <span aria-hidden="true" className={saved || selected ? undefined : 'grayscale'}>🌸</span>
+            </Button>
+          })}
+          {editable && <Button type="button" size="2" color="crimson" disabled={disabled || selectedFlower !== next}
+            onClick={() => void save?.('saveRepeat')}>
+            {next === progress.target ? '保存并完成本周' : '保存进度'}
+          </Button>}
+        </Flex>}
+        {!countFlowers && progress.target <= 12 && <Flex gap="1" wrap="wrap" aria-hidden="true">
           {Array.from({ length: progress.target }, (_, i) => <span key={i} className={i < progress.repetitions.length ? undefined : 'grayscale opacity-50'}>🌸</span>)}
         </Flex>}
         {firstCourseDay && firstCourseDay > today && <Text size="2" color="gray">{firstCourseDay} 可开始本期课程</Text>}
-        {editable && <Button type="button" size="3" color="green" disabled={disabled || (!!firstCourseDay && firstCourseDay > today)}
+        {editable && !countFlowers && <Button type="button" size="3" color="green" disabled={disabled || (!!firstCourseDay && firstCourseDay > today)}
           onClick={() => void save?.('repeat')}>
           {next === progress.target ? `完成第 ${next} 次并结束${period}` : reading ? '读完一遍' : '完成一次'}
         </Button>}
-        {progress.repetitions.map(({ id, day }, i) => <Flex key={id} align="center" justify="between" gap="2">
+        {progress.repetitions.map(({ id, day, flower }, i) => <Flex key={id} align="center" justify="between" gap="2">
           <Text size="2">第 {i + 1} 次 · <time dateTime={day}>{day}</time>{day > step.deadline && ' · 补做'}</Text>
-          {editable && <Button type="button" size="2" variant="soft" color="gray" disabled={disabled}
+          {editable && !flower && <Button type="button" size="2" variant="soft" color="gray" disabled={disabled}
             aria-label={`撤销第 ${i + 1} 次记录`} onClick={() => void save?.('undoRepeat', id)}>撤销</Button>}
         </Flex>)}
       </> : progress.groups.map(group => {

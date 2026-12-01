@@ -6,7 +6,7 @@ import { Check, CircleMinus, StickerCard } from '@rosie/ui'
 import { Button, Checkbox, Flex, IconButton, SegmentedControl, Switch, Text, Tooltip } from '@rosie/ui/themes'
 import { bubbleSubject } from '@/components/tree-demo/garden/model'
 import { cycleAvailableFrom, homeworkCycleKey, isCycleHomework, taskLeafDay } from '@/lib/time-tree/cycleHomework'
-import { isWeeklyPartialReceipt, weeklyHomeworkStart } from '@/lib/time-tree/flowers'
+import { isWeeklyPartialReceipt, savedCountFlowerToday, weeklyHomeworkStart } from '@/lib/time-tree/flowers'
 import { previewPractice } from '@/lib/time-tree/practicePreview'
 import { isInstantHomework, timeZone, type TreeData, type WorkStep } from '@/lib/time-tree/types'
 import { homeworkCardSummary } from './homeworkCardSummary'
@@ -48,7 +48,7 @@ export default function HomeworkChecklist({ api, tree, onFinished }: {
   const listId = useId()
   const { data: homework } = useHomeworkData()
   const templates = useMemo(() => new Map(homework.map(item => [item.id, item])), [homework])
-  const { todaySteps, pendingSteps, runningOccurrences, pendingPartCounts } = useMemo(() => {
+  const { todaySteps, extraPractice, pendingSteps, runningOccurrences, pendingPartCounts } = useMemo(() => {
     const runningOccurrences = new Set<string>()
     const pendingPartCounts = new Map<string, number>()
     for (const step of steps) {
@@ -59,8 +59,9 @@ export default function HomeworkChecklist({ api, tree, onFinished }: {
     return {
       todaySteps: steps.filter(step => {
         if (step.skipped || isWeeklyPartialReceipt(step) || (!showHabits && step.subject === 'life')) return false
-        return !!step.planned && taskLeafDay(step, today) === today
+        return !!step.planned && taskLeafDay(step, today) === today && !savedCountFlowerToday(step, today)
       }).sort((a, b) => taskOrder(a) - taskOrder(b)),
+      extraPractice: steps.filter(step => savedCountFlowerToday(step, today) && step.planned && step.planned <= today),
       pendingSteps: steps.filter(step => step.subject !== 'life' && !step.skipped && !step.end &&
         step.planned && !isCycleHomework(step) && step.planned < today)
         .sort((a, b) => (a.planned ?? '').localeCompare(b.planned ?? '')),
@@ -260,6 +261,10 @@ export default function HomeworkChecklist({ api, tree, onFinished }: {
       ) : (
         <Text size="2" color="gray">{emptyMessage}</Text>
       )}
+      {view === 'today' && extraPractice.length > 0 && <Flex gap="2" wrap="wrap" aria-label="今天已收工的作业">
+        {extraPractice.map(step => <Button key={step.id} type="button" size="2" variant="soft" disabled={busy}
+          id={cardButtonId(step.id)} onClick={() => setDetailId(step.id)}>再做一次 · {step.name}</Button>)}
+      </Flex>}
       {detail && <StepPanel key={detail.id} api={api} step={detail} select={setDetailId} close={() => {
         setDetailId(null)
         restoreFocus(detail.id)

@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from 'react'
 import { AppDialog, LearningIcon, StatTile, StickerCard } from '@rosie/ui'
 import { Button, Flex, Text, TextField } from '@rosie/ui/themes'
 import type { TreeData } from '@/lib/time-tree/types'
-import { dayPlanMinutes, isWeeklyPartialReceipt } from '@/lib/time-tree/flowers'
+import { dayPlanMinutes, isWeeklyPartialReceipt, savedCountFlowerToday } from '@/lib/time-tree/flowers'
 import { cycleHomeworkProgress, isFixedLearningTask, taskLeafDay } from '@/lib/time-tree/cycleHomework'
 import { compareTreeTasks } from './sceneState'
 import TaskCardList from './TaskCardList'
@@ -70,7 +70,7 @@ export default function DayTasksDialog({ tree, days, onClose, onSelect, completi
         {message && <Text size="2" color="red" role="alert">{message}</Text>}
         {dates.map((day) => {
           const steps = tree.steps
-            .filter(step => taskLeafDay(step, tree.today) === day && !isWeeklyPartialReceipt(step))
+            .filter(step => taskLeafDay(step, tree.today) === day && !isWeeklyPartialReceipt(step) && !savedCountFlowerToday(step, day))
             .sort((a, b) => compareTreeTasks(a, b, tree.today))
           const required = steps.filter((step) => !step.skipped)
           const completed = required.filter(step => completionPreview(step, completions.attemptFor(step)).complete)

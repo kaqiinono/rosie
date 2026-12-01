@@ -1,4 +1,4 @@
-import { flowerBudget, flowerQuestionProgress, nextFlowerSession, weeklyHomeworkStart } from './flowers'
+import { flowerBudget, flowerQuestionProgress, nextFlowerSession, usesCountFlowers, weeklyHomeworkStart } from './flowers'
 import {
   completionReward,
   defaultTomatoPrices,
@@ -205,13 +205,16 @@ function finish(tree: TreeData, s: WorkStep, end: string, offline = false) {
 function collectFlowers(tree: TreeData, step: WorkStep, action: TreeAction, end: string, now: string) {
   const progress = step.flowers!
   const { elapsedMs, slots, suggested } = flowerBudget(step, Date.parse(end))
-  const requestedCompletion = action.kind === 'periodicProgress' || (action.kind !== 'record' && action.flowerSelection?.complete)
+  const saveRepeat = action.kind === 'periodicProgress' && action.periodicEdit === 'saveRepeat'
+  const requestedCompletion = saveRepeat ? step.periodic!.repetitions.length === step.periodic!.target
+    : action.kind === 'periodicProgress' || (action.kind !== 'record' && action.flowerSelection?.complete)
   if (step.periodic && action.kind !== 'periodicProgress')
     requireState(requestedCompletion === false && step.start, '请在作业清单记录完成情况，收工前请先开始计时。')
   requireState(typeof requestedCompletion === 'boolean', '请选择保存进度或完成作业。')
   const questions = flowerQuestionProgress(step)
   const complete = questions ? questions.done === questions.total : requestedCompletion
-  const position = Math.max(progress.collected, complete ? slots : suggested)
+  const position = saveRepeat ? progress.collected + 1
+    : usesCountFlowers(step) && !complete ? progress.collected : Math.max(progress.collected, complete ? slots : suggested)
   const added = position - progress.collected
   Object.assign(progress, { complete, elapsedMs, collected: position })
   step.end = step.start ? end : dayOf(end)
@@ -250,13 +253,19 @@ function recordPeriodicProgress(tree: TreeData, step: WorkStep, action: TreeActi
   }
   const { periodicEdit, rowId } = action
   if (progress.mode === 'count') {
-    if (periodicEdit === 'repeat') {
+    if (periodicEdit === 'repeat' || periodicEdit === 'saveRepeat') {
       requireState(action.expectedCount === progress.repetitions.length, '完成次数已更新，请查看后重试。')
       requireState(progress.repetitions.length < progress.target, '已达到本周期目标。')
       requireState(!progress.groups.length || progress.groups.some(group => group.availableFrom <= day), '课程尚未开始。')
+      if (periodicEdit === 'saveRepeat') {
+        requireState(usesCountFlowers(step), '这份作业未按次收花。')
+        progress.repetitions.push({ id: crypto.randomUUID(), day, flower: true })
+        collectFlowers(tree, step, action, now, now)
+        return
+      }
       progress.repetitions.push({ id: crypto.randomUUID(), day })
     } else {
-      requireState(periodicEdit === 'undoRepeat' && progress.repetitions.some(item => item.id === rowId), '请选择要撤销的完成记录。')
+      requireState(periodicEdit === 'undoRepeat' && progress.repetitions.some(item => item.id === rowId && !item.flower), '请选择可撤销的完成记录。')
       progress.repetitions = progress.repetitions.filter(item => item.id !== rowId)
     }
     if (progress.repetitions.length < progress.target) return
