@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, ty
 import { Badge } from '@rosie/ui/themes'
 import BubbleTaskIcon from './BubbleTaskIcon'
 import { BUBBLE_COLORS, BubbleDurationArc } from './BubbleDurationArc'
-import { ACADEMIC_BUBBLE_DIAMETER, GROUND_BUBBLE_DIAMETER, bubbleSubject, flowersOfBud, type Bud } from './model'
+import { ACADEMIC_BUBBLE_DIAMETER, GROUND_BUBBLE_DIAMETER, PENDING_ACADEMIC_BUBBLE_DIAMETER, bubbleSubject, flowersOfBud, type Bud } from './model'
 
 /** 泡泡底色按科目区分（语文红 / 数学黄 / 英语蓝 / 生活绿）；状态由文案和边框表达，见 garden.css */
 export const bubbleStates = {
@@ -60,6 +60,18 @@ type BubbleStyle = CSSProperties & Record<'--tg-size' | '--tg-tint' | '--tg-bubb
 
 export function isGroundBubble(bud: Pick<Bud, 'subject' | 'crown'>) {
   return bud.subject === 'life' || !!bud.crown
+}
+
+export function bubbleBaseDiameter(bud: Pick<Bud, 'subject' | 'crown'>, status?: BubbleState) {
+  if (isGroundBubble(bud)) return GROUND_BUBBLE_DIAMETER
+  return status === 'ready' || status === 'overdue' ? PENDING_ACADEMIC_BUBBLE_DIAMETER : ACADEMIC_BUBBLE_DIAMETER
+}
+
+function pendingBubbleName(name: string) {
+  const fullName = name.trim()
+  if (Array.from(fullName).length <= 4) return fullName
+  const specific = fullName.replace(/^(每日|每天|今日|每周|本周)\s*/u, '')
+  return Array.from(specific).slice(0, 4).join('')
 }
 
 function compactName(name: string, diameter: number) {
@@ -407,7 +419,9 @@ export default function Bubbles({ bubbles, slots, states, startedAt, clockOffset
           : null
         const stateLabel = countdown ? `${countdown.caption} ${countdown.time}` : status ? bubbleStates[status].label : ''
         const small = isGroundBubble(bud)
-        const originalSize = small ? GROUND_BUBBLE_DIAMETER : ACADEMIC_BUBBLE_DIAMETER
+        const originalSize = bubbleBaseDiameter(bud, status)
+        const pending = originalSize === PENDING_ACADEMIC_BUBBLE_DIAMETER
+        const displayName = pending ? pendingBubbleName(bud.name) : bud.name
         const position = positions?.[bud.id]
         const diameter = position?.diameter ?? originalSize
         const compact = diameter < originalSize
@@ -438,7 +452,7 @@ export default function Bubbles({ bubbles, slots, states, startedAt, clockOffset
               data-bubble-id={bud.id}
               data-compact={compact || undefined}
               data-hit-cell={position?.hitCell ? true : undefined}
-              title={compact ? bud.name : undefined}
+              title={compact || displayName !== bud.name ? bud.name : undefined}
               data-holdable={holdable || undefined}
               data-holding={holdingId === bud.id ? 'true' : undefined}
               aria-label={`${meta.label}：${bud.name}，${n} 朵花 ${label}${
@@ -505,15 +519,15 @@ export default function Bubbles({ bubbles, slots, states, startedAt, clockOffset
               )}
               {compact ? (
                 <span className="tg-bubble-compact-name">
-                  {compactName(bud.name, diameter)}
+                  {compactName(displayName, diameter)}
                   {countdown && diameter >= 68 && <small className="block tabular-nums">{countdown.time}</small>}
                 </span>
               ) : <span className="tg-bubble-in">
                 {!bud.crown && (
                   <BubbleTaskIcon subject={bud.subject} className="tg-bubble-subject-icon" />
                 )}
-                <span className={`mt-0.5 line-clamp-2 font-extrabold leading-tight ${small ? 'text-xs text-[#4a3728]' : 'text-[14px] text-[#1e293b]'}`}>
-                  {countdown && bud.overdue ? '补做 · ' : ''}{bud.name}
+                <span className={`mt-0.5 font-extrabold leading-tight ${pending ? 'block whitespace-nowrap' : 'line-clamp-2'} ${small ? 'text-xs text-[#4a3728]' : 'text-[14px] text-[#1e293b]'}`}>
+                  {countdown && bud.overdue ? '补做 · ' : ''}{displayName}
                 </span>
                 {bud.cycleLabel && countdown && !saving && (
                   <span className="block text-[calc(var(--tg-size)*0.1)] leading-none">{bud.cycleLabel}</span>

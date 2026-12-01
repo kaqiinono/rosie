@@ -230,12 +230,13 @@ function itemLabel(kind: ItemKind, state: GardenState, id: string): string {
 function RegionLabel({ region, onOpen }: { region: Region; onOpen?: () => void }) {
   const { cx, cy, ry } = region.geom
   const today = region.tone === 'today'
-  const lines: string[] = [`${region.label} ${region.sub}`]
-  const minutes = region.plannedMinutes
-  if (minutes) lines.push(today ? `完成 ${minutes.completed} / ${minutes.total}分钟` : `共 ${minutes.total}分钟`)
-  else if (region.tone !== 'history' && region.load > 0) lines.push(`已排 ${region.load} 朵花`)
-  const size = (today ? 14 : 12) - (minutes ? 2 : 0)
-  const w = Math.max(...lines.map((l) => textWidth(l, size))) + 18
+  const lines = [region.dateKey ? `${region.label} ${region.sub}` : region.label]
+  if (today && region.plannedMinutes) {
+    const { completed, total } = region.plannedMinutes
+    lines.push(`完成 ${completed} / ${total}分钟`)
+  }
+  const size = today ? 12 : 10
+  const w = Math.max(...lines.map(text => textWidth(text, size))) + 18
   const h = lines.length * (size + 4) + 8
   const fruitLeaf = region.tone === 'history' && region.placed.some(({ item }) => item.kind === 'apple')
   const y = fruitLeaf ? cy + ry + h / 2 : cy + ry * (today ? 1.0 : 0.98)
@@ -276,17 +277,11 @@ function RegionLabel({ region, onOpen }: { region: Region; onOpen?: () => void }
         strokeWidth="1.4"
         opacity="0.85"
       />
-      {lines.map((l, i) => (
-        <text
-          key={l}
-          x={cx}
-          y={y - h / 2 + 5 + (i + 1) * (size + 4) - 4}
-          textAnchor="middle"
-          fontSize={i === 0 ? size : size - 1}
-          fontWeight={i === 0 ? 800 : 600}
-          fill="#4a3728"
-        >
-          {l}
+      {lines.map((text, index) => (
+        <text key={text} x={cx} y={y - h / 2 + 5 + size + index * (size + 4)}
+          textAnchor="middle" fontSize={index === 0 ? size : size - 1}
+          fontWeight={index === 0 ? 800 : 600} fill="#4a3728">
+          {text}
         </text>
       ))}
     </g>

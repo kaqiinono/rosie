@@ -405,7 +405,8 @@ Migration `20261114122234_draw_wheel_workshop` is applied to the hosted database
 The play bubble shares the life-tree scene. Homework completion awards and the account play timer use existing row-commit receipts. The homework availability label reads course and travel intervals clipped to the Beijing evening window. See [the play rules](tree.md#收获与家庭预算).
 
 `/dev-preview/time-tree-bubbles` previews the academic and play bubbles. The live scene
-passes each step's priority and estimated minutes to its standard 96px academic bubble. A segmented
+passes each step's priority and estimated minutes to its academic bubble. Pending bubbles use an 80px
+diameter and a title of at most four characters. Running bubbles use 96px. A segmented
 inner arc shows priority and duration. The live scene ranks eligible bubbles by task state,
 urgency and priority. The fishbowl toggles between the normal queue and all eligible bubbles on one screen.
 Released bubbles shrink to fit, down to 44px, then share space with stationary overlapping rims.

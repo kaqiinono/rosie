@@ -1,12 +1,11 @@
 'use client'
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import Bubbles, { isGroundBubble, type BubblesProps } from '@/components/tree-demo/garden/Bubbles'
-import { ACADEMIC_BUBBLE_DIAMETER, GROUND_BUBBLE_DIAMETER } from '@/components/tree-demo/garden/model'
+import Bubbles, { bubbleBaseDiameter, isGroundBubble, type BubblesProps } from '@/components/tree-demo/garden/Bubbles'
 import { driftBubbles, movingBubble, overlapHitCells, packBubbles, releaseBubbles, type BubbleSpace, type BubbleSpec, type MovingBubble } from './bubbleLayout'
 
 type Layout = { space: BubbleSpace; bodies: MovingBubble[]; overlapping: boolean; hitCells: Record<string, string> }
-const playBubbleSpec: BubbleSpec = { id: 'play-bubble', diameter: 72, radius: 78, nearGround: false }
+const playBubbleSpec: BubbleSpec = { id: 'play-bubble', diameter: 88, radius: 90, nearGround: false }
 
 export default function ScatteredBubbles({ onVisibleChange, released, playBubble, ...props }: BubblesProps & {
   onVisibleChange: (ids: ReadonlySet<string>) => void
@@ -22,10 +21,11 @@ export default function ScatteredBubbles({ onVisibleChange, released, playBubble
   // Include the visible decorations in the contact radius. Timers changing their text do not resize a bubble.
   const signature = JSON.stringify(props.bubbles.map(bud => {
     const nearGround = isGroundBubble(bud)
-    const radius = (nearGround ? GROUND_BUBBLE_DIAMETER : ACADEMIC_BUBBLE_DIAMETER) / 2
+    const status = props.states?.[bud.id]
+    const diameter = bubbleBaseDiameter(bud, status)
     const trim = bud.crown ? 22 : nearGround ? 15
-      : props.states?.[bud.id] === 'running' || bud.makeupDate ? 20 : props.savingIds?.has(bud.id) ? 10 : 1
-    return { id: bud.id, diameter: radius * 2, radius: radius + trim, nearGround }
+      : status === 'running' || bud.makeupDate ? 20 : props.savingIds?.has(bud.id) ? 10 : 1
+    return { id: bud.id, diameter, radius: diameter / 2 + trim, nearGround }
   }))
   const hidden = JSON.stringify(props.bubbles.filter(bud => props.hiddenIds?.has(bud.id)).map(bud => bud.id))
 

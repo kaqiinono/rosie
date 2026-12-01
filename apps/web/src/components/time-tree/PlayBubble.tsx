@@ -117,10 +117,12 @@ function BlueWings() {
     </>
   )
   return (
-    <svg aria-hidden="true" viewBox="0 0 152 58" className="pointer-events-none absolute top-1/2 left-1/2 w-[185%] -translate-x-1/2 -translate-y-1/2"
+    <svg aria-hidden="true" viewBox="0 0 152 58" className="pointer-events-none absolute top-1/2 left-1/2 w-[185%] -translate-x-1/2 -translate-y-1/2 overflow-visible"
       stroke="#2563a6" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      {wing}
-      <g transform="translate(152 0) scale(-1 1)">{wing}</g>
+      <g className={styles.wing}>{wing}</g>
+      <g transform="translate(152 0) scale(-1 1)">
+        <g className={styles.wing}>{wing}</g>
+      </g>
     </svg>
   )
 }
@@ -147,8 +149,8 @@ export function PlayBubbleFace({ balance, left, fraction, ended, open, addTime, 
               pathLength="100" strokeDasharray={`${fraction * 100} 100`} transform="rotate(-90 43 43)" />
           </svg>
         )}
-        <span className={compact ? 'text-[11px] leading-tight font-bold' : 'text-sm leading-tight font-bold'}>玩耍泡泡</span>
-        <span className={`leading-tight font-extrabold tabular-nums ${compact ? 'text-xl' : 'text-3xl'}`}>{time}</span>
+        <span className={`leading-tight font-bold ${compact ? 'text-xs' : 'text-sm'}`}>玩耍泡泡</span>
+        <span className={`leading-tight font-extrabold tabular-nums ${compact ? 'text-2xl' : 'text-3xl'}`}>{time}</span>
       </button>
       <span role="status" className="pointer-events-none absolute bottom-full mb-1 text-center text-xs font-bold whitespace-nowrap text-sky-950">
         {status}

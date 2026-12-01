@@ -5,7 +5,7 @@ import { PageShell, StickerCard } from '@rosie/ui'
 import { SegmentedControl, Slider } from '@rosie/ui/themes'
 import Bubbles from '@/components/tree-demo/garden/Bubbles'
 import { minutesPerCircle, minutesPerSegment } from '@/components/tree-demo/garden/BubbleDurationArc'
-import { ACADEMIC_BUBBLE_DIAMETER, BUBBLE_PRIORITIES, CORE_SUBJECTS, SUBJECTS, type Bud, type CoreSubject } from '@/components/tree-demo/garden/model'
+import { BUBBLE_PRIORITIES, CORE_SUBJECTS, PENDING_ACADEMIC_BUBBLE_DIAMETER, SUBJECTS, type Bud, type CoreSubject } from '@/components/tree-demo/garden/model'
 import '@/components/tree-demo/garden/garden.css'
 import PlayBubbleDemo from './PlayBubbleDemo'
 
@@ -22,13 +22,14 @@ function BubbleSample({ subject, priority, minutes, caption, slot }: {
 }) {
   const [showDetails, setShowDetails] = useState(false)
   const id = `sample-${slot}`
+  const diameter = PENDING_ACADEMIC_BUBBLE_DIAMETER
   return (
     <figure className="tg-bubble-area--scattered grid justify-items-center gap-3">
-      <div className="relative" style={{ width: ACADEMIC_BUBBLE_DIAMETER, height: ACADEMIC_BUBBLE_DIAMETER }}>
+      <div className="relative" style={{ width: diameter, height: diameter }}>
         <Bubbles
           bubbles={[{ id, subject, priority, minutes, name: titles[subject], dateKey: null, overdue: false }]}
           slots={{ [id]: slot }} states={{ [id]: 'ready' }}
-          positions={{ [id]: { x: ACADEMIC_BUBBLE_DIAMETER / 2, y: ACADEMIC_BUBBLE_DIAMETER / 2 } }}
+          positions={{ [id]: { x: diameter / 2, y: diameter / 2 } }}
           onOpen={() => setShowDetails(value => !value)}
         />
       </div>

@@ -266,24 +266,17 @@ export default function LiveTree() {
   const previousRegions = useRef<Region[]>([])
   const regions = useMemo(() => {
     if (!state || !tree) return []
-    const byDay = new Map<string, { completed: number; total: number }>()
+    const minutes = { completed: 0, total: 0 }
     for (const step of tree.steps) {
-      if (!step.planned || step.skipped) continue
-      const day = taskLeafDay(step, tree.today)
-      const minutes = byDay.get(day) ?? { completed: 0, total: 0 }
+      if (!step.planned || step.skipped || taskLeafDay(step, tree.today) !== tree.today) continue
       const estimated = dayPlanMinutes(step)
       minutes.total += estimated
       if (step.end) minutes.completed += estimated
-      byDay.set(day, minutes)
     }
-    for (const [day, minutes] of Object.entries(api.historyMinutes ?? {})) byDay.set(day, minutes)
-    return buildRegions(state, true, previousRegions.current).map((region) => {
-      if (region.dateKey) {
-        return { ...region, plannedMinutes: byDay.get(region.dateKey) ?? { completed: 0, total: 0 } }
-      }
-      const total = region.mergedKeys.reduce((sum, day) => sum + (byDay.get(day)?.total ?? 0), 0)
-      return { ...region, plannedMinutes: { completed: 0, total } }
-    })
+    const plannedMinutes = api.historyMinutes?.[tree.today] ?? minutes
+    return buildRegions(state, true, previousRegions.current).map(region => (
+      region.tone === 'today' ? { ...region, plannedMinutes } : region
+    ))
   }, [state, tree, api.historyMinutes])
   useEffect(() => { previousRegions.current = regions }, [regions])
   const ready = !!tree

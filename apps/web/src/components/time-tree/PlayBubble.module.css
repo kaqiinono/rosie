@@ -7,7 +7,13 @@
 }
 
 .compact {
-  --tg-size: 4.5rem;
+  --tg-size: 88px;
+}
+
+.wing {
+  transform-box: view-box;
+  transform-origin: 49px 38px;
+  animation: play-bubble-wing-flap 1.3s ease-in-out infinite;
 }
 
 .float {
@@ -34,9 +40,15 @@
 
 @media (prefers-reduced-motion: reduce) {
   .float,
+  .wing,
   .bubble .globe::after {
     animation: none;
   }
+}
+
+@keyframes play-bubble-wing-flap {
+  0%, 100% { transform: rotate(-5deg); }
+  45% { transform: rotate(14deg); }
 }
 
 @keyframes play-bubble-drift {
