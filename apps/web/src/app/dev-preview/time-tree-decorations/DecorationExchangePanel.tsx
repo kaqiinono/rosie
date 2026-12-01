@@ -16,14 +16,14 @@ type Props = {
 }
 
 export default function DecorationExchangePanel({ state, setState, night }: Props) {
-  const [offer, setOffer] = useState<ExchangeOffer | null>(null)
+  const [offer, setOffer] = useState<DecorationOffer | null>(null)
   const [notice, setNotice] = useState('')
   const trigger = useRef<HTMLButtonElement>(null)
   const previous = offer ? state.owned[offer.id] : undefined
   const renewal = !!previous
   const action = renewal ? '续期' : '兑换'
 
-  function confirm(days: ExchangeDuration, quote: DecorationQuote) {
+  function confirm(days: DecorationDuration, quote: DecorationQuote) {
     if (!offer || quote.missingSun || quote.missingWater) return
     setState(current => applyExchange(current, offer, days))
     setNotice(`${offer.name}已${action} ${days} 天，${quote.shown ? '已摆在树上' : '可随时摆上'}。`)
