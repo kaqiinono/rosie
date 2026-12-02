@@ -817,6 +817,9 @@ export default function QuizPage() {
         </div>
 
         <div className="mx-auto max-w-2xl px-4 py-5">
+          <div className="mb-5">
+            <Button asChild variant="soft" color="indigo"><Link href="/math/ny/quiz/extra">课外题</Link></Button>
+          </div>
           {/* Builder section */}
           {quizItems.length > 0 && (
             <div

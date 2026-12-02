@@ -3,7 +3,13 @@ export type WorksheetFigure =
   | { kind: 'svg'; viewBox: string; paths: { d: string; fill?: string; stroke?: string; dash?: string }[]; labels?: { x: number; y: number; text: string }[] }
   | { kind: 'images'; images: { src: string; alt: string }[] }
 
-export type QuestionContent = { text: string; answer: string; figure?: WorksheetFigure; answerFigure?: WorksheetFigure }
+export type QuestionContent = {
+  text: string
+  answer: string
+  figure?: WorksheetFigure
+  answerFigure?: WorksheetFigure
+  gradingAnswer?: string
+}
 export type WorksheetRandom = { int(min: number, max: number): number; pick<T>(items: readonly T[]): T }
 export type Original = string | { id: string; answer: string }
 type Generator = (random: WorksheetRandom) => QuestionContent
@@ -24,28 +30,60 @@ export function group(id: string, label: string, variants: ReturnType<typeof var
   return { id, label, variants }
 }
 
-export type WorksheetLesson = { seq: number; title: string; groups: ReturnType<typeof group>[] }
-export type LessonMenu = { seq: number; title: string; groups: { id: string; label: string; variants: Pick<WorksheetVariant, 'id' | 'label' | 'classic'>[] }[] }
+type WorksheetGroup = ReturnType<typeof group>
+type MenuGroup = { id: string; label: string; variants: Pick<WorksheetVariant, 'id' | 'label' | 'classic'>[] }
+type SupplementPractice = { count: number; generate(random: WorksheetRandom): WorksheetQuestion[] }
+type LessonPracticeMenu = {
+  mode: 'balance-couplets' | 'balance-calculation' | 'relationship-diagram' | 'relationship-calculation'
+  title: string
+  description: string
+  example: string
+  count: number
+}
+export type LessonPractice = LessonPracticeMenu & SupplementPractice
+
+export type WorksheetLesson = {
+  seq: number; title: string; groups: WorksheetGroup[]; groupingPractice?: WorksheetGroup[]; supplementPractice?: SupplementPractice
+  practices?: LessonPractice[]
+}
+export type LessonMenu = {
+  seq: number; title: string; groups: MenuGroup[]; groupingPractice?: MenuGroup[]; supplementPractice?: Pick<SupplementPractice, 'count'>
+  practices?: LessonPracticeMenu[]
+}
 
 export type WorksheetQuestion = QuestionContent & {
   type: string
   variant?: string
   source?: '生成新题' | '题库原题'
   originalId?: string
+  sharedStem?: string
   // Stored once on the first question so existing JSON snapshots and the list API remain compatible.
   settings?: string
 }
 
 export type WorksheetSettings = {
-  mode: 'groups' | 'variants' | 'custom' | 'classic'
+  mode: 'groups' | 'variants' | 'custom' | 'classic' | 'grouping-practice' | 'supplement-practice' | LessonPracticeMenu['mode']
   source: 'generated' | 'bank'
   groups: Record<string, { variants: string[]; count: number }>
+  fixedCount?: number
 }
 
-export function lessonMenu({ seq, title, groups }: WorksheetLesson): LessonMenu {
-  return { seq, title, groups: groups.map(({ id, label, variants }) => ({
+export function isGeneratedPractice(mode: WorksheetSettings['mode']) {
+  return mode === 'grouping-practice' || mode === 'supplement-practice'
+    || mode === 'balance-couplets' || mode === 'balance-calculation'
+    || mode === 'relationship-diagram' || mode === 'relationship-calculation'
+}
+
+export function lessonMenu({ seq, title, groups, groupingPractice, supplementPractice, practices }: WorksheetLesson): LessonMenu {
+  const toMenuGroup = ({ id, label, variants }: WorksheetGroup): MenuGroup => ({
     id, label, variants: variants.map(({ id, label, classic }) => ({ id, label, classic })),
-  })) }
+  })
+  return {
+    seq, title, groups: groups.map(toMenuGroup),
+    ...(groupingPractice && { groupingPractice: groupingPractice.map(toMenuGroup) }),
+    ...(supplementPractice && { supplementPractice: { count: supplementPractice.count } }),
+    ...(practices && { practices: practices.map(({ mode, title, description, example, count }) => ({ mode, title, description, example, count })) }),
+  }
 }
 
 // Only overrides travel in the URL. Group and variant IDs stay stable when the catalog is reordered.
@@ -55,6 +93,19 @@ export function readSettings(lesson: LessonMenu, search: URLSearchParams): Works
   if (source && source !== 'bank' && source !== 'generated') throw new Error('题目来源无效')
   const selectedSource = source === 'bank' ? 'bank' : 'generated'
   const groups: WorksheetSettings['groups'] = {}
+  const practice = lesson.practices?.find(practice => practice.mode === mode)
+  if (practice) return { mode: practice.mode, source: 'generated', groups, fixedCount: practice.count }
+  if (mode === 'supplement-practice') {
+    if (!lesson.supplementPractice?.count) throw new Error('该讲不支持补充条件专项')
+    return { mode, source: 'generated', groups, fixedCount: lesson.supplementPractice.count }
+  }
+  if (mode === 'grouping-practice') {
+    if (!lesson.groupingPractice?.length) throw new Error('该讲不支持分组练习')
+    for (const group of lesson.groupingPractice) {
+      groups[group.id] = { count: 1, variants: group.variants.map(v => v.id) }
+    }
+    return { mode, source: 'generated', groups }
+  }
   if (mode === 'classic') {
     for (const group of lesson.groups) {
       groups[group.id] = { count: 1, variants: group.variants.filter(v => v.classic).map(v => v.id) }
@@ -79,11 +130,12 @@ export function readSettings(lesson: LessonMenu, search: URLSearchParams): Works
 
 export function settingsQuery(lesson: LessonMenu, options: WorksheetSettings, freeze = false): string {
   const search = new URLSearchParams()
-  // Freeze editable selections. The classic mode always uses the same fixed templates.
-  if (freeze && options.mode !== 'classic') search.set('fixed', '1')
+  const fixedMode = options.mode === 'classic' || isGeneratedPractice(options.mode)
+  // Freeze editable selections. Fixed modes use their own templates.
+  if (freeze && !fixedMode) search.set('fixed', '1')
   if (options.mode !== 'groups') search.set('mode', options.mode)
   if (options.source !== 'generated') search.set('source', options.source)
-  if (options.mode === 'classic') return search.toString()
+  if (fixedMode) return search.toString()
   for (const group of lesson.groups) {
     const selection = options.groups[group.id]
     const all = selection.variants.length === group.variants.length
@@ -97,11 +149,12 @@ export function settingsQuery(lesson: LessonMenu, options: WorksheetSettings, fr
 
 export function groupCount(mode: WorksheetSettings['mode'], selection: WorksheetSettings['groups'][string]) {
   if (!selection.variants.length) return 0
-  return mode === 'variants' || mode === 'classic' ? selection.variants.length : mode === 'custom' ? selection.count : 1
+  if (mode === 'groups') return 1
+  return mode === 'custom' ? selection.count : selection.variants.length
 }
 
 export function questionCount(settings: WorksheetSettings) {
-  return Object.values(settings.groups).reduce((sum, group) => sum + groupCount(settings.mode, group), 0)
+  return settings.fixedCount ?? Object.values(settings.groups).reduce((sum, group) => sum + groupCount(settings.mode, group), 0)
 }
 
 export function seededRandom(seed: number): WorksheetRandom {
@@ -145,6 +198,7 @@ export function isWorksheetQuestion(value: unknown): value is WorksheetQuestion 
     typeof value.answer === 'string' &&
     (value.variant === undefined || typeof value.variant === 'string') &&
     (value.originalId === undefined || typeof value.originalId === 'string') &&
+    (value.sharedStem === undefined || typeof value.sharedStem === 'string') &&
     (value.source === undefined || value.source === '生成新题' || value.source === '题库原题') &&
     (value.settings === undefined || typeof value.settings === 'string') &&
     (value.figure === undefined || validFigure(value.figure)) &&

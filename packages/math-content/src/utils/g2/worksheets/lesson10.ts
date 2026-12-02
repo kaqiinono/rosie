@@ -1,9 +1,8 @@
 import { sampleChickenRabbitType } from '../chicken-rabbit-worksheet'
+import { flock, groupingPractice } from './lesson10-grouping'
+import { supplementPractice } from './lesson10-supplement'
 import { group, variant, type Original, type WorksheetLesson } from './model'
 
-function flock(chickens: number, rabbits: number) {
-  return '鸡 ' + chickens + ' 只，兔 ' + rabbits + ' 只'
-}
 function bankFlock(id: string, chickens: number, rabbits: number) {
   return { id, answer: flock(chickens, rabbits) }
 }
@@ -38,6 +37,8 @@ function headOffset(more: boolean) {
 
 export default {
   seq: 10, title: '鸡兔同笼初步',
+  groupingPractice,
+  supplementPractice,
   groups: [
     group('relations', '头腿关系', [
       classic('headsum-legsum', '头和＋腿和', ['P1', bankFlock('L1', 10, 13), bankFlock('L2', 5, 5), bankFlock('H1', 22, 14)]),

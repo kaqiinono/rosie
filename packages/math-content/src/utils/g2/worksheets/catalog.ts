@@ -16,6 +16,8 @@ const lessons: Record<number, () => Promise<{ default: WorksheetLesson }>> = {
   15: () => import('./lesson15'),
 }
 
+export const worksheetLessonSequences = Object.keys(lessons).map(Number)
+
 export function worksheetSeq(topic: string): number | null {
   const match = /^g2-([1-9]\d*)$/.exec(topic)
   if (!match) return null

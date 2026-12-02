@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useAuth } from '@rosie/core'
-import { Button } from '@rosie/ui/themes'
+import { Badge, Button, Switch } from '@rosie/ui/themes'
 import { readTopicWorksheet, saveTopicWorksheet, worksheetAnchor, type TopicWorksheetSnapshot } from '@rosie/math/utils/topic-worksheets'
 import WorksheetFigure from './WorksheetFigure'
 
@@ -26,11 +26,18 @@ function AccountWorksheet({ userId, topic, seq, code, savedOnly, options = '', d
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
   const [answers, setAnswers] = useState(false)
+  const [showTypeLabels, setShowTypeLabels] = useState(false)
   const [printing, setPrinting] = useState(false)
   const base = '/math/ny/worksheets/' + topic
   const listHref = '/math/ny/quiz#' + worksheetAnchor(topic, code)
   const config = paper?.questions[0]?.settings ?? options
   const suffix = config ? '?' + config : ''
+  const mode = new URLSearchParams(config).get('mode')
+  const isGroupingPractice = mode === 'grouping-practice'
+  const isCoupletPractice = mode === 'balance-couplets'
+  const isRelationshipDiagram = mode === 'relationship-diagram'
+  const isRelationshipCalculation = mode === 'relationship-calculation'
+  const hasSharedStems = Boolean(paper?.questions[0]?.sharedStem)
 
   useEffect(() => {
     let active = true
@@ -106,15 +113,21 @@ function AccountWorksheet({ userId, topic, seq, code, savedOnly, options = '', d
     <Button asChild size="2" variant="ghost"><Link href="/math/ny/quiz#topic-worksheets">返回试卷列表</Link></Button>
   </main>
 
+  let stemNumber = 0
+  let stemStart = 0
   return <main className="print-root min-h-screen bg-kid-paper text-text-primary">
     <nav aria-label="练习卷操作" className="no-print sticky top-0 z-10 border-b-2 border-kid-line bg-kid-paper">
       <div className="mx-auto flex max-w-[800px] flex-wrap items-center gap-2 px-4 py-3">
         <Button asChild size="2" variant="ghost" color="gray"><Link href={'/math/ny/2/' + seq + '/alltest'}>返回题库</Link></Button>
-        <div className="ml-auto flex flex-wrap gap-2">
+        <div className="ml-auto flex flex-wrap items-center gap-2">
           {topic !== 'chicken-rabbit' && <Button asChild size="2" variant="soft"><Link href={base + suffix}>选择题型与题量</Link></Button>}
           <Button asChild size="2" variant="soft"><a href={base + '/print' + suffix}>换一套</a></Button>
           {saved ? <Button asChild size="2" variant="soft"><Link href={listHref}>去试卷列表查看</Link></Button>
             : <Button size="2" variant="soft" disabled={saving} onClick={() => void save()}>{saving ? '正在保存…' : '保存到试卷列表'}</Button>}
+          <label className="inline-flex items-center gap-2 text-sm">
+            <Switch size="1" checked={showTypeLabels} onCheckedChange={setShowTypeLabels} disabled={printing} />
+            显示题型标签
+          </label>
           <Button size="2" variant="soft" disabled={printing} onClick={() => void printSheet(true)}>打印答案</Button>
           <Button size="2" disabled={printing} onClick={() => void printSheet(false)}>打印题目</Button>
         </div>
@@ -126,22 +139,45 @@ function AccountWorksheet({ userId, topic, seq, code, savedOnly, options = '', d
         <header className="mb-5 border-b-2 border-current pb-4">
           <h1 className="text-xl font-bold sm:text-2xl">{paper.title} · {answers ? '参考答案' : '练习卷'}</h1>
           <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-sm">
-            <span>二年级 · 第 {seq} 讲</span><span>{paper.questions.length} 题</span><span>卷号 {code.toUpperCase()}</span>
+            <span>二年级 · 第 {seq} 讲</span><span>{paper.questions.length} {hasSharedStems && !isRelationshipCalculation ? '小问' : '题'}</span><span>卷号 {code.toUpperCase()}</span>
             {!answers && <span>姓名 __________</span>}
           </div>
+          {!answers && hasSharedStems && !isRelationshipCalculation && <p className="mt-2 text-sm">{mode === 'balance-calculation'
+            ? '每个小问独立作答。把所在大题给出的第一行和本小问给出的第二行配成对联，按要求列式。'
+            : '每个小问只用所在大题的分组条件和本小问给出的条件，分别求原来鸡、兔各有多少只。'}</p>}
+          {!answers && isCoupletPractice && <p className="mt-2 text-sm">把题里的两种分配方案画成对联。每行写清楚每份多少、余多少或缺多少，恰好分完也要写出来。</p>}
+          {!answers && isRelationshipDiagram && <p className="mt-2 text-sm">根据题意画线段图，在线段旁标出已知条件和数量关系。</p>}
+          {!answers && isRelationshipCalculation && <p className="mt-2 text-sm">根据给出的数量关系列式。共用同一个关系的小问分别作答。</p>}
         </header>
         <ol className={answers ? 'grid list-none gap-3 sm:grid-cols-2 print:grid-cols-2' : 'list-none'}>
-          {paper.questions.map((q, i) => <li key={i} className={answers ? 'break-inside-avoid' : 'problem-item'}>
-            {answers ? <>
-              <p className="whitespace-pre-line font-bold">{i + 1}. {q.answer}</p>
-              {q.answerFigure && <WorksheetFigure figure={q.answerFigure} />}
-              <p className="text-sm text-text-secondary">{[q.type, q.variant, q.source, q.originalId].filter(Boolean).join(' · ')}</p>
-            </> : <>
-              <p className="problem-text whitespace-pre-line"><strong>{i + 1}. </strong>{q.text}</p>
-              {q.figure && <WorksheetFigure figure={q.figure} />}
-              <div className="solution-space" aria-hidden="true" />
-            </>}
-          </li>)}
+          {paper.questions.map((q, i) => {
+            const startsStem = Boolean(q.sharedStem && q.sharedStem !== paper.questions[i - 1]?.sharedStem)
+            if (startsStem || !q.sharedStem) stemNumber += 1
+            if (startsStem) stemStart = i
+            const number = q.sharedStem ? `${stemNumber}-${i - stemStart + 1}` : `${stemNumber}.`
+            const typeLabel = showTypeLabels && <>
+              <wbr />
+              <Badge size="1" variant="outline" color="gray" radius="full"
+                className="ml-2 align-baseline print:border print:border-current print:shadow-none">
+                {[q.type, q.variant].filter(Boolean).join(' · ')}
+              </Badge>
+            </>
+            const source = answers && [q.source, q.originalId].filter(Boolean).join(' · ')
+            const questionText = isGroupingPractice ? q.text.replace(/画出调整后最小的一组鸡和兔。$/, '') : q.text
+            return <li key={i} className={answers ? 'break-inside-avoid' : 'problem-item'}>
+              {answers ? <>
+                <p className="whitespace-pre-line font-bold">{number} {q.answer}{typeLabel}</p>
+                {q.answerFigure && <WorksheetFigure figure={q.answerFigure} />}
+                {source && <p className="text-sm text-text-secondary">{source}</p>}
+              </> : <>
+                {(isGroupingPractice || isCoupletPractice || isRelationshipDiagram) && q.type !== paper.questions[i - 1]?.type && <h2 className="mb-2 font-bold">{q.type}</h2>}
+                {startsStem && <h2 className="mb-2 font-bold">第 {stemNumber} 大题　已知：{q.sharedStem}。</h2>}
+                <p className="problem-text whitespace-pre-line"><strong>{number} </strong>{questionText}{typeLabel}</p>
+                {q.figure && <WorksheetFigure figure={q.figure} />}
+                <div className="solution-space" aria-hidden="true" />
+              </>}
+            </li>
+          })}
         </ol>
       </article>
     </div>
