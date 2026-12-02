@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useRef, useState } from 'react'
 import { StickerCard } from '@rosie/ui'
 import { Button, Checkbox, IconButton, RadioGroup, TextField, Tooltip } from '@rosie/ui/themes'
-import { questionCount, settingsQuery, type LessonMenu, type WorksheetSettings } from '@rosie/math-content/utils/g2/worksheets/model'
+import { questionCount, readSettings, settingsQuery, type LessonMenu, type WorksheetSettings } from '@rosie/math-content/utils/g2/worksheets/model'
 
 export default function WorksheetSettingsForm({ topic, menu, initial }: {
   topic: string; menu: LessonMenu; initial: WorksheetSettings
@@ -12,7 +12,12 @@ export default function WorksheetSettingsForm({ topic, menu, initial }: {
   const [options, setOptions] = useState(initial)
   const [helpOpen, setHelpOpen] = useState(false)
   const helpButton = useRef<HTMLButtonElement>(null)
-  const total = questionCount(options)
+  const hasClassic = menu.groups.some(group => group.variants.some(v => v.classic))
+  const isClassic = options.mode === 'classic'
+  const activeOptions = isClassic
+    ? { ...readSettings(menu, new URLSearchParams('mode=classic')), source: options.source }
+    : options
+  const total = questionCount(activeOptions)
   const invalidGroup = options.mode === 'custom' && Object.values(options.groups).some(
     g => g.variants.length && (!Number.isInteger(g.count) || g.count < 1 || g.count > 200))
   const valid = !invalidGroup && total >= 1 && total <= 200
@@ -49,6 +54,7 @@ export default function WorksheetSettingsForm({ topic, menu, initial }: {
           <RadioGroup.Item value="groups">普通卷 · 每种主题型一道</RadioGroup.Item>
           <RadioGroup.Item value="variants">全变式卷 · 每种选中的变式一道</RadioGroup.Item>
           <RadioGroup.Item value="custom">自选卷 · 分别设置各主题型题量</RadioGroup.Item>
+          {hasClassic && <RadioGroup.Item value="classic">经典 24 型 · 每种各 1 题</RadioGroup.Item>}
         </RadioGroup.Root>
       </fieldset>
       <fieldset className="mt-4"><legend className="mb-2 font-bold">题目来源</legend>
@@ -58,15 +64,15 @@ export default function WorksheetSettingsForm({ topic, menu, initial }: {
         </RadioGroup.Root>
       </fieldset>
     </StickerCard>
-    <div className="flex flex-wrap items-center gap-2">
+    {!isClassic && <div className="flex flex-wrap items-center gap-2">
       <h2 className="mr-auto text-lg font-bold">选择变式</h2>
       {(['全选', '清空'] as const).map(action => <Button key={action} size="1" variant="soft" onClick={() => {
         setOptions(prev => ({ ...prev, groups: Object.fromEntries(menu.groups.map(group => [
           group.id, { ...prev.groups[group.id], variants: action === '全选' ? group.variants.map(v => v.id) : [] },
         ])) }))
       }}>{action}</Button>)}
-    </div>
-    {menu.groups.map(group => {
+    </div>}
+    {!isClassic && menu.groups.map(group => {
       const selected = options.groups[group.id]
       const all = selected.variants.length === group.variants.length
       return <StickerCard key={group.id} size="md">
@@ -93,7 +99,7 @@ export default function WorksheetSettingsForm({ topic, menu, initial }: {
     })}
     <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-2 border-t-2 border-kid-line bg-kid-paper py-3">
       <span role="status">{valid ? '共 ' + total + ' 题' : '各已选题型至少 1 题，每卷共 1～200 题'}</span>
-      {valid ? <Button asChild><a href={'/math/ny/worksheets/' + topic + '/print?' + settingsQuery(menu, options)}>生成试卷</a></Button>
+      {valid ? <Button asChild><a href={'/math/ny/worksheets/' + topic + '/print?' + settingsQuery(menu, activeOptions)}>生成试卷</a></Button>
         : <Button disabled>生成试卷</Button>}
     </div>
   </main>

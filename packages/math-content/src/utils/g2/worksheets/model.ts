@@ -8,7 +8,15 @@ export type WorksheetRandom = { int(min: number, max: number): number; pick<T>(i
 export type Original = string | { id: string; answer: string }
 type Generator = (random: WorksheetRandom) => QuestionContent
 
-export function variant(id: string, label: string, generate: Generator, originals: readonly Original[] = []) {
+type WorksheetVariant = {
+  id: string
+  label: string
+  generate: Generator
+  originals: readonly Original[]
+  classic?: boolean
+}
+
+export function variant(id: string, label: string, generate: Generator, originals: readonly Original[] = []): WorksheetVariant {
   return { id, label, generate, originals }
 }
 
@@ -17,7 +25,7 @@ export function group(id: string, label: string, variants: ReturnType<typeof var
 }
 
 export type WorksheetLesson = { seq: number; title: string; groups: ReturnType<typeof group>[] }
-export type LessonMenu = { seq: number; title: string; groups: { id: string; label: string; variants: { id: string; label: string }[] }[] }
+export type LessonMenu = { seq: number; title: string; groups: { id: string; label: string; variants: Pick<WorksheetVariant, 'id' | 'label' | 'classic'>[] }[] }
 
 export type WorksheetQuestion = QuestionContent & {
   type: string
@@ -29,24 +37,32 @@ export type WorksheetQuestion = QuestionContent & {
 }
 
 export type WorksheetSettings = {
-  mode: 'groups' | 'variants' | 'custom'
+  mode: 'groups' | 'variants' | 'custom' | 'classic'
   source: 'generated' | 'bank'
   groups: Record<string, { variants: string[]; count: number }>
 }
 
 export function lessonMenu({ seq, title, groups }: WorksheetLesson): LessonMenu {
   return { seq, title, groups: groups.map(({ id, label, variants }) => ({
-    id, label, variants: variants.map(({ id, label }) => ({ id, label })),
+    id, label, variants: variants.map(({ id, label, classic }) => ({ id, label, classic })),
   })) }
 }
 
 // Only overrides travel in the URL. Group and variant IDs stay stable when the catalog is reordered.
 export function readSettings(lesson: LessonMenu, search: URLSearchParams): WorksheetSettings {
   const mode = search.get('mode')
-  if (mode && !['groups', 'variants', 'custom'].includes(mode)) throw new Error('组卷方式无效')
   const source = search.get('source')
   if (source && source !== 'bank' && source !== 'generated') throw new Error('题目来源无效')
+  const selectedSource = source === 'bank' ? 'bank' : 'generated'
   const groups: WorksheetSettings['groups'] = {}
+  if (mode === 'classic') {
+    for (const group of lesson.groups) {
+      groups[group.id] = { count: 1, variants: group.variants.filter(v => v.classic).map(v => v.id) }
+    }
+    if (!Object.values(groups).some(group => group.variants.length)) throw new Error('该讲不支持经典题型组卷')
+    return { mode, source: selectedSource, groups }
+  }
+  if (mode && mode !== 'groups' && mode !== 'variants' && mode !== 'custom') throw new Error('组卷方式无效')
   for (const group of lesson.groups) {
     const raw = search.get('g-' + group.id)
     const [quantity = '1', selection = search.get('fixed') === '1' ? '' : '*'] = raw === null ? [] : raw.split(':')
@@ -58,15 +74,16 @@ export function readSettings(lesson: LessonMenu, search: URLSearchParams): Works
     }
     groups[group.id] = { count, variants: [...new Set(selected)] }
   }
-  return { mode: mode === 'variants' || mode === 'custom' ? mode : 'groups', source: source === 'bank' ? 'bank' : 'generated', groups }
+  return { mode: mode === 'variants' || mode === 'custom' ? mode : 'groups', source: selectedSource, groups }
 }
 
 export function settingsQuery(lesson: LessonMenu, options: WorksheetSettings, freeze = false): string {
   const search = new URLSearchParams()
-  // A saved selection keeps its exact membership even if a lesson later gains new question types.
-  if (freeze) search.set('fixed', '1')
+  // Freeze editable selections. The classic mode always uses the same fixed templates.
+  if (freeze && options.mode !== 'classic') search.set('fixed', '1')
   if (options.mode !== 'groups') search.set('mode', options.mode)
   if (options.source !== 'generated') search.set('source', options.source)
+  if (options.mode === 'classic') return search.toString()
   for (const group of lesson.groups) {
     const selection = options.groups[group.id]
     const all = selection.variants.length === group.variants.length
@@ -80,7 +97,7 @@ export function settingsQuery(lesson: LessonMenu, options: WorksheetSettings, fr
 
 export function groupCount(mode: WorksheetSettings['mode'], selection: WorksheetSettings['groups'][string]) {
   if (!selection.variants.length) return 0
-  return mode === 'variants' ? selection.variants.length : mode === 'custom' ? selection.count : 1
+  return mode === 'variants' || mode === 'classic' ? selection.variants.length : mode === 'custom' ? selection.count : 1
 }
 
 export function questionCount(settings: WorksheetSettings) {

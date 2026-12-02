@@ -9,10 +9,13 @@ function bankFlock(id: string, chickens: number, rabbits: number) {
 }
 
 function classic(id: string, label: string, originals: Original[] = []) {
-  return variant(id, label, random => {
-    const q = sampleChickenRabbitType(label, random.pick)
-    return { text: q.text, answer: flock(q.chickens, q.rabbits) }
-  }, originals)
+  return {
+    ...variant(id, label, random => {
+      const q = sampleChickenRabbitType(label, random.pick)
+      return { text: q.text, answer: flock(q.chickens, q.rabbits) }
+    }, originals),
+    classic: true,
+  }
 }
 
 function legOffset(more: boolean) {

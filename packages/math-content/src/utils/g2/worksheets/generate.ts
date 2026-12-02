@@ -27,7 +27,7 @@ export async function generateWorksheet(seq: number, code: string, query: string
     for (let i = 0; i < count; i++) {
       if (!cycle.length) cycle = shuffled(variants, random)
       // When only part of a group is requested, prefer a variant which still has an original.
-      const available = bank && options.mode !== 'variants'
+      const available = bank && options.mode !== 'variants' && options.mode !== 'classic'
         ? cycle.findIndex(v => v.originals.some(entry => bank.has(originalId(entry)) && !usedOriginals.has(originalId(entry)) && !unavailable.has(originalId(entry))))
         : -1
       const variant = available < 0 ? cycle.pop()! : cycle.splice(available, 1)[0]

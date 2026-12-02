@@ -188,6 +188,9 @@ settled ONLY by the finish fold (`applyAttempt`): a wrong answer at answer-time 
 `shouldAutoSubmitNumberPad` in `calc-answer.ts` gates int/decimal number-pad; vertical surfaces
 (`VerticalCalc` / `MultiplicationVertical` / `DivisionVertical`) auto-submit when answer cells are
 complete and correct. Session passes the flag via `CalcQuestionStage`.
+Multi-digit multiplication keeps separate optional carry marks for each partial product and the
+sum. The upper carry row follows the selected partial product. Editable cells are at least 44 px,
+and the calculation area scrolls independently of the keypad when vertical space is limited.
 
 **Block registry notes:** `mul:2d1d` was removed (replaced by split `mul:2d1d-nc` / `mul:2d1d-c` blocks).
 `calc-block-gens` holds per-block generators; `calc-settings-normalize` migrates legacy settings keys.

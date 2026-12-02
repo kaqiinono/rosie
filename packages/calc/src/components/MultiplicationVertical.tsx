@@ -28,22 +28,21 @@ type MultiplicationVerticalProps = {
   modeSwitch?: ReactNode
 }
 
-// Same cell geometry vocabulary as VerticalCalc/DivisionVertical so all 竖式
-// surfaces stay pixel-consistent. `fill` mode uses cqh so the whole grid scales
-// to the height the answer area is given (more rows than add/sub → slightly
-// smaller min sizes to fit the partial-product rows without a scrollbar).
 type Geo = {
   cell: { width: string | number; height: string | number }
+  factorHeight: string | number
   lead: string | number
   digitFont: string | number
 }
 const FILL_GEO: Geo = {
-  cell: { width: 'clamp(25px, 12.5cqh, 50px)', height: 'clamp(29px, 14.5cqh, 58px)' },
-  lead: 'clamp(21px, 10cqh, 44px)',
-  digitFont: 'clamp(18px, 7.5cqh, 30px)',
+  cell: { width: 'clamp(44px, 10cqw, 54px)', height: 'clamp(44px, 14cqh, 54px)' },
+  factorHeight: 'clamp(26px, 10cqh, 38px)',
+  lead: 'clamp(26px, 7cqw, 40px)',
+  digitFont: 'clamp(20px, 7.5cqh, 28px)',
 }
 const COMPACT_GEO: Geo = {
   cell: { width: 48, height: 56 },
+  factorHeight: 40,
   lead: 40,
   digitFont: 26,
 }
@@ -70,7 +69,8 @@ function placeDigits(value: number, endCol: number, totalCols: number): (number 
   return cells
 }
 
-type ActiveCell = { row: number; idx: number }
+type CellPosition = { row: number; idx: number }
+type ActiveCell = CellPosition & { kind: 'answer' | 'carry' }
 
 function MultiplicationVertical({
   a,
@@ -88,7 +88,7 @@ function MultiplicationVertical({
   // ── Correct layout (memoised) ────────────────────────────────────────────
   const layout = useMemo(() => {
     const result = a * b
-    const totalCols = getDigits(result).length
+    const totalCols = Math.max(getDigits(result).length, getDigits(a).length, getDigits(b).length)
     const bRTL = getDigits(b).slice().reverse() // [units, tens, …]
     const numPartials = bRTL.length
     // Each partial = a × (one digit of b), right-aligned shifted left by its place.
@@ -97,17 +97,17 @@ function MultiplicationVertical({
       return placeDigits(value, totalCols - 1 - i, totalCols)
     })
     const resultRow = placeDigits(result, totalCols - 1, totalCols)
-    return { result, totalCols, numPartials, partials, resultRow }
+    return { totalCols, multiplierDigits: bRTL, numPartials, partials, resultRow }
   }, [a, b])
 
-  const { totalCols, numPartials, partials, resultRow } = layout
+  const { totalCols, multiplierDigits, numPartials, partials, resultRow } = layout
   const resultRowIdx = numPartials // result row sits after the partial rows
   // A single partial that already equals the result needs no separate sum row.
   const hasSumRow = numPartials > 1
 
   // Ordered list of editable (row, col) cells, input order = top→bottom, right→left.
   const cellOrder = useMemo(() => {
-    const cells: ActiveCell[] = []
+    const cells: CellPosition[] = []
     for (let row = 0; row < numPartials; row++) {
       for (let col = totalCols - 1; col >= 0; col--) {
         if (partials[row][col] !== null) cells.push({ row, idx: col })
@@ -128,18 +128,50 @@ function MultiplicationVertical({
   const [userResult, setUserResult] = useState<(number | null)[]>(() =>
     Array<number | null>(totalCols).fill(null),
   )
-  const [active, setActive] = useState<ActiveCell>(
-    () => cellOrder[0] ?? { row: 0, idx: totalCols - 1 },
+  const [userCarries, setUserCarries] = useState<(number | null)[][]>(() =>
+    Array.from({ length: numPartials + 1 }, () => Array<number | null>(totalCols).fill(null)),
   )
+  const [partialRow, setPartialRow] = useState(0)
+  const [active, setActive] = useState<ActiveCell>(() => ({
+    ...(cellOrder[0] ?? { row: 0, idx: totalCols - 1 }), kind: 'answer',
+  }))
   const [graded, setGraded] = useState(false)
   const [locked, setLocked] = useState(false)
   const autoSubmittedRef = useRef(false)
+  const scrollArea = useRef<HTMLDivElement>(null)
+  const activeButton = useRef<HTMLButtonElement>(null)
 
-  const getVal = (c: ActiveCell): number | null =>
+  useEffect(() => {
+    const area = scrollArea.current
+    const button = activeButton.current
+    if (!fill || !area || !button) return
+    const viewport = area.getBoundingClientRect()
+    const cell = button.getBoundingClientRect()
+    area.scrollBy({
+      top: cell.top < viewport.top ? cell.top - viewport.top : Math.max(0, cell.bottom - viewport.bottom),
+      left: cell.left < viewport.left ? cell.left - viewport.left : Math.max(0, cell.right - viewport.right),
+    })
+  }, [active, fill])
+
+  const getVal = (c: CellPosition): number | null =>
     c.row === resultRowIdx ? userResult[c.idx] : (userPartials[c.row]?.[c.idx] ?? null)
 
+  const selectCell = (cell: CellPosition, kind: ActiveCell['kind'] = 'answer') => {
+    if (cell.row < resultRowIdx) setPartialRow(cell.row)
+    setActive({ ...cell, kind })
+  }
+
+  const carryColumns = (row: number) => {
+    const endCol = row === resultRowIdx ? totalCols - 1 : totalCols - 1 - row
+    return { first: row === resultRowIdx ? 0 : Math.max(0, endCol - getDigits(a).length), last: endCol - 1 }
+  }
+
   const setVal = (c: ActiveCell, digit: number | null) => {
-    if (c.row === resultRowIdx) {
+    if (c.kind === 'carry') {
+      setUserCarries(prev => prev.map((row, index) => index === c.row
+        ? row.map((value, col) => col === c.idx ? digit : value)
+        : row))
+    } else if (c.row === resultRowIdx) {
       setUserResult((prev) => {
         const next = [...prev]
         next[c.idx] = digit
@@ -154,14 +186,18 @@ function MultiplicationVertical({
     }
   }
 
-  const orderIndex = (c: ActiveCell) =>
+  const orderIndex = (c: CellPosition) =>
     cellOrder.findIndex((o) => o.row === c.row && o.idx === c.idx)
 
   const handleDigitInput = (digit: number) => {
     if (disabled || locked) return
     setVal(active, digit)
+    if (active.kind === 'carry') {
+      if (active.idx > carryColumns(active.row).first) selectCell({ row: active.row, idx: active.idx - 1 }, 'carry')
+      return
+    }
     const i = orderIndex(active)
-    if (i >= 0 && i + 1 < cellOrder.length) setActive(cellOrder[i + 1])
+    if (i >= 0 && i + 1 < cellOrder.length) selectCell(cellOrder[i + 1])
   }
 
   const handleDelete = () => {
@@ -225,7 +261,7 @@ function MultiplicationVertical({
         if (correctDigit === null) return false
         return getVal(c) !== correctDigit
       })
-      if (wrong) setActive(wrong)
+      if (wrong) selectCell(wrong)
     }
   }
 
@@ -235,7 +271,7 @@ function MultiplicationVertical({
       return
     }
     const nextEmpty = cellOrder.find((c) => getVal(c) === null)
-    if (nextEmpty) setActive(nextEmpty)
+    if (nextEmpty) selectCell(nextEmpty)
   }
 
   const aPad = placeDigits(a, totalCols - 1, totalCols)
@@ -249,8 +285,9 @@ function MultiplicationVertical({
     correctDigit: number | null,
     val: number | null,
   ) => {
-    if (correctDigit === null) return <div key={col} style={geo.cell} />
-    const isActive = active.row === rowIdx && active.idx === col
+    if (correctDigit === null) return <div key={col} className="shrink-0" style={geo.cell} />
+    const isActive = active.kind === 'answer' && active.row === rowIdx && active.idx === col
+    const rowLabel = rowIdx === resultRowIdx ? '得数' : `第 ${rowIdx + 1} 行部分积`
     const cellStyle = editableCellStyle({
       isActive,
       graded: graded && !immersive,
@@ -260,9 +297,13 @@ function MultiplicationVertical({
     return (
       <button
         key={col}
+        ref={isActive ? activeButton : undefined}
         type="button"
-        onClick={() => !disabled && !locked && setActive({ row: rowIdx, idx: col })}
-        className="flex items-center justify-center rounded-xl border-2 font-black transition-all select-none active:scale-[0.93]"
+        disabled={disabled || locked}
+        aria-label={`${rowLabel}，从右第 ${totalCols - col} 格${val !== null ? `，已输入 ${val}` : ''}`}
+        aria-pressed={isActive}
+        onClick={() => selectCell({ row: rowIdx, idx: col })}
+        className="flex shrink-0 touch-manipulation items-center justify-center rounded-xl border-2 font-black select-none"
         style={{
           ...geo.cell,
           fontSize: geo.digitFont,
@@ -274,13 +315,46 @@ function MultiplicationVertical({
     )
   }
 
+  const renderCarryRow = (row: number) => {
+    const { first, last } = carryColumns(row)
+    const sum = row === resultRowIdx
+    const label = sum ? '相加进位' : `第 ${row + 1} 行部分积的进位`
+
+    return (
+      <div className="mt-1 flex justify-end gap-1" role="group" aria-label={label}>
+        <div className="flex shrink-0 items-center justify-center text-xs font-black text-violet-300" style={{ width: geo.lead }}>
+          {sum ? '+' : `×${multiplierDigits[row]}`}
+        </div>
+        {userCarries[row].map((val, col) => {
+          if (col < first || col > last) return <div key={col} className="shrink-0" style={geo.cell} />
+          const isActive = active.kind === 'carry' && active.row === row && active.idx === col
+          return (
+            <button
+              key={col}
+              ref={isActive ? activeButton : undefined}
+              type="button"
+              disabled={disabled || locked}
+              aria-label={`${label}，从右第 ${totalCols - col} 格${val !== null ? `，已输入 ${val}` : ''}`}
+              aria-pressed={isActive}
+              onClick={() => selectCell({ row, idx: col }, 'carry')}
+              className={`flex shrink-0 touch-manipulation items-center justify-center rounded-t-lg border-x border-t text-sm font-black select-none ${isActive ? 'border-solid border-violet-400 bg-violet-400/25 text-violet-100' : 'border-dashed border-violet-300/50 bg-violet-400/10 text-violet-300'}`}
+              style={geo.cell}
+            >
+              {val ?? '·'}
+            </button>
+          )
+        })}
+      </div>
+    )
+  }
+
   const fixedRow = (digits: (number | null)[], lead: string) => (
     <div className="flex justify-end gap-1">
       <div
-        className="flex items-center justify-center font-black"
+        className="flex shrink-0 items-center justify-center font-black"
         style={{
           width: geo.lead,
-          height: geo.cell.height,
+          height: geo.factorHeight,
           fontSize: geo.digitFont,
           color: 'rgba(196,181,253,0.6)',
         }}
@@ -290,8 +364,8 @@ function MultiplicationVertical({
       {digits.map((d, i) => (
         <div
           key={i}
-          className="flex items-center justify-center font-black"
-          style={{ ...geo.cell, fontSize: geo.digitFont, color: '#f5f3ff' }}
+          className="flex shrink-0 items-center justify-center font-black"
+          style={{ width: geo.cell.width, height: geo.factorHeight, fontSize: geo.digitFont, color: '#f5f3ff' }}
         >
           {d !== null ? d : ''}
         </div>
@@ -302,16 +376,13 @@ function MultiplicationVertical({
   return (
     <div className={fill ? 'flex h-full w-full flex-col' : 'flex w-full flex-col'}>
       <div
-        className={
-          fill
-            ? 'flex min-h-0 flex-1 flex-col items-center justify-center'
-            : 'flex flex-col items-center'
-        }
+        ref={scrollArea}
+        className={fill ? 'min-h-0 flex-1 overflow-auto' : 'overflow-x-auto'}
         style={fill ? { containerType: 'size' } : undefined}
       >
-        <div className="flex items-center justify-center gap-2.5">
+        <div className="flex min-h-full flex-wrap items-center justify-center-safe gap-2.5 py-1">
           <div
-            className={`rounded-2xl ${fill ? 'p-3' : 'p-4'}`}
+            className={`shrink-0 rounded-2xl ${fill ? 'p-3' : 'p-4'}`}
             style={{
               background: 'rgba(255,255,255,0.04)',
               border: '1px solid rgba(255,255,255,0.08)',
@@ -322,13 +393,14 @@ function MultiplicationVertical({
             {fixedRow(bPad, '×')}
 
             {/* Divider above the partial products */}
-            <div className="my-1 border-t-2" style={{ borderColor: 'rgba(196,181,253,0.25)' }} />
+            {renderCarryRow(partialRow)}
+            <div className="mb-1 border-t-2" style={{ borderColor: 'rgba(196,181,253,0.25)' }} />
 
             {/* Partial-product rows — '+' on the last one when there's a sum to do */}
             {partials.map((row, r) => (
               <div key={`p${r}`} className="flex justify-end gap-1">
                 <div
-                  className="flex items-center justify-center font-black"
+                  className="flex shrink-0 items-center justify-center font-black"
                   style={{
                     width: geo.lead,
                     height: geo.cell.height,
@@ -347,8 +419,9 @@ function MultiplicationVertical({
             {/* Sum divider + final result row (only when there are ≥2 partials) */}
             {hasSumRow && (
               <>
+                {renderCarryRow(resultRowIdx)}
                 <div
-                  className="my-1 border-t-2"
+                  className="mb-1 border-t-2"
                   style={{ borderColor: 'rgba(196,181,253,0.25)' }}
                 />
                 <div className="flex justify-end gap-1">
@@ -368,7 +441,7 @@ function MultiplicationVertical({
 
       {/* Number pad — keep slot when locked so the layout does not jump */}
       <div
-        className={`mx-auto grid w-full max-w-[320px] grid-cols-3 gap-2.5 ${fill ? 'shrink-0 pt-4' : 'mt-4'} ${locked ? VERTICAL_KEYPAD_LOCKED_CLASS : ''}`}
+      className={`mx-auto grid w-full max-w-[320px] touch-manipulation grid-cols-3 gap-2.5 ${fill ? 'shrink-0 pt-4' : 'mt-4'} ${locked ? VERTICAL_KEYPAD_LOCKED_CLASS : ''}`}
       >
         {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => (
           <button
