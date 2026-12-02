@@ -7,7 +7,7 @@ import {
   type ExamPublicationState, type ExamReviewDecision, type ExamReviewRecord, type ExamReviewScope,
 } from '@rosie/exams/validation'
 import { ExamApiError, examIdentifier } from './http'
-import { verifyExamMediaForPublication } from './media'
+import { verifyExamMediaForPublication, withSharedExamMedia } from './media'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const SCOPES = ['exam', 'explanations', 'rubric'] as const
@@ -148,23 +148,29 @@ async function loadPublication(db: SupabaseClient, id: string, check = false): P
   const reviews: ExamCurrentReviews = { exam: null, explanations: null, rubric: null }
   for (const scope of SCOPES) reviews[scope] = reviewRecord(sourceReviews[scope], id, version, scope)
   const readiness: ExamPublicationState['readiness'] = { exam: [], explanations: [], canPublish: false }
+  let draft = validation.value
   if (check && row.status === 'draft') {
     let media: Awaited<ReturnType<typeof verifyExamMediaForPublication>> = undefined
-    try { media = await verifyExamMediaForPublication(db, validation.value) }
+    try {
+      draft = await withSharedExamMedia(db, draft, version)
+      media = await verifyExamMediaForPublication(db, draft)
+    }
     catch (error) {
       readiness.exam.push(...(error instanceof ExamApiError && error.issues?.length ? error.issues : [{
         path: '$.content.mediaBindingRevisionId', code: 'exam_media_unavailable', message: '无法读取考试资源，请检查网盘授权和文件绑定。',
       }]))
     }
-    const report = describeExamPublicationReadiness(validation.value, { media })
-    readiness.exam.push(...report.exam)
-    readiness.explanations.push(...report.explanations)
-    if (!await vocabularyIsCurrent(db, validation.value)) {
+    const report = describeExamPublicationReadiness(draft, { media })
+    const details = new Map(media?.issues.map(issue => [issue.path, issue]))
+    const describe = (issue: ValidationIssue) => issue.code === 'publication_media_unverified' ? details.get(issue.path) ?? issue : issue
+    readiness.exam.push(...report.exam.map(describe))
+    readiness.explanations.push(...report.explanations.map(describe))
+    if (!await vocabularyIsCurrent(db, draft)) {
       readiness.exam.push({ path: '$.content.vocabularyLinks', code: 'exam_invalid_vocabulary_reference', message: '词汇关联与词库不一致，请重新保存试卷。' })
     }
     readiness.canPublish = readiness.exam.length === 0 && readiness.explanations.length === 0
   }
-  return { state: { id, version, status: row.status, reviews, readiness }, draft: validation.value }
+  return { state: { id, version, status: row.status, reviews, readiness }, draft }
 }
 
 export async function readExamPublication(db: SupabaseClient, id: string): Promise<ExamPublicationState> {
@@ -183,16 +189,17 @@ export async function recordExamReview(db: SupabaseClient, id: string, actorId: 
 export async function transitionExamPublication(
   db: SupabaseClient, id: string, actorId: string, action: 'publish' | 'withdraw' | 'reopen', command: ExamPublicationCommand,
 ): Promise<ExamPublicationReceipt> {
-  const state = action === 'publish' ? (await loadPublication(db, id, true)).state : null
+  const publication = action === 'publish' ? await loadPublication(db, id, true) : null
+  const state = publication?.state
   if (state && state.version !== command.expectedVersion) throw new ExamApiError('exam_conflict', 409)
   if (state?.status === 'draft' && !state.readiness.canPublish) {
     throw new ExamApiError('exam_publication_blocked', 409, [...state.readiness.exam, ...state.readiness.explanations].slice(0, 100))
   }
-  const { data, error } = await db.rpc('transition_exam_publication', {
-    p_id: id, p_expected_version: command.expectedVersion, p_request_id: command.requestId, p_actor: actorId, p_action: action,
-    p_review_ids: {},
-    p_ready: state?.readiness.canPublish ?? false,
-  })
+  const common = { p_id: id, p_expected_version: command.expectedVersion, p_request_id: command.requestId, p_actor: actorId }
+  const { data, error } = publication
+    ? await db.rpc('publish_exam_shared_revision', { ...common, p_expected_binding: publication.draft.content.mediaBindingRevisionId,
+      p_ready: publication.state.readiness.canPublish })
+    : await db.rpc('transition_exam_publication', { ...common, p_action: action, p_review_ids: {}, p_ready: false })
   if (error) {
     if (error.message === 'exam_publication_blocked' && state) {
       throw new ExamApiError('exam_publication_blocked', 409, [...state.readiness.exam, ...state.readiness.explanations].slice(0, 100))

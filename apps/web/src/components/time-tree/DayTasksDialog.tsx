@@ -70,15 +70,15 @@ export default function DayTasksDialog({ tree, days, onClose, onSelect, completi
         {message && <Text size="2" color="red" role="alert">{message}</Text>}
         {dates.map((day) => {
           const steps = tree.steps
-            .filter(step => taskLeafDay(step, tree.today) === day && !isWeeklyPartialReceipt(step) && !savedCountFlowerToday(step, day))
+            .filter(step => !step.skipped && taskLeafDay(step, tree.today) === day &&
+              !isWeeklyPartialReceipt(step) && !savedCountFlowerToday(step, day))
             .sort((a, b) => compareTreeTasks(a, b, tree.today))
-          const required = steps.filter((step) => !step.skipped)
-          const completed = required.filter(step => completionPreview(step, completions.attemptFor(step)).complete)
-          const fixed = required.filter(isFixedLearningTask)
+          const completed = steps.filter(step => completionPreview(step, completions.attemptFor(step)).complete)
+          const fixed = steps.filter(isFixedLearningTask)
           const fixedDone = fixed.filter(step => completionPreview(step, completions.attemptFor(step)).complete).length
           const doneMinutes = completed.reduce((sum, step) => sum + dayPlanMinutes(step), 0)
-          const totalMinutes = required.reduce((sum, step) => sum + dayPlanMinutes(step), 0)
-          const finished = required.length > 0 && completed.length === required.length
+          const totalMinutes = steps.reduce((sum, step) => sum + dayPlanMinutes(step), 0)
+          const finished = steps.length > 0 && completed.length === steps.length
           const mood = dates.length > 1 ? dayMood(day, tree.today) : null
           return (
             <section key={day} aria-label={`${dayTitle(day)} 的任务`}>
@@ -121,7 +121,7 @@ export default function DayTasksDialog({ tree, days, onClose, onSelect, completi
                         size="sm"
                         tone={finished ? 'success' : 'accent'}
                         label="🌟 做完了"
-                        value={`${completed.length}/${required.length}`}
+                        value={`${completed.length}/${steps.length}`}
                         unit="件"
                         hint={fixed.length ? `结果进度 · 固定作业 ${fixedDone}/${fixed.length}` : '没有固定作业'}
                       />
@@ -134,7 +134,7 @@ export default function DayTasksDialog({ tree, days, onClose, onSelect, completi
                         hint="已完成任务 / 全部任务"
                       />
                     </div>
-                    <Text size="2">{cheer(completed.length, required.length)}</Text>
+                    <Text size="2">{cheer(completed.length, steps.length)}</Text>
                   </>
                 ) : (
                   <StickerCard tone="info" size="sm" elevation="flat" radius="md">

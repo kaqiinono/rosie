@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import type { User } from '@supabase/supabase-js'
 import { supabase, useAuth } from '@rosie/core'
@@ -35,6 +35,43 @@ function scoreColor(score: number | undefined): string {
   if (score < 50) return 'bg-red-400'
   if (score < 75) return 'bg-amber-400'
   return 'bg-emerald-400'
+}
+
+function WordImageUploadButton({
+  disabled,
+  onUpload,
+}: {
+  disabled: boolean
+  onUpload: (file: File) => void
+}) {
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  return (
+    <>
+      <Button
+        type="button"
+        disabled={disabled}
+        onClick={() => inputRef.current?.click()}
+        variant="outline"
+        color="gray"
+        size="1"
+      >
+        上传
+      </Button>
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/*"
+        hidden
+        disabled={disabled}
+        onChange={(event) => {
+          const file = event.currentTarget.files?.[0]
+          event.currentTarget.value = ''
+          if (file) onUpload(file)
+        }}
+      />
+    </>
+  )
 }
 
 export default function WordImagesPage() {
@@ -404,14 +441,12 @@ function WordImagesPageInner({ user }: { user: User }) {
             >
               <div className="relative aspect-[4/3] w-full shrink-0 bg-slate-100">
                 {src ? (
-                  <Button
+                  // native-ok: 整个缩略图是预览按钮，需要铺满图片区域并保留透明底色
+                  <button
                     type="button"
                     onClick={() => setPreview({ src, word: w.word })}
                     aria-label={`放大预览 ${w.word}`}
-                    variant="ghost"
-                    color="gray"
-                    size="2"
-                    className="absolute inset-0"
+                    className="group absolute inset-0 m-0 box-border h-full w-full cursor-zoom-in p-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--focus-8)]"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
@@ -420,10 +455,10 @@ function WordImagesPageInner({ user }: { user: User }) {
                       alt={w.word}
                       className="h-full w-full object-contain"
                     />
-                    <span className="pointer-events-none absolute bottom-2 left-2 rounded-md bg-black/55 px-1.5 py-0.5 text-[10px] font-medium text-white opacity-0 transition-opacity group-hover:opacity-100">
+                    <span className="pointer-events-none absolute bottom-2 left-2 rounded-md bg-black/55 px-1.5 py-0.5 text-[10px] font-medium text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
                       点击放大
                     </span>
-                  </Button>
+                  </button>
                 ) : (
                   <span className="absolute inset-0 flex items-center justify-center text-sm text-slate-400">
                     无配图
@@ -439,7 +474,7 @@ function WordImagesPageInner({ user }: { user: User }) {
                   style={{ width: `${Math.max(0, Math.min(100, w.imageMatchScore ?? 0))}%` }}
                 />
               </div>
-              <div className="flex flex-1 flex-col gap-2 p-3">
+              <div className="@container flex flex-1 flex-col gap-2 p-3">
                 <div className="flex flex-wrap items-baseline gap-2">
                   <h2 className="text-[15px] font-black">{w.word}</h2>
                   <span className="text-[12px] font-extrabold text-slate-600 tabular-nums">
@@ -471,7 +506,7 @@ function WordImagesPageInner({ user }: { user: User }) {
                     className="mt-1 w-full"
                   />
                 </label>
-                <div className="mt-auto flex flex-wrap gap-1.5 pt-1">
+                <div className="mt-auto grid grid-cols-2 gap-1.5 pt-1 @min-[17.5rem]:grid-cols-4">
                   <Button
                     type="button"
                     disabled={busy}
@@ -492,20 +527,10 @@ function WordImagesPageInner({ user }: { user: User }) {
                   >
                     改词重搜
                   </Button>
-                  <label className="border-kid-line hover:bg-kid-paper cursor-pointer rounded-lg border-2 px-2 py-1 text-[12px] font-bold text-slate-600">
-                    上传
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      disabled={busy}
-                      onChange={(e) => {
-                        const f = e.target.files?.[0]
-                        if (f) void uploadImage(w, f)
-                        e.target.value = ''
-                      }}
-                    />
-                  </label>
+                  <WordImageUploadButton
+                    disabled={busy}
+                    onUpload={(file) => void uploadImage(w, file)}
+                  />
                   <Button
                     type="button"
                     disabled={busy || !w.imagePath}

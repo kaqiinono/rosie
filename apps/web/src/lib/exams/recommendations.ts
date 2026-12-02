@@ -3,7 +3,7 @@ import 'server-only'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { ExamRecommendation, ExamReportEvidence, ExamSkillInsight, QuestionGroup } from '@rosie/exams'
 import { validateExamDraft } from '@rosie/exams/validation'
-import { readExamMediaBinding, verifyExamMediaForAttempt } from './media'
+import { readExamMediaBinding, verifyExamMediaForAttempt, withSharedExamMedia } from './media'
 import type { ReportAttemptRow, ReportRevisionRow } from './insights'
 
 export interface ReportWordBatch { id: string; status: 'collecting' | 'active' | 'completed'; updated_at: string; completed_at: string | null }
@@ -34,12 +34,12 @@ async function groupAvailable(db: SupabaseClient, revision: ReportRevisionRow, g
   const { data, error } = await db.rpc('read_exam_publication', { p_id: revision.id }).abortSignal(signal)
   if (error || !data || typeof data !== 'object') return false
   const publication = data as Record<string, unknown>
-  if (publication.status !== 'published' || !publication.draft || typeof publication.draft !== 'object') return false
+  if (publication.status !== 'published' || typeof publication.version !== 'string' || !publication.draft || typeof publication.draft !== 'object') return false
   const stored = publication.draft as Record<string, unknown>
   if (!stored.content || typeof stored.content !== 'object') return false
   const result = validateExamDraft({ ...stored, content: { ...stored.content, status: 'draft' } })
   if (!result.ok || result.value.contentSet.purpose !== 'training') return false
-  const draft = result.value
+  let draft = result.value
   const local = draft.content.groups.find(item => item.id === group.id)
   if (!local || !local.questions.length) return false
   const referenced = referencedSlots(local)
@@ -47,8 +47,9 @@ async function groupAvailable(db: SupabaseClient, revision: ReportRevisionRow, g
   const relevant = draft.content.mediaSlots.filter(slot => referenced.has(slot.id) || (slot.target.kind === 'group' && slot.target.id === local.id)
     || (slot.target.kind === 'content_set' && slot.purpose === 'exam_listening' && local.sectionId === 'listening'))
   if (!relevant.length && !draft.content.mediaSlots.some(slot => slot.required)) return true
-  if (!draft.content.mediaBindingRevisionId) return false
   try {
+    draft = await withSharedExamMedia(db, draft, publication.version, signal)
+    if (!draft.content.mediaBindingRevisionId) return false
     const binding = await readExamMediaBinding(db, draft.content.id, draft.content.mediaBindingRevisionId)
     for (const slot of relevant) {
       const file = binding.files.find(item => item.slot_id === slot.id)

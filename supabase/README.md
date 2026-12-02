@@ -139,8 +139,16 @@ execution of `save_exam_listening_directory`.
 `20261121173749_exam_live_edits.sql` was applied to `rosie-tokyo` on 2026-11-22
 (Asia/Shanghai) through the Supabase migration API. Read-back confirmed the
 publication guard, the private receipt table with RLS, and service-only exam
-RPC access. Test 1 revision 2 remains a draft with its five existing listening
-bindings. The administrator saves the bindings and publishes the paper separately.
+RPC access.
+
+`20261202074936_exam_shared_resources.sql` and
+`20261202075152_exam_default_whole_track_playback.sql` were applied to `rosie-tokyo`
+on 2026-12-02. Current files are shared by content set, slot ID, audience and
+purpose. New attempts pin immutable per-revision snapshots. Full listening
+tracks without an authored program play once as recorded. Read-back confirmed
+five playable listening bindings and passing database media readiness for both
+Test 1 revisions, RLS on the shared file table, and service-only resource access.
+Test 1 revision 1 is published, and revision 2 is a draft.
 
 ## Lucky wheel workshop
 

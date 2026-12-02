@@ -46,6 +46,7 @@ function Editor({ id, userId }: { id: string; userId: string }) {
   const [error, setError] = useState<unknown>(null)
   const [issues, setIssues] = useState<readonly ValidationIssue[]>([])
   const [notice, setNotice] = useState('')
+  const [publishFeedback, setPublishFeedback] = useState<{ error: boolean; text: string } | null>(null)
   const [pending, setPending] = useState<PendingCommand | null>(null)
   const [dialog, setDialog] = useState<'leave' | 'reload' | 'withdraw' | 'reopen' | null>(null)
   const busyRef = useRef(false)
@@ -56,6 +57,7 @@ function Editor({ id, userId }: { id: string; userId: string }) {
     const sequence = ++loadSequence.current
     setBlockEditing(false)
     setLoading(true)
+    setPublishFeedback(null)
     setError(null)
     setIssues([])
     try {
@@ -106,6 +108,7 @@ function Editor({ id, userId }: { id: string; userId: string }) {
   async function execute(command: PendingCommand, nextQuestionId?: string): Promise<boolean> {
     if (busyRef.current) return false
     busyRef.current = true
+    setPublishFeedback(null)
     setBusy(true)
     setError(null)
     setIssues([])
@@ -166,13 +169,19 @@ function Editor({ id, userId }: { id: string; userId: string }) {
           setBaseline('')
           setRawDirty(false)
         }
-        setNotice(receipt.status === 'published' ? '已发布到学生端。' : '已下架，已有学习记录保留。')
+        setNotice(receipt.status === 'published' ? '' : '已下架，已有学习记录保留。')
+        if (command.kind === 'publish') setPublishFeedback({ error: false, text: '已发布到学生端。' })
         void refreshAdminCatalog(userId).catch(() => undefined)
       }
       setPending(null)
       return true
     } catch (failure) {
       setError(failure)
+      if (command.kind === 'publish') {
+        const reason = failure instanceof ExamRequestError ? failure.issues[0]?.message : undefined
+        const rejected = failure instanceof ExamRequestError && failure.status >= 400 && failure.status < 500 && failure.status !== 429
+        setPublishFeedback({ error: true, text: `${rejected ? '发布未完成。' : '发布结果待确认。'}${reason ?? examErrorMessage(failure)}` })
+      }
       if (failure instanceof ExamRequestError) {
         setIssues(failure.issues)
         if (acknowledged || (failure.status >= 400 && failure.status < 500 && failure.status !== 429)) setPending(null)
@@ -228,7 +237,24 @@ function Editor({ id, userId }: { id: string; userId: string }) {
     setImageSlotId(slotId)
   }
 
-  return <PageShell title="试卷编辑" tone="paper" width="full" onBack={() => dirty || pending ? setDialog('leave') : router.push('/admin/exams')}>
+  const publishing = busy && pending?.kind === 'publish'
+  const publishRetry = pending?.kind === 'publish' ? pending : null
+  return <PageShell title="试卷编辑" tone="paper" width="full" onBack={() => dirty || pending ? setDialog('leave') : router.push('/admin/exams')}
+    actions={!loading && publication ? <Flex id="exam-review-controls" tabIndex={-1} gap="2" align="center">
+      {draft && <Button size="2" variant="soft" asChild><Link href={`/admin/sync?panel=exams&revisionId=${encodeURIComponent(id)}`}>管理考试资源</Link></Button>}
+      {publication.status === 'draft' && <Button size="2" loading={publishing} disabled={busy || dirty || (!!pending && !publishRetry)}
+        onClick={() => void execute(publishRetry ?? { path: `${path}/publish`, method: 'POST', kind: 'publish',
+          body: JSON.stringify({ requestId: crypto.randomUUID(), expectedVersion: publication.version }) })}>
+        {publishRetry && !publishing ? '重试发布' : '校验并发布'}
+      </Button>}
+      {publication.status === 'published' && <Button size="2" color="red" variant="soft" disabled={busy || !!pending || dirty}
+        onClick={() => setDialog('withdraw')}>下架</Button>}
+      {publication.status === 'withdrawn' && <Button size="2" disabled={busy || !!pending}
+        onClick={() => setDialog('reopen')}>改回草稿</Button>}
+    </Flex> : undefined}
+    headerFeedback={publishing ? <Text role="status" size="2">正在校验并发布…</Text> : publishFeedback && (
+      <Text role={publishFeedback.error ? 'alert' : 'status'} size="2" color={publishFeedback.error ? 'red' : 'green'}>{publishFeedback.text}</Text>
+    )}>
     <div className="relative flex min-h-[calc(100dvh-10rem)] flex-col">
       <LoadingOverlay appearance="quiet" visible={loading} placement="content" />
       {!loading && <Flex direction="column" gap="5">
@@ -241,10 +267,10 @@ function Editor({ id, userId }: { id: string; userId: string }) {
           <Text role="status" aria-live="polite" size="2">{notice}</Text>
         </Flex>
         {error != null && <StickerCard tone="danger" elevation="flat"><Flex direction="column" gap="3">
-          <Text as="p" role="alert">{!publication ? '读取试卷失败：' : ''}{examErrorMessage(error)}</Text>
+          <Text as="p" role={publishFeedback ? undefined : 'alert'}>{!publication ? '读取试卷失败：' : ''}{examErrorMessage(error)}</Text>
           {issues.length > 0 && <ExamIssueList {...issueListProps} issues={issues} />}
           {error instanceof ExamRequestError && /^[a-z][a-z0-9_]{0,79}$/.test(error.code) && <Text as="p" size="1" color="gray">错误代码：{error.code}</Text>}
-          {pending && <Flex><Button size="3" variant="soft" loading={busy} onClick={() => void execute(pending)}>重试原操作</Button></Flex>}
+          {pending && pending.kind !== 'publish' && <Flex><Button size="3" variant="soft" loading={busy} onClick={() => void execute(pending)}>重试原操作</Button></Flex>}
         </Flex></StickerCard>}
         {draft && <Tabs.Root id="exam-editor-tabs" tabIndex={-1} value={tab} onValueChange={value => { if (blockEditing) return; setTab(value); if (value === 'raw' && !rawDirty) setRaw(JSON.stringify(draft, null, 2)) }}>
           <Tabs.List><Tabs.Trigger disabled={blockEditing} value="paper">完整电子试卷</Tabs.Trigger><Tabs.Trigger disabled={blockEditing} value="content">管理试卷</Tabs.Trigger><Tabs.Trigger disabled={blockEditing} value="raw">内容包编辑</Tabs.Trigger></Tabs.List>
@@ -302,21 +328,6 @@ function Editor({ id, userId }: { id: string; userId: string }) {
         {draft && <AppDialog open={sourcePage !== null} size="preview" title={`原书 PDF 第 ${sourcePage ?? 1} 页`} onOpenChange={open => { if (!open) setSourcePage(null) }}>
           <ExamSourcePage showTitle={false} userId={userId} revisionId={id} title={draft.contentSet.source.title} page={sourcePage ?? 1} />
         </AppDialog>}
-        {publication && <StickerCard as="section" size="lg"><Flex id="exam-review-controls" tabIndex={-1} direction="column" gap="4">
-          <Text as="p" size="4" weight="bold">学生端</Text>
-          <Flex gap="3" wrap="wrap">
-            {draft && <Button size="3" variant="soft" asChild><Link href={`/admin/sync?panel=exams&revisionId=${encodeURIComponent(id)}`}>管理考试资源</Link></Button>}
-            {publication.status === 'draft' && <Button size="3" loading={busy && pending?.kind === 'publish'} disabled={busy || !!pending || dirty}
-              onClick={() => void execute({ path: `${path}/publish`, method: 'POST', kind: 'publish',
-                body: JSON.stringify({ requestId: crypto.randomUUID(), expectedVersion: publication.version }) })}>校验并发布</Button>}
-            {publication.status === 'published' && <Button size="3" color="red" variant="soft" disabled={busy || !!pending || dirty}
-              onClick={() => setDialog('withdraw')}>下架</Button>}
-            {publication.status === 'withdrawn' && <Button size="3" disabled={busy || !!pending}
-              onClick={() => setDialog('reopen')}>改回草稿</Button>}
-          </Flex>
-          {publication.status === 'draft' && <Text as="p">题目、答案和必需资源通过检查后，试卷会显示在学生端。</Text>}
-          {publication.status === 'published' && <Text as="p">保存修改后，学生下次开卷会使用更新后的试卷。</Text>}
-        </Flex></StickerCard>}
       </Flex>}
     </div>
     <AppDialog open={dialog !== null} onOpenChange={open => { if (!open && !busy) setDialog(null) }} closeDisabled={busy}

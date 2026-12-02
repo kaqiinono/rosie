@@ -12,7 +12,16 @@ const messages: Record<string, string> = {
   exam_media_binding_changed: '文件或绑定已变化，请刷新后重新选择。',
   exam_media_scope_conflict: '此文件混有其他可见范围，请预先裁剪成独立文件。',
   exam_media_file_missing: '文件已移动、删除或缺少可核对的元数据。',
-  exam_media_binding_missing: '请先保存资源绑定。', exam_media_unavailable: '暂时无法读取考试资源，请稍后重试。',
+  exam_media_binding_missing: '请先绑定资源。', exam_media_unavailable: '暂时无法读取考试资源，请稍后重试。',
+}
+
+export function invalidateOtherExamSyncEditors(userId: string, revisionId: string) {
+  const selected = '/api/baidu/sync/exams?' + new URLSearchParams({ revisionId })
+  for (const [url, store] of stores) {
+    if (url === selected || !url.startsWith('/api/baidu/sync/exams?revisionId=')) continue
+    store.replaceSessionData(userId, null)
+    store.invalidate(userId)
+  }
 }
 
 export async function examSyncRequest<T>(userId: string, url: string, options: { method?: 'GET' | 'PUT' | 'POST'; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
@@ -51,6 +60,10 @@ export function useExamSyncQuery<T>(userId: string, url: string) {
     data: state.data as T | null, loading: state.isLoading, refreshing,
     error: state.error instanceof Error ? state.error.message : '',
     replace: (data: T) => store.replaceSessionData(userId, data),
+    invalidate: () => {
+      store.replaceSessionData(userId, null)
+      store.invalidate(userId)
+    },
     refresh: async () => {
       setRefreshing(true)
       try { await store.refreshInBackground(userId) } finally { setRefreshing(false) }

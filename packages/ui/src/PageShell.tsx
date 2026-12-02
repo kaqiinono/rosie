@@ -26,6 +26,8 @@ export type PageShellProps = {
   onBack?: () => void
   /** 页头右侧的操作区（链接、按钮）。 */
   actions?: ReactNode
+  /** 页头操作的即时反馈。 */
+  headerFeedback?: ReactNode
   showAccount?: boolean
   /** 底色：paper 奶油（默认）；rose 管理 / 设置；mint 今日；peach 计划；sky 数学。 */
   tone?: PageShellTone
@@ -61,6 +63,7 @@ export function PageShell({
   backLabel = '返回',
   onBack,
   actions,
+  headerFeedback,
   showAccount,
   tone = 'paper',
   width = 'default',
@@ -123,6 +126,7 @@ export function PageShell({
             </div>
           )}
         </div>
+        {headerFeedback && <div className={clsx('mx-auto px-4 pb-2 text-right', WIDTH[width])}>{headerFeedback}</div>}
       </header>
 
       {padded ? (

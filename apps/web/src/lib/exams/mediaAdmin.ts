@@ -1,11 +1,13 @@
 import 'server-only'
 
+import { createHash } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { ExamListeningDirectoryRequest, ExamMediaEditor, ExamMediaSaveReceipt, ExamMediaSaveRequest } from '@rosie/exams'
 import { getBaiduAccountContext } from '@/lib/baidu-token'
 import { readBaiduDirectoryPage } from '@/lib/baidu-directory-page'
 import { readBaiduFileMetadata } from '@/lib/baidu-media'
+import { readExamAudioDuration } from './audioDuration'
 import { ExamApiError, examIdentifier, readExamJsonBody } from './http'
 import { examListeningParts } from './listeningMedia'
 import { examMediaParts } from './mediaParts'
@@ -16,18 +18,19 @@ function record(value: unknown): value is Record<string, unknown> { return value
 function uuid(value: unknown): value is string { return typeof value === 'string' && UUID.test(value) }
 function invalid(): never { throw new ExamApiError('exam_invalid_media_binding', 400) }
 
-async function readAuthorizedDirectory(db: SupabaseClient, command: Pick<ExamListeningDirectoryRequest, 'accountGeneration' | 'directoryId' | 'mainPath'>) {
+async function readAuthorizedDirectory(db: SupabaseClient, command: Pick<ExamListeningDirectoryRequest, 'accountGeneration' | 'directoryId' | 'mainPath'>, checkInventory: boolean) {
   const account = await getBaiduAccountContext()
   if (account.generation !== command.accountGeneration) throw new ExamApiError('baidu_account_changed', 409)
   const { data: root, error } = await db.from('baidu_sync_directories').select('path').eq('id', command.directoryId).eq('account_id', account.accountId).maybeSingle()
   if (error) throw new ExamApiError('exam_media_unavailable', 503)
   if (!root || typeof root.path !== 'string' || (command.mainPath !== root.path && !withinExamDirectory(command.mainPath, root.path))) invalid()
-  await readBaiduDirectoryPage(account.accessToken, command.mainPath, 0, 1)
+  if (checkInventory) await readBaiduDirectoryPage(account.accessToken, command.mainPath, 0, 1)
   return account
 }
 
 function mediaWriteError(message: string): never {
-  const allowed = ['exam_conflict', 'exam_not_editable', 'exam_not_found', 'exam_invalid_request', 'exam_invalid_media_binding', 'baidu_account_changed']
+  const allowed = ['exam_conflict', 'exam_not_editable', 'exam_not_found', 'exam_invalid_request', 'exam_invalid_media_binding',
+    'baidu_account_changed', 'exam_media_scope_conflict', 'exam_image_task_removed', 'exam_image_file_deleted']
   throw new ExamApiError(allowed.includes(message) ? message : 'exam_media_unavailable', message === 'exam_not_found' ? 404 : allowed.includes(message) ? 409 : 503)
 }
 
@@ -42,7 +45,7 @@ export async function saveExamListeningDirectory(db: SupabaseClient, actorId: st
     expectedDirectoryVersion: body.expectedDirectoryVersion,
     accountGeneration: body.accountGeneration, directoryId: body.directoryId, mainPath: body.mainPath,
   }
-  const account = await readAuthorizedDirectory(db, command)
+  const account = await readAuthorizedDirectory(db, command, true)
   const { data, error } = await db.rpc('save_exam_listening_directory', {
     p_id: command.revisionId, p_expected_version: command.expectedVersion, p_request_id: command.requestId, p_actor: actorId,
     p_expected_directory_version: command.expectedDirectoryVersion,
@@ -131,8 +134,13 @@ export async function readExamMediaEditor(db: SupabaseClient, revisionId: string
     }
     listeningDirectory = { directory_id: selected.directory_id, path: selected.path, generation: selected.generation }
     listeningDirectoryVersion = selected.request_id
-  } else if (binding?.files.some(file => file.slot.purpose === 'exam_listening' || file.slot.purpose === 'training_audio')) {
-    listeningDirectory = { directory_id: binding.directory_id, path: binding.main_path, generation: binding.account_generation }
+  } else if (binding) {
+    const audio = binding.files.find(file => file.slot.purpose === 'exam_listening' || file.slot.purpose === 'training_audio')
+    if (audio) {
+      const parent = audio.path.slice(0, audio.path.lastIndexOf('/')) || '/'
+      listeningDirectory = { directory_id: audio.directory_id ?? binding.directory_id, path: audio.directory_id ? parent : binding.main_path,
+        generation: binding.account_generation }
+    }
   }
   return { revisionId, status, testNumber: draft.contentSet.testNumber, version, bindingRevisionId, listeningDirectory, listeningDirectoryVersion, parts: examMediaParts(draft), slots: [...draft.content.mediaSlots, ...draft.solutions.mediaSlots].map(slot => {
     const file = binding?.files.find(item => item.slot_id === slot.id && isDeepStrictEqual(item.slot, slot))
@@ -151,7 +159,7 @@ export async function fetchExamListeningCandidate(
   if (!directory || !slot || !withinExamDirectory(path, directory.path) || !examMediaMime(slot, path)) invalid()
   const account = await readAuthorizedDirectory(db, {
     accountGeneration: directory.generation, directoryId: directory.directory_id, mainPath: directory.path,
-  })
+  }, false)
   const info = await readBaiduFileMetadata(fileId, account.accessToken)
   if (!info || info.path !== path || info.size <= 0 || (info.md5 === null && info.modifiedAt === null)) {
     throw new ExamApiError('exam_media_file_missing', 409)
@@ -162,8 +170,29 @@ export async function fetchExamListeningCandidate(
   }, account, range, signal)
 }
 
-export async function saveExamMediaBindings(db: SupabaseClient, actorId: string, command: ExamMediaSaveRequest, cropLease?: string): Promise<ExamMediaSaveReceipt> {
-  const { draft, status } = await readExamMediaDraft(db, command.revisionId)
+function mediaReceipt(data: unknown): ExamMediaSaveReceipt {
+  if (!record(data) || typeof data.revisionId !== 'string' || !uuid(data.version)
+    || (data.bindingRevisionId !== null && !uuid(data.bindingRevisionId))) {
+    throw new ExamApiError('exam_media_unavailable', 503)
+  }
+  return { revisionId: examIdentifier(data.revisionId), version: data.version, bindingRevisionId: data.bindingRevisionId }
+}
+
+export async function saveExamMediaBindings(
+  db: SupabaseClient, actorId: string, command: ExamMediaSaveRequest, cropLease?: string, signal?: AbortSignal,
+): Promise<ExamMediaSaveReceipt> {
+  const hash = createHash('sha256').update(JSON.stringify([actorId, command])).digest('hex')
+  const { data: receipt, error: receiptError } = await db.rpc('read_exam_shared_media_receipt', {
+    p_request_id: command.requestId, p_hash: hash,
+  })
+  if (receiptError) mediaWriteError(receiptError.message)
+  if (receipt !== null) return mediaReceipt(receipt)
+
+  const { draft, version, status } = await readExamMediaDraft(db, command.revisionId)
+  if (status !== 'draft' && status !== 'published') throw new ExamApiError('exam_not_editable', 409)
+  if (version !== command.expectedVersion || draft.content.mediaBindingRevisionId !== command.expectedBindingRevisionId) {
+    throw new ExamApiError('exam_conflict', 409)
+  }
   const slots = new Map([...draft.content.mediaSlots, ...draft.solutions.mediaSlots].map(slot => [slot.id, slot]))
   if (command.scope !== undefined) {
     const parts = examMediaParts(draft)
@@ -182,104 +211,92 @@ export async function saveExamMediaBindings(db: SupabaseClient, actorId: string,
     const changed = [...command.picks.map(item => item.slotId), ...(command.updates ?? []).map(item => item.slotId), ...(command.removeSlotIds ?? [])]
     if (changed.some(id => !allowed.has(id))) invalid()
   }
-  const account = await readAuthorizedDirectory(db, command)
-  // Read the caller's previous immutable version, not a newer competing edit.
-  const previous = command.expectedBindingRevisionId ? await readExamMediaBinding(db, command.revisionId, command.expectedBindingRevisionId) : null
-  const listening = command.scope === 'listening'
-  const usePreviousRoot = listening && previous?.account_id === account.accountId && previous.account_generation === account.generation
-  const directoryId = usePreviousRoot ? previous.directory_id : command.directoryId
-  const mainPath = usePreviousRoot ? previous.main_path : command.mainPath
-  const files = new Map<string, StoredExamMediaFile>()
-  for (const file of previous?.files ?? []) {
-    if (isDeepStrictEqual(file.slot, slots.get(file.slot_id))) files.set(file.slot_id, file)
-  }
-  for (const slotId of command.removeSlotIds ?? []) {
-    if (!slots.has(slotId)) invalid()
-    files.delete(slotId)
-  }
-  const replacements = new Set(command.picks.map(pick => pick.slotId))
-  for (const file of files.values()) {
-    if (!replacements.has(file.slot_id) && previous
-      && (previous.account_id !== account.accountId || previous.account_generation !== account.generation)) throw new ExamApiError('baidu_account_changed', 409)
-  }
-  const metadata = new Map<string, Awaited<ReturnType<typeof readBaiduFileMetadata>>>()
-  const inspect = async (id: string) => {
-    if (!metadata.has(id)) metadata.set(id, await readBaiduFileMetadata(id, account.accessToken))
-    const result = metadata.get(id)
-    if (!result || result.size <= 0 || (result.md5 === null && result.modifiedAt === null)) throw new ExamApiError('exam_media_file_missing', 409)
-    return result
-  }
-  // Independent metadata reads overlap in small batches; every retained file is still checked.
-  // This avoids serially re-reading an entire paper for each newly prepared image.
-  const fileIds = [...new Set([...command.picks.map(pick => pick.fileId), ...[...files.values()]
-    .filter(file => !replacements.has(file.slot_id)).map(file => file.file_id)])]
-  for (let offset = 0; offset < fileIds.length; offset += 4) {
-    const results = await Promise.allSettled(fileIds.slice(offset, offset + 4).map(inspect))
-    for (const result of results) if (result.status === 'rejected') throw result.reason
-  }
-  for (const pick of command.picks) {
-    const slot = slots.get(pick.slotId)
-    if (!slot || !withinExamDirectory(pick.path, command.mainPath) || !examMediaMime(slot, pick.path)) invalid()
-    const info = await inspect(pick.fileId)
-    if (info.path !== pick.path) throw new ExamApiError('exam_media_binding_changed', 409)
-    files.set(slot.id, { slot_id: slot.id, slot, file_id: info.id, path: info.path, size: info.size,
-      ...(listening ? { directory_id: command.directoryId } : {}),
-      md5: info.md5, modified_at: info.modifiedAt, reviewed: pick.reviewed, duration_ms: pick.durationMs ?? null })
-  }
-  for (const file of files.values()) {
-    if (!file.directory_id && !withinExamDirectory(file.path, mainPath)) throw new ExamApiError('exam_invalid_media_binding', 409)
-    const info = await inspect(file.file_id)
-    if (info.path !== file.path || info.size !== file.size || info.md5 !== file.md5 || info.modifiedAt !== file.modified_at) {
-      throw new ExamApiError('exam_media_binding_changed', 409)
-    }
-  }
-  for (const update of command.updates ?? []) {
-    const file = files.get(update.slotId)
-    if (!file) invalid()
-    files.set(update.slotId, { ...file, reviewed: update.reviewed, duration_ms: update.durationMs })
-  }
-  if (listening) {
-    const changed = new Set([...replacements, ...(command.updates ?? []).map(update => update.slotId)])
-    const probes = new Map<string, () => Promise<void>>()
-    if (status === 'published' && (command.removeSlotIds ?? []).some(id => slots.get(id)?.required && !files.has(id))) {
-      throw new ExamApiError('exam_invalid_media_binding', 409)
-    }
-    for (const id of changed) {
-      const file = files.get(id)
-      const part = examMediaParts(draft).find(item => item.slotIds.includes(id))?.label ?? '听力'
-      const issue = (message: string) => new ExamApiError('exam_invalid_media_binding', 409, [{
-        path: `$.content.mediaSlots[${draft.content.mediaSlots.findIndex(slot => slot.id === id)}]`,
+
+  const account = await readAuthorizedDirectory(db, command, false)
+  const removed = command.removeSlotIds ?? []
+  if (removed.some(id => !slots.has(id))) invalid()
+  const previous = command.updates?.length && command.expectedBindingRevisionId
+    ? await readExamMediaBinding(db, command.revisionId, command.expectedBindingRevisionId) : null
+  const files: StoredExamMediaFile[] = []
+  const measurements = new Map<string, Promise<number>>()
+  const probes = new Map<string, Promise<void>>()
+  const parts = examMediaParts(draft)
+  const timeout = AbortSignal.timeout(80_000)
+  const probeSignal = signal ? AbortSignal.any([signal, timeout]) : timeout
+  const verify = async (file: StoredExamMediaFile) => {
+    const { slot } = file
+    const issue = (message: string) => {
+      const part = parts.find(item => item.slotIds.includes(slot.id))?.label ?? '共享资源'
+      const index = draft.content.mediaSlots.findIndex(item => item.id === slot.id)
+      return new ExamApiError('exam_invalid_media_binding', 409, [{
+        path: index < 0 ? '$.solutions.mediaSlots' : `$.content.mediaSlots[${index}]`,
         code: 'exam_invalid_media_binding', message: `${part}：${message}`,
       }])
-      if (!file?.reviewed || !file.duration_ms || (file.slot.segment && file.slot.segment.endMs > file.duration_ms)) {
-        throw issue('无法获取有效音频时长，或试卷配置的片段超出文件时长。')
-      }
-      if ([...files.values()].some(other => other.file_id === file.file_id && other.slot.audience !== file.slot.audience)) {
-        throw issue('该文件已用于不同访问权限的资源槽位。')
-      }
-      if (!probes.has(file.file_id)) {
-        probes.set(file.file_id, async () => {
-          try {
-            const { response } = await streamExamMediaFile(file, account.accessToken, 'bytes=0-0', AbortSignal.timeout(15_000))
-            await response.body?.cancel()
-            if (response.status !== 200 && response.status !== 206) throw issue('音频文件无法读取。')
-          } catch { throw issue('音频文件无法读取。') }
-        })
-      }
     }
-    const checks = [...probes.values()]
-    for (let offset = 0; offset < checks.length; offset += 4) {
-      await Promise.all(checks.slice(offset, offset + 4).map(probe => probe()))
+    const audio = examMediaMime(slot, file.path)?.startsWith('audio/')
+    if (audio) {
+      let duration = measurements.get(file.file_id)
+      if (!duration) {
+        duration = readExamAudioDuration(file, account.accessToken, probeSignal)
+        measurements.set(file.file_id, duration)
+      }
+      let durationMs: number
+      try { durationMs = await duration }
+      catch (error) {
+        if (error instanceof ExamApiError && error.code === 'exam_audio_duration_unavailable') {
+          throw issue('无法读取音频时长，请检查文件是否可以试听。')
+        }
+        throw error
+      }
+      if (slot.segment && slot.segment.endMs > durationMs) throw issue('试卷配置的片段超出音频时长。')
+      file.duration_ms = durationMs
+    } else {
+      let probe = probes.get(file.file_id)
+      if (!probe) {
+        probe = (async () => {
+          const { response } = await streamExamMediaFile(file, account.accessToken, 'bytes=0-0', probeSignal)
+          await response.body?.cancel()
+          if (![200, 206].includes(response.status)) throw issue('文件无法读取。')
+        })()
+        probes.set(file.file_id, probe)
+      }
+      await probe
     }
+    files.push({ ...file, reviewed: true })
   }
-  const { data, error: saveError } = await db.rpc(cropLease ? 'finish_exam_image_crop' : 'save_exam_media_bindings', {
+
+  const pending = [
+    ...command.picks.map(pick => async () => {
+      const slot = slots.get(pick.slotId)
+      if (!slot || !withinExamDirectory(pick.path, command.mainPath) || !examMediaMime(slot, pick.path)) invalid()
+      const info = await readBaiduFileMetadata(pick.fileId, account.accessToken)
+      if (!info || info.size <= 0 || (info.md5 === null && info.modifiedAt === null)) throw new ExamApiError('exam_media_file_missing', 409)
+      if (info.path !== pick.path) throw new ExamApiError('exam_media_binding_changed', 409)
+      await verify({ slot_id: slot.id, slot, directory_id: command.directoryId, file_id: info.id, path: info.path,
+        size: info.size, md5: info.md5, modified_at: info.modifiedAt, reviewed: false, duration_ms: null })
+    }),
+    ...(command.updates ?? []).map(update => async () => {
+      const file = previous?.files.find(item => item.slot_id === update.slotId)
+      if (!file || !previous || !isDeepStrictEqual(file.slot, slots.get(update.slotId))) invalid()
+      if (previous.account_id !== account.accountId || previous.account_generation !== account.generation) {
+        throw new ExamApiError('baidu_account_changed', 409)
+      }
+      await verify({ ...file, directory_id: file.directory_id ?? previous.directory_id })
+    }),
+  ]
+  for (let offset = 0; offset < pending.length; offset += 4) {
+    probeSignal.throwIfAborted()
+    const results = await Promise.allSettled(pending.slice(offset, offset + 4).map(task => task()))
+    for (const result of results) if (result.status === 'rejected') throw result.reason
+  }
+
+  probeSignal.throwIfAborted()
+  const { data, error } = await db.rpc('save_exam_shared_media', {
     p_id: command.revisionId, p_expected_version: command.expectedVersion, p_expected_binding: command.expectedBindingRevisionId,
-    p_request_id: command.requestId, p_actor: actorId, p_account: account.accountId, p_generation: account.generation,
-    p_directory_id: directoryId, p_main_path: mainPath,
-    p_files: [...files.values()].sort((left, right) => left.slot_id < right.slot_id ? -1 : left.slot_id > right.slot_id ? 1 : 0),
-    ...(cropLease ? { p_lease: cropLease } : {}),
+    p_request_id: command.requestId, p_actor: actorId, p_hash: hash, p_account: account.accountId, p_generation: account.generation,
+    p_files: files.sort((left, right) => left.slot_id < right.slot_id ? -1 : left.slot_id > right.slot_id ? 1 : 0),
+    p_removed: removed, ...(cropLease ? { p_lease: cropLease } : {}),
   })
-  if (saveError) mediaWriteError(saveError.message)
-  if (!record(data) || typeof data.revisionId !== 'string' || !uuid(data.version) || !uuid(data.bindingRevisionId)) throw new ExamApiError('exam_media_unavailable', 503)
-  return { revisionId: examIdentifier(data.revisionId), version: data.version, bindingRevisionId: data.bindingRevisionId }
+  if (error) mediaWriteError(error.message)
+  return mediaReceipt(data)
 }

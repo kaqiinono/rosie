@@ -123,7 +123,9 @@ export function describeExamDraftReadiness(draft: ExamDraftInput, publication = 
     issue(target, path, 'media_availability_unverified', 'Required media file, authorization and binding availability have not been verified.')
     if (!content.mediaBindingRevisionId) issue(target, '$.content.mediaBindingRevisionId', 'media_binding_missing', 'Required media needs a reviewed binding revision.')
     const audio = ['exam_listening', 'training_audio', 'speaking_example', 'examiner_audio'].includes(slot.purpose)
-    if (audio && !slot.playback) issue(target, `${path}.playback`, 'playback_unconfigured', 'Required audio repetitions and waits still need review.')
+    if (audio && !slot.playback && (slot.purpose !== 'exam_listening' || slot.segment)) {
+      issue(target, `${path}.playback`, 'playback_unconfigured', 'Required audio repetitions and waits still need review.')
+    }
   }
   content.mediaSlots.forEach((slot, index) => checkMedia(slot, `$.content.mediaSlots[${index}]`, exam))
   solutions.mediaSlots.forEach((slot, index) => checkMedia(slot, `$.solutions.mediaSlots[${index}]`, explanations))

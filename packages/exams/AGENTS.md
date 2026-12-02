@@ -8,13 +8,14 @@ never import English, Audio or AI. Internal imports are relative. The public bar
 pages, template metadata and **types only** for content/solutions. Pure runtime validators
 have a separate `@rosie/exams/validation` entry point so server code does not load UI exports.
 
-First publication checks the saved paper against its template, checks required answers and
-resource bindings, and probes required Baidu media. No manual review record is required.
-Published papers can be edited directly. Saving replaces the student catalog entry atomically
-with a new revision. Active and historical attempts retain their original content, answers
-and media. Listening matches and legacy unconfirmed tracks collect duration during save;
-successful saves to a published paper apply to the next attempt. The workflow requires
-`20261121173749_exam_live_edits.sql`.
+First publication checks the saved paper against its template, required answers, and usable
+resource bindings. The editor shows publication feedback next to its header actions.
+Published paper edits switch the student catalog atomically. Resource files are shared by
+paper and compatible slot ID, audience and purpose. Choosing an audio file binds it once
+the server verifies it and reads its duration. New attempts use the current shared binding
+for their selected paper revision. Active and historical attempts retain their original
+content, answers and immutable media snapshots. Whole listening tracks without an authored
+playback program play once as recorded. See the [exam migrations](../../supabase/README.md#exam-migrations).
 
 ## Current scope
 

@@ -50,4 +50,4 @@ export interface ExamMediaSaveRequest {
   updates?: readonly { slotId: string; reviewed: boolean; durationMs: number | null }[]
 }
 
-export interface ExamMediaSaveReceipt { revisionId: string; version: string; bindingRevisionId: string }
+export interface ExamMediaSaveReceipt { revisionId: string; version: string; bindingRevisionId: string | null }

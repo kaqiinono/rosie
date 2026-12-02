@@ -339,9 +339,11 @@ submitted-scope review, parent/admin assessment, independent vocabulary review a
 The web app owns every route and server adapter. `/exams/ket` links to practice, ongoing
 attempts and `/exams/reports`; `/admin/exams` manages exam content and publication, and
 `/admin/exams/attempts` requires an explicit target user. First publication checks required
-questions, answers and media. Published edits and media saves switch the student catalog
-atomically. The `/admin/sync` exam panel saves the authorized Baidu listening directory on selection
-and reads audio duration when saving matches. All private APIs use no-store responses and SW NetworkOnly rules.
+questions, answers and media. Published content edits switch the student catalog atomically.
+The `/admin/sync` exam panel saves the authorized Baidu listening directory on selection.
+The server validates selected files and reads listening durations before binding them across versions of
+the same paper. The editor shows publication results at the header. All private APIs use no-store
+responses and SW NetworkOnly rules.
 
 Draft and publication edits use version checks and server audit records. Attempts freeze
 content/media revisions, register material-family exposure before disclosure, and persist

@@ -6,7 +6,7 @@ import type { ExamAttemptRecord, ExamAttemptState, ExamAttemptView, ExamAttemptR
 import { validateExamDraft, type ExamDraftInput } from '@rosie/exams/validation'
 import { ExamApiError, examIdentifier, readExamJsonBody } from './http'
 import { applyExamOperation, newExamAttempt, selectedGroups, type AttemptOperation, type AttemptCommand } from './attemptEngine'
-import { verifyExamMediaForAttempt } from './media'
+import { verifyExamMediaForAttempt, withSharedExamMedia } from './media'
 import { followSupersededExamRevision } from './repository'
 
 export interface AttemptEnvelope { handwritingAvailable?: boolean; annotationPersistence?: boolean; attempt: ExamAttemptRecord; draft: ExamDraftInput; serverNow: string }
@@ -46,7 +46,8 @@ function envelope(data: unknown, userId: string, id?: string): AttemptEnvelope {
     || state.schemaVersion !== 1 || !['practice', 'mock'].includes(String(state.mode)) || !Array.isArray(state.groupIds)
     || typeof value.serverNow !== 'string' || !Number.isFinite(Date.parse(value.serverNow))) throw new ExamApiError('exam_unavailable', 503)
   const stored = object(value.draft)
-  const result = validateExamDraft({ ...stored, content: { ...object(stored.content), status: 'draft' } })
+  const result = validateExamDraft({ ...stored, content: { ...object(stored.content), status: 'draft',
+    mediaBindingRevisionId: attempt.mediaBindingRevisionId } })
   if (!result.ok || result.value.content.id !== attempt.contentRevisionId) throw new ExamApiError('exam_unavailable', 503)
   return { attempt: attempt as unknown as ExamAttemptRecord, draft: result.value, serverNow: value.serverNow }
 }
@@ -118,17 +119,18 @@ export async function createExamAttempt(db: SupabaseClient, userId: string, body
       publication = object(current.data)
     }
   }
-  if (publication.status !== 'published') throw new ExamApiError('exam_content_unavailable', 409)
+  if (publication.status !== 'published' || typeof publication.version !== 'string') throw new ExamApiError('exam_content_unavailable', 409)
   const stored = object(publication.draft)
   const validation = validateExamDraft({ ...stored, content: { ...object(stored.content), status: 'draft' } })
   if (!validation.ok) throw new ExamApiError('exam_content_unavailable', 503)
-  const draft = validation.value
+  const draft = await withSharedExamMedia(db, validation.value, publication.version)
   if (draft.content.mediaBindingRevisionId) await verifyExamMediaForAttempt(db, draft, draft.content.mediaBindingRevisionId)
   else if (draft.content.mediaSlots.some(slot => slot.required)) throw new ExamApiError('exam_playback_unavailable', 409)
   if (groupId && !draft.content.groups.some(group => group.id === groupId)) throw new ExamApiError('exam_content_unavailable', 409)
   const state = newExamAttempt(draft, body.mode, groupId, new Date().toISOString())
   const created = await db.rpc(wordReviewBatchId ? 'create_exam_transfer_attempt' : 'create_exam_attempt', { p_user: userId, p_request_id: requestId, p_content_revision_id: revisionId,
-    p_state: state, p_command_hash: hash, ...(wordReviewBatchId ? { p_batch_id: wordReviewBatchId } : {}) })
+    p_state: { ...state, expectedMediaBindingRevisionId: draft.content.mediaBindingRevisionId }, p_command_hash: hash,
+    ...(wordReviewBatchId ? { p_batch_id: wordReviewBatchId } : {}) })
   if (created.error) attemptStorageError(created.error)
   return { ...envelope(created.data, userId), ...await attemptCapabilities(db) }
 }

@@ -91,6 +91,10 @@ export function ExamPaperView({ draft, revisionId, focusQuestionId, userId, edit
   const { data: workspace } = store.useSessionData(user)
   const audioStore = useMemo(() => examMediaEditorStore(revisionId, draft.content.mediaBindingRevisionId), [revisionId, draft.content.mediaBindingRevisionId])
   const audioState = audioStore.useSessionData(user)
+  useEffect(() => {
+    if (!user) return
+    void Promise.allSettled([store.refreshInBackground(user.id), audioStore.refreshInBackground(user.id)])
+  }, [user, store, audioStore])
 
   const renderUnit = (key: string, label: string, content: ReactNode, fields: (value: ExamDraftInput) => ReactNode, tone: 'text' | 'image' | 'question' = 'question', reserveControls = false) => {
     if (!onChange || !editMode) return content

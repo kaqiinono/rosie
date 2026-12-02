@@ -61,7 +61,9 @@ export async function readExamImageWorkspace(db: SupabaseClient, revisionId: str
     const job = jobs?.find(item => item.slot_id === slot.id && item.uploaded_file?.id === file?.file_id)
     const retired = states.data?.some(item => item.slot_id === slot.id && item.retired) ?? false
     const review = reviews.data?.find(item => item.slot_id === slot.id)
-    const reviewStatus = file && review && isDeepStrictEqual(review.file_snapshot, file)
+    const snapshot = review?.file_snapshot
+    const reviewStatus = file && review && snapshot && (isDeepStrictEqual(snapshot, file)
+      || (snapshot.directory_id === undefined && isDeepStrictEqual({ ...snapshot, directory_id: file.directory_id }, file)))
       && (review.status === 'approved' || review.status === 'flagged') ? review.status : 'pending'
     tasks.push({ retired, slot, label, questionNumbers, source, sourceAvailable: !retired && !!asset, sourceSha256: asset?.sha256 ?? null, group, materials,
       binding: file ? { name: file.path.split('/').at(-1) ?? '', reviewed: file.reviewed } : null,
