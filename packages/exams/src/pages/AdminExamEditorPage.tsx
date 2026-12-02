@@ -15,6 +15,7 @@ import { clearSavedExamCatalogCache, refreshAdminCatalog } from '../client/admin
 import { clearSavedExamImageCache } from '../client/imageTasks'
 import { clearSavedExamMediaCache } from '../client/mediaEditor'
 import { ExamIssueList } from '../components/admin/ExamIssueList'
+import { examIssueTasks } from '../components/admin/examIssueTasks'
 import { ExamPaperView } from '../components/admin/ExamPaperView'
 import { ExamImageTools } from '../components/admin/ExamImageTools'
 import { ExamManagementFields, focusQuestionEditor } from '../components/admin/ExamManagementFields'
@@ -178,7 +179,8 @@ function Editor({ id, userId }: { id: string; userId: string }) {
     } catch (failure) {
       setError(failure)
       if (command.kind === 'publish') {
-        const reason = failure instanceof ExamRequestError ? failure.issues[0]?.message : undefined
+        const task = failure instanceof ExamRequestError ? examIssueTasks(failure.issues, draft)[0] : undefined
+        const reason = task ? `${task.location} · ${task.message}` : undefined
         const rejected = failure instanceof ExamRequestError && failure.status >= 400 && failure.status < 500 && failure.status !== 429
         setPublishFeedback({ error: true, text: `${rejected ? '发布未完成。' : '发布结果待确认。'}${reason ?? examErrorMessage(failure)}` })
       }

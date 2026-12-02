@@ -6,7 +6,7 @@ import type { ExamAttemptRecord, ExamAttemptState, ExamAttemptView, ExamAttemptR
 import { validateExamDraft, type ExamDraftInput } from '@rosie/exams/validation'
 import { ExamApiError, examIdentifier, readExamJsonBody } from './http'
 import { applyExamOperation, newExamAttempt, selectedGroups, type AttemptOperation, type AttemptCommand } from './attemptEngine'
-import { verifyExamMediaForAttempt, withSharedExamMedia } from './media'
+import { examListeningProgram, readExamMediaBinding, requireExamMediaInSnapshot, withSharedExamMedia } from './media'
 import { followSupersededExamRevision } from './repository'
 
 export interface AttemptEnvelope { handwritingAvailable?: boolean; annotationPersistence?: boolean; attempt: ExamAttemptRecord; draft: ExamDraftInput; serverNow: string }
@@ -86,14 +86,13 @@ export async function priorAttemptCommand(db: SupabaseClient, userId: string, re
   return result.attemptId
 }
 
-export async function checkAttemptMedia(db: SupabaseClient, data: AttemptEnvelope, sectionId?: string): Promise<number | null> {
+export async function readAttemptListeningProgram(db: SupabaseClient, data: AttemptEnvelope) {
   const bindingId = data.attempt.mediaBindingRevisionId
-  const slots = data.draft.content.mediaSlots
-  if (!bindingId) {
-    if (slots.some(slot => slot.required)) throw new ExamApiError('exam_playback_unavailable', 409)
-    return null
-  }
-  return (await verifyExamMediaForAttempt(db, data.draft, bindingId, sectionId)).listeningDurationMs
+  if (!bindingId) throw new ExamApiError('exam_playback_unavailable', 409)
+  const binding = await readExamMediaBinding(db, data.attempt.contentRevisionId, bindingId)
+  const program = examListeningProgram(data.draft, binding, 'listening')
+  if (!program.durationMs) throw new ExamApiError('exam_playback_unavailable', 409)
+  return program
 }
 
 export async function createExamAttempt(db: SupabaseClient, userId: string, body: Record<string, unknown>): Promise<AttemptEnvelope> {
@@ -124,8 +123,11 @@ export async function createExamAttempt(db: SupabaseClient, userId: string, body
   const validation = validateExamDraft({ ...stored, content: { ...object(stored.content), status: 'draft' } })
   if (!validation.ok) throw new ExamApiError('exam_content_unavailable', 503)
   const draft = await withSharedExamMedia(db, validation.value, publication.version)
-  if (draft.content.mediaBindingRevisionId) await verifyExamMediaForAttempt(db, draft, draft.content.mediaBindingRevisionId)
-  else if (draft.content.mediaSlots.some(slot => slot.required)) throw new ExamApiError('exam_playback_unavailable', 409)
+  if (draft.content.mediaSlots.some(slot => slot.required)) {
+    const bindingId = draft.content.mediaBindingRevisionId
+    if (!bindingId) throw new ExamApiError('exam_playback_unavailable', 409)
+    requireExamMediaInSnapshot(draft, await readExamMediaBinding(db, draft.content.id, bindingId))
+  }
   if (groupId && !draft.content.groups.some(group => group.id === groupId)) throw new ExamApiError('exam_content_unavailable', 409)
   const state = newExamAttempt(draft, body.mode, groupId, new Date().toISOString())
   const created = await db.rpc(wordReviewBatchId ? 'create_exam_transfer_attempt' : 'create_exam_attempt', { p_user: userId, p_request_id: requestId, p_content_revision_id: revisionId,
@@ -186,7 +188,8 @@ export async function mutateExamAttempt(db: SupabaseClient, userId: string, id: 
   const current = await expireAttemptIfNeeded(db, await readAttemptEnvelope(db, userId, id))
   if (current.attempt.version !== command.expectedVersion) throw new ExamApiError('exam_conflict', 409)
   if (command.annotations !== undefined && !current.annotationPersistence) throw new ExamApiError('exam_annotations_unavailable', 409)
-  const duration = operation === 'start' || operation === 'resume' ? await checkAttemptMedia(db, current, command.sectionId ?? current.attempt.state.currentSectionId ?? undefined) : null
+  const duration = operation === 'start' && command.sectionId === 'listening'
+    ? (await readAttemptListeningProgram(db, current)).durationMs : null
   const next = applyExamOperation(current.draft, current.attempt.state, operation, command, current.serverNow, duration)
   if (!current.handwritingAvailable && command.answers !== undefined && Object.values(next.state.answers).some(answer => answer.type === 'gap_fill' && Object.keys(answer.ink ?? {}).length)) throw new ExamApiError('exam_handwriting_unavailable', 409)
   if (operation === 'submit') await assertRecordingsComplete(db, current, next.state)

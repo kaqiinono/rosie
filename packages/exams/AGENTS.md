@@ -13,9 +13,11 @@ resource bindings. The editor shows publication feedback next to its header acti
 Published paper edits switch the student catalog atomically. Resource files are shared by
 paper and compatible slot ID, audience and purpose. Choosing an audio file binds it once
 the server verifies it and reads its duration. New attempts use the current shared binding
-for their selected paper revision. Active and historical attempts retain their original
-content, answers and immutable media snapshots. Whole listening tracks without an authored
-playback program play once as recorded. See the [exam migrations](../../supabase/README.md#exam-migrations).
+for their selected paper revision. Opening, starting, and resuming an exam use saved media
+records. The listening schedule and duration are derived from that same snapshot. The media
+stream authorizes the learner's actual file request. Active and historical attempts retain their
+original content, answers and immutable media snapshots. Whole listening tracks without an
+authored playback program play once as recorded. See the [exam migrations](../../supabase/README.md#exam-migrations).
 
 ## Current scope
 

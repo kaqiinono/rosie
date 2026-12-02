@@ -33,7 +33,9 @@ const MESSAGES: Record<string, string> = {
   part_missing: '试卷还有部分未添加题组，请按考试模板补齐。',
   media_binding_missing: '请绑定试卷所需的图片和音频。',
   media_availability_unverified: '资源尚未确认可用，请核对文件绑定和授权。',
-  publication_media_unverified: '请绑定可读的文件。听力音轨需要有效时长。',
+  publication_media_unverified: '无法确认资源可用，请检查绑定和共享网盘授权。',
+  publication_media_unbound: '尚未绑定可用文件。',
+  publication_media_duration_missing: '已绑定音频，但缺少有效时长。请在考试资源中重新读取时长。',
   playback_unconfigured: '请设置并确认音频播放次数、停顿时间及原音频是否已包含重复。',
   listening_media_missing: '请添加听力音频及完整播放程序。',
   publication_review_required: '当前版本还没有审核记录。这不影响发布，需要时可以再核对。',
@@ -132,7 +134,7 @@ export function examIssueTasks(issues: readonly ValidationIssue[], draft: ExamDr
       : MESSAGES[issue.code] ?? '此处内容未通过校验，请核对内容格式；技术详情可用于进一步定位。'
     const reason = issue.code === 'review_blocked' ? blockedReason(issue.path, draft) : undefined
     const action: IssueAction = issue.code === 'publication_review_required' || issue.code.startsWith('rubric_') ? 'review'
-      : location.slot?.purpose === 'question_image' && ['media_availability_unverified', 'publication_media_unverified'].includes(issue.code) ? 'images'
+      : location.slot?.purpose === 'question_image' && ['media_availability_unverified', 'publication_media_unverified', 'publication_media_unbound'].includes(issue.code) ? 'images'
       : location.slot || ['media_binding_missing', 'listening_media_missing', 'exam_media_unavailable'].includes(issue.code) ? 'media'
       : issue.path.startsWith('$.content.vocabularyLinks') ? 'raw'
       : invalidChoiceLabel || MESSAGES[issue.code] ? 'content' : 'raw'

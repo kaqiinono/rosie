@@ -1,7 +1,6 @@
 import 'server-only'
 
 import { isDeepStrictEqual } from 'node:util'
-import { baiduAuthErrorCode } from '@rosie/core'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { ExamMediaGrant, ExamMediaVerification, MediaSlot } from '@rosie/exams'
 import { validateExamDraft, type ExamDraftInput, type ValidationIssue } from '@rosie/exams/validation'
@@ -87,11 +86,12 @@ export async function readExamMediaDraft(db: SupabaseClient, id: string, source:
   return { draft: current, version: row.version, status: row.status }
 }
 
-export async function readExamMediaBinding(db: SupabaseClient, revisionId: string, bindingId: string): Promise<StoredExamMediaBinding> {
+export async function readExamMediaBinding(db: SupabaseClient, revisionId: string, bindingId: string, signal?: AbortSignal): Promise<StoredExamMediaBinding> {
   if (!UUID.test(bindingId)) throw new ExamApiError('exam_media_binding_missing', 409)
-  const { data, error } = await db.from('exam_media_binding_revisions')
+  const query = db.from('exam_media_binding_revisions')
     .select('id,content_revision_id,account_id,account_generation,directory_id,main_path,files,shared_fingerprint')
-    .eq('id', bindingId).eq('content_revision_id', revisionId).maybeSingle()
+    .eq('id', bindingId).eq('content_revision_id', revisionId)
+  const { data, error } = await (signal ? query.abortSignal(signal) : query).maybeSingle()
   if (error) throw new ExamApiError('exam_media_unavailable', 503)
   if (!data) throw new ExamApiError('exam_media_binding_missing', 409)
   const row = object(data)
@@ -169,10 +169,14 @@ export async function verifyExamMediaForPublication(db: SupabaseClient, draft: E
   const parts = examMediaParts(draft)
   for (const slot of slots) {
     const file = binding.files.find(entry => entry.slot_id === slot.id)
+    let code = 'publication_media_unverified'
     let reason: string | undefined
-    if (!file || !isDeepStrictEqual(file.slot, slot)) reason = '缺少有效绑定，请在考试资源中选择文件。'
-    else if (slot.purpose === 'exam_listening' && (!file.duration_ms || (slot.segment && slot.segment.endMs > file.duration_ms))) {
-      reason = '缺少有效音频时长，请重新绑定音频。'
+    if (!file || !isDeepStrictEqual(file.slot, slot)) {
+      code = 'publication_media_unbound'
+      reason = '尚未绑定可用文件。'
+    } else if (slot.purpose === 'exam_listening' && (!file.duration_ms || (slot.segment && slot.segment.endMs > file.duration_ms))) {
+      code = 'publication_media_duration_missing'
+      reason = '已绑定音频，但缺少有效时长。请在考试资源中重新读取时长。'
     } else if (!file.reviewed) reason = '文件未完成可用性检查，请重新绑定。'
     else if (binding.files.some(sibling => sibling.file_id === file.file_id && sibling.slot.audience !== slot.audience)) {
       reason = '文件同时用于不同的访问权限，需绑定独立文件。'
@@ -182,9 +186,9 @@ export async function verifyExamMediaForPublication(db: SupabaseClient, draft: E
     const index = list.findIndex(item => item.id === slot.id)
     const part = parts.find(item => item.slotIds.includes(slot.id))?.label ?? '整套共享资源'
     issues.push({ path: `$.${slot.audience === 'student' ? 'content' : 'solutions'}.mediaSlots[${index}]`,
-      code: 'publication_media_unverified', message: `${part} ${slot.purpose === 'question_image' ? '题图' : '资源'}${reason}` })
+      code, message: `${part} ${slot.purpose === 'question_image' ? '题图' : '资源'}${reason}` })
   }
-  if (slots.every(slot => slot.purpose !== 'exam_listening' || verifiedSlotIds.includes(slot.id))) listeningDuration(draft, binding)
+  if (slots.every(slot => slot.purpose !== 'exam_listening' || verifiedSlotIds.includes(slot.id))) examListeningProgram(draft, binding)
   return { bindingRevisionId: bindingId, verifiedSlotIds, checkedAt: new Date().toISOString(), issues }
 }
 
@@ -213,86 +217,36 @@ function attemptMediaSlotError(draft: ExamDraftInput, slot: MediaSlot<'student'>
   }])
 }
 
-function listeningDuration(draft: ExamDraftInput, binding: StoredExamMediaBinding, sectionId?: string): number | null {
+export function examListeningProgram(draft: ExamDraftInput, binding: StoredExamMediaBinding, sectionId?: string) {
   const slots = draft.content.mediaSlots.filter(slot => slot.required && slot.purpose === 'exam_listening' && slotInSection(slot, draft, sectionId))
-  if (!slots.length) return null
-  let duration = 0
-  for (const slot of slots) {
+  let durationMs = 0
+  const steps = slots.map(slot => {
     const file = binding.files.find(item => item.slot_id === slot.id)
     const program = slot.playback ?? (slot.segment ? null : { repeatCount: 1, waitAfterMs: 0, includesSourceRepetitions: false })
-    const length = slot.segment ? slot.segment.endMs - slot.segment.startMs : file?.duration_ms
-    if (!file?.reviewed || !isDeepStrictEqual(file.slot, slot) || !program || !length || !Number.isSafeInteger(length) || length <= 0
-      || (slot.segment && file.duration_ms !== null && slot.segment.endMs > file.duration_ms)
+    const startMs = slot.segment?.startMs ?? 0
+    const endMs = slot.segment?.endMs ?? file?.duration_ms
+    if (!file?.reviewed || !isDeepStrictEqual(file.slot, slot) || !program || !endMs || !Number.isSafeInteger(endMs) || endMs <= startMs
+      || (slot.segment && file.duration_ms !== null && endMs > file.duration_ms)
       || (program.includesSourceRepetitions && (program.repeatCount !== 1 || program.waitAfterMs !== 0))) {
       throw attemptMediaSlotError(draft, slot, 'exam_listening_program_missing', '的时长或播放配置缺失或无效')
     }
-    duration += length * program.repeatCount + program.waitAfterMs
-    if (!Number.isSafeInteger(duration) || duration > 86_400_000) throw new ExamApiError('exam_listening_program_missing', 409)
-  }
-  return duration
-}
-
-/** Revalidate frozen student resources before starting an attempt or section. */
-export async function verifyExamMediaForAttempt(
-  db: SupabaseClient, draft: ExamDraftInput, bindingId: string, sectionId?: string, signal?: AbortSignal,
-): Promise<{ listeningDurationMs: number | null }> {
-  try {
-    signal?.throwIfAborted()
-    const slots = draft.content.mediaSlots.filter(slot => slot.required && slotInSection(slot, draft, sectionId))
-    if (!slots.length) return { listeningDurationMs: null }
-    if (draft.content.mediaBindingRevisionId !== bindingId) throw new ExamApiError('exam_media_binding_changed', 409)
-    const binding = await abortableMediaRead(() => readExamMediaBinding(db, draft.content.id, bindingId), signal)
-    const slotIds = new Set(slots.map(slot => slot.id))
-    const account = await abortableMediaRead(() => bindingAccount(db, binding, binding.files.filter(file => slotIds.has(file.slot_id))), signal)
-    const checked = new Set<string>()
-    for (const slot of slots) {
-      signal?.throwIfAborted()
-      const file = binding.files.find(item => item.slot_id === slot.id)
-      if (!file) throw attemptMediaSlotError(draft, slot, 'exam_media_binding_changed', '尚未绑定文件')
-      if (!isDeepStrictEqual(file.slot, slot)) throw attemptMediaSlotError(draft, slot, 'exam_media_binding_changed', '的配置已变化，需要重新绑定')
-      if (!file.reviewed) throw attemptMediaSlotError(draft, slot, 'exam_media_binding_changed', '的文件尚未核对')
-      const key = JSON.stringify([file.file_id, file.path, file.size, file.md5, file.modified_at])
-      if (!checked.has(key)) {
-        const timeout = AbortSignal.timeout(15_000)
-        try {
-          const { response } = await streamExamMediaFile(file, account.accessToken, 'bytes=0-0', signal ? AbortSignal.any([signal, timeout]) : timeout)
-          await response.body?.cancel()
-          if (![200, 206].includes(response.status)) throw new ExamApiError('exam_media_file_missing', 409)
-        } catch (error) {
-          if (error instanceof ExamApiError && error.code === 'exam_media_file_missing') {
-            throw attemptMediaSlotError(draft, slot, error.code, '的网盘文件无法读取')
-          }
-          if (error instanceof ExamApiError && error.code === 'exam_invalid_media_binding') {
-            throw attemptMediaSlotError(draft, slot, error.code, '绑定的文件类型不符合要求')
-          }
-          if (error instanceof Error && error.message === 'baidu_file_changed') {
-            throw attemptMediaSlotError(draft, slot, 'exam_media_binding_changed', '的网盘文件已变化，需要重新绑定')
-          }
-          throw error
-        }
-        checked.add(key)
-      }
-    }
-    const current = await abortableMediaRead(() => getBaiduAccountContext(), signal)
-    if (current.accountId !== account.accountId || current.generation !== account.generation) throw new ExamApiError('baidu_account_changed', 409)
-    return { listeningDurationMs: listeningDuration(draft, binding, sectionId) }
-  } catch (error) {
-    if (error instanceof ExamApiError) throw error
-    const code = baiduAuthErrorCode(error)
-    if (code) throw new ExamApiError(code, 409)
-    throw new ExamApiError('exam_media_unavailable', 503)
-  }
-}
-
-/** Bound a caller's wait without interrupting another request's shared OAuth lease. */
-async function abortableMediaRead<T>(read: () => Promise<T>, signal?: AbortSignal): Promise<T> {
-  if (!signal) return read()
-  signal.throwIfAborted()
-  return new Promise<T>((resolve, reject) => {
-    const abort = () => reject(new ExamApiError('exam_media_unavailable', 503))
-    signal.addEventListener('abort', abort, { once: true })
-    read().then(resolve, reject).finally(() => signal.removeEventListener('abort', abort))
+    durationMs += (endMs - startMs) * program.repeatCount + program.waitAfterMs
+    if (!Number.isSafeInteger(durationMs) || durationMs > 86_400_000) throw new ExamApiError('exam_listening_program_missing', 409)
+    return { id: slot.id, label: slot.sourceTrackLabel ?? '听力音轨', startMs, endMs,
+      repeatCount: program.repeatCount, waitAfterMs: program.waitAfterMs }
   })
+  return { steps, durationMs }
+}
+
+/** Inspect saved binding records only. File access is authorized when the learner requests it. */
+export function requireExamMediaInSnapshot(draft: ExamDraftInput, binding: StoredExamMediaBinding) {
+  for (const slot of draft.content.mediaSlots.filter(item => item.required)) {
+    const file = binding.files.find(item => item.slot_id === slot.id)
+    if (!file) throw attemptMediaSlotError(draft, slot, 'exam_media_binding_changed', '尚未绑定文件')
+    if (!isDeepStrictEqual(file.slot, slot)) throw attemptMediaSlotError(draft, slot, 'exam_media_binding_changed', '的配置已变化，需要重新绑定')
+    if (!file.reviewed) throw attemptMediaSlotError(draft, slot, 'exam_media_binding_changed', '的绑定尚未完成')
+  }
+  examListeningProgram(draft, binding)
 }
 
 export async function fetchExamBoundMedia(grant: ExamMediaGrant, range: string | null, signal: AbortSignal, db: SupabaseClient): Promise<Response> {

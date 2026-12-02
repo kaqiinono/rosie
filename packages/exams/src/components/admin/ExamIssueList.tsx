@@ -56,7 +56,7 @@ export function ExamIssueList(props: Props) {
   const tasks = examIssueTasks(props.issues, props.draft)
   if (!tasks.length) return <Text as="p" size="2" color="gray">当前未列出待办；是否可发布仍以完整审核结果为准。</Text>
   return <Flex direction="column" gap="3">
-    <Text as="p" size="2" color="gray">当前列出 {tasks.length} 项待办{props.issues.length > tasks.length ? '（重复提示已合并）' : ''}。处理后请保存并重新读取。</Text>
+    <Text as="p" size="2" color="gray">当前列出 {tasks.length} 项待办{props.issues.length > tasks.length ? '（重复提示已合并）' : ''}。</Text>
     <ul id={listId} className="m-0 grid list-none gap-3 p-0">
       {(expanded ? tasks : tasks.slice(0, 6)).map(task => <IssueTask key={task.key} {...props} task={task} />)}
     </ul>

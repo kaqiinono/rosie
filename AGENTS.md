@@ -349,7 +349,8 @@ Draft and publication edits use version checks and server audit records. Attempt
 content/media revisions, register material-family exposure before disclosure, and persist
 answers, timing and operation receipts through service-only RPCs. Mock timeout freezes the
 last saved answers; listening uses the reviewed finite program with an exclusive player lease
-and recorded technical interruptions. PIN authorization opens only the current speaking
+and recorded technical interruptions. Opening or starting an exam uses recorded bindings and
+durations. The media proxy authorizes actual playback requests. PIN authorization opens only the current speaking
 Part script for ten minutes. Private recordings are stored in Baidu under `/airosie/project/record`. Playback and manual assessment history remain owner-scoped; ungraded writing/speaking is pending, not zero. Optional reflection reasons
 are stored separately and never inferred from skill tags or used to change scores.
 

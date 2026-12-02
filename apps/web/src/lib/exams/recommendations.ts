@@ -3,7 +3,7 @@ import 'server-only'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { ExamRecommendation, ExamReportEvidence, ExamSkillInsight, QuestionGroup } from '@rosie/exams'
 import { validateExamDraft } from '@rosie/exams/validation'
-import { readExamMediaBinding, verifyExamMediaForAttempt, withSharedExamMedia } from './media'
+import { readExamMediaBinding, requireExamMediaInSnapshot, withSharedExamMedia } from './media'
 import type { ReportAttemptRow, ReportRevisionRow } from './insights'
 
 export interface ReportWordBatch { id: string; status: 'collecting' | 'active' | 'completed'; updated_at: string; completed_at: string | null }
@@ -50,7 +50,7 @@ async function groupAvailable(db: SupabaseClient, revision: ReportRevisionRow, g
   try {
     draft = await withSharedExamMedia(db, draft, publication.version, signal)
     if (!draft.content.mediaBindingRevisionId) return false
-    const binding = await readExamMediaBinding(db, draft.content.id, draft.content.mediaBindingRevisionId)
+    const binding = await readExamMediaBinding(db, draft.content.id, draft.content.mediaBindingRevisionId, signal)
     for (const slot of relevant) {
       const file = binding.files.find(item => item.slot_id === slot.id)
       if (!file?.reviewed) return false
@@ -64,9 +64,7 @@ async function groupAvailable(db: SupabaseClient, revision: ReportRevisionRow, g
         if (draft.content.guidance.some(item => item.groupIds.some(id => id !== local.id) && referencedSlots(item).has(sibling.slot_id))) return false
       }
     }
-    // Creation currently verifies the frozen revision's required media; use the
-    // same check here so a recommended group can pass that entry gate.
-    await verifyExamMediaForAttempt(db, draft, draft.content.mediaBindingRevisionId, undefined, signal)
+    requireExamMediaInSnapshot(draft, binding)
     return true
   } catch { return false }
 }
@@ -100,7 +98,7 @@ export async function buildExamRecommendations(db: SupabaseClient, input: Recomm
       .sort((a, b) => b.matches - a.matches || Number(a.seen) - Number(b.seen) || a.practiced.localeCompare(b.practiced)
         || a.revision.id.localeCompare(b.revision.id) || a.group.id.localeCompare(b.group.id))
     let selected: typeof candidates[number] | undefined
-    // Bound remote probes; an exhausted scan is disclosed instead of silently
+    // Bound the lookup; an exhausted scan is disclosed instead of silently
     // treating an unchecked resource as available.
     for (const candidate of candidates.slice(0, 12)) {
       if (Date.now() >= probeDeadline) break

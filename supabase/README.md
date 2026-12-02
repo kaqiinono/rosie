@@ -150,6 +150,12 @@ five playable listening bindings and passing database media readiness for both
 Test 1 revisions, RLS on the shared file table, and service-only resource access.
 Test 1 revision 1 is published, and revision 2 is a draft.
 
+`20261202083058_repair_draft_exam_audio_durations.sql` was applied to `rosie-tokyo`
+on 2026-12-02. It records the measured durations and readability of 19 existing
+Baidu audio bindings for KET Test 2–4 and PET Test 1. Read-back confirmed all four
+drafts pass the database media check. Their oral assessment guidance stays a
+separate publication requirement.
+
 ## Lucky wheel workshop
 
 `20261114122234_draw_wheel_workshop.sql` was applied via the connected Supabase

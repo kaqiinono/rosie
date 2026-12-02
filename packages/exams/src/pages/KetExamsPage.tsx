@@ -52,7 +52,7 @@ export function KetExamsPage() {
           {catalog.data.items.length === 0 && <StickerCard size="lg"><Text as="p">试卷正在准备中。发布后，这里会显示可以开始的内容。</Text></StickerCard>}
           {catalog.data.items.filter(item => item.kind !== 'training_unit').map(item => <StickerCard key={item.revisionId} as="article" size="lg"><Flex direction="column" gap="3">
             <Flex gap="3" wrap="wrap"><Text size="4" weight="bold">{item.title}</Text><Badge variant="soft" radius="full">{item.purpose === 'reserved' ? '保留测评' : '日常训练'}</Badge></Flex>
-            <Text as="p" size="2" color="gray">每科目明确开始后计时，提交后查看解答。开始前会检查所需资源。</Text>
+            <Text as="p" size="2" color="gray">每科目明确开始后计时，提交后查看解答。</Text>
             <StartExamButton
               revisionId={item.revisionId}
               mode="mock"

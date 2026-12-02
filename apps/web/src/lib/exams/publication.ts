@@ -5,6 +5,7 @@ import {
   describeExamPublicationReadiness, validateExamDraft,
   type ExamCurrentReviews, type ExamDraftInput, type ExamPublicationReceipt,
   type ExamPublicationState, type ExamReviewDecision, type ExamReviewRecord, type ExamReviewScope,
+  type ValidationIssue,
 } from '@rosie/exams/validation'
 import { ExamApiError, examIdentifier } from './http'
 import { verifyExamMediaForPublication, withSharedExamMedia } from './media'
@@ -151,8 +152,10 @@ async function loadPublication(db: SupabaseClient, id: string, check = false): P
   let draft = validation.value
   if (check && row.status === 'draft') {
     let media: Awaited<ReturnType<typeof verifyExamMediaForPublication>> = undefined
+    let sharedMediaLoaded = false
     try {
       draft = await withSharedExamMedia(db, draft, version)
+      sharedMediaLoaded = true
       media = await verifyExamMediaForPublication(db, draft)
     }
     catch (error) {
@@ -162,7 +165,13 @@ async function loadPublication(db: SupabaseClient, id: string, check = false): P
     }
     const report = describeExamPublicationReadiness(draft, { media })
     const details = new Map(media?.issues.map(issue => [issue.path, issue]))
-    const describe = (issue: ValidationIssue) => issue.code === 'publication_media_unverified' ? details.get(issue.path) ?? issue : issue
+    const describe = (issue: ValidationIssue) => {
+      if (issue.code !== 'publication_media_unverified') return issue
+      if (sharedMediaLoaded && !draft.content.mediaBindingRevisionId) {
+        return { ...issue, code: 'publication_media_unbound', message: '尚未绑定可用文件。' }
+      }
+      return details.get(issue.path) ?? issue
+    }
     readiness.exam.push(...report.exam.map(describe))
     readiness.explanations.push(...report.explanations.map(describe))
     if (!await vocabularyIsCurrent(db, draft)) {
