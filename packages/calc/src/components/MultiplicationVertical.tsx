@@ -2,7 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import QuestionFeedbackHint from './QuestionFeedbackHint'
-import { editableCellStyle, VERTICAL_KEYPAD_LOCKED_CLASS } from './vertical-cell-style'
+import {
+  editableCellStyle,
+  VERTICAL_ANSWER_CELL_CLASS,
+  VERTICAL_ANSWER_CELL_MIN,
+  VERTICAL_KEYPAD_LOCKED_CLASS,
+} from './vertical-cell-style'
 import { type FeedbackKind } from './FeedbackOverlay'
 
 type MultiplicationVerticalProps = {
@@ -30,18 +35,24 @@ type MultiplicationVerticalProps = {
 
 type Geo = {
   cell: { width: string | number; height: string | number }
+  carry: { width: string | number; height: string | number; fontSize: string | number }
   factorHeight: string | number
   lead: string | number
   digitFont: string | number
 }
 const FILL_GEO: Geo = {
-  cell: { width: 'clamp(44px, 10cqw, 54px)', height: 'clamp(44px, 14cqh, 54px)' },
+  cell: {
+    width: `clamp(${VERTICAL_ANSWER_CELL_MIN}, 10cqw, 54px)`,
+    height: `clamp(${VERTICAL_ANSWER_CELL_MIN}, 14cqh, 54px)`,
+  },
+  carry: { width: 24, height: 14, fontSize: 10 },
   factorHeight: 'clamp(26px, 10cqh, 38px)',
   lead: 'clamp(26px, 7cqw, 40px)',
   digitFont: 'clamp(20px, 7.5cqh, 28px)',
 }
 const COMPACT_GEO: Geo = {
   cell: { width: 48, height: 56 },
+  carry: { width: 28, height: 18, fontSize: 11 },
   factorHeight: 40,
   lead: 40,
   digitFont: 26,
@@ -303,7 +314,7 @@ function MultiplicationVertical({
         aria-label={`${rowLabel}，从右第 ${totalCols - col} 格${val !== null ? `，已输入 ${val}` : ''}`}
         aria-pressed={isActive}
         onClick={() => selectCell({ row: rowIdx, idx: col })}
-        className="flex shrink-0 touch-manipulation items-center justify-center rounded-xl border-2 font-black select-none"
+        className={VERTICAL_ANSWER_CELL_CLASS}
         style={{
           ...geo.cell,
           fontSize: geo.digitFont,
@@ -326,22 +337,24 @@ function MultiplicationVertical({
           {sum ? '+' : `×${multiplierDigits[row]}`}
         </div>
         {userCarries[row].map((val, col) => {
-          if (col < first || col > last) return <div key={col} className="shrink-0" style={geo.cell} />
           const isActive = active.kind === 'carry' && active.row === row && active.idx === col
           return (
-            <button
-              key={col}
-              ref={isActive ? activeButton : undefined}
-              type="button"
-              disabled={disabled || locked}
-              aria-label={`${label}，从右第 ${totalCols - col} 格${val !== null ? `，已输入 ${val}` : ''}`}
-              aria-pressed={isActive}
-              onClick={() => selectCell({ row, idx: col }, 'carry')}
-              className={`flex shrink-0 touch-manipulation items-center justify-center rounded-t-lg border-x border-t text-sm font-black select-none ${isActive ? 'border-solid border-violet-400 bg-violet-400/25 text-violet-100' : 'border-dashed border-violet-300/50 bg-violet-400/10 text-violet-300'}`}
-              style={geo.cell}
-            >
-              {val ?? '·'}
-            </button>
+            <div key={col} className="flex shrink-0 justify-center" style={{ width: geo.cell.width, height: geo.carry.height }}>
+              {col >= first && col <= last && (
+                <button
+                  ref={isActive ? activeButton : undefined}
+                  type="button"
+                  disabled={disabled || locked}
+                  aria-label={`${label}，从右第 ${totalCols - col} 格${val !== null ? `，已输入 ${val}` : ''}`}
+                  aria-pressed={isActive}
+                  onClick={() => selectCell({ row, idx: col }, 'carry')}
+                  className={`flex touch-manipulation items-center justify-center rounded-t-[6px] border-x border-t leading-none font-black select-none ${isActive ? 'border-solid border-violet-400 bg-violet-400/25 text-violet-100' : 'border-dashed border-violet-300/50 bg-violet-400/10 text-violet-300'}`}
+                  style={geo.carry}
+                >
+                  {val ?? '·'}
+                </button>
+              )}
+            </div>
           )
         })}
       </div>
@@ -394,37 +407,39 @@ function MultiplicationVertical({
 
             {/* Divider above the partial products */}
             {renderCarryRow(partialRow)}
-            <div className="mb-1 border-t-2" style={{ borderColor: 'rgba(196,181,253,0.25)' }} />
+            <div className="border-t-2" style={{ borderColor: 'rgba(196,181,253,0.25)' }} />
 
             {/* Partial-product rows — '+' on the last one when there's a sum to do */}
-            {partials.map((row, r) => (
-              <div key={`p${r}`} className="flex justify-end gap-1">
-                <div
-                  className="flex shrink-0 items-center justify-center font-black"
-                  style={{
-                    width: geo.lead,
-                    height: geo.cell.height,
-                    fontSize: geo.digitFont,
-                    color: 'rgba(196,181,253,0.6)',
-                  }}
-                >
-                  {hasSumRow && r === numPartials - 1 ? '+' : ''}
+            <div className="mt-2 flex flex-col gap-2">
+              {partials.map((row, r) => (
+                <div key={`p${r}`} className="flex justify-end gap-1">
+                  <div
+                    className="flex shrink-0 items-center justify-center font-black"
+                    style={{
+                      width: geo.lead,
+                      height: geo.cell.height,
+                      fontSize: geo.digitFont,
+                      color: 'rgba(196,181,253,0.6)',
+                    }}
+                  >
+                    {hasSumRow && r === numPartials - 1 ? '+' : ''}
+                  </div>
+                  {row.map((correctDigit, col) =>
+                    renderCell(r, col, correctDigit, userPartials[r][col]),
+                  )}
                 </div>
-                {row.map((correctDigit, col) =>
-                  renderCell(r, col, correctDigit, userPartials[r][col]),
-                )}
-              </div>
-            ))}
+              ))}
+            </div>
 
             {/* Sum divider + final result row (only when there are ≥2 partials) */}
             {hasSumRow && (
               <>
                 {renderCarryRow(resultRowIdx)}
                 <div
-                  className="mb-1 border-t-2"
+                  className="border-t-2"
                   style={{ borderColor: 'rgba(196,181,253,0.25)' }}
                 />
-                <div className="flex justify-end gap-1">
+                <div className="mt-2 flex justify-end gap-1">
                   <div style={{ width: geo.lead }} />
                   {resultRow.map((correctDigit, col) =>
                     renderCell(resultRowIdx, col, correctDigit, userResult[col]),
@@ -441,7 +456,7 @@ function MultiplicationVertical({
 
       {/* Number pad — keep slot when locked so the layout does not jump */}
       <div
-      className={`mx-auto grid w-full max-w-[320px] touch-manipulation grid-cols-3 gap-2.5 ${fill ? 'shrink-0 pt-4' : 'mt-4'} ${locked ? VERTICAL_KEYPAD_LOCKED_CLASS : ''}`}
+        className={`mx-auto grid w-full max-w-[320px] touch-manipulation grid-cols-3 gap-2.5 ${fill ? 'shrink-0 pt-4' : 'mt-4'} ${locked ? VERTICAL_KEYPAD_LOCKED_CLASS : ''}`}
       >
         {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => (
           <button

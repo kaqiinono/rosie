@@ -1,5 +1,9 @@
 import type { CSSProperties } from 'react'
 
+export const VERTICAL_ANSWER_CELL_MIN = '44px'
+export const VERTICAL_ANSWER_CELL_CLASS =
+  'flex shrink-0 touch-manipulation items-center justify-center rounded-[8px] border-2 font-black select-none'
+
 /** Shared editable-cell chrome for all 竖式 surfaces. */
 export function editableCellStyle(opts: {
   isActive: boolean

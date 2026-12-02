@@ -2,7 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import QuestionFeedbackHint from './QuestionFeedbackHint'
-import { editableCellStyle, VERTICAL_KEYPAD_LOCKED_CLASS } from './vertical-cell-style'
+import {
+  editableCellStyle,
+  VERTICAL_ANSWER_CELL_CLASS,
+  VERTICAL_ANSWER_CELL_MIN,
+  VERTICAL_KEYPAD_LOCKED_CLASS,
+} from './vertical-cell-style'
 import { type FeedbackKind } from './FeedbackOverlay'
 
 type DivisionVerticalProps = {
@@ -68,11 +73,6 @@ type WorkRow =
   | { kind: 'line'; from: number; to: number }
 
 const BORDER = 'rgba(196,181,253,0.55)'
-// Cell geometry uses inline sizes (not Tailwind classes) so every column — cells,
-// blank spacers and the subtraction underlines — stays exactly in sync. In `fill`
-// mode the answer area is a size container and sizes are expressed in `cqh`, so the
-// whole 竖式 scales to its available height (no scroll, no keypad overlap). Compact
-// mode keeps fixed pixels for the settings preview.
 const CELL_BASE = 'flex items-center justify-center font-black'
 
 function DivisionVertical({
@@ -106,11 +106,13 @@ function DivisionVertical({
 
   const activeCol = quotientCols[activeIdx]
 
-  const cellPx = fill ? 'clamp(38px, 18cqh, 70px)' : 68
-  const cellSize = { width: cellPx, height: cellPx }
+  const answerSize = fill ? `clamp(${VERTICAL_ANSWER_CELL_MIN}, 18cqh, 70px)` : '68px'
+  // Match the quotient columns, including the 4px gap between answer cells.
+  const columnWidth = `calc(${answerSize} + 4px)`
+  const workSize = { width: columnWidth, height: fill ? 'clamp(38px, 18cqh, 70px)' : 68 }
   const cellFont = fill ? 'clamp(23px, 10cqh, 40px)' : 36
-  // 商 row height + bracket pt-1 (4) + border-t-2 (2) → keeps 除数 aligned with 被除数.
-  const divisorPad = fill ? `calc(${cellPx} + 6px)` : 74
+  // Quotient height + row gap (8px) + bracket border and padding (6px).
+  const divisorPad = `calc(${answerSize} + 14px)`
 
   // Plain handlers — React Compiler memoizes these; hand-tuned useCallback deps
   // here disagreed with its inference and forced it to skip the whole component.
@@ -204,15 +206,15 @@ function DivisionVertical({
       <div
         className={
           fill
-            ? 'flex min-h-0 flex-1 flex-col items-center justify-center'
-            : 'flex flex-col items-center'
+            ? 'flex min-h-0 flex-1 flex-col items-center justify-center-safe overflow-auto py-1'
+            : 'flex flex-col items-center overflow-x-auto'
         }
         style={fill ? { containerType: 'size' } : undefined}
       >
         {/* 厂字形 long division */}
-        <div className="flex items-center justify-center gap-2.5">
+        <div className="flex max-w-full shrink-0 flex-wrap items-center justify-center-safe gap-2.5">
           <div
-            className={`rounded-2xl ${fill ? 'p-3' : 'p-4'}`}
+            className={`shrink-0 rounded-2xl ${fill ? 'p-3' : 'p-4'}`}
             style={{
               background: 'rgba(255,255,255,0.04)',
               border: '1px solid rgba(255,255,255,0.08)',
@@ -224,7 +226,7 @@ function DivisionVertical({
                 <div style={{ height: divisorPad }} />
                 <div
                   className="flex items-center pr-2.5 font-black"
-                  style={{ height: cellPx, fontSize: cellFont, color: '#e9d5ff' }}
+                  style={{ height: workSize.height, fontSize: cellFont, color: '#e9d5ff' }}
                 >
                   {divisor}
                 </div>
@@ -233,9 +235,11 @@ function DivisionVertical({
               {/* 商 (top) + 厂 bracket over 被除数 + work */}
               <div className="flex flex-col">
                 {/* 商 */}
-                <div className="mb-1 flex pl-2">
+                <div className="mb-2 flex gap-1 pl-3">
                   {Array.from({ length: n }, (_, c) => {
-                    if (quotient[c] === null) return <div key={`q${c}`} style={cellSize} />
+                    if (quotient[c] === null) {
+                      return <div key={`q${c}`} className="shrink-0" style={{ width: answerSize }} />
+                    }
                     const idx = quotientCols.indexOf(c)
                     const isActive = !locked && idx === activeIdx
                     const val = userQuotient[c]
@@ -251,9 +255,10 @@ function DivisionVertical({
                         key={`q${c}`}
                         type="button"
                         onClick={() => !disabled && !locked && setActiveIdx(idx)}
-                        className={`${CELL_BASE} ml-1 rounded-lg border-2 transition-all select-none active:scale-[0.93]`}
+                        className={`${VERTICAL_ANSWER_CELL_CLASS} transition-colors`}
                         style={{
-                          ...cellSize,
+                          width: answerSize,
+                          height: answerSize,
                           fontSize: cellFont,
                           ...cellStyle,
                         }}
@@ -275,7 +280,7 @@ function DivisionVertical({
                       <div
                         key={`d${c}`}
                         className={CELL_BASE}
-                        style={{ ...cellSize, fontSize: cellFont, color: '#f5f3ff' }}
+                        style={{ ...workSize, fontSize: cellFont, color: '#f5f3ff' }}
                       >
                         {d}
                       </div>
@@ -293,7 +298,7 @@ function DivisionVertical({
                                 key={c}
                                 className={CELL_BASE}
                                 style={{
-                                  ...cellSize,
+                                  ...workSize,
                                   fontSize: cellFont,
                                   color: 'rgba(196,181,253,0.85)',
                                 }}
@@ -310,8 +315,8 @@ function DivisionVertical({
                                 className="h-1"
                                 style={
                                   c >= row.from && c <= row.to
-                                    ? { width: cellPx, borderTop: `2px solid ${BORDER}` }
-                                    : { width: cellPx }
+                                    ? { width: columnWidth, borderTop: `2px solid ${BORDER}` }
+                                    : { width: columnWidth }
                                 }
                               />
                             ))}

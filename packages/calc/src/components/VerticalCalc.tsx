@@ -2,7 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import QuestionFeedbackHint from './QuestionFeedbackHint'
-import { editableCellStyle, VERTICAL_KEYPAD_LOCKED_CLASS } from './vertical-cell-style'
+import {
+  editableCellStyle,
+  VERTICAL_ANSWER_CELL_CLASS,
+  VERTICAL_ANSWER_CELL_MIN,
+  VERTICAL_KEYPAD_LOCKED_CLASS,
+} from './vertical-cell-style'
 import { type FeedbackKind } from './FeedbackOverlay'
 
 type Op = '+' | '-' | '×'
@@ -31,28 +36,34 @@ type VerticalCalcProps = {
   modeSwitch?: ReactNode
 }
 
-// Shared cell geometry — every row uses the same widths so columns stay aligned.
-// In `fill` mode sizes are expressed in `cqh` (container-query height) so the whole
-// 竖式 scales to the height the answer area is actually given — fitting without a
-// scrollbar and without overlapping the keypad. Compact mode keeps fixed pixels.
+// Operand digits, carry marks and answers share column centers.
 type Geo = {
-  cell: { width: string | number; height: string | number }
-  lead: string | number
+  answer: { width: string; height: string | number }
+  operandHeight: string | number
+  lead: string
   digitFont: string | number
+  carryW: string | number
   carryH: string | number
   carryFont: string | number
 }
 const FILL_GEO: Geo = {
-  cell: { width: 'clamp(30px, 15cqh, 58px)', height: 'clamp(34px, 18cqh, 66px)' },
+  answer: {
+    width: `clamp(${VERTICAL_ANSWER_CELL_MIN}, 15cqh, 58px)`,
+    height: `clamp(${VERTICAL_ANSWER_CELL_MIN}, 18cqh, 66px)`,
+  },
+  operandHeight: 'clamp(34px, 18cqh, 66px)',
   lead: 'clamp(25px, 12.5cqh, 50px)',
   digitFont: 'clamp(20px, 8.5cqh, 34px)',
+  carryW: 'clamp(30px, 15cqh, 58px)',
   carryH: 'clamp(14px, 5cqh, 22px)',
   carryFont: 'clamp(9px, 3cqh, 12px)',
 }
 const COMPACT_GEO: Geo = {
-  cell: { width: 56, height: 64 },
-  lead: 48,
+  answer: { width: '56px', height: 64 },
+  operandHeight: 64,
+  lead: '48px',
   digitFont: 30,
+  carryW: 56,
   carryH: 24,
   carryFont: 12,
 }
@@ -299,6 +310,7 @@ function VerticalCalc({
   const correctResultPad = padLeft(correctResult, totalCols)
 
   const geo = fill ? FILL_GEO : COMPACT_GEO
+  const operandSize = { width: geo.answer.width, height: geo.operandHeight }
 
   // 加/乘是「进位」(carry, +)，减是「退位」(borrow, −)。符号只是固定的视觉提示，
   // 不参与输入、不可点选——孩子只在格子里填数字。
@@ -313,8 +325,8 @@ function VerticalCalc({
       <div
         className={
           fill
-            ? 'flex min-h-0 flex-1 flex-col items-center justify-center gap-3'
-            : 'flex flex-col items-center gap-4'
+            ? 'flex min-h-0 flex-1 flex-col items-center justify-center-safe gap-3 overflow-auto py-1'
+            : 'flex flex-col items-center gap-4 overflow-x-auto'
         }
         style={fill ? { containerType: 'size' } : undefined}
       >
@@ -334,9 +346,9 @@ function VerticalCalc({
         </button>
 
         {/* Vertical layout + nearby answer-mode switch */}
-        <div className="flex items-center justify-center gap-2.5">
+        <div className="flex max-w-full shrink-0 flex-wrap items-center justify-center-safe gap-2.5">
           <div
-            className={`rounded-2xl ${fill ? 'p-3' : 'p-4'}`}
+            className={`shrink-0 rounded-2xl ${fill ? 'p-3' : 'p-4'}`}
             style={{
               background: 'rgba(255,255,255,0.04)',
               border: '1px solid rgba(255,255,255,0.08)',
@@ -349,7 +361,7 @@ function VerticalCalc({
                 <div
                   key={`a${i}`}
                   className="flex items-center justify-center font-black"
-                  style={{ ...geo.cell, fontSize: geo.digitFont, color: '#f5f3ff' }}
+                  style={{ ...operandSize, fontSize: geo.digitFont, color: '#f5f3ff' }}
                 >
                   {d !== null ? d : ''}
                 </div>
@@ -362,7 +374,7 @@ function VerticalCalc({
                 className="flex items-center justify-center font-black"
                 style={{
                   width: geo.lead,
-                  height: geo.cell.height,
+                  height: geo.operandHeight,
                   fontSize: geo.digitFont,
                   color: 'rgba(196,181,253,0.6)',
                 }}
@@ -373,7 +385,7 @@ function VerticalCalc({
                 <div
                   key={`b${i}`}
                   className="flex items-center justify-center font-black"
-                  style={{ ...geo.cell, fontSize: geo.digitFont, color: '#f5f3ff' }}
+                  style={{ ...operandSize, fontSize: geo.digitFont, color: '#f5f3ff' }}
                 >
                   {d !== null ? d : ''}
                 </div>
@@ -382,8 +394,11 @@ function VerticalCalc({
 
             {/* 进位/退位 — sit flush on the divider (paper habit: above the line, not in it) */}
             {showCarry && (
-              <div className="mt-0.5 mb-0 flex justify-end gap-1">
-                <div style={{ width: geo.lead }} />
+              <div
+                className="mt-0.5 mb-0 grid justify-end gap-1"
+                style={{ gridTemplateColumns: `${geo.lead} repeat(${totalCols}, ${geo.answer.width})` }}
+              >
+                <div />
                 {userCarries.map((val, i) => {
                   const isActive = activeCell.type === 'carry' && activeCell.idx === i
                   return (
@@ -393,9 +408,9 @@ function VerticalCalc({
                       onClick={() =>
                         !disabled && !locked && setActiveCell({ type: 'carry', idx: i })
                       }
-                      className="flex items-center justify-center rounded-t leading-none font-black transition-all select-none active:scale-[0.93]"
+                      className="flex items-center justify-center justify-self-center rounded-t leading-none font-black transition-all select-none active:scale-[0.93]"
                       style={{
-                        width: geo.cell.width,
+                        width: geo.carryW,
                         height: geo.carryH,
                         fontSize: geo.carryFont,
                         borderTop: isActive
@@ -435,7 +450,7 @@ function VerticalCalc({
 
             {/* Divider — flush under carry cells when shown */}
             <div
-              className={showCarry ? 'mb-1 border-t-2' : 'my-1 border-t-2'}
+              className={`mb-2 border-t-2 ${showCarry ? '' : 'mt-1'}`}
               style={{ borderColor: 'rgba(196,181,253,0.25)' }}
             />
 
@@ -447,7 +462,7 @@ function VerticalCalc({
                 // columns (e.g. above the minuend's extra digit) are blank spacers.
                 const editable = i >= totalCols - resultLen
                 if (!editable) {
-                  return <div key={`r${i}`} style={geo.cell} />
+                  return <div key={`r${i}`} style={geo.answer} />
                 }
                 const correctVal = correctResultPad[i] ?? 0
                 const isActive = activeCell?.type === 'result' && activeCell.idx === i
@@ -465,9 +480,9 @@ function VerticalCalc({
                     onClick={() =>
                       !disabled && !locked && setActiveCell({ type: 'result', idx: i })
                     }
-                    className="flex items-center justify-center rounded-xl border-2 font-black transition-all select-none active:scale-[0.93]"
+                    className={`${VERTICAL_ANSWER_CELL_CLASS} transition-colors`}
                     style={{
-                      ...geo.cell,
+                      ...geo.answer,
                       fontSize: geo.digitFont,
                       ...cellStyle,
                     }}
