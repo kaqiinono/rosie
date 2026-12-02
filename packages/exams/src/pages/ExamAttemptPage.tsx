@@ -126,10 +126,15 @@ function Attempt({ id, userId, renderSpeaking }: { id: string; userId: string; r
               <ExamQuestionFields key={question.id} question={question} group={item} attemptId={id} answer={answers[question.id]} disabled onChange={() => undefined} />)}
           </Flex></StickerCard>)}
           {view.state.currentSectionId === null && <StickerCard as="section" size="lg"><Flex direction="column" gap="4">
-            {Object.entries(view.state.sections).filter(([, value]) => value.status === 'not_started').map(([sectionId]) => <Flex key={sectionId} direction="column" gap="2">
-              <Text weight="bold">{SECTION_NAMES[sectionId] ?? sectionId}</Text><Text size="2" color="gray">{sectionId === 'reading_writing' ? '开始后计时 60 分钟。' : sectionId === 'listening' ? '开始后按审核的听力程序播放。请先确认声音正常。' : '请家长陪同，按 Part 录音并手动提交。'}</Text>
-              <Flex><Button size="3" loading={busy} disabled={!!data.pending || data.refreshing} onClick={() => void data.send('start-section', { sectionId })}>开始{SECTION_NAMES[sectionId] ?? sectionId}</Button></Flex>
-            </Flex>)}
+            <div className="divide-y divide-kid-line empty:hidden">
+              {Object.entries(view.state.sections).filter(([, value]) => value.status === 'not_started').map(([sectionId]) => <Flex key={sectionId} align="center" justify="between" gap="3" className="py-3">
+                <Flex direction="column" gap="1" className="min-w-0">
+                  <Text weight="bold">{SECTION_NAMES[sectionId] ?? sectionId}</Text>
+                  <Text size="2" color="gray">{sectionId === 'reading_writing' ? '开始后计时 60 分钟。' : sectionId === 'listening' ? '开始后按审核的听力程序播放。请先确认声音正常。' : '请家长陪同，按 Part 录音并手动提交。'}</Text>
+                </Flex>
+                <Button size="3" loading={busy} disabled={!!data.pending || data.refreshing} onClick={() => void data.send('start-section', { sectionId })}>开始{SECTION_NAMES[sectionId] ?? sectionId}</Button>
+              </Flex>)}
+            </div>
             {Object.values(view.state.sections).some(value => value.status === 'submitted') && <Flex><Button size="3" variant="soft" asChild><Link href={`/exams/attempts/${id}/review`}>查看已提交部分与复盘</Link></Button></Flex>}
           </Flex></StickerCard>}
           {section?.status === 'interrupted' && <StickerCard tone="warning"><Flex direction="column" gap="3"><Text as="p">听力已记录技术中断。恢复后按服务器保存的位置继续，本次记录会保留中断标记。</Text>
