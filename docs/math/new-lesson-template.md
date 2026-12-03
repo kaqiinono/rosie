@@ -1,7 +1,7 @@
 # 第?讲 标题
 
-> **lessonKey（文件名）：** 本文件应保存为 `docs/math/lessons/{lessonKey}.md`，如 `2-8.md`。  
-> **年级：** `1` = 一年级 · `2` = 二年级 …（未写则 `highestGrade()`）  
+> **可选 Markdown 底稿：** 需要保留底稿时，保存为 `docs/math/lessons/{lessonKey}.md`，如 `2-8.md`。  
+> **年级：** `1` = 一年级 · `2` = 二年级 …（以资料或用户确认的年级为准）  
 > **seq：** 一年级 = 教材讲次号；二年级起 = 年级内从 1 递增。  
 > **lessonKey** = `{grade}-{seq}`，题目 ID 前缀如 `2-8-L1`。  
 > **代码路径：** 数据 `utils/g2/lesson8-data.ts`，组件 `components/lesson/g2/lesson8/`。

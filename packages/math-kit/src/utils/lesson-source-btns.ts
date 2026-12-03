@@ -2,11 +2,6 @@
 export type LessonSourceBtn = { key: string; label: string }
 
 export const LESSON_SOURCE_BTNS: Record<string, LessonSourceBtn[]> = {
-  '3-2': [
-    { key: 'pretest', label: '📝 课前测' },
-    { key: 'lesson', label: '📖 课堂' },
-    { key: 'supplement', label: '📒 附加' },
-  ],
   '2-15': [
     { key: 'lesson', label: '📖 课堂' },
     { key: 'supplement', label: '📒 附加题' },

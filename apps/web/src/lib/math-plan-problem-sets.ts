@@ -1,4 +1,3 @@
-import { PROBLEMS as G3Lesson2PROBLEMS } from '@rosie/math-content/utils/g3/lesson2-data'
 import { PROBLEMS as G2Lesson11PROBLEMS } from '@rosie/math-content/utils/g2/lesson11-data'
 import { PROBLEMS as G1Lesson45PROBLEMS } from '@rosie/math-content/utils/g1/lesson45-data'
 import { PROBLEMS as G1Lesson12PROBLEMS } from '@rosie/math-content/utils/g1/lesson12-data'
@@ -72,5 +71,4 @@ export const MATH_PLAN_PROBLEM_SETS: Record<string, ProblemSet> = {
   '2-13': G2Lesson13PROBLEMS,
   '2-14': G2Lesson14PROBLEMS,
   '2-15': G2Lesson15PROBLEMS,
-  '3-2': G3Lesson2PROBLEMS,
 }

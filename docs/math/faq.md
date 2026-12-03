@@ -48,21 +48,16 @@
 
 ### 如何添加数学讲次（课程）？
 
-数学每一「讲」= 一个关卡目录 `apps/web/src/app/math/ny/N/`，题目数据在 `packages/math/src/utils/lessonN-data.ts(x)`。推荐用 AI 按规范生成，避免漏注册入口。
+数学讲次按 `lessonKey` 注册，使用动态路由 `/math/ny/{grade}/{seq}`。完整流程见[录题指引](how-to-add-lesson.md)。
 
-#### 推荐流程（`/add-lesson`）
+#### 推荐流程（`add-lesson`）
 
-1. **写题目源稿**  
-   复制 `docs/math/new-lesson-template.md` → `docs/math/lessons/N.md`（N = 讲次号，如 `48`）  
-   填入 summary、课前测、课堂讲解、课后巩固、拓展、附加题等**全部**题目；录入前自己数清总题数。
-
-2. **准备配图（如有）**  
-   - 题解配图 → `public/img/math/48-P3.png` 等  
-   - 交互题 / 题面 SVG → 在 N.md 中写清组件说明（见 `docs/math/how-to-add-lesson.md`）
-
-3. **触发录入**  
-   在 Cursor 对话：`/add-lesson 48`  
-   或说明：「按 add-lesson 规范录入第 48 讲，题目在 docs/math/lessons/48.md」
+1. **提供原文件**  
+   直接发送 PDF 或图片，或指定本地文件。讲次或录入范围不明确时附上说明。
+2. **录题和配图**  
+   按 `add-lesson` 核对题目；题面图和题解图从原文件分别裁切。已有 Markdown 底稿时按需参考。
+3. **核对录入结果**  
+   查看逐题清单中的来源页码、原题号、Rosie 题目 ID 和裁图结果。
 
 4. **本地验收**（`pnpm dev`）
 

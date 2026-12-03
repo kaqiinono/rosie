@@ -26,15 +26,6 @@ import G2Lesson11BottomNav from '@rosie/math-content/components/lesson/g2/lesson
 import G2Lesson11FilterPanel from '@rosie/math-content/components/lesson/g2/lesson11/FilterPanel'
 import G2Lesson11ProblemList from '@rosie/math-content/components/lesson/g2/lesson11/ProblemList'
 import G2Lesson11ProblemDetail from '@rosie/math-content/components/lesson/g2/lesson11/ProblemDetail'
-import { PROBLEMS as G3Lesson2PROBLEMS, TAG_STYLE as G3Lesson2TAG_STYLE } from '@rosie/math-content/utils/g3/lesson2-data'
-import G3Lesson2Provider, { useG3Lesson2 } from '@rosie/math-content/components/lesson/g3/lesson2/G3Lesson2Provider'
-import G3Lesson2HomePage from '@rosie/math-content/components/lesson/g3/lesson2/HomePage'
-import G3Lesson2AppHeader from '@rosie/math-content/components/lesson/g3/lesson2/AppHeader'
-import G3Lesson2Sidebar from '@rosie/math-content/components/lesson/g3/lesson2/Sidebar'
-import G3Lesson2BottomNav from '@rosie/math-content/components/lesson/g3/lesson2/BottomNav'
-import G3Lesson2FilterPanel from '@rosie/math-content/components/lesson/g3/lesson2/FilterPanel'
-import G3Lesson2ProblemList from '@rosie/math-content/components/lesson/g3/lesson2/ProblemList'
-import G3Lesson2ProblemDetail from '@rosie/math-content/components/lesson/g3/lesson2/ProblemDetail'
 import { PROBLEMS as G1Lesson12PROBLEMS, TAG_STYLE as G1Lesson12TAG_STYLE } from '@rosie/math-content/utils/g1/lesson12-data'
 import G1Lesson12Provider, { useG1Lesson12 } from '@rosie/math-content/components/lesson/g1/lesson12/G1Lesson12Provider'
 import G1Lesson12HomePage from '@rosie/math-content/components/lesson/g1/lesson12/HomePage'
@@ -857,20 +848,6 @@ export const LESSON_MODULES: Record<string, LessonModule> = {
     FilterPanel: G2Lesson15FilterPanel,
     ProblemList: G2Lesson15ProblemList,
     ProblemDetail: G2Lesson15ProblemDetail,
-    layoutBgClass: 'bg-teal-50',
-  },
-  '3-2': {
-    PROBLEMS: G3Lesson2PROBLEMS,
-    TAG_STYLE: G3Lesson2TAG_STYLE,
-    Provider: G3Lesson2Provider,
-    useLesson: useG3Lesson2,
-    HomePage: G3Lesson2HomePage,
-    AppHeader: G3Lesson2AppHeader,
-    Sidebar: G3Lesson2Sidebar,
-    BottomNav: G3Lesson2BottomNav,
-    FilterPanel: G3Lesson2FilterPanel,
-    ProblemList: G3Lesson2ProblemList,
-    ProblemDetail: G3Lesson2ProblemDetail,
     layoutBgClass: 'bg-teal-50',
   },
 }

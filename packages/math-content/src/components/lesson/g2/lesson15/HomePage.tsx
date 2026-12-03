@@ -9,6 +9,8 @@ import { LessonSummaryVideos } from '@rosie/math-kit/components/shared/ProblemVi
 import { flattenProblemSet } from '@rosie/math-kit/utils/problem-set-helpers'
 import { StickerCard } from '@rosie/ui'
 import {
+  CUBE_NET_GROUPS,
+  CUBE_NET_SUMMARY,
   KNOWLEDGE_POINTS,
   LESSON_IMAGE_BASE,
   LESSON_SUMMARY,
@@ -18,6 +20,46 @@ import {
 } from '../../../../utils/g2/lesson15-data'
 
 const BASE = '/math/ny/2/15'
+
+function CubeNetDiagrams() {
+  return (
+    <div className="my-4 space-y-4">
+      {CUBE_NET_GROUPS.map(({ label, nets }) => (
+        <section key={label}>
+          <h3 className="mb-2 font-bold text-teal-900">{label} · {nets.length} 种</h3>
+          <div className="flex flex-wrap gap-x-3 gap-y-2">
+            {nets.map((net) => (
+              <figure key={net.rows.join('/')} className="w-24 text-center sm:w-28">
+                <div
+                  role="img"
+                  aria-label={net.rows.map((row, rowIndex) => {
+                    const columns = [...row].flatMap((cell, columnIndex) => cell === '#' ? [columnIndex + 1] : [])
+                    return `第 ${rowIndex + 1} 行的方格在第 ${columns.join('、')} 列`
+                  }).join('，')}
+                  className="flex h-12 flex-col items-center justify-center sm:h-15"
+                >
+                  {net.rows.map((row, rowIndex) => (
+                    <div key={rowIndex} className="flex" aria-hidden="true">
+                      {[...row].map((cell, columnIndex) => (
+                        <span
+                          key={columnIndex}
+                          className={cell === '#'
+                            ? 'size-4 bg-teal-100 outline-1 -outline-offset-[0.5px] outline-teal-700 sm:size-5'
+                            : 'size-4 sm:size-5'}
+                        />
+                      ))}
+                    </div>
+                  ))}
+                </div>
+                {net.label && <figcaption className="mt-1">{net.label}</figcaption>}
+              </figure>
+            ))}
+          </div>
+        </section>
+      ))}
+    </div>
+  )
+}
 
 export default function HomePage({
   problems,
@@ -69,6 +111,10 @@ export default function HomePage({
         </ul>
         <h2 className="mb-3 mt-5 text-base font-bold text-teal-900">课堂总结</h2>
         <ul className="text-text-secondary list-disc space-y-2 pl-5 text-sm leading-relaxed">
+          <li>
+            {CUBE_NET_SUMMARY}
+            <CubeNetDiagrams />
+          </li>
           {LESSON_SUMMARY.map((point) => <li key={point}>{point}</li>)}
         </ul>
         <LessonSummaryVideos lessonKey="2-15" />

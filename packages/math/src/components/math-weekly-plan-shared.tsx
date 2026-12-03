@@ -343,16 +343,6 @@ export const MATH_PLAN_LESSONS = [
     desc: '平面与立体·正方体展开·立体染色',
   },
   {
-    id: '3-2',
-    label: '第2讲 · 数形结合学乘除法巧算',
-    short: '数形结合巧算',
-    emoji: '✖️',
-    color: 'rgba(20,184,166,1)',
-    bg: 'rgba(20,184,166,.08)',
-    border: 'rgba(20,184,166,.3)',
-    desc: '数形结合·凑整与乘除性质',
-  },
-  {
     id: '2-6',
     label: '第6讲 · 简单枚举',
     short: '简单枚举',

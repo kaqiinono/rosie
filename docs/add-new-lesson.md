@@ -2,7 +2,7 @@
 
 > 适用场景：新增一个数学讲次，录入题目并注册到平台。
 >
-> **讲次 ID：** 全程只用 **lessonKey**（`{grade}-{seq}`，如 `2-8`）— registry、md 文件名、组件路径、数据路径均由此派生。
+> **讲次 ID：** 全程只用 **lessonKey**（`{grade}-{seq}`，如 `2-8`）— registry、组件路径、数据路径和可选底稿名均由此派生。
 >
 > **路由：** 动态页 `apps/web/src/app/math/ny/[grade]/[seq]/`，勿建 `ny/N/` 静态目录。
 
@@ -14,7 +14,7 @@
 
 | 用途 | 路径 |
 |------|------|
-| 本地题目源 | `docs/math/lessons/2-8.md` |
+| 题目源 | 指定 PDF、图片，或可选底稿 `docs/math/lessons/2-8.md` |
 | 数据 | `packages/math-content/src/utils/g2/lesson8-data.ts(x)` |
 | 组件 | `packages/math-content/src/components/lesson/g2/lesson8/` |
 | registry | `{ lessonKey: '2-8', grade: 2, seq: 8 }` |
@@ -46,7 +46,7 @@
 
 1. 新课 ID：`{lessonKey}-{完整后缀}`，先映射教材题号与练一练归属，禁止 legacy 前缀、裸 ID 和 displayId。旧真实 ID 禁止重命名；完整规则见 [data.md](add-new-lesson/data.md#题目-id)。
 2. href / basePath：`/math/ny/{grade}/{seq}`。
-3. md 文件名 = lessonKey（`2-8.md`，不是 `57.md`）。
+3. 可选 Markdown 底稿的文件名与 lessonKey 一致，例如 `2-8.md`。
 4. 组件在 `lesson/g{grade}/lesson{seq}/`，不是根目录 `lesson57/`。
 5. 构建及渲染均由用户手动验收，代理不自动运行检查或浏览器验证。
 6. **答题区自定义组件**（竖式谜、宫格）必须走 `custom-answer-widget.md` 统一逻辑；禁止题面 `<pre>` 竖式、禁止 per-lesson 草稿答题 UI。
@@ -55,9 +55,7 @@
 
 ## 读取题目
 
-`docs/math/lessons/{lessonKey}.md`。单讲只读这一个文件。
-
-仅照片 → 转 PNG、写 md、再录入代码。
+直接读取指定的 PDF 或图片，有旧底稿时可按需参考 `docs/math/lessons/{lessonKey}.md`。记录源文件、页码或图序、原题号和 Rosie 题目 ID。有图时按 [配图指引](add-new-lesson/figures.md) 逐题裁切并接入。
 
 ---
 
@@ -79,7 +77,7 @@
 ## 文件清单
 
 ```
-[ ] docs/math/lessons/{lessonKey}.md
+[ ] 原始题源及逐题对应关系已核对，有配图时所需资源已接入
 [ ] utils/g{grade}/lesson{seq}-data.ts(x)
 [ ] components/lesson/g{grade}/lesson{seq}/*   (8 wrappers)
 [ ] lesson-registry.ts

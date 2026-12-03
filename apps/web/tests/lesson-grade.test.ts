@@ -36,7 +36,7 @@ describe('lesson-grade', () => {
   })
 
   it('gradesInOrder 返回升序去重的年级', () => {
-    expect(gradesInOrder()).toEqual([1, 2, 3])
+    expect(gradesInOrder()).toEqual([1, 2])
   })
 
   it('lessonsForGrade(1) 返回一年级全部讲次', () => {
@@ -49,7 +49,7 @@ describe('lesson-grade', () => {
   it('gradeOf 取讲次年级，未登记返回 undefined', () => {
     expect(gradeOf('1-35')).toBe(1)
     expect(gradeOf('2-4')).toBe(2)
-    expect(gradeOf('3-2')).toBe(3)
+    expect(gradeOf('3-2')).toBeUndefined()
     expect(gradeOf('35')).toBeUndefined() // legacy 键不再解析
     expect(gradeOf('999')).toBeUndefined()
   })
@@ -57,7 +57,7 @@ describe('lesson-grade', () => {
   it('lessonIdFromHref 从路由取 lessonKey', () => {
     expect(lessonIdFromHref('/math/ny/1/35')).toBe('1-35')
     expect(lessonIdFromHref('/math/ny/2/4')).toBe('2-4')
-    expect(lessonIdFromHref('/math/ny/3/2')).toBe('3-2')
+    expect(lessonIdFromHref('/math/ny/3/2')).toBeUndefined()
     expect(lessonIdFromHref('/math/ny/1')).toBeUndefined()
     expect(lessonIdFromHref('/math/ny/52')).toBeUndefined()
     expect(lessonIdFromHref('/foo')).toBeUndefined()
@@ -68,11 +68,11 @@ describe('lesson-grade', () => {
   })
 
   it('highestGrade 返回当前最高年级', () => {
-    expect(highestGrade()).toBe(3)
+    expect(highestGrade()).toBe(2)
   })
 
   it('gradeForNewLesson 未指定时取最高年级', () => {
-    expect(gradeForNewLesson()).toBe(3)
+    expect(gradeForNewLesson()).toBe(2)
     expect(gradeForNewLesson(1)).toBe(1)
   })
 

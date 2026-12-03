@@ -10,7 +10,7 @@ import { readTopicWorksheet, saveTopicWorksheet, worksheetAnchor, type TopicWork
 import WorksheetFigure from './WorksheetFigure'
 
 type Props = {
-  code: string; topic: string; grade?: number; seq: number; options?: string; savedOnly: boolean; draft?: TopicWorksheetSnapshot | null
+  code: string; topic: string; grade?: number; seq: number; options?: string; savedOnly: boolean; archived?: boolean; draft?: TopicWorksheetSnapshot | null
 }
 
 export default function WorksheetPreview(props: Props) {
@@ -19,7 +19,7 @@ export default function WorksheetPreview(props: Props) {
   return <AccountWorksheet key={[user.id, props.topic, props.code, props.savedOnly, props.options].join('/')} userId={user.id} {...props} />
 }
 
-function AccountWorksheet({ userId, topic, grade = 2, seq, code, savedOnly, options = '', draft }: Props & { userId: string }) {
+function AccountWorksheet({ userId, topic, grade = 2, seq, code, savedOnly, archived = false, options = '', draft }: Props & { userId: string }) {
   const [paper, setPaper] = useState<TopicWorksheetSnapshot | null>(null)
   const [saved, setSaved] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -110,7 +110,7 @@ function AccountWorksheet({ userId, topic, grade = 2, seq, code, savedOnly, opti
   if (!paper) return <main className="mx-auto max-w-xl space-y-4 px-4 py-8">
     <p role="status">{loading ? '正在准备试卷…' : error || '当前账号没有保存这张试卷。'}</p>
     {error && <Button size="2" variant="soft" onClick={() => setAttempt(n => n + 1)}>重试</Button>}
-    {topic !== 'chicken-rabbit' && <Button asChild size="2" variant="soft"><Link href={base}>选择题型</Link></Button>}
+    {!archived && topic !== 'chicken-rabbit' && <Button asChild size="2" variant="soft"><Link href={base}>选择题型</Link></Button>}
     <Button asChild size="2" variant="ghost"><Link href="/math/ny/quiz#topic-worksheets">返回试卷列表</Link></Button>
   </main>
 
@@ -119,12 +119,16 @@ function AccountWorksheet({ userId, topic, grade = 2, seq, code, savedOnly, opti
   return <main className="print-root min-h-screen bg-kid-paper text-text-primary">
     <nav aria-label="练习卷操作" className="no-print sticky top-0 z-10 border-b-2 border-kid-line bg-kid-paper">
       <div className="mx-auto flex max-w-[800px] flex-wrap items-center gap-2 px-4 py-3">
-        <Button asChild size="2" variant="ghost" color="gray"><Link href={`/math/ny/${grade}/${seq}/alltest`}>返回题库</Link></Button>
+        {archived
+          ? <Button asChild size="2" variant="ghost" color="gray"><Link href={listHref}>返回试卷列表</Link></Button>
+          : <Button asChild size="2" variant="ghost" color="gray"><Link href={`/math/ny/${grade}/${seq}/alltest`}>返回题库</Link></Button>}
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          {topic !== 'chicken-rabbit' && <Button asChild size="2" variant="soft"><Link href={base + suffix}>选择题型与题量</Link></Button>}
-          <Button asChild size="2" variant="soft"><a href={base + '/print' + suffix}>换一套</a></Button>
-          {saved ? <Button asChild size="2" variant="soft"><Link href={listHref}>去试卷列表查看</Link></Button>
-            : <Button size="2" variant="soft" disabled={saving} onClick={() => void save()}>{saving ? '正在保存…' : '保存到试卷列表'}</Button>}
+          {!archived && <>
+            {topic !== 'chicken-rabbit' && <Button asChild size="2" variant="soft"><Link href={base + suffix}>选择题型与题量</Link></Button>}
+            <Button asChild size="2" variant="soft"><a href={base + '/print' + suffix}>换一套</a></Button>
+            {saved ? <Button asChild size="2" variant="soft"><Link href={listHref}>去试卷列表查看</Link></Button>
+              : <Button size="2" variant="soft" disabled={saving} onClick={() => void save()}>{saving ? '正在保存…' : '保存到试卷列表'}</Button>}
+          </>}
           <label className="inline-flex items-center gap-2 text-sm">
             <Switch size="1" checked={showTypeLabels} onCheckedChange={setShowTypeLabels} disabled={printing} />
             显示题型标签

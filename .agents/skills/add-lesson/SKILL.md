@@ -1,23 +1,21 @@
 ---
 name: add-lesson
-description: Add or extend math lessons, question types, and their printable random worksheet variants on the Rosie platform. Reads one per-lesson source file docs/math/lessons/{lessonKey}.md (template docs/math/new-lesson-template.md) — extracting complete questions and solutions from linked PDFs or supplied images when needed — confirms problem counts and grade before entering data, and generates package files + registry entries following docs/add-new-lesson/. Must complete full registration (not just the md file) or the grade homepage card will not appear.
-version: 5.8.0
+description: Use when adding or extending a Rosie math lesson, importing questions and illustrations from a PDF or images, or updating related printable worksheet variants.
+version: 5.9.0
 trigger: /add-lesson
 ---
 
 # /add-lesson — 新增讲次
 
-用法：`/add-lesson <lessonKey>` —— 只处理该讲（如 `2-8`），读取 `docs/math/lessons/2-8.md`。
-用户指定给已有讲次补题或扩展题型时，只处理指定讲次，并执行下文「专题随机卷」的同步更新。
-不带参数的 `/add-lesson` —— 处理 `docs/math/lessons/` 下**全部** `.md` 文件。
+用 `/add-lesson <lessonKey>` 或自然语言指定讲次，可直接附上 PDF、题面或题解图片，也可指定本地文件。资料能唯一确定讲次时，可直接根据资料录入。给已有讲次补题时，只处理指定资料涉及的讲次，并同步「专题随机卷」。
 
-> **省 token：** 单讲只读 `docs/math/lessons/{lessonKey}.md`；先读索引 `docs/add-new-lesson.md`，再按阶段读 `docs/add-new-lesson/*.md` 单个详情文件。
+`docs/math/lessons/{lessonKey}.md` 是可选的本地底稿。可按需读取对应旧稿。未指定材料且无法确定讲次时，先询问用户。先读 `docs/add-new-lesson.md`，再按需读各阶段指引。
 
 ---
 
 ## ⚠️ 常见失误
 
-**只写 md 不够** —— 首页卡片与讲次页均来自代码注册，必须走完「第二步」全部产出。
+**新增讲次要完整注册。** 首页卡片与讲次页使用「第二步」的代码和注册项。
 
 | 现象 | 原因 |
 |------|------|
@@ -33,13 +31,13 @@ trigger: /add-lesson
 
 **年级列表数据流：** `courses-data.ts` → `lessonKeyFromHref(href)`（依赖 registry）→ `gradeOf(lessonKey)`。**registry + courses-data 都要改。**
 
-`docs/` 在 `.gitignore` 中 —— 本地 md **不会**驱动线上页面。
+通用录题指引已受 Git 跟踪。`docs/math/lessons/` 内新建的逐讲底稿默认被 Git 忽略，可在本地用于查证旧题。
 
 ---
 
 ## 架构速览（lessonKey 统一命名）
 
-**一个讲次、一个 ID：** `lessonKey` = `{grade}-{seq}`（如 `2-8`），用于 registry、路由、题目 ID、题海、计划、组卷、本地 md 文件名。
+**一个讲次、一个 ID：** `lessonKey` = `{grade}-{seq}`（如 `2-8`），用于 registry、路由、题目 ID、题海、计划、组卷和可选的底稿文件名。
 
 | 层 | 路径 / 值（以 `2-8` 为例） |
 |----|---------------------------|
@@ -47,7 +45,7 @@ trigger: /add-lesson
 | registry | `{ lessonKey: '2-8', grade: 2, seq: 8 }` |
 | href / basePath | `/math/ny/2/8` |
 | 题目 ID | `2-8-L1` |
-| 本地题目源 | `docs/math/lessons/2-8.md` |
+| 题目源 | 指定的 PDF、图片，或可选底稿 `docs/math/lessons/2-8.md` |
 | 数据文件 | `packages/math-content/src/utils/g2/lesson8-data.ts(x)` |
 | 组件目录 | `packages/math-content/src/components/lesson/g2/lesson8/` |
 | module-registry 键 | `'2-8'` |
@@ -61,7 +59,7 @@ trigger: /add-lesson
 | 层 | 值 |
 |----|-----|
 | lessonKey | `2-7` |
-| md | `docs/math/lessons/2-7.md` |
+| 可选底稿 | `docs/math/lessons/2-7.md` |
 | 数据 | `utils/g2/lesson7-data.ts` |
 | 组件 | `components/lesson/g2/lesson7/` |
 
@@ -106,39 +104,20 @@ import { createLessonProvider } from '@rosie/math-kit/components/shared/createLe
 
 ## 第一步：读题目并确认元数据
 
-### 题目源 A：`docs/math/lessons/{lessonKey}.md`
+### 题目来源
 
-无则按 `docs/math/new-lesson-template.md` 创建（文件名 = lessonKey，如 `2-8.md`）。
+- **PDF**：直接读取指定文件，或解析可选底稿中明确引用的文件。用 `pdfinfo` 确认页数，`pdftotext -layout` 初步提取。用 `pdftoppm -png` 渲染所有相关页并逐页视觉核对。扫描、手写批注、公式和图形须对照原页。
+- **图片**：按原始顺序读取。HEIC 可用 `sips` 转 PNG。标清来源文件和图序，区分题面、题解与旁注。
+- **Markdown**：有既有底稿或用户提供文稿时可按指定讲次读取。PDF 和图片可以直接作为题源，逐讲 Markdown 按需保留。
 
-### 题目源 B：PDF（md 链接或用户直接提供）
+### 逐题整理和裁图
 
-1. 解析 md 中的相对链接并确认文件存在；用户直接提供 PDF 时，以该文件为源。
-2. 用 `pdfinfo` 确认页数，再用 `pdftotext -layout` 做初步提取。
-3. **必须**用 `pdftoppm -png` 渲染所有相关页并逐页视觉核对；扫描件、手写批注、公式或图形不得只依赖文本提取。
-4. 同时提取题干与题解。同一题干的多个设问只录一条 Problem，保留完整题干与题解；第一问填 finalQ/finalAns/finalUnit，其余按教材顺序填 additionalQuestions（每项同样包含这三个字段）。只有题干和条件各自独立的小题才拆条；先记录教材题号及所属例题/练一练，再按 `data.md` 的映射规则生成真实 ID，保留原题编号到 `title`。
-5. PDF 编号跳号时不得擅自补题；记录“源文件编号跳号”，但保证所有实际出现的题目都录入。
-6. 把核对后的逐题清单和题解回填到 `docs/math/lessons/{lessonKey}.md`，使 md 成为可审阅的文本底稿，再生成代码。
-7. 录入前报告每个模块题数和总数；纯数值、图形、竖式谜分别判断是否需要 figure/custom answer widget。
+1. 根据资料确定年级、讲次、课题和模块，按 `data.md` 整理原题号、例题或练一练归属及 Rosie 题目 ID。记录源文件与页码或图序。保留教材跳号，按实际出现的题目清点各模块和总数。
+2. 逐题提取完整题干、题解、答案和单位。共用题干的多个设问只录一条 Problem，第一问填写 `finalQ`、`finalAns`、`finalUnit`，其余按原顺序放入 `additionalQuestions`。题干和条件各自独立的小题按数据指引拆条。
+3. 有配图时，逐题裁切题面图和题解图，按 [配图规范](../../../docs/add-new-lesson/figures.md#从原文件裁切题面图和题解图) 核对并接入。竖式谜和交互题还应查阅 [组件指引](../../../docs/add-new-lesson/components.md)。
+4. 讲次、题号、题意、答案或配图无法从资料唯一判定时，暂停对应讲次的录入，提供源文件、页码、题号和具体问题，等用户决定。
 
-中间渲染文件放 `tmp/pdfs/{lessonKey}/`；完成后不提交这些临时文件。
-
-### 题目源 C：仅图片
-
-1. HEIC → PNG（`sips`）
-2. 抄题写入 `docs/math/lessons/{lessonKey}.md`
-3. 整理教材题号、练一练归属与拆分层级的映射；共用题干的多个设问使用一个整题 ID；独立拆条的小题才使用字母，规则见 `data.md`。
-
-**录入前整理（已有会话确认直接沿用；仅缺失或矛盾的信息询问用户）：**
-
-1. 通读全部章节，逐题列出教材题号、例题/练一练归属、平台 ID 映射
-2. **grade**；未写则 `gradeForNewLesson()`
-3. **seq**（见上表规则）
-4. **lessonKey** = `{grade}-{seq}`；**basePath** = `/math/ny/{grade}/{seq}`
-5. 数据路径 `g{grade}/lesson{seq}-data`；组件路径 `lesson/g{grade}/lesson{seq}/`
-6. 本次录入哪些模块
-7. 总题数清单
-
-有交互组件或竖式数字谜时读 [`figures.md`](../../../docs/add-new-lesson/figures.md) 与 [`components.md`](../../../docs/add-new-lesson/components.md)。
+中间渲染文件可放 `tmp/pdfs/{lessonKey}/`。提交所需的最终图片；原件、整页渲染和临时文件留在本地。
 
 ---
 
@@ -149,7 +128,7 @@ import { createLessonProvider } from '@rosie/math-kit/components/shared/createLe
 | 1 | [`data.md`](../../../docs/add-new-lesson/data.md) | `g{grade}/lesson{seq}-data.ts(x)` |
 | 2 | [`components.md`](../../../docs/add-new-lesson/components.md) | `lesson/g{grade}/lesson{seq}/` 共 8 个 wrapper |
 | 3 | [`registration.md`](../../../docs/add-new-lesson/registration.md) | registry + module-registry + 全部入口 |
-| 4 | [`figures.md`](../../../docs/add-new-lesson/figures.md) | 宫格 / 图形组件目录 |
+| 4 | [`figures.md`](../../../docs/add-new-lesson/figures.md) | 题面图、题解图与图形组件 |
 | 5 | [`components.md`](../../../docs/add-new-lesson/components.md) | **答题区自定义组件**（竖式谜、宫格）数据 + ProblemDetail + 草稿纸 |
 | 6 | 下文「专题随机卷」 | 本讲随机卷、题型变式、原题映射、综合题库入口和课外题判分 |
 | — | [`routes.md`](../../../docs/add-new-lesson/routes.md) | **只读** — 连续练习已由共享层提供，新讲次无需额外代码 |
@@ -218,7 +197,7 @@ const course = {
 - **新课程禁止** legacy 题目 ID（`56-L1`、`52-L1`）—— 使用 `{lessonKey}-{完整后缀}`；旧真实 ID 保留不动
 - **禁止** href `/math/ny/56` 或 `/math/ny/g2/8`
 - **禁止** registry / module / SEA / plan / quiz 使用 legacyId 或 `lessonNN` 根目录
-- **禁止** md 文件名用全局编号（`57.md`）—— 必须用 `2-8.md`
+- 保存可选底稿时，文件名使用 `{lessonKey}.md`，例如 `2-8.md`。
 - **禁止** `SEA_LESSONS.id` 非 lessonKey；查讲次用 `findSeaLesson(lessonKey)`
 - **禁止** `PROBLEM_TYPES` 与题目 `tag` 不一致
 
@@ -229,6 +208,8 @@ const course = {
 ## 第三步：交付与用户手动验收
 
 所有 build / test / lint / typecheck、环境验证、启动服务、依赖安装、审计脚本和浏览器验证均由用户手动触发；代理不得自动执行。完成代码和完整注册后给出精简状态及待确认项，不以未运行的检查声称通过。
+
+交付时提供供用户复核的逐题清单，含源文件、页码或图序、原题号、Rosie 题目 ID、裁图结果和待确认项。
 
 编号完成条件：教材编号和跳号一致、练一练归属明确、同讲次真实 ID 与有效显示编号分别唯一、完整多段后缀不截断、新课程无 `displayId`。旧题待确认项按 `data.md` 登记，保留旧编号，并明确其尚未完成教材核对。
 
@@ -245,6 +226,7 @@ pnpm build
 - 讲次综合题库：逐个确认每个非空模块均在「来源筛选」中出现，单选后题数等于该模块题数
 - 分模块 **开始练习**、综合题库 **开始练习**、错题 **一键练习**（顶栏进度 + 答对自动下一题）
 - 可选：`/admin/math-lesson-id-audit` 源码脏数据为 0
+- **有配图的题：** 核对题面、题解、草稿纸和适用的题卷或答案卷，按 [配图验收](../../../docs/add-new-lesson/figures.md#配图验收) 逐项确认。
 - **有 custom-widget 题：** 详情页作答 + 草稿纸浮层答题区与「加入画布」（见 `components.md`）
 
 ---

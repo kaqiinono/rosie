@@ -1,4 +1,3 @@
-import { PROBLEMS as G3Lesson2PROBLEMS, PROBLEM_TYPES as G3Lesson2PT, TAG_STYLE as G3Lesson2TS } from '@rosie/math-content/utils/g3/lesson2-data'
 import { PROBLEMS as G2Lesson11PROBLEMS, PROBLEM_TYPES as G2Lesson11PT, TAG_STYLE as G2Lesson11TS } from '@rosie/math-content/utils/g2/lesson11-data'
 import { PROBLEMS as G1Lesson45PROBLEMS, PROBLEM_TYPES as G1Lesson45PT, TAG_STYLE as G1Lesson45TS } from '@rosie/math-content/utils/g1/lesson45-data'
 import {
@@ -432,16 +431,6 @@ export const SEA_LESSONS: SeaLessonMeta[] = [
     tagStyle: G2Lesson15TS,
     types: G2Lesson15PT.map((t) => ({ tag: t.tag, label: t.label })),
     problems: G2Lesson15PROBLEMS,
-  },
-  {
-    id: '3-2',
-    title: '第2讲·数形结合学乘除法巧算',
-    shortTitle: '2·数形结合巧算',
-    icon: '✖️',
-    badgeClass: 'bg-teal-100 text-teal-700',
-    tagStyle: G3Lesson2TS,
-    types: G3Lesson2PT.map(type => ({ tag: type.tag, label: type.label })),
-    problems: G3Lesson2PROBLEMS,
   },
   {
     id: '2-6',

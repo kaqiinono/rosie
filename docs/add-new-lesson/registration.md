@@ -130,7 +130,7 @@ import { PROBLEMS as PROBLEMS_2_8, PROBLEM_TYPES as PT2_8, TAG_STYLE as TS2_8 } 
 ## 核对表
 
 ```
-[ ] docs/math/lessons/2-8.md
+[ ] 已记录源文件、页码或图序、原题号与 Rosie 题目 ID，所需配图已接入
 [ ] utils/g2/lesson8-data.ts(x)
 [ ] components/lesson/g2/lesson8/*
 [ ] lesson-registry.ts

@@ -18,7 +18,6 @@ const banks: Record<string, () => Promise<{ PROBLEMS: ProblemSet }>> = {
   'g2-13': () => import('../lesson13-data'),
   'g2-14': () => import('../lesson14-data'),
   'g2-15': () => import('../lesson15-data'),
-  'g3-2': () => import('../../g3/lesson2-data'),
 }
 
 export async function loadWorksheetBank(seq: number, grade = 2) {

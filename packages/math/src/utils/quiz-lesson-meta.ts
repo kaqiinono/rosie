@@ -1,6 +1,5 @@
 import { PROBLEMS as G1Lesson45PROBLEMS, PROBLEM_TYPES as G1Lesson45PT } from '@rosie/math-content/utils/g1/lesson45-data'
 import { PROBLEMS as G2Lesson11PROBLEMS, PROBLEM_TYPES as G2Lesson11PT } from '@rosie/math-content/utils/g2/lesson11-data'
-import { PROBLEMS as G3Lesson2PROBLEMS, PROBLEM_TYPES as G3Lesson2PT } from '@rosie/math-content/utils/g3/lesson2-data'
 import { PROBLEMS as G1Lesson12PROBLEMS, PROBLEM_TYPES as G1Lesson12PT } from '@rosie/math-content/utils/g1/lesson12-data'
 import { PROBLEMS as G1Lesson13PROBLEMS, PROBLEM_TYPES as G1Lesson13PT } from '@rosie/math-content/utils/g1/lesson13-data'
 import { PROBLEMS as G1Lesson15PROBLEMS, PROBLEM_TYPES as G1Lesson15PT } from '@rosie/math-content/utils/g1/lesson15-data'
@@ -94,7 +93,6 @@ export const QUIZ_LESSON_META: Array<{
   { id: '2-13', name: '抽屉原理初步与植树问题', data: G2Lesson13PROBLEMS, types: G2Lesson13PT },
   { id: '2-14', name: '枚举法进阶', data: G2Lesson14PROBLEMS, types: G2Lesson14PT },
   { id: '2-15', name: '几何图形认知', data: G2Lesson15PROBLEMS, types: G2Lesson15PT },
-  { id: '3-2', name: '数形结合学乘除法巧算', data: G3Lesson2PROBLEMS, types: G3Lesson2PT },
   { id: '2-5', name: '找规律', data: G2Lesson5PROBLEMS, types: G2Lesson5PT },
   { id: '2-4', name: '差倍问题', data: G2Lesson4PROBLEMS, types: G2Lesson4PT },
   { id: '2-3', name: '等量代换与归一问题', data: G2Lesson3PROBLEMS, types: G2Lesson3PT },

@@ -4,15 +4,6 @@ import {gradeOf, lessonIdFromHref} from './lesson-grade'
 
 const RAW_COURSES: CourseCardData[] = [
   {
-    href: '/math/ny/3/2',
-    title: '数形结合学乘除法巧算',
-    description: '用方格图理解乘法交换律、结合律和除法性质，再练习乘除巧算。',
-    icon: '✖️',
-    lectureNum: '第 2 讲',
-    tags: ['数形结合', '凑整与乘除性质', '25 道题'],
-    variant: 'blue',
-  },
-  {
     href: '/math/ny/2/15',
     title: '几何图形认知',
     description: '认识平面和立体图形，练习剪拼、正方体展开与立体染色。',

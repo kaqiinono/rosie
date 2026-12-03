@@ -54,8 +54,6 @@ const LESSON_ENTRIES: LessonEntry[] = [
   { lessonKey: '2-13', grade: 2, seq: 13 },
   { lessonKey: '2-14', grade: 2, seq: 14 },
   { lessonKey: '2-15', grade: 2, seq: 15 },
-  // ── 三年级 ──
-  { lessonKey: '3-2', grade: 3, seq: 2 },
 ]
 
 export const LESSONS: readonly LessonEntry[] = LESSON_ENTRIES
