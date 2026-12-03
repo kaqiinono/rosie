@@ -21,6 +21,8 @@ export function checkProblemAnswer(
   input: unknown,
   options?: CheckProblemAnswerOptions,
 ): AnswerCheckResult {
+  if (problem.selfAssessment) return { ok: false, message: '' }
+
   if (problem.checkAnswer) {
     return problem.checkAnswer(input)
   }

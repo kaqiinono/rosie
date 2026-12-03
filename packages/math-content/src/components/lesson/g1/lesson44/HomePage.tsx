@@ -21,7 +21,7 @@ const MODULES = [
     icon: '📝',
     bg: 'bg-[#fef9c3]',
     title: '课前测',
-    desc: '5道摸底题 · 统筹六大题型',
+    desc: '6道摸底题 · 统筹六大题型',
   },
   {
     key: 'lesson',
@@ -53,7 +53,7 @@ const MODULES = [
     icon: '📒',
     bg: 'bg-teal-100',
     title: '附加题',
-    desc: '5道附加题 · 过河·路径·分配',
+    desc: '7道附加题 · 过河·路径·分配',
   },
 ]
 

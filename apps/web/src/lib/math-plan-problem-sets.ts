@@ -1,3 +1,6 @@
+import { PROBLEMS as G3Lesson2PROBLEMS } from '@rosie/math-content/utils/g3/lesson2-data'
+import { PROBLEMS as G2Lesson11PROBLEMS } from '@rosie/math-content/utils/g2/lesson11-data'
+import { PROBLEMS as G1Lesson45PROBLEMS } from '@rosie/math-content/utils/g1/lesson45-data'
 import { PROBLEMS as G1Lesson12PROBLEMS } from '@rosie/math-content/utils/g1/lesson12-data'
 import { PROBLEMS as G1Lesson13PROBLEMS } from '@rosie/math-content/utils/g1/lesson13-data'
 import { PROBLEMS as G1Lesson15PROBLEMS } from '@rosie/math-content/utils/g1/lesson15-data'
@@ -25,6 +28,8 @@ import { PROBLEMS as G2Lesson4PROBLEMS } from '@rosie/math-content/utils/g2/less
 import { PROBLEMS as G2Lesson5PROBLEMS } from '@rosie/math-content/utils/g2/lesson5-data'
 import { PROBLEMS as G2Lesson6PROBLEMS } from '@rosie/math-content/utils/g2/lesson6-data'
 import { PROBLEMS as G2Lesson7PROBLEMS } from '@rosie/math-content/utils/g2/lesson7-data'
+import { PROBLEMS as G2Lesson9PROBLEMS } from '@rosie/math-content/utils/g2/lesson9-data'
+import { PROBLEMS as G2Lesson10PROBLEMS } from '@rosie/math-content/utils/g2/lesson10-data'
 import { PROBLEMS as G2Lesson12PROBLEMS } from '@rosie/math-content/utils/g2/lesson12-data'
 import { PROBLEMS as G2Lesson13PROBLEMS } from '@rosie/math-content/utils/g2/lesson13-data'
 import { PROBLEMS as G2Lesson14PROBLEMS } from '@rosie/math-content/utils/g2/lesson14-data'
@@ -50,6 +55,7 @@ export const MATH_PLAN_PROBLEM_SETS: Record<string, ProblemSet> = {
   '1-42': G1Lesson42PROBLEMS,
   '1-43': G1Lesson43PROBLEMS,
   '1-44': G1Lesson44PROBLEMS,
+  '1-45': G1Lesson45PROBLEMS,
   '1-46': G1Lesson46PROBLEMS,
   '1-47': G1Lesson47PROBLEMS,
   '2-1': G2Lesson1PROBLEMS,
@@ -59,8 +65,12 @@ export const MATH_PLAN_PROBLEM_SETS: Record<string, ProblemSet> = {
   '2-5': G2Lesson5PROBLEMS,
   '2-6': G2Lesson6PROBLEMS,
   '2-7': G2Lesson7PROBLEMS,
+  '2-9': G2Lesson9PROBLEMS,
+  '2-10': G2Lesson10PROBLEMS,
+  '2-11': G2Lesson11PROBLEMS,
   '2-12': G2Lesson12PROBLEMS,
   '2-13': G2Lesson13PROBLEMS,
   '2-14': G2Lesson14PROBLEMS,
   '2-15': G2Lesson15PROBLEMS,
+  '3-2': G3Lesson2PROBLEMS,
 }

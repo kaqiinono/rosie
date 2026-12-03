@@ -56,8 +56,8 @@ async function prepareMath(input: PrepareInput, token: string): Promise<OfflineP
 
   for (const assignment of assigned) {
     const problem = SEA_POOL.find((entry) => entry.problem.id === assignment.problemId)?.problem
-    if (!problem || problem.checkAnswer || problem.verticalPuzzle || !Number.isFinite(problem.finalAns)
-      || (problem.figureNode && !data?.some((row) => row.problem_id === problem.id && row.image_kind === 'figure'))) continue
+    if (!problem || problem.selfAssessment || problem.checkAnswer || problem.verticalPuzzle || !Number.isFinite(problem.finalAns)
+      || ((problem.figureNode || problem.requiresFigure) && !data?.some((row) => row.problem_id === problem.id && row.image_kind === 'figure'))) continue
     const figurePaths = (data ?? []).filter((row) => row.problem_id === problem.id && row.image_kind === 'figure')
     const solutionPath = (data ?? []).find((row) => row.problem_id === problem.id && row.image_kind === 'analysis')
     try {

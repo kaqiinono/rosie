@@ -109,12 +109,16 @@ export interface Problem {
   finalQ: string
   finalUnit: string
   finalAns: number
+  /** Open work is compared with the reference solution after working it out. */
+  selfAssessment?: boolean
   additionalQuestions?: Array<{ finalQ: string; finalUnit: string; finalAns: number }>
   /** 数值题答错时的自定义提示；无 checkAnswer 时生效 */
   wrongHint?: string
   /** 交互题校验：传入宫格 state，返回对错与提示 */
   checkAnswer?: (input: unknown) => AnswerCheckResult
   figureNode?: ReactNode
+  /** The question relies on a figure even when it is stored as a media binding. */
+  requiresFigure?: boolean
   /**
    * Solution-area image path (relative to /public), e.g. `/img/math/41-P5.png`.
    * Rendered inside the 题解 panel via `AnalysisImage`. Works in `.ts` data files

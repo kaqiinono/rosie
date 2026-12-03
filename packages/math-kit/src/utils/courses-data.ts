@@ -4,6 +4,15 @@ import {gradeOf, lessonIdFromHref} from './lesson-grade'
 
 const RAW_COURSES: CourseCardData[] = [
   {
+    href: '/math/ny/3/2',
+    title: '数形结合学乘除法巧算',
+    description: '用方格图理解乘法交换律、结合律和除法性质，再练习乘除巧算。',
+    icon: '✖️',
+    lectureNum: '第 2 讲',
+    tags: ['数形结合', '凑整与乘除性质', '25 道题'],
+    variant: 'blue',
+  },
+  {
     href: '/math/ny/2/15',
     title: '几何图形认知',
     description: '认识平面和立体图形，练习剪拼、正方体展开与立体染色。',
@@ -27,7 +36,7 @@ const RAW_COURSES: CourseCardData[] = [
     description: '分类枚举与最不利原则，结合树数、间隔数和两端情况解决植树及楼梯问题。',
     icon: '🌳',
     lectureNum: '第 13 讲',
-    tags: ['抽屉原理', '植树与间隔', '63 道互动题'],
+    tags: ['抽屉原理', '植树与间隔', '75 道互动题'],
     variant: 'amber',
   },
   {
@@ -40,12 +49,21 @@ const RAW_COURSES: CourseCardData[] = [
     variant: 'amber',
   },
   {
+    href: '/math/ny/2/11',
+    title: '一笔画与火柴棍问题',
+    description: '用奇点和偶点判断笔画数，练习添去线段、摆图和火柴棍算式。',
+    icon: '✏️',
+    lectureNum: '第 11 讲',
+    tags: ['奇偶点与最少笔数', '火柴棍变形', '59 道题'],
+    variant: 'amber',
+  },
+  {
     href: '/math/ny/2/10',
     title: '鸡兔同笼初步',
     description: '头和腿和用假设法，倍数与差倍关系用分组法；遇到几倍多几、几倍少几，先调整成整数倍再还原。',
     icon: '🐔',
     lectureNum: '第 10 讲',
-    tags: ['鸡兔同笼', '假设法·分组法', '63 道互动题'],
+    tags: ['鸡兔同笼', '假设法·分组法', '85 道互动题'],
     variant: 'amber',
   },
   {
@@ -54,7 +72,7 @@ const RAW_COURSES: CourseCardData[] = [
     description: '乘法凑整、乘除抵消、分配律与提取公因数 —— 学会观察数的特点，让复杂乘除计算更快更准。',
     icon: '✖️',
     lectureNum: '第 9 讲',
-    tags: ['乘除法巧算', '凑整·抵消·分配律', '54 道互动题'],
+    tags: ['乘除法巧算', '凑整·抵消·分配律', '145 道互动题'],
     variant: 'amber',
   },
   {
@@ -135,16 +153,25 @@ const RAW_COURSES: CourseCardData[] = [
         description: '用抽屉原理和最不利原则，解决各种"至少……才能保证"的难题。',
         icon: '🗄️',
         lectureNum: '第 46 讲',
-        tags: ['抽屉原理', '最不利原则·保证问题', '49 道互动题'],
+        tags: ['抽屉原理', '最不利原则·保证问题', '55 道互动题'],
         variant: 'amber',
     },
+  {
+    href: '/math/ny/1/45',
+    title: '火柴棒变身',
+    description: '摆图形、移动火柴棒、改正等式和拼数。',
+    icon: '🔥',
+    lectureNum: '第 45 讲',
+    tags: ['火柴棒图形', '火柴棒算式', '58 道题'],
+    variant: 'violet',
+  },
     {
         href: '/math/ny/1/44',
         title: '统筹优化探险',
         description: '合理安排时间、减少等候、过河过桥、烙饼刷漆与最短路径 —— 生活中的统筹问题。',
         icon: '⏱️',
         lectureNum: '第 44 讲',
-        tags: ['统筹优化', '排队·过河·路径', '40 道互动题'],
+        tags: ['统筹优化', '排队·过河·路径', '43 道互动题'],
         variant: 'violet',
     },
     {

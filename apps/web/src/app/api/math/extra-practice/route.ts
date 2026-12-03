@@ -1,3 +1,4 @@
+import { GRADE_LABEL } from '@rosie/math-kit/utils/lesson-grade'
 import { generateExtraPracticeSections } from '@/lib/math-extra-practice/generate'
 import { EXTRA_PRACTICE_HISTORY_PAGE } from '@/lib/math-extra-practice/model'
 import {
@@ -50,8 +51,8 @@ export async function POST(request: Request) {
   } catch (error) {
     return extraJson({ error: error instanceof Error ? error.message : '组卷失败，请重试。' }, 400)
   }
-  const seqs = sections.map(section => section.seq).join('、')
-  const title = sections.length === 1 ? `课外题 · 第 ${sections[0].seq} 讲 ${sections[0].title}` : `课外题 · 第 ${seqs} 讲`
+  const names = sections.map(section => `${GRADE_LABEL[section.grade ?? 2]}第 ${section.seq} 讲`)
+  const title = sections.length === 1 ? `课外题 · ${names[0]} ${sections[0].title}` : `课外题 · ${names.join('、')}`
   const questionCount = sections.reduce((total, section) => total + section.questions.length, 0)
   const saved = await db.from(EXTRA_PAPERS_TABLE).insert({ id: input.id, user_id: user.id, title, sections, question_count: questionCount })
     .select(EXTRA_PAPER_COLUMNS).single<ExtraPaperRow>()

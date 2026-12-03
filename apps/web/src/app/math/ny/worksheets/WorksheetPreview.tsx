@@ -4,12 +4,13 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useAuth } from '@rosie/core'
+import { GRADE_LABEL } from '@rosie/math-kit/utils/lesson-grade'
 import { Badge, Button, Switch } from '@rosie/ui/themes'
 import { readTopicWorksheet, saveTopicWorksheet, worksheetAnchor, type TopicWorksheetSnapshot } from '@rosie/math/utils/topic-worksheets'
 import WorksheetFigure from './WorksheetFigure'
 
 type Props = {
-  code: string; topic: string; seq: number; options?: string; savedOnly: boolean; draft?: TopicWorksheetSnapshot | null
+  code: string; topic: string; grade?: number; seq: number; options?: string; savedOnly: boolean; draft?: TopicWorksheetSnapshot | null
 }
 
 export default function WorksheetPreview(props: Props) {
@@ -18,7 +19,7 @@ export default function WorksheetPreview(props: Props) {
   return <AccountWorksheet key={[user.id, props.topic, props.code, props.savedOnly, props.options].join('/')} userId={user.id} {...props} />
 }
 
-function AccountWorksheet({ userId, topic, seq, code, savedOnly, options = '', draft }: Props & { userId: string }) {
+function AccountWorksheet({ userId, topic, grade = 2, seq, code, savedOnly, options = '', draft }: Props & { userId: string }) {
   const [paper, setPaper] = useState<TopicWorksheetSnapshot | null>(null)
   const [saved, setSaved] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -52,7 +53,7 @@ function AccountWorksheet({ userId, topic, seq, code, savedOnly, options = '', d
           if (draft) snapshot = draft
           else {
             const { generateWorksheet } = await import('@rosie/math-content/utils/g2/worksheets/generate')
-            snapshot = await generateWorksheet(seq, code, options)
+            snapshot = await generateWorksheet(seq, code, options, grade)
           }
         }
         if (active) {
@@ -67,7 +68,7 @@ function AccountWorksheet({ userId, topic, seq, code, savedOnly, options = '', d
     }
     void load()
     return () => { active = false }
-  }, [userId, topic, seq, code, savedOnly, draft, options, attempt])
+  }, [userId, topic, grade, seq, code, savedOnly, draft, options, attempt])
 
   useEffect(() => {
     const showQuestions = () => setAnswers(false)
@@ -118,7 +119,7 @@ function AccountWorksheet({ userId, topic, seq, code, savedOnly, options = '', d
   return <main className="print-root min-h-screen bg-kid-paper text-text-primary">
     <nav aria-label="练习卷操作" className="no-print sticky top-0 z-10 border-b-2 border-kid-line bg-kid-paper">
       <div className="mx-auto flex max-w-[800px] flex-wrap items-center gap-2 px-4 py-3">
-        <Button asChild size="2" variant="ghost" color="gray"><Link href={'/math/ny/2/' + seq + '/alltest'}>返回题库</Link></Button>
+        <Button asChild size="2" variant="ghost" color="gray"><Link href={`/math/ny/${grade}/${seq}/alltest`}>返回题库</Link></Button>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {topic !== 'chicken-rabbit' && <Button asChild size="2" variant="soft"><Link href={base + suffix}>选择题型与题量</Link></Button>}
           <Button asChild size="2" variant="soft"><a href={base + '/print' + suffix}>换一套</a></Button>
@@ -139,7 +140,7 @@ function AccountWorksheet({ userId, topic, seq, code, savedOnly, options = '', d
         <header className="mb-5 border-b-2 border-current pb-4">
           <h1 className="text-xl font-bold sm:text-2xl">{paper.title} · {answers ? '参考答案' : '练习卷'}</h1>
           <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-sm">
-            <span>二年级 · 第 {seq} 讲</span><span>{paper.questions.length} {hasSharedStems && !isRelationshipCalculation ? '小问' : '题'}</span><span>卷号 {code.toUpperCase()}</span>
+            <span>{GRADE_LABEL[grade]} · 第 {seq} 讲</span><span>{paper.questions.length} {hasSharedStems && !isRelationshipCalculation ? '小问' : '题'}</span><span>卷号 {code.toUpperCase()}</span>
             {!answers && <span>姓名 __________</span>}
           </div>
           {!answers && hasSharedStems && !isRelationshipCalculation && <p className="mt-2 text-sm">{mode === 'balance-calculation'

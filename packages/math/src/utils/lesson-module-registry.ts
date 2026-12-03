@@ -8,6 +8,33 @@ import type { FilterPanelProps } from '@rosie/math-kit/components/shared/FilterP
 import WeekdayMagic from '@rosie/math-content/components/lesson/g1/lesson36/WeekdayMagic'
 import YibihaMagicBook from '@rosie/math-content/components/lesson/g1/lesson38/YibihaMagicBook'
 import Lesson34MagicDemo from '@rosie/math-content/components/lesson/g1/lesson34/Lesson34MagicDemo'
+import { PROBLEMS as G1Lesson45PROBLEMS, TAG_STYLE as G1Lesson45TAG_STYLE } from '@rosie/math-content/utils/g1/lesson45-data'
+import G1Lesson45Provider, { useG1Lesson45 } from '@rosie/math-content/components/lesson/g1/lesson45/G1Lesson45Provider'
+import G1Lesson45HomePage from '@rosie/math-content/components/lesson/g1/lesson45/HomePage'
+import G1Lesson45AppHeader from '@rosie/math-content/components/lesson/g1/lesson45/AppHeader'
+import G1Lesson45Sidebar from '@rosie/math-content/components/lesson/g1/lesson45/Sidebar'
+import G1Lesson45BottomNav from '@rosie/math-content/components/lesson/g1/lesson45/BottomNav'
+import G1Lesson45FilterPanel from '@rosie/math-content/components/lesson/g1/lesson45/FilterPanel'
+import G1Lesson45ProblemList from '@rosie/math-content/components/lesson/g1/lesson45/ProblemList'
+import G1Lesson45ProblemDetail from '@rosie/math-content/components/lesson/g1/lesson45/ProblemDetail'
+import { PROBLEMS as G2Lesson11PROBLEMS, TAG_STYLE as G2Lesson11TAG_STYLE } from '@rosie/math-content/utils/g2/lesson11-data'
+import G2Lesson11Provider, { useG2Lesson11 } from '@rosie/math-content/components/lesson/g2/lesson11/G2Lesson11Provider'
+import G2Lesson11HomePage from '@rosie/math-content/components/lesson/g2/lesson11/HomePage'
+import G2Lesson11AppHeader from '@rosie/math-content/components/lesson/g2/lesson11/AppHeader'
+import G2Lesson11Sidebar from '@rosie/math-content/components/lesson/g2/lesson11/Sidebar'
+import G2Lesson11BottomNav from '@rosie/math-content/components/lesson/g2/lesson11/BottomNav'
+import G2Lesson11FilterPanel from '@rosie/math-content/components/lesson/g2/lesson11/FilterPanel'
+import G2Lesson11ProblemList from '@rosie/math-content/components/lesson/g2/lesson11/ProblemList'
+import G2Lesson11ProblemDetail from '@rosie/math-content/components/lesson/g2/lesson11/ProblemDetail'
+import { PROBLEMS as G3Lesson2PROBLEMS, TAG_STYLE as G3Lesson2TAG_STYLE } from '@rosie/math-content/utils/g3/lesson2-data'
+import G3Lesson2Provider, { useG3Lesson2 } from '@rosie/math-content/components/lesson/g3/lesson2/G3Lesson2Provider'
+import G3Lesson2HomePage from '@rosie/math-content/components/lesson/g3/lesson2/HomePage'
+import G3Lesson2AppHeader from '@rosie/math-content/components/lesson/g3/lesson2/AppHeader'
+import G3Lesson2Sidebar from '@rosie/math-content/components/lesson/g3/lesson2/Sidebar'
+import G3Lesson2BottomNav from '@rosie/math-content/components/lesson/g3/lesson2/BottomNav'
+import G3Lesson2FilterPanel from '@rosie/math-content/components/lesson/g3/lesson2/FilterPanel'
+import G3Lesson2ProblemList from '@rosie/math-content/components/lesson/g3/lesson2/ProblemList'
+import G3Lesson2ProblemDetail from '@rosie/math-content/components/lesson/g3/lesson2/ProblemDetail'
 import { PROBLEMS as G1Lesson12PROBLEMS, TAG_STYLE as G1Lesson12TAG_STYLE } from '@rosie/math-content/utils/g1/lesson12-data'
 import G1Lesson12Provider, { useG1Lesson12 } from '@rosie/math-content/components/lesson/g1/lesson12/G1Lesson12Provider'
 import G1Lesson12HomePage from '@rosie/math-content/components/lesson/g1/lesson12/HomePage'
@@ -590,6 +617,20 @@ export const LESSON_MODULES: Record<string, LessonModule> = {
     ProblemDetail: G1Lesson44ProblemDetail,
     layoutBgClass: 'bg-indigo-50',
   },
+  '1-45': {
+    PROBLEMS: G1Lesson45PROBLEMS,
+    TAG_STYLE: G1Lesson45TAG_STYLE,
+    Provider: G1Lesson45Provider,
+    useLesson: useG1Lesson45,
+    HomePage: G1Lesson45HomePage,
+    AppHeader: G1Lesson45AppHeader,
+    Sidebar: G1Lesson45Sidebar,
+    BottomNav: G1Lesson45BottomNav,
+    FilterPanel: G1Lesson45FilterPanel,
+    ProblemList: G1Lesson45ProblemList,
+    ProblemDetail: G1Lesson45ProblemDetail,
+    layoutBgClass: 'bg-indigo-50',
+  },
   '1-46': {
     PROBLEMS: G1Lesson46PROBLEMS,
     TAG_STYLE: G1Lesson46TAG_STYLE,
@@ -744,6 +785,20 @@ export const LESSON_MODULES: Record<string, LessonModule> = {
     ProblemDetail: G2Lesson10ProblemDetail,
     layoutBgClass: 'bg-[#fffbeb]',
   },
+  '2-11': {
+    PROBLEMS: G2Lesson11PROBLEMS,
+    TAG_STYLE: G2Lesson11TAG_STYLE,
+    Provider: G2Lesson11Provider,
+    useLesson: useG2Lesson11,
+    HomePage: G2Lesson11HomePage,
+    AppHeader: G2Lesson11AppHeader,
+    Sidebar: G2Lesson11Sidebar,
+    BottomNav: G2Lesson11BottomNav,
+    FilterPanel: G2Lesson11FilterPanel,
+    ProblemList: G2Lesson11ProblemList,
+    ProblemDetail: G2Lesson11ProblemDetail,
+    layoutBgClass: 'bg-amber-50',
+  },
   '2-12': {
     PROBLEMS: G2Lesson12PROBLEMS,
     TAG_STYLE: G2Lesson12TAG_STYLE,
@@ -802,6 +857,20 @@ export const LESSON_MODULES: Record<string, LessonModule> = {
     FilterPanel: G2Lesson15FilterPanel,
     ProblemList: G2Lesson15ProblemList,
     ProblemDetail: G2Lesson15ProblemDetail,
+    layoutBgClass: 'bg-teal-50',
+  },
+  '3-2': {
+    PROBLEMS: G3Lesson2PROBLEMS,
+    TAG_STYLE: G3Lesson2TAG_STYLE,
+    Provider: G3Lesson2Provider,
+    useLesson: useG3Lesson2,
+    HomePage: G3Lesson2HomePage,
+    AppHeader: G3Lesson2AppHeader,
+    Sidebar: G3Lesson2Sidebar,
+    BottomNav: G3Lesson2BottomNav,
+    FilterPanel: G3Lesson2FilterPanel,
+    ProblemList: G3Lesson2ProblemList,
+    ProblemDetail: G3Lesson2ProblemDetail,
     layoutBgClass: 'bg-teal-50',
   },
 }

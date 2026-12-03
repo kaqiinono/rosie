@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { notFound, redirect } from 'next/navigation'
-import { worksheetSeq } from '@rosie/math-content/utils/g2/worksheets/catalog'
+import { worksheetTopic } from '@rosie/math-content/utils/g2/worksheets/catalog'
 import { QUIZ_PRINT_STYLE } from '@rosie/math-kit/components/shared/quiz-print-style'
 import WorksheetPreview from '../../WorksheetPreview'
 import { optionQuery, type PageQuery } from '../query'
@@ -12,8 +12,9 @@ export default async function Page({ params, searchParams }: {
 }) {
   const { topic } = await params
   const query = await searchParams
-  const seq = worksheetSeq(topic)
-  if (!seq) notFound()
+  const address = worksheetTopic(topic)
+  if (!address) notFound()
+  const { grade, seq } = address
   const options = optionQuery(query)
   const code = query.paper
   if (typeof code !== 'string' || !/^[0-9a-f]{8}$/.test(code)) {
@@ -23,7 +24,7 @@ export default async function Page({ params, searchParams }: {
     redirect('/math/ny/worksheets/' + topic + '/print?' + search)
   }
   return <>
-    <WorksheetPreview topic={topic} seq={seq} code={code} options={options} savedOnly={query.saved === '1'} />
+    <WorksheetPreview topic={topic} grade={grade} seq={seq} code={code} options={options} savedOnly={query.saved === '1'} />
     <style>{QUIZ_PRINT_STYLE}</style>
   </>
 }

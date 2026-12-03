@@ -36,6 +36,7 @@ const LESSON_ENTRIES: LessonEntry[] = [
   { lessonKey: '1-42', grade: 1, seq: 42 },
   { lessonKey: '1-43', grade: 1, seq: 43 },
   { lessonKey: '1-44', grade: 1, seq: 44 },
+  { lessonKey: '1-45', grade: 1, seq: 45 },
   { lessonKey: '1-46', grade: 1, seq: 46 },
   { lessonKey: '1-47', grade: 1, seq: 47 },
   // ── 二年级（seq 从 1 起）──
@@ -48,10 +49,13 @@ const LESSON_ENTRIES: LessonEntry[] = [
   { lessonKey: '2-7', grade: 2, seq: 7 },
   { lessonKey: '2-9', grade: 2, seq: 9 },
   { lessonKey: '2-10', grade: 2, seq: 10 },
+  { lessonKey: '2-11', grade: 2, seq: 11 },
   { lessonKey: '2-12', grade: 2, seq: 12 },
   { lessonKey: '2-13', grade: 2, seq: 13 },
   { lessonKey: '2-14', grade: 2, seq: 14 },
   { lessonKey: '2-15', grade: 2, seq: 15 },
+  // ── 三年级 ──
+  { lessonKey: '3-2', grade: 3, seq: 2 },
 ]
 
 export const LESSONS: readonly LessonEntry[] = LESSON_ENTRIES

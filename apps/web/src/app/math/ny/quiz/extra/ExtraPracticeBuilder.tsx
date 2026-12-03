@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '@rosie/core'
 import { StickerCard } from '@rosie/ui'
 import { Button, Checkbox, RadioGroup, TextField } from '@rosie/ui/themes'
+import { GRADE_LABEL } from '@rosie/math-kit/utils/lesson-grade'
 import type { LessonEntry } from '@rosie/math-kit/utils/lesson-registry'
 import { questionCount, type LessonMenu } from '@rosie/math-content/utils/g2/worksheets/model'
 import { requestExtraPractice } from '@/lib/math-extra-practice/client'
@@ -63,6 +64,10 @@ function ExtraPracticeHistory({ userId }: { userId: string }) {
   </section>
 }
 
+function menuKey(menu: LessonMenu) {
+  return `${menu.grade ?? 2}-${menu.seq}`
+}
+
 function defaultGroups(menu: LessonMenu): ExtraGroupSelection {
   return Object.fromEntries(menu.groups.map(group => [group.id, { variants: group.variants.map(item => item.id), count: 1 }]))
 }
@@ -75,20 +80,21 @@ export default function ExtraPracticeBuilder(props: { menus: LessonMenu[]; unsup
 
 function AccountBuilder({ userId, menus, unsupported }: { userId: string; menus: LessonMenu[]; unsupported: LessonEntry[] }) {
   const router = useRouter()
-  const [selected, setSelected] = useState<number[]>([])
+  const [selected, setSelected] = useState<string[]>([])
   const [mode, setMode] = useState<ExtraMode>('variants')
-  const [groupSelections, setGroupSelections] = useState<Record<number, ExtraGroupSelection>>({})
+  const [groupSelections, setGroupSelections] = useState<Record<string, ExtraGroupSelection>>({})
   const [creating, setCreating] = useState(false)
   const [error, setError] = useState('')
   const pendingId = useRef<string | null>(null)
   const submitLock = useRef(false)
-  const active = menus.filter(menu => selected.includes(menu.seq))
+  const active = menus.filter(menu => selected.includes(menuKey(menu)))
   const modes = active.length ? extraModeOptions(active[0]).filter(item => active.every(menu => extraModeOptions(menu).some(option => option.value === item.value))) : standardModes
   const activeMode = modes.some(option => option.value === mode) ? mode : 'variants'
   const configurable = isConfigurableExtraMode(activeMode)
   const selections = active.map(menu => ({
+    grade: menu.grade ?? 2,
     seq: menu.seq,
-    groups: configurable ? Object.fromEntries(Object.entries(groupSelections[menu.seq] ?? defaultGroups(menu))
+    groups: configurable ? Object.fromEntries(Object.entries(groupSelections[menuKey(menu)] ?? defaultGroups(menu))
       .filter(([, group]) => group.variants.length)
       .map(([id, group]) => [id, { ...group, count: activeMode === 'custom' ? group.count : 1 }])) : undefined,
   }))
@@ -110,15 +116,15 @@ function AccountBuilder({ userId, menus, unsupported }: { userId: string; menus:
     pendingId.current = null
   }
 
-  function selectLessons(next: number[]) {
+  function selectLessons(next: string[]) {
     configChanged()
-    if (!menus.filter(menu => next.includes(menu.seq)).every(menu => extraModeOptions(menu).some(option => option.value === activeMode))) setMode('variants')
+    if (!menus.filter(menu => next.includes(menuKey(menu))).every(menu => extraModeOptions(menu).some(option => option.value === activeMode))) setMode('variants')
     setSelected(next)
   }
 
   function setGroup(menu: LessonMenu, groupId: string, value: ExtraGroupSelection[string]) {
     configChanged()
-    setGroupSelections(prev => ({ ...prev, [menu.seq]: { ...(prev[menu.seq] ?? defaultGroups(menu)), [groupId]: value } }))
+    setGroupSelections(prev => ({ ...prev, [menuKey(menu)]: { ...(prev[menuKey(menu)] ?? defaultGroups(menu)), [groupId]: value } }))
   }
 
   async function create() {
@@ -147,13 +153,13 @@ function AccountBuilder({ userId, menus, unsupported }: { userId: string; menus:
       <fieldset disabled={creating}>
         <legend className="mb-2 font-bold">选择讲次</legend>
         <div className="mb-3 flex flex-wrap gap-2">
-          <Button size="1" variant="soft" onClick={() => selectLessons(menus.map(menu => menu.seq))}>全选支持的讲次</Button>
+          <Button size="1" variant="soft" onClick={() => selectLessons(menus.map(menuKey))}>全选支持的讲次</Button>
           <Button size="1" variant="soft" onClick={() => selectLessons([])}>清空</Button>
         </div>
         <div className="grid gap-x-4 sm:grid-cols-2">
-          {menus.map(menu => <label key={menu.seq} className="flex min-h-11 items-center gap-2 text-sm">
-            <Checkbox checked={selected.includes(menu.seq)} onCheckedChange={checked => selectLessons(checked === true ? [...selected, menu.seq] : selected.filter(seq => seq !== menu.seq))} />
-            第 {menu.seq} 讲 · {menu.title}
+          {menus.map(menu => <label key={menuKey(menu)} className="flex min-h-11 items-center gap-2 text-sm">
+            <Checkbox checked={selected.includes(menuKey(menu))} onCheckedChange={checked => selectLessons(checked === true ? [...selected, menuKey(menu)] : selected.filter(key => key !== menuKey(menu)))} />
+            {GRADE_LABEL[menu.grade ?? 2]}第 {menu.seq} 讲 · {menu.title}
           </label>)}
         </div>
         {unsupported.length > 0 && <details className="mt-2 text-sm text-text-secondary">
@@ -176,15 +182,15 @@ function AccountBuilder({ userId, menus, unsupported }: { userId: string; menus:
       </fieldset>
     </StickerCard>
     {configurable && active.map(menu => {
-      const groups = groupSelections[menu.seq] ?? defaultGroups(menu)
-      return <StickerCard key={menu.seq} size="md">
+      const groups = groupSelections[menuKey(menu)] ?? defaultGroups(menu)
+      return <StickerCard key={menuKey(menu)} size="md">
         <details open={active.length === 1 ? true : undefined}>
-          <summary className="cursor-pointer py-1 font-bold">第 {menu.seq} 讲 · {menu.title}</summary>
+          <summary className="cursor-pointer py-1 font-bold">{GRADE_LABEL[menu.grade ?? 2]}第 {menu.seq} 讲 · {menu.title}</summary>
           <fieldset disabled={creating}>
             <legend className="sr-only">第 {menu.seq} 讲的变式</legend>
             <div className="mt-2 flex gap-2">
-              <Button size="1" variant="soft" onClick={() => { configChanged(); setGroupSelections(prev => ({ ...prev, [menu.seq]: defaultGroups(menu) })) }}>全选变式</Button>
-              <Button size="1" variant="soft" onClick={() => { configChanged(); setGroupSelections(prev => ({ ...prev, [menu.seq]: {} })) }}>清空变式</Button>
+              <Button size="1" variant="soft" onClick={() => { configChanged(); setGroupSelections(prev => ({ ...prev, [menuKey(menu)]: defaultGroups(menu) })) }}>全选变式</Button>
+              <Button size="1" variant="soft" onClick={() => { configChanged(); setGroupSelections(prev => ({ ...prev, [menuKey(menu)]: {} })) }}>清空变式</Button>
             </div>
             {menu.groups.map(group => {
               const selection = groups[group.id] ?? { variants: [], count: 1 }

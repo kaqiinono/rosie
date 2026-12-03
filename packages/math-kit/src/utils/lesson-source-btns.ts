@@ -2,6 +2,11 @@
 export type LessonSourceBtn = { key: string; label: string }
 
 export const LESSON_SOURCE_BTNS: Record<string, LessonSourceBtn[]> = {
+  '3-2': [
+    { key: 'pretest', label: '📝 课前测' },
+    { key: 'lesson', label: '📖 课堂' },
+    { key: 'supplement', label: '📒 附加' },
+  ],
   '2-15': [
     { key: 'lesson', label: '📖 课堂' },
     { key: 'supplement', label: '📒 附加题' },
@@ -17,6 +22,12 @@ export const LESSON_SOURCE_BTNS: Record<string, LessonSourceBtn[]> = {
     { key: 'lesson', label: '📖 课堂' },
     { key: 'homework', label: '✏️ 课后巩固' },
     { key: 'supplement', label: '📒 附加题' },
+  ],
+  '2-11': [
+    { key: 'pretest', label: '📝 课前测' },
+    { key: 'lesson', label: '📖 课堂' },
+    { key: 'workbook', label: '📚 拓展' },
+    { key: 'supplement', label: '📒 附加' },
   ],
   '2-12': [
     { key: 'pretest', label: '📝 课前测' },
@@ -142,6 +153,13 @@ export const LESSON_SOURCE_BTNS: Record<string, LessonSourceBtn[]> = {
     { key: 'workbook', label: '📚 拓展' },
     { key: 'supplement', label: '📒 附加' },
   ],
+  '1-45': [
+    { key: 'pretest', label: '📝 课前测' },
+    { key: 'lesson', label: '📖 课堂' },
+    { key: 'homework', label: '✏️ 课后' },
+    { key: 'workbook', label: '📚 拓展' },
+    { key: 'supplement', label: '📒 附加' },
+  ],
   '1-46': [
     { key: 'pretest', label: '📝 课前测' },
     { key: 'lesson', label: '📖 课堂' },
@@ -196,8 +214,10 @@ export const LESSON_SOURCE_BTNS: Record<string, LessonSourceBtn[]> = {
     { key: 'supplement', label: '📒 附加' },
   ],
   '2-9': [
+    { key: 'pretest', label: '📝 课前测' },
     { key: 'lesson', label: '📖 课堂' },
     { key: 'homework', label: '✏️ 课后' },
+    { key: 'supplement', label: '📒 附加' },
   ],
 }
 

@@ -50,7 +50,7 @@ export default function ScratchPadQuestionFloat({
     showAnswerPanel &&
     getProblemAnswerMode(problem) === 'custom-widget' &&
     Boolean(problem.verticalPuzzle && !problem.verticalPuzzle.readonly)
-  const canInsertToCanvas = Boolean(onInsertFigure && hasScratchExportableVisual(problem))
+  const canInsertToCanvas = Boolean(onInsertFigure && (figureUrl || hasScratchExportableVisual(problem)))
 
   if (!expanded) {
     return (

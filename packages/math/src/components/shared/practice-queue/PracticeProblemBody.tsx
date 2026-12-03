@@ -136,6 +136,7 @@ export default function PracticeProblemBody({
             </div>
             <PracticeHelpPanel helpProblems={helpProblems} lessonId={lessonId} />
             <Detail problem={problem} mode="inline" />
+            {problem.selfAssessment && <div className="mt-3 flex justify-end">{followup}</div>}
           </div>
         </Provider>
       </ProblemWorkspaceRuntimeProvider>

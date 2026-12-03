@@ -79,7 +79,7 @@ export default function WorksheetSettingsForm({ topic, menu, initial }: {
   }
 
   return <main className="mx-auto max-w-2xl space-y-4 px-4 py-6 text-text-primary">
-    <Button asChild size="2" variant="ghost"><Link href={'/math/ny/2/' + menu.seq + '/alltest'}>返回题库</Link></Button>
+    <Button asChild size="2" variant="ghost"><Link href={`/math/ny/${menu.grade ?? 2}/${menu.seq}/alltest`}>返回题库</Link></Button>
     <h1 className="text-2xl font-bold">第{menu.seq}讲 · {menu.title}</h1>
     <StickerCard size="md">
       <fieldset>

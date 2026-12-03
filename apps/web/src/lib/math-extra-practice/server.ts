@@ -63,8 +63,10 @@ export function parseExtraCreate(input: unknown) {
   const lessons: ExtraLessonSelection[] = []
   for (const lesson of input.lessons) {
     if (!record(lesson) || typeof lesson.seq !== 'number' || !Number.isInteger(lesson.seq)) return null
+    if (lesson.grade !== undefined && (typeof lesson.grade !== 'number' || !Number.isInteger(lesson.grade))) return null
+    const address = { seq: lesson.seq, ...(lesson.grade === undefined ? {} : { grade: lesson.grade }) }
     if (lesson.groups === undefined) {
-      lessons.push({ seq: lesson.seq })
+      lessons.push(address)
       continue
     }
     if (!record(lesson.groups) || Object.keys(lesson.groups).length > 100) return null
@@ -74,7 +76,7 @@ export function parseExtraCreate(input: unknown) {
           !Array.isArray(group.variants) || group.variants.length > 200 || !group.variants.every(variant => typeof variant === 'string' && /^[\w-]{1,80}$/.test(variant))) return null
       groups[id] = { count: group.count, variants: group.variants }
     }
-    lessons.push({ seq: lesson.seq, groups })
+    lessons.push({ ...address, groups })
   }
   return { id: input.id, mode: input.mode as ExtraMode, lessons }
 }
@@ -84,7 +86,7 @@ export function parseExtraProgress(input: unknown) {
     (input.action !== 'save' && input.action !== 'submit') || !record(input.answers) || Object.keys(input.answers).length > EXTRA_PRACTICE_LIMIT) return null
   const answers: ExtraAnswers = {}
   for (const [id, values] of Object.entries(input.answers)) {
-    if (!/^\d{1,2}-\d{1,3}$/.test(id) || !Array.isArray(values) || values.length > 40 ||
+    if (!/^(?:[1-9]\d?-)?\d{1,2}-\d{1,3}$/.test(id) || !Array.isArray(values) || values.length > 40 ||
       !values.every(value => typeof value === 'string' && value.length <= EXTRA_ANSWER_MAX_LENGTH)) return null
     if (values.some(value => value.trim())) answers[id] = values
   }

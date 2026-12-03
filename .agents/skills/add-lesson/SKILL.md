@@ -1,7 +1,7 @@
 ---
 name: add-lesson
 description: Add or extend math lessons, question types, and their printable random worksheet variants on the Rosie platform. Reads one per-lesson source file docs/math/lessons/{lessonKey}.md (template docs/math/new-lesson-template.md) — extracting complete questions and solutions from linked PDFs or supplied images when needed — confirms problem counts and grade before entering data, and generates package files + registry entries following docs/add-new-lesson/. Must complete full registration (not just the md file) or the grade homepage card will not appear.
-version: 5.7.0
+version: 5.8.0
 trigger: /add-lesson
 ---
 
@@ -26,7 +26,7 @@ trigger: /add-lesson
 | 点进去空/报错 | 缺 `g2/lesson8-data.ts` 或 Provider/组件 wrapper |
 | `/admin/math` 题型筛选为空 | 缺 `sea-data.ts` 项，或 `PROBLEM_TYPES[].tag` 与题目 `tag` 不一致 |
 | 计划/组卷选不到讲 | plan / quiz / MathWeeklyPractice 键不是 **lessonKey** |
-| 新讲缺少随机卷，或新增问法抽不到 | 同步该讲随机卷的目录、模板、原题映射、加载器和题库按钮，见下文「专题随机卷」 |
+| 新讲缺少随机卷或课外题，或新增问法抽不到 | 同步该讲随机卷的目录、模板、原题映射、加载器和题库按钮，见下文「专题随机卷」 |
 | 综合题库缺少某个来源 | `FilterPanel` 的 `sourceBtns` 或 `lesson-source-btns.ts` 未同步该非空模块 |
 | 草稿纸答题区空白 / 无竖式 | 自定义答题组件未按 [`components.md`](../../../docs/add-new-lesson/components.md) 挂 `verticalPuzzle` 或 `figureNode` + `checkAnswer` |
 | 分模块无「开始练习」 | 缺 `lesson-module-registry` 注册或 `PROBLEMS` 键与 Sidebar 不一致；分模块连刷由 `SectionListPage` 自动提供，见 [`routes.md`](../../../docs/add-new-lesson/routes.md) |
@@ -151,7 +151,7 @@ import { createLessonProvider } from '@rosie/math-kit/components/shared/createLe
 | 3 | [`registration.md`](../../../docs/add-new-lesson/registration.md) | registry + module-registry + 全部入口 |
 | 4 | [`figures.md`](../../../docs/add-new-lesson/figures.md) | 宫格 / 图形组件目录 |
 | 5 | [`components.md`](../../../docs/add-new-lesson/components.md) | **答题区自定义组件**（竖式谜、宫格）数据 + ProblemDetail + 草稿纸 |
-| 6 | 下文「专题随机卷」 | 本讲随机卷、题型变式、原题映射、综合题库入口 |
+| 6 | 下文「专题随机卷」 | 本讲随机卷、题型变式、原题映射、综合题库入口和课外题判分 |
 | — | [`routes.md`](../../../docs/add-new-lesson/routes.md) | **只读** — 连续练习已由共享层提供，新讲次无需额外代码 |
 
 **不再执行：** `apps/web/src/app/math/ny/N/**` 静态路由。见 [`routes.md`](../../../docs/add-new-lesson/routes.md)。
@@ -162,6 +162,15 @@ import { createLessonProvider } from '@rosie/math-kit/components/shared/createLe
 2. 二年级在 `packages/math-content/src/utils/g2/worksheets/lesson{seq}.ts` 维护稳定的分组、变式 ID、中文标签、随机模板及匹配的原题 ID 后缀。从该讲真实 ID 取后缀（包括多段后缀），不用显示编号。每个模板从卷号随机源取参数，提供完整题干、答案和必要图示，多问原题给全答案。没有合适原题的变式也要提供生成模板。
 3. 新讲登记到同目录 `catalog.ts` 和 `banks.ts`，在本讲的 `FilterPanel` 配置 `worksheetHref`，链接到筛选页 `/math/ny/worksheets/g2-{seq}`。用户选好组卷方式、变式和题目来源，点击「生成试卷」后才进入预览。其他年级新增讲次时，扩展同一组卷流程的年级路由、目录和题库加载器，使用该年级的真实标识。复用专题试卷预览、答案打印和保存快照。
 4. 将普通卷、全变式卷、原题不足回退、本次新增变式单选、题卷/答案卷图示和旧保存卷回看列入用户手动验收。新增类型、拆分变式或修正错题时，在同一改动中维护题库数据、随机出题逻辑和映射，保留已有变式 ID 与历史试卷。
+5. `/math/ny/quiz/extra` 从 `catalog.ts` 自动发现二年级讲次，固定使用系统生成题。新增或修改模板时同时核对课外题的在线作答。生成器须能在服务端运行，直接返回题干、图示和参考答案。客观题的 `answer` 含完整解析时，可另填 `gradingAnswer`，只给题目实际要求的结果，例如 `鸡 7 只，兔 14 只`。按 `extra-grading.ts` 核对数值、单位、多空标签和选择题编号。画图、拼图和开放说明题保留完整参考答案，交卷后供自评。
+6. 课外题用户手动验收包括确认本讲可选、全变式卷按每个已选变式出一道生成题、暂存后重开原卷，以及交卷后核对客观题判分和开放题参考答案。接入其他年级时，课外题前端讲次列表与服务端生成入口也要按年级识别讲次，避免同序号混用。
+
+#### 既有讲次的专项组卷
+
+1. **先定练习步骤。** 写清题面提供什么、学生做到哪一步。鸡兔同笼可以分别练配出一组、用补充条件求鸡兔各有几只。盈亏可以分别练从题意整理两行对联、看对联列式。和差倍可以分别练画线段图、看整理好的关系列式。画图或整理条件的专项保留必要的已知条件，设问停在画图或整理这一步。
+2. **先列覆盖清单，再随机。** 对照本讲题库与随机卷目录，列出专项覆盖的大类、具体变式和隐含条件、单位换算、调整前后等容易遗漏的情况。要求全覆盖时，每卷都按清单逐项出题，随机只决定每种题的数值、情境或兼容搭配。共用题干的小问各自只用公共条件和本小问的条件，求数题要有唯一且符合题意的答案。
+3. **接入现有组卷流程。** 在本讲 `lesson{seq}.ts` 的 `practices` 登记 `LessonPractice`，从覆盖清单得出题量并用卷号随机源生成。复用本讲的 `worksheetHref`、预览、保存、打印和「换一套」，用稳定的 `mode` 还原专项。共用题干的小问连续排列，各题使用同一 `sharedStem`。组卷选项旁的问号说明适合练哪一步、涵盖哪些题型，并给一个实际例子。
+4. **手动验收专项。** 核对每份卷和换卷后的题型清单、旧保存卷回看、共享题干与 `1-1` 小问编号、题卷和答案。接入课外题时同步核对专项入口和判分。画图、分组、画对联供自评，客观列式题将最终结果写入 `gradingAnswer`，在 `answer` 中保留算式与解析。
 
 ### 连续练习（无需每讲实现）
 

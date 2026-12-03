@@ -111,7 +111,7 @@ export default function ProblemWorkspace({
         {...layoutProps}
         problemId={problem.id}
         problem={problem}
-        solutionAvailable={attempted}
+        solutionAvailable={attempted || problem.selfAssessment === true}
         showSolutionToggle={runtime?.showSolutionToggle ?? layoutProps.showSolutionToggle}
         defaultSolutionOpen={
           defaultSolutionOpen || Boolean(runtime?.defaultSolutionOpen) || usedDontKnow

@@ -41,7 +41,7 @@ Lesson files now live here (not in `@rosie/math`). After creating them, register
 TOP package's aggregators: `packages/math/src/utils/lesson-module-registry.ts` and `sea-data.ts`.
 See `docs/add-new-lesson/` + the `add-lesson` skill (both must reflect this two-package flow).
 
-二年级逐讲随机卷的目录、参数模板和原题映射在 `utils/g2/worksheets/`。新增讲次需要登记目录与原题加载器并配置综合题库的 `worksheetHref`。每次新增题型、拆分变式或修正题目，要同步修改该讲随机模板、原题归属和答案。普通卷每个主题型一道，全变式卷每个已选变式一道。
+纳约各年级逐讲随机卷的目录、参数模板和原题映射在 `utils/g2/worksheets/`，按 `g{年级}-{讲次}` 区分。新增讲次需要登记目录与原题加载器并配置综合题库的 `worksheetHref`。每次新增题型、拆分变式或修正题目，要同步修改该讲随机模板、原题归属和答案。普通卷每个主题型一道，全变式卷每个已选变式一道。
 
 第 4 讲的「画线段图专项」和「看关系列式」沿用同一题型目录，各覆盖七类 30 种变式。画图题保留已知条件，列式题给整理好的关系和对应算式答案，并增加共用倍数关系的和、差、单边数量小问。
 

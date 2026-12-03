@@ -6,7 +6,7 @@ type OriginalResolver = {
 }
 
 export async function assembleWorksheet(lesson: WorksheetLesson, code: string, options: WorksheetSettings, resolveOriginal?: OriginalResolver) {
-  const { seq } = lesson
+  const { seq, grade = 2 } = lesson
   const isGroupingPractice = options.mode === 'grouping-practice'
   const total = questionCount(options)
   if (total < 1 || total > 200) throw new Error('每卷请选择 1～200 道题。')
@@ -26,7 +26,7 @@ export async function assembleWorksheet(lesson: WorksheetLesson, code: string, o
   const usedOriginals = new Set<string>()
   const usedContent = new Set<string>()
   const questions: WorksheetQuestion[] = []
-  const originalId = (entry: Original) => '2-' + seq + '-' + (typeof entry === 'string' ? entry : entry.id)
+  const originalId = (entry: Original) => grade + '-' + seq + '-' + (typeof entry === 'string' ? entry : entry.id)
   const fingerprint = (q: QuestionContent) => q.text.replace(/\s/g, '') + JSON.stringify(q.figure ?? null)
 
   const groups = isGroupingPractice ? lesson.groupingPractice ?? [] : lesson.groups

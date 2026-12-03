@@ -7,7 +7,7 @@ export const EXTRA_ANSWER_MAX_LENGTH = 1000
 
 export type ExtraMode = WorksheetSettings['mode']
 export type ExtraGroupSelection = WorksheetSettings['groups']
-export type ExtraLessonSelection = { seq: number; groups?: ExtraGroupSelection }
+export type ExtraLessonSelection = { grade?: number; seq: number; groups?: ExtraGroupSelection }
 export type ExtraAnswers = Record<string, string[]>
 export type ExtraResult = { correct: number; graded: number; checks: Record<string, boolean> }
 
@@ -24,6 +24,7 @@ export type ExtraQuestionView = {
 }
 
 export type ExtraSectionView = {
+  grade?: number
   seq: number
   title: string
   instruction?: string

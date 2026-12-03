@@ -19,7 +19,7 @@ const MODULES = [
     icon: '📝',
     bg: 'bg-yellow-50',
     title: '课前测',
-    desc: '7道 · 乘除法巧算摸底',
+    desc: '乘除法巧算测验',
   },
   {
     key: 'lesson',
@@ -36,6 +36,14 @@ const MODULES = [
     bg: 'bg-orange-50',
     title: '课后巩固',
     desc: '41道 · 乘除法巧算综合巩固',
+  },
+  {
+    key: 'supplement',
+    path: `${BASE}/supplement`,
+    icon: '📒',
+    bg: 'bg-amber-50',
+    title: '附加题',
+    desc: '分解因数与综合巧算',
   },
 ] as const
 const TYPE_GROUPS = [

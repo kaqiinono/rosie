@@ -35,7 +35,7 @@ export default {
       variant('digits', '保证数字重复', r => {
         const target = r.int(2, 5)
         return { text: `一个十进制整数至少要有几位，才能保证有一个数字至少出现${target}次？`, answer: `${10 * (target - 1) + 1}位` }
-      }, ['L3']),
+      }, ['L3', 'P8-5']),
       variant('limited', '某色数量少于目标', r => {
         const target = r.int(4, 8), blue = r.int(1, target - 2)
         return { text: `袋中红球和白球各${target + 4}个，蓝球${blue}个。至少摸出多少个，才能保证有${target}个同色球？`, answer: `${2 * (target - 1) + blue + 1}个` }
@@ -61,6 +61,21 @@ export default {
         return { text: `四种颜色的积木各有${stock}块。闭眼拿，至少拿多少块，才能保证有两种不同颜色各达到${goal}块？`, answer: `${stock + 3 * (goal - 1) + 1}块` }
       }, ['P5', { id: 'L6', answer: '（1）4只。（2）13只。' }]),
     ]),
+    group('constraints', '有数量限制的抽屉问题', [
+      variant('capped-sharing', '每人的份数上限不同', r => {
+        const cap = r.int(5, 9), total = 4*cap+6+r.int(1, 4)
+        return { text: `${total} 个苹果分给 6 人。前两人最多分到 2、4 个，其余四人每人至多 20 个。分得最多的人至少分到几个？`, answer: `${cap+1} 个` }
+      }, ['S8']),
+      variant('rotatable-digits', '数字可以翻转，保证拼出三位数', r => {
+        const eight = r.int(4, 8), six = r.int(5, 8), nine = r.int(6, 9), other = r.int(15, 30)
+        const total = eight+six+nine+other
+        return { text: `袋中有数字 8 的球 ${eight} 个、6 的球 ${six} 个、9 的球 ${nine} 个，其他数字的球 ${other} 个。6 和 9 可颠倒使用，至少摸几个才能保证有 3 个球能组成 689？`, answer: `${Math.max(total-eight,total-six-nine+1)+1} 个` }
+      }, ['S9']),
+      variant('positive-grid', '每格至少一粒，保证数量重复', r => {
+        const side = r.int(3, 8), cells = 2*side
+        return { text: `一排 ${cells} 个格子中每格至少放一粒米。无论怎样分，都有至少三个格子的米粒数一样。米粒总数最多是多少？`, answer: `${side*(side+1)-1} 粒` }
+      }, ['S10']),
+    ]),
     group('combination', '颜色组合', [
       variant('two', '两色按数量搭配并找重复', r => {
         const draw = r.int(2, 7), times = r.int(2, 5)
@@ -74,6 +89,10 @@ export default {
         const colors = r.int(3, 5), ways = colors + colors * (colors + 1) / 2, people = r.int(ways + 1, 4 * ways)
         return { text: `有${colors}种颜色的球，数量充足。${people}人各取1个或2个。只比较球的个数和各颜色数量，至少有几人的取法相同？`, answer: `有${ways}种搭配，一定至少${Math.ceil(people / ways)}人取法相同。` }
       }, ['S1']),
+      variant('take-two-or-three', '取物总数可为两个或三个', r => {
+        const people = r.int(33, 99)
+        return { text: `红黄蓝三种球数量充足，${people} 人各拿 2 或 3 个。至少有几人所拿的总数和颜色完全相同？`, answer: `${Math.ceil(people / 16)} 人` }
+      }, ['S7']),
       variant('all-three', '三色搭配，每色必取', r => {
         const draw = r.int(4, 8), repeats = r.int(2, 4), combinations = (draw - 1) * (draw - 2) / 2
         return { text: `三种口味的糖各有许多。每次共取${draw}颗，每种至少一颗，记录各有几颗后放回。至少取几次才能保证有${repeats}次搭配相同？`, answer: `${combinations}种搭配，至少${combinations * (repeats - 1) + 1}次。` }
@@ -128,15 +147,15 @@ export default {
       variant('bell', '钟声起点之间的间隔', r => {
         const first = r.int(3, 7), second = r.int(8, 12), seconds = r.int(2, 6)
         return { text: `大钟均匀敲响。从第1声开始到第${first}声开始用了${seconds * (first - 1)}秒。从第1声开始到第${second}声开始一共用多少秒？`, answer: `${seconds * (second - 1)}秒` }
-      }, ['L12']),
+      }, ['L12', 'P11-2']),
       variant('bell-duration', '钟声持续时间与停顿', r => {
         const n = r.int(3, 6), sound = r.int(1, 4), pause = r.int(2, 5), more = r.int(2, 6)
         return { text: `每声钟响持续${sound}秒，相邻两声之间停顿一样久。${n}声从第一声开始到最后一声结束共${n * sound + (n - 1) * pause}秒。敲${n + more}声共用多少秒？`, answer: `${(n + more) * sound + (n + more - 1) * pause}秒` }
-      }, ['L13']),
+      }, ['L13', 'P11-3']),
       variant('saw', '锯木的段数与刀数', r => {
         const length = r.int(2, 5), pieces = r.int(4, 10), minutes = r.int(2, 6)
         return { text: `一根${length * pieces}米长的木料要锯成每段${length}米的小段，每次只锯一处，用${minutes}分钟。总共需要多少分钟？`, answer: `${(pieces - 1) * minutes}分钟` }
-      }, ['L14']),
+      }, ['L14', 'P11-1']),
       variant('many-logs', '多根木头分别锯', r => {
         const logs = r.int(3, 8), pieces = r.int(3, 7), seconds = r.int(2, 5)
         return { text: `${logs}根同样长的木条，每根要锯成${pieces}段。每一锯只锯一根，用${seconds}分钟。共要锯多少次？要用多少分钟？`, answer: `${logs * (pieces - 1)}次，${logs * (pieces - 1) * seconds}分钟` }
@@ -148,7 +167,11 @@ export default {
       variant('floor-race', '两人的爬楼速度', r => {
         const slow = r.int(2, 4), fast = slow + r.int(1, 2), rounds = r.int(2, 5)
         return { text: `甲、乙从1楼同时匀速上楼。甲到${1 + slow}楼时乙到${1 + fast}楼。每层楼梯一样长。乙到${1 + rounds * fast}楼时甲到几楼？`, answer: `${1 + rounds * slow}楼` }
-      }, ['L11', 'H16']),
+      }, ['L11', 'H16', 'P9-4']),
+      variant('floor-round-trip', '由上楼和下楼用时反求楼高', r => {
+        const intervals = r.int(5, 22), up = r.int(50, 90), down = r.int(20, 45)
+        return { text: `小红每上一个楼层间隔用 ${up} 秒，每下一个用 ${down} 秒。从一楼到顶楼立即返回一楼，共用 ${intervals*(up+down)} 秒。这座楼有几层？`, answer: `${intervals+1} 层` }
+      }, ['P9-7']),
       variant('markers', '从第几根到第几根', r => {
         const start = r.int(1, 6), end = r.int(10, 25), metres = r.int(3, 12)
         return { text: `沿路每隔${metres}米有一根路灯。从第${start}根走到第${end}根，走了多少米？`, answer: `${(end - start) * metres}米` }
@@ -157,7 +180,7 @@ export default {
         const block = r.int(2, 7), blocks = r.int(2, 7)
         const length = 6 * block * blocks
         return { text: `一根${length}厘米的绳子，从同一端分别每隔${2 * block}厘米和${3 * block}厘米作记号。剪开所有内部记号，重合处只剪一次。剪成几段？`, answer: `${4 * blocks}段` }
-      }, ['L16', 'H14']),
+      }, ['L16', 'H14', 'P11-6']),
       variant('velocity', '由沿路标记算速度', r => {
         const space = r.int(4, 12), perMinute = r.int(4, 9) * 10, minutes = r.int(2, 8)
         return { text: `相邻树木相距${space}米。汽车匀速行驶，从经过第1棵树到经过第${perMinute * minutes + 1}棵树用了${minutes}分钟。汽车每分钟走多少米？`, answer: `${space * perMinute}米` }
@@ -184,7 +207,7 @@ export default {
       variant('positions', '从两端数排队位置', r => {
         const left = r.int(3, 12), gap = r.int(2, 10), tail = r.int(2, 9)
         return { text: `${left + gap + tail}人站成一排。小米从左数第${left}，小禾从右数第${tail + 1}。两人中间有多少人？`, answer: `${gap - 1}人` }
-      }, ['P10-3', { id: 'S5', answer: '（1）44人。（2）39人。（3）47人。' }]),
+      }, ['P10-3', 'P11-5', { id: 'S5', answer: '（1）44人。（2）39人。（3）47人。' }]),
     ]),
   ],
 } satisfies WorksheetLesson

@@ -24,7 +24,7 @@ const MODULES = [
     icon: '📝',
     bg: 'bg-yellow-50',
     title: '课前测',
-    desc: '11道 · 鸡兔同笼基础小测验',
+    desc: '15道 · 鸡兔同笼基础小测验',
   },
   {
     path: `${BASE}/lesson`,
@@ -38,7 +38,7 @@ const MODULES = [
     icon: '✏️',
     bg: 'bg-orange-50',
     title: '课后巩固',
-    desc: '24道 · 习题册鸡兔同笼讲解',
+    desc: '29道 · 习题册鸡兔同笼讲解',
   },
   {
     path: `${BASE}/supplement`,

@@ -81,7 +81,34 @@ export default {
       variant('shared-divisor', '合并除数相同的各项', r => {
         const d = r.int(3, 9), a = r.int(3, 14), b = r.int(4, 15)
         return calc(`${d * a} ÷ ${d} ＋ ${d * b} ÷ ${d}`, a + b)
-      }, ['L36', 'L37', 'L38', 'H23']),
+      }, ['L36', 'L37', 'L38', 'H23', 'P10']),
+    ]),
+    group('combined-challenge', '综合巧算', [
+      variant('cancel-products', '拆分多个除数并成组抵消', r => {
+        const a = r.int(3, 10), b = r.int(3, 8), c = r.int(3, 7), left = r.int(3, 8)
+        return calc(`(${2*a} × ${3*b} × ${5*c} × ${left}) ÷ (${2*b} × ${3*c} × ${5*a})`, left)
+      }, ['S1']),
+      variant('two-stage-common', '先合并两项，再提取公因数', r => {
+        const a = r.int(11, 48), b = r.int(12, 39), c = r.int(16, 45)
+        return calc(`${a} × ${b} ＋ ${a} × ${c} ＋ ${b+c} × ${100-a}`, (b+c)*100)
+      }, ['P8']),
+      variant('shared-product', '提取两个相同因数', r => {
+        const a = r.int(31, 98), b = r.int(5, 9), c = r.int(100, 190), d = r.pick([25, 50, 125])
+        return calc(`${a} × ${b} × ${c+d} − ${a} × ${b} × ${c}`, a*b*d)
+      }, ['P9']),
+      variant('special-common', '特殊积和构造相同因数', r => {
+        const n = r.int(12, 48)
+        return calc(`77 × 13 ＋ ${n} × 999 ＋ ${2*n}`, 1001*(n+1))
+      }, ['S2']),
+      variant('square-sum', '连续倍数的平方和提公因数', r => {
+        const factor = r.int(3, 12), start = r.int(2, 6)
+        const numbers = [start, start+1, start+2, start+3, start+4].map(n => factor*n)
+        return calc(numbers.map(n => `${n} × ${n}`).join(' ＋ '), numbers.reduce((sum, n) => sum+n*n, 0))
+      }, ['S3']),
+      variant('factor-across-terms', '不同形式的乘积提取共同因数', r => {
+        const a = r.int(8, 24), b = r.int(21, 38), c = r.int(2, 8)
+        return calc(`7 × 11 × ${a} ＋ 11 × 7 × ${b} − ${11*c} × 7`, 77*(a+b-c))
+      }, ['S4']),
     ]),
     group('cyclic', '走马灯数 142857', [
       variant('cycle-product', '乘1至6，移动数字的位置', r => {
@@ -119,7 +146,7 @@ export default {
       variant('three-blocks', '把同一组数复制三次', r => {
         const n = r.int(100, 999)
         return calc(`${n} × 1001001`, n * 1001001)
-      }, ['L81']),
+      }, ['L81', 'P11b', 'P12b']),
       variant('pad', '组内位数不足时补零', r => {
         const n = r.int(10, 99)
         return calc(`${n} × 1001`, n * 1001)
@@ -189,11 +216,11 @@ export default {
       variant('make-999', '用27×37凑出999', r => {
         const k = r.int(2, 8), m = r.int(1, 5)
         return calc(`${27 * k} × ${37 * m}`, k * m * 999)
-      }, ['L77', 'L78', 'H40']),
+      }, ['L77', 'L78', 'H40', 'P12a']),
       variant('make-1001', '用7×11×13凑出1001', r => {
         const a = r.int(2, 6), b = r.int(2, 6)
         return calc(`${7 * a} × 11 × ${13 * b}`, 1001 * a * b)
-      }, ['L75', 'L79', 'H41']),
+      }, ['L75', 'L79', 'H41', 'P11a']),
       variant('recover-factor', '补出凑成特殊数的因数', r => {
         const k = r.int(2, 12)
         const [known, missing, last] = r.pick([[7, 11, 13], [11, 13, 7], [13, 7, 11]])

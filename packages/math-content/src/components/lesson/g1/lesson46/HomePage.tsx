@@ -53,7 +53,7 @@ const MODULES = [
     icon: '📒',
     bg: 'bg-cyan-100',
     title: '附加题',
-    desc: '2道附加题 · 完全相同·三花色',
+    desc: '8道附加题 · 抽屉原理应用',
   },
 ]
 

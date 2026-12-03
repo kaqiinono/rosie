@@ -1,3 +1,6 @@
+import { PROBLEMS as G1Lesson45PROBLEMS, PROBLEM_TYPES as G1Lesson45PT } from '@rosie/math-content/utils/g1/lesson45-data'
+import { PROBLEMS as G2Lesson11PROBLEMS, PROBLEM_TYPES as G2Lesson11PT } from '@rosie/math-content/utils/g2/lesson11-data'
+import { PROBLEMS as G3Lesson2PROBLEMS, PROBLEM_TYPES as G3Lesson2PT } from '@rosie/math-content/utils/g3/lesson2-data'
 import { PROBLEMS as G1Lesson12PROBLEMS, PROBLEM_TYPES as G1Lesson12PT } from '@rosie/math-content/utils/g1/lesson12-data'
 import { PROBLEMS as G1Lesson13PROBLEMS, PROBLEM_TYPES as G1Lesson13PT } from '@rosie/math-content/utils/g1/lesson13-data'
 import { PROBLEMS as G1Lesson15PROBLEMS, PROBLEM_TYPES as G1Lesson15PT } from '@rosie/math-content/utils/g1/lesson15-data'
@@ -77,6 +80,7 @@ export const QUIZ_LESSON_META: Array<{
   { id: '1-42', name: '生活智力题', data: G1Lesson42PROBLEMS, types: G1Lesson42PT },
   { id: '1-43', name: '等差数列初识', data: G1Lesson43PROBLEMS, types: G1Lesson43PT },
   { id: '1-44', name: '统筹优化', data: G1Lesson44PROBLEMS, types: G1Lesson44PT },
+  { id: '1-45', name: '火柴棒变身', data: G1Lesson45PROBLEMS, types: G1Lesson45PT },
   { id: '1-46', name: '抽屉原理与最不利', data: G1Lesson46PROBLEMS, types: G1Lesson46PT },
   { id: '1-47', name: '方格中的秘密', data: G1Lesson47PROBLEMS, types: G1Lesson47PT },
   { id: '2-1', name: '加减法速算与巧算', data: G2Lesson1PROBLEMS, types: G2Lesson1PT },
@@ -85,10 +89,12 @@ export const QUIZ_LESSON_META: Array<{
   { id: '2-7', name: '数字谜', data: G2Lesson7PROBLEMS, types: G2Lesson7PT },
   { id: '2-9', name: '乘除法巧算', data: G2Lesson9PROBLEMS, types: G2Lesson9PT },
   { id: '2-10', name: '鸡兔同笼初步', data: G2Lesson10PROBLEMS, types: G2Lesson10PT },
+  { id: '2-11', name: '一笔画与火柴棍问题', data: G2Lesson11PROBLEMS, types: G2Lesson11PT },
   { id: '2-12', name: '盈亏问题初步', data: G2Lesson12PROBLEMS, types: G2Lesson12PT },
   { id: '2-13', name: '抽屉原理初步与植树问题', data: G2Lesson13PROBLEMS, types: G2Lesson13PT },
   { id: '2-14', name: '枚举法进阶', data: G2Lesson14PROBLEMS, types: G2Lesson14PT },
   { id: '2-15', name: '几何图形认知', data: G2Lesson15PROBLEMS, types: G2Lesson15PT },
+  { id: '3-2', name: '数形结合学乘除法巧算', data: G3Lesson2PROBLEMS, types: G3Lesson2PT },
   { id: '2-5', name: '找规律', data: G2Lesson5PROBLEMS, types: G2Lesson5PT },
   { id: '2-4', name: '差倍问题', data: G2Lesson4PROBLEMS, types: G2Lesson4PT },
   { id: '2-3', name: '等量代换与归一问题', data: G2Lesson3PROBLEMS, types: G2Lesson3PT },
@@ -107,6 +113,7 @@ export function buildQuizPool(
     const problems = meta.data[section]
     if (!problems) continue
     for (const problem of problems) {
+      if (problem.selfAssessment) continue
       if (types.length > 0 && !types.includes(problem.tag)) continue
       entries.push({ problem, lessonId, section })
     }

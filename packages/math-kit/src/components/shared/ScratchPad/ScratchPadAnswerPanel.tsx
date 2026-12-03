@@ -108,6 +108,10 @@ export default function ScratchPadAnswerPanel({
     }
   }, [answer, answerMode, onAnswerDraftChange])
 
+  if (answerMode === 'self-assessment') {
+    return null
+  }
+
   if (answerMode === 'custom-widget') {
     const hasBuiltInCheck = Boolean(problem.verticalPuzzle)
     return (

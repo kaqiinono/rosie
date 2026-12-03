@@ -90,25 +90,37 @@ async function freezeFigure(node: ReactNode): Promise<WorksheetFigure | undefine
   }
 }
 
-export async function originalContent(problem: Problem, answerOverride?: string): Promise<QuestionContent | null> {
+export async function originalContent(problem: Problem, answerOverride?: string, uploaded?: {
+  figure?: string | null
+  analysis?: string | null
+}): Promise<QuestionContent | null> {
   if (problem.checkAnswer && !problem.verticalPuzzle?.readonly && !answerOverride) return null
   let figure: WorksheetFigure | undefined
-  let answerFigure: WorksheetFigure | undefined
   try {
-    figure = problem.verticalPuzzle ? puzzleFigure(problem.verticalPuzzle) : await freezeFigure(problem.figureNode)
-    if (problem.analysisImg) answerFigure = {
-      kind: 'images', images: [{ src: await imageBytes(problem.analysisImg), alt: '参考答案图' }],
-    }
+    figure = problem.verticalPuzzle ? puzzleFigure(problem.verticalPuzzle)
+      : await readImageFigure(uploaded?.figure, '题图') ?? await freezeFigure(problem.figureNode)
+    if (problem.requiresFigure && !figure) return null
   } catch {
-    // Without the figures the original is not a printable candidate. Try the next original in this variant.
+    // A required diagram must be available before selecting the original.
     return null
   }
+  const answerFigure = await readImageFigure(uploaded?.analysis, '参考答案图')
+    ?? await readImageFigure(problem.analysisImg, '参考答案图')
   const parts = [problem, ...(problem.additionalQuestions ?? [])]
   let text = plainText(problem.text)
   const extra = parts.filter(q => q.finalQ && !text.includes(plainText(q.finalQ)) &&
     (parts.length > 1 || !/[？?]/.test(text)))
   if (extra.length) text += '\n' + extra.map(q => plainText(q.finalQ)).join('　')
-  const answer = answerOverride ?? parts.map(q =>
-    (parts.length > 1 ? plainText(q.finalQ) + ' ' : '') + q.finalAns + q.finalUnit).join('；')
+  const answer = answerOverride ?? (problem.selfAssessment ? plainText(problem.analysis.join('<br/>')) : parts.map(q =>
+    (parts.length > 1 ? plainText(q.finalQ) + ' ' : '') + q.finalAns + q.finalUnit).join('；'))
   return { text, answer, ...(figure ? { figure } : {}), ...(answerFigure ? { answerFigure } : {}) }
+}
+
+async function readImageFigure(src: string | null | undefined, alt: string): Promise<WorksheetFigure | undefined> {
+  if (!src) return undefined
+  try {
+    return { kind: 'images', images: [{ src: await imageBytes(src), alt }] }
+  } catch {
+    return undefined
+  }
 }

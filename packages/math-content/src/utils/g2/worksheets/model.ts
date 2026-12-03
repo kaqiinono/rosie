@@ -43,11 +43,11 @@ type LessonPracticeMenu = {
 export type LessonPractice = LessonPracticeMenu & SupplementPractice
 
 export type WorksheetLesson = {
-  seq: number; title: string; groups: WorksheetGroup[]; groupingPractice?: WorksheetGroup[]; supplementPractice?: SupplementPractice
+  grade?: number; seq: number; title: string; groups: WorksheetGroup[]; groupingPractice?: WorksheetGroup[]; supplementPractice?: SupplementPractice
   practices?: LessonPractice[]
 }
 export type LessonMenu = {
-  seq: number; title: string; groups: MenuGroup[]; groupingPractice?: MenuGroup[]; supplementPractice?: Pick<SupplementPractice, 'count'>
+  grade?: number; seq: number; title: string; groups: MenuGroup[]; groupingPractice?: MenuGroup[]; supplementPractice?: Pick<SupplementPractice, 'count'>
   practices?: LessonPracticeMenu[]
 }
 
@@ -74,12 +74,12 @@ export function isGeneratedPractice(mode: WorksheetSettings['mode']) {
     || mode === 'relationship-diagram' || mode === 'relationship-calculation'
 }
 
-export function lessonMenu({ seq, title, groups, groupingPractice, supplementPractice, practices }: WorksheetLesson): LessonMenu {
+export function lessonMenu({ grade, seq, title, groups, groupingPractice, supplementPractice, practices }: WorksheetLesson): LessonMenu {
   const toMenuGroup = ({ id, label, variants }: WorksheetGroup): MenuGroup => ({
     id, label, variants: variants.map(({ id, label, classic }) => ({ id, label, classic })),
   })
   return {
-    seq, title, groups: groups.map(toMenuGroup),
+    ...(grade !== undefined && { grade }), seq, title, groups: groups.map(toMenuGroup),
     ...(groupingPractice && { groupingPractice: groupingPractice.map(toMenuGroup) }),
     ...(supplementPractice && { supplementPractice: { count: supplementPractice.count } }),
     ...(practices && { practices: practices.map(({ mode, title, description, example, count }) => ({ mode, title, description, example, count })) }),

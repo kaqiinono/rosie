@@ -43,9 +43,21 @@ export default function ProblemAnswerSection({
   const verticalPuzzle = problem.verticalPuzzle
   // Custom widgets have no 检查答案 row — claim toggle under the widget.
   // Numeric modes: NumericAnswerPanel claims beside 检查答案.
-  const solutionToggle = useClaimSolutionToggle(answerMode === 'custom-widget')
+  const solutionToggle = useClaimSolutionToggle(answerMode === 'custom-widget' || answerMode === 'self-assessment')
   const sharedTrailingActions = useClaimAnswerActions()
   const effectiveTrailingActions = trailingActions ?? sharedTrailingActions
+
+  if (answerMode === 'self-assessment') {
+    return (
+      <>
+        {tip}
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm text-text-secondary">先在草稿纸上完成，再对照题解自评。</p>
+          {solutionToggle}
+        </div>
+      </>
+    )
+  }
 
   if (answerMode === 'custom-widget') {
     return (

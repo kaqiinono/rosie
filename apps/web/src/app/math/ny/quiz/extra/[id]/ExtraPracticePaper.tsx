@@ -1,5 +1,7 @@
 'use client'
 
+import { GRADE_LABEL } from '@rosie/math-kit/utils/lesson-grade'
+
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
@@ -28,8 +30,8 @@ function PrintablePractice({ paper, showAnswers }: { paper: ExtraPaper; showAnsw
   return <article className="print-sheet hidden print:block">
     <h1 className="text-xl font-bold">{paper.title} · {showAnswers ? '参考答案' : '练习卷'}</h1>
     {!showAnswers && <p className="mt-3">姓名 __________</p>}
-    {paper.sections.map((section, index) => <section key={section.seq} className={index ? 'print:break-before-page' : 'mt-4'}>
-      <h2 className="mb-2 text-lg font-bold">第 {section.seq} 讲 · {section.title}</h2>
+    {paper.sections.map((section, index) => <section key={`${section.grade ?? 2}-${section.seq}`} className={index ? 'print:break-before-page' : 'mt-4'}>
+      <h2 className="mb-2 text-lg font-bold">{GRADE_LABEL[section.grade ?? 2]}第 {section.seq} 讲 · {section.title}</h2>
       {!showAnswers && section.instruction && <p className="mb-2 text-sm">{section.instruction}</p>}
       <ol className="list-none">
         {questionBlocks(section.questions).map(({ question, startsStem, label }) => <li key={question.id} className="problem-item">
@@ -163,11 +165,11 @@ function AccountPaper({ userId, id }: { userId: string; id: string }) {
         {paper.result && <p role="status" className="font-bold">{paper.result.graded
           ? `自动判分：答对 ${paper.result.correct} / ${paper.result.graded} 题` : '本卷全部使用参考答案自评'}</p>}
         {paper.sections.length > 1 && <nav aria-label="试卷讲次" className="flex flex-wrap gap-2">
-          {paper.sections.map(section => <Button asChild key={section.seq} size="1" variant="soft"><a href={`#extra-lesson-${section.seq}`}>第 {section.seq} 讲</a></Button>)}
+          {paper.sections.map(section => <Button asChild key={`${section.grade ?? 2}-${section.seq}`} size="1" variant="soft"><a href={`#extra-lesson-${section.grade ?? 2}-${section.seq}`}>{GRADE_LABEL[section.grade ?? 2]}第 {section.seq} 讲</a></Button>)}
         </nav>}
       </header>
-      {paper.sections.map(section => <section key={section.seq} id={`extra-lesson-${section.seq}`} className="scroll-mt-20 space-y-3">
-        <h2 className="text-lg font-bold">第 {section.seq} 讲 · {section.title}</h2>
+      {paper.sections.map(section => <section key={`${section.grade ?? 2}-${section.seq}`} id={`extra-lesson-${section.grade ?? 2}-${section.seq}`} className="scroll-mt-20 space-y-3">
+        <h2 className="text-lg font-bold">{GRADE_LABEL[section.grade ?? 2]}第 {section.seq} 讲 · {section.title}</h2>
         {section.instruction && <p className="text-sm text-text-secondary">{section.instruction}</p>}
         <ol className="space-y-3">
           {questionBlocks(section.questions).map(({ question, startsStem, label }) => {
