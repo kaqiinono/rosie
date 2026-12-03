@@ -33,16 +33,15 @@ function dateRangeError(range: DateRange) {
 }
 
 export default function CourseGantt({
-  courses, data, calendar, today, weekStartsOn, showCancelled, returnFocusRef, onOpenCourse, onClose,
+  courses, data, calendar, today, showCancelled, returnFocusRef, onOpenCourse, onClose,
 }: {
   courses: TimetableCourse[]
   data: Pick<TimetableData, 'rules' | 'exceptions'>
   calendar?: TimetableCalendar
   today: string
-  weekStartsOn: 0 | 1
   showCancelled: boolean
   returnFocusRef: RefObject<HTMLButtonElement | null>
-  onOpenCourse: (course: TimetableCourse) => void
+  onOpenCourse: (course: TimetableCourse, trigger: HTMLButtonElement) => void
   onClose: () => void
 }) {
   const [windowOffset, setWindowOffset] = useState(0)
@@ -56,7 +55,7 @@ export default function CourseGantt({
   const termDays = termEnd && calendar ? calendarDay(termEnd) - calendarDay(calendar.starts_on) : -1
   const fullTerm = Boolean(calendar && termEnd && termDays >= 0 && termDays <= maximumDateSpan)
   const anchor = calendar && calendar.starts_on > today ? calendar.starts_on : today
-  const defaultFrom = fullTerm && calendar ? calendar.starts_on : dateAfter(calendarWeekStart(anchor, weekStartsOn), windowOffset * daysPerWindow)
+  const defaultFrom = fullTerm && calendar ? calendar.starts_on : dateAfter(calendarWeekStart(anchor), windowOffset * daysPerWindow)
   const from = customRange?.from ?? defaultFrom
   const to = customRange?.to ?? (fullTerm && termEnd ? termEnd : dateAfter(defaultFrom, daysPerWindow - 1))
   const showWindowNavigation = !fullTerm && !customRange && !draftRange
@@ -140,7 +139,7 @@ export default function CourseGantt({
             <div className="tasks-course-gantt-chart flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl"
               role="region" aria-label={`课程时间线，按${viewLabels[scale]}显示`}>
               <CourseGanttChart courses={courses} data={data} from={from} to={to} today={today} scale={scale}
-                weekStartsOn={weekStartsOn} showCancelled={showCancelled} hideEmptyCourses={!!customRange}
+                showCancelled={showCancelled} hideEmptyCourses={!!customRange}
                 onOpenCourse={onOpenCourse} />
             </div>
           ) : <Text size="2" color="gray">当前筛选下没有课程。</Text>}

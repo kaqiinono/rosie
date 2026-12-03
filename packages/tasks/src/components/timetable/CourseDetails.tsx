@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, type RefObject } from 'react'
 import type { TimetableCourse, TimetableOccurrence } from '../../types'
 import { atTime, displayTime, localDate } from '../../time'
 import { recurrenceLabel } from '../../timetable'
@@ -14,6 +14,7 @@ export default function CourseDetails({
   occurrence,
   onClose,
   onEdit,
+  returnFocusRef,
   initialAction = 'detail',
 }: {
   initialAction?: 'detail' | 'archive'
@@ -21,6 +22,7 @@ export default function CourseDetails({
   occurrence?: TimetableOccurrence
   onClose: () => void
   onEdit: (duplicate?: boolean) => void
+  returnFocusRef?: RefObject<HTMLElement | null>
 }) {
   const { api, notify } = useTimetable()
   const [action, setAction] = useState<'detail' | 'adjust' | 'archive'>(initialAction)
@@ -65,6 +67,7 @@ export default function CourseDetails({
     <TimetableDialog
       title={course.name}
       onClose={close}
+      returnFocusRef={returnFocusRef}
       description={
         occurrence
           ? `${displayTime(occurrence.starts_at)}–${clockTime(occurrence.ends_at)} · ${statusLabel[occurrence.status]}`

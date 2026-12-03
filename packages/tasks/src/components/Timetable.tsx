@@ -162,6 +162,7 @@ export default function Timetable() {
   const [showGantt, setShowGantt] = useState(false)
   const searchRef = useRef<HTMLInputElement>(null)
   const ganttButton = useRef<HTMLButtonElement>(null)
+  const ganttCourseTrigger = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     const params = new URLSearchParams(window.location.search),
       requested = params.get('date')
@@ -846,9 +847,12 @@ export default function Timetable() {
         </Tabs.Root>
       </StickerCard>
       {showGantt && (
-        <CourseGantt courses={coursesByPriority} data={api.data} today={today} weekStartsOn={preferences.week_start}
+        <CourseGantt courses={coursesByPriority} data={api.data} today={today}
           calendar={api.data.calendars.find((item) => item.id === calendar)} showCancelled={showCancelled}
-          returnFocusRef={ganttButton} onOpenCourse={(course) => setSelection({ course })}
+          returnFocusRef={ganttButton} onOpenCourse={(course, trigger) => {
+            ganttCourseTrigger.current = trigger
+            setSelection({ course })
+          }}
           onClose={() => setShowGantt(false)} />
       )}
       {editor && (
@@ -862,6 +866,7 @@ export default function Timetable() {
         <CourseDetails
           key={selection.occurrence?.id ?? selection.course.id}
           {...selection}
+          returnFocusRef={showGantt ? ganttCourseTrigger : undefined}
           onClose={() => setSelection(null)}
           onEdit={(duplicate) => {
             setEditor({

@@ -4,6 +4,8 @@ The timetable lives at `/tasks/timetable`. Load courses, recurrence rules, excep
 
 The 课程 tab opens the SVAR Willow Gantt overview from the 甘特图 button. The full-screen dialog rotates its content in a portrait viewport and adapts directly to landscape. It inherits the current course filters and semester and offers day, week (default), and month scales. Without a dated semester, it opens on a 12-week window. A custom inclusive date range clips spans and hides rows without visible spans in that range. Each course occupies one row, with spans derived from its scheduled dates, rescheduling, flexible rules, and the cancelled-class filter.
 
+Course names and visible spans open the same course details and return focus to the clicked control when closed. Gantt weeks run Monday through Sunday and display their date range below a week number starting at W1 in the displayed range. The day scale shades the Saturday and Sunday columns.
+
 Course priority ranges from P0 (highest) to P4 and defaults to P2 for new and existing courses. Course cards and Gantt rows share one stable priority sort after filtering. Single-course and semester copies inherit the source priority. Priority-only edits use the course revision check and can be saved for ended courses. Migration `20261125035931_task_course_priority.sql` is applied to `rosie-tokyo`.
 
 Course settings store outbound and return travel independently in minutes. Course and semester copies retain both values. Travel-only edits use the owner-scoped revision check without changing recurrence. The life tree clips class and travel to 18:00–21:00 in Asia/Shanghai and merges overlaps before calculating availability. Migration `20261201074606_task_course_travel_times.sql` is applied to `rosie-tokyo`.

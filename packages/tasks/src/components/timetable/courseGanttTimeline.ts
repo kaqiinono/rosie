@@ -9,9 +9,9 @@ type CourseSpan = { from: string; to: string; status: TimelineStatus }
 export const timelineStatusLabels = { scheduled: '排课', flexible: '灵活排课', cancelled: '停课' }
 export const calendarDay = (date: string) => Date.parse(date + 'T00:00:00Z') / 86_400_000
 
-export function calendarWeekStart(date: string, weekday: 0 | 1) {
+export function calendarWeekStart(date: string) {
   const day = new Date(date + 'T00:00:00Z').getUTCDay()
-  return dateAfter(date, -((day - weekday + 7) % 7))
+  return dateAfter(date, -((day + 6) % 7))
 }
 
 function nextMonth(date: string) {
@@ -20,12 +20,12 @@ function nextMonth(date: string) {
   return next.toISOString().slice(0, 10)
 }
 
-export function courseChartScale(scale: GanttScale, from: string, to: string, weekStartsOn: 0 | 1) {
+export function courseChartScale(scale: GanttScale, from: string, to: string) {
   const start = scale === 'month' ? from.slice(0, 7) + '-01'
-    : scale === 'week' ? calendarWeekStart(from, weekStartsOn) : from
+    : scale === 'week' ? calendarWeekStart(from) : from
   const end = scale === 'month' ? nextMonth(to)
-    : scale === 'week' ? dateAfter(calendarWeekStart(to, weekStartsOn), 7) : dateAfter(to, 1)
-  const cellWidth = { day: 46, week: 64, month: 116 }[scale]
+    : scale === 'week' ? dateAfter(calendarWeekStart(to), 7) : dateAfter(to, 1)
+  const cellWidth = { day: 46, week: 96, month: 116 }[scale]
   const origin = calendarDay(start)
   const monthOrigin = Number(start.slice(0, 4)) * 12 + Number(start.slice(5, 7))
 

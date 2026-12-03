@@ -1,6 +1,6 @@
 'use client'
 
-import type { ReactNode } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import { AppDialog } from '@rosie/ui'
 
 /**
@@ -13,12 +13,14 @@ export default function TimetableDialog({
   children,
   description,
   bare = false,
+  returnFocusRef,
 }: {
   title: string
   onClose: () => void
   children: ReactNode
   description?: string
   bare?: boolean
+  returnFocusRef?: RefObject<HTMLElement | null>
 }) {
   return (
     <AppDialog
@@ -26,6 +28,7 @@ export default function TimetableDialog({
       size="form"
       title={title}
       description={description}
+      returnFocusRef={returnFocusRef}
       chrome={bare ? 'none' : 'standard'}
       onOpenChange={(open) => {
         if (!open) onClose()
