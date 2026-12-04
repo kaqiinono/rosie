@@ -1,4 +1,6 @@
-import { lessonKeyFromProblemId } from './utils/lesson-registry'
+import { lessonByKey, lessonKeyFromProblemId, routeForLesson } from './utils/lesson-registry'
+import { COURSES } from './utils/courses-data'
+import { GRADE_LABEL } from './utils/lesson-grade'
 
 /** Supabase Storage bucket for uploaded math problem images. */
 export const MATH_IMAGES_BUCKET = 'math'
@@ -83,18 +85,60 @@ export function isLessonSummaryProblemId(problemId: string): boolean {
   return problemId.endsWith('__SUMMARY')
 }
 
-/** Storage object path, e.g. `analysis/41/41-P5.png` or `summaries/52/summary.png`. */
+const mathProblemSections: Readonly<Record<string, string>> = {
+  P: '课前测', L: '课堂', H: '课后巩固', W: '练习册', S: '附加题',
+}
+
+function mathProblemSection(lessonId: string, problemId: string) {
+  return mathProblemSections[problemId.charAt(lessonId.length + 1)] ?? '其他'
+}
+
+function readablePathPart(value: string) {
+  return Array.from(value.normalize('NFC').replace(/[/\\:*?"<>|\u0000-\u001f\u007f]/g, ' ').trim())
+    .slice(0, 50).join('').trim().replace(/[. ]+$/, '')
+}
+
+function validMathProblemId(lessonId: string, problemId: string) {
+  return /^\d+-\d+$/.test(lessonId) && problemId.startsWith(`${lessonId}-`)
+    && /^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$/.test(problemId.slice(lessonId.length + 1))
+}
+
+export function isMathLessonImagePath(segments: readonly string[]) {
+  if (segments.length !== 4 || segments[0] !== 'lessons') return false
+  const [, lessonFolder, section, filename] = segments
+  if ([lessonFolder, filename].some(part => /[:*?"<>|]/.test(part))) return false
+  const lessonId = lessonFolder.split('_', 1)[0]
+  const problemId = filename.split('_', 1)[0]
+  return lessonFolder.startsWith(`${lessonId}_`)
+    && validMathProblemId(lessonId, problemId)
+    && section === mathProblemSection(lessonId, problemId)
+    && /_(题面|题解)(\.[a-f0-9-]{36})?\.(png|jpe?g|webp|gif|avif)$/.test(filename)
+}
+
+/** New topic illustrations use lesson folders. Summaries and legacy IDs retain their paths. */
 export function mathImageStoragePath(
   kind: MathImageKind,
   lessonId: string,
   problemId: string,
   ext: string,
+  problemTitle?: string,
 ): string {
   if (kind === 'summary') {
     return `summaries/${lessonId}/summary.${ext}`
   }
-  const folder = kind === 'analysis' ? 'analysis' : 'figures'
-  return `${folder}/${lessonId}/${problemId}.${ext}`
+  if (!validMathProblemId(lessonId, problemId)) {
+    const folder = kind === 'analysis' ? 'analysis' : 'figures'
+    return `${folder}/${lessonId}/${problemId}.${ext}`
+  }
+  const lesson = lessonByKey(lessonId)
+  const course = lesson && COURSES.find(card => card.href === routeForLesson(lesson))
+  const lessonLabel = lesson && readablePathPart(`${GRADE_LABEL[lesson.grade] ?? `${lesson.grade}年级`}第${lesson.seq}讲`)
+  const courseTitle = readablePathPart(course?.title ?? '')
+  const folder = [lessonId, lessonLabel || '讲次', courseTitle].filter(Boolean).join('_')
+  const title = readablePathPart(problemTitle?.replace(/^.*?\s+[·｜|]\s+/, '') ?? '')
+  const role = kind === 'analysis' ? '题解' : '题面'
+  const filename = [problemId, title, role].filter(Boolean).join('_')
+  return `lessons/${folder}/${mathProblemSection(lessonId, problemId)}/${filename}.${ext}`
 }
 
 /** Inline image embedded in a lesson summary rich-text body. */

@@ -268,7 +268,7 @@ export default function MathImageManagerPage({ user }: Props) {
         return
       }
 
-      const { error } = await admin.uploadImage(selectedProblem.id, imageKind, file)
+      const { error } = await admin.uploadImage(selectedProblem.id, imageKind, file, selectedProblem.title)
       if (error) showFlash(`上传失败：${error}`)
       else showFlash('上传成功')
     },
@@ -336,7 +336,7 @@ export default function MathImageManagerPage({ user }: Props) {
     ) {
       return
     }
-    const { error } = await admin.moveImageKind(currentImage, targetKind)
+    const { error } = await admin.moveImageKind(currentImage, targetKind, selectedProblem.title)
     if (error) showFlash(`更正失败：${error}`)
     else {
       setImageKind(targetKind)

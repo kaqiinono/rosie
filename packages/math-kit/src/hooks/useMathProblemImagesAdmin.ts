@@ -66,6 +66,7 @@ export function useMathProblemImagesAdmin(user: User | null, lessonId: string | 
       problemId: string,
       kind: MathImageKind,
       file: File,
+      problemTitle?: string,
     ): Promise<{ error: string | null }> => {
       if (!user || lessonIds.length === 0) return { error: '请先登录并选择讲次' }
       const targetLessonId = lessonIdFromProblemId(problemId)
@@ -76,6 +77,7 @@ export function useMathProblemImagesAdmin(user: User | null, lessonId: string | 
         problemId,
         kind,
         file,
+        problemTitle,
       )
       setIsUploading(false)
       if (error || !image) return { error: error ?? '上传失败' }
@@ -115,8 +117,9 @@ export function useMathProblemImagesAdmin(user: User | null, lessonId: string | 
     async (
       image: MathProblemImage,
       targetKind: MathImageKind,
+      problemTitle?: string,
     ): Promise<{ error: string | null }> => {
-      const { error, image: moved } = await changeMathProblemImageKind(image, targetKind)
+      const { error, image: moved } = await changeMathProblemImageKind(image, targetKind, problemTitle)
       if (error || !moved) return { error: error ?? '移动失败' }
       setImages((prev) => {
         const without = prev.filter(

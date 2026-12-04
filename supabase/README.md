@@ -286,3 +286,7 @@ MP4、MKV 和 RMVB，播放副本可记录文件 ID、名称及指纹。迁移�
 迁移 `20261129080213_math_topic_worksheets.sql` 已应用到 `rosie-tokyo`。已核对远端版本、账号／专题／卷号联合主键、自动题数列和行级安全策略。登录用户可读取和新增自己的试卷快照，重复保存沿用首次记录。
 
 迁移 `20261202122710_math_extra_practice_papers.sql` 已应用到 `rosie-tokyo`。已核对迁移版本、行级安全、浏览器角色无读取权限、服务角色的读写权限以及约束和索引。课外题 API 按账号读取冻结试卷，并通过修订版本处理并发暂存和交卷。
+
+## 数学题图按讲次存储
+
+迁移 `20261204060003_math_lesson_image_paths.sql` 已应用到 `rosie-tokyo`（`ypiapdlbtwbvtpnwlvbx`）。管理员可绑定 `lessons/` 下按讲次存放的题面图和题解图，原有 `figures/`、`analysis/` 和 `summaries/` 路径继续可用。试点已核对 10 个新绑定和 2 个原绑定。

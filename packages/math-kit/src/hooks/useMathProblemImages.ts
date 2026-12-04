@@ -111,13 +111,14 @@ export async function uploadMathProblemImage(
   problemId: string,
   kind: MathImageKind,
   file: File,
+  problemTitle?: string,
 ): Promise<{ error: string | null; image: MathProblemImage | null }> {
   const ext = (file.name.split('.').pop() ?? 'png').toLowerCase()
   if (!['png', 'jpg', 'jpeg', 'webp', 'gif'].includes(ext)) {
     return { error: '仅支持 PNG / JPG / WEBP / GIF', image: null }
   }
 
-  const storagePath = mathImageStoragePath(kind, lessonId, problemId, ext === 'jpeg' ? 'jpg' : ext)
+  const storagePath = mathImageStoragePath(kind, lessonId, problemId, ext === 'jpeg' ? 'jpg' : ext, problemTitle)
     .replace(/\.([^.]+)$/, `.${crypto.randomUUID()}.$1`)
 
   const { error: storageErr } = await uploadProjectMedia(MATH_IMAGES_BUCKET, storagePath, file)
@@ -154,11 +155,12 @@ export async function uploadMathProblemImage(
 export async function changeMathProblemImageKind(
   image: MathProblemImage,
   targetKind: MathImageKind,
+  problemTitle?: string,
 ): Promise<{ error: string | null; image: MathProblemImage | null }> {
   if (image.imageKind === targetKind) return { error: null, image }
 
   const ext = (image.storagePath.split('.').pop() ?? 'png').toLowerCase()
-  const newPath = mathImageStoragePath(targetKind, image.lessonId, image.problemId, ext)
+  const newPath = mathImageStoragePath(targetKind, image.lessonId, image.problemId, ext, problemTitle)
     .replace(/\.([^.]+)$/, `.${crypto.randomUUID()}.$1`)
 
   const original = await fetch(getMathImagePublicUrl(image.storagePath), { cache: 'no-store' }).catch(() => null)

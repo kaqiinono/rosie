@@ -608,6 +608,8 @@ export default function MathPdfSliceMatcher({ user, lessonFilter, quizDraft, onC
       return
     }
     setSubmitting(true)
+    const lessonIds = [...new Set(slices.flatMap(slice => slice.lessonId ? [slice.lessonId] : []))]
+    const problemTitles = new Map(buildProblemPool(lessonIds).map(({ problem }) => [problem.id, problem.title]))
     let ok = 0
     let fail = 0
 
@@ -625,6 +627,7 @@ export default function MathPdfSliceMatcher({ user, lessonFilter, quizDraft, onC
           slice.problemId,
           slice.sliceKind,
           file,
+          problemTitles.get(slice.problemId),
         )
         error = result.error
         if (!error) invalidateLessonImageCache(slice.lessonId)

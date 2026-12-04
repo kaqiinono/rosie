@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
+import { isMathLessonImagePath } from '@rosie/math-kit/constants'
 import { createAdminSupabase, isAdminRequestUser, lookupUserFromClaims, lookupUserFromRequest } from '@/lib/api-auth'
 import { ExamApiError } from '@/lib/exams/http'
 import { getExamRecordingUploadSize } from '@/lib/exams/recordings'
@@ -124,6 +125,7 @@ async function authorize(request: Request, context: Context) {
   const allowed = (file.bucket === chineseRecordings && folder === user.id && file.segments.length === 4)
     || (file.bucket === englishRecordings && folder === user.id && attemptId === 'chapter' && file.segments.length >= 4)
     || (file.bucket === 'math' && ['analysis', 'figures', 'summaries', 'notes', 'drafts'].includes(folder) && file.segments.length >= 3)
+    || (file.bucket === 'math' && isAdminRequestUser(user) && isMathLessonImagePath(file.segments))
     || (file.bucket === 'reading' && /^passages\/[a-z0-9-]+\/narration(?:-[\w-]+)?\.mp3$/.test(file.path))
     || (file.bucket === 'grammar-pages' && file.segments.includes('figures') && isAdminRequestUser(user))
   if (!allowed) return error(403, '无权修改此文件')
