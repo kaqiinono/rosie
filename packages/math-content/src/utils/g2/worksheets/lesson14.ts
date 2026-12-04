@@ -78,6 +78,35 @@ function network(r: WorksheetRandom, rule: 'points' | 'edges' | 'visit-all') {
   }
 }
 
+function arrowNetwork(r: WorksheetRandom) {
+  // Vertices are ordered so that every arrow leads to a later vertex.
+  const labels = ['A', 'B', 'C', 'F', 'D', 'E', 'G', 'H', 'I']
+  const points: Point[] = [[18, 70], [58, 45], [58, 95], [104, 120], [104, 70], [104, 20], [150, 45], [150, 95], [190, 70]]
+  const edges: Point[] = [[0, 1], [0, 2], [1, 2], [1, 4], [1, 5], [2, 3], [2, 4], [3, 4], [3, 7], [4, 5], [4, 6], [4, 7], [5, 6], [6, 7], [6, 8], [7, 8]]
+  const start = r.int(0, 2), end = r.int(6, 8)
+  const ways = Array<number>(labels.length).fill(0)
+  ways[start] = 1
+  const paths = edges.map(([from, to]) => {
+    ways[to] += ways[from]
+    const [x1, y1] = points[from], [x2, y2] = points[to]
+    const dx = x2 - x1, dy = y2 - y1, length = Math.hypot(dx, dy)
+    const ux = dx / length, uy = dy / length
+    const x = x1 + dx * 0.62, y = y1 + dy * 0.62
+    const left = [x - 6 * ux + 3 * uy, y - 6 * uy - 3 * ux]
+    const right = [x - 6 * ux - 3 * uy, y - 6 * uy + 3 * ux]
+    return { d: `M${x1} ${y1}L${x2} ${y2}M${left.join(' ')}L${x} ${y}L${right.join(' ')}` }
+  })
+  const labelPositions: Point[] = [[7, 74], [56, 35], [54, 108], [104, 133], [94, 82], [104, 12], [155, 37], [156, 107], [200, 74]]
+  return {
+    text: `只能沿箭头方向行走。从${labels[start]}点到${labels[end]}点，共有多少条不同的路线？`,
+    answer: `${ways[end]}条`,
+    figure: {
+      kind: 'svg' as const, viewBox: '0 0 210 139', paths,
+      labels: labelPositions.map(([x, y], i) => ({ x, y, text: labels[i] })),
+    },
+  }
+}
+
 function unorderedPairs(r: WorksheetRandom, rule: 'large' | 'multiple' | 'nonmultiple') {
   const n = r.int(6, 12), target = rule === 'large' ? n + r.int(0, 4) : r.int(2, 5)
   let count = 0
@@ -185,7 +214,7 @@ export default {
       }, ['S1']),
     ]),
     group('coins', '硬币枚举', [
-      variant('ways', '给定金额求凑法', r => coinSums(r, false), ['L9', 'H5']),
+      variant('ways', '给定金额求凑法', r => coinSums(r, false), ['L9', 'H5', 'P11-1']),
       variant('limited-ways', '硬币有限时凑指定金额', r => coinSums(r, true), ['L9-1']),
       variant('amounts', '给定枚数限制求不同金额', r => {
         const limit = r.int(2, 6)
@@ -231,7 +260,8 @@ export default {
     ]),
     group('routes', '路线计数', [
       variant('direct', '完整方格的最短路线', r => shortest(r, 'direct'), ['H11']),
-      variant('missing-street', '街道缺段时逐点标数', r => shortest(r, 'street'), ['L15', 'H14']),
+      variant('missing-street', '街道缺段时逐点标数', r => shortest(r, 'street'), ['L15', 'H14', 'P11-4']),
+      variant('arrow-network', '按箭头方向逐点标数', arrowNetwork, ['P11-5']),
       variant('via', '必须经过指定路口', r => shortest(r, 'via')),
       variant('avoid', '绕开一个路口', r => shortest(r, 'avoid'), ['L17', { id: 'L18', answer: '（1）6条。（2）4条。' }]),
       variant('through-both', '必须经过两个路口', r => shortest(r, 'through-both')),

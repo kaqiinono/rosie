@@ -89,7 +89,7 @@ export function previewOccurrences(data: Pick<TimetableData, 'courses' | 'except
 /** Beijing evening availability after clipping class and travel intervals to the window. */
 export function homeworkAvailabilityWindows(data: Parameters<typeof previewOccurrences>[0], date: string) {
   const start = Date.parse(atTime(date, '18:00'))
-  const end = Date.parse(atTime(date, '21:00'))
+  const end = Date.parse(atTime(date, '21:30'))
   const minute = 60_000
   const courses = new Map(data.courses.map(course => [course.id, course]))
   const occupied = previewOccurrences(data, dateAfter(date, -1), dateAfter(date, 1))

@@ -72,10 +72,10 @@ it('clips outbound and return travel and merges overlaps in the homework window'
   const first = { ...rule, start_time: '17:30', end_time: '19:00' }
   const second = { ...rule, id: 'r2', start_time: '19:40', end_time: '20:00' }
   const late = { ...rule, id: 'r3', start_time: '21:10', end_time: '21:40' }
-  expect(homeworkAvailabilityMinutes({ ...data([first]), courses: [commute] }, date)).toBe(90)
+  expect(homeworkAvailabilityMinutes({ ...data([first]), courses: [commute] }, date)).toBe(120)
   expect(homeworkAvailabilityMinutes({ ...data([first, second, late]), courses: [commute] }, date)).toBe(20)
   const cancelled = { id: 'e', user_id: 'u', rule_id: first.id, original_date: date, cancelled: true, starts_at: null, ends_at: null }
-  expect(homeworkAvailabilityMinutes({ ...data([first]), courses: [commute], exceptions: [cancelled] }, date)).toBe(180)
+  expect(homeworkAvailabilityMinutes({ ...data([first]), courses: [commute], exceptions: [cancelled] }, date)).toBe(210)
 })
 
 it('keeps the two evening gaps on either side of class and travel', () => {
@@ -84,6 +84,6 @@ it('keeps the two evening gaps on either side of class and travel', () => {
   const lesson = { ...rule, start_time: '18:50', end_time: '19:40' }
   expect(homeworkAvailabilityWindows({ ...data([lesson]), courses: [commute] }, date)).toEqual([
     { from: Date.parse(atTime(date, '18:00')), to: Date.parse(atTime(date, '18:30')) },
-    { from: Date.parse(atTime(date, '20:10')), to: Date.parse(atTime(date, '21:00')) },
+    { from: Date.parse(atTime(date, '20:10')), to: Date.parse(atTime(date, '21:30')) },
   ])
 })
