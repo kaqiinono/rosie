@@ -1,14 +1,15 @@
 'use client'
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { StickerCard } from '@rosie/ui'
-import { Button, Badge } from '@rosie/ui/themes'
+import { StickerCard, Trash2 } from '@rosie/ui'
+import { Button, Badge, IconButton } from '@rosie/ui/themes'
+import type { StorySentenceAnchor } from '../../hooks/useStoryDifficultWords'
 import { buildGlossaryRegex, resolveGlossaryMatch, type GlossaryWord } from '../../utils/reading-data'
 import { lookupStoryCardWord, type StoryCardDefinition } from '../../utils/story-dictionary'
 import type { StorySentence } from '../../utils/story-types'
 
 type WordSentence = StorySentence & { personalTerms: string[] }
-type WordEntry = { term: string; form: string; glossary?: GlossaryWord; personal?: boolean }
+type WordEntry = { term: string; form: string; glossary?: GlossaryWord; savedTerm?: string }
 
 type Props = {
   chapterKey?: string
@@ -20,6 +21,7 @@ type Props = {
   focusOnOpen: boolean
   loading: boolean
   failed: boolean
+  onRemoveWord?: (sentence: StorySentenceAnchor, term: string) => Promise<boolean>
   onLocateWord: (sentenceId: string, form: string) => void
   onClose: () => void
 }
@@ -42,7 +44,7 @@ function getEntries({ text, personalTerms }: WordSentence, glossary: GlossaryWor
   for (const term of personalTerms) {
     const key = term.toLowerCase()
     const entry = entries.get(key)
-    entries.set(key, { ...(entry ?? { term, form: term }), personal: true })
+    entries.set(key, { ...(entry ?? { term, form: term }), savedTerm: term })
   }
   return [...entries.values()]
 }
@@ -56,8 +58,8 @@ function GroupSentence({ text, forms, language }: { text: string; forms: string[
   const pattern = unique.length ? new RegExp(`(${unique.map(escapeRegExp).join('|')})`, 'gi') : null
   const parts = pattern ? text.split(pattern) : [text]
   return (
-    <p lang={language === 'zh' ? 'zh-CN' : 'en'} title={text}
-      className="mb-1.5 line-clamp-3 px-1 text-sm leading-relaxed text-text-secondary">
+    <p lang={language === 'zh' ? 'zh-CN' : 'en'}
+      className="mb-1.5 break-words whitespace-pre-line px-1 text-sm leading-relaxed text-text-secondary">
       {parts.map((part, index) => pattern && index % 2 === 1
         ? <strong key={index} className="font-bold text-text-primary">{part}</strong>
         : part)}
@@ -65,12 +67,14 @@ function GroupSentence({ text, forms, language }: { text: string; forms: string[
   )
 }
 
-function WordCard({ entry, language, current, onLocate }: {
-  entry: WordEntry; language: Props['language']; current: boolean; onLocate: () => void
+function WordCard({ entry, language, current, onLocate, onRemove }: {
+  entry: WordEntry; language: Props['language']; current: boolean; onLocate: () => void; onRemove?: () => Promise<boolean>
 }) {
-  const { term, personal, glossary } = entry
+  const { term, savedTerm, glossary } = entry
+  const personal = Boolean(savedTerm)
   const card = useRef<HTMLLIElement>(null)
-  const [detail, setDetail] = useState<StoryCardDefinition | null>()
+  const [lookup, setLookup] = useState<StoryCardDefinition | null>()
+  const [removal, setRemoval] = useState<'idle' | 'pending' | 'error'>('idle')
   useEffect(() => {
     if (!personal || !card.current) return
     const controller = new AbortController()
@@ -78,24 +82,40 @@ function WordCard({ entry, language, current, onLocate }: {
       if (!visible?.isIntersecting) return
       observer.disconnect()
       void lookupStoryCardWord(language, term, AbortSignal.any([controller.signal, AbortSignal.timeout(14000)]))
-        .then((definition) => { if (!controller.signal.aborted) setDetail(definition) },
-          () => { if (!controller.signal.aborted) setDetail(null) })
+        .then((definition) => { if (!controller.signal.aborted) setLookup(definition) },
+          () => { if (!controller.signal.aborted) setLookup(null) })
     })
     observer.observe(card.current)
     return () => { observer.disconnect(); controller.abort() }
   }, [language, personal, term])
 
+  async function remove() {
+    if (!onRemove || removal === 'pending') return
+    setRemoval('pending')
+    const removed = await onRemove().catch(() => false)
+    setRemoval(removed ? 'idle' : 'error')
+  }
+
   const lang = language === 'zh' ? 'zh-CN' : 'en'
+  const detail = personal ? lookup : undefined
   const pronunciation = [glossary?.ipa || detail?.ipa, detail?.partOfSpeech].filter(Boolean).join(' · ')
   const meaningCn = glossary?.meaningCn || detail?.meaningCn
   const meaningEn = glossary?.meaningEn || detail?.meaningEn
   return (
     <li ref={card}>
       <StickerCard tone={current ? 'accent' : 'white'} variant={current ? 'outlined' : 'soft'} elevation="flat" radius="md" size="sm" className="relative space-y-1 break-words">
-        <Button type="button" size="2" variant="ghost" color="orange" className="static m-0 min-h-9 w-full justify-start text-left after:absolute after:inset-0"
-          onClick={onLocate} title="定位到正文" aria-label={`${term}，定位到正文`}>
-          <span lang={lang} className="min-w-0 whitespace-normal break-words text-base font-bold text-text-primary">{term}</span>
-        </Button>
+        <div className="flex items-start gap-1">
+          <Button type="button" size="2" variant="ghost" color="orange" className="static m-0 min-h-9 min-w-0 flex-1 justify-start text-left after:absolute after:inset-0"
+            onClick={onLocate} title="定位到正文" aria-label={`${term}，定位到正文`}>
+            <span lang={lang} className="min-w-0 whitespace-normal break-words text-base font-bold text-text-primary">{term}</span>
+          </Button>
+          {onRemove && <IconButton type="button" size="2" variant="ghost" color="gray" className="relative z-10 m-0 min-h-11 min-w-11 shrink-0"
+            aria-label={`从难词本移除 ${term}`} title="从难词本移除" disabled={removal === 'pending'}
+            aria-busy={removal === 'pending'} onClick={() => void remove()}>
+            <Trash2 aria-hidden size={16} />
+          </IconButton>}
+        </div>
+        {removal === 'error' && <p role="alert" className="text-sm text-rose-700">移除失败，请重试。</p>}
         {pronunciation && <p className="text-sm text-text-secondary">{pronunciation}</p>}
         {detail?.generated && (!glossary?.meaningCn || !glossary?.meaningEn) && (
           <Badge variant="soft" color="gray" size="1" radius="full">AI 释义</Badge>
@@ -115,7 +135,7 @@ function scrollWordGroup(area: HTMLDivElement, target: HTMLLIElement, center: bo
   area.scrollTo({ top: group.top - area.getBoundingClientRect().top + area.scrollTop - offset, behavior })
 }
 
-export default function StoryDifficultWordsPanel({ chapterKey, activeSentenceIndex, sentences, glossary, language, sideBySide, focusOnOpen, loading, failed, onLocateWord, onClose }: Props) {
+export default function StoryDifficultWordsPanel({ chapterKey, activeSentenceIndex, sentences, glossary, language, sideBySide, focusOnOpen, loading, failed, onRemoveWord, onLocateWord, onClose }: Props) {
   const closeButton = useRef<HTMLButtonElement>(null)
   const scrollArea = useRef<HTMLDivElement>(null)
   const listRef = useRef<HTMLOListElement>(null)
@@ -182,7 +202,7 @@ export default function StoryDifficultWordsPanel({ chapterKey, activeSentenceInd
       )}
       {groups.length > 0 && (
         <div ref={scrollArea} role="region" aria-label="按句排列的难点词" tabIndex={0}
-          className={`min-h-0 overflow-y-auto overscroll-contain motion-safe:scroll-smooth [overflow-anchor:none] ${sideBySide ? 'flex-1' : ''}`}>
+          className={`min-h-0 overflow-y-auto overscroll-contain pr-3 motion-safe:scroll-smooth [overflow-anchor:none] [scrollbar-gutter:stable] ${sideBySide ? 'flex-1' : ''}`}>
           <ol ref={listRef} className="space-y-3">
             {groups.map(({ id, index, text, entries }) => {
               const current = index === activeSentenceIndex
@@ -190,8 +210,13 @@ export default function StoryDifficultWordsPanel({ chapterKey, activeSentenceInd
                 <li key={id} ref={id === targetId ? targetRef : undefined} aria-current={current ? 'step' : undefined}>
                   <GroupSentence text={text} forms={entries.map(({ form }) => form)} language={language} />
                   <ul className="space-y-2">
-                    {entries.map((entry) => <WordCard key={entry.term} entry={entry} language={language}
-                      current={current} onLocate={() => onLocateWord(id, entry.form)} />)}
+                    {entries.map((entry) => {
+                      const { savedTerm } = entry
+                      return <WordCard key={entry.term} entry={entry} language={language} current={current}
+                        onLocate={() => onLocateWord(id, entry.form)}
+                        onRemove={chapterKey && savedTerm && onRemoveWord
+                          ? () => onRemoveWord({ chapterKey, index, text }, savedTerm) : undefined} />
+                    })}
                   </ul>
                 </li>
               )

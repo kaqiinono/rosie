@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '@rosie/core'
 import { refreshSavedHardWords } from './useHardWords'
 
@@ -16,9 +16,14 @@ function matchesSentence(row: WordRow, sentence: StorySentenceAnchor) {
   return row.chapter_key === sentence.chapterKey && row.sentence_index === sentence.index && row.sentence_text === sentence.text
 }
 
+function markKey(row: WordRow) {
+  return JSON.stringify([row.chapter_key, row.sentence_index, row.sentence_text, row.term.toLowerCase()])
+}
+
 export function useStoryDifficultWords(userId: string | undefined, seriesSlug: string, volumeSlug: string, chapterKey?: string) {
   const [chapter, setChapter] = useState<ChapterWords | null>(null)
-  const [added, setAdded] = useState<WordRow[]>([])
+  const [changes, setChanges] = useState(() => new Map<string, WordRow | null>())
+  const pending = useRef(new Map<string, Promise<boolean>>())
 
   useEffect(() => {
     if (!userId || !chapterKey) return
@@ -50,24 +55,43 @@ export function useStoryDifficultWords(userId: string | undefined, seriesSlug: s
     return () => controller.abort()
   }, [chapterKey, seriesSlug, userId, volumeSlug])
 
-  const add = useCallback(async (anchor: StorySentenceAnchor, term: string) => {
-    if (!userId) return false
+  const change = useCallback((anchor: StorySentenceAnchor, term: string, action: 'add' | 'remove') => {
+    if (!userId) return Promise.resolve(false)
     const row = { chapter_key: anchor.chapterKey, sentence_index: anchor.index, sentence_text: anchor.text, term }
-    const { error } = await supabase.from(table).upsert({ user_id: userId, series_slug: seriesSlug, volume_slug: volumeSlug, ...row }, {
-      onConflict: 'user_id,series_slug,volume_slug,chapter_key,sentence_index,sentence_fingerprint,term_key',
-      ignoreDuplicates: true,
+    const scope = { user_id: userId, series_slug: seriesSlug, volume_slug: volumeSlug }
+    const key = markKey(row)
+    const previous = pending.current.get(key) ?? Promise.resolve()
+    const request = previous.then(async () => {
+      const { error } = await (action === 'remove'
+        ? supabase.from(table).delete().match({ ...scope, chapter_key: row.chapter_key, sentence_index: row.sentence_index,
+          sentence_text: row.sentence_text, term_key: term.toLowerCase() })
+        : supabase.from(table).upsert({ ...scope, ...row }, {
+          onConflict: 'user_id,series_slug,volume_slug,chapter_key,sentence_index,sentence_fingerprint,term_key',
+          ignoreDuplicates: true,
+        }))
+      if (error) return false
+      setChanges((current) => new Map(current).set(key, action === 'remove' ? null : row))
+      refreshSavedHardWords(userId)
+      return true
+    }).catch(() => false)
+    pending.current.set(key, request)
+    void request.then(() => {
+      if (pending.current.get(key) === request) pending.current.delete(key)
     })
-    if (error) return false
-    refreshSavedHardWords(userId)
-    setAdded((previous) => previous.some((entry) => matchesSentence(entry, anchor) && entry.term.toLowerCase() === term.toLowerCase())
-      ? previous : [...previous, row])
-    return true
+    return request
   }, [seriesSlug, userId, volumeSlug])
+  const add = useCallback((anchor: StorySentenceAnchor, term: string) => change(anchor, term, 'add'), [change])
+  const remove = useCallback((anchor: StorySentenceAnchor, term: string) => change(anchor, term, 'remove'), [change])
 
   const loaded = chapter?.chapterKey === chapterKey ? chapter : null
   const getTerms = useMemo(() => {
+    const marks = new Map(loaded?.rows.map((row) => [markKey(row), row] as const))
+    for (const [key, row] of changes) {
+      if (row) marks.set(key, row)
+      else marks.delete(key)
+    }
     const rowsByIndex = new Map<number, WordRow[]>()
-    for (const row of [...(loaded?.rows ?? []), ...added]) {
+    for (const row of marks.values()) {
       if (row.chapter_key !== chapterKey) continue
       const rows = rowsByIndex.get(row.sentence_index)
       if (rows) rows.push(row)
@@ -82,7 +106,7 @@ export function useStoryDifficultWords(userId: string | undefined, seriesSlug: s
       }
       return [...terms.values()]
     }
-  }, [added, chapterKey, loaded])
+  }, [changes, chapterKey, loaded])
 
-  return { getTerms, loading: Boolean(userId && chapterKey && !loaded), failed: loaded?.failed ?? false, add }
+  return { getTerms, loading: Boolean(userId && chapterKey && !loaded), failed: loaded?.failed ?? false, add, remove }
 }

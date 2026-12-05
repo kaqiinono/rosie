@@ -311,7 +311,7 @@ function AccountStoryReader({ seriesSlug, language, volume, chapters, viewMode, 
   const wordSentence = difficultWordsOpen && wordSentenceId ? sentenceById.get(wordSentenceId) : undefined
   const wordChapterKey = difficultWordsOpen ? wordSentence?.chapterKey ?? inlineWordsPlacement?.chapterKey ?? prepared[0]?.chapter.key : undefined
   const wordChapter = prepared.find(({ chapter }) => chapter.key === wordChapterKey)
-  const { getTerms, loading: difficultWordsLoading, failed: difficultWordsFailed, add: addDifficultWord } =
+  const { getTerms, loading: difficultWordsLoading, failed: difficultWordsFailed, add: addDifficultWord, remove: removeDifficultWord } =
     useStoryDifficultWords(user?.id, seriesSlug, volume.slug, wordChapterKey)
   const chapterWordSentences = useMemo(() => {
     if (!wordChapter) return []
@@ -562,6 +562,7 @@ function AccountStoryReader({ seriesSlug, language, volume, chapters, viewMode, 
     <StoryDifficultWordsPanel chapterKey={wordChapterKey} activeSentenceIndex={wordSentence?.index}
       sentences={chapterWordSentences} glossary={wordChapter?.chapter.glossary ?? []}
       language={language} sideBySide={wordsSideBySide} focusOnOpen={wordPanelState === 'open'} loading={difficultWordsLoading}
+      onRemoveWord={user ? removeDifficultWord : undefined}
       failed={difficultWordsFailed} onLocateWord={locateDifficultWord} onClose={closeDifficultWords} />
   ) : null
 
