@@ -547,6 +547,7 @@ Both math and English share a weekly plan system with the same Thursday-start we
 - `pnpm dev` registers the SW, but Workbox loads from CDN — full offline requires network on first load
 - When modifying offline behavior, always test in **`pnpm start` (preview) mode**, not `pnpm dev`. The SW behaves differently in development
 - After changing `public/sw.js`, hard-reload the browser (the SW update cycle is async)
+- `/reset-cache` is a standalone recovery page for stale HTML and client assets. It resets the app's Service Worker and runtime page/script caches while preserving the offline pack and login storage.
 
 The home 今日计划 section prepares the device-local offline learning pack through 离线同步.
 With a saved pack, the home page switches to offline when the connection or online services
