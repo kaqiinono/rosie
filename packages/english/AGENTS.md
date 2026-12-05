@@ -489,8 +489,9 @@ column has room for both side slots.
 The wide-screen sentence panel spans the passage column. Highlight following, bookmarks, and
 silent-reading detection use the passage viewport.
 The 逐句难词 panel opens by default and can be collapsed. It groups the current chapter's authored and personal difficult words in
-sentence order. Each sentence group shows its sentence once above the cards with the matched forms
-bolded; word cards carry only the headword, pronunciation and meanings. It highlights and scrolls to the playing or manually selected sentence. During silent
+sentence order. Each group shows the full sentence once above the cards with the matched forms
+bolded. Personal cards provide an action that removes the saved word from this sentence and refreshes the difficult-word notebook.
+The panel highlights and scrolls to the playing or manually selected sentence. During silent
 reading outside sentence mode, it follows the top visible body sentence. If that sentence has no
 entries, the next group, or the last group at chapter end, comes into view in its regular style.
 On wide screens the panel starts below the shortcuts, beside the passage and player. The list

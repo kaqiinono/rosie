@@ -71,6 +71,10 @@ Authenticated readers can read and add their own word or phrase marks by series,
 volume, chapter and exact sentence. Read-back confirmed the migration record,
 the owner policies and the grants for authenticated and anonymous roles.
 
+`20261205082630_story_sentence_difficult_words_remove_own.sql` is applied to `rosie-tokyo`.
+Read-back confirmed the migration record, the owner-scoped delete policy, enabled row-level
+security, and the absence of an anonymous delete grant.
+
 ## English reading hard words
 
 `20261205080806_english_reading_hard_words.sql` is applied to `rosie-tokyo`.
