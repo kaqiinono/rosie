@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, Suspense } from 'react'
+import { useEffect, useState, Suspense } from 'react'
 import Image from 'next/image'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useAuth } from '@rosie/core'
@@ -36,10 +36,11 @@ function AuthContent() {
   )
   const [loading, setLoading] = useState(false)
 
-  if (user) {
-    router.replace('/')
-    return null
-  }
+  useEffect(() => {
+    if (user) router.replace('/')
+  }, [router, user])
+
+  if (user) return null
 
   const reset = () => {
     setError(null)
@@ -49,7 +50,7 @@ function AuthContent() {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
     reset()
-    const loginName = username.trim()
+    const loginName = username.trim().replace(/@rosie\.app$/i, '')
     if (!loginName) {
       setError('请填写用户名')
       return

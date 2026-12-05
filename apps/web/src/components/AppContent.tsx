@@ -13,7 +13,7 @@ import TimeTreeLauncher from './time-tree/TimeTreeLauncher'
 export default function AppContent({ children }: { children: ReactNode }) {
   const pathname = usePathname()
   const { user } = useAuth()
-  const savedUsername: unknown = user?.user_metadata.username
+  const savedUsername: unknown = user?.user_metadata?.username
   const username = typeof savedUsername === 'string' ? savedUsername.trim() : ''
   useOfflineRouting(pathname === '/' ? 'home' : null)
 
