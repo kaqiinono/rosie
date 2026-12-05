@@ -150,12 +150,12 @@ export async function saveTheaterSubtitleEdits(filmId: string, userId: string,
   if (changes.length === changeCount) return
   await verifyTheaterSubtitleFilm(source)
   signal.throwIfAborted()
-  const result = pending
-    ? await batchTable().update({ changes, version: crypto.randomUUID() }).eq('id', pending.id)
-      .eq('version', pending.version).is('synced_at', null).select('id').maybeSingle()
-    : await batchTable().insert({ film_id: filmId, changes }).select('id').single()
-  if (result.error?.code === '23505' || !result.error && !result.data) throw Error('theater_subtitle_source_conflict')
-  if (result.error) throw result.error
+  const { data: saved, error } = await createAdminSupabase().rpc('save_theater_subtitle_revision_changes', {
+    p_film_id: filmId, p_film_revision: source.film.revision,
+    p_batch_id: pending?.id ?? null, p_batch_version: pending?.version ?? null, p_changes: changes,
+  })
+  if (error) throw error
+  if (!saved) throw Error('theater_subtitle_source_conflict')
 }
 
 async function buildUploadPlan(source: TheaterSubtitleSource, changes: TheaterSubtitleChange[], signal: AbortSignal) {

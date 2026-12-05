@@ -852,7 +852,7 @@
 }
 .tg-bubble-area[data-overlapping] .tg-bubble {
   pointer-events: auto;
-  backdrop-filter: none;
+  backdrop-filter: none; /* visual-ok: 重叠态关闭模糊，非新增毛玻璃 */
 }
 .tg-bubble-hit {
   position: absolute;

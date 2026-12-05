@@ -18,6 +18,8 @@ function getRosiePackages(): string[] {
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // 开发指示器悬浮球会挡住页面左上角的面包屑
+  devIndicators: false,
 
   transpilePackages: getRosiePackages(),
   outputFileTracingIncludes: {

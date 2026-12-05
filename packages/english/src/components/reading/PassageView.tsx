@@ -10,15 +10,20 @@ import {
   buildEntryMatchRegex,
   buildEntryRegex,
   buildGlossaryRegex,
+  findSentenceForWord,
   resolveGlossaryMatch,
   resolveWordFormMatch,
 } from '../../utils/reading-data'
 import type { WordFormMatch } from '../../utils/word-forms'
 import { wordKey } from '../../utils/english-helpers'
 import { getWordMasteryLevel, type MasteryLevel } from '@rosie/core'
-import WordPopup from './WordPopup'
+import WordPopup, { type WordSourceContext } from './WordPopup'
 import GlossaryPopup from './GlossaryPopup'
 import StoryIllustrationFigure from './StoryIllustrationFigure'
+import SaveReadingHardWordButton from './SaveReadingHardWordButton'
+import HardWordDetails from '../words/HardWordDetails'
+import { useHardWords } from '../../hooks/useHardWords'
+import { hardWordHighlight } from '../../utils/hard-words'
 
 interface PassageViewProps {
   passage: ReadingPassage
@@ -44,10 +49,15 @@ interface PassageViewProps {
   renderClipButton?: (cue: string) => ReactNode
   narrationRef?: RefObject<HTMLVideoElement | null>
   sentenceGroups?: StorySentence[][]
-  storyChapter?: Pick<StoryChapter, 'key' | 'number' | 'title' | 'castPrefaceParagraphs' | 'illustrations'>
+  storyChapter?: Pick<StoryChapter, 'key' | 'number' | 'title' | 'castPrefaceParagraphs' | 'illustrations' | 'summary' | 'pinyin'>
+  storyLanguage?: 'en' | 'zh'
+  showStoryPinyin?: boolean
   storySectionUnit?: '章' | '节'
   storyReadingSentenceId?: string
+  storyWordLocation?: { sentenceId: string; form: string }
+  storyParagraphInsert?: { index: number; content: ReactNode }
   largeText?: boolean
+  canSaveHardWords?: boolean
 }
 
 const LEVEL_CLASS: Record<MasteryLevel, string> = {
@@ -97,6 +107,27 @@ function toSuperscript(n: number): string {
     .join('')
 }
 
+function renderPinyin(text: string, annotations: NonNullable<StoryChapter['pinyin']>[number], start: number) {
+  let cursor = start
+  return Array.from(text, (character) => {
+    const offset = cursor
+    cursor += character.length
+    const pinyin = annotations[offset]
+    return pinyin ? (
+      <ruby key={offset}>
+        {character}<rt aria-hidden="true" className="select-none text-[0.55em] text-text-secondary">{pinyin}</rt>
+      </ruby>
+    ) : character
+  })
+}
+
+function storyTermMatch(text: string, form: string, language?: 'en' | 'zh') {
+  const pattern = form.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    .replace(/['’]/g, "['’]").replace(/[-‐‑–]/g, '[-‐‑–]').replace(/\s+/g, '\\s+')
+  const exact = language === 'en' ? new RegExp(`(?<![\\p{L}\\p{N}])${pattern}(?![\\p{L}\\p{N}])`, 'iu').exec(text) : null
+  return exact ?? new RegExp(pattern, 'iu').exec(text)
+}
+
 export default function PassageView({
   passage,
   lessonWords,
@@ -113,9 +144,14 @@ export default function PassageView({
   narrationRef,
   sentenceGroups,
   storyChapter,
+  storyLanguage,
+  showStoryPinyin = false,
   storySectionUnit = '章',
   storyReadingSentenceId,
+  storyWordLocation,
+  storyParagraphInsert,
   largeText = false,
+  canSaveHardWords = false,
 }: PassageViewProps) {
   const listeningHighlight = listeningCollapsed
     ? 'box-decoration-clone rounded-sm bg-[#fde68a]'
@@ -125,6 +161,9 @@ export default function PassageView({
   const selectedCefrLevel = selected?.headwordId ? cefrLabels?.get(selected.headwordId) : undefined
   const [selectedMatch, setSelectedMatch] = useState<WordFormMatch | null>(null)
   const [glossarySelected, setGlossarySelected] = useState<GlossaryWord | null>(null)
+  const [sourceContext, setSourceContext] = useState<WordSourceContext>()
+  const [hardSelection, setHardSelection] = useState<{ key: string; context: WordSourceContext; entry?: WordEntry }>()
+  const { match: matchHardWords, savedWords } = useHardWords(storyLanguage !== 'zh')
   const containerRef = useRef<HTMLDivElement>(null)
 
   const [activeCue, setActiveCue] = useState('')
@@ -204,7 +243,7 @@ export default function PassageView({
   // Scan plain (non-lessonWord) text for glossary matches and turn them into
   // gray dotted-underline buttons. Used for every text slice that isn't
   // claimed by the lessonWord pipeline, so the two pipelines never collide.
-  const renderGlossary = (text: string, keyPrefix: string): ReactNode[] => {
+  const renderGlossary = (text: string, keyPrefix: string, sentence: string): ReactNode[] => {
     if (!glossaryRegex) return [text]
     const re = new RegExp(glossaryRegex.source, glossaryRegex.flags)
     const out: ReactNode[] = []
@@ -218,17 +257,23 @@ export default function PassageView({
         out.push(matched)
       } else {
         // Proper nouns = italic + lighter underline; common difficulty words =
-        // bolder dotted underline. Both stay color-neutral so they don't
-        // compete visually with lessonWord capsules.
+        // bolder dotted underline. Story mode fills difficulty words with a
+        // solid orange marker so the sentence panel cue is visible; textbook
+        // mode stays color-neutral to not compete with lessonWord capsules.
         const isProper = !!gw.isProperNoun
         const cls = isProper
           ? 'italic underline decoration-dotted decoration-slate-300 underline-offset-2 text-slate-700/85 hover:text-slate-900 hover:bg-slate-100/60'
-          : 'underline decoration-dotted decoration-slate-400 underline-offset-2 text-slate-700/90 hover:text-slate-900 hover:bg-slate-100/60'
+          : storyChapter
+            ? 'bg-orange-200 text-orange-950 underline decoration-dotted decoration-orange-600 underline-offset-2 hover:bg-orange-300'
+            : 'underline decoration-dotted decoration-slate-400 underline-offset-2 text-slate-700/90 hover:text-slate-900 hover:bg-slate-100/60'
         out.push(
           // native-ok: 嵌在课文段落中的行内难点词（虚线下划线文本），Radix Button 会破坏文字排版
           <button
             key={`${keyPrefix}-g-${m.index}`}
-            onClick={() => setGlossarySelected(gw)}
+            onClick={() => {
+              setGlossarySelected(gw)
+              setSourceContext({ title: passage.title, sentence, matchedForm: matched })
+            }}
             className={`cursor-pointer rounded-sm px-0.5 transition-colors ${cls}`}
             title={`难点词 · ${gw.meaningCn}`}
           >
@@ -247,8 +292,9 @@ export default function PassageView({
     text: string,
     paragraphIndex: number,
     occurrenceMap = new Map<string, number>(),
+    sentence = text,
   ): ReactNode => {
-    if (!regex) return renderGlossary(text, `p${paragraphIndex}`)
+    if (!regex) return renderGlossary(text, `p${paragraphIndex}`, sentence)
     // Reset regex state (it has /g flag in some constructions)
     const re = new RegExp(regex.source, regex.flags)
     const parts: ReactNode[] = []
@@ -258,14 +304,14 @@ export default function PassageView({
     while ((m = re.exec(text)) !== null) {
       if (m.index > lastIndex) {
         parts.push(
-          ...renderGlossary(text.slice(lastIndex, m.index), `p${paragraphIndex}-pre${m.index}`),
+          ...renderGlossary(text.slice(lastIndex, m.index), `p${paragraphIndex}-pre${m.index}`, sentence),
         )
       }
       const matched = m[0]
       const wordFormMatch = resolveWordFormMatch(matched, lessonWords)
       const entry = wordFormMatch?.entry
       if (!entry || !wordFormMatch) {
-        parts.push(...renderGlossary(matched, `p${paragraphIndex}-m${m.index}`))
+        parts.push(...renderGlossary(matched, `p${paragraphIndex}-m${m.index}`, sentence))
       } else {
         const level = getWordMasteryLevel(masteryMap[wordKey(entry)]?.correct ?? 0)
         const occKey = entry.word.toLowerCase()
@@ -297,6 +343,7 @@ export default function PassageView({
             onClick={() => {
               setSelected(entry)
               setSelectedMatch(wordFormMatch)
+              setSourceContext({ title: passage.title, sentence, matchedForm: matched })
             }}
             className={`relative inline cursor-pointer rounded-md px-1 py-0.5 font-bold transition-colors ${levelClass[level]} ${lessonEmphasisClass} ${outcomeClass}`}
             title={`${cefrLevel ? `CEFR ${cefrLevel}` : isCurrentLesson ? '本课重点词' : `来自 ${source} 词库`} · 点击查看词卡`}
@@ -324,17 +371,65 @@ export default function PassageView({
       if (m.index === re.lastIndex) re.lastIndex++ // safeguard against empty matches
     }
     if (lastIndex < text.length) {
-      parts.push(...renderGlossary(text.slice(lastIndex), `p${paragraphIndex}-tail`))
+      parts.push(...renderGlossary(text.slice(lastIndex), `p${paragraphIndex}-tail`, sentence))
     }
+    return parts
+  }
+
+  const renderHardWords = (
+    text: string,
+    fallback: (slice: string) => ReactNode,
+    sentence = text,
+    paragraphIndex?: number,
+    occurrences?: Map<string, number>,
+  ): ReactNode => {
+    const matches = matchHardWords(text)
+    if (!matches.length) return fallback(text)
+    const parts: ReactNode[] = []
+    let cursor = 0
+    for (const match of matches) {
+      if (cursor < match.index) {
+        parts.push(<Fragment key={cursor}>{fallback(text.slice(cursor, match.index))}</Fragment>)
+      }
+      const entry = resolveWordFormMatch(match.text, lessonWords)?.entry
+      const glossaryEntry = entry ? undefined : resolveGlossaryMatch(match.text, glossary)
+      const knownEntry = entry ?? (glossaryEntry ? {
+        word: glossaryEntry.word, unit: '', lesson: '', ipa: glossaryEntry.ipa,
+        explanation: glossaryEntry.meaningEn ?? glossaryEntry.meaningCn,
+        chineseDef: glossaryEntry.meaningEn ? glossaryEntry.meaningCn : undefined,
+      } : undefined)
+      let id: string | undefined
+      if (entry && occurrences && paragraphIndex !== undefined) {
+        const key = entry.word.toLowerCase()
+        const count = occurrences.get(key) ?? 0
+        occurrences.set(key, count + 1)
+        id = slugForWord(entry.word, paragraphIndex, count)
+      }
+      const context = { title: passage.title, sentence, matchedForm: match.text }
+      parts.push(
+        // native-ok: 正文里的行内难词高亮需要随句子自然换行
+        <button key={'hard-' + match.index} id={id} type="button" className={hardWordHighlight + ' inline cursor-pointer'}
+          title="难词本 · 查看详情" onClick={() => setHardSelection({ key: match.key, context, entry: knownEntry })}>
+          {match.text}
+        </button>,
+      )
+      cursor = match.index + match.text.length
+    }
+    if (cursor < text.length) parts.push(<Fragment key={cursor}>{fallback(text.slice(cursor))}</Fragment>)
     return parts
   }
 
   const renderTextbookParagraph = (text: string, index: number) => {
     const cues = passage.narrationCues?.[index]
-    if (!cues && !renderClipButton) return renderParagraph(text, index)
-    const sentences = readingSegments(passage, index)
-    if (!renderClipButton && sentences.length !== cues?.length) return renderParagraph(text, index)
     const occurrences = new Map<string, number>()
+    const renderSentence = (sentence: string) => renderHardWords(sentence,
+      (slice) => renderParagraph(slice, index, occurrences, sentence), sentence, index, occurrences)
+    const sentences = readingSegments(passage, index)
+    if (!renderClipButton && (!cues || sentences.length !== cues.length)) {
+      return text.split(/((?<=[.!?])\s+|\n)/u).map((part, i) => <Fragment key={i}>
+        {i % 2 === 0 ? renderSentence(part) : part}
+      </Fragment>)
+    }
     return sentences.map((sentence, i) => {
       const cue = `${index}-${i}`
       return (
@@ -349,7 +444,7 @@ export default function PassageView({
                 : undefined
           }
         >
-          {renderParagraph(sentence, index, occurrences)}
+          {renderSentence(sentence)}
           {renderClipButton?.(cue)}{' '}
         </span>
       )
@@ -359,24 +454,60 @@ export default function PassageView({
   const prefaceCount = storyChapter?.castPrefaceParagraphs ?? 0
   const castPreface = sentenceGroups?.slice(0, prefaceCount) ?? []
   const bodyOffset = castPreface.length ? prefaceCount + 1 : 0
+  const storyTextColumn = storyChapter && storyLanguage === 'en' ? 'mx-auto max-w-[760px]' : undefined
+  const storyEnTextSize = storyChapter && storyLanguage === 'en'
+    ? (largeText ? 'text-[28px] sm:text-[30px]' : 'text-[22px] sm:text-[24px]')
+    : (largeText ? 'text-[26px] sm:text-[28px]' : 'text-[20px] sm:text-[22px]')
 
-  const renderStorySentence = (sentence: StorySentence, paragraphIndex: number, displayText?: string) => (
-    <Fragment key={sentence.id}>
+  const renderStorySentence = (sentence: StorySentence, paragraphIndex: number, displayText?: ReactNode,
+    renderSlice?: (text: string, offset: number) => ReactNode) => {
+    const word = storyWordLocation?.sentenceId === sentence.id ? storyWordLocation.form : undefined
+    const text = typeof displayText === 'string' ? displayText : sentence.text
+    const match = word ? storyTermMatch(text, word, storyLanguage) : null
+    const occurrences = new Map<string, number>()
+    const index = paragraphIndex * 1000 + sentence.index
+    const render = renderSlice ?? ((part: string) => renderHardWords(part,
+      (slice) => displayText === undefined ? renderParagraph(slice, index, occurrences, sentence.text) : slice,
+      sentence.text, index, occurrences))
+    const content = match ? (
+      <>
+        {render(text.slice(0, match.index), 0)}
+        <mark data-story-located-word>{render(match[0], match.index)}</mark>
+        {render(text.slice(match.index + match[0].length), match.index + match[0].length)}
+      </>
+    ) : displayText !== undefined && typeof displayText !== 'string' ? displayText : render(text, 0)
+    return <Fragment key={sentence.id}>
       <span
         id={sentence.id}
         data-chapter-key={passage.lesson}
         data-story-sentence={paragraphIndex >= bodyOffset ? 'body' : ''}
         data-story-preview={listeningTarget === sentence.id ? '' : undefined}
+        data-story-located-sentence={word ? '' : undefined}
         data-sentence-index={sentence.index}
         data-sentence-text={sentence.text}
         aria-current={storyReadingSentenceId === sentence.id ? 'step' : undefined}
-        className="scroll-mt-48 md:scroll-mt-36"
+        className="scroll-mt-2"
       >
-        {displayText ?? renderParagraph(sentence.text, paragraphIndex * 1000 + sentence.index)}
+        {content}
       </span>
-      {' '}
+      {paragraphIndex >= bodyOffset && renderClipButton?.(sentence.id)}
+      {storyLanguage !== 'zh' && ' '}
     </Fragment>
-  )
+  }
+
+  const renderStoryParagraph = (sentences: StorySentence[], text: string, paragraphIndex: number) => {
+    const annotations = showStoryPinyin ? storyChapter?.pinyin?.[paragraphIndex] : undefined
+    let offset = 0
+    return sentences.map((sentence) => {
+      const start = text.indexOf(sentence.text, offset)
+      if (start < 0) return renderStorySentence(sentence, paragraphIndex)
+      const lineBreak = text.slice(offset, start).includes('\n')
+      offset = start + sentence.text.length
+      const content = renderStorySentence(sentence, paragraphIndex, undefined,
+        annotations ? (part, position) => renderPinyin(part, annotations, start + position) : undefined)
+      return lineBreak ? <Fragment key={sentence.id}><br />{content}</Fragment> : content
+    })
+  }
 
   const [spokenNumber, spokenTitle] = bodyOffset ? sentenceGroups?.[prefaceCount] ?? [] : []
   const chapterNumber = storyChapter && hasSeparateStoryChapterNumber(storyChapter)
@@ -410,13 +541,15 @@ export default function PassageView({
       )}
       {castPreface.length > 0 && (
         <section aria-label="主要人物" className="px-5 py-4 text-base leading-7 text-text-secondary sm:px-7">
-          <h2 className="font-bold text-text-primary">主要人物</h2>
-          <p>{castPreface[0].map((sentence) => renderStorySentence(sentence, 0))}</p>
-          <ul className="mt-1 list-disc pl-5">
-            {castPreface.slice(1).map((group, index) => (
-              <li key={group[0]?.id ?? index}>{group.map((sentence) => renderStorySentence(sentence, index + 1))}</li>
-            ))}
-          </ul>
+          <div className={storyTextColumn}>
+            <h2 className="font-bold text-text-primary">主要人物</h2>
+            <p>{castPreface[0].map((sentence) => renderStorySentence(sentence, 0))}</p>
+            <ul className="mt-1 list-disc pl-5">
+              {castPreface.slice(1).map((group, index) => (
+                <li key={group[0]?.id ?? index}>{group.map((sentence) => renderStorySentence(sentence, index + 1))}</li>
+              ))}
+            </ul>
+          </div>
         </section>
       )}
       {illustrationsByParagraph.has(-1) && (
@@ -424,22 +557,28 @@ export default function PassageView({
       )}
       {storyChapter && (
         <header className="bg-orange-50 p-5 sm:px-7">
-          {chapterNumber && (
-            <p className="text-xs font-extrabold tracking-wider text-amber-700">
-              {spokenNumber ? renderStorySentence(spokenNumber, prefaceCount, chapterNumber) : chapterNumber}
-            </p>
-          )}
-          <h1 className="font-fredoka mt-1 text-2xl font-black text-slate-900">
-            {spokenTitle ? renderStorySentence(spokenTitle, prefaceCount, storyChapter.title) : storyChapter.title}
-          </h1>
+          <div className={storyTextColumn}>
+            {chapterNumber && (
+              <p className="text-xs font-extrabold tracking-wider text-amber-700">
+                {spokenNumber ? renderStorySentence(spokenNumber, prefaceCount, chapterNumber) : chapterNumber}
+              </p>
+            )}
+            <h1 className="font-fredoka mt-1 text-2xl font-black text-slate-900">
+              {spokenTitle ? renderStorySentence(spokenTitle, prefaceCount, storyChapter.title) : storyChapter.title}
+            </h1>
+            {storyChapter.summary && (
+              <p className="mt-2 text-sm leading-relaxed text-text-secondary">{storyChapter.summary}</p>
+            )}
+          </div>
         </header>
       )}
-      <article className={`${largeText ? 'text-[26px] sm:text-[28px]' : 'text-[20px] sm:text-[22px]'} leading-[1.9] text-gray-800 sm:leading-[2] ${
+      <article data-story-dictionary-chapter={storyChapter?.key}
+        lang={storyLanguage === 'zh' ? 'zh-CN' : storyLanguage} className={`${storyEnTextSize} leading-[1.9] text-gray-800 sm:leading-[2] ${
         bodyOffset ? 'space-y-4' : 'space-y-7'
-      } ${storyChapter ? 'border-t border-amber-100 p-5 sm:p-7' : ''}`}>
+      } ${storyChapter ? 'p-5 sm:p-7' : ''}`}>
         {passage.paragraphs.map((p, i) => i < bodyOffset ? null : (
           <Fragment key={i}>
-            <div>
+            <div className={storyTextColumn}>
               {passage.paragraphTitles?.[i] && (
                 <h2 className={`font-fredoka text-app-blue-dark mb-2 font-black tracking-wide ${
                   largeText ? 'text-lg sm:text-xl' : 'text-base sm:text-lg'
@@ -448,18 +587,19 @@ export default function PassageView({
                     data-narration-cue={`heading-${i}`}
                     className={listeningTarget === `heading-${i}` ? listeningHighlight : undefined}
                   >
-                    {passage.paragraphTitles[i]}
+                    {renderHardWords(passage.paragraphTitles[i], (text) => text)}
                   </span>
                   {renderClipButton?.(`heading-${i}`)}
                 </h2>
               )}
-              <p className="break-words">
+              <p className={storyChapter ? 'break-words whitespace-pre-line' : 'break-words'}>
                 {sentenceGroups?.[i]
-                  ? sentenceGroups[i].map((sentence) => renderStorySentence(sentence, i))
+                  ? renderStoryParagraph(sentenceGroups[i], p, i)
                   : renderTextbookParagraph(p, i)}
               </p>
               {renderParagraphFooter && <div className="mt-4">{renderParagraphFooter(i)}</div>}
             </div>
+            {storyParagraphInsert?.index === i && storyParagraphInsert.content}
             {renderIllustrations(i)}
           </Fragment>
         ))}
@@ -470,20 +610,37 @@ export default function PassageView({
         matchedForm={selectedMatch}
         entries={lessonWords}
         passage={passage}
+        sourceContext={canSaveHardWords ? sourceContext : undefined}
+        actions={canSaveHardWords && selected && <SaveReadingHardWordButton passage={passage}
+          term={sourceContext?.matchedForm ?? selected.word}
+          sentence={sourceContext?.sentence ?? findSentenceForWord(passage, selected)?.sentence ?? ''} />}
         mastery={selected ? masteryMap[wordKey(selected)] : undefined}
         cefrLevel={selectedCefrLevel}
         showMastery={!selectedCefrLevel}
         onEntryChange={(entry) => {
           setSelected(entry)
           setSelectedMatch(null)
+          setSourceContext(undefined)
         }}
         onClose={() => {
           setSelected(null)
           setSelectedMatch(null)
+          setSourceContext(undefined)
         }}
       />
 
-      <GlossaryPopup entry={glossarySelected} onClose={() => setGlossarySelected(null)} />
+      <GlossaryPopup entry={glossarySelected}
+        actions={canSaveHardWords && glossarySelected && sourceContext && <SaveReadingHardWordButton
+          passage={passage} term={sourceContext.matchedForm} sentence={sourceContext.sentence} />}
+        onClose={() => { setGlossarySelected(null); setSourceContext(undefined) }} />
+      {hardSelection && <HardWordDetails term={hardSelection.context.matchedForm}
+        knownEntry={hardSelection.entry} context={hardSelection.context} sources={savedWords.get(hardSelection.key)?.sources}
+        actions={canSaveHardWords && !savedWords.get(hardSelection.key)?.sources.some(
+          (source) => source.kind === 'reading' && source.href.endsWith('/' + encodeURIComponent(passage.key))
+            && source.sentence === hardSelection.context.sentence,
+        ) && <SaveReadingHardWordButton passage={passage} term={hardSelection.context.matchedForm}
+          sentence={hardSelection.context.sentence} />}
+        onClose={() => setHardSelection(undefined)} />}
     </div>
   )
 }

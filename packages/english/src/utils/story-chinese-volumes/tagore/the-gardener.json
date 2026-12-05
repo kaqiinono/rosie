@@ -1,0 +1,2432 @@
+{
+  "title": "园丁集",
+  "description": "从花园、渡口到村庄，诗歌写下相遇、思念和告别。",
+  "chapters": [
+    {
+      "key": "poem-001",
+      "number": 1,
+      "title": "第 1 首",
+      "paragraphs": [
+        "仆人",
+        "请给您的仆人恩典吧，我的女王！",
+        "女王",
+        "集会已经散去，我的仆人们都已离开。你为何姗姗来迟？",
+        "仆人",
+        "您同别人谈过以后，就轮到我了。",
+        "我来问还有什么余下的事，留给您最后的奴仆去做。",
+        "女王",
+        "时间这么晚了你还想做什么呢？",
+        "仆人",
+        "让我做您花园里的园丁吧。",
+        "女王",
+        "这是什么痴傻的念头呢？",
+        "仆人",
+        "我要放下别的工作。",
+        "我把我的剑矛丢弃在尘土里。不要派遣我去路途遥远的皇宫；不要给我下新的出征的命令。只求您让我做花园里的园丁。",
+        "女王",
+        "你负责什么呢？",
+        "仆人",
+        "在您空间的时候为您服务我要保持您早起散步的长满嫩草的小径清新宜人，您每走一步都有繁茂的花朵以热烈的赞美来欢迎您的双足，这些花儿愿意为您献出生命。",
+        "我将在七叶树的枝桠间为您推秋千；晚间的明月努力从树叶的缝隙里亲吻您的衣袂。",
+        "我将在您床边的油灯里注满香油，我将用檀香和番红花膏在您脚垫上描绘出曼妙的图样。",
+        "女王",
+        "你要什么作为酬劳呢？",
+        "仆人",
+        "只要您允许我像握着娇嫩的荷花一样握住您的小拳，把成串的鲜花套上您的纤纤皓腕；允许我用无忧花的红汁来染你的脚底，用亲吻拭去偶然停驻的尘埃。",
+        "女王",
+        "你的祈求被接纳了，我的仆人，你将是我花园里的园丁。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["pú","rén"],
+        ["qǐng","gěi","nín","de","pú","rén","ēn","diǎn","ba",null,"wǒ","de","nǚ","wáng",null],
+        ["nǚ","wáng"],
+        ["jí","huì","yǐ","jīng","sàn","qù",null,"wǒ","de","pú","rén","men","dōu","yǐ","lí","kāi",null,"nǐ","wèi","hé","shān","shān","lái","chí",null],
+        ["pú","rén"],
+        ["nín","tóng","bié","rén","tán","guò","yǐ","hòu",null,"jiù","lún","dào","wǒ","le",null],
+        ["wǒ","lái","wèn","hái","yǒu","shén","me","yú","xià","de","shì",null,"liú","gěi","nín","zuì","hòu","de","nú","pú","qù","zuò",null],
+        ["nǚ","wáng"],
+        ["shí","jiān","zhè","me","wǎn","le","nǐ","hái","xiǎng","zuò","shén","me","ne",null],
+        ["pú","rén"],
+        ["ràng","wǒ","zuò","nín","huā","yuán","lǐ","de","yuán","dīng","ba",null],
+        ["nǚ","wáng"],
+        ["zhè","shì","shén","me","chī","shǎ","de","niàn","tou","ne",null],
+        ["pú","rén"],
+        ["wǒ","yào","fàng","xià","bié","de","gōng","zuò",null],
+        ["wǒ","bǎ","wǒ","de","jiàn","máo","diū","qì","zài","chén","tǔ","lǐ",null,"bú","yào","pài","qiǎn","wǒ","qù","lù","tú","yáo","yuǎn","de","huáng","gōng",null,"bú","yào","gěi","wǒ","xià","xīn","de","chū","zhēng","de","mìng","lìng",null,"zhī","qiú","nín","ràng","wǒ","zuò","huā","yuán","lǐ","de","yuán","dīng",null],
+        ["nǚ","wáng"],
+        ["nǐ","fù","zé","shén","me","ne",null],
+        ["pú","rén"],
+        ["zài","nín","kōng","jiān","de","shí","hòu","wèi","nín","fú","wù","wǒ","yào","bǎo","chí","nín","zǎo","qǐ","sàn","bù","de","cháng","mǎn","nèn","cǎo","de","xiǎo","jìng","qīng","xīn","yí","rén",null,"nín","měi","zǒu","yí","bù","dōu","yǒu","fán","mào","de","huā","duǒ","yǐ","rè","liè","de","zàn","měi","lái","huān","yíng","nín","de","shuāng","zú",null,"zhè","xiē","huā","ér","yuàn","yì","wèi","nín","xiàn","chū","shēng","mìng",null],
+        ["wǒ","jiāng","zài","qī","yè","shù","de","zhī","yā","jiān","wèi","nín","tuī","qiū","qiān",null,"wǎn","jiān","de","míng","yuè","nǔ","lì","cóng","shù","yè","de","fèng","xì","lǐ","qīn","wěn","nín","de","yī","mèi",null],
+        ["wǒ","jiāng","zài","nín","chuáng","biān","de","yóu","dēng","lǐ","zhù","mǎn","xiāng","yóu",null,"wǒ","jiāng","yòng","tán","xiāng","hé","fān","hóng","huā","gāo","zài","nín","jiǎo","diàn","shàng","miáo","huì","chū","màn","miào","de","tú","yàng",null],
+        ["nǚ","wáng"],
+        ["nǐ","yào","shén","me","zuò","wéi","chóu","láo","ne",null],
+        ["pú","rén"],
+        ["zhǐ","yào","nín","yǔn","xǔ","wǒ","xiàng","wò","zhe","jiāo","nèn","de","hé","huā","yí","yàng","wò","zhù","nín","de","xiǎo","quán",null,"bǎ","chéng","chuàn","de","xiān","huā","tào","shàng","nín","de","xiān","xiān","hào","wàn",null,"yǔn","xǔ","wǒ","yòng","wú","yōu","huā","de","hóng","zhī","lái","rǎn","nǐ","de","jiǎo","dǐ",null,"yòng","qīn","wěn","shì","qù","ǒu","rán","tíng","zhù","de","chén","āi",null],
+        ["nǚ","wáng"],
+        ["nǐ","de","qí","qiú","bèi","jiē","nà","le",null,"wǒ","de","pú","rén",null,"nǐ","jiāng","shì","wǒ","huā","yuán","lǐ","de","yuán","dīng",null]
+      ]
+    },
+    {
+      "key": "poem-002",
+      "number": 2,
+      "title": "第 2 首",
+      "paragraphs": [
+        "“呵，诗人，夜晚将近；你的头发已经变得花白了。",
+        "“在你孤独寂静的沉思里听到了来世的消息么？”“是夜晚了。”诗人说“，夜虽然已晚，我还在谛听，因为也许有人会在村中呼喊。”",
+        "“我看守着，是否有年轻的游荡的心聚集在一起，两双渴望的眼睛期冀有音乐来打破他们的沉默，替他们说话。“如果我坐在生命的岸边沉思着死亡和来生，又有谁来谱写他们的充满热烈感情的诗歌呢？“早现的晚星隐去了。",
+        "“火葬灰里闪着的红光在宁静的河边慢慢地暗了下去。",
+        "“一轮残月发出些微的光，胡狼在空旷的宅院里放声长嗥。假如游子离开了家，来这里守夜，他们低下头静静地聆听黑暗的话语，是谁把生命的奥义在他的耳边轻轻诉说呢，如果我紧闭门户，想要逃离世俗的牵绊？“我的头发变白是小事。",
+        "“我永远和这村庄里最年轻的人一样年轻，最年长的人一样年长。",
+        "“有人绽开甜美纯净的微笑，有人眼里闪动着狡黠的光芒。",
+        "“有人的眼泪在白天汹涌而出，有人的眼泪在幽暗处滴落。",
+        "“他们需要我，我没有时间去静思来世。",
+        "“我和每个人都是一样的年龄，我的头发变白了又会怎么样呢？”"
+      ],
+      "glossary": [],
+      "pinyin": [
+        [null,"hē",null,"shī","rén",null,"yè","wǎn","jiāng","jìn",null,"nǐ","de","tóu","fa","yǐ","jīng","biàn","de","huā","bái","le",null],
+        [null,"zài","nǐ","gū","dú","jì","jìng","de","chén","sī","lǐ","tīng","dào","le","lái","shì","de","xiāo","xī","me",null,null,null,"shì","yè","wǎn","le",null,null,"shī","rén","shuō",null,null,"yè","suī","rán","yǐ","wǎn",null,"wǒ","hái","zài","dì","tīng",null,"yīn","wèi","yě","xǔ","yǒu","rén","huì","zài","cūn","zhōng","hū","hǎn",null,null],
+        [null,"wǒ","kān","shǒu","zhe",null,"shì","fǒu","yǒu","nián","qīng","de","yóu","dàng","de","xīn","jù","jí","zài","yì","qǐ",null,"liǎng","shuāng","kě","wàng","de","yǎn","jīng","qī","jì","yǒu","yīn","yuè","lái","dǎ","pò","tā","men","de","chén","mò",null,"tì","tā","men","shuō","huà",null,null,"rú","guǒ","wǒ","zuò","zài","shēng","mìng","de","àn","biān","chén","sī","zhe","sǐ","wáng","hé","lái","shēng",null,"yòu","yǒu","shuí","lái","pǔ","xiě","tā","men","de","chōng","mǎn","rè","liè","gǎn","qíng","de","shī","gē","ne",null,null,"zǎo","xiàn","de","wǎn","xīng","yǐn","qù","le",null],
+        [null,"huǒ","zàng","huī","lǐ","shǎn","zhe","de","hóng","guāng","zài","níng","jìng","de","hé","biān","màn","màn","dì","àn","le","xià","qù",null],
+        [null,"yì","lún","cán","yuè","fā","chū","xiē","wēi","de","guāng",null,"hú","láng","zài","kōng","kuàng","de","zhái","yuàn","lǐ","fàng","shēng","cháng","háo",null,"jiǎ","rú","yóu","zǐ","lí","kāi","le","jiā",null,"lái","zhè","lǐ","shǒu","yè",null,"tā","men","dī","xià","tóu","jìng","jìng","dì","líng","tīng","hēi","àn","de","huà","yǔ",null,"shì","shuí","bǎ","shēng","mìng","de","ào","yì","zài","tā","de","ěr","biān","qīng","qīng","sù","shuō","ne",null,"rú","guǒ","wǒ","jǐn","bì","mén","hù",null,"xiǎng","yào","táo","lí","shì","sú","de","qiān","bàn",null,null,"wǒ","de","tóu","fa","biàn","bái","shì","xiǎo","shì",null],
+        [null,"wǒ","yǒng","yuǎn","hé","zhè","cūn","zhuāng","lǐ","zuì","nián","qīng","de","rén","yí","yàng","nián","qīng",null,"zuì","nián","zhǎng","de","rén","yí","yàng","nián","zhǎng",null],
+        [null,"yǒu","rén","zhàn","kāi","tián","měi","chún","jìng","de","wēi","xiào",null,"yǒu","rén","yǎn","lǐ","shǎn","dòng","zhe","jiǎo","xiá","de","guāng","máng",null],
+        [null,"yǒu","rén","de","yǎn","lèi","zài","bái","tiān","xiōng","yǒng","ér","chū",null,"yǒu","rén","de","yǎn","lèi","zài","yōu","àn","chù","dī","luò",null],
+        [null,"tā","men","xū","yào","wǒ",null,"wǒ","méi","yǒu","shí","jiān","qù","jìng","sī","lái","shì",null],
+        [null,"wǒ","hé","měi","gè","rén","dōu","shì","yí","yàng","de","nián","líng",null,"wǒ","de","tóu","fa","biàn","bái","le","yòu","huì","zěn","me","yàng","ne",null,null]
+      ]
+    },
+    {
+      "key": "poem-003",
+      "number": 3,
+      "title": "第 3 首",
+      "paragraphs": [
+        "清晨我在海里撒网。",
+        "我从深沉幽暗的深渊里拉上来美轮美奂的东西———有的像笑容般璀璨发亮，有的像泪珠般晶莹闪光，有的像新娘的双颊娇美红润。",
+        "当我带着一天的收获回到家的时候，我的爱人在花园里坐着悠闲地撕扯着花叶。",
+        "我静默了片刻，便将我一切的收获奉献在她的脚边，默然伫立。",
+        "她瞥了一眼道“：这是些什么古怪的东西，我不明白它们有什么用！”",
+        "我又羞又愧，低头暗想“：我没有为这些东西去努力奋斗，也没有从集市上买来，它们不配做献给她的礼物。”",
+        "整个夜里我将这些东西一件一件地抛在街头。",
+        "清晨赶路的人经过，将这些捡起带去遥远的他乡。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["qīng","chén","wǒ","zài","hǎi","lǐ","sā","wǎng",null],
+        ["wǒ","cóng","shēn","chén","yōu","àn","de","shēn","yuān","lǐ","lā","shàng","lái","měi","lún","měi","huàn","de","dōng","xī",null,null,null,"yǒu","de","xiàng","xiào","róng","bān","cuǐ","càn","fā","liàng",null,"yǒu","de","xiàng","lèi","zhū","bān","jīng","yíng","shǎn","guāng",null,"yǒu","de","xiàng","xīn","niáng","de","shuāng","jiá","jiāo","měi","hóng","rùn",null],
+        ["dāng","wǒ","dài","zhe","yì","tiān","de","shōu","huò","huí","dào","jiā","de","shí","hòu",null,"wǒ","de","ài","rén","zài","huā","yuán","lǐ","zuò","zhe","yōu","xián","dì","sī","chě","zhe","huā","yè",null],
+        ["wǒ","jìng","mò","le","piàn","kè",null,"biàn","jiāng","wǒ","yí","qiè","de","shōu","huò","fèng","xiàn","zài","tā","de","jiǎo","biān",null,"mò","rán","zhù","lì",null],
+        ["tā","piē","le","yì","yǎn","dào",null,null,"zhè","shì","xiē","shén","me","gǔ","guài","de","dōng","xī",null,"wǒ","bù","míng","bái","tā","men","yǒu","shén","me","yòng",null,null],
+        ["wǒ","yòu","xiū","yòu","kuì",null,"dī","tóu","àn","xiǎng",null,null,"wǒ","méi","yǒu","wèi","zhè","xiē","dōng","xī","qù","nǔ","lì","fèn","dòu",null,"yě","méi","yǒu","cóng","jí","shì","shàng","mǎi","lái",null,"tā","men","bú","pèi","zuò","xiàn","gěi","tā","de","lǐ","wù",null,null],
+        ["zhěng","gè","yè","lǐ","wǒ","jiāng","zhè","xiē","dōng","xī","yí","jiàn","yi","jiàn","dì","pāo","zài","jiē","tóu",null],
+        ["qīng","chén","gǎn","lù","de","rén","jīng","guò",null,"jiāng","zhè","xiē","jiǎn","qǐ","dài","qù","yáo","yuǎn","de","tā","xiāng",null]
+      ]
+    },
+    {
+      "key": "poem-004",
+      "number": 4,
+      "title": "第 4 首",
+      "paragraphs": [
+        "我真是烦恼，为何他们将我的房屋建在通往集镇的路边？",
+        "他们将满载货物的船儿拴系在我的树旁。",
+        "他们任意地来回游荡。",
+        "我坐着看着他们，光阴都流逝了。",
+        "我不能拒绝他们。我的日子就这样荏苒而过了。",
+        "我的门前日夜回响着他们的足音。我徒劳地喊叫“：我不认识你们。”",
+        "有些人被我的手指所认识，有些人被我的鼻子所认识，我的血脉似乎认识他们，有些人被我的梦萦所认识。",
+        "我不能拒绝他们。我召唤他们：“谁愿意到我房子里来就请进来吧。是的，来吧。”",
+        "晨光里，庙里的钟声响起。",
+        "他们手提筐子而来。",
+        "他们的双足玫瑰般柔嫩红艳。破晓的晨光映在他们的脸上。",
+        "我不能拒绝他们。我召唤他们“：到我花园里来摘取鲜花吧。到这里来吧。”",
+        "中午，锣声在宫殿门前敲起。",
+        "我不明白他们为什么放下手中的工作在我的苇篱边徘徊。",
+        "他们发际的花朵已褪色凋残，他们横笛里的曲调也现出疲态。",
+        "我不能拒绝他们。我召唤他们“：我的树荫下清凉怡人。“来吧，朋友们。”夜晚蟋蟀在林中啾啾长鸣。",
+        "是谁慢步来到我的门前轻叩门扉？",
+        "我隐隐约约看见他的脸，他默默无言，周遭是天空的寂静。",
+        "我不能拒绝我静默的宾客，黑暗中我望着他的脸庞，光阴如梦而逝。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["wǒ","zhēn","shì","fán","nǎo",null,"wèi","hé","tā","men","jiāng","wǒ","de","fáng","wū","jiàn","zài","tōng","wǎng","jí","zhèn","de","lù","biān",null],
+        ["tā","men","jiāng","mǎn","zài","huò","wù","de","chuán","ér","shuān","xì","zài","wǒ","de","shù","páng",null],
+        ["tā","men","rèn","yì","dì","lái","huí","yóu","dàng",null],
+        ["wǒ","zuò","zhe","kàn","zhe","tā","men",null,"guāng","yīn","dōu","liú","shì","le",null],
+        ["wǒ","bù","néng","jù","jué","tā","men",null,"wǒ","de","rì","zi","jiù","zhè","yàng","rěn","rǎn","ér","guò","le",null],
+        ["wǒ","de","mén","qián","rì","yè","huí","xiǎng","zhe","tā","men","de","zú","yīn",null,"wǒ","tú","láo","dì","hǎn","jiào",null,null,"wǒ","bú","rèn","shi","nǐ","men",null,null],
+        ["yǒu","xiē","rén","bèi","wǒ","de","shǒu","zhǐ","suǒ","rèn","shi",null,"yǒu","xiē","rén","bèi","wǒ","de","bí","zǐ","suǒ","rèn","shi",null,"wǒ","de","xuè","mài","sì","hū","rèn","shi","tā","men",null,"yǒu","xiē","rén","bèi","wǒ","de","mèng","yíng","suǒ","rèn","shi",null],
+        ["wǒ","bù","néng","jù","jué","tā","men",null,"wǒ","zhào","huàn","tā","men",null,null,"shuí","yuàn","yì","dào","wǒ","fáng","zi","lǐ","lái","jiù","qǐng","jìn","lái","ba",null,"shì","de",null,"lái","ba",null,null],
+        ["chén","guāng","lǐ",null,"miào","lǐ","de","zhōng","shēng","xiǎng","qǐ",null],
+        ["tā","men","shǒu","tí","kuāng","zǐ","ér","lái",null],
+        ["tā","men","de","shuāng","zú","méi","guī","bān","róu","nèn","hóng","yàn",null,"pò","xiǎo","de","chén","guāng","yìng","zài","tā","men","de","liǎn","shàng",null],
+        ["wǒ","bù","néng","jù","jué","tā","men",null,"wǒ","zhào","huàn","tā","men",null,null,"dào","wǒ","huā","yuán","lǐ","lái","zhāi","qǔ","xiān","huā","ba",null,"dào","zhè","lǐ","lái","ba",null,null],
+        ["zhōng","wǔ",null,"luó","shēng","zài","gōng","diàn","mén","qián","qiāo","qǐ",null],
+        ["wǒ","bù","míng","bái","tā","men","wèi","shén","me","fàng","xià","shǒu","zhōng","de","gōng","zuò","zài","wǒ","de","wěi","lí","biān","pái","huái",null],
+        ["tā","men","fà","jì","de","huā","duǒ","yǐ","tuì","sè","diāo","cán",null,"tā","men","héng","dí","lǐ","de","qǔ","diào","yě","xiàn","chū","pí","tài",null],
+        ["wǒ","bù","néng","jù","jué","tā","men",null,"wǒ","zhào","huàn","tā","men",null,null,"wǒ","de","shù","yīn","xià","qīng","liáng","yí","rén",null,null,"lái","ba",null,"péng","yǒu","men",null,null,"yè","wǎn","xī","shuài","zài","lín","zhōng","jiū","jiū","cháng","míng",null],
+        ["shì","shuí","màn","bù","lái","dào","wǒ","de","mén","qián","qīng","kòu","mén","fēi",null],
+        ["wǒ","yǐn","yǐn","yuē","yuē","kàn","jiàn","tā","de","liǎn",null,"tā","mò","mò","wú","yán",null,"zhōu","zāo","shì","tiān","kōng","de","jì","jìng",null],
+        ["wǒ","bù","néng","jù","jué","wǒ","jìng","mò","de","bīn","kè",null,"hēi","àn","zhōng","wǒ","wàng","zhe","tā","de","liǎn","páng",null,"guāng","yīn","rú","mèng","ér","shì",null]
+      ]
+    },
+    {
+      "key": "poem-005",
+      "number": 5,
+      "title": "第 5 首",
+      "paragraphs": [
+        "我心情忐忑。我向往着远方的事物。",
+        "我的灵魂在渴盼中走出，想去触摸幽深暗淡的远处的边缘。",
+        "呵，“伟大的来生”，呵，你笛声的昂扬的召唤！",
+        "我忘却了，我总是忘却，我没有翱翔的双翼，我永远被囿于这地方。",
+        "我殷切无眠，我是身处他乡的异客。",
+        "你的气息向我低诉着一个无法实现的期望。",
+        "我的心懂得你的话语，就像懂得自己的一样。",
+        "呵，“遥远的追寻”，呵，你笛声的昂扬的召唤！",
+        "我忘却了，我总是忘却，我不认得路途，我也没有生翼的飞马。",
+        "我心情忐忑，我是自己心灵中的流浪者。",
+        "在疲惫时刻的日霭中，在天空的一片湛蓝中现出你博大的幻象！",
+        "呵“，极限的尽头”，呵，你笛声的昂扬的召唤！",
+        "我忘却了，我总是忘却，在我独居的房子里，处处门户紧闭！"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["wǒ","xīn","qíng","tǎn","tè",null,"wǒ","xiàng","wǎng","zhe","yuǎn","fāng","de","shì","wù",null],
+        ["wǒ","de","líng","hún","zài","kě","pàn","zhōng","zǒu","chū",null,"xiǎng","qù","chù","mō","yōu","shēn","àn","dàn","de","yuǎn","chù","de","biān","yuán",null],
+        ["hē",null,null,"wěi","dà","de","lái","shēng",null,null,"hē",null,"nǐ","dí","shēng","de","áng","yáng","de","zhào","huàn",null],
+        ["wǒ","wàng","què","le",null,"wǒ","zǒng","shì","wàng","què",null,"wǒ","méi","yǒu","áo","xiáng","de","shuāng","yì",null,"wǒ","yǒng","yuǎn","bèi","yòu","yú","zhè","dì","fāng",null],
+        ["wǒ","yīn","qiè","wú","mián",null,"wǒ","shì","shēn","chù","tā","xiāng","de","yì","kè",null],
+        ["nǐ","de","qì","xī","xiàng","wǒ","dī","sù","zhe","yí","gè","wú","fǎ","shí","xiàn","de","qī","wàng",null],
+        ["wǒ","de","xīn","dǒng","de","nǐ","de","huà","yǔ",null,"jiù","xiàng","dǒng","de","zì","jǐ","de","yí","yàng",null],
+        ["hē",null,null,"yáo","yuǎn","de","zhuī","xún",null,null,"hē",null,"nǐ","dí","shēng","de","áng","yáng","de","zhào","huàn",null],
+        ["wǒ","wàng","què","le",null,"wǒ","zǒng","shì","wàng","què",null,"wǒ","bú","rèn","de","lù","tú",null,"wǒ","yě","méi","yǒu","shēng","yì","de","fēi","mǎ",null],
+        ["wǒ","xīn","qíng","tǎn","tè",null,"wǒ","shì","zì","jǐ","xīn","líng","zhōng","de","liú","làng","zhě",null],
+        ["zài","pí","bèi","shí","kè","de","rì","ǎi","zhōng",null,"zài","tiān","kōng","de","yí","piàn","zhàn","lán","zhōng","xiàn","chū","nǐ","bó","dà","de","huàn","xiàng",null],
+        ["hē",null,null,"jí","xiàn","de","jìn","tóu",null,null,"hē",null,"nǐ","dí","shēng","de","áng","yáng","de","zhào","huàn",null],
+        ["wǒ","wàng","què","le",null,"wǒ","zǒng","shì","wàng","què",null,"zài","wǒ","dú","jū","de","fáng","zi","lǐ",null,"chù","chù","mén","hù","jǐn","bì",null]
+      ]
+    },
+    {
+      "key": "poem-006",
+      "number": 6,
+      "title": "第 6 首",
+      "paragraphs": [
+        "驯养的鸟儿生活在笼子里，自由的鸟儿栖息在树林间。",
+        "时间一到，他们相遇，这是命运注定的。",
+        "自由的鸟说：“呵，我的爱人，让我们飞向林间吧。”",
+        "笼中的鸟低声说：“到笼子里来吧，让我俩生活在里面。”自由的鸟说：“在栏杆里面，何处可以展翅飞翔？”“可叹啊，”笼中的鸟悲伤地说“，在云霄之上我不知道该到哪里去栖息。”自由的鸟叫道“：我的爱侣，唱起山林之歌吧。”笼中的鸟说：“停驻在我旁边吧，我要教你说有涵养的语言。”",
+        "自由的鸟叫道“：不，不！歌儿是不能传授的。”",
+        "笼中的鸟说：“我好可怜啊，我不会唱山林之歌。”",
+        "他们的爱情因渴盼而更加浓烈，但是他们永不能比翼齐飞。",
+        "他们隔栏相对，而他们相知的愿望是虚无的。",
+        "他们在爱恋中拍打双翅，唱道：“靠近些吧，我的爱侣！”",
+        "自由的鸟叫道“：这办不到，我害怕这紧紧关闭的笼子的门。”",
+        "笼里的鸟低声说：“我的翅膀软弱无力，无法飞翔。”"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["xùn","yǎng","de","niǎo","ér","shēng","huó","zài","lóng","zi","lǐ",null,"zì","yóu","de","niǎo","ér","qī","xī","zài","shù","lín","jiān",null],
+        ["shí","jiān","yí","dào",null,"tā","men","xiāng","yù",null,"zhè","shì","mìng","yùn","zhù","dìng","de",null],
+        ["zì","yóu","de","niǎo","shuō",null,null,"hē",null,"wǒ","de","ài","rén",null,"ràng","wǒ","men","fēi","xiàng","lín","jiān","ba",null,null],
+        ["lóng","zhōng","de","niǎo","dī","shēng","shuō",null,null,"dào","lóng","zi","lǐ","lái","ba",null,"ràng","wǒ","liǎ","shēng","huó","zài","lǐ","miàn",null,null,"zì","yóu","de","niǎo","shuō",null,null,"zài","lán","gān","lǐ","miàn",null,"hé","chù","kě","yǐ","zhǎn","chì","fēi","xiáng",null,null,null,"kě","tàn","a",null,null,"lóng","zhōng","de","niǎo","bēi","shāng","dì","shuō",null,null,"zài","yún","xiāo","zhī","shàng","wǒ","bù","zhī","dào","gāi","dào","nǎ","lǐ","qù","qī","xī",null,null,"zì","yóu","de","niǎo","jiào","dào",null,null,"wǒ","de","ài","lǚ",null,"chàng","qǐ","shān","lín","zhī","gē","ba",null,null,"lóng","zhōng","de","niǎo","shuō",null,null,"tíng","zhù","zài","wǒ","páng","biān","ba",null,"wǒ","yào","jiào","nǐ","shuō","yǒu","hán","yǎng","de","yǔ","yán",null,null],
+        ["zì","yóu","de","niǎo","jiào","dào",null,null,"bù",null,"bù",null,"gē","ér","shì","bù","néng","chuán","shòu","de",null,null],
+        ["lóng","zhōng","de","niǎo","shuō",null,null,"wǒ","hǎo","kě","lián","a",null,"wǒ","bú","huì","chàng","shān","lín","zhī","gē",null,null],
+        ["tā","men","de","ài","qíng","yīn","kě","pàn","ér","gèng","jiā","nóng","liè",null,"dàn","shì","tā","men","yǒng","bù","néng","bǐ","yì","qí","fēi",null],
+        ["tā","men","gé","lán","xiāng","duì",null,"ér","tā","men","xiāng","zhī","de","yuàn","wàng","shì","xū","wú","de",null],
+        ["tā","men","zài","ài","liàn","zhōng","pāi","dǎ","shuāng","chì",null,"chàng","dào",null,null,"kào","jìn","xiē","ba",null,"wǒ","de","ài","lǚ",null,null],
+        ["zì","yóu","de","niǎo","jiào","dào",null,null,"zhè","bàn","bú","dào",null,"wǒ","hài","pà","zhè","jǐn","jǐn","guān","bì","de","lóng","zi","de","mén",null,null],
+        ["lóng","lǐ","de","niǎo","dī","shēng","shuō",null,null,"wǒ","de","chì","bǎng","ruǎn","ruò","wú","lì",null,"wú","fǎ","fēi","xiáng",null,null]
+      ]
+    },
+    {
+      "key": "poem-007",
+      "number": 7,
+      "title": "第 7 首",
+      "paragraphs": [
+        "啊，母亲，年轻的王子要从我们门前经过，———今早我怎么有心思干活呢？",
+        "教我怎样挽起秀发；告诉我应该穿哪件衣衫。",
+        "你为何惊讶地看着我呢，母亲？",
+        "我深知他不会仰望我的窗口；我知道转瞬间他就会走出我的视线；只有那残留的笛声将从远处向我哭泣。",
+        "但是年轻的王子将从我们门前经过，这一时刻我要穿上我最美丽的衣衫。",
+        "啊，母亲，年轻的王子已经从我们门前经过了，朝阳的灿烂光芒从他的车辇里喷薄而出。",
+        "我从脸上掀起面纱，我从颈间扯下红玉的项链，抛向他走来的路前。",
+        "你为何惊讶地看着我呢，母亲？",
+        "我深知他不曾拾起我的项链；我知道它被他的车轮碾成尘埃中的一抹红斑，无人知晓我的礼物是何模样，送给谁人。",
+        "可是年轻的王子曾经从我们门前经过，我也曾将我胸前的珍宝抛撒在他的路前。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["a",null,"mǔ","qīn",null,"nián","qīng","de","wáng","zǐ","yào","cóng","wǒ","men","mén","qián","jīng","guò",null,null,null,null,"jīn","zǎo","wǒ","zěn","me","yǒu","xīn","sī","gàn","huó","ne",null],
+        ["jiào","wǒ","zěn","yàng","wǎn","qǐ","xiù","fā",null,"gào","sù","wǒ","yīng","gāi","chuān","nǎ","jiàn","yī","shān",null],
+        ["nǐ","wèi","hé","jīng","yà","dì","kàn","zhe","wǒ","ne",null,"mǔ","qīn",null],
+        ["wǒ","shēn","zhī","tā","bú","huì","yǎng","wàng","wǒ","de","chuāng","kǒu",null,"wǒ","zhī","dào","zhuǎn","shùn","jiān","tā","jiù","huì","zǒu","chū","wǒ","de","shì","xiàn",null,"zhǐ","yǒu","nà","cán","liú","de","dí","shēng","jiāng","cóng","yuǎn","chù","xiàng","wǒ","kū","qì",null],
+        ["dàn","shì","nián","qīng","de","wáng","zǐ","jiāng","cóng","wǒ","men","mén","qián","jīng","guò",null,"zhè","yì","shí","kè","wǒ","yào","chuān","shàng","wǒ","zuì","měi","lì","de","yī","shān",null],
+        ["a",null,"mǔ","qīn",null,"nián","qīng","de","wáng","zǐ","yǐ","jīng","cóng","wǒ","men","mén","qián","jīng","guò","le",null,"cháo","yáng","de","càn","làn","guāng","máng","cóng","tā","de","chē","niǎn","lǐ","pēn","báo","ér","chū",null],
+        ["wǒ","cóng","liǎn","shàng","xiān","qǐ","miàn","shā",null,"wǒ","cóng","jǐng","jiān","chě","xià","hóng","yù","de","xiàng","liàn",null,"pāo","xiàng","tā","zǒu","lái","de","lù","qián",null],
+        ["nǐ","wèi","hé","jīng","yà","dì","kàn","zhe","wǒ","ne",null,"mǔ","qīn",null],
+        ["wǒ","shēn","zhī","tā","bù","céng","shí","qǐ","wǒ","de","xiàng","liàn",null,"wǒ","zhī","dào","tā","bèi","tā","de","chē","lún","niǎn","chéng","chén","āi","zhōng","de","yì","mǒ","hóng","bān",null,"wú","rén","zhī","xiǎo","wǒ","de","lǐ","wù","shì","hé","mú","yàng",null,"sòng","gěi","shuí","rén",null],
+        ["kě","shì","nián","qīng","de","wáng","zǐ","céng","jīng","cóng","wǒ","men","mén","qián","jīng","guò",null,"wǒ","yě","céng","jiāng","wǒ","xiōng","qián","de","zhēn","bǎo","pāo","sǎ","zài","tā","de","lù","qián",null]
+      ]
+    },
+    {
+      "key": "poem-008",
+      "number": 8,
+      "title": "第 8 首",
+      "paragraphs": [
+        "当我床边的灯熄灭了，我和晨鸟一同醒来。",
+        "我坐在敞开的窗前，在披散的发丝间戴上新鲜的花环。",
+        "在玫瑰色的晨雾中，年轻的行人沿路走来。",
+        "珠链在他的颈间，朝阳的光芒射在他的桂冠上，他停驻在我的门前，用热切的声音询问我：“她在哪里？”因为满怀羞涩使我难以启齿说出：“她就是我，年轻的旅人，她就是我啊。”",
+        "黄昏初上，还未上灯。",
+        "我心烦意乱地编着头发。",
+        "在落日的余晖中年轻的行人驾着马车而来。",
+        "驾车的马，嘴里喷着白沫，他的衣袍上已染尘埃。",
+        "他在我的门前下车，用疲惫的声音问：“她在哪里？”",
+        "因为满怀羞涩使我难以启齿说出：“她就是我，疲倦的旅人，她就是我。”",
+        "正值四月的夜晚。灯盏在屋中点亮。",
+        "南风温柔地轻轻吹拂。聒噪的鹦鹉在笼里睡着了。",
+        "我的衷衣有着孔雀颈毛般的华丽光彩，我的披纱如草儿般青翠欲滴。",
+        "我坐在窗前的地上望着冷清的街头。",
+        "在深沉的夜晚我不断地低诉：“她就是我，失望的旅人，她就是我。”"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["dāng","wǒ","chuáng","biān","de","dēng","xī","miè","le",null,"wǒ","hé","chén","niǎo","yì","tóng","xǐng","lái",null],
+        ["wǒ","zuò","zài","chǎng","kāi","de","chuāng","qián",null,"zài","pī","sàn","de","fā","sī","jiān","dài","shàng","xīn","xiān","de","huā","huán",null],
+        ["zài","méi","guī","sè","de","chén","wù","zhōng",null,"nián","qīng","de","xíng","rén","yán","lù","zǒu","lái",null],
+        ["zhū","liàn","zài","tā","de","jǐng","jiān",null,"cháo","yáng","de","guāng","máng","shè","zài","tā","de","guì","guān","shàng",null,"tā","tíng","zhù","zài","wǒ","de","mén","qián",null,"yòng","rè","qiè","de","shēng","yīn","xún","wèn","wǒ",null,null,"tā","zài","nǎ","lǐ",null,null,"yīn","wèi","mǎn","huái","xiū","sè","shǐ","wǒ","nán","yǐ","qǐ","chǐ","shuō","chū",null,null,"tā","jiù","shì","wǒ",null,"nián","qīng","de","lǚ","rén",null,"tā","jiù","shì","wǒ","a",null,null],
+        ["huáng","hūn","chū","shàng",null,"hái","wèi","shàng","dēng",null],
+        ["wǒ","xīn","fán","yì","luàn","dì","biān","zhe","tóu","fa",null],
+        ["zài","luò","rì","de","yú","huī","zhōng","nián","qīng","de","xíng","rén","jià","zhe","mǎ","chē","ér","lái",null],
+        ["jià","chē","de","mǎ",null,"zuǐ","lǐ","pēn","zhe","bái","mò",null,"tā","de","yī","páo","shàng","yǐ","rǎn","chén","āi",null],
+        ["tā","zài","wǒ","de","mén","qián","xià","chē",null,"yòng","pí","bèi","de","shēng","yīn","wèn",null,null,"tā","zài","nǎ","lǐ",null,null],
+        ["yīn","wèi","mǎn","huái","xiū","sè","shǐ","wǒ","nán","yǐ","qǐ","chǐ","shuō","chū",null,null,"tā","jiù","shì","wǒ",null,"pí","juàn","de","lǚ","rén",null,"tā","jiù","shì","wǒ",null,null],
+        ["zhèng","zhí","sì","yuè","de","yè","wǎn",null,"dēng","zhǎn","zài","wū","zhōng","diǎn","liàng",null],
+        ["nán","fēng","wēn","róu","dì","qīng","qīng","chuī","fú",null,"guō","zào","de","yīng","wǔ","zài","lóng","lǐ","shuì","zháo","le",null],
+        ["wǒ","de","zhōng","yī","yǒu","zhe","kǒng","què","jǐng","máo","bān","de","huá","lì","guāng","cǎi",null,"wǒ","de","pī","shā","rú","cǎo","ér","bān","qīng","cuì","yù","dī",null],
+        ["wǒ","zuò","zài","chuāng","qián","de","dì","shàng","wàng","zhe","lěng","qīng","de","jiē","tóu",null],
+        ["zài","shēn","chén","de","yè","wǎn","wǒ","bú","duàn","dì","dī","sù",null,null,"tā","jiù","shì","wǒ",null,"shī","wàng","de","lǚ","rén",null,"tā","jiù","shì","wǒ",null,null]
+      ]
+    },
+    {
+      "key": "poem-009",
+      "number": 9,
+      "title": "第 9 首",
+      "paragraphs": [
+        "当我在深夜里独自赶赴幽会的时候，鸟儿不叫，风儿停息，街道两旁的房屋缄默地伫立着。",
+        "是我自己的脚镯越走越响使我心生羞怯。",
+        "当我站在凉台上谛听他的足音，树叶不动，河水静默得像熟睡哨兵膝上的刀剑。",
+        "是我自己的心在狂跳———我不知道怎样使它安静。",
+        "当我的爱人来到，坐在我身旁，当我的身躯轻颤，我的眼帘低垂，夜更深了，风吹灭了灯盏，云朵给点点星光笼上一层轻纱。",
+        "是我自己胸前的珍宝闪烁发亮。我不知道该如何掩去它的光芒。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["dāng","wǒ","zài","shēn","yè","lǐ","dú","zì","gǎn","fù","yōu","huì","de","shí","hòu",null,"niǎo","ér","bú","jiào",null,"fēng","ér","tíng","xī",null,"jiē","dào","liǎng","páng","de","fáng","wū","jiān","mò","dì","zhù","lì","zhe",null],
+        ["shì","wǒ","zì","jǐ","de","jiǎo","zhuó","yuè","zǒu","yuè","xiǎng","shǐ","wǒ","xīn","shēng","xiū","qiè",null],
+        ["dāng","wǒ","zhàn","zài","liáng","tái","shàng","dì","tīng","tā","de","zú","yīn",null,"shù","yè","bú","dòng",null,"hé","shuǐ","jìng","mò","dé","xiàng","shú","shuì","shào","bīng","xī","shàng","de","dāo","jiàn",null],
+        ["shì","wǒ","zì","jǐ","de","xīn","zài","kuáng","tiào",null,null,null,"wǒ","bù","zhī","dào","zěn","yàng","shǐ","tā","ān","jìng",null],
+        ["dāng","wǒ","de","ài","rén","lái","dào",null,"zuò","zài","wǒ","shēn","páng",null,"dāng","wǒ","de","shēn","qū","qīng","chàn",null,"wǒ","de","yǎn","lián","dī","chuí",null,"yè","gèng","shēn","le",null,"fēng","chuī","miè","le","dēng","zhǎn",null,"yún","duǒ","gěi","diǎn","diǎn","xīng","guāng","lóng","shàng","yì","céng","qīng","shā",null],
+        ["shì","wǒ","zì","jǐ","xiōng","qián","de","zhēn","bǎo","shǎn","shuò","fā","liàng",null,"wǒ","bù","zhī","dào","gāi","rú","hé","yǎn","qù","tā","de","guāng","máng",null]
+      ]
+    },
+    {
+      "key": "poem-010",
+      "number": 10,
+      "title": "第 10 首",
+      "paragraphs": [
+        "放下你的工作吧，我的新娘。听，宾客已至。",
+        "你可否听见，他在轻轻地摇动锁门的铁链？",
+        "小心不要让你的脚镯发出声响，在迎接他的时候不要脚步匆匆。",
+        "放下你的工作吧，新娘，客人踏着暮色而来。",
+        "不，这不是阴风，新娘，不要惊慌。四月夜里的满月，头上天空朗朗，庭院月影稀疏。",
+        "用轻纱遮住面容，若是你觉得需要；提着灯去开门，若是你胆怯。",
+        "不，这不是阴风，新娘，不要惊慌。",
+        "若是你害羞就不必同他说话，你迎接他的时候只须站在门旁。",
+        "他若问你话，倘若你愿意，你就低垂眼帘，沉默不语。",
+        "不要让你的手镯环佩叮当，当你提着灯盏，为他引路进门时。",
+        "不必同他说话，如果你害羞。",
+        "你的工作还没有做完吗，新娘？听，宾客已至。",
+        "你还未点亮牛棚里的灯吗？",
+        "你还未把晚祷的供筐备好吗？",
+        "你还未在发缝中染上鲜红的吉祥点，你还未梳理晚妆吗？",
+        "呵，新娘，你没有听见，宾客已至吗？",
+        "放下你的工作吧！"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["fàng","xià","nǐ","de","gōng","zuò","ba",null,"wǒ","de","xīn","niáng",null,"tīng",null,"bīn","kè","yǐ","zhì",null],
+        ["nǐ","kě","fǒu","tīng","jiàn",null,"tā","zài","qīng","qīng","dì","yáo","dòng","suǒ","mén","de","tiě","liàn",null],
+        ["xiǎo","xīn","bú","yào","ràng","nǐ","de","jiǎo","zhuó","fā","chū","shēng","xiǎng",null,"zài","yíng","jiē","tā","de","shí","hòu","bú","yào","jiǎo","bù","cōng","cōng",null],
+        ["fàng","xià","nǐ","de","gōng","zuò","ba",null,"xīn","niáng",null,"kè","rén","tà","zhe","mù","sè","ér","lái",null],
+        ["bù",null,"zhè","bú","shì","yīn","fēng",null,"xīn","niáng",null,"bú","yào","jīng","huāng",null,"sì","yuè","yè","lǐ","de","mǎn","yuè",null,"tóu","shàng","tiān","kōng","lǎng","lǎng",null,"tíng","yuàn","yuè","yǐng","xī","shū",null],
+        ["yòng","qīng","shā","zhē","zhù","miàn","róng",null,"ruò","shì","nǐ","jué","de","xū","yào",null,"tí","zhe","dēng","qù","kāi","mén",null,"ruò","shì","nǐ","dǎn","qiè",null],
+        ["bù",null,"zhè","bú","shì","yīn","fēng",null,"xīn","niáng",null,"bú","yào","jīng","huāng",null],
+        ["ruò","shì","nǐ","hài","xiū","jiù","bú","bì","tóng","tā","shuō","huà",null,"nǐ","yíng","jiē","tā","de","shí","hòu","zhī","xū","zhàn","zài","mén","páng",null],
+        ["tā","ruò","wèn","nǐ","huà",null,"tǎng","ruò","nǐ","yuàn","yì",null,"nǐ","jiù","dī","chuí","yǎn","lián",null,"chén","mò","bù","yǔ",null],
+        ["bú","yào","ràng","nǐ","de","shǒu","zhuó","huán","pèi","dīng","dāng",null,"dāng","nǐ","tí","zhe","dēng","zhǎn",null,"wèi","tā","yǐn","lù","jìn","mén","shí",null],
+        ["bú","bì","tóng","tā","shuō","huà",null,"rú","guǒ","nǐ","hài","xiū",null],
+        ["nǐ","de","gōng","zuò","hái","méi","yǒu","zuò","wán","ma",null,"xīn","niáng",null,"tīng",null,"bīn","kè","yǐ","zhì",null],
+        ["nǐ","hái","wèi","diǎn","liàng","niú","péng","lǐ","de","dēng","ma",null],
+        ["nǐ","hái","wèi","bǎ","wǎn","dǎo","de","gòng","kuāng","bèi","hǎo","ma",null],
+        ["nǐ","hái","wèi","zài","fā","fèng","zhōng","rǎn","shàng","xiān","hóng","de","jí","xiáng","diǎn",null,"nǐ","hái","wèi","shū","lǐ","wǎn","zhuāng","ma",null],
+        ["hē",null,"xīn","niáng",null,"nǐ","méi","yǒu","tīng","jiàn",null,"bīn","kè","yǐ","zhì","ma",null],
+        ["fàng","xià","nǐ","de","gōng","zuò","ba",null]
+      ]
+    },
+    {
+      "key": "poem-011",
+      "number": 11,
+      "title": "第 11 首",
+      "paragraphs": [
+        "你就这样来吧；不要在梳妆上耽搁了。",
+        "即使你的发辫松散，即使你的发缝分得不直，即使你衷衣的丝带没有系好，都不要在意。",
+        "你就这样来吧；不要在梳妆上耽搁了。",
+        "来吧，踏着轻快的草坪。即使露水沾湿了你脚上的红粉，即使你足踝上的铃串松散，即使你项链上的珍珠滑脱，都不要在意。",
+        "来吧，踏着轻快的脚步走过草坪吧。",
+        "你没看见云雾遮蔽了天空吗？",
+        "一群野鹤从远岸起飞，狂风席卷长满灌木的荒原。",
+        "惊牛奔向村里的栅圈。",
+        "你没看见云雾遮蔽了天空吗？",
+        "你点燃晚妆的灯盏亦是徒劳———它飘摇着在风中熄灭了。",
+        "谁能看出你眼睫上没有抹上乌烟？因为你的眼眸比雨云还乌黑莹亮。",
+        "你点燃晚妆的灯盏亦是徒劳———它熄灭了。",
+        "你就这样来吧，不要在梳妆上耽搁了。",
+        "即使花环尚未戴好，谁管它呢；即使手镯尚未扣紧，由它去吧。",
+        "天空被阴云布满———时候已晚。",
+        "你就这样来吧；不要在梳妆上耽搁了。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["nǐ","jiù","zhè","yàng","lái","ba",null,"bú","yào","zài","shū","zhuāng","shàng","dān","gē","le",null],
+        ["jí","shǐ","nǐ","de","fà","biàn","sōng","sǎn",null,"jí","shǐ","nǐ","de","fā","fèng","fēn","de","bù","zhí",null,"jí","shǐ","nǐ","zhōng","yī","de","sī","dài","méi","yǒu","xì","hǎo",null,"dōu","bú","yào","zài","yì",null],
+        ["nǐ","jiù","zhè","yàng","lái","ba",null,"bú","yào","zài","shū","zhuāng","shàng","dān","gē","le",null],
+        ["lái","ba",null,"tà","zhe","qīng","kuài","de","cǎo","píng",null,"jí","shǐ","lù","shuǐ","zhān","shī","le","nǐ","jiǎo","shàng","de","hóng","fěn",null,"jí","shǐ","nǐ","zú","huái","shàng","de","líng","chuàn","sōng","sǎn",null,"jí","shǐ","nǐ","xiàng","liàn","shàng","de","zhēn","zhū","huá","tuō",null,"dōu","bú","yào","zài","yì",null],
+        ["lái","ba",null,"tà","zhe","qīng","kuài","de","jiǎo","bù","zǒu","guò","cǎo","píng","ba",null],
+        ["nǐ","méi","kàn","jiàn","yún","wù","zhē","bì","le","tiān","kōng","ma",null],
+        ["yì","qún","yě","hè","cóng","yuǎn","àn","qǐ","fēi",null,"kuáng","fēng","xí","juǎn","cháng","mǎn","guàn","mù","de","huāng","yuán",null],
+        ["jīng","niú","bēn","xiàng","cūn","lǐ","de","shān","quān",null],
+        ["nǐ","méi","kàn","jiàn","yún","wù","zhē","bì","le","tiān","kōng","ma",null],
+        ["nǐ","diǎn","rán","wǎn","zhuāng","de","dēng","zhǎn","yì","shì","tú","láo",null,null,null,"tā","piāo","yáo","zhe","zài","fēng","zhōng","xī","miè","le",null],
+        ["shuí","néng","kàn","chū","nǐ","yǎn","jié","shàng","méi","yǒu","mǒ","shàng","wū","yān",null,"yīn","wèi","nǐ","de","yǎn","móu","bǐ","yǔ","yún","hái","wū","hēi","yíng","liàng",null],
+        ["nǐ","diǎn","rán","wǎn","zhuāng","de","dēng","zhǎn","yì","shì","tú","láo",null,null,null,"tā","xī","miè","le",null],
+        ["nǐ","jiù","zhè","yàng","lái","ba",null,"bú","yào","zài","shū","zhuāng","shàng","dān","gē","le",null],
+        ["jí","shǐ","huā","huán","shàng","wèi","dài","hǎo",null,"shuí","guǎn","tā","ne",null,"jí","shǐ","shǒu","zhuó","shàng","wèi","kòu","jǐn",null,"yóu","tā","qù","ba",null],
+        ["tiān","kōng","bèi","yīn","yún","bù","mǎn",null,null,null,"shí","hòu","yǐ","wǎn",null],
+        ["nǐ","jiù","zhè","yàng","lái","ba",null,"bú","yào","zài","shū","zhuāng","shàng","dān","gē","le",null]
+      ]
+    },
+    {
+      "key": "poem-012",
+      "number": 12,
+      "title": "第 12 首",
+      "paragraphs": [
+        "若是你要忙着把水瓶盛满，来吧，到我的湖上来吧。",
+        "湖水将会环绕在你的脚边，潺潺地倾诉它心底的隐密。",
+        "沙滩上笼罩着云雨欲来的阴影，云雾低低地坠在翠绿丛林的线上，像你眉际上方的浓密的乌发。",
+        "我深谙你脚步的韵律，它在我心中敲打。来吧，到我的湖上来吧，如果你必须把水瓶盛满。",
+        "如果你想慵懒地闲坐，任你的水瓶在水面漂浮，来吧，到我的湖上来吧。",
+        "草坡青碧，野花丛生。",
+        "你的思想将从你乌黑的眼眸中飞出，像鸟儿飞离巢穴。",
+        "你的披纱将褪落到脚边。",
+        "来吧，如果你想要闲坐，到我的湖上来吧。",
+        "若是你想停止嬉戏跳进水里，来吧，到我的湖上来吧。",
+        "把你的天蓝色的丝布留在岸上；蓝色的湖水将围绕你，拥抱你。",
+        "波浪将蹑足来吻你的脖颈，在你耳边低声呢喃。",
+        "来吧，如果你想跳进水里，到我的湖上来吧。",
+        "如果你想发狂而投向死亡，来吧，到我的湖上来吧。",
+        "湖水清凉彻骨，深不可测。",
+        "它深沉幽暗得像无梦的酣眠。",
+        "在湖水的深处黑夜等同于白天，放歌也是静寂。",
+        "来吧，如果你想投向死亡，到我的湖上来吧。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["ruò","shì","nǐ","yào","máng","zhe","bǎ","shuǐ","píng","shèng","mǎn",null,"lái","ba",null,"dào","wǒ","de","hú","shàng","lái","ba",null],
+        ["hú","shuǐ","jiāng","huì","huán","rào","zài","nǐ","de","jiǎo","biān",null,"chán","chán","dì","qīng","sù","tā","xīn","dǐ","de","yǐn","mì",null],
+        ["shā","tān","shàng","lǒng","zhào","zhe","yún","yǔ","yù","lái","de","yīn","yǐng",null,"yún","wù","dī","dī","dì","zhuì","zài","cuì","lǜ","cóng","lín","de","xiàn","shàng",null,"xiàng","nǐ","méi","jì","shàng","fāng","de","nóng","mì","de","wū","fā",null],
+        ["wǒ","shēn","ān","nǐ","jiǎo","bù","de","yùn","lǜ",null,"tā","zài","wǒ","xīn","zhōng","qiāo","dǎ",null,"lái","ba",null,"dào","wǒ","de","hú","shàng","lái","ba",null,"rú","guǒ","nǐ","bì","xū","bǎ","shuǐ","píng","shèng","mǎn",null],
+        ["rú","guǒ","nǐ","xiǎng","yōng","lǎn","dì","xián","zuò",null,"rèn","nǐ","de","shuǐ","píng","zài","shuǐ","miàn","piāo","fú",null,"lái","ba",null,"dào","wǒ","de","hú","shàng","lái","ba",null],
+        ["cǎo","pō","qīng","bì",null,"yě","huā","cóng","shēng",null],
+        ["nǐ","de","sī","xiǎng","jiāng","cóng","nǐ","wū","hēi","de","yǎn","móu","zhōng","fēi","chū",null,"xiàng","niǎo","ér","fēi","lí","cháo","xué",null],
+        ["nǐ","de","pī","shā","jiāng","tuì","luò","dào","jiǎo","biān",null],
+        ["lái","ba",null,"rú","guǒ","nǐ","xiǎng","yào","xián","zuò",null,"dào","wǒ","de","hú","shàng","lái","ba",null],
+        ["ruò","shì","nǐ","xiǎng","tíng","zhǐ","xī","xì","tiào","jìn","shuǐ","lǐ",null,"lái","ba",null,"dào","wǒ","de","hú","shàng","lái","ba",null],
+        ["bǎ","nǐ","de","tiān","lán","sè","de","sī","bù","liú","zài","àn","shàng",null,"lán","sè","de","hú","shuǐ","jiāng","wéi","rào","nǐ",null,"yōng","bào","nǐ",null],
+        ["bō","làng","jiāng","niè","zú","lái","wěn","nǐ","de","bó","gěng",null,"zài","nǐ","ěr","biān","dī","shēng","ní","nán",null],
+        ["lái","ba",null,"rú","guǒ","nǐ","xiǎng","tiào","jìn","shuǐ","lǐ",null,"dào","wǒ","de","hú","shàng","lái","ba",null],
+        ["rú","guǒ","nǐ","xiǎng","fā","kuáng","ér","tóu","xiàng","sǐ","wáng",null,"lái","ba",null,"dào","wǒ","de","hú","shàng","lái","ba",null],
+        ["hú","shuǐ","qīng","liáng","chè","gǔ",null,"shēn","bù","kě","cè",null],
+        ["tā","shēn","chén","yōu","àn","dé","xiàng","wú","mèng","de","hān","mián",null],
+        ["zài","hú","shuǐ","de","shēn","chù","hēi","yè","děng","tóng","yú","bái","tiān",null,"fàng","gē","yě","shì","jìng","jì",null],
+        ["lái","ba",null,"rú","guǒ","nǐ","xiǎng","tóu","xiàng","sǐ","wáng",null,"dào","wǒ","de","hú","shàng","lái","ba",null]
+      ]
+    },
+    {
+      "key": "poem-013",
+      "number": 13,
+      "title": "第 13 首",
+      "paragraphs": [
+        "我别无所求，只伫立在林边树后。",
+        "蒙的倦意还残留在黎明的眼中，空气中晨露弥漫。",
+        "湿漉漉的青草慵懒地在地面的薄雾里悬坠着。",
+        "榕树下，你用凝脂般柔嫩姣好的手挤着牛奶。",
+        "我静静地站立着。",
+        "我没有出声。那是隐匿的鸟儿在繁枝中歌唱。",
+        "芒果树在树径上播撒花朵，蜜蜂一只只嗡嗡飞来。",
+        "池塘边湿婆天的庙门敞开了，拜祭者开始诵经。",
+        "你把瓦罐放在膝头挤着牛奶。",
+        "我提着空桶站立一旁。",
+        "我没有走到你的近旁。",
+        "天空和庙里的锣声一同醒来。",
+        "被驱赶的牛群踏得街路尘埃飞扬。把汩汩作响的水瓶搂在腰间，女人们从河边走来。",
+        "你的手镯叮当作响，乳沫溢出罐口。",
+        "晨光渐渐消逝，而我没有走到你的近旁。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["wǒ","bié","wú","suǒ","qiú",null,"zhī","zhù","lì","zài","lín","biān","shù","hòu",null],
+        ["méng","de","juàn","yì","hái","cán","liú","zài","lí","míng","de","yǎn","zhōng",null,"kōng","qì","zhōng","chén","lù","mí","màn",null],
+        ["shī","lù","lù","de","qīng","cǎo","yōng","lǎn","dì","zài","dì","miàn","de","bó","wù","lǐ","xuán","zhuì","zhe",null],
+        ["róng","shù","xià",null,"nǐ","yòng","níng","zhī","bān","róu","nèn","jiāo","hǎo","de","shǒu","jǐ","zhe","niú","nǎi",null],
+        ["wǒ","jìng","jìng","dì","zhàn","lì","zhe",null],
+        ["wǒ","méi","yǒu","chū","shēng",null,"nà","shì","yǐn","nì","de","niǎo","ér","zài","fán","zhī","zhōng","gē","chàng",null],
+        ["máng","guǒ","shù","zài","shù","jìng","shàng","bō","sǎ","huā","duǒ",null,"mì","fēng","yì","zhī","zhī","wēng","wēng","fēi","lái",null],
+        ["chí","táng","biān","shī","pó","tiān","de","miào","mén","chǎng","kāi","le",null,"bài","jì","zhě","kāi","shǐ","sòng","jīng",null],
+        ["nǐ","bǎ","wǎ","guàn","fàng","zài","xī","tóu","jǐ","zhe","niú","nǎi",null],
+        ["wǒ","tí","zhe","kōng","tǒng","zhàn","lì","yì","páng",null],
+        ["wǒ","méi","yǒu","zǒu","dào","nǐ","de","jìn","páng",null],
+        ["tiān","kōng","hé","miào","lǐ","de","luó","shēng","yì","tóng","xǐng","lái",null],
+        ["bèi","qū","gǎn","de","niú","qún","tà","dé","jiē","lù","chén","āi","fēi","yáng",null,"bǎ","gǔ","gǔ","zuò","xiǎng","de","shuǐ","píng","lǒu","zài","yāo","jiān",null,"nǚ","rén","men","cóng","hé","biān","zǒu","lái",null],
+        ["nǐ","de","shǒu","zhuó","dīng","dàng","zuò","xiǎng",null,"rǔ","mò","yì","chū","guàn","kǒu",null],
+        ["chén","guāng","jiàn","jiàn","xiāo","shì",null,"ér","wǒ","méi","yǒu","zǒu","dào","nǐ","de","jìn","páng",null]
+      ]
+    },
+    {
+      "key": "poem-014",
+      "number": 14,
+      "title": "第 14 首",
+      "paragraphs": [
+        "我沿着路边行走，不知为何，时间已过晌午，竹枝在风中萧瑟。",
+        "日影横斜，用它的臂膀挽住时光流逝的脚步。",
+        "布谷鸟已唱倦。",
+        "我沿着路边行走，不知为何。",
+        "低垂的树荫遮蔽水边的茅草屋。",
+        "有人正忙着干活，在角落里响起她钏镯撞击的音乐。",
+        "我在茅草屋前面驻足，不知为何。",
+        "蜿蜒曲折的小径穿过大片芥菜田地和层叠的芒果林。",
+        "它经过村里的寺庙和渡口的市集。",
+        "我在这茅草屋面前停下了，不知为何。",
+        "多年前，三月和风吹拂的一天，春天慵懒地低语，芒果花掉落在地面上。",
+        "浪花跃起掠过立在渡口阶梯上的铜罐。",
+        "我想着三月和风轻舞的这一天，不知为何。",
+        "暮影渐重，牛羊归栏。",
+        "冷清的牧场上日影苍白，村民在河边等待渡船。",
+        "我慢步回返，不知为何。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["wǒ","yán","zhe","lù","biān","xíng","zǒu",null,"bù","zhī","wèi","hé",null,"shí","jiān","yǐ","guò","shǎng","wǔ",null,"zhú","zhī","zài","fēng","zhōng","xiāo","sè",null],
+        ["rì","yǐng","héng","xié",null,"yòng","tā","de","bì","bǎng","wǎn","zhù","shí","guāng","liú","shì","de","jiǎo","bù",null],
+        ["bù","gǔ","niǎo","yǐ","chàng","juàn",null],
+        ["wǒ","yán","zhe","lù","biān","xíng","zǒu",null,"bù","zhī","wèi","hé",null],
+        ["dī","chuí","de","shù","yīn","zhē","bì","shuǐ","biān","de","máo","cǎo","wū",null],
+        ["yǒu","rén","zhèng","máng","zhe","gàn","huó",null,"zài","jiǎo","luò","lǐ","xiǎng","qǐ","tā","chuàn","zhuó","zhuàng","jī","de","yīn","yuè",null],
+        ["wǒ","zài","máo","cǎo","wū","qián","miàn","zhù","zú",null,"bù","zhī","wèi","hé",null],
+        ["wān","yán","qū","zhé","de","xiǎo","jìng","chuān","guò","dà","piàn","jiè","cài","tián","dì","hé","céng","dié","de","máng","guǒ","lín",null],
+        ["tā","jīng","guò","cūn","lǐ","de","sì","miào","hé","dù","kǒu","de","shì","jí",null],
+        ["wǒ","zài","zhè","máo","cǎo","wū","miàn","qián","tíng","xià","le",null,"bù","zhī","wèi","hé",null],
+        ["duō","nián","qián",null,"sān","yuè","hé","fēng","chuī","fú","de","yì","tiān",null,"chūn","tiān","yōng","lǎn","dì","dī","yǔ",null,"máng","guǒ","huā","diào","luò","zài","dì","miàn","shàng",null],
+        ["làng","huā","yuè","qǐ","lüè","guò","lì","zài","dù","kǒu","jiē","tī","shàng","de","tóng","guàn",null],
+        ["wǒ","xiǎng","zhe","sān","yuè","hé","fēng","qīng","wǔ","de","zhè","yì","tiān",null,"bù","zhī","wèi","hé",null],
+        ["mù","yǐng","jiàn","zhòng",null,"niú","yáng","guī","lán",null],
+        ["lěng","qīng","de","mù","chǎng","shàng","rì","yǐng","cāng","bái",null,"cūn","mín","zài","hé","biān","děng","dài","dù","chuán",null],
+        ["wǒ","màn","bù","huí","fǎn",null,"bù","zhī","wèi","hé",null]
+      ]
+    },
+    {
+      "key": "poem-015",
+      "number": 15,
+      "title": "第 15 首",
+      "paragraphs": [
+        "我像麝鹿一样在林阴中奔驰，为着自身的香气而痴狂。",
+        "夜晚是五月中旬的夜晚，清风是南国徐徐而来的清风。",
+        "我迷路了，我徘徊着，我觅求那得不到的，我得到我未曾觅求的。",
+        "我自己的愿望的影像从我心中出走，跳起舞蹈来。",
+        "这闪着微光的影像飞快地掠过。",
+        "我试图把它握紧，它躲开了又引着我飞驰不止。",
+        "我觅求那得不到的，我得到我所没有觅求的。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["wǒ","xiàng","shè","lù","yí","yàng","zài","lín","yīn","zhōng","bēn","chí",null,"wèi","zhe","zì","shēn","de","xiāng","qì","ér","chī","kuáng",null],
+        ["yè","wǎn","shì","wǔ","yuè","zhōng","xún","de","yè","wǎn",null,"qīng","fēng","shì","nán","guó","xú","xú","ér","lái","de","qīng","fēng",null],
+        ["wǒ","mí","lù","le",null,"wǒ","pái","huái","zhe",null,"wǒ","mì","qiú","nà","dé","bú","dào","de",null,"wǒ","dé","dào","wǒ","wèi","céng","mì","qiú","de",null],
+        ["wǒ","zì","jǐ","de","yuàn","wàng","de","yǐng","xiàng","cóng","wǒ","xīn","zhōng","chū","zǒu",null,"tiào","qǐ","wǔ","dǎo","lái",null],
+        ["zhè","shǎn","zhe","wēi","guāng","de","yǐng","xiàng","fēi","kuài","dì","lüè","guò",null],
+        ["wǒ","shì","tú","bǎ","tā","wò","jǐn",null,"tā","duǒ","kāi","le","yòu","yǐn","zháo","wǒ","fēi","chí","bù","zhǐ",null],
+        ["wǒ","mì","qiú","nà","dé","bú","dào","de",null,"wǒ","dé","dào","wǒ","suǒ","méi","yǒu","mì","qiú","de",null]
+      ]
+    },
+    {
+      "key": "poem-016",
+      "number": 16,
+      "title": "第 16 首",
+      "paragraphs": [
+        "手牵着手，眼望着眼；我们的心路历程就这样开始。这是三月的月明之夜；空气中布满凤仙花的香氛；我的横笛遗落在地上，你的花串也没有编好。",
+        "你我之爱单纯如歌。",
+        "你橙红的面纱陶醉了我的双眼。",
+        "你为我编的茉莉花环使我心颤动，像是受了褒奖。",
+        "这是一个欲予还留、若隐若现的游戏；有些微笑，有些羞涩，也有些甜蜜的无力的抵抗。",
+        "你我之爱单纯如歌。",
+        "没有现实外的神秘；不强求无望的事情；没有魅惑之后的暗影；没有黑暗深处的摸索。",
+        "你我之爱单纯如歌。",
+        "我们没有摒弃所有言辞进入永恒的沉默；把手伸向虚空奢望无望之物。",
+        "我们付出，我们收获，这就足够了。",
+        "我们未曾榨尽欢乐而酿出苦难之酒。",
+        "你我之爱单纯如歌。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["shǒu","qiān","zhuó","shǒu",null,"yǎn","wàng","zhuó","yǎn",null,"wǒ","men","de","xīn","lù","lì","chéng","jiù","zhè","yàng","kāi","shǐ",null,"zhè","shì","sān","yuè","de","yuè","míng","zhī","yè",null,"kōng","qì","zhōng","bù","mǎn","fèng","xiān","huā","de","xiāng","fēn",null,"wǒ","de","héng","dí","yí","luò","zài","dì","shàng",null,"nǐ","de","huā","chuàn","yě","méi","yǒu","biān","hǎo",null],
+        ["nǐ","wǒ","zhī","ài","dān","chún","rú","gē",null],
+        ["nǐ","chéng","hóng","de","miàn","shā","táo","zuì","le","wǒ","de","shuāng","yǎn",null],
+        ["nǐ","wèi","wǒ","biān","de","mò","lì","huā","huán","shǐ","wǒ","xīn","chàn","dòng",null,"xiàng","shì","shòu","le","bāo","jiǎng",null],
+        ["zhè","shì","yí","gè","yù","yǔ","hái","liú",null,"ruò","yǐn","ruò","xiàn","de","yóu","xì",null,"yǒu","xiē","wēi","xiào",null,"yǒu","xiē","xiū","sè",null,"yě","yǒu","xiē","tián","mì","de","wú","lì","de","dǐ","kàng",null],
+        ["nǐ","wǒ","zhī","ài","dān","chún","rú","gē",null],
+        ["méi","yǒu","xiàn","shí","wài","de","shén","mì",null,"bù","qiǎng","qiú","wú","wàng","de","shì","qíng",null,"méi","yǒu","mèi","huò","zhī","hòu","de","àn","yǐng",null,"méi","yǒu","hēi","àn","shēn","chù","de","mō","suǒ",null],
+        ["nǐ","wǒ","zhī","ài","dān","chún","rú","gē",null],
+        ["wǒ","men","méi","yǒu","bìng","qì","suǒ","yǒu","yán","cí","jìn","rù","yǒng","héng","de","chén","mò",null,"bǎ","shǒu","shēn","xiàng","xū","kōng","shē","wàng","wú","wàng","zhī","wù",null],
+        ["wǒ","men","fù","chū",null,"wǒ","men","shōu","huò",null,"zhè","jiù","zú","gòu","le",null],
+        ["wǒ","men","wèi","céng","zhà","jìn","huān","lè","ér","niàng","chū","kǔ","nàn","zhī","jiǔ",null],
+        ["nǐ","wǒ","zhī","ài","dān","chún","rú","gē",null]
+      ]
+    },
+    {
+      "key": "poem-017",
+      "number": 17,
+      "title": "第 17 首",
+      "paragraphs": [
+        "黄鸟在自己的树上高歌，使我的心因喜悦而舞之蹈之。",
+        "我们两人同住在一个村庄，这是我们的一种快乐。",
+        "她心爱的一对羊羔，到我园中的树荫下吃草。",
+        "它们若误入我的麦地，我就把它们拥入臂弯。",
+        "我们的村庄名叫康遮那，人们叫我们的小河安遮那。",
+        "我的名字村里人人知晓，她的名字是兰伽娜。",
+        "我们中间只隔着一块田地。",
+        "在我们树林里筑巢的蜜蜂，飞到她们林中去采蜜。",
+        "从她们渡头街上飘落的花瓣，顺流而下飘到我们沐浴的池塘里。",
+        "一筐一筐的干红花从她们地里被运到我们的市集上。我们村子名叫康遮那，人们叫我们的小河安遮那。",
+        "我的名字村人都知道，她的名字是兰伽娜。",
+        "通往她家去的那条幽深的曲巷，春天飘洒着芒果的芳香。",
+        "她们亚麻籽收获的时候，我们地里的苎麻正盛放着花。",
+        "在她们屋顶上微笑的群星，也以同样的光辉映照着我们。",
+        "在他们水槽里溢出的雨水，也使我们的迦昙树林倍添欢乐。",
+        "我们村子名叫康遮那，人们管我们的小河叫安遮那。",
+        "我的名字村里人人知晓，她的名字是兰伽娜。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["huáng","niǎo","zài","zì","jǐ","de","shù","shàng","gāo","gē",null,"shǐ","wǒ","de","xīn","yīn","xǐ","yuè","ér","wǔ","zhī","dǎo","zhī",null],
+        ["wǒ","men","liǎng","rén","tóng","zhù","zài","yí","gè","cūn","zhuāng",null,"zhè","shì","wǒ","men","de","yì","zhǒng","kuài","lè",null],
+        ["tā","xīn","ài","de","yí","duì","yáng","gāo",null,"dào","wǒ","yuán","zhōng","de","shù","yīn","xià","chī","cǎo",null],
+        ["tā","men","ruò","wù","rù","wǒ","de","mài","dì",null,"wǒ","jiù","bǎ","tā","men","yōng","rù","bì","wān",null],
+        ["wǒ","men","de","cūn","zhuāng","míng","jiào","kāng","zhē","nà",null,"rén","men","jiào","wǒ","men","de","xiǎo","hé","ān","zhē","nà",null],
+        ["wǒ","de","míng","zì","cūn","lǐ","rén","rén","zhī","xiǎo",null,"tā","de","míng","zì","shì","lán","jiā","nà",null],
+        ["wǒ","men","zhōng","jiān","zhī","gé","zhe","yí","kuài","tián","dì",null],
+        ["zài","wǒ","men","shù","lín","lǐ","zhù","cháo","de","mì","fēng",null,"fēi","dào","tā","men","lín","zhōng","qù","cǎi","mì",null],
+        ["cóng","tā","men","dù","tóu","jiē","shàng","piāo","luò","de","huā","bàn",null,"shùn","liú","ér","xià","piāo","dào","wǒ","men","mù","yù","de","chí","táng","lǐ",null],
+        ["yì","kuāng","yi","kuāng","de","gān","hóng","huā","cóng","tā","men","dì","lǐ","bèi","yùn","dào","wǒ","men","de","shì","jí","shàng",null,"wǒ","men","cūn","zǐ","míng","jiào","kāng","zhē","nà",null,"rén","men","jiào","wǒ","men","de","xiǎo","hé","ān","zhē","nà",null],
+        ["wǒ","de","míng","zì","cūn","rén","dōu","zhī","dào",null,"tā","de","míng","zì","shì","lán","jiā","nà",null],
+        ["tōng","wǎng","tā","jiā","qù","de","nà","tiáo","yōu","shēn","de","qǔ","xiàng",null,"chūn","tiān","piāo","sǎ","zhe","máng","guǒ","de","fāng","xiāng",null],
+        ["tā","men","yà","má","zǐ","shōu","huò","de","shí","hòu",null,"wǒ","men","dì","lǐ","de","zhù","má","zhèng","shèng","fàng","zhe","huā",null],
+        ["zài","tā","men","wū","dǐng","shàng","wēi","xiào","de","qún","xīng",null,"yě","yǐ","tóng","yàng","de","guāng","huī","yìng","zhào","zhe","wǒ","men",null],
+        ["zài","tā","men","shuǐ","cáo","lǐ","yì","chū","de","yǔ","shuǐ",null,"yě","shǐ","wǒ","men","de","jiā","tán","shù","lín","bèi","tiān","huān","lè",null],
+        ["wǒ","men","cūn","zǐ","míng","jiào","kāng","zhē","nà",null,"rén","men","guǎn","wǒ","men","de","xiǎo","hé","jiào","ān","zhē","nà",null],
+        ["wǒ","de","míng","zì","cūn","lǐ","rén","rén","zhī","xiǎo",null,"tā","de","míng","zì","shì","lán","jiā","nà",null]
+      ]
+    },
+    {
+      "key": "poem-018",
+      "number": 18,
+      "title": "第 18 首",
+      "paragraphs": [
+        "当姐妹二人出去打水的时候，经过这里她们便微笑了。",
+        "她们一定觉出，每次她们出来打水的时候，那人便站在树后痴望。",
+        "姊妹俩相互耳语，当她们经过这里时。",
+        "她们一定悟出了，每逢她们出来打水的时候，那个人站在树后痴望的秘密。",
+        "她们的水罐忽然倾倒，水流泄而出，当她们经过这里时。",
+        "她们一定发现，每逢她们出来打水的时候，那个站在树后的人的心正在乱跳着。",
+        "姊妹俩相视而笑，当她们经过这里时。",
+        "她们轻捷的脚步里带着欢悦，撩动这个每当她们出来打水的时候便站在树后痴望的人儿的心弦。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["dāng","jiě","mèi","èr","rén","chū","qù","dǎ","shuǐ","de","shí","hòu",null,"jīng","guò","zhè","lǐ","tā","men","biàn","wēi","xiào","le",null],
+        ["tā","men","yí","dìng","jué","chū",null,"měi","cì","tā","men","chū","lái","dǎ","shuǐ","de","shí","hòu",null,"nà","rén","biàn","zhàn","zài","shù","hòu","chī","wàng",null],
+        ["zǐ","mèi","liǎ","xiāng","hù","ěr","yǔ",null,"dāng","tā","men","jīng","guò","zhè","lǐ","shí",null],
+        ["tā","men","yí","dìng","wù","chū","le",null,"měi","féng","tā","men","chū","lái","dǎ","shuǐ","de","shí","hòu",null,"nà","ge","rén","zhàn","zài","shù","hòu","chī","wàng","de","mì","mì",null],
+        ["tā","men","de","shuǐ","guàn","hū","rán","qīng","dǎo",null,"shuǐ","liú","xiè","ér","chū",null,"dāng","tā","men","jīng","guò","zhè","lǐ","shí",null],
+        ["tā","men","yí","dìng","fā","xiàn",null,"měi","féng","tā","men","chū","lái","dǎ","shuǐ","de","shí","hòu",null,"nà","ge","zhàn","zài","shù","hòu","de","rén","de","xīn","zhèng","zài","luàn","tiào","zhe",null],
+        ["zǐ","mèi","liǎ","xiāng","shì","ér","xiào",null,"dāng","tā","men","jīng","guò","zhè","lǐ","shí",null],
+        ["tā","men","qīng","jié","de","jiǎo","bù","lǐ","dài","zhe","huān","yuè",null,"liáo","dòng","zhè","ge","měi","dāng","tā","men","chū","lái","dǎ","shuǐ","de","shí","hòu","biàn","zhàn","zài","shù","hòu","chī","wàng","de","rén","ér","de","xīn","xián",null]
+      ]
+    },
+    {
+      "key": "poem-019",
+      "number": 19,
+      "title": "第 19 首",
+      "paragraphs": [
+        "你腰间怀抱着灌满的水罐，行走在河边小路上。你为什么骤然回头，从飘扬的面纱下偷偷地望我？",
+        "这脉脉传来的一瞥，似和风吹皱一池春水，直扑幽岸。",
+        "它飞向我，像黑夜中的鸟儿从敞开的窗间穿过无灯的居室，消失在黑暗的夜。",
+        "你似隐入山后的星辰，我是路上的旅人。",
+        "当你腰间抱着灌满的水罐在河边路上行走的时候，为何你驻足片刻，从面纱下瞥视我的脸庞？"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["nǐ","yāo","jiān","huái","bào","zhe","guàn","mǎn","de","shuǐ","guàn",null,"xíng","zǒu","zài","hé","biān","xiǎo","lù","shang",null,"nǐ","wèi","shén","me","zhòu","rán","huí","tóu",null,"cóng","piāo","yáng","de","miàn","shā","xià","tōu","tōu","dì","wàng","wǒ",null],
+        ["zhè","mò","mò","chuán","lái","de","yì","piē",null,"sì","hé","fēng","chuī","zhòu","yì","chí","chūn","shuǐ",null,"zhí","pū","yōu","àn",null],
+        ["tā","fēi","xiàng","wǒ",null,"xiàng","hēi","yè","zhōng","de","niǎo","ér","cóng","chǎng","kāi","de","chuāng","jiān","chuān","guò","wú","dēng","de","jū","shì",null,"xiāo","shī","zài","hēi","àn","de","yè",null],
+        ["nǐ","sì","yǐn","rù","shān","hòu","de","xīng","chén",null,"wǒ","shì","lù","shang","de","lǚ","rén",null],
+        ["dāng","nǐ","yāo","jiān","bào","zhe","guàn","mǎn","de","shuǐ","guàn","zài","hé","biān","lù","shang","xíng","zǒu","de","shí","hòu",null,"wèi","hé","nǐ","zhù","zú","piàn","kè",null,"cóng","miàn","shā","xià","piē","shì","wǒ","de","liǎn","páng",null]
+      ]
+    },
+    {
+      "key": "poem-020",
+      "number": 20,
+      "title": "第 20 首",
+      "paragraphs": [
+        "天复一天他来了又走。",
+        "去吧，将我头上的花朵送去给他，我的朋友。",
+        "假如他问送花的人是谁，我请你别告诉他我的名字———因为他来了又要走的。",
+        "他坐在树下的土地上。",
+        "用繁花稠枝给他铺设个座位吧，我的朋友。",
+        "他的眼神忧郁，它把忧郁带入我的心底。",
+        "他没有说出他的心绪；他只是来了又走。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["tiān","fù","yì","tiān","tā","lái","le","yòu","zǒu",null],
+        ["qù","ba",null,"jiāng","wǒ","tóu","shàng","de","huā","duǒ","sòng","qù","gěi","tā",null,"wǒ","de","péng","yǒu",null],
+        ["jiǎ","rú","tā","wèn","sòng","huā","de","rén","shì","shuí",null,"wǒ","qǐng","nǐ","bié","gào","sù","tā","wǒ","de","míng","zì",null,null,null,"yīn","wèi","tā","lái","le","yòu","yào","zǒu","de",null],
+        ["tā","zuò","zài","shù","xià","de","tǔ","dì","shàng",null],
+        ["yòng","fán","huā","chóu","zhī","gěi","tā","pū","shè","gè","zuò","wèi","ba",null,"wǒ","de","péng","yǒu",null],
+        ["tā","de","yǎn","shén","yōu","yù",null,"tā","bǎ","yōu","yù","dài","rù","wǒ","de","xīn","dǐ",null],
+        ["tā","méi","yǒu","shuō","chū","tā","de","xīn","xù",null,"tā","zhǐ","shì","lái","le","yòu","zǒu",null]
+      ]
+    },
+    {
+      "key": "poem-021",
+      "number": 21,
+      "title": "第 21 首",
+      "paragraphs": [
+        "他为何特意走到我的门前，这年轻的游子，当天色拂晓之时？",
+        "每当我经过他的身旁，我的目光总被他的面容所吸引。",
+        "我不知我该同他说话还是保持缄默。他为何特意到我门前来呢？",
+        "七月的阴夜漆黑一片；秋日的晴空清澈湛蓝，南风把春日吹得意乱情迷。",
+        "他每次用新调编着新歌。我放下活计眼里充满迷惘。他为何特意走到我门前来呢？"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["tā","wèi","hé","tè","yì","zǒu","dào","wǒ","de","mén","qián",null,"zhè","nián","qīng","de","yóu","zǐ",null,"dāng","tiān","sè","fú","xiǎo","zhī","shí",null],
+        ["měi","dāng","wǒ","jīng","guò","tā","de","shēn","páng",null,"wǒ","de","mù","guāng","zǒng","bèi","tā","de","miàn","róng","suǒ","xī","yǐn",null],
+        ["wǒ","bù","zhī","wǒ","gāi","tóng","tā","shuō","huà","hái","shì","bǎo","chí","jiān","mò",null,"tā","wèi","hé","tè","yì","dào","wǒ","mén","qián","lái","ne",null],
+        ["qī","yuè","de","yīn","yè","qī","hēi","yí","piàn",null,"qiū","rì","de","qíng","kōng","qīng","chè","zhàn","lán",null,"nán","fēng","bǎ","chūn","rì","chuī","dé","yì","luàn","qíng","mí",null],
+        ["tā","měi","cì","yòng","xīn","tiáo","biān","zhe","xīn","gē",null,"wǒ","fàng","xià","huó","jì","yǎn","lǐ","chōng","mǎn","mí","wǎng",null,"tā","wèi","hé","tè","yì","zǒu","dào","wǒ","mén","qián","lái","ne",null]
+      ]
+    },
+    {
+      "key": "poem-022",
+      "number": 22,
+      "title": "第 22 首",
+      "paragraphs": [
+        "当她快步走过我的身旁，她的裙裾拂过了我。",
+        "从心的无名小岛上忽然吹来一阵春天的暖馨。",
+        "抚触的撩乱拂过我的心，但又转瞬即逝，似扯落的花瓣随风飘散。",
+        "它飘落在我的心上，像她身体的叹息和心魂的低诉。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["dāng","tā","kuài","bù","zǒu","guò","wǒ","de","shēn","páng",null,"tā","de","qún","jū","fú","guò","le","wǒ",null],
+        ["cóng","xīn","de","wú","míng","xiǎo","dǎo","shàng","hū","rán","chuī","lái","yí","zhèn","chūn","tiān","de","nuǎn","xīn",null],
+        ["fǔ","chù","de","liáo","luàn","fú","guò","wǒ","de","xīn",null,"dàn","yòu","zhuǎn","shùn","jí","shì",null,"sì","chě","luò","de","huā","bàn","suí","fēng","piāo","sàn",null],
+        ["tā","piāo","luò","zài","wǒ","de","xīn","shàng",null,"xiàng","tā","shēn","tǐ","de","tàn","xī","hé","xīn","hún","de","dī","sù",null]
+      ]
+    },
+    {
+      "key": "poem-023",
+      "number": 23,
+      "title": "第 23 首",
+      "paragraphs": [
+        "你为何悠然地坐在那，把玩玉镯，叮当作响？",
+        "把你的水罐灌满。是你回家的时候了。",
+        "你为何悠然地撩拔着水玩儿。还不时偷望路过的行人？",
+        "装满你的水罐回家去吧。",
+        "晨光流逝———暗黑的水流奔涌。",
+        "浪涛彼此浅笑嬉戏。流云在天高地远处际会。",
+        "它们徜徉着看着你的脸庞悠然而笑。",
+        "装满你的水罐回家去吧。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["nǐ","wèi","hé","yōu","rán","dì","zuò","zài","nà",null,"bǎ","wán","yù","zhuó",null,"dīng","dàng","zuò","xiǎng",null],
+        ["bǎ","nǐ","de","shuǐ","guàn","guàn","mǎn",null,"shì","nǐ","huí","jiā","de","shí","hòu","le",null],
+        ["nǐ","wèi","hé","yōu","rán","dì","liáo","bá","zhe","shuǐ","wán","ér",null,"hái","bù","shí","tōu","wàng","lù","guò","de","xíng","rén",null],
+        ["zhuāng","mǎn","nǐ","de","shuǐ","guàn","huí","jiā","qù","ba",null],
+        ["chén","guāng","liú","shì",null,null,null,"àn","hēi","de","shuǐ","liú","bēn","yǒng",null],
+        ["làng","tāo","bǐ","cǐ","qiǎn","xiào","xī","xì",null,"liú","yún","zài","tiān","gāo","dì","yuǎn","chù","jì","huì",null],
+        ["tā","men","cháng","yáng","zhe","kàn","zhe","nǐ","de","liǎn","páng","yōu","rán","ér","xiào",null],
+        ["zhuāng","mǎn","nǐ","de","shuǐ","guàn","huí","jiā","qù","ba",null]
+      ]
+    },
+    {
+      "key": "poem-024",
+      "number": 24,
+      "title": "第 24 首",
+      "paragraphs": [
+        "不要藏起你心底的秘密，我的朋友！",
+        "对我说吧，只对我，轻轻地。",
+        "你笑得这样轻柔、说话柔声细语，我将用我的心，而不是耳朵，倾听你的心声。",
+        "夜色愈浓，庭院愈静，暖暖的甜酣轻笼着鸟巢。",
+        "从犹豫的泪水里，从思忖的笑容里，从蜜甜的羞涩和苦楚里，倾诉你心底的秘密吧！"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["bú","yào","cáng","qǐ","nǐ","xīn","dǐ","de","mì","mì",null,"wǒ","de","péng","yǒu",null],
+        ["duì","wǒ","shuō","ba",null,"zhī","duì","wǒ",null,"qīng","qīng","dì",null],
+        ["nǐ","xiào","dé","zhè","yàng","qīng","róu",null,"shuō","huà","róu","shēng","xì","yǔ",null,"wǒ","jiāng","yòng","wǒ","de","xīn",null,"ér","bú","shì","ěr","duo",null,"qīng","tīng","nǐ","de","xīn","shēng",null],
+        ["yè","sè","yù","nóng",null,"tíng","yuàn","yù","jìng",null,"nuǎn","nuǎn","de","tián","hān","qīng","lóng","zhe","niǎo","cháo",null],
+        ["cóng","yóu","yù","de","lèi","shuǐ","lǐ",null,"cóng","sī","cǔn","de","xiào","róng","lǐ",null,"cóng","mì","tián","de","xiū","sè","hé","kǔ","chǔ","lǐ",null,"qīng","sù","nǐ","xīn","dǐ","de","mì","mì","ba",null]
+      ]
+    },
+    {
+      "key": "poem-025",
+      "number": 25,
+      "title": "第 25 首",
+      "paragraphs": [
+        "“来这边吧，年轻人，坦诚地告诉我，为何你的眼里透出疯癫？”",
+        "“我不知道我喝了怎样的野罂粟花酒，使我的眼里透出疯癫。”",
+        "“啊，好难为情！”“好啦，有人聪慧有人愚笨，有人心细有人马虎。有的眼神含笑，有的目光悲切———我的眼睛里透出疯癫。”“年轻人，你为何伫立在树影中？",
+        "“我的双脚不堪心灵重负，我就在树影中伫立着。”“啊，好难为情！”",
+        "“好啦，有人前行着，有人流浪着，有人自由着，有人禁锢着，我的双脚不堪心灵的重负，已疲倦了。”"
+      ],
+      "glossary": [],
+      "pinyin": [
+        [null,"lái","zhè","biān","ba",null,"nián","qīng","rén",null,"tǎn","chéng","dì","gào","sù","wǒ",null,"wèi","hé","nǐ","de","yǎn","lǐ","tòu","chū","fēng","diān",null,null],
+        [null,"wǒ","bù","zhī","dào","wǒ","hē","le","zěn","yàng","de","yě","yīng","sù","huā","jiǔ",null,"shǐ","wǒ","de","yǎn","lǐ","tòu","chū","fēng","diān",null,null],
+        [null,"a",null,"hǎo","nán","wéi","qíng",null,null,null,"hǎo","lā",null,"yǒu","rén","cōng","huì","yǒu","rén","yú","bèn",null,"yǒu","rén","xīn","xì","yǒu","rén","mǎ","hǔ",null,"yǒu","de","yǎn","shén","hán","xiào",null,"yǒu","de","mù","guāng","bēi","qiè",null,null,null,"wǒ","de","yǎn","jīng","lǐ","tòu","chū","fēng","diān",null,null,null,"nián","qīng","rén",null,"nǐ","wèi","hé","zhù","lì","zài","shù","yǐng","zhōng",null],
+        [null,"wǒ","de","shuāng","jiǎo","bù","kān","xīn","líng","zhòng","fù",null,"wǒ","jiù","zài","shù","yǐng","zhōng","zhù","lì","zhe",null,null,null,"a",null,"hǎo","nán","wéi","qíng",null,null],
+        [null,"hǎo","lā",null,"yǒu","rén","qián","xíng","zhe",null,"yǒu","rén","liú","làng","zhe",null,"yǒu","rén","zì","yóu","zhe",null,"yǒu","rén","jìn","gù","zhe",null,"wǒ","de","shuāng","jiǎo","bù","kān","xīn","líng","de","zhòng","fù",null,"yǐ","pí","juàn","le",null,null]
+      ]
+    },
+    {
+      "key": "poem-026",
+      "number": 26,
+      "title": "第 26 首",
+      "paragraphs": [
+        "“你慷慨的手所给予的我都接受。我别无他求。”",
+        "“是的，是的，我明白，谦卑的乞丐，你在乞求一个人的全部。”",
+        "“倘若你给我一朵残花，我也要将它戴在心上。”“若是那花上带刺呢？”",
+        "“我也愿意忍受着。”",
+        "“是的，是的，我明白，谦卑的乞丐，你在乞求一个人的全部。”",
+        "“若你向我投以怜爱的目光，就会使我的生命至死犹甘。”",
+        "“如果那是残忍的一瞥呢？”",
+        "“它将永远刺痛我的心房。”",
+        "“是的，是的，我明白你，谦卑的乞丐，你在乞求一个人的全部。”"
+      ],
+      "glossary": [],
+      "pinyin": [
+        [null,"nǐ","kāng","kǎi","de","shǒu","suǒ","jǐ","yǔ","de","wǒ","dōu","jiē","shòu",null,"wǒ","bié","wú","tā","qiú",null,null],
+        [null,"shì","de",null,"shì","de",null,"wǒ","míng","bái",null,"qiān","bēi","de","qǐ","gài",null,"nǐ","zài","qǐ","qiú","yí","gè","rén","de","quán","bù",null,null],
+        [null,"tǎng","ruò","nǐ","gěi","wǒ","yì","duǒ","cán","huā",null,"wǒ","yě","yào","jiāng","tā","dài","zài","xīn","shàng",null,null,null,"ruò","shì","nà","huā","shàng","dài","cì","ne",null,null],
+        [null,"wǒ","yě","yuàn","yì","rěn","shòu","zhe",null,null],
+        [null,"shì","de",null,"shì","de",null,"wǒ","míng","bái",null,"qiān","bēi","de","qǐ","gài",null,"nǐ","zài","qǐ","qiú","yí","gè","rén","de","quán","bù",null,null],
+        [null,"ruò","nǐ","xiàng","wǒ","tóu","yǐ","lián","ài","de","mù","guāng",null,"jiù","huì","shǐ","wǒ","de","shēng","mìng","zhì","sǐ","yóu","gān",null,null],
+        [null,"rú","guǒ","nà","shì","cán","rěn","de","yì","piē","ne",null,null],
+        [null,"tā","jiāng","yǒng","yuǎn","cì","tòng","wǒ","de","xīn","fáng",null,null],
+        [null,"shì","de",null,"shì","de",null,"wǒ","míng","bái","nǐ",null,"qiān","bēi","de","qǐ","gài",null,"nǐ","zài","qǐ","qiú","yí","gè","rén","de","quán","bù",null,null]
+      ]
+    },
+    {
+      "key": "poem-027",
+      "number": 27,
+      "title": "第 27 首",
+      "paragraphs": [
+        "“即使爱只让你感到悲愁，请相信它，不要将心扉紧闭。”",
+        "“啊，不，我的朋友，你的话语晦涩，我不明白。”",
+        "“心应和一颗泪珠，一篇诗歌一起被送给人，我的爱人。”",
+        "“啊，不，我的朋友，你的话语晦涩，我不明白。”",
+        "“欢乐像露水般易逝，它在展露笑颜时破碎。哀愁却坚韧持久。让含悲带怯的爱在你眼中苏醒吧。”",
+        "“啊，不，我的朋友，你的话语太晦涩了，我不明白。”",
+        "“莲瓣在阳光下轻绽，放弃了自己的一切，在永恒的冬日的雾霭中，它将不再含苞。”",
+        "“啊，不，我的朋友，你的话语晦涩，我不明白。”"
+      ],
+      "glossary": [],
+      "pinyin": [
+        [null,"jí","shǐ","ài","zhī","ràng","nǐ","gǎn","dào","bēi","chóu",null,"qǐng","xiāng","xìn","tā",null,"bú","yào","jiāng","xīn","fēi","jǐn","bì",null,null],
+        [null,"a",null,"bù",null,"wǒ","de","péng","yǒu",null,"nǐ","de","huà","yǔ","huì","sè",null,"wǒ","bù","míng","bái",null,null],
+        [null,"xīn","yìng","hé","yì","kē","lèi","zhū",null,"yì","piān","shī","gē","yì","qǐ","bèi","sòng","gěi","rén",null,"wǒ","de","ài","rén",null,null],
+        [null,"a",null,"bù",null,"wǒ","de","péng","yǒu",null,"nǐ","de","huà","yǔ","huì","sè",null,"wǒ","bù","míng","bái",null,null],
+        [null,"huān","lè","xiàng","lù","shuǐ","bān","yì","shì",null,"tā","zài","zhǎn","lù","xiào","yán","shí","pò","suì",null,"āi","chóu","què","jiān","rèn","chí","jiǔ",null,"ràng","hán","bēi","dài","qiè","de","ài","zài","nǐ","yǎn","zhōng","sū","xǐng","ba",null,null],
+        [null,"a",null,"bù",null,"wǒ","de","péng","yǒu",null,"nǐ","de","huà","yǔ","tài","huì","sè","le",null,"wǒ","bù","míng","bái",null,null],
+        [null,"lián","bàn","zài","yáng","guāng","xià","qīng","zhàn",null,"fàng","qì","le","zì","jǐ","de","yí","qiè",null,"zài","yǒng","héng","de","dōng","rì","de","wù","ǎi","zhōng",null,"tā","jiāng","bú","zài","hán","bāo",null,null],
+        [null,"a",null,"bù",null,"wǒ","de","péng","yǒu",null,"nǐ","de","huà","yǔ","huì","sè",null,"wǒ","bù","míng","bái",null,null]
+      ]
+    },
+    {
+      "key": "poem-028",
+      "number": 28,
+      "title": "第 28 首",
+      "paragraphs": [
+        "你疑惑的目光含着愁雾，想要追寻我的心意，仿佛月亮探求海的深邃。",
+        "我已将我生命的始末完全呈献在你的眼前，毫无保留和隐藏。因此你不懂我。",
+        "倘若它是一块珍宝，我就能将它琢成千珠百玉、串起挂在你的颈上。",
+        "倘若它是一支鲜花，圆润娇小芬芳，我就能从枝头将它摘下，装饰你的发间。但是它是一颗心，我的爱人。它的边和底在哪里？",
+        "你不知晓这个王国的边界，但你仍是这王国的女皇。",
+        "倘若它是刹那的欢乐，它仍将在笑颜中绽放，你会即刻看到、明了。",
+        "倘若它是一阵苦痛，它将融化成泪珠剔透，映射出最深处的隐秘，无需更多言语。",
+        "但它是爱情，我的爱人。",
+        "它的欢娱和痛苦永无止境，它的需要和拥有无穷无尽。",
+        "它近得像你的生命，但你对它永不能完全明了。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["nǐ","yí","huò","de","mù","guāng","hán","zhe","chóu","wù",null,"xiǎng","yào","zhuī","xún","wǒ","de","xīn","yì",null,"fǎng","fú","yuè","liàng","tàn","qiú","hǎi","de","shēn","suì",null],
+        ["wǒ","yǐ","jiāng","wǒ","shēng","mìng","de","shǐ","mò","wán","quán","chéng","xiàn","zài","nǐ","de","yǎn","qián",null,"háo","wú","bǎo","liú","hé","yǐn","cáng",null,"yīn","cǐ","nǐ","bù","dǒng","wǒ",null],
+        ["tǎng","ruò","tā","shì","yí","kuài","zhēn","bǎo",null,"wǒ","jiù","néng","jiāng","tā","zhuó","chéng","qiān","zhū","bǎi","yù",null,"chuàn","qǐ","guà","zài","nǐ","de","jǐng","shàng",null],
+        ["tǎng","ruò","tā","shì","yì","zhī","xiān","huā",null,"yuán","rùn","jiāo","xiǎo","fēn","fāng",null,"wǒ","jiù","néng","cóng","zhī","tóu","jiāng","tā","zhāi","xià",null,"zhuāng","shì","nǐ","de","fā","jiān",null,"dàn","shì","tā","shì","yì","kē","xīn",null,"wǒ","de","ài","rén",null,"tā","de","biān","hé","dǐ","zài","nǎ","lǐ",null],
+        ["nǐ","bù","zhī","xiǎo","zhè","ge","wáng","guó","de","biān","jiè",null,"dàn","nǐ","réng","shì","zhè","wáng","guó","de","nǚ","huáng",null],
+        ["tǎng","ruò","tā","shì","chà","nà","de","huān","lè",null,"tā","réng","jiāng","zài","xiào","yán","zhōng","zhàn","fàng",null,"nǐ","huì","jí","kè","kàn","dào",null,"míng","le",null],
+        ["tǎng","ruò","tā","shì","yí","zhèn","kǔ","tòng",null,"tā","jiāng","róng","huà","chéng","lèi","zhū","tī","tòu",null,"yìng","shè","chū","zuì","shēn","chù","de","yǐn","mì",null,"wú","xū","gèng","duō","yán","yǔ",null],
+        ["dàn","tā","shì","ài","qíng",null,"wǒ","de","ài","rén",null],
+        ["tā","de","huān","yú","hé","tòng","kǔ","yǒng","wú","zhǐ","jìng",null,"tā","de","xū","yào","hé","yōng","yǒu","wú","qióng","wú","jìn",null],
+        ["tā","jìn","dé","xiàng","nǐ","de","shēng","mìng",null,"dàn","nǐ","duì","tā","yǒng","bù","néng","wán","quán","míng","le",null]
+      ]
+    },
+    {
+      "key": "poem-029",
+      "number": 29,
+      "title": "第 29 首",
+      "paragraphs": [
+        "对我诉说吧，我的爱人，用话语告诉我你在歌咏什么。",
+        "夜色黑沉，繁星隐没云端，风在枝叶间悲叹。",
+        "我将松散秀发，青黛色的披风像黑夜般紧裹着我。我将你的头紧拥在我的胸口，任柔美的寂寞在你心头呢喃轻诉。我将阖目静听，不会偷望你的脸庞。",
+        "等你的话说完，我们默然而坐。",
+        "只有林中枝叶在黑暗中窃窃私语。",
+        "夜色渐逝，天将拂晓，我们相顾无言，踏上我们各自的旅途。",
+        "对我说吧，我的爱人，用话语告诉我你在歌咏什么。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["duì","wǒ","sù","shuō","ba",null,"wǒ","de","ài","rén",null,"yòng","huà","yǔ","gào","sù","wǒ","nǐ","zài","gē","yǒng","shén","me",null],
+        ["yè","sè","hēi","chén",null,"fán","xīng","yǐn","méi","yún","duān",null,"fēng","zài","zhī","yè","jiān","bēi","tàn",null],
+        ["wǒ","jiāng","sōng","sǎn","xiù","fā",null,"qīng","dài","sè","de","pī","fēng","xiàng","hēi","yè","bān","jǐn","guǒ","zhe","wǒ",null,"wǒ","jiāng","nǐ","de","tóu","jǐn","yōng","zài","wǒ","de","xiōng","kǒu",null,"rèn","róu","měi","de","jì","mò","zài","nǐ","xīn","tóu","ní","nán","qīng","sù",null,"wǒ","jiāng","hé","mù","jìng","tīng",null,"bú","huì","tōu","wàng","nǐ","de","liǎn","páng",null],
+        ["děng","nǐ","de","huà","shuō","wán",null,"wǒ","men","mò","rán","ér","zuò",null],
+        ["zhǐ","yǒu","lín","zhōng","zhī","yè","zài","hēi","àn","zhōng","qiè","qiè","sī","yǔ",null],
+        ["yè","sè","jiàn","shì",null,"tiān","jiāng","fú","xiǎo",null,"wǒ","men","xiāng","gù","wú","yán",null,"tà","shàng","wǒ","men","gè","zì","de","lǚ","tú",null],
+        ["duì","wǒ","shuō","ba",null,"wǒ","de","ài","rén",null,"yòng","huà","yǔ","gào","sù","wǒ","nǐ","zài","gē","yǒng","shén","me",null]
+      ]
+    },
+    {
+      "key": "poem-030",
+      "number": 30,
+      "title": "第 30 首",
+      "paragraphs": [
+        "你是一朵夜的云，在我梦的天空浮沉。",
+        "我永远用爱慕的渴望来描摹你。",
+        "你只是我的，我一个人的，住在我无边幻梦中的人啊！",
+        "你的双足被我热切的盼望的容光染得艳红，搜罗余晖之歌的人啊！",
+        "我的苦楚之酒使你的唇边苦中泛甘。",
+        "你只是我的，我一个人的，住在我寥落梦魂的人啊！",
+        "我用热望的影晕黑了你的眼睛，我凝望深处的萦魂！",
+        "我抓住你，缠绕你，我的爱人，在我音乐的罗网里。你只是我的，我一个人的，住在我永恒幻梦中的人啊！"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["nǐ","shì","yì","duǒ","yè","de","yún",null,"zài","wǒ","mèng","de","tiān","kōng","fú","chén",null],
+        ["wǒ","yǒng","yuǎn","yòng","ài","mù","de","kě","wàng","lái","miáo","mó","nǐ",null],
+        ["nǐ","zhǐ","shì","wǒ","de",null,"wǒ","yí","gè","rén","de",null,"zhù","zài","wǒ","wú","biān","huàn","mèng","zhōng","de","rén","a",null],
+        ["nǐ","de","shuāng","zú","bèi","wǒ","rè","qiè","de","pàn","wàng","de","róng","guāng","rǎn","dé","yàn","hóng",null,"sōu","luó","yú","huī","zhī","gē","de","rén","a",null],
+        ["wǒ","de","kǔ","chǔ","zhī","jiǔ","shǐ","nǐ","de","chún","biān","kǔ","zhōng","fàn","gān",null],
+        ["nǐ","zhǐ","shì","wǒ","de",null,"wǒ","yí","gè","rén","de",null,"zhù","zài","wǒ","liáo","luò","mèng","hún","de","rén","a",null],
+        ["wǒ","yòng","rè","wàng","de","yǐng","yūn","hēi","le","nǐ","de","yǎn","jīng",null,"wǒ","níng","wàng","shēn","chù","de","yíng","hún",null],
+        ["wǒ","zhuā","zhù","nǐ",null,"chán","rào","nǐ",null,"wǒ","de","ài","rén",null,"zài","wǒ","yīn","yuè","de","luó","wǎng","lǐ",null,"nǐ","zhǐ","shì","wǒ","de",null,"wǒ","yí","gè","rén","de",null,"zhù","zài","wǒ","yǒng","héng","huàn","mèng","zhōng","de","rén","a",null]
+      ]
+    },
+    {
+      "key": "poem-031",
+      "number": 31,
+      "title": "第 31 首",
+      "paragraphs": [
+        "我的心，这林间野鸟，在你的双眼中寻到了蓝天。",
+        "它们是拂晓的摇篮，它们是群星的王国。",
+        "我的诗篇在它们的深处消逝。",
+        "让我只在那高空中振翅，在寂静的浩瀚里。",
+        "让我冲破云端，翱翔在它的阳光里。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["wǒ","de","xīn",null,"zhè","lín","jiān","yě","niǎo",null,"zài","nǐ","de","shuāng","yǎn","zhōng","xún","dào","le","lán","tiān",null],
+        ["tā","men","shì","fú","xiǎo","de","yáo","lán",null,"tā","men","shì","qún","xīng","de","wáng","guó",null],
+        ["wǒ","de","shī","piān","zài","tā","men","de","shēn","chù","xiāo","shì",null],
+        ["ràng","wǒ","zhī","zài","nà","gāo","kōng","zhōng","zhèn","chì",null,"zài","jì","jìng","de","hào","hàn","lǐ",null],
+        ["ràng","wǒ","chōng","pò","yún","duān",null,"áo","xiáng","zài","tā","de","yáng","guāng","lǐ",null]
+      ]
+    },
+    {
+      "key": "poem-032",
+      "number": 32,
+      "title": "第 32 首",
+      "paragraphs": [
+        "告诉我，这一切是否全是真的。我的情人，告诉我，这是否是真的。",
+        "当一双眼眸闪烁电光，你胸中的密云风暴般作答。",
+        "我的唇真的像初恋的蓓蕾那样甜蜜吗？",
+        "那消逝了的五月的回忆，依然在我的肢体上流连吗？",
+        "那似琴的大地，是否真因我双足的踏跃弦动成歌？",
+        "那么当我到来时，有露珠从夜的眸子中滑落，晨曦也会因在我的身躯侧畔缠绵而欣喜？是真的吗，是真的吗，你的爱为了寻我穿越时空纵横？",
+        "当你终于找到我，你永恒的渴盼，在我的温柔的软语里，在我的眼眸、双唇和飞扬的发里，感悟到了彻底的平和吗？",
+        "那么“无限”的神秘是真的写在我小小的额头上吗？",
+        "告诉我，我的情人，这一切是否都是真的。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["gào","sù","wǒ",null,"zhè","yí","qiè","shì","fǒu","quán","shì","zhēn","de",null,"wǒ","de","qíng","rén",null,"gào","sù","wǒ",null,"zhè","shì","fǒu","shì","zhēn","de",null],
+        ["dāng","yì","shuāng","yǎn","móu","shǎn","shuò","diàn","guāng",null,"nǐ","xiōng","zhōng","de","mì","yún","fēng","bào","bān","zuò","dá",null],
+        ["wǒ","de","chún","zhēn","de","xiàng","chū","liàn","de","bèi","lěi","nà","yàng","tián","mì","ma",null],
+        ["nà","xiāo","shì","le","de","wǔ","yuè","de","huí","yì",null,"yī","rán","zài","wǒ","de","zhī","tǐ","shàng","liú","lián","ma",null],
+        ["nà","sì","qín","de","dà","dì",null,"shì","fǒu","zhēn","yīn","wǒ","shuāng","zú","de","tà","yuè","xián","dòng","chéng","gē",null],
+        ["nà","me","dāng","wǒ","dào","lái","shí",null,"yǒu","lù","zhū","cóng","yè","de","móu","zǐ","zhōng","huá","luò",null,"chén","xī","yě","huì","yīn","zài","wǒ","de","shēn","qū","cè","pàn","chán","mián","ér","xīn","xǐ",null,"shì","zhēn","de","ma",null,"shì","zhēn","de","ma",null,"nǐ","de","ài","wèi","le","xún","wǒ","chuān","yuè","shí","kōng","zòng","héng",null],
+        ["dāng","nǐ","zhōng","yú","zhǎo","dào","wǒ",null,"nǐ","yǒng","héng","de","kě","pàn",null,"zài","wǒ","de","wēn","róu","de","ruǎn","yǔ","lǐ",null,"zài","wǒ","de","yǎn","móu",null,"shuāng","chún","hé","fēi","yáng","de","fā","lǐ",null,"gǎn","wù","dào","le","chè","dǐ","de","píng","hé","ma",null],
+        ["nà","me",null,"wú","xiàn",null,"de","shén","mì","shì","zhēn","de","xiě","zài","wǒ","xiǎo","xiǎo","de","é","tóu","shàng","ma",null],
+        ["gào","sù","wǒ",null,"wǒ","de","qíng","rén",null,"zhè","yí","qiè","shì","fǒu","dōu","shì","zhēn","de",null]
+      ]
+    },
+    {
+      "key": "poem-033",
+      "number": 33,
+      "title": "第 33 首",
+      "paragraphs": [
+        "我爱你，我的爱人。请宽恕我的爱情。",
+        "像一只迷途的飞鸟，我被捕捉了。",
+        "当我的心为之战栗时，它丢了围纱，变得裸露。用爱怜遮蔽它吧。爱人，请宽恕我的爱情。",
+        "如果你不能爱我，爱人，请宽恕我的痛苦。",
+        "不要远远地睨视我。",
+        "我会悄悄地回到我的角落里去，在黑暗中席地而坐。",
+        "我将用双手遮掩我赤裸的羞愧。",
+        "转过脸去吧，我的爱人，请宽恕我的痛苦。",
+        "如果你爱我，爱人，请宽恕我的欢乐。",
+        "当我的心被快乐的洪流席卷而去时，不要笑我汹涌的退却。",
+        "当我坐在宝座上，用我专制的爱来统治你的时候，当我像女神恩赐于你的时候，宽恕我的骄傲吧，爱人，也宽恕我的欢乐。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["wǒ","ài","nǐ",null,"wǒ","de","ài","rén",null,"qǐng","kuān","shù","wǒ","de","ài","qíng",null],
+        ["xiàng","yì","zhī","mí","tú","de","fēi","niǎo",null,"wǒ","bèi","bǔ","zhuō","le",null],
+        ["dāng","wǒ","de","xīn","wèi","zhī","zhàn","lì","shí",null,"tā","diū","le","wéi","shā",null,"biàn","de","luǒ","lù",null,"yòng","ài","lián","zhē","bì","tā","ba",null,"ài","rén",null,"qǐng","kuān","shù","wǒ","de","ài","qíng",null],
+        ["rú","guǒ","nǐ","bù","néng","ài","wǒ",null,"ài","rén",null,"qǐng","kuān","shù","wǒ","de","tòng","kǔ",null],
+        ["bú","yào","yuǎn","yuǎn","dì","nì","shì","wǒ",null],
+        ["wǒ","huì","qiāo","qiāo","dì","huí","dào","wǒ","de","jiǎo","luò","lǐ","qù",null,"zài","hēi","àn","zhōng","xí","dì","ér","zuò",null],
+        ["wǒ","jiāng","yòng","shuāng","shǒu","zhē","yǎn","wǒ","chì","luǒ","de","xiū","kuì",null],
+        ["zhuǎn","guò","liǎn","qù","ba",null,"wǒ","de","ài","rén",null,"qǐng","kuān","shù","wǒ","de","tòng","kǔ",null],
+        ["rú","guǒ","nǐ","ài","wǒ",null,"ài","rén",null,"qǐng","kuān","shù","wǒ","de","huān","lè",null],
+        ["dāng","wǒ","de","xīn","bèi","kuài","lè","de","hóng","liú","xí","juǎn","ér","qù","shí",null,"bú","yào","xiào","wǒ","xiōng","yǒng","de","tuì","què",null],
+        ["dāng","wǒ","zuò","zài","bǎo","zuò","shàng",null,"yòng","wǒ","zhuān","zhì","de","ài","lái","tǒng","zhì","nǐ","de","shí","hòu",null,"dāng","wǒ","xiàng","nǚ","shén","ēn","cì","yú","nǐ","de","shí","hòu",null,"kuān","shù","wǒ","de","jiāo","ào","ba",null,"ài","rén",null,"yě","kuān","shù","wǒ","de","huān","lè",null]
+      ]
+    },
+    {
+      "key": "poem-034",
+      "number": 34,
+      "title": "第 34 首",
+      "paragraphs": [
+        "不要不告而别，我的爱人。",
+        "我一夜守望，现在我脸上倦意浓浓。",
+        "我担心在睡梦中失掉了你。",
+        "不要不告而别，我的爱人。",
+        "我惊醒伸出双手抚摸你，我问自己：“这是梦么？”愿我能用我的心缠绕你的双足，拥在怀里！",
+        "不要不告而别，我的爱人。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["bú","yào","bú","gào","ér","bié",null,"wǒ","de","ài","rén",null],
+        ["wǒ","yí","yè","shǒu","wàng",null,"xiàn","zài","wǒ","liǎn","shàng","juàn","yì","nóng","nóng",null],
+        ["wǒ","dān","xīn","zài","shuì","mèng","zhōng","shī","diào","le","nǐ",null],
+        ["bú","yào","bú","gào","ér","bié",null,"wǒ","de","ài","rén",null],
+        ["wǒ","jīng","xǐng","shēn","chū","shuāng","shǒu","fǔ","mō","nǐ",null,"wǒ","wèn","zì","jǐ",null,null,"zhè","shì","mèng","me",null,null,"yuàn","wǒ","néng","yòng","wǒ","de","xīn","chán","rào","nǐ","de","shuāng","zú",null,"yōng","zài","huái","lǐ",null],
+        ["bú","yào","bú","gào","ér","bié",null,"wǒ","de","ài","rén",null]
+      ]
+    },
+    {
+      "key": "poem-035",
+      "number": 35,
+      "title": "第 35 首",
+      "paragraphs": [
+        "你故意逗我，唯恐轻易认出你。",
+        "你的笑容闪亮，使我目眩，掩饰你的泪光。",
+        "我了解，我了解你的小伎俩，你从未吐露心语。",
+        "你费尽心思躲避我，唯恐我不爱惜你。",
+        "你茕茕孑立，唯恐我将你混同别人。",
+        "我了解，我了解你的小伎俩，你从未踏上该入之径。",
+        "你的需要比别人多，因此你缄默。",
+        "你用无心的嬉闹回避我的礼物。",
+        "我了解，我了解你的小伎俩，你从不接受你心仪之物。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["nǐ","gù","yì","dòu","wǒ",null,"wéi","kǒng","qīng","yì","rèn","chū","nǐ",null],
+        ["nǐ","de","xiào","róng","shǎn","liàng",null,"shǐ","wǒ","mù","xuàn",null,"yǎn","shì","nǐ","de","lèi","guāng",null],
+        ["wǒ","liǎo","jiě",null,"wǒ","liǎo","jiě","nǐ","de","xiǎo","jì","liǎng",null,"nǐ","cóng","wèi","tǔ","lù","xīn","yǔ",null],
+        ["nǐ","fèi","jìn","xīn","sī","duǒ","bì","wǒ",null,"wéi","kǒng","wǒ","bú","ài","xī","nǐ",null],
+        ["nǐ","qióng","qióng","jié","lì",null,"wéi","kǒng","wǒ","jiāng","nǐ","hùn","tóng","bié","rén",null],
+        ["wǒ","liǎo","jiě",null,"wǒ","liǎo","jiě","nǐ","de","xiǎo","jì","liǎng",null,"nǐ","cóng","wèi","tà","shàng","gāi","rù","zhī","jìng",null],
+        ["nǐ","de","xū","yào","bǐ","bié","rén","duō",null,"yīn","cǐ","nǐ","jiān","mò",null],
+        ["nǐ","yòng","wú","xīn","de","xī","nào","huí","bì","wǒ","de","lǐ","wù",null],
+        ["wǒ","liǎo","jiě",null,"wǒ","liǎo","jiě","nǐ","de","xiǎo","jì","liǎng",null,"nǐ","cóng","bù","jiē","shòu","nǐ","xīn","yí","zhī","wù",null]
+      ]
+    },
+    {
+      "key": "poem-036",
+      "number": 36,
+      "title": "第 36 首",
+      "paragraphs": [
+        "他低语：“我的爱人，抬起眼吧。”",
+        "我厉声斥责他“：走！”但他不动。",
+        "他站在我面前拉住我的双手。我说：“放开我！”但他没有走。",
+        "他把脸贴近我的耳边。我瞪他一眼说：“无耻！”但是他没有动。",
+        "他的嘴唇轻触到我的红颊。我颤栗着说：“你太大胆了！”",
+        "但是他不怕出丑。",
+        "他把一朵鲜花插在我发边。我说：“这毫无用处！”但是他站着不动。他摘下我颈间的花环就离去了。我流着泪扪心自问：“他为何不回来呢？”"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["tā","dī","yǔ",null,null,"wǒ","de","ài","rén",null,"tái","qǐ","yǎn","ba",null,null],
+        ["wǒ","lì","shēng","chì","zé","tā",null,null,"zǒu",null,null,"dàn","tā","bú","dòng",null],
+        ["tā","zhàn","zài","wǒ","miàn","qián","lā","zhù","wǒ","de","shuāng","shǒu",null,"wǒ","shuō",null,null,"fàng","kāi","wǒ",null,null,"dàn","tā","méi","yǒu","zǒu",null],
+        ["tā","bǎ","liǎn","tiē","jìn","wǒ","de","ěr","biān",null,"wǒ","dèng","tā","yì","yǎn","shuō",null,null,"wú","chǐ",null,null,"dàn","shì","tā","méi","yǒu","dòng",null],
+        ["tā","de","zuǐ","chún","qīng","chù","dào","wǒ","de","hóng","jiá",null,"wǒ","zhàn","lì","zhe","shuō",null,null,"nǐ","tài","dà","dǎn","le",null,null],
+        ["dàn","shì","tā","bú","pà","chū","chǒu",null],
+        ["tā","bǎ","yì","duǒ","xiān","huā","chā","zài","wǒ","fā","biān",null,"wǒ","shuō",null,null,"zhè","háo","wú","yòng","chu",null,null,"dàn","shì","tā","zhàn","zhe","bú","dòng",null,"tā","zhāi","xià","wǒ","jǐng","jiān","de","huā","huán","jiù","lí","qù","le",null,"wǒ","liú","zhe","lèi","mén","xīn","zì","wèn",null,null,"tā","wèi","hé","bù","huí","lái","ne",null,null]
+      ]
+    },
+    {
+      "key": "poem-037",
+      "number": 37,
+      "title": "第 37 首",
+      "paragraphs": [
+        "“你愿意把你鲜艳的花环挂在我的脖颈上吗，美丽的人儿？”“但你要明白，我为众人编织花环，为那些偶然望见的人，住在荒原僻岭的人，栖息在诗人行吟的歌里的人。”",
+        "现在来请求我的心作为回赠为时已晚。",
+        "曾有一个时候，我的生命像一朵蓓蕾，它所有的芬芳都储藏在花心里。",
+        "现在它已遥遥地四溢芬芳。",
+        "谁人知晓将它搜寻与封存它们的魅魁力所在？",
+        "我的心不能只许一人，它应为众人所有。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        [null,"nǐ","yuàn","yì","bǎ","nǐ","xiān","yàn","de","huā","huán","guà","zài","wǒ","de","bó","gěng","shàng","ma",null,"měi","lì","de","rén","ér",null,null,null,"dàn","nǐ","yào","míng","bái",null,"wǒ","wèi","zhòng","rén","biān","zhī","huā","huán",null,"wèi","nà","xiē","ǒu","rán","wàng","jiàn","de","rén",null,"zhù","zài","huāng","yuán","pì","lǐng","de","rén",null,"qī","xī","zài","shī","rén","xíng","yín","de","gē","lǐ","de","rén",null,null],
+        ["xiàn","zài","lái","qǐng","qiú","wǒ","de","xīn","zuò","wéi","huí","zèng","wéi","shí","yǐ","wǎn",null],
+        ["céng","yǒu","yí","gè","shí","hòu",null,"wǒ","de","shēng","mìng","xiàng","yì","duǒ","bèi","lěi",null,"tā","suǒ","yǒu","de","fēn","fāng","dōu","chǔ","cáng","zài","huā","xīn","lǐ",null],
+        ["xiàn","zài","tā","yǐ","yáo","yáo","dì","sì","yì","fēn","fāng",null],
+        ["shuí","rén","zhī","xiǎo","jiāng","tā","sōu","xún","yǔ","fēng","cún","tā","men","de","mèi","kuí","lì","suǒ","zài",null],
+        ["wǒ","de","xīn","bù","néng","zhǐ","xǔ","yì","rén",null,"tā","yìng","wèi","zhòng","rén","suǒ","yǒu",null]
+      ]
+    },
+    {
+      "key": "poem-038",
+      "number": 38,
+      "title": "第 38 首",
+      "paragraphs": [
+        "我的爱人，从前的一天，你的诗人在他的心中投下鸿篇。",
+        "啊，我一不小心，它跌落到你的叮当的脚镯上而引发愁绪。",
+        "它碎裂成诗歌的残片，散落在你脚旁。",
+        "我满载的古代征战的货物，都被笑浪所颠覆，被眼泪浸润而沉没。",
+        "你必须化损失为我的收益，我的爱人。",
+        "如果我死后美名无法不朽，那就让我的名声在我生时永播。",
+        "我将不为这损失悲恸，也不会责备你。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["wǒ","de","ài","rén",null,"cóng","qián","de","yì","tiān",null,"nǐ","de","shī","rén","zài","tā","de","xīn","zhōng","tóu","xià","hóng","piān",null],
+        ["a",null,"wǒ","yí","bù","xiǎo","xīn",null,"tā","diē","luò","dào","nǐ","de","dīng","dāng","de","jiǎo","zhuó","shàng","ér","yǐn","fā","chóu","xù",null],
+        ["tā","suì","liè","chéng","shī","gē","de","cán","piàn",null,"sàn","luò","zài","nǐ","jiǎo","páng",null],
+        ["wǒ","mǎn","zài","de","gǔ","dài","zhēng","zhàn","de","huò","wù",null,"dōu","bèi","xiào","làng","suǒ","diān","fù",null,"bèi","yǎn","lèi","jìn","rùn","ér","chén","mò",null],
+        ["nǐ","bì","xū","huà","sǔn","shī","wèi","wǒ","de","shōu","yì",null,"wǒ","de","ài","rén",null],
+        ["rú","guǒ","wǒ","sǐ","hòu","měi","míng","wú","fǎ","bù","xiǔ",null,"nà","jiù","ràng","wǒ","de","míng","shēng","zài","wǒ","shēng","shí","yǒng","bō",null],
+        ["wǒ","jiāng","bú","wèi","zhè","sǔn","shī","bēi","tòng",null,"yě","bú","huì","zé","bèi","nǐ",null]
+      ]
+    },
+    {
+      "key": "poem-039",
+      "number": 39,
+      "title": "第 39 首",
+      "paragraphs": [
+        "我花了整个早晨想编好一个花环，但是花儿朵朵滑落。",
+        "你坐在一旁偷偷地从眼角窥看我。",
+        "问问这双乌黑俏皮的眼睛，这是谁的过错。",
+        "我想唱支歌，但是无法开口。",
+        "笑意在你的唇边轻颤；你问它我缘何失败。",
+        "让你含笑的嘴唇许一个誓言，说我的歌声如向在静默中消逝，仿佛一只沉醉于莲瓣间的蜜蜂。",
+        "夜深了，是时候轻拢花瓣。",
+        "让我坐在你的身旁，容许我的双唇做那在静默中、在繁星的微亮中能做的事吧。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["wǒ","huā","le","zhěng","gè","zǎo","chén","xiǎng","biān","hǎo","yí","gè","huā","huán",null,"dàn","shì","huā","ér","duǒ","duǒ","huá","luò",null],
+        ["nǐ","zuò","zài","yì","páng","tōu","tōu","dì","cóng","yǎn","jiǎo","kuī","kàn","wǒ",null],
+        ["wèn","wèn","zhè","shuāng","wū","hēi","qiào","pí","de","yǎn","jīng",null,"zhè","shì","shuí","de","guò","cuò",null],
+        ["wǒ","xiǎng","chàng","zhī","gē",null,"dàn","shì","wú","fǎ","kāi","kǒu",null],
+        ["xiào","yì","zài","nǐ","de","chún","biān","qīng","chàn",null,"nǐ","wèn","tā","wǒ","yuán","hé","shī","bài",null],
+        ["ràng","nǐ","hán","xiào","de","zuǐ","chún","xǔ","yí","gè","shì","yán",null,"shuō","wǒ","de","gē","shēng","rú","xiàng","zài","jìng","mò","zhōng","xiāo","shì",null,"fǎng","fú","yì","zhī","chén","zuì","yú","lián","bàn","jiān","de","mì","fēng",null],
+        ["yè","shēn","le",null,"shì","shí","hòu","qīng","lǒng","huā","bàn",null],
+        ["ràng","wǒ","zuò","zài","nǐ","de","shēn","páng",null,"róng","xǔ","wǒ","de","shuāng","chún","zuò","nà","zài","jìng","mò","zhōng",null,"zài","fán","xīng","de","wēi","liàng","zhōng","néng","zuò","de","shì","ba",null]
+      ]
+    },
+    {
+      "key": "poem-040",
+      "number": 40,
+      "title": "第 40 首",
+      "paragraphs": [
+        "当我来向你道别，怀疑的笑自你眼中闪过。",
+        "我频繁地这样做,你认为我很快会去而复返。",
+        "实话对你说，我也同样怀疑。",
+        "因为春天更迭复返，满月别后又归，花儿年年如约而至，笑俏枝头，也许我的道别只是为了重返。",
+        "但把这幻景稍作保留，别草率粗暴地将它驱赶。",
+        "当我说要与你永别，且当真话来接受，让愁云惨雾暂时加深你眼边的黑影。",
+        "当我复来时，随你怎样地黠笑吧。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["dāng","wǒ","lái","xiàng","nǐ","dào","bié",null,"huái","yí","de","xiào","zì","nǐ","yǎn","zhōng","shǎn","guò",null],
+        ["wǒ","pín","fán","dì","zhè","yàng","zuò",null,"nǐ","rèn","wéi","wǒ","hěn","kuài","huì","qù","ér","fù","fǎn",null],
+        ["shí","huà","duì","nǐ","shuō",null,"wǒ","yě","tóng","yàng","huái","yí",null],
+        ["yīn","wèi","chūn","tiān","gēng","dié","fù","fǎn",null,"mǎn","yuè","bié","hòu","yòu","guī",null,"huā","ér","nián","nián","rú","yuē","ér","zhì",null,"xiào","qiào","zhī","tóu",null,"yě","xǔ","wǒ","de","dào","bié","zhǐ","shì","wèi","le","chóng","fǎn",null],
+        ["dàn","bǎ","zhè","huàn","jǐng","shāo","zuò","bǎo","liú",null,"bié","cǎo","shuài","cū","bào","dì","jiāng","tā","qū","gǎn",null],
+        ["dāng","wǒ","shuō","yào","yǔ","nǐ","yǒng","bié",null,"qiě","dàng","zhēn","huà","lái","jiē","shòu",null,"ràng","chóu","yún","cǎn","wù","zàn","shí","jiā","shēn","nǐ","yǎn","biān","de","hēi","yǐng",null],
+        ["dāng","wǒ","fù","lái","shí",null,"suí","nǐ","zěn","yàng","dì","xiá","xiào","ba",null]
+      ]
+    },
+    {
+      "key": "poem-041",
+      "number": 41,
+      "title": "第 41 首",
+      "paragraphs": [
+        "想对你倾诉我最深情的话语，我胆怯，我怕你嘲笑。",
+        "因此我嘲笑自己，将我的秘密在嬉笑中摔破。",
+        "我把我的痛苦一带而过，因为怕你会这样做。",
+        "我想对你倾诉我最真挚的话语，我胆怯，我恐你怀疑。",
+        "因此我弄真成假，言词与我的心意相悖。",
+        "我把我的痛苦形容得可笑，因为我怕你会这样做。",
+        "我想用最珍贵的词语来描画你，我胆怯，我担心无法收获相应的回报。",
+        "因此我给你起了刻薄的名字，以炫耀我的铮铮硬骨。",
+        "我伤害你，因为怕你永不懂我的痛楚。",
+        "我渴望静静坐在你身旁，我胆怯，怕我的双唇吐露我的心。",
+        "因此我轻松地谈天说地，把我的真心藏匿于字里行间。",
+        "我粗鲁地对待我的痛楚，因为怕你会这样做。",
+        "我渴望远离你身侧，我胆怯，怕你看出我的怯懦。",
+        "因此我故作轻松地昂首走到你面前。",
+        "从你眼中不断传来的刺激使我的痛楚永葆新鲜。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["xiǎng","duì","nǐ","qīng","sù","wǒ","zuì","shēn","qíng","de","huà","yǔ",null,"wǒ","dǎn","qiè",null,"wǒ","pà","nǐ","cháo","xiào",null],
+        ["yīn","cǐ","wǒ","cháo","xiào","zì","jǐ",null,"jiāng","wǒ","de","mì","mì","zài","xī","xiào","zhōng","shuāi","pò",null],
+        ["wǒ","bǎ","wǒ","de","tòng","kǔ","yí","dài","ér","guò",null,"yīn","wèi","pà","nǐ","huì","zhè","yàng","zuò",null],
+        ["wǒ","xiǎng","duì","nǐ","qīng","sù","wǒ","zuì","zhēn","zhì","de","huà","yǔ",null,"wǒ","dǎn","qiè",null,"wǒ","kǒng","nǐ","huái","yí",null],
+        ["yīn","cǐ","wǒ","nòng","zhēn","chéng","jiǎ",null,"yán","cí","yǔ","wǒ","de","xīn","yì","xiāng","bèi",null],
+        ["wǒ","bǎ","wǒ","de","tòng","kǔ","xíng","róng","dé","kě","xiào",null,"yīn","wèi","wǒ","pà","nǐ","huì","zhè","yàng","zuò",null],
+        ["wǒ","xiǎng","yòng","zuì","zhēn","guì","de","cí","yǔ","lái","miáo","huà","nǐ",null,"wǒ","dǎn","qiè",null,"wǒ","dān","xīn","wú","fǎ","shōu","huò","xiāng","yìng","de","huí","bào",null],
+        ["yīn","cǐ","wǒ","gěi","nǐ","qǐ","le","kè","bó","de","míng","zì",null,"yǐ","xuàn","yào","wǒ","de","zhēng","zhēng","yìng","gǔ",null],
+        ["wǒ","shāng","hài","nǐ",null,"yīn","wèi","pà","nǐ","yǒng","bù","dǒng","wǒ","de","tòng","chǔ",null],
+        ["wǒ","kě","wàng","jìng","jìng","zuò","zài","nǐ","shēn","páng",null,"wǒ","dǎn","qiè",null,"pà","wǒ","de","shuāng","chún","tǔ","lù","wǒ","de","xīn",null],
+        ["yīn","cǐ","wǒ","qīng","sōng","dì","tán","tiān","shuō","dì",null,"bǎ","wǒ","de","zhēn","xīn","cáng","nì","yú","zì","lǐ","háng","jiān",null],
+        ["wǒ","cū","lǔ","dì","duì","dài","wǒ","de","tòng","chǔ",null,"yīn","wèi","pà","nǐ","huì","zhè","yàng","zuò",null],
+        ["wǒ","kě","wàng","yuǎn","lí","nǐ","shēn","cè",null,"wǒ","dǎn","qiè",null,"pà","nǐ","kàn","chū","wǒ","de","qiè","nuò",null],
+        ["yīn","cǐ","wǒ","gù","zuò","qīng","sōng","dì","áng","shǒu","zǒu","dào","nǐ","miàn","qián",null],
+        ["cóng","nǐ","yǎn","zhōng","bú","duàn","chuán","lái","de","cì","jī","shǐ","wǒ","de","tòng","chǔ","yǒng","bǎo","xīn","xiān",null]
+      ]
+    },
+    {
+      "key": "poem-042",
+      "number": 42,
+      "title": "第 42 首",
+      "paragraphs": [
+        "啊，疯狂的、头号的醉汉；如果你踢开门在众人面前装疯；如果你一夜间倾空衣袋，对谨慎轻蔑地弹指嘲弄；如果你踏上怪异的道路，和无益的东西嬉戏；不在意节律和理智；如果你迎着风暴扬帆，将船浆折成两段，那我要追随你，伙伴，喝得酩酊大醉走向毁灭。",
+        "我在沉稳聪慧的邻居中间虚度岁月。",
+        "繁见的知识花白了我的头发，过多的窥察让我两眼昏花。",
+        "多年来我积攒了零零碎碎；将它们打破，在上面欢舞，将它们随风掷远。",
+        "因为我深知，酩酊大醉而走向毁灭，是无上的智慧。",
+        "让一切扭曲的顾虑消失吧，让我绝望地迷途。",
+        "让旋风吹至，将我连同船锚卷起。",
+        "世上住着高尚的人，劳作的人，有用又聪慧。",
+        "有人前趋而从容，有人尾随而郑重。",
+        "让他们幸福繁茂，让我愚笨无用。",
+        "因为我深知酩酊大醉走向毁灭，是劳动的终点。",
+        "此刻我将一切欲求让给正人君子。",
+        "我摒弃我学识的荣光和是非的辨别。我砸碎记忆的瓶罐，抛洒最后的泪滴。我会沐浴在红果酒的泡沫中，欢颜闪耀光彩。",
+        "我撕下恭良和严谨的标签。",
+        "我起誓做个无用的人，酩酊大醉走向毁灭。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["a",null,"fēng","kuáng","de",null,"tóu","hào","de","zuì","hàn",null,"rú","guǒ","nǐ","tī","kāi","mén","zài","zhòng","rén","miàn","qián","zhuāng","fēng",null,"rú","guǒ","nǐ","yí","yè","jiān","qīng","kōng","yī","dài",null,"duì","jǐn","shèn","qīng","miè","dì","tán","zhǐ","cháo","nòng",null,"rú","guǒ","nǐ","tà","shàng","guài","yì","de","dào","lù",null,"hé","wú","yì","de","dōng","xī","xī","xì",null,"bú","zài","yì","jié","lǜ","hé","lǐ","zhì",null,"rú","guǒ","nǐ","yíng","zhe","fēng","bào","yáng","fān",null,"jiāng","chuán","jiāng","zhé","chéng","liǎng","duàn",null,"nà","wǒ","yào","zhuī","suí","nǐ",null,"huǒ","bàn",null,"hē","dé","mǐng","dīng","dà","zuì","zǒu","xiàng","huǐ","miè",null],
+        ["wǒ","zài","chén","wěn","cōng","huì","de","lín","jū","zhōng","jiān","xū","dù","suì","yuè",null],
+        ["fán","jiàn","de","zhī","shi","huā","bái","le","wǒ","de","tóu","fa",null,"guò","duō","de","kuī","chá","ràng","wǒ","liǎng","yǎn","hūn","huā",null],
+        ["duō","nián","lái","wǒ","jī","zǎn","le","líng","líng","suì","suì",null,"jiāng","tā","men","dǎ","pò",null,"zài","shàng","miàn","huān","wǔ",null,"jiāng","tā","men","suí","fēng","zhì","yuǎn",null],
+        ["yīn","wèi","wǒ","shēn","zhī",null,"mǐng","dīng","dà","zuì","ér","zǒu","xiàng","huǐ","miè",null,"shì","wú","shàng","de","zhì","huì",null],
+        ["ràng","yí","qiè","niǔ","qū","de","gù","lǜ","xiāo","shī","ba",null,"ràng","wǒ","jué","wàng","dì","mí","tú",null],
+        ["ràng","xuán","fēng","chuī","zhì",null,"jiāng","wǒ","lián","tóng","chuán","máo","juǎn","qǐ",null],
+        ["shì","shàng","zhù","zhe","gāo","shàng","de","rén",null,"láo","zuò","de","rén",null,"yǒu","yòng","yòu","cōng","huì",null],
+        ["yǒu","rén","qián","qū","ér","cóng","róng",null,"yǒu","rén","wěi","suí","ér","zhèng","zhòng",null],
+        ["ràng","tā","men","xìng","fú","fán","mào",null,"ràng","wǒ","yú","bèn","wú","yòng",null],
+        ["yīn","wèi","wǒ","shēn","zhī","mǐng","dīng","dà","zuì","zǒu","xiàng","huǐ","miè",null,"shì","láo","dòng","de","zhōng","diǎn",null],
+        ["cǐ","kè","wǒ","jiāng","yí","qiè","yù","qiú","ràng","gěi","zhèng","rén","jūn","zǐ",null],
+        ["wǒ","bìng","qì","wǒ","xué","shí","de","róng","guāng","hé","shì","fēi","de","biàn","bié",null,"wǒ","zá","suì","jì","yì","de","píng","guàn",null,"pāo","sǎ","zuì","hòu","de","lèi","dī",null,"wǒ","huì","mù","yù","zài","hóng","guǒ","jiǔ","de","pào","mò","zhōng",null,"huān","yán","shǎn","yào","guāng","cǎi",null],
+        ["wǒ","sī","xià","gōng","liáng","hé","yán","jǐn","de","biāo","qiān",null],
+        ["wǒ","qǐ","shì","zuò","gè","wú","yòng","de","rén",null,"mǐng","dīng","dà","zuì","zǒu","xiàng","huǐ","miè",null]
+      ]
+    },
+    {
+      "key": "poem-043",
+      "number": 43,
+      "title": "第 43 首",
+      "paragraphs": [
+        "不，我的朋友，我永远不会做一个苦行者，随你怎么说。我永远不做一个苦行者，假如她不和我一起受戒。",
+        "这是我坚定的决心，如果我找不到一个阴凉的寺院和一个忏悔的伴侣，我将永远不做一个苦行者。",
+        "不，我的朋友，我将永不离开我的炉火与家庭，归隐山林；如果在林荫中没有欢笑在悠然回响；如果没有金色的衣裙在风中飞扬；如果它的静谧不因有温柔的软语而深浓。",
+        "我将永远不会做一个苦行者。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["bù",null,"wǒ","de","péng","yǒu",null,"wǒ","yǒng","yuǎn","bú","huì","zuò","yí","gè","kǔ","xíng","zhě",null,"suí","nǐ","zěn","me","shuō",null,"wǒ","yǒng","yuǎn","bú","zuò","yí","gè","kǔ","xíng","zhě",null,"jiǎ","rú","tā","bù","hé","wǒ","yì","qǐ","shòu","jiè",null],
+        ["zhè","shì","wǒ","jiān","dìng","de","jué","xīn",null,"rú","guǒ","wǒ","zhǎo","bú","dào","yí","gè","yīn","liáng","de","sì","yuàn","hé","yí","gè","chàn","huǐ","de","bàn","lǚ",null,"wǒ","jiāng","yǒng","yuǎn","bú","zuò","yí","gè","kǔ","xíng","zhě",null],
+        ["bù",null,"wǒ","de","péng","yǒu",null,"wǒ","jiāng","yǒng","bù","lí","kāi","wǒ","de","lú","huǒ","yǔ","jiā","tíng",null,"guī","yǐn","shān","lín",null,"rú","guǒ","zài","lín","yìn","zhōng","méi","yǒu","huān","xiào","zài","yōu","rán","huí","xiǎng",null,"rú","guǒ","méi","yǒu","jīn","sè","de","yī","qún","zài","fēng","zhōng","fēi","yáng",null,"rú","guǒ","tā","de","jìng","mì","bù","yīn","yǒu","wēn","róu","de","ruǎn","yǔ","ér","shēn","nóng",null],
+        ["wǒ","jiāng","yǒng","yuǎn","bú","huì","zuò","yí","gè","kǔ","xíng","zhě",null]
+      ]
+    },
+    {
+      "key": "poem-044",
+      "number": 44,
+      "title": "第 44 首",
+      "paragraphs": [
+        "尊敬的长老，宽恕这一对罪人吧。",
+        "今日春风狂野起舞，卷走尘土枯叶，你的教导也随风而逝。",
+        "长老，别说生命本是虚空。",
+        "因为我们曾一度与死亡和解，在温馨的短暂岁月里，我们将不朽。",
+        "即使国王的部队凶残地来抓捕我们，我们将哀伤地摇头说：“兄弟们，你打扰我们了，如果你们一定要玩这个喧嚣的游戏，请到别处去敲响你的金戈，只因我们在这转瞬即逝的片刻不朽。",
+        "假如友爱的人们将我们围起，我们会恭谦地鞠躬，表示这份荣幸我们受之有愧。",
+        "在我们同住的无垠天空中，没有多少空隙。因为春天里的花朵绚烂繁盛，忙碌的蜜蜂翅膀彼此擦碰，住着我们两个仙人的小天堂，狭小得令人发笑。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["zūn","jìng","de","zhǎng","lǎo",null,"kuān","shù","zhè","yí","duì","zuì","rén","ba",null],
+        ["jīn","rì","chūn","fēng","kuáng","yě","qǐ","wǔ",null,"juàn","zǒu","chén","tǔ","kū","yè",null,"nǐ","de","jiào","dǎo","yě","suí","fēng","ér","shì",null],
+        ["zhǎng","lǎo",null,"bié","shuō","shēng","mìng","běn","shì","xū","kōng",null],
+        ["yīn","wèi","wǒ","men","céng","yí","dù","yǔ","sǐ","wáng","hé","jiě",null,"zài","wēn","xīn","de","duǎn","zàn","suì","yuè","lǐ",null,"wǒ","men","jiāng","bù","xiǔ",null],
+        ["jí","shǐ","guó","wáng","de","bù","duì","xiōng","cán","dì","lái","zhuā","bǔ","wǒ","men",null,"wǒ","men","jiāng","āi","shāng","dì","yáo","tóu","shuō",null,null,"xiōng","dì","men",null,"nǐ","dǎ","rǎo","wǒ","men","le",null,"rú","guǒ","nǐ","men","yí","dìng","yào","wán","zhè","ge","xuān","áo","de","yóu","xì",null,"qǐng","dào","bié","chù","qù","qiāo","xiǎng","nǐ","de","jīn","gē",null,"zhī","yīn","wǒ","men","zài","zhè","zhuǎn","shùn","jí","shì","de","piàn","kè","bù","xiǔ",null],
+        ["jiǎ","rú","yǒu","ài","de","rén","men","jiāng","wǒ","men","wéi","qǐ",null,"wǒ","men","huì","gōng","qiān","dì","jū","gōng",null,"biǎo","shì","zhè","fèn","róng","xìng","wǒ","men","shòu","zhī","yǒu","kuì",null],
+        ["zài","wǒ","men","tóng","zhù","de","wú","yín","tiān","kōng","zhōng",null,"méi","yǒu","duō","shǎo","kōng","xì",null,"yīn","wèi","chūn","tiān","lǐ","de","huā","duǒ","xuàn","làn","fán","shèng",null,"máng","lù","de","mì","fēng","chì","bǎng","bǐ","cǐ","cā","pèng",null,"zhù","zhe","wǒ","men","liǎng","gè","xiān","rén","de","xiǎo","tiān","táng",null,"xiá","xiǎo","dé","lìng","rén","fā","xiào",null]
+      ]
+    },
+    {
+      "key": "poem-045",
+      "number": 45,
+      "title": "第 45 首",
+      "paragraphs": [
+        "对那些急欲离去的宾客，祈求神帮他们快走，并且清尽他们所有的痕迹。把熨贴的、纯净的、亲切的微笑一起揽入你的怀中。",
+        "今天是幻象的节日，他们不知道自己何日而终。",
+        "让你的笑声做为无谓的欢乐，像浪花上闪着的光。",
+        "让你的生命像露珠垂坠叶尖，在时间的边缘上轻快地翩然起舞。",
+        "在你的琴弦上演奏短暂无定的乐音吧。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["duì","nà","xiē","jí","yù","lí","qù","de","bīn","kè",null,"qí","qiú","shén","bāng","tā","men","kuài","zǒu",null,"bìng","qiě","qīng","jìn","tā","men","suǒ","yǒu","de","hén","jì",null,"bǎ","yùn","tiē","de",null,"chún","jìng","de",null,"qīn","qiè","de","wēi","xiào","yì","qǐ","lǎn","rù","nǐ","de","huái","zhōng",null],
+        ["jīn","tiān","shì","huàn","xiàng","de","jié","rì",null,"tā","men","bù","zhī","dào","zì","jǐ","hé","rì","ér","zhōng",null],
+        ["ràng","nǐ","de","xiào","shēng","zuò","wèi","wú","wèi","de","huān","lè",null,"xiàng","làng","huā","shàng","shǎn","zhe","de","guāng",null],
+        ["ràng","nǐ","de","shēng","mìng","xiàng","lù","zhū","chuí","zhuì","yè","jiān",null,"zài","shí","jiān","de","biān","yuán","shàng","qīng","kuài","dì","piān","rán","qǐ","wǔ",null],
+        ["zài","nǐ","de","qín","xián","shàng","yǎn","zòu","duǎn","zàn","wú","dìng","de","yuè","yīn","ba",null]
+      ]
+    },
+    {
+      "key": "poem-046",
+      "number": 46,
+      "title": "第 46 首",
+      "paragraphs": [
+        "你离开我独自离去。",
+        "我想我将为你忧伤，还将用金色的诗篇铸成你孤寂的影像，寄奉在我的心间。",
+        "可是，我的运气不好，时光短暂。",
+        "青春一年一年地老去；春光易逝；柔弱的花朵无谓地调零，智者警告我说，生命只是莲叶上的一颗露珠。",
+        "我可以置之不理，只凝望着弃我而去的她吗？",
+        "这些既无益，又愚笨，因为光阴短暂。",
+        "那么，来吧，我雨夜的脚步声声；微笑吧，我的金灿灿的秋天；来吧，无牵无挂的四月，抛掷着你的亲吻。",
+        "你来吧，还有你，也有你！",
+        "我的情人们，你知道我们是凡人。为那个心已离去的人伤怀，是件明智的事情吗？因为时光短暂。",
+        "坐在屋角沉思，把我的世界中的你们都写在音韵里，美妙而甜蜜。",
+        "压抑自己的忧伤，不用人哀怜，是勇敢无惧。",
+        "但一个新鲜的面孔，在我门前窥望，抬眼看我的眼睛。",
+        "我只得擦拭眼泪，改变我歌儿的曲调。",
+        "因为时光短暂。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["nǐ","lí","kāi","wǒ","dú","zì","lí","qù",null],
+        ["wǒ","xiǎng","wǒ","jiāng","wèi","nǐ","yōu","shāng",null,"hái","jiāng","yòng","jīn","sè","de","shī","piān","zhù","chéng","nǐ","gū","jì","de","yǐng","xiàng",null,"jì","fèng","zài","wǒ","de","xīn","jiān",null],
+        ["kě","shì",null,"wǒ","de","yùn","qì","bù","hǎo",null,"shí","guāng","duǎn","zàn",null],
+        ["qīng","chūn","yì","nián","yi","nián","dì","lǎo","qù",null,"chūn","guāng","yì","shì",null,"róu","ruò","de","huā","duǒ","wú","wèi","dì","tiáo","líng",null,"zhì","zhě","jǐng","gào","wǒ","shuō",null,"shēng","mìng","zhǐ","shì","lián","yè","shàng","de","yì","kē","lù","zhū",null],
+        ["wǒ","kě","yǐ","zhì","zhī","bù","lǐ",null,"zhī","níng","wàng","zhe","qì","wǒ","ér","qù","de","tā","ma",null],
+        ["zhè","xiē","jì","wú","yì",null,"yòu","yú","bèn",null,"yīn","wèi","guāng","yīn","duǎn","zàn",null],
+        ["nà","me",null,"lái","ba",null,"wǒ","yǔ","yè","de","jiǎo","bù","shēng","shēng",null,"wēi","xiào","ba",null,"wǒ","de","jīn","càn","càn","de","qiū","tiān",null,"lái","ba",null,"wú","qiān","wú","guà","de","sì","yuè",null,"pāo","zhì","zhe","nǐ","de","qīn","wěn",null],
+        ["nǐ","lái","ba",null,"hái","yǒu","nǐ",null,"yě","yǒu","nǐ",null],
+        ["wǒ","de","qíng","rén","men",null,"nǐ","zhī","dào","wǒ","men","shì","fán","rén",null,"wèi","nà","ge","xīn","yǐ","lí","qù","de","rén","shāng","huái",null,"shì","jiàn","míng","zhì","de","shì","qíng","ma",null,"yīn","wèi","shí","guāng","duǎn","zàn",null],
+        ["zuò","zài","wū","jiǎo","chén","sī",null,"bǎ","wǒ","de","shì","jiè","zhōng","de","nǐ","men","dōu","xiě","zài","yīn","yùn","lǐ",null,"měi","miào","ér","tián","mì",null],
+        ["yā","yì","zì","jǐ","de","yōu","shāng",null,"bú","yòng","rén","āi","lián",null,"shì","yǒng","gǎn","wú","jù",null],
+        ["dàn","yí","gè","xīn","xiān","de","miàn","kǒng",null,"zài","wǒ","mén","qián","kuī","wàng",null,"tái","yǎn","kàn","wǒ","de","yǎn","jīng",null],
+        ["wǒ","zhī","dé","cā","shì","yǎn","lèi",null,"gǎi","biàn","wǒ","gē","ér","de","qǔ","diào",null],
+        ["yīn","wèi","shí","guāng","duǎn","zàn",null]
+      ]
+    },
+    {
+      "key": "poem-047",
+      "number": 47,
+      "title": "第 47 首",
+      "paragraphs": [
+        "如果你要这样，我就停止歌唱。",
+        "如果它使你的心波微漾，我就把目光从你脸上移开。",
+        "如果使你在行走间受惊跃起，我就避开另寻它路。",
+        "如果在你串笼花环时，使你心意烦乱，我就避开你寂寥的花园。",
+        "如果我使水花四溅，我就不泛舟在你的河边。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["rú","guǒ","nǐ","yào","zhè","yàng",null,"wǒ","jiù","tíng","zhǐ","gē","chàng",null],
+        ["rú","guǒ","tā","shǐ","nǐ","de","xīn","bō","wēi","yàng",null,"wǒ","jiù","bǎ","mù","guāng","cóng","nǐ","liǎn","shàng","yí","kāi",null],
+        ["rú","guǒ","shǐ","nǐ","zài","háng","zǒu","jiān","shòu","jīng","yuè","qǐ",null,"wǒ","jiù","bì","kāi","lìng","xún","tā","lù",null],
+        ["rú","guǒ","zài","nǐ","chuàn","lóng","huā","huán","shí",null,"shǐ","nǐ","xīn","yì","fán","luàn",null,"wǒ","jiù","bì","kāi","nǐ","jì","liáo","de","huā","yuán",null],
+        ["rú","guǒ","wǒ","shǐ","shuǐ","huā","sì","jiàn",null,"wǒ","jiù","bú","fàn","zhōu","zài","nǐ","de","hé","biān",null]
+      ]
+    },
+    {
+      "key": "poem-048",
+      "number": 48,
+      "title": "第 48 首",
+      "paragraphs": [
+        "将我从你甜蜜的枷锁中解放出来吧，我的爱人，不要再斟满亲吻的美酒。",
+        "香烟的浓雾窒息我心。",
+        "打开门，让晨光射入吧！",
+        "我失落在你里面，纠缠在你爱抚的褶皱中。",
+        "将我从你的魅惑中释放，把男子汉气概还给我，好让我能把自由的心呈献给你。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["jiāng","wǒ","cóng","nǐ","tián","mì","de","jiā","suǒ","zhōng","jiě","fàng","chū","lái","ba",null,"wǒ","de","ài","rén",null,"bú","yào","zài","zhēn","mǎn","qīn","wěn","de","měi","jiǔ",null],
+        ["xiāng","yān","de","nóng","wù","zhì","xī","wǒ","xīn",null],
+        ["dǎ","kāi","mén",null,"ràng","chén","guāng","shè","rù","ba",null],
+        ["wǒ","shī","luò","zài","nǐ","lǐ","miàn",null,"jiū","chán","zài","nǐ","ài","fǔ","de","zhě","zhòu","zhōng",null],
+        ["jiāng","wǒ","cóng","nǐ","de","mèi","huò","zhōng","shì","fàng",null,"bǎ","nán","zǐ","hàn","qì","gài","hái","gěi","wǒ",null,"hǎo","ràng","wǒ","néng","bǎ","zì","yóu","de","xīn","chéng","xiàn","gěi","nǐ",null]
+      ]
+    },
+    {
+      "key": "poem-049",
+      "number": 49,
+      "title": "第 49 首",
+      "paragraphs": [
+        "紧握她的手拥她入怀。",
+        "我想用她的可爱来填满我的怀抱，用亲吻来虏掠她的甜笑，用我的眼睛来啜饮她的深黑的秋波。啊，但是它在何处？谁能从天空过滤出蔚蓝呢？",
+        "我想去掌控美；它躲开我，只有躯壳留在我的手心。",
+        "我失望而困顿地回转。",
+        "躯壳又怎能触到心灵才能触到的花朵？"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["jǐn","wò","tā","de","shǒu","yōng","tā","rù","huái",null],
+        ["wǒ","xiǎng","yòng","tā","de","kě","ài","lái","tián","mǎn","wǒ","de","huái","bào",null,"yòng","qīn","wěn","lái","lǔ","lüè","tā","de","tián","xiào",null,"yòng","wǒ","de","yǎn","jīng","lái","chuò","yǐn","tā","de","shēn","hēi","de","qiū","bō",null,"a",null,"dàn","shì","tā","zài","hé","chù",null,"shuí","néng","cóng","tiān","kōng","guò","lǜ","chū","wèi","lán","ne",null],
+        ["wǒ","xiǎng","qù","zhǎng","kòng","měi",null,"tā","duǒ","kāi","wǒ",null,"zhǐ","yǒu","qū","qiào","liú","zài","wǒ","de","shǒu","xīn",null],
+        ["wǒ","shī","wàng","ér","kùn","dùn","dì","huí","zhuǎn",null],
+        ["qū","qiào","yòu","zěn","néng","chù","dào","xīn","líng","cái","néng","chù","dào","de","huā","duǒ",null]
+      ]
+    },
+    {
+      "key": "poem-050",
+      "number": 50,
+      "title": "第 50 首",
+      "paragraphs": [
+        "爱，我的心日夜想望和你相见———像死亡吞噬一切的会面。",
+        "像一阵风暴席卷我；将我的一切掠夺；劈开我的睡眠剥夺我的美梦。劫掠了我的世界。",
+        "在这劫数里，在赤裸的灵魂里，让我们在美中融合为一。",
+        "我可悲的奢望！我的神，除了你在这里怎么会有融合为一的希望？"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["ài",null,"wǒ","de","xīn","rì","yè","xiǎng","wàng","hé","nǐ","xiāng","jiàn",null,null,null,"xiàng","sǐ","wáng","tūn","shì","yí","qiè","de","huì","miàn",null],
+        ["xiàng","yí","zhèn","fēng","bào","xí","juǎn","wǒ",null,"jiāng","wǒ","de","yí","qiè","lüè","duó",null,"pī","kāi","wǒ","de","shuì","mián","bāo","duó","wǒ","de","měi","mèng",null,"jié","lüè","le","wǒ","de","shì","jiè",null],
+        ["zài","zhè","jié","shù","lǐ",null,"zài","chì","luǒ","de","líng","hún","lǐ",null,"ràng","wǒ","men","zài","měi","zhōng","róng","hé","wèi","yī",null],
+        ["wǒ","kě","bēi","de","shē","wàng",null,"wǒ","de","shén",null,"chú","le","nǐ","zài","zhè","lǐ","zěn","me","huì","yǒu","róng","hé","wèi","yī","de","xī","wàng",null]
+      ]
+    },
+    {
+      "key": "poem-051",
+      "number": 51,
+      "title": "第 51 首",
+      "paragraphs": [
+        "唱完最后一支歌就让我们离去。当已度过这夜就不再回首。",
+        "我想把谁紧拥入怀？梦永难被缚。",
+        "我渴慕的双手把“虚空”紧压心头，碾碎了我的胸膛。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["chàng","wán","zuì","hòu","yì","zhī","gē","jiù","ràng","wǒ","men","lí","qù",null,"dāng","yǐ","dù","guò","zhè","yè","jiù","bú","zài","huí","shǒu",null],
+        ["wǒ","xiǎng","bǎ","shuí","jǐn","yōng","rù","huái",null,"mèng","yǒng","nán","bèi","fù",null],
+        ["wǒ","kě","mù","de","shuāng","shǒu","bǎ",null,"xū","kōng",null,"jǐn","yā","xīn","tóu",null,"niǎn","suì","le","wǒ","de","xiōng","táng",null]
+      ]
+    },
+    {
+      "key": "poem-052",
+      "number": 52,
+      "title": "第 52 首",
+      "paragraphs": [
+        "为何灯盏会熄灭？",
+        "我用斗篷遮蔽它为它挡风，因此它熄灭了。",
+        "为何花儿凋谢？",
+        "我的热烈的爱把它紧拥入我的心怀，因此它凋谢了。",
+        "为何泉眼枯竭？",
+        "我拦起堤坝让它为我所用，因此它枯竭了。",
+        "为何琴弦断了？",
+        "我强奏一个它高不可及的音节，因此它断了。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["wèi","hé","dēng","zhǎn","huì","xī","miè",null],
+        ["wǒ","yòng","dǒu","peng","zhē","bì","tā","wèi","tā","dǎng","fēng",null,"yīn","cǐ","tā","xī","miè","le",null],
+        ["wèi","hé","huā","ér","diāo","xiè",null],
+        ["wǒ","de","rè","liè","de","ài","bǎ","tā","jǐn","yōng","rù","wǒ","de","xīn","huái",null,"yīn","cǐ","tā","diāo","xiè","le",null],
+        ["wèi","hé","quán","yǎn","kū","jié",null],
+        ["wǒ","lán","qǐ","dī","bà","ràng","tā","wèi","wǒ","suǒ","yòng",null,"yīn","cǐ","tā","kū","jié","le",null],
+        ["wèi","hé","qín","xián","duàn","le",null],
+        ["wǒ","qiáng","zòu","yí","gè","tā","gāo","bù","kě","jí","de","yīn","jié",null,"yīn","cǐ","tā","duàn","le",null]
+      ]
+    },
+    {
+      "key": "poem-053",
+      "number": 53,
+      "title": "第 53 首",
+      "paragraphs": [
+        "为何注视我令我羞愧？",
+        "我不是来乞求什么。",
+        "只是要消磨时光，我才站在你庭院边的竹篱外。",
+        "为何注视我令我羞愧？",
+        "我未曾从你园里摘取一朵玫瑰，未曾采撷一颗果子。",
+        "我谦恭地在任何一个路人都可歇息的树荫下。",
+        "我未曾摘取一朵玫瑰。",
+        "是的，我的双脚疲惫，骤雨又倾落。",
+        "风在摇曳的竹林中咆哮。",
+        "云在天空溃退而逃。",
+        "我的双脚疲惫。",
+        "我不知你如何看待我，或是你在门口等待谁。",
+        "闪电眩晕了你遥望的目光。",
+        "我如何知道你会看到站在黑暗中的我？",
+        "我不知你如何看待我。",
+        "白日已尽，雨势停歇。",
+        "我离开你园边的树荫和草地上的座席。",
+        "日光昏暗；关上你的门吧；我依旧上路。",
+        "白昼已尽。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["wèi","hé","zhù","shì","wǒ","lìng","wǒ","xiū","kuì",null],
+        ["wǒ","bú","shì","lái","qǐ","qiú","shén","me",null],
+        ["zhǐ","shì","yào","xiāo","mó","shí","guāng",null,"wǒ","cái","zhàn","zài","nǐ","tíng","yuàn","biān","de","zhú","lí","wài",null],
+        ["wèi","hé","zhù","shì","wǒ","lìng","wǒ","xiū","kuì",null],
+        ["wǒ","wèi","céng","cóng","nǐ","yuán","lǐ","zhāi","qǔ","yì","duǒ","méi","guī",null,"wèi","céng","cǎi","xié","yì","kē","guǒ","zǐ",null],
+        ["wǒ","qiān","gōng","dì","zài","rèn","hé","yí","gè","lù","rén","dōu","kě","xiē","xī","de","shù","yīn","xià",null],
+        ["wǒ","wèi","céng","zhāi","qǔ","yì","duǒ","méi","guī",null],
+        ["shì","de",null,"wǒ","de","shuāng","jiǎo","pí","bèi",null,"zhòu","yǔ","yòu","qīng","luò",null],
+        ["fēng","zài","yáo","yè","de","zhú","lín","zhōng","páo","xiào",null],
+        ["yún","zài","tiān","kōng","kuì","tuì","ér","táo",null],
+        ["wǒ","de","shuāng","jiǎo","pí","bèi",null],
+        ["wǒ","bù","zhī","nǐ","rú","hé","kàn","dài","wǒ",null,"huò","shì","nǐ","zài","mén","kǒu","děng","dài","shuí",null],
+        ["shǎn","diàn","xuàn","yùn","le","nǐ","yáo","wàng","de","mù","guāng",null],
+        ["wǒ","rú","hé","zhī","dào","nǐ","huì","kàn","dào","zhàn","zài","hēi","àn","zhōng","de","wǒ",null],
+        ["wǒ","bù","zhī","nǐ","rú","hé","kàn","dài","wǒ",null],
+        ["bái","rì","yǐ","jìn",null,"yǔ","shì","tíng","xiē",null],
+        ["wǒ","lí","kāi","nǐ","yuán","biān","de","shù","yīn","hé","cǎo","dì","shàng","de","zuò","xí",null],
+        ["rì","guāng","hūn","àn",null,"guān","shàng","nǐ","de","mén","ba",null,"wǒ","yī","jiù","shàng","lù",null],
+        ["bái","zhòu","yǐ","jìn",null]
+      ]
+    },
+    {
+      "key": "poem-054",
+      "number": 54,
+      "title": "第 54 首",
+      "paragraphs": [
+        "集市已散，你在这夜晚匆匆地提着篮子要去哪里呢？",
+        "他们都挑着货担回家了；月亮从村中的树枝间窥视。",
+        "唤船的回声从幽黑的水面飘至远处野鸭睡眠的池沼。",
+        "集市已散，你提着篮子匆匆地要去哪里呢？",
+        "睡眠把她的手指轻抚过大地的双眼。",
+        "鸦巢已静，竹叶的低语也归于沉寂。",
+        "从田野间归来的劳作的人儿，把席子铺展在院子里。",
+        "市集已散，你提着篮子匆匆地要去哪里呢？"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["jí","shì","yǐ","sàn",null,"nǐ","zài","zhè","yè","wǎn","cōng","cōng","dì","tí","zhe","lán","zi","yào","qù","nǎ","lǐ","ne",null],
+        ["tā","men","dōu","tiāo","zhe","huò","dān","huí","jiā","le",null,"yuè","liàng","cóng","cūn","zhōng","de","shù","zhī","jiān","kuī","shì",null],
+        ["huàn","chuán","de","huí","shēng","cóng","yōu","hēi","de","shuǐ","miàn","piāo","zhì","yuǎn","chù","yě","yā","shuì","mián","de","chí","zhǎo",null],
+        ["jí","shì","yǐ","sàn",null,"nǐ","tí","zhe","lán","zi","cōng","cōng","dì","yào","qù","nǎ","lǐ","ne",null],
+        ["shuì","mián","bǎ","tā","de","shǒu","zhǐ","qīng","fǔ","guò","dà","dì","de","shuāng","yǎn",null],
+        ["yā","cháo","yǐ","jìng",null,"zhú","yè","de","dī","yǔ","yě","guī","yú","chén","jì",null],
+        ["cóng","tián","yě","jiān","guī","lái","de","láo","zuò","de","rén","ér",null,"bǎ","xí","zi","pū","zhǎn","zài","yuàn","zi","lǐ",null],
+        ["shì","jí","yǐ","sàn",null,"nǐ","tí","zhe","lán","zi","cōng","cōng","dì","yào","qù","nǎ","lǐ","ne",null]
+      ]
+    },
+    {
+      "key": "poem-055",
+      "number": 55,
+      "title": "第 55 首",
+      "paragraphs": [
+        "正午十分你离去了。",
+        "烈日当空。你离去时，我已做完工作，坐在阳台上。",
+        "风不时吹来，捎来远方田野的气息。",
+        "树荫中鸽子声声啼唤，一只蜜蜂在我屋里飞着，嗡嗡诉说远方田野的讯息。",
+        "村庄在正午的炎热中沉睡。路上空旷无人。",
+        "树叶的声音时断时续。",
+        "我凝望天空，把一个我熟识的人的名字织进蔚蓝里，当村庄在正午的炎热中沉睡时。",
+        "我忘记把头发编起。懒倦的风在我的面颊上和它嬉戏。",
+        "树荫笼罩的河堤下，河水静静流逝。",
+        "慵懒的白云一动不动。",
+        "我忘记编起我的头发。",
+        "正午十分你离去了。",
+        "路上尘土炙热，田野在喘息。",
+        "鸽子在繁枝密叶中啼唤。",
+        "我独坐在阳台上，当你离去时。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["zhèng","wǔ","shí","fēn","nǐ","lí","qù","le",null],
+        ["liè","rì","dāng","kōng",null,"nǐ","lí","qù","shí",null,"wǒ","yǐ","zuò","wán","gōng","zuò",null,"zuò","zài","yáng","tái","shàng",null],
+        ["fēng","bù","shí","chuī","lái",null,"shāo","lái","yuǎn","fāng","tián","yě","de","qì","xī",null],
+        ["shù","yīn","zhōng","gē","zi","shēng","shēng","tí","huàn",null,"yì","zhī","mì","fēng","zài","wǒ","wū","lǐ","fēi","zhe",null,"wēng","wēng","sù","shuō","yuǎn","fāng","tián","yě","de","xùn","xī",null],
+        ["cūn","zhuāng","zài","zhèng","wǔ","de","yán","rè","zhōng","chén","shuì",null,"lù","shang","kōng","kuàng","wú","rén",null],
+        ["shù","yè","de","shēng","yīn","shí","duàn","shí","xù",null],
+        ["wǒ","níng","wàng","tiān","kōng",null,"bǎ","yí","gè","wǒ","shú","shí","de","rén","de","míng","zì","zhī","jìn","wèi","lán","lǐ",null,"dāng","cūn","zhuāng","zài","zhèng","wǔ","de","yán","rè","zhōng","chén","shuì","shí",null],
+        ["wǒ","wàng","jì","bǎ","tóu","fa","biān","qǐ",null,"lǎn","juàn","de","fēng","zài","wǒ","de","miàn","jiá","shàng","hé","tā","xī","xì",null],
+        ["shù","yīn","lǒng","zhào","de","hé","dī","xià",null,"hé","shuǐ","jìng","jìng","liú","shì",null],
+        ["yōng","lǎn","de","bái","yún","yí","dòng","bu","dòng",null],
+        ["wǒ","wàng","jì","biān","qǐ","wǒ","de","tóu","fa",null],
+        ["zhèng","wǔ","shí","fēn","nǐ","lí","qù","le",null],
+        ["lù","shang","chén","tǔ","zhì","rè",null,"tián","yě","zài","chuǎn","xī",null],
+        ["gē","zi","zài","fán","zhī","mì","yè","zhōng","tí","huàn",null],
+        ["wǒ","dú","zuò","zài","yáng","tái","shàng",null,"dāng","nǐ","lí","qù","shí",null]
+      ]
+    },
+    {
+      "key": "poem-056",
+      "number": 56,
+      "title": "第 56 首",
+      "paragraphs": [
+        "我是忙于日常平凡家务的忙碌的女人中的一个。",
+        "你为何选中我，把我从日常生活的阴凉中带出来？",
+        "不曾表露的爱是神圣的。它如宝石般在内心深处绽放光芒。在奇特的日光中，它看起来晦暗无彩。",
+        "啊，你打碎我心灵的瓶颈，把我颤栗的爱情拖到空旷之地，毁坏了它藏身的心巢。",
+        "别的女人和从前一样。",
+        "没有一个人窥探到自己的心底，她们也不知道自己的秘密。",
+        "她们欢快地微笑，哭泣，交谈，劳作。她们每天去庙里，点亮她们的灯，还到河中汲水。",
+        "我希望能从无遮蔽的颤羞中拯救我的爱情，但是你转头不再回顾。",
+        "是的，前路在你的脚下，但你却斩断我的归途，让我裸露在这瞪大双眸日夜凝视我的世界中。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["wǒ","shì","máng","yú","rì","cháng","píng","fán","jiā","wù","de","máng","lù","de","nǚ","rén","zhōng","de","yí","gè",null],
+        ["nǐ","wèi","hé","xuǎn","zhōng","wǒ",null,"bǎ","wǒ","cóng","rì","cháng","shēng","huó","de","yīn","liáng","zhōng","dài","chū","lái",null],
+        ["bù","céng","biǎo","lù","de","ài","shì","shén","shèng","de",null,"tā","rú","bǎo","shí","bān","zài","nèi","xīn","shēn","chù","zhàn","fàng","guāng","máng",null,"zài","qí","tè","de","rì","guāng","zhōng",null,"tā","kàn","qǐ","lái","huì","àn","wú","cǎi",null],
+        ["a",null,"nǐ","dǎ","suì","wǒ","xīn","líng","de","píng","jǐng",null,"bǎ","wǒ","zhàn","lì","de","ài","qíng","tuō","dào","kōng","kuàng","zhī","dì",null,"huǐ","huài","le","tā","cáng","shēn","de","xīn","cháo",null],
+        ["bié","de","nǚ","rén","hé","cóng","qián","yí","yàng",null],
+        ["méi","yǒu","yí","gè","rén","kuī","tàn","dào","zì","jǐ","de","xīn","dǐ",null,"tā","men","yě","bù","zhī","dào","zì","jǐ","de","mì","mì",null],
+        ["tā","men","huān","kuài","dì","wēi","xiào",null,"kū","qì",null,"jiāo","tán",null,"láo","zuò",null,"tā","men","měi","tiān","qù","miào","lǐ",null,"diǎn","liàng","tā","men","de","dēng",null,"hái","dào","hé","zhōng","jí","shuǐ",null],
+        ["wǒ","xī","wàng","néng","cóng","wú","zhē","bì","de","chàn","xiū","zhōng","zhěng","jiù","wǒ","de","ài","qíng",null,"dàn","shì","nǐ","zhuǎn","tóu","bú","zài","huí","gù",null],
+        ["shì","de",null,"qián","lù","zài","nǐ","de","jiǎo","xià",null,"dàn","nǐ","què","zhǎn","duàn","wǒ","de","guī","tú",null,"ràng","wǒ","luǒ","lù","zài","zhè","dèng","dà","shuāng","móu","rì","yè","níng","shì","wǒ","de","shì","jiè","zhōng",null]
+      ]
+    },
+    {
+      "key": "poem-057",
+      "number": 57,
+      "title": "第 57 首",
+      "paragraphs": [
+        "我采摘了你的花朵，啊，世界！我把它紧按胸前，花刺伤了我。",
+        "天已黄昏，我发现花瓣飘零，痛苦依旧。",
+        "这许多花将携着芬芳和艳丽赴你之约，啊，世界！",
+        "但我采花的时间已过，长夜漫漫，我失去我的玫瑰，只有痛苦依旧。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["wǒ","cǎi","zhāi","le","nǐ","de","huā","duǒ",null,"a",null,"shì","jiè",null,"wǒ","bǎ","tā","jǐn","àn","xiōng","qián",null,"huā","cì","shāng","le","wǒ",null],
+        ["tiān","yǐ","huáng","hūn",null,"wǒ","fā","xiàn","huā","bàn","piāo","líng",null,"tòng","kǔ","yī","jiù",null],
+        ["zhè","xǔ","duō","huā","jiāng","xié","zhe","fēn","fāng","hé","yàn","lì","fù","nǐ","zhī","yuē",null,"a",null,"shì","jiè",null],
+        ["dàn","wǒ","cǎi","huā","de","shí","jiān","yǐ","guò",null,"cháng","yè","màn","màn",null,"wǒ","shī","qù","wǒ","de","méi","guī",null,"zhǐ","yǒu","tòng","kǔ","yī","jiù",null]
+      ]
+    },
+    {
+      "key": "poem-058",
+      "number": 58,
+      "title": "第 58 首",
+      "paragraphs": [
+        "一个清晨，一个盲女来献给我覆于莲叶之下的花环。",
+        "我把它佩戴在颈上，泪水涌入我的眼睛。",
+        "我吻着她说：“你和花儿一样盲目。”“你自己不知道你的礼物有多么美丽。”"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["yí","gè","qīng","chén",null,"yí","gè","máng","nǚ","lái","xiàn","gěi","wǒ","fù","yú","lián","yè","zhī","xià","de","huā","huán",null],
+        ["wǒ","bǎ","tā","pèi","dài","zài","jǐng","shàng",null,"lèi","shuǐ","yǒng","rù","wǒ","de","yǎn","jīng",null],
+        ["wǒ","wěn","zhe","tā","shuō",null,null,"nǐ","hé","huā","ér","yí","yàng","máng","mù",null,null,null,"nǐ","zì","jǐ","bù","zhī","dào","nǐ","de","lǐ","wù","yǒu","duō","me","měi","lì",null,null]
+      ]
+    },
+    {
+      "key": "poem-059",
+      "number": 59,
+      "title": "第 59 首",
+      "paragraphs": [
+        "啊，女人，你不但是神的，而且是人的艺术品；他们永远用发自内心的美装扮你。",
+        "诗人用比喻的金丝为你编织霓裳，画家给你的身躯以永恒的新鲜。",
+        "海捧上珍珠，矿献出黄金，夏日的花园献上鲜妍的花以装扮你，围绕你，使你更加曼妙动人。",
+        "人类心中的向往在你的青春上挥洒荣光。",
+        "你一半是女人，一半是梦。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["a",null,"nǚ","rén",null,"nǐ","bú","dàn","shì","shén","de",null,"ér","qiě","shì","rén","de","yì","shù","pǐn",null,"tā","men","yǒng","yuǎn","yòng","fā","zì","nèi","xīn","de","měi","zhuāng","bàn","nǐ",null],
+        ["shī","rén","yòng","bǐ","yù","de","jīn","sī","wèi","nǐ","biān","zhī","ní","cháng",null,"huà","jiā","gěi","nǐ","de","shēn","qū","yǐ","yǒng","héng","de","xīn","xiān",null],
+        ["hǎi","pěng","shàng","zhēn","zhū",null,"kuàng","xiàn","chū","huáng","jīn",null,"xià","rì","de","huā","yuán","xiàn","shàng","xiān","yán","de","huā","yǐ","zhuāng","bàn","nǐ",null,"wéi","rào","nǐ",null,"shǐ","nǐ","gèng","jiā","màn","miào","dòng","rén",null],
+        ["rén","lèi","xīn","zhōng","de","xiàng","wǎng","zài","nǐ","de","qīng","chūn","shàng","huī","sǎ","róng","guāng",null],
+        ["nǐ","yí","bàn","shì","nǚ","rén",null,"yí","bàn","shì","mèng",null]
+      ]
+    },
+    {
+      "key": "poem-060",
+      "number": 60,
+      "title": "第 60 首",
+      "paragraphs": [
+        "在生命之流的奔涌中，啊，被铭刻在石头中的美，你默然无言，遗世独立。“伟大的时间”留恋地依偎在你脚边轻诉：“说吧，对我说吧，我的爱，说话吧，我的新娘！”但是你的话被石头封存，啊，“静止之美”！"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["zài","shēng","mìng","zhī","liú","de","bēn","yǒng","zhōng",null,"a",null,"bèi","míng","kè","zài","shí","tou","zhōng","de","měi",null,"nǐ","mò","rán","wú","yán",null,"yí","shì","dú","lì",null,null,"wěi","dà","de","shí","jiān",null,"liú","liàn","dì","yī","wēi","zài","nǐ","jiǎo","biān","qīng","sù",null,null,"shuō","ba",null,"duì","wǒ","shuō","ba",null,"wǒ","de","ài",null,"shuō","huà","ba",null,"wǒ","de","xīn","niáng",null,null,"dàn","shì","nǐ","de","huà","bèi","shí","tou","fēng","cún",null,"a",null,null,"jìng","zhǐ","zhī","měi",null,null]
+      ]
+    },
+    {
+      "key": "poem-061",
+      "number": 61,
+      "title": "第 61 首",
+      "paragraphs": [
+        "安静些吧，我的心，让离别的时刻甜美醉人吧。",
+        "让它不是终结，而是圆满。",
+        "让记忆融化爱意，让诗歌行吟痛楚。",
+        "让划过天际的飞翔在巢上敛翼而终。",
+        "让你双掌最后的抚摸如夜花般温柔。",
+        "停一停吧，啊，“美丽的结局”，用沉默作出最后的回答。",
+        "我向你躬身，为你举起照亮归途的灯。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["ān","jìng","xiē","ba",null,"wǒ","de","xīn",null,"ràng","lí","bié","de","shí","kè","tián","měi","zuì","rén","ba",null],
+        ["ràng","tā","bú","shì","zhōng","jié",null,"ér","shì","yuán","mǎn",null],
+        ["ràng","jì","yì","róng","huà","ài","yì",null,"ràng","shī","gē","xíng","yín","tòng","chǔ",null],
+        ["ràng","huá","guò","tiān","jì","de","fēi","xiáng","zài","cháo","shàng","liǎn","yì","ér","zhōng",null],
+        ["ràng","nǐ","shuāng","zhǎng","zuì","hòu","de","fǔ","mō","rú","yè","huā","bān","wēn","róu",null],
+        ["tíng","yi","tíng","ba",null,"a",null,null,"měi","lì","de","jié","jú",null,null,"yòng","chén","mò","zuò","chū","zuì","hòu","de","huí","dá",null],
+        ["wǒ","xiàng","nǐ","gōng","shēn",null,"wèi","nǐ","jǔ","qǐ","zhào","liàng","guī","tú","de","dēng",null]
+      ]
+    },
+    {
+      "key": "poem-062",
+      "number": 62,
+      "title": "第 62 首",
+      "paragraphs": [
+        "在梦境中的朦胧小径，我追寻着前世的爱人。",
+        "她的房子在荒僻的街的尽头。",
+        "晚风中，她爱的孔雀在木架上昏睡，鸽子在角落里噤声。",
+        "她把灯靠在门边，站在我面前。",
+        "她抬起眼睛望着我的脸，无声地询问：“你好吗，我的朋友？”",
+        "我想作答，但是我们的语言已被忘却失落。我思来想去，却忆不起我们的名字。",
+        "眼泪在她眼中发亮，她向我伸出右手。我握着她的手无言而立。",
+        "我们的灯在晚风中摇摆直至熄灭。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["zài","mèng","jìng","zhōng","de","méng","lóng","xiǎo","jìng",null,"wǒ","zhuī","xún","zhe","qián","shì","de","ài","rén",null],
+        ["tā","de","fáng","zi","zài","huāng","pì","de","jiē","de","jìn","tóu",null],
+        ["wǎn","fēng","zhōng",null,"tā","ài","de","kǒng","què","zài","mù","jià","shàng","hūn","shuì",null,"gē","zi","zài","jiǎo","luò","lǐ","jìn","shēng",null],
+        ["tā","bǎ","dēng","kào","zài","mén","biān",null,"zhàn","zài","wǒ","miàn","qián",null],
+        ["tā","tái","qǐ","yǎn","jīng","wàng","zhe","wǒ","de","liǎn",null,"wú","shēng","dì","xún","wèn",null,null,"nǐ","hǎo","ma",null,"wǒ","de","péng","yǒu",null,null],
+        ["wǒ","xiǎng","zuò","dá",null,"dàn","shì","wǒ","men","de","yǔ","yán","yǐ","bèi","wàng","què","shī","luò",null,"wǒ","sī","lái","xiǎng","qù",null,"què","yì","bù","qǐ","wǒ","men","de","míng","zì",null],
+        ["yǎn","lèi","zài","tā","yǎn","zhōng","fā","liàng",null,"tā","xiàng","wǒ","shēn","chū","yòu","shǒu",null,"wǒ","wò","zhe","tā","de","shǒu","wú","yán","ér","lì",null],
+        ["wǒ","men","de","dēng","zài","wǎn","fēng","zhōng","yáo","bǎi","zhí","zhì","xī","miè",null]
+      ]
+    },
+    {
+      "key": "poem-063",
+      "number": 63,
+      "title": "第 63 首",
+      "paragraphs": [
+        "旅人，你定要走吗？",
+        "黑夜无声，黑暗在林梢沉睡。",
+        "我们的庭台上灯火明亮，花团锦簇，青春的眼眸闪闪发亮。",
+        "是你离去的时刻了吗？",
+        "旅人，你定要走吗？",
+        "我们不曾用乞求的手臂束缚你的双脚。",
+        "你的门敞开着。门外的马已上了马鞍。",
+        "如果我们想挡住你的去路，只能用我们的歌声。",
+        "如果我们想挽留你离去的脚步，也只用我们的双眼。",
+        "旅人，我们留你无望，只有眼泪流淌。",
+        "在你眼里燃烧的是怎样的绵延之火？",
+        "在你血脉中汹涌的是怎样的不羁的狂热？",
+        "在黑暗中是怎样的呼唤在牵动你？",
+        "你从午夜星群中阅出怎样可怖的暗语，就是暗夜寂然而不寻常地走进你的心灵时带着的那个封印着神秘的讯息？",
+        "如果你不爱那繁闹的聚会，如果你以宁静为要，疲倦的心啊，我们就灯熄琴静。",
+        "我们将在黑暗中静坐，任风叶萧萧，疲惫的月儿挥洒银辉在你的窗棂。啊，旅人，是怎样的无眠精灵从午夜的心与你碰触？"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["lǚ","rén",null,"nǐ","dìng","yào","zǒu","ma",null],
+        ["hēi","yè","wú","shēng",null,"hēi","àn","zài","lín","shāo","chén","shuì",null],
+        ["wǒ","men","de","tíng","tái","shàng","dēng","huǒ","míng","liàng",null,"huā","tuán","jǐn","cù",null,"qīng","chūn","de","yǎn","móu","shǎn","shǎn","fā","liàng",null],
+        ["shì","nǐ","lí","qù","de","shí","kè","le","ma",null],
+        ["lǚ","rén",null,"nǐ","dìng","yào","zǒu","ma",null],
+        ["wǒ","men","bù","céng","yòng","qǐ","qiú","de","shǒu","bì","shù","fù","nǐ","de","shuāng","jiǎo",null],
+        ["nǐ","de","mén","chǎng","kāi","zhe",null,"mén","wài","de","mǎ","yǐ","shàng","le","mǎ","ān",null],
+        ["rú","guǒ","wǒ","men","xiǎng","dǎng","zhù","nǐ","de","qù","lù",null,"zhǐ","néng","yòng","wǒ","men","de","gē","shēng",null],
+        ["rú","guǒ","wǒ","men","xiǎng","wǎn","liú","nǐ","lí","qù","de","jiǎo","bù",null,"yě","zhī","yòng","wǒ","men","de","shuāng","yǎn",null],
+        ["lǚ","rén",null,"wǒ","men","liú","nǐ","wú","wàng",null,"zhǐ","yǒu","yǎn","lèi","liú","tǎng",null],
+        ["zài","nǐ","yǎn","lǐ","rán","shāo","de","shì","zěn","yàng","de","mián","yán","zhī","huǒ",null],
+        ["zài","nǐ","xuè","mài","zhōng","xiōng","yǒng","de","shì","zěn","yàng","de","bù","jī","de","kuáng","rè",null],
+        ["zài","hēi","àn","zhōng","shì","zěn","yàng","de","hū","huàn","zài","qiān","dòng","nǐ",null],
+        ["nǐ","cóng","wǔ","yè","xīng","qún","zhōng","yuè","chū","zěn","yàng","kě","bù","de","àn","yǔ",null,"jiù","shì","àn","yè","jì","rán","ér","bù","xún","cháng","dì","zǒu","jìn","nǐ","de","xīn","líng","shí","dài","zhe","de","nà","ge","fēng","yìn","zhe","shén","mì","de","xùn","xī",null],
+        ["rú","guǒ","nǐ","bú","ài","nà","fán","nào","de","jù","huì",null,"rú","guǒ","nǐ","yǐ","níng","jìng","wèi","yào",null,"pí","juàn","de","xīn","a",null,"wǒ","men","jiù","dēng","xī","qín","jìng",null],
+        ["wǒ","men","jiāng","zài","hēi","àn","zhōng","jìng","zuò",null,"rèn","fēng","yè","xiāo","xiāo",null,"pí","bèi","de","yuè","ér","huī","sǎ","yín","huī","zài","nǐ","de","chuāng","líng",null,"a",null,"lǚ","rén",null,"shì","zěn","yàng","de","wú","mián","jīng","líng","cóng","wǔ","yè","de","xīn","yǔ","nǐ","pèng","chù",null]
+      ]
+    },
+    {
+      "key": "poem-064",
+      "number": 64,
+      "title": "第 64 首",
+      "paragraphs": [
+        "我在路上热烫的尘土里捱过一天。",
+        "此刻，夜凉如水，我轻叩一处荒芜小庙的门扉。",
+        "一株含悲的菩提在断壁残垣里伸展它饥渴的根须。",
+        "从前也曾有路人到这里涤荡疲惫的双脚。",
+        "他们在新月的微光中在院里铺开席垫，坐着谈论异域风情。",
+        "他们精神饱满地在清早醒来，鸟声使他们欢欣雀跃，友爱的花儿在路边向他们颔首致意。",
+        "在我到来时，却没有灯烛盼我归来。",
+        "只有灯烟晕染的黑迹斑驳墙上，如目盲者的眼，注视着我。",
+        "池水已竭，萤火虫点映于池边碧草，小径荒芜，只余竹影摇曳萧萧。",
+        "在一天的终结，我是未邀而至的宾客。",
+        "漫漫长夜延展面前，我人已倦。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["wǒ","zài","lù","shang","rè","tàng","de","chén","tǔ","lǐ","ái","guò","yì","tiān",null],
+        ["cǐ","kè",null,"yè","liáng","rú","shuǐ",null,"wǒ","qīng","kòu","yí","chù","huāng","wú","xiǎo","miào","de","mén","fēi",null],
+        ["yì","zhū","hán","bēi","de","pú","tí","zài","duàn","bì","cán","yuán","lǐ","shēn","zhǎn","tā","jī","kě","de","gēn","xū",null],
+        ["cóng","qián","yě","céng","yǒu","lù","rén","dào","zhè","lǐ","dí","dàng","pí","bèi","de","shuāng","jiǎo",null],
+        ["tā","men","zài","xīn","yuè","de","wēi","guāng","zhōng","zài","yuàn","lǐ","pū","kāi","xí","diàn",null,"zuò","zhe","tán","lùn","yì","yù","fēng","qíng",null],
+        ["tā","men","jīng","shén","bǎo","mǎn","dì","zài","qīng","zǎo","xǐng","lái",null,"niǎo","shēng","shǐ","tā","men","huān","xīn","què","yuè",null,"yǒu","ài","de","huā","ér","zài","lù","biān","xiàng","tā","men","hàn","shǒu","zhì","yì",null],
+        ["zài","wǒ","dào","lái","shí",null,"què","méi","yǒu","dēng","zhú","pàn","wǒ","guī","lái",null],
+        ["zhī","yǒu","dēng","yān","yūn","rǎn","de","hēi","jì","bān","bó","qiáng","shàng",null,"rú","mù","máng","zhě","de","yǎn",null,"zhù","shì","zhe","wǒ",null],
+        ["chí","shuǐ","yǐ","jié",null,"yíng","huǒ","chóng","diǎn","yìng","yú","chí","biān","bì","cǎo",null,"xiǎo","jìng","huāng","wú",null,"zhī","yú","zhú","yǐng","yáo","yè","xiāo","xiāo",null],
+        ["zài","yì","tiān","de","zhōng","jié",null,"wǒ","shì","wèi","yāo","ér","zhì","de","bīn","kè",null],
+        ["màn","màn","cháng","yè","yán","zhǎn","miàn","qián",null,"wǒ","rén","yǐ","juàn",null]
+      ]
+    },
+    {
+      "key": "poem-065",
+      "number": 65,
+      "title": "第 65 首",
+      "paragraphs": [
+        "又是你在唤我吗？",
+        "夜已至，困倦似恳切的爱用双臂紧拥住我。你唤我了吗？",
+        "我已将我的白昼奉献给你，无情的妇人，你还要剥夺我享受夜晚的权利吗？",
+        "万事终有尽，长夜我独眠。",
+        "你的声音一定要穿透而刺伤我吗？",
+        "难道你门前的夜无乐无眠吗？",
+        "难道那静挥双翅的星辰，从未登上你无情之塔的天边？",
+        "你这不歇的人，你定要唤我吗？",
+        "那就让爱的悲眸，因无益的渴盼泪流。",
+        "让灯盏在空旷的房间自放光明。",
+        "让船儿渡困倦者归家。",
+        "我暂将梦儿抛下，赴你的召唤。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["yòu","shì","nǐ","zài","huàn","wǒ","ma",null],
+        ["yè","yǐ","zhì",null,"kùn","juàn","sì","kěn","qiè","de","ài","yòng","shuāng","bì","jǐn","yōng","zhù","wǒ",null,"nǐ","huàn","wǒ","le","ma",null],
+        ["wǒ","yǐ","jiāng","wǒ","de","bái","zhòu","fèng","xiàn","gěi","nǐ",null,"wú","qíng","de","fù","rén",null,"nǐ","hái","yào","bāo","duó","wǒ","xiǎng","shòu","yè","wǎn","de","quán","lì","ma",null],
+        ["wàn","shì","zhōng","yǒu","jìn",null,"cháng","yè","wǒ","dú","mián",null],
+        ["nǐ","de","shēng","yīn","yí","dìng","yào","chuān","tòu","ér","cì","shāng","wǒ","ma",null],
+        ["nán","dào","nǐ","mén","qián","de","yè","wú","lè","wú","mián","ma",null],
+        ["nán","dào","nà","jìng","huī","shuāng","chì","de","xīng","chén",null,"cóng","wèi","dēng","shàng","nǐ","wú","qíng","zhī","tǎ","de","tiān","biān",null],
+        ["nǐ","zhè","bù","xiē","de","rén",null,"nǐ","dìng","yào","huàn","wǒ","ma",null],
+        ["nà","jiù","ràng","ài","de","bēi","móu",null,"yīn","wú","yì","de","kě","pàn","lèi","liú",null],
+        ["ràng","dēng","zhǎn","zài","kōng","kuàng","de","fáng","jiān","zì","fàng","guāng","míng",null],
+        ["ràng","chuán","ér","dù","kùn","juàn","zhě","guī","jiā",null],
+        ["wǒ","zàn","jiāng","mèng","ér","pāo","xià",null,"fù","nǐ","de","zhào","huàn",null]
+      ]
+    },
+    {
+      "key": "poem-066",
+      "number": 66,
+      "title": "第 66 首",
+      "paragraphs": [
+        "一个流浪的疯者在寻找点金石。他褐色的头发蓬乱蒙尘，身体单薄如影。他的双唇如心扉紧闭。他灼红的双眼，像萤火虫救偶的灯光。无际的海在他面前咆哮。",
+        "喧闹的波浪，在不停地谈论那隐秘的珍宝，嗤笑那不懂得它们深意的愚人。",
+        "也许希望不再有，但是他不能停歇，因为追寻已成为他的生命———就向大海向天空伸手索取却永不可及———就向星辰循环往复，却奔向永不能企及的目标———在静寂的海边，蒙尘带垢的疯者仍在飘泊着寻找点金石。",
+        "一天，一个村童上前来问：“告诉我，你腰上的金链如何得来？”",
+        "疯者一惊———曾是铁的链子已变成金的，这不是梦，但他也不知何日变成。",
+        "他疯狂地拍打前额———何时，噢，何时，他在后知后觉中成功？",
+        "习惯性地拾起石子去碰链子，然后丢弃，也不管有无变化；就这样，疯者得而复失了点金石。",
+        "日暮西沉，天空灿若真金。",
+        "疯者沿着自己的足印折返，去寻回失落的珍宝，他气力已尽，躯体萎顿，心儿似无根之树倒伏在尘土里。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["yí","gè","liú","làng","de","fēng","zhě","zài","xún","zhǎo","diǎn","jīn","shí",null,"tā","hè","sè","de","tóu","fa","péng","luàn","méng","chén",null,"shēn","tǐ","dān","bó","rú","yǐng",null,"tā","de","shuāng","chún","rú","xīn","fēi","jǐn","bì",null,"tā","zhuó","hóng","de","shuāng","yǎn",null,"xiàng","yíng","huǒ","chóng","jiù","ǒu","de","dēng","guāng",null,"wú","jì","de","hǎi","zài","tā","miàn","qián","páo","xiào",null],
+        ["xuān","nào","de","bō","làng",null,"zài","bù","tíng","dì","tán","lùn","nà","yǐn","mì","de","zhēn","bǎo",null,"chī","xiào","nà","bù","dǒng","de","tā","men","shēn","yì","de","yú","rén",null],
+        ["yě","xǔ","xī","wàng","bú","zài","yǒu",null,"dàn","shì","tā","bù","néng","tíng","xiē",null,"yīn","wèi","zhuī","xún","yǐ","chéng","wéi","tā","de","shēng","mìng",null,null,null,"jiù","xiàng","dà","hǎi","xiàng","tiān","kōng","shēn","shǒu","suǒ","qǔ","què","yǒng","bù","kě","jí",null,null,null,"jiù","xiàng","xīng","chén","xún","huán","wǎng","fù",null,"què","bēn","xiàng","yǒng","bù","néng","qǐ","jí","de","mù","biāo",null,null,null,"zài","jìng","jì","de","hǎi","biān",null,"méng","chén","dài","gòu","de","fēng","zhě","réng","zài","piāo","bó","zhe","xún","zhǎo","diǎn","jīn","shí",null],
+        ["yì","tiān",null,"yí","gè","cūn","tóng","shàng","qián","lái","wèn",null,null,"gào","sù","wǒ",null,"nǐ","yāo","shàng","de","jīn","liàn","rú","hé","dé","lái",null,null],
+        ["fēng","zhě","yì","jīng",null,null,null,"céng","shì","tiě","de","liàn","zǐ","yǐ","biàn","chéng","jīn","de",null,"zhè","bú","shì","mèng",null,"dàn","tā","yě","bù","zhī","hé","rì","biàn","chéng",null],
+        ["tā","fēng","kuáng","dì","pāi","dǎ","qián","é",null,null,null,"hé","shí",null,"ō",null,"hé","shí",null,"tā","zài","hòu","zhī","hòu","jué","zhōng","chéng","gōng",null],
+        ["xí","guàn","xìng","dì","shí","qǐ","shí","zǐ","qù","pèng","liàn","zǐ",null,"rán","hòu","diū","qì",null,"yě","bù","guǎn","yǒu","wú","biàn","huà",null,"jiù","zhè","yàng",null,"fēng","zhě","dé","ér","fù","shī","le","diǎn","jīn","shí",null],
+        ["rì","mù","xī","chén",null,"tiān","kōng","càn","ruò","zhēn","jīn",null],
+        ["fēng","zhě","yán","zhe","zì","jǐ","de","zú","yìn","zhé","fǎn",null,"qù","xún","huí","shī","luò","de","zhēn","bǎo",null,"tā","qì","lì","yǐ","jìn",null,"qū","tǐ","wěi","dùn",null,"xīn","ér","sì","wú","gēn","zhī","shù","dǎo","fú","zài","chén","tǔ","lǐ",null]
+      ]
+    },
+    {
+      "key": "poem-067",
+      "number": 67,
+      "title": "第 67 首",
+      "paragraphs": [
+        "虽然夜漫步而至，让一切歌声暂歇；虽然我的伙伴已去休憩而你也困倦了；虽然恐怖在黑暗中弥散，天空的脸也面纱重重；噢，鸟儿，我的鸟儿，听我的话，不要敛翅吧。",
+        "这不是林中斑驳的树影，这是发光的水沫。",
+        "噢，何处是阳光笼罩的碧堤，何处是你的巢窝？",
+        "鸟儿，啊，我的鸟儿，听我的话，不要敛翅吧。长夜横亘在你的前路，黎明在迷蒙的山后沉酣。",
+        "星斗屏息静数流年，柔嫩的月儿在夜中溢泛。",
+        "鸟儿，啊，我的鸟儿，听我的话，不要敛翅吧。",
+        "对你来说，这里无望亦无惧。",
+        "无言，无语，亦无讯。",
+        "这里无家，无铺。",
+        "只有你的一双羽翼和无径的天穹。",
+        "鸟儿，啊，我的鸟儿，听我的话，不要敛翅吧。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["suī","rán","yè","màn","bù","ér","zhì",null,"ràng","yí","qiè","gē","shēng","zàn","xiē",null,"suī","rán","wǒ","de","huǒ","bàn","yǐ","qù","xiū","qì","ér","nǐ","yě","kùn","juàn","le",null,"suī","rán","kǒng","bù","zài","hēi","àn","zhōng","mí","sàn",null,"tiān","kōng","de","liǎn","yě","miàn","shā","chóng","chóng",null,"ō",null,"niǎo","ér",null,"wǒ","de","niǎo","ér",null,"tīng","wǒ","de","huà",null,"bú","yào","liǎn","chì","ba",null],
+        ["zhè","bú","shì","lín","zhōng","bān","bó","de","shù","yǐng",null,"zhè","shì","fā","guāng","de","shuǐ","mò",null],
+        ["ō",null,"hé","chù","shì","yáng","guāng","lǒng","zhào","de","bì","dī",null,"hé","chù","shì","nǐ","de","cháo","wō",null],
+        ["niǎo","ér",null,"a",null,"wǒ","de","niǎo","ér",null,"tīng","wǒ","de","huà",null,"bú","yào","liǎn","chì","ba",null,"cháng","yè","héng","gèn","zài","nǐ","de","qián","lù",null,"lí","míng","zài","mí","méng","de","shān","hòu","chén","hān",null],
+        ["xīng","dòu","bǐng","xī","jìng","shù","liú","nián",null,"róu","nèn","de","yuè","ér","zài","yè","zhōng","yì","fàn",null],
+        ["niǎo","ér",null,"a",null,"wǒ","de","niǎo","ér",null,"tīng","wǒ","de","huà",null,"bú","yào","liǎn","chì","ba",null],
+        ["duì","nǐ","lái","shuō",null,"zhè","lǐ","wú","wàng","yì","wú","jù",null],
+        ["wú","yán",null,"wú","yǔ",null,"yì","wú","xùn",null],
+        ["zhè","lǐ","wú","jiā",null,"wú","pù",null],
+        ["zhǐ","yǒu","nǐ","de","yì","shuāng","yǔ","yì","hé","wú","jìng","de","tiān","qióng",null],
+        ["niǎo","ér",null,"a",null,"wǒ","de","niǎo","ér",null,"tīng","wǒ","de","huà",null,"bú","yào","liǎn","chì","ba",null]
+      ]
+    },
+    {
+      "key": "poem-068",
+      "number": 68,
+      "title": "第 68 首",
+      "paragraphs": [
+        "没有人生命永恒，兄弟，没有事物经久不灭。把这谨记在心而欢欣雀跃吧。",
+        "我们的生命不是旧日重负，我们的道路不是遥遥旅程。",
+        "一个孤独的诗人，不会去吟一首旧谣。",
+        "花儿枯萎；但是佩戴它的人不必永世伤怀。",
+        "兄弟，把这谨记在心而欢欣雀跃吧。",
+        "必得有一段完整的休止，好把“圆满”编进音乐。",
+        "生命向它的日暮摇摇欲坠，为了沉浸于辉煌的日影之中。",
+        "必须从嬉戏把“爱”召回，啜饮哀伤苦酿，复生于泪天。兄弟，把这谨记在心而欢欣雀跃吧。",
+        "我们赶着采花，怕被过路的风偷掠。",
+        "攫取转瞬即逝的热吻，让我们血脉沸腾，双目炯炯。",
+        "我们生之恳切，愿之热烈，因为别离之钟已被时间敲响。",
+        "兄弟，把这谨记于心而欢欣雀跃吧。",
+        "我们来不及细察一件事物，揉搓它又丢弃它。",
+        "时光飞逝，裙裾掩梦。",
+        "生命短暂，爱无多时。",
+        "只为工作和劳役的生命漫长无际。",
+        "兄弟，把这谨记在心而欢欣雀跃吧。",
+        "美对于我们是甜蜜的，因为我们成就它将永无时日。",
+        "一切都在永恒的天上被完结。但人间的幻梦之花却因死亡愈加鲜妍。",
+        "兄弟，把这谨记于心而欢欣雀跃吧。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["méi","yǒu","rén","shēng","mìng","yǒng","héng",null,"xiōng","dì",null,"méi","yǒu","shì","wù","jīng","jiǔ","bú","miè",null,"bǎ","zhè","jǐn","jì","zài","xīn","ér","huān","xīn","què","yuè","ba",null],
+        ["wǒ","men","de","shēng","mìng","bú","shì","jiù","rì","zhòng","fù",null,"wǒ","men","de","dào","lù","bú","shì","yáo","yáo","lǚ","chéng",null],
+        ["yí","gè","gū","dú","de","shī","rén",null,"bú","huì","qù","yín","yì","shǒu","jiù","yáo",null],
+        ["huā","ér","kū","wěi",null,"dàn","shì","pèi","dài","tā","de","rén","bú","bì","yǒng","shì","shāng","huái",null],
+        ["xiōng","dì",null,"bǎ","zhè","jǐn","jì","zài","xīn","ér","huān","xīn","què","yuè","ba",null],
+        ["bì","dé","yǒu","yí","duàn","wán","zhěng","de","xiū","zhǐ",null,"hǎo","bǎ",null,"yuán","mǎn",null,"biān","jìn","yīn","yuè",null],
+        ["shēng","mìng","xiàng","tā","de","rì","mù","yáo","yáo","yù","zhuì",null,"wèi","le","chén","jìn","yú","huī","huáng","de","rì","yǐng","zhī","zhōng",null],
+        ["bì","xū","cóng","xī","xì","bǎ",null,"ài",null,"zhào","huí",null,"chuò","yǐn","āi","shāng","kǔ","niàng",null,"fù","shēng","yú","lèi","tiān",null,"xiōng","dì",null,"bǎ","zhè","jǐn","jì","zài","xīn","ér","huān","xīn","què","yuè","ba",null],
+        ["wǒ","men","gǎn","zhe","cǎi","huā",null,"pà","bèi","guò","lù","de","fēng","tōu","lüè",null],
+        ["jué","qǔ","zhuǎn","shùn","jí","shì","de","rè","wěn",null,"ràng","wǒ","men","xuè","mài","fèi","téng",null,"shuāng","mù","jiǒng","jiǒng",null],
+        ["wǒ","men","shēng","zhī","kěn","qiè",null,"yuàn","zhī","rè","liè",null,"yīn","wèi","bié","lí","zhī","zhōng","yǐ","bèi","shí","jiān","qiāo","xiǎng",null],
+        ["xiōng","dì",null,"bǎ","zhè","jǐn","jì","yú","xīn","ér","huān","xīn","què","yuè","ba",null],
+        ["wǒ","men","lái","bù","jí","xì","chá","yí","jiàn","shì","wù",null,"róu","cuō","tā","yòu","diū","qì","tā",null],
+        ["shí","guāng","fēi","shì",null,"qún","jū","yǎn","mèng",null],
+        ["shēng","mìng","duǎn","zàn",null,"ài","wú","duō","shí",null],
+        ["zhī","wèi","gōng","zuò","hé","láo","yì","de","shēng","mìng","màn","cháng","wú","jì",null],
+        ["xiōng","dì",null,"bǎ","zhè","jǐn","jì","zài","xīn","ér","huān","xīn","què","yuè","ba",null],
+        ["měi","duì","yú","wǒ","men","shì","tián","mì","de",null,"yīn","wèi","wǒ","men","chéng","jiù","tā","jiāng","yǒng","wú","shí","rì",null],
+        ["yí","qiè","dōu","zài","yǒng","héng","de","tiān","shàng","bèi","wán","jié",null,"dàn","rén","jiān","de","huàn","mèng","zhī","huā","què","yīn","sǐ","wáng","yù","jiā","xiān","yán",null],
+        ["xiōng","dì",null,"bǎ","zhè","jǐn","jì","yú","xīn","ér","huān","xīn","què","yuè","ba",null]
+      ]
+    },
+    {
+      "key": "poem-069",
+      "number": 69,
+      "title": "第 69 首",
+      "paragraphs": [
+        "我追逐那金鹿。",
+        "你也许会嗤笑，我的朋友，但是我追寻那逃开我的幻象。",
+        "我翻越山岭，我穿梭于无名之地，因为我要追逐那金鹿。你到市场采购，满载而归，但不知无家之风何时何地轻拂过我的身心。",
+        "我心中了无牵挂，将一切抛于身后，我翻越山岭，穿梭于无名之地———因为我在追逐那金鹿。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["wǒ","zhuī","zhú","nà","jīn","lù",null],
+        ["nǐ","yě","xǔ","huì","chī","xiào",null,"wǒ","de","péng","yǒu",null,"dàn","shì","wǒ","zhuī","xún","nà","táo","kāi","wǒ","de","huàn","xiàng",null],
+        ["wǒ","fān","yuè","shān","lǐng",null,"wǒ","chuān","suō","yú","wú","míng","zhī","dì",null,"yīn","wèi","wǒ","yào","zhuī","zhú","nà","jīn","lù",null,"nǐ","dào","shì","chǎng","cǎi","gòu",null,"mǎn","zài","ér","guī",null,"dàn","bù","zhī","wú","jiā","zhī","fēng","hé","shí","hé","dì","qīng","fú","guò","wǒ","de","shēn","xīn",null],
+        ["wǒ","xīn","zhōng","le","wú","qiān","guà",null,"jiāng","yí","qiè","pāo","yú","shēn","hòu",null,"wǒ","fān","yuè","shān","lǐng",null,"chuān","suō","yú","wú","míng","zhī","dì",null,null,null,"yīn","wèi","wǒ","zài","zhuī","zhú","nà","jīn","lù",null]
+      ]
+    },
+    {
+      "key": "poem-070",
+      "number": 70,
+      "title": "第 70 首",
+      "paragraphs": [
+        "我记得在童稚时光，有一天我在水沟里放逐一只纸船。",
+        "那是七月阴霾湿润的一天，我兀自嬉游成趣。",
+        "我在水沟里放逐一只纸船。",
+        "突然间阴云密布，狂风呼号，大雨如注。",
+        "污浊的水流泻成河，吞没我的小船。",
+        "我心里难过地想：这风暴是刻意毁掉我的欢乐，以敌意对我。",
+        "今天，七月的阴天漫长难捱，我在沉默中忆起我生命中的败笔。",
+        "我埋怨命运，因为它屡屡捉弄了我，当我忽然间忆起我沉没在沟里的纸船时。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["wǒ","jì","de","zài","tóng","zhì","shí","guāng",null,"yǒu","yì","tiān","wǒ","zài","shuǐ","gōu","lǐ","fàng","zhú","yī","zhī","zhǐ","chuán",null],
+        ["nà","shì","qī","yuè","yīn","mái","shī","rùn","de","yì","tiān",null,"wǒ","wù","zì","xī","yóu","chéng","qù",null],
+        ["wǒ","zài","shuǐ","gōu","lǐ","fàng","zhú","yī","zhī","zhǐ","chuán",null],
+        ["tū","rán","jiān","yīn","yún","mì","bù",null,"kuáng","fēng","hū","háo",null,"dà","yǔ","rú","zhù",null],
+        ["wū","zhuó","de","shuǐ","liú","xiè","chéng","hé",null,"tūn","mò","wǒ","de","xiǎo","chuán",null],
+        ["wǒ","xīn","lǐ","nán","guò","dì","xiǎng",null,"zhè","fēng","bào","shì","kè","yì","huǐ","diào","wǒ","de","huān","lè",null,"yǐ","dí","yì","duì","wǒ",null],
+        ["jīn","tiān",null,"qī","yuè","de","yīn","tiān","màn","cháng","nán","ái",null,"wǒ","zài","chén","mò","zhōng","yì","qǐ","wǒ","shēng","mìng","zhòng","de","bài","bǐ",null],
+        ["wǒ","mán","yuàn","mìng","yùn",null,"yīn","wèi","tā","lǚ","lǚ","zhuō","nòng","le","wǒ",null,"dāng","wǒ","hū","rán","jiān","yì","qǐ","wǒ","chén","mò","zài","gōu","lǐ","de","zhǐ","chuán","shí",null]
+      ]
+    },
+    {
+      "key": "poem-071",
+      "number": 71,
+      "title": "第 71 首",
+      "paragraphs": [
+        "白昼未尽，集市未散，河岸喧嚣。我只怕我的时间虚掷了，失落最后的财物。",
+        "但是，没有，我的兄弟，我还有些剩余。命运没有骗去我的所有。",
+        "交易结束。",
+        "两边的手续费都已付讫，是我回家的时候了。",
+        "但是，看门人，你要你的回报吗？",
+        "别怕，我还有点剩余。命运没有骗去我的所有。",
+        "风声宣告着风暴的威力，西方低垂的阴云预示着凶兆。",
+        "静默的河水听凭狂风肆虐。",
+        "我怕被黑夜追赶上，急急渡河。",
+        "啊，撑篙人，你要报酬！",
+        "是的，兄弟，我还有些剩余。命运没有骗去我的所有。",
+        "路边树下坐着一个乞丐。可怜啊，他蕴着羞怯的希望看着我的脸！",
+        "他以为我充足地带回一天的利润。",
+        "是的，兄弟，我还有点剩余。命运没有骗去我的所有。",
+        "夜色渐浓，路上寂静。萤火在丛草间忽明忽暗。",
+        "谁在我的身后，蹑步轻随？",
+        "啊，我知道了，你想劫掠我的所有，你不会失望！",
+        "因为我还有些剩余。命运没有骗去我的所有。",
+        "午夜归家。我两手空空。你急切的眼睛，在门前等我，无眠无语。",
+        "像一只羞怯的鸟，你满怀爱恋飞入我的怀抱。",
+        "唉，唉，我的神，我还有许多剩余。命运没有骗去我的所有。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["bái","zhòu","wèi","jìn",null,"jí","shì","wèi","sàn",null,"hé","àn","xuān","áo",null,"wǒ","zhǐ","pà","wǒ","de","shí","jiān","xū","zhì","le",null,"shī","luò","zuì","hòu","de","cái","wù",null],
+        ["dàn","shì",null,"méi","yǒu",null,"wǒ","de","xiōng","dì",null,"wǒ","hái","yǒu","xiē","shèng","yú",null,"mìng","yùn","méi","yǒu","piàn","qù","wǒ","de","suǒ","yǒu",null],
+        ["jiāo","yì","jié","shù",null],
+        ["liǎng","biān","de","shǒu","xù","fèi","dōu","yǐ","fù","qì",null,"shì","wǒ","huí","jiā","de","shí","hòu","le",null],
+        ["dàn","shì",null,"kān","mén","rén",null,"nǐ","yào","nǐ","de","huí","bào","ma",null],
+        ["bié","pà",null,"wǒ","hái","yǒu","diǎn","shèng","yú",null,"mìng","yùn","méi","yǒu","piàn","qù","wǒ","de","suǒ","yǒu",null],
+        ["fēng","shēng","xuān","gào","zhe","fēng","bào","de","wēi","lì",null,"xī","fāng","dī","chuí","de","yīn","yún","yù","shì","zhe","xiōng","zhào",null],
+        ["jìng","mò","de","hé","shuǐ","tīng","píng","kuáng","fēng","sì","nüè",null],
+        ["wǒ","pà","bèi","hēi","yè","zhuī","gǎn","shàng",null,"jí","jí","dù","hé",null],
+        ["a",null,"chēng","gāo","rén",null,"nǐ","yào","bào","chóu",null],
+        ["shì","de",null,"xiōng","dì",null,"wǒ","hái","yǒu","xiē","shèng","yú",null,"mìng","yùn","méi","yǒu","piàn","qù","wǒ","de","suǒ","yǒu",null],
+        ["lù","biān","shù","xià","zuò","zhe","yí","gè","qǐ","gài",null,"kě","lián","a",null,"tā","yùn","zhe","xiū","qiè","de","xī","wàng","kàn","zhe","wǒ","de","liǎn",null],
+        ["tā","yǐ","wéi","wǒ","chōng","zú","dì","dài","huí","yì","tiān","de","lì","rùn",null],
+        ["shì","de",null,"xiōng","dì",null,"wǒ","hái","yǒu","diǎn","shèng","yú",null,"mìng","yùn","méi","yǒu","piàn","qù","wǒ","de","suǒ","yǒu",null],
+        ["yè","sè","jiàn","nóng",null,"lù","shang","jì","jìng",null,"yíng","huǒ","zài","cóng","cǎo","jiān","hū","míng","hū","àn",null],
+        ["shuí","zài","wǒ","de","shēn","hòu",null,"niè","bù","qīng","suí",null],
+        ["a",null,"wǒ","zhī","dào","le",null,"nǐ","xiǎng","jié","lüè","wǒ","de","suǒ","yǒu",null,"nǐ","bú","huì","shī","wàng",null],
+        ["yīn","wèi","wǒ","hái","yǒu","xiē","shèng","yú",null,"mìng","yùn","méi","yǒu","piàn","qù","wǒ","de","suǒ","yǒu",null],
+        ["wǔ","yè","guī","jiā",null,"wǒ","liǎng","shǒu","kōng","kōng",null,"nǐ","jí","qiè","de","yǎn","jīng",null,"zài","mén","qián","děng","wǒ",null,"wú","mián","wú","yǔ",null],
+        ["xiàng","yì","zhī","xiū","qiè","de","niǎo",null,"nǐ","mǎn","huái","ài","liàn","fēi","rù","wǒ","de","huái","bào",null],
+        ["ài",null,"ài",null,"wǒ","de","shén",null,"wǒ","hái","yǒu","xǔ","duō","shèng","yú",null,"mìng","yùn","méi","yǒu","piàn","qù","wǒ","de","suǒ","yǒu",null]
+      ]
+    },
+    {
+      "key": "poem-072",
+      "number": 72,
+      "title": "第 72 首",
+      "paragraphs": [
+        "耗了几天的辛苦，我建起一座寺庙。这庙里没有门窗，墙壁是厚石层叠垒起。",
+        "我忘掉所有，我躲避漠漠红尘，我凝神注视着我安放在祭坛上的神偶。",
+        "里面是无尽的黑暗，以香油的灯盏来照亮。",
+        "绵绵的烟雾，将我的心缭绕在厚重的轮回里。",
+        "我彻夜无眠，用迷乱的线条在墙上刻画出奇形异图———生翼的马，人面的花，四肢如蛇的女人。",
+        "不留一丝缝隙让鸟鸣、叶语或尘嚣得以透入。",
+        "在暗黑的穹巅，我的赞歌是唯一的回响。我的心变得热切而坚定，似凌利的火焰。我的感官在颠狂中昏厥。",
+        "我不知时间何时溜走，直到雷电撕开寺庙，一阵剧痛击中我的心。",
+        "灯火苍白羞赧；墙上的刻画如被封印的梦，无谓地瞪视着，仿佛要将自身遮掩。",
+        "我看着祭坛上的神偶，我看见它微笑了，因和神的切肤之触，它活泛起来。",
+        "作为我囚徒的黑夜，展翼翩然逝去。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["hào","le","jǐ","tiān","de","xīn","kǔ",null,"wǒ","jiàn","qǐ","yí","zuò","sì","miào",null,"zhè","miào","lǐ","méi","yǒu","mén","chuāng",null,"qiáng","bì","shì","hòu","shí","céng","dié","lěi","qǐ",null],
+        ["wǒ","wàng","diào","suǒ","yǒu",null,"wǒ","duǒ","bì","mò","mò","hóng","chén",null,"wǒ","níng","shén","zhù","shì","zhe","wǒ","ān","fàng","zài","jì","tán","shàng","de","shén","ǒu",null],
+        ["lǐ","miàn","shì","wú","jìn","de","hēi","àn",null,"yǐ","xiāng","yóu","de","dēng","zhǎn","lái","zhào","liàng",null],
+        ["mián","mián","de","yān","wù",null,"jiāng","wǒ","de","xīn","liáo","rào","zài","hòu","zhòng","de","lún","huí","lǐ",null],
+        ["wǒ","chè","yè","wú","mián",null,"yòng","mí","luàn","de","xiàn","tiáo","zài","qiáng","shàng","kè","huà","chū","qí","xíng","yì","tú",null,null,null,"shēng","yì","de","mǎ",null,"rén","miàn","de","huā",null,"sì","zhī","rú","shé","de","nǚ","rén",null],
+        ["bù","liú","yì","sī","fèng","xì","ràng","niǎo","míng",null,"yè","yǔ","huò","chén","áo","dé","yǐ","tòu","rù",null],
+        ["zài","àn","hēi","de","qióng","diān",null,"wǒ","de","zàn","gē","shì","wéi","yī","de","huí","xiǎng",null,"wǒ","de","xīn","biàn","dé","rè","qiè","ér","jiān","dìng",null,"sì","líng","lì","de","huǒ","yàn",null,"wǒ","de","gǎn","guān","zài","diān","kuáng","zhōng","hūn","jué",null],
+        ["wǒ","bù","zhī","shí","jiān","hé","shí","liū","zǒu",null,"zhí","dào","léi","diàn","sī","kāi","sì","miào",null,"yí","zhèn","jù","tòng","jī","zhòng","wǒ","de","xīn",null],
+        ["dēng","huǒ","cāng","bái","xiū","nǎn",null,"qiáng","shàng","de","kè","huà","rú","bèi","fēng","yìn","de","mèng",null,"wú","wèi","dì","dèng","shì","zhe",null,"fǎng","fú","yào","jiāng","zì","shēn","zhē","yǎn",null],
+        ["wǒ","kàn","zhe","jì","tán","shàng","de","shén","ǒu",null,"wǒ","kàn","jiàn","tā","wēi","xiào","le",null,"yīn","hé","shén","de","qiè","fū","zhī","chù",null,"tā","huó","fàn","qǐ","lái",null],
+        ["zuò","wéi","wǒ","qiú","tú","de","hēi","yè",null,"zhǎn","yì","piān","rán","shì","qù",null]
+      ]
+    },
+    {
+      "key": "poem-073",
+      "number": 73,
+      "title": "第 73 首",
+      "paragraphs": [
+        "无数的财富不属于你，我的耐心的微黑的尘土母亲。",
+        "你劳作着来填满你孩子们的口腹，但是食物匮乏。",
+        "你赐予我们的欢乐永无圆满。",
+        "你为你的孩子做的玩具脆弱易破。",
+        "你无法满足我们的全部渴望，但是我能因此而离弃你吗？",
+        "你覆着痛苦的微笑，在我眼中依然甜美。你以永无休止的爱眷顾我心。",
+        "在你的胸乳里，你是以生命而不是永恒来哺育我们，你的眼睛因此永远警醒。",
+        "你经年累月地以色彩和歌咏劳作，但仍未盖起你的天堂，只有天堂的惨淡哀愁。",
+        "在你美的结晶上覆着泪的薄雾。",
+        "我把我的唱诗注入你缄默的心里，把我的爱融入你的爱中。",
+        "我将用辛劳来礼拜你。",
+        "我见过你慈祥的面容，我爱你哀伤的尘土，大地母亲。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["wú","shù","de","cái","fù","bù","shǔ","yú","nǐ",null,"wǒ","de","nài","xīn","de","wēi","hēi","de","chén","tǔ","mǔ","qīn",null],
+        ["nǐ","láo","zuò","zhe","lái","tián","mǎn","nǐ","hái","zi","men","de","kǒu","fù",null,"dàn","shì","shí","wù","kuì","fá",null],
+        ["nǐ","cì","yǔ","wǒ","men","de","huān","lè","yǒng","wú","yuán","mǎn",null],
+        ["nǐ","wèi","nǐ","de","hái","zi","zuò","de","wán","jù","cuì","ruò","yì","pò",null],
+        ["nǐ","wú","fǎ","mǎn","zú","wǒ","men","de","quán","bù","kě","wàng",null,"dàn","shì","wǒ","néng","yīn","cǐ","ér","lí","qì","nǐ","ma",null],
+        ["nǐ","fù","zhe","tòng","kǔ","de","wēi","xiào",null,"zài","wǒ","yǎn","zhōng","yī","rán","tián","měi",null,"nǐ","yǐ","yǒng","wú","xiū","zhǐ","de","ài","juàn","gù","wǒ","xīn",null],
+        ["zài","nǐ","de","xiōng","rǔ","lǐ",null,"nǐ","shì","yǐ","shēng","mìng","ér","bú","shì","yǒng","héng","lái","bǔ","yù","wǒ","men",null,"nǐ","de","yǎn","jīng","yīn","cǐ","yǒng","yuǎn","jǐng","xǐng",null],
+        ["nǐ","jīng","nián","lěi","yuè","dì","yǐ","sè","cǎi","hé","gē","yǒng","láo","zuò",null,"dàn","réng","wèi","gài","qǐ","nǐ","de","tiān","táng",null,"zhǐ","yǒu","tiān","táng","de","cǎn","dàn","āi","chóu",null],
+        ["zài","nǐ","měi","de","jié","jīng","shàng","fù","zhe","lèi","de","bó","wù",null],
+        ["wǒ","bǎ","wǒ","de","chàng","shī","zhù","rù","nǐ","jiān","mò","de","xīn","lǐ",null,"bǎ","wǒ","de","ài","róng","rù","nǐ","de","ài","zhōng",null],
+        ["wǒ","jiāng","yòng","xīn","láo","lái","lǐ","bài","nǐ",null],
+        ["wǒ","jiàn","guò","nǐ","cí","xiáng","de","miàn","róng",null,"wǒ","ài","nǐ","āi","shāng","de","chén","tǔ",null,"dà","dì","mǔ","qīn",null]
+      ]
+    },
+    {
+      "key": "poem-074",
+      "number": 74,
+      "title": "第 74 首",
+      "paragraphs": [
+        "在世界的礼拜堂里，一根无华的草叶，和阳光与午夜时分的星辰分享同一条毡毯。",
+        "我的歌也与云朵和森林的协奏共觞坐席。",
+        "但是，你们虽富有，你的财富，在欢愉璀灿的太阳的金光和沉蕴柔和的月亮的银辉面前轻如鸿毛。",
+        "天空的人间万象的祝福没有惠临其上。",
+        "死亡一至，它便一朝黯淡颜色失，零落成泥碾作尘了。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["zài","shì","jiè","de","lǐ","bài","táng","lǐ",null,"yì","gēn","wú","huá","de","cǎo","yè",null,"hé","yáng","guāng","yǔ","wǔ","yè","shí","fēn","de","xīng","chén","fēn","xiǎng","tóng","yì","tiáo","zhān","tǎn",null],
+        ["wǒ","de","gē","yě","yǔ","yún","duǒ","hé","sēn","lín","de","xié","zòu","gòng","shāng","zuò","xí",null],
+        ["dàn","shì",null,"nǐ","men","suī","fù","yǒu",null,"nǐ","de","cái","fù",null,"zài","huān","yú","cuǐ","càn","de","tài","yáng","de","jīn","guāng","hé","chén","yùn","róu","hé","de","yuè","liàng","de","yín","huī","miàn","qián","qīng","rú","hóng","máo",null],
+        ["tiān","kōng","de","rén","jiān","wàn","xiàng","de","zhù","fú","méi","yǒu","huì","lín","qí","shàng",null],
+        ["sǐ","wáng","yí","zhì",null,"tā","biàn","yì","cháo","àn","dàn","yán","sè","shī",null,"líng","luò","chéng","ní","niǎn","zuò","chén","le",null]
+      ]
+    },
+    {
+      "key": "poem-075",
+      "number": 75,
+      "title": "第 75 首",
+      "paragraphs": [
+        "午夜时分，自诩为苦旅者的人宣告：“离家寻神的时候到了。啊，是谁让我留恋虚幻的妄想？”神低声道：“是我。”但这人耳朵闭塞。他的妻子和婴孩安静地睡在床的另一边。",
+        "那人说：“谁人哄骗我这许多时日？”",
+        "声音又说：“是神。”但他听不到。",
+        "婴儿在梦中啼哭，寻觅母亲的怀抱。",
+        "神命令道“：不要走，愚蠢的人，不要舍家离去。”但是他仍无法听闻。",
+        "神委屈地叹道“：为何我的仆人要丢弃我，而又远游来舍本逐末地寻我呢？”"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["wǔ","yè","shí","fēn",null,"zì","xǔ","wèi","kǔ","lǚ","zhě","de","rén","xuān","gào",null,null,"lí","jiā","xún","shén","de","shí","hòu","dào","le",null,"a",null,"shì","shuí","ràng","wǒ","liú","liàn","xū","huàn","de","wàng","xiǎng",null,null,"shén","dī","shēng","dào",null,null,"shì","wǒ",null,null,"dàn","zhè","rén","ěr","duo","bì","sè",null,"tā","de","qī","zǐ","hé","yīng","hái","ān","jìng","dì","shuì","zài","chuáng","de","lìng","yì","biān",null],
+        ["nà","rén","shuō",null,null,"shuí","rén","hǒng","piàn","wǒ","zhè","xǔ","duō","shí","rì",null,null],
+        ["shēng","yīn","yòu","shuō",null,null,"shì","shén",null,null,"dàn","tā","tīng","bú","dào",null],
+        ["yīng","ér","zài","mèng","zhōng","tí","kū",null,"xún","mì","mǔ","qīn","de","huái","bào",null],
+        ["shén","mìng","lìng","dào",null,null,"bú","yào","zǒu",null,"yú","chǔn","de","rén",null,"bú","yào","shè","jiā","lí","qù",null,null,"dàn","shì","tā","réng","wú","fǎ","tīng","wén",null],
+        ["shén","wěi","qu","dì","tàn","dào",null,null,"wèi","hé","wǒ","de","pú","rén","yào","diū","qì","wǒ",null,"ér","yòu","yuǎn","yóu","lái","shè","běn","zhú","mò","dì","xún","wǒ","ne",null,null]
+      ]
+    },
+    {
+      "key": "poem-076",
+      "number": 76,
+      "title": "第 76 首",
+      "paragraphs": [
+        "庙前的集会未散。雨水从晨起未歇，一天将暮。",
+        "比所有众人的快乐更灿烂的，是一个用一文钱换得一个棕叶哨的女孩的微笑。",
+        "哨子清脆的欢快声响，飞扬在人群喧闹之上。",
+        "无尽的人汇聚在一起，道路泥泞，河水在涨，雨不停歇，田地被淹没。",
+        "比所有人的烦闷更深重的是一个小男孩的烦恼———他连买那根彩棒的一文钱都没有。",
+        "他苦闷的眼睛望着那间小店，使得整个世间的集会变得无比悲凉。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["miào","qián","de","jí","huì","wèi","sàn",null,"yǔ","shuǐ","cóng","chén","qǐ","wèi","xiē",null,"yì","tiān","jiāng","mù",null],
+        ["bǐ","suǒ","yǒu","zhòng","rén","de","kuài","lè","gèng","càn","làn","de",null,"shì","yí","gè","yòng","yì","wén","qián","huàn","dé","yí","gè","zōng","yè","shào","de","nǚ","hái","de","wēi","xiào",null],
+        ["shào","zǐ","qīng","cuì","de","huān","kuài","shēng","xiǎng",null,"fēi","yáng","zài","rén","qún","xuān","nào","zhī","shàng",null],
+        ["wú","jìn","de","rén","huì","jù","zài","yì","qǐ",null,"dào","lù","ní","nìng",null,"hé","shuǐ","zài","zhǎng",null,"yǔ","bù","tíng","xiē",null,"tián","dì","bèi","yān","mò",null],
+        ["bǐ","suǒ","yǒu","rén","de","fán","mèn","gèng","shēn","zhòng","de","shì","yí","gè","xiǎo","nán","hái","de","fán","nǎo",null,null,null,"tā","lián","mǎi","nà","gēn","cǎi","bàng","de","yì","wén","qián","dōu","méi","yǒu",null],
+        ["tā","kǔ","mēn","de","yǎn","jīng","wàng","zhe","nà","jiān","xiǎo","diàn",null,"shǐ","de","zhěng","gè","shì","jiān","de","jí","huì","biàn","de","wú","bǐ","bēi","liáng",null]
+      ]
+    },
+    {
+      "key": "poem-077",
+      "number": 77,
+      "title": "第 77 首",
+      "paragraphs": [
+        "西村来的工人和他的妻子正忙着为砖窖挖土。他们的小女儿在河边的码头；她无休止地擦洗锅碗。",
+        "她的小弟弟光着头，黝黑赤裸的身体涂满泥土，尾随她，听话地在河岸上等待。",
+        "她顶着盛满水的瓶罐稳稳地向家走去，左手提着发亮的铜壶，右手牵着弟弟———她是妈妈的小女孩，繁劳的家务让她提早成熟。",
+        "一天我看见那赤裸的孩子伸着腿坐着，他姐姐坐在水里，用一把土转来转去地刷洗水壶。",
+        "一只毛茸茸的小羊在岸边吃草。",
+        "它经过这孩子身边时突然高声地叫，孩子受惊哭闹。",
+        "他姐姐丢下水壶跑上岸。",
+        "一手抱起弟弟，一手抱起小羊，把她的爱抚均分，人类和动物的孩子在爱中结为一体。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["xī","cūn","lái","de","gōng","rén","hé","tā","de","qī","zǐ","zhèng","máng","zhe","wèi","zhuān","jiào","wā","tǔ",null,"tā","men","de","xiǎo","nǚ","ér","zài","hé","biān","de","mǎ","tóu",null,"tā","wú","xiū","zhǐ","dì","cā","xǐ","guō","wǎn",null],
+        ["tā","de","xiǎo","dì","di","guāng","zhe","tóu",null,"yǒu","hēi","chì","luǒ","de","shēn","tǐ","tú","mǎn","ní","tǔ",null,"wěi","suí","tā",null,"tīng","huà","dì","zài","hé","àn","shàng","děng","dài",null],
+        ["tā","dǐng","zhe","shèng","mǎn","shuǐ","de","píng","guàn","wěn","wěn","dì","xiàng","jiā","zǒu","qù",null,"zuǒ","shǒu","tí","zhe","fā","liàng","de","tóng","hú",null,"yòu","shǒu","qiān","zhe","dì","dì",null,null,null,"tā","shì","mā","ma","de","xiǎo","nǚ","hái",null,"fán","láo","de","jiā","wù","ràng","tā","tí","zǎo","chéng","shú",null],
+        ["yì","tiān","wǒ","kàn","jiàn","nà","chì","luǒ","de","hái","zǐ","shēn","zhe","tuǐ","zuò","zhe",null,"tā","jiě","jie","zuò","zài","shuǐ","lǐ",null,"yòng","yì","bǎ","tǔ","zhuàn","lái","zhuàn","qù","dì","shuā","xǐ","shuǐ","hú",null],
+        ["yì","zhī","máo","róng","róng","de","xiǎo","yáng","zài","àn","biān","chī","cǎo",null],
+        ["tā","jīng","guò","zhè","hái","zi","shēn","biān","shí","tū","rán","gāo","shēng","dì","jiào",null,"hái","zi","shòu","jīng","kū","nào",null],
+        ["tā","jiě","jie","diū","xià","shuǐ","hú","pǎo","shàng","àn",null],
+        ["yì","shǒu","bào","qǐ","dì","di",null,"yì","shǒu","bào","qǐ","xiǎo","yáng",null,"bǎ","tā","de","ài","fǔ","jūn","fēn",null,"rén","lèi","hé","dòng","wù","de","hái","zi","zài","ài","zhōng","jié","wèi","yì","tǐ",null]
+      ]
+    },
+    {
+      "key": "poem-078",
+      "number": 78,
+      "title": "第 78 首",
+      "paragraphs": [
+        "在五月天，燥热的正午漫长难捱，干渴的大地张着裂口。",
+        "河边传来一声：“来吧，我的爱！”",
+        "我合书推窗观望。",
+        "我望见一只满身泥土的水牛，目光沉静地站在河边。",
+        "一个年轻人站在及膝深的水里唤它洗澡。",
+        "我欢愉而乐，心被甜蜜笼罩。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["zài","wǔ","yuè","tiān",null,"zào","rè","de","zhèng","wǔ","màn","cháng","nán","ái",null,"gān","kě","de","dà","dì","zhāng","zhe","liè","kǒu",null],
+        ["hé","biān","chuán","lái","yì","shēng",null,null,"lái","ba",null,"wǒ","de","ài",null,null],
+        ["wǒ","hé","shū","tuī","chuāng","guān","wàng",null],
+        ["wǒ","wàng","jiàn","yì","zhī","mǎn","shēn","ní","tǔ","de","shuǐ","niú",null,"mù","guāng","chén","jìng","dì","zhàn","zài","hé","biān",null],
+        ["yí","gè","nián","qīng","rén","zhàn","zài","jí","xī","shēn","de","shuǐ","lǐ","huàn","tā","xǐ","zǎo",null],
+        ["wǒ","huān","yú","ér","lè",null,"xīn","bèi","tián","mì","lǒng","zhào",null]
+      ]
+    },
+    {
+      "key": "poem-079",
+      "number": 79,
+      "title": "第 79 首",
+      "paragraphs": [
+        "我常困惑，人与动物之间没有相通的语言，他们心灵相通的维系在哪里。",
+        "在久远创世的早晨，途经哪条太初乐园的纯净小径，他们的心曾彼此互访。",
+        "他们的亲缘关系早被忘记，但他们亘古不变的足印并末消逝。",
+        "忽然在那些无话的乐音中，朦胧的记忆苏醒，动物以温顺的信任凝视人的脸，人也怀着愉悦的情绪回望它。",
+        "好像两个朋友戴着面具重逢，在伪装下彼此隐约地互相辩认着。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["wǒ","cháng","kùn","huò",null,"rén","yǔ","dòng","wù","zhī","jiān","méi","yǒu","xiāng","tōng","de","yǔ","yán",null,"tā","men","xīn","líng","xiāng","tōng","de","wéi","xì","zài","nǎ","lǐ",null],
+        ["zài","jiǔ","yuǎn","chuàng","shì","de","zǎo","chén",null,"tú","jīng","nǎ","tiáo","tài","chū","lè","yuán","de","chún","jìng","xiǎo","jìng",null,"tā","men","de","xīn","céng","bǐ","cǐ","hù","fǎng",null],
+        ["tā","men","de","qīn","yuán","guān","xì","zǎo","bèi","wàng","jì",null,"dàn","tā","men","gèn","gǔ","bú","biàn","de","zú","yìn","bìng","mò","xiāo","shì",null],
+        ["hū","rán","zài","nà","xiē","wú","huà","de","yuè","yīn","zhōng",null,"méng","lóng","de","jì","yì","sū","xǐng",null,"dòng","wù","yǐ","wēn","shùn","de","xìn","rèn","níng","shì","rén","de","liǎn",null,"rén","yě","huái","zhe","yú","yuè","de","qíng","xù","huí","wàng","tā",null],
+        ["hǎo","xiàng","liǎng","gè","péng","yǒu","dài","zhe","miàn","jù","chóng","féng",null,"zài","wěi","zhuāng","xià","bǐ","cǐ","yǐn","yuē","dì","hù","xiāng","biàn","rèn","zhe",null]
+      ]
+    },
+    {
+      "key": "poem-080",
+      "number": 80,
+      "title": "第 80 首",
+      "paragraphs": [
+        "用眼波的流转，你能将诗人琴弦上的玉吟珠玑掠去，曼妙的女子！",
+        "但你不愿听他们颂扬，因此我来赞美你。",
+        "你能使世上最高傲的头颅拜伏在你脚下。但你宁愿崇敬你所爱的无名之士，因此我崇敬你。",
+        "你美好臂膀的轻触，能为帝王愈添荣光。",
+        "但你却用它们涤净尘埃，清洁你卑微的家，因此让我敬佩满怀。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["yòng","yǎn","bō","de","liú","zhuǎn",null,"nǐ","néng","jiāng","shī","rén","qín","xián","shàng","de","yù","yín","zhū","jī","lüè","qù",null,"màn","miào","de","nǚ","zǐ",null],
+        ["dàn","nǐ","bú","yuàn","tīng","tā","men","sòng","yáng",null,"yīn","cǐ","wǒ","lái","zàn","měi","nǐ",null],
+        ["nǐ","néng","shǐ","shì","shàng","zuì","gāo","ào","de","tóu","lú","bài","fú","zài","nǐ","jiǎo","xià",null,"dàn","nǐ","nìng","yuàn","chóng","jìng","nǐ","suǒ","ài","de","wú","míng","zhī","shì",null,"yīn","cǐ","wǒ","chóng","jìng","nǐ",null],
+        ["nǐ","měi","hǎo","bì","bǎng","de","qīng","chù",null,"néng","wèi","dì","wáng","yù","tiān","róng","guāng",null],
+        ["dàn","nǐ","què","yòng","tā","men","dí","jìng","chén","āi",null,"qīng","jié","nǐ","bēi","wēi","de","jiā",null,"yīn","cǐ","ràng","wǒ","jìng","pèi","mǎn","huái",null]
+      ]
+    },
+    {
+      "key": "poem-081",
+      "number": 81,
+      "title": "第 81 首",
+      "paragraphs": [
+        "你为何在我耳畔呢喃，啊，“死亡”，我的“死亡”？当花儿暮残，牛儿回圈，你悄悄来到我身帝，说我不甚明了的话。",
+        "难道你定要用暗沉的低语和冰冷的亲吻来赢得我的芳心吗，啊，死亡，我的“死亡”？",
+        "我们的婚礼不会有奢华的盛典吗？",
+        "不在你褐黄的卷发上编织花环？",
+        "在你前面没有举旗的人吗？你也没有使这黑夜灯火通明的火把吗，啊，“死亡”，我的“死亡”？来吧，吹响螺号，今夜无眠。",
+        "为我着上红衣，紧牵我的手把我带离。",
+        "让你的马车，守在我的门口，马儿在急切地嘶鸣。",
+        "揭开我的面纱自豪地看我的容颜吧，啊“，死亡”，我的“死亡”。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["nǐ","wèi","hé","zài","wǒ","ěr","pàn","ní","nán",null,"a",null,null,"sǐ","wáng",null,null,"wǒ","de",null,"sǐ","wáng",null,null,"dāng","huā","ér","mù","cán",null,"niú","ér","huí","quān",null,"nǐ","qiāo","qiāo","lái","dào","wǒ","shēn","dì",null,"shuō","wǒ","bú","shèn","míng","le","de","huà",null],
+        ["nán","dào","nǐ","dìng","yào","yòng","àn","chén","de","dī","yǔ","hé","bīng","lěng","de","qīn","wěn","lái","yíng","dé","wǒ","de","fāng","xīn","ma",null,"a",null,"sǐ","wáng",null,"wǒ","de",null,"sǐ","wáng",null,null],
+        ["wǒ","men","de","hūn","lǐ","bú","huì","yǒu","shē","huá","de","shèng","diǎn","ma",null],
+        ["bú","zài","nǐ","hè","huáng","de","juǎn","fà","shàng","biān","zhī","huā","huán",null],
+        ["zài","nǐ","qián","miàn","méi","yǒu","jǔ","qí","de","rén","ma",null,"nǐ","yě","méi","yǒu","shǐ","zhè","hēi","yè","dēng","huǒ","tōng","míng","de","huǒ","bǎ","ma",null,"a",null,null,"sǐ","wáng",null,null,"wǒ","de",null,"sǐ","wáng",null,null,"lái","ba",null,"chuī","xiǎng","luó","hào",null,"jīn","yè","wú","mián",null],
+        ["wèi","wǒ","zhe","shàng","hóng","yī",null,"jǐn","qiān","wǒ","de","shǒu","bǎ","wǒ","dài","lí",null],
+        ["ràng","nǐ","de","mǎ","chē",null,"shǒu","zài","wǒ","de","mén","kǒu",null,"mǎ","ér","zài","jí","qiè","dì","sī","míng",null],
+        ["jiē","kāi","wǒ","de","miàn","shā","zì","háo","dì","kàn","wǒ","de","róng","yán","ba",null,"a",null,null,"sǐ","wáng",null,null,"wǒ","de",null,"sǐ","wáng",null,null]
+      ]
+    },
+    {
+      "key": "poem-082",
+      "number": 82,
+      "title": "第 82 首",
+      "paragraphs": [
+        "今晚我们要做“死亡”游戏，我的新娘和我。",
+        "夜深沉沉，云涛翻涌，海上波浪澎湃。",
+        "我们离开梦的床榻，推门而出，我的新娘和我。",
+        "风暴从后面狂烈地推着我们。",
+        "我的新娘且惊且喜，她战栗着依偎在我的胸怀。",
+        "我温柔地看顾她这许多时日。",
+        "我为她铺设鲜花满床，闭门不让光刺她的眼。",
+        "轻吻她的唇边，在她耳边软语呢喃，直到她昏昏欲眠。",
+        "她迷失在无尽甜美的云霭之上。",
+        "我抚摸她，她不响，我的歌声也无法将她唤醒。",
+        "今夜，风暴的呼唤从旷野而至。我的新娘颤抖着站起，她牵着我的手走了出来。",
+        "她的头发在风中飞扬，她的面纱随风飘舞，她的花环在胸前作响。",
+        "死亡的摇晃让她魂返红尘。",
+        "我们相对而顾，心心相印，我的新娘和我。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["jīn","wǎn","wǒ","men","yào","zuò",null,"sǐ","wáng",null,"yóu","xì",null,"wǒ","de","xīn","niáng","hé","wǒ",null],
+        ["yè","shēn","chén","chén",null,"yún","tāo","fān","yǒng",null,"hǎi","shàng","bō","làng","péng","pài",null],
+        ["wǒ","men","lí","kāi","mèng","de","chuáng","tà",null,"tuī","mén","ér","chū",null,"wǒ","de","xīn","niáng","hé","wǒ",null],
+        ["fēng","bào","cóng","hòu","miàn","kuáng","liè","dì","tuī","zhe","wǒ","men",null],
+        ["wǒ","de","xīn","niáng","qiě","jīng","qiě","xǐ",null,"tā","zhàn","lì","zhe","yī","wēi","zài","wǒ","de","xiōng","huái",null],
+        ["wǒ","wēn","róu","dì","kàn","gù","tā","zhè","xǔ","duō","shí","rì",null],
+        ["wǒ","wèi","tā","pū","shè","xiān","huā","mǎn","chuáng",null,"bì","mén","bú","ràng","guāng","cì","tā","de","yǎn",null],
+        ["qīng","wěn","tā","de","chún","biān",null,"zài","tā","ěr","biān","ruǎn","yǔ","ní","nán",null,"zhí","dào","tā","hūn","hūn","yù","mián",null],
+        ["tā","mí","shī","zài","wú","jìn","tián","měi","de","yún","ǎi","zhī","shàng",null],
+        ["wǒ","fǔ","mō","tā",null,"tā","bù","xiǎng",null,"wǒ","de","gē","shēng","yě","wú","fǎ","jiāng","tā","huàn","xǐng",null],
+        ["jīn","yè",null,"fēng","bào","de","hū","huàn","cóng","kuàng","yě","ér","zhì",null,"wǒ","de","xīn","niáng","chàn","dǒu","zhe","zhàn","qǐ",null,"tā","qiān","zhe","wǒ","de","shǒu","zǒu","le","chū","lái",null],
+        ["tā","de","tóu","fa","zài","fēng","zhōng","fēi","yáng",null,"tā","de","miàn","shā","suí","fēng","piāo","wǔ",null,"tā","de","huā","huán","zài","xiōng","qián","zuò","xiǎng",null],
+        ["sǐ","wáng","de","yáo","huàng","ràng","tā","hún","fǎn","hóng","chén",null],
+        ["wǒ","men","xiāng","duì","ér","gù",null,"xīn","xīn","xiāng","yìn",null,"wǒ","de","xīn","niáng","hé","wǒ",null]
+      ]
+    },
+    {
+      "key": "poem-083",
+      "number": 83,
+      "title": "第 83 首",
+      "paragraphs": [
+        "她住在玉米田边的山坳，傍着欢流过古树酽酽浓荫的清泉。女人们提着罐子来此汲水，路人在此聊天休憩。她伴着泉水的清韵日日劳作和幻想。",
+        "一天，一位生客从云烟环绕的山上下来，他的头发像醉蛇盘虬，我们讶异地问：“你是谁？”他不做声，只坐在喧哗的泉边，我们的心因惊吓而乱撞。",
+        "到了夜里，我们回家了。",
+        "次日清晨，女人们来到杉树旁的泉眼汲水，她们发现她的茅屋门敞着，但她的声息不再，她的欢颜又去了何方？",
+        "空罐立在地上，她的灯盏在屋角油尽灯枯。无人知晓天没亮时她去了何处，那位生客也不见了。",
+        "五月已至，日头渐烈，冰消雪融，我们坐在泉边伤悲，心想：她去的地方有泉水吗，在这酷热干渴的天气中，她到哪去汲水呢？我们慌张地彼此询问：“在我们居住的山的外边还有其他地方吗？”夏夜，薰风南来；我坐在她荒芜的屋里，未点的灯仍在原处。",
+        "忽地，山峰像拉开的帘幕消失在我眼前。“啊，这是她来了。你好吗，我的孩子，你快活吗，在那毫无荫蔽的天宇之下，你有一片浓荫吗？可怜啊，你们这里的泉水不能为你解渴！”“那里依然是那个天空，”她说，“只是不被群山环绕，———也是同一股泉水汇流成河，是同一垠沃野延展成平壤。“”一应俱全，”我叹息道“：只是没有我们在。”",
+        "她笑了，带着轻愁，说：“你们永驻我心。”我醒来，听见泉韵幽然，杉树的叶子在夜色中摩挲作响。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["tā","zhù","zài","yù","mǐ","tián","biān","de","shān","ào",null,"bàng","zhe","huān","liú","guò","gǔ","shù","yàn","yàn","nóng","yīn","de","qīng","quán",null,"nǚ","rén","men","tí","zhe","guàn","zǐ","lái","cǐ","jí","shuǐ",null,"lù","rén","zài","cǐ","liáo","tiān","xiū","qì",null,"tā","bàn","zhe","quán","shuǐ","de","qīng","yùn","rì","rì","láo","zuò","hé","huàn","xiǎng",null],
+        ["yì","tiān",null,"yí","wèi","shēng","kè","cóng","yún","yān","huán","rào","de","shān","shàng","xià","lái",null,"tā","de","tóu","fa","xiàng","zuì","shé","pán","qiú",null,"wǒ","men","yà","yì","dì","wèn",null,null,"nǐ","shì","shuí",null,null,"tā","bú","zuò","shēng",null,"zhī","zuò","zài","xuān","huá","de","quán","biān",null,"wǒ","men","de","xīn","yīn","jīng","xià","ér","luàn","zhuàng",null],
+        ["dào","le","yè","lǐ",null,"wǒ","men","huí","jiā","le",null],
+        ["cì","rì","qīng","chén",null,"nǚ","rén","men","lái","dào","shān","shù","páng","de","quán","yǎn","jí","shuǐ",null,"tā","men","fā","xiàn","tā","de","máo","wū","mén","chǎng","zhe",null,"dàn","tā","de","shēng","xī","bú","zài",null,"tā","de","huān","yán","yòu","qù","le","hé","fāng",null],
+        ["kōng","guàn","lì","zài","dì","shàng",null,"tā","de","dēng","zhǎn","zài","wū","jiǎo","yóu","jìn","dēng","kū",null,"wú","rén","zhī","xiǎo","tiān","méi","liàng","shí","tā","qù","le","hé","chù",null,"nà","wèi","shēng","kè","yě","bú","jiàn","le",null],
+        ["wǔ","yuè","yǐ","zhì",null,"rì","tou","jiàn","liè",null,"bīng","xiāo","xuě","róng",null,"wǒ","men","zuò","zài","quán","biān","shāng","bēi",null,"xīn","xiǎng",null,"tā","qù","de","dì","fāng","yǒu","quán","shuǐ","ma",null,"zài","zhè","kù","rè","gān","kě","de","tiān","qì","zhōng",null,"tā","dào","nǎ","qù","jí","shuǐ","ne",null,"wǒ","men","huāng","zhāng","dì","bǐ","cǐ","xún","wèn",null,null,"zài","wǒ","men","jū","zhù","de","shān","de","wài","biān","hái","yǒu","qí","tā","dì","fāng","ma",null,null,"xià","yè",null,"xūn","fēng","nán","lái",null,"wǒ","zuò","zài","tā","huāng","wú","de","wū","lǐ",null,"wèi","diǎn","de","dēng","réng","zài","yuán","chù",null],
+        ["hū","dì",null,"shān","fēng","xiàng","lā","kāi","de","lián","mù","xiāo","shī","zài","wǒ","yǎn","qián",null,null,"a",null,"zhè","shì","tā","lái","le",null,"nǐ","hǎo","ma",null,"wǒ","de","hái","zi",null,"nǐ","kuài","huó","ma",null,"zài","nà","háo","wú","yīn","bì","de","tiān","yǔ","zhī","xià",null,"nǐ","yǒu","yí","piàn","nóng","yìn","ma",null,"kě","lián","a",null,"nǐ","men","zhè","lǐ","de","quán","shuǐ","bù","néng","wèi","nǐ","jiě","kě",null,null,null,"nà","lǐ","yī","rán","shì","nà","ge","tiān","kōng",null,null,"tā","shuō",null,null,"zhǐ","shì","bú","bèi","qún","shān","huán","rào",null,null,null,null,"yě","shì","tóng","yì","gǔ","quán","shuǐ","huì","liú","chéng","hé",null,"shì","tóng","yì","yín","wò","yě","yán","zhǎn","chéng","píng","rǎng",null,null,null,"yí","yìng","jù","quán",null,null,"wǒ","tàn","xī","dào",null,null,"zhǐ","shì","méi","yǒu","wǒ","men","zài",null,null],
+        ["tā","xiào","le",null,"dài","zhe","qīng","chóu",null,"shuō",null,null,"nǐ","men","yǒng","zhù","wǒ","xīn",null,null,"wǒ","xǐng","lái",null,"tīng","jiàn","quán","yùn","yōu","rán",null,"shān","shù","de","yè","zi","zài","yè","sè","zhōng","mó","suō","zuò","xiǎng",null]
+      ]
+    },
+    {
+      "key": "poem-084",
+      "number": 84,
+      "title": "第 84 首",
+      "paragraphs": [
+        "秋云的阴影掠过青绿的稻田，太阳在后面急着追赶。",
+        "蜜蜂忘了吮吸蜜汁，在醉人的阳光里飞舞鸣唱。",
+        "群鸭栖居在河心岛上，它们欢快地叫嚷无需理由。",
+        "我们不要回家，兄弟们，这个清晨谁都不去工作。",
+        "让我们以暴风骤雨之势统占蓝天，让我们奔跑着抢夺空间吧。",
+        "欢笑声飘浮在空气上，像洪水上的泡沫。",
+        "兄弟们，让我们把清晨挥霍在虚无的曲调上面吧。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["qiū","yún","de","yīn","yǐng","lüè","guò","qīng","lǜ","de","dào","tián",null,"tài","yáng","zài","hòu","miàn","jí","zhe","zhuī","gǎn",null],
+        ["mì","fēng","wàng","le","shǔn","xī","mì","zhī",null,"zài","zuì","rén","de","yáng","guāng","lǐ","fēi","wǔ","míng","chàng",null],
+        ["qún","yā","qī","jū","zài","hé","xīn","dǎo","shàng",null,"tā","men","huān","kuài","dì","jiào","rǎng","wú","xū","lǐ","yóu",null],
+        ["wǒ","men","bú","yào","huí","jiā",null,"xiōng","dì","men",null,"zhè","ge","qīng","chén","shuí","dōu","bú","qù","gōng","zuò",null],
+        ["ràng","wǒ","men","yǐ","bào","fēng","zhòu","yǔ","zhī","shì","tǒng","zhàn","lán","tiān",null,"ràng","wǒ","men","bēn","pǎo","zhe","qiǎng","duó","kōng","jiān","ba",null],
+        ["huān","xiào","shēng","piāo","fú","zài","kōng","qì","shàng",null,"xiàng","hóng","shuǐ","shàng","de","pào","mò",null],
+        ["xiōng","dì","men",null,"ràng","wǒ","men","bǎ","qīng","chén","huī","huò","zài","xū","wú","de","qǔ","diào","shàng","miàn","ba",null]
+      ]
+    },
+    {
+      "key": "poem-085",
+      "number": 85,
+      "title": "第 85 首",
+      "paragraphs": [
+        "你是谁，读者，百年后读着我的诗？",
+        "我开门四顾吧。不能从春天的丰沛里撷一朵花送你，从远方的云彩里为你挽一抹金霞。",
+        "从你繁花似锦的园中，采摘百年前消逝了的花儿的芳香记忆。",
+        "在你心灵的愉悦里，愿你感知春晨吟唱的盎然欢乐，让快乐的声音穿越百年时光。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["nǐ","shì","shuí",null,"dú","zhě",null,"bǎi","nián","hòu","dú","zhe","wǒ","de","shī",null],
+        ["wǒ","kāi","mén","sì","gù","ba",null,"bù","néng","cóng","chūn","tiān","de","fēng","pèi","lǐ","xié","yì","duǒ","huā","sòng","nǐ",null,"cóng","yuǎn","fāng","de","yún","cǎi","lǐ","wèi","nǐ","wǎn","yì","mǒ","jīn","xiá",null],
+        ["cóng","nǐ","fán","huā","sì","jǐn","de","yuán","zhōng",null,"cǎi","zhāi","bǎi","nián","qián","xiāo","shì","le","de","huā","ér","de","fāng","xiāng","jì","yì",null],
+        ["zài","nǐ","xīn","líng","de","yú","yuè","lǐ",null,"yuàn","nǐ","gǎn","zhī","chūn","chén","yín","chàng","de","àng","rán","huān","lè",null,"ràng","kuài","lè","de","shēng","yīn","chuān","yuè","bǎi","nián","shí","guāng",null]
+      ]
+    }
+  ]
+}

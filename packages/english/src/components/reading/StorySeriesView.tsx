@@ -33,15 +33,15 @@ export default function StorySeriesView({ series, collection }: {
                   href={`/stories/${series.slug}/${volume.slug}`}
                   className="ring-kid-line hover:shadow-sticker block rounded-2xl bg-white p-5 no-underline ring-1 transition hover:-translate-y-0.5 hover:ring-amber-300"
                 >
-                  {volume.kind !== 'guide' && <p className="text-xs font-extrabold tracking-wider text-amber-600">
+                  {volume.kind !== 'guide' && !volume.poemTitles && <p className="text-xs font-extrabold tracking-wider text-amber-600">
                     第 {volume.number} {series.seasonNumber ? '册' : '辑'}
                   </p>}
                   <CardTitle className="font-fredoka mt-1 text-xl font-black text-slate-900">
                     {volume.title}
                   </CardTitle>
-                  <p className="mt-2 text-sm text-slate-600">{volume.description}</p>
+                  {!volume.poemTitles && <p className="mt-2 text-sm text-slate-600">{volume.description}</p>}
                   <p className="mt-4 text-xs font-bold text-slate-500">
-                    {volume.chapters.length} {volume.kind === 'guide' ? '节' : '章'}
+                    {volume.poemTitles ? `${volume.poemTitles.length} 首` : `${volume.chapters.length} ${volume.kind === 'guide' ? '节' : '章'}`}
                   </p>
                 </Link>
               </li>

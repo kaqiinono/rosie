@@ -16,10 +16,16 @@ keyboard-accessible seek slider. Reading detail pages opt in; existing dock layo
 | --- | --- | --- |
 | `appearance` | `'default'` | `'quiet'` removes the dock glow, top highlight, equalizer glow/animation and play-button pulse. Solid color, transport, queue and favorites remain available. |
 | `placement` | `'floating'` | `'inline'` keeps the dock, expanded queue and video in document flow so they do not cover surrounding answers. The audio/video element remains mounted even with an empty queue. |
+| `density` | `'normal'` | `'toolbar'` keeps playback and seeking visible and puts the track details and secondary controls in a disclosure above the toolbar. |
 | `showProgress` | `false` | Enables the ordinary player's elapsed/duration display and seek slider. |
+| `progressRange` | `undefined` | Limits the ordinary seek slider to a source segment and displays the time relative to that segment. |
+| `primaryControls` | `undefined` | Adds a caller action to the always-visible toolbar. |
+| `extraControls` | `undefined` | Adds caller actions to the ordinary transport row. |
+| `trailingControls` | `undefined` | Adds caller actions alongside the stop button. |
 
 Either quiet or inline presentation provides at least 44px control targets and 12px auxiliary
-text, including queue/video controls and seeking. Inline controls wrap inside their available
+text, including queue/video controls and seeking. Toolbar controls use 36px with a fine pointer
+and 44px with a coarse pointer. Inline controls wrap inside their available
 width rather than relying on the viewport's desktop breakpoint. Existing callers retain the
 floating presentation and original dimensions until they opt in. Presentation is owned here;
 consuming modules pass props rather than overriding dock styles or copying transport controls.
@@ -46,6 +52,7 @@ already-authorized, ordered `PlaybackProgramStep` values:
 `{id,url,label,startMs,endMs,repeatCount,waitAfterMs}`. It does not fetch exam state, understand
 subjects, verify media permissions, compute grades or extend server deadlines. Consumers
 own those policies and supply a freshly authorized resume position after interruption.
+Optional source-time `markers` change the exposed label inside a step while playback stays continuous.
 
 The controller exposes `audioRef` (attach to the program's HTMLVideoElement), `status`,
 `label`, `start(steps, positionMs?)`, `positionMs()` and `dispose()`. Status is
@@ -76,6 +83,8 @@ deadlines must remain enforced by the server independently of this hook.
 Ordinary `PlayerDock` queue/loop/favorites/progress behavior remains available outside a
 program lease. Do not attach its free seek/pause/skip controls to a finite program. Exams
 use the finite hook for reviewed mock listening and ordinary playback for authorized replay.
+Ordinary `playWhenReady` accepts an optional start time in seconds and reuses the loaded source
+when it matches the requested track.
 
 ## Manual execution boundary
 

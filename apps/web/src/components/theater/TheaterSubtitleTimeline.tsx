@@ -29,9 +29,11 @@ function cueAtScrollTop(list: HTMLUListElement) {
   return low
 }
 
-export default function TheaterSubtitleTimeline({ cues, positionRequest, children }: {
+export default function TheaterSubtitleTimeline({ cues, positionRequest, playbackIndex, seekRevision, children }: {
   cues: TheaterCue[]
   positionRequest: SubtitlePositionRequest | null
+  playbackIndex: number | null
+  seekRevision: number
   children: (cue: TheaterCue, previous: TheaterCue | undefined) => ReactNode
 }) {
   const [range, setRange] = useState<CueRange>({ start: 0, end: batchSize })
@@ -45,6 +47,7 @@ export default function TheaterSubtitleTimeline({ cues, positionRequest, childre
   const programmedScroll = useRef<number | null>(null)
   const adjustment = useRef<ScrollAdjustment | null>(null)
   const handledRequest = useRef<SubtitlePositionRequest | null>(null)
+  const followedPosition = useRef<{ index: number | null; seekRevision: number }>({ index: null, seekRevision })
   const end = Math.min(range.end, cues.length)
   const start = Math.min(range.start, Math.max(0, end - Math.floor(batchSize / 2)))
 
@@ -63,7 +66,12 @@ export default function TheaterSubtitleTimeline({ cues, positionRequest, childre
     programmedScroll.current = list.scrollTop
   }, [])
 
-  const jumpToCue = useCallback((index: number) => {
+  const jumpToCue = useCallback((index: number, onlyIfOutside = false) => {
+    const list = listRef.current
+    const row = list?.children[index - start] as HTMLElement | undefined
+    if (onlyIfOutside && list && row && row.offsetTop >= list.scrollTop &&
+      row.offsetTop + row.offsetHeight <= list.scrollTop + list.clientHeight) return
+
     setPreviewIndex(null)
     setPositionIndex(index)
     if (index < start || index >= end) {
@@ -74,19 +82,25 @@ export default function TheaterSubtitleTimeline({ cues, positionRequest, childre
       })
       return
     }
-    const list = listRef.current
-    const row = list?.children[index - start] as HTMLElement | undefined
     if (list && row) scrollListTo(list, row.offsetTop)
   }, [end, scrollListTo, start])
 
   useEffect(() => {
-    if (!positionRequest || handledRequest.current === positionRequest) return
+    const request = positionRequest !== handledRequest.current ? positionRequest : null
+    if (!request && followedPosition.current.index === playbackIndex &&
+      followedPosition.current.seekRevision === seekRevision) return
+
     const frame = requestAnimationFrame(() => {
-      handledRequest.current = positionRequest
-      jumpToCue(Math.max(0, cueIndexAtOrBefore(cues, positionRequest.positionMs)))
+      followedPosition.current = { index: playbackIndex, seekRevision }
+      if (request) {
+        handledRequest.current = request
+        jumpToCue(Math.max(0, cueIndexAtOrBefore(cues, request.positionMs)))
+      } else if (playbackIndex !== null && !dragging.current) {
+        jumpToCue(playbackIndex, true)
+      }
     })
     return () => cancelAnimationFrame(frame)
-  }, [cues, jumpToCue, positionRequest])
+  }, [cues, jumpToCue, playbackIndex, positionRequest, seekRevision])
 
   useLayoutEffect(() => {
     const list = listRef.current

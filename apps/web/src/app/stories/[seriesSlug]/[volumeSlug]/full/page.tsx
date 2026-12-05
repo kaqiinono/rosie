@@ -10,6 +10,6 @@ export default async function StoryFullPage({
   const series = findStorySeries(storySeries, seriesSlug)
   if (!series) notFound()
   const volume = findStoryVolume(series, volumeSlug)
-  if (!volume) notFound()
+  if (!volume || volume.poemTitles) notFound()
   return <StoryFullVolumeView series={series} volume={volume} />
 }

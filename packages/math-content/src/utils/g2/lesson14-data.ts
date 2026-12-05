@@ -115,7 +115,6 @@ export const PROBLEMS: ProblemSet = {
         "用1张5元纸币时，还剩8元，可以用0～4张2元纸币，共5种。",
         "用2张5元纸币时，还剩3元，可以用0～1张2元纸币，共2种。合计7＋5＋2＝14种。"
       ],
-      "analysisImg": `${LESSON_IMAGE_BASE}/P11-1-solution.png`,
       "type": "none",
       "finalQ": "一共有多少种不同的凑法？",
       "finalAns": 14,
@@ -128,14 +127,12 @@ export const PROBLEMS: ProblemSet = {
       "tagLabel": "路线计数",
       "difficulty": 3,
       "text": "按图示只向右或向上走，从甲到乙有多少条最短路线？",
-      "figureNode": figure('P11-4', '甲在左下角，乙在右上角，上下两排的竖路错开，箭头指向右和上', 610, 265),
       "requiresFigure": true,
       "analysis": [
         "从甲开始标1。每个路口的走法数，是沿允许方向直接走到它的前一个或前两个路口标数之和。",
         "底排各点只有1种走法。中排从左到右的标数是1、1、2、2、3、3、4。竖路错开的位置按实际连通的路段相加。",
         "顶排从左到右的标数是1、2、4、7、11。到乙可以从左侧走来（7条），也可以从下方走来（4条），共有11条。"
       ],
-      "analysisImg": `${LESSON_IMAGE_BASE}/P11-4-solution.png`,
       "type": "none",
       "finalQ": "从甲到乙有多少条最短路线？",
       "finalAns": 11,
@@ -148,14 +145,12 @@ export const PROBLEMS: ProblemSet = {
       "tagLabel": "路线计数",
       "difficulty": 3,
       "text": "按图中箭头所指的方向行走，从A到I共有多少条不同的路线？",
-      "figureNode": figure('P11-5', '从A到I的九点有向路网，各线段上的箭头标明可行方向', 616, 427),
       "requiresFigure": true,
       "analysis": [
         "A标1。先沿箭头得到B有1条路线，C有来自A和B的1＋1＝2条，F有从C到达的2条。",
         "D可从B、C、F到达，共1＋2＋2＝5条。E可从B、D到达，共1＋5＝6条。",
         "G可从D、E到达，共5＋6＝11条。H可从F、D、G到达，共2＋5＋11＝18条。最后从G或H到达I，共11＋18＝29条。"
       ],
-      "analysisImg": `${LESSON_IMAGE_BASE}/P11-5-solution.png`,
       "type": "none",
       "finalQ": "从A到I共有多少条不同的路线？",
       "finalAns": 29,
@@ -850,7 +845,6 @@ export const PROBLEMS: ProblemSet = {
         "从下到上逐行标数，依次为（1，1，2，4）、（1，3，7，17）、（2，7，22，60）、（4，17，60，188）。右上角标188，所以有188种。"
       ],
       "type": "none",
-      "analysisImg": `${LESSON_IMAGE_BASE}/S4-solution.png`,
       "finalQ": "皇后共有多少种不同的走法？",
       "finalAns": 188,
       "finalUnit": "种",

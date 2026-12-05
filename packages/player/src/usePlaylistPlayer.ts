@@ -21,7 +21,7 @@ export interface PlaylistPlayer {
   loopMode: LoopMode
   loopCount: LoopCount
   play: (tracks: PlayerTrack[], startIndex?: number) => void
-  playWhenReady: (track: PlayerTrack) => Promise<boolean>
+  playWhenReady: (track: PlayerTrack, startAt?: number) => Promise<boolean>
   enqueue: (tracks: PlayerTrack[]) => void
   togglePause: () => void
   prev: () => void
@@ -85,13 +85,14 @@ export function usePlaylistPlayer(): PlaylistPlayer {
   )
 
   const pendingStart = useRef(0)
-  const playWhenReady = useCallback(async (track: PlayerTrack) => {
+  const playWhenReady = useCallback(async (track: PlayerTrack, startAt?: number) => {
     if (!ordinaryPlaybackAllowed()) throw new Error('Playback is reserved by an assessment program')
     const el = audioRef.current
     if (!el) throw new Error('Media element unavailable')
     const attempt = ++pendingStart.current
-    el.src = track.url
+    if (startAt === undefined || el.getAttribute('src') !== track.url || el.error) el.src = track.url
     try {
+      if (startAt !== undefined) el.currentTime = startAt
       await el.play()
     } catch (error) {
       if (attempt !== pendingStart.current) return false

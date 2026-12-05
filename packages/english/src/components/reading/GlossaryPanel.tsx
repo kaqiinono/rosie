@@ -67,7 +67,7 @@ export default function GlossaryPanel({ open, onClose, glossary, originalAudio }
     <AppDialog
       open
       chrome="none"
-      title="本章难点词"
+      title="本章词表"
       footer={originalAudio?.error ? (
         <p role="alert" className="px-5 pb-3 text-sm font-bold text-rose-700">{originalAudio.error}</p>
       ) : undefined}
@@ -79,12 +79,12 @@ export default function GlossaryPanel({ open, onClose, glossary, originalAudio }
         <div className="sticky top-0 z-10 border-b border-kid-line bg-amber-50 px-5 pt-4 pb-3">
           <div className="flex items-center justify-between gap-3">
             <span className="text-sm font-bold text-text-primary">
-              本章难点词 · {glossary.length} 项
+              本章词表 · {glossary.length} 项
             </span>
             <IconButton
               type="button"
               onClick={onClose}
-              aria-label="关闭难点词"
+              aria-label="关闭词表"
               variant="outline"
               color="gray"
               size="2"
@@ -105,7 +105,7 @@ export default function GlossaryPanel({ open, onClose, glossary, originalAudio }
           </div>
           <SegmentedControl.Root
             data-glossary-view-switch
-            aria-label="难点词显示方式"
+            aria-label="词表显示方式"
             className="mt-3"
             value={view}
             onValueChange={(value) => {
@@ -117,7 +117,7 @@ export default function GlossaryPanel({ open, onClose, glossary, originalAudio }
           </SegmentedControl.Root>
         </div>
         {view === 'list' ? (
-          <ul aria-label="本章难点词列表" className="divide-y divide-kid-line px-5">
+          <ul aria-label="本章词表列表" className="divide-y divide-kid-line px-5">
             {glossary.map((item, itemIndex) => (
               <li key={`${item.word}-${itemIndex}`} className="flex items-start gap-3 py-3">
                 <div className="min-w-0 flex-1">

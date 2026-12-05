@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import type { GlossaryWord } from '../../utils/reading-data'
 import SpeakButton from '../words/SpeakButton'
 import { AppDialog } from '@rosie/ui'
@@ -8,10 +8,11 @@ import { IconButton } from '@rosie/ui/themes'
 
 interface Props {
   entry: GlossaryWord | null
+  actions?: ReactNode
   onClose: () => void
 }
 
-export default function GlossaryPopup({ entry, onClose }: Props) {
+export default function GlossaryPopup({ entry, actions, onClose }: Props) {
   useEffect(() => {
     if (!entry) return
     const onKey = (e: KeyboardEvent) => {
@@ -97,6 +98,7 @@ export default function GlossaryPopup({ entry, onClose }: Props) {
               <span>{entry.category}</span>
             </div>
           )}
+          {actions && <div className="mt-4">{actions}</div>}
         </div>
       </div>
     </AppDialog>

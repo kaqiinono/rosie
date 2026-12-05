@@ -3,7 +3,43 @@ export { default as AccountBar } from './AccountBar'
 export { default as AnalysisImage } from './AnalysisImage'
 export { default as ProblemSolutionView } from './ProblemSolutionView'
 export type { SolutionPanelVariant } from './ProblemSolutionView'
-export { ArrowDownToLine, ArrowUpToLine, BookOpen, Check, ChevronDown, CircleMinus, Crown, Eraser, Eye, EyeOff, Gift, Headphones, Info, Moon, Pause, Pencil, Play, Printer, RotateCw, Scissors, Star, Sun, Target, Timer, Trash2, Undo2, Volume2, X } from 'lucide-react'
+export {
+  ArrowDownToLine,
+  ArrowUpToLine,
+  BookOpen,
+  Check,
+  ChevronDown,
+  CircleMinus,
+  Crown,
+  Ellipsis,
+  Eraser,
+  Eye,
+  EyeOff,
+  Gift,
+  Headphones,
+  Info,
+  Languages,
+  List,
+  ListMusic,
+  Moon,
+  PanelRightClose,
+  PanelRightOpen,
+  Pause,
+  Pencil,
+  Play,
+  Printer,
+  RotateCw,
+  Scissors,
+  Search,
+  Star,
+  Sun,
+  Target,
+  Timer,
+  Trash2,
+  Undo2,
+  Volume2,
+  X,
+} from 'lucide-react'
 export { default as ArrowIcon } from './ArrowIcon'
 export { JudgmentIconButton, LetterChoiceButton } from './JudgmentIconButton'
 export { RegionEditButton } from './RegionEditButton'
@@ -60,7 +96,12 @@ export type { ImageCropRegion, ImageCropperProps } from './ImageCropper'
 export { MatchingBoard } from './MatchingBoard'
 export type { MatchingBoardProps, MatchingBoardItem } from './MatchingBoard'
 export { HandwritingField } from './HandwritingField'
-export type { HandwritingAnswer, HandwritingPoint, HandwritingStroke, HandwritingFieldProps } from './HandwritingField'
+export type {
+  HandwritingAnswer,
+  HandwritingPoint,
+  HandwritingStroke,
+  HandwritingFieldProps,
+} from './HandwritingField'
 export { InlineChoiceField } from './InlineChoiceField'
 export { SentenceHighlightText } from './SentenceHighlightText'
 export type { SentenceRange } from './SentenceHighlightText'

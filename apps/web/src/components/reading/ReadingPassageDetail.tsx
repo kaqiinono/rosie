@@ -29,6 +29,8 @@ import {
   PassageView,
 } from '@rosie/english'
 import { WordPopup } from '@rosie/english'
+import SaveReadingHardWordButton from '@rosie/english/components/reading/SaveReadingHardWordButton'
+import { findSentenceForWord } from '@rosie/english/utils/reading-data'
 import { ParagraphRecallQuiz } from '@rosie/english'
 import { UncoveredWordsReview } from '@rosie/english'
 import { PreReadingRecall } from '@rosie/english'
@@ -611,6 +613,7 @@ export default function ReadingPassageDetail({ passageKey: key, scrollContainerR
       <Theme appearance="light" hasBackground={false} className="ring-kid-line rounded-2xl bg-white p-5 ring-1 sm:p-7">
         <PassageView
           passage={readingPassage ?? passage}
+          canSaveHardWords
           lessonWords={visibleWords}
           masteryMap={masteryMap}
           focusWord={focusWord}
@@ -656,6 +659,8 @@ export default function ReadingPassageDetail({ passageKey: key, scrollContainerR
         entry={stripSelected}
         entries={lessonWords}
         passage={passage}
+        actions={stripSelected && <SaveReadingHardWordButton passage={passage} term={stripSelected.word}
+          sentence={findSentenceForWord(passage, stripSelected)?.sentence ?? ''} />}
         mastery={stripSelected ? masteryMap[wordKey(stripSelected)] : undefined}
         onEntryChange={setStripSelected}
         onClose={() => setStripSelected(null)}

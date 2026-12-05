@@ -8,25 +8,23 @@ type Bounds = { startMs: number; endMs: number }
 type Source = { src: string; timeline: string }
 type LocatedCue = Bounds & { id: string; src: string }
 type Timings = { sources: readonly Source[]; cues: Map<string, LocatedCue[]>; failed: boolean }
-type PlaybackRange = { timings: Timings; cues: LocatedCue[] }
+type Playback = { timings: Timings; firstId: string; labelPrefix: string; playing: boolean }
 
 export function useStorySentencePreview(sources: readonly Source[] | undefined) {
   const [timings, setTimings] = useState<Timings | null>(null)
-  const [range, setRange] = useState<PlaybackRange | null>(null)
-  const [activeCue, setActiveCue] = useState<{ id: string; timings: Timings } | null>(null)
+  const [playback, setPlayback] = useState<Playback | null>(null)
   const [playbackError, setPlaybackError] = useState('')
   const attempt = useRef(0)
   const running = useRef(false)
-  const fail = useCallback(() => {
-    running.current = false
-    setRange(null)
-    setPlaybackError('试听未能完成，请重试。')
-  }, [])
   const complete = useCallback(() => {
     running.current = false
-    setRange(null)
+    setPlayback((current) => current && { ...current, playing: false })
   }, [])
-  const { audioRef, start, dispose } = usePlaybackProgram(fail, complete, { reuseLoadedSource: true })
+  const fail = useCallback(() => {
+    complete()
+    setPlaybackError('试听未能完成，请重试。')
+  }, [complete])
+  const { audioRef, start, dispose, label } = usePlaybackProgram(fail, complete, { reuseLoadedSource: true })
 
   useEffect(() => {
     if (!sources?.length) return
@@ -63,14 +61,16 @@ export function useStorySentencePreview(sources: readonly Source[] | undefined) 
     attempt.current += 1
     if (running.current) dispose()
     running.current = false
-    setRange(null)
-    setActiveCue(null)
+    setPlayback(null)
     setPlaybackError('')
   }, [dispose])
 
   const current = timings && timings.sources === sources ? timings : null
-  const playing = range !== null && range.timings === current
-  const activeId = activeCue?.timings === current ? activeCue?.id ?? null : null
+  const currentPlayback = playback && playback.timings === current ? playback : null
+  const playing = currentPlayback?.playing ?? false
+  const activeId = currentPlayback && (label.startsWith(currentPlayback.labelPrefix)
+    ? label.slice(currentPlayback.labelPrefix.length)
+    : currentPlayback.firstId)
 
   const preload = useCallback((id: string | undefined) => {
     const media = audioRef.current
@@ -89,36 +89,39 @@ export function useStorySentencePreview(sources: readonly Source[] | undefined) 
     return () => media.removeEventListener('loadedmetadata', seek)
   }, [audioRef, current, playing])
 
-  function syncPlayback() {
-    const media = audioRef.current
-    if (!playing || !range || range.cues.length < 2 || !media || media.seeking) return
-    const positionMs = media.currentTime * 1000
-    const src = media.getAttribute('src')
-    const cue = range.cues.find(cue => cue.src === src && positionMs >= cue.startMs && positionMs < cue.endMs)
-    if (cue && cue.id !== activeId) setActiveCue({ id: cue.id, timings: range.timings })
-  }
-
-  async function play(sentenceIds: readonly string[]) {
+  const play = useCallback(async (sentenceIds: readonly string[], continuous = false) => {
     if (!current) return
     const cues = sentenceIds.flatMap(id => current.cues.get(id) ?? [])
     const first = cues[0]
     if (!first) return
-    const steps: PlaybackProgramStep[] = cues.map((cue) => ({
-      id: cue.id, label: cue.id, url: cue.src, startMs: cue.startMs, endMs: cue.endMs, repeatCount: 1, waitAfterMs: 0,
-    }))
     const request = ++attempt.current
+    // The player retains its last label even when a new program fails to start.
+    const labelPrefix = `${request}:`
+    const steps: PlaybackProgramStep[] = []
+    let previousCue: LocatedCue | undefined
+    for (const cue of cues) {
+      const label = `${labelPrefix}${cue.id}`
+      const step = steps.at(-1)
+      if (continuous && step?.url === cue.src && previousCue
+        && cue.startMs >= previousCue.startMs && cue.endMs >= step.endMs) {
+        step.endMs = cue.endMs
+        if (cue.id !== previousCue.id) (step.markers ??= []).push({ atMs: cue.startMs, label })
+      } else {
+        steps.push({ id: cue.id, label, url: cue.src, startMs: cue.startMs, endMs: cue.endMs, repeatCount: 1, waitAfterMs: 0 })
+      }
+      previousCue = cue
+    }
     running.current = true
     setPlaybackError('')
-    setRange({ timings: current, cues })
-    setActiveCue({ id: first.id, timings: current })
+    setPlayback({ timings: current, firstId: first.id, labelPrefix, playing: true })
     try {
       await start(steps)
     } catch {
       if (attempt.current === request) fail()
     }
-  }
+  }, [current, fail, start])
 
   return { audioRef, cues: current?.cues, loading: Boolean(sources?.length && !current),
     timingError: Boolean(current?.failed), playing, activeId: playing ? activeId : null,
-    lastPlayedId: activeId, playbackError, play, preload, stop, syncPlayback }
+    lastPlayedId: activeId, playbackError, play, preload, stop }
 }

@@ -1,5 +1,5 @@
-import { notFound } from 'next/navigation'
-import { findStorySeries, findStoryVolume, storySeries, StoryVolumeView } from '@rosie/english'
+import { notFound, redirect } from 'next/navigation'
+import { findStorySeries, findStoryVolume, standaloneChineseStoryVolume, storySeries, storyVolumeContents, StoryVolumeView } from '@rosie/english'
 
 export default async function StoryVolumePage({
   params,
@@ -11,9 +11,9 @@ export default async function StoryVolumePage({
   if (!series) notFound()
   const volume = findStoryVolume(series, volumeSlug)
   if (!volume) notFound()
-  const { chapters, ...summary } = volume
+  if (standaloneChineseStoryVolume(series)) redirect(`/stories/${series.slug}`)
   return <StoryVolumeView
-    series={{ slug: series.slug, title: series.title, seasonNumber: series.seasonNumber }}
-    volume={{ ...summary, chapters: chapters.map(({ key, number, title }) => ({ key, number, title })) }}
+    series={{ slug: series.slug, title: series.title, language: series.language, author: series.author, seasonNumber: series.seasonNumber }}
+    volume={storyVolumeContents(volume)}
   />
 }

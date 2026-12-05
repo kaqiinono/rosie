@@ -55,8 +55,11 @@ export interface TheaterAdminFilm extends TheaterFilm {
   revision: string
   directoryId: string | null
   videoName: string
+  videoFileId: string
+  subtitleFileIds: Record<TheaterLanguage, string | null>
   playbackName: string | null
   externalAudioName: string | null
+  externalAudioFileId: string | null
 }
 
 export interface TheaterDirectoryFile {

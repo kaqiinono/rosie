@@ -54,6 +54,7 @@ import { getProblemAnswerMode } from '@rosie/math-kit/utils/problem-answer-mode'
 import VerticalDigitPuzzlePanel from '@rosie/math-kit/components/shared/VerticalDigitPuzzlePanel'
 import ScratchPadCustomAnswerWidget from '@rosie/math-kit/components/shared/ScratchPad/ScratchPadCustomAnswerWidget'
 import ScratchPadTrigger from '@rosie/math-kit/components/shared/ScratchPad/ScratchPadTrigger'
+import ProblemFigureImage from '@rosie/math-kit/components/shared/ProblemFigureImage'
 import QuizProblemSolution from '@rosie/math-kit/components/shared/QuizProblemSolution'
 import { submitPracticeAttempt } from '@rosie/math-kit/utils/submitPracticeAttempt'
 import { fetchAllScratchWorkingForPaper } from '@rosie/math-kit/utils/math-scratch-db'
@@ -733,8 +734,10 @@ export default function QuizDetailPage({ params }: { params: Promise<{ id: strin
                   style={{ lineHeight: '1.75' }}
                   dangerouslySetInnerHTML={{ __html: sanitizeProblemText(problem.text) }}
                 />
-                {problem.figureNode && !isInteractiveProblem(problem) && (
-                  <div className="mb-4 flex justify-center">{problem.figureNode}</div>
+                {(problem.figureNode || problem.requiresFigure) && !isInteractiveProblem(problem) && (
+                  <div className="mb-4 flex justify-center">
+                    {problem.figureNode ?? <ProblemFigureImage problem={problem} />}
+                  </div>
                 )}
 
                 {/* ── Answer area ── */}

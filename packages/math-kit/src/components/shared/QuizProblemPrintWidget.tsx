@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import type { Problem } from '@rosie/core'
+import ProblemFigureImage from '@rosie/math-kit/components/shared/ProblemFigureImage'
 import VerticalDigitPuzzlePanel from '@rosie/math-kit/components/shared/VerticalDigitPuzzlePanel'
 import ScratchPadCustomAnswerWidget from '@rosie/math-kit/components/shared/ScratchPad/ScratchPadCustomAnswerWidget'
 import {
@@ -120,8 +121,12 @@ export default function QuizProblemPrintWidget({ problem, interactiveState }: Pr
   }, [problem.id, interactiveState, needsRaster])
 
   if (!needsRaster) {
-    if (!problem.figureNode) return null
-    return <div className="problem-figure mt-2 flex justify-center">{problem.figureNode}</div>
+    if (!problem.figureNode && !problem.requiresFigure) return null
+    return (
+      <div className="problem-figure mt-2 flex justify-center">
+        {problem.figureNode ?? <ProblemFigureImage problem={problem} />}
+      </div>
+    )
   }
 
   return (

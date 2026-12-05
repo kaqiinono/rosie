@@ -58,6 +58,25 @@ directory. Do not also run it through the retired custom runner.
 The legacy files and snapshot are retained for audit and recovery. Existing
 references to old file paths should point to `legacy-migrations/`.
 
+## Theater film bindings
+
+`20261205072741_theater_film_binding_management.sql` is applied to `rosie-tokyo`.
+Read-back confirmed the archive column and publication constraint, the unique active
+video binding index, the rebind trigger and service-role-only subtitle revision RPC.
+
+## Story sentence difficult words
+
+`20261204144407_story_sentence_difficult_words.sql` is applied to `rosie-tokyo`.
+Authenticated readers can read and add their own word or phrase marks by series,
+volume, chapter and exact sentence. Read-back confirmed the migration record,
+the owner policies and the grants for authenticated and anonymous roles.
+
+## English reading hard words
+
+`20261205080806_english_reading_hard_words.sql` is applied to `rosie-tokyo`.
+Read-back confirmed the migration record, owner-scoped read and insert
+policies, and the absence of anonymous read and authenticated update grants.
+
 ## Course travel times
 
 `20261201074606_task_course_travel_times.sql` is applied to `rosie-tokyo`. It adds per-course outbound and return travel in minutes and keeps timetable saves, travel-only edits and semester copies owner-scoped. The regular courses 厚海英语, 纳约 and 舞蹈 were initialized to 15/15, 30/30 and 30/30 minutes respectively on the daily learning account.

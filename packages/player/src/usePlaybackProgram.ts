@@ -11,6 +11,8 @@ export interface PlaybackProgramStep {
   endMs: number
   repeatCount: number
   waitAfterMs: number
+  /** Ordered source-time labels used for highlighting within one uninterrupted step. */
+  markers?: { atMs: number; label: string }[]
 }
 export type PlaybackProgramStatus = 'idle' | 'playing' | 'waiting' | 'ended' | 'failed'
 export interface PlaybackProgramController {
@@ -61,7 +63,11 @@ export function usePlaybackProgram(onFailure: () => void, onComplete?: () => voi
     if (!media || !steps.length || !Number.isFinite(positionMs) || positionMs < 0 || steps.some(step => !Number.isFinite(step.startMs)
       || !Number.isFinite(step.endMs) || step.startMs < 0 || step.endMs <= step.startMs
       || !Number.isSafeInteger(step.repeatCount) || step.repeatCount < 1 || step.repeatCount > 100
-      || !Number.isFinite(step.waitAfterMs) || step.waitAfterMs < 0)) throw new Error('Invalid playback program')
+      || !Number.isFinite(step.waitAfterMs) || step.waitAfterMs < 0
+      || step.markers?.some(({ atMs }, index, markers) => !Number.isFinite(atMs)
+        || atMs < step.startMs || atMs >= step.endMs || (index > 0 && atMs < markers[index - 1].atMs)))) {
+      throw new Error('Invalid playback program')
+    }
     const lease = acquirePlaybackLease()
     if (!lease) throw new Error('Another playback program is active')
     release.current = lease
@@ -109,14 +115,24 @@ export function usePlaybackProgram(onFailure: () => void, onComplete?: () => voi
       let lastPosition = (entry.step.startMs + offset) / 1000
       let positioning = true
       let stallTimer: ReturnType<typeof setTimeout> | null = null
+      const { markers = [] } = entry.step
+      let nextMarker = 0
+      const updateLabel = (timeMs: number) => {
+        const previous = nextMarker
+        while (nextMarker < markers.length && markers[nextMarker].atMs <= timeMs) nextMarker += 1
+        if (nextMarker !== previous) setLabel(markers[nextMarker - 1].label)
+      }
       const ready = () => {
         if (!sameSource || Math.abs(media.currentTime - lastPosition) > 0.01) media.currentTime = lastPosition
+        if (markers.length) updateLabel(entry.step.startMs + offset)
         positioning = false
       }
       const time = () => {
         if (positioning || (reuseLoadedSource && media.seeking)) return
         lastPosition = media.currentTime
-        if (media.currentTime * 1000 >= entry.step.endMs - 25) next()
+        const timeMs = lastPosition * 1000
+        if (markers.length) updateLabel(timeMs)
+        if (timeMs >= entry.step.endMs - 25) next()
       }
       const ended = () => media.currentTime * 1000 + 250 < entry.step.endMs ? fail() : next()
       const paused = () => { if (!finished && !media.ended && generation.current === run) fail() }

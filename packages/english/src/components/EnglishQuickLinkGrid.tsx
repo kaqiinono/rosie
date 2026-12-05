@@ -91,7 +91,7 @@ export default function EnglishQuickLinkGrid() {
         icon="📕"
         label="难词本"
         description={
-          hardCount > 0 ? `待巩固 ${hardCount} 个词 · 答对自动移出` : '答错收录 · 集中复习'
+          hardCount > 0 ? `电影、阅读收藏 · ${hardCount} 个练习错词待巩固` : '电影、阅读收藏 · 练习错词'
         }
         gradient="#fee2e2"
         border="rgba(239,68,68,.35)"

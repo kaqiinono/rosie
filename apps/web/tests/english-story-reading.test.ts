@@ -6,14 +6,68 @@ import {
   findStoryChapter,
   findStorySeries,
   findStoryVolume,
+  hasSeparateStoryChapterNumber,
   resolveGlossaryMatch,
   splitStorySentences,
   storyContentKey,
   storyRecordingStoragePath,
   storySeries,
   storyShelfEntries,
+  storyVolumeContents,
   warriorsCollection,
 } from '../../../packages/english/src'
+
+describe('向着明亮那方', () => {
+  it('lists six directory-only volumes in source order without merging same-named poems', () => {
+    const series = findStorySeries(storySeries, 'zh-toward-the-light')!
+    expect(storyShelfEntries).toContainEqual(expect.objectContaining({
+      slug: series.slug, title: '向着明亮那方', language: 'zh', count: 6, unit: '卷',
+    }))
+    expect(series.volumes.map(({ title, poemTitles }) => [title, poemTitles?.length])).toEqual([
+      ['夏之卷', 52], ['秋之卷', 20], ['冬之卷', 13], ['春之卷', 39], ['心之卷', 30], ['梦之卷', 25],
+    ])
+    const summer = storyVolumeContents(series.volumes[0])
+    expect(summer.poemTitles?.[0]).toBe('太阳，雨')
+    expect(summer.poemTitles?.[5]).toBe('白天的月亮')
+    expect(summer.poemTitles?.[12]).toBe('白天的月亮')
+    expect(summer.poemTitles?.filter((title) => title === '再见')).toHaveLength(2)
+    expect(summer.poemTitles?.slice(-2)).toEqual(['红土山', '皮球'])
+    expect(series.volumes[1].poemTitles).toContain('榛果')
+    expect(series.volumes[1].poemTitles).not.toContain('橡子')
+    expect(series.volumes.at(-1)?.poemTitles?.at(-1)).toBe('鸟窝')
+    expect(series.volumes.flatMap(({ chapters }) => chapters)).toEqual([])
+  })
+})
+
+describe('泰戈尔诗集', () => {
+  it('keeps the five collections and original poem order on the Chinese shelf', () => {
+    const series = findStorySeries(storySeries, 'zh-tagore-poems')!
+    expect(storyShelfEntries).toContainEqual(expect.objectContaining({
+      slug: series.slug, title: '泰戈尔诗集', language: 'zh', count: 5,
+    }))
+    expect(series.volumes.map(({ title, chapters }) => [title, chapters.length])).toEqual([
+      ['吉檀迦利', 59], ['园丁集', 85], ['飞鸟集', 325], ['流萤集', 252], ['新月集', 39],
+    ])
+    const birds = findStoryVolume(series, 'tagore-stray-birds')!
+    const lastBird = birds.chapters.at(-1)!
+    expect(lastBird).toMatchObject({
+      key: 'poem-325', number: 325, title: '第 325 首',
+      paragraphs: ['我很高兴生长在这个伟大的世界里。'],
+    })
+    expect(hasSeparateStoryChapterNumber(lastBird)).toBe(false)
+    expect(findStoryVolume(series, 'tagore-the-crescent-moon')!.chapters.at(-1)?.title).toBe('最后的交易')
+  })
+
+  it('keeps verse breaks, the reading anchor and matching pinyin offsets', () => {
+    const series = findStorySeries(storySeries, 'zh-tagore-poems')!
+    const poem = findStoryVolume(series, 'tagore-gitanjali')!.chapters[0]
+    expect(poem.title).toBe('短笛')
+    expect(poem.paragraphs[0].split('\n')).toHaveLength(4)
+    expect(poem.pinyin?.[0]).toHaveLength(poem.paragraphs[0].length)
+    expect(poem.pinyin?.[0][poem.paragraphs[0].indexOf('\n')]).toBeNull()
+    expect(splitStorySentences(poem)[0][0]).toMatchObject({ id: 'poem-001-s001' })
+  })
+})
 
 describe('Story WebVTT', () => {
   it('uses the same sentence IDs and original-audio millisecond ranges for highlighting and replay', () => {

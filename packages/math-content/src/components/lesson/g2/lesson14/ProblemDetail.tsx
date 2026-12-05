@@ -49,7 +49,7 @@ export default function ProblemDetail({
         className="text-text-secondary [&>strong]:text-text-primary rounded-lg border-l-3 border-teal-300 bg-teal-50 px-3.5 py-3 text-sm leading-relaxed [&>strong]:font-bold"
         dangerouslySetInnerHTML={{ __html: sanitizeProblemText(problem.text) }}
       />
-      {problem.figureNode && (
+      {(problem.figureNode || problem.requiresFigure) && (
         <div className="mt-3">
           <ProblemFigureImage problem={problem} />
         </div>

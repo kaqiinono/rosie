@@ -6,10 +6,11 @@ import ExamSessionLifecycle from '@/components/exams/ExamSessionLifecycle'
 import { AuthProvider, ImmersiveProvider } from '@rosie/core'
 import AppContent from '@/components/AppContent'
 import { OfflineAccount } from '@/components/offline/OfflineEntry'
+import { DEFAULT_APP_TITLE } from '@/lib/app-title'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: 'Rosie 的炸弹乐园',
+  title: DEFAULT_APP_TITLE,
   description: '数学和英语互动学习平台',
   manifest: '/manifest.json',
   icons: {

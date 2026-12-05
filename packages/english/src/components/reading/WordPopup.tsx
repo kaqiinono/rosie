@@ -188,6 +188,7 @@ export default function WordPopup({
         </div>
 
         <div className="space-y-3 px-5 pb-5">
+          {(cefrLevel || entry.stage || entry.unit || entry.lesson || passage?.stage === 'story') && (
           <div className="flex flex-wrap gap-2 text-[11px] font-bold">
             {cefrLevel ? (
               <Badge variant="soft" radius="full" color="sky">CEFR · {cefrLevel}</Badge>
@@ -207,6 +208,7 @@ export default function WordPopup({
               </span>
             )}
           </div>
+          )}
 
           <div>
             <div className="mb-1 text-[11px] font-bold tracking-wider text-gray-400 uppercase">

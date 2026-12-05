@@ -276,6 +276,9 @@ Global admin sub-pages include:
   The player keeps internal audio as the automatic default and uses the external track when it can determine
   that the current video source lacks usable audio. Manual selection is available on films with a bound track.
   Migration `20261125105801_theater_external_audio.sql` is applied to `rosie-tokyo`.
+  Rebinding a film validates its selected sources and saves them on the existing film as a draft.
+  Moving a film out of the catalog archives its row and releases the video binding while retaining
+  learning records and Baidu files. See [the theater binding workflow](docs/baidu-oauth.md#电影剧场媒体目录).
 
 - `/admin/awards` — stars & voucher management (was previously at `/admin`)
 - `/admin/users` — account management plus per-user parent PIN reset. Parent PIN hashes live in

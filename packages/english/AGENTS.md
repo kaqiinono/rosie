@@ -92,6 +92,19 @@ primitive with a normalized initial region and inline preview. No direct exams/E
   data-driven `summary` (cards, contrasts, decision guide, reminders); `ReadingGrammarSummary`
   must stay lesson-agnostic rather than hard-code one lesson's tense rules.
   The top-level bilingual 故事屋 shelf at /stories groups series by language (en/zh).
+  The shelf remembers the language on the current browser and searches titles and authors within that filter.
+  Chinese editions are registered in
+  `utils/story-chinese-classics.ts` and use the same underlying series, volume and chapter model.
+  A single-book Chinese series opens its chapter list from the shelf and uses existing chapter URLs. `description`
+  introduces the book. An optional chapter `summary` appears below the chapter title in the contents and reader.
+  A volume with `poemTitles` displays those titles in order as a directory. Its `chapters` stays empty until
+  it has readable poems, so these directory entries do not become reader routes or catalog documents.
+  A Chinese chapter can carry `pinyin` in paragraph order with slots aligned to UTF-16 offsets.
+  The directory and reader share one browser preference for ruby display, on by default for
+  annotated books. Plain text continues to provide sentence anchors.
+  In a whole volume, chapters gain ruby as they approach the viewport. Story text selection opens
+  a lookup that tries the chapter glossary before 萌典 for Chinese or Free Dictionary API for English.
+  See [Chinese story imports](../../scripts/tools/stories/README.md) for the source-edition workflows.
   The Warriors card opens `/stories/warriors`, which lists seasons in order and uses the existing season URLs.
   Register collections in utils/story-data.ts as series → volume → chapter. Readers remember
   source selections per account on this device (initially empty). Only the load button fetches
@@ -455,9 +468,53 @@ alignment coverage, including untimed sentence IDs, under `output/warriors/audio
 English story chapter/full readers use the bound Baidu chapter or narration asset and native
 WebVTT metadata tracks. 听记 loads the selected recording's VTT on demand, preloads the current
 timed sentence, and starts after an explicit play. The panel can play one sentence or an ordered
-range of timed sentences. Each sentence plays its own cue fragments, including fragments across
-files. The finite program reuses buffered media when the next segment uses the same stream.
-Starting normal narration, adjusting the range, or closing the panel stops the current program.
+range of timed sentences. Continuous reading defaults to off. When enabled, a sentence's inline
+headphones button plays from that sentence through the remaining timed sentences in its chapter.
+When disabled, it plays just that sentence. Continuous playback started inside the selected range
+using the panel stops at the end of that range or chapter, whichever comes first. Continuous reading
+groups consecutive, ordered cues from the same recording into one span and follows sentence markers
+inside it. Original pauses play through, while the markers update the text and word-panel highlights.
+Individual sentence playback uses its own cue fragments, including fragments across files. The finite
+program reuses buffered media when the next segment uses the same stream.
+Normal narration keeps play/pause, seeking, and the sentence-mode action in a bottom toolbar.
+Its disclosure holds time, speed, loop, recording, and restart controls. The dock can minimize at
+the lower right while audio continues. Opening sentence mode stops normal narration. Returning
+to normal narration starts from the current sentence cue if it is in the selected recording.
+Adjusting the range or closing the sentence panel stops the current
+sentence program. Story shortcuts and playback occupy separate rows above and below the scrollable
+passage. Chapter navigation shares the top button row and stays available when shortcuts are collapsed.
+The compact top toolbar uses icons for its direct actions and preserves their accessible names.
+On chapter pages, adjacent chapter shortcuts flank the active narration toolbar when the reading
+column has room for both side slots.
+The wide-screen sentence panel spans the passage column. Highlight following, bookmarks, and
+silent-reading detection use the passage viewport.
+The 逐句难词 panel opens by default and can be collapsed. It groups the current chapter's authored and personal difficult words in
+sentence order. Each sentence group shows its sentence once above the cards with the matched forms
+bolded; word cards carry only the headword, pronunciation and meanings. It highlights and scrolls to the playing or manually selected sentence. During silent
+reading outside sentence mode, it follows the top visible body sentence. If that sentence has no
+entries, the next group, or the last group at chapter end, comes into view in its regular style.
+On wide screens the panel starts below the shortcuts, beside the passage and player. The list
+centers the active word group when the available scroll range allows it.
+On narrow screens it sits in the current paragraph's flow.
+The chapter glossary entry is named 本章词表. In 专注 mode (the default) the wide toolbar keeps
+学习/专注, narration, 逐句模式, 逐句难词 and 书签 visible and tucks 录制, 本章词表, 词库 filters and 大字
+into the ⋯ popover, matching the narrow-screen compact toolbar.
+The text selection toolbar can add personal words or phrases from one sentence. Marks are owner-scoped
+by series, volume, chapter, sentence index and exact text in `story_sentence_difficult_words`.
+Each term has its own card. Activating a card scrolls the passage to the source sentence and highlights
+both the sentence and the matched form. Personal English cards load vocabulary details when visible,
+using the shared catalog, the authenticated story dictionary mode of `/api/word-enrich`, and the
+English dictionary fallback for available fields.
+
+The English difficult-word notebook at `/english/words/hard` combines existing
+film and English Story marks with textbook passage marks in
+`english_reading_hard_words`. It groups matching written forms and keeps each
+saved sentence and source. The theater endpoint resolves movie titles only for
+the signed-in user's word records. Its source links open the movie at the saved
+subtitle time. Textbook passage popups can save the current word and sentence.
+Story and textbook prose, the listening sentence panel and interactive film
+captions highlight saved terms and practice wrong words and open word details
+on click. The practice wrong-word tab still follows the selected textbook.
 From the repo root, run
 `python3 scripts/align-story-audio.py` to process Charlie's numbered recordings from
 `~/rosie/Charlie and the Chocolate Factory` in chapter order. The leading number maps to

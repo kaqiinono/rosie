@@ -49,8 +49,13 @@ function AuthContent() {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
     reset()
+    const loginName = username.trim()
+    if (!loginName) {
+      setError('请填写用户名')
+      return
+    }
     setLoading(true)
-    const { error } = await signIn(toEmail(username), password)
+    const { error } = await signIn(toEmail(loginName), password, loginName)
     if (error) setError(error)
     else router.replace('/')
     setLoading(false)
@@ -59,12 +64,13 @@ function AuthContent() {
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault()
     reset()
-    if (!recoveryEmail.trim()) {
-      setError('请填写恢复邮箱，用于找回密码')
+    const loginName = username.trim()
+    if (!loginName) {
+      setError('请填写用户名')
       return
     }
     setLoading(true)
-    const { error } = await signUp(toEmail(username), password, recoveryEmail)
+    const { error } = await signUp(toEmail(loginName), password, recoveryEmail, loginName)
     if (error) {
       setError(error.includes('already') ? '该用户名已被注册' : error)
     } else {
@@ -198,15 +204,16 @@ function AuthContent() {
                 />
                 <div className="flex flex-col gap-1">
                   <Field
-                    label="恢复邮箱"
+                    label="恢复邮箱（选填）"
                     type="email"
                     value={recoveryEmail}
                     onChange={setRecoveryEmail}
                     placeholder="用于找回密码的真实邮箱"
                     autoComplete="email"
+                    required={false}
                   />
                   <p className="px-1 text-[0.75rem] text-white/25">
-                    仅用于找回密码，登录时无需填写
+                    填写后可通过恢复邮箱找回密码
                   </p>
                 </div>
                 <Feedback error={error} message={message} />
@@ -226,7 +233,7 @@ function AuthContent() {
                   autoComplete="username"
                 />
                 <Field
-                  label="注册时填写的恢复邮箱"
+                  label="账号的恢复邮箱"
                   type="email"
                   value={recoveryEmail}
                   onChange={setRecoveryEmail}
@@ -264,6 +271,7 @@ function Field({
   placeholder,
   autoComplete,
   minLength,
+  required = true,
 }: {
   label: string
   value: string
@@ -272,6 +280,7 @@ function Field({
   placeholder?: string
   autoComplete?: string
   minLength?: number
+  required?: boolean
 }) {
   return (
     <div className="flex flex-col gap-1.5">
@@ -282,7 +291,7 @@ function Field({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        required
+        required={required}
         autoComplete={autoComplete}
         minLength={minLength}
         className="w-full"

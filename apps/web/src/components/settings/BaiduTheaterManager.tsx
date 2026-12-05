@@ -13,7 +13,7 @@ import {
 import { SyncPending, SyncSelect, useSyncConfirmation } from './SyncControls'
 
 type TheaterOperation = 'catalog' | 'directory' | 'files' | 'match' | 'transcribe' | 'save' | 'publish' | 'retry' | 'import' | 'copy'
-  | 'audioFiles' | 'audioSave'
+  | 'audioFiles' | 'audioSave' | 'archive'
 
 const jobActive = (state: TheaterSubtitleJob['state']) =>
   state === 'queued' || state === 'transcribing' || state === 'writing'
@@ -32,6 +32,8 @@ export default function BaiduTheaterManager({ userId, paths }: { userId: string;
   const [directoryChoice, setDirectoryChoice] = useState('')
   const [changingDirectory, setChangingDirectory] = useState(false)
   const [inventory, setInventory] = useState<TheaterDirectoryInventory | null>(null)
+  const [rebindFilm, setRebindFilm] = useState<TheaterAdminFilm | null>(null)
+  const filmForm = useRef<HTMLFormElement>(null)
   const [title, setTitle] = useState('')
   const [videoId, setVideoId] = useState('')
   const [enId, setEnId] = useState('')
@@ -72,7 +74,7 @@ export default function BaiduTheaterManager({ userId, paths }: { userId: string;
     !matched.remainingCount && !job
   const showTranscription = (job && jobActive(job.state)) || (needsSubtitle && (canGenerateSubtitles || job || jobError))
   const dirtyAudioEdit = audioEdit && audioEdit.value !== (audioEdit.selectedId ?? '')
-  const dirty = Boolean(title || videoId || enId || zhId || audioId || dirtyAudioEdit)
+  const dirty = Boolean(rebindFilm || title || videoId || enId || zhId || audioId || dirtyAudioEdit)
 
   const run = useCallback(async (operation: TheaterOperation, action: (signal: AbortSignal) => Promise<void>) => {
     const previous = pending.current
@@ -99,8 +101,10 @@ export default function BaiduTheaterManager({ userId, paths }: { userId: string;
     }
   }, [])
 
-  const readFiles = useCallback((id: string, signal: AbortSignal) =>
-    requestTheater<TheaterDirectoryInventory>(userId, catalogUrl + '&directoryId=' + encodeURIComponent(id), { signal }),
+  const readFiles = useCallback((id: string, signal: AbortSignal, rebindFilmId?: string) =>
+    requestTheater<TheaterDirectoryInventory>(userId, catalogUrl + '&' + new URLSearchParams({
+      directoryId: id, ...(rebindFilmId ? { rebindFilmId } : {}),
+    }), { signal }),
   [catalogUrl, userId])
 
   const initialize = useCallback(() => run('catalog', async signal => {
@@ -125,6 +129,10 @@ export default function BaiduTheaterManager({ userId, paths }: { userId: string;
       pending.current = null
     }
   }, [initialize])
+
+  useEffect(() => {
+    if (rebindFilm) filmForm.current?.focus()
+  }, [rebindFilm])
 
   function refresh() {
     if (mediaDirectory === undefined) { void initialize(); return }
@@ -208,11 +216,46 @@ export default function BaiduTheaterManager({ userId, paths }: { userId: string;
   function loadFiles(id: string) {
     if (!id) return
     void run('files', async signal => {
-      const result = await readFiles(id, signal)
+      const result = await readFiles(id, signal, rebindFilm?.id)
       if (signal.aborted) return
       setInventory(result)
-      if (videoId && !result.videos.some(file => file.fileId === videoId)) resetFilmDraft()
-      else if (audioId && !result.audio?.some(file => file.fileId === audioId)) setAudioId('')
+      if (videoId && !result.videos.some(file => file.fileId === videoId)) {
+        resetFilmDraft()
+        if (rebindFilm) setTitle(rebindFilm.title)
+      } else if (audioId && !result.audio?.some(file => file.fileId === audioId)) setAudioId('')
+    })
+  }
+
+  function openRebind(film: TheaterAdminFilm) {
+    if (!directoryId) return
+    const action = () => void run('files', async signal => {
+      const result = await readFiles(directoryId, signal, film.id)
+      if (signal.aborted) return
+      resetFilmDraft()
+      setAudioEdit(null)
+      setRebindFilm(film)
+      setTitle(film.title)
+      setInventory(result)
+      const video = result.videos.find(file => file.fileId === film.videoFileId)
+      if (!video) return
+      setVideoId(video.fileId)
+      const hasSubtitle = (id: string | null) => result.subtitles.some(file => file.fileId === id && file.folder === video.folder)
+      const candidates = result.audio.filter(file => file.folder === video.folder)
+      setEnId(hasSubtitle(film.subtitleFileIds.en) ? film.subtitleFileIds.en ?? '' : '')
+      setZhId(hasSubtitle(film.subtitleFileIds.zh) ? film.subtitleFileIds.zh ?? '' : '')
+      setAudioId(candidates.find(file => file.fileId === film.externalAudioFileId)?.fileId ?? matchTheaterAudio(video.name, candidates))
+    })
+    if (dirty) confirm('重新绑定会清空当前未保存的影片信息。继续编辑？', action)
+    else action()
+  }
+
+  function cancelRebind() {
+    resetFilmDraft()
+    setRebindFilm(null)
+    setInventory(null)
+    void run('files', async signal => {
+      const result = await readFiles(directoryId, signal)
+      if (!signal.aborted) setInventory(result)
     })
   }
 
@@ -230,6 +273,7 @@ export default function BaiduTheaterManager({ userId, paths }: { userId: string;
       setDirectoryChoice('')
       setInventory(null)
       resetFilmDraft()
+      setRebindFilm(null)
       setNotice('已绑定媒体目录。')
       setBusy('files')
       const result = await readFiles(saved.directoryId, signal)
@@ -265,7 +309,8 @@ export default function BaiduTheaterManager({ userId, paths }: { userId: string;
     if (id === videoId) return
     const video = videos.find(file => file.fileId === id)
     const previousTitle = selectedVideo ? theaterVideoStem(selectedVideo.name).slice(0, 120) : ''
-    if (!title.trim() || title === previousTitle) setTitle(video ? theaterVideoStem(video.name).slice(0, 120) : '')
+    if (!rebindFilm && (!title.trim() || title === previousTitle))
+      setTitle(video ? theaterVideoStem(video.name).slice(0, 120) : '')
     setVideoId(id)
     setEnId('')
     setZhId('')
@@ -333,18 +378,43 @@ export default function BaiduTheaterManager({ userId, paths }: { userId: string;
 
   function save(event: FormEvent) {
     event.preventDefault()
-    if (!title.trim() || !directoryId || !videoId || !(enId || zhId) || enId === zhId) return
+    if (!title.trim() || !directoryId || !selectedVideo || !(enId || zhId) || enId === zhId) return
     void run('save', async signal => {
-      await requestTheater(userId, catalogUrl, { method: 'POST', signal, body: JSON.stringify({
+      await requestTheater(userId, catalogUrl, { method: rebindFilm ? 'PATCH' : 'POST', signal, body: JSON.stringify({
+        ...(rebindFilm ? { action: 'rebind', id: rebindFilm.id, revision: rebindFilm.revision } : {}),
         title: title.trim(), directoryId, videoId, enId: enId || null, zhId: zhId || null, audioId: audioId || null,
       }) })
       if (signal.aborted) return
-      setInventory(current => current && { ...current, videos: current.videos.filter(file => file.fileId !== videoId) })
+      setInventory(current => rebindFilm || !current ? null : {
+        ...current, videos: current.videos.filter(file => file.fileId !== videoId),
+      })
       resetFilmDraft()
-      setNotice('已保存草稿，核对后可上架。')
+      setRebindFilm(null)
+      setNotice(rebindFilm ? '已重新绑定，核对后可上架。' : '已保存草稿，核对后可上架。')
       const result = await requestTheater<TheaterAdminFilm[]>(userId, catalogUrl, { signal })
-      if (!signal.aborted) setFilms(result)
+      if (signal.aborted) return
+      setFilms(result)
+      if (rebindFilm) {
+        const files = await readFiles(directoryId, signal)
+        if (!signal.aborted) setInventory(files)
+      }
     })
+  }
+
+  function archiveFilm(film: TheaterAdminFilm) {
+    confirm('将《' + film.title + '》移出片库？网盘文件和已有学习记录会保留。', () => void run('archive', async signal => {
+      await requestTheater(userId, catalogUrl, { method: 'PATCH', signal, body: JSON.stringify({
+        action: 'archive', id: film.id, revision: film.revision,
+      }) })
+      if (signal.aborted) return
+      setFilms(current => current?.filter(item => item.id !== film.id) ?? null)
+      if (audioEdit?.filmId === film.id) setAudioEdit(null)
+      setNotice('影片已移出片库。')
+      if (directoryId) {
+        const result = await readFiles(directoryId, signal)
+        if (!signal.aborted) setInventory(result)
+      }
+    }))
   }
 
   function toggleFilm(film: TheaterAdminFilm) {
@@ -386,7 +456,7 @@ export default function BaiduTheaterManager({ userId, paths }: { userId: string;
     if (!audioEdit) return
     const { filmId, revision, value } = audioEdit
     void run('audioSave', async signal => {
-      const saved = await requestTheater<Pick<TheaterAdminFilm, 'revision' | 'externalAudioName'>>(userId, catalogUrl, {
+      const saved = await requestTheater<Pick<TheaterAdminFilm, 'revision' | 'externalAudioName' | 'externalAudioFileId'>>(userId, catalogUrl, {
         method: 'PATCH', signal, body: JSON.stringify({ action: 'externalAudio', id: filmId, revision, audioId: value || null }),
       })
       if (signal.aborted) return
@@ -400,14 +470,14 @@ export default function BaiduTheaterManager({ userId, paths }: { userId: string;
   const disabled = busy !== null
   const shareDisabled = disabled && busy !== 'match'
   return (
-    <Flex direction="column" gap="4" data-sync-saving={busy === 'directory' || busy === 'save' || busy === 'publish' || busy === 'import' || busy === 'copy' || busy === 'audioSave'}
+    <Flex direction="column" gap="4" data-sync-saving={busy === 'directory' || busy === 'save' || busy === 'publish' || busy === 'import' || busy === 'copy' || busy === 'audioSave' || busy === 'archive'}
       data-sync-dirty={dirty}>
       <Flex wrap="wrap" align="center" justify="between" gap="2">
         <Heading as="h2" size="4">电影剧场</Heading>
         <Button variant="soft" onClick={refresh} disabled={disabled}>刷新片库</Button>
       </Flex>
       {notice && <Text role="status" size="2">{notice}</Text>}
-      {error && <Text role="alert" size="2" color="red">{error}</Text>}
+      {error && !rebindFilm && <Text role="alert" size="2" color="red">{error}</Text>}
       {busy === 'catalog' && <SyncPending>正在读取片库…</SyncPending>}
       {busy === 'audioFiles' && <SyncPending>正在查找同目录音轨…</SyncPending>}
       {mediaDirectory !== undefined && <StickerCard as="section" size="sm" elevation="flat">
@@ -432,16 +502,21 @@ export default function BaiduTheaterManager({ userId, paths }: { userId: string;
         </Flex>
       </StickerCard>}
       {directoryId && <StickerCard>
-        <form onSubmit={save}>
+        <form ref={filmForm} tabIndex={-1} aria-labelledby="theater-film-form-title" onSubmit={save}>
           <Flex direction="column" gap="3">
-            <Heading as="h3" size="3">添加影片</Heading>
+            <Heading id="theater-film-form-title" as="h3" size="3">{rebindFilm ? `重新绑定《${rebindFilm.title}》` : '添加影片'}</Heading>
+            {rebindFilm && <Text size="2" color="gray">
+              从当前媒体目录选择视频，并核对同目录的字幕和音轨。新绑定会保存为草稿。
+              {rebindFilm.playbackName && ' MP4 播放副本需重新关联。'}
+            </Text>}
+            {rebindFilm && error && <Text role="alert" size="2" color="red">{error}</Text>}
             {busy === 'files' && <SyncPending>正在检查影片目录及子目录…</SyncPending>}
             {inventory && <>
               <SyncSelect label="视频" value={videoId} options={videos.map(file => ({
                 value: file.fileId, label: file.folder ? `${file.folder}/${file.name}` : file.name,
-              }))} empty="选择未绑定的视频" disabled={disabled || !videos.length} onValueChange={pickVideo} />
+              }))} empty={rebindFilm ? '选择视频' : '选择未绑定的视频'} disabled={disabled || !videos.length} onValueChange={pickVideo} />
               {inventory.videos.length === 0 && <Text color="gray" size="2" role="status">
-                该目录及子目录中没有未绑定的视频。
+                {rebindFilm ? '该目录及子目录中没有可重新绑定的视频。' : '该目录及子目录中没有未绑定的视频。'}
               </Text>}
               {unsupportedVideos.length > 0 && <details>
                 <summary className="cursor-pointer text-sm text-text-secondary">
@@ -547,8 +622,9 @@ export default function BaiduTheaterManager({ userId, paths }: { userId: string;
               </Button>
               {selectedVideo && <Button type="submit" loading={busy === 'save'}
                 disabled={disabled || !title.trim() || !(enId || zhId) || enId === zhId}>
-                保存为草稿
+                {rebindFilm ? '保存新绑定' : '保存为草稿'}
               </Button>}
+              {rebindFilm && <Button type="button" variant="soft" color="gray" disabled={disabled} onClick={cancelRebind}>取消</Button>}
             </Flex>
           </Flex>
         </form>
@@ -571,14 +647,18 @@ export default function BaiduTheaterManager({ userId, paths }: { userId: string;
             </Flex>
             <Flex direction="column" gap="2" align="start" minWidth="0">
               <Flex gap="2" wrap="wrap">
-                <Button type="button" variant="soft" disabled={disabled || !film.directoryId}
+                <Button type="button" variant="soft" disabled={disabled || Boolean(rebindFilm) || !directoryId}
+                  onClick={() => openRebind(film)}>重新绑定</Button>
+                <Button type="button" variant="soft" disabled={disabled || Boolean(rebindFilm) || !film.directoryId}
                   onClick={() => openAudioEdit(film)}>{film.externalAudioName ? '修改外部音轨' : '绑定外部音轨'}</Button>
                 {film.format !== 'mp4' && <Button type="button" variant="soft"
-                  disabled={disabled || !film.directoryId} onClick={() => attachPlaybackCopy(film)}>
+                  disabled={disabled || Boolean(rebindFilm) || !film.directoryId} onClick={() => attachPlaybackCopy(film)}>
                   {film.playbackName ? '重新关联 MP4 副本' : '关联 MP4 副本'}
                 </Button>}
                 <Button type="button" variant={film.published ? 'soft' : 'solid'}
-                  disabled={disabled || !film.directoryId} onClick={() => toggleFilm(film)}>{film.published ? '下架' : '上架'}</Button>
+                  disabled={disabled || Boolean(rebindFilm) || !film.directoryId} onClick={() => toggleFilm(film)}>{film.published ? '下架' : '上架'}</Button>
+                <Button type="button" variant="soft" color="red" disabled={disabled || Boolean(rebindFilm)}
+                  onClick={() => archiveFilm(film)}>移出片库</Button>
               </Flex>
               {film.format !== 'mp4' && !film.playbackName && <Text size="2" color="gray" className="break-all">
                 如需副本，将 {theaterPlaybackCopyName(film.videoName)} 放到影片同目录。

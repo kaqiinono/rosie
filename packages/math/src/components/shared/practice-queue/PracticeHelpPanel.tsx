@@ -5,6 +5,7 @@ import type { PracticeHelpProblem } from '@rosie/math-kit/utils/practice-queue-t
 import { sanitizeProblemText } from '@rosie/math-kit/utils/sanitize-problem-text'
 import { problemSetSectionLabel } from '@rosie/math-kit/utils/problem-set-helpers'
 import { problemDisplayId } from '@rosie/math-kit/utils/problem-display-id'
+import ProblemFigureImage from '@rosie/math-kit/components/shared/ProblemFigureImage'
 import ProblemSolutionPanel from '@rosie/math-kit/components/shared/ProblemSolutionPanel'
 import { IconButton } from '@rosie/ui/themes'
 
@@ -96,7 +97,9 @@ export default function PracticeHelpPanel({
               className="text-text-secondary shadow-sticker-sm [&>strong]:text-text-primary mb-4 rounded-xl border border-l-4 border-amber-200 border-l-orange-400 bg-white px-3.5 py-3 text-sm leading-relaxed [&>strong]:font-bold"
               dangerouslySetInnerHTML={{ __html: sanitizeProblemText(problem.text) }}
             />
-            {problem.figureNode && <div className="mb-4">{problem.figureNode}</div>}
+            {(problem.figureNode || problem.requiresFigure) && (
+              <div className="mb-4">{problem.figureNode ?? <ProblemFigureImage problem={problem} />}</div>
+            )}
             <ProblemSolutionPanel
               problem={problem}
               heading="例题讲解"

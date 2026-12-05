@@ -16,7 +16,10 @@ export interface StoryChapter {
   key: string
   number: number
   title: string
+  summary?: string
   paragraphs: string[]
+  /** One slot per UTF-16 code unit in each paragraph. Null slots have no annotation. */
+  pinyin?: (string | null)[][]
   /** Verbatim spans that form one narration cue despite internal sentence punctuation. */
   unbrokenSentences?: string[]
   glossary: GlossaryWord[]
@@ -32,12 +35,19 @@ export interface StoryVolume {
   title: string
   description: string
   kind?: 'guide'
+  /** Ordered poem titles for a volume that has a directory only. */
+  poemTitles?: readonly string[]
   /** Original filenames in playback order in the book's authorized media directory. */
   originalAudioFiles?: string[]
   chapters: StoryChapter[]
 }
 
 export type StoryVolumeSummary = Omit<StoryVolume, 'chapters'>
+
+export type StoryVolumeContents = StoryVolumeSummary & {
+  hasPinyin: boolean
+  chapters: Pick<StoryChapter, 'key' | 'number' | 'title' | 'summary'>[]
+}
 
 export interface StorySeries {
   language: 'en' | 'zh'
@@ -63,12 +73,31 @@ export function findStoryVolume(series: StorySeries, slug: string): StoryVolume 
   return series.volumes.find((entry) => entry.slug === slug)
 }
 
+export function standaloneChineseStoryVolume(series: StorySeries): StoryVolume | undefined {
+  if (series.language !== 'zh' || series.volumes.length !== 1) return undefined
+  const [volume] = series.volumes
+  return volume?.kind === 'guide' ? undefined : volume
+}
+
+export function hasStoryPinyin({ pinyin }: Pick<StoryChapter, 'pinyin'>): boolean {
+  return pinyin?.some((paragraph) => paragraph.some(Boolean)) ?? false
+}
+
+export function storyVolumeContents({ chapters, ...volume }: StoryVolume): StoryVolumeContents {
+  return {
+    ...volume,
+    hasPinyin: chapters.some(hasStoryPinyin),
+    chapters: chapters.map(({ key, number, title, summary }) => ({ key, number, title, summary })),
+  }
+}
+
 export function findStoryChapter(volume: StoryVolume, key: string): StoryChapter | undefined {
   return volume.chapters.find((entry) => entry.key === key)
 }
 
 export function hasSeparateStoryChapterNumber(chapter: Pick<StoryChapter, 'key' | 'number' | 'title'>): boolean {
-  return chapter.key !== 'prologue' && chapter.key !== 'epilogue' && chapter.title !== `Chapter ${chapter.number}`
+  return chapter.key !== 'prologue' && chapter.key !== 'epilogue'
+    && chapter.title !== `Chapter ${chapter.number}` && chapter.title !== `第 ${chapter.number} 首`
 }
 
 export function splitStorySentences(chapter: StoryChapter): StorySentence[][] {

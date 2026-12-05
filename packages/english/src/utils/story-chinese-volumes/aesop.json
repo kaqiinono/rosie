@@ -1,0 +1,1348 @@
+{
+  "title": "伊索寓言",
+  "author": "伊索（原著） · 崔钟雷（主编）",
+  "description": "狐狸、乌鸦和许多有趣的角色用短小的故事，邀请我们想一想自己的选择。",
+  "chapters": [
+    {
+      "key": "ch001",
+      "number": 1,
+      "title": "狐狸和葡萄",
+      "summary": "狐狸跳了好几次都摘不到葡萄，便说葡萄又酸又涩，空着肚子走了。",
+      "paragraphs": [
+        "葡萄架上，挂着一串串沉甸甸的葡萄，紫的像玛瑙，绿的像翡翠！望着这熟了的葡萄，谁不想摘一串尝尝呢？",
+        "从早上到现在，狐狸一点儿东西也没吃，肚子早饿得瘪瘪的了。它走到葡萄架下，看到这么诱人的熟葡萄，口水都流出来啦！",
+        "“这葡萄多圆多大，我要美美地大吃一顿！”可葡萄架太高了，狐狸够不着。怎么办？对！跳起来不就行了吗？狐狸向后退几步，憋足了劲儿，猛地跳起来。可惜，还差半尺才能够着。",
+        "再来一次！唉，这次差得更多，起码有一尺！",
+        "狐狸还想跳第三次，但它饿得实在没有劲儿了，跳不动了！",
+        "—”狐狸叹了口气。忽然，它笑了起来，安慰自己说：“唉——“那葡萄是生的，又酸又涩。哼，这种酸葡萄，送给我我也不吃！”于是，狐狸饿着肚子，离开了葡萄架，悻悻地走了。",
+        "世上总有些事是我们想做却很难做到的。第一种人面对这种情况时，会怨天尤人，伤心难过；第二种人会安慰自己说，没关系，别人肯定也做不到，以获得心理平衡；第三种人会动脑筋找其他的方法去实现。如果你没有第三种人的毅力，就学学第二种人的阿Q精神吧！"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["pú","táo","jià","shàng",null,"guà","zhe","yí","chuàn","chuàn","chén","diàn","diàn","de","pú","táo",null,"zǐ","de","xiàng","mǎ","nǎo",null,"lǜ","de","xiàng","fěi","cuì",null,"wàng","zhe","zhè","shú","le","de","pú","táo",null,"shuí","bù","xiǎng","zhāi","yí","chuàn","cháng","cháng","ne",null],
+        ["cóng","zǎo","shàng","dào","xiàn","zài",null,"hú","lí","yì","diǎn","ér","dōng","xī","yě","méi","chī",null,"dù","zǐ","zǎo","è","dé","biě","biě","de","le",null,"tā","zǒu","dào","pú","táo","jià","xià",null,"kàn","dào","zhè","me","yòu","rén","de","shú","pú","táo",null,"kǒu","shuǐ","dōu","liú","chū","lái","lā",null],
+        [null,"zhè","pú","táo","duō","yuán","duō","dà",null,"wǒ","yào","měi","měi","dì","dà","chī","yí","dùn",null,null,"kě","pú","táo","jià","tài","gāo","le",null,"hú","li","gòu","bù","zhe",null,"zěn","me","bàn",null,"duì",null,"tiào","qǐ","lái","bú","jiù","xíng","le","ma",null,"hú","li","xiàng","hòu","tuì","jǐ","bù",null,"biē","zú","le","jìn","ér",null,"měng","dì","tiào","qǐ","lái",null,"kě","xī",null,"hái","chà","bàn","chǐ","cái","néng","gòu","zhe",null],
+        ["zài","lái","yí","cì",null,"ài",null,"zhè","cì","chà","dé","gèng","duō",null,"qǐ","mǎ","yǒu","yì","chǐ",null],
+        ["hú","lí","hái","xiǎng","tiào","dì","sān","cì",null,"dàn","tā","è","dé","shí","zài","méi","yǒu","jìn","ér","le",null,"tiào","bú","dòng","le",null],
+        [null,null,"hú","li","tàn","le","kǒu","qì",null,"hū","rán",null,"tā","xiào","le","qǐ","lái",null,"ān","wèi","zì","jǐ","shuō",null,null,"ài",null,null,null,"nà","pú","táo","shì","shēng","de",null,"yòu","suān","yòu","sè",null,"hēng",null,"zhè","zhǒng","suān","pú","táo",null,"sòng","gěi","wǒ","wǒ","yě","bù","chī",null,null,"yú","shì",null,"hú","li","è","zhe","dù","zǐ",null,"lí","kāi","le","pú","táo","jià",null,"xìng","xìng","dì","zǒu","le",null],
+        ["shì","shàng","zǒng","yǒu","xiē","shì","shì","wǒ","men","xiǎng","zuò","què","hěn","nán","zuò","dào","de",null,"dì","yī","zhǒng","rén","miàn","duì","zhè","zhǒng","qíng","kuàng","shí",null,"huì","yuàn","tiān","yóu","rén",null,"shāng","xīn","nán","guò",null,"dì","èr","zhǒng","rén","huì","ān","wèi","zì","jǐ","shuō",null,"méi","guān","xì",null,"bié","rén","kěn","dìng","yě","zuò","bú","dào",null,"yǐ","huò","dé","xīn","lǐ","píng","héng",null,"dì","sān","zhǒng","rén","huì","dòng","nǎo","jīn","zhǎo","qí","tā","de","fāng","fǎ","qù","shí","xiàn",null,"rú","guǒ","nǐ","méi","yǒu","dì","sān","zhǒng","rén","de","yì","lì",null,"jiù","xué","xué","dì","èr","zhǒng","rén","de","ā",null,"jīng","shén","ba",null]
+      ]
+    },
+    {
+      "key": "ch002",
+      "number": 2,
+      "title": "乌鸦与水罐",
+      "summary": "乌鸦喝不到罐底的水，就一颗颗投进石子，把水面抬高到嘴边。",
+      "paragraphs": [
+        "一只乌鸦渴得要命，找了好久都没有找到有水的地方。突然，它发现地上有只水罐，便很高兴地向水罐飞去。到那里一看，乌鸦大失所望。原来，罐里虽然有水，但是太浅太少了，它的嘴压根儿就够不到。乌鸦十分焦急，就用力推那水罐，可无论它怎么使劲，水罐儿都纹丝不动。接着，乌鸦又想了各种办法，却都没有用。",
+        "乌鸦被气坏了，打算再到别处去找水喝。忽然，它眼前一亮，原来，它发现水罐附近有一些石子儿。于是，乌鸦灵机一动，叼起石子儿，把它们一颗一颗投到水罐里。水面逐渐上升，终于，乌鸦的嘴够得着水了，于是乌鸦心满意足地喝了个饱。",
+        "生活中，每个人都可能遇到这种状况，只是有人选择了离开，有人像乌鸦一样找到了办法。当遇到令自己一筹莫展的状况时，千万不要自乱阵脚，说不定最后的灵机一动就是解决之道。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["yì","zhī","wū","yā","kě","dé","yào","mìng",null,"zhǎo","le","hǎo","jiǔ","dōu","méi","yǒu","zhǎo","dào","yǒu","shuǐ","de","dì","fāng",null,"tū","rán",null,"tā","fā","xiàn","dì","shàng","yǒu","zhī","shuǐ","guàn",null,"biàn","hěn","gāo","xìng","dì","xiàng","shuǐ","guàn","fēi","qù",null,"dào","nà","lǐ","yí","kàn",null,"wū","yā","dà","shī","suǒ","wàng",null,"yuán","lái",null,"guàn","lǐ","suī","rán","yǒu","shuǐ",null,"dàn","shì","tài","qiǎn","tài","shǎo","le",null,"tā","de","zuǐ","yà","gēn","er","jiù","gòu","bú","dào",null,"wū","yā","shí","fēn","jiāo","jí",null,"jiù","yòng","lì","tuī","nà","shuǐ","guàn",null,"kě","wú","lùn","tā","zěn","me","shǐ","jìn",null,"shuǐ","guàn","ér","dōu","wén","sī","bú","dòng",null,"jiē","zhe",null,"wū","yā","yòu","xiǎng","le","gè","zhǒng","bàn","fǎ",null,"què","dōu","méi","yǒu","yòng",null],
+        ["wū","yā","bèi","qì","huài","le",null,"dǎ","suàn","zài","dào","bié","chù","qù","zhǎo","shuǐ","hē",null,"hū","rán",null,"tā","yǎn","qián","yí","liàng",null,"yuán","lái",null,"tā","fā","xiàn","shuǐ","guàn","fù","jìn","yǒu","yì","xiē","shí","zǐ","er",null,"yú","shì",null,"wū","yā","líng","jī","yí","dòng",null,"diāo","qǐ","shí","zǐ","er",null,"bǎ","tā","men","yì","kē","yi","kē","tóu","dào","shuǐ","guàn","lǐ",null,"shuǐ","miàn","zhú","jiàn","shàng","shēng",null,"zhōng","yú",null,"wū","yā","de","zuǐ","gòu","dé","zhe","shuǐ","le",null,"yú","shì","wū","yā","xīn","mǎn","yì","zú","dì","hē","le","gè","bǎo",null],
+        ["shēng","huó","zhōng",null,"měi","gè","rén","dōu","kě","néng","yù","dào","zhè","zhǒng","zhuàng","kuàng",null,"zhǐ","shì","yǒu","rén","xuǎn","zé","le","lí","kāi",null,"yǒu","rén","xiàng","wū","yā","yí","yàng","zhǎo","dào","le","bàn","fǎ",null,"dāng","yù","dào","lìng","zì","jǐ","yì","chóu","mò","zhǎn","de","zhuàng","kuàng","shí",null,"qiān","wàn","bú","yào","zì","luàn","zhèn","jiǎo",null,"shuō","bú","dìng","zuì","hòu","de","líng","jī","yí","dòng","jiù","shì","jiě","jué","zhī","dào",null]
+      ]
+    },
+    {
+      "key": "ch003",
+      "number": 3,
+      "title": "寒鸦与鸽子",
+      "summary": "寒鸦染白羽毛混进鸽群，开口后露了馅，连自己的同伴也认不出它了。",
+      "paragraphs": [
+        "有一天，一只寒鸦外出寻找食物，它看见一个庭院里住着一群鸽子，它们有很多食物，寒鸦非常羡慕。它灵机一动，就把浑身上下的羽毛全部染白，走到鸽笼里，跟鸽子们一起分享食物。",
+        "起初，寒鸦一声不吭，鸽子们以为它是自己的伙伴，就让它待在鸽笼里。但时间一长，寒鸦一不留神，就发出了叽叽呱呱的声音，这下可惨了，鸽子们立即听出这位不速之客是寒鸦，大家一起用嘴啄它，把它赶出了庭院。",
+        "寒鸦在鸽子那里再也弄不到吃的了,只好又回到自己的同类当中。谁知寒鸦们见了它，都觉得它身上的羽毛颜色和自己的不一样，就把它赶走了，不让它跟大家住在一起。这只寒鸦本想得到两边的好处，结果连一处也没得到。寒鸦为了投机取巧，却忘了自己就算染白了羽毛，也不会变成鸽子。任何时候都不要为了满足自己的私欲去改变自己，即使改变了外表，但本性是无法改变的，最后往往得不偿失。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["yǒu","yì","tiān",null,"yì","zhī","hán","yā","wài","chū","xún","zhǎo","shí","wù",null,"tā","kàn","jiàn","yí","gè","tíng","yuàn","lǐ","zhù","zhe","yì","qún","gē","zi",null,"tā","men","yǒu","hěn","duō","shí","wù",null,"hán","yā","fēi","cháng","xiàn","mù",null,"tā","líng","jī","yí","dòng",null,"jiù","bǎ","hún","shēn","shàng","xià","de","yǔ","máo","quán","bù","rǎn","bái",null,"zǒu","dào","gē","lóng","lǐ",null,"gēn","gē","zi","men","yì","qǐ","fēn","xiǎng","shí","wù",null],
+        ["qǐ","chū",null,"hán","yā","yì","shēng","bù","kēng",null,"gē","zi","men","yǐ","wéi","tā","shì","zì","jǐ","de","huǒ","bàn",null,"jiù","ràng","tā","dài","zài","gē","lóng","lǐ",null,"dàn","shí","jiān","yì","cháng",null,"hán","yā","yí","bù","liú","shén",null,"jiù","fā","chū","le","jī","jī","guā","guā","de","shēng","yīn",null,"zhè","xià","kě","cǎn","le",null,"gē","zi","men","lì","jí","tīng","chū","zhè","wèi","bú","sù","zhī","kè","shì","hán","yā",null,"dà","jiā","yì","qǐ","yòng","zuǐ","zhuó","tā",null,"bǎ","tā","gǎn","chū","le","tíng","yuàn",null],
+        ["hán","yā","zài","gē","zi","nà","lǐ","zài","yě","nòng","bú","dào","chī","de","le",null,"zhǐ","hǎo","yòu","huí","dào","zì","jǐ","de","tóng","lèi","dāng","zhōng",null,"shuí","zhī","hán","yā","men","jiàn","le","tā",null,"dōu","jué","de","tā","shēn","shàng","de","yǔ","máo","yán","sè","hé","zì","jǐ","de","bù","yí","yàng",null,"jiù","bǎ","tā","gǎn","zǒu","le",null,"bú","ràng","tā","gēn","dà","jiā","zhù","zài","yì","qǐ",null,"zhè","zhī","hán","yā","běn","xiǎng","dé","dào","liǎng","biān","de","hǎo","chù",null,"jié","guǒ","lián","yí","chù","yě","méi","dé","dào",null,"hán","yā","wèi","le","tóu","jī","qǔ","qiǎo",null,"què","wàng","le","zì","jǐ","jiù","suàn","rǎn","bái","le","yǔ","máo",null,"yě","bú","huì","biàn","chéng","gē","zi",null,"rèn","hé","shí","hòu","dōu","bú","yào","wèi","le","mǎn","zú","zì","jǐ","de","sī","yù","qù","gǎi","biàn","zì","jǐ",null,"jí","shǐ","gǎi","biàn","le","wài","biǎo",null,"dàn","běn","xìng","shì","wú","fǎ","gǎi","biàn","de",null,"zuì","hòu","wǎng","wǎng","dé","bù","cháng","shī",null]
+      ]
+    },
+    {
+      "key": "ch004",
+      "number": 4,
+      "title": "三个手艺人",
+      "summary": "城被围住时，砌砖匠、木匠和皮匠各推举自己最熟悉的材料来守城。",
+      "paragraphs": [
+        "一座大城市被敌兵包围了，形势危急，城里的居民聚集在一起，共同商议保卫城市、抵御敌兵的好办法。",
+        "这些居民来自各行各业，为了保卫自己的家园，都积极地出谋献策。这时，一个砌砖匠极力推荐用砖头做最有效的抵御材料，他认为砖头会把敌人打得落荒而逃。一个木匠同样极力提议用木材来防御，认为木材是最好的抵御材料。这时，一个皮匠站起来说道：“先生，我和你们都不同，我不否认你们的提议也都有道理，是不错的建议。但我认为防御敌人没有一样东西能比兽皮还好，也没有一样东西是比皮革更合适的。”",
+        "所谓“仁者见仁，智者见智”，人们所处的立场不同，解决问题的办法也会截然不同。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["yí","zuò","dài","chéng","shì","bèi","dí","bīng","bāo","wéi","le",null,"xíng","shì","wēi","jí",null,"chéng","lǐ","de","jū","mín","jù","jí","zài","yì","qǐ",null,"gòng","tóng","shāng","yì","bǎo","wèi","chéng","shì",null,"dǐ","yù","dí","bīng","de","hǎo","bàn","fǎ",null],
+        ["zhè","xiē","jū","mín","lái","zì","gè","háng","gè","yè",null,"wèi","le","bǎo","wèi","zì","jǐ","de","jiā","yuán",null,"dōu","jī","jí","dì","chū","móu","xiàn","cè",null,"zhè","shí",null,"yí","gè","qì","zhuān","jiàng","jí","lì","tuī","jiàn","yòng","zhuān","tóu","zuò","zuì","yǒu","xiào","de","dǐ","yù","cái","liào",null,"tā","rèn","wéi","zhuān","tóu","huì","bǎ","dí","rén","dǎ","dé","luò","huāng","ér","táo",null,"yí","gè","mù","jiàng","tóng","yàng","jí","lì","tí","yì","yòng","mù","cái","lái","fáng","yù",null,"rèn","wéi","mù","cái","shì","zuì","hǎo","de","dǐ","yù","cái","liào",null,"zhè","shí",null,"yí","gè","pí","jiàng","zhàn","qǐ","lái","shuō","dào",null,null,"xiān","shēng",null,"wǒ","hé","nǐ","men","dōu","bù","tóng",null,"wǒ","bù","fǒu","rèn","nǐ","men","de","tí","yì","yě","dōu","yǒu","dào","lǐ",null,"shì","bú","cuò","de","jiàn","yì",null,"dàn","wǒ","rèn","wéi","fáng","yù","dí","rén","méi","yǒu","yí","yàng","dōng","xī","néng","bǐ","shòu","pí","hái","hǎo",null,"yě","méi","yǒu","yí","yàng","dōng","xī","shì","bǐ","pí","gé","gèng","hé","shì","de",null,null],
+        ["suǒ","wèi",null,"rén","zhě","jiàn","rén",null,"zhì","zhě","jiàn","zhì",null,null,"rén","men","suǒ","chù","de","lì","chǎng","bù","tóng",null,"jiě","jué","wèn","tí","de","bàn","fǎ","yě","huì","jié","rán","bù","tóng",null]
+      ]
+    },
+    {
+      "key": "ch005",
+      "number": 5,
+      "title": "魔鬼与姑娘",
+      "summary": "魔鬼想用富贵打动姑娘，姑娘没有受骗，想了个办法婉拒了他。",
+      "paragraphs": [
+        "魔鬼看上了一位漂亮的姑娘，他日思夜想，一心一意地想娶这位姑娘为妻。而这位姑娘虽然从小生活在穷苦人家，没有读书认字，却十分聪明伶俐。",
+        "一天，姑娘去井里打水，魔鬼从井里冒了出来，样子一点都不吓人。他温柔地说：“可爱的姑娘，你永远是我心中最最美丽的玫瑰。人们都说我凶神恶煞，其实我是个很温柔的男人！请打开你的心扉，接受我的爱吧！如果你嫁给我，我一定让你享尽世上所有的荣华富贵。”姑娘听了魔鬼的花言巧语，但一点都没动心，说：“魔鬼大人，你所说的荣华富贵在人间能享受到吗？”魔鬼摇了摇头。“好吧，”姑娘灵机一动，说，“等我离开人世的时候，我一定嫁给你。”",
+        "从小到大，每个人都会遇到很多充满诱惑的事，这时我们就需要有故事中那位姑娘的机智。既要认清迷惑人的表象，还要懂得拒绝。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["mó","guǐ","kàn","shàng","le","yí","wèi","piào","liang","de","gū","niáng",null,"tā","rì","sī","yè","xiǎng",null,"yì","xīn","yí","yì","dì","xiǎng","qǔ","zhè","wèi","gū","niáng","wèi","qī",null,"ér","zhè","wèi","gū","niáng","suī","rán","cóng","xiǎo","shēng","huó","zài","qióng","kǔ","rén","jiā",null,"méi","yǒu","dú","shū","rèn","zì",null,"què","shí","fēn","cōng","ming","líng","lì",null],
+        ["yì","tiān",null,"gū","niáng","qù","jǐng","lǐ","dǎ","shuǐ",null,"mó","guǐ","cóng","jǐng","lǐ","mào","le","chū","lái",null,"yàng","zi","yì","diǎn","dōu","bú","xià","rén",null,"tā","wēn","róu","dì","shuō",null,null,"kě","ài","de","gū","niáng",null,"nǐ","yǒng","yuǎn","shì","wǒ","xīn","zhōng","zuì","zuì","měi","lì","de","méi","guī",null,"rén","men","dōu","shuō","wǒ","xiōng","shén","è","shà",null,"qí","shí","wǒ","shì","gè","hěn","wēn","róu","de","nán","rén",null,"qǐng","dǎ","kāi","nǐ","de","xīn","fēi",null,"jiē","shòu","wǒ","de","ài","ba",null,"rú","guǒ","nǐ","jià","gěi","wǒ",null,"wǒ","yí","dìng","ràng","nǐ","xiǎng","jìn","shì","shàng","suǒ","yǒu","de","róng","huá","fù","guì",null,null,"gū","niáng","tīng","le","mó","guǐ","de","huā","yán","qiǎo","yǔ",null,"dàn","yì","diǎn","dōu","méi","dòng","xīn",null,"shuō",null,null,"mó","guǐ","dà","rén",null,"nǐ","suǒ","shuō","de","róng","huá","fù","guì","zài","rén","jiān","néng","xiǎng","shòu","dào","ma",null,null,"mó","guǐ","yáo","le","yáo","tóu",null,null,"hǎo","ba",null,null,"gū","niáng","líng","jī","yí","dòng",null,"shuō",null,null,"děng","wǒ","lí","kāi","rén","shì","de","shí","hòu",null,"wǒ","yí","dìng","jià","gěi","nǐ",null,null],
+        ["cóng","xiǎo","dào","dà",null,"měi","gè","rén","dōu","huì","yù","dào","hěn","duō","chōng","mǎn","yòu","huò","de","shì",null,"zhè","shí","wǒ","men","jiù","xū","yào","yǒu","gù","shì","zhōng","nà","wèi","gū","niáng","de","jī","zhì",null,"jì","yào","rèn","qīng","mí","huò","rén","de","biǎo","xiàng",null,"hái","yào","dǒng","de","jù","jué",null]
+      ]
+    },
+    {
+      "key": "ch006",
+      "number": 6,
+      "title": "狼和老太婆",
+      "summary": "饿狼把老太婆吓唬孩子的话当了真，在窗外等了半夜，最后只能空着肚子逃走。",
+      "paragraphs": [
+        "有一只狼，它已经好多天没有吃过东西了。此时，它走出自己居住的山洞，东瞅瞅，西看看，希望能找到一小块骨头来啃啃。",
+        "但是，别说是骨头，就连一根其他动物的毛它也没有找到。",
+        "饥饿像火一样在狼的肚子里燃烧着，直烧得它死去活来。但是，它仍旧一无所获。",
+        "狼被饿得晕头转向，眼冒金星。它漫无目的地四处游荡，不知不觉间，来到了一个村口。",
+        "村头有一座茅草房，从窗户里透出一线光亮。这时已是吃晚饭的时间了，这座茅草房的烟囱里冒出缕缕炊烟，一阵阵饭菜的香气从门缝儿和窗户飘出来。",
+        "狼闻到饭菜的香味，馋得腿都抬不动了。它想进去吃点儿东西，但它哪里敢呀。只有等到夜深时，它才能想办法偷点儿东西吃。",
+        "渐渐地，天彻底黑下来了。狼守在房子的后面一动不动。突然，房子里传出一阵小孩子的哭声。原来是孩子的妈妈不在家，老祖母正在照顾孩子。孩子想妈妈，便又哭又闹。",
+        "老祖母耐心地哄着孩子，但无论如何也哄不好，于是老祖母吓唬孩子说：“不许哭，如果你再哭，我就把你扔到外面去喂狼！”",
+        "心里可乐坏了。它暗暗想，今天这次真没有狼以为老太婆说的是真话，等一会儿就有白白胖胖的小孩子吃了。那肉一定是又香又嫩，白来，非常可口。",
+        "于是，狼就站在窗户外等啊，等啊。",
+        "时间一分一秒地过去了。夜已经很深，天又冷了起来，狼因为肚子里没有食物，被冻得四肢发麻，快冻死了。这时，屋里又亮起了灯，狼以为老太婆要扔小孩子了，欣喜若狂，马上挺起了身子。原来老太婆又是在哄小孙子，她说：“孩子啊，你好好睡觉吧，不要怕，要是狼真来了，我就用刀把它杀死。”",
+        "狼听了老太婆的话，心想：小孩肉是吃不上了，还是快点走吧，不然她要拿刀来杀自己了。",
+        "狼一边走一边说：“这家人真不讲信用，说的是一回事，做的却是另一回事！”",
+        "在生活中我们经常会遇到这样一种人：这种人从来不讲信用，说的是一回事，做的却是另一回事，往往是言行不一致的。久而久之，这种人就会渐渐失去别人对他的信任。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["yǒu","yì","zhī","láng",null,"tā","yǐ","jīng","hǎo","duō","tiān","méi","yǒu","chī","guò","dōng","xī","le",null,"cǐ","shí",null,"tā","zǒu","chū","zì","jǐ","jū","zhù","de","shān","dòng",null,"dōng","chǒu","chǒu",null,"xī","kàn","kàn",null,"xī","wàng","néng","zhǎo","dào","yì","xiǎo","kuài","gǔ","tou","lái","kěn","kěn",null],
+        ["dàn","shì",null,"bié","shuō","shì","gǔ","tou",null,"jiù","lián","yì","gēn","qí","tā","dòng","wù","de","máo","tā","yě","méi","yǒu","zhǎo","dào",null],
+        ["jī","è","xiàng","huǒ","yí","yàng","zài","láng","de","dù","zǐ","lǐ","rán","shāo","zhe",null,"zhí","shāo","dé","tā","sǐ","qù","huó","lái",null,"dàn","shì",null,"tā","réng","jiù","yì","wú","suǒ","huò",null],
+        ["láng","bèi","è","dé","yūn","tóu","zhuàn","xiàng",null,"yǎn","mào","jīn","xīng",null,"tā","màn","wú","mù","dì","dì","sì","chù","yóu","dàng",null,"bù","zhī","bù","jué","jiān",null,"lái","dào","le","yí","gè","cūn","kǒu",null],
+        ["cūn","tóu","yǒu","yí","zuò","máo","cǎo","fáng",null,"cóng","chuāng","hù","lǐ","tòu","chū","yí","xiàn","guāng","liàng",null,"zhè","shí","yǐ","shì","chī","wǎn","fàn","de","shí","jiān","le",null,"zhè","zuò","máo","cǎo","fáng","de","yān","cōng","lǐ","mào","chū","lǚ","lǚ","chuī","yān",null,"yí","zhèn","zhèn","fàn","cài","de","xiāng","qì","cóng","mén","fèng","ér","hé","chuāng","hù","piāo","chū","lái",null],
+        ["láng","wén","dào","fàn","cài","de","xiāng","wèi",null,"chán","dé","tuǐ","dōu","tái","bú","dòng","le",null,"tā","xiǎng","jìn","qù","chī","diǎn","ér","dōng","xī",null,"dàn","tā","nǎ","lǐ","gǎn","ya",null,"zhǐ","yǒu","děng","dào","yè","shēn","shí",null,"tā","cái","néng","xiǎng","bàn","fǎ","tōu","diǎn","ér","dōng","xī","chī",null],
+        ["jiàn","jiàn","dì",null,"tiān","chè","dǐ","hēi","xià","lái","le",null,"láng","shǒu","zài","fáng","zi","de","hòu","miàn","yí","dòng","bu","dòng",null,"tū","rán",null,"fáng","zi","lǐ","chuán","chū","yí","zhèn","xiǎo","hái","zi","de","kū","shēng",null,"yuán","lái","shì","hái","zǐ","de","mā","ma","bú","zài","jiā",null,"lǎo","zǔ","mǔ","zhèng","zài","zhào","gù","hái","zi",null,"hái","zi","xiǎng","mā","ma",null,"biàn","yòu","kū","yòu","nào",null],
+        ["lǎo","zǔ","mǔ","nài","xīn","dì","hǒng","zhe","hái","zi",null,"dàn","wú","lùn","rú","hé","yě","hǒng","bù","hǎo",null,"yú","shì","lǎo","zǔ","mǔ","xià","hu","hái","zi","shuō",null,null,"bù","xǔ","kū",null,"rú","guǒ","nǐ","zài","kū",null,"wǒ","jiù","bǎ","nǐ","rēng","dào","wài","miàn","qù","wèi","láng",null,null],
+        ["xīn","lǐ","kě","lè","huài","le",null,"tā","àn","àn","xiǎng",null,"jīn","tiān","zhè","cì","zhēn","méi","yǒu","láng","yǐ","wéi","lǎo","tài","pó","shuō","de","shì","zhēn","huà",null,"děng","yí","huì","er","jiù","yǒu","bái","bái","pàng","pàng","de","xiǎo","hái","zi","chī","le",null,"nà","ròu","yí","dìng","shì","yòu","xiāng","yòu","nèn",null,"bái","lái",null,"fēi","cháng","kě","kǒu",null],
+        ["yú","shì",null,"láng","jiù","zhàn","zài","chuāng","hù","wài","děng","a",null,"děng","a",null],
+        ["shí","jiān","yì","fēn","yì","miǎo","dì","guò","qù","le",null,"yè","yǐ","jīng","hěn","shēn",null,"tiān","yòu","lěng","le","qǐ","lái",null,"láng","yīn","wèi","dù","zǐ","lǐ","méi","yǒu","shí","wù",null,"bèi","dòng","dé","sì","zhī","fā","má",null,"kuài","dòng","sǐ","le",null,"zhè","shí",null,"wū","lǐ","yòu","liàng","qǐ","le","dēng",null,"láng","yǐ","wéi","lǎo","tài","pó","yào","rēng","xiǎo","hái","zi","le",null,"xīn","xǐ","ruò","kuáng",null,"mǎ","shàng","tǐng","qǐ","le","shēn","zi",null,"yuán","lái","lǎo","tài","pó","yòu","shì","zài","hǒng","xiǎo","sūn","zi",null,"tā","shuō",null,null,"hái","zi","a",null,"nǐ","hǎo","hǎo","shuì","jiào","ba",null,"bú","yào","pà",null,"yào","shi","láng","zhēn","lái","le",null,"wǒ","jiù","yòng","dāo","bà","tā","shā","sǐ",null,null],
+        ["láng","tīng","le","lǎo","tài","pó","de","huà",null,"xīn","xiǎng",null,"xiǎo","hái","ròu","shì","chī","bú","shàng","le",null,"hái","shì","kuài","diǎn","zǒu","ba",null,"bù","rán","tā","yào","ná","dāo","lái","shā","zì","jǐ","le",null],
+        ["láng","yì","biān","zǒu","yì","biān","shuō",null,null,"zhè","jiā","rén","zhēn","bù","jiǎng","xìn","yòng",null,"shuō","de","shì","yì","huí","shì",null,"zuò","de","què","shì","lìng","yì","huí","shì",null,null],
+        ["zài","shēng","huó","zhōng","wǒ","men","jīng","cháng","huì","yù","dào","zhè","yàng","yì","zhǒng","rén",null,"zhè","zhǒng","rén","cóng","lái","bù","jiǎng","xìn","yòng",null,"shuō","de","shì","yì","huí","shì",null,"zuò","de","què","shì","lìng","yì","huí","shì",null,"wǎng","wǎng","shì","yán","xíng","bù","yī","zhì","de",null,"jiǔ","ér","jiǔ","zhī",null,"zhè","zhǒng","rén","jiù","huì","jiàn","jiàn","shī","qù","bié","rén","duì","tā","de","xìn","rèn",null]
+      ]
+    },
+    {
+      "key": "ch007",
+      "number": 7,
+      "title": "油橄榄和无花果树",
+      "summary": "油橄榄树笑话邻居冬天没有叶子，一场大雪却压断了自己满是叶子的枝干。",
+      "paragraphs": [
+        "大森林里生长着许多树，其中，油橄榄树与无花果树是一对邻居。",
+        "无花果树属于落叶乔木，枝干茁壮，树叶繁茂，美中不足的是终年不结果实。春天，无花果树吐出嫩叶，经过几场春雨的滋润，嫩叶逐渐形成巨大的树冠，远远望去宛如一把大伞；到了秋天，叶子变得枯黄，飘然落地，只有树干昂然挺立，像一个无畏的勇士任凭寒风狂吼、大雪飞扬，仍充满信心地等待春天的到来。",
+        "油橄榄却是常绿乔木，一年四季总是葱翠鲜绿。到秋天时，满树硕果累累，一副多子多寿的福相。",
+        "两棵树按照自己的习性生活，本来各不相扰，相安无事。不料有一年冬天，油橄榄突然觉得无花果树光秃秃的枝干十分丑陋。它甚至认为，与这样一棵其貌不扬的树木做邻居实在有损自己的形象。",
+        "可无花果树并不认为自己形象不佳，它依然挺直身躯，傲然屹立。",
+        "油橄榄觉得不能忍受无花果树丑陋的样子，便开口讽刺道：“瞧你一副寒酸的穷样子，身上连一片叶子都没有，比不穿衣服的人还丑陋十倍。你应该感到难堪，要低头弯腰才对。”",
+        "无花果树一时没反应过来，弄不清楚自己什么地方得罪了这位刻薄的邻居，被骂得发愣。",
+        "油橄榄树见无花果树没有反应，以为无花果树没把它放在眼里。它认为无花果树的无言是对它最大的蔑视，所以才做出不屑回答的样子。",
+        "油橄榄树更加恼怒了，于是它开始吹嘘自己说：“你看我，雍容华贵，体态丰满，性格刚毅，从不向严冬低头。我的叶子就像老虎的皮毛，天气越冷，长得越丰满。再瞧瞧你，秋天一到，就吓得脱掉衣服，瘦得像只小老鼠。”",
+        "无花果树听完后冷冷地说：“我们同样是树木，但各有各的活法，不能强求。我并没觉得我有什么不好，正像不知道你哪里高贵一样。还有，我不知道你有什么权力指挥其他树该怎样生长，难道你是树王吗？”",
+        "油橄榄树无言以对。",
+        "一场暴风雪过后，沉重的积雪将油橄榄树压断了，无花果树却安然无恙，依然挺立着。",
+        "人各有所长，同样也各有所短，我们不能只看到自己的长处而盯住别人的短处,而是应该取他人之长来补己之短。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["dà","sēn","lín","lǐ","shēng","cháng","zhe","xǔ","duō","shù",null,"qí","zhōng",null,"yóu","gǎn","lǎn","shù","yǔ","wú","huā","guǒ","shù","shì","yí","duì","lín","jū",null],
+        ["wú","huā","guǒ","shù","shǔ","yú","luò","yè","qiáo","mù",null,"zhī","gàn","zhuó","zhuàng",null,"shù","yè","fán","mào",null,"měi","zhōng","bù","zú","de","shì","zhōng","nián","bù","jié","guǒ","shí",null,"chūn","tiān",null,"wú","huā","guǒ","shù","tǔ","chū","nèn","yè",null,"jīng","guò","jǐ","chǎng","chūn","yǔ","de","zī","rùn",null,"nèn","yè","zhú","jiàn","xíng","chéng","jù","dà","de","shù","guān",null,"yuǎn","yuǎn","wàng","qù","wǎn","rú","yī","bǎ","dà","sǎn",null,"dào","le","qiū","tiān",null,"yè","zi","biàn","de","kū","huáng",null,"piāo","rán","luò","dì",null,"zhǐ","yǒu","shù","gàn","áng","rán","tǐng","lì",null,"xiàng","yí","gè","wú","wèi","de","yǒng","shì","rèn","píng","hán","fēng","kuáng","hǒu",null,"dà","xuě","fēi","yáng",null,"réng","chōng","mǎn","xìn","xīn","dì","děng","dài","chūn","tiān","de","dào","lái",null],
+        ["yóu","gǎn","lǎn","què","shì","cháng","lǜ","qiáo","mù",null,"yì","nián","sì","jì","zǒng","shì","cōng","cuì","xiān","lǜ",null,"dào","qiū","tiān","shí",null,"mǎn","shù","shuò","guǒ","léi","léi",null,"yí","fù","duō","zǐ","duō","shòu","de","fú","xiàng",null],
+        ["liǎng","kē","shù","àn","zhào","zì","jǐ","de","xí","xìng","shēng","huó",null,"běn","lái","gè","bù","xiāng","rǎo",null,"xiāng","ān","wú","shì",null,"bú","liào","yǒu","yì","nián","dōng","tiān",null,"yóu","gǎn","lǎn","tū","rán","jué","de","wú","huā","guǒ","shù","guāng","tū","tū","de","zhī","gàn","shí","fēn","chǒu","lòu",null,"tā","shèn","zhì","rèn","wéi",null,"yǔ","zhè","yàng","yì","kē","qí","mào","bù","yáng","de","shù","mù","zuò","lín","jū","shí","zài","yǒu","sǔn","zì","jǐ","de","xíng","xiàng",null],
+        ["kě","wú","huā","guǒ","shù","bìng","bú","rèn","wéi","zì","jǐ","xíng","xiàng","bù","jiā",null,"tā","yī","rán","tǐng","zhí","shēn","qū",null,"ào","rán","yì","lì",null],
+        ["yóu","gǎn","lǎn","jué","dé","bù","néng","rěn","shòu","wú","huā","guǒ","shù","chǒu","lòu","de","yàng","zi",null,"biàn","kāi","kǒu","fěng","cì","dào",null,null,"qiáo","nǐ","yí","fù","hán","suān","de","qióng","yàng","zi",null,"shēn","shàng","lián","yí","piàn","yè","zi","dōu","méi","yǒu",null,"bǐ","bù","chuān","yī","fú","de","rén","hái","chǒu","lòu","shí","bèi",null,"nǐ","yīng","gāi","gǎn","dào","nán","kān",null,"yào","dī","tóu","wān","yāo","cái","duì",null,null],
+        ["wú","huā","guǒ","shù","yì","shí","méi","fǎn","yìng","guò","lái",null,"nòng","bù","qīng","chǔ","zì","jǐ","shén","me","dì","fāng","dé","zuì","le","zhè","wèi","kè","bó","de","lín","jū",null,"bèi","mà","dé","fā","lèng",null],
+        ["yóu","gǎn","lǎn","shù","jiàn","wú","huā","guǒ","shù","méi","yǒu","fǎn","yìng",null,"yǐ","wéi","wú","huā","guǒ","shù","méi","bǎ","tā","fàng","zài","yǎn","lǐ",null,"tā","rèn","wéi","wú","huā","guǒ","shù","de","wú","yán","shì","duì","tā","zuì","dà","de","miè","shì",null,"suǒ","yǐ","cái","zuò","chū","bú","xiè","huí","dá","de","yàng","zi",null],
+        ["yóu","gǎn","lǎn","shù","gèng","jiā","nǎo","nù","le",null,"yú","shì","tā","kāi","shǐ","chuī","xū","zì","jǐ","shuō",null,null,"nǐ","kàn","wǒ",null,"yōng","róng","huá","guì",null,"tǐ","tài","fēng","mǎn",null,"xìng","gé","gāng","yì",null,"cóng","bú","xiàng","yán","dōng","dī","tóu",null,"wǒ","de","yè","zi","jiù","xiàng","lǎo","hǔ","de","pí","máo",null,"tiān","qì","yuè","lěng",null,"cháng","dé","yuè","fēng","mǎn",null,"zài","qiáo","qiáo","nǐ",null,"qiū","tiān","yí","dào",null,"jiù","xià","dé","tuō","diào","yī","fu",null,"shòu","dé","xiàng","zhī","xiǎo","lǎo","shǔ",null,null],
+        ["wú","huā","guǒ","shù","tīng","wán","hòu","lěng","lěng","dì","shuō",null,null,"wǒ","men","tóng","yàng","shì","shù","mù",null,"dàn","gè","yǒu","gè","de","huó","fǎ",null,"bù","néng","qiǎng","qiú",null,"wǒ","bìng","méi","jué","de","wǒ","yǒu","shén","me","bù","hǎo",null,"zhèng","xiàng","bù","zhī","dào","nǐ","nǎ","lǐ","gāo","guì","yí","yàng",null,"hái","yǒu",null,"wǒ","bù","zhī","dào","nǐ","yǒu","shén","me","quán","lì","zhǐ","huī","qí","tā","shù","gāi","zěn","yàng","shēng","zhǎng",null,"nán","dào","nǐ","shì","shù","wáng","ma",null,null],
+        ["yóu","gǎn","lǎn","shù","wú","yán","yǐ","duì",null],
+        ["yì","chǎng","bào","fēng","xuě","guò","hòu",null,"chén","zhòng","de","jī","xuě","jiāng","yóu","gǎn","lǎn","shù","yā","duàn","le",null,"wú","huā","guǒ","shù","què","ān","rán","wú","yàng",null,"yī","rán","tǐng","lì","zhe",null],
+        ["rén","gè","yǒu","suǒ","cháng",null,"tóng","yàng","yě","gè","yǒu","suǒ","duǎn",null,"wǒ","men","bù","néng","zhī","kàn","dào","zì","jǐ","de","cháng","chù","ér","dīng","zhù","bié","rén","de","duǎn","chù",null,"ér","shì","yīng","gāi","qǔ","tā","rén","zhī","cháng","lái","bǔ","jǐ","zhī","duǎn",null]
+      ]
+    },
+    {
+      "key": "ch008",
+      "number": 8,
+      "title": "小偷和他的母亲",
+      "summary": "孩子偷东西时受到母亲纵容，长大后越偷越多，最终为自己的行为付出了代价。",
+      "paragraphs": [
+        "从前，有个孩子和他的母亲一起生活。",
+        "有一天，孩子慌慌张张地从学校跑回来。母亲看到他慌张的样子，就问他出了什么事。孩子吞吞吐吐地说：“妈妈，今天我看同学的写字板很漂亮，就……趁他不注意的时候，把写字板偷了回来。我知道这样做不好，可是……”",
+        "母亲打断了他的话，说：“谁说这样做不好？反正他又没看见。现在，这写字板就是你的了，这又有什么不好呢？孩子，放心吧，妈妈不会怪你的。”",
+        "“真的吗？妈妈你不怪我？”孩子抬起头有些惊讶地问。",
+        "“当然是真的，我怎么会怪你呢？走吧，我们现在吃饭去！妈妈给你做了好吃的。”",
+        "孩子这才放下心来。",
+        "过了几天，孩子又带回来一件外衣，递给母亲。母亲拿起来一试，不大不小正合适，她很高兴。就问孩子：“这外衣哪儿来的？”",
+        "“有户人家在晒衣服，我看这件不错，就顺手拿回来了。没想到妈妈穿正适合，看来我这次又偷对了东西，对吗？”儿子开心地说。",
+        "“好儿子，你真能干，下次有机会，多拿几件回来。”母亲抱起儿子，亲了他一下。",
+        "时间过得真快，孩子渐渐长大了，在母亲的怂恿下，他养成了偷盗的习惯，到处作案，成了个惯偷。他的胆子也越来越大，一次，他竟钻进了金库，可在作案时被当场抓住。因为他的罪行太大了，法官判他死刑。",
+        "小偷被押到刑场。他的母亲知道了，跟在后面痛哭不已。",
+        "临死之前，小偷要求让他和母亲说几句悄悄话。母亲走上前，把耳朵凑过去，想听听他有什么话说，可没想到小偷突然张开嘴，一口把他母亲的耳朵咬了下来。",
+        "母亲疼得大叫了起来，骂他不孝，自己犯了罪，临死前还要咬掉母亲的耳朵。小偷恨恨地回答说：“第一次我偷写字板时，你如果打我一顿，让我改正，我会走到今天这地步吗？是你把自己的儿子送上了绞刑架。”",
+        "我国有句古话叫“子不孝，父之过”，所以人们总是习惯把子女的过失归于父母的教育失职，而忘了从孩子自身找原因。孩子在幼年时可能会听从父母的安排，但当他有了分辨是非的能力后呢？还是多从自身找找原因吧！"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["cóng","qián",null,"yǒu","gè","hái","zi","hé","tā","de","mǔ","qīn","yì","qǐ","shēng","huó",null],
+        ["yǒu","yì","tiān",null,"hái","zi","huāng","huāng","zhāng","zhāng","dì","cóng","xué","xiào","pǎo","huí","lái",null,"mǔ","qīn","kàn","dào","tā","huāng","zhāng","de","yàng","zi",null,"jiù","wèn","tā","chū","le","shén","me","shì",null,"hái","zi","tūn","tūn","tǔ","tǔ","dì","shuō",null,null,"mā","ma",null,"jīn","tiān","wǒ","kàn","tóng","xué","de","xiě","zì","bǎn","hěn","piào","liang",null,"jiù",null,null,"chèn","tā","bú","zhù","yì","de","shí","hòu",null,"bǎ","xiě","zì","bǎn","tōu","le","huí","lái",null,"wǒ","zhī","dào","zhè","yàng","zuò","bù","hǎo",null,"kě","shì",null,null,null],
+        ["mǔ","qīn","dǎ","duàn","le","tā","de","huà",null,"shuō",null,null,"shuí","shuō","zhè","yàng","zuò","bù","hǎo",null,"fǎn","zhèng","tā","yòu","méi","kàn","jiàn",null,"xiàn","zài",null,"zhè","xiě","zì","bǎn","jiù","shì","nǐ","de","le",null,"zhè","yòu","yǒu","shén","me","bù","hǎo","ne",null,"hái","zi",null,"fàng","xīn","ba",null,"mā","ma","bú","huì","guài","nǐ","de",null,null],
+        [null,"zhēn","de","ma",null,"mā","ma","nǐ","bú","guài","wǒ",null,null,"hái","zi","tái","qǐ","tóu","yǒu","xiē","jīng","yà","dì","wèn",null],
+        [null,"dāng","rán","shì","zhēn","de",null,"wǒ","zěn","me","huì","guài","nǐ","ne",null,"zǒu","ba",null,"wǒ","men","xiàn","zài","chī","fàn","qù",null,"mā","ma","gěi","nǐ","zuò","le","hǎo","chī","de",null,null],
+        ["hái","zi","zhè","cái","fàng","xià","xīn","lái",null],
+        ["guò","le","jǐ","tiān",null,"hái","zi","yòu","dài","huí","lái","yí","jiàn","wài","yī",null,"dì","gěi","mǔ","qīn",null,"mǔ","qīn","ná","qǐ","lái","yí","shì",null,"bú","dà","bù","xiǎo","zhèng","hé","shì",null,"tā","hěn","gāo","xìng",null,"jiù","wèn","hái","zi",null,null,"zhè","wài","yī","nǎ","ér","lái","de",null,null],
+        [null,"yǒu","hù","rén","jiā","zài","shài","yī","fú",null,"wǒ","kàn","zhè","jiàn","bú","cuò",null,"jiù","shùn","shǒu","ná","huí","lái","le",null,"méi","xiǎng","dào","mā","ma","chuān","zhèng","shì","hé",null,"kàn","lái","wǒ","zhè","cì","yòu","tōu","duì","le","dōng","xī",null,"duì","ma",null,null,"ér","zi","kāi","xīn","dì","shuō",null],
+        [null,"hǎo","ér","zi",null,"nǐ","zhēn","néng","gàn",null,"xià","cì","yǒu","jī","huì",null,"duō","ná","jǐ","jiàn","huí","lái",null,null,"mǔ","qīn","bào","qǐ","ér","zi",null,"qīn","le","tā","yí","xià",null],
+        ["shí","jiān","guò","dé","zhēn","kuài",null,"hái","zi","jiàn","jiàn","zhǎng","dà","le",null,"zài","mǔ","qīn","de","sǒng","yǒng","xià",null,"tā","yǎng","chéng","le","tōu","dào","de","xí","guàn",null,"dào","chù","zuò","àn",null,"chéng","le","gè","guàn","tōu",null,"tā","de","dǎn","zǐ","yě","yuè","lái","yuè","dà",null,"yí","cì",null,"tā","jìng","zuān","jìn","le","jīn","kù",null,"kě","zài","zuò","àn","shí","bèi","dāng","chǎng","zhuā","zhù",null,"yīn","wèi","tā","de","zuì","xíng","tài","dà","le",null,"fǎ","guān","pàn","tā","sǐ","xíng",null],
+        ["xiǎo","tōu","bèi","yā","dào","xíng","chǎng",null,"tā","de","mǔ","qīn","zhī","dào","le",null,"gēn","zài","hòu","miàn","tòng","kū","bù","yǐ",null],
+        ["lín","sǐ","zhī","qián",null,"xiǎo","tōu","yāo","qiú","ràng","tā","hé","mǔ","qīn","shuō","jǐ","jù","qiāo","qiāo","huà",null,"mǔ","qīn","zǒu","shàng","qián",null,"bǎ","ěr","duo","còu","guò","qù",null,"xiǎng","tīng","tīng","tā","yǒu","shén","me","huà","shuō",null,"kě","méi","xiǎng","dào","xiǎo","tōu","tū","rán","zhāng","kāi","zuǐ",null,"yì","kǒu","bǎ","tā","mǔ","qīn","de","ěr","duo","yǎo","le","xià","lái",null],
+        ["mǔ","qīn","téng","dé","dà","jiào","le","qǐ","lái",null,"mà","tā","bú","xiào",null,"zì","jǐ","fàn","le","zuì",null,"lín","sǐ","qián","hái","yào","yǎo","diào","mǔ","qīn","de","ěr","duo",null,"xiǎo","tōu","hèn","hèn","dì","huí","dá","shuō",null,null,"dì","yí","cì","wǒ","tōu","xiě","zì","bǎn","shí",null,"nǐ","rú","guǒ","dǎ","wǒ","yí","dùn",null,"ràng","wǒ","gǎi","zhèng",null,"wǒ","huì","zǒu","dào","jīn","tiān","zhè","dì","bù","ma",null,"shì","nǐ","bǎ","zì","jǐ","de","ér","zi","sòng","shàng","le","jiǎo","xíng","jià",null,null],
+        ["wǒ","guó","yǒu","jù","gǔ","huà","jiào",null,"zǐ","bú","xiào",null,"fù","zhī","guò",null,null,"suǒ","yǐ","rén","men","zǒng","shì","xí","guàn","bǎ","zǐ","nǚ","de","guò","shī","guī","yú","fù","mǔ","de","jiào","yù","shī","zhí",null,"ér","wàng","le","cóng","hái","zi","zì","shēn","zhǎo","yuán","yīn",null,"hái","zi","zài","yòu","nián","shí","kě","néng","huì","tīng","cóng","fù","mǔ","de","ān","pái",null,"dàn","dāng","tā","yǒu","le","fēn","biàn","shì","fēi","de","néng","lì","hòu","ne",null,"hái","shì","duō","cóng","zì","shēn","zhǎo","zhǎo","yuán","yīn","ba",null]
+      ]
+    },
+    {
+      "key": "ch009",
+      "number": 9,
+      "title": "富人与兔子",
+      "summary": "富人好吃好喝地养着兔子，却拦不住它到处刨土，因为打洞是兔子天生的习性。",
+      "paragraphs": [
+        "从前，有一个富人养了一只兔子。这只兔子长得十分可爱，雪白的皮毛又光又亮，红彤彤的眼睛又大又圆，十分讨主人的喜欢。富人把兔子当做自己的心肝宝贝，自己吃什么，就给兔子吃什么，自己住在哪里，也让兔子跟着住在哪里。不过，有一件事让富人十分烦心———就是兔子喜欢到处打洞。",
+        "有一天，富人看到兔子又在房子的角落里掘土，正准备打洞。富人感到忍无可忍，十分生气地说：“兔子，自从你住进了我家，我每日给你好吃好喝，哪点亏待了你呢？可你却没有一天是老实本分的，不是在这儿刨刨，就是在那儿掘掘，我真是拿你没办法。”兔子听了富人的训斥，不慌不忙地说：“主人啊，在你这儿是吃喝不愁，生活得很好，可我还是非打洞不可。你要知道，这不是什么个人爱好，而是我们兔子的本能呀！”",
+        "虽然人的生活环境可以改变，生活习惯也会发生变化，但人的某些本能是不会改变的。所以，不要学故事中的富人，对于改变不了的事而感到气愤。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["cóng","qián",null,"yǒu","yí","gè","fù","rén","yǎng","le","yì","zhī","tù","zi",null,"zhè","zhī","tù","zi","cháng","dé","shí","fēn","kě","ài",null,"xuě","bái","de","pí","máo","yòu","guāng","yòu","liàng",null,"hóng","tōng","tōng","de","yǎn","jīng","yòu","dà","yòu","yuán",null,"shí","fēn","tǎo","zhǔ","rén","de","xǐ","huān",null,"fù","rén","bǎ","tù","zi","dàng","zuò","zì","jǐ","de","xīn","gān","bǎo","bèi",null,"zì","jǐ","chī","shén","me",null,"jiù","gěi","tù","zǐ","chī","shén","me",null,"zì","jǐ","zhù","zài","nǎ","lǐ",null,"yě","ràng","tù","zi","gēn","zhe","zhù","zài","nǎ","lǐ",null,"bú","guò",null,"yǒu","yí","jiàn","shì","ràng","fù","rén","shí","fēn","fán","xīn",null,null,null,"jiù","shì","tù","zi","xǐ","huan","dào","chù","dǎ","dòng",null],
+        ["yǒu","yì","tiān",null,"fù","rén","kàn","dào","tù","zi","yòu","zài","fáng","zi","de","jiǎo","luò","lǐ","jué","tǔ",null,"zhèng","zhǔn","bèi","dǎ","dòng",null,"fù","rén","gǎn","dào","rěn","wú","kě","rěn",null,"shí","fēn","shēng","qì","dì","shuō",null,null,"tù","zǐ",null,"zì","cóng","nǐ","zhù","jìn","le","wǒ","jiā",null,"wǒ","měi","rì","gěi","nǐ","hǎo","chī","hǎo","hē",null,"nǎ","diǎn","kuī","dài","le","nǐ","ne",null,"kě","nǐ","què","méi","yǒu","yì","tiān","shì","lǎo","shí","běn","fèn","de",null,"bú","shì","zài","zhè","ér","páo","páo",null,"jiù","shì","zài","nà","ér","jué","jué",null,"wǒ","zhēn","shì","ná","nǐ","méi","bàn","fǎ",null,null,"tù","zǐ","tīng","le","fù","rén","de","xùn","chì",null,"bù","huāng","bù","máng","dì","shuō",null,null,"zhǔ","rén","a",null,"zài","nǐ","zhè","ér","shì","chī","hē","bù","chóu",null,"shēng","huó","dé","hěn","hǎo",null,"kě","wǒ","hái","shì","fēi","dǎ","dòng","bù","kě",null,"nǐ","yào","zhī","dào",null,"zhè","bú","shì","shén","me","gè","rén","ài","hào",null,"ér","shì","wǒ","men","tù","zi","de","běn","néng","ya",null,null],
+        ["suī","rán","rén","de","shēng","huó","huán","jìng","kě","yǐ","gǎi","biàn",null,"shēng","huó","xí","guàn","yě","huì","fā","shēng","biàn","huà",null,"dàn","rén","de","mǒu","xiē","běn","néng","shì","bú","huì","gǎi","biàn","de",null,"suǒ","yǐ",null,"bú","yào","xué","gù","shì","zhōng","de","fù","rén",null,"duì","yú","gǎi","biàn","bù","liǎo","de","shì","ér","gǎn","dào","qì","fèn",null]
+      ]
+    },
+    {
+      "key": "ch010",
+      "number": 10,
+      "title": "乌鸦和狐狸",
+      "summary": "狐狸假称乌鸦成了鸟王，又用喜鹊的话激它开口，趁机叼走了掉下来的肉。",
+      "paragraphs": [
+        "今天，乌鸦的运气真好。因为他飞来飞去的时候，竟然在路边找到了一块肉。好久没有尝到肉的滋味了，乌鸦舍不得马上吃掉，便衔在嘴里，准备带回窝里好好品尝。",
+        "飞呀，飞呀，乌鸦有点累了，于是便牢牢地衔着那块肉，停在树上休息。",
+        "狐狸这时刚好从树下经过，看到了乌鸦和他嘴里的肉。那块肉又大又肥，狐狸的口水都流出来了。可是怎样才能得到那块肉呢？狐狸眼珠一转，想出了一个鬼点子。",
+        "狐狸装出一副恭恭敬敬的样子说：“你好啊，乌鸦大王！”乌鸦觉得很奇怪，自己什么时候变成大王啦？但他还是对狐狸点了点头。狐狸接着又说：“您大概还不知道吧，您已经被选为鸟类的大王啦！”",
+        "乌鸦一听，想问个究竟，但忽然想起嘴里还叼着肉，连忙闭紧嘴，就只是冲狐狸摇摇头，表示不相信狐狸说的活。",
+        "狐狸看出了乌鸦的心思，说道：“您不相信？这可是千真万确的。我也是才知道，这不，马上就跑这儿来给您送信儿了。再说，像您这样美丽、这样聪明、这样能干的鸟，早就该成为鸟中之王了。”狐狸几句奉承的话一讲，乌鸦简直心花怒放了。狐狸趁机又走近了几步，装做神秘的样子对乌鸦说：“我还听说，几乎所有的鸟都同意您当鸟王，只有喜鹊反对，它说您太爱慕虚荣了。”",
+        "乌鸦一听气坏了，张嘴骂道：“多嘴的喜鹊，我……”可刚开口，肉就掉到了地上，被狐狸叼走了。乌鸦这才明白，上了狐狸的当！",
+        "狐狸得意扬扬，笑着说：“你要是不爱虚荣，我的几句奉承话哪能让你开口？肉又怎么会落到我手里呢？”",
+        "有人说狐狸太狡猾了，那么明知狐狸狡猾却还听信谎言的乌鸦，就不止是爱慕虚荣了，还很愚蠢。",
+        "所以不要一味地把错误归于旁人，先自己反省吧！"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["jīn","tiān",null,"wū","yā","de","yùn","qì","zhēn","hǎo",null,"yīn","wèi","tā","fēi","lái","fēi","qù","de","shí","hòu",null,"jìng","rán","zài","lù","biān","zhǎo","dào","le","yí","kuài","ròu",null,"hǎo","jiǔ","méi","yǒu","cháng","dào","ròu","de","zī","wèi","le",null,"wū","yā","shè","bù","dé","mǎ","shàng","chī","diào",null,"biàn","xián","zài","zuǐ","lǐ",null,"zhǔn","bèi","dài","huí","wō","lǐ","hǎo","hǎo","pǐn","cháng",null],
+        ["fēi","ya",null,"fēi","ya",null,"wū","yā","yǒu","diǎn","lèi","le",null,"yú","shì","biàn","láo","láo","dì","xián","zhe","nà","kuài","ròu",null,"tíng","zài","shù","shàng","xiū","xi",null],
+        ["hú","li","zhè","shí","gāng","hǎo","cóng","shù","xià","jīng","guò",null,"kàn","dào","le","wū","yā","hé","tā","zuǐ","lǐ","de","ròu",null,"nà","kuài","ròu","yòu","dà","yòu","féi",null,"hú","li","de","kǒu","shuǐ","dōu","liú","chū","lái","le",null,"kě","shì","zěn","yàng","cái","néng","dé","dào","nà","kuài","ròu","ne",null,"hú","li","yǎn","zhū","yì","zhuǎn",null,"xiǎng","chū","le","yí","gè","guǐ","diǎn","zi",null],
+        ["hú","li","zhuāng","chū","yí","fù","gōng","gōng","jìng","jìng","de","yàng","zi","shuō",null,null,"nǐ","hǎo","a",null,"wū","yā","dà","wáng",null,null,"wū","yā","jué","de","hěn","qí","guài",null,"zì","jǐ","shén","me","shí","hòu","biàn","chéng","dà","wáng","lā",null,"dàn","tā","hái","shì","duì","hú","li","diǎn","le","diǎn","tóu",null,"hú","li","jiē","zhe","yòu","shuō",null,null,"nín","dà","gài","hái","bù","zhī","dào","ba",null,"nín","yǐ","jīng","bèi","xuǎn","wèi","niǎo","lèi","de","dà","wáng","lā",null,null],
+        ["wū","yā","yì","tīng",null,"xiǎng","wèn","gè","jiū","jìng",null,"dàn","hū","rán","xiǎng","qǐ","zuǐ","lǐ","hái","diāo","zhe","ròu",null,"lián","máng","bì","jǐn","zuǐ",null,"jiù","zhǐ","shì","chōng","hú","li","yáo","yáo","tóu",null,"biǎo","shì","bù","xiāng","xìn","hú","li","shuō","de","huó",null],
+        ["hú","li","kàn","chū","le","wū","yā","de","xīn","sī",null,"shuō","dào",null,null,"nín","bù","xiāng","xìn",null,"zhè","kě","shì","qiān","zhēn","wàn","què","de",null,"wǒ","yě","shì","cái","zhī","dào",null,"zhè","bù",null,"mǎ","shàng","jiù","pǎo","zhè","ér","lái","gěi","nín","sòng","xìn","ér","le",null,"zài","shuō",null,"xiàng","nín","zhè","yàng","měi","lì",null,"zhè","yàng","cōng","míng",null,"zhè","yàng","néng","gàn","de","niǎo",null,"zǎo","jiù","gāi","chéng","wéi","niǎo","zhōng","zhī","wáng","le",null,null,"hú","li","jǐ","jù","fèng","chéng","de","huà","yì","jiǎng",null,"wū","yā","jiǎn","zhí","xīn","huā","nù","fàng","le",null,"hú","li","chèn","jī","yòu","zǒu","jìn","le","jǐ","bù",null,"zhuāng","zuò","shén","mì","de","yàng","zi","duì","wū","yā","shuō",null,null,"wǒ","hái","tīng","shuō",null,"jī","hū","suǒ","yǒu","de","niǎo","dōu","tóng","yì","nín","dāng","niǎo","wáng",null,"zhǐ","yǒu","xǐ","què","fǎn","duì",null,"tā","shuō","nín","tài","ài","mù","xū","róng","le",null,null],
+        ["wū","yā","yì","tīng","qì","huài","le",null,"zhāng","zuǐ","mà","dào",null,null,"duō","zuǐ","de","xǐ","què",null,"wǒ",null,null,null,"kě","gāng","kāi","kǒu",null,"ròu","jiù","diào","dào","le","dì","shàng",null,"bèi","hú","li","diāo","zǒu","le",null,"wū","yā","zhè","cái","míng","bái",null,"shàng","le","hú","li","de","dāng",null],
+        ["hú","li","dé","yì","yáng","yáng",null,"xiào","zhe","shuō",null,null,"nǐ","yào","shi","bú","ài","xū","róng",null,"wǒ","de","jǐ","jù","fèng","chéng","huà","nǎ","néng","ràng","nǐ","kāi","kǒu",null,"ròu","yòu","zěn","me","huì","luò","dào","wǒ","shǒu","lǐ","ne",null,null],
+        ["yǒu","rén","shuō","hú","li","tài","jiǎo","huá","le",null,"nà","me","míng","zhī","hú","li","jiǎo","huá","què","hái","tīng","xìn","huǎng","yán","de","wū","yā",null,"jiù","bù","zhǐ","shì","ài","mù","xū","róng","le",null,"hái","hěn","yú","chǔn",null],
+        ["suǒ","yǐ","bú","yào","yí","wèi","dì","bǎ","cuò","wù","guī","yú","páng","rén",null,"xiān","zì","jǐ","fǎn","xǐng","ba",null]
+      ]
+    },
+    {
+      "key": "ch011",
+      "number": 11,
+      "title": "狗和倒影",
+      "summary": "狗以为水里的倒影衔着更大的肉，一心去抢，结果丢了自己嘴里的那块。",
+      "paragraphs": [
+        "有一条狗住在河边。一天，风和日丽，狗到河的对岸玩耍，这时它偶然在此发现了一块儿肉，就兴致勃勃地衔着肉往家里赶。当它从桥上过河的时候在地上，突然看到了桥下河水里自己的倒影，它以为那是另外一条狗。而更可恶的是，那条狗竟然衔着更大的一块肉，比它自己的那块肉要大一倍。于是，这条狗立即放下自己嘴里的这块肉，张牙舞爪，奋不顾身地冲下水去抢水中的狗嘴里衔着的那块肉。结果可想而知，这条狗一块肉也没有得到。",
+        "水中的影子只是一种假象，小狗却因为贪婪，失去了判断力，结果竹篮打水一场空。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["yǒu","yì","tiáo","gǒu","zhù","zài","hé","biān",null,"yì","tiān",null,"fēng","hé","rì","lì",null,"gǒu","dào","hé","de","duì","àn","wán","shuǎ",null,"zhè","shí","tā","ǒu","rán","zài","cǐ","fā","xiàn","le","yí","kuài","ér","ròu",null,"jiù","xìng","zhì","bó","bó","dì","xián","zhe","ròu","wǎng","jiā","lǐ","gǎn",null,"dāng","tā","cóng","qiáo","shàng","guò","hé","de","shí","hòu","zài","dì","shàng",null,"tū","rán","kàn","dào","le","qiáo","xià","hé","shuǐ","lǐ","zì","jǐ","de","dǎo","yǐng",null,"tā","yǐ","wéi","nà","shì","lìng","wài","yì","tiáo","gǒu",null,"ér","gèng","kě","è","de","shì",null,"nà","tiáo","gǒu","jìng","rán","xián","zhe","gèng","dà","de","yí","kuài","ròu",null,"bǐ","tā","zì","jǐ","de","nà","kuài","ròu","yào","dà","yí","bèi",null,"yú","shì",null,"zhè","tiáo","gǒu","lì","jí","fàng","xià","zì","jǐ","zuǐ","lǐ","de","zhè","kuài","ròu",null,"zhāng","yá","wǔ","zhǎo",null,"fèn","bú","gù","shēn","dì","chōng","xià","shuǐ","qù","qiǎng","shuǐ","zhōng","de","gǒu","zuǐ","lǐ","xián","zhe","de","nà","kuài","ròu",null,"jié","guǒ","kě","xiǎng","ér","zhī",null,"zhè","tiáo","gǒu","yí","kuài","ròu","yě","méi","yǒu","dé","dào",null],
+        ["shuǐ","zhōng","de","yǐng","zi","zhǐ","shì","yì","zhǒng","jiǎ","xiàng",null,"xiǎo","gǒu","què","yīn","wèi","tān","lán",null,"shī","qù","le","pàn","duàn","lì",null,"jié","guǒ","zhú","lán","dá","shuǐ","yì","chǎng","kōng",null]
+      ]
+    },
+    {
+      "key": "ch012",
+      "number": 12,
+      "title": "富人和皮匠",
+      "summary": "原本嫌兽皮气味难闻的富人渐渐闻惯了，还和邻居皮匠合开了一家工厂。",
+      "paragraphs": [
+        "在一个山村的小镇上，有个富人买下了一个临街的铺面，他和一个手艺高超的皮匠成了邻居。因为附近山村牧羊人较多，所以这里皮货盛行。皮匠的房前屋后挂满了需要鞣制的兽皮，所以天气一热，兽皮就会散发出难闻的腥臭味。富人受不了这种熏人的臭气，但又舍不得卖掉这个赚钱的铺面，就多次动员皮匠搬走，还说肯出大价钱作为补偿。",
+        "然而，皮匠一点儿都不傻，他觉得这个地方很好，房屋院子又都很宽敞，怎么也不肯搬走，所以总是搪塞富人说：“等我找到合适的房子，我马上就搬。”就这样，随着时光的流逝，富人渐渐地闻惯了皮革的腥臭味，也就不再为难皮匠了。",
+        "后来，富人竟与皮匠合伙办起了一家皮革厂。",
+        "每个人都有自己的喜好，生活中总会有我们不喜欢的事物出现，面对这种情况，如果不能躲避，那么最好的解决办法就是去适应它。而且换个角度看，坏事也可能变好事。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["zài","yí","gè","shān","cūn","de","xiǎo","zhèn","shàng",null,"yǒu","gè","fù","rén","mǎi","xià","le","yí","gè","lín","jiē","de","pù","miàn",null,"tā","hé","yí","gè","shǒu","yì","gāo","chāo","de","pí","jiàng","chéng","le","lín","jū",null,"yīn","wèi","fù","jìn","shān","cūn","mù","yáng","rén","jiào","duō",null,"suǒ","yǐ","zhè","lǐ","pí","huò","shèng","xíng",null,"pí","jiàng","de","fáng","qián","wū","hòu","guà","mǎn","le","xū","yào","róu","zhì","de","shòu","pí",null,"suǒ","yǐ","tiān","qì","yí","rè",null,"shòu","pí","jiù","huì","sàn","fā","chū","nán","wén","de","xīng","chòu","wèi",null,"fù","rén","shòu","bù","liǎo","zhè","zhǒng","xūn","rén","de","chòu","qì",null,"dàn","yòu","shè","bù","dé","mài","diào","zhè","ge","zhuàn","qián","de","pù","miàn",null,"jiù","duō","cì","dòng","yuán","pí","jiàng","bān","zǒu",null,"hái","shuō","kěn","chū","dà","jià","qián","zuò","wéi","bǔ","cháng",null],
+        ["rán","ér",null,"pí","jiàng","yì","diǎn","ér","dōu","bù","shǎ",null,"tā","jué","de","zhè","ge","dì","fāng","hěn","hǎo",null,"fáng","wū","yuàn","zi","yòu","dōu","hěn","kuān","chǎng",null,"zěn","me","yě","bù","kěn","bān","zǒu",null,"suǒ","yǐ","zǒng","shì","táng","sè","fù","rén","shuō",null,null,"děng","wǒ","zhǎo","dào","hé","shì","de","fáng","zi",null,"wǒ","mǎ","shàng","jiù","bān",null,null,"jiù","zhè","yàng",null,"suí","zhe","shí","guāng","de","liú","shì",null,"fù","rén","jiàn","jiàn","dì","wén","guàn","le","pí","gé","de","xīng","chòu","wèi",null,"yě","jiù","bú","zài","wéi","nán","pí","jiàng","le",null],
+        ["hòu","lái",null,"fù","rén","jìng","yǔ","pí","jiàng","hé","huǒ","bàn","qǐ","le","yì","jiā","pí","gé","chǎng",null],
+        ["měi","gè","rén","dōu","yǒu","zì","jǐ","de","xǐ","hào",null,"shēng","huó","zhōng","zǒng","huì","yǒu","wǒ","men","bù","xǐ","huan","de","shì","wù","chū","xiàn",null,"miàn","duì","zhè","zhǒng","qíng","kuàng",null,"rú","guǒ","bù","néng","duǒ","bì",null,"nà","me","zuì","hǎo","de","jiě","jué","bàn","fǎ","jiù","shì","qù","shì","yìng","tā",null,"ér","qiě","huàn","gè","jiǎo","dù","kàn",null,"huài","shì","yě","kě","néng","biàn","hǎo","shì",null]
+      ]
+    },
+    {
+      "key": "ch013",
+      "number": 13,
+      "title": "母鸡和金蛋",
+      "summary": "一对夫妇想从母鸡肚子里一次取出许多金子，却失去了每天都能得到的金蛋。",
+      "paragraphs": [
+        "从前，村子里住着一个农夫和他的妻子，夫妻俩养了一群鸡，其中有一只母鸡，每天都会给他们生一只金蛋。",
+        "农夫和他的妻子心想，这只母鸡的肚子里一定有一大块金子。如果他们杀了鸡，把那块金子取出来，马上就会得到一大笔钱。他们越想头脑越热，于是，再也等不及这只母鸡下金蛋了。他们捉住母鸡，一刀就把它杀了，可打开鸡肚子一看，发现这只母鸡和一般的母鸡并没有什么不同。结果，这对愚蠢的夫妇不但没有得到一大块金子，反而把每天都能得到的金蛋也失去了。",
+        "愚蠢的夫妇因为贪得无厌而失去了每天都能得到的金蛋。要知道贪婪是人最大的敌人，它让人不停地索取，不知满足。而竭泽而渔，最终也将让人失去一切，变得一无所有。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["cóng","qián",null,"cūn","zǐ","lǐ","zhù","zhe","yí","gè","nóng","fū","hé","tā","de","qī","zǐ",null,"fū","qī","liǎ","yǎng","le","yì","qún","jī",null,"qí","zhōng","yǒu","yì","zhī","mǔ","jī",null,"měi","tiān","dōu","huì","gěi","tā","men","shēng","yì","zhī","jīn","dàn",null],
+        ["nóng","fū","hé","tā","de","qī","zǐ","xīn","xiǎng",null,"zhè","zhī","mǔ","jī","de","dù","zǐ","lǐ","yí","dìng","yǒu","yí","dà","kuài","jīn","zǐ",null,"rú","guǒ","tā","men","shā","le","jī",null,"bǎ","nà","kuài","jīn","zǐ","qǔ","chū","lái",null,"mǎ","shàng","jiù","huì","dé","dào","yí","dà","bǐ","qián",null,"tā","men","yuè","xiǎng","tou","nǎo","yuè","rè",null,"yú","shì",null,"zài","yě","děng","bù","jí","zhè","zhī","mǔ","jī","xià","jīn","dàn","le",null,"tā","men","zhuō","zhù","mǔ","jī",null,"yì","dāo","jiù","bǎ","tā","shā","le",null,"kě","dǎ","kāi","jī","dù","zǐ","yí","kàn",null,"fā","xiàn","zhè","zhī","mǔ","jī","hé","yì","bān","de","mǔ","jī","bìng","méi","yǒu","shén","me","bù","tóng",null,"jié","guǒ",null,"zhè","duì","yú","chǔn","de","fū","fù","bú","dàn","méi","yǒu","dé","dào","yí","dà","kuài","jīn","zǐ",null,"fǎn","ér","bǎ","měi","tiān","dōu","néng","dé","dào","de","jīn","dàn","yě","shī","qù","le",null],
+        ["yú","chǔn","de","fū","fù","yīn","wèi","tān","dé","wú","yàn","ér","shī","qù","le","měi","tiān","dōu","néng","dé","dào","de","jīn","dàn",null,"yào","zhī","dào","tān","lán","shì","rén","zuì","dà","de","dí","rén",null,"tā","ràng","rén","bù","tíng","dì","suǒ","qǔ",null,"bù","zhī","mǎn","zú",null,"ér","jié","zé","ér","yú",null,"zuì","zhōng","yě","jiāng","ràng","rén","shī","qù","yí","qiè",null,"biàn","de","yì","wú","suǒ","yǒu",null]
+      ]
+    },
+    {
+      "key": "ch014",
+      "number": 14,
+      "title": "樵夫和赫尔墨斯",
+      "summary": "诚实的樵夫只认领自己的斧子而得到奖赏，冒领金斧的人连自己的斧子也没取回。",
+      "paragraphs": [
+        "从前，有个樵夫在河边砍柴，却不小心把斧子掉到河里了，斧子让水冲走了。砍柴人十分伤心，坐在岸边失声痛哭。这时，神的使者赫尔墨斯从此经过，他很同情樵夫，当即跳进河里去为他捞斧子。",
+        "第一次，他捞上来一把金斧子，问樵夫是不是他的，对方说不是；第二次，他又捞上来一把银斧子，樵夫又说不是自己的；第三次，他把樵夫自己的斧子捞上来，对方才认可了。",
+        "赫尔墨斯看樵夫为人诚实，就把三把斧子都赏给了他。樵夫拿上三把斧子回到伙伴那里，把事情的经过原原本本地讲给他们听。其中有个人听完很妒忌樵夫，也想得到同样的好处，便拿上一把斧子，故意把斧子丢进河里，然后坐在那里哭。",
+        "不久，赫尔墨斯出现了，他从河里捞起一把金斧子来，问是不是他丢的。这个人很贪财，忙说是自己的。赫尔墨斯当即明白了这个人的用意，不但没有把金斧子奖赏他，就连他掉进河里的那把斧子也不去捞了。",
+        "古人说：“山蕴玉而生辉，水怀珠而凝媚。”人的美在于品质，只有内在的品质美，才能让一个人光彩夺目，才是他生活美好的长久保证。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["cóng","qián",null,"yǒu","gè","qiáo","fū","zài","hé","biān","kǎn","chái",null,"què","bù","xiǎo","xīn","bǎ","fǔ","zǐ","diào","dào","hé","lǐ","le",null,"fǔ","zǐ","ràng","shuǐ","chōng","zǒu","le",null,"kǎn","chái","rén","shí","fēn","shāng","xīn",null,"zuò","zài","àn","biān","shī","shēng","tòng","kū",null,"zhè","shí",null,"shén","de","shǐ","zhě","hè","ěr","mò","sī","cóng","cǐ","jīng","guò",null,"tā","hěn","tóng","qíng","qiáo","fū",null,"dāng","jí","tiào","jìn","hé","lǐ","qù","wèi","tā","lāo","fǔ","zǐ",null],
+        ["dì","yī","cì",null,"tā","lāo","shàng","lái","yì","bǎ","jīn","fǔ","zǐ",null,"wèn","qiáo","fū","shì","bu","shì","tā","de",null,"duì","fāng","shuō","bú","shì",null,"dì","èr","cì",null,"tā","yòu","lāo","shàng","lái","yì","bǎ","yín","fǔ","zǐ",null,"qiáo","fū","yòu","shuō","bú","shì","zì","jǐ","de",null,"dì","sān","cì",null,"tā","bǎ","qiáo","fū","zì","jǐ","de","fǔ","zǐ","lāo","shàng","lái",null,"duì","fāng","cái","rèn","kě","le",null],
+        ["hè","ěr","mò","sī","kàn","qiáo","fū","wèi","rén","chéng","shí",null,"jiù","bǎ","sān","bǎ","fǔ","zǐ","dōu","shǎng","gěi","le","tā",null,"qiáo","fū","ná","shàng","sān","bǎ","fǔ","zǐ","huí","dào","huǒ","bàn","nà","lǐ",null,"bǎ","shì","qíng","de","jīng","guò","yuán","yuán","běn","běn","dì","jiǎng","gěi","tā","men","tīng",null,"qí","zhōng","yǒu","gè","rén","tīng","wán","hěn","dù","jì","qiáo","fū",null,"yě","xiǎng","dé","dào","tóng","yàng","de","hǎo","chù",null,"biàn","ná","shàng","yì","bǎ","fǔ","zǐ",null,"gù","yì","bǎ","fǔ","zǐ","diū","jìn","hé","lǐ",null,"rán","hòu","zuò","zài","nà","lǐ","kū",null],
+        ["bù","jiǔ",null,"hè","ěr","mò","sī","chū","xiàn","le",null,"tā","cóng","hé","lǐ","lāo","qǐ","yì","bǎ","jīn","fǔ","zǐ","lái",null,"wèn","shì","bu","shì","tā","diū","de",null,"zhè","ge","rén","hěn","tān","cái",null,"máng","shuō","shì","zì","jǐ","de",null,"hè","ěr","mò","sī","dāng","jí","míng","bái","le","zhè","ge","rén","de","yòng","yì",null,"bú","dàn","méi","yǒu","bǎ","jīn","fǔ","zǐ","jiǎng","shǎng","tā",null,"jiù","lián","tā","diào","jìn","hé","lǐ","de","nà","bǎ","fǔ","zǐ","yě","bú","qù","lāo","le",null],
+        ["gǔ","rén","shuō",null,null,"shān","yùn","yù","ér","shēng","huī",null,"shuǐ","huái","zhū","ér","níng","mèi",null,null,"rén","de","měi","zài","yú","pǐn","zhì",null,"zhǐ","yǒu","nèi","zài","de","pǐn","zhì","měi",null,"cái","néng","ràng","yí","gè","rén","guāng","cǎi","duó","mù",null,"cái","shì","tā","shēng","huó","měi","hǎo","de","cháng","jiǔ","bǎo","zhèng",null]
+      ]
+    },
+    {
+      "key": "ch015",
+      "number": 15,
+      "title": "主人和他的狗",
+      "summary": "暴雨让主人耗尽食物，狗见他连耕牛都宰了，担心下一个轮到自己，便悄悄离去。",
+      "paragraphs": [
+        "有一家人从城里到乡下去度假。假期结束后，在准备回城的时候，没想到下起了连日的暴雨，他们被困在了乡下的房子里。",
+        "很快，他们带去的食物吃完了，为了填饱肚子，主人第一天把家里的山羊杀了。等山羊肉吃完了，他又接着杀掉了绵羊。但是暴风雨却越来越猛，没有办法，主人只好又把耕牛宰了。",
+        "看到这样的情况，他家中的那些狗急了，私下里商量说：“主人现在已经把为他耕了那么多年地的牛都宰了，我们也就别指望他会放过我们啦！现在是我们离开主人自谋生路的时候了！”于是，他家的狗都悄悄地溜走了。",
+        "一个人，如果没有人愿意做他的朋友，那要看看是在什么环境中，如果他本身并没有错，是被动的，那么你可以和他成为朋友。但是，如果一个人故意地伤害了他身边的朋友，那你就要仔细考虑一下，是否要及早回头了。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["yǒu","yì","jiā","rén","cóng","chéng","lǐ","dào","xiāng","xià","qù","dù","jià",null,"jià","qī","jié","shù","hòu",null,"zài","zhǔn","bèi","huí","chéng","de","shí","hòu",null,"méi","xiǎng","dào","xià","qǐ","le","lián","rì","de","bào","yǔ",null,"tā","men","bèi","kùn","zài","le","xiāng","xià","de","fáng","zi","lǐ",null],
+        ["hěn","kuài",null,"tā","men","dài","qù","de","shí","wù","chī","wán","le",null,"wèi","le","tián","bǎo","dù","zǐ",null,"zhǔ","rén","dì","yī","tiān","bǎ","jiā","lǐ","de","shān","yáng","shā","le",null,"děng","shān","yáng","ròu","chī","wán","le",null,"tā","yòu","jiē","zhe","shā","diào","le","mián","yáng",null,"dàn","shì","bào","fēng","yǔ","què","yuè","lái","yuè","měng",null,"méi","yǒu","bàn","fǎ",null,"zhǔ","rén","zhǐ","hǎo","yòu","bǎ","gēng","niú","zǎi","le",null],
+        ["kàn","dào","zhè","yàng","de","qíng","kuàng",null,"tā","jiā","zhōng","de","nà","xiē","gǒu","jí","le",null,"sī","xià","lǐ","shāng","liáng","shuō",null,null,"zhǔ","rén","xiàn","zài","yǐ","jīng","bǎ","wèi","tā","gēng","le","nà","me","duō","nián","dì","de","niú","dōu","zǎi","le",null,"wǒ","men","yě","jiù","bié","zhǐ","wàng","tā","huì","fàng","guò","wǒ","men","lā",null,"xiàn","zài","shì","wǒ","men","lí","kāi","zhǔ","rén","zì","móu","shēng","lù","de","shí","hòu","le",null,null,"yú","shì",null,"tā","jiā","de","gǒu","dōu","qiāo","qiāo","dì","liū","zǒu","le",null],
+        ["yí","gè","rén",null,"rú","guǒ","méi","yǒu","rén","yuàn","yì","zuò","tā","de","péng","yǒu",null,"nà","yào","kàn","kàn","shì","zài","shén","me","huán","jìng","zhōng",null,"rú","guǒ","tā","běn","shēn","bìng","méi","yǒu","cuò",null,"shì","bèi","dòng","de",null,"nà","me","nǐ","kě","yǐ","hé","tā","chéng","wéi","péng","yǒu",null,"dàn","shì",null,"rú","guǒ","yí","gè","rén","gù","yì","dì","shāng","hài","le","tā","shēn","biān","de","péng","yǒu",null,"nà","nǐ","jiù","yào","zǐ","xì","kǎo","lǜ","yí","xià",null,"shì","fǒu","yào","jí","zǎo","huí","tóu","le",null]
+      ]
+    },
+    {
+      "key": "ch016",
+      "number": 16,
+      "title": "狮子和鲸鱼",
+      "summary": "狮子和野牛打得难解难分，请鲸鱼帮忙时才知道这位海上的朋友上不了岸。",
+      "paragraphs": [
+        "一天，狮子在海边散步，看到一只鲸鱼从波涛汹涌的海浪中探出头来，就上前叫住鲸鱼说：“鲸鱼兄弟，你是海洋中所有居民的主宰，而我是陆地上的万兽之王，如果我们结成了联盟，那我们就天下无敌了！”鲸鱼听了狮子的话，很高兴地答应了。",
+        "过了几天，狮子和野牛之间发生了一场大战。双方打得难解难分，都请来许多动物加盟参战。狮子想起了新盟友鲸鱼，就叫它过来帮忙。可鲸鱼心有余而力不足，怎么也上不了岸。狮子十分气愤，就骂它背信弃义，鲸鱼回答说：“不，亲爱的朋友，请不要责备我，因为我是极愿意帮忙的，可我虽是海上的主宰，却命中注定不能上陆地呀。”",
+        "无论一个人的本领多大，也总有些事是他无法完成的。就像鲸鱼无法到陆地上，狮子也不能生活在海洋里一样。这时，“谅解”是朋友间最应该为彼此做的。当你怀疑朋友背弃了你们之间的友谊时，设身处地地想一想他的难处，你也许就能谅解他了。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["yì","tiān",null,"shī","zi","zài","hǎi","biān","sàn","bù",null,"kàn","dào","yì","zhī","jīng","yú","cóng","bō","tāo","xiōng","yǒng","de","hǎi","làng","zhōng","tàn","chū","tóu","lái",null,"jiù","shàng","qián","jiào","zhù","jīng","yú","shuō",null,null,"jīng","yú","xiōng","dì",null,"nǐ","shì","hǎi","yáng","zhōng","suǒ","yǒu","jū","mín","de","zhǔ","zǎi",null,"ér","wǒ","shì","lù","dì","shàng","de","wàn","shòu","zhī","wáng",null,"rú","guǒ","wǒ","men","jié","chéng","le","lián","méng",null,"nà","wǒ","men","jiù","tiān","xià","wú","dí","le",null,null,"jīng","yú","tīng","le","shī","zi","de","huà",null,"hěn","gāo","xìng","dì","dā","ying","le",null],
+        ["guò","le","jǐ","tiān",null,"shī","zi","hé","yě","niú","zhī","jiān","fā","shēng","le","yì","chǎng","dà","zhàn",null,"shuāng","fāng","dǎ","dé","nán","jiě","nán","fēn",null,"dōu","qǐng","lái","xǔ","duō","dòng","wù","jiā","méng","cān","zhàn",null,"shī","zi","xiǎng","qǐ","le","xīn","méng","yǒu","jīng","yú",null,"jiù","jiào","tā","guò","lái","bāng","máng",null,"kě","jīng","yú","xīn","yǒu","yú","ér","lì","bù","zú",null,"zěn","me","yě","shàng","bù","liǎo","àn",null,"shī","zi","shí","fēn","qì","fèn",null,"jiù","mà","tā","bèi","xìn","qì","yì",null,"jīng","yú","huí","dá","shuō",null,null,"bù",null,"qīn","ài","de","péng","yǒu",null,"qǐng","bú","yào","zé","bèi","wǒ",null,"yīn","wèi","wǒ","shì","jí","yuàn","yì","bāng","máng","de",null,"kě","wǒ","suī","shì","hǎi","shàng","de","zhǔ","zǎi",null,"què","mìng","zhōng","zhù","dìng","bù","néng","shàng","lù","dì","ya",null,null],
+        ["wú","lùn","yí","gè","rén","de","běn","lǐng","duō","dà",null,"yě","zǒng","yǒu","xiē","shì","shì","tā","wú","fǎ","wán","chéng","de",null,"jiù","xiàng","jīng","yú","wú","fǎ","dào","lù","dì","shàng",null,"shī","zi","yě","bù","néng","shēng","huó","zài","hǎi","yáng","lǐ","yí","yàng",null,"zhè","shí",null,null,"liàng","jiě",null,"shì","péng","yǒu","jiān","zuì","yīng","gāi","wèi","bǐ","cǐ","zuò","de",null,"dāng","nǐ","huái","yí","péng","yǒu","bèi","qì","le","nǐ","men","zhī","jiān","de","yǒu","yì","shí",null,"shè","shēn","chǔ","dì","dì","xiǎng","yi","xiǎng","tā","de","nán","chù",null,"nǐ","yě","xǔ","jiù","néng","liàng","jiě","tā","le",null]
+      ]
+    },
+    {
+      "key": "ch017",
+      "number": 17,
+      "title": "蜜蜂和天神",
+      "summary": "蜜蜂想要一根刺保护蜂蜜，天神答应了它，却提醒它用刺也会伤及自己。",
+      "paragraphs": [
+        "一只蜜蜂从海满特斯山飞到了阿令伯斯山，它献上一些从蜂房里新取出的蜜给天神。天神对于蜜蜂的礼物非常满意，答应给它想要的任何东西。因此，蜜蜂就请求天神说：“请求您给我一根刺，如果有谁要取我的蜜，我就可以刺死它。”天神听后很不高兴，因为他很受人类的爱戴，不想伤害人类，但因之前已经答应了蜜蜂，又不能拒绝它的请求。于是他回答蜜蜂说：“你可以得到你请求的东西，但如果你使用了这根刺就会失去生命，所以你要珍惜自己的生命，不要为了你的蜜而丢掉生命，那是不值得的。”",
+        "对待某些事情，我们要权衡利弊，对症下药，避免无畏的牺牲。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["yì","zhī","mì","fēng","cóng","hǎi","mǎn","tè","sī","shān","fēi","dào","le","ā","lìng","bó","sī","shān",null,"tā","xiàn","shàng","yì","xiē","cóng","fēng","fáng","lǐ","xīn","qǔ","chū","de","mì","gěi","tiān","shén",null,"tiān","shén","duì","yú","mì","fēng","de","lǐ","wù","fēi","cháng","mǎn","yì",null,"dā","ying","gěi","tā","xiǎng","yào","de","rèn","hé","dōng","xī",null,"yīn","cǐ",null,"mì","fēng","jiù","qǐng","qiú","tiān","shén","shuō",null,null,"qǐng","qiú","nín","gěi","wǒ","yì","gēn","cì",null,"rú","guǒ","yǒu","shuí","yào","qǔ","wǒ","de","mì",null,"wǒ","jiù","kě","yǐ","cì","sǐ","tā",null,null,"tiān","shén","tīng","hòu","hěn","bù","gāo","xìng",null,"yīn","wèi","tā","hěn","shòu","rén","lèi","de","ài","dài",null,"bù","xiǎng","shāng","hài","rén","lèi",null,"dàn","yīn","zhī","qián","yǐ","jīng","dā","ying","le","mì","fēng",null,"yòu","bù","néng","jù","jué","tā","de","qǐng","qiú",null,"yú","shì","tā","huí","dá","mì","fēng","shuō",null,null,"nǐ","kě","yǐ","dé","dào","nǐ","qǐng","qiú","de","dōng","xī",null,"dàn","rú","guǒ","nǐ","shǐ","yòng","le","zhè","gēn","cì","jiù","huì","shī","qù","shēng","mìng",null,"suǒ","yǐ","nǐ","yào","zhēn","xī","zì","jǐ","de","shēng","mìng",null,"bú","yào","wèi","le","nǐ","de","mì","ér","diū","diào","shēng","mìng",null,"nà","shì","bù","zhí","dé","de",null,null],
+        ["duì","dài","mǒu","xiē","shì","qíng",null,"wǒ","men","yào","quán","héng","lì","bì",null,"duì","zhèng","xià","yào",null,"bì","miǎn","wú","wèi","de","xī","shēng",null]
+      ]
+    },
+    {
+      "key": "ch018",
+      "number": 18,
+      "title": "穷夫妻",
+      "summary": "一对生活困苦的夫妻把搁浅的鱼送回水里，从鱼儿的求生中重新找到了勇气。",
+      "paragraphs": [
+        "有一个樵夫，他劳累了大半生，却依然一无所有。他没有房子，住的只是临时搭起来的窝棚；没有钱，每天只能喝粥。于是他产生了厌世的情绪。",
+        "一天晚上，他长吁短叹地把自己的想法告诉了妻子。妻子也哀叹他们夫妇命苦，活着只是做牛做马，不如死了算了。于是，樵夫和妻子决定一起去寻死，就双双来到河边。在河边，妻子看到有几条鱼蹦到了岸上，正在那里拼命挣扎想要回到水中。她觉得它们很可怜，就连忙把它们送回到河里，然后对丈夫说：“你看，鱼儿那么小，都敢于跟命运抗争，咱们难道就没有一点活下去的勇气吗？”于是，这对夫妇再也不提寻死的事了，而是回到家里，满怀希望地开始计划将来的生活。",
+        "辛苦和甘甜都来自外界的感受，坚强则来自内心。人只有真正地努力，才能克服困难，轻易放弃的人什么都得不到。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["yǒu","yí","gè","qiáo","fū",null,"tā","láo","lèi","le","dà","bàn","shēng",null,"què","yī","rán","yì","wú","suǒ","yǒu",null,"tā","méi","yǒu","fáng","zi",null,"zhù","de","zhǐ","shì","lín","shí","dā","qǐ","lái","de","wō","péng",null,"méi","yǒu","qián",null,"měi","tiān","zhǐ","néng","hē","zhōu",null,"yú","shì","tā","chǎn","shēng","le","yàn","shì","de","qíng","xù",null],
+        ["yì","tiān","wǎn","shàng",null,"tā","cháng","xū","duǎn","tàn","dì","bǎ","zì","jǐ","de","xiǎng","fǎ","gào","sù","le","qī","zǐ",null,"qī","zǐ","yě","āi","tàn","tā","men","fū","fù","mìng","kǔ",null,"huó","zhe","zhǐ","shì","zuò","niú","zuò","mǎ",null,"bù","rú","sǐ","le","suàn","le",null,"yú","shì",null,"qiáo","fū","hé","qī","zǐ","jué","dìng","yì","qǐ","qù","xún","sǐ",null,"jiù","shuāng","shuāng","lái","dào","hé","biān",null,"zài","hé","biān",null,"qī","zǐ","kàn","dào","yǒu","jǐ","tiáo","yú","bèng","dào","le","àn","shàng",null,"zhèng","zài","nà","lǐ","pīn","mìng","zhēng","zhá","xiǎng","yào","huí","dào","shuǐ","zhōng",null,"tā","jué","de","tā","men","hěn","kě","lián",null,"jiù","lián","máng","bǎ","tā","men","sòng","huí","dào","hé","lǐ",null,"rán","hòu","duì","zhàng","fu","shuō",null,null,"nǐ","kàn",null,"yú","ér","nà","me","xiǎo",null,"dōu","gǎn","yú","gēn","mìng","yùn","kàng","zhēng",null,"zán","men","nán","dào","jiù","méi","yǒu","yì","diǎn","huó","xià","qù","de","yǒng","qì","ma",null,null,"yú","shì",null,"zhè","duì","fū","fù","zài","yě","bù","tí","xún","sǐ","de","shì","le",null,"ér","shì","huí","dào","jiā","lǐ",null,"mǎn","huái","xī","wàng","dì","kāi","shǐ","jì","huà","jiāng","lái","de","shēng","huó",null],
+        ["xīn","kǔ","hé","gān","tián","dōu","lái","zì","wài","jiè","de","gǎn","shòu",null,"jiān","qiáng","zé","lái","zì","nèi","xīn",null,"rén","zhǐ","yǒu","zhēn","zhèng","dì","nǔ","lì",null,"cái","néng","kè","fú","kùn","nán",null,"qīng","yì","fàng","qì","de","rén","shén","me","dōu","dé","bú","dào",null]
+      ]
+    },
+    {
+      "key": "ch019",
+      "number": 19,
+      "title": "龟兔赛跑",
+      "summary": "兔子以为自己稳赢就停下睡觉，乌龟一步也没停，最先拿到了山顶的花环。",
+      "paragraphs": [
+        "春天到了，在洞穴中闷了一冬天的动物们，全都出来了。",
+        "他们唱啊、跳啊、捉迷藏啊，玩得真开心!可时间一长，大家都玩腻了，都想玩点儿新花样。一天，聪明的小猴子在大树下贴了张大海报：“明天，乌龟和兔子将举行赛跑”。大家看了，笑着嚷起来：“好!龟兔赛跑，一定好看!”",
+        "那就准备吧!小鹿精心编了一只花环，它把花环放在小山顶的松树下，喊道：“这儿是终点，谁先拿到花环，谁就是冠军!”",
+        "谁当裁判员呢?当然是公正的山羊大叔了。山羊大叔举起发令枪，大声说：“请龟大哥、兔小弟就位!”在一片笑声中，龟大哥和兔小弟被簇拥到起跑线上。",
+        "一声枪响，兔小弟像离弦的箭一样飞跑出去。一眨眼的工夫，它已冲到半山腰了!",
+        "龟大哥跑到哪儿了呢？兔小弟得意地回头一看，嘿，这可怜的龟大哥才离开起跑线，正一步一步慢慢爬着呢!",
+        "兔小弟停下了脚步，摇摇头说：“龟大哥太慢了。我在这儿歇一歇，睡个觉再跑吧!等我睡醒了，龟大哥都追不上我。”于是，兔小弟就在半山腰放心地睡起觉来了。",
+        "龟大哥呢?它动作虽慢，可一点没有停，一步、两步、三步……一点一点地向前走!",
+        "走啊走啊，它爬上半山腰了!",
+        "走啊走啊，它把睡大觉的兔小弟甩到后面了!",
+        "走啊走啊，它快接近山顶了!",
+        "大家忍不住为龟大哥当起了啦啦队：“一二三，快快快!龟大哥，快加油!”",
+        "兔小弟还在做美梦呢！这时，它被大家给龟大哥“加油”的喊声惊醒了，它揉揉眼睛一看，不得了啦，龟大哥已经接近花环啦!",
+        "免小弟赶紧拼命向山顶奔去，可已经太迟了，在大家的欢呼声中，龟大哥把花环套在了脖子上!龟大哥得了冠军，这结果可是谁都没有想到的!",
+        "真是出人意料啊！谁能想到乌龟竟然会赢了兔子呢？看来，无论做什么事，坚持才是最重要的。",
+        "只要有毅力，移山填海都是不难实现的。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["chūn","tiān","dào","le",null,"zài","dòng","xué","zhōng","mēn","le","yì","dōng","tiān","de","dòng","wù","men",null,"quán","dōu","chū","lái","le",null],
+        ["tā","men","chàng","a",null,"tiào","a",null,"zhuō","mí","cáng","a",null,"wán","dé","zhēn","kāi","xīn",null,"kě","shí","jiān","yì","cháng",null,"dà","jiā","dōu","wán","nì","le",null,"dōu","xiǎng","wán","diǎn","ér","xīn","huā","yàng",null,"yì","tiān",null,"cōng","ming","de","xiǎo","hóu","zi","zài","dà","shù","xià","tiē","le","zhāng","dà","hǎi","bào",null,null,"míng","tiān",null,"wū","guī","hé","tù","zi","jiāng","jǔ","xíng","sài","pǎo",null,null,"dà","jiā","kàn","le",null,"xiào","zhe","rǎng","qǐ","lái",null,null,"hǎo",null,"guī","tù","sài","pǎo",null,"yí","dìng","hǎo","kàn",null,null],
+        ["nà","jiù","zhǔn","bèi","ba",null,"xiǎo","lù","jīng","xīn","biān","le","yì","zhī","huā","huán",null,"tā","bǎ","huā","huán","fàng","zài","xiǎo","shān","dǐng","de","sōng","shù","xià",null,"hǎn","dào",null,null,"zhè","ér","shì","zhōng","diǎn",null,"shuí","xiān","ná","dào","huā","huán",null,"shuí","jiù","shì","guàn","jūn",null,null],
+        ["shuí","dāng","cái","pàn","yuán","ne",null,"dāng","rán","shì","gōng","zhèng","de","shān","yáng","dà","shū","le",null,"shān","yáng","dà","shū","jǔ","qǐ","fā","lìng","qiāng",null,"dà","shēng","shuō",null,null,"qǐng","guī","dà","gē",null,"tù","xiǎo","dì","jiù","wèi",null,null,"zài","yí","piàn","xiào","shēng","zhōng",null,"guī","dà","gē","hé","tù","xiǎo","dì","bèi","cù","yōng","dào","qǐ","pǎo","xiàn","shàng",null],
+        ["yì","shēng","qiāng","xiǎng",null,"tù","xiǎo","dì","xiàng","lí","xián","de","jiàn","yí","yàng","fēi","pǎo","chū","qù",null,"yì","zhǎ","yǎn","de","gōng","fū",null,"tā","yǐ","chōng","dào","bàn","shān","yāo","le",null],
+        ["guī","dà","gē","pǎo","dào","nǎ","ér","le","ne",null,"tù","xiǎo","dì","dé","yì","dì","huí","tóu","yí","kàn",null,"hēi",null,"zhè","kě","lián","de","guī","dà","gē","cái","lí","kāi","qǐ","pǎo","xiàn",null,"zhèng","yí","bù","yi","bù","màn","màn","pá","zhe","ne",null],
+        ["tù","xiǎo","dì","tíng","xià","le","jiǎo","bù",null,"yáo","yáo","tóu","shuō",null,null,"guī","dà","gē","tài","màn","le",null,"wǒ","zài","zhè","ér","xiē","yi","xiē",null,"shuì","gè","jué","zài","pǎo","ba",null,"děng","wǒ","shuì","xǐng","le",null,"guī","dà","gē","dōu","zhuī","bú","shàng","wǒ",null,null,"yú","shì",null,"tù","xiǎo","dì","jiù","zài","bàn","shān","yāo","fàng","xīn","dì","shuì","qǐ","jué","lái","le",null],
+        ["guī","dà","gē","ne",null,"tā","dòng","zuò","suī","màn",null,"kě","yì","diǎn","méi","yǒu","tíng",null,"yí","bù",null,"liǎng","bù",null,"sān","bù",null,null,"yì","diǎn","yi","diǎn","dì","xiàng","qián","zǒu",null],
+        ["zǒu","a","zǒu","a",null,"tā","pá","shàng","bàn","shān","yāo","le",null],
+        ["zǒu","a","zǒu","a",null,"tā","bǎ","shuì","dà","jué","de","tù","xiǎo","dì","shuǎi","dào","hòu","miàn","le",null],
+        ["zǒu","a","zǒu","a",null,"tā","kuài","jiē","jìn","shān","dǐng","le",null],
+        ["dà","jiā","rěn","bú","zhù","wèi","guī","dà","gē","dāng","qǐ","le","lā","lā","duì",null,null,"yī","èr","sān",null,"kuài","kuài","kuài",null,"guī","dà","gē",null,"kuài","jiā","yóu",null,null],
+        ["tù","xiǎo","dì","hái","zài","zuò","měi","mèng","ne",null,"zhè","shí",null,"tā","bèi","dà","jiā","gěi","guī","dà","gē",null,"jiā","yóu",null,"de","hǎn","shēng","jīng","xǐng","le",null,"tā","róu","róu","yǎn","jīng","yí","kàn",null,"bù","dé","liǎo","lā",null,"guī","dà","gē","yǐ","jīng","jiē","jìn","huā","huán","lā",null],
+        ["miǎn","xiǎo","dì","gǎn","jǐn","pīn","mìng","xiàng","shān","dǐng","bēn","qù",null,"kě","yǐ","jīng","tài","chí","le",null,"zài","dà","jiā","de","huān","hū","shēng","zhōng",null,"guī","dà","gē","bǎ","huā","huán","tào","zài","le","bó","zi","shàng",null,"guī","dà","gē","dé","le","guàn","jūn",null,"zhè","jié","guǒ","kě","shì","shuí","dōu","méi","yǒu","xiǎng","dào","de",null],
+        ["zhēn","shì","chū","rén","yì","liào","a",null,"shuí","néng","xiǎng","dào","wū","guī","jìng","rán","huì","yíng","le","tù","zi","ne",null,"kàn","lái",null,"wú","lùn","zuò","shén","me","shì",null,"jiān","chí","cái","shì","zuì","zhòng","yào","de",null],
+        ["zhǐ","yào","yǒu","yì","lì",null,"yí","shān","tián","hǎi","dōu","shì","bù","nán","shí","xiàn","de",null]
+      ]
+    },
+    {
+      "key": "ch020",
+      "number": 20,
+      "title": "被狗咬伤的人",
+      "summary": "有人劝伤者拿面包喂咬他的狗，但他想到这样可能会鼓励更多的狗咬人。",
+      "paragraphs": [
+        "从前，有个人由于不小心而被狗咬伤了，伤势始终不见好转，就四处寻访能够医治他的人。这时，一位年纪很大的人向他建议说：“你可以找一块干面包把伤口上的脓血擦干净，然后把它扔给那只咬过你的狗吃，这样也许你就能痊愈了。”",
+        "被咬的人听了他的建议，觉得很荒唐，哈哈大笑着说：“这可不是个好主意。如果我真那么做了，恐怕城里所有的狗都会为了有面包吃而咬我的。”",
+        "人应该有颗善良的心灵，但做好事的时候要看清对象。对于恶的人，“善”只是助长他们“恶”的工具，并不能起到好的作用。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["cóng","qián",null,"yǒu","gè","rén","yóu","yú","bù","xiǎo","xīn","ér","bèi","gǒu","yǎo","shāng","le",null,"shāng","shì","shǐ","zhōng","bú","jiàn","hǎo","zhuǎn",null,"jiù","sì","chù","xún","fǎng","néng","gòu","yī","zhì","tā","de","rén",null,"zhè","shí",null,"yí","wèi","nián","jì","hěn","dà","de","rén","xiàng","tā","jiàn","yì","shuō",null,null,"nǐ","kě","yǐ","zhǎo","yí","kuài","gān","miàn","bāo","bǎ","shāng","kǒu","shàng","de","nóng","xuè","cā","gān","jìng",null,"rán","hòu","bǎ","tā","rēng","gěi","nà","zhī","yǎo","guò","nǐ","de","gǒu","chī",null,"zhè","yàng","yě","xǔ","nǐ","jiù","néng","quán","yù","le",null,null],
+        ["bèi","yǎo","de","rén","tīng","le","tā","de","jiàn","yì",null,"jué","de","hěn","huāng","táng",null,"hā","hā","dà","xiào","zhe","shuō",null,null,"zhè","kě","bú","shì","gè","hǎo","zhǔ","yì",null,"rú","guǒ","wǒ","zhēn","nà","me","zuò","le",null,"kǒng","pà","chéng","lǐ","suǒ","yǒu","de","gǒu","dōu","huì","wèi","le","yǒu","miàn","bāo","chī","ér","yǎo","wǒ","de",null,null],
+        ["rén","yīng","gāi","yǒu","kē","shàn","liáng","de","xīn","líng",null,"dàn","zuò","hǎo","shì","de","shí","hòu","yào","kàn","qīng","duì","xiàng",null,"duì","yú","è","de","rén",null,null,"shàn",null,"zhǐ","shì","zhù","zhǎng","tā","men",null,"è",null,"de","gōng","jù",null,"bìng","bù","néng","qǐ","dào","hǎo","de","zuò","yòng",null]
+      ]
+    },
+    {
+      "key": "ch021",
+      "number": 21,
+      "title": "北风和太阳",
+      "summary": "面对北风，旅人把衣服裹得更紧，太阳却慢慢把他晒暖，让他自己脱下了衣服。",
+      "paragraphs": [
+        "寒冷的北风和温暖的太阳相遇了，它们激烈地争论谁的威力更大。最后，它们相互约定，如果谁能先使一个过路人脱去衣服，谁就获胜了。",
+        "北风首先发威，它鼓足劲，气呼呼地吹起来了，一下子就把过路人头上的帽子和脖子上的围巾全刮走了，可是却没有剥掉过路人身上的一件衣服。北风发怒了，它用尽全力更起劲地刮着，冷风刺骨，让人牙齿都打战，可过路人不但没把衣服脱掉，反而把自己身上的衣服越裹越紧。北风刮累了，也没脱掉一件路人的衣服，只好让太阳来试试。",
+        "太阳不紧不慢，先是温柔地散发热量，让过路人感到阳光的温暖，然后逐渐放出更多的热量。这时，过路人就开始一件一件地脱衣服，最后，太阳释放出了它的全部热量，过路人觉得太热了，干脆把衣服脱了个精光，跳到河里洗澡去了。",
+        "如果它们不是比谁能先使人脱去衣服，而是看谁能让人多穿衣服，赢的应该就是北风了吧！每个人都要正确地认识自己。擅长的可以当仁不让，不擅长的也要虚心退让。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["hán","lěng","de","běi","fēng","hé","wēn","nuǎn","de","tài","yáng","xiāng","yù","le",null,"tā","men","jī","liè","dì","zhēng","lùn","shuí","de","wēi","lì","gèng","dà",null,"zuì","hòu",null,"tā","men","xiāng","hù","yuē","dìng",null,"rú","guǒ","shuí","néng","xiān","shǐ","yí","gè","guò","lù","rén","tuō","qù","yī","fu",null,"shuí","jiù","huò","shèng","le",null],
+        ["běi","fēng","shǒu","xiān","fā","wēi",null,"tā","gǔ","zú","jìn",null,"qì","hū","hū","dì","chuī","qǐ","lái","le",null,"yí","xià","zǐ","jiù","bǎ","guò","lù","rén","tóu","shàng","de","mào","zi","hé","bó","zi","shàng","de","wéi","jīn","quán","guā","zǒu","le",null,"kě","shì","què","méi","yǒu","bāo","diào","guò","lù","rén","shēn","shàng","de","yí","jiàn","yī","fu",null,"běi","fēng","fā","nù","le",null,"tā","yòng","jìn","quán","lì","gèng","qǐ","jìn","dì","guā","zhe",null,"lěng","fēng","cì","gǔ",null,"ràng","rén","yá","chǐ","dōu","dǎ","zhàn",null,"kě","guò","lù","rén","bú","dàn","méi","bǎ","yī","fu","tuō","diào",null,"fǎn","ér","bǎ","zì","jǐ","shēn","shàng","de","yī","fu","yuè","guǒ","yuè","jǐn",null,"běi","fēng","guā","lèi","le",null,"yě","méi","tuō","diào","yí","jiàn","lù","rén","de","yī","fu",null,"zhǐ","hǎo","ràng","tài","yáng","lái","shì","shì",null],
+        ["tài","yáng","bù","jǐn","bú","màn",null,"xiān","shì","wēn","róu","dì","sàn","fā","rè","liàng",null,"ràng","guò","lù","rén","gǎn","dào","yáng","guāng","de","wēn","nuǎn",null,"rán","hòu","zhú","jiàn","fàng","chū","gèng","duō","de","rè","liàng",null,"zhè","shí",null,"guò","lù","rén","jiù","kāi","shǐ","yí","jiàn","yi","jiàn","dì","tuō","yī","fu",null,"zuì","hòu",null,"tài","yáng","shì","fàng","chū","le","tā","de","quán","bù","rè","liàng",null,"guò","lù","rén","jué","dé","tài","rè","le",null,"gān","cuì","bǎ","yī","fu","tuō","le","gè","jīng","guāng",null,"tiào","dào","hé","lǐ","xǐ","zǎo","qù","le",null],
+        ["rú","guǒ","tā","men","bú","shì","bǐ","shuí","néng","xiān","shǐ","rén","tuō","qù","yī","fu",null,"ér","shì","kàn","shuí","néng","ràng","rén","duō","chuān","yī","fu",null,"yíng","de","yīng","gāi","jiù","shì","běi","fēng","le","ba",null,"měi","gè","rén","dōu","yào","zhèng","què","dì","rèn","shí","zì","jǐ",null,"shàn","cháng","de","kě","yǐ","dāng","rén","bú","ràng",null,"bú","shàn","cháng","de","yě","yào","xū","xīn","tuì","ràng",null]
+      ]
+    },
+    {
+      "key": "ch022",
+      "number": 22,
+      "title": "狐狸和刺猬",
+      "summary": "受伤的狐狸拦住想赶走苍蝇的刺猬，因为它知道还会飞来一群更饿的苍蝇。",
+      "paragraphs": [
+        "一只狐狸在游过一条湍急的河时，被水流冲进了一个深谷。因为受了伤，狐狸在那里躺了很久，一动也不能动。这时，一群饥饿的吸血蝇落在它身上，贪婪地吮吸着它的血。这时，恰好一只刺猬路过这里，看到狐狸的处境，觉得很可怜，便问狐狸，要不要自己替它轰走那些困扰它的吸血蝇。",
+        "狐狸听了，忙回答说：“不要，请你千万不要轰走它们。”刺猬觉得很奇怪，连忙问：“为什么？难道你想让它们继续吸你的血吗？”狐“不是。只是你现在看到的这些吸血蝇，已吸饱了我的血，所狸回答说：以，就不再使劲儿叮我了。如果你替我轰走这些已经吃饱了的吸血蝇，另外一群更饥饿的吸血蝇就会立刻来补缺。那时，我身上仅剩下的一点儿血也会被它们吸光的。”",
+        "狐狸不愧是动物中的智者，即使在危险的环境中，也能够冷静地分析形势，找到让自己损失降到最小的方法。故事最值得我们学习的地方是：越危急的情况，越需要冷静和理智。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["yì","zhī","hú","li","zài","yóu","guò","yì","tiáo","tuān","jí","de","hé","shí",null,"bèi","shuǐ","liú","chōng","jìn","le","yí","gè","shēn","gǔ",null,"yīn","wèi","shòu","le","shāng",null,"hú","li","zài","nà","lǐ","tǎng","le","hěn","jiǔ",null,"yí","dòng","yě","bù","néng","dòng",null,"zhè","shí",null,"yì","qún","jī","è","de","xī","xuè","yíng","luò","zài","tā","shēn","shàng",null,"tān","lán","dì","shǔn","xī","zhe","tā","de","xuè",null,"zhè","shí",null,"qià","hǎo","yì","zhī","cì","wei","lù","guò","zhè","lǐ",null,"kàn","dào","hú","li","de","chǔ","jìng",null,"jué","de","hěn","kě","lián",null,"biàn","wèn","hú","li",null,"yào","bu","yào","zì","jǐ","tì","tā","hōng","zǒu","nà","xiē","kùn","rǎo","tā","de","xī","xuè","yíng",null],
+        ["hú","li","tīng","le",null,"máng","huí","dá","shuō",null,null,"bú","yào",null,"qǐng","nǐ","qiān","wàn","bú","yào","hōng","zǒu","tā","men",null,null,"cì","wei","jué","de","hěn","qí","guài",null,"lián","máng","wèn",null,null,"wèi","shén","me",null,"nán","dào","nǐ","xiǎng","ràng","tā","men","jì","xù","xī","nǐ","de","xuè","ma",null,null,"hú",null,"bú","shì",null,"zhǐ","shì","nǐ","xiàn","zài","kàn","dào","de","zhè","xiē","xī","xuè","yíng",null,"yǐ","xī","bǎo","le","wǒ","de","xuè",null,"suǒ","lí","huí","dá","shuō",null,"yǐ",null,"jiù","bú","zài","shǐ","jìn","ér","dīng","wǒ","le",null,"rú","guǒ","nǐ","tì","wǒ","hōng","zǒu","zhè","xiē","yǐ","jīng","chī","bǎo","le","de","xī","xuè","yíng",null,"lìng","wài","yì","qún","gèng","jī","è","de","xī","xuè","yíng","jiù","huì","lì","kè","lái","bǔ","quē",null,"nà","shí",null,"wǒ","shēn","shàng","jǐn","shèng","xià","de","yì","diǎn","ér","xuè","yě","huì","bèi","tā","men","xī","guāng","de",null,null],
+        ["hú","li","bú","kuì","shì","dòng","wù","zhōng","de","zhì","zhě",null,"jí","shǐ","zài","wēi","xiǎn","de","huán","jìng","zhōng",null,"yě","néng","gòu","lěng","jìng","dì","fēn","xī","xíng","shì",null,"zhǎo","dào","ràng","zì","jǐ","sǔn","shī","jiàng","dào","zuì","xiǎo","de","fāng","fǎ",null,"gù","shì","zuì","zhí","dé","wǒ","men","xué","xí","de","dì","fāng","shì",null,"yuè","wēi","jí","de","qíng","kuàng",null,"yuè","xū","yào","lěng","jìng","hé","lǐ","zhì",null]
+      ]
+    },
+    {
+      "key": "ch023",
+      "number": 23,
+      "title": "狼来了",
+      "summary": "牧羊人多次谎称狼来了，等狼真的袭击羊群时，村民已经不肯相信他的呼救。",
+      "paragraphs": [
+        "从前有个牧羊人，给村里的人放羊。每天傍晚，他挨家挨户地把羊集中起来，然后将羊赶到村子对面的山坡上吃草。第二天早晨，当太阳从东方升起时，他再把羊群赶回村子，关进羊圈。",
+        "一天夜里，牧羊人孤零零地一个人坐在被夜幕笼罩的山坡上，眺望着远处的村庄，脑中不由得闪过一个念头：“村里的人都在睡觉，只有我彻夜不能睡，这实在是太不公平了。”",
+        "于是，牧羊人站起身，扯着嗓子，冲着村子喊道：“狼来了!狼来了!乡亲们，快来呀!”",
+        "村民们被牧羊人的呼救声惊醒了，他们纷纷跑出屋子，有的握着猎枪，有的提着铁镐，有的拿着木棍，拼命地往山坡上跑去。",
+        "可是，当村民们气喘吁吁地跑到山坡上时，看到的竟是在静静吃草的羊群和哈哈大笑地看着他们的牧羊人。",
+        "“狼呢?狼在哪儿?”村民们不解地问。",
+        "“狼被我的喊声吓跑了，全都躲进森林里去了。”牧羊人笑着回答说，“不过，我担心它们还会再来。”",
+        "“那我们就陪你到早晨吧!”村民们对牧羊人说道。",
+        "就这样，村民们陪了牧羊人整整一夜。然而，一只狼也没出现。",
+        "又过了好些日子。一天晚上，牧羊人又大声呼喊：“狼来了!狼来了!乡亲们，快来呀!”",
+        "村民们又一次跑上山坡，可同样没发现狼的任何踪迹，大家发觉被牧羊人骗了，都有些愤怒。牧羊人对自己的把戏十分得意。",
+        "不久后的一天晚上，真的有两只狼来到山坡上。牧羊人吓得面无人色，惊慌失措地大声呼喊：“乡亲们，快来呀!狼来了!狼来了!”",
+        "村民们尽管听到了牧羊人的呼喊声，但都装做没听见，翻个身继续睡他们的觉，谁也不肯再白白地跑一趟，上牧羊人的当。",
+        "两只狼一连咬死了十几只羊，剩下的羊全都吓得四处逃散。结果，牧羊人一个人胆战心惊地回到了村子。",
+        "“羊都哪儿去了?”村民们不解地问牧羊人。",
+        "“都被狼吃掉了，”牧羊人低着头回答说，“我大声呼喊你们，可你们却都不来打狼!”",
+        "“这全是你的错!”村民们愤怒地指责牧羊人说，“你对我们说了那么多次谎话，叫我们怎么相信你这一次说的是真话呢?”",
+        "一次谎话可能被当成玩笑，多次就会变成恶意的欺骗。任何时候都不要为了一时的无聊而欺骗那些信任你的人。要知道信任是他们给你的最宝贵的东西，胜于一切。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["cóng","qián","yǒu","gè","mù","yáng","rén",null,"gěi","cūn","lǐ","de","rén","fàng","yáng",null,"měi","tiān","bàng","wǎn",null,"tā","āi","jiā","āi","hù","dì","bǎ","yáng","jí","zhōng","qǐ","lái",null,"rán","hòu","jiāng","yáng","gǎn","dào","cūn","zǐ","duì","miàn","de","shān","pō","shàng","chī","cǎo",null,"dì","èr","tiān","zǎo","chén",null,"dāng","tài","yáng","cóng","dōng","fāng","shēng","qǐ","shí",null,"tā","zài","bǎ","yáng","qún","gǎn","huí","cūn","zǐ",null,"guān","jìn","yáng","juàn",null],
+        ["yì","tiān","yè","lǐ",null,"mù","yáng","rén","gū","líng","líng","dì","yí","gè","rén","zuò","zài","bèi","yè","mù","lǒng","zhào","de","shān","pō","shàng",null,"tiào","wàng","zhe","yuǎn","chù","de","cūn","zhuāng",null,"nǎo","zhōng","bù","yóu","dé","shǎn","guò","yí","gè","niàn","tou",null,null,"cūn","lǐ","de","rén","dōu","zài","shuì","jiào",null,"zhǐ","yǒu","wǒ","chè","yè","bù","néng","shuì",null,"zhè","shí","zài","shì","tài","bù","gōng","píng","le",null,null],
+        ["yú","shì",null,"mù","yáng","rén","zhàn","qǐ","shēn",null,"chě","zhe","sǎng","zi",null,"chōng","zhe","cūn","zǐ","hǎn","dào",null,null,"láng","lái","le",null,"láng","lái","le",null,"xiāng","qīn","men",null,"kuài","lái","ya",null,null],
+        ["cūn","mín","men","bèi","mù","yáng","rén","de","hū","jiù","shēng","jīng","xǐng","le",null,"tā","men","fēn","fēn","pǎo","chū","wū","zi",null,"yǒu","de","wò","zhe","liè","qiāng",null,"yǒu","de","tí","zhe","tiě","hào",null,"yǒu","de","ná","zhe","mù","gùn",null,"pīn","mìng","dì","wǎng","shān","pō","shàng","pǎo","qù",null],
+        ["kě","shì",null,"dāng","cūn","mín","men","qì","chuǎn","xū","xū","dì","pǎo","dào","shān","pō","shàng","shí",null,"kàn","dào","de","jìng","shì","zài","jìng","jìng","chī","cǎo","de","yáng","qún","hé","hā","hā","dà","xiào","dì","kàn","zhe","tā","men","de","mù","yáng","rén",null],
+        [null,"láng","ne",null,"láng","zài","nǎ","ér",null,null,"cūn","mín","men","bù","jiě","dì","wèn",null],
+        [null,"láng","bèi","wǒ","de","hǎn","shēng","xià","pǎo","le",null,"quán","dōu","duǒ","jìn","sēn","lín","lǐ","qù","le",null,null,"mù","yáng","rén","xiào","zhe","huí","dá","shuō",null,null,"bú","guò",null,"wǒ","dān","xīn","tā","men","hái","huì","zài","lái",null,null],
+        [null,"nà","wǒ","men","jiù","péi","nǐ","dào","zǎo","chén","ba",null,null,"cūn","mín","men","duì","mù","yáng","rén","shuō","dào",null],
+        ["jiù","zhè","yàng",null,"cūn","mín","men","péi","le","mù","yáng","rén","zhěng","zhěng","yí","yè",null,"rán","ér",null,"yì","zhī","láng","yě","méi","chū","xiàn",null],
+        ["yòu","guò","le","hǎo","xiē","rì","zi",null,"yì","tiān","wǎn","shàng",null,"mù","yáng","rén","yòu","dà","shēng","hū","hǎn",null,null,"láng","lái","le",null,"láng","lái","le",null,"xiāng","qīn","men",null,"kuài","lái","ya",null,null],
+        ["cūn","mín","men","yòu","yí","cì","pǎo","shàng","shān","pō",null,"kě","tóng","yàng","méi","fā","xiàn","láng","de","rèn","hé","zōng","jì",null,"dà","jiā","fā","jué","bèi","mù","yáng","rén","piàn","le",null,"dōu","yǒu","xiē","fèn","nù",null,"mù","yáng","rén","duì","zì","jǐ","de","bǎ","xì","shí","fēn","de","yì",null],
+        ["bù","jiǔ","hòu","de","yì","tiān","wǎn","shàng",null,"zhēn","de","yǒu","liǎng","zhī","láng","lái","dào","shān","pō","shàng",null,"mù","yáng","rén","xià","dé","miàn","wú","rén","sè",null,"jīng","huāng","shī","cuò","dì","dà","shēng","hū","hǎn",null,null,"xiāng","qīn","men",null,"kuài","lái","ya",null,"láng","lái","le",null,"láng","lái","le",null,null],
+        ["cūn","mín","men","jǐn","guǎn","tīng","dào","le","mù","yáng","rén","de","hū","hǎn","shēng",null,"dàn","dōu","zhuāng","zuò","méi","tīng","jiàn",null,"fān","gè","shēn","jì","xù","shuì","tā","men","de","jué",null,"shuí","yě","bù","kěn","zài","bái","bái","dì","pǎo","yí","tàng",null,"shàng","mù","yáng","rén","de","dāng",null],
+        ["liǎng","zhī","láng","yì","lián","yǎo","sǐ","le","shí","jǐ","zhī","yáng",null,"shèng","xià","de","yáng","quán","dōu","xià","dé","sì","chù","táo","sàn",null,"jié","guǒ",null,"mù","yáng","rén","yí","gè","rén","dǎn","zhàn","xīn","jīng","dì","huí","dào","le","cūn","zǐ",null],
+        [null,"yáng","dōu","nǎ","ér","qù","le",null,null,"cūn","mín","men","bù","jiě","dì","wèn","mù","yáng","rén",null],
+        [null,"dōu","bèi","láng","chī","diào","le",null,null,"mù","yáng","rén","dī","zhe","tóu","huí","dá","shuō",null,null,"wǒ","dà","shēng","hū","hǎn","nǐ","men",null,"kě","nǐ","men","què","dōu","bù","lái","dǎ","láng",null,null],
+        [null,"zhè","quán","shì","nǐ","de","cuò",null,null,"cūn","mín","men","fèn","nù","dì","zhǐ","zé","mù","yáng","rén","shuō",null,null,"nǐ","duì","wǒ","men","shuō","le","nà","me","duō","cì","huǎng","huà",null,"jiào","wǒ","men","zěn","me","xiāng","xìn","nǐ","zhè","yí","cì","shuō","de","shì","zhēn","huà","ne",null,null],
+        ["yí","cì","huǎng","huà","kě","néng","bèi","dàng","chéng","wán","xiào",null,"duō","cì","jiù","huì","biàn","chéng","è","yì","de","qī","piàn",null,"rèn","hé","shí","hòu","dōu","bú","yào","wèi","le","yì","shí","de","wú","liáo","ér","qī","piàn","nà","xiē","xìn","rèn","nǐ","de","rén",null,"yào","zhī","dào","xìn","rèn","shì","tā","men","gěi","nǐ","de","zuì","bǎo","guì","de","dōng","xī",null,"shèng","yú","yí","qiè",null]
+      ]
+    },
+    {
+      "key": "ch024",
+      "number": 24,
+      "title": "号兵",
+      "summary": "被俘的号兵说自己只吹军号，可对方知道那响亮的号声能带动整支队伍冲锋。",
+      "paragraphs": [
+        "有一个号兵，军号吹得十分嘹亮。他在部队里面扮演着一个十分特殊的角色：部队每次集合，都要他吹号召集；部队每次行军打仗，都要他吹动军号鼓舞士气。由于他的军号吹得十分好，能够激励士兵奋勇杀敌，所以他们的部队经常能打胜仗。",
+        "一次，号兵又吹起军号，勇敢地带领士兵冲锋陷阵，没想到自己却被敌人给捉住了。敌人要处决所有的俘虏，轮到他面对屠刀时，他对敌人大声求饶：“我求求你们，饶了我吧！你们千万不要无缘无故就结果了好人的性命。我可从来没有拿过武器，我也没有伤过你们军队里的任何一个人，我带着的只有一支军号。”",
+        "敌人不为所动地说：“别把自己推得一干二净，其实你才是最可怕的敌人。别看你自己不作战，可你吹的军号声却激励所有的人与我们为敌。”",
+        "每个人的人生价值都不相同，一个小小的号兵也可能是一个军队的灵魂人物。所以千万不要小看了自己的职业与能力，小人物往往会在关键时刻发挥巨大的作用。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["yǒu","yí","gè","hào","bīng",null,"jūn","hào","chuī","dé","shí","fēn","liáo","liàng",null,"tā","zài","bù","duì","lǐ","miàn","bàn","yǎn","zhe","yí","gè","shí","fēn","tè","shū","de","jué","sè",null,"bù","duì","měi","cì","jí","hé",null,"dōu","yào","tā","chuī","hào","zhào","jí",null,"bù","duì","měi","cì","xíng","jūn","dǎ","zhàng",null,"dōu","yào","tā","chuī","dòng","jūn","hào","gǔ","wǔ","shì","qì",null,"yóu","yú","tā","de","jūn","hào","chuī","dé","shí","fēn","hǎo",null,"néng","gòu","jī","lì","shì","bīng","fèn","yǒng","shā","dí",null,"suǒ","yǐ","tā","men","de","bù","duì","jīng","cháng","néng","dǎ","shèng","zhàng",null],
+        ["yí","cì",null,"hào","bīng","yòu","chuī","qǐ","jūn","hào",null,"yǒng","gǎn","dì","dài","lǐng","shì","bīng","chōng","fēng","xiàn","zhèn",null,"méi","xiǎng","dào","zì","jǐ","què","bèi","dí","rén","gěi","zhuō","zhù","le",null,"dí","rén","yào","chǔ","jué","suǒ","yǒu","de","fú","lǔ",null,"lún","dào","tā","miàn","duì","tú","dāo","shí",null,"tā","duì","dí","rén","dà","shēng","qiú","ráo",null,null,"wǒ","qiú","qiú","nǐ","men",null,"ráo","le","wǒ","ba",null,"nǐ","men","qiān","wàn","bú","yào","wú","yuán","wú","gù","jiù","jié","guǒ","le","hǎo","rén","de","xìng","mìng",null,"wǒ","kě","cóng","lái","méi","yǒu","ná","guò","wǔ","qì",null,"wǒ","yě","méi","yǒu","shāng","guò","nǐ","men","jūn","duì","lǐ","de","rèn","hé","yí","gè","rén",null,"wǒ","dài","zhe","de","zhǐ","yǒu","yì","zhī","jūn","hào",null,null],
+        ["dí","rén","bú","wèi","suǒ","dòng","dì","shuō",null,null,"bié","bǎ","zì","jǐ","tuī","dé","yì","gān","èr","jìng",null,"qí","shí","nǐ","cái","shì","zuì","kě","pà","de","dí","rén",null,"bié","kàn","nǐ","zì","jǐ","bú","zuò","zhàn",null,"kě","nǐ","chuī","de","jūn","hào","shēng","què","jī","lì","suǒ","yǒu","de","rén","yǔ","wǒ","men","wèi","dí",null,null],
+        ["měi","gè","rén","de","rén","shēng","jià","zhí","dōu","bù","xiāng","tóng",null,"yí","gè","xiǎo","xiǎo","de","hào","bīng","yě","kě","néng","shì","yí","gè","jūn","duì","de","líng","hún","rén","wù",null,"suǒ","yǐ","qiān","wàn","bú","yào","xiǎo","kàn","le","zì","jǐ","de","zhí","yè","yǔ","néng","lì",null,"xiǎo","rén","wù","wǎng","wǎng","huì","zài","guān","jiàn","shí","kè","fā","huī","jù","dà","de","zuò","yòng",null]
+      ]
+    },
+    {
+      "key": "ch025",
+      "number": 25,
+      "title": "骡子和强盗",
+      "summary": "驮财宝的骡子摇铃炫耀，引来了强盗，安静驮着谷物的同伴反而平安无事。",
+      "paragraphs": [
+        "两头骡子驮着袋子在路上走着，一头骡子驮着的袋子中装满财宝，另一头螺子驮着的袋子中装着谷物。驮着财宝的骡子抬着头走着，它知道自己驮的东西价值昂贵，便一上一下地将缚在它颈间的铃摇动起来，发出清脆的声音；它的同伴则十分安静地跟随着它。突然，强盗朝驮着财宝的螺子跑了过来。在混战中，强盗用一把短刀把那头驮着财宝的骡子砍伤了。这头骡子被他们伤得很重，而强盗们根本没注意那头驮谷物的骡子。当那头被砍伤的骡子哭诉它的不幸时，另外那只骡子回答说：“我真高兴人家看不起我，我没有任何损失，而且一点儿也没有受伤。”",
+        "骄奢、傲慢的骡子在抢劫中惨遭不幸，这就如同在我们生活当中，那些自以为是、骄傲自满之人是成不了大气候的。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["liǎng","tóu","luó","zǐ","tuó","zhe","dài","zǐ","zài","lù","shang","zǒu","zhe",null,"yì","tóu","luó","zǐ","tuó","zhe","de","dài","zǐ","zhōng","zhuāng","mǎn","cái","bǎo",null,"lìng","yì","tóu","luó","zǐ","tuó","zhe","de","dài","zǐ","zhōng","zhuāng","zhe","gǔ","wù",null,"tuó","zhe","cái","bǎo","de","luó","zǐ","tái","zhe","tóu","zǒu","zhe",null,"tā","zhī","dào","zì","jǐ","tuó","de","dōng","xī","jià","zhí","áng","guì",null,"biàn","yí","shàng","yí","xià","dì","jiāng","fù","zài","tā","jǐng","jiān","de","líng","yáo","dòng","qǐ","lái",null,"fā","chū","qīng","cuì","de","shēng","yīn",null,"tā","de","tóng","bàn","zé","shí","fēn","ān","jìng","dì","gēn","suí","zhe","tā",null,"tū","rán",null,"qiáng","dào","cháo","tuó","zhe","cái","bǎo","de","luó","zǐ","pǎo","le","guò","lái",null,"zài","hùn","zhàn","zhōng",null,"qiáng","dào","yòng","yì","bǎ","duǎn","dāo","bà","nà","tóu","tuó","zhe","cái","bǎo","de","luó","zǐ","kǎn","shāng","le",null,"zhè","tóu","luó","zǐ","bèi","tā","men","shāng","dé","hěn","zhòng",null,"ér","qiáng","dào","men","gēn","běn","méi","zhù","yì","nà","tóu","tuó","gǔ","wù","de","luó","zǐ",null,"dāng","nà","tóu","bèi","kǎn","shāng","de","luó","zǐ","kū","sù","tā","de","bú","xìng","shí",null,"lìng","wài","nà","zhī","luó","zǐ","huí","dá","shuō",null,null,"wǒ","zhēn","gāo","xìng","rén","jiā","kàn","bù","qǐ","wǒ",null,"wǒ","méi","yǒu","rèn","hé","sǔn","shī",null,"ér","qiě","yì","diǎn","ér","yě","méi","yǒu","shòu","shāng",null,null],
+        ["jiāo","shē",null,"ào","màn","de","luó","zǐ","zài","qiǎng","jié","zhōng","cǎn","zāo","bú","xìng",null,"zhè","jiù","rú","tóng","zài","wǒ","men","shēng","huó","dāng","zhōng",null,"nà","xiē","zì","yǐ","wéi","shì",null,"jiāo","ào","zì","mǎn","zhī","rén","shì","chéng","bù","liǎo","dà","qì","hòu","de",null]
+      ]
+    },
+    {
+      "key": "ch026",
+      "number": 26,
+      "title": "公鸡和宝石",
+      "summary": "母鸡从垃圾堆里找到一颗宝石，公鸡却觉得一粒能填肚子的小麦更有用。",
+      "paragraphs": [
+        "夏日的一天，公鸡带着母鸡和小鸡到林子里寻找食物。公鸡一马当先，施展锋利的爪子，一会儿就刨松了一大片土，然后母鸡和小鸡就在松土中间找寻可口的食物。后来，公鸡看见了一个小垃圾堆，它马上冲上去，没几下，就把小垃圾堆给扒平了。母鸡和小鸡们闻讯赶来，纷纷在垃圾中间挑选食物。",
+        "突然，母鸡扒出了一颗光彩夺目的宝石。母鸡不禁啧啧称叹，说：“哇，好一颗美丽的宝石啊！”公鸡见了，颇有感触地说：“这颗宝石的确漂亮。而且它一向都是人类梦寐以求的东西，我们的主人得到它，肯定会奉为至宝。可是在我们的眼里，它虽然鲜艳夺目，却一文不值，还不如一粒小麦来得实惠呢！”",
+        "人类眼中的一颗美丽宝石的价值，在鸡的眼中还不如一粒小麦实惠。有人说这是人和动物的价值观不同，动物只要求吃喝就可以了。但是，换个角度想，是动物比人更清楚自己需要什么。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["xià","rì","de","yì","tiān",null,"gōng","jī","dài","zhe","mǔ","jī","hé","xiǎo","jī","dào","lín","zi","lǐ","xún","zhǎo","shí","wù",null,"gōng","jī","yì","mǎ","dāng","xiān",null,"shī","zhǎn","fēng","lì","de","zhuǎ","zǐ",null,"yí","huì","er","jiù","páo","sōng","le","yí","dà","piàn","tǔ",null,"rán","hòu","mǔ","jī","hé","xiǎo","jī","jiù","zài","sōng","tǔ","zhōng","jiān","zhǎo","xún","kě","kǒu","de","shí","wù",null,"hòu","lái",null,"gōng","jī","kàn","jiàn","le","yí","gè","xiǎo","lā","jī","duī",null,"tā","mǎ","shàng","chōng","shàng","qù",null,"méi","jǐ","xià",null,"jiù","bǎ","xiǎo","lā","jī","duī","gěi","bā","píng","le",null,"mǔ","jī","hé","xiǎo","jī","men","wén","xùn","gǎn","lái",null,"fēn","fēn","zài","lā","jī","zhōng","jiān","tiāo","xuǎn","shí","wù",null],
+        ["tū","rán",null,"mǔ","jī","bā","chū","le","yì","kē","guāng","cǎi","duó","mù","dì","bǎo","shí",null,"mǔ","jī","bù","jīn","zé","zé","chēng","tàn",null,"shuō",null,null,"wā",null,"hǎo","yì","kē","měi","lì","de","bǎo","shí","a",null,null,"gōng","jī","jiàn","le",null,"pō","yǒu","gǎn","chù","dì","shuō",null,null,"zhè","kē","bǎo","shí","dí","què","piào","liang",null,"ér","qiě","tā","yí","xiàng","dōu","shì","rén","lèi","mèng","mèi","yǐ","qiú","de","dōng","xī",null,"wǒ","men","de","zhǔ","rén","dé","dào","tā",null,"kěn","dìng","huì","fèng","wéi","zhì","bǎo",null,"kě","shì","zài","wǒ","men","de","yǎn","lǐ",null,"tā","suī","rán","xiān","yàn","duó","mù",null,"què","yì","wén","bù","zhí",null,"hái","bù","rú","yī","lì","xiǎo","mài","lái","de","shí","huì","ne",null,null],
+        ["rén","lèi","yǎn","zhōng","de","yì","kē","měi","lì","bǎo","shí","de","jià","zhí",null,"zài","jī","de","yǎn","zhōng","hái","bù","rú","yī","lì","xiǎo","mài","shí","huì",null,"yǒu","rén","shuō","zhè","shì","rén","hé","dòng","wù","de","jià","zhí","guān","bù","tóng",null,"dòng","wù","zhī","yāo","qiú","chī","hē","jiù","kě","yǐ","le",null,"dàn","shì",null,"huàn","gè","jiǎo","dù","xiǎng",null,"shì","dòng","wù","bǐ","rén","gèng","qīng","chǔ","zì","jǐ","xū","yào","shén","me",null]
+      ]
+    },
+    {
+      "key": "ch027",
+      "number": 27,
+      "title": "海滨的旅客",
+      "summary": "旅客们盼着海面上的大船靠岸，仔细一看，才发现那只是一大束柴。",
+      "paragraphs": [
+        "几个旅客站在海岸边的一块岩石上眺望大海，看见远处有一样东西，他们以为是大船，便耐心的等待着，希望可以看见船进港。但当他们所注目的东西被风驱使靠近岸边的时候，他们才觉得那并不是一艘大船，而只是一只小船。等再靠近些时，他们又发现那也不是一只小船，而是一大束柴。他们中的一个人失望地对他的同伴们说：“我们发现的不过是一大束柴而已。”另一个人说：“不管怎样我们也没有白等，因为我们毕竟看清楚了这是一束柴。”",
+        "尽管这几名旅客没有等到他们的希望之船，但是他们却发现了事情的真相。这就告诉我们，不管做什么事情，都要细心观察、全面分析，不要让虚幻的东西蒙蔽了我们的双眼，使自己失去判断力。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["jǐ","gè","lǚ","kè","zhàn","zài","hǎi","àn","biān","de","yí","kuài","yán","shí","shàng","tiào","wàng","dà","hǎi",null,"kàn","jiàn","yuǎn","chù","yǒu","yí","yàng","dōng","xī",null,"tā","men","yǐ","wèi","shì","dà","chuán",null,"biàn","nài","xīn","de","děng","dài","zhe",null,"xī","wàng","kě","yǐ","kàn","jiàn","chuán","jìn","gǎng",null,"dàn","dāng","tā","men","suǒ","zhù","mù","dì","dōng","xī","bèi","fēng","qū","shǐ","kào","jìn","àn","biān","de","shí","hòu",null,"tā","men","cái","jué","dé","nà","bìng","bú","shì","yì","sōu","dà","chuán",null,"ér","zhǐ","shì","yì","zhī","xiǎo","chuán",null,"děng","zài","kào","jìn","xiē","shí",null,"tā","men","yòu","fā","xiàn","nà","yě","bú","shì","yì","zhī","xiǎo","chuán",null,"ér","shì","yí","dà","shù","chái",null,"tā","men","zhōng","de","yí","gè","rén","shī","wàng","dì","duì","tā","de","tóng","bàn","men","shuō",null,null,"wǒ","men","fā","xiàn","de","bú","guò","shì","yí","dà","shù","chái","ér","yǐ",null,null,"lìng","yí","gè","rén","shuō",null,null,"bù","guǎn","zěn","yàng","wǒ","men","yě","méi","yǒu","bái","děng",null,"yīn","wèi","wǒ","men","bì","jìng","kàn","qīng","chǔ","le","zhè","shì","yí","shù","chái",null,null],
+        ["jǐn","guǎn","zhè","jǐ","míng","lǚ","kè","méi","yǒu","děng","dào","tā","men","de","xī","wàng","zhī","chuán",null,"dàn","shì","tā","men","què","fā","xiàn","liǎo","shì","qíng","de","zhēn","xiàng",null,"zhè","jiù","gào","sù","wǒ","men",null,"bù","guǎn","zuò","shén","me","shì","qíng",null,"dōu","yào","xì","xīn","guān","chá",null,"quán","miàn","fēn","xī",null,"bú","yào","ràng","xū","huàn","de","dōng","xī","méng","bì","le","wǒ","men","de","shuāng","yǎn",null,"shǐ","zì","jǐ","shī","qù","pàn","duàn","lì",null]
+      ]
+    },
+    {
+      "key": "ch028",
+      "number": 28,
+      "title": "吹箫的渔夫",
+      "summary": "渔夫想靠吹箫吸引鱼上岸，等了好久没用，改撒渔网才捕到鱼。",
+      "paragraphs": [
+        "一个善于吹箫的渔夫带着他的箫和渔网来到海边打鱼。他先拿起箫来吹，希望美妙的音乐能引诱鱼到岸上来跳舞，这样他就可以不费力气地捉到鱼了。可是他吹了很久也没有一只鱼跳到岸上来，于是他就放下箫，把渔网抛到海里，结果他打到满满一网的鱼。他提起渔网，看到很多鱼在网里跳，就怒声骂道：“你们这些顽固的东西，刚才我吹箫时你们不跳舞，现在我不吹了，你们倒跳得这么开心！”",
+        "俗话说“行有行规”，从事某一项工作就要用对方法，否则就会取得适得其反的效果。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["yí","gè","shàn","yú","chuī","xiāo","de","yú","fū","dài","zhe","tā","de","xiāo","hé","yú","wǎng","lái","dào","hǎi","biān","dǎ","yú",null,"tā","xiān","ná","qǐ","xiāo","lái","chuī",null,"xī","wàng","měi","miào","de","yīn","yuè","néng","yǐn","yòu","yú","dào","àn","shàng","lái","tiào","wǔ",null,"zhè","yàng","tā","jiù","kě","yǐ","bú","fèi","lì","qì","dì","zhuō","dào","yú","le",null,"kě","shì","tā","chuī","le","hěn","jiǔ","yě","méi","yǒu","yì","zhī","yú","tiào","dào","àn","shàng","lái",null,"yú","shì","tā","jiù","fàng","xià","xiāo",null,"bǎ","yú","wǎng","pāo","dào","hǎi","lǐ",null,"jié","guǒ","tā","dǎ","dào","mǎn","mǎn","yì","wǎng","de","yú",null,"tā","tí","qǐ","yú","wǎng",null,"kàn","dào","hěn","duō","yú","zài","wǎng","lǐ","tiào",null,"jiù","nù","shēng","mà","dào",null,null,"nǐ","men","zhè","xiē","wán","gù","de","dōng","xī",null,"gāng","cái","wǒ","chuī","xiāo","shí","nǐ","men","bú","tiào","wǔ",null,"xiàn","zài","wǒ","bù","chuī","le",null,"nǐ","men","dǎo","tiào","dé","zhè","me","kāi","xīn",null,null],
+        ["sú","huà","shuō",null,"xíng","yǒu","háng","guī",null,null,"cóng","shì","mǒu","yí","xiàng","gōng","zuò","jiù","yào","yòng","duì","fāng","fǎ",null,"fǒu","zé","jiù","huì","qǔ","dé","shì","dé","qí","fǎn","de","xiào","guǒ",null]
+      ]
+    },
+    {
+      "key": "ch029",
+      "number": 29,
+      "title": "狗、公鸡和狐狸",
+      "summary": "狐狸想骗公鸡下树，机灵的公鸡却引它去敲树洞的门，那里有它的好朋友大狗。",
+      "paragraphs": [
+        "在很远很远的地方，有一片美丽的大森林，大森林里住着许多可爱的动物，它们的王国由猴子领导，大家相亲相爱，就像一家人一样。",
+        "在这些动物中，大狗汪汪和公鸡飞飞是邻居，也是最最要好的朋友。它们有福同享，有难同当，彼此相互照应，相互帮助。正是这样的友情才使它们勇敢地面对生活，即使周围时常出现危险，也不曾使它们感到害怕。",
+        "公鸡飞飞每天早晨起来呼唤太阳，严格遵守着大自然生生不息的生命哲学。朝阳穿过云层照耀着万物，呈现出森林、大地、鸟兽……这些最具有原始生命力的东西。“空气真新鲜，生活真美好。”一清早，大狗汪汪便发出感叹，它作了个深呼吸，贪婪地呼吸着花草的芳香，感受着大森林里特有的树木和泥土的味道。这样的天气待在家里太辜负老天的厚爱了。",
+        "今天，大狗汪汪约公鸡飞飞一同去游山玩水。两个伙伴好不快活，它们把清澈的小溪当做镜子，捕捉彼此在水中的倒影；它们还在花丛中追逐蝴蝶和蜻蜓，玩捉迷藏的游戏。大狗汪汪躲在草丛中，它蹲下身子，把头压得很低，一动也不敢动，生怕被公鸡飞飞发现。飞飞东瞧瞧，西望望，伸长了脖子也没找到汪汪，它跳上一个矮树桩，发现了汪汪。飞飞悄悄地跑过去，想从背后吓汪汪一下。汪汪正在心里窃笑，以为不会被找到，哪经得起飞飞这么一吓，它“嗖”地一下“飞”了出去，转过头来对着飞飞一顿狂叫，埋怨飞飞让它受到惊吓，飞飞“咯咯”地笑了起来。太阳快要下山了，两个小伙伴也玩累了，已经来不及回家了，它们便在树下睡觉。大狗汪汪对好朋友说：“你在树上睡吧，我在下面的树洞里睡，我会保护你的。”公鸡飞飞听了非常高兴，拍拍翅膀，笨重地飞上了枝头，找了个最结实的树杈安心地睡觉了。",
+        "黑夜很快过去了。公鸡飞飞有早起的好习惯，它每天都在黎明前起床，做做健身操，然后放开洪亮的歌喉呼唤太阳。这时，森林中有一只狡猾的狐狸听见了飞飞的啼叫，它循着声音走了过来，看见公鸡在树上就像看见一道已经煮得香喷喷的鸡肉大餐，馋得直流口水。它眼珠一转，计上心头，走到树下，笑着向公鸡飞飞问好。公鸡飞飞见了说道：“狐狸先生好久不见，你笑得越来越美了，比花儿还美。”狐狸摆出一副自认为很迷人的面孔说：“你这只美丽的鸟儿真好，每天都勤劳地叫大家早起。你的嗓音真动听，比百灵鸟还出色；你的羽毛真美丽，比孔雀还漂亮。快快下来，咱们交个朋友吧。”公鸡飞飞瞟了狐狸一眼没再说话。狐狸见公鸡飞飞不理它，又接着说：“其实我也会唱歌，不过没有你唱得好，我们一起唱一支歌吧，你也指点指点我。”公鸡飞飞见狐狸还不走，就对它说：“那好，你到树根底下，叫醒守夜的，让它把门打开。”狐狸听了乐得差点儿没翻跟斗，赶紧跑到树洞旁，把头探进去，这时，大狗汪汪突然从洞里跳了出来，把狐狸吓得头皮发麻，四脚发软，心脏跳动明显加快。大狗汪汪不等狐狸逃跑，上前死死咬住了它，把它撕成了碎块，为森林里的小动物除去一个大坏蛋。",
+        "两个好朋友紧紧地抱在了一起。",
+        "朋友总是我们生活中最有力的支撑。快乐时会和你一起大笑；悲伤时会和你一起承担；面临危险时会奋不顾身地保护你。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["zài","hěn","yuǎn","hěn","yuǎn","de","dì","fāng",null,"yǒu","yí","piàn","měi","lì","de","dà","sēn","lín",null,"dà","sēn","lín","lǐ","zhù","zhe","xǔ","duō","kě","ài","de","dòng","wù",null,"tā","men","de","wáng","guó","yóu","hóu","zi","lǐng","dǎo",null,"dà","jiā","xiāng","qīn","xiāng","ài",null,"jiù","xiàng","yì","jiā","rén","yí","yàng",null],
+        ["zài","zhè","xiē","dòng","wù","zhōng",null,"dà","gǒu","wāng","wāng","hé","gōng","jī","fēi","fēi","shì","lín","jū",null,"yě","shì","zuì","zuì","yào","hǎo","de","péng","yǒu",null,"tā","men","yǒu","fú","tóng","xiǎng",null,"yǒu","nán","tóng","dāng",null,"bǐ","cǐ","xiāng","hù","zhào","yìng",null,"xiāng","hù","bāng","zhù",null,"zhèng","shì","zhè","yàng","de","yǒu","qíng","cái","shǐ","tā","men","yǒng","gǎn","dì","miàn","duì","shēng","huó",null,"jí","shǐ","zhōu","wéi","shí","cháng","chū","xiàn","wēi","xiǎn",null,"yě","bù","céng","shǐ","tā","men","gǎn","dào","hài","pà",null],
+        ["gōng","jī","fēi","fēi","měi","tiān","zǎo","chén","qǐ","lái","hū","huàn","tài","yáng",null,"yán","gé","zūn","shǒu","zhe","dà","zì","rán","shēng","shēng","bù","xī","de","shēng","mìng","zhé","xué",null,"cháo","yáng","chuān","guò","yún","céng","zhào","yào","zhe","wàn","wù",null,"chéng","xiàn","chū","sēn","lín",null,"dà","dì",null,"niǎo","shòu",null,null,"zhè","xiē","zuì","jù","yǒu","yuán","shǐ","shēng","mìng","lì","de","dōng","xī",null,null,"kōng","qì","zhēn","xīn","xiān",null,"shēng","huó","zhēn","měi","hǎo",null,null,"yì","qīng","zǎo",null,"dà","gǒu","wāng","wāng","biàn","fā","chū","gǎn","tàn",null,"tā","zuò","le","gè","shēn","hū","xī",null,"tān","lán","dì","hū","xī","zhe","huā","cǎo","de","fāng","xiāng",null,"gǎn","shòu","zhe","dà","sēn","lín","lǐ","tè","yǒu","de","shù","mù","hé","ní","tǔ","de","wèi","dào",null,"zhè","yàng","de","tiān","qì","dài","zài","jiā","lǐ","tài","gū","fù","lǎo","tiān","de","hòu","ài","le",null],
+        ["jīn","tiān",null,"dà","gǒu","wāng","wāng","yuē","gōng","jī","fēi","fēi","yì","tóng","qù","yóu","shān","wán","shuǐ",null,"liǎng","gè","huǒ","bàn","hǎo","bú","kuài","huó",null,"tā","men","bǎ","qīng","chè","de","xiǎo","xī","dàng","zuò","jìng","zi",null,"bǔ","zhuō","bǐ","cǐ","zài","shuǐ","zhōng","de","dǎo","yǐng",null,"tā","men","hái","zài","huā","cóng","zhōng","zhuī","zhú","hú","dié","hé","qīng","tíng",null,"wán","zhuō","mí","cáng","de","yóu","xì",null,"dà","gǒu","wāng","wāng","duǒ","zài","cǎo","cóng","zhōng",null,"tā","dūn","xià","shēn","zi",null,"bǎ","tóu","yā","dé","hěn","dī",null,"yí","dòng","yě","bù","gǎn","dòng",null,"shēng","pà","bèi","gōng","jī","fēi","fēi","fā","xiàn",null,"fēi","fēi","dōng","qiáo","qiáo",null,"xī","wàng","wàng",null,"shēn","cháng","le","bó","zi","yě","méi","zhǎo","dào","wāng","wāng",null,"tā","tiào","shàng","yí","gè","ǎi","shù","zhuāng",null,"fā","xiàn","le","wāng","wāng",null,"fēi","fēi","qiāo","qiāo","dì","pǎo","guò","qù",null,"xiǎng","cóng","bèi","hòu","xià","wāng","wāng","yí","xià",null,"wāng","wāng","zhèng","zài","xīn","lǐ","qiè","xiào",null,"yǐ","wéi","bú","huì","bèi","zhǎo","dào",null,"nǎ","jīng","dé","qǐ","fēi","fēi","zhè","me","yí","xià",null,"tā",null,"sōu",null,"dì","yí","xià",null,"fēi",null,"liǎo","chū","qù",null,"zhuǎn","guò","tóu","lái","duì","zhe","fēi","fēi","yí","dùn","kuáng","jiào",null,"mán","yuàn","fēi","fēi","ràng","tā","shòu","dào","jīng","xià",null,"fēi","fēi",null,"gē","gē",null,"dì","xiào","le","qǐ","lái",null,"tài","yáng","kuài","yào","xià","shān","le",null,"liǎng","gè","xiǎo","huǒ","bàn","yě","wán","lèi","le",null,"yǐ","jīng","lái","bù","jí","huí","jiā","le",null,"tā","men","biàn","zài","shù","xià","shuì","jiào",null,"dà","gǒu","wāng","wāng","duì","hǎo","péng","yǒu","shuō",null,null,"nǐ","zài","shù","shàng","shuì","ba",null,"wǒ","zài","xià","miàn","de","shù","dòng","lǐ","shuì",null,"wǒ","huì","bǎo","hù","nǐ","de",null,null,"gōng","jī","fēi","fēi","tīng","le","fēi","cháng","gāo","xìng",null,"pāi","pāi","chì","bǎng",null,"bèn","zhòng","dì","fēi","shàng","le","zhī","tóu",null,"zhǎo","le","gè","zuì","jiē","shi","de","shù","chà","ān","xīn","dì","shuì","jiào","le",null],
+        ["hēi","yè","hěn","kuài","guò","qù","le",null,"gōng","jī","fēi","fēi","yǒu","zǎo","qǐ","de","hǎo","xí","guàn",null,"tā","měi","tiān","dōu","zài","lí","míng","qián","qǐ","chuáng",null,"zuò","zuò","jiàn","shēn","cāo",null,"rán","hòu","fàng","kāi","hóng","liàng","de","gē","hóu","hū","huàn","tài","yáng",null,"zhè","shí",null,"sēn","lín","zhōng","yǒu","yì","zhī","jiǎo","huá","de","hú","li","tīng","jiàn","le","fēi","fēi","de","tí","jiào",null,"tā","xún","zhe","shēng","yīn","zǒu","le","guò","lái",null,"kàn","jiàn","gōng","jī","zài","shù","shàng","jiù","xiàng","kàn","jiàn","yí","dào","yǐ","jīng","zhǔ","dé","xiāng","pēn","pēn","de","jī","ròu","dà","cān",null,"chán","dé","zhí","liú","kǒu","shuǐ",null,"tā","yǎn","zhū","yì","zhuǎn",null,"jì","shàng","xīn","tóu",null,"zǒu","dào","shù","xià",null,"xiào","zhe","xiàng","gōng","jī","fēi","fēi","wèn","hǎo",null,"gōng","jī","fēi","fēi","jiàn","le","shuō","dào",null,null,"hú","li","xiān","shēng","hǎo","jiǔ","bú","jiàn",null,"nǐ","xiào","dé","yuè","lái","yuè","měi","le",null,"bǐ","huā","ér","hái","měi",null,null,"hú","li","bǎi","chū","yí","fù","zì","rèn","wéi","hěn","mí","rén","de","miàn","kǒng","shuō",null,null,"nǐ","zhè","zhī","měi","lì","de","niǎo","ér","zhēn","hǎo",null,"měi","tiān","dōu","qín","láo","dì","jiào","dà","jiā","zǎo","qǐ",null,"nǐ","de","sǎng","yīn","zhēn","dòng","tīng",null,"bǐ","bǎi","líng","niǎo","hái","chū","sè",null,"nǐ","de","yǔ","máo","zhēn","měi","lì",null,"bǐ","kǒng","què","hái","piào","liang",null,"kuài","kuài","xià","lái",null,"zán","men","jiāo","gè","péng","yǒu","ba",null,null,"gōng","jī","fēi","fēi","piǎo","le","hú","li","yì","yǎn","méi","zài","shuō","huà",null,"hú","li","jiàn","gōng","jī","fēi","fēi","bù","lǐ","tā",null,"yòu","jiē","zhe","shuō",null,null,"qí","shí","wǒ","yě","huì","chàng","gē",null,"bú","guò","méi","yǒu","nǐ","chàng","dé","hǎo",null,"wǒ","men","yì","qǐ","chàng","yì","zhī","gē","ba",null,"nǐ","yě","zhǐ","diǎn","zhǐ","diǎn","wǒ",null,null,"gōng","jī","fēi","fēi","jiàn","hú","li","hái","bù","zǒu",null,"jiù","duì","tā","shuō",null,null,"nà","hǎo",null,"nǐ","dào","shù","gēn","dǐ","xià",null,"jiào","xǐng","shǒu","yè","de",null,"ràng","tā","bǎ","mén","dǎ","kāi",null,null,"hú","li","tīng","le","lè","dé","chà","diǎn","ér","méi","fān","gēn","dòu",null,"gǎn","jǐn","pǎo","dào","shù","dòng","páng",null,"bǎ","tóu","tàn","jìn","qù",null,"zhè","shí",null,"dà","gǒu","wāng","wāng","tū","rán","cóng","dòng","lǐ","tiào","le","chū","lái",null,"bǎ","hú","li","xià","dé","tóu","pí","fā","má",null,"sì","jiǎo","fā","ruǎn",null,"xīn","zāng","tiào","dòng","míng","xiǎn","jiā","kuài",null,"dà","gǒu","wāng","wāng","bù","děng","hú","li","táo","pǎo",null,"shàng","qián","sǐ","sǐ","yǎo","zhù","le","tā",null,"bǎ","tā","sī","chéng","le","suì","kuài",null,"wèi","sēn","lín","lǐ","de","xiǎo","dòng","wù","chú","qù","yí","gè","dà","huài","dàn",null],
+        ["liǎng","gè","hǎo","péng","yǒu","jǐn","jǐn","dì","bào","zài","le","yì","qǐ",null],
+        ["péng","yǒu","zǒng","shì","wǒ","men","shēng","huó","zhōng","zuì","yǒu","lì","de","zhī","chēng",null,"kuài","lè","shí","huì","hé","nǐ","yì","qǐ","dà","xiào",null,"bēi","shāng","shí","huì","hé","nǐ","yì","qǐ","chéng","dān",null,"miàn","lín","wēi","xiǎn","shí","huì","fèn","bú","gù","shēn","dì","bǎo","hù","nǐ",null]
+      ]
+    },
+    {
+      "key": "ch030",
+      "number": 30,
+      "title": "两只青蛙",
+      "summary": "一只青蛙搬到安全的池塘，另一只贪看路边的热闹，没能躲过飞驰而来的马车。",
+      "paragraphs": [
+        "有两只青蛙是邻居，开始都住在村里小路旁边的一个小水洼里。",
+        "后来，村子渐渐发达起来，过往的车马也渐渐地多了起来。住在这里的两只青蛙总是担心，雨天里或夜晚来往的车马会无意中跑到水洼里，破坏它们宁静的生活，于是，其中的一只青蛙就搬到了一个远离道路的池塘里。",
+        "过了几天，池塘里的青蛙来劝小水洼中的青蛙也搬过去住。",
+        "池塘的青蛙说：“兄弟，那边池塘可美了，水又绿，蚊蝇也不少。你也搬过去吧，那样咱们就又可以做伴了，多好啊！”",
+        "可水洼中的青蛙说：“谢谢你的好意，可是，我已经习惯了这儿的生活，到那幽远的地方，还能看到这里繁华的景象吗？”",
+        "不久，一辆马车飞驰而过，水洼里的青蛙来不及躲闪，被压死了。",
+        "小水洼和池塘就像两种生活的对比。一种人眷恋繁华，却为之劳累疲乏，并且付出了很大的代价；一种人悠然自得，懂得取舍。只是无论选择哪种人生，都不可以对生活本身倦怠。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["yǒu","liǎng","zhī","qīng","wā","shì","lín","jū",null,"kāi","shǐ","dōu","zhù","zài","cūn","lǐ","xiǎo","lù","páng","biān","de","yí","gè","xiǎo","shuǐ","wā","lǐ",null],
+        ["hòu","lái",null,"cūn","zǐ","jiàn","jiàn","fā","dá","qǐ","lái",null,"guò","wǎng","de","chē","mǎ","yě","jiàn","jiàn","dì","duō","le","qǐ","lái",null,"zhù","zài","zhè","lǐ","de","liǎng","zhī","qīng","wā","zǒng","shì","dān","xīn",null,"yǔ","tiān","lǐ","huò","yè","wǎn","lái","wǎng","de","chē","mǎ","huì","wú","yì","zhōng","pǎo","dào","shuǐ","wā","lǐ",null,"pò","huài","tā","men","níng","jìng","de","shēng","huó",null,"yú","shì",null,"qí","zhōng","de","yì","zhī","qīng","wā","jiù","bān","dào","le","yí","gè","yuǎn","lí","dào","lù","de","chí","táng","lǐ",null],
+        ["guò","le","jǐ","tiān",null,"chí","táng","lǐ","de","qīng","wā","lái","quàn","xiǎo","shuǐ","wā","zhōng","de","qīng","wā","yě","bān","guò","qù","zhù",null],
+        ["chí","táng","de","qīng","wā","shuō",null,null,"xiōng","dì",null,"nà","biān","chí","táng","kě","měi","le",null,"shuǐ","yòu","lǜ",null,"wén","yíng","yě","bù","shǎo",null,"nǐ","yě","bān","guò","qù","ba",null,"nà","yàng","zán","men","jiù","yòu","kě","yǐ","zuò","bàn","le",null,"duō","hǎo","a",null,null],
+        ["kě","shuǐ","wā","zhōng","de","qīng","wā","shuō",null,null,"xiè","xiè","nǐ","de","hǎo","yì",null,"kě","shì",null,"wǒ","yǐ","jīng","xí","guàn","le","zhè","ér","de","shēng","huó",null,"dào","nà","yōu","yuǎn","de","dì","fāng",null,"hái","néng","kàn","dào","zhè","lǐ","fán","huá","de","jǐng","xiàng","ma",null,null],
+        ["bù","jiǔ",null,"yí","liàng","mǎ","chē","fēi","chí","ér","guò",null,"shuǐ","wā","lǐ","de","qīng","wā","lái","bù","jí","duǒ","shǎn",null,"bèi","yā","sǐ","le",null],
+        ["xiǎo","shuǐ","wā","hé","chí","táng","jiù","xiàng","liǎng","zhǒng","shēng","huó","de","duì","bǐ",null,"yì","zhǒng","rén","juàn","liàn","fán","huá",null,"què","wèi","zhī","láo","lèi","pí","fá",null,"bìng","qiě","fù","chū","le","hěn","dà","de","dài","jià",null,"yì","zhǒng","rén","yōu","rán","zì","dé",null,"dǒng","de","qǔ","shè",null,"zhǐ","shì","wú","lùn","xuǎn","zé","nǎ","zhǒng","rén","shēng",null,"dōu","bù","kě","yǐ","duì","shēng","huó","běn","shēn","juàn","dài",null]
+      ]
+    },
+    {
+      "key": "ch031",
+      "number": 31,
+      "title": "说谎的猴子",
+      "summary": "海豚救起落水的猴子，猴子却一路吹牛，甚至把一个地名说成自己的老朋友。",
+      "paragraphs": [
+        "古代的希腊人喜欢航海，他们认为大海里蕴藏着丰富的知识。在大海中，可以领略大自然无穷的魅力，探索大自然无尽的奥秘。",
+        "人们为了减轻旅途中的寂寞感，所以在航行中常带着小狗和猴子供人们消遣，是当时航海者的一种时尚。所以每一条船上都有一些小狗和猴子在玩耍。",
+        "有一次，一条船从姆列特驶往雅典。一位旅客也带了一只猴子，同他一道航行。一路上，猴子做出各种各样的怪样，给旅行者带来了许多欢笑，排遣了他在旅途中的孤独与寂寞。",
+        "船航行到阿提卡的苏尼翁海角时，忽然刮起了大风，狂风掀起巨浪，凶猛地扑向航船，把船打翻了。大家无奈，只得泅水渡海。那只猴子也在海中游泳。",
+        "在这一片海域，生活着一只海豚，它十分羡慕人类的聪明与智慧，总想找个机会向人类学习。这天，它看到一条大船被掀翻在海中，连忙游过来救人。它看到一个小东西在它前面吃力地游着，以为是一个人，就游过去把它托起来。",
+        "猴子见海豚把自己托出水面，知道自己得救了，就得意起来，告诉海豚它要去雅典。于是，海豚就驮着猴子向雅典游去。海豚和猴子到达雅典的珀赖欧斯的时候，海豚想向猴子学习一些知识，于是，就和猴子攀谈起来。它问猴子：“您是雅典人吗？”",
+        "猴子很不老实，它欺骗海豚说：“那当然，我不但是雅典人，而且我的祖先还是当地的名门望族呢。”海豚以为自己遇到了一位有学问的人，很高兴，它就接着问猴子：“那您知道珀赖欧斯吗？”",
+        "猴子当然不知道珀赖欧斯是个地名，就信口开河地胡说起来：“你说珀赖欧斯呀，那是我非常要好的朋友，我们从小一起长大，是莫逆之交。我们一起下河抓过鱼，一起上树摸过鸟儿。他简直笨极了，总是我在帮助他，不然的话，他什么也找不到，最后就得空手回家。现在他正在家里刻苦学习想超过我，将来也要做个航海家呢！”",
+        "说完，猴子得意扬扬地晃着脑袋，在海豚的背上翘起了尾巴。",
+        "海豚对猴子的谎言感到很气愤，它想：“真是不幸，我怎么救了一个骗子，如果让这种人再待在这个世界上，不知道会有多少人上当受骗。我本想做一件好事，可现在却要让一个骗子逃离苦海，可能海上的那场大风就是上天惩罚这个骗子的，我不能违背天意。”",
+        "想到这儿，海豚把身子一沉，直向海底俯冲下去。猴子还以为海豚被它的谎言迷惑住了，甘心受它的欺骗，正扬扬自得地观赏着海上的风景。可是猛地一下，海水没过了猴子的头顶，不一会儿猴子就被淹死了。",
+        "诚实是一个人最宝贵的品质。这不仅要求对人对事诚实，还要对自己诚实，要认清自己，不能自大妄为。虚假的夸夸其谈，只能唬住外行人一时，却经不起长久的考验。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["gǔ","dài","de","xī","là","rén","xǐ","huān","háng","hǎi",null,"tā","men","rèn","wéi","dà","hǎi","lǐ","yùn","cáng","zhe","fēng","fù","de","zhī","shi",null,"zài","dà","hǎi","zhōng",null,"kě","yǐ","lǐng","lüè","dà","zì","rán","wú","qióng","de","mèi","lì",null,"tàn","suǒ","dà","zì","rán","wú","jìn","de","ào","mì",null],
+        ["rén","men","wèi","le","jiǎn","qīng","lǚ","tú","zhōng","de","jì","mò","gǎn",null,"suǒ","yǐ","zài","háng","xíng","zhōng","cháng","dài","zhe","xiǎo","gǒu","hé","hóu","zi","gòng","rén","men","xiāo","qiǎn",null,"shì","dāng","shí","háng","hǎi","zhě","de","yì","zhǒng","shí","shàng",null,"suǒ","yǐ","měi","yì","tiáo","chuán","shàng","dōu","yǒu","yì","xiē","xiǎo","gǒu","hé","hóu","zi","zài","wán","shuǎ",null],
+        ["yǒu","yí","cì",null,"yì","tiáo","chuán","cóng","mǔ","liè","tè","shǐ","wǎng","yǎ","diǎn",null,"yí","wèi","lǚ","kè","yě","dài","le","yì","zhī","hóu","zi",null,"tóng","tā","yí","dào","háng","xíng",null,"yí","lù","shang",null,"hóu","zi","zuò","chū","gè","zhǒng","gè","yàng","de","guài","yàng",null,"gěi","lǚ","xíng","zhě","dài","lái","le","xǔ","duō","huān","xiào",null,"pái","qiǎn","le","tā","zài","lǚ","tú","zhōng","de","gū","dú","yǔ","jì","mò",null],
+        ["chuán","háng","xíng","dào","ā","tí","kǎ","de","sū","ní","wēng","hǎi","jiǎo","shí",null,"hū","rán","guā","qǐ","le","dà","fēng",null,"kuáng","fēng","xiān","qǐ","jù","làng",null,"xiōng","měng","dì","pū","xiàng","háng","chuán",null,"bǎ","chuán","dǎ","fān","le",null,"dà","jiā","wú","nài",null,"zhī","dé","qiú","shuǐ","dù","hǎi",null,"nà","zhī","hóu","zi","yě","zài","hǎi","zhōng","yóu","yǒng",null],
+        ["zài","zhè","yí","piàn","hǎi","yù",null,"shēng","huó","zhe","yì","zhī","hǎi","tún",null,"tā","shí","fēn","xiàn","mù","rén","lèi","de","cōng","ming","yǔ","zhì","huì",null,"zǒng","xiǎng","zhǎo","gè","jī","huì","xiàng","rén","lèi","xué","xí",null,"zhè","tiān",null,"tā","kàn","dào","yì","tiáo","dà","chuán","bèi","xiān","fān","zài","hǎi","zhōng",null,"lián","máng","yóu","guò","lái","jiù","rén",null,"tā","kàn","dào","yí","gè","xiǎo","dōng","xī","zài","tā","qián","miàn","chī","lì","dì","yóu","zhe",null,"yǐ","wéi","shì","yí","gè","rén",null,"jiù","yóu","guò","qù","bǎ","tā","tuō","qǐ","lái",null],
+        ["hóu","zi","jiàn","hǎi","tún","bǎ","zì","jǐ","tuō","chū","shuǐ","miàn",null,"zhī","dào","zì","jǐ","dé","jiù","le",null,"jiù","dé","yì","qǐ","lái",null,"gào","sù","hǎi","tún","tā","yào","qù","yǎ","diǎn",null,"yú","shì",null,"hǎi","tún","jiù","tuó","zhe","hóu","zi","xiàng","yǎ","diǎn","yóu","qù",null,"hǎi","tún","hé","hóu","zǐ","dào","dá","yǎ","diǎn","de","pò","lài","ōu","sī","de","shí","hòu",null,"hǎi","tún","xiǎng","xiàng","hóu","zi","xué","xí","yì","xiē","zhī","shi",null,"yú","shì",null,"jiù","hé","hóu","zi","pān","tán","qǐ","lái",null,"tā","wèn","hóu","zi",null,null,"nín","shì","yǎ","diǎn","rén","ma",null,null],
+        ["hóu","zi","hěn","bù","lǎo","shí",null,"tā","qī","piàn","hǎi","tún","shuō",null,null,"nà","dāng","rán",null,"wǒ","bú","dàn","shì","yǎ","diǎn","rén",null,"ér","qiě","wǒ","de","zǔ","xiān","hái","shì","dāng","dì","de","míng","mén","wàng","zú","ne",null,null,"hǎi","tún","yǐ","wéi","zì","jǐ","yù","dào","le","yí","wèi","yǒu","xué","wèn","de","rén",null,"hěn","gāo","xìng",null,"tā","jiù","jiē","zhe","wèn","hóu","zi",null,null,"nà","nín","zhī","dào","pò","lài","ōu","sī","ma",null,null],
+        ["hóu","zi","dāng","rán","bù","zhī","dào","pò","lài","ōu","sī","shì","gè","dì","míng",null,"jiù","xìn","kǒu","kāi","hé","dì","hú","shuō","qǐ","lái",null,null,"nǐ","shuō","pò","lài","ōu","sī","ya",null,"nà","shì","wǒ","fēi","cháng","yào","hǎo","de","péng","yǒu",null,"wǒ","men","cóng","xiǎo","yì","qǐ","zhǎng","dà",null,"shì","mò","nì","zhī","jiāo",null,"wǒ","men","yì","qǐ","xià","hé","zhuā","guò","yú",null,"yì","qǐ","shàng","shù","mō","guò","niǎo","ér",null,"tā","jiǎn","zhí","bèn","jí","le",null,"zǒng","shì","wǒ","zài","bāng","zhù","tā",null,"bù","rán","de","huà",null,"tā","shén","me","yě","zhǎo","bú","dào",null,"zuì","hòu","jiù","dé","kòng","shǒu","huí","jiā",null,"xiàn","zài","tā","zhèng","zài","jiā","lǐ","kè","kǔ","xué","xí","xiǎng","chāo","guò","wǒ",null,"jiāng","lái","yě","yào","zuò","gè","háng","hǎi","jiā","ne",null,null],
+        ["shuō","wán",null,"hóu","zi","dé","yì","yáng","yáng","dì","huàng","zhe","nǎo","dài",null,"zài","hǎi","tún","de","bèi","shàng","qiào","qǐ","le","wěi","ba",null],
+        ["hǎi","tún","duì","hóu","zi","de","huǎng","yán","gǎn","dào","hěn","qì","fèn",null,"tā","xiǎng",null,null,"zhēn","shì","bú","xìng",null,"wǒ","zěn","me","jiù","le","yí","gè","piàn","zi",null,"rú","guǒ","ràng","zhè","zhǒng","rén","zài","dài","zài","zhè","ge","shì","jiè","shàng",null,"bù","zhī","dào","huì","yǒu","duō","shǎo","rén","shàng","dàng","shòu","piàn",null,"wǒ","běn","xiǎng","zuò","yí","jiàn","hǎo","shì",null,"kě","xiàn","zài","què","yào","ràng","yí","gè","piàn","zi","táo","lí","kǔ","hǎi",null,"kě","néng","hǎi","shàng","de","nà","chǎng","dà","fēng","jiù","shì","shàng","tiān","chéng","fá","zhè","ge","piàn","zi","de",null,"wǒ","bù","néng","wéi","bèi","tiān","yì",null,null],
+        ["xiǎng","dào","zhè","ér",null,"hǎi","tún","bǎ","shēn","zi","yì","chén",null,"zhí","xiàng","hǎi","dǐ","fǔ","chōng","xià","qù",null,"hóu","zi","hái","yǐ","wéi","hǎi","tún","bèi","tā","de","huǎng","yán","mí","huò","zhù","le",null,"gān","xīn","shòu","tā","de","qī","piàn",null,"zhèng","yáng","yáng","zì","dé","dì","guān","shǎng","zhe","hǎi","shàng","de","fēng","jǐng",null,"kě","shì","měng","dì","yí","xià",null,"hǎi","shuǐ","méi","guò","le","hóu","zi","de","tóu","dǐng",null,"bù","yí","huì","er","hóu","zi","jiù","bèi","yān","sǐ","le",null],
+        ["chéng","shí","shì","yí","gè","rén","zuì","bǎo","guì","de","pǐn","zhì",null,"zhè","bù","jǐn","yāo","qiú","duì","rén","duì","shì","chéng","shí",null,"hái","yào","duì","zì","jǐ","chéng","shí",null,"yào","rèn","qīng","zì","jǐ",null,"bù","néng","zì","dà","wàng","wéi",null,"xū","jiǎ","de","kuā","kuā","qí","tán",null,"zhǐ","néng","hǔ","zhù","wài","xíng","rén","yì","shí",null,"què","jīng","bù","qǐ","cháng","jiǔ","de","kǎo","yàn",null]
+      ]
+    },
+    {
+      "key": "ch032",
+      "number": 32,
+      "title": "牛和青蛙",
+      "summary": "青蛙妈妈听说牛很大，非要把肚子鼓得和牛一样大，结果害了自己。",
+      "paragraphs": [
+        "一群小青蛙在水池边玩耍，一头牛过来喝水。“哞———哞———，快快给我让路，否则我可不客气了。”牛瓮声瓮气地说。小青蛙们见了这个庞然大物，吓得慌了手脚，急忙四散奔逃，可最小的弟弟却被牛踩死了。",
+        "牛喝完了水，扬长而去。青蛙们呱呱地哭叫道：“了不得啦！那个该死的家伙仗着自己人高马大，竟然把我们的小弟弟踩死在烂泥底下啦。”它们一路哭喊着跑回家，向正在做饭的青蛙妈妈哭诉。但它们不知道那个大家伙是头牛，只晓得对方“哞哞”地叫。青蛙妈妈问道：“它很大很大？有这么大吗？”青蛙妈妈使劲地把肚皮鼓起，问孩子们像不像。",
+        "“噢！还要大得多！”小青蛙们回答说。于是，青蛙妈妈又吸了一口气，把身体鼓得更大。“噢！妈妈，比这还要大得多。”小青蛙说。青蛙妈妈于是又把肚皮鼓了鼓，像个球似地说：“有这么大……”可是，她话还没说完，身体就炸裂了。",
+        "青蛙妈妈的死像个笑话，她在失去儿子之后，愤怒地想知道那个凶手是谁，结果却把自己的身体鼓气鼓爆了，多么愚昧啊！这则寓言真实地讽刺了那些做事分不清主次的无知的人。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["yì","qún","xiǎo","qīng","wā","zài","shuǐ","chí","biān","wán","shuǎ",null,"yì","tóu","niú","guò","lái","hē","shuǐ",null,null,"mōu",null,null,null,"mōu",null,null,null,null,"kuài","kuài","gěi","wǒ","ràng","lù",null,"fǒu","zé","wǒ","kě","bú","kè","qì","le",null,null,"niú","wèng","shēng","wèng","qì","dì","shuō",null,"xiǎo","qīng","wā","men","jiàn","le","zhè","ge","páng","rán","dà","wù",null,"xià","dé","huāng","le","shǒu","jiǎo",null,"jí","máng","sì","sàn","bēn","táo",null,"kě","zuì","xiǎo","de","dì","di","què","bèi","niú","cǎi","sǐ","le",null],
+        ["niú","hē","wán","le","shuǐ",null,"yáng","cháng","ér","qù",null,"qīng","wā","men","guā","guā","dì","kū","jiào","dào",null,null,"liǎo","bù","dé","lā",null,"nà","gè","gāi","sǐ","de","jiā","huo","zhàng","zhe","zì","jǐ","rén","gāo","mǎ","dà",null,"jìng","rán","bǎ","wǒ","men","de","xiǎo","dì","dì","cǎi","sǐ","zài","làn","ní","dǐ","xià","lā",null,null,"tā","men","yí","lù","kū","hǎn","zhe","pǎo","huí","jiā",null,"xiàng","zhèng","zài","zuò","fàn","de","qīng","wā","mā","ma","kū","sù",null,"dàn","tā","men","bù","zhī","dào","nà","ge","dà","jiā","huo","shì","tóu","niú",null,"zhī","xiǎo","dé","duì","fāng",null,"mōu","mōu",null,"dì","jiào",null,"qīng","wā","mā","ma","wèn","dào",null,null,"tā","hěn","dà","hěn","dà",null,"yǒu","zhè","me","dà","ma",null,null,"qīng","wā","mā","ma","shǐ","jìn","dì","bǎ","dù","pí","gǔ","qǐ",null,"wèn","hái","zi","men","xiàng","bu","xiàng",null],
+        [null,"ō",null,"hái","yào","dà","dé","duō",null,null,"xiǎo","qīng","wā","men","huí","dá","shuō",null,"yú","shì",null,"qīng","wā","mā","ma","yòu","xī","le","yì","kǒu","qì",null,"bǎ","shēn","tǐ","gǔ","dé","gèng","dà",null,null,"ō",null,"mā","ma",null,"bǐ","zhè","hái","yào","dà","dé","duō",null,null,"xiǎo","qīng","wā","shuō",null,"qīng","wā","mā","ma","yú","shì","yòu","bǎ","dù","pí","gǔ","le","gǔ",null,"xiàng","gè","qiú","sì","dì","shuō",null,null,"yǒu","zhè","me","dà",null,null,null,"kě","shì",null,"tā","huà","hái","méi","shuō","wán",null,"shēn","tǐ","jiù","zhà","liè","le",null],
+        ["qīng","wā","mā","ma","de","sǐ","xiàng","gè","xiào","huà",null,"tā","zài","shī","qù","ér","zi","zhī","hòu",null,"fèn","nù","dì","xiǎng","zhī","dào","nà","ge","xiōng","shǒu","shì","shuí",null,"jié","guǒ","què","bǎ","zì","jǐ","de","shēn","tǐ","gǔ","qì","gǔ","bào","le",null,"duō","me","yú","mèi","a",null,"zhè","zé","yù","yán","zhēn","shí","dì","fěng","cì","le","nà","xiē","zuò","shì","fēn","bù","qīng","zhǔ","cì","de","wú","zhī","de","rén",null]
+      ]
+    },
+    {
+      "key": "ch033",
+      "number": 33,
+      "title": "蜘蛛的高升",
+      "summary": "蜘蛛抓着老鹰的尾巴到了高处，刚开始得意，就和没织完的网一同被风吹落。",
+      "paragraphs": [
+        "老鹰在天空中飞翔。突然，它的头顶上传来了细细的说话声，它抬头一看，原来是一只蜘蛛，正在地上方的树枝之间忙着织网安家呢。蜘蛛得意地说：“我是紧紧抓住你的尾巴上来的，现在我比你站得还高。”话音刚落，一股风呼啸而来，蜘蛛和它还没有织好的网一块儿被刮到山谷里去了。",
+        "蜘蛛自以为聪明地抓住老鹰的尾巴到了很高的地方，然后就骄傲的认为自己很厉害了。做人一定不可以被小小的胜利冲昏头脑，而是要时刻保持清醒的头脑，这样才可以做出正确的决定。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["lǎo","yīng","zài","tiān","kōng","zhōng","fēi","xiáng",null,"tū","rán",null,"tā","de","tóu","dǐng","shàng","chuán","lái","le","xì","xì","de","shuō","huà","shēng",null,"tā","tái","tóu","yí","kàn",null,"yuán","lái","shì","yì","zhī","zhī","zhū",null,"zhèng","zài","dì","shàng","fāng","de","shù","zhī","zhī","jiān","máng","zhe","zhī","wǎng","ān","jiā","ne",null,"zhī","zhū","dé","yì","dì","shuō",null,null,"wǒ","shì","jǐn","jǐn","zhuā","zhù","nǐ","de","wěi","ba","shàng","lái","de",null,"xiàn","zài","wǒ","bǐ","nǐ","zhàn","dé","hái","gāo",null,null,"huà","yīn","gāng","luò",null,"yì","gǔ","fēng","hū","xiào","ér","lái",null,"zhī","zhū","hé","tā","hái","méi","yǒu","zhī","hǎo","de","wǎng","yí","kuài","ér","bèi","guā","dào","shān","gǔ","lǐ","qù","le",null],
+        ["zhī","zhū","zì","yǐ","wéi","cōng","ming","dì","zhuā","zhù","lǎo","yīng","de","wěi","ba","dào","le","hěn","gāo","de","dì","fāng",null,"rán","hòu","jiù","jiāo","ào","de","rèn","wéi","zì","jǐ","hěn","lì","hài","le",null,"zuò","rén","yí","dìng","bù","kě","yǐ","bèi","xiǎo","xiǎo","de","shèng","lì","chōng","hūn","tóu","nǎo",null,"ér","shì","yào","shí","kè","bǎo","chí","qīng","xǐng","de","tóu","nǎo",null,"zhè","yàng","cái","kě","yǐ","zuò","chū","zhèng","què","de","jué","dìng",null]
+      ]
+    },
+    {
+      "key": "ch034",
+      "number": 34,
+      "title": "阿拉伯人和骆驼",
+      "summary": "骆驼先求主人让它伸头进帐篷，后来一点点挤进来，最终把主人赶了出去。",
+      "paragraphs": [
+        "寒冷的一天，一个阿拉伯商人牵着骆驼过沙漠，到了晚上他支起了帐篷睡觉。半夜时，门帘被轻轻地掀起来了，那头骆驼从外面把头探了进来，把商人弄醒了。骆驼说：“主人，外面风沙太大，吹得我睁不开眼，求你让我把头伸到帐篷里来好吗？”",
+        "“没问题！”慷慨的阿拉伯人说。",
+        "骆驼就把它的头伸到帐篷里来了，阿拉伯人挪了挪地方，很快就睡着了。",
+        "过了一会儿，骆驼又把商人弄醒，说：“我这样站着挺别扭的，干脆你让我进来半个身子吧！”善良的阿拉伯人又同意了，而他自己只好移到帐篷的角落里，坐着休息。可不一会儿，骆驼又开口了：“我这样站着，撑开了帐篷门，反而害得我们两个都受冻，不如你让我整个儿站到里面来吧！”说完，骆驼把整个身子挤进帐篷里，一脚把阿拉伯人踢到帐篷外。",
+        "在自身能力的接受范围之内，满足别人的要求是为他人行方便，是一种美德。但是，当面对得寸进尺的不合理的要求时，我们一定要懂得拒绝。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["hán","lěng","de","yì","tiān",null,"yí","gè","ā","lā","bó","shāng","rén","qiān","zhe","luò","tuó","guò","shā","mò",null,"dào","le","wǎn","shàng","tā","zhī","qǐ","le","zhàng","péng","shuì","jiào",null,"bàn","yè","shí",null,"mén","lián","bèi","qīng","qīng","dì","xiān","qǐ","lái","le",null,"nà","tóu","luò","tuó","cóng","wài","miàn","bǎ","tóu","tàn","le","jìn","lái",null,"bǎ","shāng","rén","nòng","xǐng","le",null,"luò","tuó","shuō",null,null,"zhǔ","rén",null,"wài","miàn","fēng","shā","tài","dà",null,"chuī","dé","wǒ","zhēng","bù","kāi","yǎn",null,"qiú","nǐ","ràng","wǒ","bǎ","tóu","shēn","dào","zhàng","péng","lǐ","lái","hǎo","ma",null,null],
+        [null,"méi","wèn","tí",null,null,"kāng","kǎi","de","ā","lā","bó","rén","shuō",null],
+        ["luò","tuó","jiù","bǎ","tā","de","tóu","shēn","dào","zhàng","péng","lǐ","lái","le",null,"ā","lā","bó","rén","nuó","le","nuó","dì","fāng",null,"hěn","kuài","jiù","shuì","zháo","le",null],
+        ["guò","le","yí","huì","er",null,"luò","tuó","yòu","bǎ","shāng","rén","nòng","xǐng",null,"shuō",null,null,"wǒ","zhè","yàng","zhàn","zhe","tǐng","biè","niu","de",null,"gān","cuì","nǐ","ràng","wǒ","jìn","lái","bàn","gè","shēn","zi","ba",null,null,"shàn","liáng","de","ā","lā","bó","rén","yòu","tóng","yì","le",null,"ér","tā","zì","jǐ","zhǐ","hǎo","yí","dào","zhàng","péng","de","jiǎo","luò","lǐ",null,"zuò","zhe","xiū","xi",null,"kě","bù","yí","huì","er",null,"luò","tuó","yòu","kāi","kǒu","le",null,null,"wǒ","zhè","yàng","zhàn","zhe",null,"chēng","kāi","le","zhàng","péng","mén",null,"fǎn","ér","hài","dé","wǒ","men","liǎng","gè","dōu","shòu","dòng",null,"bù","rú","nǐ","ràng","wǒ","zhěng","gè","ér","zhàn","dào","lǐ","miàn","lái","ba",null,null,"shuō","wán",null,"luò","tuó","bǎ","zhěng","gè","shēn","zi","jǐ","jìn","zhàng","péng","lǐ",null,"yì","jiǎo","bǎ","ā","lā","bó","rén","tī","dào","zhàng","péng","wài",null],
+        ["zài","zì","shēn","néng","lì","de","jiē","shòu","fàn","wéi","zhī","nèi",null,"mǎn","zú","bié","rén","de","yāo","qiú","shì","wèi","tā","rén","xíng","fāng","biàn",null,"shì","yì","zhǒng","měi","dé",null,"dàn","shì",null,"dāng","miàn","duì","dé","cùn","jìn","chǐ","de","bù","hé","lǐ","de","yāo","qiú","shí",null,"wǒ","men","yí","dìng","yào","dǒng","de","jù","jué",null]
+      ]
+    },
+    {
+      "key": "ch035",
+      "number": 35,
+      "title": "小鹿和它的母亲",
+      "summary": "小鹿不懂跑得快、有角的妈妈为什么还怕猎狗，母鹿告诉它自己一听见狗叫就会害怕。",
+      "paragraphs": [
+        "有一次，一只小鹿对它的母亲说：“妈妈你比狗长得大，又跑得快，还有角做护卫，可为什么你老是看见猎狗就跑，总是那样害怕猎狗呢？”",
+        "“孩子，我明白你说的都是实母亲微笑着说：话，我确实拥有这些优点。但是我也不知道究竟是为什么，我只要一听见狗叫，便觉得浑身无力，不觉得自己比他大了，也不觉得自己的角能有保护的作用了，只能拼命逃走了！”",
+        "通过小鹿和它的母亲的对话，我们可以得知：母鹿的聪明之处它有自知之明，当自己的力量已无法与强敌抗衡时，逃跑也是明智的。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["yǒu","yí","cì",null,"yì","zhī","xiǎo","lù","duì","tā","de","mǔ","qīn","shuō",null,null,"mā","ma","nǐ","bǐ","gǒu","cháng","dé","dà",null,"yòu","pǎo","dé","kuài",null,"hái","yǒu","jiǎo","zuò","hù","wèi",null,"kě","wèi","shén","me","nǐ","lǎo","shì","kàn","jiàn","liè","gǒu","jiù","pǎo",null,"zǒng","shì","nà","yàng","hài","pà","liè","gǒu","ne",null,null],
+        [null,"hái","zi",null,"wǒ","míng","bái","nǐ","shuō","de","dōu","shì","shí","mǔ","qīn","wēi","xiào","zhe","shuō",null,"huà",null,"wǒ","què","shí","yōng","yǒu","zhè","xiē","yōu","diǎn",null,"dàn","shì","wǒ","yě","bù","zhī","dào","jiū","jìng","shì","wèi","shén","me",null,"wǒ","zhǐ","yào","yì","tīng","jiàn","gǒu","jiào",null,"biàn","jué","de","hún","shēn","wú","lì",null,"bù","jué","de","zì","jǐ","bǐ","tā","dà","le",null,"yě","bù","jué","de","zì","jǐ","de","jiǎo","néng","yǒu","bǎo","hù","de","zuò","yòng","le",null,"zhǐ","néng","pīn","mìng","táo","zǒu","le",null,null],
+        ["tōng","guò","xiǎo","lù","hé","tā","de","mǔ","qīn","de","duì","huà",null,"wǒ","men","kě","yǐ","dé","zhī",null,"mǔ","lù","de","cōng","ming","zhī","chù","tā","yǒu","zì","zhī","zhī","míng",null,"dāng","zì","jǐ","de","lì","liàng","yǐ","wú","fǎ","yǔ","qiáng","dí","kàng","héng","shí",null,"táo","pǎo","yě","shì","míng","zhì","de",null]
+      ]
+    },
+    {
+      "key": "ch036",
+      "number": 36,
+      "title": "樵夫和斧子",
+      "summary": "樵夫分心后急着砍柴，弄伤了自己，却把过错都怪到了斧子身上。",
+      "paragraphs": [
+        "从前，有一个年轻的樵夫进山去砍柴。他干活很不认真，砍砍停停，一会儿去抓蝴蝶，一会儿又去摘果子。到了中午，他砍的柴还不够妈妈烧一天的。这下子，他开始着急了，就匆匆忙忙地砍起来。",
+        "突然，一不小心，斧子砍在了樵夫的脚上，鲜血顿时流了出来。他疼痛难忍，用手捂住脚，心里又气又恨。这时，他看到斧子平静地躺在地上，心里更来气了，他诅咒斧子说：“你这个可恶的家伙！真是太不小心了，竟然把你主人的脚给弄伤了！世界上再也没有比你更讨厌的东西啦！”说完，他就十分气愤地把斧子扔到远处去了。",
+        "“主人啊，请您不要怪罪我，而该责斧子感到很委屈，它对樵夫说：怪的是您的手啊！”",
+        "每个人都会犯错，犯错也并不可怕，可怕的是明明知道是自己的错误，还不肯承认，推卸责任。真正的人生是有所担当的人生，可樵夫却没有意识到这一点。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["cóng","qián",null,"yǒu","yí","gè","nián","qīng","de","qiáo","fū","jìn","shān","qù","kǎn","chái",null,"tā","gàn","huó","hěn","bú","rèn","zhēn",null,"kǎn","kǎn","tíng","tíng",null,"yí","huì","er","qù","zhuā","hú","dié",null,"yí","huì","er","yòu","qù","zhāi","guǒ","zǐ",null,"dào","le","zhōng","wǔ",null,"tā","kǎn","de","chái","hái","bú","gòu","mā","ma","shāo","yì","tiān","de",null,"zhè","xià","zǐ",null,"tā","kāi","shǐ","zháo","jí","le",null,"jiù","cōng","cōng","máng","máng","dì","kǎn","qǐ","lái",null],
+        ["tū","rán",null,"yí","bù","xiǎo","xīn",null,"fǔ","zǐ","kǎn","zài","le","qiáo","fū","de","jiǎo","shàng",null,"xiān","xuè","dùn","shí","liú","le","chū","lái",null,"tā","téng","tòng","nán","rěn",null,"yòng","shǒu","wǔ","zhù","jiǎo",null,"xīn","lǐ","yòu","qì","yòu","hèn",null,"zhè","shí",null,"tā","kàn","dào","fǔ","zǐ","píng","jìng","dì","tǎng","zài","dì","shàng",null,"xīn","lǐ","gèng","lái","qì","le",null,"tā","zǔ","zhòu","fǔ","zǐ","shuō",null,null,"nǐ","zhè","ge","kě","wù","de","jiā","huo",null,"zhēn","shì","tài","bù","xiǎo","xīn","le",null,"jìng","rán","bǎ","nǐ","zhǔ","rén","de","jiǎo","gěi","nòng","shāng","le",null,"shì","jiè","shàng","zài","yě","méi","yǒu","bǐ","nǐ","gèng","tǎo","yàn","de","dōng","xī","lā",null,null,"shuō","wán",null,"tā","jiù","shí","fēn","qì","fèn","dì","bǎ","fǔ","zǐ","rēng","dào","yuǎn","chù","qù","le",null],
+        [null,"zhǔ","rén","a",null,"qǐng","nín","bú","yào","guài","zuì","wǒ",null,"ér","gāi","zé","fǔ","zǐ","gǎn","dào","hěn","wěi","qu",null,"tā","duì","qiáo","fū","shuō",null,"guài","de","shì","nín","de","shǒu","a",null,null],
+        ["měi","gè","rén","dōu","huì","fàn","cuò",null,"fàn","cuò","yě","bìng","bù","kě","pà",null,"kě","pà","de","shì","míng","míng","zhī","dào","shì","zì","jǐ","de","cuò","wù",null,"hái","bù","kěn","chéng","rèn",null,"tuī","xiè","zé","rèn",null,"zhēn","zhèng","de","rén","shēng","shì","yǒu","suǒ","dān","dāng","de","rén","shēng",null,"kě","qiáo","fū","què","méi","yǒu","yì","shí","dào","zhè","yì","diǎn",null]
+      ]
+    },
+    {
+      "key": "ch037",
+      "number": 37,
+      "title": "青蛙的选择",
+      "summary": "干旱时，一只青蛙拦住想跳井的伙伴，两只青蛙继续寻找，找到了更合适的湖泊。",
+      "paragraphs": [
+        "有两只青蛙从小一起长大，一起生活，它们一块儿住在一个小池塘里，生活十分惬意。可是，后来由于天气干旱，池塘渐渐干涸了，两只青蛙不能在池塘继续生活下去了，它们只好四处奔波，去寻找新的家园。",
+        "它们走啊，走啊，终于来到一口水井的旁边。看到清澈的井水，想到马上就能在清凉的井水中畅游，它们非常兴奋。一只青蛙立刻就要跳到井里去，而另一只青蛙却把它拦住了。被阻拦的青蛙有些扫兴地喊道：“干吗啊！我们好不容易才找了个有水的地方，还不赶快跳进去痛痛快快地洗个澡！”",
+        "“兄弟，头脑清醒一另一只青蛙看到它沮丧的样子，连忙解释说：点，你想一想，这井又小又深，如果我们跳进去，在这里生活，万一日后有一天这口井水也枯竭了，咱们怎么上得来呢？到那时，不就要活活等死吗？”",
+        "被阻拦的青蛙听了，明白是自己刚才太鲁莽了，只图一时痛快，完全没考虑后果，它羞愧地对阻拦住自己的青蛙说：“兄弟，多亏你及时地拦住了我，否则我跳下去就再也上不来了。后果真是不堪设想啊！”",
+        "于是，它俩又继续往前走，寻找可以栖身的地方。不久，它们就找到了一片美丽的湖泊，那里有清凉的湖水，充足的食物，还有许多青蛙同伴。从此，它们在那里快乐地生活着。",
+        "生活中，我们也经常会有那只要跳进井里的青蛙的冲动，做事不考虑后果。这时，就需要有个如另一个青蛙一样的朋友在旁边提醒我们，帮助我们分析。所以珍惜身边的每一位朋友吧，他们或许会是你的清醒剂。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["yǒu","liǎng","zhī","qīng","wā","cóng","xiǎo","yì","qǐ","zhǎng","dà",null,"yì","qǐ","shēng","huó",null,"tā","men","yí","kuài","ér","zhù","zài","yí","gè","xiǎo","chí","táng","lǐ",null,"shēng","huó","shí","fēn","qiè","yì",null,"kě","shì",null,"hòu","lái","yóu","yú","tiān","qì","gān","hàn",null,"chí","táng","jiàn","jiàn","gān","hé","le",null,"liǎng","zhī","qīng","wā","bù","néng","zài","chí","táng","jì","xù","shēng","huó","xià","qù","le",null,"tā","men","zhǐ","hǎo","sì","chù","bēn","bō",null,"qù","xún","zhǎo","xīn","de","jiā","yuán",null],
+        ["tā","men","zǒu","a",null,"zǒu","a",null,"zhōng","yú","lái","dào","yì","kǒu","shuǐ","jǐng","de","páng","biān",null,"kàn","dào","qīng","chè","de","jǐng","shuǐ",null,"xiǎng","dào","mǎ","shàng","jiù","néng","zài","qīng","liáng","de","jǐng","shuǐ","zhōng","chàng","yóu",null,"tā","men","fēi","cháng","xīng","fèn",null,"yì","zhī","qīng","wā","lì","kè","jiù","yào","tiào","dào","jǐng","lǐ","qù",null,"ér","lìng","yì","zhī","qīng","wā","què","bǎ","tā","lán","zhù","le",null,"bèi","zǔ","lán","de","qīng","wā","yǒu","xiē","sǎo","xìng","dì","hǎn","dào",null,null,"gàn","má","a",null,"wǒ","men","hǎo","bù","róng","yì","cái","zhǎo","le","gè","yǒu","shuǐ","de","dì","fāng",null,"hái","bù","gǎn","kuài","tiào","jìn","qù","tòng","tòng","kuài","kuài","dì","xǐ","gè","zǎo",null,null],
+        [null,"xiōng","dì",null,"tóu","nǎo","qīng","xǐng","yí","lìng","yì","zhī","qīng","wā","kàn","dào","tā","jǔ","sàng","de","yàng","zi",null,"lián","máng","jiě","shì","shuō",null,"diǎn",null,"nǐ","xiǎng","yi","xiǎng",null,"zhè","jǐng","yòu","xiǎo","yòu","shēn",null,"rú","guǒ","wǒ","men","tiào","jìn","qù",null,"zài","zhè","lǐ","shēng","huó",null,"wàn","yī","rì","hòu","yǒu","yì","tiān","zhè","kǒu","jǐng","shuǐ","yě","kū","jié","le",null,"zán","men","zěn","me","shàng","dé","lái","ne",null,"dào","nà","shí",null,"bú","jiù","yào","huó","huó","děng","sǐ","ma",null,null],
+        ["bèi","zǔ","lán","de","qīng","wā","tīng","le",null,"míng","bái","shì","zì","jǐ","gāng","cái","tài","lǔ","mǎng","le",null,"zhī","tú","yì","shí","tòng","kuài",null,"wán","quán","méi","kǎo","lǜ","hòu","guǒ",null,"tā","xiū","kuì","dì","duì","zǔ","lán","zhù","zì","jǐ","de","qīng","wā","shuō",null,null,"xiōng","dì",null,"duō","kuī","nǐ","jí","shí","dì","lán","zhù","le","wǒ",null,"fǒu","zé","wǒ","tiào","xià","qù","jiù","zài","yě","shàng","bù","lái","le",null,"hòu","guǒ","zhēn","shì","bù","kān","shè","xiǎng","a",null,null],
+        ["yú","shì",null,"tā","liǎ","yòu","jì","xù","wǎng","qián","zǒu",null,"xún","zhǎo","kě","yǐ","qī","shēn","de","dì","fāng",null,"bù","jiǔ",null,"tā","men","jiù","zhǎo","dào","le","yí","piàn","měi","lì","de","hú","bó",null,"nà","lǐ","yǒu","qīng","liáng","de","hú","shuǐ",null,"chōng","zú","de","shí","wù",null,"hái","yǒu","xǔ","duō","qīng","wā","tóng","bàn",null,"cóng","cǐ",null,"tā","men","zài","nà","lǐ","kuài","lè","dì","shēng","huó","zhe",null],
+        ["shēng","huó","zhōng",null,"wǒ","men","yě","jīng","cháng","huì","yǒu","nà","zhǐ","yào","tiào","jìn","jǐng","lǐ","de","qīng","wā","de","chōng","dòng",null,"zuò","shì","bù","kǎo","lǜ","hòu","guǒ",null,"zhè","shí",null,"jiù","xū","yào","yǒu","gè","rú","lìng","yí","gè","qīng","wā","yí","yàng","de","péng","yǒu","zài","páng","biān","tí","xǐng","wǒ","men",null,"bāng","zhù","wǒ","men","fēn","xī",null,"suǒ","yǐ","zhēn","xī","shēn","biān","de","měi","yí","wèi","péng","yǒu","ba",null,"tā","men","huò","xǔ","huì","shì","nǐ","de","qīng","xǐng","jì",null]
+      ]
+    },
+    {
+      "key": "ch038",
+      "number": 38,
+      "title": "野兔和猎狗",
+      "summary": "猎狗追不上野兔，因为对它来说追逐只关系一顿饭，对野兔来说却关系性命。",
+      "paragraphs": [
+        "一只猎狗把一只野兔赶出了兔窝，野兔没命地往前跑，像一支离弦的箭，而猎狗在后面紧追不舍。可是猎狗追了半天，反而离野兔越来越远了，猎狗知道自己追不上了，索性停下来不追了。",
+        "“在你们两个中间，反一个牧羊人看到了这一情景，就嘲笑猎狗说：而是小的跑得快，大的跑得慢，真不知你这猎狗是怎样帮主人打猎的。”",
+        "“难道你没有看猎狗听了，并不觉得羞愧，回答道：出来，我们两个跑的目的是不同的吗？对于我来说，只是为了饱餐一顿而奔跑；对于兔子来说，则是为了自己的整个身家性命而奔跑。速度当然不一样了！”",
+        "当你很饱的时候，会对放在面前的米饭无动于衷。但当你饿到极限的时候，可能连一碗稀粥都视若珍宝。面对的情况不同，事物的价值也就不同。如同只为了饱餐的猎狗和为了保全性命的野兔，目的不同，动力也不同。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["yì","zhī","liè","gǒu","bǎ","yì","zhī","yě","tù","gǎn","chū","le","tù","wō",null,"yě","tù","méi","mìng","dì","wǎng","qián","pǎo",null,"xiàng","yì","zhī","lí","xián","de","jiàn",null,"ér","liè","gǒu","zài","hòu","miàn","jǐn","zhuī","bù","shě",null,"kě","shì","liè","gǒu","zhuī","le","bàn","tiān",null,"fǎn","ér","lí","yě","tù","yuè","lái","yuè","yuǎn","le",null,"liè","gǒu","zhī","dào","zì","jǐ","zhuī","bú","shàng","le",null,"suǒ","xìng","tíng","xià","lái","bù","zhuī","le",null],
+        [null,"zài","nǐ","men","liǎng","gè","zhōng","jiān",null,"fǎn","yí","gè","mù","yáng","rén","kàn","dào","le","zhè","yì","qíng","jǐng",null,"jiù","cháo","xiào","liè","gǒu","shuō",null,"ér","shì","xiǎo","de","pǎo","dé","kuài",null,"dà","de","pǎo","dé","màn",null,"zhēn","bù","zhī","nǐ","zhè","liè","gǒu","shì","zěn","yàng","bāng","zhǔ","rén","dǎ","liè","de",null,null],
+        [null,"nán","dào","nǐ","méi","yǒu","kàn","liè","gǒu","tīng","le",null,"bìng","bù","jué","de","xiū","kuì",null,"huí","dá","dào",null,"chū","lái",null,"wǒ","men","liǎng","gè","pǎo","de","mù","dì","shì","bù","tóng","de","ma",null,"duì","yú","wǒ","lái","shuō",null,"zhǐ","shì","wèi","le","bǎo","cān","yí","dùn","ér","bēn","pǎo",null,"duì","yú","tù","zi","lái","shuō",null,"zé","shì","wèi","le","zì","jǐ","de","zhěng","gè","shēn","jiā","xìng","mìng","ér","bēn","pǎo",null,"sù","dù","dāng","rán","bù","yí","yàng","le",null,null],
+        ["dāng","nǐ","hěn","bǎo","de","shí","hòu",null,"huì","duì","fàng","zài","miàn","qián","de","mǐ","fàn","wú","dòng","yú","zhōng",null,"dàn","dāng","nǐ","è","dào","jí","xiàn","de","shí","hòu",null,"kě","néng","lián","yì","wǎn","xī","zhōu","dōu","shì","ruò","zhēn","bǎo",null,"miàn","duì","de","qíng","kuàng","bù","tóng",null,"shì","wù","de","jià","zhí","yě","jiù","bù","tóng",null,"rú","tóng","zhī","wèi","le","bǎo","cān","de","liè","gǒu","hé","wèi","le","bǎo","quán","xìng","mìng","de","yě","tù",null,"mù","dì","bù","tóng",null,"dòng","lì","yě","bù","tóng",null]
+      ]
+    },
+    {
+      "key": "ch039",
+      "number": 39,
+      "title": "老鼠报恩",
+      "summary": "被狮子放走的小老鼠说到做到，后来咬断猎人的网，把狮子救了出来。",
+      "paragraphs": [
+        "非洲大草原上，百兽之王———狮子正在睡午觉。此时，一只老鼠正在附近寻找食物，找啊找啊，却不知不觉地走进狮子的鬃毛里，而它还以为是在草丛里呢！",
+        "“你好大胆子，竟敢吵醒我，狮子被吵醒了，它一把抓住了小老鼠：我要吃了你！”",
+        "小老鼠求饶道：“狮子大王，我是不小心才吵醒您的，您要是饶了我，以后我一定报答您。”",
+        "狮子笑道：“哈哈，我是百兽之王，力大无比，你这么小，怎么报答我呢？你走吧，我倒想看看你是怎样兑现诺言的。”说完，它放开了小老鼠。小老鼠感激地离开了。",
+        "第二天下午，狮子正在找食物，突然发现前面有一块又大又肥的肉，它毫不犹豫，扑上去张口咬住了那块肉。说时迟，那时快，一张大网立刻落了下来，狮子被网住了。原来这是猎人设的一个陷阱！狮子拼命挣扎，可怎么也没办法挣脱。它泪流满面，长叹一声，说道：“想不到我这百兽之王，竟会在这里丢了性命！”",
+        "“狮子大王，我来救你。”旁边传来一个细小的声音。狮子低头一看，原来是只小老鼠。小老鼠张开嘴去咬网绳，好厉害的牙齿呀，不一会儿，网就被咬破了。狮子从网里钻出来，它又自由了。狮子问那只小老鼠：“你为什么要救我呀？”",
+        "小老鼠答道：“您忘了吗，我就是昨天得罪了您的那只小老鼠啊！我说过要报答您，今天，我终于兑现了自己的诺言。”",
+        "“没想到你也能救我的命，真是太谢谢你啦，以后咱们做个好朋友吧！”",
+        "“好啊！”小老鼠回答道。",
+        "狮子和小老鼠高高兴兴地离开了。",
+        "原来小老鼠也是知道报恩的。大狮子相信了它，最终得到了回报。如果你也遇到需要帮助的人，若是在力所能及的范围内，不妨伸手拉他一把，付出终会有回报。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["fēi","zhōu","dà","cǎo","yuán","shàng",null,"bǎi","shòu","zhī","wáng",null,null,null,"shī","zi","zhèng","zài","shuì","wǔ","jué",null,"cǐ","shí",null,"yì","zhī","lǎo","shǔ","zhèng","zài","fù","jìn","xún","zhǎo","shí","wù",null,"zhǎo","a","zhǎo","a",null,"què","bù","zhī","bù","jué","dì","zǒu","jìn","shī","zi","de","zōng","máo","lǐ",null,"ér","tā","hái","yǐ","wéi","shì","zài","cǎo","cóng","lǐ","ne",null],
+        [null,"nǐ","hǎo","dà","dǎn","zǐ",null,"jìng","gǎn","chǎo","xǐng","wǒ",null,"shī","zi","bèi","chǎo","xǐng","le",null,"tā","yì","bǎ","zhuā","zhù","le","xiǎo","lǎo","shǔ",null,"wǒ","yào","chī","le","nǐ",null,null],
+        ["xiǎo","lǎo","shǔ","qiú","ráo","dào",null,null,"shī","zi","dà","wáng",null,"wǒ","shì","bù","xiǎo","xīn","cái","chǎo","xǐng","nín","de",null,"nín","yào","shi","ráo","le","wǒ",null,"yǐ","hòu","wǒ","yí","dìng","bào","dá","nín",null,null],
+        ["shī","zi","xiào","dào",null,null,"hā","hā",null,"wǒ","shì","bǎi","shòu","zhī","wáng",null,"lì","dà","wú","bǐ",null,"nǐ","zhè","me","xiǎo",null,"zěn","me","bào","dá","wǒ","ne",null,"nǐ","zǒu","ba",null,"wǒ","dǎo","xiǎng","kàn","kàn","nǐ","shì","zěn","yàng","duì","xiàn","nuò","yán","de",null,null,"shuō","wán",null,"tā","fàng","kāi","le","xiǎo","lǎo","shǔ",null,"xiǎo","lǎo","shǔ","gǎn","jī","dì","lí","kāi","le",null],
+        ["dì","èr","tiān","xià","wǔ",null,"shī","zi","zhèng","zài","zhǎo","shí","wù",null,"tū","rán","fā","xiàn","qián","miàn","yǒu","yí","kuài","yòu","dà","yòu","féi","de","ròu",null,"tā","háo","bù","yóu","yù",null,"pū","shàng","qù","zhāng","kǒu","yǎo","zhù","le","nà","kuài","ròu",null,"shuō","shí","chí",null,"nà","shí","kuài",null,"yì","zhāng","dà","wǎng","lì","kè","luò","le","xià","lái",null,"shī","zǐ","bèi","wǎng","zhù","le",null,"yuán","lái","zhè","shì","liè","rén","shè","de","yí","gè","xiàn","jǐng",null,"shī","zi","pīn","mìng","zhèng","zhā",null,"kě","zěn","me","yě","méi","bàn","fǎ","zhèng","tuō",null,"tā","lèi","liú","mǎn","miàn",null,"cháng","tàn","yì","shēng",null,"shuō","dào",null,null,"xiǎng","bú","dào","wǒ","zhè","bǎi","shòu","zhī","wáng",null,"jìng","huì","zài","zhè","lǐ","diū","le","xìng","mìng",null,null],
+        [null,"shī","zi","dà","wáng",null,"wǒ","lái","jiù","nǐ",null,null,"páng","biān","chuán","lái","yí","gè","xì","xiǎo","de","shēng","yīn",null,"shī","zi","dī","tóu","yí","kàn",null,"yuán","lái","shì","zhī","xiǎo","lǎo","shǔ",null,"xiǎo","lǎo","shǔ","zhāng","kāi","zuǐ","qù","yǎo","wǎng","shéng",null,"hǎo","lì","hài","de","yá","chǐ","ya",null,"bù","yí","huì","er",null,"wǎng","jiù","bèi","yǎo","pò","le",null,"shī","zi","cóng","wǎng","lǐ","zuàn","chū","lái",null,"tā","yòu","zì","yóu","le",null,"shī","zi","wèn","nà","zhī","xiǎo","lǎo","shǔ",null,null,"nǐ","wèi","shén","me","yào","jiù","wǒ","ya",null,null],
+        ["xiǎo","lǎo","shǔ","dá","dào",null,null,"nín","wàng","le","ma",null,"wǒ","jiù","shì","zuó","tiān","dé","zuì","le","nín","de","nà","zhī","xiǎo","lǎo","shǔ","a",null,"wǒ","shuō","guò","yào","bào","dá","nín",null,"jīn","tiān",null,"wǒ","zhōng","yú","duì","xiàn","le","zì","jǐ","de","nuò","yán",null,null],
+        [null,"méi","xiǎng","dào","nǐ","yě","néng","jiù","wǒ","de","mìng",null,"zhēn","shì","tài","xiè","xiè","nǐ","lā",null,"yǐ","hòu","zán","men","zuò","gè","hǎo","péng","yǒu","ba",null,null],
+        [null,"hǎo","a",null,null,"xiǎo","lǎo","shǔ","huí","dá","dào",null],
+        ["shī","zi","hé","xiǎo","lǎo","shǔ","gāo","gāo","xìng","xìng","dì","lí","kāi","le",null],
+        ["yuán","lái","xiǎo","lǎo","shǔ","yě","shì","zhī","dào","bào","ēn","de",null,"dà","shī","zi","xiāng","xìn","le","tā",null,"zuì","zhōng","dé","dào","le","huí","bào",null,"rú","guǒ","nǐ","yě","yù","dào","xū","yào","bāng","zhù","de","rén",null,"ruò","shì","zài","lì","suǒ","néng","jí","de","fàn","wéi","nèi",null,"bù","fáng","shēn","shǒu","lā","tā","yì","bǎ",null,"fù","chū","zhōng","huì","yǒu","huí","bào",null]
+      ]
+    },
+    {
+      "key": "ch040",
+      "number": 40,
+      "title": "猫和狗",
+      "summary": "狗羡慕猫不用出门打猎也有好吃的，猫却说两只动物讨好主人的目标不同。",
+      "paragraphs": [
+        "主人家里养了一只猫和一条狗。",
+        "一天，猫和狗在一起休息时聊了起来。",
+        "狗对猫说：“这个世界真是太不公平了，我从早到晚跟着主人在外面打猎，拼死拼活才能得到一块肉吃。可你倒好，成天躺在家里，什么事都不做，也有鱼有肉，可以大吃大喝。”",
+        "“哼，狗兄弟，你别以为坐享其成就是件容易的事，”猫回答说，“你得学会如何向主人大献殷勤。”",
+        "“那很简单，我也会！”狗说。",
+        "“的确，你也会，”猫说，“可是，你献殷勤只为了得到一块肉吃，而我献殷勤是要让主人养我一辈子呀！”",
+        "现实生活中，总会有些事是我们觉得不公平的。但是，有时这种不公平由你看目标的远近、做事的方式决定。就像猫和狗，一个是想要一辈子吃饱喝足，一个只是想要一块肉吃而已。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["zhǔ","rén","jiā","lǐ","yǎng","le","yì","zhī","māo","hé","yì","tiáo","gǒu",null],
+        ["yì","tiān",null,"māo","hé","gǒu","zài","yì","qǐ","xiū","xi","shí","liáo","le","qǐ","lái",null],
+        ["gǒu","duì","māo","shuō",null,null,"zhè","ge","shì","jiè","zhēn","shì","tài","bù","gōng","píng","le",null,"wǒ","cóng","zǎo","dào","wǎn","gēn","zhe","zhǔ","rén","zài","wài","miàn","dǎ","liè",null,"pīn","sǐ","pīn","huó","cái","néng","dé","dào","yí","kuài","ròu","chī",null,"kě","nǐ","dǎo","hǎo",null,"chéng","tiān","tǎng","zài","jiā","lǐ",null,"shén","me","shì","dōu","bú","zuò",null,"yě","yǒu","yú","yǒu","ròu",null,"kě","yǐ","dà","chī","dà","hē",null,null],
+        [null,"hēng",null,"gǒu","xiōng","dì",null,"nǐ","bié","yǐ","wéi","zuò","xiǎng","qí","chéng","jiù","shì","jiàn","róng","yì","de","shì",null,null,"māo","huí","dá","shuō",null,null,"nǐ","dé","xué","huì","rú","hé","xiàng","zhǔ","rén","dà","xiàn","yīn","qín",null,null],
+        [null,"nà","hěn","jiǎn","dān",null,"wǒ","yě","huì",null,null,"gǒu","shuō",null],
+        [null,"dí","què",null,"nǐ","yě","huì",null,null,"māo","shuō",null,null,"kě","shì",null,"nǐ","xiàn","yīn","qín","zhī","wèi","le","dé","dào","yí","kuài","ròu","chī",null,"ér","wǒ","xiàn","yīn","qín","shì","yào","ràng","zhǔ","rén","yǎng","wǒ","yí","bèi","zi","ya",null,null],
+        ["xiàn","shí","shēng","huó","zhōng",null,"zǒng","huì","yǒu","xiē","shì","shì","wǒ","men","jué","de","bù","gōng","píng","de",null,"dàn","shì",null,"yǒu","shí","zhè","zhǒng","bù","gōng","píng","yóu","nǐ","kàn","mù","biāo","dì","yuǎn","jìn",null,"zuò","shì","de","fāng","shì","jué","dìng",null,"jiù","xiàng","māo","hé","gǒu",null,"yí","gè","shì","xiǎng","yào","yí","bèi","zi","chī","bǎo","hē","zú",null,"yí","gè","zhǐ","shì","xiǎng","yào","yí","kuài","ròu","chī","ér","yǐ",null]
+      ]
+    },
+    {
+      "key": "ch041",
+      "number": 41,
+      "title": "狼和鹭鸶",
+      "summary": "鹭鸶答应替狼取出卡在喉咙里的骨头，狼得救后却不肯兑现许下的报酬。",
+      "paragraphs": [
+        "一天，狼吃午饭时不小心让一根很大的骨头把喉咙给卡住了，它疼痛难忍，只好四处求医。",
+        "“鹭鸶医生，它找到鹭鸶医生，装做很诚恳的样子说：请你帮帮我，把我我一定付你很高的报酬。”喉咙里的骨头取出来吧！只要你把我治好了，鹭鸶看了看狼，二话不说，就把头伸进狼嘴里，小心翼翼地取出了那根骨头，然后，鹭鸶医生说：“狼大哥，我已经把你治好了，请付你刚才承诺的报酬吧。”",
+        "“哼，鹭鸶医生，”狼沉了脸，“吱嘎吱嘎”地磨着牙齿说，“打我生下来起，能从我的嘴里把骨头取出来的，恐怕还只有你一个呢。你就偷着乐去吧，还敢来向我索取报酬！”",
+        "该说鹭鸶轻信，还是狼狡猾呢？狼的性格，鹭鸶应该很了解，但是听到狼会“付很高的报酬”，立刻“二话不说”地帮狼治疗。这个故事告诉我们，任何时候都不要被利益诱惑，因为很可能最后一无所得。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["yì","tiān",null,"láng","chī","wǔ","fàn","shí","bù","xiǎo","xīn","ràng","yì","gēn","hěn","dà","de","gǔ","tou","bǎ","hóu","lóng","gěi","kǎ","zhù","le",null,"tā","téng","tòng","nán","rěn",null,"zhǐ","hǎo","sì","chù","qiú","yī",null],
+        [null,"lù","sī","yī","shēng",null,"tā","zhǎo","dào","lù","sī","yī","shēng",null,"zhuāng","zuò","hěn","chéng","kěn","de","yàng","zi","shuō",null,"qǐng","nǐ","bāng","bāng","wǒ",null,"bǎ","wǒ","wǒ","yí","dìng","fù","nǐ","hěn","gāo","de","bào","chóu",null,null,"hóu","lóng","lǐ","de","gǔ","tou","qǔ","chū","lái","ba",null,"zhǐ","yào","nǐ","bǎ","wǒ","zhì","hǎo","le",null,"lù","sī","kàn","le","kàn","láng",null,"èr","huà","bù","shuō",null,"jiù","bǎ","tóu","shēn","jìn","láng","zuǐ","lǐ",null,"xiǎo","xīn","yì","yì","dì","qǔ","chū","le","nà","gēn","gǔ","tou",null,"rán","hòu",null,"lù","sī","yī","shēng","shuō",null,null,"láng","dà","gē",null,"wǒ","yǐ","jīng","bǎ","nǐ","zhì","hǎo","le",null,"qǐng","fù","nǐ","gāng","cái","chéng","nuò","de","bào","chóu","ba",null,null],
+        [null,"hēng",null,"lù","sī","yī","shēng",null,null,"láng","chén","le","liǎn",null,null,"zhī","gā","zhī","gǎ",null,"dì","mó","zhe","yá","chǐ","shuō",null,null,"dǎ","wǒ","shēng","xià","lái","qǐ",null,"néng","cóng","wǒ","de","zuǐ","lǐ","bǎ","gǔ","tou","qǔ","chū","lái","de",null,"kǒng","pà","hái","zhī","yǒu","nǐ","yí","gè","ne",null,"nǐ","jiù","tōu","zhe","lè","qù","ba",null,"hái","gǎn","lái","xiàng","wǒ","suǒ","qǔ","bào","chóu",null,null],
+        ["gāi","shuō","lù","sī","qīng","xìn",null,"hái","shì","láng","jiǎo","huá","ne",null,"láng","de","xìng","gé",null,"lù","sī","yīng","gāi","hěn","liǎo","jiě",null,"dàn","shì","tīng","dào","láng","huì",null,"fù","hěn","gāo","de","bào","chóu",null,null,"lì","kè",null,"èr","huà","bù","shuō",null,"dì","bāng","láng","zhì","liáo",null,"zhè","ge","gù","shì","gào","sù","wǒ","men",null,"rèn","hé","shí","hòu","dōu","bú","yào","bèi","lì","yì","yòu","huò",null,"yīn","wèi","hěn","kě","néng","zuì","hòu","yì","wú","suǒ","dé",null]
+      ]
+    },
+    {
+      "key": "ch042",
+      "number": 42,
+      "title": "吹牛的旅行者",
+      "summary": "旅行者夸口说自己在外地跳得比谁都远，听众请他当场跳一次给大家看。",
+      "paragraphs": [
+        "有一个人曾经到过很多国家，回国后便向人们吹牛说，他在所去过的地方做了许多惊天动地的事。其中有一件，就是他在一个叫罗兹的地方，曾经跳得很远，那里的人，谁也比不上他。他还说，这件事情罗兹那里的人有目共睹，不信的话，可以叫他们来做证人。",
+        "这时一个人插嘴说：“那么，我的好汉，如果这是真话，就不必要什么证人，你就把这里当做罗兹，再跳一次给我们看看好了。”",
+        "别以为爱吹牛之人就可以信口开河，肆意地说大话。其实，人们对付这种人的绝招就是：让他当场作示范。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["yǒu","yí","gè","rén","céng","jīng","dào","guò","hěn","duō","guó","jiā",null,"huí","guó","hòu","biàn","xiàng","rén","men","chuī","niú","shuō",null,"tā","zài","suǒ","qù","guò","de","dì","fāng","zuò","le","xǔ","duō","jīng","tiān","dòng","dì","de","shì",null,"qí","zhōng","yǒu","yí","jiàn",null,"jiù","shì","tā","zài","yí","gè","jiào","luó","zī","de","dì","fāng",null,"céng","jīng","tiào","dé","hěn","yuǎn",null,"nà","lǐ","de","rén",null,"shuí","yě","bǐ","bú","shàng","tā",null,"tā","hái","shuō",null,"zhè","jiàn","shì","qíng","luó","zī","nà","lǐ","de","rén","yǒu","mù","gòng","dǔ",null,"bú","xìn","de","huà",null,"kě","yǐ","jiào","tā","men","lái","zuò","zhèng","rén",null],
+        ["zhè","shí","yí","gè","rén","chā","zuǐ","shuō",null,null,"nà","me",null,"wǒ","de","hǎo","hàn",null,"rú","guǒ","zhè","shì","zhēn","huà",null,"jiù","bú","bì","yào","shén","me","zhèng","rén",null,"nǐ","jiù","bǎ","zhè","lǐ","dàng","zuò","luó","zī",null,"zài","tiào","yí","cì","gěi","wǒ","men","kàn","kàn","hǎo","le",null,null],
+        ["bié","yǐ","wéi","ài","chuī","niú","zhī","rén","jiù","kě","yǐ","xìn","kǒu","kāi","hé",null,"sì","yì","dì","shuō","dà","huà",null,"qí","shí",null,"rén","men","duì","fù","zhè","zhǒng","rén","de","jué","zhāo","jiù","shì",null,"ràng","tā","dāng","chǎng","zuò","shì","fàn",null]
+      ]
+    },
+    {
+      "key": "ch043",
+      "number": 43,
+      "title": "秃头武士",
+      "summary": "风把武士打猎时戴的假发吹跑了，他用一句俏皮话化解了朋友们的笑声。",
+      "paragraphs": [
+        "有一个秃头武士，戴着假发同朋友们一同出去打猎。忽然一阵风将他的假发吹落了，他的秃头露了出来。他的朋友们见此情景都捧腹大笑。武士勒住马对他的朋友打趣说：“这假发本来就不是属于我的，它甚至连生长它的人都抛弃了，那么现在它从我这里离去又有什么好奇怪的呢？”",
+        "秃头武士面对朋友们的嘲笑，用机智地应答为自己解了围。所以，当我们遇到突发情况时，应当学会机智、灵活地应对。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["yǒu","yí","gè","tū","tóu","wǔ","shì",null,"dài","zhe","jiǎ","fà","tóng","péng","yǒu","men","yì","tóng","chū","qù","dǎ","liè",null,"hū","rán","yí","zhèn","fēng","jiāng","tā","de","jiǎ","fà","chuī","luò","le",null,"tā","de","tū","tóu","lù","le","chū","lái",null,"tā","de","péng","yǒu","men","jiàn","cǐ","qíng","jǐng","dōu","pěng","fù","dà","xiào",null,"wǔ","shì","lè","zhù","mǎ","duì","tā","de","péng","yǒu","dǎ","qù","shuō",null,null,"zhè","jiǎ","fà","běn","lái","jiù","bú","shì","shǔ","yú","wǒ","de",null,"tā","shèn","zhì","lián","shēng","zhǎng","tā","de","rén","dōu","pāo","qì","le",null,"nà","me","xiàn","zài","tā","cóng","wǒ","zhè","lǐ","lí","qù","yòu","yǒu","shén","me","hào","qí","guài","de","ne",null,null],
+        ["tū","tóu","wǔ","shì","miàn","duì","péng","yǒu","men","de","cháo","xiào",null,"yòng","jī","zhì","dì","yìng","dá","wèi","zì","jǐ","jiě","le","wéi",null,"suǒ","yǐ",null,"dāng","wǒ","men","yù","dào","tū","fā","qíng","kuàng","shí",null,"yīng","dāng","xué","huì","jī","zhì",null,"líng","huó","dì","yìng","duì",null]
+      ]
+    },
+    {
+      "key": "ch044",
+      "number": 44,
+      "title": "蚂蚁和鸽子",
+      "summary": "鸽子用树叶救了落水的蚂蚁，后来蚂蚁咬了猎人的脚，让鸽子躲过一箭。",
+      "paragraphs": [
+        "蚂蚁赶路走累了，刚好路过一个池塘。它走到池塘，想喝口水休息休息，可一不小心滑进了水中。",
+        "“救命啊，救……快来救救我！”蚂蚁不会游泳，不一会儿就呛了好几口水，于是挣扎着大声呼喊。",
+        "池塘边有棵大树，树上住着一只鸽子。它听到蚂蚁的呼救声，探出头来一看，哎呀，蚂蚁掉到水里去了！鸽子想救蚂蚁，可自己也不会游泳，这可怎么办呢？它急中生智，摘下一片树叶，丢给蚂蚁说：“快，快爬到树叶上来！”",
+        "蚂蚁赶紧抓住树叶，爬了上去，它得救了。",
+        "蚂蚁对鸽子说：“鸽子先生，我衷心地感谢你救了我的命，以后要是有机会，我一定报答你的大恩大德！”",
+        "鸽子微笑着说：“不用谢，以后可要小心哪！”",
+        "几天后的一个中午，蚂蚁又经过池塘，看见鸽子正在树上睡觉。它的心里很想和鸽子打声招呼，可又不想打扰它的午睡，于是就准备继续向前赶路。",
+        "这时，蚂蚁忽然听到一阵“沙沙”的脚步声，不一会儿，一个猎人出现了。他发现了树上的鸽子，就张弓搭箭，向鸽子瞄准。",
+        "不好！鸽子有危险！可喊叫已经来不及了，刚好猎人的脚就在蚂蚁旁边，蚂蚁张开嘴，在猎人脚上狠狠地咬了一口。猎人正要放箭，忽然感到脚上一阵剧痛，身子一晃，那支箭“嗖”地飞出去，擦过鸽子的身边，扎在树上。",
+        "蚂蚁趁机大喊：“鸽子快跑，这里有危险！”鸽子吓了一跳，慌忙展翅飞走了。猎人拔腿就追，可哪儿追得上天上飞的鸽子啊，只好垂头丧气地离开了。",
+        "过了一会儿，鸽子飞回来，对蚂蚁表示感谢。蚂蚁说：“我也很高兴，因为我终于有机会报答你的救命之恩了！”",
+        "得与失是辩证统一的关系。在别人需要帮助时，伸出手拉他一把，可能就给了他走下去的力量。如果实在做不到，至少丢给他一根浮木。因为，有一天，你可能也需要同样的帮助。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["mǎ","yǐ","gǎn","lù","zǒu","lèi","le",null,"gāng","hǎo","lù","guò","yí","gè","chí","táng",null,"tā","zǒu","dào","chí","táng",null,"xiǎng","hē","kǒu","shuǐ","xiū","xi","xiū","xi",null,"kě","yí","bù","xiǎo","xīn","huá","jìn","le","shuǐ","zhōng",null],
+        [null,"jiù","mìng","a",null,"jiù",null,null,"kuài","lái","jiù","jiù","wǒ",null,null,"mǎ","yǐ","bú","huì","yóu","yǒng",null,"bù","yí","huì","er","jiù","qiàng","le","hǎo","jǐ","kǒu","shuǐ",null,"yú","shì","zhēng","zhá","zhe","dà","shēng","hū","hǎn",null],
+        ["chí","táng","biān","yǒu","kē","dà","shù",null,"shù","shàng","zhù","zhe","yì","zhī","gē","zi",null,"tā","tīng","dào","mǎ","yǐ","de","hū","jiù","shēng",null,"tàn","chū","tóu","lái","yí","kàn",null,"āi","yā",null,"mǎ","yǐ","diào","dào","shuǐ","lǐ","qù","le",null,"gē","zi","xiǎng","jiù","mǎ","yǐ",null,"kě","zì","jǐ","yě","bú","huì","yóu","yǒng",null,"zhè","kě","zěn","me","bàn","ne",null,"tā","jí","zhōng","shēng","zhì",null,"zhāi","xià","yí","piàn","shù","yè",null,"diū","gěi","mǎ","yǐ","shuō",null,null,"kuài",null,"kuài","pá","dào","shù","yè","shàng","lái",null,null],
+        ["mǎ","yǐ","gǎn","jǐn","zhuā","zhù","shù","yè",null,"pá","le","shàng","qù",null,"tā","dé","jiù","le",null],
+        ["mǎ","yǐ","duì","gē","zi","shuō",null,null,"gē","zi","xiān","shēng",null,"wǒ","zhōng","xīn","dì","gǎn","xiè","nǐ","jiù","le","wǒ","de","mìng",null,"yǐ","hòu","yào","shi","yǒu","jī","huì",null,"wǒ","yí","dìng","bào","dá","nǐ","de","dà","ēn","dà","dé",null,null],
+        ["gē","zi","wēi","xiào","zhe","shuō",null,null,"bú","yòng","xiè",null,"yǐ","hòu","kě","yào","xiǎo","xīn","nǎ",null,null],
+        ["jǐ","tiān","hòu","de","yí","gè","zhōng","wǔ",null,"mǎ","yǐ","yòu","jīng","guò","chí","táng",null,"kàn","jiàn","gē","zi","zhèng","zài","shù","shàng","shuì","jiào",null,"tā","de","xīn","lǐ","hěn","xiǎng","hé","gē","zi","dǎ","shēng","zhāo","hū",null,"kě","yòu","bù","xiǎng","dǎ","rǎo","tā","de","wǔ","shuì",null,"yú","shì","jiù","zhǔn","bèi","jì","xù","xiàng","qián","gǎn","lù",null],
+        ["zhè","shí",null,"mǎ","yǐ","hū","rán","tīng","dào","yí","zhèn",null,"shā","shā",null,"de","jiǎo","bù","shēng",null,"bù","yí","huì","er",null,"yí","gè","liè","rén","chū","xiàn","le",null,"tā","fā","xiàn","le","shù","shàng","de","gē","zi",null,"jiù","zhāng","gōng","dā","jiàn",null,"xiàng","gē","zi","miáo","zhǔn",null],
+        ["bù","hǎo",null,"gē","zi","yǒu","wēi","xiǎn",null,"kě","hǎn","jiào","yǐ","jīng","lái","bù","jí","le",null,"gāng","hǎo","liè","rén","de","jiǎo","jiù","zài","mǎ","yǐ","páng","biān",null,"mǎ","yǐ","zhāng","kāi","zuǐ",null,"zài","liè","rén","jiǎo","shàng","hěn","hěn","dì","yǎo","le","yì","kǒu",null,"liè","rén","zhèng","yào","fàng","jiàn",null,"hū","rán","gǎn","dào","jiǎo","shàng","yí","zhèn","jù","tòng",null,"shēn","zi","yí","huàng",null,"nà","zhī","jiàn",null,"sōu",null,"dì","fēi","chū","qù",null,"cā","guò","gē","zi","de","shēn","biān",null,"zhā","zài","shù","shàng",null],
+        ["mǎ","yǐ","chèn","jī","dà","hǎn",null,null,"gē","zi","kuài","pǎo",null,"zhè","lǐ","yǒu","wēi","xiǎn",null,null,"gē","zi","xià","le","yí","tiào",null,"huāng","máng","zhǎn","chì","fēi","zǒu","le",null,"liè","rén","bá","tuǐ","jiù","zhuī",null,"kě","nǎ","ér","zhuī","dé","shàng","tiān","shàng","fēi","de","gē","zi","a",null,"zhǐ","hǎo","chuí","tóu","sàng","qì","dì","lí","kāi","le",null],
+        ["guò","le","yí","huì","er",null,"gē","zi","fēi","huí","lái",null,"duì","mǎ","yǐ","biǎo","shì","gǎn","xiè",null,"mǎ","yǐ","shuō",null,null,"wǒ","yě","hěn","gāo","xìng",null,"yīn","wèi","wǒ","zhōng","yú","yǒu","jī","huì","bào","dá","nǐ","de","jiù","mìng","zhī","ēn","le",null,null],
+        ["dé","yǔ","shī","shì","biàn","zhèng","tǒng","yī","de","guān","xì",null,"zài","bié","rén","xū","yào","bāng","zhù","shí",null,"shēn","chū","shǒu","lā","tā","yì","bǎ",null,"kě","néng","jiù","gěi","le","tā","zǒu","xià","qù","de","lì","liàng",null,"rú","guǒ","shí","zài","zuò","bú","dào",null,"zhì","shǎo","diū","gěi","tā","yì","gēn","fú","mù",null,"yīn","wèi",null,"yǒu","yì","tiān",null,"nǐ","kě","néng","yě","xū","yào","tóng","yàng","de","bāng","zhù",null]
+      ]
+    },
+    {
+      "key": "ch045",
+      "number": 45,
+      "title": "城里鼠和乡下鼠",
+      "summary": "乡下鼠在城里尝过美食，也尝到了担惊受怕的滋味，还是决定回到安稳的乡下。",
+      "paragraphs": [
+        "乡下老鼠和城里老鼠交上了朋友。一天，乡下老鼠邀请城里老鼠去它家赴宴，它摆出乡下特产的无花果和葡萄请它吃。城里老鼠见了，就说：“你这里简直过的是蚂蚁的生活，我真希望你能到我家，那我们就可以大吃特吃那些珍馐美味了。”乡下老鼠答应了。",
+        "第二天，乡下老鼠到城里老鼠家做客。城里老鼠把乡下老鼠带到一个地主的库房里。乡下老鼠一看，里面的东西可真不少，有各种蔬菜、鱼肉、饼干、面包……它俩放开肚皮吃了起来，忽然管家婆推门进来了，城里老鼠吓得领着乡下老鼠赶紧跑进洞里。",
+        "惊魂未定的乡下老鼠对城里老鼠说：“老兄，你还是自己去享受这担惊受怕的生活吧！还是乡间清贫而自由自在的生活过得舒心啊！”",
+        "这两种都是人生，只是二者的取舍不同。如果是你，你会选择哪种生活？“居庙堂之高”，每日或钩心斗角，或辛苦劳累；",
+        "还是“处江湖之远”，或种豆赏菊，或饮酒高歌？"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["xiāng","xià","lǎo","shǔ","hé","chéng","lǐ","lǎo","shǔ","jiāo","shàng","le","péng","yǒu",null,"yì","tiān",null,"xiāng","xià","lǎo","shǔ","yāo","qǐng","chéng","lǐ","lǎo","shǔ","qù","tā","jiā","fù","yàn",null,"tā","bǎi","chū","xiāng","xià","tè","chǎn","de","wú","huā","guǒ","hé","pú","táo","qǐng","tā","chī",null,"chéng","lǐ","lǎo","shǔ","jiàn","le",null,"jiù","shuō",null,null,"nǐ","zhè","lǐ","jiǎn","zhí","guò","de","shì","mǎ","yǐ","de","shēng","huó",null,"wǒ","zhēn","xī","wàng","nǐ","néng","dào","wǒ","jiā",null,"nà","wǒ","men","jiù","kě","yǐ","dà","chī","tè","chī","nà","xiē","zhēn","xiū","měi","wèi","le",null,null,"xiāng","xià","lǎo","shǔ","dā","ying","le",null],
+        ["dì","èr","tiān",null,"xiāng","xià","lǎo","shǔ","dào","chéng","lǐ","lǎo","shǔ","jiā","zuò","kè",null,"chéng","lǐ","lǎo","shǔ","bǎ","xiāng","xià","lǎo","shǔ","dài","dào","yí","gè","dì","zhǔ","de","kù","fáng","lǐ",null,"xiāng","xià","lǎo","shǔ","yí","kàn",null,"lǐ","miàn","de","dōng","xī","kě","zhēn","bù","shǎo",null,"yǒu","gè","zhǒng","shū","cài",null,"yú","ròu",null,"bǐng","gān",null,"miàn","bāo",null,null,"tā","liǎ","fàng","kāi","dù","pí","chī","le","qǐ","lái",null,"hū","rán","guǎn","jiā","pó","tuī","mén","jìn","lái","le",null,"chéng","lǐ","lǎo","shǔ","xià","dé","lǐng","zhe","xiāng","xià","lǎo","shǔ","gǎn","jǐn","pǎo","jìn","dòng","lǐ",null],
+        ["jīng","hún","wèi","dìng","de","xiāng","xià","lǎo","shǔ","duì","chéng","lǐ","lǎo","shǔ","shuō",null,null,"lǎo","xiōng",null,"nǐ","hái","shì","zì","jǐ","qù","xiǎng","shòu","zhè","dān","jīng","shòu","pà","de","shēng","huó","ba",null,"hái","shì","xiāng","jiān","qīng","pín","ér","zì","yóu","zì","zài","de","shēng","huó","guò","dé","shū","xīn","a",null,null],
+        ["zhè","liǎng","zhǒng","dōu","shì","rén","shēng",null,"zhǐ","shì","èr","zhě","de","qǔ","shě","bù","tóng",null,"rú","guǒ","shì","nǐ",null,"nǐ","huì","xuǎn","zé","nǎ","zhǒng","shēng","huó",null,null,"jū","miào","táng","zhī","gāo",null,null,"měi","rì","huò","gōu","xīn","dòu","jiǎo",null,"huò","xīn","kǔ","láo","lèi",null],
+        ["hái","shì",null,"chù","jiāng","hú","zhī","yuǎn",null,null,"huò","zhòng","dòu","shǎng","jú",null,"huò","yǐn","jiǔ","gāo","gē",null]
+      ]
+    },
+    {
+      "key": "ch046",
+      "number": 46,
+      "title": "拦网捕鱼的渔夫",
+      "summary": "渔夫搅浑河水把鱼赶进网里，自己收获不少，却害得附近的人喝不上清水。",
+      "paragraphs": [
+        "从前，有个渔夫非常聪明，为了能捕到更多的鱼，他把整条河分成一段一段的，隔不多远就拦河张网。然后，他又用绳子拴紧一块石头，不停地击水，还来回搅动，把鱼吓得惊慌失措，四处逃窜，最后都扎进他的网里。这样，渔夫捕获了很多鱼。",
+        "附近的居民吃的都是这条河里的水，他们看到这个情况，纷纷叫苦不迭，责怪渔夫把河水给搅浑了，以致大家都喝不上清水。渔夫受了责备，并不觉得惭愧，而是若无其事地回答说：“这真是没有办法的事情，要是我不把河水搅浑，我就得喝西北风。”",
+        "歌德说：“谁不能克制自己，他就永远是个奴隶。”我们在生活中不断地实践着这句话。凡事有度，要知道适可而止，否则不但别人没有水喝，有一天自己也会没饭吃。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["cóng","qián",null,"yǒu","gè","yú","fū","fēi","cháng","cōng","ming",null,"wèi","le","néng","bǔ","dào","gèng","duō","de","yú",null,"tā","bǎ","zhěng","tiáo","hé","fēn","chéng","yí","duàn","yi","duàn","de",null,"gé","bù","duō","yuǎn","jiù","lán","hé","zhāng","wǎng",null,"rán","hòu",null,"tā","yòu","yòng","shéng","zi","shuān","jǐn","yí","kuài","shí","tou",null,"bù","tíng","dì","jī","shuǐ",null,"hái","lái","huí","jiǎo","dòng",null,"bǎ","yú","xià","dé","jīng","huāng","shī","cuò",null,"sì","chù","táo","cuàn",null,"zuì","hòu","dōu","zhā","jìn","tā","de","wǎng","lǐ",null,"zhè","yàng",null,"yú","fū","bǔ","huò","le","hěn","duō","yú",null],
+        ["fù","jìn","de","jū","mín","chī","de","dōu","shì","zhè","tiáo","hé","lǐ","de","shuǐ",null,"tā","men","kàn","dào","zhè","ge","qíng","kuàng",null,"fēn","fēn","jiào","kǔ","bù","dié",null,"zé","guài","yú","fū","bǎ","hé","shuǐ","gěi","jiǎo","hún","le",null,"yǐ","zhì","dà","jiā","dōu","hē","bú","shàng","qīng","shuǐ",null,"yú","fū","shòu","le","zé","bèi",null,"bìng","bù","jué","de","cán","kuì",null,"ér","shì","ruò","wú","qí","shì","dì","huí","dá","shuō",null,null,"zhè","zhēn","shì","méi","yǒu","bàn","fǎ","de","shì","qíng",null,"yào","shi","wǒ","bù","bǎ","hé","shuǐ","jiǎo","hún",null,"wǒ","jiù","dé","hē","xī","běi","fēng",null,null],
+        ["gē","dé","shuō",null,null,"shuí","bù","néng","kè","zhì","zì","jǐ",null,"tā","jiù","yǒng","yuǎn","shì","gè","nú","lì",null,null,"wǒ","men","zài","shēng","huó","zhōng","bú","duàn","dì","shí","jiàn","zhe","zhè","jù","huà",null,"fán","shì","yǒu","dù",null,"yào","zhī","dào","shì","kě","ér","zhǐ",null,"fǒu","zé","bú","dàn","bié","rén","méi","yǒu","shuǐ","hē",null,"yǒu","yì","tiān","zì","jǐ","yě","huì","méi","fàn","chī",null]
+      ]
+    },
+    {
+      "key": "ch047",
+      "number": 47,
+      "title": "狐狸和狮子",
+      "summary": "狐狸趁狮子被猎人关进笼子时来取笑它，狮子却平静地看穿了狐狸的胆怯。",
+      "paragraphs": [
+        "一天，狮子正在森林里睡觉，却被不声不响围上来的猎人们袭击了，结果狮子被猎人们活捉了。",
+        "猎人们把狮子关在一个笼子中，又继续打猎去了。",
+        "这情形都被一只狐狸看在眼里，等猎人走了，它就跑到狮笼前，奚落狮子说：“尊敬的大王，待在笼子里的滋味很不错吧，您依然威风不减呀！”说完，狐狸破口大骂，把狮子骂得一无是处。狮子听了狐狸的辱骂并不生气，而是平静地说：“狐狸呀，骂我的并不是你这胆小鬼，而是降临在我身上的不幸呀！我哪里会生你的气呢？”",
+        "没有人做任何事都会一帆风顺，所以总会遇到些落井下石的人。这时，我们就需要有狮子的平和心态。原谅那些无聊的人吧！他们只能衬托出你的气度。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["yì","tiān",null,"shī","zi","zhèng","zài","sēn","lín","lǐ","shuì","jiào",null,"què","bèi","bù","shēng","bù","xiǎng","wéi","shàng","lái","de","liè","rén","men","xí","jī","le",null,"jié","guǒ","shī","zi","bèi","liè","rén","men","huó","zhuō","le",null],
+        ["liè","rén","men","bǎ","shī","zi","guān","zài","yí","gè","lóng","zi","zhōng",null,"yòu","jì","xù","dǎ","liè","qù","le",null],
+        ["zhè","qíng","xíng","dōu","bèi","yì","zhī","hú","li","kàn","zài","yǎn","lǐ",null,"děng","liè","rén","zǒu","le",null,"tā","jiù","pǎo","dào","shī","lóng","qián",null,"xī","luò","shī","zi","shuō",null,null,"zūn","jìng","de","dà","wáng",null,"dài","zài","lóng","zi","lǐ","de","zī","wèi","hěn","bú","cuò","ba",null,"nín","yī","rán","wēi","fēng","bù","jiǎn","ya",null,null,"shuō","wán",null,"hú","li","pò","kǒu","dà","mà",null,"bǎ","shī","zi","mà","dé","yì","wú","shì","chù",null,"shī","zi","tīng","le","hú","li","de","rǔ","mà","bìng","bù","shēng","qì",null,"ér","shì","píng","jìng","dì","shuō",null,null,"hú","li","ya",null,"mà","wǒ","de","bìng","bú","shì","nǐ","zhè","dǎn","xiǎo","guǐ",null,"ér","shì","jiàng","lín","zài","wǒ","shēn","shàng","de","bú","xìng","ya",null,"wǒ","nǎ","lǐ","huì","shēng","nǐ","de","qì","ne",null,null],
+        ["méi","yǒu","rén","zuò","rèn","hé","shì","dōu","huì","yì","fān","fēng","shùn",null,"suǒ","yǐ","zǒng","huì","yù","dào","xiē","luò","jǐng","xià","shí","de","rén",null,"zhè","shí",null,"wǒ","men","jiù","xū","yào","yǒu","shī","zi","de","píng","hé","xīn","tài",null,"yuán","liàng","nà","xiē","wú","liáo","de","rén","ba",null,"tā","men","zhǐ","néng","chèn","tuō","chū","nǐ","de","qì","dù",null]
+      ]
+    },
+    {
+      "key": "ch048",
+      "number": 48,
+      "title": "老鼠开会",
+      "summary": "老鼠们都赞成给猫挂个铃铛，却没有谁能回答该由谁把铃铛挂上去。",
+      "paragraphs": [
+        "一天，老鼠们在一起开会，商量怎样对付猫的骚扰。会上，老鼠们各抒己见。最后一只小老鼠提议在猫的脖子上挂个铃铛，铃铛一响，它们就知道猫来了，大家对它的建议一致通过。有一只年迈的老鼠站起来说：“这个办法非常绝妙，但是派谁去把铃铛挂在猫的脖子上呢？”这个故事说明：想出一个好主意也许不难，而实现它就不那么容易了。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["yì","tiān",null,"lǎo","shǔ","men","zài","yì","qǐ","kāi","huì",null,"shāng","liáng","zěn","yàng","duì","fù","māo","de","sāo","rǎo",null,"huì","shàng",null,"lǎo","shǔ","men","gè","shū","jǐ","jiàn",null,"zuì","hòu","yì","zhī","xiǎo","lǎo","shǔ","tí","yì","zài","māo","de","bó","zi","shàng","guà","gè","líng","dāng",null,"líng","dang","yì","xiǎng",null,"tā","men","jiù","zhī","dào","māo","lái","le",null,"dà","jiā","duì","tā","de","jiàn","yì","yí","zhì","tōng","guò",null,"yǒu","yì","zhī","nián","mài","de","lǎo","shǔ","zhàn","qǐ","lái","shuō",null,null,"zhè","ge","bàn","fǎ","fēi","cháng","jué","miào",null,"dàn","shì","pài","shuí","qù","bǎ","líng","dang","guà","zài","māo","de","bó","zi","shàng","ne",null,null,"zhè","ge","gù","shì","shuō","míng",null,"xiǎng","chū","yí","gè","hǎo","zhǔ","yì","yě","xǔ","bù","nán",null,"ér","shí","xiàn","tā","jiù","bú","nà","me","róng","yì","le",null]
+      ]
+    },
+    {
+      "key": "ch049",
+      "number": 49,
+      "title": "宙斯与众神",
+      "summary": "莫摩斯嫉妒众神创造的牛、人和房屋，对每样都挑刺，最后被宙斯赶出了奥林匹斯山。",
+      "paragraphs": [
+        "传说宙斯创造了牛，普罗米修斯创造了人，雅典娜创造了房子。莫摩斯很嫉妒他们的创造物，便说宙斯应把牛的眼睛放在角上。他又说普罗米修斯应该把人的心挂在体外。最后他说雅典娜应该给房屋装上轮子。宙斯对莫摩斯的话感到十分气愤，便把他轰出了奥林匹斯山。",
+        "这个故事说明：一味地嫉妒别人，想伤害别人，结果会害了自己。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["chuán","shuō","zhòu","sī","chuàng","zào","le","niú",null,"pǔ","luó","mǐ","xiū","sī","chuàng","zào","le","rén",null,"yǎ","diǎn","nà","chuàng","zào","le","fáng","zi",null,"mò","mó","sī","hěn","jí","dù","tā","men","de","chuàng","zào","wù",null,"biàn","shuō","zhòu","sī","yìng","bǎ","niú","de","yǎn","jīng","fàng","zài","jiǎo","shàng",null,"tā","yòu","shuō","pǔ","luó","mǐ","xiū","sī","yīng","gāi","bǎ","rén","de","xīn","guà","zài","tǐ","wài",null,"zuì","hòu","tā","shuō","yǎ","diǎn","nà","yīng","gāi","gěi","fáng","wū","zhuāng","shàng","lún","zǐ",null,"zhòu","sī","duì","mò","mó","sī","de","huà","gǎn","dào","shí","fēn","qì","fèn",null,"biàn","bǎ","tā","hōng","chū","le","ào","lín","pǐ","sī","shān",null],
+        ["zhè","ge","gù","shì","shuō","míng",null,"yí","wèi","dì","jí","dù","bié","rén",null,"xiǎng","shāng","hài","bié","rén",null,"jié","guǒ","huì","hài","le","zì","jǐ",null]
+      ]
+    },
+    {
+      "key": "ch050",
+      "number": 50,
+      "title": "狐狸与公山羊",
+      "summary": "狐狸把口渴的公山羊骗下井，踩着它爬出了井口，把它独自留在井里。",
+      "paragraphs": [
+        "一只狐狸失足掉进了井里，无论它怎样挣扎都爬不上去。这时一只口渴的公山羊来到井边，看见狐狸在井下，便问它井水好不好喝。狐狸极力赞美井水好喝，并劝公山羊赶快下来，与它一起痛饮。公山羊不假思索地跳了下去，它痛饮完才知道上了当，不得不与狐狸一起商量上去的办法。狐狸说：“我倒是有一个办法。你用前脚扒在井壁上，再把角竖直了，我踩着你的后背跳上井去，再拉你上来，我们就都得救了。”公山羊同意了狐狸的建议。",
+        "于是狐狸跳出了井口。狐狸上去后准备丢下公山羊独自逃离，公山羊十分生气，指责狐狸不讲信用。狐狸回过头对公山羊说：“你的头脑如果像你的胡须那样完美，就不至于在没看清出口之前就盲目地跳下去了。”",
+        "这个故事说明：聪明的人应当事先考虑清楚事情的结果，然后再去做。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["yì","zhī","hú","li","shī","zú","diào","jìn","le","jǐng","lǐ",null,"wú","lùn","tā","zěn","yàng","zhēng","zhá","dōu","pá","bú","shàng","qù",null,"zhè","shí","yì","zhī","kǒu","kě","de","gōng","shān","yáng","lái","dào","jǐng","biān",null,"kàn","jiàn","hú","li","zài","jǐng","xià",null,"biàn","wèn","tā","jǐng","shuǐ","hǎo","bu","hǎo","hē",null,"hú","li","jí","lì","zàn","měi","jǐng","shuǐ","hǎo","hē",null,"bìng","quàn","gōng","shān","yáng","gǎn","kuài","xià","lái",null,"yǔ","tā","yì","qǐ","tòng","yǐn",null,"gōng","shān","yáng","bù","jiǎ","sī","suǒ","dì","tiào","le","xià","qù",null,"tā","tòng","yǐn","wán","cái","zhī","dào","shàng","le","dāng",null,"bù","dé","bù","yǔ","hú","li","yì","qǐ","shāng","liáng","shàng","qù","de","bàn","fǎ",null,"hú","li","shuō",null,null,"wǒ","dǎo","shì","yǒu","yí","gè","bàn","fǎ",null,"nǐ","yòng","qián","jiǎo","bā","zài","jǐng","bì","shàng",null,"zài","bǎ","jiǎo","shù","zhí","le",null,"wǒ","cǎi","zhe","nǐ","de","hòu","bèi","tiào","shàng","jǐng","qù",null,"zài","lā","nǐ","shàng","lái",null,"wǒ","men","jiù","dōu","dé","jiù","le",null,null,"gōng","shān","yáng","tóng","yì","le","hú","li","de","jiàn","yì",null],
+        ["yú","shì","hú","li","tiào","chū","le","jǐng","kǒu",null,"hú","li","shàng","qù","hòu","zhǔn","bèi","diū","xià","gōng","shān","yáng","dú","zì","táo","lí",null,"gōng","shān","yáng","shí","fēn","shēng","qì",null,"zhǐ","zé","hú","li","bù","jiǎng","xìn","yòng",null,"hú","li","huí","guò","tóu","duì","gōng","shān","yáng","shuō",null,null,"nǐ","de","tóu","nǎo","rú","guǒ","xiàng","nǐ","de","hú","xū","nà","yàng","wán","měi",null,"jiù","bú","zhì","yú","zài","méi","kàn","qīng","chū","kǒu","zhī","qián","jiù","máng","mù","dì","tiào","xià","qù","le",null,null],
+        ["zhè","ge","gù","shì","shuō","míng",null,"cōng","ming","de","rén","yīng","dāng","shì","xiān","kǎo","lǜ","qīng","chǔ","shì","qíng","de","jié","guǒ",null,"rán","hòu","zài","qù","zuò",null]
+      ]
+    },
+    {
+      "key": "ch051",
+      "number": 51,
+      "title": "小孩与栗子",
+      "summary": "小孩伸手抓了一大把栗子，拳头卡在瓶口，路人劝他松手少拿一些。",
+      "paragraphs": [
+        "一个小孩把手伸进装满栗子的瓶中，他想尽可能多地抓一大把。但当他想要抽出手来的时候，手却被瓶口卡住了。他既不愿放弃一部分栗子，又不能拿出手来，于是便坐在地上痛哭起来。一个行人对他说：“你还是知足些吧，只要少拿一半，你的手就能很容易地拿出来了。”这个故事说明：知足者常乐。人要学会知足，才能收获更多的幸福和快乐。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["yí","gè","xiǎo","hái","bǎ","shǒu","shēn","jìn","zhuāng","mǎn","lì","zǐ","de","píng","zhōng",null,"tā","xiǎng","jǐn","kě","néng","duō","dì","zhuā","yí","dà","bǎ",null,"dàn","dāng","tā","xiǎng","yào","chōu","chū","shǒu","lái","de","shí","hòu",null,"shǒu","què","bèi","píng","kǒu","kǎ","zhù","le",null,"tā","jì","bú","yuàn","fàng","qì","yí","bù","fen","lì","zǐ",null,"yòu","bù","néng","ná","chū","shǒu","lái",null,"yú","shì","biàn","zuò","zài","dì","shàng","tòng","kū","qǐ","lái",null,"yí","gè","xíng","rén","duì","tā","shuō",null,null,"nǐ","hái","shì","zhī","zú","xiē","ba",null,"zhǐ","yào","shǎo","ná","yí","bàn",null,"nǐ","de","shǒu","jiù","néng","hěn","róng","yì","dì","ná","chū","lái","le",null,null,"zhè","ge","gù","shì","shuō","míng",null,"zhī","zú","zhě","cháng","lè",null,"rén","yào","xué","huì","zhī","zú",null,"cái","néng","shōu","huò","gèng","duō","de","xìng","fú","hé","kuài","lè",null]
+      ]
+    },
+    {
+      "key": "ch052",
+      "number": 52,
+      "title": "发现金狮子的人",
+      "summary": "富人发现一只金狮子，想把它带走又不敢靠近，打算先回去找家人帮忙。",
+      "paragraphs": [
+        "从前，有一个富人发现了一只金狮子。他自言自语地说：“这件事使我矛盾重重。爱金子吧，又害怕金狮子；心中的欲望催我去拿，性格却劝我退后。唉！好运来了，可我又不敢接受。这宝物并没有使我快乐。这是怎么回事？我得回去把家人带来，凭借众人的力量来捉住它！”",
+        "这个故事说明：有些人既贪图财富又害怕灾祸。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["cóng","qián",null,"yǒu","yí","gè","fù","rén","fā","xiàn","le","yì","zhī","jīn","shī","zi",null,"tā","zì","yán","zì","yǔ","dì","shuō",null,null,"zhè","jiàn","shì","shǐ","wǒ","máo","dùn","chóng","chóng",null,"ài","jīn","zǐ","ba",null,"yòu","hài","pà","jīn","shī","zi",null,"xīn","zhōng","de","yù","wàng","cuī","wǒ","qù","ná",null,"xìng","gé","què","quàn","wǒ","tuì","hòu",null,"ài",null,"hǎo","yùn","lái","le",null,"kě","wǒ","yòu","bù","gǎn","jiē","shòu",null,"zhè","bǎo","wù","bìng","méi","yǒu","shǐ","wǒ","kuài","lè",null,"zhè","shì","zěn","me","huí","shì",null,"wǒ","dé","huí","qù","bǎ","jiā","rén","dài","lái",null,"píng","jiè","zhòng","rén","de","lì","liàng","lái","zhuō","zhù","tā",null,null],
+        ["zhè","ge","gù","shì","shuō","míng",null,"yǒu","xiē","rén","jì","tān","tú","cái","fù","yòu","hài","pà","zāi","huò",null]
+      ]
+    },
+    {
+      "key": "ch053",
+      "number": 53,
+      "title": "航海者",
+      "summary": "狂风停下后，船上的朋友忙着庆祝，清醒的船工提醒大家还要提防下一场风暴。",
+      "paragraphs": [
+        "有几位朋友一同乘船出海，刚驶入海面不久，就刮起了大风，船几乎被巨浪吞没。",
+        "过了不久，狂风停止，风暴过去了，大海又恢复了平静，大家都十分高兴。一名清醒的船工说道：“朋友们，幸免于难确实是应该高兴和庆贺的事。但是我们仍要提高警惕，以防风暴的再次侵袭。”风平浪静的时候，更要预防随时可能降临的惊涛骇浪。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["yǒu","jǐ","wèi","péng","yǒu","yì","tóng","chéng","chuán","chū","hǎi",null,"gāng","shǐ","rù","hǎi","miàn","bù","jiǔ",null,"jiù","guā","qǐ","le","dà","fēng",null,"chuán","jī","hū","bèi","jù","làng","tūn","mò",null],
+        ["guò","le","bù","jiǔ",null,"kuáng","fēng","tíng","zhǐ",null,"fēng","bào","guò","qù","le",null,"dà","hǎi","yòu","huī","fù","le","píng","jìng",null,"dà","jiā","dōu","shí","fēn","gāo","xìng",null,"yì","míng","qīng","xǐng","de","chuán","gōng","shuō","dào",null,null,"péng","yǒu","men",null,"xìng","miǎn","yú","nán","què","shí","shì","yīng","gāi","gāo","xìng","hé","qìng","hè","de","shì",null,"dàn","shì","wǒ","men","réng","yào","tí","gāo","jǐng","tì",null,"yǐ","fáng","fēng","bào","de","zài","cì","qīn","xí",null,null,"fēng","píng","làng","jìng","de","shí","hòu",null,"gèng","yào","yù","fáng","suí","shí","kě","néng","jiàng","lín","de","jīng","tāo","hài","làng",null]
+      ]
+    },
+    {
+      "key": "ch054",
+      "number": 54,
+      "title": "神奇的钱包",
+      "summary": "穷人得到了能不断生出金币的钱包，却舍不得丢下它来花钱，到头来没能过上好日子。",
+      "paragraphs": [
+        "有个穷人总希望自己变成有钱人。有一天，他正一个人自言自语，突然，从房子的墙缝儿里挤出来一个人，这个人对他说：“我可以帮你成为一个富翁！",
+        "”说着他递给穷人一个钱包，“你别看现在这钱包里只有一块金币，你拿出来以后，钱包里就会增加一块。但你要记住，如果你想使用这些金币，就必须把它们全拿出来，然后把钱包丢到河里去！”话音刚落，这个人就消失了。穷人听后高兴得跳了起来。",
+        "此后，穷人顾不上吃，也顾不上穿，只忙着从钱包里掏金币。",
+        "就这样一天天，一年年，穷人逐渐衰老了，直到临死前，他宁可呆望着满屋子的金币，也不舍得买食物、药品，只是紧紧地捏着钱包不放。",
+        "人应该学会适可而止，这样才会感到快乐。过分贪婪不会有好结果的。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["yǒu","gè","qióng","rén","zǒng","xī","wàng","zì","jǐ","biàn","chéng","yǒu","qián","rén",null,"yǒu","yì","tiān",null,"tā","zhèng","yí","gè","rén","zì","yán","zì","yǔ",null,"tū","rán",null,"cóng","fáng","zi","de","qiáng","fèng","ér","lǐ","jǐ","chū","lái","yí","gè","rén",null,"zhè","ge","rén","duì","tā","shuō",null,null,"wǒ","kě","yǐ","bāng","nǐ","chéng","wéi","yí","gè","fù","wēng",null],
+        [null,"shuō","zhe","tā","dì","gěi","qióng","rén","yí","gè","qián","bāo",null,null,"nǐ","bié","kàn","xiàn","zài","zhè","qián","bāo","lǐ","zhǐ","yǒu","yí","kuài","jīn","bì",null,"nǐ","ná","chū","lái","yǐ","hòu",null,"qián","bāo","lǐ","jiù","huì","zēng","jiā","yí","kuài",null,"dàn","nǐ","yào","jì","zhù",null,"rú","guǒ","nǐ","xiǎng","shǐ","yòng","zhè","xiē","jīn","bì",null,"jiù","bì","xū","bǎ","tā","men","quán","ná","chū","lái",null,"rán","hòu","bǎ","qián","bāo","diū","dào","hé","lǐ","qù",null,null,"huà","yīn","gāng","luò",null,"zhè","ge","rén","jiù","xiāo","shī","le",null,"qióng","rén","tīng","hòu","gāo","xìng","dé","tiào","le","qǐ","lái",null],
+        ["cǐ","hòu",null,"qióng","rén","gù","bú","shàng","chī",null,"yě","gù","bú","shàng","chuān",null,"zhī","máng","zhe","cóng","qián","bāo","lǐ","tāo","jīn","bì",null],
+        ["jiù","zhè","yàng","yì","tiān","tiān",null,"yì","nián","nián",null,"qióng","rén","zhú","jiàn","shuāi","lǎo","le",null,"zhí","dào","lín","sǐ","qián",null,"tā","nìng","kě","dāi","wàng","zhe","mǎn","wū","zi","de","jīn","bì",null,"yě","bú","shě","de","mǎi","shí","wù",null,"yào","pǐn",null,"zhǐ","shì","jǐn","jǐn","dì","niē","zhe","qián","bāo","bú","fàng",null],
+        ["rén","yīng","gāi","xué","huì","shì","kě","ér","zhǐ",null,"zhè","yàng","cái","huì","gǎn","dào","kuài","lè",null,"guò","fèn","tān","lán","bú","huì","yǒu","hǎo","jié","guǒ","de",null]
+      ]
+    },
+    {
+      "key": "ch055",
+      "number": 55,
+      "title": "天鹅与家鹅",
+      "summary": "夜里厨子把天鹅错当成家鹅抓住，天鹅一叫，厨子认出了它的声音，便放开了它。",
+      "paragraphs": [
+        "一个有钱人，养了一群天鹅和一群家鹅。他饲养天鹅的目的是为了欣赏它们的鸣叫，而饲养家鹅则是为了吃肉。",
+        "就这样，天鹅和家鹅在他的精心喂养下，一天天长大了。",
+        "一天深夜，有钱人家里的厨子要来杀鹅了。因为天太黑了，厨子根本无法辨别哪只是天鹅哪只是家鹅。他一把抓住了一只天鹅，天鹅绝望地哀号起来。厨子听出了它的声音，便放开了它。天鹅就这样用哀鸣挽救了自己的性命。",
+        "关键的时候，该说的话一定要及时说。或许一句话可以改变你的命运。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["yí","gè","yǒu","qián","rén",null,"yǎng","le","yì","qún","tiān","é","hé","yì","qún","jiā","é",null,"tā","sì","yǎng","tiān","é","de","mù","de","shì","wèi","le","xīn","shǎng","tā","men","de","míng","jiào",null,"ér","sì","yǎng","jiā","é","zé","shì","wèi","le","chī","ròu",null],
+        ["jiù","zhè","yàng",null,"tiān","é","hé","jiā","é","zài","tā","de","jīng","xīn","wèi","yǎng","xià",null,"yì","tiān","tiān","zhǎng","dà","le",null],
+        ["yì","tiān","shēn","yè",null,"yǒu","qián","rén","jiā","lǐ","de","chú","zǐ","yào","lái","shā","é","le",null,"yīn","wèi","tiān","tài","hēi","le",null,"chú","zǐ","gēn","běn","wú","fǎ","biàn","bié","nǎ","zhǐ","shì","tiān","é","nǎ","zhǐ","shì","jiā","é",null,"tā","yì","bǎ","zhuā","zhù","le","yì","zhī","tiān","é",null,"tiān","é","jué","wàng","dì","āi","háo","qǐ","lái",null,"chú","zǐ","tīng","chū","le","tā","de","shēng","yīn",null,"biàn","fàng","kāi","le","tā",null,"tiān","é","jiù","zhè","yàng","yòng","āi","míng","wǎn","jiù","le","zì","jǐ","de","xìng","mìng",null],
+        ["guān","jiàn","de","shí","hòu",null,"gāi","shuō","de","huà","yí","dìng","yào","jí","shí","shuō",null,"huò","xǔ","yí","jù","huà","kě","yǐ","gǎi","biàn","nǐ","de","mìng","yùn",null]
+      ]
+    },
+    {
+      "key": "ch056",
+      "number": 56,
+      "title": "猫与生病的鸡",
+      "summary": "猫装成医生去探望病鸡，鸡看穿了它的心思，请它赶快离开。",
+      "paragraphs": [
+        "猫听说有只鸡生病了，便装扮成医生的样子，带着医疗用品前去看望。它站在鸡窝前面，耐心地询问鸡哪里不舒服。鸡回答说：“我很好，只要你赶快离开这儿，我就不至于死掉。”",
+        "坏人即使装出十分善良的样子，聪明的人也会知道他们是口蜜腹剑。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["māo","tīng","shuō","yǒu","zhī","jī","shēng","bìng","le",null,"biàn","zhuāng","bàn","chéng","yī","shēng","de","yàng","zi",null,"dài","zhe","yī","liáo","yòng","pǐn","qián","qù","kàn","wàng",null,"tā","zhàn","zài","jī","wō","qián","miàn",null,"nài","xīn","dì","xún","wèn","jī","nǎ","lǐ","bù","shū","fú",null,"jī","huí","dá","shuō",null,null,"wǒ","hěn","hǎo",null,"zhǐ","yào","nǐ","gǎn","kuài","lí","kāi","zhè","ér",null,"wǒ","jiù","bú","zhì","yú","sǐ","diào",null,null],
+        ["huài","rén","jí","shǐ","zhuāng","chū","shí","fēn","shàn","liáng","de","yàng","zi",null,"cōng","ming","de","rén","yě","huì","zhī","dào","tā","men","shì","kǒu","mì","fù","jiàn",null]
+      ]
+    },
+    {
+      "key": "ch057",
+      "number": 57,
+      "title": "百灵鸟与它的孩子们",
+      "summary": "百灵鸟听说田主要亲自收麦子，知道这回他真会动手，便决定带孩子搬家。",
+      "paragraphs": [
+        "春天，百灵鸟把巢筑在嫩绿的麦子上。到了夏天，小百灵鸟们逐渐健壮起来，同时麦子也长高了，紧紧围绕着鸟巢。临近秋天，小百灵鸟们已经会飞了，麦子也快成熟了。百灵鸟妈妈担心割麦人一到，会发现小百灵鸟，把它们弄死。于是，它每天早上外出觅食时，就嘱咐孩子们注意人们讲些什么，好事先有个准备。",
+        "一天，麦田的主人来了。",
+        "小百灵鸟们听他对儿子说：“麦子该收割了，我要邀请邻居来帮咱们。”小百灵鸟们听了很惊慌，妈妈一回来，它们就把听到的话讲给妈妈听。百灵鸟妈妈说：“别怕，孩子们，咱们现在不用搬！”",
+        "不久，麦田的主人和儿子又来了。他看见麦子已经熟过了劲儿，麦粒已经开始往下落，就对儿子说：“咱们明早自己来收割麦子吧。”",
+        "百灵鸟妈妈听后说道：“我的孩子们，现在是咱们搬走的时候了，因为麦田主这次已经下了决心。他不再找别人帮他干活儿，而是决心自己干了。”人们往往要等到最后一刻才能下定决心。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["chūn","tiān",null,"bǎi","líng","niǎo","bǎ","cháo","zhù","zài","nèn","lǜ","de","mài","zi","shàng",null,"dào","le","xià","tiān",null,"xiǎo","bǎi","líng","niǎo","men","zhú","jiàn","jiàn","zhuàng","qǐ","lái",null,"tóng","shí","mài","zi","yě","cháng","gāo","le",null,"jǐn","jǐn","wéi","rào","zhe","niǎo","cháo",null,"lín","jìn","qiū","tiān",null,"xiǎo","bǎi","líng","niǎo","men","yǐ","jīng","huì","fēi","le",null,"mài","zi","yě","kuài","chéng","shú","le",null,"bǎi","líng","niǎo","mā","ma","dān","xīn","gē","mài","rén","yí","dào",null,"huì","fā","xiàn","xiǎo","bǎi","líng","niǎo",null,"bǎ","tā","men","nòng","sǐ",null,"yú","shì",null,"tā","měi","tiān","zǎo","shàng","wài","chū","mì","shí","shí",null,"jiù","zhǔ","fù","hái","zi","men","zhù","yì","rén","men","jiǎng","xiē","shén","me",null,"hǎo","shì","xiān","yǒu","gè","zhǔn","bèi",null],
+        ["yì","tiān",null,"mài","tián","de","zhǔ","rén","lái","le",null],
+        ["xiǎo","bǎi","líng","niǎo","men","tīng","tā","duì","ér","zi","shuō",null,null,"mài","zi","gāi","shōu","gē","le",null,"wǒ","yào","yāo","qǐng","lín","jū","lái","bāng","zán","men",null,null,"xiǎo","bǎi","líng","niǎo","men","tīng","le","hěn","jīng","huāng",null,"mā","ma","yì","huí","lái",null,"tā","men","jiù","bǎ","tīng","dào","de","huà","jiǎng","gěi","mā","mā","tīng",null,"bǎi","líng","niǎo","mā","ma","shuō",null,null,"bié","pà",null,"hái","zi","men",null,"zán","men","xiàn","zài","bú","yòng","bān",null,null],
+        ["bù","jiǔ",null,"mài","tián","de","zhǔ","rén","hé","ér","zi","yòu","lái","le",null,"tā","kàn","jiàn","mài","zi","yǐ","jīng","shú","guò","le","jìn","ér",null,"mài","lì","yǐ","jīng","kāi","shǐ","wǎng","xià","luò",null,"jiù","duì","ér","zi","shuō",null,null,"zán","men","míng","zǎo","zì","jǐ","lái","shōu","gē","mài","zi","ba",null,null],
+        ["bǎi","líng","niǎo","mā","ma","tīng","hòu","shuō","dào",null,null,"wǒ","de","hái","zi","men",null,"xiàn","zài","shì","zán","men","bān","zǒu","de","shí","hòu","le",null,"yīn","wèi","mài","tián","zhǔ","zhè","cì","yǐ","jīng","xià","le","jué","xīn",null,"tā","bú","zài","zhǎo","bié","rén","bāng","tā","gàn","huó","ér",null,"ér","shì","jué","xīn","zì","jǐ","gān","le",null,null,"rén","men","wǎng","wǎng","yào","děng","dào","zuì","hòu","yí","kè","cái","néng","xià","dìng","jué","xīn",null]
+      ]
+    },
+    {
+      "key": "ch058",
+      "number": 58,
+      "title": "宝剑的价值",
+      "summary": "一把从前陪勇士作战的宝剑落到农夫手里，仍能帮自己的新主人干活。",
+      "paragraphs": [
+        "在古老的岁月里，有一把锋利的宝剑，伴随征战沙场的英雄，杀敌不断，终于赢得了和平。",
+        "一日，一位农夫捡到了宝剑，用它砍东西。一天夜里，一只刺猬爬到了宝剑的身边，说：“老兄，你怎么成了这副模样？",
+        "”宝剑慢慢地说：“在勇士手里，我是把锋利的宝剑；在农夫手里，我也是一个好助手。",
+        "”人无论从事什么职业都能实现自己的价值。所以要热爱自己的职业。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["zài","gǔ","lǎo","de","suì","yuè","lǐ",null,"yǒu","yì","bǎ","fēng","lì","de","bǎo","jiàn",null,"bàn","suí","zhēng","zhàn","shā","chǎng","de","yīng","xióng",null,"shā","dí","bú","duàn",null,"zhōng","yú","yíng","dé","le","hé","píng",null],
+        ["yí","rì",null,"yí","wèi","nóng","fū","jiǎn","dào","le","bǎo","jiàn",null,"yòng","tā","kǎn","dōng","xī",null,"yì","tiān","yè","lǐ",null,"yì","zhī","cì","wèi","pá","dào","le","bǎo","jiàn","de","shēn","biān",null,"shuō",null,null,"lǎo","xiōng",null,"nǐ","zěn","me","chéng","le","zhè","fù","mú","yàng",null],
+        [null,"bǎo","jiàn","màn","màn","dì","shuō",null,null,"zài","yǒng","shì","shǒu","lǐ",null,"wǒ","shì","bǎ","fēng","lì","de","bǎo","jiàn",null,"zài","nóng","fū","shǒu","lǐ",null,"wǒ","yě","shì","yí","gè","hǎo","zhù","shǒu",null],
+        [null,"rén","wú","lùn","cóng","shì","shén","me","zhí","yè","dōu","néng","shí","xiàn","zì","jǐ","de","jià","zhí",null,"suǒ","yǐ","yào","rè","ài","zì","jǐ","de","zhí","yè",null]
+      ]
+    },
+    {
+      "key": "ch059",
+      "number": 59,
+      "title": "泉边的鹿与狮子",
+      "summary": "鹿曾嫌自己的腿太细，可逃跑时正是这双腿帮了它，漂亮的角反倒被树枝挂住了。",
+      "paragraphs": [
+        "一只鹿跑到了泉水边。它喝着甘甜的泉水，望着自己映在水中的影子，看到自己修长而美丽的双角，顿时得意扬扬。但是当它看到自己细小的腿时，又立刻闷闷不乐了。",
+        "正当它看得入神时，有头狮子飞奔而来，它转身拼命地逃跑，把狮子远远地甩在了身后。在空旷的平原上，鹿总能跑在前面，不被狮子捉去。但当它进入树林中，美丽的双角被树枝挂住的时候，便再也无法奔跑，最终被狮子捉住了。鹿临死之前对自己说：“我真不幸！被我不喜欢的东西救了命，却因我最信赖和宠爱的东西而送了命。”",
+        "评价事物不能只看外表是否美丽，而要看它是否能在关键时刻发挥作用。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["yì","zhī","lù","pǎo","dào","le","quán","shuǐ","biān",null,"tā","hē","zhe","gān","tián","de","quán","shuǐ",null,"wàng","zhe","zì","jǐ","yìng","zài","shuǐ","zhōng","de","yǐng","zi",null,"kàn","dào","zì","jǐ","xiū","cháng","ér","měi","lì","de","shuāng","jiǎo",null,"dùn","shí","dé","yì","yáng","yáng",null,"dàn","shì","dāng","tā","kàn","dào","zì","jǐ","xì","xiǎo","de","tuǐ","shí",null,"yòu","lì","kè","mèn","mèn","bú","lè","le",null],
+        ["zhèng","dāng","tā","kàn","dé","rù","shén","shí",null,"yǒu","tóu","shī","zi","fēi","bēn","ér","lái",null,"tā","zhuǎn","shēn","pīn","mìng","dì","táo","pǎo",null,"bǎ","shī","zi","yuǎn","yuǎn","dì","shuǎi","zài","le","shēn","hòu",null,"zài","kōng","kuàng","de","píng","yuán","shàng",null,"lù","zǒng","néng","pǎo","zài","qián","miàn",null,"bú","bèi","shī","zi","zhuō","qù",null,"dàn","dāng","tā","jìn","rù","shù","lín","zhōng",null,"měi","lì","de","shuāng","jiǎo","bèi","shù","zhī","guà","zhù","de","shí","hòu",null,"biàn","zài","yě","wú","fǎ","bēn","pǎo",null,"zuì","zhōng","bèi","shī","zi","zhuō","zhù","le",null,"lù","lín","sǐ","zhī","qián","duì","zì","jǐ","shuō",null,null,"wǒ","zhēn","bú","xìng",null,"bèi","wǒ","bù","xǐ","huan","de","dōng","xī","jiù","le","mìng",null,"què","yīn","wǒ","zuì","xìn","lài","hé","chǒng","ài","de","dōng","xī","ér","sòng","le","mìng",null,null],
+        ["píng","jià","shì","wù","bù","néng","zhī","kàn","wài","biǎo","shì","fǒu","měi","lì",null,"ér","yào","kàn","tā","shì","fǒu","néng","zài","guān","jiàn","shí","kè","fā","huī","zuò","yòng",null]
+      ]
+    },
+    {
+      "key": "ch060",
+      "number": 60,
+      "title": "狮子与农夫",
+      "summary": "农夫想抓住狮子卖钱，狮子被关后却伤了家畜，农夫只好开门放它走。",
+      "paragraphs": [
+        "有只狮子肚子很饿，想下山去找点吃的东西，它下山后不小心闯到了一个农夫的家里，农夫看见这只狮子很大，便想捉住这只狮子，然后拿去卖掉，自己可以换一些钱。于是他把门紧紧地关上了，并守在门口。",
+        "狮子因为跑不出去，就在农夫的院子里横冲直撞地乱跑起来。",
+        "它先朝羊群冲过去，咬死了一些羊，然后又朝牛冲了过去。农夫见状害怕不已，担心狮子会把自己也咬死，他只好打开门，放狮子出去了。",
+        "狮子跑掉后，农夫沮丧地坐在地上，看见被咬死的羊和吓得惊慌失措的牛，恼怒不已。他的妻子走过来对悲叹不已的丈夫说：“人们都远离可怕的狮子，你为什么还愚蠢的把他关在家里呢？”",
+        "对比自己强大凶狠得多的狮子，要避而远之，不能像农夫一样，反而把他关在院子里，最后使自己失去了更多的东西。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["yǒu","zhī","shī","zi","dù","zǐ","hěn","è",null,"xiǎng","xià","shān","qù","zhǎo","diǎn","chī","de","dōng","xī",null,"tā","xià","shān","hòu","bù","xiǎo","xīn","chuǎng","dào","le","yí","gè","nóng","fū","de","jiā","lǐ",null,"nóng","fū","kàn","jiàn","zhè","zhī","shī","zi","hěn","dà",null,"biàn","xiǎng","zhuō","zhù","zhè","zhī","shī","zi",null,"rán","hòu","ná","qù","mài","diào",null,"zì","jǐ","kě","yǐ","huàn","yì","xiē","qián",null,"yú","shì","tā","bǎ","mén","jǐn","jǐn","dì","guān","shàng","le",null,"bìng","shǒu","zài","mén","kǒu",null],
+        ["shī","zǐ","yīn","wèi","pǎo","bù","chū","qù",null,"jiù","zài","nóng","fū","de","yuàn","zi","lǐ","héng","chōng","zhí","zhuàng","dì","luàn","pǎo","qǐ","lái",null],
+        ["tā","xiān","cháo","yáng","qún","chōng","guò","qù",null,"yǎo","sǐ","le","yì","xiē","yáng",null,"rán","hòu","yòu","cháo","niú","chōng","le","guò","qù",null,"nóng","fū","jiàn","zhuàng","hài","pà","bù","yǐ",null,"dān","xīn","shī","zi","huì","bǎ","zì","jǐ","yě","yǎo","sǐ",null,"tā","zhǐ","hǎo","dǎ","kāi","mén",null,"fàng","shī","zi","chū","qù","le",null],
+        ["shī","zi","pǎo","diào","hòu",null,"nóng","fū","jǔ","sàng","dì","zuò","zài","dì","shàng",null,"kàn","jiàn","bèi","yǎo","sǐ","de","yáng","hé","xià","dé","jīng","huāng","shī","cuò","de","niú",null,"nǎo","nù","bù","yǐ",null,"tā","de","qī","zǐ","zǒu","guò","lái","duì","bēi","tàn","bù","yǐ","de","zhàng","fu","shuō",null,null,"rén","men","dōu","yuǎn","lí","kě","pà","de","shī","zi",null,"nǐ","wèi","shén","me","hái","yú","chǔn","de","bǎ","tā","guān","zài","jiā","lǐ","ne",null,null],
+        ["duì","bǐ","zì","jǐ","qiáng","dà","xiōng","hěn","dé","duō","de","shī","zi",null,"yào","bì","ér","yuǎn","zhī",null,"bù","néng","xiàng","nóng","fū","yí","yàng",null,"fǎn","ér","bǎ","tā","guān","zài","yuàn","zi","lǐ",null,"zuì","hòu","shǐ","zì","jǐ","shī","qù","le","gèng","duō","de","dōng","xī",null]
+      ]
+    },
+    {
+      "key": "ch061",
+      "number": 61,
+      "title": "小猪与羊群",
+      "summary": "羊不懂小猪为什么被牧人抓住就大叫，小猪告诉它们，被抓对它来说危险得多。",
+      "paragraphs": [
+        "一头小猪混进了羊群里。后来，牧人发现并捉住了它，它竭力号叫。",
+        "“我们常被羊指责它说：牧人捉，可从来不这样叫喊。”小猪对它们说：“那是两件截然不同的事，牧人捉你们仅仅是为了剪掉你们身上的毛或挤出你们的奶，而捉我却是为了吃我的肉呀。”",
+        "牧人捉小猪是因为要吃它的肉，生命受到了威胁，当然会竭力嘶喊。而捉羊，只是要它的毛而已，所以，虽然是同一个动作，但因目的不同，结果也不同。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["yì","tóu","xiǎo","zhū","hùn","jìn","le","yáng","qún","lǐ",null,"hòu","lái",null,"mù","rén","fā","xiàn","bìng","zhuō","zhù","le","tā",null,"tā","jié","lì","háo","jiào",null],
+        [null,"wǒ","men","cháng","bèi","yáng","zhǐ","zé","tā","shuō",null,"mù","rén","zhuō",null,"kě","cóng","lái","bú","zhè","yàng","jiào","hǎn",null,null,"xiǎo","zhū","duì","tā","men","shuō",null,null,"nà","shì","liǎng","jiàn","jié","rán","bù","tóng","de","shì",null,"mù","rén","zhuō","nǐ","men","jǐn","jǐn","shì","wèi","le","jiǎn","diào","nǐ","men","shēn","shàng","de","máo","huò","jǐ","chū","nǐ","men","de","nǎi",null,"ér","zhuō","wǒ","què","shì","wèi","le","chī","wǒ","de","ròu","ya",null,null],
+        ["mù","rén","zhuō","xiǎo","zhū","shì","yīn","wèi","yào","chī","tā","de","ròu",null,"shēng","mìng","shòu","dào","le","wēi","xié",null,"dāng","rán","huì","jié","lì","sī","hǎn",null,"ér","zhuō","yáng",null,"zhǐ","shì","yào","tā","de","máo","ér","yǐ",null,"suǒ","yǐ",null,"suī","rán","shì","tóng","yí","gè","dòng","zuò",null,"dàn","yīn","mù","dì","bù","tóng",null,"jié","guǒ","yě","bù","tóng",null]
+      ]
+    },
+    {
+      "key": "ch062",
+      "number": 62,
+      "title": "谁偷吃了羊",
+      "summary": "年轻牧羊人总说有狼吃羊，主人悄悄跟在后面，才发现偷羊的正是牧羊人。",
+      "paragraphs": [
+        "主人招收了一个年轻人帮他牧羊。年轻人来了半个月后，对主人说总有狼来吃羊。于是主人悄悄地跟在年轻人的后边，只见年轻人一大早赶着羊翻过山坡来到自己的家里，炉子上炖着羊肉汤。主人恍然大悟：原来他就是那只神出鬼没的“狼”！真正的狼并不可怕，可怕的是那种披着人皮的狼。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["zhǔ","rén","zhāo","shōu","le","yí","gè","nián","qīng","rén","bāng","tā","mù","yáng",null,"nián","qīng","rén","lái","le","bàn","gè","yuè","hòu",null,"duì","zhǔ","rén","shuō","zǒng","yǒu","láng","lái","chī","yáng",null,"yú","shì","zhǔ","rén","qiāo","qiāo","dì","gēn","zài","nián","qīng","rén","de","hòu","biān",null,"zhǐ","jiàn","nián","qīng","rén","yí","dà","zǎo","gǎn","zhe","yáng","fān","guò","shān","pō","lái","dào","zì","jǐ","de","jiā","lǐ",null,"lú","zǐ","shàng","dùn","zhe","yáng","ròu","tāng",null,"zhǔ","rén","huǎng","rán","dà","wù",null,"yuán","lái","tā","jiù","shì","nà","zhī","shén","chū","guǐ","mò","de",null,"láng",null,null,"zhēn","zhèng","de","láng","bìng","bù","kě","pà",null,"kě","pà","de","shì","nà","zhǒng","pī","zhe","rén","pí","de","láng",null]
+      ]
+    },
+    {
+      "key": "ch063",
+      "number": 63,
+      "title": "人与森林之神",
+      "summary": "同一个人用嘴哈气暖手，又吹气凉菜，森林之神却因此误会了他。",
+      "paragraphs": [
+        "有个人与森林之神交朋友，冬天到了，那人把手放到嘴边哈气。森林之神问是为什么，那人说：“哈气可以使手变得暖和。”",
+        "后来，他们同桌吃饭，饭菜烫得很，那人夹起菜放到嘴边吹。森林之神又问他为何。他说菜烫，要把它吹凉。",
+        "森林之神说：“我只好同你绝交了，因为你这嘴一会儿出热气，一会儿又出冷气。”",
+        "寓言中的人并不是变化无常，只是在不同的环境下，做同一个动作所产生的结果也完全不同而已。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["yǒu","gè","rén","yǔ","sēn","lín","zhī","shén","jiāo","péng","yǒu",null,"dōng","tiān","dào","le",null,"nà","rén","bǎ","shǒu","fàng","dào","zuǐ","biān","hā","qì",null,"sēn","lín","zhī","shén","wèn","shì","wèi","shén","me",null,"nà","rén","shuō",null,null,"hā","qì","kě","yǐ","shǐ","shǒu","biàn","de","nuǎn","huo",null,null],
+        ["hòu","lái",null,"tā","men","tóng","zhuō","chī","fàn",null,"fàn","cài","tàng","dé","hěn",null,"nà","rén","jiá","qǐ","cài","fàng","dào","zuǐ","biān","chuī",null,"sēn","lín","zhī","shén","yòu","wèn","tā","wèi","hé",null,"tā","shuō","cài","tàng",null,"yào","bǎ","tā","chuī","liáng",null],
+        ["sēn","lín","zhī","shén","shuō",null,null,"wǒ","zhǐ","hǎo","tóng","nǐ","jué","jiāo","le",null,"yīn","wèi","nǐ","zhè","zuǐ","yí","huì","er","chū","rè","qì",null,"yí","huì","er","yòu","chū","lěng","qì",null,null],
+        ["yù","yán","zhōng","de","rén","bìng","bú","shì","biàn","huà","wú","cháng",null,"zhǐ","shì","zài","bù","tóng","de","huán","jìng","xià",null,"zuò","tóng","yí","gè","dòng","zuò","suǒ","chǎn","shēng","de","jié","guǒ","yě","wán","quán","bù","tóng","ér","yǐ",null]
+      ]
+    },
+    {
+      "key": "ch064",
+      "number": 64,
+      "title": "小蟹和母蟹",
+      "summary": "母蟹让小蟹别再横着走，小蟹一请她示范，她才发现自己也做不到。",
+      "paragraphs": [
+        "母蟹对小蟹说：“你总是横着爬，为什么不直走？”小蟹答道：“妈妈，请您来自教我怎样直着走，只有您在前面示范给我看，我才能照着您的样子走哇。”于是母蟹惭愧地低下了头。",
+        "什么事情都是因人而异的，不要“邯郸学步”。看人家怎么做就跟着学，我们要学会坚持自己的立场。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["mǔ","xiè","duì","xiǎo","xiè","shuō",null,null,"nǐ","zǒng","shì","héng","zhe","pá",null,"wèi","shén","me","bù","zhí","zǒu",null,null,"xiǎo","xiè","dá","dào",null,null,"mā","ma",null,"qǐng","nín","lái","zì","jiào","wǒ","zěn","yàng","zhí","zhe","zǒu",null,"zhǐ","yǒu","nín","zài","qián","miàn","shì","fàn","gěi","wǒ","kàn",null,"wǒ","cái","néng","zhào","zhe","nín","de","yàng","zi","zǒu","wā",null,null,"yú","shì","mǔ","xiè","cán","kuì","dì","dī","xià","le","tóu",null],
+        ["shén","me","shì","qíng","dōu","shì","yīn","rén","ér","yì","de",null,"bú","yào",null,"hán","dān","xué","bù",null,null,"kàn","rén","jiā","zěn","me","zuò","jiù","gēn","zhe","xué",null,"wǒ","men","yào","xué","huì","jiān","chí","zì","jǐ","de","lì","chǎng",null]
+      ]
+    },
+    {
+      "key": "ch065",
+      "number": 65,
+      "title": "兔子和青蛙",
+      "summary": "兔子们为自己的胆小发愁，看到青蛙也被它们吓得逃走，心里重新有了勇气。",
+      "paragraphs": [
+        "一天，兔子们在一起召开大会，大家共同探讨生活的意义。因为它们心里总压着一块石头，老是担惊受怕，觉得自己特别胆小。它们饱受人、狗、鹰和其他动物的无端伤害，生活中到处充满了危险……它们悲叹过后，觉得生不如死，与其心惊胆战地活着，还不如痛痛快快地死去。最后，它们一致决定，从悬崖上跳到下面的深水湖里去，结束生命，了却一切烦恼。",
+        "正当它们朝悬崖跑去的时候，湖边的青蛙听到它们的脚步声，吓得“劈里啪啦”地跳到水里逃命去了。看到那些青蛙一下子没了影，一只头脑还算清醒的兔子向大伙儿叫道：“停下，咱们别犯傻了，生活并不那么可怕。你们瞧，还有比我们更胆小的呢！”",
+        "兔子们的忧愁其实和人一样，人和人之间的区别很小，但是这种很小的区别会造成很大的差距。这是因为人们面对这种区别时的心态有积极的，也有消极的。"
+      ],
+      "glossary": [],
+      "pinyin": [
+        ["yì","tiān",null,"tù","zi","men","zài","yì","qǐ","zhào","kāi","dà","huì",null,"dà","jiā","gòng","tóng","tàn","tǎo","shēng","huó","de","yì","yì",null,"yīn","wèi","tā","men","xīn","lǐ","zǒng","yā","zhe","yí","kuài","shí","tou",null,"lǎo","shì","dān","jīng","shòu","pà",null,"jué","de","zì","jǐ","tè","bié","dǎn","xiǎo",null,"tā","men","bǎo","shòu","rén",null,"gǒu",null,"yīng","hé","qí","tā","dòng","wù","de","wú","duān","shāng","hài",null,"shēng","huó","zhōng","dào","chù","chōng","mǎn","le","wēi","xiǎn",null,null,"tā","men","bēi","tàn","guò","hòu",null,"jué","de","shēng","bù","rú","sǐ",null,"yǔ","qí","xīn","jīng","dǎn","zhàn","dì","huó","zhe",null,"hái","bù","rú","tòng","tòng","kuài","kuài","dì","sǐ","qù",null,"zuì","hòu",null,"tā","men","yí","zhì","jué","dìng",null,"cóng","xuán","yá","shàng","tiào","dào","xià","miàn","de","shēn","shuǐ","hú","lǐ","qù",null,"jié","shù","shēng","mìng",null,"liǎo","què","yí","qiè","fán","nǎo",null],
+        ["zhèng","dāng","tā","men","cháo","xuán","yá","pǎo","qù","de","shí","hòu",null,"hú","biān","de","qīng","wā","tīng","dào","tā","men","de","jiǎo","bù","shēng",null,"xià","dé",null,"pī","lǐ","pā","lā",null,"dì","tiào","dào","shuǐ","lǐ","táo","mìng","qù","le",null,"kàn","dào","nà","xiē","qīng","wā","yí","xià","zǐ","méi","le","yǐng",null,"yì","zhī","tóu","nǎo","hái","suàn","qīng","xǐng","de","tù","zi","xiàng","dà","huǒ","ér","jiào","dào",null,null,"tíng","xià",null,"zán","men","bié","fàn","shǎ","le",null,"shēng","huó","bìng","bú","nà","me","kě","pà",null,"nǐ","men","qiáo",null,"hái","yǒu","bǐ","wǒ","men","gèng","dǎn","xiǎo","de","ne",null,null],
+        ["tù","zi","men","de","yōu","chóu","qí","shí","hé","rén","yí","yàng",null,"rén","hé","rén","zhī","jiān","de","qū","bié","hěn","xiǎo",null,"dàn","shì","zhè","zhǒng","hěn","xiǎo","de","qū","bié","huì","zào","chéng","hěn","dà","de","chā","jù",null,"zhè","shì","yīn","wèi","rén","men","miàn","duì","zhè","zhǒng","qū","bié","shí","de","xīn","tài","yǒu","jī","jí","de",null,"yě","yǒu","xiāo","jí","de",null]
+      ]
+    }
+  ]
+}

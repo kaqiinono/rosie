@@ -7,11 +7,12 @@ import { supabase } from './supabase'
 interface AuthContextType {
   user: User | null
   loading: boolean
-  signIn: (email: string, password: string) => Promise<{ error: string | null }>
+  signIn: (email: string, password: string, username?: string) => Promise<{ error: string | null }>
   signUp: (
     email: string,
     password: string,
-    recoveryEmail: string,
+    recoveryEmail?: string,
+    username?: string,
   ) => Promise<{ error: string | null }>
   signOut: () => Promise<void>
 }
@@ -77,21 +78,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => subscription.unsubscribe()
   }, [])
 
-  const signIn = async (email: string, password: string) => {
+  const signIn = async (email: string, password: string, username?: string) => {
     try {
       const { data, error } = await supabase.auth.signInWithPassword({ email, password })
-      if (!error && data.user) window.dispatchEvent(new CustomEvent(AUTH_PASSWORD_SIGN_IN, { detail: data.user.id }))
+      if (!error && data.user) {
+        window.dispatchEvent(new CustomEvent(AUTH_PASSWORD_SIGN_IN, { detail: data.user.id }))
+        const savedUsername: unknown = data.user.user_metadata.username
+        const savedLoginName = typeof savedUsername === 'string' ? savedUsername.trim().toLowerCase() : ''
+        if (username && savedLoginName !== username.toLowerCase()) {
+          // Keep a successful login independent of this profile update.
+          void supabase.auth.updateUser({ data: { username } }).catch(() => undefined)
+        }
+      }
       return { error: error ? formatSignInError(error) : null }
     } catch (error) {
       return { error: formatSignInError(error) }
     }
   }
 
-  const signUp = async (email: string, password: string, recoveryEmail: string) => {
+  const signUp = async (email: string, password: string, recoveryEmail?: string, username?: string) => {
     const { error } = await supabase.auth.signUp({
       email,
       password,
-      options: { data: { recovery_email: recoveryEmail } },
+      options: { data: { username, recovery_email: recoveryEmail?.trim() || null } },
     })
     return { error: error?.message ?? null }
   }

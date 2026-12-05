@@ -81,6 +81,8 @@ export const BREADCRUMB_ROUTES: BreadcrumbRoute[] = [
     label: '{seriesSlug}',
     labelMap: {
       seriesSlug: {
+        'zh-tagore-poems': '泰戈尔诗集',
+        'zh-toward-the-light': '向着明亮那方',
         'magic-tree-house': 'Magic Tree House',
         'roald-dahl': 'Roald Dahl Collection',
         'dragon-masters': 'Dragon Masters',
@@ -102,6 +104,17 @@ export const BREADCRUMB_ROUTES: BreadcrumbRoute[] = [
     label: '{volumeSlug}',
     labelMap: {
       volumeSlug: {
+        'kaneko-summer': '夏之卷',
+        'kaneko-autumn': '秋之卷',
+        'kaneko-winter': '冬之卷',
+        'kaneko-spring': '春之卷',
+        'kaneko-heart': '心之卷',
+        'kaneko-dream': '梦之卷',
+        'tagore-gitanjali': '吉檀迦利',
+        'tagore-the-gardener': '园丁集',
+        'tagore-stray-birds': '飞鸟集',
+        'tagore-fireflies': '流萤集',
+        'tagore-the-crescent-moon': '新月集',
         'winnie-the-witch': 'Winnie the Witch',
         'winnie-in-space': 'Winnie in Space',
         'charlie-and-the-chocolate-factory': 'Charlie and the Chocolate Factory',

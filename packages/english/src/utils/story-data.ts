@@ -3,8 +3,11 @@ import { magicTreeHouse } from './story-magic-tree-house'
 import { dragonMasters } from './story-dragon-masters'
 import { warriorsSeries } from './story-warriors'
 import { winnieTheWitch } from './story-winnie-the-witch'
+import { chineseStorySeries } from './story-chinese-classics'
+import { tagorePoems } from './story-tagore-poems'
+import { kanekoPoems } from './story-kaneko-poems'
 import type { GlossaryWord } from './reading-data'
-import type { StorySeries } from './story-types'
+import { standaloneChineseStoryVolume, type StorySeries } from './story-types'
 
 const STORY_GLOSSARY: GlossaryWord[] = [
   {
@@ -360,20 +363,24 @@ const standaloneStorySeries: StorySeries[] = [
   roaldDahl,
   dragonMasters,
   winnieTheWitch,
+  ...chineseStorySeries,
+  tagorePoems,
+  kanekoPoems,
 ]
 
 export const storySeries: StorySeries[] = [...standaloneStorySeries, ...warriorsSeries]
 
 export type StoryShelfEntry = Omit<StorySeries, 'volumes'> & {
   count: number
-  unit: '本' | '辑' | '季'
+  unit: '本' | '辑' | '季' | '卷'
 }
 
 function toStoryShelfEntry({ volumes, ...series }: StorySeries): StoryShelfEntry {
   return {
     ...series,
     count: volumes.filter((volume) => volume.kind !== 'guide').length,
-    unit: series.seasonNumber ? '本' : '辑',
+    unit: volumes.some((volume) => volume.poemTitles) ? '卷'
+      : series.language === 'zh' || series.seasonNumber ? '本' : '辑',
   }
 }
 
@@ -396,5 +403,25 @@ export const storyShelfEntries = [
   ...standaloneStorySeries.map(toStoryShelfEntry),
   warriorsCollection.entry,
 ]
+
+export type StoryBookSearchEntry = Pick<StorySeries, 'language' | 'author'> & {
+  href: string
+  title: string
+  description: string
+  seriesSlug: string
+  seriesTitle: string
+}
+
+export const storyBookSearchEntries: StoryBookSearchEntry[] = storySeries
+  .filter((series) => !standaloneChineseStoryVolume(series))
+  .flatMap((series) => series.volumes.map((volume) => ({
+    href: `/stories/${series.slug}/${volume.slug}`,
+    title: volume.title,
+    description: volume.description,
+    author: series.author,
+    language: series.language,
+    seriesSlug: series.slug,
+    seriesTitle: series.title,
+  })))
 
 export const STORY_STAGE = 'story'

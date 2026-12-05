@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { forbiddenResponse, requireAdminFromRequest } from '@/lib/api-auth'
+import { forbiddenResponse, getUserFromRequest, requireAdminFromRequest } from '@/lib/api-auth'
 
 // 服务端调用百炼（OpenAI 兼容），根据单词生成词典信息（音标 / 英文释义 / 中文释义 / 例句）。
 // API key 只在服务端读取，绝不下发到客户端。客户端失败时会自行兜底到免费词典。
@@ -10,6 +10,7 @@ const DEFAULT_MODEL = 'qwen-plus'
 
 interface EnrichInput {
   ipa: string
+  partOfSpeech: string
   explanation: string
   chineseDef: string
   example: string
@@ -27,6 +28,7 @@ const TOOL = {
       type: 'object' as const,
       properties: {
         ipa: { type: 'string', description: '国际音标，用斜杠包裹，如 /ˈæpəl/。短语给整体读音。' },
+        partOfSpeech: { type: 'string', description: '所给释义的词性，如 adv. 或 adj.；短语标注短语类别。' },
         explanation: { type: 'string', description: '简短的英文释义，用小学生能懂的简单英语。' },
         chineseDef: { type: 'string', description: '简洁的中文释义，只给最常用义项，不加拼音。' },
         example: { type: 'string', description: '一句简单、贴近儿童生活的英文例句，包含该单词。' },
@@ -47,7 +49,7 @@ const TOOL = {
           additionalProperties: false,
         },
       },
-      required: ['ipa', 'explanation', 'chineseDef', 'example', 'wordForms'],
+      required: ['ipa', 'partOfSpeech', 'explanation', 'chineseDef', 'example', 'wordForms'],
     },
   },
 }
@@ -100,13 +102,9 @@ function extractEnrichInput(data: {
 }
 
 export async function POST(req: Request) {
-  const admin = await requireAdminFromRequest(req)
-  if (!admin) return forbiddenResponse()
-
-  const { apiKey, baseUrl, model } = resolveChatConfig()
-  if (!apiKey) {
-    return NextResponse.json({ error: 'no_api_key' }, { status: 503 })
-  }
+  const storyLookup = new URL(req.url).searchParams.get('purpose') === 'story-dictionary'
+  const user = await (storyLookup ? getUserFromRequest(req) : requireAdminFromRequest(req))
+  if (!user) return forbiddenResponse()
 
   let word = ''
   let stage = ''
@@ -120,16 +118,25 @@ export async function POST(req: Request) {
   if (!word || word.length > 100 || stage.length > 50) {
     return NextResponse.json({ error: 'bad_request' }, { status: 400 })
   }
+  if (storyLookup && (stage || word.length > 48 || !/^[a-z]+(?:[' -][a-z]+)*$/i.test(word))) {
+    return NextResponse.json({ error: 'bad_request' }, { status: 400 })
+  }
+  const { apiKey, baseUrl, model } = resolveChatConfig()
+  if (!apiKey) return NextResponse.json({ error: 'no_api_key' }, { status: 503 })
 
   const prompt =
     `请为英文单词/短语「${word}」生成词典信息。` +
     (stage ? `它属于教材阶段 ${stage}。` : '') +
-    '面向中国小学生（约 7 岁）。同时判断词形：climb 等规则词的 wordForms 返回空对象；think、child、have、can 等规则外或需禁用自动生成的词必须填写分类数组。务必调用 provide_word_info 工具返回结果。'
+    (storyLookup
+      ? '给出音标、词性 partOfSpeech，以及同一义项的一条英文释义和一条中文释义。无法识别的词不要猜测。wordForms 返回空对象。'
+      : '面向中国小学生（约 7 岁）。同时判断词形：climb 等规则词的 wordForms 返回空对象；think、child、have、can 等规则外或需禁用自动生成的词必须填写分类数组。') +
+    '务必调用 provide_word_info 工具返回结果。'
 
   let resp: Response
   try {
     resp = await fetch(`${baseUrl}/chat/completions`, {
       method: 'POST',
+      signal: req.signal,
       headers: {
         'content-type': 'application/json',
         Authorization: `Bearer ${apiKey}`,
@@ -154,7 +161,7 @@ export async function POST(req: Request) {
   }
 
   if (!resp.ok) {
-    const detail = await resp.text().catch(() => '')
+    const detail = storyLookup ? '' : await resp.text().catch(() => '')
     return NextResponse.json({ error: 'upstream', status: resp.status, detail }, { status: 502 })
   }
 
@@ -168,6 +175,7 @@ export async function POST(req: Request) {
     source: 'ai',
     model,
     ipa: typeof input.ipa === 'string' ? input.ipa : '',
+    partOfSpeech: typeof input.partOfSpeech === 'string' ? input.partOfSpeech : '',
     explanation: typeof input.explanation === 'string' ? input.explanation : '',
     chineseDef: typeof input.chineseDef === 'string' ? input.chineseDef : '',
     example: typeof input.example === 'string' ? input.example : '',

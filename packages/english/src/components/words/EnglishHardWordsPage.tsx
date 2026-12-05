@@ -4,10 +4,13 @@ import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useWordsContext } from '../../WordsContext'
 import { useEnglishWrong } from '../../hooks/useEnglishWrong'
+import { useHardWords } from '../../hooks/useHardWords'
 import { findWordByKey, practiceHrefForWord, wordKey } from '../../utils/english-helpers'
 import { getWordMasteryLevel } from '@rosie/core'
 import SpeakButton from './SpeakButton'
-import { Button, IconButton } from '@rosie/ui/themes'
+import HardWordDetails, { HardWordSources } from './HardWordDetails'
+import { StickerCard } from '@rosie/ui'
+import { Button, IconButton, Tabs } from '@rosie/ui/themes'
 
 type StatusFilter = 'unresolved' | 'resolved' | 'all'
 
@@ -31,7 +34,11 @@ function formatWhen(iso: string): string {
 export default function EnglishHardWordsPage() {
   const { user, vocab, masteryMap, selStage, isVocabLoading } = useWordsContext()
   const { rows, removeWrong, refetch } = useEnglishWrong(user)
+  const { savedWords, isLoading: savedWordsLoading, error: savedWordsError, retry } = useHardWords()
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('unresolved')
+  const [selectedSavedKey, setSelectedSavedKey] = useState<string>()
+  const savedEntries = useMemo(() => [...savedWords.entries()].sort(([a], [b]) => a.localeCompare(b, 'en')), [savedWords])
+  const selectedSaved = selectedSavedKey ? savedWords.get(selectedSavedKey) : undefined
 
   // Single-textbook: only words that resolve in the active stage's vocab.
   const items = useMemo(() => {
@@ -69,18 +76,45 @@ export default function EnglishHardWordsPage() {
         <div className="flex items-center gap-2">
           <span className="text-2xl">📕</span>
           <h1 className="font-fredoka text-[20px] font-extrabold text-[var(--wm-text)]">难词本</h1>
-          {unresolvedCount > 0 && (
-            <span className="rounded-full bg-[var(--wm-accent)] px-2 py-0.5 text-[11px] font-bold text-white">
-              {unresolvedCount} 个
-            </span>
-          )}
         </div>
         <p className="mt-1.5 text-[13px] leading-relaxed text-[var(--wm-text-dim)]">
-          仅当前教材{selStage ? `（${selStage}）` : ''} · 答错收录 · 再练答对后自动标记已改正 ·
-          顶部可切换其它册
+          电影、故事、课文里的手动收藏，以及教材练习错词。
         </p>
       </div>
 
+      <Tabs.Root defaultValue="saved">
+        <Tabs.List size="2" className="mb-5">
+          <Tabs.Trigger value="saved">手动收藏{savedWords.size > 0 ? ' · ' + savedWords.size : ''}</Tabs.Trigger>
+          <Tabs.Trigger value="practice">练习错词{unresolvedCount > 0 ? ' · ' + unresolvedCount : ''}</Tabs.Trigger>
+        </Tabs.List>
+        <Tabs.Content value="saved">
+          {savedWordsLoading && <p role="status" className="py-5 text-sm text-[var(--wm-text-dim)]">正在加载收藏…</p>}
+          {Boolean(savedWordsError) && <div role="alert" className="mb-3 flex items-center gap-2 text-sm text-[var(--wm-text)]">
+            暂时无法读取收藏。
+            <Button type="button" variant="soft" onClick={retry}>重试</Button>
+          </div>}
+          {!savedWordsLoading && !savedWordsError && savedEntries.length === 0 && (
+            <p className="py-5 text-sm text-[var(--wm-text-dim)]">在电影、故事或课文中手动添加的难词会出现在这里。</p>
+          )}
+          <ul className="space-y-2">
+            {savedEntries.map(([key, { term, sources }]) => <li key={key}>
+              <StickerCard tone="paper" elevation="flat" size="sm">
+                <div className="mb-2 flex items-center gap-2">
+                  <Button type="button" variant="ghost" color="amber" className="font-bold"
+                    onClick={() => setSelectedSavedKey(key)}>{term}</Button>
+                  <SpeakButton word={term} size="1" />
+                </div>
+                <HardWordSources sources={sources} />
+              </StickerCard>
+            </li>)}
+          </ul>
+          {selectedSaved && <HardWordDetails term={selectedSaved.term} sources={selectedSaved.sources}
+            onClose={() => setSelectedSavedKey(undefined)} />}
+        </Tabs.Content>
+        <Tabs.Content value="practice">
+          <p className="mb-3 text-sm text-[var(--wm-text-dim)]">
+            当前教材{selStage ? `（${selStage}）` : ''} · 再练答对后自动标记已改正
+          </p>
       <div className="mb-5 flex flex-wrap gap-2">
         {STATUS_TABS.map((tab) => (
           <Button
@@ -198,6 +232,8 @@ export default function EnglishHardWordsPage() {
           })}
         </div>
       )}
+        </Tabs.Content>
+      </Tabs.Root>
     </div>
   )
 }

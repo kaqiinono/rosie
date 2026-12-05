@@ -79,7 +79,9 @@ export function theaterRequestError(error: unknown) {
     return theaterError('片库或网盘授权已更新，请重新读取后操作。', 409)
   if (['theater_file_missing', 'baidu_file_changed', 'baidu_directory_missing'].includes(code))
     return theaterError('网盘文件或目录已移动、替换或移除，请重新核对绑定。', 404)
-  if (code === 'theater_duplicate') return theaterError('这份视频已有上架的版本，请先下架旧版本。', 409)
+  if (code === 'theater_duplicate') return theaterError('这份视频已绑定到片库中的另一条记录。', 409)
+  if (code === 'theater_rebind_pending_subtitles')
+    return theaterError('这部影片有待同步的字幕修订。请先同步字幕，再重新绑定。', 409)
   if (code === 'theater_directory_setting_conflict')
     return theaterError('媒体目录已被更新，请重新打开电影剧场后再更改。', 409)
   if (code === 'theater_invalid_source') return theaterError('请从授权目录选择影片，并从影片同目录选择字幕和音轨。', 400)
@@ -122,7 +124,7 @@ function withinTheaterRoot(path: string, root: string) {
 
 function scopedFilms(account: Account) {
   return filmTable().select(filmFields).eq('account_id', account.accountId)
-    .eq('account_generation', account.generation)
+    .eq('account_generation', account.generation).is('archived_at', null)
 }
 
 function publicFilm(row: FilmRow): TheaterFilm {
@@ -158,6 +160,8 @@ export async function readTheaterAdminCatalog(account: Account): Promise<Theater
   return (data as FilmRow[]).map(row => ({
     ...publicFilm(row), published: row.published && row.directory_id !== null, revision: row.revision, directoryId: row.directory_id,
     videoName: row.video_name, playbackName: row.playback_name, externalAudioName: row.external_audio_name,
+    videoFileId: row.video_file_id, externalAudioFileId: row.external_audio_file_id,
+    subtitleFileIds: { en: row.subtitle_en_file_id, zh: row.subtitle_zh_file_id },
   }))
 }
 
@@ -279,9 +283,16 @@ export async function saveTheaterMediaDirectory(
 }
 
 export async function readTheaterDirectoryInventory(
-  account: Account, directoryId: string, signal: AbortSignal,
+  account: Account, directoryId: string, signal: AbortSignal, rebindFilmId?: string,
 ): Promise<TheaterDirectoryInventory> {
   const root = await readTheaterDirectory(account, directoryId)
+  let rebindVideoId: string | undefined
+  if (rebindFilmId) {
+    const { data, error } = await scopedFilms(account).eq('id', rebindFilmId).abortSignal(signal).maybeSingle()
+    if (error) throw error
+    if (!data) throw Error('theater_conflict')
+    rebindVideoId = data.video_file_id
+  }
   const visited = new Set([root])
   const folders = [root]
   const videos = new Map<string, TheaterDirectoryFile>()
@@ -324,14 +335,15 @@ export async function readTheaterDirectoryInventory(
     if (format === 'mkv' || format === 'rmvb') copies.add(`${file.folder}/${theaterPlaybackCopyName(file.name)}`)
   }
   for (const file of videos.values()) {
-    if (copies.has(`${file.folder}/${file.name}`)) videos.delete(file.fileId)
+    if (file.fileId !== rebindVideoId && copies.has(`${file.folder}/${file.name}`)) videos.delete(file.fileId)
   }
   let afterId: string | undefined
   while (videos.size) {
     signal.throwIfAborted()
     let query = filmTable().select('id,video_file_id')
       .eq('account_id', account.accountId).eq('account_generation', account.generation)
-      .not('directory_id', 'is', null).order('id').limit(pageSize).abortSignal(signal)
+      .is('archived_at', null).not('directory_id', 'is', null).order('id').limit(pageSize).abortSignal(signal)
+    if (rebindFilmId) query = query.neq('id', rebindFilmId)
     if (afterId) query = query.gt('id', afterId)
     const { data, error } = await query
     if (error) throw error
@@ -409,7 +421,7 @@ export async function saveTheaterFilm(account: Account, input: {
   enId: string | null
   zhId: string | null
   audioId: string | null
-}, signal: AbortSignal) {
+}, signal: AbortSignal, binding?: { id: string; revision: string }) {
   const [source, englishMeta, chineseMeta, audioMeta] = await Promise.all([
     readTheaterGenerationSource(account, input),
     input.enId ? readBaiduFileMetadata(exactBaiduId(input.enId), account.accessToken) : null,
@@ -431,16 +443,41 @@ export async function saveTheaterFilm(account: Account, input: {
   await requireCurrentTheaterAccount(account)
   if (await readTheaterDirectory(account, input.directoryId) !== root) throw Error('theater_conflict')
   signal.throwIfAborted()
-  const { error: insertError } = await filmTable().insert({
-    title: input.title, account_id: account.accountId, account_generation: account.generation,
+  const sources = {
+    title: input.title,
     directory_id: input.directoryId, directory_path: directory,
     video_file_id: video.id, video_name: videoName, video_audio_codecs: codecs,
     external_audio_file_id: audio?.id ?? null, external_audio_name: audio ? sourceName(audio.path, directory) : null,
     subtitle_en_file_id: en?.id ?? null, subtitle_en_name: en ? sourceName(en.path, directory) : null,
     subtitle_zh_file_id: zh?.id ?? null, subtitle_zh_name: zh ? sourceName(zh.path, directory) : null,
     file_fingerprints: files,
+  }
+  if (binding) {
+    const { data, error } = await filmTable().update({
+      ...sources, published: false, revision: crypto.randomUUID(),
+      playback_file_id: null, playback_name: null, playback_audio_codecs: null,
+    }).eq('account_id', account.accountId).eq('account_generation', account.generation)
+      .eq('id', binding.id).eq('revision', binding.revision).is('archived_at', null).select('id').maybeSingle()
+    if (error?.code === '23505') throw Error('theater_duplicate')
+    if (error?.message === 'theater_rebind_pending_subtitles') throw Error(error.message)
+    if (error) throw error
+    if (!data) throw Error('theater_conflict')
+    return
+  }
+  const { error } = await filmTable().insert({
+    ...sources, account_id: account.accountId, account_generation: account.generation,
   })
-  if (insertError) throw insertError
+  if (error?.code === '23505') throw Error('theater_duplicate')
+  if (error) throw error
+}
+
+export async function archiveTheaterFilm(account: Account, id: string, revision: string) {
+  const { data, error } = await filmTable().update({
+    archived_at: new Date().toISOString(), published: false, revision: crypto.randomUUID(),
+  }).eq('account_id', account.accountId).eq('account_generation', account.generation)
+    .eq('id', id).eq('revision', revision).is('archived_at', null).select('id').maybeSingle()
+  if (error) throw error
+  if (!data) throw Error('theater_conflict')
 }
 
 export async function readTheaterAudioSelection(account: Account, id: string, signal: AbortSignal): Promise<TheaterAudioSelection> {
@@ -503,7 +540,7 @@ export async function setTheaterExternalAudio(account: Account, id: string, revi
     .eq('id', id).eq('revision', revision).select('id').maybeSingle()
   if (result.error) throw result.error
   if (!result.data) throw Error('theater_conflict')
-  return { revision: nextRevision, externalAudioName: name }
+  return { revision: nextRevision, externalAudioName: name, externalAudioFileId: audio?.id ?? null }
 }
 
 function subtitleNameMatch(videoStem: string, name: string): { language: TheaterLanguage | null } | null {
@@ -617,7 +654,7 @@ export async function setTheaterPublication(account: Account, id: string, revisi
   }
   const { data, error } = await filmTable().update({ published, revision: crypto.randomUUID() })
     .eq('account_id', account.accountId).eq('account_generation', account.generation).eq('id', id)
-    .eq('revision', revision).select('id').maybeSingle()
+    .eq('revision', revision).is('archived_at', null).select('id').maybeSingle()
   if (error?.code === '23505') throw Error('theater_duplicate')
   if (error) throw error
   if (!data) throw Error('theater_conflict')
