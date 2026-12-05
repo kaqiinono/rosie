@@ -1,3 +1,5 @@
+import { withAbortTimeout } from './abortTimeout'
+
 /** Public error codes only; never expose provider responses or credentials. */
 export const BAIDU_AUTH_MESSAGES: Record<string, string> = {
   baidu_not_authorized: '共享百度网盘尚未授权，请联系管理员在「同步管理」完成授权。',
@@ -23,11 +25,12 @@ export async function baiduResponseMessage(response: Response, fallback: string)
 export async function probeBaiduMedia(url: string, signal: AbortSignal): Promise<string | null> {
   const target = new URL(url, window.location.origin)
   if (target.origin !== window.location.origin || !/^\/api\/baidu\/(audio|video)\//.test(target.pathname)) return null
-  const response = await fetch(target, {
-    headers: { Range: 'bytes=0-0' }, cache: 'no-store',
-    signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]),
+  return withAbortTimeout(signal, 30_000, async (requestSignal) => {
+    const response = await fetch(target, {
+      headers: { Range: 'bytes=0-0' }, cache: 'no-store', signal: requestSignal,
+    })
+    if (!response.ok) return baiduResponseMessage(response, '网盘资源暂时无法读取，请稍后重试。')
+    await response.body?.cancel()
+    return null
   })
-  if (!response.ok) return baiduResponseMessage(response, '网盘资源暂时无法读取，请稍后重试。')
-  await response.body?.cancel()
-  return null
 }

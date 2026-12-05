@@ -1,4 +1,4 @@
-import { supabase } from '@rosie/core'
+import { supabase, withAbortTimeout } from '@rosie/core'
 
 export type StoryLookupLanguage = 'en' | 'zh'
 
@@ -28,6 +28,10 @@ type VocabularyRow = {
 const cache = new Map<string, StoryDictionaryEntry | null>()
 const cardCache = new Map<string, StoryCardDefinition>()
 
+function checkCancelled(signal: AbortSignal) {
+  if (signal.aborted) throw signal.reason ?? new DOMException('Lookup cancelled', 'AbortError')
+}
+
 async function fetchEntry(url: string, signal: AbortSignal): Promise<unknown> {
   const response = await fetch(url, { signal, credentials: 'omit', referrerPolicy: 'no-referrer' })
   if (response.status === 404) return null
@@ -55,7 +59,7 @@ async function chineseEntry(term: string, signal: AbortSignal): Promise<StoryDic
   const variants: Record<string, string> = characters
   const traditional = [...term].map((character) => variants[character] ?? character).join('')
   for (const candidate of new Set([traditional, term])) {
-    signal.throwIfAborted()
+    checkCancelled(signal)
     const encoded = encodeURIComponent(candidate)
     const data = await fetchEntry(`https://www.moedict.tw/a/${encoded}.json`, signal) as ChineseEntry | null
     const definitions = data?.h?.flatMap(({ p, d = [] }) => d.flatMap(({ f, type }) => f ? [{
@@ -115,21 +119,24 @@ export async function lookupStoryCardWord(language: StoryLookupLanguage, term: s
   const cached = cardCache.get(term)
   if (cached) return cached
 
-  const catalog = await catalogCard(term, AbortSignal.any([signal, AbortSignal.timeout(2500)])).catch(() => null)
-  signal.throwIfAborted()
+  const catalog = await withAbortTimeout(signal, 2500, (requestSignal) => catalogCard(term, requestSignal)).catch(() => null)
+  checkCancelled(signal)
   if (catalog?.ipa && catalog.partOfSpeech && catalog.meaningCn && catalog.meaningEn) return rememberCard(term, catalog)
 
   try {
     const { data } = await supabase.auth.getSession()
     const token = data.session?.access_token
     if (token) {
-      const response = await fetch('/api/word-enrich?purpose=story-dictionary', {
-        method: 'POST', signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
-        headers: { 'content-type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ word: term }),
+      const definition = await withAbortTimeout(signal, 8000, async (requestSignal) => {
+        const response = await fetch('/api/word-enrich?purpose=story-dictionary', {
+          method: 'POST', signal: requestSignal,
+          headers: { 'content-type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ word: term }),
+        })
+        return response.ok ? response.json() : null
       })
-      if (response.ok) {
-        const { ipa, partOfSpeech, explanation, chineseDef } = await response.json()
+      if (definition) {
+        const { ipa, partOfSpeech, explanation, chineseDef } = definition
         if (typeof explanation === 'string' && explanation.trim() && typeof chineseDef === 'string' && chineseDef.trim()) {
           return rememberCard(term, {
             ipa: typeof ipa === 'string' ? ipa : undefined,
@@ -140,7 +147,7 @@ export async function lookupStoryCardWord(language: StoryLookupLanguage, term: s
       }
     }
   } catch {
-    signal.throwIfAborted()
+    checkCancelled(signal)
   }
 
   const fallback = await lookupStoryWord(language, term.toLowerCase(), signal).catch(() => null)

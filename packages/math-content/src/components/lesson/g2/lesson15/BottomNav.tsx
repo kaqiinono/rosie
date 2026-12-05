@@ -9,7 +9,6 @@ export default function BottomNav() {
       config={{
         basePath: '/math/ny/2/15',
         activeColor: 'text-teal-700',
-        secondarySection: 'supplement',
       }}
       useLessonContext={useG2Lesson15}
     />

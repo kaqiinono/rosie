@@ -9,7 +9,7 @@ const RAW_COURSES: CourseCardData[] = [
     description: '认识平面和立体图形，练习剪拼、正方体展开与立体染色。',
     icon: '📐',
     lectureNum: '第 15 讲',
-    tags: ['平面与立体', '展开图与染色', '19 道互动题'],
+    tags: ['平面与立体', '展开图与染色', '29 道练习题'],
     variant: 'blue',
   },
   {

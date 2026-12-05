@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { withAbortTimeout } from '@rosie/core'
 import { StickerCard, Trash2 } from '@rosie/ui'
 import { Button, Badge, IconButton } from '@rosie/ui/themes'
 import type { StorySentenceAnchor } from '../../hooks/useStoryDifficultWords'
@@ -81,7 +82,7 @@ function WordCard({ entry, language, current, onLocate, onRemove }: {
     const observer = new IntersectionObserver(([visible]) => {
       if (!visible?.isIntersecting) return
       observer.disconnect()
-      void lookupStoryCardWord(language, term, AbortSignal.any([controller.signal, AbortSignal.timeout(14000)]))
+      void withAbortTimeout(controller.signal, 14_000, (signal) => lookupStoryCardWord(language, term, signal))
         .then((definition) => { if (!controller.signal.aborted) setLookup(definition) },
           () => { if (!controller.signal.aborted) setLookup(null) })
     })

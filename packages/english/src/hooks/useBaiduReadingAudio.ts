@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect } from 'react'
 import type { User } from '@supabase/supabase-js'
-import { createUserSessionStore, supabase, baiduResponseMessage } from '@rosie/core'
+import { createUserSessionStore, supabase, baiduResponseMessage, withAbortTimeout } from '@rosie/core'
 
 let postedSession: { token: string; validUntil: number } | null = null
 
@@ -16,18 +16,20 @@ const audioKeysStore = createUserSessionStore<string[]>('baidu_reading_audio_key
     const abort = () => controller.abort()
     window.addEventListener('rosie-reading-audio-signout', abort, { once: true })
     try {
-      const response = await fetch('/api/baidu/audio/session', {
-        method: 'POST',
-        credentials: 'same-origin',
-        cache: 'no-store',
-        headers: { Authorization: `Bearer ${session.access_token}` },
-        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(45_000)]),
+      const body: unknown = await withAbortTimeout(controller.signal, 45_000, async (signal) => {
+        const response = await fetch('/api/baidu/audio/session', {
+          method: 'POST',
+          credentials: 'same-origin',
+          cache: 'no-store',
+          headers: { Authorization: `Bearer ${session.access_token}` },
+          signal,
+        })
+        if (!response.ok)
+          throw new Error(
+            await baiduResponseMessage(response, '网盘音频暂时不可用，仍可使用已有备用音频。'),
+          )
+        return response.json()
       })
-      if (!response.ok)
-        throw new Error(
-          await baiduResponseMessage(response, '网盘音频暂时不可用，仍可使用已有备用音频。'),
-        )
-      const body: unknown = await response.json()
       if (controller.signal.aborted) throw new Error('audio_session_cancelled')
       if (!body || typeof body !== 'object') throw new Error('invalid_audio_manifest')
       const keys = (body as Record<string, unknown>).keys
