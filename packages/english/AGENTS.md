@@ -58,8 +58,11 @@ primitive with a normalized initial region and inline preview. No direct exams/E
   and listening failures use core's same-origin media probe to distinguish revoked shared
   authorization, missing authorization, uncertain renewal, and transient failures. The audio
   proxy uses the fallback project narration for a missing or unavailable legacy lesson file.
-  Textbook detail narration uses `usePlaylistPlayer` + `PlayerDock` with `showProgress`, sharing
-  the list player's pause/loop controls and adding seek support. Changing passages stops the old queue.
+  Textbook details and Story narration use `ReadingPlaybackToolbar` with their own `usePlaylistPlayer`
+  instance. The toolbar provides progress, rate, restart, sentence seek when available, and collapse.
+  Textbook details connect whole-vocabulary and recitation tracks, the single-track queue controls,
+  and the listening drawer. Story supplies the chapter range, VTT sentence seek, and recording action.
+  Changing passages stops the old queue.
   The listening drawer preloads the current clip and starts paused, with the single-read setting on.
   Previous, Next and selection changes also pause playback. Clicking an inline headphones button
   explicitly starts its clip from the beginning. After an explicit play, a multi-clip selection loops

@@ -348,16 +348,16 @@ html.en-printing .en-no-print {
 }
 
 @container (min-width: 61rem) {
-  .story-reader-player-layout[data-chapter-shortcuts]:has(> .story-reader-player > [data-story-narration-player]:not([hidden], [data-minimized])) {
+  .story-reader-player-layout[data-chapter-shortcuts]:has(> .story-reader-player > [data-reading-playback-toolbar]:not([hidden], [data-minimized])) {
     grid-template-columns: minmax(0, 1fr) minmax(0, var(--story-narration-width)) minmax(0, 1fr);
     column-gap: 0.75rem;
   }
 
-  .story-reader-player-layout[data-chapter-shortcuts]:has(> .story-reader-player > [data-story-narration-player]:not([hidden], [data-minimized])) > .story-reader-player {
+  .story-reader-player-layout[data-chapter-shortcuts]:has(> .story-reader-player > [data-reading-playback-toolbar]:not([hidden], [data-minimized])) > .story-reader-player {
     grid-area: 1 / 2;
   }
 
-  .story-reader-player-layout:has(> .story-reader-player > [data-story-narration-player]:not([hidden], [data-minimized])) > .story-reader-chapter-shortcut {
+  .story-reader-player-layout:has(> .story-reader-player > [data-reading-playback-toolbar]:not([hidden], [data-minimized])) > .story-reader-chapter-shortcut {
     display: block;
     padding-bottom: 4px;
   }
@@ -380,14 +380,14 @@ html.en-printing .en-no-print {
   justify-self: start;
 }
 
-.story-reader-player:has(> [data-story-narration-player]:not([hidden])) {
+.story-reader-player:has(> [data-reading-playback-toolbar]:not([hidden])) {
   --player-toolbar-max-height: min(41dvh, 17rem);
   max-width: var(--story-narration-width);
   max-height: calc(var(--player-toolbar-max-height) + 6px);
   padding: 2px 2px 4px;
 }
 
-.story-reader-player:has(> [data-story-narration-player][data-minimized]:not([hidden])) {
+.story-reader-player:has(> [data-reading-playback-toolbar][data-minimized]:not([hidden])) {
   max-width: none;
 }
 

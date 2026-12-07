@@ -22,6 +22,8 @@ keyboard-accessible seek slider. Reading detail pages opt in; existing dock layo
 | `primaryControls` | `undefined` | Adds a caller action to the always-visible toolbar. |
 | `extraControls` | `undefined` | Adds caller actions to the ordinary transport row. |
 | `trailingControls` | `undefined` | Adds caller actions alongside the stop button. |
+| `showSingleTrackControls` | `false` | Keeps the queue and previous/next controls accessible in toolbar mode with one track. |
+| `onTogglePlayback` | `undefined` | Lets the caller handle the ordinary play button, including restarting a completed track. |
 
 Either quiet or inline presentation provides at least 44px control targets and 12px auxiliary
 text, including queue/video controls and seeking. Toolbar controls use 36px with a fine pointer
@@ -98,3 +100,4 @@ work; this package does not apply migrations or publish content.
 
 `PlayerDock` accepts opt-in `density="compact"` and `onClose` for homework panels. Compact mode retains the same media ref and seek events; closing stops playback before notifying the parent. Default layouts remain unchanged.
 Compact callers can pass `playLoading` to show loading on the play button and `fallbackLabel` to display the media title before the queue is ready.
+In toolbar mode, `playLoading` marks the main play button as busy and disables it until the caller finishes loading.

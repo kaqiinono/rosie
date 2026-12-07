@@ -27,7 +27,9 @@ type Props = {
   /** Inline playback stays in document flow, including its queue and video. */
   placement?: 'floating' | 'inline'
   density?: 'normal' | 'compact' | 'toolbar'
+  showSingleTrackControls?: boolean
   playLoading?: boolean
+  onTogglePlayback?: () => void
   fallbackLabel?: string
   onClose?: () => void
   /** Optional caller action next to the seek slider in the toolbar. */
@@ -53,7 +55,9 @@ export default function PlayerDock({
   appearance = 'default',
   placement = 'floating',
   density = 'normal',
+  showSingleTrackControls = false,
   playLoading = false,
+  onTogglePlayback,
   fallbackLabel,
   onClose,
   primaryControls,
@@ -108,6 +112,7 @@ export default function PlayerDock({
   const quiet = appearance === 'quiet'
   const inline = placement === 'inline'
   const toolbar = density === 'toolbar'
+  const showQueueControls = !toolbar || total > 1 || showSingleTrackControls
   const comfortable = quiet || inline
   const touchTarget = toolbar
     ? 'min-h-9 min-w-9 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11'
@@ -119,10 +124,11 @@ export default function PlayerDock({
   const elapsedLabel = formatPlaybackTime(progressPosition)
   const durationLabel = formatPlaybackTime(progressDuration)
   const timeLabel = `${elapsedLabel} / ${durationLabel}`
+  const canPause = onTogglePlayback ? live : !isPaused
   const playButton = (
-    <PrimaryDial label={isPaused ? '继续播放' : '暂停'} onClick={togglePause}
-      pulse={live && !quiet} touchTarget={touchTarget} lowProfile={toolbar}>
-      {isPaused ? <PlayIcon /> : <PauseIcon />}
+    <PrimaryDial label={canPause ? '暂停' : '继续播放'} onClick={onTogglePlayback ?? togglePause}
+      loading={toolbar && playLoading} pulse={live && !quiet} touchTarget={touchTarget} lowProfile={toolbar}>
+      {canPause ? <PauseIcon /> : <PlayIcon />}
     </PrimaryDial>
   )
   const progressSlider = showProgress && (
@@ -277,7 +283,7 @@ export default function PlayerDock({
         <div className="flex items-center gap-2">
           {/* native-ok: player cannot depend on ui */}
           <button type="button" aria-label={playLoading ? '媒体加载中' : live ? '暂停' : '播放'}
-            aria-busy={playLoading || undefined} disabled={!current || playLoading} onClick={togglePause}
+            aria-busy={playLoading || undefined} disabled={!current || playLoading} onClick={onTogglePlayback ?? togglePause}
             className="grid min-h-11 min-w-11 place-items-center rounded-full bg-amber-300">
             {playLoading ? <span aria-hidden="true" className="size-4 rounded-full border-2 border-current border-r-transparent motion-safe:animate-spin" /> : live ? 'Ⅱ' : '▶'}
           </button>
@@ -358,7 +364,7 @@ export default function PlayerDock({
                   </div>
                   <div className={clsx('flex items-center gap-2', toolbar && 'shrink-0')}>
                     {/* native-ok: 该包不能依赖 @rosie/ui */}
-                    {(!toolbar || total > 1) && <button
+                    {showQueueControls && <button
                       type="button"
                       onClick={() => setShowQueue((s) => !s)}
                       aria-label="播放列表"
@@ -403,11 +409,11 @@ export default function PlayerDock({
 
               {/* 控件行：小屏换到第二行、可自动换行避免压缩 */}
               <div className={clsx('flex flex-wrap items-center', toolbar ? 'ml-auto max-w-full justify-end gap-1' : 'w-full justify-center gap-1.5', !toolbar && !inline && 'sm:w-auto sm:flex-nowrap')}>
-                {(!toolbar || total > 1) && <GhostButton label="上一首" onClick={prev} touchTarget={touchTarget}>
+                {showQueueControls && <GhostButton label="上一首" onClick={prev} touchTarget={touchTarget}>
                   <PrevIcon />
                 </GhostButton>}
                 {!toolbar && playButton}
-                {(!toolbar || total > 1) && <GhostButton label="下一首" onClick={next} touchTarget={touchTarget}>
+                {showQueueControls && <GhostButton label="下一首" onClick={next} touchTarget={touchTarget}>
                   <NextIcon />
                 </GhostButton>}
 
@@ -522,6 +528,7 @@ function PrimaryDial({
   pulse,
   touchTarget,
   lowProfile,
+  loading,
 }: {
   label: string
   children: React.ReactNode
@@ -529,11 +536,14 @@ function PrimaryDial({
   pulse?: boolean
   touchTarget?: string
   lowProfile?: boolean
+  loading?: boolean
 }) {
   return (
     <button // native-ok: 该包不能依赖 @rosie/ui
       type="button"
       onClick={onClick}
+      disabled={loading}
+      aria-busy={loading || undefined}
       aria-label={label}
       title={label}
       className={clsx(

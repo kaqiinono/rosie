@@ -8,7 +8,7 @@ import { useAuth, useBaiduMediaError } from '@rosie/core'
 import { useWeeklyPlan } from '@rosie/english'
 import { useReadingPassageAudio, useBaiduReadingAudioError } from '@rosie/english'
 import { useWordData } from '@rosie/english'
-import { PlayerDock, usePlaylistPlayer } from '@rosie/player'
+import { usePlaylistPlayer, type PlayerTrack } from '@rosie/player'
 import {
   findPassageByKey,
   buildEntryRegex,
@@ -27,6 +27,7 @@ import {
   readingSegments,
   useAudioSlots,
   PassageView,
+  ReadingPlaybackToolbar,
 } from '@rosie/english'
 import { WordPopup } from '@rosie/english'
 import SaveReadingHardWordButton from '@rosie/english/components/reading/SaveReadingHardWordButton'
@@ -56,12 +57,26 @@ export default function ReadingPassageDetail({ passageKey: key, scrollContainerR
   const { weeklyPlan, updateDayProgress } = useWeeklyPlan(user)
   const audioUrl = useReadingPassageAudio(user, key)
   const player = usePlaylistPlayer()
-  const playbackError = useBaiduMediaError(player.audioRef)
+  const { audioRef, stop } = player
+  const playbackError = useBaiduMediaError(audioRef)
   const baiduError = useBaiduReadingAudioError(user)
-  const { stop } = player
-  const [loadingNarration, setLoadingNarration] = useState(false)
+  const readingRef = useRef<HTMLElement>(null)
+  const toolbarRef = useRef<HTMLDivElement>(null)
+  const playRequest = useRef(0)
+  const [loadingAudioUrl, setLoadingAudioUrl] = useState<string | null>(null)
   const [narrationError, setNarrationError] = useState('')
-  useEffect(() => stop, [stop])
+  const [playerMinimized, setPlayerMinimized] = useState(false)
+  const [seekMessage, setSeekMessage] = useState('')
+  useEffect(() => {
+    const media = audioRef.current
+    return () => {
+      playRequest.current += 1
+      media?.pause()
+      media?.removeAttribute('src')
+      stop()
+    }
+  }, [audioRef, stop])
+  const loadingNarration = Boolean(audioUrl && loadingAudioUrl === audioUrl)
   const narrationActive = player.current?.url === audioUrl
   const narrationPlaying = narrationActive && player.isPlaying && !player.isPaused
   const searchParams = useSearchParams()
@@ -123,11 +138,12 @@ export default function ReadingPassageDetail({ passageKey: key, scrollContainerR
   const target = listeningActive ? clips[clipIndex]?.target : undefined
   const selectClip = (index: number, openPanel = false) => {
     setTimingRequest(request => request + 1)
-    if (loadingNarration) {
+    if (loadingAudioUrl) {
+      playRequest.current += 1
       stop()
-      setLoadingNarration(false)
+      setLoadingAudioUrl(null)
     } else {
-      player.audioRef.current?.pause()
+      audioRef.current?.pause()
     }
     if (openPanel || listeningOpen) {
       if (openPanel) {
@@ -341,6 +357,68 @@ export default function ReadingPassageDetail({ passageKey: key, scrollContainerR
     )
   }
 
+  const lessonTrack = (url: string, label: string): PlayerTrack => ({
+    url, label, refLink: `/english/words/reading/${key}`, mediaType: 'audio', source: null,
+  })
+  const narrationTrack = audioUrl ? lessonTrack(audioUrl, passage.title) : null
+
+  async function playLessonAudio(track: PlayerTrack, startAt?: number) {
+    setListening(null)
+    setNarrationError('')
+    setSeekMessage('')
+    const request = ++playRequest.current
+    setLoadingAudioUrl(track.url)
+    try {
+      await player.playWhenReady(track, startAt)
+    } catch {
+      if (request !== playRequest.current) return
+      if (track.url === audioUrl) {
+        const networkError = audioRef.current?.error?.code === 2 || !navigator.onLine
+        stop()
+        setNarrationError(networkError ? '网络连接失败，请重试。' : '音频暂时无法播放，请重试。')
+      } else {
+        setNarrationError('网盘音频暂时无法播放，请重试。')
+      }
+    } finally {
+      if (request === playRequest.current) setLoadingAudioUrl(null)
+    }
+  }
+
+  function toggleLessonAudio(track: PlayerTrack) {
+    if (player.current?.url === track.url && player.isPlaying && !loadingAudioUrl) {
+      setListening(null)
+      setNarrationError('')
+      player.togglePause()
+    } else {
+      void playLessonAudio(track)
+    }
+  }
+
+  const cues = readingPassage?.narrationCues
+  const canPlayFromSentence = narrationActive && cues?.some(paragraph => paragraph.some(([start, end]) => end > start))
+
+  function playFromSentence() {
+    if (!narrationTrack || !cues || !readingRef.current) return
+    const scrollBounds = scrollContainerRef?.current?.getBoundingClientRect()
+    const top = Math.max(0, scrollBounds?.top ?? 0)
+    const bottom = Math.min(window.innerHeight, scrollBounds?.bottom ?? Infinity,
+      toolbarRef.current?.getBoundingClientRect().top ?? Infinity)
+    for (const sentence of readingRef.current.querySelectorAll<HTMLElement>('[data-narration-cue]')) {
+      const cue = /^(\d+)-(\d+)$/.exec(sentence.dataset.narrationCue ?? '')
+      if (!cue) continue
+      const bounds = sentence.getBoundingClientRect()
+      if (bounds.bottom <= top || bounds.top >= bottom) continue
+      const interval = cues[Number(cue[1])]?.[Number(cue[2])]
+      if (!interval || interval[1] <= interval[0]) {
+        setSeekMessage('这段录音没有当前句的时间点。')
+        return
+      }
+      void playLessonAudio(narrationTrack, interval[0])
+      return
+    }
+    setSeekMessage('请先滚动到想听的句子。')
+  }
+
   const renderLessonAudioButton = (slot: 'words' | 'recitation', label: string, size: '2' | '3') => {
     if (!slots.includes(key + '#' + slot)) return null
     const url = lessonAudioUrl(key, slot)
@@ -352,23 +430,7 @@ export default function ReadingPassageDetail({ passageKey: key, scrollContainerR
         type="button"
         aria-label={actionLabel}
         aria-pressed={playing}
-        onClick={async () => {
-          setListening(null)
-          setNarrationError('')
-          setLoadingNarration(false)
-          if (active) return player.togglePause()
-          try {
-            await player.playWhenReady({
-              url,
-              label: passage.title + ' · ' + label,
-              refLink: '/english/words/reading/' + key,
-              mediaType: 'audio',
-              source: null,
-            })
-          } catch {
-            setNarrationError('网盘音频暂时无法播放，请重试。')
-          }
-        }}
+        onClick={() => toggleLessonAudio(lessonTrack(url, passage.title + ' · ' + label))}
         variant="outline"
         color="orange"
         size={size}
@@ -380,7 +442,7 @@ export default function ReadingPassageDetail({ passageKey: key, scrollContainerR
   }
 
   return (
-    <main
+    <main ref={readingRef}
       className={`font-nunito relative z-[1] mx-auto w-full max-w-[1280px] px-3 pt-6 pb-32 md:px-4 ${appearance === 'light' ? 'bg-kid-paper text-text-primary' : ''}`}
       style={{ colorScheme: 'light' }}
     >
@@ -529,37 +591,15 @@ export default function ReadingPassageDetail({ passageKey: key, scrollContainerR
                 title={
                   !audioUrl ? '暂无朗读音频' : narrationPlaying ? '暂停朗读' : '使用底部播放器朗读'
                 }
-                onClick={async () => {
-                  setListening(null)
-                  setNarrationError('')
-                  if (!audioUrl) {
+                onClick={() => {
+                  if (!narrationTrack) {
+                    setListening(null)
+                    setNarrationError('')
                     window.alert('未找到本课朗读音频')
                     return
                   }
                   setTimingRequest(request => request + 1)
-                  if (narrationActive && player.isPlaying) {
-                    player.togglePause()
-                  } else {
-                    setLoadingNarration(true)
-                    try {
-                      const started = await player.playWhenReady({
-                        url: audioUrl,
-                        label: passage.title,
-                        refLink: `/english/words/reading/${key}`,
-                        mediaType: 'audio',
-                        source: null,
-                      })
-                      if (started) setLoadingNarration(false)
-                    } catch {
-                      const networkError =
-                        player.audioRef.current?.error?.code === 2 || !navigator.onLine
-                      stop()
-                      setLoadingNarration(false)
-                      setNarrationError(
-                        networkError ? '网络连接失败，请重试。' : '音频暂时无法播放，请重试。',
-                      )
-                    }
-                  }
+                  toggleLessonAudio(narrationTrack)
                 }}
                 variant={narrationPlaying ? 'solid' : 'outline'}
                 color="orange"
@@ -665,8 +705,16 @@ export default function ReadingPassageDetail({ passageKey: key, scrollContainerR
         onEntryChange={setStripSelected}
         onClose={() => setStripSelected(null)}
       />
-      <div hidden={listeningOpen || (listeningActive && !listeningPaused)}>
-        <PlayerDock player={player} theme="light" showProgress />
+      <div ref={toolbarRef} className="pointer-events-none fixed inset-x-0 bottom-0 z-50 mx-auto w-full max-w-[42rem] px-3 pb-3 [--player-toolbar-max-height:min(41dvh,17rem)]">
+        <ReadingPlaybackToolbar player={player}
+          hidden={!player.current || listeningOpen || (listeningActive && !listeningPaused)}
+          loading={Boolean(loadingAudioUrl)} minimized={playerMinimized} onMinimizedChange={setPlayerMinimized}
+          onTogglePlayback={() => { if (player.current) toggleLessonAudio(player.current) }}
+          onRestart={() => { if (player.current) void playLessonAudio(player.current, 0) }}
+          onPlayFromSentence={canPlayFromSentence ? playFromSentence : undefined}
+          listening={clips.length ? { label: '听记', actionLabel: '打开听记', open: () => selectClip(clipIndex, true) } : undefined}
+          showSingleTrackControls message={seekMessage}
+        />
       </div>
       {listeningActive && clips[clipIndex] && (
         <DarkScope appearance="light">

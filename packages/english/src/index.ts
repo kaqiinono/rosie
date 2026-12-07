@@ -136,6 +136,7 @@ export { default as PreReadingRecall } from './components/reading/PreReadingReca
 export { default as ReadingAudioButton } from './components/reading/ReadingAudioButton'
 export { default as ReadingAudioUploadButton } from './components/reading/ReadingAudioUploadButton'
 export { default as ReadingPassagePrintPage } from './components/reading/ReadingPassagePrintPage'
+export { default as ReadingPlaybackToolbar } from './components/reading/ReadingPlaybackToolbar'
 export { default as StoryShelf } from './components/reading/StoryShelf'
 export { default as StorySeriesView } from './components/reading/StorySeriesView'
 export { default as StoryVolumeView } from './components/reading/StoryVolumeView'

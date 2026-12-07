@@ -2,17 +2,17 @@
 
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
-import { PlayerDock, usePlaylistPlayer } from '@rosie/player'
-import { ChevronDown, LearningIcon, ListMusic, Pause, Play, RotateCw, StickerCard, Target } from '@rosie/ui'
+import { usePlaylistPlayer } from '@rosie/player'
+import { LearningIcon, ListMusic } from '@rosie/ui'
 import { useAuth, useBaiduMediaError } from '@rosie/core'
 import { Button, IconButton, Select } from '@rosie/ui/themes'
 import { useBaiduReadingAudio } from '../../hooks/useBaiduReadingAudio'
 import { audioAlignmentUrl, lessonAudioUrl } from '../../utils/reading-audio-types'
 import type { StoryChapter, StoryVolume } from '../../utils/story-types'
 import { storyNarrationTracks } from '../../utils/story-narration-tracks'
+import ReadingPlaybackToolbar from './ReadingPlaybackToolbar'
 
 const toolbarButtonSize = 'min-h-9 min-w-9 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11'
-const playbackRates = ['0.75', '1', '1.25', '1.5', '2']
 
 type NarrationActions = {
   onEnterListening?: () => void
@@ -38,9 +38,6 @@ function NarrationTrack({ src, timeline, label, startTime, endTime, errorHost, p
   const { audioRef, stop } = player
   const playRequest = useRef(0)
   const timingTrack = useRef<HTMLTrackElement | null>(null)
-  const minimizeButton = useRef<HTMLButtonElement>(null)
-  const expandButton = useRef<HTMLButtonElement>(null)
-  const restorePlayerFocus = useRef(false)
   const playbackError = useBaiduMediaError(audioRef)
   const [loading, setLoading] = useState(false)
   const activeTrack = player.current?.url === src
@@ -48,15 +45,7 @@ function NarrationTrack({ src, timeline, label, startTime, endTime, errorHost, p
   const [noTiming, setNoTiming] = useState(false)
   const [failed, setFailed] = useState(false)
   const [minimized, setMinimized] = useState(false)
-  const [playbackRate, setPlaybackRate] = useState('1')
   const [seekMessage, setSeekMessage] = useState('')
-
-  useLayoutEffect(() => {
-    const media = audioRef.current
-    if (!media) return
-    media.defaultPlaybackRate = Number(playbackRate)
-    media.playbackRate = Number(playbackRate)
-  }, [audioRef, playbackRate])
 
   const cancelPendingPlayback = useCallback(() => {
     playRequest.current += 1
@@ -130,18 +119,6 @@ function NarrationTrack({ src, timeline, label, startTime, endTime, errorHost, p
     }
   }, [activeTrack, audioRef, listeningOpen, onActiveSentenceChange, timeline])
 
-  useLayoutEffect(() => {
-    if (!restorePlayerFocus.current) return
-    restorePlayerFocus.current = false
-    const button = minimized ? expandButton.current : minimizeButton.current
-    button?.focus({ preventScroll: true })
-  }, [minimized])
-
-  function changePlayerSize(next: boolean) {
-    restorePlayerFocus.current = true
-    setMinimized(next)
-  }
-
   async function startPlayback(startAt?: number) {
     beforePlayback()
     const request = ++playRequest.current
@@ -200,51 +177,17 @@ function NarrationTrack({ src, timeline, label, startTime, endTime, errorHost, p
       <span className="story-toolbar-label">{playing ? '暂停朗读' : '朗读'}</span>
     </Button>
     {createPortal(
-      <div data-story-narration-player data-minimized={minimized ? '' : undefined}
-        role="region" aria-label="媒体播放器" hidden={listeningOpen || !activeTrack}>
-        <div id="story-narration-controls" hidden={minimized}>
-          <PlayerDock player={player} theme="light" appearance="quiet" placement="inline" density="toolbar" showProgress
-            progressRange={Number.isFinite(endTime) ? { start: startTime, end: endTime } : undefined}
-            primaryControls={onEnterListening && <Button type="button" size="2" variant="surface" color="gray" className={`shrink-0 ${toolbarButtonSize}`}
-              aria-label="切换到逐句模式" onClick={onEnterListening}>逐句</Button>}
-            extraControls={<>
-              <Select.Root value={playbackRate} onValueChange={setPlaybackRate} size="2">
-                <Select.Trigger aria-label="播放倍速" className={toolbarButtonSize} />
-                <Select.Content>{playbackRates.map((rate) => <Select.Item key={rate} value={rate}>{rate}×</Select.Item>)}</Select.Content>
-              </Select.Root>
-              <IconButton type="button" size="2" variant="surface" color="gray" className={toolbarButtonSize}
-                aria-label="从头播放" title="从头播放" disabled={loading} onClick={() => void startPlayback(startTime)}>
-                <RotateCw aria-hidden size={16} />
-              </IconButton>
-              <IconButton type="button" size="2" variant="surface" color="gray" className={toolbarButtonSize}
-                aria-label="从当句播放" title="从当句播放" disabled={loading} onClick={playFromSentence}>
-                <Target aria-hidden size={16} />
-              </IconButton>
-              <IconButton type="button" size="2" variant="surface" color="gray" className={toolbarButtonSize}
-                aria-label="录制" title="录制" aria-expanded={recordingOpen} disabled={recordingBusy} onClick={onToggleRecording}>
-                <LearningIcon name="record" size={16} />
-              </IconButton>
-              {seekMessage && <p role="status" className="basis-full text-sm font-bold text-orange-950">{seekMessage}</p>}
-            </>}
-            trailingControls={
-            <IconButton ref={minimizeButton} type="button" size="2" variant="solid" color="amber" highContrast className={toolbarButtonSize}
-              aria-label="收起播放器" title="收起播放器" aria-controls="story-narration-controls" aria-expanded onClick={() => changePlayerSize(true)}>
-              <ChevronDown aria-hidden size={20} strokeWidth={2.5} />
-            </IconButton>
-            }
-          />
-        </div>
-        {minimized && <StickerCard tone="paper" elevation="sm" size="none" className="ml-auto flex w-fit items-center gap-1 px-1.5 py-1">
-          <IconButton type="button" size="2" variant="soft" color="orange" className="min-h-11 min-w-11"
-            aria-label={playing ? '暂停播放器' : '继续播放'} title={playing ? '暂停播放器' : '继续播放'} disabled={loading} onClick={togglePlayback}>
-            {playing ? <Pause aria-hidden size={16} /> : <Play aria-hidden size={16} />}
-          </IconButton>
-          <IconButton ref={expandButton} type="button" size="2" variant="solid" color="amber" highContrast className="min-h-11 min-w-11"
-            aria-label="展开播放器" title="展开播放器" aria-controls="story-narration-controls" aria-expanded={false} onClick={() => changePlayerSize(false)}>
-            <ChevronDown aria-hidden size={20} strokeWidth={2.5} className="rotate-180" />
-          </IconButton>
-        </StickerCard>}
-      </div>,
+      <ReadingPlaybackToolbar player={player} hidden={listeningOpen || !activeTrack} loading={loading}
+        minimized={minimized} onMinimizedChange={setMinimized} onTogglePlayback={togglePlayback}
+        onRestart={() => void startPlayback(startTime)} onPlayFromSentence={playFromSentence}
+        progressRange={Number.isFinite(endTime) ? { start: startTime, end: endTime } : undefined}
+        listening={onEnterListening && { label: '逐句', actionLabel: '切换到逐句模式', open: onEnterListening }}
+        message={seekMessage}
+        extraControls={<IconButton type="button" size="2" variant="surface" color="gray" className={toolbarButtonSize}
+          aria-label="录制" title="录制" aria-expanded={recordingOpen} disabled={recordingBusy} onClick={onToggleRecording}>
+          <LearningIcon name="record" size={16} />
+        </IconButton>}
+      />,
       playerHost,
     )}
     {playbackError || failed ? <NarrationError host={errorHost} message={playbackError || '音频播放失败，请检查网盘绑定。'} />
