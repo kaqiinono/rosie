@@ -69,6 +69,12 @@ export const BREADCRUMB_ROUTES: BreadcrumbRoute[] = [
   { pattern: ['chinese', 'garden'], label: '识字加油站' },
   { pattern: ['english'], label: '英语' },
   { pattern: ['english', 'theater'], label: '电影剧场' },
+  { pattern: ['english', 'theater', 'collections'], label: '合集' },
+  {
+    pattern: ['english', 'theater', 'collections', '[slug]'],
+    label: '{slug}',
+    labelMap: { slug: { bluey: '布鲁伊' } },
+  },
   { pattern: ['english', 'theater', '[filmId]'], label: '影片播放' },
   { pattern: ['english', 'library'], label: '词库' },
   { pattern: ['english', 'words'], label: '单词' },

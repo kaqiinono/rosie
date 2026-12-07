@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createAdminSupabase, getUserFromRequest } from '@/lib/api-auth'
-import { readTheaterCatalog, readTheaterFilm, theaterError, theaterPrivateHeaders, theaterRequestError } from '@/lib/baidu-theater'
-import { validTheaterId } from '@/lib/theater/types'
+import { readTheaterCatalog, readTheaterCollection, readTheaterFilm, readTheaterShelf, theaterError, theaterPrivateHeaders, theaterRequestError } from '@/lib/baidu-theater'
+import { validTheaterCollectionSlug, validTheaterId } from '@/lib/theater/types'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -32,6 +32,16 @@ export async function GET(request: Request) {
   try {
     if (params.get('wordSources') === '1') {
       return NextResponse.json(await readSavedWordSources(user.id), { headers: theaterPrivateHeaders })
+    }
+    const collectionSlug = params.get('collection')
+    if (collectionSlug !== null) {
+      if (!validTheaterCollectionSlug(collectionSlug)) return theaterError('找不到这个合集。', 404)
+      const collection = await readTheaterCollection(collectionSlug)
+      if (!collection) return theaterError('合集暂不可观看。', 404)
+      return NextResponse.json(collection, { headers: theaterPrivateHeaders })
+    }
+    if (params.get('shelf') === '1') {
+      return NextResponse.json(await readTheaterShelf(), { headers: theaterPrivateHeaders })
     }
     if (filmId === null) return NextResponse.json(await readTheaterCatalog(), { headers: theaterPrivateHeaders })
     if (!validTheaterId(filmId)) return theaterError('这部影片不可播放。', 404)

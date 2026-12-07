@@ -279,6 +279,10 @@ Global admin sub-pages include:
   Rebinding a film validates its selected sources and saves them on the existing film as a draft.
   Moving a film out of the catalog archives its row and releases the video binding while retaining
   learning records and Baidu files. See [the theater binding workflow](docs/baidu-oauth.md#电影剧场媒体目录).
+  The theater shelf supports collections with ordered seasons and numeric episode positions.
+  Collection and season data are service-role-only. The Bluey importer validates the
+  existing video and English subtitle pairs in their Baidu directories and stages all five
+  seasons. The publication RPC releases the collection and its episodes together.
 
 - `/admin/awards` — stars & voucher management (was previously at `/admin`)
 - `/admin/users` — account management plus per-user parent PIN reset. Parent PIN hashes live in

@@ -26,11 +26,13 @@ import {
   type MatchedTheaterSubtitle,
   type TheaterSubtitleMatchResult,
   type TheaterAdminFilm,
+  type TheaterCollection,
   type TheaterAudioSelection,
   type TheaterDirectoryFile,
   type TheaterDirectoryInventory,
   type TheaterMediaDirectory,
   type TheaterFilm,
+  type TheaterShelf,
   type TheaterPlaybackFilm,
   type TheaterLanguage,
 } from './theater/types'
@@ -43,7 +45,7 @@ export const theaterPrivateHeaders = {
 }
 
 type Account = Awaited<ReturnType<typeof getBaiduAccountContext>>
-const filmFields = 'id,title,directory_id,directory_path,video_file_id,video_name,playback_file_id,playback_name,external_audio_file_id,external_audio_name,video_audio_codecs,playback_audio_codecs,subtitle_en_file_id,subtitle_en_name,subtitle_zh_file_id,subtitle_zh_name,file_fingerprints,published,revision'
+const filmFields = 'id,title,directory_id,directory_path,video_file_id,video_name,playback_file_id,playback_name,external_audio_file_id,external_audio_name,video_audio_codecs,playback_audio_codecs,subtitle_en_file_id,subtitle_en_name,subtitle_zh_file_id,subtitle_zh_name,file_fingerprints,published,revision,season_id,episode_number'
 
 interface FilmRow {
   id: string
@@ -65,6 +67,14 @@ interface FilmRow {
   file_fingerprints: Partial<Record<'video' | 'playback' | 'audio' | TheaterLanguage, BaiduFileFingerprint | null>>
   published: boolean
   revision: string
+  season_id: string | null
+  episode_number: number | null
+}
+
+type CollectionRow = {
+  slug: string
+  title: string
+  theater_seasons: { id: string; title: string; sort_order: number }[]
 }
 
 export function theaterError(message: string, status: number) {
@@ -149,9 +159,60 @@ async function directoryStillBound(account: Account, film: FilmRow) {
 export async function readTheaterCatalog(): Promise<TheaterFilm[]> {
   const account = await getBaiduAccountContext()
   const { data, error } = await scopedFilms(account).eq('published', true).not('directory_id', 'is', null)
+    .is('season_id', null)
     .order('created_at', { ascending: false })
   if (error) throw error
   return (data as FilmRow[]).map(publicFilm)
+}
+
+function publishedCollections(account: Account) {
+  return createAdminSupabase().from('theater_collections')
+    .select('slug,title,theater_seasons(id,title,sort_order)')
+    .eq('account_id', account.accountId).eq('account_generation', account.generation).eq('published', true)
+}
+
+export async function readTheaterShelf(): Promise<TheaterShelf> {
+  const account = await getBaiduAccountContext()
+  const [films, collections] = await Promise.all([
+    scopedFilms(account).eq('published', true).not('directory_id', 'is', null).order('created_at', { ascending: false }),
+    publishedCollections(account).order('title'),
+  ])
+  if (films.error) throw films.error
+  if (collections.error) throw collections.error
+  const standalone: TheaterFilm[] = []
+  const seasonCounts = new Map<string, number>()
+  for (const film of films.data as FilmRow[]) {
+    if (film.season_id) seasonCounts.set(film.season_id, (seasonCounts.get(film.season_id) ?? 0) + 1)
+    else standalone.push(publicFilm(film))
+  }
+  return {
+    films: standalone,
+    collections: (collections.data as CollectionRow[]).flatMap(({ slug, title, theater_seasons }) => {
+      const episodeCount = theater_seasons.reduce((total, season) => total + (seasonCounts.get(season.id) ?? 0), 0)
+      return episodeCount ? [{ slug, title, episodeCount }] : []
+    }),
+  }
+}
+
+export async function readTheaterCollection(slug: string): Promise<TheaterCollection | null> {
+  const account = await getBaiduAccountContext()
+  const { data, error } = await publishedCollections(account).eq('slug', slug).maybeSingle()
+  if (error) throw error
+  const collection = data as CollectionRow | null
+  if (!collection?.theater_seasons.length) return null
+  const seasons = collection.theater_seasons.toSorted((first, second) => first.sort_order - second.sort_order)
+  const result = await scopedFilms(account).eq('published', true).not('directory_id', 'is', null)
+    .in('season_id', seasons.map(season => season.id)).order('episode_number')
+  if (result.error) throw result.error
+  const grouped = new Map<string, TheaterCollection['seasons'][number]>(
+    seasons.map(({ id, title }) => [id, { id, title, episodes: [] }]),
+  )
+  for (const film of result.data as FilmRow[]) {
+    if (film.season_id && film.episode_number !== null)
+      grouped.get(film.season_id)?.episodes.push({ ...publicFilm(film), episodeNumber: film.episode_number })
+  }
+  const available = [...grouped.values()].filter(season => season.episodes.length > 0)
+  return available.length ? { title: collection.title, seasons: available } : null
 }
 
 export async function readTheaterAdminCatalog(account: Account): Promise<TheaterAdminFilm[]> {

@@ -45,6 +45,30 @@ export interface TheaterFilm {
   hasExternalAudio: boolean
 }
 
+export interface TheaterEpisode extends TheaterFilm {
+  episodeNumber: number
+}
+
+export interface TheaterCollectionSummary {
+  slug: string
+  title: string
+  episodeCount: number
+}
+
+export interface TheaterCollection {
+  title: string
+  seasons: { id: string; title: string; episodes: TheaterEpisode[] }[]
+}
+
+export interface TheaterShelf {
+  films: TheaterFilm[]
+  collections: TheaterCollectionSummary[]
+}
+
+export function validTheaterCollectionSlug(slug: string) {
+  return slug.length <= 64 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)
+}
+
 export interface TheaterPlaybackFilm extends TheaterFilm {
   videoAudioCodecs: string[] | null
   playbackAudioCodecs: string[] | null

@@ -64,6 +64,11 @@ references to old file paths should point to `legacy-migrations/`.
 Read-back confirmed the archive column and publication constraint, the unique active
 video binding index, the rebind trigger and service-role-only subtitle revision RPC.
 
+`20261207072254_theater_collections.sql` is applied to `rosie-tokyo`. The collection
+and season tables are service-role-only. Films retain their IDs and can optionally belong
+to a season with a unique episode number. The publication RPC releases the collection
+and its validated episodes in one transaction.
+
 ## Story sentence difficult words
 
 `20261204144407_story_sentence_difficult_words.sql` is applied to `rosie-tokyo`.
