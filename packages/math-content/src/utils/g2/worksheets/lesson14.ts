@@ -189,13 +189,13 @@ export default {
       variant('unlimited', '三类数量充足', r => {
         const n = r.int(3, 8)
         return { text: `梨、桃、苹果各有很多。一共挑${n}个水果，同种水果不区分，允许某种不选。有多少种搭配？`, answer: `${choose(n + 2, 2)}种` }
-      }, ['L7']),
+      }, ['L7', 'P11B-5']),
       variant('limited', '三类各有数量上限', r => {
         const red = r.int(2, 5), yellow = r.int(3, 6), blue = r.int(2, 5), n = r.int(5, red + yellow + blue - 1)
         let count = 0
         for (let a = 0; a <= red; a++) for (let b = 0; b <= yellow; b++) if (n - a - b >= 0 && n - a - b <= blue) count++
         return { text: `红球${red}个、黄球${yellow}个、蓝球${blue}个，从中拿${n}个，只看三种颜色的数量。有多少种不同结果？`, answer: `${count}种` }
-      }, ['L3']),
+      }, ['L3', 'P11B-4']),
       variant('digit-multiples', '按可能的数字和分类', r => {
         const divisor = r.int(3, 8)
         let count = 0
