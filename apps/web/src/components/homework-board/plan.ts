@@ -27,6 +27,7 @@ type BoardCell = {
   capacity: number
   minutesPerUnit: number
   completed: number
+  canMakeUpNextDay?: boolean
   isStarred: boolean
   isCatchUp: boolean
 }
@@ -71,6 +72,7 @@ function practiceQuantity(practice: Practice | null | undefined, date: string, w
 function periodQuantity(homework: Homework, period: Period, start: string, steps: WorkStep[], tree: TreeData | null,
   wordPlans?: readonly BoardWordPlan[]): Quantity | undefined {
   if (homework.completion_mode === 'count') {
+    if (homework.cycle === 'custom') return { value: 1, unit: '次' }
     const value = homework.cycle === 'weekly' ? homework.times_per_week : homework.times_per_cycle
     return value ? { value, unit: '次' } : undefined
   }
@@ -169,6 +171,7 @@ export function makeBoardTasks(homework: Homework[], tree: TreeData | null, toda
         capacity: cell.capacity,
         minutesPerUnit: cell.minutesPerUnit,
         completed: 0,
+        canMakeUpNextDay: item.subject !== 'life' && item.cycle === 'daily' && cell.start === cell.deadline,
         isStarred: false,
         isCatchUp: false,
       })

@@ -8,7 +8,11 @@ import { bubbleSubject } from '@/components/tree-demo/garden/model'
 import { cycleAvailableFrom, homeworkCycleKey, isCycleHomework, taskLeafDay } from '@/lib/time-tree/cycleHomework'
 import { isWeeklyPartialReceipt, savedCountFlowerToday, weeklyHomeworkStart } from '@/lib/time-tree/flowers'
 import { previewPractice } from '@/lib/time-tree/practicePreview'
-import { isInstantHomework, timeZone, type TreeData, type WorkStep } from '@/lib/time-tree/types'
+import { boardProgressRecorded } from '@/lib/time-tree/homeworkBoardUnits'
+import { earnedHomeworkRewards } from '@/lib/time-tree/rewards'
+import { dayPlanLabel, pendingPlanDate } from '@/components/homework-board/dailyPlan'
+import { useHomeworkDayPlans } from '@/components/homework-board/useHomeworkDayPlans'
+import { isInstantHomework, timeZone, type TreeAction, type TreeData, type WorkStep } from '@/lib/time-tree/types'
 import { homeworkCardSummary } from './homeworkCardSummary'
 import { availableCourseContent, boardPlanProgress, periodicProgressLabel } from './kidStepCopy'
 import { StepPanel } from './StepPanel'
@@ -30,10 +34,11 @@ function taskOrder(step: WorkStep) {
   return step.end ? 2 : step.start ? 0 : 1
 }
 
-export default function HomeworkChecklist({ api, tree, onFinished }: {
+export default function HomeworkChecklist({ api, tree, onFinished, onRewards }: {
   api: TreeController
   tree: TreeData
   onFinished: (step: WorkStep) => void
+  onRewards: (steps: WorkStep[]) => void
 }) {
   const { steps, today } = tree
   const [view, setView] = useState<'today' | 'pending'>('today')
@@ -48,6 +53,7 @@ export default function HomeworkChecklist({ api, tree, onFinished }: {
   const listId = useId()
   const { data: homework } = useHomeworkData()
   const templates = useMemo(() => new Map(homework.map(item => [item.id, item])), [homework])
+  const plans = useHomeworkDayPlans(tree)
   const { todaySteps, extraPractice, pendingSteps, runningOccurrences, pendingPartCounts } = useMemo(() => {
     const runningOccurrences = new Set<string>()
     const pendingPartCounts = new Map<string, number>()
@@ -59,20 +65,29 @@ export default function HomeworkChecklist({ api, tree, onFinished }: {
     return {
       todaySteps: steps.filter(step => {
         if (step.skipped || isWeeklyPartialReceipt(step) || (!showHabits && step.subject === 'life')) return false
+        const plan = plans.get(step.id)
+        if (plan) return plan.days.has(today) || (!!step.start && !step.end)
         return !!step.planned && taskLeafDay(step, today) === today && !savedCountFlowerToday(step, today)
       }).sort((a, b) => taskOrder(a) - taskOrder(b)),
-      extraPractice: steps.filter(step => savedCountFlowerToday(step, today) && step.planned && step.planned <= today),
-      pendingSteps: steps.filter(step => step.subject !== 'life' && !step.skipped && !step.end &&
-        step.planned && !isCycleHomework(step) && step.planned < today)
-        .sort((a, b) => (a.planned ?? '').localeCompare(b.planned ?? '')),
+      extraPractice: steps.filter(step => savedCountFlowerToday(step, today) && step.planned && step.planned <= today &&
+        !plans.get(step.id)?.days.has(today)),
+      pendingSteps: steps.flatMap(step => {
+        if (step.subject === 'life' || step.skipped || step.end || isCycleHomework(step)) return []
+        const plan = plans.get(step.id)
+        const day = plan ? pendingPlanDate(plan) : step.planned
+        return day && day < today ? [{ step, day }] : []
+      }).sort((a, b) => a.day.localeCompare(b.day)),
       runningOccurrences,
       pendingPartCounts,
     }
-  }, [steps, today, showHabits])
+  }, [steps, today, showHabits, plans])
 
-  const cards = (view === 'today' ? todaySteps : pendingSteps).map(step => {
+  const cards = (view === 'today' ? todaySteps.map(step => ({ step, day: today })) : pendingSteps).map(({ step, day }) => {
     const eligible = canQuickAct(step, today)
-    return { step, canComplete: eligible && !step.periodic && !step.flowers, canSkip: eligible && !runningOccurrences.has(step.occurrence) }
+    const plan = plans.get(step.id)
+    const unitIds = plan?.days.get(day)?.available ?? []
+    return { step, day, unitIds, canComplete: eligible && (plan ? unitIds.length > 0 : !step.periodic && !step.flowers),
+      canSkip: eligible && !runningOccurrences.has(step.occurrence) }
   })
   const selected = cards.filter(({ step, canComplete, canSkip }) => selectedIds.has(step.id) && (canComplete || canSkip))
   const selectedSteps = selected.map(card => card.step)
@@ -81,6 +96,8 @@ export default function HomeworkChecklist({ api, tree, onFinished }: {
   const hasSelectedSplit = selectedSteps.some(step => (pendingPartCounts.get(step.occurrence) ?? 0) > 1)
   const busy = api.busy || !!saving
   const detail = steps.find(step => step.id === detailId)
+  const detailPlan = detail && plans.get(detail.id)
+  const detailDay = cards.find(card => card.step.id === detailId)?.day ?? today
   const emptyMessage = view === 'pending' ? '没有待办作业。'
     : showHabits ? '今天没有排入作业。' : '今天没有学科作业。'
 
@@ -102,13 +119,20 @@ export default function HomeworkChecklist({ api, tree, onFinished }: {
     setFeedback(null)
     const targetIds = new Set(targets.map(step => step.id))
     const processed = new Set<string>()
+    const rewards: WorkStep[] = []
     try {
       for (const step of targets) {
         if (processed.has(step.id)) continue
         const kind = action === 'skip' ? 'skip' : step.subject === 'life' || isInstantHomework(step) ? 'pop' : 'completeUntimed'
-        const result = await api.run({ kind, id: step.id })
+        const unitIds = action === 'complete' ? cards.find(card => card.step.id === step.id)?.unitIds : undefined
+        const command: TreeAction = unitIds?.length ? { kind: 'boardProgress', id: step.id, boardProgress: { unitIds, complete: true } } : { kind, id: step.id }
+        const before = api.getCommittedScene()?.tree ?? tree
+        const result = await api.run(command)
         const saved = result?.steps.find(item => item.id === step.id)
-        if (!result || !saved || !(action === 'skip' ? saved.skipped : saved.end)) {
+        const recorded = result && saved && (unitIds?.length
+          ? boardProgressRecorded(saved, result.steps.filter(peer => peer.occurrence === step.occurrence), unitIds, true)
+          : action === 'skip' ? saved.skipped : saved.end)
+        if (!result || !saved || !recorded) {
           const progress = batch ? `已处理 ${processed.size}/${targets.length} 项。` : ''
           setFeedback({ text: `${progress}「${step.name}」保存失败，请重试。`, error: true })
           return
@@ -123,12 +147,13 @@ export default function HomeworkChecklist({ api, tree, onFinished }: {
           for (const id of affectedIds) next.delete(id)
           return next
         })
-        if (!batch && action === 'complete') onFinished(saved)
+        if (action === 'complete') rewards.push(...earnedHomeworkRewards(before, result, step.occurrence))
       }
       if (batch) {
-        setFeedback({ text: action === 'complete' ? `已完成 ${processed.size} 项作业。` : `已标记 ${processed.size} 项作业不用做。` })
+        setFeedback({ text: action === 'complete' ? `已记录 ${processed.size} 项作业的完成进度。` : `已标记 ${processed.size} 项作业不用做。` })
       }
     } finally {
+      if (rewards.length) onRewards(rewards)
       submitting.current = false
       setSaving(null)
       restoreFocus(batch ? undefined : targets[0].id)
@@ -199,13 +224,15 @@ export default function HomeworkChecklist({ api, tree, onFinished }: {
       {cards.length > 0 ? (
         <ul aria-label={view === 'today' ? '今日作业' : '待办作业'}
           className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))] gap-3">
-          {cards.map(({ step, canComplete, canSkip }) => {
-            const complete = !!step.end
+          {cards.map(({ step, day, canComplete, canSkip }) => {
+            const plan = plans.get(step.id)
+            const slice = plan?.days.get(day)
+            const complete = slice ? slice.done === slice.total : !!step.end
             const selectable = canComplete || canSkip
             const parts = pendingPartCounts.get(step.occurrence) ?? 0
             const skipLabel = parts > 1 ? `本次作业未完成的 ${parts} 段都不用做` : '本次作业不用做'
-            const date = new Date(`${step.planned}T12:00:00Z`)
-            const duration = step.periodic ? periodicProgressLabel(step) : boardPlanProgress(step, tree.steps)?.label ??
+            const date = new Date(`${day}T12:00:00Z`)
+            const duration = plan ? dayPlanLabel(plan, day, today) : step.periodic ? periodicProgressLabel(step) : boardPlanProgress(step, tree.steps)?.label ??
               `${weeklyHomeworkStart(step) ? '周目标' : '预计'} ${step.minutes} 分钟`
             const template = templates.get(step.occurrence.split('/')[0])
             const preview = availableCourseContent(step, previewPractice(tree, step, template), today)
@@ -232,19 +259,19 @@ export default function HomeworkChecklist({ api, tree, onFinished }: {
                   className="flex min-h-10 min-w-0 flex-1 cursor-pointer flex-col items-stretch self-stretch rounded-xl px-1.5 py-1 text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-8)] disabled:cursor-default">
                   <Text as="span" size="3" weight="bold" className="block wrap-anywhere">{step.name}</Text>
                   <Text as="span" size="2" color="gray" className="block wrap-anywhere">
-                    <time dateTime={step.planned ?? undefined}>{monthDay.format(date)}（{weekday.format(date)}）</time> · {duration}
+                    <time dateTime={day}>{monthDay.format(date)}（{weekday.format(date)}）</time> · {duration}
                   </Text>
                   {content && <Text as="span" size="2" color="gray" className="line-clamp-2 wrap-anywhere">
                     {bubbleSubject(step).label} · {content}
                   </Text>}
                 </button>
                 {(complete || canComplete || canSkip) && <Flex align="center" gap="1" className="shrink-0 pt-1">
-                  {complete && <span className="grid size-8 place-items-center text-[var(--green-11)]" role="img" aria-label="已完成">
+                  {complete && <span className="grid size-8 place-items-center text-[var(--green-11)]" role="img" aria-label={step.end ? '已完成' : '当日已完成'}>
                     <Check size={19} aria-hidden="true" />
                   </span>}
-                  {canComplete && <Tooltip content="完成">
+                  {canComplete && <Tooltip content={plan ? '完成当日计划量' : '完成'}>
                     <IconButton type="button" size="2" variant="ghost" color="green" disabled={busy}
-                      aria-label={`完成${step.name}`} className="size-8" style={{ boxSizing: 'border-box', margin: 0 }} onClick={() => void save([step], 'complete')}>
+                      aria-label={`完成${step.name}${plan ? '当日计划量' : ''}`} className="size-8" style={{ boxSizing: 'border-box', margin: 0 }} onClick={() => void save([step], 'complete')}>
                       <Check size={19} aria-hidden="true" />
                     </IconButton>
                   </Tooltip>}
@@ -269,7 +296,8 @@ export default function HomeworkChecklist({ api, tree, onFinished }: {
       {detail && <StepPanel key={detail.id} api={api} step={detail} select={setDetailId} close={() => {
         setDetailId(null)
         restoreFocus(detail.id)
-      }} onFinished={onFinished} homework />}
+      }} onFinished={onFinished} planLabel={detailPlan && !detail.skipped ? dayPlanLabel(detailPlan, detailDay, today) : undefined}
+        planDate={detailPlan ? detailDay : undefined} homework />}
     </>
   )
 }

@@ -13,6 +13,7 @@ import { availableCourseContent, periodicProgressLabel } from './kidStepCopy'
 import { completionPreview, type TaskCompletions } from './useTaskCompletions'
 import { nextBubbleDay } from './sceneState'
 import TaskLearningContent from './TaskLearningContent'
+import { dayPlanLabel, type HomeworkDayPlans } from '@/components/homework-board/dailyPlan'
 
 const SUBJECT_ICON = {
   chinese: 'focus',
@@ -30,7 +31,7 @@ const ACTION_COLOR = { chinese: 'red', math: 'amber', english: 'blue', life: 'gr
 const SUBJECT_TONE = { chinese: 'danger', math: 'warning', english: 'sky', life: 'mint' } as const
 const shortDate = (date: string) => date.slice(5).split('-').map(Number).join('/')
 
-function taskMood(step: WorkStep, today: string): { label: string; color: 'gray' | 'green' | 'amber' | 'orange' | 'blue'; available?: boolean } {
+function taskMood(step: WorkStep, today: string, planDay?: string): { label: string; color: 'gray' | 'green' | 'amber' | 'orange' | 'blue'; available?: boolean } {
   if (step.skipped) return { label: '今天跳过', color: 'gray' }
   if (step.end && step.flowers) return { label: step.flowers.complete ? '整份做完' : '本次已收工', color: 'green' }
   if (step.end) return { label: '已完成', color: 'green' }
@@ -41,7 +42,7 @@ function taskMood(step: WorkStep, today: string): { label: string; color: 'gray'
   if (!step.planned) return { label: '先放着', color: 'gray' }
   if (isCycleHomework(step) && step.deadline < today) return { label: '可以补做', color: 'orange', available: true }
   if (homeworkCycleKey(step) && cycleAvailableFrom(step) > today) return { label: '等待排期', color: 'gray' }
-  if (!homeworkCycleKey(step) && step.planned < today) return { label: '可以补做', color: 'orange', available: true }
+  if (!homeworkCycleKey(step) && (planDay ?? step.planned) < today) return { label: '可以补做', color: 'orange', available: true }
   return { label: '待开始', color: 'blue', available: true }
 }
 
@@ -90,9 +91,11 @@ export type TaskCardListProps = {
   busy: boolean
   cycles: ReturnType<typeof cycleHomeworkProgress>
   box?: 'wilt'
+  day?: string
+  plans?: HomeworkDayPlans
 }
 
-export default function TaskCardList({ tree, steps, onSelect, completions, busy, cycles, box }: TaskCardListProps) {
+export default function TaskCardList({ tree, day: selectedDay, plans, steps, onSelect, completions, busy, cycles, box }: TaskCardListProps) {
   const homework = useHomeworkData()
   const [expandedId, setExpandedId] = useState<string | null>(null)
   const [refreshing, setRefreshing] = useState(false)
@@ -108,10 +111,13 @@ export default function TaskCardList({ tree, steps, onSelect, completions, busy,
   return <>
     {steps.map((step) => {
       const subject = bubbleSubject(step)
-      const day = step.planned ?? step.scheduled
+      const day = selectedDay ?? step.planned ?? step.scheduled
+      const plan = plans?.get(step.id)
+      const slice = plan?.days.get(day)
       const next = box && nextBubbleDay(step, tree.today)
       const attempt = completions.attemptFor(step)
       const preview = completionPreview(step, attempt)
+      const dayComplete = slice ? slice.done === slice.total : preview.complete
       const saving = attempt?.status === 'saving' || attempt?.status === 'checking'
       const needsRetry = attempt?.status === 'unconfirmed' || attempt?.status === 'failed'
       const done = !!step.end || !!step.skipped
@@ -127,10 +133,14 @@ export default function TaskCardList({ tree, steps, onSelect, completions, busy,
       const questions = flowerQuestionProgress(step, step.practice ?? practice)
       const cycle = homeworkCycleKey(step)
       const progress = cycle && cycles.get(cycle)
-      const badge = taskMood(step, tree.today)
+      const badge = dayComplete && !step.end && !step.start ? { label: '当日已完成', color: 'green' as const, available: false }
+        : taskMood(step, tree.today, slice ? day : undefined)
       const showStart = badge.available && (box === 'wilt' || (!step.start && step.subject !== 'life' && !isInstantHomework(step)))
       const makeupLabel = step.start ? '继续补做' : '补做'
-      const completion = !badge.available ? { label: badge.label, action: undefined }
+      const planAction: TreeAction | undefined = slice?.available.length && !step.start
+        ? { kind: 'boardProgress', boardProgress: { unitIds: slice.available, complete: true } } : undefined
+      const completion = plan && !step.start ? { label: planAction ? '完成当日计划量' : badge.label, action: planAction }
+        : !badge.available ? { label: badge.label, action: undefined }
         : needsFlowerPreview && (contentLoading || contentError) ? { label: '请先加载作业内容', action: undefined }
         : dayCompletion(step, tree.today, questions)
       const action = step.subject === 'life' && !badge.available ? '看看记录' : taskAction(step, day, tree.today)
@@ -143,17 +153,17 @@ export default function TaskCardList({ tree, steps, onSelect, completions, busy,
               title={completion.label} aria-label={`${completion.label}：${step.name}`}
               disabled={busy || saving || needsRetry || !completion.action}
               onClick={() => { if (completion.action) void completions.complete(step, completion.action) }}>
-              <span aria-hidden="true" className={`grid size-5 place-items-center rounded-full border-2 ${preview.complete ? 'border-green-600 bg-green-100 text-green-800' : 'border-gray-400 bg-white'}`}>
-                {preview.complete && <Check size={14} strokeWidth={3} />}
+              <span aria-hidden="true" className={`grid size-5 place-items-center rounded-full border-2 ${dayComplete ? 'border-green-600 bg-green-100 text-green-800' : 'border-gray-400 bg-white'}`}>
+                {dayComplete && <Check size={14} strokeWidth={3} />}
               </span>
             </IconButton>
             <span aria-hidden="true" className={`grid size-8 shrink-0 place-items-center rounded-full ${step.crown ? 'bg-violet-100' : CHIP[step.subject]}`}>
               {step.crown ? <LearningIcon name="crown" /> : <LearningIcon name={SUBJECT_ICON[step.subject]} />}
             </span>
             <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-2">
-              <span className={`wrap-anywhere font-bold line-through motion-safe:transition-colors ${preview.complete ? 'text-text-secondary decoration-current' : 'decoration-transparent'}`}>{step.name}</span>
+              <span className={`wrap-anywhere font-bold line-through motion-safe:transition-colors ${dayComplete ? 'text-text-secondary decoration-current' : 'decoration-transparent'}`}>{step.name}</span>
               <Text size="2" color="gray">
-                {step.periodic ? periodicProgressLabel(step, 'detail', preview.count) : step.subject === 'life' ? '不计时' : `${weeklyHomeworkStart(step) ? '周目标 ' : ''}${step.minutes} 分钟`}
+                {plan ? dayPlanLabel(plan, day, tree.today) : step.periodic ? periodicProgressLabel(step, 'detail', preview.count) : step.subject === 'life' ? '不计时' : `${weeklyHomeworkStart(step) ? '周目标 ' : ''}${step.minutes} 分钟`}
               </Text>
               {box && <Text size="1" color="gray" className="w-full">
                 {step.priority} · {next && `${shortDate(next)} 可做 · `}{step.deadline === tree.today ? '今天' : shortDate(step.deadline)}截止

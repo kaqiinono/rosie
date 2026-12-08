@@ -12,6 +12,7 @@ import { homeworkCardSummary } from '@/components/time-tree/homeworkCardSummary'
 import { useTimeTree, useTreeHistory } from '@/components/time-tree/useTimeTree'
 import { isDailyEnglishPlanPath } from '@/components/time-tree/weeklyPlanPractice'
 import { homeworkCardWindow, previewHomeworkCard } from '@/lib/time-tree/practicePreview'
+import { nextPeriodicCourseStart } from '@/lib/time-tree/periodicHomework'
 import { shift } from '@/lib/time-tree/types'
 import HomeworkBoard from './HomeworkBoard'
 
@@ -30,7 +31,12 @@ export default function HomeworkWorkspace({ view }: { view: 'board' | 'manage' }
         const window = homeworkCardWindow(tree, item)
         if (!window || window.start >= since || tree.steps.some(step => step.occurrence === window.occurrence)) continue
         cards.add(item.id)
-        for (let day = window.start; day < since; day = shift(day, 1)) dates.add(day)
+        if (item.cycle === 'custom' && item.completion_mode && item.end_date) {
+          dates.add(window.start)
+          dates.add(item.end_date)
+        } else {
+          for (let day = window.start; day < since; day = shift(day, 1)) dates.add(day)
+        }
       }
     }
     return { cards, days: [...dates] }
@@ -54,6 +60,24 @@ export default function HomeworkWorkspace({ view }: { view: 'board' | 'manage' }
   const preview = homework.find(item => item.id === previewId)
   const selected = preview ? cards.get(preview.id) : undefined
   const previewApi = preview && history.cards.has(preview.id) ? api : scene
+
+  function describeNextCourseStart(item: Homework) {
+    const source = history.cards.has(item.id) ? api : scene
+    if (!source.tree) return source.isLoading ? '正在读取开课日期…' : '暂时无法读取开课日期。'
+    const next = nextPeriodicCourseStart(source.tree, item)
+    if (next?.date) {
+      const start = new Date(next.date + 'T00:00:00Z')
+      const date = start.toLocaleDateString('zh-CN', {
+        timeZone: 'UTC', month: 'long', day: 'numeric',
+        year: next.date.slice(0, 4) === source.tree.today.slice(0, 4) ? undefined : 'numeric',
+      })
+      const weekday = start.toLocaleDateString('zh-CN', { timeZone: 'UTC', weekday: 'short' })
+      return `下一课将于 ${date}（${weekday}）开始。`
+    }
+    if (next?.currentCourses === 1) return '本期已是最后一课。'
+    if (next && next.currentCourses > 1) return '剩余课程均已排入本期。'
+    return '暂无后续课程排期。'
+  }
 
   function renderPracticeSummary(item: Homework) {
     if (!item.enabled || item.subject === 'life') return null
@@ -82,7 +106,7 @@ export default function HomeworkWorkspace({ view }: { view: 'board' | 'manage' }
   return (
     <HomeworkPage view={view} renderBoard={onAdd => user && (
       <HomeworkBoard key={user.id} account={user.id} homework={homework} scene={scene} onAdd={onAdd} />
-    )} onPreview={item => setPreviewId(item.id)} renderPracticeSummary={renderPracticeSummary}>
+    )} onPreview={item => setPreviewId(item.id)} renderPracticeSummary={renderPracticeSummary} describeNextCourseStart={describeNextCourseStart}>
       <HomeworkJournal />
       {preview && <HomeworkCardPreview key={preview.id} homework={preview} current={selected?.current ?? null}
         today={previewApi.tree?.today} wordGroups={selected?.summary?.wordGroups} loading={!selected?.hasTree && previewApi.isLoading}

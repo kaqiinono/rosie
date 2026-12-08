@@ -1,8 +1,10 @@
-import { entryHref, homeworkPeriod, scheduledPracticeRow, type Homework, type PracticeBinding, type PracticeEntryRow } from '@rosie/tasks'
-import { dayOf, shift, type TreeData, type WorkStep } from './types'
+import { entryHref, homeworkDayCount, homeworkIncludesWeekends, homeworkOccurrenceWindow, homeworkPeriod, isHomeworkWeekend,
+  nextHomeworkDate, scheduledPracticeRow, type Homework, type PracticeBinding, type PracticeEntryRow } from '@rosie/tasks'
+import { dayOf, type TreeData, type WorkStep } from './types'
 import { usesWeeklyHomework, weeklyOccurrence } from './weeklyHomework'
 import { hasHomeworkProgress, periodicOccurrence, previewPeriodicPractice, usesPeriodicHomework } from './periodicHomework'
 import { isPastPracticeStep, practiceDateForStep, stepPracticeBinding } from './practice'
+import { periodicWindowStart } from './cycleHomework'
 
 export type PracticePreview = {
   name: string
@@ -16,29 +18,39 @@ export type PracticePreview = {
 
 export function homeworkCardWindow(tree: TreeData, homework: Homework) {
   const { today } = tree
+  const includeWeekends = homeworkIncludesWeekends(homework)
   const period = homeworkPeriod(homework, today)
   const created = dayOf(homework.created_at)
   if (created > today) return null
+  if (homework.cycle === 'custom' && homework.completion_mode && period) {
+    const occurrence = periodicOccurrence(homework, period.start)
+    if (tree.steps.some(step => step.occurrence === occurrence)) {
+      return { occurrence, start: period.start, practiceDay: period.start }
+    }
+  }
   if (usesPeriodicHomework(homework)) {
-    // A frequency/window edit takes effect after any protected work in the overlapping window.
+    // The stable occurrence keeps its receipts when its remaining work moves.
     const current = tree.steps.filter(step => step.occurrence.startsWith(homework.id + '/') &&
-      step.occurrence.split('/')[2] <= today && step.deadline >= today)
+      periodicWindowStart(step) <= today && step.deadline >= today)
     const original = current.find(step => hasHomeworkProgress(step) &&
       (!period || step.deadline !== period.end || !step.occurrence.startsWith(`${homework.id}/${homework.cycle}/${period.start}/`)))
     if (original) {
       const start = original.occurrence.split('/')[2]
       const prefix = original.occurrence.split('/').slice(0, 3).join('/') + '/'
-      const step = current.find(s => s.occurrence.startsWith(prefix) && !s.end && !s.skipped && s.scheduled <= today) ?? original
-      return { occurrence: step.occurrence, start, practiceDay: step.scheduled }
+      const step = current.find(s => s.occurrence.startsWith(prefix) && !s.end && !s.skipped &&
+        (s.periodic?.revisedStart?.planDate ?? s.scheduled) <= today) ?? original
+      return { occurrence: step.occurrence, start, practiceDay: step.periodic?.revisedStart?.planDate ?? step.scheduled }
     }
   }
   if (!period || today > period.end) return null
+  const first = nextHomeworkDate(period.start, includeWeekends)
+  if (first > period.end) return null
   if (usesPeriodicHomework(homework)) {
     const occurrence = periodicOccurrence(homework, period.start)
     const prefix = `${homework.id}/${homework.cycle}/${period.start}/`
     const samePeriod = tree.steps.filter(step => step.occurrence.startsWith(prefix))
     if (!samePeriod.length || samePeriod.some(step => step.occurrence === occurrence)) {
-      return { occurrence, start: period.start, practiceDay: period.start }
+      return { occurrence, start: period.start, practiceDay: first }
     }
     // An edited template can retain several legacy occurrences until their cycle ends.
     const next = samePeriod.filter(step => !step.skipped && !step.end && step.scheduled <= today)
@@ -46,14 +58,17 @@ export function homeworkCardWindow(tree: TreeData, homework: Homework) {
     if (next) return { occurrence: next.occurrence, start: period.start, practiceDay: next.scheduled }
   }
   if (usesWeeklyHomework(homework)) {
-    return { occurrence: weeklyOccurrence(homework.id, period.start), start: period.start, practiceDay: period.start }
+    return { occurrence: weeklyOccurrence(homework.id, period.start), start: period.start, practiceDay: first }
   }
   const prefix = `${homework.id}/${homework.cycle}/${period.start}/`
-  const count = tree.steps.find(step => step.cycleTarget && step.deadline === period.end && step.occurrence.startsWith(prefix))?.cycleTarget ?? period.count
-  const elapsed = Math.round((Date.parse(today) - Date.parse(period.start)) / 86400000)
-  const ordinal = Math.ceil((elapsed + 1) * count / period.span) - 1
-  const start = shift(period.start, Math.floor(ordinal * period.span / count))
-  const practiceDay = [start, created, tree.firstDay].sort().at(-1)!
+  if (!includeWeekends && isHomeworkWeekend(today)) return null
+  const days = homeworkDayCount(period.start, period.end, includeWeekends)
+  const count = Math.min(days, tree.steps.find(step => step.cycleTarget && step.deadline === period.end &&
+    step.occurrence.startsWith(prefix))?.cycleTarget ?? period.count)
+  if (!count) return null
+  const ordinal = Math.ceil(homeworkDayCount(period.start, today, includeWeekends) * count / days) - 1
+  const { start } = homeworkOccurrenceWindow(period, includeWeekends, ordinal, count)
+  const practiceDay = nextHomeworkDate([start, created, tree.firstDay].sort().at(-1)!, includeWeekends)
   return { occurrence: prefix + ordinal, start, practiceDay }
 }
 

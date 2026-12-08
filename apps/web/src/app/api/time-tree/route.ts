@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
-import type { Homework } from '@rosie/tasks'
+import { loadHomeworkTimetable, type Homework } from '@rosie/tasks'
+import { makeFormalBoardTasks } from '@/components/homework-board/formalPlan'
 import { parsePlanDataFromSupabase } from '@rosie/english/utils/weeklyPlanPayload'
 import { createAdminSupabase, lookupUserFromClaims, lookupUserFromRequest } from '@/lib/api-auth'
 import { isValidParentPin, verifyParentPin } from '@/lib/parent-pin'
@@ -8,12 +9,13 @@ import { loadHomeworkTemplates, settleSavedLeaves } from '@/lib/time-tree/mainte
 import { bindPractice, settlePractice } from '@/lib/time-tree/practice'
 import { editMathQuestion, hasMathQuestions, settleMathQuestions } from '@/lib/time-tree/mathQuestions'
 import { MAX_HOMEWORK_BOARD_UNITS, resolveHomeworkBoardWords } from '@/lib/time-tree/homeworkBoardUnits'
-import { applyBoardSchedule, validBoardSchedule } from '@/lib/time-tree/boardSchedule'
+import { applyBoardSchedule, checkBoardPostponeCapacity, isManualBoardPostpone, validBoardSchedule } from '@/lib/time-tree/boardSchedule'
 import { schedule } from '@/lib/time-tree/schedule'
 import { regenerateHomework, regenerationTargets } from '@/lib/time-tree/regenerate'
 import { tomatoPrices } from '@/lib/time-tree/rewards'
 import { awardPlayCompletion, isPlayAction } from '@/lib/time-tree/playTime'
 import { hasRowChanges, rowChanges } from '@/lib/time-tree/rowChanges'
+import { reviseCustomHomeworkStart } from '@/lib/time-tree/periodicHomework'
 import { dayOf, isInstantHomework, shift, PRACTICE_SCHEDULE_VERSION, WEEKLY_SCHEDULE_VERSION, type TreeAction, type TreeData } from '@/lib/time-tree/types'
 import { canCompleteOffline, signTreeOfflineWork, verifyTreeOfflineWork } from '@/lib/offline/tree-proof'
 
@@ -245,12 +247,28 @@ export async function POST(req: Request) {
       if (boardSchedule) {
         templates ??= await loadHomeworkTemplates(db, user.id)
         const targeted = new Set(ids)
-        const plans = tree.steps.some(item => targeted.has(item.id) && item.subject === 'english') ? await boardWordPlans(user.id) : []
+        const manual = isManualBoardPostpone(boardSchedule.mode)
+        const [plans, timetable] = await Promise.all([
+          tree.steps.some(item => (manual || targeted.has(item.id)) && item.subject === 'english') ? boardWordPlans(user.id) : [],
+          manual ? loadHomeworkTimetable(db, user.id) : null,
+        ])
         applyBoardSchedule(tree, boardSchedule, templates, plans)
+        if (timetable) checkBoardPostponeCapacity(makeFormalBoardTasks(templates, tree, plans).tasks,
+          [...new Set(boardSchedule.changes.map(change => change.date))], timetable, today, Date.now())
       } else if (editingQuestions) {
         if (!step) throw new TreeConflict('找不到这份作业，请刷新。')
         editMathQuestion(tree, step, template?.practice_binding ?? undefined, input)
       } else if (input.kind !== 'regenerate') applyTreeAction(tree, input, now)
+      if (step?.periodic?.reviseStartAfterTimer && (!step.start || step.end)) {
+        if (step.end) delete step.periodic.reviseStartAfterTimer
+        const waiting = tree.steps.some(item => item.occurrence === step.occurrence && !item.start && !item.end &&
+          item.periodic?.reviseStartAfterTimer)
+        if (waiting) {
+          templates ??= await loadHomeworkTemplates(db, user.id)
+          const updated = templates.find(item => step.occurrence.startsWith(item.id + '/'))
+          if (updated) reviseCustomHomeworkStart(tree, updated)
+        }
+      }
       if (step && (settling || (boardEdit && wasOpen && step.end))) {
         if (hasMathQuestions(step) && (step.end || step.practice?.questions)) {
           if (step.practice && !step.practice.questions) step.practice.questions = { completed: [], added: [] }
@@ -258,7 +276,12 @@ export async function POST(req: Request) {
         } else settlePractice(tree, step)
         if (step.end && dayOf(step.end) === tree.today) awardGoal(tree, now)
       }
-      if (step) awardPlayCompletion(tree, original?.steps.find(previous => previous.id === step.id), step)
+      if (step) {
+        // A board check-in can settle the last repetition in a session created by this same command.
+        const finished = boardEdit && step.end && step.flowers && !step.flowers.complete
+          ? tree.steps.find(item => item.occurrence === step.occurrence && item.end && item.flowers?.complete) ?? step : step
+        awardPlayCompletion(tree, original?.steps.find(previous => previous.id === finished.id), finished)
+      }
       if ((!isPlayAction(input.kind) && !decorating && !boardSchedule) || scheduleNeeded || previousDay !== today) {
         await settleSavedLeaves(db, user.id, tree, now, input.id)
         placeTodayBubbles(tree)

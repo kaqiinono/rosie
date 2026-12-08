@@ -8,19 +8,22 @@ import BubbleTaskIcon from '@/components/tree-demo/garden/BubbleTaskIcon'
 import HomeworkContentPanel from '@/components/time-tree/HomeworkContentPanel'
 import { StepPanel, TreeWait } from '@/components/time-tree/StepPanel'
 import { treeDates, useTreeHistory, type TreeController } from '@/components/time-tree/useTimeTree'
-import { previewPeriodicHomeworkPlan, usesPeriodicHomework } from '@/lib/time-tree/periodicHomework'
+import { previewPeriodicHomeworkPlan, previewPeriodicPractice, usesPeriodicHomework } from '@/lib/time-tree/periodicHomework'
 import { homeworkCardWindow, previewHomeworkPractice } from '@/lib/time-tree/practicePreview'
 import type { WorkStep } from '@/lib/time-tree/types'
+import { dayPlanLabel } from './dailyPlan'
+import { useHomeworkDayPlans } from './useHomeworkDayPlans'
 
 function pickStep(steps: WorkStep[]) {
   return steps.find(step => step.start && !step.end) ??
     steps.find(step => !step.end && !step.skipped) ?? steps.find(step => step.practice) ?? steps[0]
 }
 
-export default function BoardHomeworkDetail({ api, homework, date, boardStepId, allowSkip, actions, onClose }: {
+export default function BoardHomeworkDetail({ api, homework, date, planDate, boardStepId, allowSkip, actions, onClose }: {
   api: TreeController
   homework?: Homework
   date: string
+  planDate?: string
   boardStepId?: string
   allowSkip: boolean
   actions: ReactNode
@@ -32,8 +35,11 @@ export default function BoardHomeworkDetail({ api, homework, date, boardStepId, 
     ? { ...homework, cycle: 'daily', include_weekends: true, practice_binding: null }
     : homework
   const period = schedule && homeworkPeriod(schedule, date)
-  const history = useTreeHistory(api, period && date <= period.end ? treeDates(period.start, period.end) : [date])
+  const custom = schedule?.cycle === 'custom' && !!schedule.completion_mode
+  const history = useTreeHistory(api, period && date <= period.end
+    ? custom ? [date, period.start, period.end] : treeDates(period.start, period.end) : [date])
   const tree = history.tree
+  const plans = useHomeworkDayPlans(planDate ? tree : null)
   const window = tree && schedule ? homeworkCardWindow({ ...tree, today: date }, schedule) : null
   const peers = homework ? tree?.steps.filter(step => step.occurrence.startsWith(`${homework.id}/`)) ?? [] : []
   const originalStep = boardStepId ? tree?.steps.find(item => item.id === boardStepId)
@@ -41,8 +47,11 @@ export default function BoardHomeworkDetail({ api, homework, date, boardStepId, 
   const step = tree?.steps.find(item => item.id === selectedStep) ?? originalStep
 
   if (step && tree) {
+    const plan = plans.get(step.id)
     return <StepPanel key={step.id} api={history} step={step} select={select} close={onClose}
-      onFinished={onClose} allowSkip={allowSkip} extraActions={step.id === originalStep?.id ? actions : undefined} />
+      onFinished={onClose} allowSkip={allowSkip} planDate={planDate}
+      planLabel={plan && planDate && !step.skipped ? dayPlanLabel(plan, planDate, tree.today) : undefined}
+      extraActions={step.id === originalStep?.id ? actions : undefined} />
   }
 
   const binding = schedule?.practice_binding
@@ -50,7 +59,7 @@ export default function BoardHomeworkDetail({ api, homework, date, boardStepId, 
     ? tree?.practiceProgress?.[binding.key]?.activeOccurrence : null
   const waitingForPrevious = !!activeOccurrence && activeOccurrence !== window?.occurrence
   const content = tree && window && schedule && date >= tree.today && (period && usesPeriodicHomework(schedule)
-    ? previewPeriodicHomeworkPlan(tree, schedule, period)?.practice
+    ? custom ? previewPeriodicPractice(tree, schedule, period) : previewPeriodicHomeworkPlan(tree, schedule, period)?.practice
     : !waitingForPrevious && previewHomeworkPractice(tree, binding, window.practiceDay, window.occurrence))
 
   return <AppDialog open title={homework?.name ?? '作业详情'} icon={homework && <BubbleTaskIcon subject={homework.subject} />}

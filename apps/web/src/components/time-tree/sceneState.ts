@@ -3,6 +3,7 @@ import { dayOf } from '@/lib/time-tree/types'
 import { savedCountFlowerToday } from '@/lib/time-tree/flowers'
 import { cycleAvailableFrom, cycleBubbleIds, cycleHomeworkProgress, homeworkCycleKey, taskLeafDay } from '@/lib/time-tree/cycleHomework'
 import { BUBBLE_PRIORITIES, type GardenState, type Bud, type Flower } from '@/components/tree-demo/garden/model'
+import { pendingPlanDate, type HomeworkDayPlans } from '@/components/homework-board/dailyPlan'
 
 export function nextBubbleDay(step: WorkStep, today: string) {
   if (step.start || step.end) return
@@ -24,13 +25,25 @@ export function compareTreeTasks(a: WorkStep, b: WorkStep, today: string) {
     (a.slot ?? Number.MAX_SAFE_INTEGER) - (b.slot ?? Number.MAX_SAFE_INTEGER) || a.id.localeCompare(b.id)
 }
 
-export function sceneBubbleQueue(tree: TreeData, buds: Bud[]) {
+export function sceneBubbleQueue(tree: TreeData, buds: Bud[], plans?: HomeworkDayPlans) {
   const cycles = cycleHomeworkProgress(tree.steps)
   const cycleIds = cycleBubbleIds(tree, cycles)
   const budIds = new Set(buds.map(bud => bud.id))
-  const air = tree.steps.filter(step => step.slot !== null && budIds.has(step.id) &&
-    (!homeworkCycleKey(step) || cycleIds.has(step.id)))
-  air.sort((a, b) => compareTreeTasks(a, b, tree.today))
+  const scheduled = tree.steps.filter(step => {
+    if (!budIds.has(step.id)) return false
+    if (step.start && !step.end || step.end && !step.popped && dayOf(step.end) === tree.today) return true
+    const plan = plans?.get(step.id)
+    if (plan && !step.end) return pendingPlanDate(plan, tree.today) === tree.today
+    return step.slot !== null && (!homeworkCycleKey(step) || cycleIds.has(step.id))
+  }).sort((a, b) => compareTreeTasks(a, b, tree.today))
+  const selected = new Set<string>()
+  const air = scheduled.filter(step => {
+    const key = homeworkCycleKey(step)
+    if (!key) return true
+    if (selected.has(key)) return false
+    selected.add(key)
+    return true
+  })
   return { cycles, air }
 }
 
@@ -50,9 +63,15 @@ export function sceneBud(s: TreeData['steps'][number], today: string): Bud {
   }
 }
 
-export function sceneState(tree: TreeData): GardenState {
-  const buds = tree.steps.filter((s) => !s.skipped && !savedCountFlowerToday(s, tree.today) &&
-    (s.subject !== 'life' || s.scheduled === tree.today) && (!s.end || !s.popped)).map((s) => sceneBud(s, tree.today))
+export function sceneState(tree: TreeData, plans?: HomeworkDayPlans): GardenState {
+  const buds = tree.steps.flatMap(step => {
+    if (step.skipped || (step.subject === 'life' && step.scheduled !== tree.today) || step.end && step.popped) return []
+    const plan = !step.end && plans?.get(step.id)
+    const date = plan ? pendingPlanDate(plan, tree.today) : undefined
+    if (savedCountFlowerToday(step, tree.today) && date !== tree.today) return []
+    const bud = sceneBud(step, tree.today)
+    return [date ? { ...bud, dateKey: date, overdue: date < tree.today } : bud]
+  })
   const flowers: Flower[] = tree.steps.flatMap((s) =>
     s.end && !s.settled && s.popped
       ? s.stages.map((stage, i) => ({
@@ -65,7 +84,14 @@ export function sceneState(tree: TreeData): GardenState {
         }))
       : [],
   )
-  const air = tree.steps.filter((s) => s.slot !== null)
+  const { air } = sceneBubbleQueue(tree, buds, plans)
+  const used = new Set(air.flatMap(step => step.slot === null ? [] : [step.slot]))
+  let nextSlot = 0
+  const bubbleSlots = Object.fromEntries(air.map(step => {
+    if (step.slot !== null) return [step.id, step.slot]
+    while (used.has(nextSlot)) nextSlot++
+    return [step.id, nextSlot++]
+  }))
   const history = new Set(
     [...buds.map((b) => b.dateKey), ...flowers.map(f => f.dateKey), ...tree.apples.map((a) => a.dateKey)].filter(
       (d): d is string => !!d && d < tree.today,
@@ -87,7 +113,7 @@ export function sceneState(tree: TreeData): GardenState {
       Math.round((Date.parse(tree.today) - Date.parse(tree.firstDay)) / 86400000) - history.size,
     ),
     bubbles: air.map((s) => s.id),
-    bubbleSlots: Object.fromEntries(air.map((s) => [s.id, s.slot!])),
+    bubbleSlots,
     stoneTotal: tree.appleCount,
     pity: tree.appleCount % 12,
     exchanges: tree.exchanges.length,

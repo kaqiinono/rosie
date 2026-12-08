@@ -1,5 +1,7 @@
-import { entryHref, homeworkPeriod, periodCourseGroups, type Homework } from '@rosie/tasks'
+import { customHomeworkBatchDate, entryHref, homeworkDateAt, homeworkDayCount, homeworkIncludesWeekends, homeworkPeriod,
+  isHomeworkWeekend, lastHomeworkDate, nextHomeworkDate, periodCourseGroups, type Homework } from '@rosie/tasks'
 import { isMultiweekCycle } from './cycleHomework'
+import { boardRepetitions, homeworkBoardUnits } from './homeworkBoardUnits'
 import { keepsPastPractice } from './practice'
 import { dayOf, shift, type PeriodicProgress, type TreeData, type WorkStep } from './types'
 import { createWindowHomework, weeklyOccurrence } from './weeklyHomework'
@@ -9,7 +11,7 @@ type Window = NonNullable<ReturnType<typeof homeworkPeriod>>
 type ExistingWindow = { start: string; end: string; peers: WorkStep[] }
 
 export function usesPeriodicHomework(t: Homework): t is PeriodicHomework {
-  return t.subject !== 'life' && (t.cycle === 'weekly' || isMultiweekCycle(t.cycle)) &&
+  return t.subject !== 'life' && (t.cycle === 'weekly' || t.cycle === 'custom' || isMultiweekCycle(t.cycle)) &&
     (t.completion_mode === 'count' || t.completion_mode === 'checklist')
 }
 
@@ -36,8 +38,11 @@ function firstWindow(t: Homework, date: string) {
 }
 
 function occupiesWindow(old: ExistingWindow, window: Window, t: PeriodicHomework, effective: string) {
+  const oldCycle = old.peers[0].occurrence.split('/')[1]
+  if (t.cycle === 'custom' && (isLegacyCustomWindow(old) ||
+    (oldCycle !== t.cycle && old.peers.every(step => step.end || step.skipped || step.settled)))) return false
   // The same occurrence key cannot be reused, even when an edit extends its deadline.
-  if (old.start === window.start && old.peers[0].occurrence.split('/')[1] === t.cycle) return true
+  if (old.start === window.start && oldCycle === t.cycle) return true
   return old.start <= window.end && old.end >= window.start && old.end >= effective
 }
 
@@ -65,7 +70,7 @@ function courseAnchor(tree: TreeData, t: PeriodicHomework, protectedWindows: Exi
       !old.peers.some(s => s.periodic?.mode === t.completion_mode && s.practice?.key === binding?.key &&
         s.occurrence === periodicOccurrence(t, window.start)))
     if (!blocked) break
-    first = homeworkPeriod(t, shift(window.start, cycleDays(t)))
+    first = t.cycle === 'custom' ? null : homeworkPeriod(t, shift(window.start, cycleDays(t)))
   }
   if (!first) return null
   const anchors = tree.periodicCourseAnchors ??= {}
@@ -74,7 +79,26 @@ function courseAnchor(tree: TreeData, t: PeriodicHomework, protectedWindows: Exi
   return anchor
 }
 
-function curriculum(t: PeriodicHomework, anchor: string, effective: string) {
+function isLegacyCustomWindow(window: ExistingWindow) {
+  const [, cycle, , ordinal] = window.peers[0].occurrence.split('/')
+  return cycle === 'custom' && /^\d+$/.test(ordinal)
+}
+
+function reservedLegacyRows(windows: ExistingWindow[], t: PeriodicHomework) {
+  const ids = new Set<string>()
+  if (t.cycle !== 'custom') return ids
+  for (const window of windows) {
+    if (!isLegacyCustomWindow(window) || window.end < t.start_date! || window.start > t.end_date!) continue
+    for (const step of window.peers) {
+      if (step.practice?.row) ids.add(step.practice.row.id)
+      for (const item of step.practice?.items ?? []) ids.add(item.row.id)
+    }
+  }
+  return ids
+}
+
+function periodCourses(t: PeriodicHomework, anchor: string, effective: string) {
+  const includeWeekends = homeworkIncludesWeekends(t)
   const binding = t.practice_binding
   const catalog = binding ? periodCourseGroups(binding.rows, binding.startId) : []
   const index = catalog.findIndex(group => group.rows.some(row => row.id === binding?.startId))
@@ -85,19 +109,44 @@ function curriculum(t: PeriodicHomework, anchor: string, effective: string) {
   // A reset in week two or three starts with the selected course in that week's batch.
   const firstBatch = shift(anchor, Math.max(0, Math.floor(daysBetween(effective, anchor) / stride)) * stride)
 
+  return function* (start: string, end: string) {
+    if (index < 0) return
+    for (let day = start; day <= end; day = shift(day, stride)) {
+      if (day < firstBatch) continue
+      const offset = rule?.enabled ? Math.floor(daysBetween(day, firstBatch) / stride) : 0
+      const begin = index + offset * amount
+      const availableFrom = nextHomeworkDate(day < effective ? effective : day, includeWeekends)
+      if (availableFrom > end) continue
+      for (const group of catalog.slice(begin, begin + amount)) yield { group, availableFrom }
+    }
+  }
+}
+
+function curriculum(t: PeriodicHomework, anchor: string, effective: string, protectedWindows: ExistingWindow[] = []) {
+  const binding = t.practice_binding
+  const includeWeekends = homeworkIncludesWeekends(t)
+  const custom = t.cycle === 'custom'
+  const courses = custom ? null : periodCourses(t, anchor, effective)
   return (start: string, end: string) => {
     const groups: PeriodicProgress['groups'] = []
     const items: NonNullable<NonNullable<WorkStep['practice']>['items']> = []
-    if (binding && index >= 0) {
-      for (let day = start; day <= end; day = shift(day, stride)) {
-        if (day < firstBatch) continue
-        const offset = rule?.enabled ? Math.floor(daysBetween(day, firstBatch) / stride) : 0
-        const begin = index + offset * amount
-        const availableFrom = day < effective ? effective : day
-        for (const group of catalog.slice(begin, begin + amount)) {
-          groups.push({ id: group.id, label: group.label, rowIds: group.rows.map(row => row.id), availableFrom })
-          for (const row of group.rows) items.push({ row: structuredClone(row), href: entryHref(binding.path, row.values) })
-        }
+    if (binding && custom) {
+      const rule = binding.progression
+      const amount = rule?.amount ?? 1
+      const startIndex = binding.rows.findIndex(row => row.id === binding.startId)
+      const reserved = reservedLegacyRows(protectedWindows, t)
+      const rows = startIndex < 0 ? [] : binding.rows.slice(startIndex).filter(row => !reserved.has(row.id))
+      const first = start > effective ? start : effective
+      for (const [position, row] of rows.entries()) {
+        const availableFrom = customHomeworkBatchDate(first, rule, Math.floor(position / amount), includeWeekends)
+        if (!availableFrom || availableFrom > end) break
+        groups.push({ id: row.id, label: row.label, rowIds: [row.id], availableFrom })
+        items.push({ row: structuredClone(row), href: entryHref(binding.path, row.values) })
+      }
+    } else if (binding && courses) {
+      for (const { group, availableFrom } of courses(start, end)) {
+        groups.push({ id: group.id, label: group.label, rowIds: group.rows.map(row => row.id), availableFrom })
+        for (const row of group.rows) items.push({ row: structuredClone(row), href: entryHref(binding.path, row.values) })
       }
     }
     const first = items[0]
@@ -110,12 +159,12 @@ function curriculum(t: PeriodicHomework, anchor: string, effective: string) {
   }
 }
 
-function existingWindows(steps: WorkStep[], templateId: string) {
+function existingWindows(steps: WorkStep[], template: Homework) {
   const windows = new Map<string, ExistingWindow>()
   for (const step of steps) {
     const [id, cycle, start] = step.occurrence.split('/')
-    if (id !== templateId || !start) continue
-    const key = [cycle, start].join('/')
+    if (id !== template.id || !start) continue
+    const key = template.cycle === 'custom' && cycle === 'custom' ? step.occurrence : [cycle, start].join('/')
     const group = windows.get(key) ?? { start, end: step.deadline, peers: [] }
     if (step.deadline > group.end) group.end = step.deadline
     group.peers.push(step)
@@ -125,11 +174,11 @@ function existingWindows(steps: WorkStep[], templateId: string) {
 }
 
 export function previewPeriodicHomeworkPlan(tree: TreeData, t: PeriodicHomework, window: Window) {
-  const existing = existingWindows(tree.steps, t.id)
-  const anchor = courseAnchor({ ...tree, periodicCourseAnchors: { ...tree.periodicCourseAnchors } }, t,
-    protectedCourseWindows(existing, t, tree.today))
+  const existing = existingWindows(tree.steps, t)
+  const protectedWindows = protectedCourseWindows(existing, t, tree.today)
+  const anchor = courseAnchor({ ...tree, periodicCourseAnchors: { ...tree.periodicCourseAnchors } }, t, protectedWindows)
   if (!anchor || window.start < anchor.start) return null
-  return curriculum(t, anchor.start, anchor.effective)(window.start, window.end)
+  return curriculum(t, anchor.start, anchor.effective, protectedWindows)(window.start, window.end)
 }
 
 export function previewPeriodicPractice(tree: TreeData, t: PeriodicHomework, window: Window) {
@@ -142,10 +191,46 @@ export function previewPeriodicPractice(tree: TreeData, t: PeriodicHomework, win
   return { ...practice, items, row: items[0]?.row ?? null, href: items[0]?.href ?? null }
 }
 
+export function nextPeriodicCourseStart(tree: TreeData, t: Homework) {
+  const binding = t.practice_binding
+  if (!usesPeriodicHomework(t) || t.cycle === 'custom' || !binding?.startId ||
+      !binding.progression?.enabled || binding.progression.mode !== 'homework') return null
+
+  // A draft reset can replace the current checklist. Preview it on copies, just as saving would.
+  const preview = { ...tree, periodicCourseAnchors: { ...tree.periodicCourseAnchors },
+    steps: tree.steps.filter(step => step.occurrence.startsWith(t.id + '/')).map(step => ({
+      ...step, periodic: step.periodic && { ...step.periodic },
+    })) }
+  refreshCurrentChecklist(preview, t)
+  const protectedWindows = protectedCourseWindows(existingWindows(preview.steps, t), t, tree.today)
+  const anchor = courseAnchor(preview, t, protectedWindows)
+  if (!anchor) return null
+  const courses = periodCourses(t, anchor.start, anchor.effective)
+  const from = [tree.today, anchor.start, anchor.effective].sort().at(-1)!
+  let window = firstWindow(t, from)
+  let currentCourses = 0
+  while (window) {
+    const candidate: Window = window
+    const occupied = protectedWindows.filter(old => occupiesWindow(old, candidate, t, anchor.effective))
+    const saved = occupied.flatMap(old => old.peers).find(step =>
+      step.occurrence === periodicOccurrence(t, candidate.start) && step.practice?.key === binding.key)
+    const groups = occupied.length ? saved?.periodic?.groups ?? [] : [...courses(candidate.start, candidate.end)]
+    const next = groups.find(group => group.availableFrom > tree.today)
+    if (next) return { date: next.availableFrom, currentCourses }
+    if (!groups.length && !occupied.length) break
+    if (candidate.start <= tree.today && tree.today <= candidate.end) currentCourses = groups.length
+    window = homeworkPeriod(t, shift(candidate.start, cycleDays(t)))
+  }
+  return { date: null, currentCourses }
+}
+
 function protectedCourseWindows(windows: ExistingWindow[], template: Homework, today: string) {
-  return windows.filter(w => w.peers.some(step =>
-    hasHomeworkProgress(step) || ((!step.periodic || step.deadline < today) &&
-      keepsPastPractice(step, today, template.practice_binding))))
+  return windows.filter(w => {
+    if (template.cycle === 'custom' && isLegacyCustomWindow(w)) return w.end < today || w.peers.some(hasHomeworkProgress)
+    return w.peers.some(step => hasHomeworkProgress(step) || step.periodic?.revisedStart || step.periodic?.reviseStartAfterTimer ||
+      ((!step.periodic || step.deadline < today) &&
+      keepsPastPractice(step, today, template.practice_binding)))
+  })
 }
 
 function refreshCurrentChecklist(tree: TreeData, t: PeriodicHomework) {
@@ -160,7 +245,8 @@ function refreshCurrentChecklist(tree: TreeData, t: PeriodicHomework) {
   const progress = step?.periodic
   if (!step || !progress || progress.atDeadline || step.practice?.key === binding.key || !hasHomeworkProgress(step)) return
 
-  const { groups, practice } = curriculum(t, window.start, reset)(window.start, window.end)
+  const protectedWindows = t.cycle === 'custom' ? protectedCourseWindows(existingWindows(tree.steps, t), t, tree.today) : []
+  const { groups, practice } = curriculum(t, window.start, reset, protectedWindows)(window.start, window.end)
   if (!practice || !groups.length) return
   const checked = new Map(progress.removedChecked?.map(row => [row.id, row.label]))
   const labels = new Map(step.practice?.items?.map(({ row }) => [row.id, row.label]))
@@ -178,9 +264,83 @@ function refreshCurrentChecklist(tree: TreeData, t: PeriodicHomework) {
   step.name = t.name
 }
 
+export function reviseCustomHomeworkStart(tree: TreeData, t: Homework) {
+  if (t.cycle !== 'custom' || !t.enabled || !t.start_date || !t.end_date || !usesPeriodicHomework(t)) return
+  const start = t.start_date
+  const includeWeekends = homeworkIncludesWeekends(t)
+  const from = nextHomeworkDate(start > tree.today ? start : tree.today, includeWeekends)
+  if (from > t.end_date) return
+  const window = existingWindows(tree.steps, t).find(old =>
+    old.peers[0].occurrence.split('/')[1] === 'custom' && !isLegacyCustomWindow(old) &&
+    old.start <= t.end_date! && old.end >= from &&
+    old.peers.some(step => hasHomeworkProgress(step) || step.periodic?.revisedStart || step.periodic?.reviseStartAfterTimer) &&
+    old.peers.some(step => !step.end && !step.skipped && !step.settled && step.periodic?.mode === t.completion_mode))
+  const current = window?.peers.find(step => !step.end && !step.skipped && !step.settled && step.periodic?.mode === t.completion_mode)
+  const progress = current?.periodic
+  if (!window || !current || !progress || from > current.deadline || progress.atDeadline) return
+
+  if ((progress.revisedStart?.templateDate ?? window.start) === start) {
+    delete progress.reviseStartAfterTimer
+    return
+  }
+  if (current.start) {
+    progress.reviseStartAfterTimer = true
+    return
+  }
+
+  const original = window.peers.find(step => step.id === step.occurrence + '/0') ?? window.peers[0]
+  const { unitIds, definitions, completedUnitIds } = homeworkBoardUnits(current, undefined, window.peers)
+  const done = new Set(completedUnitIds)
+  const receipts = new Map(current.boardProgress?.map(item => [item.unitId, item.day]))
+  const repetitions = progress.mode === 'count' ? boardRepetitions(current, unitIds) : undefined
+  const originalDates = new Map(progress.groups.flatMap(group =>
+    [group.id, ...group.rowIds].map(id => [id, group.availableFrom] as const)))
+  const placements = { ...original.boardSchedule }
+  const oldSpan = Math.max(1, daysBetween(original.deadline, original.scheduled) + 1)
+  const newSpan = homeworkDayCount(from, current.deadline, includeWeekends)
+  const last = lastHomeworkDate(current.deadline, includeWeekends)
+  const pendingCount = unitIds.length - done.size
+  const rule = t.practice_binding?.progression
+  const amount = Math.max(1, rule?.amount ?? 1)
+  const finishedGroups = new Set(progress.completed)
+  const checkedRows = new Set(progress.checked)
+  const available = new Map<string, string>()
+  let pendingGroup = 0
+  progress.groups = progress.groups.map(group => {
+    const finished = finishedGroups.has(group.id) ||
+      (group.rowIds.length > 0 && group.rowIds.every(id => checkedRows.has(id)))
+    const batch = finished ? group.availableFrom : customHomeworkBatchDate(from, rule, Math.floor(pendingGroup++ / amount), includeWeekends)
+    const availableFrom = batch && batch <= last ? batch : last
+    for (const id of [group.id, ...group.rowIds]) available.set(id, availableFrom)
+    return finished ? group : { ...group, availableFrom }
+  })
+  let pendingUnit = 0
+  for (const [index, unit] of definitions.entries()) {
+    const { unitId, rows, group } = unit
+    if (done.has(unitId)) {
+      const originalDate = group ? originalDates.get(group) : rows?.map(row => originalDates.get(row.id)).filter(Boolean).sort().at(-1)
+      const date = receipts.get(unitId) ?? repetitions?.get(unitId)?.day ?? placements[unitId]?.date ??
+        originalDate ?? shift(original.scheduled, Math.floor(index * oldSpan / unitIds.length))
+      placements[unitId] = { ...placements[unitId], date }
+      continue
+    }
+    const release = group ? available.get(group) : rows?.map(row => available.get(row.id)).filter(Boolean).sort().at(-1)
+    const balanced = homeworkDateAt(from, Math.floor(pendingUnit++ * newSpan / pendingCount), includeWeekends)
+    placements[unitId] = { date: release ?? balanced }
+  }
+  if (unitIds.length) original.boardSchedule = placements
+  progress.revisedStart = { templateDate: start, planDate: from }
+  delete progress.reviseStartAfterTimer
+  current.planned = from
+}
+
 /** Refresh whole untouched windows and keep all peers of a started window, including legacy receipts. */
 export function schedulePeriodicHomework(tree: TreeData, t: PeriodicHomework, from: string, through: string, fill: boolean) {
-  if (!fill) refreshCurrentChecklist(tree, t)
+  const includeWeekends = homeworkIncludesWeekends(t)
+  if (!fill) {
+    reviseCustomHomeworkStart(tree, t)
+    refreshCurrentChecklist(tree, t)
+  }
   // Allow an already-started, unbound weekly goal to switch to counting in place.
   // Its timed sessions and paid flowers remain on the original dated receipts.
   if (!fill && t.cycle === 'weekly' && t.completion_mode === 'count' && !t.practice_binding) {
@@ -193,21 +353,55 @@ export function schedulePeriodicHomework(tree: TreeData, t: PeriodicHomework, fr
       current.flowers ??= { collected: 0, elapsedMs: 0, complete: false }
     }
   }
-  const existing = existingWindows(tree.steps, t.id)
+  const existing = existingWindows(tree.steps, t)
   const protectedWindows = protectedCourseWindows(existing, t, tree.today)
-  const anchor = courseAnchor(tree, t, protectedWindows)
+  const anchor = courseAnchor(tree, t, protectedWindows) ??
+    (t.cycle === 'custom' && t.end_date && t.start_date && t.end_date < tree.today
+      ? { start: t.start_date, effective: tree.today } : null)
   if (!anchor) return
   const { effective } = anchor
-  const resolve = curriculum(t, anchor.start, effective)
+  const resolve = curriculum(t, anchor.start, effective, protectedWindows)
   const removed = new Set<string>()
   let lastDay = through
   const windows = new Map<string, { window: Window; previous?: ExistingWindow }>()
   const occupied = new Set<string>()
   for (const old of existing) {
     const p = homeworkPeriod(t, old.start)
-    const matches = p?.start === old.start && old.peers[0].occurrence.split('/')[1] === t.cycle
+    const matches = p?.start === old.start && old.peers[0].occurrence.split('/')[1] === t.cycle &&
+      !(t.cycle === 'custom' && isLegacyCustomWindow(old))
+    // Keep the frozen rows and board placements when another sync reads a smaller history window.
+    if (t.cycle === 'custom' && matches && old.end === p?.end && old.peers.every(step =>
+      step.periodic?.mode === t.completion_mode && step.practice?.key === t.practice_binding?.key &&
+      !!step.weekdaysOnly === !includeWeekends)) {
+      occupied.add(old.start)
+      if (!fill && old.end >= tree.today && !protectedWindows.includes(old)) {
+        for (const step of old.peers) {
+          step.name = t.name
+          step.notes = t.notes
+          step.priority = t.priority
+          step.minutes = t.estimated_minutes
+        }
+      }
+      continue
+    }
     if (fill || old.end < tree.today || protectedWindows.includes(old)) {
       if (matches) occupied.add(old.start)
+      if (!fill && old.end >= tree.today) {
+        for (const step of old.peers) {
+          if (includeWeekends) delete step.weekdaysOnly
+          else {
+            step.weekdaysOnly = true
+            const last = lastHomeworkDate(step.deadline, false)
+            for (const group of step.periodic?.groups ?? []) {
+              if (group.availableFrom <= tree.today || !isHomeworkWeekend(group.availableFrom) ||
+                step.periodic?.completed.includes(group.id) || group.rowIds.some(id => step.periodic?.checked.includes(id))) continue
+              const next = nextHomeworkDate(group.availableFrom, false)
+              if (next <= step.deadline) group.availableFrom = next
+              else if (last >= tree.today) group.availableFrom = last
+            }
+          }
+        }
+      }
       continue
     }
     for (const peer of old.peers) removed.add(peer.id)
@@ -218,7 +412,7 @@ export function schedulePeriodicHomework(tree: TreeData, t: PeriodicHomework, fr
   let p = firstWindow(t, firstDay)
   while (p && p.start <= lastDay) {
     if (!windows.has(p.start)) windows.set(p.start, { window: p })
-    p = homeworkPeriod(t, shift(p.start, cycleDays(t)))
+    p = t.cycle === 'custom' ? null : homeworkPeriod(t, shift(p.start, cycleDays(t)))
   }
   const added: WorkStep[] = []
   for (const { window, previous } of windows.values()) {
@@ -229,13 +423,19 @@ export function schedulePeriodicHomework(tree: TreeData, t: PeriodicHomework, fr
     if (practice?.exhausted || (t.completion_mode === 'checklist' && !groups.length)) continue
     const occurrence = periodicOccurrence(t, start)
     const previousStep = previous?.peers.find(step => step.occurrence === occurrence)
-    const planned = previousStep?.planned && previousStep.planned >= effective
+    const first = previousStep?.planned && previousStep.planned >= effective
       ? previousStep.planned : [start, from, effective].sort().at(-1)!
+    const planned = nextHomeworkDate(first, includeWeekends)
+    if (planned > end && !includeWeekends) continue
     const step = createWindowHomework(t, occurrence, end, planned)
-    step.scheduled = previousStep?.scheduled && previousStep.scheduled >= effective ? previousStep.scheduled : planned
+    const previousDate = previousStep?.scheduled && previousStep.scheduled >= effective ? previousStep.scheduled : planned
+    const scheduled = nextHomeworkDate(previousDate, includeWeekends)
+    step.scheduled = scheduled <= end ? scheduled : planned
     step.slot = previousStep?.slot ?? null
     step.practice = practice
     step.practiceEntryName = practice?.name
+    if (previousStep && previousStep.deadline === end && !!previousStep.weekdaysOnly === includeWeekends)
+      step.boardSchedule = previousStep.boardSchedule
     step.planNote = [...new Set(previous?.peers.map(peer => peer.planNote).filter(Boolean))].join('\n') || undefined
     step.flowers = { collected: 0, elapsedMs: 0, complete: false }
     step.stages = []

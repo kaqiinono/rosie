@@ -3,7 +3,7 @@ import type { DecorationCollection, DecorationPrices, DecorationPurchase, Decora
 import type { Apple, CoreSubject, SubjectKey } from '@/components/tree-demo/garden/model'
 
 export const WEEKLY_SCHEDULE_VERSION = 2
-export const PRACTICE_SCHEDULE_VERSION = 4
+export const PRACTICE_SCHEDULE_VERSION = 6
 
 /** Cumulative snapshot at the end of the previous or current daily session. */
 export interface FlowerProgress {
@@ -23,11 +23,17 @@ export interface PeriodicProgress {
   /** Previously checked rows outside the current checklist, with their original labels. */
   removedChecked?: { id: string; label: string }[]
   completed: string[]
+  /** Keep the occurrence and its receipts when only the remaining work moves. */
+  revisedStart?: { templateDate: string; planDate: string }
+  /** Reconcile an edited start after the active timer closes. */
+  reviseStartAfterTimer?: true
   /** Preserve what was actually finished by the deadline, before accepting makeup. */
   atDeadline?: { repetitions: number; checked: string[]; completed: string[] }
 }
 
 export interface WorkStep {
+  /** This occurrence is scheduled on weekdays only. */
+  weekdaysOnly?: true
   /** Untimed plan units confirmed on the homework board. */
   boardProgress?: { unitId: string; day: string; rowIds?: string[]; problemIds?: string[] }[]
   /** Date overrides for individual plan units, on the board's original step. */
@@ -218,7 +224,7 @@ export type ActionKind =
 export type BoardPlacement = { date: string; catchUp?: true }
 export type BoardSchedule = {
   today: string
-  mode: 'defer' | 'history' | 'all' | 'undo'
+  mode: 'defer' | 'deferCell' | 'deferDaily' | 'history' | 'all' | 'undo'
   changes: (BoardPlacement & { stepId: string; unitIds: string[]; from: BoardPlacement })[]
 }
 

@@ -52,9 +52,10 @@ function PracticeAmountHint({ calculation, unit, progression }: {
 type Props = {
   value: PracticeBinding; onChange: (value: PracticeBinding) => void; purpose?: 'start' | 'content' | 'period'; courseUnit?: '讲' | '课'
   amountCalculation?: PracticeAmountCalculation | null
+  customWindow?: boolean
 }
 
-export default function PracticeStartPicker({ value, onChange, purpose = 'start', courseUnit = '课', amountCalculation }: Props) {
+export default function PracticeStartPicker({ value, onChange, purpose = 'start', courseUnit = '课', amountCalculation, customWindow = false }: Props) {
   const period = purpose === 'period'
   const isStart = purpose !== 'content'
   const progression: PracticeProgression = value.progression ?? { ...defaultPracticeProgression(localDate(), period), amountSource: 'auto' }
@@ -134,7 +135,7 @@ export default function PracticeStartPicker({ value, onChange, purpose = 'start'
             <Text size="2">推进方式</Text>
             <FormSelect ariaLabel="课程推进方式" value={progression.mode}
               options={[...(period ? [] : [{ value: 'daily', label: '按日推进' }]),
-                { value: 'weekly', label: '按周推进' }, { value: 'homework', label: period ? '随作业周期推进' : '随作业推进' }]}
+                { value: 'weekly', label: '按周推进' }, ...(customWindow ? [] : [{ value: 'homework', label: period ? '随作业周期推进' : '随作业推进' }])]}
               onValueChange={(mode) => onChange({ ...value, progression: { ...progression, mode: mode as PracticeProgression['mode'] } })} />
           </Flex>}
           <Flex direction="column" gap="1" width="7rem" flexShrink="0">
@@ -161,7 +162,10 @@ export default function PracticeStartPicker({ value, onChange, purpose = 'start'
     {period && <Text size="1" color="gray">{!progression.enabled ? `每个周期固定使用从所选课程开始的 ${progression.amount || 1} ${courseUnit}。` :
       progression.mode === 'weekly' ? `从周期开始，每周开放接下来的 ${progression.amount || 1} ${courseUnit}。` :
         `每个作业周期使用接下来的 ${progression.amount || 1} ${courseUnit}。`}</Text>}
-    {purpose === 'start' && <Text size="1" color="gray">{!progression.enabled
+    {customWindow && <Text size="1" color="gray">{progression.enabled
+      ? `整个日期范围内共一份作业，每${progression.mode === 'weekly' ? '周' : '天'}开放 ${progression.amount || 1} 项，已开放的内容可继续补做。`
+      : '整个日期范围内共一份作业，使用所选起点的固定内容。'}</Text>}
+    {purpose === 'start' && !customWindow && <Text size="1" color="gray">{!progression.enabled
       ? '关闭自动推进后，新生成的作业固定使用从所选起点开始的同一组内容。'
       : progression.mode === 'homework'
         ? `每份作业包含连续 ${progression.amount || 1} 项，每新增一份作业切换到下一组；推进日期和星期跟随作业排期，分次完成、补做或改期不重复推进。`

@@ -2,9 +2,7 @@ export type Subject =
   | 'chinese'
   | 'english'
   | 'math'
-  | 'art'
-  | 'science'
-  | 'sports'
+  | 'aesthetic_education'
   | 'dance'
   | 'piano'
   | 'swimming'
@@ -13,9 +11,7 @@ export const SUBJECTS: Record<Subject, string> = {
   chinese: '语文',
   english: '英语',
   math: '数学',
-  art: '美术',
-  science: '科学',
-  sports: '体育',
+  aesthetic_education: '美育',
   dance: '舞蹈',
   piano: '钢琴',
   swimming: '游泳',
@@ -78,6 +74,12 @@ export type TimetableCalendar = OwnedRow & {
   ends_on: string | null
   created_at: string
 }
+export type HomeworkTimeRange = { start: string; end: string }
+export type HomeworkTimeScope = 'today' | 'all'
+export type HomeworkTimeSettings = {
+  defaults?: Record<string, HomeworkTimeRange>
+  days?: Record<string, HomeworkTimeRange>
+}
 export type TimetablePreferences = {
   default_reminder_minutes: number | null
   week_start: 0 | 1
@@ -88,6 +90,8 @@ export type TimetablePreferences = {
   hour12: boolean
   show_teacher: boolean
   show_location: boolean
+  homework_time?: HomeworkTimeSettings
+  settings_revision?: string
 }
 type RuleShape = Omit<TimetableRule, 'id' | 'user_id' | 'course_id' | 'start_time' | 'end_time'>
 export type RuleInput = RuleShape & { id?: string } & (

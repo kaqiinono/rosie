@@ -247,7 +247,7 @@ export default function CalendarSettings({ calendarId, onCalendarChange }: Calen
                 setBusy(true)
                 setError('')
                 try {
-                  await api.save('preferences', { id: api.data.preferences[0]?.id, settings })
+                  await api.saveDisplayPreferences(settings)
                   setSettingsDirty(false)
                   notify('显示设置已保存')
                 } catch (reason) {

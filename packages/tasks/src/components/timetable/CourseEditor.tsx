@@ -19,7 +19,7 @@ import CourseTimeWheel from './CourseTimeWheel'
 import { COURSE_COLORS, clockTime, courseColor } from './presentation'
 import { courseFieldFocusClass, courseFocusClass } from './courseFormStyles'
 
-const COURSE_SUBJECTS = ['chinese', 'english', 'math', 'art', 'science', 'sports'] as const
+const COURSE_SUBJECTS = ['chinese', 'english', 'math', 'aesthetic_education'] as const
 const coursePriorityOptions = COURSE_PRIORITIES.map((value) => ({
   value,
   label: value === 'P0' ? 'P0（最高）' : value === 'P4' ? 'P4（最低）' : value,

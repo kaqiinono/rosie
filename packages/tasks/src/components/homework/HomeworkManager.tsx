@@ -34,11 +34,13 @@ export default function HomeworkManager({
   onAdd,
   onPreview,
   renderPracticeSummary,
+  describeNextCourseStart,
 }: {
   api: Api
   onAdd: () => void
   onPreview?: (homework: Homework) => void
   renderPracticeSummary?: (homework: Homework) => ReactNode
+  describeNextCourseStart?: (homework: Homework) => string
   notify: (message: string) => void
 }) {
   const { data } = api
@@ -308,6 +310,7 @@ export default function HomeworkManager({
         <HomeworkEditor
           key={editing.id}
           homework={editing}
+          describeNextCourseStart={describeNextCourseStart}
           onSave={save}
           onClose={() => setEditing(null)}
         />

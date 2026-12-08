@@ -2,7 +2,7 @@
 
 import dynamic from 'next/dynamic'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { describeSchedule, useHomeworkData } from '@rosie/tasks'
+import { describeSchedule, isHomeworkWeekend, nextHomeworkDate, useHomeworkData } from '@rosie/tasks'
 import { previewPractice } from '@/lib/time-tree/practicePreview'
 import { AppDialog, LoadingOverlay, Moon, StickerCard, StatTile, Timer, X, type StatTileTone } from '@rosie/ui'
 import { Avatar, Badge, Button, Flex, Grid, Heading, IconButton, Text, TextField } from '@rosie/ui/themes'
@@ -86,6 +86,8 @@ export function StepPanel({
   onFinishBubble,
   homework = false,
   allowSkip = true,
+  planLabel,
+  planDate,
   extraActions,
 }: {
   api: TreeController
@@ -96,6 +98,8 @@ export function StepPanel({
   onFinishBubble?: (step: WorkStep) => void
   homework?: boolean
   allowSkip?: boolean
+  planLabel?: string
+  planDate?: string
   extraActions?: ReactNode
 }) {
   const tree = api.tree!
@@ -119,7 +123,9 @@ export function StepPanel({
   const finishBlocked = api.busy && api.startingStepId !== step.id
   const cycle = homeworkCycleKey(step)
   const overdue = isCycleHomework(step) ? step.deadline < tree.today : !cycle && !!step.planned && step.planned < tree.today
-  const canMoveNext = !cycle || shift(step.planned && step.planned > tree.today ? step.planned : tree.today, 1) <= step.deadline
+  const nextPlanDate = nextHomeworkDate(shift(step.planned && step.planned > tree.today ? step.planned : tree.today, 1), !step.weekdaysOnly)
+  const canMoveNext = overdue ? (!step.weekdaysOnly || !isHomeworkWeekend(tree.today)) && (!cycle || tree.today <= step.deadline)
+    : !cycle || nextPlanDate <= step.deadline
   const instant = !step.start && isInstantHomework(step)
   useEffect(() => {
     mounted.current = true
@@ -235,7 +241,7 @@ export function StepPanel({
   }
   const boardPlan = boardPlanProgress(step, tree.steps)
   const hasQuestionProgress = !dailyCalc && (step.practice?.questions || flowerQuestionProgress(step, content))
-  const planProgress = boardPlan?.unit === '题' && hasQuestionProgress ? undefined : boardPlan?.label
+  const planProgress = planLabel ?? (boardPlan?.unit === '题' && hasQuestionProgress ? undefined : boardPlan?.label)
   const preview = dailyCalc
     ? !manual && <EmbeddedCalcStartPanel taskId={step.id} disabled={calcDisabled} beforeStart={startCalc} />
     : step.periodic?.mode === 'checklist' ? null : step.practice || (step.practice === undefined && step.practiceEntryName && !step.end && !step.skipped)
@@ -573,7 +579,7 @@ export function StepPanel({
           <Text className="whitespace-pre-wrap break-words"><strong>本次备注</strong>　{step.planNote}</Text>
         )}
         <Text size="2">
-          计划 {step.planned ?? '未排期'} · 原排期 {step.scheduled} · 截止 {step.deadline}
+          计划 {planDate ?? step.planned ?? '未排期'} · 原排期 {step.scheduled} · 截止 {step.deadline}
         </Text>
         {homeworkContent}
         {step.start && (
@@ -683,7 +689,8 @@ export function StepPanel({
             </Grid>
             {move && (
               <Flex gap="2" wrap="wrap">
-                {Array.from({ length: 7 }, (_, i) => shift(tree.today, i)).filter(day => !cycle || (day >= step.scheduled && day <= step.deadline)).map((day) => (
+                {Array.from({ length: 7 }, (_, i) => shift(tree.today, i)).filter(day =>
+                  (!step.weekdaysOnly || !isHomeworkWeekend(day)) && (!cycle || (day >= step.scheduled && day <= step.deadline))).map((day) => (
                   <Button
                     key={day}
                     disabled={api.busy}

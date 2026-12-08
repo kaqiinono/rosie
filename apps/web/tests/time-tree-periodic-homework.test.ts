@@ -5,6 +5,10 @@ import { schedule } from '@/lib/time-tree/schedule'
 import { periodicProgressLabel } from '@/components/time-tree/kidStepCopy'
 import { sceneState } from '@/components/time-tree/sceneState'
 import { savedCountFlowerToday } from '@/lib/time-tree/flowers'
+import { boardProgressRecorded } from '@/lib/time-tree/homeworkBoardUnits'
+import { nextPeriodicCourseStart, reviseCustomHomeworkStart } from '@/lib/time-tree/periodicHomework'
+import { makeFormalBoardTasks } from '@/components/homework-board/formalPlan'
+import { homeworkDayPlans } from '@/components/homework-board/dailyPlan'
 
 const monday = '2026-11-16'
 const now = monday + 'T02:00:00Z'
@@ -17,7 +21,142 @@ function weekly(overrides: Partial<Homework> = {}): Homework {
   }
 }
 
+function workbook(): Homework {
+  return weekly({
+    subject: 'english', cycle: 'custom', completion_mode: 'checklist', times_per_week: null,
+    start_date: monday, end_date: '2026-11-22', estimated_minutes: 30,
+    practice_binding: {
+      key: 'workbook', entryId: 'workbook', name: 'Workbook', path: '/english/{key}',
+      rows: ['A', 'B', 'C'].map(id => ({ id, label: id, values: { key: id } })), startId: 'A',
+      progression: { enabled: true, mode: 'daily', amount: 1, weekday: 1, anchorDate: monday, skipWeekends: false },
+    },
+  })
+}
+
 describe('周期作业完成目标', () => {
+  it('starts a new custom workbook on the last day of a closed weekly window', () => {
+    const previousStart = '2026-12-02'
+    const tuesday = '2026-12-08'
+    const wednesday = '2026-12-09'
+    const tree = newTree(previousStart)
+    const weeklyTask = weekly({ start_weekday: 3, end_weekday: 2, times_per_week: 1 })
+    schedule(tree, [weeklyTask], previousStart, wednesday)
+    const previous = tree.steps.find(step => step.scheduled === previousStart)!
+    const stale = tree.steps.find(step => step.scheduled === wednesday)!
+    previous.end = '2026-12-05'
+    previous.settled = true
+    delete previous.periodic
+    roll(tree, tuesday)
+    const history = structuredClone(previous)
+
+    const custom = { ...workbook(), start_date: tuesday, end_date: wednesday }
+    schedule(tree, [custom], tuesday, wednesday)
+
+    expect(tree.steps.find(step => step.id === previous.id)).toEqual(history)
+    expect(tree.steps.some(step => step.id === stale.id)).toBe(false)
+    const active = tree.steps.find(step => !step.end)!
+    expect(active).toMatchObject({ scheduled: tuesday, planned: tuesday, deadline: wednesday })
+    expect(active.periodic?.groups[0].availableFrom).toBe(tuesday)
+  })
+
+  it('moves only unfinished workbook units after a start date edit and keeps their occurrence and receipts', () => {
+    const task = workbook()
+    const tree = newTree(monday)
+    const tuesday = '2026-11-17'
+    const wednesday = '2026-11-18'
+    schedule(tree, [task], monday, wednesday)
+    const step = tree.steps[0]
+    act(tree, { kind: 'boardProgress', id: step.id, boardProgress: { unitIds: ['group:A'], complete: true } }, now)
+    step.boardSchedule = { 'group:B': { date: wednesday } }
+    const receipts = structuredClone(step.boardProgress)
+    const balance = { sun: tree.sun, water: tree.water }
+    roll(tree, tuesday)
+
+    const updated = { ...task, start_date: tuesday }
+    schedule(tree, [updated], tuesday, wednesday)
+    expect(tree.steps.map(item => item.id)).toEqual([step.id])
+    expect(step.deadline).toBe(task.end_date)
+    expect(step.boardProgress).toEqual(receipts)
+    expect(step.periodic?.completed).toEqual(['A'])
+    expect(tree).toMatchObject(balance)
+    const plan = homeworkDayPlans(makeFormalBoardTasks([updated], tree)).get(step.id)
+    expect(plan?.days.get(monday)).toMatchObject({ done: 1 })
+    expect(plan?.days.get(tuesday)?.available).toEqual(['group:B'])
+    expect(plan?.days.get(wednesday)).toMatchObject({ total: 1, done: 0 })
+
+    // A later sync must not reapply this edit on top of an explicit board placement.
+    step.boardSchedule!['group:B'] = { date: wednesday }
+    schedule(tree, [updated], tuesday, wednesday)
+    expect(step.boardSchedule!['group:B']).toEqual({ date: wednesday })
+  })
+
+  it('waits for the custom workbook timer to stop before applying its edited start', () => {
+    const task = workbook()
+    const tree = newTree(monday)
+    const tuesday = '2026-11-17'
+    schedule(tree, [task], monday, tuesday)
+    const step = tree.steps[0]
+    act(tree, { kind: 'start', id: step.id }, now)
+    const updated = { ...task, start_date: tuesday }
+    schedule(tree, [updated], monday, tuesday)
+    expect(step.start).toBe(now)
+    expect(step.periodic?.groups[0].availableFrom).toBe(monday)
+    expect(step.periodic?.reviseStartAfterTimer).toBe(true)
+
+    act(tree, { kind: 'stop', id: step.id, start: now }, monday + 'T02:05:00Z')
+    reviseCustomHomeworkStart(tree, updated)
+    expect(step.start).toBeNull()
+    expect(step.planned).toBe(tuesday)
+    expect(step.periodic?.groups[0].availableFrom).toBe(tuesday)
+    expect(step.periodic?.reviseStartAfterTimer).toBeUndefined()
+  })
+
+  it('previews the upcoming course, the active final course, and the exhausted schedule', () => {
+    const rows = ['A', 'B'].map(id => ({ id, label: id, values: { key: id, sentenceId: id } }))
+    const start = '2026-11-20'
+    const template = weekly({ cycle: 'three_weekly', start_date: start, times_per_cycle: 1,
+      practice_binding: { key: 'courses', entryId: 'english', name: '英语', path: '/lesson/{key}', rows, startId: 'A',
+        progression: { enabled: true, mode: 'homework', amount: 1, weekday: 1, anchorDate: monday, skipWeekends: false } },
+    })
+    const tree = newTree(monday)
+    expect(nextPeriodicCourseStart(tree, template)?.date).toBe(start)
+    expect(nextPeriodicCourseStart({ ...tree, today: start }, template)?.date).toBe('2026-12-11')
+    expect(nextPeriodicCourseStart({ ...tree, today: '2026-12-12' }, template)).toEqual({ date: null, currentCourses: 1 })
+    expect(nextPeriodicCourseStart({ ...tree, today: '2027-01-01' }, template)).toEqual({ date: null, currentCourses: 0 })
+
+    const final = { ...template, practice_binding: { ...template.practice_binding!, startId: 'B' } }
+    expect(nextPeriodicCourseStart(tree, final)?.date).toBe(start)
+    expect(nextPeriodicCourseStart({ ...tree, today: start }, final)).toEqual({ date: null, currentCourses: 1 })
+    expect(tree.periodicCourseAnchors).toBeUndefined()
+
+    const friday = { ...final, cycle: 'weekly' as const, start_date: null, start_weekday: 5, end_weekday: 3 }
+    expect(nextPeriodicCourseStart({ ...tree, today: '2026-11-19' }, {
+      ...friday, practice_binding: { ...friday.practice_binding, progression: { ...friday.practice_binding.progression!, anchorDate: '2026-11-19' } },
+    })?.date).toBe(start)
+  })
+
+  it('settles each board repetition through the same flower and tomato rules as the task list', () => {
+    const template = weekly({ end_weekday: 5, estimated_minutes: 10 })
+    const fromBoard = newTree(monday)
+    schedule(fromBoard, [template], monday, monday)
+    const fromList = structuredClone(fromBoard)
+    for (let expectedCount = 0; expectedCount < 3; expectedCount++) {
+      const step = fromList.steps.find(item => !item.end && item.periodic)!
+      act(fromList, { kind: 'periodicProgress', periodicEdit: 'saveRepeat', id: step.id, expectedCount }, now)
+    }
+
+    const [original] = fromBoard.steps
+    const unitIds = ['repeat:1', 'repeat:2', 'repeat:0']
+    const checkIn = { kind: 'boardProgress', id: original.id, boardProgress: { unitIds, complete: true } } as const
+    act(fromBoard, checkIn, now)
+    expect(boardProgressRecorded(original, fromBoard.steps, unitIds, true)).toBe(true)
+    expect(fromBoard.steps.map(step => step.stages.length)).toEqual([1, 1, 1])
+    expect(fromBoard.sun).toBe(fromList.sun)
+    expect(fromBoard.water).toBe(fromList.water)
+    expect(fromBoard.tomatoWallet).toEqual(fromList.tomatoWallet)
+    expect(() => act(fromBoard, checkIn, now)).toThrow('已结算')
+  })
+
   it.each([
     { deadlineWeekday: 5, elapsedMinutes: 0, expected: 16 },
     { deadlineWeekday: 5, elapsedMinutes: 50, expected: 16 },

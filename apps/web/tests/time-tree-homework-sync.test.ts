@@ -2,10 +2,14 @@ import { describe, expect, it } from 'vitest'
 import type { PracticeBinding } from '@rosie/tasks'
 import { EMPTY_HOMEWORK, type Homework } from '../../../packages/tasks/src/homework'
 import { act, newTree, roll } from '@/lib/time-tree/engine'
+import { applyBoardSchedule, checkBoardPostponeCapacity } from '@/lib/time-tree/boardSchedule'
 import { homeworkBoardUnits } from '@/lib/time-tree/homeworkBoardUnits'
 import { schedule } from '@/lib/time-tree/schedule'
 import { bindPractice } from '@/lib/time-tree/practice'
 import { previewPractice } from '@/lib/time-tree/practicePreview'
+import { makeFormalBoardTasks } from '@/components/homework-board/formalPlan'
+import { homeworkDayPlans } from '@/components/homework-board/dailyPlan'
+import { sceneState } from '@/components/time-tree/sceneState'
 
 function template(): Homework {
   return {
@@ -20,6 +24,111 @@ function template(): Homework {
 }
 
 describe('homework content synchronization', () => {
+  it('postpones only pending units from the selected cell and respects the original deadline', () => {
+    const day = '2026-11-16'
+    const tomorrow = '2026-11-17'
+    const deadline = '2026-11-18'
+    const tree = newTree(day)
+    const homework = { ...template(), cycle: 'daily' as const, estimated_minutes: 6, practice_binding: null }
+    schedule(tree, [homework], day, day)
+    const [step] = tree.steps
+    step.deadline = deadline
+    act(tree, { kind: 'boardProgress', id: step.id, boardProgress: { unitIds: ['minute:0'], complete: true } }, `${day}T04:00:00Z`)
+
+    const move = (unitId: string, from: string, date: string) => applyBoardSchedule(tree, {
+      today: day, mode: 'deferCell', changes: [{ stepId: step.id, unitIds: [unitId], from: { date: from }, date }],
+    }, [homework], [])
+    move('minute:1', day, tomorrow)
+    const plan = homeworkDayPlans(makeFormalBoardTasks([homework], tree)).get(step.id)
+    expect(plan?.days.get(day)).toMatchObject({ total: 1, done: 1, available: [] })
+    expect(plan?.days.get(tomorrow)?.available).toEqual(['minute:1', 'minute:2', 'minute:3'])
+    expect(plan?.days.get(deadline)?.available).toEqual(['minute:4', 'minute:5'])
+    expect(() => move('minute:4', deadline, '2026-11-19')).toThrow()
+    expect(step.boardSchedule).toEqual({ 'minute:1': { date: tomorrow } })
+  })
+
+  it('keeps a daily makeup separate from the following day and outside global rebalancing', () => {
+    const day = '2026-11-16'
+    const makeupDay = '2026-11-21'
+    const tree = newTree(day)
+    const homework = { ...template(), cycle: 'daily' as const, include_weekends: true, estimated_minutes: 2, practice_binding: null }
+    schedule(tree, [homework], day, makeupDay)
+    const original = tree.steps.find(step => step.scheduled === day)!
+    const next = tree.steps.find(step => step.scheduled === makeupDay)!
+    act(tree, { kind: 'boardProgress', id: original.id, boardProgress: { unitIds: ['minute:0'], complete: true } }, `${day}T04:00:00Z`)
+
+    const change = { stepId: original.id, unitIds: ['minute:1'], from: { date: day }, date: makeupDay, catchUp: true as const }
+    expect(() => applyBoardSchedule(tree, {
+      today: day, mode: 'all', changes: [change],
+    }, [homework], [])).toThrow()
+    expect(() => applyBoardSchedule(tree, {
+      today: day, mode: 'deferDaily', changes: [{ ...change, date: '2026-11-24' }],
+    }, [homework], [])).toThrow()
+    applyBoardSchedule(tree, { today: day, mode: 'deferDaily', changes: [change] }, [homework], [])
+
+    expect(original.deadline).toBe(day)
+    expect(original.boardSchedule).toEqual({ 'minute:1': { date: makeupDay, catchUp: true } })
+    const seed = makeFormalBoardTasks([homework], tree)
+    const plans = homeworkDayPlans(seed)
+    expect(plans.get(original.id)?.days.get(day)).toMatchObject({ total: 1, done: 1 })
+    expect(plans.get(original.id)?.days.get(makeupDay)).toMatchObject({ total: 1, done: 0 })
+    expect(plans.get(next.id)?.days.get(makeupDay)).toMatchObject({ total: 2, done: 0 })
+
+    const rolled = structuredClone(tree)
+    roll(rolled, makeupDay)
+    act(rolled, { kind: 'boardProgress', id: original.id, boardProgress: { unitIds: ['minute:1'], complete: true } }, `${makeupDay}T04:00:00Z`)
+    expect(rolled.steps.find(step => step.id === original.id)).toMatchObject({ deadline: day, end: makeupDay })
+    expect(rolled.steps.find(step => step.id === next.id)?.end).toBeNull()
+
+    const inverse = { ...change, from: { date: makeupDay, catchUp: true as const }, date: day, catchUp: undefined }
+    expect(() => applyBoardSchedule(tree, {
+      today: day, mode: 'all', changes: [inverse],
+    }, [homework], [])).toThrow()
+    applyBoardSchedule(tree, { today: day, mode: 'undo', changes: [inverse] }, [homework], [])
+    expect(original.boardSchedule).toBeUndefined()
+  })
+
+  it('allows a row postponement past its original deadline and checks the target day together with its existing work', () => {
+    const day = '2026-11-16'
+    const tomorrow = '2026-11-17'
+    const tree = newTree(day)
+    const homework = { ...template(), cycle: 'daily' as const, estimated_minutes: 2, practice_binding: null }
+    schedule(tree, [homework], day, tomorrow)
+    const original = tree.steps.find(step => step.scheduled === day)!
+    applyBoardSchedule(tree, {
+      today: day, mode: 'defer', changes: [
+        { stepId: original.id, unitIds: ['minute:0', 'minute:1'], from: { date: day }, date: tomorrow, catchUp: true },
+      ],
+    }, [homework], [])
+    const { tasks } = makeFormalBoardTasks([homework], tree)
+    const timetable = { courses: [], rules: [], exceptions: [] }
+    const validate = (clock: string) => checkBoardPostponeCapacity(tasks, [tomorrow], timetable, tomorrow,
+      Date.parse(`${tomorrow}T${clock}:00+08:00`))
+    expect(original.deadline).toBe(day)
+    expect(() => validate('21:27')).toThrow('空余时间不足')
+    expect(() => validate('21:26')).not.toThrow()
+  })
+
+  it('uses the board plan to move pending bubbles and keep running ones on the tree', () => {
+    const day = '2026-11-16'
+    const tomorrow = '2026-11-17'
+    const tree = newTree(day)
+    const homework = { ...template(), cycle: 'daily' as const, estimated_minutes: 2, practice_binding: null }
+    schedule(tree, [homework], day, day)
+    const [step] = tree.steps
+    step.deadline = tomorrow
+    step.boardSchedule = { 'minute:0': { date: tomorrow }, 'minute:1': { date: tomorrow } }
+    const project = () => homeworkDayPlans(makeFormalBoardTasks([homework], tree))
+
+    const plans = project()
+    expect(plans.get(step.id)?.days.get(tomorrow)?.available).toEqual(['minute:0', 'minute:1'])
+    expect(sceneState(tree, plans).bubbles).not.toContain(step.id)
+    expect(step.planned).toBe(day)
+
+    act(tree, { kind: 'start', id: step.id }, day + 'T04:00:00Z')
+    expect(sceneState(tree, project()).bubbles).toContain(step.id)
+  })
+
   it('records plan minutes, allows undo before settlement, and locks the completed step', () => {
     const day = '2026-11-16'
     const at = day + 'T04:00:00Z'

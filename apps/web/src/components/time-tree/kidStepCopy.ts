@@ -56,7 +56,7 @@ export function periodicProgressLabel(step: WorkStep, view: 'detail' | 'bubble' 
   const checked = new Set(snapshot?.checked ?? progress.checked)
   const rowIds = progress.groups.flatMap(group => group.rowIds)
   const items = `${rowIds.filter(id => checked.has(id)).length}/${rowIds.length} ${rowUnit}`
-  if (view === 'bubble') return items
+  if (view === 'bubble' || step.occurrence.split('/')[1] === 'custom') return items
   return `${snapshot?.completed?.length ?? pendingCount ?? progress.completed.length}/${progress.groups.length} ${rowUnit === '题' ? '讲' : '课'} · ${items}`
 }
 

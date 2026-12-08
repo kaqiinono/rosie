@@ -1,4 +1,4 @@
-import { homeworkPeriod, WEEKLY_HOMEWORK_ORDINAL, type Homework } from '@rosie/tasks'
+import { homeworkIncludesWeekends, homeworkPeriod, nextHomeworkDate, WEEKLY_HOMEWORK_ORDINAL, type Homework } from '@rosie/tasks'
 import { MINUTES_PER_FLOWER } from './flowers'
 import { calendarPractice, keepsPastPractice, type StepPractice } from './practice'
 import { dayOf, WEEKLY_SCHEDULE_VERSION, type TreeData, type WorkStep } from './types'
@@ -13,6 +13,7 @@ export function usesWeeklyHomework(template: Homework) {
 
 export function createWindowHomework(template: Homework, occurrence: string, end: string, planned: string): WorkStep {
   return {
+    ...(!homeworkIncludesWeekends(template) ? { weekdaysOnly: true as const } : {}),
     id: occurrence + '/0',
     occurrence,
     name: template.name,
@@ -44,7 +45,7 @@ export function createWeeklyHomework(template: Homework, start: string, end: str
     ...createWindowHomework(template, occurrence, end, planned),
     practiceBindingKey: binding?.progression ? undefined : binding?.key,
     practiceEntryName: binding?.name,
-    practice: binding?.progression ? calendarPractice(binding, start, occurrence) : undefined,
+    practice: binding?.progression ? calendarPractice(binding, nextHomeworkDate(start, homeworkIncludesWeekends(template)), occurrence) : undefined,
   }
 }
 
@@ -99,7 +100,7 @@ export function syncWeeklyHomework(tree: TreeData, templates: Homework[]) {
     const base = pending.find(step => step.start) ??
       pending.find(step => step.flowers?.availableFrom) ??
       pending.find(step => step.planned && step.planned !== step.scheduled)
-    const available = [start, tree.today, tree.firstDay, dayOf(template.created_at)].sort().at(-1)!
+    const available = nextHomeworkDate([start, tree.today, tree.firstDay, dayOf(template.created_at)].sort().at(-1)!, homeworkIncludesWeekends(template))
     if (available > end) continue
     const receipts = peers.filter(step => step.end)
     const minutes = template.estimated_minutes || (receipts.length || base?.start || base?.flowers?.availableFrom

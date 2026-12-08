@@ -8,31 +8,35 @@ Course names and visible spans open the same course details and return focus to 
 
 Course priority ranges from P0 (highest) to P4 and defaults to P2 for new and existing courses. Course cards and Gantt rows share one stable priority sort after filtering. Single-course and semester copies inherit the source priority. Priority-only edits use the course revision check and can be saved for ended courses. Migration `20261125035931_task_course_priority.sql` is applied to `rosie-tokyo`.
 
-Course settings store outbound and return travel independently in minutes. Course and semester copies retain both values. Travel-only edits use the owner-scoped revision check without changing recurrence. The life tree clips class and travel to 18:00–21:30 in Asia/Shanghai and merges overlaps before calculating availability. Migration `20261201074606_task_course_travel_times.sql` is applied to `rosie-tokyo`.
+Course settings store outbound and return travel independently in minutes. Course and semester copies retain both values. Travel-only edits use the owner-scoped revision check without changing recurrence. The life tree and homework board clip class and travel to the configured Beijing homework window and merge overlaps before calculating availability. Migration `20261201074606_task_course_travel_times.sql` is applied to `rosie-tokyo`.
 
-Homework management lives at `/tasks/homework` as the 「作业」 tab beside 课程表/日程/课程 (tab list in `components/taskSections.ts`; the other three switch inside `/tasks/timetable`, which also accepts `?section=agenda|courses`). `useHomeworkData` reads/writes `task_homework` (owner RLS) through the `task_homework` session store and patches the cache after each write. Fields: name, subject (chinese/math/english/life), cycle (daily/weekly/biweekly/three_weekly/monthly/custom), times_per_week (weekly/custom, default 1), start/end weekday (weekly) or start/end date (custom), times_per_cycle (positive count for biweekly/three_weekly/monthly, default 1), estimated_minutes (0–120), notes, enabled. Biweekly and three-weekly periods span 14 and 21 days from start_date. Monthly periods use calendar months. Validation in `homework.ts` mirrors the table's check constraints.
+Course creation and timetable filters use 美育 (`aesthetic_education`) for art, science and sports. The migration updates existing course subjects in place, preserving course IDs and schedules.
+
+Homework management lives at `/tasks/homework` as the 「作业」 tab beside 课程表/日程/课程 (tab list in `components/taskSections.ts`; the other three switch inside `/tasks/timetable`, which also accepts `?section=agenda|courses`). `useHomeworkData` reads/writes `task_homework` (owner RLS) through the `task_homework` session store and patches the cache after each write. Fields: name, subject (chinese/math/english/life), cycle (daily/weekly/biweekly/three_weekly/monthly/custom), times_per_week (weekly and legacy custom schedules, default 1), start/end weekday (weekly) or start/end date (custom), times_per_cycle (positive count for biweekly/three_weekly/monthly, default 1), estimated_minutes (0–120), notes, enabled. Biweekly and three-weekly periods span 14 and 21 days from start_date. Monthly periods use calendar months. Validation in `homework.ts` mirrors the table's check constraints.
+New or resaved custom academic homework spans one inclusive start/end date range. Its weekly count is null. A bound list uses a checklist of individual rows, with the first batch available on the effective start and later batches on each day or chosen weekday. A task without list rows has one completion target. Unsaved legacy custom templates retain their weekly count and seven-day windows. Conversion preserves started and completed records and their reserved rows. Migration `20261208112948_custom_homework_single_window` is applied to rosie-tokyo.
+
 Homework priority ranges from P0 (highest) to P4. Existing and new homework default to P2. The homework list shows higher priorities first and keeps the newest entries first within each priority.
 
 `/tasks/homework` opens the homework board by default. `?view=manage` opens template
 management and the existing journal. The web layer supplies the board from saved life-tree
 assignments, including official history, and uses the shared timetable availability calculation.
+The board's pencil edits the Beijing homework window, which defaults to 18:00–21:30. 「仅今天」 saves a single-date override. 「全部应用」 sets a default beginning today and preserves previous dates. Both use the existing owner-scoped timetable preference JSON. The display and homework preference editors merge their changes using the same revision check.
 The board opens the same homework editor and execution details as management. A board check-in
 confirms planned units through `/api/time-tree`. Only unsettled board check-ins can be undone.
 Postponement and weighted rebalancing save each affected unfinished unit's planned date on its
 original work step through `/api/time-tree`. The account shares those dates across devices.
 The management journal handles whole-occurrence skips. The board displays those outcomes and
-stores stars as browser preferences scoped to the account. See `tree.md` for completion semantics.
+stores stars as browser preferences scoped to the account. The life-tree bubbles and both dated
+task lists project the same scheduled units and progress. Per-repetition flowers and whole-task
+rewards are settled by the same server operations. See `tree.md` for completion semantics.
 
-Daily homework has an `include_weekends` switch beside its cycle selector. New definitions default
-to false (Monday–Friday); migration `20261115104319_task_homework_include_weekends.sql` preserves
-true for existing rows and sets the insert default to false. Missing legacy values mean true.
-Only daily schedules read this flag. On garden sync, current/future unstarted weekend occurrences
-are held in `weekendExcludedSteps`, with notes preserved; started/completed/history and explicitly
-moved weekday occurrences remain intact. Whole split groups are handled together. Preview-only
-practice reservations are released without advancement and rebind on reopening after restoration.
-The migration was applied on 2026-11-15; column default and remote history were confirmed. Build/test/manual acceptance
-are left to the user: verify new vs existing defaults, weekends off/on, preserved notes/history,
-split tasks and an already-started weekend task.
+All homework cycles show the same 「包含周末」 checkbox and new definitions default to weekdays.
+`schedule_include_weekends` stores the explicit choice. Null keeps the old effective schedule:
+daily academic work uses `include_weekends`, and other templates include weekends. Migration
+`20261208124108_task_homework_weekend_schedule.sql` is applied to `rosie-tokyo`. Weekday-only
+work skips weekends for new occurrences, course releases, carry-forward and board placements.
+The original cycle boundaries and historical receipts are retained. Untouched weekend occurrences
+that cannot be placed in the current window are held in `weekendExcludedSteps`, with notes preserved.
 
 The production life tree at /time-tree generates owner-scoped occurrences from these templates.
 Homework cards with a practice binding expose 本期内容 through the web-provided renderer.
@@ -44,8 +48,8 @@ occurrence pops on click and completes with one flower and the base rewards. Mov
 a positive estimate updates occurrences that have never started, including any split steps.
 Life editing hides duration and practice-entry fields and saves a null practice binding.
 Life execution normalizes the stored estimate to zero, and list/date totals exclude life durations.
-Life templates are daily persistent switches: while enabled, generate one current-day bubble,
-including weekends, irrespective of the template's academic recurrence window or duration.
+Life templates are persistent switches that generate one current-day bubble on allowed days.
+They use the weekend setting and run independently of the academic recurrence window and duration.
 They never split, start a timer or bind practice. A pop atomically completes and grants ordinary
 sun/water rewards, opens a flower on its leaf and settles a life fruit when the fixed academic tasks on that leaf are complete.
 Unpopped life instances expire at Shanghai midnight without rewards or diary entries; they
@@ -106,7 +110,7 @@ for a failed request or generate performance timestamps from estimated minutes.
 补做、改期、完成不会改变课程或再次推进，也不受旧 occurrence 占用限制。
 普通数学题作业在结算后，按已做的参数行 ID 跳过已完成题目，为未开始且未编辑的后续作业重新分配剩余题目。分次收花和关闭自动推进的配置沿用各自规则。详见 `tree.md`。
 编辑保存后，按北京时间的计划日（缺失时取原排定日），仅今天及以后的未完成步骤同步新 binding。枯萎箱补做沿用原快照或旧入口游标。
-自定义作业用份次原始日期计算课程批次，负荷均衡后的排期仅用于展示和执行日期。尚未产生进度的偏移快照可在下次同步时纠正。
+旧版自定义作业用份次原始日期计算课程批次。新版自定义作业冻结每项练习的开放日期，看板按开放日排入格子。负荷均衡后的排期用于展示和执行，已开放但未完成的内容可继续补做。
 周末暂存保留日期课程快照，只有旧游标的预览占用会释放。只读列表和生成/开始共用日期解析。
 手动验收：周五到周一不跳课、周末新建的首个工作日、指定星期切换、未完成仍按日期推进、
 关闭固定课程、同周重复课程、拆分与补做、耗尽、编辑后仅未完成快照更新；本次未运行检查或测试。

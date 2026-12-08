@@ -1,6 +1,7 @@
 import { dayOf, isExhaustedPendingStep, type TreeData, type WorkStep } from './types'
 import { savedCountFlowerToday } from './flowers'
 import type { CoreSubject } from '@/components/tree-demo/garden/model'
+import { isHomeworkWeekend, nextHomeworkDate } from '@rosie/tasks'
 
 export function isMultiweekCycle(cycle: string | undefined): boolean {
   return cycle === 'biweekly' || cycle === 'three_weekly'
@@ -21,7 +22,8 @@ export function taskLeafDay(step: WorkStep, today: string): string {
   if (!isCycleHomework(step)) return planned
   if (step.end) return dayOf(step.end)
   const available = cycleAvailableFrom(step)
-  return available < today ? today : available
+  const day = available < today ? today : available
+  return nextHomeworkDate(day, !step.weekdaysOnly || !!step.start)
 }
 
 export function homeworkCycleKey(step: WorkStep): string | undefined {
@@ -29,9 +31,14 @@ export function homeworkCycleKey(step: WorkStep): string | undefined {
   if (step.subject !== 'life' && (step.periodic || isMultiweekCycle(cycle)) && start) return `${template}/${cycle}/${start}`
 }
 
+export function periodicWindowStart(step: WorkStep) {
+  return step.periodic?.revisedStart?.planDate ?? step.occurrence.split('/')[2]
+}
+
 export function cycleAvailableFrom(step: WorkStep): string {
-  return [step.scheduled, step.planned, step.flowers?.availableFrom].reduce<string>(
-    (latest, date) => date && date > latest ? date : latest, step.scheduled,
+  const start = step.periodic?.revisedStart?.planDate ?? step.scheduled
+  return [step.planned, step.flowers?.availableFrom].reduce<string>(
+    (latest, date) => date && date > latest ? date : latest, start,
   )
 }
 
@@ -72,7 +79,8 @@ export function cycleBubbleIds(tree: TreeData, progress = cycleHomeworkProgress(
   const rank = (step: WorkStep) => step.end ? 1 : step.start ? 0 : 2
   for (const step of tree.steps) {
     const key = homeworkCycleKey(step)
-    if (!key || key.split('/')[2] > tree.today || step.skipped || savedCountFlowerToday(step, tree.today) ||
+    if (!key || periodicWindowStart(step) > tree.today || step.skipped || savedCountFlowerToday(step, tree.today) ||
+      (step.weekdaysOnly && !step.start && !step.end && isHomeworkWeekend(tree.today)) ||
       isExhaustedPendingStep(tree, step) || (step.end && (step.popped || dayOf(step.end) !== tree.today))) continue
     const cycle = progress.get(key)
     if (cycle && cycle.done >= cycle.total && !step.end && !step.start) continue

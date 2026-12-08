@@ -326,6 +326,11 @@
   body { background-color: #fffaf0; }
 }
 
+/* Keep links unadorned across Radix variants and Tailwind hover utilities. */
+a:any-link:where(:not(.line-through)) {
+  text-decoration-line: none;
+}
+
 @utility scrollbar-none {
   -ms-overflow-style: none;
   scrollbar-width: none;

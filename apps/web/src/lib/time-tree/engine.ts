@@ -1,4 +1,5 @@
 import { flowerBudget, flowerQuestionProgress, nextFlowerSession, usesCountFlowers, weeklyHomeworkStart } from './flowers'
+import { isHomeworkWeekend, nextHomeworkDate } from '@rosie/tasks'
 import {
   completionReward,
   defaultTomatoPrices,
@@ -8,7 +9,7 @@ import {
   tomatoPrices,
   tomatoWallet,
 } from './rewards'
-import { cycleAvailableFrom, cycleBubbleIds, homeworkCycleKey, isCycleHomework, taskLeafDay } from './cycleHomework'
+import { cycleAvailableFrom, cycleBubbleIds, homeworkCycleKey, isCycleHomework, periodicWindowStart, taskLeafDay } from './cycleHomework'
 import { CORE_SUBJECTS } from '@/components/tree-demo/garden/model'
 import { harvestCompletedLeaves } from './harvest'
 import { boardRepetitions, homeworkBoardUnits } from './homeworkBoardUnits'
@@ -253,7 +254,7 @@ function recordPeriodicProgress(tree: TreeData, step: WorkStep, action: TreeActi
   const progress = step.periodic
   requireState(progress && step.flowers && !step.end && !step.settled && !step.skipped, '请选择尚未结束的周期作业。')
   const day = tree.today
-  const periodStart = step.occurrence.split('/')[2]
+  const periodStart = periodicWindowStart(step)
   requireState(periodStart <= day && !!step.planned && step.planned <= day, '尚未到这份作业的开始日期。')
   if (day > step.deadline) {
     progress.atDeadline ??= { repetitions: progress.repetitions.length, checked: [...progress.checked], completed: [...progress.completed] }
@@ -266,7 +267,7 @@ function recordPeriodicProgress(tree: TreeData, step: WorkStep, action: TreeActi
       requireState(!progress.groups.length || progress.groups.some(group => group.availableFrom <= day), '课程尚未开始。')
       if (periodicEdit === 'saveRepeat') {
         requireState(usesCountFlowers(step), '这份作业未按次收花。')
-        progress.repetitions.push({ id: crypto.randomUUID(), day, flower: true })
+        progress.repetitions.push({ id: crypto.randomUUID(), day, flower: true, ...(boardUnitId ? { boardUnitId } : {}) })
         collectFlowers(tree, step, action, now, now)
         return
       }
@@ -312,11 +313,16 @@ function recordBoardProgress(tree: TreeData, step: WorkStep, action: TreeAction,
 
   if (step.periodic?.mode === 'count') {
     const repeats = boardRepetitions(step, state.unitIds)
+    const collectEach = usesCountFlowers(step)
+    let current = step
     for (const unitId of requested) {
       const repeat = repeats.get(unitId)
       if (command.complete && !repeat) {
-        recordPeriodicProgress(tree, step, { kind: 'periodicProgress', periodicEdit: 'repeat',
-          expectedCount: step.periodic.repetitions.length }, now, unitId)
+        requireState(current.periodic && !current.end, '作业已完成，请刷新。')
+        const nextIndex = tree.steps.length
+        recordPeriodicProgress(tree, current, { kind: 'periodicProgress', periodicEdit: collectEach ? 'saveRepeat' : 'repeat',
+          expectedCount: current.periodic.repetitions.length }, now, unitId)
+        current = tree.steps[nextIndex] ?? current
       } else if (!command.complete && repeat) {
         recordPeriodicProgress(tree, step, { kind: 'periodicProgress', periodicEdit: 'undoRepeat', rowId: repeat.id }, now)
       }
@@ -744,10 +750,11 @@ export function applyTreeAction(tree: TreeData, action: TreeAction, now: string)
       requireState(!s.start && !s.end, '已开始或完成的作业不能改期。')
       if (kind === 'nextDay') {
         const base = s.planned && s.planned > day ? s.planned : day
-        s.planned = shift(base, 1)
+        s.planned = nextHomeworkDate(shift(base, 1), !s.weekdaysOnly)
       } else if (kind === 'move') {
         const target = action.day
         requireState(target && /^\d{4}-\d{2}-\d{2}$/.test(target) && target >= day, '请选择今天或以后的日期。')
+        requireState(!s.weekdaysOnly || !isHomeworkWeekend(target), '这项作业只安排在周一至周五。')
         s.planned = target
       }
       if (homeworkCycleKey(s) && s.planned)

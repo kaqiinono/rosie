@@ -11,19 +11,26 @@ import PracticeStartPicker from './PracticeStartPicker'
 
 type Props = {
   period?: boolean
+  customWindow?: boolean
   subject: HomeworkSubject
   value: PracticeBinding | null
   amountCalculation: PracticeAmountCalculation | null
+  courseStartHint?: string
+  resetPending: boolean
+  resetStartDate: string | null
+  enabled: boolean
   catalog: ReturnType<typeof usePracticeEntries>
   onChange: (value: PracticeBinding | null, reset?: boolean) => void
 }
-export default function PracticeEntryPicker({ subject, value, catalog, onChange, amountCalculation, period = false }: Props) {
+export default function PracticeEntryPicker({ subject, value, catalog, onChange, amountCalculation, courseStartHint,
+  resetPending, resetStartDate, enabled, period = false, customWindow = false }: Props) {
   const { data, isLoading, error, refresh } = catalog
   const [message, setMessage] = useState('')
   const entries = data.filter((item) => item.subject === subject)
   const storedEntry = data.find((item) => item.id === value?.entryId)
   const mismatched = !!storedEntry && storedEntry.subject !== subject
   const entry = entries.find((item) => item.id === value?.entryId)
+  const startRow = value?.rows.find(row => row.id === value.startId)
   function choose(id: string) {
     setMessage('')
     if (id === 'none') { onChange(null); return }
@@ -45,17 +52,25 @@ export default function PracticeEntryPicker({ subject, value, catalog, onChange,
         </Select.Content>
       </Select.Root>}
     {mismatched && <Flex direction="column" gap="1"><Text size="2" color="red">原入口不属于当前科目，请重新选择。</Text><Button type="button" variant="soft" onClick={() => onChange(null)}>移除原入口</Button></Flex>}
-    {!mismatched && !!value?.rows.length && <PracticeStartPicker key={`${value.key}:${period}`} purpose={period ? 'period' : 'start'} courseUnit={subject === 'math' ? '讲' : '课'} value={value} amountCalculation={amountCalculation} onChange={onChange} />}
+    {!mismatched && !!value?.rows.length && <PracticeStartPicker key={`${value.key}:${period}`} purpose={period ? 'period' : 'start'} customWindow={customWindow} courseUnit={subject === 'math' ? '讲' : '课'} value={value} amountCalculation={amountCalculation} onChange={onChange} />}
+    {!mismatched && !resetPending && courseStartHint && <Text as="p" size="2" weight="medium" aria-live="polite">{courseStartHint}</Text>}
     {entry && value && <Button type="button" size="1" variant="soft" onClick={() => {
       try {
         const updated = refreshPracticeBinding(value, entry, period)
         onChange(updated, true)
-        setMessage(updated.rows.length && !updated.startId
-          ? '请从同步后的清单选择起点。' : '保存作业时将同步最新清单，并从所选起点开始。')
+        setMessage('')
       }
       catch (cause) { setMessage(cause instanceof Error ? cause.message : '同步失败') }
     }}>同步入口内容并重设起点</Button>}
-    {message && <Text size="2" role="status">{message}</Text>}
+    {message ? <Text size="2" role="alert">{message}</Text> : resetPending && !mismatched && <Flex direction="column" gap="1" role="status">
+      <Text as="p" size="2">
+        {resetStartDate ? <>保存后，从 <Text weight="bold"><time dateTime={resetStartDate}>{resetStartDate}</time></Text> 起应用新起点。</>
+          : enabled ? '当前没有可应用新起点的排期。' : '作业已停用，启用后才会安排新起点。'}
+      </Text>
+      {startRow ? <Text as="p" size="2" className="wrap-anywhere">
+        <Text weight="bold">清单起点</Text> {startRow.label}
+      </Text> : !!value?.rows.length && <Text as="p" size="2">请从同步后的清单选择起点。</Text>}
+    </Flex>}
     <Button type="button" variant="ghost" asChild><Link href={`/setting/task-entries?subject=${subject}`}>管理练习入口</Link></Button>
   </Flex>
 }

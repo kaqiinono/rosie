@@ -2,14 +2,18 @@
 
 import { useMemo, useRef, useState } from 'react'
 import { useTimetableData } from '@rosie/tasks'
+import type { HomeworkDayPlans } from '@/components/homework-board/dailyPlan'
+import { taskLeafDay } from '@/lib/time-tree/cycleHomework'
+import { savedCountFlowerToday } from '@/lib/time-tree/flowers'
 import { playHomeworkRows } from '@/lib/time-tree/playTime'
 import type { TreeAction, TreeData } from '@/lib/time-tree/types'
 import { PlayBubbleDetails, PlayBubbleFace, usePlayClock, type PlayBubbleFaceProps } from './PlayBubble'
 import { PlayAvailabilityCountdown } from './PlayAvailabilityCountdown'
 import type { TreeController } from './useTimeTree'
 
-export default function LivePlayBubble({ tree, clockOffsetMs, run }: {
+export default function LivePlayBubble({ tree, plans, clockOffsetMs, run }: {
   tree: TreeData
+  plans: HomeworkDayPlans
   clockOffsetMs: number
   run: TreeController['run']
 }) {
@@ -18,7 +22,14 @@ export default function LivePlayBubble({ tree, clockOffsetMs, run }: {
   const labelRef = useRef<HTMLButtonElement>(null)
   const timetable = useTimetableData()
   const view = usePlayClock(tree.playWallet, clockOffsetMs)
-  const rows = useMemo(() => playHomeworkRows(tree), [tree])
+  const rows = useMemo(() => playHomeworkRows(tree, step => {
+    const plan = plans.get(step.id)
+    if (plan) {
+      const day = plan.days.get(tree.today)
+      return !!day && day.done < day.total
+    }
+    return !savedCountFlowerToday(step, tree.today) && taskLeafDay(step, tree.today) === tree.today
+  }), [tree, plans])
 
   async function act(kind: TreeAction['kind']) {
     if (kind === 'playAdd' || kind === 'playResume') view.activateSound()

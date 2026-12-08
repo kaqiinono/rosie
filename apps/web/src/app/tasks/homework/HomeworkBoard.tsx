@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { englishWeeklyPlansStore } from '@rosie/english/hooks/useWeeklyPlan'
 import { useTimetableData, type Homework } from '@rosie/tasks'
 import { LoadingOverlay } from '@rosie/ui'
@@ -9,7 +9,7 @@ import BoardFrame, { defaultBoardDates } from '@/components/homework-board/Board
 import { makeFormalBoardTasks } from '@/components/homework-board/formalPlan'
 import { useTreeHistory, type TreeController } from '@/components/time-tree/useTimeTree'
 import { isDailyEnglishPlanPath } from '@/components/time-tree/weeklyPlanPractice'
-import type { TreeData } from '@/lib/time-tree/types'
+import { PRACTICE_SCHEDULE_VERSION, type TreeData } from '@/lib/time-tree/types'
 
 export default function HomeworkBoard({ account, homework, scene, onAdd }: {
   account: string
@@ -18,6 +18,7 @@ export default function HomeworkBoard({ account, homework, scene, onAdd }: {
   onAdd: () => void
 }) {
   const [visibleDates, setVisibleDates] = useState<string[]>([])
+  const syncAttempt = useRef<string | null>(null)
   const today = scene.tree?.today
   const dates = useMemo(() => today ? [...defaultBoardDates(today), ...visibleDates] : [], [today, visibleDates])
   const history = useTreeHistory(scene, dates)
@@ -42,6 +43,14 @@ export default function HomeworkBoard({ account, homework, scene, onAdd }: {
     return makeFormalBoardTasks(homework, { ...tree, steps: [...steps.values()] }, plans)
   }, [historySteps, homework, plans])
 
+  useEffect(() => {
+    if (!scene.tree || scene.busy || (scene.tree.practiceScheduleVersion ?? 0) >= PRACTICE_SCHEDULE_VERSION) return
+    const attempt = `${account}/${scene.revision}`
+    if (syncAttempt.current === attempt) return
+    syncAttempt.current = attempt
+    void scene.run({ kind: 'sync' })
+  }, [account, scene])
+
   if (!today || !seed || (hasWordPlan && wordPlans.isLoading) || timetable.isLoading) {
     if (scene.isLoading || today || (hasWordPlan && wordPlans.isLoading) || timetable.isLoading) {
       return <div className="relative flex min-h-[50dvh] flex-col"><LoadingOverlay visible placement="content" /></div>
@@ -57,7 +66,8 @@ export default function HomeworkBoard({ account, homework, scene, onAdd }: {
       <Text size="2">{history.message}</Text>
       <Button type="button" size="1" variant="soft" onClick={history.retry}>重试</Button>
     </Flex>}
-    <BoardFrame mode="formal" account={account} seed={seed} today={today} homework={homework} scene={history}
-      timetable={timetable.error ? null : timetable.data} project={project} onAdd={onAdd} onVisibleDates={setVisibleDates} />
+    <BoardFrame key={account} mode="formal" account={account} seed={seed} today={today} homework={homework} scene={history}
+      timetable={timetable.error ? null : timetable.data} project={project} onAdd={onAdd} onVisibleDates={setVisibleDates}
+      onSaveHomeworkTime={timetable.saveHomeworkTime} />
   </>
 }

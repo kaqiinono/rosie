@@ -1,4 +1,4 @@
-import { WEEKLY_HOMEWORK_ORDINAL } from '@rosie/tasks'
+import { nextHomeworkDate, WEEKLY_HOMEWORK_ORDINAL } from '@rosie/tasks'
 import type { StepPractice } from './practice'
 import { dayOf, shift, type WorkStep } from './types'
 
@@ -54,8 +54,8 @@ export function flowerBudget(step: WorkStep, now: number) {
 /** Keep the same practice reservation and a separate, immutable daily receipt. */
 export function nextFlowerSession(step: WorkStep, today: string, sessionNumber: number): WorkStep {
   const sameDay = !!step.periodic || !!weeklyHomeworkStart(step)
-  const day = shift(dayOf(step.end!), sameDay ? 0 : 1)
-  const planned = sameDay ? today : day
+  const day = nextHomeworkDate(shift(dayOf(step.end!), sameDay ? 0 : 1), !step.weekdaysOnly)
+  const planned = sameDay ? nextHomeworkDate(today, !step.weekdaysOnly) : day
   const next = structuredClone(step)
   delete next.boardSchedule
   return {

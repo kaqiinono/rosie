@@ -8,6 +8,7 @@ import { newTree } from '@/lib/time-tree/engine'
 import { bindPractice, calendarPractice } from '@/lib/time-tree/practice'
 import { schedule } from '@/lib/time-tree/schedule'
 import { previewHomeworkCard, previewPractice } from '@/lib/time-tree/practicePreview'
+import { makeFormalBoardTasks } from '@/components/homework-board/formalPlan'
 
 function homework(overrides: Partial<Homework> = {}, anchor = '2026-11-16'): Homework {
   const task: Homework = {
@@ -26,6 +27,86 @@ function homework(overrides: Partial<Homework> = {}, anchor = '2026-11-16'): Hom
 
 const rowOn = (task: Homework, day: string, occurrence?: string) =>
   scheduledPracticeRow(task.practice_binding!, day, occurrence).row?.id
+
+it('uses the first weekday of a weekly window and preserves its boundaries', () => {
+  const start = '2026-11-21'
+  const end = '2026-11-27'
+  const task = homework({ cycle: 'weekly', start_weekday: 6, end_weekday: 5, times_per_week: 1,
+    schedule_include_weekends: false }, start)
+  const tree = newTree(start)
+  schedule(tree, [task], start, end)
+  expect(tree.steps.map(step => [step.occurrence, step.scheduled, step.deadline])).toEqual([
+    [`homework/weekly/${start}/week`, '2026-11-23', end],
+  ])
+})
+
+describe('自定义区间内的一份作业', () => {
+  it('skips weekends in course releases and board placements without changing the deadline', () => {
+    const start = '2026-11-20'
+    const end = '2026-11-29'
+    const task = homework({ cycle: 'custom', completion_mode: 'checklist', start_date: start, end_date: end,
+      schedule_include_weekends: false }, start)
+    const binding = task.practice_binding!
+    binding.progression = { ...defaultPracticeProgression(start), mode: 'daily', amount: 2 }
+    expect(practiceAmountCalculation(binding, homeworkScheduleSnapshot(task), start)?.batches).toBe(6)
+
+    const tree = newTree(start)
+    schedule(tree, [task], start, end)
+    expect(tree.steps).toHaveLength(1)
+    expect(tree.steps[0].deadline).toBe(end)
+    expect(makeFormalBoardTasks([task], tree).tasks[0].cells.map(cell => cell.date)).toEqual([
+      '2026-11-20', '2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27',
+    ])
+  })
+
+  const start = '2026-11-16'
+  const end = '2026-11-30'
+  it.each([
+    ['daily', ['2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20', '2026-11-21'], 15],
+    ['weekly', ['2026-11-16', '2026-11-18', '2026-11-25'], 3],
+  ] as const)('opens consecutive pairs on the %s schedule inside a single occurrence', (mode, dates, batches) => {
+    const task = homework({ cycle: 'custom', completion_mode: 'checklist', start_date: start, end_date: end })
+    const binding = task.practice_binding!
+    binding.progression = { ...defaultPracticeProgression(start), mode, weekday: 3, amount: 2 }
+    expect(practiceAmountCalculation(binding, homeworkScheduleSnapshot(task), start)?.batches).toBe(batches)
+    const tree = newTree(start)
+    schedule(tree, [task], start, end)
+    schedule(tree, [task], start, end)
+    expect(tree.steps).toHaveLength(1)
+    const [step] = tree.steps
+    expect(step.deadline).toBe(end)
+    expect(step.periodic?.groups.map(group => group.availableFrom)).toEqual(dates.flatMap(date => [date, date]))
+    const [board] = makeFormalBoardTasks([task], tree).tasks
+    expect(board.cells.map(cell => cell.originalDate)).toEqual(dates)
+    expect(board.cells.map(cell => cell.boardAvailable?.length)).toEqual(dates.map((_, i) => i === 0 ? 2 : 0))
+  })
+
+  it('creates one unbound task and keeps its deadline when later dates are loaded', () => {
+    const task = homework({ cycle: 'custom', completion_mode: 'count', start_date: start, end_date: end })
+    task.practice_binding = null
+    const tree = newTree(start)
+    schedule(tree, [task], start, start)
+    schedule(tree, [task], '2026-11-23', end)
+    expect(tree.steps).toHaveLength(1)
+    expect(tree.steps[0]).toMatchObject({ deadline: end, periodic: { mode: 'count', target: 1 } })
+  })
+
+  it('retains started legacy work and reserves its content when the template is resaved', () => {
+    const task = homework({ cycle: 'custom', start_date: start, end_date: end, times_per_week: 1 })
+    const tree = newTree(start)
+    schedule(tree, [task], start, end)
+    const first = tree.steps[0]
+    first.start = start + 'T02:00:00Z'
+    const frozen = structuredClone(first)
+    task.completion_mode = 'checklist'
+    task.times_per_week = null
+    task.practice_binding!.progression = { ...defaultPracticeProgression(start), amount: 1 }
+    schedule(tree, [task], start, end)
+    expect(tree.steps.find(step => step.id === first.id)).toEqual(frozen)
+    expect(tree.steps).toHaveLength(2)
+    expect(tree.steps.find(step => step.periodic)?.practice?.row?.id).toBe('2')
+  })
+})
 
 describe('suggested homework progression amount', () => {
   it('keeps the selected sentence as the first assigned row and counts it after syncing row IDs', () => {

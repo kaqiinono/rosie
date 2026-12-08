@@ -1,42 +1,20 @@
 'use client'
 
 import { createUserSessionStore, supabase, useAuth } from '@rosie/core'
-import type { TimetableData, TimetableCourse, CourseInput, CoursePriority, RuleInput } from './types'
+import { DEFAULT_TIMETABLE_PREFERENCES, isHomeworkTimeRange, withHomeworkTimeRange } from './timetable'
+import { loadHomeworkTimetable, loadTimetableRows, timetableTables as tables } from './timetableData'
+import type { TimetableData, TimetableCourse, TimetablePreferences, CourseInput, CoursePriority, HomeworkTimeRange, HomeworkTimeScope, RuleInput } from './types'
 
-const tables = {
-  preferences: 'task_timetable_preferences',
-  courses: 'task_courses',
-  rules: 'task_timetable_rules',
-  exceptions: 'task_course_exceptions',
-  calendars: 'task_calendars',
-} as const
 type DataKey = keyof typeof tables
 type Row<K extends DataKey> = TimetableData[K][number]
-
-async function loadRows<K extends DataKey>(key: K, userId: string): Promise<Row<K>[]> {
-  const rows: Row<K>[] = []
-  for (let offset = 0; ; offset += 500) {
-    const { data, error } = await supabase
-      .from(tables[key])
-      .select('*')
-      .eq('user_id', userId)
-      .order('id')
-      .range(offset, offset + 499)
-    if (error) throw error
-    rows.push(...((data ?? []) as Row<K>[]))
-    if (!data || data.length < 500) break
-  }
-  return rows
-}
 
 const store = createUserSessionStore<TimetableData>('timetable', {
   empty: { preferences: [], courses: [], rules: [], exceptions: [], calendars: [] },
   fetch: async userId => {
-    const [courses, rules, exceptions, calendars, preferences] = await Promise.all([
-      loadRows('courses', userId), loadRows('rules', userId),
-      loadRows('exceptions', userId), loadRows('calendars', userId), loadRows('preferences', userId),
+    const [homeworkTimetable, calendars] = await Promise.all([
+      loadHomeworkTimetable(supabase, userId), loadTimetableRows(supabase, 'calendars', userId),
     ])
-    return { courses, rules, exceptions, calendars, preferences }
+    return { ...homeworkTimetable, calendars }
   },
 })
 
@@ -72,11 +50,50 @@ export function useTimetableData() {
   const copyCalendar = async (source: string, target: string, name: string, start: string, end: string | null) =>
     String(await mutateRpc('task_copy_calendar', { p_source: source, p_target: target, p_name: name, p_start: start, p_end: end }))
 
-  async function save<K extends 'calendars' | 'preferences' | 'exceptions'>(
+  async function savePreferences(update: (current: TimetablePreferences) => TimetablePreferences) {
+    const userId = owner()
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const { data, error } = await supabase.from(tables.preferences).select('*').eq('user_id', userId).maybeSingle()
+      if (error) throw new Error(error.message)
+      const current = data as Row<'preferences'> | null
+      const settings = { ...update(current?.settings ?? DEFAULT_TIMETABLE_PREFERENCES), settings_revision: crypto.randomUUID() }
+
+      // Both preference editors merge into the latest row and retry concurrent saves.
+      const table = supabase.from(tables.preferences)
+      const query = current ? table.update({ settings }).eq('user_id', userId) : table.insert({ user_id: userId, settings })
+      if (current) {
+        const revision = current.settings.settings_revision
+        if (revision) query.eq('settings->>settings_revision', revision)
+        else query.is('settings->>settings_revision', null)
+      }
+      const result = await query.select('*').maybeSingle()
+      if (!current && result.error?.code === '23505') continue
+      if (result.error) throw new Error(result.error.message)
+      if (!result.data) continue
+      const saved = result.data as Row<'preferences'>
+      store.patchSessionData(userId, previous => ({ ...previous, preferences: [saved] }))
+      await store.refreshInBackground(userId).catch(() => {})
+      return
+    }
+    throw new Error('课表设置刚刚更新，请重试。')
+  }
+
+  const saveDisplayPreferences = (settings: TimetablePreferences) => savePreferences(current => ({
+    ...current, ...settings, homework_time: current.homework_time,
+  }))
+
+  async function saveHomeworkTime(date: string, range: HomeworkTimeRange, scope: HomeworkTimeScope) {
+    if (!isHomeworkTimeRange(range)) throw new Error('结束时间必须晚于开始时间。')
+    await savePreferences(current => ({
+      ...current, homework_time: withHomeworkTimeRange(current.homework_time, date, range, scope),
+    }))
+  }
+
+  async function save<K extends 'calendars' | 'exceptions'>(
     key: K, input: Omit<Row<K>, 'id' | 'user_id' | 'created_at'> & { id?: string },
   ) {
     const userId = owner()
-    const onConflict = { calendars: 'id', preferences: 'user_id', exceptions: 'user_id,rule_id,original_date' }[key]
+    const onConflict = { calendars: 'id', exceptions: 'user_id,rule_id,original_date' }[key]
     const { data, error } = await supabase.from(tables[key])
       .upsert({ ...input, user_id: userId }, { onConflict }).select('id').single()
     if (error) throw new Error(error.message)
@@ -91,5 +108,6 @@ export function useTimetableData() {
     await store.refreshInBackground(userId).catch(() => {})
   }
 
-  return { ...state, user, refresh, save, saveCourse, setCoursePriority, setCoursePreferences, setArchived, copyCalendar, removeException }
+  return { ...state, user, refresh, save, saveCourse, saveDisplayPreferences, saveHomeworkTime,
+    setCoursePriority, setCoursePreferences, setArchived, copyCalendar, removeException }
 }

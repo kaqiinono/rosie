@@ -15,6 +15,15 @@
     return capacities[weekday] ?? null;
   }
 
+  function isWeekend(date) {
+    const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
+    return weekday === 0 || weekday === 6;
+  }
+
+  function minutesPerUnit(task, cell) {
+    return task.mode === 'duration' ? 1 : cell.minutesPerUnit ?? task.minutesPerUnit;
+  }
+
   function getPlannedLoad(tasks) {
     const load = new Map();
     for (const task of tasks) {
@@ -22,9 +31,9 @@
       for (const cell of task.cells) {
         if (cell.skipped) continue;
         const pending = Math.max(0, cell.capacity - cell.completed);
-        const minutesPerUnit = task.mode === 'duration' ? 1 : cell.minutesPerUnit ?? task.minutesPerUnit;
-        if (!pending || !Number.isFinite(minutesPerUnit) || minutesPerUnit <= 0) continue;
-        load.set(cell.date, (load.get(cell.date) ?? 0) + pending * minutesPerUnit);
+        const minutes = minutesPerUnit(task, cell);
+        if (!pending || !Number.isFinite(minutes) || minutes <= 0) continue;
+        load.set(cell.date, (load.get(cell.date) ?? 0) + pending * minutes);
       }
     }
     return load;
@@ -64,16 +73,17 @@
     };
   }
 
-  function reallocate(cells, candidateDates, timetable, existingLoad, fallbackDate) {
+  function reallocate(cells, candidateDates, timetable, existingLoad, fallbackDate, allocate = distributeUnits) {
     const total = cells.reduce((sum, cell) => sum + (cell.skipped ? 0 : Math.max(0, cell.capacity - cell.completed)), 0);
     if (!total || !candidateDates.length) return cells;
 
-    const shares = candidateDates.length === 1
+    const shares = candidateDates.length === 1 && allocate === distributeUnits
       ? [{ date: candidateDates[0], units: total }]
-      : distributeUnits(total, candidateDates.map(date => ({
+      : allocate(total, candidateDates.map(date => ({
         date,
         weight: Math.max(0, getDailyCapacity(date, timetable).netMinutes - (existingLoad?.get(date) ?? 0)),
       })));
+    if (!shares) return null;
     if (!shares.length) {
       const lastDate = candidateDates[candidateDates.length - 1];
       shares.push({ date: candidateDates.includes(fallbackDate) ? fallbackDate : lastDate, units: total });
@@ -118,5 +128,52 @@
     return reallocated;
   }
 
-  window.HomeworkDensityCapacity = { sampleCapacities, getDailyCapacity, getPlannedLoad, reallocate };
+  function capacityShares(total, candidates, minutes, { deadline, preferWeekdays }) {
+    let remaining = total;
+    const shares = [];
+    const tiers = preferWeekdays
+      ? [candidates.filter(day => !isWeekend(day.date)), candidates.filter(day => isWeekend(day.date))]
+      : [candidates];
+    for (const days of tiers) {
+      const weights = days.map(({ date, weight }) => ({
+        date, weight: minutes > 0 ? Math.floor(weight / minutes + 1e-9) : weight,
+      }));
+      const available = weights.reduce((sum, day) => sum + day.weight, 0);
+      const planned = minutes > 0 ? Math.min(remaining, available) : available > 0 ? remaining : 0;
+      shares.push(...distributeUnits(planned, weights));
+      remaining -= planned;
+      if (!remaining) break;
+    }
+    if (remaining) {
+      if (!deadline) return null;
+      const due = shares.find(share => share.date === deadline);
+      if (due) due.units += remaining;
+      else shares.push({ date: deadline, units: remaining });
+    }
+    return shares.sort((a, b) => a.date.localeCompare(b.date));
+  }
+
+  function reallocateByCapacity(task, cells, dates, timetable, load, options = {}) {
+    const groups = [];
+    for (const cell of cells) {
+      const estimate = minutesPerUnit(task, cell);
+      const minutes = Number.isFinite(estimate) && estimate > 0 ? estimate : 0;
+      const last = groups.at(-1);
+      if (last?.minutes === minutes) last.cells.push(cell);
+      else groups.push({ minutes, cells: [cell] });
+    }
+    const result = [];
+    for (const group of groups) {
+      const placed = reallocate(group.cells, dates, timetable, load, options.deadline,
+        (total, candidates) => capacityShares(total, candidates, group.minutes, options));
+      if (!placed) return null;
+      for (const [date, minutes] of getPlannedLoad([{ ...task, cells: placed }])) {
+        load.set(date, (load.get(date) ?? 0) + minutes);
+      }
+      result.push(...placed);
+    }
+    return result;
+  }
+
+  window.HomeworkDensityCapacity = { sampleCapacities, getDailyCapacity, getPlannedLoad, isWeekend, reallocate, reallocateByCapacity };
 })();

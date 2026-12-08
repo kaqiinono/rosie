@@ -38,6 +38,8 @@ import TaskCardList, { type TaskCardListProps } from './TaskCardList'
 import { useTaskCompletions } from './useTaskCompletions'
 import { treeDates, useTimeTree, useTreeHistory } from './useTimeTree'
 import { MinimizeTimeTreeButton } from './TimeTreeLauncher'
+import { dayPlanLabel, pendingPlanDate } from '@/components/homework-board/dailyPlan'
+import { useHomeworkDayPlans } from '@/components/homework-board/useHomeworkDayPlans'
 import '@/components/tree-demo/garden/garden.css'
 
 function bump(el: HTMLElement | null): void {
@@ -147,17 +149,19 @@ function GroupedSteps({
   empty,
   onSelect,
   wiltCards,
+  dateFor,
   descending = false,
 }: {
   steps: WorkStep[]
   empty: string
   onSelect: (id: string) => void
-  wiltCards?: Pick<TaskCardListProps, 'tree' | 'cycles' | 'busy' | 'completions'>
+  wiltCards?: Pick<TaskCardListProps, 'tree' | 'cycles' | 'busy' | 'completions' | 'plans'>
+  dateFor?: (step: WorkStep) => string | undefined
   descending?: boolean
 }) {
   const groups = new Map<string, WorkStep[]>()
   for (const step of steps) {
-    const day = step.planned ?? step.scheduled
+    const day = dateFor?.(step) ?? step.planned ?? step.scheduled
     const group = groups.get(day)
     if (group) group.push(step)
     else groups.set(day, [step])
@@ -175,7 +179,7 @@ function GroupedSteps({
               <time dateTime={day}>{label}</time>
             </h3>
             {wiltCards ? <Flex direction="column" gap="2">
-              <TaskCardList {...wiltCards} steps={daySteps} onSelect={onSelect} box="wilt" />
+              <TaskCardList {...wiltCards} day={day} steps={daySteps} onSelect={onSelect} box="wilt" />
             </Flex> : <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {daySteps.map((step) => {
                 const subject = bubbleSubject(step)
@@ -230,6 +234,7 @@ export default function LiveTree() {
   const [packedPreference, setPackedPreference] = useLocalStorage<boolean | null>('rosie:time-tree:panels-packed', null)
   const panelsPacked = packedPreference ?? true
   const [taskDays, setTaskDays] = useState<string[] | null>(null)
+  const [selectedPlanDate, selectPlanDate] = useState<string>()
   const [activeDialog, show] = useState<'' | 'wilt' | 'later' | 'diary' | 'box' | 'flower' | 'fruitList' | 'tomato' | 'decorations' | BoxDraw>('')
   const dialog = typeof activeDialog === 'string' ? activeDialog : 'box'
   const [diaryPage, setDiaryPage] = useState(0)
@@ -237,6 +242,9 @@ export default function LiveTree() {
   const diaryFrom = diaryThrough && shift(diaryThrough, -29)
   const history = useTreeHistory(api, dialog === 'diary' && diaryFrom && diaryThrough
     ? treeDates(diaryFrom, diaryThrough) : taskDays ?? [])
+  const plans = useHomeworkDayPlans(tree)
+  const datedPlans = useHomeworkDayPlans(history.tree === tree ? null : history.tree)
+  const historyPlans = history.tree === tree ? plans : datedPlans
   const completions = useTaskCompletions(history, showTaskCompletion)
   const [rainbowAt, setRainbowAt] = useState<{ id: string; x: number; y: number } | null>(null)
   const [floats, setFloats] = useState<{ id: number; x: number; y: number; text: string; color: string }[]>([])
@@ -271,8 +279,8 @@ export default function LiveTree() {
   const canvas = useRef<HTMLCanvasElement>(null)
   const rail = useRef<HTMLElement>(null)
   const scene = useRef<HTMLDivElement>(null)
-  const state = useMemo(() => (tree ? sceneState(tree) : null), [tree])
-  const queue = useMemo(() => tree && state && sceneBubbleQueue(tree, state.buds), [tree, state])
+  const state = useMemo(() => (tree ? sceneState(tree, plans) : null), [tree, plans])
+  const queue = useMemo(() => tree && state && sceneBubbleQueue(tree, state.buds, plans), [tree, state, plans])
   const [visibleBubbleIds, setVisibleBubbleIds] = useState<ReadonlySet<string>>(() => new Set())
   const [bubblesReleased, setBubblesReleased] = useState(false)
   const previousRegions = useRef<Region[]>([])
@@ -280,16 +288,25 @@ export default function LiveTree() {
     if (!state || !tree) return []
     const minutes = { completed: 0, total: 0 }
     for (const step of tree.steps) {
-      if (!step.planned || step.skipped || taskLeafDay(step, tree.today) !== tree.today) continue
+      if (step.skipped) continue
+      const plan = plans.get(step.id)
+      if (plan) {
+        const day = plan.days.get(tree.today)
+        minutes.total += day?.minutes ?? 0
+        minutes.completed += day?.doneMinutes ?? 0
+        continue
+      }
+      if (!step.planned || taskLeafDay(step, tree.today) !== tree.today) continue
       const estimated = dayPlanMinutes(step)
       minutes.total += estimated
       if (step.end) minutes.completed += estimated
     }
-    const plannedMinutes = api.historyMinutes?.[tree.today] ?? minutes
+    const plannedMinutes = plans.size ? { total: Math.round(minutes.total), completed: Math.round(minutes.completed) }
+      : api.historyMinutes?.[tree.today] ?? minutes
     return buildRegions(state, true, previousRegions.current).map(region => (
       region.tone === 'today' ? { ...region, plannedMinutes } : region
     ))
-  }, [state, tree, api.historyMinutes])
+  }, [state, tree, api.historyMinutes, plans])
   useEffect(() => { previousRegions.current = regions }, [regions])
   const ready = !!tree
   // Keep the final keyframes until React hides the panels, then release them before paint.
@@ -388,11 +405,20 @@ export default function LiveTree() {
   const visible = air.filter(step => visibleBubbleIds.has(step.id))
   const stored = air.filter(step => !visibleBubbleIds.has(step.id))
   const today = tree.today
+  const step = (history.tree ?? tree).steps.find(s => s.id === stepId)
+  const selectedPlan = step ? historyPlans.get(step.id) : undefined
+  const selectedDay = step && (taskDays && selectedPlanDate ? selectedPlanDate :
+    dialog === 'wilt' ? planDate(step, false) : dialog === 'later' ? planDate(step) : today)
   const must = tree.steps.filter((s) => !s.periodic && s.planned === tree.today && !s.skipped && isMustDo(s.priority) && !weeklyHomeworkStart(s))
   const mustDone = must.filter((s) => s.end).length
-  const wilted = tree.steps.filter((s) => !isCycleHomework(s) && s.subject !== 'life' && !s.skipped && !s.end && !!s.planned && s.planned < tree.today)
+  function planDate(step: WorkStep, preferToday = true) {
+    const plan = plans.get(step.id)
+    return plan ? pendingPlanDate(plan, preferToday ? today : undefined) : step.planned ?? undefined
+  }
+  const wilted = tree.steps.filter(s => !isCycleHomework(s) && s.subject !== 'life' && !s.skipped && !s.end &&
+    (planDate(s, false) ?? today) < today)
   const horizon = shift(tree.today, 6)
-  const laterSteps = tree.steps.filter((s) => !s.skipped && !s.end && !!s.planned && s.planned > horizon)
+  const laterSteps = tree.steps.filter(s => !s.skipped && !s.end && (planDate(s) ?? today) > horizon)
   const states: Record<string, BubbleState> = Object.fromEntries(
     air.map((s): [string, BubbleState] => [
       s.id,
@@ -400,7 +426,7 @@ export default function LiveTree() {
         ? 'done'
         : s.start
           ? 'running'
-          : !homeworkCycleKey(s) && s.planned && s.planned < tree.today
+          : !homeworkCycleKey(s) && (planDate(s) ?? today) < today
             ? 'overdue'
             : 'ready',
     ]),
@@ -408,6 +434,8 @@ export default function LiveTree() {
   const budsById = new Map(state.buds.map(bud => [bud.id, bud]))
   const bubbles = air.map(step => {
     const bud = budsById.get(step.id)!
+    const planned = plans.get(step.id)?.days.get(today)
+    if (planned && !step.end && planned.done < planned.total) return { ...bud, cycleLabel: `今日余 ${planned.total - planned.done}${planned.unit}` }
     if (step.periodic) return { ...bud, cycleLabel: periodicProgressLabel(step, 'bubble') }
     const key = homeworkCycleKey(step)
     const progress = key && cycles.get(key)
@@ -419,7 +447,6 @@ export default function LiveTree() {
   const savingIds = new Set(savingBubble ? [savingBubble] : [])
   const hiddenTreeItems = new Set(hidden)
   for (const id of burstIds) hiddenTreeItems.add(id)
-  const step = (history.tree ?? tree).steps.find((s) => s.id === stepId)
   const flower = tree.steps.find((s) => s.id === itemId.split('#')[0])
   const lastWish = tree.exchanges.at(-1)
   const nextWish = lastWish && shift(lastWish, 7)
@@ -635,9 +662,10 @@ export default function LiveTree() {
       endPop(id)
     }
   }
-  function showTaskCompletion(finished: WorkStep, snapshot: TreeData, bloom: boolean) {
+  function showTaskCompletion(finished: WorkStep, snapshot: TreeData, bloom: boolean, awards?: WorkStep[]) {
     if (bloom) sow(finished, snapshot, true)
-    flowerReward.showReward(finished)
+    if (awards?.length) flowerReward.showRewards(awards)
+    else flowerReward.showReward(finished)
   }
   async function completeRunning(id: string) {
     if ((busy && api.startingStepId !== id) || completingBubble.current) return
@@ -830,7 +858,7 @@ export default function LiveTree() {
           bubbles={bubbles}
           released={bubblesReleased}
           onVisibleChange={setVisibleBubbleIds}
-          playBubble={<LivePlayBubble key={api.user?.id} tree={tree} clockOffsetMs={api.clockOffsetMs} run={run} />}
+          playBubble={<LivePlayBubble key={api.user?.id} tree={tree} plans={plans} clockOffsetMs={api.clockOffsetMs} run={run} />}
           slots={state.bubbleSlots}
           states={states}
           clockOffsetMs={api.clockOffsetMs}
@@ -1029,13 +1057,14 @@ export default function LiveTree() {
       {taskDays && history.tree && !step && !rewardStep && (
         <DayTasksDialog
           tree={history.tree}
+          plans={historyPlans}
           days={taskDays}
           busy={history.busy}
           message={history.message}
           onAdd={async (day, name, id) => Boolean(await run({ kind: 'addCrown', day, name, id }))}
           completions={completions}
           onClose={() => setTaskDays(null)}
-          onSelect={setStep}
+          onSelect={(id, day) => { selectPlanDate(day); setStep(id) }}
         />
       )}
       {step && history.tree && (
@@ -1046,6 +1075,9 @@ export default function LiveTree() {
           select={setStep}
           close={() => setStep(null)}
           onFinished={showTaskCompletion}
+          allowSkip={false}
+          planLabel={selectedPlan && !step.skipped ? dayPlanLabel(selectedPlan, selectedDay ?? today, today) : undefined}
+          planDate={selectedPlan ? selectedDay : undefined}
           onFinishBubble={(current) => {
             if ((busy && api.startingStepId !== current.id) || completingBubble.current) return
             setStep(null)
@@ -1121,7 +1153,8 @@ export default function LiveTree() {
                 steps={wilted}
                 descending
                 empty="现在没有枯萎的作业。"
-                wiltCards={{ tree, cycles, busy, completions }}
+                wiltCards={{ tree, cycles, busy, completions, plans }}
+                dateFor={step => planDate(step, false)}
                 onSelect={setStep}
               />
             </>
@@ -1129,6 +1162,7 @@ export default function LiveTree() {
           {dialog === 'later' && (
             <GroupedSteps
               steps={laterSteps}
+                dateFor={planDate}
               empty="七天里都排得下。"
               onSelect={(id) => {
                 close()

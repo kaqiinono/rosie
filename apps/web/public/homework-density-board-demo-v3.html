@@ -8,18 +8,65 @@
   <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
   <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
   <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
-  <script src="./homework-density-capacity.js?source=course&cells=3"></script>
+  <script src="./homework-density-capacity.js?source=course&cells=5"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
     body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; }
     .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
     .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
     .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
-    .week-matrix thead th { position: sticky; top: 0; z-index: 40; border-bottom: 1px solid #e2e8f0; }
+    .board-matrix {
+      --matrix-task-width: 230px;
+      --matrix-day-width: 120px;
+      width: max(100%, calc(var(--matrix-task-width) + var(--matrix-day-count) * var(--matrix-day-width)));
+      table-layout: fixed;
+      border-collapse: separate;
+      border-spacing: 0;
+    }
+    .board-matrix .task-name-col { width: var(--matrix-task-width); }
+    .board-matrix :is(th, td):not(:last-child) { border-right: 1px solid #edf2f7; }
+    .board-matrix tr > :first-child { border-right-color: #e2e8f0; }
+    .board-matrix thead th { border-bottom: 1px solid #e2e8f0; }
+    .board-matrix tbody tr + tr > td { border-top: 1px solid #e2e8f0; }
+    .board-matrix .task-date-heading { border-top: 2px solid transparent; }
+    .board-matrix .task-date-heading[aria-current="date"] { border-top-color: #3b82f6; }
+    .week-matrix thead th { position: sticky; top: 0; z-index: 40; }
     .week-matrix thead th:first-child { z-index: 50; }
-    .week-matrix tbody tr + tr > td { border-top: 1px solid #f1f5f9; }
+    .habit-cookie {
+      --habit-edge: #86bda2;
+      position: relative;
+      min-height: 28px;
+      border: 1px solid var(--habit-edge);
+      border-radius: 8px 10px 8px 10px;
+      background: #e9f7e9;
+      box-shadow: 0 1px 0 var(--habit-edge);
+      color: #175744;
+      touch-action: manipulation;
+    }
+    .habit-cookie::before {
+      position: absolute;
+      inset: 2px;
+      border: 1px dotted var(--habit-edge);
+      border-radius: 6px 8px 6px 8px;
+      content: '';
+      pointer-events: none;
+    }
+    .habit-cookie[data-done="true"] {
+      --habit-edge: #9ccab2;
+      background: #d7efdf;
+    }
+    .task-cell-note:empty { display: none; }
     @media (hover: hover) and (pointer: fine) {
       .date-tab-arrow:hover .date-tab-arrow-icon { background-color: #eef2ff; color: #4338ca; }
+      .habit-cookie:not(:disabled):hover { background: #d7efdf; }
+    }
+    @media (min-width: 768px) and (hover: hover) and (pointer: fine) {
+      .task-cell:where(:not([data-actions-visible="true"]):not(:hover):not(:focus-within)) .task-cell-state { margin-inline: auto; }
+      .task-cell:where(:not([data-actions-visible="true"]):not(:hover):not(:focus-within)) .task-cell-actions {
+        position: absolute;
+        inset-inline-end: 0;
+        visibility: hidden;
+      }
     }
     @media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
       .task-cell-drawer[open] { animation: task-cell-drawer-in 250ms ease-out; }
@@ -32,34 +79,26 @@
       .week-matrix-card { flex-shrink: 0; max-height: 65dvh; }
     }
     @media (hover: none), (any-pointer: coarse) {
-      #root .task-date-heading { min-width: 132px; }
-      #root .task-cell { min-height: 36px; grid-template-columns: minmax(0, 1fr) auto minmax(64px, 1fr); }
-      #root .task-cell-actions { opacity: 1; }
-      #root .task-cell-action { flex: 0 0 30px; max-width: none; touch-action: manipulation; }
+      #root .task-cell { min-height: 36px; }
       #root .day-skip-action { min-height: 32px; touch-action: manipulation; }
       #root .date-tab-arrow { min-width: 44px; min-height: 44px; }
     }
     @media (max-width: 767px), (hover: none), (any-pointer: coarse) {
-      #root .task-date-heading { min-width: 148px; }
-      #root .matrix-task-cell { min-height: 46px; grid-template-columns: minmax(0, 1fr) auto; }
+      .board-matrix { --matrix-day-width: 148px; }
+      #root .task-cell .task-cell-state { margin-inline: 0; }
+      #root .task-cell .task-cell-actions { position: relative; visibility: visible; }
+      #root .task-cell-action { width: 28px; touch-action: manipulation; }
+      #root .matrix-task-cell { min-height: 46px; }
       #root .matrix-task-cell .task-cell-state {
         display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 3px;
       }
       #root .matrix-task-cell .task-cell-dot { display: block; grid-area: 1 / 1; }
-      #root .matrix-task-cell .task-cell-value {
-        grid-area: 1 / 2; text-align: left; font-weight: 700;
-        overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-      }
-      #root .matrix-task-cell .task-cell-note { grid-area: 2 / 2; padding-left: 0; line-height: 1; }
-      #root .matrix-task-cell .task-cell-note:empty,
+      #root .matrix-task-cell .task-cell-value { grid-area: 1 / 2; font-weight: 700; }
+      #root .matrix-task-cell .task-cell-note { grid-area: 2 / 2; line-height: 1; }
       #root .matrix-task-cell .task-cell-skip { display: none; }
-      #root .matrix-task-cell .task-cell-actions { justify-self: end; opacity: 1; padding-right: 0; }
-      #root .matrix-task-cell .task-cell-action { flex: 0 0 28px; width: 28px; max-width: none; }
-      #root .matrix-task-cell .task-cell-detail { display: grid; }
     }
     @media (max-width: 540px) {
-      #root .task-name-heading { min-width: clamp(132px, 44vw, 158px); }
-      #root .task-name-cell-title { min-width: 0; overflow-wrap: anywhere; }
+      .board-matrix { --matrix-task-width: clamp(160px, 44vw, 178px); }
     }
   </style>
 </head>
@@ -68,7 +107,7 @@
 
   <script type="text/babel">
     const { useState, useEffect, useMemo, useRef, useCallback } = React;
-    const { sampleCapacities, getDailyCapacity, getPlannedLoad, reallocate } = window.HomeworkDensityCapacity;
+    const { sampleCapacities, getDailyCapacity, getPlannedLoad, isWeekend, reallocate, reallocateByCapacity } = window.HomeworkDensityCapacity;
     const channel = 'rosie-homework-board';
     const STORAGE_KEY = 'homework_density_board_v3';
     const embedded = window.parent !== window && new URLSearchParams(location.search).get('rosie') === '1';
@@ -104,6 +143,8 @@
     function requestBoardChange(type, action) {
       return new Promise(resolve => {
         const requestId = String(++nextProgressRequest);
+        const refreshingTime = type === 'refresh-homework-time';
+        const resultType = refreshingTime ? 'homework-time-refreshed' : `${type}-result`;
         const finish = result => {
           window.clearTimeout(timer);
           window.removeEventListener('message', receive);
@@ -111,11 +152,16 @@
         };
         const receive = event => {
           if (event.source === window.parent && event.origin === parentOrigin && event.data?.channel === channel &&
-            event.data.type === `${type}-result` && event.data.requestId === requestId) finish(event.data);
+            event.data.type === resultType && event.data.requestId === requestId) finish(event.data);
         };
-        const timer = window.setTimeout(() => finish({ ok: false, message: '保存结果暂未返回，请查看最新进度后再试。' }), 26000);
+        const timeout = refreshingTime ? 5000 : type === 'board-progress' ? 45000 : 26000;
+        const timer = window.setTimeout(() => finish({ ok: false, message: '保存结果暂未返回，请查看最新进度后再试。' }), timeout);
         window.addEventListener('message', receive);
-        window.parent.postMessage({ channel, type, requestId, ...action }, parentOrigin);
+        try {
+          window.parent.postMessage({ channel, type, requestId, ...action }, parentOrigin);
+        } catch {
+          finish({ ok: false, message: '无法提交作业进度，请刷新后重试。' });
+        }
       });
     }
 
@@ -291,7 +337,29 @@
     }
 
     function canPostpone(task, today) {
-      return task.cells.some(cell => isPendingCell(cell) && (cell.date <= today || (cell.endDate || task.endDate) <= today));
+      return !isOptional(task) && task.cells.some(cell => isPendingCell(cell) && cell.date <= today && !isNextDayMakeup(cell));
+    }
+
+    function canMoveDailyCell(cell, today, includeOverdue = false) {
+      return cell.canMakeUpNextDay && cell.date === cell.endDate && (cell.date >= today || includeOverdue) && isPendingCell(cell);
+    }
+
+    function isNextDayMakeup(cell) {
+      return cell.canMakeUpNextDay && cell.isCatchUp && cell.date > cell.endDate;
+    }
+
+    function cellPostponeDates(task, cell, today, includeOverdue) {
+      if (isOptional(task) || !isPendingCell(cell) || isNextDayMakeup(cell)) return [];
+      if (canMoveDailyCell(cell, today, includeOverdue)) {
+        const after = cell.date < today ? today : cell.date;
+        const dates = getDaysBetween(addDays(after, 1), addDays(after, 7));
+        if (task.weekdaysOnly) return dates.filter(date => !isWeekend(date));
+        return [...dates.filter(date => !isWeekend(date)), ...dates.filter(isWeekend)];
+      }
+      const due = cell.endDate || task.endDate;
+      if (due <= today) return cell.date < today && (!task.weekdaysOnly || !isWeekend(today)) ? [today] : [];
+      const next = addDays(cell.date, 1);
+      return getDaysBetween(next < today ? today : next, due).filter(date => !task.weekdaysOnly || !isWeekend(date));
     }
 
     function findAdvanceCell(cells, afterDate) {
@@ -300,16 +368,14 @@
           Number(b.completed > 0) - Number(a.completed > 0))[0];
     }
 
-    function scheduleWeighted(tasks, capacity, today, { kind, taskId } = {}) {
+    function scheduleWeighted(tasks, capacity, today, { kind, taskId, preferWeekdays, remainingToday } = {}) {
       const selected = new Set();
       const replacements = new Map();
       const windows = [];
-      const tomorrow = addDays(today, 1);
-      let movedToToday = 0;
 
       for (const row of tasks) {
         if (taskId && row.id !== taskId) continue;
-        if (kind !== 'defer' && isOptional(row)) {
+        if (isOptional(row)) {
           if (kind !== 'all') continue;
           for (const cell of row.cells) {
             if (cell.date < today && isPendingCell(cell)) {
@@ -319,39 +385,38 @@
           continue;
         }
         for (const window of taskWindows(row)) {
-          if (kind !== 'defer' && window.endDate < today) continue;
-          const placeToday = kind === 'defer' && window.endDate <= today;
-          const firstDay = kind === 'defer' && !placeToday ? tomorrow : today;
-          const start = window.startDate > firstDay ? window.startDate : firstDay;
-          const dates = placeToday ? [today] : getDaysBetween(start, window.endDate);
+          if (window.endDate < today) continue;
+          const start = window.startDate > today ? window.startDate : today;
+          const dates = getDaysBetween(start, window.endDate).filter(date => !row.weekdaysOnly || !isWeekend(date));
           if (!dates.length) continue;
 
-          const unfinished = window.cells.filter(cell => isPendingCell(cell) &&
-            (kind === 'defer' || cell.date <= window.endDate));
-          if (kind === 'history' && !unfinished.some(cell => cell.date < today)) continue;
-          const pending = kind === 'defer'
-            ? unfinished.filter(cell => placeToday ? cell.date !== today : cell.date < firstDay)
-            : unfinished;
+          const pending = window.cells.filter(cell => isPendingCell(cell) && cell.date <= window.endDate);
+          if (kind === 'history' && !pending.some(cell => cell.date < today)) continue;
           if (!pending.length) continue;
 
           for (const cell of pending) selected.add(cell);
-          if (placeToday) movedToToday += pending.length;
-          windows.push({ row, pending, dates, deadline: window.endDate });
+          windows.push({ row, pending, dates, deadline: dates.at(-1) });
         }
       }
-      if (!selected.size && !replacements.size) return { tasks, moved: 0, movedToToday: 0 };
+      if (!selected.size && !replacements.size) return { tasks, moved: 0 };
 
       const missing = windows.flatMap(window => window.dates.length > 1
         ? window.dates.filter(date => !getDailyCapacity(date, capacity)) : []);
-      if (missing.length) return { tasks, moved: 0, movedToToday: 0, missing };
+      if (missing.length) return { tasks, moved: 0, missing };
 
+      const allocationCapacity = remainingToday?.date === today
+        ? { ...capacity, [today]: { ...getDailyCapacity(today, capacity), netMinutes: remainingToday.minutes } }
+        : capacity;
       const load = getPlannedLoad(tasks.map(task => ({ ...task, cells: task.cells.filter(cell => !selected.has(cell)) })));
       windows.sort((a, b) => a.deadline.localeCompare(b.deadline) || (a.row.priority || 'P5').localeCompare(b.row.priority || 'P5'));
       for (const { row, pending, dates, deadline } of windows) {
         const withSource = pending.map(cell => kind === 'history' && cell.date < today ? { ...cell, isCatchUp: true } : cell);
-        const placed = reallocate(withSource, dates, capacity, load, deadline);
-        for (const [date, minutes] of getPlannedLoad([{ ...row, cells: placed }])) {
-          load.set(date, (load.get(date) ?? 0) + minutes);
+        const placed = preferWeekdays ? reallocateByCapacity(row, withSource, dates, allocationCapacity, load, { deadline, preferWeekdays })
+          : reallocate(withSource, dates, allocationCapacity, load, deadline);
+        if (!preferWeekdays) {
+          for (const [date, minutes] of getPlannedLoad([{ ...row, cells: placed }])) {
+            load.set(date, (load.get(date) ?? 0) + minutes);
+          }
         }
         replacements.set(pending[0], placed);
         for (const cell of pending.slice(1)) replacements.set(cell, []);
@@ -364,7 +429,6 @@
           unitPerBlock: undefined,
         }) : task),
         moved: selected.size,
-        movedToToday,
       };
     }
 
@@ -407,7 +471,7 @@
         const current = plannedCells.get(source);
         if (!knownQuantities.has(source)) {
           for (const { task, cell } of entries) {
-            addCell(task, cell);
+            addCell(task, current ? { ...cell, canMakeUpNextDay: current.cell.canMakeUpNextDay } : cell);
           }
           continue;
         }
@@ -417,6 +481,7 @@
         if (compatible && entries.reduce((sum, { cell }) => sum + cell.capacity, 0) === current.cell.capacity) {
           for (const { cell } of entries) {
             addCell(currentTask, { ...cell, startDate: current.cell.startDate, endDate: current.cell.endDate,
+              canMakeUpNextDay: current.cell.canMakeUpNextDay,
               minutesPerUnit: current.cell.minutesPerUnit });
           }
           continue;
@@ -499,21 +564,35 @@
       }));
     }
 
+    function scheduleSource(task, cell) {
+      return cell.boardScheduleStepId ?? JSON.stringify([task.id, cell.sourceCellId ?? cell.id]);
+    }
+
+    function scheduleUnits(cell) {
+      if (cell.skipped) return [];
+      if (cell.boardUnits) {
+        const completed = new Set(cell.boardCompleted);
+        return cell.boardUnits.filter(id => !completed.has(id));
+      }
+      const start = (cell.sourceUnitOffset ?? 0) + cell.completed;
+      return Array.from({ length: remainingUnits(cell) }, (_, index) => String(start + index));
+    }
+
     function boardScheduleChanges(before, after) {
       const placements = new Map();
       for (const task of before) for (const cell of task.cells) {
-        const completed = new Set(cell.boardCompleted);
-        for (const id of cell.boardUnits) {
-          if (!completed.has(id)) placements.set(JSON.stringify([cell.boardScheduleStepId, id]), {
+        const stepId = scheduleSource(task, cell);
+        for (const id of scheduleUnits(cell)) {
+          placements.set(JSON.stringify([stepId, id]), {
             date: cell.date, ...(cell.isCatchUp && { catchUp: true }),
           });
         }
       }
       const changes = new Map();
       for (const task of after) for (const cell of task.cells) {
-        const stepId = cell.boardScheduleStepId;
+        const stepId = scheduleSource(task, cell);
         const to = { date: cell.date, ...(cell.isCatchUp && { catchUp: true }) };
-        for (const id of cell.boardUnits) {
+        for (const id of scheduleUnits(cell)) {
           const from = placements.get(JSON.stringify([stepId, id]));
           if (!from || from.date === to.date && from.catchUp === to.catchUp) continue;
           const key = JSON.stringify([stepId, from, to]);
@@ -525,11 +604,68 @@
       return [...changes.values()];
     }
 
+    function summarizeRebalance(plan) {
+      const { base, tasks, changes, scheduleCapacity, remainingToday, today } = plan;
+      const tasksBySource = new Map(base.flatMap(task => task.cells.map(cell => [scheduleSource(task, cell), task])));
+      const transfers = new Map();
+      const changedDates = new Set();
+      for (const change of changes) {
+        const task = tasksBySource.get(change.stepId);
+        const from = change.from.date;
+        const to = change.date;
+        changedDates.add(from);
+        changedDates.add(to);
+        const key = JSON.stringify([task.id, from, to]);
+        const transfer = transfers.get(key) ?? {
+          key, title: task.title, from, to, unit: task.quantityUnit || (task.mode === 'duration' ? 'm' : '题'), amount: 0,
+        };
+        transfer.amount += change.unitIds.length;
+        transfers.set(key, transfer);
+      }
+      const before = getPlannedLoad(base);
+      const after = getPlannedLoad(tasks);
+      const dueOnDay = getPlannedLoad(tasks.map(task => ({
+        ...task, cells: task.cells.filter(cell => cell.date === (cell.endDate || task.endDate)),
+      })));
+      const dates = [...new Set([...before.keys(), ...after.keys(), ...changedDates])].sort().flatMap(date => {
+        const available = remainingToday?.date === date ? remainingToday.minutes : getDailyCapacity(date, scheduleCapacity)?.netMinutes;
+        const was = before.get(date) ?? 0;
+        const next = after.get(date) ?? 0;
+        const beforePercent = available === undefined ? null : waterlinePercent(was, available);
+        const afterPercent = available === undefined ? null : waterlinePercent(next, available);
+        if (!changedDates.has(date) && !(date >= today && (beforePercent > 100 || afterPercent > 100))) return [];
+        return [{ date, available, was, next, beforePercent, afterPercent, dueMinutes: dueOnDay.get(date) ?? 0 }];
+      });
+      return { dates, transfers: [...transfers.values()], overloaded: dates.some(day => day.afterPercent > 100 && day.date >= today) };
+    }
+
+    function overlayBoardCompletions(tasks, completions, saving) {
+      if (!completions.length) return tasks;
+      const bySource = new Map();
+      for (const { boardSourceId, unitIds } of completions) {
+        const units = bySource.get(boardSourceId) ?? new Set();
+        for (const id of unitIds) units.add(id);
+        bySource.set(boardSourceId, units);
+      }
+      return tasks.map(task => {
+        let changed = false;
+        const cells = task.cells.map(cell => {
+          const units = bySource.get(cell.boardSourceId);
+          if (cell.skipped || !units || !cell.boardUnits.some(id => units.has(id))) return cell;
+          const recorded = new Set(cell.boardCompleted);
+          const boardCompleted = cell.boardUnits.filter(id => recorded.has(id) || units.has(id));
+          changed = true;
+          return { ...cell, boardCompleted, completed: boardCompleted.length, boardSaving: saving };
+        });
+        return changed ? { ...task, cells } : task;
+      });
+    }
+
     function recoverFutureOverdueCells(tasks, today) {
       let recovered = false;
       const restored = tasks.map(task => {
         const cells = task.cells.map(cell => {
-          if (!isPendingCell(cell) || cell.date <= today || (cell.endDate || task.endDate) > today) return cell;
+          if (!isPendingCell(cell) || isNextDayMakeup(cell) || cell.date <= today || (cell.endDate || task.endDate) > today) return cell;
           recovered = true;
           return { ...cell, date: today };
         });
@@ -540,8 +676,10 @@
     }
 
     // ==================== 主应用组件 ====================
-    function App({ initialToday, initialTasks, savedTasks, quantityCellIds, initialCapacities, formal = false, initialRevision }) {
+    function App({ initialToday, initialTasks, savedTasks, quantityCellIds, initialCapacities, initialRemainingHomework, formal = false, initialRevision }) {
       const [todayStr, setBoardToday] = useState(initialToday);
+      const [remainingHomework, setRemainingHomework] = useState(initialRemainingHomework);
+      const [refreshingHomeworkTime, setRefreshingHomeworkTime] = useState(false);
       const [compactToolbar, setCompactToolbar] = useState(() => formal && window.matchMedia(compactToolbarQuery).matches);
       const currentWeekStart = getWeekStart(todayStr);
       const [loadedBoard] = useState(() => {
@@ -558,6 +696,7 @@
       const currentTasks = useRef(tasks);
       const waitingForCapacity = useRef(false);
       const waitingForProgress = useRef(false);
+      const pendingCompletions = useRef([]);
       const formalState = useRef({ tasks: initialTasks, revision: initialRevision ?? -1, today: initialToday });
       const stars = useRef(formal ? savedTasks ?? [] : []);
       useEffect(() => { currentTasks.current = tasks; }, [tasks]);
@@ -570,7 +709,17 @@
       const [autoRebalance, setAutoRebalance] = useState(false);
       const [isModalOpen, setIsModalOpen] = useState(false);
       const [toastMsg, setToastMsg] = useState('');
+      const [progressError, setProgressError] = useState(null);
+      const [rebalancePlan, setRebalancePlan] = useState(null);
+      const [preparingRebalance, setPreparingRebalance] = useState(false);
+      const [applyingRebalance, setApplyingRebalance] = useState(false);
       const [edited, setEdited] = useState(loadedBoard.recovered);
+
+      useEffect(() => {
+        if (!progressError) return;
+        const timer = window.setTimeout(() => setProgressError(null), 4800);
+        return () => window.clearTimeout(timer);
+      }, [progressError]);
 
       useEffect(() => {
         if (!formal) return;
@@ -597,52 +746,113 @@
         setTimeout(() => setToastMsg(''), 2600);
       };
 
+      async function refreshHomeworkTime() {
+        if (refreshingHomeworkTime) return;
+        setRefreshingHomeworkTime(true);
+        try {
+          const result = await requestBoardChange('refresh-homework-time', { date: todayStr });
+          if (!result.ok) showToast('暂时无法刷新剩余作业时间，请重试');
+        } finally {
+          setRefreshingHomeworkTime(false);
+        }
+      }
+
+      const renderFormalState = useCallback(() => {
+        stars.current = formalStars(currentTasks.current, stars.current);
+        const reconciled = reconcileFormalBoard(formalState.current.tasks, stars.current);
+        currentTasks.current = overlayBoardCompletions(reconciled, pendingCompletions.current, true);
+        setTasks(currentTasks.current);
+      }, []);
+
       const installFormalState = useCallback(({ tasks: incoming, revision, today }) => {
         if (!Array.isArray(incoming) || (Number.isFinite(revision) && revision < formalState.current.revision)) return;
         const previousDay = formalState.current.today;
         const date = today || previousDay;
         formalState.current = { tasks: incoming, revision: revision ?? formalState.current.revision, today: date };
-        stars.current = formalStars(currentTasks.current, stars.current);
-        currentTasks.current = reconcileFormalBoard(incoming, stars.current);
-        setTasks(currentTasks.current);
+        renderFormalState();
         if (date !== previousDay) {
           setBoardToday(date);
           setSelectedDate(selected => selected === previousDay ? date : selected);
           setWeekStart(selected => selected === getWeekStart(previousDay) ? getWeekStart(date) : selected);
         }
-      }, []);
+      }, [renderFormalState]);
 
       useEffect(() => {
-        if (!formal) return;
+        if (!embedded) return;
         const receive = event => {
-          if (event.source === window.parent && event.origin === parentOrigin && event.data?.channel === channel &&
-            event.data.type === 'formal-state') installFormalState(event.data);
+          if (event.source !== window.parent || event.origin !== parentOrigin || event.data?.channel !== channel) return;
+          const { type, remainingHomework } = event.data;
+          if (type === 'capacity-reset' || type === 'formal-state' || (type === 'homework-time-refreshed' && event.data.ok)) {
+            setRemainingHomework(remainingHomework);
+          }
+          if (formal && type === 'formal-state') installFormalState(event.data);
         };
         window.addEventListener('message', receive);
         return () => window.removeEventListener('message', receive);
       }, [formal, installFormalState]);
 
+      function trackFormalProgress(boardSourceId, unitIds, complete) {
+        const related = formalState.current.tasks.flatMap(task => task.cells).filter(item => item.boardSourceId === boardSourceId);
+        const reversible = new Set(related.flatMap(item => complete ? item.boardUndoable ?? [] : item.boardAvailable ?? item.boardUnits));
+        const undo = unitIds.filter(id => reversible.has(id));
+        setHistory(previous => {
+          const kept = undo.length ? previous : previous.filter(item => item.boardSourceId !== boardSourceId);
+          return undo.length ? [...kept.slice(-15), { boardSourceId, unitIds: undo, complete: !complete }] : kept;
+        });
+      }
+
       async function submitFormalProgress(cell, unitIds, complete, track = true) {
-        if (!unitIds.length || waitingForProgress.current || !cell.boardStepId) return false;
+        if (!unitIds.length || waitingForProgress.current || pendingCompletions.current.length || !cell.boardStepId) return false;
         waitingForProgress.current = true;
-        const action = { stepId: cell.boardStepId, unitIds, complete };
-        const response = await requestBoardChange('board-progress', action);
+        const response = await requestBoardChange('board-progress', { stepId: cell.boardStepId, unitIds, complete });
         waitingForProgress.current = false;
         if (response.tasks) installFormalState(response);
         if (!response.ok) {
-          showToast(response.message || '作业进度保存失败，请重试。');
+          setProgressError({ message: response.message || '作业进度保存失败，请重试。' });
           return false;
         }
-        if (track) {
-          const related = formalState.current.tasks.flatMap(task => task.cells).filter(item => item.boardSourceId === cell.boardSourceId);
-          const reversible = new Set(related.flatMap(item => complete ? item.boardUndoable ?? [] : item.boardAvailable ?? item.boardUnits));
-          const undo = unitIds.filter(id => reversible.has(id));
-          setHistory(previous => {
-            const kept = undo.length ? previous : previous.filter(item => item.boardSourceId !== cell.boardSourceId);
-            return undo.length ? [...kept.slice(-15), { boardSourceId: cell.boardSourceId, unitIds: undo, complete: !complete }] : kept;
-          });
-        }
+        if (track) trackFormalProgress(cell.boardSourceId, unitIds, complete);
         return true;
+      }
+
+      async function queueFormalCompletion(task, cell, unitIds, advanceMessage) {
+        if (!unitIds.length || !cell.boardStepId) return;
+        if (waitingForProgress.current) {
+          showToast('正在保存其他作业调整，请稍后打卡。');
+          return;
+        }
+        pendingCompletions.current.push({
+          taskId: task.id, title: task.title, boardSourceId: cell.boardSourceId,
+          stepId: cell.boardStepId, unitIds, advanceMessage,
+        });
+        renderFormalState();
+        if (pendingCompletions.current.length > 1) return;
+
+        const rebalance = new Set();
+        while (pendingCompletions.current.length) {
+          const change = pendingCompletions.current[0];
+          const { stepId, boardSourceId, unitIds } = change;
+          const sentRevision = formalState.current.revision;
+          const response = await requestBoardChange('board-progress', { stepId, boardSourceId, unitIds, complete: true });
+          pendingCompletions.current.shift();
+          if (response.tasks && (!Number.isFinite(response.revision) || response.revision >= formalState.current.revision)) {
+            installFormalState(response);
+          } else {
+            if (response.ok && !response.tasks && formalState.current.revision === sentRevision) {
+              formalState.current.tasks = overlayBoardCompletions(formalState.current.tasks, [change], false);
+            }
+            renderFormalState();
+          }
+          if (response.ok) {
+            const savedUnits = response.savedUnitIds ?? unitIds;
+            if (savedUnits.length) trackFormalProgress(boardSourceId, savedUnits, true);
+            if (autoRebalance) rebalance.add(change.taskId);
+            if (change.advanceMessage) showToast(change.advanceMessage);
+          } else {
+            setProgressError({ message: `「${change.title}」${response.message || '打卡未保存，请重试。'}` });
+          }
+        }
+        for (const taskId of rebalance) await applyWeighted({ kind: 'all', taskId });
       }
 
       const pushHistory = (currentTasks) => {
@@ -651,18 +861,33 @@
       };
 
       async function submitFormalSchedule(changes, mode) {
-        if (waitingForProgress.current) return false;
+        if (waitingForProgress.current || pendingCompletions.current.length) return false;
         waitingForProgress.current = true;
         const { today, revision } = formalState.current;
         const result = await requestBoardChange('board-schedule', { schedule: { today, mode, changes }, revision });
         waitingForProgress.current = false;
         if (result.tasks) installFormalState(result);
-        if (!result.ok) showToast(result.message || '作业排期保存失败，请重试。');
+        if (!result.ok) {
+          const message = result.message || '作业排期保存失败，请重试。';
+          if (mode === 'defer' || mode === 'deferCell' || mode === 'deferDaily') setProgressError({ message });
+          else showToast(message);
+        }
         return result.ok;
       }
 
+      async function saveFormalSchedule(before, after, mode) {
+        const changes = boardScheduleChanges(before, after);
+        if (!changes.length) return true;
+        if (!await submitFormalSchedule(changes, mode)) return false;
+        const schedule = changes.map(({ stepId, unitIds, from, date, catchUp }) => ({
+          stepId, unitIds, ...from, from: { date, ...(catchUp && { catchUp }) },
+        }));
+        setHistory(previous => [...previous.slice(-15), { schedule }]);
+        return true;
+      }
+
       const handleUndo = async () => {
-        if (history.length === 0) return;
+        if (pendingCompletions.current.length || history.length === 0) return;
         const last = history[history.length - 1];
         if (last.schedule) {
           if (!await submitFormalSchedule(last.schedule, 'undo')) return;
@@ -694,17 +919,29 @@
       const dailyLoad = useMemo(() => getPlannedLoad(tasks), [tasks]);
       const overloaded = formal ? [] : [...dailyLoad].flatMap(([date, minutes]) => {
         const day = getDailyCapacity(date, capacity);
-        const percent = day ? waterlinePercent(minutes, day.netMinutes) : 0;
+        const available = remainingHomework?.date === date ? remainingHomework.minutes : day?.netMinutes;
+        const percent = available === undefined ? 0 : waterlinePercent(minutes, available);
         return date >= todayStr && percent > 100 ? [{ date, percent }] : [];
       }).sort((a, b) => a.date.localeCompare(b.date));
       const pastDeadline = !formal && tasks.some(task => !isOptional(task) && task.cells.some(cell =>
         isPendingCell(cell) && (cell.endDate || task.endDate) < todayStr));
 
-      const applyWeighted = async (options, newTask) => {
-        if (waitingForCapacity.current || waitingForProgress.current) return null;
+      const prepareWeightedSchedule = async (options, newTask) => {
+        if (waitingForCapacity.current || waitingForProgress.current || pendingCompletions.current.length) return null;
+        if (options.preferWeekdays && embedded) {
+          waitingForCapacity.current = true;
+          const result = await requestBoardChange('refresh-homework-time', { date: todayStr });
+          waitingForCapacity.current = false;
+          if (!result.ok) {
+            showToast('暂时无法读取今天的空余时间，请重试');
+            return null;
+          }
+          options = { ...options, remainingToday: result.remainingHomework };
+        }
         let base = currentTasks.current;
+        let scheduleCapacity = capacity;
         let board = newTask ? [...base, newTask] : base;
-        let result = scheduleWeighted(board, capacity, todayStr, options);
+        let result = scheduleWeighted(board, scheduleCapacity, todayStr, options);
         if (result.missing?.length) {
           waitingForCapacity.current = true;
           const available = await ensure(result.missing);
@@ -712,26 +949,30 @@
           if (available) {
             base = currentTasks.current;
             board = newTask ? [...base, newTask] : base;
-            result = scheduleWeighted(board, available, todayStr, options);
+            scheduleCapacity = available;
+            result = scheduleWeighted(board, scheduleCapacity, todayStr, options);
           }
           if (result.missing?.length) {
             showToast('暂时无法读取这些日期的课程表容量');
             return null;
           }
         }
-        if (formal) {
-          const changes = boardScheduleChanges(base, result.tasks);
-          if (changes.length) {
-            if (!await submitFormalSchedule(changes, options.kind)) return null;
-            const schedule = changes.map(({ stepId, unitIds, from, date, catchUp }) => ({
-              stepId, unitIds, ...from, from: { date, ...(catchUp && { catchUp }) },
-            }));
-            setHistory(previous => [...previous.slice(-15), { schedule }]);
-          }
-        } else if (result.tasks !== base) {
-          pushHistory(base);
-          setTasks(result.tasks);
+        return { ...result, base, scheduleCapacity, remainingToday: options.remainingToday,
+          today: todayStr, revision: formalState.current.revision, capacityVersion };
+      };
+
+      const commitWeightedSchedule = async (plan, kind) => {
+        if (formal) return saveFormalSchedule(plan.base, plan.tasks, kind);
+        if (plan.tasks !== plan.base) {
+          pushHistory(plan.base);
+          setTasks(plan.tasks);
         }
+        return true;
+      };
+
+      const applyWeighted = async (options, newTask) => {
+        const result = await prepareWeightedSchedule(options, newTask);
+        if (!result || !await commitWeightedSchedule(result, options.kind)) return null;
         return result;
       };
 
@@ -742,22 +983,155 @@
       };
 
       const handleRebalanceAll = async () => {
-        const result = await applyWeighted({ kind: 'all' });
-        if (result) showToast(result.moved ? '已按空余时间全局加权重排' : '当前没有可加权重排的作业');
-      };
-
-      const handlePostponeTask = async (taskId) => {
-        const row = tasks.find(task => task.id === taskId);
-        if (!row || !canPostpone(row, todayStr)) return;
-        const result = await applyWeighted({ kind: 'defer', taskId });
-        if (!result) return;
-        if (result.moved) {
-          const details = result.movedToToday ? `，其中 ${result.movedToToday} 块归到今天` : '';
-          showToast(`已调整「${row.title}」${result.moved} 块作业${details}`);
-        } else {
-          showToast(`「${row.title}」到期的待做格已在今天`);
+        if (preparingRebalance) return;
+        setPreparingRebalance(true);
+        try {
+          const result = await prepareWeightedSchedule({ kind: 'all', preferWeekdays: true });
+          if (!result) return;
+          const plan = { ...result, changes: boardScheduleChanges(result.base, result.tasks) };
+          setRebalancePlan({ ...plan, summary: summarizeRebalance(plan) });
+        } finally {
+          setPreparingRebalance(false);
         }
       };
+
+      const rebalanceStale = rebalancePlan && (rebalancePlan.base !== tasks || rebalancePlan.today !== todayStr ||
+        rebalancePlan.capacityVersion !== capacityVersion ||
+        (formal && rebalancePlan.revision !== formalState.current.revision));
+      async function confirmRebalance() {
+        if (!rebalancePlan || applyingRebalance || !rebalancePlan.changes.length) return;
+        if (rebalanceStale || rebalancePlan.base !== currentTasks.current ||
+          (formal && rebalancePlan.revision !== formalState.current.revision)) {
+          setRebalancePlan({ ...rebalancePlan, error: '作业排期已更新，请关闭后重新预览。' });
+          return;
+        }
+        setApplyingRebalance(true);
+        try {
+          if (!await commitWeightedSchedule(rebalancePlan, 'all')) {
+            setRebalancePlan({ ...rebalancePlan, error: '重排保存失败，请查看最新排期后重试。' });
+            return;
+          }
+          setRebalancePlan(null);
+          showToast('已按空余时间全局加权重排');
+        } finally {
+          setApplyingRebalance(false);
+        }
+      }
+
+      async function readPostponeCapacity(dates, before) {
+        waitingForCapacity.current = true;
+        try {
+          const [available, result] = await Promise.all([
+            ensure(dates),
+            embedded && dates.includes(todayStr) ? requestBoardChange('refresh-homework-time', { date: todayStr }) : null,
+          ]);
+          if (!available || dates.some(date => !getDailyCapacity(date, available)) || result?.ok === false) {
+            setProgressError({ message: '暂时无法读取目标日期的课表容量，请重试。' });
+            return null;
+          }
+          if (before !== currentTasks.current || waitingForProgress.current || pendingCompletions.current.length) {
+            setProgressError({ message: '作业排期已变化，请重新顺延。' });
+            return null;
+          }
+          return result?.remainingHomework
+            ? { ...available, [todayStr]: { ...getDailyCapacity(todayStr, available), netMinutes: result.remainingHomework.minutes } }
+            : available;
+        } finally {
+          waitingForCapacity.current = false;
+        }
+      }
+
+      async function savePostponement(before, after, mode) {
+        if (formal) return saveFormalSchedule(before, after, mode);
+        pushHistory(before);
+        setTasks(after);
+        return true;
+      }
+
+      const handlePostponeTask = async (taskId) => {
+        if (waitingForProgress.current || waitingForCapacity.current || pendingCompletions.current.length) {
+          setProgressError({ message: '正在处理作业，请稍后顺延。' });
+          return;
+        }
+        const before = currentTasks.current;
+        const row = before.find(task => task.id === taskId);
+        if (!row || !canPostpone(row, todayStr)) {
+          setProgressError({ message: '没有今天或更早的待做任务可以顺延。' });
+          return;
+        }
+        const dailyCells = row.cells.filter(cell => cell.date <= todayStr && canMoveDailyCell(cell, todayStr, true));
+        const dailyCell = dailyCells.find(cell => cell.date === todayStr) ?? dailyCells[0];
+        if (dailyCell) return handlePostponeCell(taskId, dailyCell.id, true);
+
+        const cells = row.cells.filter(cell => cell.date <= todayStr && isPendingCell(cell) && !isNextDayMakeup(cell));
+        const daily = cells.some(cell => cell.canMakeUpNextDay);
+        const dates = getDaysBetween(addDays(todayStr, 1), addDays(todayStr, daily ? 7 : 21))
+          .filter(date => !row.weekdaysOnly || !isWeekend(date));
+        const available = await readPostponeCapacity(dates, before);
+        if (!available) return;
+        const placed = reallocateByCapacity(row, cells, dates, available, getPlannedLoad(before), { preferWeekdays: daily });
+        if (!placed) {
+          setProgressError({ message: `未来${daily ? ' 7 天' : '三周'}的可用排期不足，无法顺延这些待做任务。` });
+          return;
+        }
+        const selected = new Set(cells);
+        const after = before.map(item => item === row ? restoreTask({ ...row, unitPerBlock: undefined,
+          cells: [...row.cells.filter(cell => !selected.has(cell)), ...placed.map(cell =>
+            cell.date > (cell.endDate || row.endDate) ? { ...cell, isCatchUp: true } : cell)]
+            .sort((a, b) => a.date.localeCompare(b.date)),
+        }) : item);
+        if (await savePostponement(before, after, 'defer')) showToast(`已按空余时间顺延「${row.title}」`);
+      };
+
+      async function handlePostponeCell(taskId, cellId, includeOverdueDaily = false) {
+        if (waitingForProgress.current || waitingForCapacity.current || pendingCompletions.current.length) {
+          setProgressError({ message: '正在处理作业，请稍后顺延。' });
+          return;
+        }
+        const before = currentTasks.current;
+        const task = before.find(item => item.id === taskId);
+        const cell = task?.cells.find(item => item.id === cellId);
+        const dates = cell ? cellPostponeDates(task, cell, todayStr, includeOverdueDaily) : [];
+        if (!dates.length) {
+          setProgressError({ message: '这格没有可顺延的日期。' });
+          return;
+        }
+        const makeup = canMoveDailyCell(cell, todayStr, includeOverdueDaily);
+        const available = await readPostponeCapacity(dates, before);
+        if (!available) return;
+        const groups = before.map(item => ({
+          task: item,
+          cells: makeup && cell.boardOccurrence
+            ? item.cells.filter(part => part.boardOccurrence === cell.boardOccurrence &&
+              part.date === cell.date && canMoveDailyCell(part, todayStr, includeOverdueDaily))
+            : item === task ? [cell] : [],
+        })).filter(group => group.cells.length);
+        const workload = getPlannedLoad(groups.map(group => ({ ...group.task, cells: group.cells }))).get(cell.date) ?? 0;
+        const load = getPlannedLoad(before);
+        const date = dates.find(candidate => {
+          const free = getDailyCapacity(candidate, available).netMinutes - (load.get(candidate) ?? 0);
+          return free > 0 && free + 1e-8 >= workload;
+        });
+        if (!date) {
+          setProgressError({ message: makeup ? '未来 7 天的可用排期不足，无法安排补做。'
+            : '可顺延日期的空余时间不足，排期保持原样。' });
+          return;
+        }
+        const byTask = new Map(groups.map(group => [group.task, group.cells]));
+        const after = before.map(item => {
+          const selected = byTask.get(item);
+          if (!selected) return item;
+          const moved = reallocate(selected, [date], available).map(part =>
+            makeup && part.date === date ? { ...part, isCatchUp: true } : part);
+          return restoreTask({ ...item, unitPerBlock: undefined,
+            cells: item.cells.flatMap(part => part === selected[0] ? moved : selected.includes(part) ? [] : [part])
+              .sort((a, b) => a.date.localeCompare(b.date)),
+          });
+        });
+        if (!await savePostponement(before, after, makeup ? 'deferDaily' : 'deferCell')) return;
+        showToast(makeup ? `已将「${task.title}」剩余部分安排在 ${date.slice(5)} 补做`
+          : `已将「${task.title}」此格顺延至${date === todayStr ? '今天' : ` ${date.slice(5)}`}`);
+      }
 
       const rebalanceAfterEdit = (updated, taskId) => autoRebalance
         ? scheduleWeighted(updated, capacity, todayStr, { kind: 'all', taskId }).tasks
@@ -765,7 +1139,7 @@
 
       // 原子步进打卡 (+1题 或 +10m)，遵循“今日半格/星标 -> 今日普通 -> 历史遗留 -> 最远截止日倒推借调”
       const handleAtomicStep = async (taskId, { date, borrowAfter } = {}) => {
-        const task = tasks.find(item => item.id === taskId);
+        const task = (formal ? currentTasks.current : tasks).find(item => item.id === taskId);
         if (!task) return;
         const incomplete = task.cells.filter(cell => isPendingCell(cell) && canCheckIn(cell));
         const preferredOn = day => {
@@ -791,10 +1165,8 @@
             .sort((a, b) => b.date.localeCompare(a.date));
           const units = [targetCell, ...additional].flatMap(cell => cell.boardUnits.filter(id => canCompleteUnit(cell, id)))
             .slice(0, task.atomicStep);
-          if (!await submitFormalProgress(targetCell, units, true)) return;
-          if (autoRebalance) await applyWeighted({ kind: 'all', taskId });
-          if (borrowedFromFuture) showToast(`已提前完成 ${units.length}${task.quantityUnit} 的计划量`);
-          return;
+          return queueFormalCompletion(task, targetCell, units, borrowedFromFuture
+            ? `已提前完成 ${units.length}${task.quantityUnit} 的计划量` : undefined);
         }
 
         const amount = Math.min(task.atomicStep, targetCell.capacity - targetCell.completed);
@@ -812,21 +1184,25 @@
         }
       };
 
-      // 统一单击手感：左键单击一律直接 100% 完成/恢复
+      // 从详情确认此格，或直接完成习惯标签。
       const handleCellClick = async (taskId, cellId) => {
-        const target = tasks.find(task => task.id === taskId)?.cells.find(cell => cell.id === cellId);
+        const task = (formal ? currentTasks.current : tasks).find(item => item.id === taskId);
+        const target = task?.cells.find(cell => cell.id === cellId);
         if (!target || target.skipped) return;
         if (formal) {
           const complete = isPendingCell(target);
           const units = complete ? target.boardUnits.filter(id => canCompleteUnit(target, id)) : target.boardUndoable ?? [];
-          if (target.boardLocked || !units.length) return;
-          if (!await submitFormalProgress(target, units, complete)) return;
+          if (target.boardLocked || target.boardSaving || !units.length) return;
+          if (complete) return queueFormalCompletion(task, target, units, target.date > todayStr
+            ? `已提前完成 ${target.date.slice(5)} 的计划量` : undefined);
+          if (!await submitFormalProgress(target, units, false)) return;
           if (autoRebalance) await applyWeighted({ kind: 'all', taskId });
-          if (complete && target.date > todayStr) showToast(`已提前完成 ${target.date.slice(5)} 的计划量`);
           return;
         }
         pushHistory(tasks);
-        if (isPendingCell(target) && target.date > todayStr) {
+        if (isPendingCell(target) && isOptional(task)) {
+          showToast(`已完成「${task.title}」`);
+        } else if (isPendingCell(target) && target.date > todayStr) {
           showToast(`已提前完成 ${target.date.slice(5)} 的任务块`);
         }
         setTasks(prevTasks => rebalanceAfterEdit(prevTasks.map(task => {
@@ -877,6 +1253,23 @@
           if (event.source !== window.parent || event.origin !== parentOrigin || event.data?.channel !== channel) return;
           const { type, taskId, cellId, skipped } = event.data;
           if (!formal && type === 'set-cell-skipped' && typeof skipped === 'boolean') handleToggleSkip(event, taskId, cellId, skipped);
+          if (type === 'complete-board-cell') {
+            const task = (formal ? currentTasks.current : tasks).find(item => item.id === taskId);
+            const cell = task?.cells.find(item => item.id === cellId);
+            if (!cell || !isPendingCell(cell) || !canCheckIn(cell) || cell.boardSaving || cell.date !== event.data.planDate) {
+              showToast('作业格已更新，请重新打开详情');
+            } else if (formal) {
+              const units = event.data.unitIds;
+              if (cell.boardStepId !== event.data.stepId || !Array.isArray(units) || !units.length ||
+                !units.every(id => cell.boardUnits.includes(id) && canCompleteUnit(cell, id))) {
+                showToast('作业格已更新，请重新打开详情');
+              } else {
+                void queueFormalCompletion(task, cell, units);
+              }
+            } else {
+              void handleCellClick(taskId, cellId);
+            }
+          }
           if (formal && type === 'undo-board-cell') {
             const cell = currentTasks.current.find(task => task.id === taskId)?.cells.find(item => item.id === cellId);
             if (!cell?.boardUndoable?.length || cell.boardLocked) {
@@ -952,6 +1345,10 @@
         }
         return Array.from({ length: 21 }, (_, i) => addDays(todayStr, i - 2));
       }, [viewMode, selectedDate, todayStr, weekStart]);
+      const timeLabelDate = viewMode === 'day' ? selectedDate : todayStr;
+      const homeworkTimeLabel = embedded && <HomeworkTimeLabel date={timeLabelDate} capacity={capacity}
+        editable={formal && timeLabelDate === todayStr} refreshable={visibleDates.includes(todayStr)}
+        remainingHomework={remainingHomework} refreshing={refreshingHomeworkTime} onRefresh={refreshHomeworkTime} />;
       useEffect(() => {
         if (formal) window.parent.postMessage({ channel, type: 'visible-dates', dates: visibleDates }, parentOrigin);
       }, [formal, visibleDates]);
@@ -970,7 +1367,12 @@
           Number(isOptional(a)) - Number(isOptional(b)) || priority(a).localeCompare(priority(b)));
       }, [tasks, initialTasks]);
       const visibleDaySet = new Set(visibleDates);
-      const tasksInView = orderedTasks.filter(task => task.cells.some(cell => visibleDaySet.has(cell.date)));
+      const academicTasks = orderedTasks.filter(task => !isOptional(task));
+      const tasksInView = academicTasks.filter(task => task.cells.some(cell => visibleDaySet.has(cell.date)));
+      const habitDay = viewMode === 'day' ? selectedDate : visibleDaySet.has(todayStr) ? todayStr : null;
+      const habits = habitDay ? orderedTasks.filter(isOptional).flatMap(task => task.cells.filter(cell =>
+        cell.date === habitDay && !cell.skipped && (isPendingCell(cell) ? habitDay === todayStr : displayMode === 'review')
+      ).map(cell => ({ task, cell }))) : [];
       const completedTasks = formal ? [] : tasksInView.filter(task =>
         task.cells.some(cell => !cell.skipped) && task.cells.every(cell => !isPendingCell(cell)));
       const renderedTasks = displayMode === 'focus'
@@ -984,9 +1386,9 @@
         </button>
       );
       const scheduleButtons = <>
-        <button type="button" onClick={handleRebalanceAll}
-          className="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100">
-          ⚖️ 按空余时间全局加权重排
+        <button type="button" onClick={handleRebalanceAll} disabled={preparingRebalance} aria-busy={preparingRebalance}
+          className="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 transition enabled:hover:bg-indigo-100 disabled:cursor-wait">
+          {preparingRebalance ? '正在生成重排方案…' : '⚖️ 按空余时间全局加权重排'}
         </button>
         <button type="button" onClick={toggleAutoRebalance}
           className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${autoRebalance
@@ -1011,7 +1413,7 @@
                 </div>
                 <div>
                   <h1 className="text-base md:text-lg font-bold text-slate-900 leading-tight">作业密度燃尽看板</h1>
-                  <p className="text-xs text-slate-500">单击直接完成 · 从截止日往前做 · 一键平摊遗留</p>
+                  <p className="text-xs text-slate-500">点击格子查看详情 · 从截止日往前做 · 一键平摊遗留</p>
                 </div>
               </div>}
 
@@ -1095,9 +1497,9 @@
             </div>
           </header>
 
-          {toastMsg && (
-            <div className="fixed bottom-5 right-5 z-[60] bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-xl shadow-lg">
-              {toastMsg}
+          {(progressError || toastMsg) && (
+            <div role={progressError ? 'alert' : 'status'} className="fixed bottom-5 right-5 z-[60] max-w-[calc(100vw-2.5rem)] bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-xl shadow-lg">
+              {progressError?.message || toastMsg}
             </div>
           )}
 
@@ -1107,12 +1509,14 @@
               <DayExecutionView
                 selectedDate={selectedDate}
                 todayStr={todayStr}
+                homeworkTimeLabel={homeworkTimeLabel}
+                remainingHomework={remainingHomework}
                 capacity={capacity}
                 dailyLoad={dailyLoad}
-                tasks={orderedTasks}
+                tasks={academicTasks}
                 displayMode={displayMode}
                 onAtomicStep={handleAtomicStep}
-                onPostpone={handlePostponeTask}
+                onPostponeCell={handlePostponeCell}
                 onCellClick={handleCellClick}
                 onToggleStar={handleToggleStar}
                 onToggleDayStar={handleToggleDayStar}
@@ -1124,10 +1528,12 @@
                 key={isWeek ? weekStart : viewMode}
                 freezeHeader={isWeek}
                 emptyMessage={isWeek && !renderedTasks.length
-                  ? tasksInView.length ? '这一周暂无待完成作业' : '这一周暂无看板记录'
+                  ? tasksInView.length ? '这一周暂无待完成作业' : '这一周暂无学科作业'
                   : undefined}
                 visibleDates={visibleDates}
                 todayStr={todayStr}
+                homeworkTimeLabel={homeworkTimeLabel}
+                remainingHomework={remainingHomework}
                 capacity={capacity}
                 dailyLoad={dailyLoad}
                 renderedTasks={renderedTasks}
@@ -1135,6 +1541,7 @@
                 displayMode={displayMode}
                 onAtomicStep={handleAtomicStep}
                 onPostpone={handlePostponeTask}
+                onPostponeCell={handlePostponeCell}
                 onCellClick={handleCellClick}
                 onToggleStar={handleToggleStar}
                 onToggleSkip={formal ? undefined : handleToggleSkip}
@@ -1145,6 +1552,8 @@
                 }}
               />
             )}
+
+            {habits.length > 0 && <HabitTags habits={habits} dayView={viewMode === 'day'} onComplete={handleCellClick} />}
 
             {(overloaded.length > 0 || pastDeadline) && (
               <aside role="status" className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
@@ -1157,7 +1566,7 @@
 
             {!formal && <div className="mt-8 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-4 text-xs text-slate-400">
               <div>
-                左键单击格子完成或恢复，格内可标记重点或不做。点击 <span className="text-slate-600 font-medium">+1题 / +10m</span> 打卡，提前做时从截止日往前消除。
+                单击格子查看详情并确认完成，格内可标记重点或不做。点击 <span className="text-slate-600 font-medium">+1题 / +10m</span> 打卡，提前做时从截止日往前消除。
               </div>
               <div className="flex items-center gap-4">
                 <button onClick={handleExportJSON} className="hover:text-indigo-600 underline">
@@ -1169,6 +1578,9 @@
               </div>
             </div>}
           </main>
+
+          {rebalancePlan && <RebalanceDialog plan={rebalancePlan} stale={rebalanceStale} saving={applyingRebalance}
+            onClose={() => setRebalancePlan(null)} onConfirm={confirmRebalance} />}
 
           {isModalOpen && (
             <AddTaskModal
@@ -1191,35 +1603,231 @@
       ? (load > 0 ? Infinity : 0)
       : Math.ceil(Math.max(0, load / capacity * 100 - 1e-8));
     const formatWaterlinePercent = percent => Number.isFinite(percent) ? `${percent}%` : '>100%';
+    const beijingMinute = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
-    function CapacityWaterline({ date, capacity, load, className = '', inlineLabels = false }) {
-      const day = getDailyCapacity(date, capacity);
-      if (!day) return <div className={`mt-2 text-[10px] text-slate-500 ${className}`}>课表容量暂不可用</div>;
-      const { classPeriods, netMinutes } = day;
-      const percent = waterlinePercent(load, netMinutes);
-      const tone = percent > 100 ? 'bg-red-500 text-red-700' : percent > 85 ? 'bg-amber-500 text-amber-800' : 'bg-emerald-500 text-emerald-700';
-      const [fill, text] = tone.split(' ');
-      const loadedMinutes = Number(load.toFixed(1));
-      const labels = <div className={`flex justify-between gap-2 font-semibold tabular-nums ${inlineLabels ? 'relative z-10 items-center px-1.5 text-slate-800' : text}`}>
-        <span>负荷 {loadedMinutes}m</span><span>{formatWaterlinePercent(percent)}</span>
-      </div>;
+    function RebalanceDialog({ plan, stale, saving, onClose, onConfirm }) {
+      const dialog = useRef(null);
+      const titleId = React.useId();
+      const { dates, transfers, overloaded } = plan.summary;
+      useEffect(() => {
+        const node = dialog.current;
+        node.showModal();
+        return () => { if (node.open) node.close(); };
+      }, []);
+      const minutes = value => `${Number(value.toFixed(1))}m`;
+      const load = (value, percent) => percent === null ? minutes(value) : `${minutes(value)} · ${formatWaterlinePercent(percent)}`;
 
       return (
-        <div className={`mt-2 min-w-[104px] text-left text-[10px] text-slate-600 ${className}`}>
-          <div className="whitespace-nowrap" title={embedded ? '18:00–21:30 扣除课程与往返通勤' : '独立示例课表'}>{embedded ? '白天' : '示例'} {classPeriods} 节课 · 净空余 {netMinutes}m</div>
-          <div role="meter" aria-label="自习容量水位" aria-valuemin={0} aria-valuemax={100}
-            aria-valuenow={Math.min(100, percent)} aria-valuetext={`负荷 ${loadedMinutes} 分钟，水位 ${formatWaterlinePercent(percent)}`}
-            className={`my-1 overflow-hidden rounded-full bg-slate-200 ${inlineLabels ? 'relative flex h-5 flex-col justify-center' : 'h-1.5'}`}>
-            <div className={`${inlineLabels ? 'absolute inset-y-0 left-0 opacity-30' : 'h-full'} ${fill}`}
-              style={{ width: `${Math.min(100, percent)}%` }} />
-            {inlineLabels && labels}
+        <dialog ref={dialog} aria-labelledby={titleId} aria-busy={saving} onCancel={event => {
+          event.preventDefault();
+          if (!saving) onClose();
+        }} className="fixed inset-0 m-auto max-h-[85dvh] w-[calc(100%_-_2rem)] max-w-xl overflow-hidden rounded-3xl border-2 border-slate-200 bg-white p-0 text-slate-800 backdrop:bg-slate-900/40">
+          <div className="flex max-h-[85dvh] flex-col">
+            <div className="space-y-4 overflow-y-auto p-4 sm:p-5">
+              <div>
+                <h2 id={titleId} className="text-base font-bold">作业重排方案</h2>
+                <p className="mt-1 text-xs text-slate-600">按空余时间优先安排工作日，排不下时使用原截止日以内的周末。</p>
+              </div>
+              {dates.length > 0 && <table className="w-full text-left text-xs tabular-nums">
+                <caption className="sr-only">重排前后的每日负荷</caption>
+                <thead className="bg-slate-50 text-slate-600">
+                  <tr><th className="px-2 py-2">日期</th><th className="px-2 py-2">空余</th><th className="px-2 py-2">重排前</th><th className="px-2 py-2">重排后</th></tr>
+                </thead>
+                <tbody>
+                  {dates.map(day => <tr key={day.date} className="border-b border-slate-200">
+                    <th scope="row" className="whitespace-nowrap px-2 py-2 font-semibold">{day.date.slice(5)}</th>
+                    <td className="px-2 py-2">{day.available === undefined ? '—' : minutes(day.available)}</td>
+                    <td className="px-2 py-2">{load(day.was, day.beforePercent)}</td>
+                    <td className={`px-2 py-2 ${day.afterPercent > 100 ? 'font-semibold text-rose-700' : ''}`}>
+                      {load(day.next, day.afterPercent)}
+                      {day.afterPercent > 100 && day.dueMinutes > 0 && <span className="block text-[11px] font-normal">其中 {minutes(day.dueMinutes)} 当天截止</span>}
+                    </td>
+                  </tr>)}
+                </tbody>
+              </table>}
+              {transfers.length > 0 ? <div>
+                <h3 className="text-sm font-semibold">任务去向</h3>
+                <ul className="mt-1 divide-y divide-slate-200">
+                  {transfers.map(move => <li key={move.key} className="flex items-baseline justify-between gap-2 py-1.5 text-xs">
+                    <span>{move.title}</span>
+                    <span className="shrink-0 tabular-nums text-slate-600">
+                      {move.from.slice(5)} → {move.to.slice(5)} · {move.amount}{move.unit}
+                    </span>
+                  </li>)}
+                </ul>
+              </div> : <p className="text-sm text-slate-600">当前没有可调整的任务。</p>}
+              {overloaded && <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-800">标红日期仍超载。全局重排遵守原截止日。</p>}
+            </div>
+            <div className="shrink-0 border-t border-slate-200 p-3 sm:px-5">
+              {!saving && (stale || plan.error) && <p role="alert" className="mb-2 text-sm text-rose-700">
+                {stale ? '作业或可用时间已更新，请关闭后重新预览。' : plan.error}
+              </p>}
+              <div className="flex justify-end gap-2">
+                <button type="button" disabled={saving} onClick={onClose}
+                  className="rounded-lg bg-slate-100 px-3 py-2 text-sm font-medium enabled:hover:bg-slate-200 disabled:opacity-40">
+                  {transfers.length ? '取消' : '关闭'}
+                </button>
+                {transfers.length > 0 && <button type="button" disabled={saving || stale} onClick={onConfirm}
+                  className="rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white enabled:hover:bg-indigo-700 disabled:opacity-40">
+                  {saving ? '正在保存…' : '确认重排'}
+                </button>}
+              </div>
+            </div>
           </div>
-          {!inlineLabels && labels}
+        </dialog>
+      );
+    }
+
+    function HomeworkTimeLabel({ date, capacity, editable, refreshable, remainingHomework, refreshing, onRefresh }) {
+      const range = getDailyCapacity(date, capacity)?.homeworkTime;
+      const checkedAt = remainingHomework?.date === date ? beijingMinute.format(new Date(remainingHomework.checkedAt)) : null;
+      const buttonClass = 'grid size-7 shrink-0 cursor-pointer place-items-center rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2';
+      return (
+        <div className="mt-1 flex flex-wrap items-center gap-x-1 text-xs font-normal text-slate-600" title={`${date}（北京时间）`}>
+          <span>作业时间 <span className="whitespace-nowrap tabular-nums">{range ? `${range.start}–${range.end}` : '暂不可用'}</span></span>
+          {range && editable && <button type="button" aria-label="修改今天的作业时间" aria-haspopup="dialog"
+            className={`${buttonClass} bg-blue-50 hover:bg-blue-100 focus-visible:outline-blue-700`}
+            onClick={() => window.parent.postMessage({ channel, type: 'edit-homework-time', date }, parentOrigin)}>
+            <img src="./icons/plump/pencil-square-flat.svg" alt="" width="18" height="18" />
+          </button>}
+          {range && refreshable && <button type="button" aria-label={refreshing ? '正在刷新剩余作业时间' : '刷新今天的剩余作业时间'}
+            title={refreshing ? '正在刷新' : checkedAt ? `刷新剩余作业时间 · 上次更新 ${checkedAt}` : '刷新剩余作业时间'}
+            disabled={refreshing} aria-busy={refreshing}
+            className={`${buttonClass} bg-emerald-50 enabled:hover:bg-emerald-100 disabled:cursor-wait focus-visible:outline-emerald-700`}
+            onClick={onRefresh}>
+            {refreshing ? <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"
+              className="motion-safe:animate-spin" fill="none" strokeWidth="3">
+              <circle cx="12" cy="12" r="8" stroke="#78D7B2" />
+              <path d="M12 4a8 8 0 0 1 8 8" stroke="#169679" strokeLinecap="round" />
+            </svg> : <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+              <path fill="#169679" d="M12 2.5a9.5 9.5 0 0 1 7.6 3.8V4.9a1.5 1.5 0 1 1 3 0v5a1.5 1.5 0 0 1-1.5 1.5h-5a1.5 1.5 0 1 1 0-3h1.2A6.5 6.5 0 0 0 5.9 9.8a1.5 1.5 0 1 1-2.8-1.1A9.5 9.5 0 0 1 12 2.5Z" />
+              <path fill="#78D7B2" d="M12 21.5a9.5 9.5 0 0 1-7.6-3.8v1.4a1.5 1.5 0 1 1-3 0v-5a1.5 1.5 0 0 1 1.5-1.5h5a1.5 1.5 0 1 1 0 3H6.7a6.5 6.5 0 0 0 11.4-1.4 1.5 1.5 0 1 1 2.8 1.1A9.5 9.5 0 0 1 12 21.5Z" />
+            </svg>}
+          </button>}
         </div>
       );
     }
 
-    function BoardToolbarMore({ children }) {
+    function CapacityWaterline({ date, capacity, load, remainingHomework, className = '', compact = false }) {
+      const [detailsOpen, setDetailsOpen] = useState(false);
+      const day = getDailyCapacity(date, capacity);
+      const spacing = compact ? 'mt-1' : 'mt-2 min-w-[104px]';
+      if (!day) return <div className={`${spacing} text-[10px] text-slate-500 ${compact ? 'text-center' : ''} ${className}`}>课表容量暂不可用</div>;
+      const { classPeriods, homeworkTime } = day;
+      const remaining = remainingHomework?.date === date ? remainingHomework : null;
+      const netMinutes = remaining?.minutes ?? day.netMinutes;
+      const capacityTitle = remaining ? `截至 ${beijingMinute.format(new Date(remaining.checkedAt))} 的剩余可用时间`
+        : homeworkTime ? `${homeworkTime.start}–${homeworkTime.end} 扣除课程与往返通勤` : '独立示例课表';
+      const percent = waterlinePercent(load, netMinutes);
+      const fill = percent > 100 ? 'bg-red-500' : percent > 85 ? 'bg-amber-500' : 'bg-emerald-500';
+      const loadedMinutes = Number(load.toFixed(1));
+      const percentLabel = formatWaterlinePercent(percent);
+      const detailsButton = (
+        <button type="button" aria-label={`查看 ${date} 的作业时间说明`} aria-haspopup="dialog" title="作业时间说明"
+          className="-my-1 grid size-6 shrink-0 cursor-pointer place-items-center rounded-full text-indigo-600 hover:bg-indigo-100 focus-visible:outline-2 focus-visible:outline-indigo-600"
+          onClick={event => { event.stopPropagation(); setDetailsOpen(true); }}>
+          <svg aria-hidden="true" className="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="12" cy="12" r="9" /><path d="M12 11v5m0-8h.01" />
+          </svg>
+        </button>
+      );
+
+      return (
+        <div className={`${spacing} text-left text-[10px] text-slate-600 ${className}`}>
+          {compact ? <div className="flex items-center justify-center gap-1 whitespace-nowrap text-[11px] tabular-nums" title={capacityTitle}>
+            <span className="font-medium text-slate-500">{classPeriods}课</span>
+            <span aria-hidden="true" className="text-slate-400">·</span>
+            <span className="inline-flex items-center gap-1">
+              <span className="font-semibold text-slate-700" aria-live={remaining ? 'polite' : undefined}>余{netMinutes}m</span>
+              {detailsButton}
+            </span>
+          </div> : <div className="flex flex-wrap items-center gap-x-1" title={capacityTitle}>
+            <span className="whitespace-nowrap">{embedded ? '作业前' : '示例'} {classPeriods} 节课 ·</span>
+            <span className="inline-flex items-center whitespace-nowrap">
+              <span aria-live={remaining ? 'polite' : undefined}>{remaining ? '剩余可用' : '净空余'} {netMinutes}m</span>
+              {detailsButton}
+            </span>
+          </div>}
+          <div role="meter" aria-label="自习容量水位" aria-valuemin={0} aria-valuemax={100}
+            aria-valuenow={Math.min(100, percent)} aria-valuetext={`负荷 ${loadedMinutes} 分钟，水位 ${percentLabel}`}
+            className={`${compact ? 'mt-0.5' : 'my-1'} relative flex h-5 items-center rounded-full bg-slate-200`}>
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded-full">
+              <div className={`h-full opacity-30 ${fill}`} style={{ width: `${Math.min(100, percent)}%` }} />
+            </div>
+            <div className={`relative flex w-full items-center justify-between whitespace-nowrap px-1.5 font-semibold tabular-nums text-slate-800 ${compact ? 'gap-1' : 'gap-2'}`}>
+              <span>负荷 {loadedMinutes}m</span><span>{percentLabel}</span>
+            </div>
+          </div>
+          {detailsOpen && <CapacityDetails date={date} homeworkTime={homeworkTime} remaining={remaining}
+            available={netMinutes} load={loadedMinutes} percent={percentLabel} onClose={() => setDetailsOpen(false)} />}
+        </div>
+      );
+    }
+
+    function CapacityDetails({ date, homeworkTime, remaining, available, load, percent, onClose }) {
+      const dialog = useRef(null);
+      const titleId = React.useId();
+      useEffect(() => {
+        const node = dialog.current;
+        node.showModal();
+        return () => { if (node.open) node.close(); };
+      }, []);
+      function dismiss(event) {
+        event.stopPropagation();
+        dialog.current.close();
+        onClose();
+      }
+      const difference = Number((available - load).toFixed(1));
+      const overCapacity = difference < 0;
+      const rows = [
+        [remaining ? '剩余可用时长' : '计划可用时长', `${available} 分钟`],
+        ['待做作业预计耗时', `${load} 分钟`],
+        ['负荷比例', percent],
+      ];
+      return (
+        <dialog ref={dialog} aria-labelledby={titleId} onCancel={event => {
+          event.preventDefault();
+          dismiss(event);
+        }} onClick={event => {
+          event.stopPropagation();
+          if (event.target === event.currentTarget) dismiss(event);
+        }} className="fixed inset-0 m-auto max-h-[85dvh] w-[calc(100%_-_2rem)] max-w-sm overflow-y-auto rounded-3xl border-2 border-slate-200 bg-white p-0 text-left text-slate-800 backdrop:bg-slate-900/40">
+          <div className="space-y-3 p-4">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h2 id={titleId} className="text-base font-bold">作业时间说明</h2>
+                <p className="mt-0.5 text-xs text-slate-600">
+                  <time dateTime={date}>{date}</time>
+                  {homeworkTime && ` · ${homeworkTime.start}–${homeworkTime.end}`}
+                  {remaining && ` · 截至 ${beijingMinute.format(new Date(remaining.checkedAt))}`}
+                </p>
+              </div>
+              <button type="button" aria-label="关闭作业时间说明" onClick={dismiss}
+                className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-full bg-slate-100 text-base text-slate-600 hover:bg-slate-200">×</button>
+            </div>
+            <div className={`rounded-xl px-3 py-2.5 ${overCapacity ? 'bg-amber-50 text-amber-900' : 'bg-emerald-50 text-emerald-900'}`}>
+              <p className="text-xs font-medium">按预计用时完成作业</p>
+              <p className="mt-0.5 text-sm font-semibold">
+                {overCapacity ? '预计还差' : '预计可玩'} <strong className="text-2xl font-bold tabular-nums">{Math.abs(difference)}</strong> 分钟
+              </p>
+            </div>
+            <dl className="grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-3">
+              {rows.map(([label, value]) => <div key={label}>
+                <dt className="text-xs text-slate-600">{label}</dt>
+                <dd className="mt-0.5 text-sm font-semibold tabular-nums">{value}</dd>
+              </div>)}
+            </dl>
+            <p className="text-xs leading-relaxed text-slate-600">
+              {homeworkTime && '可用时长已扣除课程与通勤。'}负荷比例是待做作业的预计耗时占可用时长的比例。
+            </p>
+          </div>
+        </dialog>
+      );
+    }
+
+    function BoardToolbarMore({ children, triggerContent, label, className = 'ml-auto',
+      triggerClassName = 'min-h-9 px-2.5', menuClassName = 'right-4 w-64 max-w-[calc(100%_-_2rem)] md:right-6' }) {
       const menu = useRef(null);
       const trigger = useRef(null);
       useEffect(() => {
@@ -1233,20 +1841,21 @@
         menu.current.open = false;
         trigger.current.focus({ preventScroll: true });
       }
-      return <details ref={menu} className="ml-auto"
+      return <details ref={menu} className={className}
         onKeyDown={event => {
           if (event.key === 'Escape' && menu.current.open) {
             event.preventDefault();
             closeMenu();
           }
         }}>
-        <summary ref={trigger} className="flex min-h-9 cursor-pointer list-none items-center gap-1 rounded-lg bg-slate-100 px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-200 [&::-webkit-details-marker]:hidden">
-          更多
+        <summary ref={trigger} aria-label={label} title={label}
+          className={`flex cursor-pointer list-none items-center gap-1 rounded-lg bg-slate-100 text-xs font-semibold text-slate-700 hover:bg-slate-200 [&::-webkit-details-marker]:hidden ${triggerClassName}`}>
+          {triggerContent ?? <>更多
           <svg aria-hidden="true" className="size-3" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
             <path d="m3 6 5 5 5-5" />
-          </svg>
+          </svg></>}
         </summary>
-        <div className="absolute right-4 top-full mt-1 grid w-64 max-w-[calc(100%_-_2rem)] gap-1.5 rounded-xl border border-slate-200 bg-white p-2 md:right-6"
+        <div className={`absolute top-full mt-1 grid gap-1.5 rounded-xl border border-slate-200 bg-white p-2 ${menuClassName}`}
           onClick={event => { if (event.target.closest('button')) closeMenu(); }}>
           {children}
         </div>
@@ -1264,7 +1873,7 @@
       </button>;
     }
 
-    function PostponeButton({ task, enabled, onPostpone }) {
+    function PostponeButton({ task, enabled, onPostpone, iconOnly = false }) {
       const hint = enabled ? '顺延待做格，保留原截止日' : '没有待顺延的格子';
       return (
         <span className="inline-flex" title={hint}>
@@ -1273,16 +1882,22 @@
           aria-label={enabled ? `顺延 ${task.title}` : `顺延 ${task.title}，${hint}`}
           disabled={!enabled}
           onClick={() => onPostpone(task.id)}
-          className="inline-flex h-6 w-full items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-amber-200 bg-amber-50 px-1.5 text-xs font-semibold text-amber-800 transition-colors enabled:hover:bg-amber-100 disabled:pointer-events-none disabled:opacity-40"
+          className={`inline-flex items-center justify-center rounded-lg transition-colors disabled:pointer-events-none disabled:opacity-40 ${iconOnly
+            ? 'size-6 bg-slate-100 text-slate-600 enabled:hover:bg-slate-200'
+            : 'h-6 w-full gap-1 whitespace-nowrap border border-amber-200 bg-amber-50 px-1.5 text-xs font-semibold text-amber-800 enabled:hover:bg-amber-100'}`}
         >
-          <svg aria-hidden="true" className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M15 14l5-5-5-5" />
-            <path d="M4 20v-7a4 4 0 0 1 4-4h12" />
-          </svg>
-          顺延
+          <PostponeGlyph className="size-3.5" />
+          {!iconOnly && '顺延'}
         </button>
         </span>
       );
+    }
+
+    function PostponeGlyph({ className }) {
+      return <svg aria-hidden="true" className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+        strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M15 14l5-5-5-5M4 20v-7a4 4 0 0 1 4-4h12" />
+      </svg>;
     }
 
     function SkipGlyph() {
@@ -1298,7 +1913,20 @@
       );
     }
 
-    function TaskCellDetails({ task, cell, theme, unitLabel, isOverdue, onToggleSkip, onClose }) {
+    function openTaskDetails(task, cell, showPreview) {
+      const sourceId = cell.sourceCellId || cell.id;
+      if (embedded && (cell.boardStepId || /\/\d{4}-\d{2}-\d{2}$/.test(sourceId))) {
+        window.parent.postMessage({ channel, type: 'task-detail', sourceId, taskId: task.id,
+          cellId: cell.id, planDate: cell.date, skipped: !!cell.skipped, boardStepId: cell.boardStepId,
+          canComplete: !cell.boardSaving && isPendingCell(cell) && canCheckIn(cell),
+          unitIds: cell.boardUnits?.filter(id => canCompleteUnit(cell, id)),
+          canUndoBoard: !cell.boardSaving && !cell.boardLocked && !!cell.boardUndoable?.length }, parentOrigin);
+      } else {
+        showPreview();
+      }
+    }
+
+    function TaskCellDetails({ task, cell, theme, unitLabel, isOverdue, onComplete, onToggleSkip, onClose }) {
       const dialogRef = useRef(null);
       const titleId = React.useId();
       useEffect(() => {
@@ -1309,7 +1937,8 @@
 
       const planDate = getOriginalPlanDate(task, cell);
       const deadline = cell.endDate || task.endDate;
-      const status = cell.skipped ? '不做' : isOverdue ? '逾期' : cell.completed > 0 ? '进行中' : '待完成';
+      const status = cell.skipped ? '不做' : !isPendingCell(cell) ? '已完成'
+        : isOverdue ? '逾期' : cell.completed > 0 ? '进行中' : '待完成';
       return (
         <dialog ref={dialogRef} onClose={onClose} aria-labelledby={titleId}
           onClick={event => {
@@ -1343,7 +1972,11 @@
                 <div><dt className="text-xs text-slate-600">原计划</dt><dd className="font-semibold tabular-nums"><time dateTime={planDate}>{planDate.slice(5)}</time></dd></div>
               )}
             </dl>
-            {onToggleSkip && <div className="flex justify-end">
+            {onComplete && isPendingCell(cell) && canCheckIn(cell) && <button type="button" onClick={() => {
+              dialogRef.current.close();
+              onComplete(task.id, cell.id);
+            }} className="min-h-11 rounded-full bg-indigo-600 px-4 text-sm font-semibold text-white">标记此格完成</button>}
+            {onToggleSkip && (cell.skipped || isPendingCell(cell)) && <div className="flex justify-end">
               <button type="button" onClick={event => {
                 dialogRef.current.close();
                 onToggleSkip(event, task.id, cell.id);
@@ -1356,81 +1989,110 @@
       );
     }
 
-    function TaskCell({ task, cell, theme, unitLabel, day = false, showOverdueLabel = true, summary, progress, onCellClick, onToggleStar, onToggleSkip }) {
-      const [detailsOpen, setDetailsOpen] = useState(false);
-      function openDetails() {
-        const sourceId = cell.sourceCellId || cell.id;
-        if (embedded && (cell.boardStepId || /\/\d{4}-\d{2}-\d{2}$/.test(sourceId))) {
-          window.parent.postMessage({ channel, type: 'task-detail', sourceId, taskId: task.id,
-            cellId: cell.id, skipped: !!cell.skipped, boardStepId: cell.boardStepId,
-            canUndoBoard: !cell.boardLocked && !!cell.boardUndoable?.length }, parentOrigin);
-        } else {
-          setDetailsOpen(true);
-        }
+    function quantityTimeSuffix(task, cells, skippedOnly = false) {
+      if (task.mode !== 'count') return '';
+      let total = 0;
+      for (const cell of cells) {
+        const perUnit = cell.minutesPerUnit ?? task.minutesPerUnit;
+        if (!Number.isFinite(perUnit) || perUnit <= 0) return '';
+        total += (skippedOnly ? cell.capacity - cell.completed : cell.capacity) * perUnit;
       }
+      return total > 0 ? `·${Math.max(1, Math.round(total))}m` : '';
+    }
+
+    function TaskCell({ task, cell, theme, unitLabel, day = false, whiteBackground = false, showOverdueLabel = true,
+      summary, progress, onCellClick, onPostponeCell, onToggleStar, onToggleSkip }) {
+      const [detailsOpen, setDetailsOpen] = useState(false);
+      const openDetails = () => openTaskDetails(task, cell, () => setDetailsOpen(true));
       const isDone = !cell.skipped && !isPendingCell(cell);
+      const nextDayMakeup = isNextDayMakeup(cell);
       const isOverdue = isPendingCell(cell) && cell.date > (cell.endDate || task.endDate);
       const pct = progress ?? Math.round((cell.completed / cell.capacity) * 100);
       const size = day ? 'h-8 rounded-xl text-xs' : 'h-7 rounded-lg text-[11px]';
-      if (isDone) {
-        const openCompleted = cell.boardStepId && (cell.boardLocked || !cell.boardUndoable?.length);
-        return <button type="button" title={openCompleted ? '查看正式完成记录' : undefined}
-          onClick={openCompleted ? openDetails : () => onCellClick(task.id, cell.id)}
-          className={`${size} flex w-full items-center justify-center bg-emerald-500 px-1 font-semibold text-white transition hover:opacity-90`}>
-          {summary ? `✓ ${summary}` : `✓ ${day ? '已完成 ' : ''}${cell.capacity}${unitLabel}`}
-        </button>;
-      }
 
-      const color = cell.skipped ? 'border-dashed border-slate-300 bg-slate-100 text-slate-600'
+      const color = isDone ? 'border-transparent bg-emerald-500 text-white'
+        : cell.skipped ? 'border-dashed border-slate-300 bg-slate-100 text-slate-600'
         : isOverdue ? 'border-dashed border-rose-400 bg-rose-50 text-rose-700'
           : cell.isStarred ? 'border-amber-400 ring-2 ring-amber-200 bg-white text-slate-800'
-            : `${theme.light} ${theme.border} ${theme.text}`;
-      const label = cell.skipped ? `不做 ${cell.capacity - cell.completed}${unitLabel}` : summary || (day || pct > 0
-        ? `${cell.completed}/${cell.capacity}${unitLabel}` : `${cell.capacity}${unitLabel}`);
-      const actionClass = 'task-cell-action group/action pointer-events-auto h-full min-w-0 max-w-[17px] flex-1 place-items-center';
+            : `${whiteBackground ? 'bg-white' : theme.light} ${theme.border} ${theme.text}`;
+      const suffix = summary ? '' : quantityTimeSuffix(task, [cell], cell.skipped);
+      const label = isDone ? `✓ ${nextDayMakeup ? '补做 ' : ''}${summary || `${day ? '已完成 ' : ''}${cell.capacity}${unitLabel}${suffix}`}`
+        : cell.skipped ? `不做 ${cell.capacity - cell.completed}${unitLabel}${suffix}` : summary || (day || pct > 0
+        ? `${cell.completed}/${cell.capacity}${unitLabel}${suffix}` : `${cell.capacity}${unitLabel}${suffix}`);
+      const actionClass = 'task-cell-action group/action pointer-events-auto h-full w-[17px] shrink-0 place-items-center';
       const actionIconClass = 'size-3.5 max-w-full transition-transform group-hover/action:scale-125 group-focus-visible/action:scale-125 motion-reduce:transition-none';
+      const postponeLabel = '按空余时间顺延此格';
+      const showActions = !day && !isDone && !cell.skipped;
 
       return (
-        <div className={`task-cell group/cell relative grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center overflow-hidden border font-semibold ${day ? '' : 'matrix-task-cell'} ${size} ${color}`}>
-          {!cell.skipped && (
-            <button type="button" aria-label={`${canCheckIn(cell) ? '完成' : '查看'} ${task.title} ${label}`}
-              onClick={canCheckIn(cell) ? () => onCellClick(task.id, cell.id) : openDetails}
-              className="absolute inset-0 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-indigo-600" />
-          )}
-          {!cell.skipped && pct > 0 && <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 bg-emerald-400/40 transition-all" style={{ width: `${pct}%` }} />}
-          <span className="task-cell-state pointer-events-none relative contents">
-            {!day && <span aria-hidden="true" className="task-cell-dot ml-1 hidden size-1 rounded-full bg-current" />}
-            <span className="task-cell-note relative min-w-0 truncate pl-1 text-[9px] font-bold">
-              {isOverdue ? showOverdueLabel && <span className="text-rose-600">逾期</span> : !cell.skipped && cell.isCatchUp && <span className="text-indigo-600">补</span>}
+        <div data-actions-visible={showActions && cell.isStarred} aria-busy={cell.boardSaving}
+          title={nextDayMakeup ? `补做 · 原截止 ${cell.endDate.slice(5)}` : undefined}
+          className={`task-cell relative flex w-full items-center overflow-hidden border font-semibold ${showActions ? 'justify-between' : 'justify-center'} ${day ? '' : 'matrix-task-cell'} ${size} ${color}`}>
+          <button type="button" disabled={cell.boardSaving} aria-label={`查看 ${task.title} ${label} 详情`}
+            aria-haspopup="dialog"
+            onClick={openDetails}
+            className="absolute inset-0 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-indigo-600" />
+          {!isDone && !cell.skipped && pct > 0 && <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 bg-emerald-400/40 transition-all" style={{ width: `${pct}%` }} />}
+          <span className={`pointer-events-none relative flex min-w-0 items-center gap-1 px-1.5 ${showActions ? 'task-cell-state' : 'justify-center'}`}>
+            {showActions && <span aria-hidden="true" className="task-cell-dot hidden size-1 shrink-0 rounded-full bg-current" />}
+            <span className="task-cell-note shrink-0 text-[9px] font-bold">
+              {!isDone && !cell.skipped && (nextDayMakeup ? <span className="text-indigo-600">补做</span>
+                : isOverdue ? showOverdueLabel && <span className="text-rose-600">逾期</span>
+                  : cell.isCatchUp && <span className="text-indigo-600">补</span>)}
             </span>
-            <span className="task-cell-value relative px-0.5 text-center tabular-nums">{label}</span>
+            <span className={`task-cell-value min-w-0 truncate tabular-nums ${showActions ? 'text-left' : 'text-center'}`}>{label}</span>
           </span>
-          <div className={`task-cell-actions pointer-events-none relative flex h-full min-w-0 items-center justify-end ${cell.skipped || cell.isStarred
-            ? '' : 'opacity-0 transition-opacity group-hover/cell:opacity-100 group-focus-within/cell:opacity-100'}`}>
-            {onToggleSkip && !cell.officialSkipped && <button type="button" title={cell.skipped ? '恢复作业格' : '标为不做'} aria-label={cell.skipped ? '恢复作业格' : '标为不做'}
+          {showActions && <div className="task-cell-actions pointer-events-none relative flex h-full shrink-0 items-center justify-end">
+            {onToggleSkip && !cell.officialSkipped && <button type="button" title="标为不做" aria-label="标为不做"
               onClick={event => onToggleSkip(event, task.id, cell.id)}
-              className="task-cell-skip task-cell-action group/action pointer-events-auto grid h-full min-w-0 max-w-[17px] flex-1 place-items-center text-slate-500 hover:text-rose-600">
+              className={`task-cell-skip ${actionClass} grid text-slate-500 hover:text-rose-600`}>
               <svg aria-hidden="true" className="aspect-square w-full max-w-3.5 transition-transform group-hover/action:scale-125 group-focus-visible/action:scale-125 motion-reduce:transition-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                {cell.skipped ? <path d="M4 11a8 8 0 1 1 2.4 6.7M4 5v6h6" /> : <SkipGlyph />}
+                <SkipGlyph />
               </svg>
             </button>}
-            {!cell.skipped && (
-              <button type="button" title={cell.isStarred ? '取消重点' : '标为重点'} aria-label={cell.isStarred ? '取消重点' : '标为重点'}
-                aria-pressed={cell.isStarred} onClick={event => onToggleStar(event, task.id, cell.id)}
-                className={`task-cell-star ${actionClass} grid hover:text-amber-500 ${cell.isStarred ? 'text-amber-500' : 'text-slate-500'}`}>
-                <svg aria-hidden="true" className={actionIconClass} viewBox="0 0 24 24" fill={cell.isStarred ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="m12 3 2.8 5.7 6.3.9-4.5 4.4 1 6.2-5.6-3-5.6 3 1-6.2-4.5-4.4 6.3-.9Z" />
-                </svg>
-              </button>
-            )}
-            {(!day || !!cell.boardUndoable?.length) && <button type="button" title="查看详情" aria-haspopup="dialog" aria-label={`查看${task.title}作业格详情`}
-              onClick={openDetails} className={`task-cell-detail ${actionClass} text-slate-500 ${cell.boardUndoable?.length ? 'grid' : 'hidden'}`}>
-              <TaskDetailsIcon className={actionIconClass} />
+            {!isOptional(task) && <button type="button" title={postponeLabel}
+              aria-label={`${task.title}，${postponeLabel}`} disabled={cell.boardSaving}
+              onClick={event => { event.stopPropagation(); void onPostponeCell(task.id, cell.id); }}
+              className={`${actionClass} grid text-slate-500 enabled:hover:text-indigo-600 disabled:opacity-40`}>
+              <PostponeGlyph className={actionIconClass} />
             </button>}
-          </div>
+            <button type="button" title={cell.isStarred ? '取消重点' : '标为重点'} aria-label={cell.isStarred ? '取消重点' : '标为重点'}
+              aria-pressed={cell.isStarred} onClick={event => onToggleStar(event, task.id, cell.id)}
+              className={`task-cell-star ${actionClass} grid hover:text-amber-500 ${cell.isStarred ? 'text-amber-500' : 'text-slate-500'}`}>
+              <svg aria-hidden="true" className={actionIconClass} viewBox="0 0 24 24" fill={cell.isStarred ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="m12 3 2.8 5.7 6.3.9-4.5 4.4 1 6.2-5.6-3-5.6 3 1-6.2-4.5-4.4 6.3-.9Z" />
+              </svg>
+            </button>
+          </div>}
           {detailsOpen && <TaskCellDetails task={task} cell={cell} theme={theme} unitLabel={unitLabel} isOverdue={isOverdue}
-            onToggleSkip={onToggleSkip} onClose={() => setDetailsOpen(false)} />}
+            onComplete={onCellClick} onToggleSkip={onToggleSkip} onClose={() => setDetailsOpen(false)} />}
         </div>
+      );
+    }
+
+    function HabitTags({ habits, dayView, onComplete }) {
+      return (
+        <section aria-labelledby="board-habits-title" className={`mt-2.5 flex w-full shrink-0 items-center gap-2 ${dayView ? 'mx-auto max-w-2xl' : ''}`}>
+          <h2 id="board-habits-title" className="shrink-0 whitespace-nowrap text-xs font-semibold text-emerald-800">习惯<span className="sr-only"> · 选做</span></h2>
+          <ul className="custom-scrollbar flex min-w-0 flex-1 gap-1.5 overflow-x-auto px-0.5 pb-0.5">
+            {habits.map(({ task, cell }) => {
+              const done = !isPendingCell(cell);
+              return (
+                <li key={`${task.id}/${cell.id}`} className="shrink-0">
+                  <button type="button" data-done={done} disabled={done || !canCheckIn(cell)}
+                    aria-label={done ? `${task.title}，已完成` : `完成习惯：${task.title}`}
+                    onClick={() => void onComplete(task.id, cell.id)}
+                    className="habit-cookie inline-flex items-center gap-1 whitespace-nowrap px-2 py-0.5 text-xs font-semibold enabled:cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-700 motion-safe:transition motion-safe:enabled:active:translate-y-0.5">
+                    <span aria-hidden="true" className={`shrink-0 leading-none ${done ? 'text-emerald-700' : 'text-emerald-600'}`}>
+                      {done ? '✓' : '✿'}
+                    </span>
+                    <span>{task.title}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       );
     }
 
@@ -1440,6 +2102,8 @@
       emptyMessage,
       visibleDates,
       todayStr,
+      homeworkTimeLabel,
+      remainingHomework,
       capacity,
       dailyLoad,
       renderedTasks,
@@ -1447,85 +2111,71 @@
       displayMode,
       onAtomicStep,
       onPostpone,
+      onPostponeCell,
       onCellClick,
       onToggleStar,
       onToggleSkip,
       onDeleteTask,
       onSelectDate,
     }) {
+      const weekendDates = new Set(visibleDates.filter(isWeekend));
       return (
         <div className={`bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden ${freezeHeader ? 'week-matrix-card flex min-h-0 flex-col' : ''}`}>
           <div className={`isolate custom-scrollbar ${freezeHeader ? 'min-h-0 overflow-auto' : 'overflow-x-auto'}`}
             tabIndex={freezeHeader ? 0 : undefined} role={freezeHeader ? 'region' : undefined}
             aria-label={freezeHeader ? '周视图作业表' : undefined}>
-            <table className={`w-full text-left ${freezeHeader ? 'week-matrix border-separate border-spacing-0' : 'border-collapse'}`}>
+            <table className={`board-matrix text-left ${freezeHeader ? 'week-matrix' : ''}`} style={{ '--matrix-day-count': visibleDates.length }}>
+              <colgroup>
+                <col className="task-name-col" />
+                <col span={visibleDates.length} />
+              </colgroup>
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/80">
-                  <th className="task-name-heading sticky left-0 z-30 bg-slate-50 px-4 py-3 min-w-[230px] border-r border-slate-200 text-xs font-semibold text-slate-600">
+                <tr className="bg-slate-50/80">
+                  <th className="sticky left-0 z-30 bg-slate-50 px-4 py-3 text-xs font-semibold text-slate-600">
                     作业科目与原子打卡
+                    {homeworkTimeLabel}
                   </th>
                   {visibleDates.map((dateStr) => {
                     const isToday = dateStr === todayStr;
                     const isPast = dateStr < todayStr;
-                    const headerBackground = freezeHeader
-                      ? isToday ? 'bg-indigo-50' : isPast ? 'bg-slate-100' : 'bg-slate-50'
-                      : isToday ? 'bg-indigo-50/70' : isPast ? 'bg-slate-100/50' : '';
-                    let dayRemainingUnits = 0;
-                    let dayTotalUnits = 0;
-
-                    renderedTasks.forEach((t) => {
-                      t.cells.forEach((c) => {
-                        if (c.date === dateStr && !c.skipped) {
-                          dayTotalUnits += 1;
-                          if (isPendingCell(c)) dayRemainingUnits += 1;
-                        }
-                      });
-                    });
+                    const isWeekend = weekendDates.has(dateStr);
+                    const headerBackground = isToday ? 'bg-[#F0F7FF]' : isWeekend ? 'bg-[#F7F5F0]' : freezeHeader
+                      ? isPast ? 'bg-slate-100' : 'bg-slate-50'
+                      : isPast ? 'bg-slate-100/50' : '';
+                    const reviewCells = displayMode === 'review'
+                      ? renderedTasks.flatMap(task => task.cells.filter(cell => cell.date === dateStr && !cell.skipped))
+                      : [];
 
                     return (
                       <th
                         key={dateStr}
                         onClick={() => onSelectDate(dateStr)}
-                        title="点击进入该日专注视图"
-                        className={`task-date-heading px-2.5 py-2.5 min-w-[96px] text-center border-r border-slate-100 cursor-pointer transition ${headerBackground} ${
-                          freezeHeader ? 'hover:bg-indigo-50' : 'hover:bg-indigo-50/60'
+                        title={isToday ? '今天 · 点击进入日视图' : '点击进入该日专注视图'}
+                        aria-current={isToday ? 'date' : undefined}
+                        className={`task-date-heading cursor-pointer px-2 py-2 text-left align-top transition ${headerBackground} ${
+                          isToday ? 'hover:bg-[#E5F1FF]' : isWeekend ? 'hover:bg-[#F1EDE5]' : freezeHeader ? 'hover:bg-indigo-50' : 'hover:bg-indigo-50/60'
                         }`}
                       >
-                        <div className={`text-[11px] font-medium ${isToday ? 'text-indigo-600' : 'text-slate-400'}`}>
-                          {isToday ? '今天' : getWeekdayLabel(dateStr)}
-                        </div>
-                        <div className={`text-xs font-bold mt-0.5 ${isToday ? 'text-indigo-700' : 'text-slate-700'}`}>
-                          {dateStr.slice(5)}
-                        </div>
-                        <div className="mt-1.5 flex justify-center">
-                          {displayMode === 'focus' ? (
-                            <span
-                              className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${
-                                dayRemainingUnits === 0
-                                  ? 'bg-slate-100 text-slate-400'
-                                  : isPast
-                                  ? 'bg-amber-100 text-amber-700'
-                                  : dayRemainingUnits >= 4
-                                  ? 'bg-rose-100 text-rose-700'
-                                  : 'bg-indigo-100 text-indigo-700'
-                              }`}
-                            >
-                              {isPast && dayRemainingUnits > 0 ? `遗留 ${dayRemainingUnits}` : `剩 ${dayRemainingUnits} 块`}
-                            </span>
-                          ) : (
-                            <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-medium">
-                              {dayTotalUnits - dayRemainingUnits}/{dayTotalUnits} 块
+                        <div className="flex flex-wrap items-center justify-center gap-1">
+                          <div className="inline-flex items-baseline gap-1 whitespace-nowrap">
+                            <span className={`text-xs font-bold tabular-nums ${isToday ? 'text-indigo-700' : 'text-slate-800'}`}>{dateStr.slice(5)}</span>
+                            <span className="text-[11px] font-medium text-slate-500">{getWeekdayLabel(dateStr)}</span>
+                          </div>
+                          {displayMode === 'review' && (
+                            <span className="whitespace-nowrap rounded-full bg-emerald-50 px-1 py-0.5 text-[10px] font-medium tabular-nums text-emerald-700">
+                              {reviewCells.filter(cell => !isPendingCell(cell)).length}/{reviewCells.length}块
                             </span>
                           )}
                         </div>
-                        <CapacityWaterline date={dateStr} capacity={capacity} load={dailyLoad.get(dateStr) ?? 0} />
+                        <CapacityWaterline date={dateStr} capacity={capacity} load={dailyLoad.get(dateStr) ?? 0}
+                          remainingHomework={remainingHomework} compact />
                       </th>
                     );
                   })}
                 </tr>
               </thead>
 
-              <tbody className={freezeHeader ? undefined : 'divide-y divide-slate-100'}>
+              <tbody>
                 {renderedTasks.map((task) => {
                   const optional = isOptional(task);
                   const theme = COLOR_THEMES[optional ? 'emerald' : task.color] || COLOR_THEMES.blue;
@@ -1534,65 +2184,62 @@
                   const totalCap = totalDone + remaining;
                   const isAllDone = remaining === 0;
                   const unitLabel = task.mode === 'count' ? (task.quantityUnit || '题') : 'm';
-                  const canMove = canPostpone(task, todayStr);
+                  const canMove = !optional && !isAllDone;
+                  const deadline = task.cells.find(isPendingCell)?.endDate || task.endDate;
+                  const reviewing = displayMode === 'review';
+                  const status = reviewing
+                    ? totalCap ? `战绩 ${totalDone}/${totalCap}${unitLabel} (${Math.round(totalDone / totalCap * 100)}%)` : '本项不做'
+                    : `剩${remaining}${unitLabel}`;
 
                   return (
                     <tr key={task.id} className={`group transition ${optional ? 'bg-emerald-50/60 hover:bg-emerald-50' : 'hover:bg-slate-50/50'}`}>
-                      <td className={`sticky left-0 z-30 px-4 py-3.5 border-r border-slate-200 align-top ${optional ? 'bg-emerald-50' : 'bg-white group-hover:bg-slate-50'}`}>
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="task-name-cell-title">
-                            <div className="flex items-center gap-1.5">
-                              <span className={`w-2.5 h-2.5 rounded-full ${theme.dot}`}></span>
-                              <span className="font-bold text-sm text-slate-800">{task.title}</span>
-                              {optional && <span className="shrink-0 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">选做</span>}
+                      <td className={`sticky left-0 z-30 px-2 py-2.5 align-middle md:px-3 ${optional ? 'bg-emerald-50' : 'bg-white group-hover:bg-slate-50'}`}>
+                        <div className="flex items-center gap-1">
+                          <div className={`flex-1 ${reviewing ? 'min-w-[76px]' : 'min-w-min'}`}>
+                            <div className="flex min-w-0 items-center gap-1">
+                              <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${theme.dot}`} />
+                              <span className="w-0 flex-1 truncate text-sm font-bold text-slate-800" title={task.title}>{task.title}</span>
                             </div>
-                            <div className="text-[11px] text-slate-400 mt-1">
-                              {task.subject} · {task.unitPerBlock}{unitLabel}/块 · 截止 {(task.cells.find(isPendingCell)?.endDate || task.endDate).slice(5)}
+                            <div className={`mt-0.5 flex items-center gap-0.5 whitespace-nowrap text-[11px] text-slate-500 ${reviewing ? '' : 'w-max'}`}>
+                              <span className={`min-w-0 truncate rounded-full px-1 py-0.5 text-[10px] font-semibold leading-none tabular-nums ${reviewing ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}
+                                title={status}>{status}</span>
+                              <span className="size-0.5 shrink-0 rounded-full bg-slate-400" aria-hidden="true" />
+                              <span className="shrink-0" title={`${deadline}截止`}><time dateTime={deadline}>{deadline.slice(5)}</time>止</span>
                             </div>
                           </div>
 
                           {!isAllDone ? (
-                            <div className="flex shrink-0 flex-col gap-1">
+                            <div className="flex shrink-0 items-center gap-0.5">
                               <button
                                 type="button"
                                 onClick={() => onAtomicStep(task.id)}
                                 disabled={!task.cells.some(cell => isPendingCell(cell) && canCheckIn(cell))}
-                                className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-900 text-white enabled:hover:bg-indigo-600 active:scale-95 transition shadow-xs disabled:opacity-40"
+                                className="h-6 min-w-6 whitespace-nowrap rounded-lg bg-slate-900 px-1 text-[11px] font-semibold tabular-nums text-white transition enabled:hover:bg-indigo-600 enabled:active:scale-95 disabled:opacity-40"
                               >
                                 +{task.atomicStep}{unitLabel}
                               </button>
-                              <PostponeButton task={task} enabled={canMove} onPostpone={onPostpone} />
+                              <PostponeButton task={task} enabled={canMove} onPostpone={onPostpone} iconOnly />
                             </div>
                           ) : (
-                            <span className="text-xs font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md">
+                            <span className="shrink-0 whitespace-nowrap rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-600">
                               {totalCap ? '已清零' : '不做'}
                             </span>
                           )}
                         </div>
 
-                        <div className="mt-2.5 flex items-center justify-between text-[11px]">
-                          {displayMode === 'focus' ? (
-                            <span className="font-medium text-slate-600">
-                              剩余 <strong className="text-slate-900">{remaining}</strong> {unitLabel}
-                            </span>
-                          ) : (
-                            <span className="font-medium text-emerald-700">
-                              {totalCap ? `战绩 ${totalDone}/${totalCap}${unitLabel} (${Math.round(totalDone / totalCap * 100)}%)` : '本项不做'}
-                            </span>
-                          )}
-                          {!embedded && (
+                        {!embedded && <div className="mt-1 flex justify-end text-[11px]">
                             <button
                               onClick={() => onDeleteTask(task.id)}
-                              className="opacity-0 group-hover:opacity-100 text-slate-300 hover:text-rose-500 transition"
+                              className="text-slate-500 opacity-0 transition group-hover:opacity-100 hover:text-rose-500 focus-visible:opacity-100"
                             >
                               删除
                             </button>
-                          )}
-                        </div>
+                        </div>}
                       </td>
 
                       {visibleDates.map((dateStr) => {
                         const isToday = dateStr === todayStr;
+                        const isWeekend = weekendDates.has(dateStr);
                         const dayCells = task.cells.filter((c) => c.date === dateStr);
                         const shownCells =
                           displayMode === 'focus'
@@ -1602,13 +2249,14 @@
                         return (
                           <td
                             key={dateStr}
-                            className={`px-2 py-2.5 border-r border-slate-100 align-top ${
-                              isToday && !optional ? 'bg-indigo-50/30' : ''
+                            className={`px-2 py-2.5 align-top ${
+                              isToday ? 'bg-[#F0F7FF]' : isWeekend ? 'bg-[#F7F5F0]' : ''
                             }`}
                           >
                             <div className="flex flex-col gap-1.5">
                               {shownCells.map(cell => <TaskCell key={cell.id} task={task} cell={cell} theme={theme}
-                                unitLabel={unitLabel} onCellClick={onCellClick} onToggleStar={onToggleStar} onToggleSkip={onToggleSkip} />)}
+                                unitLabel={unitLabel} whiteBackground={isWeekend} onCellClick={onCellClick}
+                                onPostponeCell={onPostponeCell} onToggleStar={onToggleStar} onToggleSkip={onToggleSkip} />)}
                             </div>
                           </td>
                         );
@@ -1658,27 +2306,32 @@
     function DayExecutionView({
       selectedDate,
       todayStr,
+      homeworkTimeLabel,
+      remainingHomework,
       capacity,
       dailyLoad,
       tasks,
       displayMode,
       onAtomicStep,
-      onPostpone,
+      onPostponeCell,
       onCellClick,
       onToggleStar,
       onToggleDayStar,
       onToggleSkip,
       onSkipDay,
     }) {
+      const [advanceDetail, setAdvanceDetail] = useState(null);
       const isToday = selectedDate === todayStr;
       const borrowAfter = selectedDate > todayStr ? selectedDate : todayStr;
 
       const taskItems = tasks.map((task) => {
           const cells = task.cells.filter((c) => c.date === selectedDate);
           const pending = cells.filter(isPendingCell);
+          const postponeCell = pending.find(cell => !isNextDayMakeup(cell)) ?? pending[0];
           const dayDone = cells.reduce((sum, cell) => sum + Math.min(cell.completed, cell.capacity), 0);
           return {
             task,
+            cells,
             hasSchedule: cells.length > 0,
             hasPendingToday: pending.length > 0,
             canCheckInToday: pending.some(canCheckIn),
@@ -1687,7 +2340,7 @@
             daySkipped: cells.reduce((sum, cell) => sum + (cell.skipped ? Math.max(0, cell.capacity - cell.completed) : 0), 0),
             dayStarred: pending.length > 0 && pending.every(cell => cell.isStarred),
             visibleCells: displayMode === 'focus' ? pending : cells,
-            canMove: canPostpone(task, todayStr),
+            postponeCell,
             advanceCell: findAdvanceCell(task.cells, borrowAfter),
           };
         });
@@ -1700,18 +2353,23 @@
 
       return (
         <div className="max-w-2xl mx-auto">
+          {advanceDetail && <TaskCellDetails {...advanceDetail} onComplete={onCellClick} onToggleSkip={onToggleSkip}
+            onClose={() => setAdvanceDetail(null)} />}
           <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-1">
-            <h2 className="text-sm font-bold text-slate-900">
-              {selectedDate} · {getWeekdayLabel(selectedDate)}
-              {isToday && <span className="ml-2 rounded-full bg-indigo-100 px-2 py-0.5 text-xs text-indigo-700">今天</span>}
-            </h2>
+            <div>
+              <h2 className="text-sm font-bold text-slate-900">
+                {selectedDate} · {getWeekdayLabel(selectedDate)}
+                {isToday && <span className="ml-2 rounded-full bg-indigo-100 px-2 py-0.5 text-xs text-indigo-700">今天</span>}
+              </h2>
+              {homeworkTimeLabel}
+            </div>
             <CapacityWaterline date={selectedDate} capacity={capacity} load={dailyLoad.get(selectedDate) ?? 0}
-              className="w-full max-w-[174px]" inlineLabels />
+              remainingHomework={remainingHomework} className="w-full max-w-[174px]" />
           </div>
 
           {dayItems.length > 0 ? (
             <div className="space-y-2">
-              {dayItems.map(({ task, hasSchedule, hasPendingToday, canCheckInToday, dayTotal, dayDone, daySkipped, dayStarred, visibleCells, canMove, advanceCell }, index) => {
+              {dayItems.map(({ task, cells, hasSchedule, hasPendingToday, canCheckInToday, dayTotal, dayDone, daySkipped, dayStarred, visibleCells, postponeCell, advanceCell }, index) => {
                 const optional = isOptional(task);
                 const theme = COLOR_THEMES[optional ? 'emerald' : task.color] || COLOR_THEMES.blue;
                 const unitLabel = task.mode === 'count' ? (task.quantityUnit || '题') : 'm';
@@ -1722,7 +2380,7 @@
                 const dayProgress = dayTotal ? dayDone / dayTotal * 100 : 0;
                 const skipProgress = dayTotal ? daySkipped / dayTotal * 100 : 0;
                 const skipSummary = daySkipped ? ` · 不做 ${daySkipped}${unitLabel}` : '';
-                const summary = `${isToday ? '今日' : '当日'} ${dayDone}/${dayTotal}${unitLabel}${skipSummary} · 总余 ${remaining}${unitLabel}`;
+                const summary = `${isToday ? '今日' : '当日'} ${dayDone}/${dayTotal}${unitLabel}${quantityTimeSuffix(task, cells)}${skipSummary} · 总余 ${remaining}${unitLabel}`;
                 const useCellForSummary = visibleCells.length === 1 && !daySkipped;
                 const showPlanDates = visibleCells.length > 1;
 
@@ -1733,13 +2391,17 @@
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex min-w-0 flex-wrap items-center gap-2">
                         <span className={`w-3 h-3 shrink-0 rounded-full ${theme.dot}`}></span>
-                        <h3 className="font-bold leading-tight text-slate-800">{task.title}</h3>
+                        <h3 className="font-bold leading-tight text-slate-800">{!visibleCells.length && advanceCell
+                          ? <button type="button" aria-haspopup="dialog" onClick={() => openTaskDetails(task, advanceCell,
+                              () => setAdvanceDetail({ task, cell: advanceCell, theme, unitLabel }))}>{task.title}</button>
+                          : task.title}</h3>
                         <span className="text-xs text-slate-400">({task.subject})</span>
                         {optional && <span className="shrink-0 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">选做</span>}
                         <DayTaskBadge hasSchedule={hasSchedule} hasPendingToday={hasPendingToday} dayDone={dayDone} daySkipped={daySkipped} />
                       </div>
                       <div className="flex max-w-[65%] shrink-0 flex-wrap items-center justify-end gap-1.5">
-                        <PostponeButton task={task} enabled={canMove} onPostpone={onPostpone} />
+                        <PostponeButton task={task} enabled={!!postponeCell && !optional && !postponeCell.boardSaving}
+                          onPostpone={taskId => onPostponeCell(taskId, postponeCell.id)} />
                         {onSkipDay && hasPendingToday && (
                           <button
                             type="button"
@@ -1793,17 +2455,18 @@
 
                     {visibleCells.length > 0 && <div className={`mt-2 grid gap-1.5 ${visibleCells.length === 1 ? 'grid-cols-1' : visibleCells.length === 2 ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'}`}>
                       {visibleCells.map(cell => {
-                        const planDate = showPlanDates ? getOriginalPlanDate(task, cell) : undefined;
+                        const makeup = isNextDayMakeup(cell);
+                        const planDate = showPlanDates || makeup ? getOriginalPlanDate(task, cell) : undefined;
                         const deadline = cell.endDate || task.endDate;
-                        const overdue = showPlanDates && isPendingCell(cell) && (todayStr > deadline || cell.date > deadline);
+                        const overdue = !makeup && showPlanDates && isPendingCell(cell) && (todayStr > deadline || cell.date > deadline);
                         return <div key={cell.id} className="min-w-0">
                           <TaskCell task={task} cell={cell} theme={theme} unitLabel={unitLabel} day
                             showOverdueLabel={!showPlanDates} summary={useCellForSummary ? summary : undefined}
                             progress={useCellForSummary ? dayProgress : undefined}
-                            onCellClick={onCellClick} onToggleStar={onToggleStar} onToggleSkip={onToggleSkip} />
+                            onCellClick={onCellClick} onPostponeCell={onPostponeCell} onToggleStar={onToggleStar} onToggleSkip={onToggleSkip} />
                           {(planDate || overdue) && (
                             <div className="mt-1 flex flex-wrap items-center justify-center gap-x-1.5 text-xs leading-tight text-slate-600">
-                              {planDate && <time dateTime={planDate}>原计划 {planDate.slice(5)}</time>}
+                              {planDate && <time dateTime={planDate}>{makeup ? '原截止' : '原计划'} {planDate.slice(5)}</time>}
                               {overdue && <span className="font-bold text-rose-700" title={`截止 ${deadline}`}>逾期</span>}
                             </div>
                           )}
@@ -1830,7 +2493,7 @@
           ) : (
             <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center">
               <div className="text-2xl mb-2">✨</div>
-              <div className="font-bold text-slate-800">当日计划已全部清零！</div>
+              <div className="font-bold text-slate-800">当日学科作业已全部清零！</div>
             </div>
           )}
         </div>
@@ -2065,7 +2728,7 @@
         window.removeEventListener('message', initialize);
         root.render(<App initialToday={event.data.today} initialTasks={event.data.tasks}
           savedTasks={event.data.saved} quantityCellIds={event.data.quantityCellIds} initialCapacities={event.data.capacities}
-          formal={event.data.formal === true} initialRevision={event.data.revision} />);
+          initialRemainingHomework={event.data.remainingHomework} formal={event.data.formal === true} initialRevision={event.data.revision} />);
       }
       window.addEventListener('message', initialize);
       announce();

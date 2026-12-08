@@ -1,6 +1,6 @@
 export { default as TimetablePage } from './TimetablePage'
 export { default as HomeworkPage } from './HomeworkPage'
-export { describeSchedule, type Homework, type HomeworkCompletionMode } from './homework'
+export { describeSchedule, homeworkIncludesWeekends, type Homework, type HomeworkCompletionMode } from './homework'
 
 export * from './practiceEntries'
 export { periodCourseGroups } from './periodCourseGroups'
@@ -9,6 +9,8 @@ export * from './homeworkSchedule'
 export { usePracticeEntries } from './usePracticeEntries'
 export { useHomeworkData } from './useHomeworkData'
 export { useTimetableData } from './useTimetableData'
-export { homeworkAvailabilityMinutes, homeworkAvailabilityWindows, previewOccurrences } from './timetable'
+export { homeworkAvailabilityMinutes, homeworkAvailabilityWindows, homeworkTimeRange, isHomeworkTimeRange, previewOccurrences } from './timetable'
+export { loadHomeworkTimetable } from './timetableData'
+export type { HomeworkTimeRange, HomeworkTimeScope } from './types'
 
 export { default as PracticeStartPicker } from './components/homework/PracticeStartPicker'

@@ -217,7 +217,8 @@ export function useTimeTree() {
     setActionError(null)
     void store.refreshInBackground(id).catch(() => {})
   }
-  function run(action: TreeAction, expectedRevision?: number, operationId?: string): Promise<TreeData | null> {
+  function run(action: TreeAction, expectedRevision?: number, operationId?: string,
+    onRequestError?: (message: string) => void): Promise<TreeData | null> {
     const start = startRequest.current
     const followsStart = (action.kind === 'finish' || action.kind === 'stop') && start && start.owner === id && start.stepId === action.id
     if (!id || (lock.current && !followsStart && action.kind !== 'pick' && action.kind !== 'pop' && !isPlayAction(action.kind))) {
@@ -234,7 +235,7 @@ export function useTimeTree() {
         if (!confirmed?.start || confirmed.end || confirmed.skipped) return null
         if (action.kind === 'stop') return execute({ ...action, start: confirmed.start }, expectedRevision)
       }
-      return execute(action, expectedRevision, operationId)
+      return execute(action, expectedRevision, operationId, onRequestError)
     })
     if (followsStart) startRequest.current = null // Queue at most one finish or stop behind this start.
     if (action.kind === 'start' && action.id) {
@@ -256,7 +257,8 @@ export function useTimeTree() {
       }
     })
   }
-  async function execute(action: TreeAction, expectedRevision?: number, operationId?: string) {
+  async function execute(action: TreeAction, expectedRevision?: number, operationId?: string,
+    onRequestError?: (message: string) => void) {
     if (!id) return null
     setActionError(null)
     try {
@@ -285,6 +287,7 @@ export function useTimeTree() {
       }
       return visibleHomeworkTree(next.tree)
     } catch (e) {
+      if (e instanceof TimeTreeRequestError) onRequestError?.(e.message)
       // Quick completion reconciles this command and reports its outcome on the task row.
       if (operationId) return null
       if (action.kind === 'start') setStarting(null)
@@ -310,7 +313,10 @@ export function useTimeTree() {
     const response = await readWindow(token, '?days=' + day, signal)
     const page: HistoryPage = await response.json()
     const step = page.steps.find(item => item.id === stepId)
-    return step ? { ...saved.tree, steps: [...saved.tree.steps, step] } : saved.tree
+    if (!step) return saved.tree
+    const known = new Set(saved.tree.steps.map(item => item.id))
+    const peers = page.steps.filter(item => item.occurrence === step.occurrence && !known.has(item.id))
+    return { ...saved.tree, steps: [...saved.tree.steps, ...peers] }
   }
   function getCommittedScene() {
     const snapshot = id ? store.getSessionData(id) : null

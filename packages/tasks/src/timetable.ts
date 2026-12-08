@@ -1,5 +1,5 @@
 import type { TimetableData, TimetableOccurrence, TimetablePreferences, TimetableRule, CourseOccurrence } from './types'
-import type { CourseRule, RuleInput } from './types'
+import type { CourseRule, HomeworkTimeRange, HomeworkTimeScope, HomeworkTimeSettings, RuleInput } from './types'
 import { atTime, dateAfter } from './time'
 
 export const DEFAULT_TIMETABLE_PREFERENCES: TimetablePreferences = { week_start: 1, show_weekends: true, start_hour: 7, end_hour: 22, hour_height: 64, hour12: false, show_teacher: true, show_location: true, default_reminder_minutes: 10 }
@@ -86,10 +86,39 @@ export function previewOccurrences(data: Pick<TimetableData, 'courses' | 'except
   return [...result.values()].sort((a, b) => +new Date(a.starts_at) - +new Date(b.starts_at) || a.id.localeCompare(b.id))
 }
 
-/** Beijing evening availability after clipping class and travel intervals to the window. */
-export function homeworkAvailabilityWindows(data: Parameters<typeof previewOccurrences>[0], date: string) {
-  const start = Date.parse(atTime(date, '18:00'))
-  const end = Date.parse(atTime(date, '21:30'))
+const defaultHomeworkTime: HomeworkTimeRange = { start: '18:00', end: '21:30' }
+const clockTime = /^(?:[01]\d|2[0-3]):[0-5]\d$/
+
+export function isHomeworkTimeRange(range: HomeworkTimeRange | undefined): range is HomeworkTimeRange {
+  return !!range && typeof range.start === 'string' && typeof range.end === 'string' &&
+    clockTime.test(range.start) && clockTime.test(range.end) && range.start < range.end
+}
+
+type HomeworkTimetable = Parameters<typeof previewOccurrences>[0] & Partial<Pick<TimetableData, 'preferences'>>
+
+export function homeworkTimeRange(data: Partial<Pick<TimetableData, 'preferences'>>, date: string): HomeworkTimeRange {
+  const settings = data.preferences?.[0]?.settings.homework_time
+  const day = settings?.days?.[date]
+  if (isHomeworkTimeRange(day)) return day
+  const defaults = settings?.defaults ?? {}
+  const effective = Object.keys(defaults).sort().reverse().find(from => from <= date && isHomeworkTimeRange(defaults[from]))
+  return effective ? defaults[effective] : defaultHomeworkTime
+}
+
+export function withHomeworkTimeRange(
+  settings: HomeworkTimeSettings | undefined, date: string, range: HomeworkTimeRange, scope: HomeworkTimeScope,
+): HomeworkTimeSettings {
+  if (scope === 'today') return { ...settings, days: { ...settings?.days, [date]: range } }
+  const earlier = (ranges: HomeworkTimeSettings['defaults']) =>
+    Object.fromEntries(Object.entries(ranges ?? {}).filter(([from]) => from < date))
+  return { defaults: { ...earlier(settings?.defaults), [date]: range }, days: earlier(settings?.days) }
+}
+
+/** Beijing homework availability after clipping class and travel intervals to the window. */
+export function homeworkAvailabilityWindows(data: HomeworkTimetable, date: string) {
+  const range = homeworkTimeRange(data, date)
+  const start = Date.parse(atTime(date, range.start))
+  const end = Date.parse(atTime(date, range.end))
   const minute = 60_000
   const courses = new Map(data.courses.map(course => [course.id, course]))
   const occupied = previewOccurrences(data, dateAfter(date, -1), dateAfter(date, 1))
@@ -112,7 +141,7 @@ export function homeworkAvailabilityWindows(data: Parameters<typeof previewOccur
   return windows
 }
 
-export function homeworkAvailabilityMinutes(data: Parameters<typeof previewOccurrences>[0], date: string): number {
+export function homeworkAvailabilityMinutes(data: HomeworkTimetable, date: string): number {
   const availableMs = homeworkAvailabilityWindows(data, date).reduce((total, { from, to }) => total + to - from, 0)
   return Math.floor(availableMs / 60_000)
 }

@@ -36,7 +36,8 @@ export function awardPlayCompletion(tree: TreeData, before: WorkStep | undefined
   wallet.earnedMs += milliseconds
 }
 
-export function playHomeworkRows(tree: TreeData) {
+export function playHomeworkRows(tree: TreeData, plannedToday = (step: WorkStep) =>
+  !savedCountFlowerToday(step, tree.today) && taskLeafDay(step, tree.today) === tree.today) {
   const groups = new Map<string, WorkStep[]>()
   for (const step of tree.steps) {
     if (step.subject === 'life') continue
@@ -48,7 +49,7 @@ export function playHomeworkRows(tree: TreeData) {
     const paid = parts.find(part => part.playReward)?.playReward
     if (paid) return paid.day === tree.today ? [{ id, name: occurrenceName(parts[0]), milliseconds: paid.milliseconds, received: true }] : []
     const next = parts.find(part => !part.end && !part.skipped && !isExhaustedPendingStep(tree, part) &&
-      !savedCountFlowerToday(part, tree.today) && (part.start || taskLeafDay(part, tree.today) === tree.today))
+      (part.start || plannedToday(part)))
     if (!next || (!next.start && cycleAvailableFrom(next) > tree.today)) return []
     const estimate = next.flowers ? next.minutes : parts.reduce((sum, part) => sum + (part.skipped ? 0 : part.minutes), 0)
     if (!next.flowers && parts.some(part => part.skipped)) return []

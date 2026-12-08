@@ -283,12 +283,13 @@ export default function HomeworkJournal({ calendar = false }: { calendar?: boole
                 select={setId}
                 close={() => setId(null)}
                 onFinished={flowerReward.showReward}
+                allowSkip={false}
                 homework
               />
             )}
           </>
         ) : (
-          <HomeworkChecklist api={api} tree={tree} onFinished={flowerReward.showReward} />
+          <HomeworkChecklist api={api} tree={tree} onFinished={flowerReward.showReward} onRewards={flowerReward.showRewards} />
         )}
       </Flex>
     </StickerCard>

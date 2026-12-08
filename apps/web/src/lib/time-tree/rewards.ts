@@ -84,3 +84,11 @@ export function completionReward(tree: TreeData, step: WorkStep, day: string, ea
   const multiplier = early ? 2 : 1
   return { sun: baseSun * multiplier, water: baseWater * multiplier }
 }
+
+/** Award feedback is derived from the saved completion rows of this occurrence. */
+export function earnedHomeworkRewards(before: TreeData | null, after: TreeData, occurrence: string) {
+  if (!before) return []
+  const previouslyFinished = new Set(before.steps.filter(step => step.occurrence === occurrence && step.end).map(step => step.id))
+  return after.steps.filter(step => step.occurrence === occurrence && step.end && !previouslyFinished.has(step.id) &&
+    (step.stages.length || step.sun || step.water || step.tomatoes))
+}

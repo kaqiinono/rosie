@@ -1,5 +1,6 @@
-import { entryHref, homeworkPeriod, scheduledPracticeRow, validateEntry, type Homework, type PracticeBinding, type PracticeEntryRow } from '@rosie/tasks'
-import { dayOf, shift, type TreeData, type WorkStep } from './types'
+import { entryHref, homeworkIncludesWeekends, homeworkOccurrenceWindow, homeworkPeriod, nextHomeworkDate, scheduledPracticeRow, validateEntry,
+  type Homework, type PracticeBinding, type PracticeEntryRow } from '@rosie/tasks'
+import { dayOf, type TreeData, type WorkStep } from './types'
 import { isCycleHomework } from './cycleHomework'
 
 export interface PracticeProgress {
@@ -49,8 +50,9 @@ export function practiceDateForStep(tree: Pick<TreeData, 'firstDay'>, step: Work
   const window = homeworkPeriod(homework, start)
   const ordinal = Number(ordinalText)
   if (!window || window.start !== start || ordinal >= window.count) return step.scheduled
-  const origin = shift(start, Math.floor(ordinal * window.span / window.count))
-  return [origin, dayOf(homework.created_at), tree.firstDay].sort().at(-1)!
+  const includeWeekends = homeworkIncludesWeekends(homework)
+  const origin = homeworkOccurrenceWindow(window, includeWeekends, ordinal).start
+  return nextHomeworkDate([origin, dayOf(homework.created_at), tree.firstDay].sort().at(-1)!, includeWeekends)
 }
 
 export function calendarPractice(binding: PracticeBinding, day: string, occurrence?: string): StepPractice {

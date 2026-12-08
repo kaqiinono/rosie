@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { automaticCourseEffectiveDate, homeworkAvailabilityMinutes, homeworkAvailabilityWindows, layoutOccurrences, previewOccurrences, ruleOccursOn, timetableStats } from '../../../packages/tasks/src/timetable'
+import { automaticCourseEffectiveDate, DEFAULT_TIMETABLE_PREFERENCES, homeworkAvailabilityMinutes, homeworkAvailabilityWindows, layoutOccurrences, previewOccurrences, ruleOccursOn, timetableStats, withHomeworkTimeRange } from '../../../packages/tasks/src/timetable'
 import { atTime } from '../../../packages/tasks/src/time'
 import type { CourseOccurrence, TimetableCourse, TimetableData, TimetableRule } from '../../../packages/tasks/src/types'
 
@@ -86,4 +86,32 @@ it('keeps the two evening gaps on either side of class and travel', () => {
     { from: Date.parse(atTime(date, '18:00')), to: Date.parse(atTime(date, '18:30')) },
     { from: Date.parse(atTime(date, '20:10')), to: Date.parse(atTime(date, '21:30')) },
   ])
+})
+
+it('uses a one-day homework window to clip class and travel without changing tomorrow', () => {
+  const date = '2026-10-23'
+  const homework_time = withHomeworkTimeRange(undefined, date, { start: '18:45', end: '20:30' }, 'today')
+  const schedule = {
+    ...data([{ ...rule, start_time: '19:00', end_time: '19:30' }]),
+    courses: [{ ...course, travel_outbound_minutes: 30, travel_return_minutes: 15 }],
+    preferences: [{ id: 'p', user_id: 'u', settings: { ...DEFAULT_TIMETABLE_PREFERENCES, homework_time } }],
+  }
+  expect(homeworkAvailabilityMinutes(schedule, date)).toBe(45)
+  expect(homeworkAvailabilityMinutes(schedule, '2026-10-24')).toBe(210)
+})
+
+it('applies a new default from today and keeps earlier defaults and overrides', () => {
+  let homework_time = withHomeworkTimeRange(undefined, '2026-10-20', { start: '19:00', end: '21:00' }, 'all')
+  homework_time = withHomeworkTimeRange(homework_time, '2026-10-21', { start: '20:00', end: '21:00' }, 'today')
+  homework_time = withHomeworkTimeRange(homework_time, '2026-10-23', { start: '20:30', end: '21:00' }, 'today')
+  homework_time = withHomeworkTimeRange(homework_time, '2026-10-23', { start: '17:00', end: '21:00' }, 'all')
+  const schedule = {
+    ...data([]),
+    preferences: [{ id: 'p', user_id: 'u', settings: { ...DEFAULT_TIMETABLE_PREFERENCES, homework_time } }],
+  }
+  expect(homeworkAvailabilityMinutes(schedule, '2026-10-19')).toBe(210)
+  expect(homeworkAvailabilityMinutes(schedule, '2026-10-20')).toBe(120)
+  expect(homeworkAvailabilityMinutes(schedule, '2026-10-21')).toBe(60)
+  expect(homeworkAvailabilityMinutes(schedule, '2026-10-23')).toBe(240)
+  expect(homeworkAvailabilityMinutes(schedule, '2026-10-24')).toBe(240)
 })

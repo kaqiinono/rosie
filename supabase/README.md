@@ -20,6 +20,10 @@ or a current schema dump. Do not use production as a reset target.
 
 ## Forward migrations
 
+`20261208112948_custom_homework_single_window.sql` is applied to `rosie-tokyo`. Remote history and the validated homework completion-mode and schedule constraints were confirmed. Editing a legacy custom template opts it into the single-window format.
+
+`20261208124108_task_homework_weekend_schedule.sql` is applied to `rosie-tokyo`. The remote migration record, nullable boolean column and existing row-level security were confirmed. A null setting preserves the existing template's schedule.
+
 Agents apply and verify migrations required by the current task under the standing
 authorization in [AGENTS.md](../AGENTS.md#数据迁移执行偏好). Confirm the target project
 and remote history first. When using the connected migration API, send only the intended
@@ -85,6 +89,10 @@ security, and the absence of an anonymous delete grant.
 `20261205080806_english_reading_hard_words.sql` is applied to `rosie-tokyo`.
 Read-back confirmed the migration record, owner-scoped read and insert
 policies, and the absence of anonymous read and authenticated update grants.
+
+## Course subjects
+
+`20261208055141_task_course_aesthetic_education.sql` is applied to `rosie-tokyo`. Read-back confirmed that two existing courses were recategorized as 美育 and that the course-subject constraint accepts the new category.
 
 ## Homework board history
 

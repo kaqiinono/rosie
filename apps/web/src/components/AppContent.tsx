@@ -41,7 +41,7 @@ export default function AppContent({ children }: { children: ReactNode }) {
       <TopRightBar />
       <TimeTreeLauncher>
         {children}
-        <AiFloatingAssistantHost />
+        {pathname === '/' && <AiFloatingAssistantHost />}
       </TimeTreeLauncher>
       <StarBurst />
     </StarHudProvider>

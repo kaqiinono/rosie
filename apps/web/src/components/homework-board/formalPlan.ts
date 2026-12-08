@@ -1,9 +1,10 @@
 import type { WeeklyPlan } from '@rosie/core'
-import type { Homework } from '@rosie/tasks'
+import { homeworkDateAt, homeworkDayCount, homeworkIncludesWeekends, isHomeworkWeekend, lastHomeworkDate, nextHomeworkDate,
+  type Homework } from '@rosie/tasks'
 import { homeworkBoardUnits, resolveHomeworkBoardWords } from '@/lib/time-tree/homeworkBoardUnits'
 import { hasHomeworkProgress } from '@/lib/time-tree/periodicHomework'
 import { bindPractice } from '@/lib/time-tree/practice'
-import { shift, type TreeData, type WorkStep } from '@/lib/time-tree/types'
+import type { TreeData, WorkStep } from '@/lib/time-tree/types'
 import type { makeBoardTasks } from './plan'
 
 type PreviewTask = ReturnType<typeof makeBoardTasks>['tasks'][number]
@@ -11,6 +12,7 @@ type BoardWordPlan = Pick<WeeklyPlan, 'id' | 'weekStart' | 'days'>
 type FormalCell = PreviewTask['cells'][number] & {
   boardStepId: string
   boardSourceId: string
+  boardOccurrence: string
   boardScheduleStepId: string
   boardSchedule?: WorkStep['boardSchedule']
   boardUnits: string[]
@@ -21,7 +23,7 @@ type FormalCell = PreviewTask['cells'][number] & {
   originalDate: string
   skipped?: boolean
 }
-type FormalTask = Omit<PreviewTask, 'cells'> & { homeworkId: string; cells: FormalCell[] }
+type FormalTask = Omit<PreviewTask, 'cells'> & { homeworkId: string; weekdaysOnly?: true; cells: FormalCell[] }
 export type FormalBoardSeed = { tasks: FormalTask[]; quantityCellIds: string[] }
 
 const subjects = {
@@ -88,22 +90,37 @@ function sourcesFor(steps: WorkStep[], tree: TreeData, templates: Map<string, Ho
   return sources
 }
 
-function cellsFor({ id, original, current, units, blocked }: Source): FormalCell[] {
+function cellsFor({ id, original, current, units, blocked }: Source, includeWeekends: boolean, today: string): FormalCell[] {
   const startDate = original.scheduled
   const endDate = original.deadline
-  const days = Math.max(1, 1 + (Date.parse(endDate) - Date.parse(startDate)) / 86_400_000)
+  const days = Math.max(1, homeworkDayCount(startDate, endDate, !original.weekdaysOnly))
   const unitCount = units.unitIds.length
   const completed = new Set(units.completedUnitIds)
   const undoable = new Set(units.undoableUnitIds)
   const available = new Set(blocked ? [] : units.availableUnitIds)
   const slices = new Map<string, string[]>()
   const schedule = original.boardSchedule
+  const customGroups = current.occurrence.split('/')[1] === 'custom' ? current.periodic?.groups : undefined
+  const releaseDays = new Map(customGroups?.flatMap(group => group.rowIds.map(rowId => [rowId, group.availableFrom] as const)))
   // A manually moved fixed step keeps its source date for history and detail lookup.
   const movedDate = !original.flowers && original.planned !== original.scheduled ? original.planned : null
+  const last = lastHomeworkDate(endDate, includeWeekends)
+  const effectivePlacements: NonNullable<WorkStep['boardSchedule']> = {}
 
-  for (const [index, unit] of units.unitIds.entries()) {
+  for (const [index, definition] of units.definitions.entries()) {
+    const unit = definition.unitId
     const offset = original.subject === 'life' ? 0 : Math.floor(index * days / unitCount)
-    const date = shift(startDate, offset)
+    const release = definition.group ? releaseDays.get(definition.group) :
+      definition.rows?.map(row => releaseDays.get(row.id)).filter((day): day is string => !!day).sort().at(-1)
+    const base = release ?? homeworkDateAt(startDate, offset, !original.weekdaysOnly)
+    const placement = schedule?.[unit]
+    const planned = placement?.date ?? movedDate ?? base
+    if (!includeWeekends && !completed.has(unit) && !current.skipped && endDate >= today && isHomeworkWeekend(planned)) {
+      const next = nextHomeworkDate(planned, false)
+      const date = next <= endDate || planned > endDate || last < today || last < startDate ? next : last
+      effectivePlacements[unit] = { ...placement, date, ...(date > endDate ? { catchUp: true } : {}) }
+    } else if (placement) effectivePlacements[unit] = placement
+    const date = base
     const slice = slices.get(date) ?? []
     slice.push(unit)
     slices.set(date, slice)
@@ -113,22 +130,24 @@ function cellsFor({ id, original, current, units, blocked }: Source): FormalCell
     const boardCompleted = boardUnits.filter(unit => completed.has(unit))
     const boardUndoable = boardUnits.filter(unit => undoable.has(unit))
     const boardAvailable = boardUnits.filter(unit => available.has(unit))
-    const boardSchedule = schedule && boardUnits.flatMap(unit =>
-      schedule[unit] ? [[unit, schedule[unit]] as const] : [])
+    const boardSchedule = boardUnits.flatMap(unit =>
+      effectivePlacements[unit] ? [[unit, effectivePlacements[unit]] as const] : [])
     return {
       id: `${id}/${originalDate}`,
       date: movedDate ?? originalDate,
       originalDate,
-      startDate,
+      startDate: releaseDays.size ? originalDate : current.periodic?.revisedStart?.planDate ?? startDate,
       endDate,
       capacity: boardUnits.length,
       minutesPerUnit: units.unit === 'm' ? 1 : original.minutes / unitCount,
       completed: boardCompleted.length,
+      canMakeUpNextDay: original.subject !== 'life' && original.occurrence.split('/')[1] === 'daily' && startDate === endDate,
       isStarred: false,
       isCatchUp: false,
       skipped: current.skipped,
       boardStepId: current.id,
       boardSourceId: id,
+      boardOccurrence: original.occurrence,
       boardScheduleStepId: original.id,
       ...(boardSchedule?.length ? { boardSchedule: Object.fromEntries(boardSchedule) } : {}),
       boardUnits,
@@ -152,7 +171,8 @@ export function makeFormalBoardTasks(homework: Homework[], tree: TreeData, wordP
     const template = templates.get(homeworkId)
 
     const id = `${homeworkId}/${units.unit}`
-    const slices = cellsFor(source)
+    const includeWeekends = template ? homeworkIncludesWeekends(template) : !current.weekdaysOnly
+    const slices = cellsFor(source, includeWeekends, tree.today)
     const existing = tasks.get(id)
     if (existing) {
       existing.cells.push(...slices)
@@ -162,6 +182,7 @@ export function makeFormalBoardTasks(homework: Homework[], tree: TreeData, wordP
     tasks.set(id, {
       id,
       homeworkId,
+      ...(!includeWeekends ? { weekdaysOnly: true as const } : {}),
       title: template?.name ?? current.name,
       priority: /^[P][0-4]$/.test(current.priority) ? current.priority as Homework['priority'] : template?.priority ?? 'P2',
       optional: current.subject === 'life',

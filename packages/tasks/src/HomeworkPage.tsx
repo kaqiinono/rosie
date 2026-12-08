@@ -13,10 +13,11 @@ import { HOMEWORK_PATH, TASK_SECTIONS, sectionHref, type TaskSection } from './c
 
 const navigationItemWidth = 'w-[clamp(3.25rem,17vw,5.5rem)]'
 
-export default function HomeworkPage({ children, onPreview, renderPracticeSummary, view, renderBoard }: {
+export default function HomeworkPage({ children, onPreview, renderPracticeSummary, describeNextCourseStart, view, renderBoard }: {
   children?: ReactNode
   onPreview?: (homework: Homework) => void
   renderPracticeSummary?: (homework: Homework) => ReactNode
+  describeNextCourseStart?: (homework: Homework) => string
   view?: 'board' | 'manage'
   renderBoard?: (onAdd: () => void) => ReactNode
 }) {
@@ -111,7 +112,7 @@ export default function HomeworkPage({ children, onPreview, renderPracticeSummar
                     <div className="relative flex after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:border-b-2 after:border-[var(--gray-a4)]">
                       <Link href={showBoard ? `${HOMEWORK_PATH}?view=manage` : HOMEWORK_PATH}
                         aria-label={showBoard ? '作业管理' : '返回看板'}
-                        className={`${navigationItemWidth} grid grid-cols-[0.75rem_minmax(0,1fr)_0.75rem] items-center whitespace-nowrap text-center text-xs text-[var(--gray-11)] hover:text-[var(--gray-12)] hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--focus-8)] sm:text-sm`}>
+                        className={`${navigationItemWidth} grid grid-cols-[0.75rem_minmax(0,1fr)_0.75rem] items-center whitespace-nowrap text-center text-xs text-[var(--gray-11)] hover:text-[var(--gray-12)] focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--focus-8)] sm:text-sm`}>
                         <span className="col-start-2 row-start-1">
                           <span className="hidden min-[420px]:inline">{showBoard ? '作业管理' : '返回看板'}</span>
                           <span className="min-[420px]:hidden">{showBoard ? '管理' : '看板'}</span>
@@ -126,7 +127,7 @@ export default function HomeworkPage({ children, onPreview, renderPracticeSummar
                 <Tabs.Content value="homework">
                   {showBoard ? renderBoard?.(openNew) : <>
                     {children}
-                    <HomeworkManager api={api} notify={notify} onAdd={openNew} onPreview={onPreview} renderPracticeSummary={renderPracticeSummary} />
+                    <HomeworkManager api={api} notify={notify} onAdd={openNew} onPreview={onPreview} renderPracticeSummary={renderPracticeSummary} describeNextCourseStart={describeNextCourseStart} />
                   </>}
                 </Tabs.Content>
               </Tabs.Root>
@@ -134,7 +135,7 @@ export default function HomeworkPage({ children, onPreview, renderPracticeSummar
           )}
         </Flex>
       </Flex>
-      {creating && <HomeworkEditor onSave={createHomework} onClose={() => setCreating(false)} />}
+      {creating && <HomeworkEditor onSave={createHomework} onClose={() => setCreating(false)} describeNextCourseStart={describeNextCourseStart} />}
     </div>
   )
 }

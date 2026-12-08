@@ -9,12 +9,14 @@ import { cycleHomeworkProgress, isFixedLearningTask, taskLeafDay } from '@/lib/t
 import { compareTreeTasks } from './sceneState'
 import TaskCardList from './TaskCardList'
 import { completionPreview, type TaskCompletions } from './useTaskCompletions'
+import type { HomeworkDayPlans } from '@/components/homework-board/dailyPlan'
 
 type Props = {
   tree: TreeData
+  plans: HomeworkDayPlans
   days: string[]
   onClose: () => void
-  onSelect: (id: string) => void
+  onSelect: (id: string, day: string) => void
   completions: TaskCompletions
   onAdd: (day: string, name: string, id: string) => Promise<boolean>
   busy: boolean
@@ -40,7 +42,7 @@ function cheer(done: number, total: number): string {
   return `已经做完 ${done} 件，还剩 ${total - done} 件。`
 }
 
-export default function DayTasksDialog({ tree, days, onClose, onSelect, completions, onAdd, busy, message }: Props) {
+export default function DayTasksDialog({ tree, plans, days, onClose, onSelect, completions, onAdd, busy, message }: Props) {
   const [goal, setGoal] = useState('')
   const [goalAdded, setGoalAdded] = useState(false)
   const submission = useRef<{ day: string; name: string; id: string } | null>(null)
@@ -70,14 +72,24 @@ export default function DayTasksDialog({ tree, days, onClose, onSelect, completi
         {message && <Text size="2" color="red" role="alert">{message}</Text>}
         {dates.map((day) => {
           const steps = tree.steps
-            .filter(step => !step.skipped && taskLeafDay(step, tree.today) === day &&
-              !isWeeklyPartialReceipt(step) && !savedCountFlowerToday(step, day))
+            .filter(step => {
+              if (step.skipped) return false
+              const plan = plans.get(step.id)
+              if (plan) return plan.days.has(day) || (day === tree.today && !!step.start && !step.end)
+              return taskLeafDay(step, tree.today) === day && !isWeeklyPartialReceipt(step) && !savedCountFlowerToday(step, day)
+            })
             .sort((a, b) => compareTreeTasks(a, b, tree.today))
-          const completed = steps.filter(step => completionPreview(step, completions.attemptFor(step)).complete)
-          const fixed = steps.filter(isFixedLearningTask)
-          const fixedDone = fixed.filter(step => completionPreview(step, completions.attemptFor(step)).complete).length
-          const doneMinutes = completed.reduce((sum, step) => sum + dayPlanMinutes(step), 0)
-          const totalMinutes = steps.reduce((sum, step) => sum + dayPlanMinutes(step), 0)
+          const completed = steps.filter(step => {
+            const plan = plans.get(step.id)
+            const slice = plan?.days.get(day)
+            return plan ? !!slice && slice.done === slice.total : completionPreview(step, completions.attemptFor(step)).complete
+          })
+          const fixed = tree.steps.filter(step => !step.skipped && isFixedLearningTask(step) && taskLeafDay(step, tree.today) === day)
+          const fixedDone = fixed.filter(step => step.end).length
+          const doneMinutes = Math.round(steps.reduce((sum, step) => sum + (plans.has(step.id)
+            ? plans.get(step.id)?.days.get(day)?.doneMinutes ?? 0 : step.end ? dayPlanMinutes(step) : 0), 0))
+          const totalMinutes = Math.round(steps.reduce((sum, step) => sum + (plans.has(step.id)
+            ? plans.get(step.id)?.days.get(day)?.minutes ?? 0 : dayPlanMinutes(step)), 0))
           const finished = steps.length > 0 && completed.length === steps.length
           const mood = dates.length > 1 ? dayMood(day, tree.today) : null
           return (
@@ -141,7 +153,8 @@ export default function DayTasksDialog({ tree, days, onClose, onSelect, completi
                     <Text size="3" weight="bold">这一天还是空的，树叶在晒太阳。</Text>
                   </StickerCard>
                 )}
-                {steps.length > 0 && <TaskCardList tree={tree} steps={steps} cycles={cycles} busy={busy} completions={completions} onSelect={onSelect} />}
+                {steps.length > 0 && <TaskCardList tree={tree} day={day} plans={plans} steps={steps} cycles={cycles} busy={busy} completions={completions}
+                  onSelect={id => onSelect(id, day)} />}
               </Flex>
             </section>
           )

@@ -1,7 +1,7 @@
 import type { WeeklyPlan } from '@rosie/core'
 import type { PracticeEntryRow } from '@rosie/tasks'
 import { isDailyEnglishPlanPath, weeklyPlanForDate, weeklyPlanPracticeTarget } from '@/components/time-tree/weeklyPlanPractice'
-import { cycleAvailableFrom, homeworkCycleKey } from './cycleHomework'
+import { cycleAvailableFrom, homeworkCycleKey, periodicWindowStart } from './cycleHomework'
 import type { WorkStep } from './types'
 
 type Unit = 'm' | '题' | '句' | '词' | '次' | '组' | '项'
@@ -140,7 +140,7 @@ export function homeworkBoardUnits(step: WorkStep, today?: string, peers: readon
     return repeat?.boardUnitId === unitId && !repeat.flower
   })
   const closed = !!today && (step.subject === 'life' && step.scheduled !== today ||
-    !!step.periodic && (step.occurrence.split('/')[2] > today || !!step.planned && step.planned > today) ||
+    !!step.periodic && (periodicWindowStart(step) > today || !!step.planned && step.planned > today) ||
     !step.periodic && !!homeworkCycleKey(step) && !step.start && cycleAvailableFrom(step) > today ||
     !!step.flowers?.availableFrom && step.flowers.availableFrom > today)
   const groups = step.periodic?.groups ?? []
@@ -154,4 +154,12 @@ export function homeworkBoardUnits(step: WorkStep, today?: string, peers: readon
   }).map(definition => definition.unitId)
   return { unit, definitions, unitIds, completedUnitIds, undoableUnitIds, locked,
     available: availableUnitIds.length > 0, availableUnitIds }
+}
+
+export function boardProgressRecorded(step: WorkStep, peers: readonly WorkStep[], unitIds: readonly string[], complete: boolean) {
+  // A single check-in can collect flowers and open several successive sessions.
+  const saved = step.periodic?.mode === 'count' ? peers.reduce((latest, peer) =>
+    (peer.periodic?.repetitions.length ?? 0) > (latest.periodic?.repetitions.length ?? 0) ? peer : latest, step) : step
+  const done = new Set(homeworkBoardUnits(saved, undefined, peers).completedUnitIds)
+  return unitIds.every(id => done.has(id) === complete)
 }
