@@ -1,8 +1,9 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { StickerCard } from '@rosie/ui'
+import { LearningIcon, StickerCard } from '@rosie/ui'
 import { Button, Progress, Text } from '@rosie/ui/themes'
+import { wishBudgetYuan } from '@/lib/time-tree/gemExchange'
 import {
   CORE_SUBJECTS,
   SUBJECTS,
@@ -17,7 +18,8 @@ type Props = {
   lifeThreshold: number
   canExchange: boolean
   busy: boolean
-  onExchange: () => void
+  onExchangeWish: () => void
+  onExchangeReward: (trigger: HTMLButtonElement) => void
   onWishHint: (message: string | null) => void
   /** 仅手机底部布局显示的额外操作按钮。 */
   mobileActions?: ReactNode
@@ -68,7 +70,8 @@ export default function StonePanel({
   lifeThreshold,
   canExchange,
   busy,
-  onExchange,
+  onExchangeWish,
+  onExchangeReward,
   onWishHint,
   mobileActions,
   registerPile,
@@ -80,9 +83,8 @@ export default function StonePanel({
     return { key, target, count, missing: Math.max(0, target - count) }
   })
   const totalMissing = progress.reduce((total, item) => total + item.missing, 0)
-  const wishLabel = canExchange ? '宝石已集齐！立即换心愿'
+  const wishLabel = canExchange ? `换心愿，购买 ${wishBudgetYuan} 元以内的小物件`
     : totalMissing > 0 ? `还差 ${totalMissing} 颗宝石，去集齐换心愿` : '查看下次兑换时间'
-  const compactWishLabel = canExchange ? '换心愿' : totalMissing > 0 ? `还差 ${totalMissing} 颗` : '下次兑换'
   return (
     <StickerCard tone="paper" size="sm" elevation="md" radius="md" className="@container flex w-full flex-col">
       <div className="grid grid-cols-2 gap-x-2 gap-y-3 @min-[28rem]:grid-cols-4">
@@ -127,24 +129,28 @@ export default function StonePanel({
       </div>
       <div className="mt-auto flex flex-col gap-2 pt-3">
         {mobileActions && <div className="flex flex-wrap gap-2 md:hidden">{mobileActions}</div>}
-        <Button size="3" color={canExchange ? 'amber' : 'gray'} variant={canExchange ? 'solid' : 'soft'}
-          data-wish-ready={canExchange || undefined} className="tg-wish-button min-h-11 w-full min-w-0 whitespace-nowrap text-center"
-          aria-label={wishLabel} title={wishLabel}
-          disabled={busy} onClick={event => {
-            if (canExchange) { onExchange(); return }
-            const button = event.currentTarget
-            button.classList.remove('tg-wish-hint')
-            void button.offsetWidth
-            button.classList.add('tg-wish-hint')
-            const remaining = progress.filter(item => item.missing > 0)
-              .map(({ key, missing }) => `${missing} 颗${SUBJECTS[key].stone}`)
-            onWishHint(remaining.length ? `还差 ${STONE_LIST.format(remaining)}哦！` : null)
-          }}>
-          <span aria-hidden="true" className="truncate @min-[18rem]:hidden">{compactWishLabel}</span>
-          <span aria-hidden="true" className="hidden truncate @min-[18rem]:block">
-            {canExchange ? `🎉 ${wishLabel}` : `${wishLabel} ›`}
-          </span>
-        </Button>
+        <div className="grid grid-cols-2 gap-2">
+          <Button size="2" radius="medium" color={canExchange ? 'amber' : 'gray'} variant={canExchange ? 'solid' : 'soft'}
+            data-wish-ready={canExchange || undefined} className="tg-wish-button min-w-0 px-0"
+            aria-label={wishLabel} title={wishLabel}
+            disabled={busy} onClick={event => {
+              const button = event.currentTarget
+              if (canExchange) { onExchangeWish(); return }
+              button.classList.remove('tg-wish-hint')
+              void button.offsetWidth
+              button.classList.add('tg-wish-hint')
+              const remaining = progress.filter(item => item.missing > 0)
+                .map(({ key, missing }) => `${missing} 颗${SUBJECTS[key].stone}`)
+              onWishHint(remaining.length ? `还差 ${STONE_LIST.format(remaining)}哦！` : null)
+            }}>
+            <LearningIcon name="gift" size={22} />
+          </Button>
+          <Button size="2" radius="medium" color="green" variant="soft" className="min-w-0 px-0"
+            aria-label="换钱" title="换钱" aria-haspopup="dialog" disabled={busy}
+            onClick={event => onExchangeReward(event.currentTarget)}>
+            <LearningIcon name="wallet" size={22} />
+          </Button>
+        </div>
       </div>
     </StickerCard>
   )

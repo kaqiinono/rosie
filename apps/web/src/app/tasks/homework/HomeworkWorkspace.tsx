@@ -1,9 +1,11 @@
 'use client'
 
+import Image from 'next/image'
+import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import { englishWeeklyPlansStore } from '@rosie/english/hooks/useWeeklyPlan'
 import { HomeworkPage, useHomeworkData, type Homework } from '@rosie/tasks'
-import { Flex, Text } from '@rosie/ui/themes'
+import { Flex, IconButton, Text, Tooltip } from '@rosie/ui/themes'
 
 import HomeworkJournal from '@/components/time-tree/HomeworkJournal'
 import HomeworkCardPreview from '@/components/time-tree/HomeworkCardPreview'
@@ -106,7 +108,15 @@ export default function HomeworkWorkspace({ view }: { view: 'board' | 'manage' }
   return (
     <HomeworkPage view={view} renderBoard={onAdd => user && (
       <HomeworkBoard key={user.id} account={user.id} homework={homework} scene={scene} onAdd={onAdd} />
-    )} onPreview={item => setPreviewId(item.id)} renderPracticeSummary={renderPracticeSummary} describeNextCourseStart={describeNextCourseStart}>
+    )} boardNavigation={
+      <Tooltip content="去生命树">
+        <IconButton asChild size="2" variant="soft" color="green" radius="full" className="shrink-0 self-center">
+          <Link href="/time-tree" aria-label="去生命树">
+            <Image src="/icons/time-tree-launcher.png" alt="" width={24} height={24} />
+          </Link>
+        </IconButton>
+      </Tooltip>
+    } onPreview={item => setPreviewId(item.id)} renderPracticeSummary={renderPracticeSummary} describeNextCourseStart={describeNextCourseStart}>
       <HomeworkJournal />
       {preview && <HomeworkCardPreview key={preview.id} homework={preview} current={selected?.current ?? null}
         today={previewApi.tree?.today} wordGroups={selected?.summary?.wordGroups} loading={!selected?.hasTree && previewApi.isLoading}

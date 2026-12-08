@@ -31,7 +31,7 @@ const moduleGroups = [
     modules: [
       { href: '/calc', title: '闪电速算王', description: '练口算提速度', icon: '🧮', tone: 'purple' },
       { href: '/time-tree', title: '生命树', description: '做作业养生命树', icon: '🌳', tone: 'green' },
-      { href: '/tasks/timetable', title: '课程表', description: '看课表和提醒', icon: '🗓️', tone: 'blue' },
+      { href: '/tasks/homework', title: '作业消消乐', description: '看计划，做完打卡', icon: '📋', tone: 'blue' },
       { href: '/stories', title: '故事屋', description: '听读中英故事', icon: '📚', tone: 'amber' },
     ],
   },

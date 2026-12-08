@@ -34,11 +34,13 @@ import DailyRainbowReward from './DailyRainbowReward'
 import BlindBoxDrawer, { type BoxDraw } from './BlindBoxDrawer'
 import DayTasksDialog from './DayTasksDialog'
 import DecorationBook from './DecorationBook'
+import GemExchangeDialog from './GemExchangeDialog'
 import TaskCardList, { type TaskCardListProps } from './TaskCardList'
 import { useTaskCompletions } from './useTaskCompletions'
 import { treeDates, useTimeTree, useTreeHistory } from './useTimeTree'
 import { MinimizeTimeTreeButton } from './TimeTreeLauncher'
 import { dayPlanLabel, pendingPlanDate } from '@/components/homework-board/dailyPlan'
+import { gemExchangeCost, wishBudgetYuan } from '@/lib/time-tree/gemExchange'
 import { useHomeworkDayPlans } from '@/components/homework-board/useHomeworkDayPlans'
 import '@/components/tree-demo/garden/garden.css'
 
@@ -236,6 +238,8 @@ export default function LiveTree() {
   const [taskDays, setTaskDays] = useState<string[] | null>(null)
   const [selectedPlanDate, selectPlanDate] = useState<string>()
   const [activeDialog, show] = useState<'' | 'wilt' | 'later' | 'diary' | 'box' | 'flower' | 'fruitList' | 'tomato' | 'decorations' | BoxDraw>('')
+  const [gemExchangeOpen, setGemExchangeOpen] = useState(false)
+  const gemExchangeTrigger = useRef<HTMLButtonElement>(null)
   const dialog = typeof activeDialog === 'string' ? activeDialog : 'box'
   const [diaryPage, setDiaryPage] = useState(0)
   const diaryThrough = tree && shift(tree.today, -30 * diaryPage)
@@ -460,8 +464,11 @@ export default function LiveTree() {
   const tomatoBalance = wallet.earned - wallet.spent
   const prices = tomatoPrices(tree.rules)
   const boxChances = blindBoxChances(tree)
+  const missingTomatoes = boxChances.price - tomatoBalance
   const boxLabel = tree.prize ? '领奖' : boxChances.ordinary ? '抽盲盒'
-    : boxChances.paid ? `用 ${boxChances.price} 颗番茄抽` : `还差 ${boxChances.price - tomatoBalance} 颗番茄`
+    : boxChances.paid ? `用 ${boxChances.price} 颗番茄抽` : `还差 ${missingTomatoes} 颗番茄`
+  const shortBoxLabel = tree.prize ? '领奖' : boxChances.total > 0 ? '抽盲盒' : '番茄不足'
+  const showBoxCount = !tree.prize && boxChances.total > 0
   const boxDisabled = busy || (!tree.prize && boxChances.total === 0)
   const openBlindBox = () => {
     if (boxDisabled) return
@@ -871,9 +878,15 @@ export default function LiveTree() {
           hiddenIds={hiddenTreeItems}
         />
       <header className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-between gap-2 whitespace-nowrap p-3">
-        <Flex data-tree-obstacle className="pointer-events-auto" gap="2" align="center">
+        <Flex data-tree-obstacle className="pointer-events-auto shrink-0" gap="2" align="center">
           <StickerCard asChild interactive size="sm" tone="paper" elevation="sm">
             <Link href="/">← 首页</Link>
+          </StickerCard>
+          <StickerCard asChild interactive size="sm" tone="paper" elevation="sm">
+            <Link href="/tasks/homework" className="inline-flex items-center gap-1.5">
+              <LearningIcon name="plan" size={18} />
+              作业看板
+            </Link>
           </StickerCard>
         </Flex>
         <Flex data-tree-obstacle className="pointer-events-auto min-w-0" gap="2" align="center">
@@ -889,9 +902,15 @@ export default function LiveTree() {
           lifeThreshold={lifeThreshold}
           canExchange={canExchange}
           busy={busy}
-          onExchange={async () => {
+          onExchangeWish={async () => {
             notify('')
-            if (await run({ kind: 'exchange' }, api.revision)) notify('心愿已兑换')
+            if (await run({ kind: 'exchange', gemCost: gemExchangeCost(tree.rules) }, api.revision))
+              notify(`已兑换 ${wishBudgetYuan} 元以内的小心愿。`)
+          }}
+          onExchangeReward={trigger => {
+            notify('')
+            gemExchangeTrigger.current = trigger
+            setGemExchangeOpen(true)
           }}
           onWishHint={message => notify(message ?? (nextWish ? `下次可在 ${nextWish} 兑换心愿。` : '稍后可兑换心愿。'))}
           mobileActions={
@@ -912,10 +931,13 @@ export default function LiveTree() {
                 下次心愿 {nextWish}
               </Text>
             )}
-            <Button color="violet" variant="soft" aria-label={`盲盒，${boxLabel}`}
+            <Button color="violet" variant="soft" className="tg-blind-box-button relative"
+              aria-label={showBoxCount ? `${shortBoxLabel}，可抽 ${boxChances.total} 次` : `盲盒，${shortBoxLabel}`}
               disabled={boxDisabled} onClick={openBlindBox}>
-              <Gift aria-hidden="true" size={18} className="shrink-0" /> {boxLabel}
-              {!tree.prize && boxChances.total > 0 && <Badge color="violet" radius="full">+{boxChances.total}</Badge>}
+              <Gift aria-hidden="true" size={18} className="shrink-0" />
+              <span className="min-w-0 wrap-anywhere leading-tight">{shortBoxLabel}</span>
+              {showBoxCount && <Badge aria-hidden="true" color="violet" variant="solid" radius="full"
+                className="pointer-events-none absolute -top-1 -right-1">+{boxChances.total}</Badge>}
             </Button>
             {dailyRainbowStep && (
               <Button color="violet" variant="soft" onClick={() => {
@@ -952,9 +974,6 @@ export default function LiveTree() {
                   <Sun aria-hidden="true" size={16} /> {SUN_MAGIC_COST} 阳光
                 </span>
               </span>
-            </Button>
-            <Button asChild variant="soft">
-              <Link href="/tasks/homework">作业</Link>
             </Button>
           </Flex>
         </StickerCard>
@@ -1111,6 +1130,9 @@ export default function LiveTree() {
             newer: diaryPage ? () => setDiaryPage(diaryPage - 1) : undefined }} />
       )}
       {dialog === 'box' && <BlindBoxDrawer api={api} initialDraw={typeof activeDialog === 'string' ? null : activeDialog} close={close} />}
+      {gemExchangeOpen && <GemExchangeDialog tree={tree} api={api}
+        returnFocusRef={gemExchangeTrigger} onClose={() => setGemExchangeOpen(false)}
+        onExchanged={() => { setGemExchangeOpen(false); notify('兑换成功，奖励已到账。') }} />}
       {dialog === 'decorations' && (
         <DecorationBook
           key={api.user?.id}

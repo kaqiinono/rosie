@@ -13,6 +13,7 @@ import { applyBoardSchedule, checkBoardPostponeCapacity, isManualBoardPostpone, 
 import { schedule } from '@/lib/time-tree/schedule'
 import { regenerateHomework, regenerationTargets } from '@/lib/time-tree/regenerate'
 import { tomatoPrices } from '@/lib/time-tree/rewards'
+import { gemRewardPayout } from '@/lib/time-tree/gemExchange'
 import { awardPlayCompletion, isPlayAction } from '@/lib/time-tree/playTime'
 import { hasRowChanges, rowChanges } from '@/lib/time-tree/rowChanges'
 import { reviseCustomHomeworkStart } from '@/lib/time-tree/periodicHomework'
@@ -140,8 +141,9 @@ export async function POST(req: Request) {
       Object.fromEntries(Object.entries(input).filter(([key]) => [
         'kind','id','name','day','notes','start','end','flowerSelection','questionEdit','rowId','problemId',
         'popOnFinish','regenerate','color','rules','tomatoPrice','periodicEdit','expectedCount','playRoundId',
-        'decorationPurchase','decorationVisibility',
+        'decorationPurchase','decorationVisibility','gemCost',
       ].includes(key)))
+    if (input.kind === 'exchangeGems') Object.assign(command, { payout: gemRewardPayout })
     if (boardEdit && input.boardProgress) Object.assign(command, {
       boardProgress: { unitIds: input.boardProgress.unitIds, complete: input.boardProgress.complete },
     })
@@ -303,7 +305,7 @@ export async function POST(req: Request) {
         if (online.user?.id !== user.id) return failure('请先登录。', 401)
         needsOnlineCheck = false
       }
-      const { data, error } = await db.rpc('commit_time_tree_rows', {
+      const { data, error } = await db.rpc(input.kind === 'exchangeGems' ? 'commit_time_tree_gem_exchange' : 'commit_time_tree_rows', {
         p_user: user.id, p_base: revision, p_operation: input.operationId, p_command: command,
         p_delta: delta, p_homework: scheduleNeeded ? homeworkRevision : null,
       })

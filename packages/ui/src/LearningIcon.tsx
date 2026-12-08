@@ -9,6 +9,8 @@ const assets = {
   focus: 'book-1-flat',
   readAloud: 'volume-level-high-flat',
   print: 'printer-flat',
+  gift: 'gift-flat',
+  wallet: 'wallet-flat',
 } as const
 
 export type LearningIconName = keyof typeof assets | 'bookmark' | 'crown' | 'listen' | 'pause' | 'record'

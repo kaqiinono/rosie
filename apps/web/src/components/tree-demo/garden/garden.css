@@ -620,6 +620,15 @@
     flex: 1 0 auto;
   }
 }
+.tg-scene--responsive-rail .tg-rail-tools .tg-blind-box-button {
+  flex-shrink: 1;
+  min-width: 0;
+  max-width: 100%;
+  height: auto;
+  min-height: var(--base-button-height);
+  padding-block: var(--space-1);
+  white-space: normal;
+}
 .tg-scene--rail-bottom {
   --tg-tree-bottom: var(--tg-dock-h, 4rem);
 }

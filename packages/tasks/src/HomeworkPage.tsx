@@ -13,13 +13,14 @@ import { HOMEWORK_PATH, TASK_SECTIONS, sectionHref, type TaskSection } from './c
 
 const navigationItemWidth = 'w-[clamp(3.25rem,17vw,5.5rem)]'
 
-export default function HomeworkPage({ children, onPreview, renderPracticeSummary, describeNextCourseStart, view, renderBoard }: {
+export default function HomeworkPage({ children, onPreview, renderPracticeSummary, describeNextCourseStart, view, renderBoard, boardNavigation }: {
   children?: ReactNode
   onPreview?: (homework: Homework) => void
   renderPracticeSummary?: (homework: Homework) => ReactNode
   describeNextCourseStart?: (homework: Homework) => string
   view?: 'board' | 'manage'
   renderBoard?: (onAdd: () => void) => ReactNode
+  boardNavigation?: ReactNode
 }) {
   const router = useRouter()
   const api = useHomeworkData()
@@ -102,7 +103,7 @@ export default function HomeworkPage({ children, onPreview, renderPracticeSummar
                 <div className={`px-3 pt-1 sm:px-5 ${renderBoard ? 'grid grid-cols-[minmax(0,1fr)_auto]' : ''}`}>
                   <Tabs.List size={renderBoard ? { initial: '1', sm: '2' } : '2'} aria-label="课程安排模块">
                     {TASK_SECTIONS.map(([value, label]) => (
-                      <Tabs.Trigger key={value} value={value} className={renderBoard ? navigationItemWidth : undefined}
+                      <Tabs.Trigger key={value} value={value} className={renderBoard ? `${navigationItemWidth} max-sm:min-w-0 max-sm:flex-1 max-sm:px-1` : undefined}
                         onClick={renderBoard && value === 'homework' && !showBoard ? () => router.push(HOMEWORK_PATH) : undefined}>
                         {label}
                       </Tabs.Trigger>
@@ -110,6 +111,7 @@ export default function HomeworkPage({ children, onPreview, renderPracticeSummar
                   </Tabs.List>
                   {renderBoard && (
                     <div className="relative flex after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:border-b-2 after:border-[var(--gray-a4)]">
+                      {showBoard && boardNavigation}
                       <Link href={showBoard ? `${HOMEWORK_PATH}?view=manage` : HOMEWORK_PATH}
                         aria-label={showBoard ? '作业管理' : '返回看板'}
                         className={`${navigationItemWidth} grid grid-cols-[0.75rem_minmax(0,1fr)_0.75rem] items-center whitespace-nowrap text-center text-xs text-[var(--gray-11)] hover:text-[var(--gray-12)] focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--focus-8)] sm:text-sm`}>

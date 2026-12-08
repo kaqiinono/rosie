@@ -214,6 +214,7 @@ export type ActionKind =
   | 'magic'
   | 'pick'
   | 'exchange'
+  | 'exchangeGems'
   | 'exchangeTomatoes'
   | 'buyDecoration'
   | 'setDecorationShown'
@@ -230,6 +231,7 @@ export type BoardSchedule = {
 
 export interface TreeAction {
   kind: ActionKind
+  gemCost?: { academic: number; life: number }
   decorationPurchase?: DecorationPurchase
   decorationVisibility?: DecorationVisibility
   playRoundId?: string

@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { createUserSessionStore, invalidateSessionStore, supabase, useAuth } from '@rosie/core'
+import { createUserSessionStore, invalidateSessionStore, refreshSessionStore, supabase, useAuth } from '@rosie/core'
 import { placeTodayBubbles } from '@/lib/time-tree/engine'
 import { applyRowChanges, type RowReceipt } from '@/lib/time-tree/rowChanges'
 import { isPlayAction } from '@/lib/time-tree/playTime'
@@ -281,6 +281,7 @@ export function useTimeTree() {
       if ((store.getSessionData(id)?.revision ?? 0) <= next.revision)
         store.replaceSessionData(id, next)
       if (action.kind === 'acceptBox') invalidateSessionStore('draw_pool_entries')
+      if (action.kind === 'exchangeGems') void refreshSessionStore('calc_wallet', id).catch(() => {})
       if (action.kind === 'openBox' || action.kind === 'openTomatoBox' || action.kind === 'acceptBox') {
         invalidateSessionStore('draw_wheel_entries')
         invalidateSessionStore('draw_workshop')

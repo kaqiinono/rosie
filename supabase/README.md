@@ -24,6 +24,8 @@ or a current schema dump. Do not use production as a reset target.
 
 `20261208124108_task_homework_weekend_schedule.sql` is applied to `rosie-tokyo`. The remote migration record, nullable boolean column and existing row-level security were confirmed. A null setting preserves the existing template's schedule.
 
+`20261208163733_time_tree_gem_exchange.sql` is applied to `rosie-tokyo`. Read-back confirmed the migration record and service-role-only commit function. It records the gem deduction and reward wallet entries in the same transaction.
+
 Agents apply and verify migrations required by the current task under the standing
 authorization in [AGENTS.md](../AGENTS.md#数据迁移执行偏好). Confirm the target project
 and remote history first. When using the connected migration API, send only the intended

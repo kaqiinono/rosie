@@ -11,6 +11,7 @@ import {
 } from './rewards'
 import { cycleAvailableFrom, cycleBubbleIds, homeworkCycleKey, isCycleHomework, periodicWindowStart, taskLeafDay } from './cycleHomework'
 import { CORE_SUBJECTS } from '@/components/tree-demo/garden/model'
+import { gemExchangeCost } from './gemExchange'
 import { harvestCompletedLeaves } from './harvest'
 import { boardRepetitions, homeworkBoardUnits } from './homeworkBoardUnits'
 import { editMathQuestion, hasMathQuestions } from './mathQuestions'
@@ -486,20 +487,26 @@ export function applyTreeAction(tree: TreeData, action: TreeAction, now: string)
     tree.upcoming = { day: shift(day, 1), rules: { ...r, wishLife, tomatoPrices: prices, decorationPrices } }
     return
   }
-  if (kind === 'exchange') {
-    const last = tree.exchanges.at(-1)
-    requireState(!last || day >= shift(last, 7), '距上次兑换还未满七天。')
+  if (kind === 'exchange' || kind === 'exchangeGems') {
+    const cost = gemExchangeCost(tree.rules)
+    if (action.gemCost || kind === 'exchangeGems') {
+      requireState(action.gemCost?.academic === cost.academic && action.gemCost?.life === cost.life,
+        '兑换所需宝石已变化，请重新打开确认。')
+    }
+    if (kind === 'exchange') {
+      const last = tree.exchanges.at(-1)
+      requireState(!last || day >= shift(last, 7), '距上次兑换还未满七天。')
+    }
     requireState(
-      CORE_SUBJECTS.every((k) => tree.stones[k] >= tree.rules.wish),
+      CORE_SUBJECTS.every((k) => tree.stones[k] >= cost.academic),
       '三色宝石还没攒齐。',
     )
-    const wishLife = lifeWishThreshold(tree.rules)
-    requireState(tree.stones.life >= wishLife, `还差 ${wishLife - tree.stones.life} 颗绿松石。`)
+    requireState(tree.stones.life >= cost.life, `还差 ${cost.life - tree.stones.life} 颗绿松石。`)
     CORE_SUBJECTS.forEach((k) => {
-      tree.stones[k] -= tree.rules.wish
+      tree.stones[k] -= cost.academic
     })
-    tree.stones.life -= wishLife
-    tree.exchanges.push(day)
+    tree.stones.life -= cost.life
+    if (kind === 'exchange') tree.exchanges.push(day)
     return
   }
   if (kind === 'exchangeTomatoes') {
