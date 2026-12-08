@@ -65,6 +65,13 @@ plus a `paths` alias in BOTH `apps/web/tsconfig.json` and `packages/math/tsconfi
 `packages/math/AGENTS.md`). Inside a package, cross-file imports are **relative**. Packages are
 wired into the app via `transpilePackages` in `apps/web/next.config.ts`.
 
+**页面接入与组件复用**
+
+- Rosie 自有界面必须优先使用 React 组件，由 Next.js 路由直接组合。独立 HTML 原型接入正式页或开发预览前，应先拆成组件。样式隔离使用作用域样式，按需加载使用现有的动态导入能力。
+- 只有确实需要独立文档上下文时才使用 iframe，例如必须嵌入的外部服务、浏览器 PDF 预览或有明确隔离要求的内容。在调用处说明用途和组件方案无法满足的原因，按需开放 `sandbox` 与 `allow` 权限。需要跨窗口通信时，校验消息来源和结构，并限制传输的数据。
+- 路由负责鉴权、数据接入、导航和页面组装。可复用视图通过明确的 TypeScript props 和回调接收数据与操作，相关状态和请求放在所属功能的 hook 或服务中，排期、计算等纯逻辑放在独立模块。正式页和预览页使用同一套视图，并各自提供数据和操作。
+- 新建界面前先查所属功能或 `@rosie/ui` 是否有可复用组件。领域组件和逻辑放在所属包或功能目录，跨模块通用且与业务无关的展示组件放在 `@rosie/ui`。共享边界遵循上面的依赖图，优先用组合表达界面差异，避免重复实现和为假想用途提前抽象。
+
 **Media note:** the reading pages build their own play queues via `@rosie/player`
 directly. `@rosie/audio` consumes reading content one-way.
 
@@ -396,13 +403,15 @@ See `docs/task-practice-entries.md`; migrations `20261113160000_task_practice_en
 
 ### Tomato timer
 
-`/tomato` hosts the sandboxed tomato-timer demo with the garden and closet removed. The authenticated host saves timer, task and reward snapshots in owner-scoped `tomato_timer_sessions` with revision checks.
+`/tomato` and `/dev-preview/tomato` compose the same React timer under `apps/web/src/components/tomato/`.
+The formal route saves timer, task and reward snapshots in owner-scoped `tomato_timer_sessions`
+with revision checks. The compact preview runs with a temporary session.
 
 ### Lucky wheel
 
-`/draw` reproduces the supplied lucky-wheel demo in an isolated same-origin renderer
-(`apps/web/public/draw-wheel/`) with an authenticated React host. The full workshop,
-weighted server draws, preferences and history share the existing reward/penalty catalog
+`/draw`, `/dev-preview/draw` and life-tree blind boxes compose the React renderer under
+`apps/web/src/components/draw-wheel/`. The preview uses an in-memory sample pool. The formal
+workshop, weighted server draws, preferences and history share the existing reward/penalty catalog
 with life-tree blind boxes. Entries are repeatable; optional no-repeat disables them.
 Fulfilment retains entries. Tree reservations protect edits and are released on redemption.
 The service-only workshop RPC uses pool locks, catalog revisions and operation receipts.

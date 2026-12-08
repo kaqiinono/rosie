@@ -1,7 +1,7 @@
 import type { FormalBoardSeed } from './formalPlan'
 
 type Unit = NonNullable<FormalBoardSeed['tasks'][number]['quantityUnit']>
-type DayPlan = { total: number; done: number; minutes: number; doneMinutes: number; available: string[]; unit: Unit }
+type DayPlan = { total: number; done: number; minutes: number; doneMinutes: number; available: string[]; unitIds: string[]; unit: Unit }
 type StepPlan = { unit: Unit; total: number; done: number; days: Map<string, DayPlan> }
 export type HomeworkDayPlans = Map<string, StepPlan>
 
@@ -18,8 +18,9 @@ export function homeworkDayPlans({ tasks }: FormalBoardSeed): HomeworkDayPlans {
       const available = new Set(cell.boardAvailable)
       for (const id of cell.boardUnits) {
         const date = cell.boardSchedule?.[id]?.date ?? cell.date
-        const day: DayPlan = plan.days.get(date) ?? { unit, total: 0, done: 0, minutes: 0, doneMinutes: 0, available: [] }
+        const day: DayPlan = plan.days.get(date) ?? { unit, total: 0, done: 0, minutes: 0, doneMinutes: 0, available: [], unitIds: [] }
         plan.days.set(date, day)
+        day.unitIds.push(id)
         day.total++
         plan.total++
         day.minutes += cell.minutesPerUnit

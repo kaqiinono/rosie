@@ -1,8 +1,9 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { ChevronDown, StickerCard } from '@rosie/ui'
 import { Badge, Button, Checkbox, Flex, Heading, Text } from '@rosie/ui/themes'
+import { homeworkBoardUnits } from '@/lib/time-tree/homeworkBoardUnits'
 import { dayOf, type TreeAction, type WorkStep } from '@/lib/time-tree/types'
 import { usesCountFlowers } from '@/lib/time-tree/flowers'
 import HomeworkContentPanel from './HomeworkContentPanel'
@@ -10,9 +11,11 @@ import { periodicProgressLabel, periodicRowUnit } from './kidStepCopy'
 
 type Edit = NonNullable<TreeAction['periodicEdit']>
 
-export default function PeriodicHomeworkProgress({ step, today, busy, save }: {
+export default function PeriodicHomeworkProgress({ step, today, planDate, planUnitIds, busy, save }: {
   step: WorkStep
   today: string
+  planDate?: string
+  planUnitIds?: readonly string[]
   busy: boolean
   save?: (edit: Edit, rowId?: string) => Promise<void>
 }) {
@@ -31,23 +34,31 @@ export default function PeriodicHomeworkProgress({ step, today, busy, save }: {
   const items = new Map(step.practice?.items?.map(item => [item.row.id, item]))
   const overdue = step.deadline < today
   const reading = /朗读|阅读|跟读/.test(step.name + (step.practice?.name ?? ''))
+  const windowSummary = <>
+    <Text size="2" color="gray">{start} 至 {step.deadline}</Text>
+    {overdue && (!closed || progress.atDeadline) && <Text size="2" color="orange">
+      截止时完成 {periodicProgressLabel(step, 'deadline')}{!closed && ' · 可继续补做'}
+    </Text>}
+    {step.end && <Text size="2" color="green">
+      {step.flowers?.complete ? dayOf(step.end) > step.deadline ? '补做完成' : '周期已完成' : '本次收工'} · {dayOf(step.end)}
+    </Text>}
+    {!!progress.removedChecked?.length && <Flex direction="column" gap="1">
+      <Text size="2" weight="bold">已完成并移出本期清单</Text>
+      {progress.removedChecked.map(row => <Text key={row.id} size="2">{row.label}</Text>)}
+    </Flex>}
+  </>
+  const rowIds = progress.groups.flatMap(group => group.rowIds)
+  if (progress.mode === 'checklist' && rowIds.length && rowIds.every(id => items.get(id)?.row.values.sentenceId)) {
+    return <PeriodicListeningContent step={step} today={today} planDate={planDate} planUnitIds={planUnitIds} busy={busy}
+      editable={editable} disabled={disabled} save={save} windowSummary={windowSummary} />
+  }
   return <StickerCard as="section" size="sm" tone="paper" elevation="flat" aria-label="周期作业进度">
     <Flex direction="column" gap="3">
       <Flex gap="2" align="center" justify="between" wrap="wrap">
         <Heading as="h3" size="3">{progress.mode === 'count' ? '完成次数' : '课程清单'}</Heading>
         <Badge color="green" size="2" role="status">{periodicProgressLabel(step)}</Badge>
       </Flex>
-      <Text size="2" color="gray">{start} 至 {step.deadline}</Text>
-      {overdue && (!closed || progress.atDeadline) && <Text size="2" color="orange">
-        截止时完成 {periodicProgressLabel(step, 'deadline')}{!closed && ' · 可继续补做'}
-      </Text>}
-      {step.end && <Text size="2" color="green">
-        {step.flowers?.complete ? dayOf(step.end) > step.deadline ? '补做完成' : '周期已完成' : '本次收工'} · {dayOf(step.end)}
-      </Text>}
-      {!!progress.removedChecked?.length && <Flex direction="column" gap="1">
-        <Text size="2" weight="bold">已完成并移出本期清单</Text>
-        {progress.removedChecked.map(row => <Text key={row.id} size="2">{row.label}</Text>)}
-      </Flex>}
+      {windowSummary}
       {progress.mode === 'count' ? <>
         {countFlowers && <Flex gap="2" align="center" wrap="wrap" role="group" aria-label="每周完成次数">
           {(progress.target <= 12 ? Array.from({ length: progress.target }, (_, i) => i + 1) : [Math.min(next, progress.target)]).map(n => {
@@ -127,4 +138,71 @@ export default function PeriodicHomeworkProgress({ step, today, busy, save }: {
       })}
     </Flex>
   </StickerCard>
+}
+
+function PeriodicListeningContent({ step, today, planDate = today, planUnitIds, busy, editable, disabled, save, windowSummary }: {
+  step: WorkStep
+  today: string
+  planDate?: string
+  planUnitIds?: readonly string[]
+  busy: boolean
+  editable: boolean
+  disabled: boolean
+  save?: (edit: Edit, rowId?: string) => Promise<void>
+  windowSummary: ReactNode
+}) {
+  const [showAll, setShowAll] = useState(false)
+  const progress = step.periodic!
+  const checked = new Set(progress.checked)
+  const completed = new Set(progress.completed)
+  const openGroups = progress.groups.filter(group => group.availableFrom <= today)
+  const groupsByRow = new Map(openGroups.flatMap(group => group.rowIds.map(id => [id, group] as const)))
+  const openItems = (step.practice?.items ?? []).filter(item => groupsByRow.has(item.row.id))
+  const selectedUnits = new Set(planUnitIds)
+  const groupsById = new Map(progress.groups.map(group => [group.id, group]))
+  const selectedRows = planUnitIds && new Set(homeworkBoardUnits(step).definitions.flatMap(({ unitId, rows, group }) => {
+    if (!selectedUnits.has(unitId)) return []
+    return rows?.map(row => row.id) ?? (group ? groupsById.get(group)?.rowIds : undefined) ?? []
+  }))
+  const dayItems = openItems.filter(({ row }) => selectedRows ? selectedRows.has(row.id) : groupsByRow.get(row.id)?.availableFrom === planDate)
+  const visibleItems = showAll ? openItems : dayItems
+  const otherItems = openItems.length > dayItems.length
+  const lastRowByGroup = new Map(visibleItems.map(({ row }) => [groupsByRow.get(row.id)?.id, row.id]))
+  const first = visibleItems.find(({ row }) => !checked.has(row.id)) ?? visibleItems[0]
+  const nextRelease = progress.groups.find(group => group.availableFrom > today &&
+    (selectedRows ? group.rowIds.some(id => selectedRows.has(id)) : group.availableFrom === planDate))?.availableFrom
+
+  return <HomeworkContentPanel key={`${planDate}:${visibleItems[0]?.row.id ?? ''}`} name={step.practice?.name} items={visibleItems}
+    initialExpandedRowId={first?.row.id} activeHomeworkId={step.start && !step.end ? step.id : undefined}
+    disabled={busy} scheduledDate={planDate} summary={<Flex direction="column" gap="2">
+      <Flex align="center" gap="2" wrap="wrap">
+        <Badge role="status" color="green">本期 {periodicProgressLabel(step)}</Badge>
+        {otherItems && <Button type="button" size="1" variant="soft" aria-pressed={showAll} onClick={() => setShowAll(value => !value)}>
+          {showAll ? '查看当日句子' : '查看本期已开放句子'}
+        </Button>}
+      </Flex>
+      {windowSummary}
+      {!visibleItems.length && <Text size="2" color="gray">
+        {nextRelease ? `${nextRelease} 开放` : '当日暂无已开放的听力内容。'}
+      </Text>}
+    </Flex>} rowControls={rowId => {
+      const group = groupsByRow.get(rowId)
+      if (!group || !editable) return null
+      const marked = checked.has(rowId)
+      const readyToFinish = !completed.has(group.id) && lastRowByGroup.get(group.id) === rowId &&
+        group.rowIds.every(id => checked.has(id))
+      return <>
+        <Flex asChild align="center" gap="2">
+          <label>
+            <Checkbox checked={marked} disabled={disabled}
+              onCheckedChange={value => void save?.(value === true ? 'check' : 'uncheck', rowId)} />
+            <Text size="2">本句已完成</Text>
+          </label>
+        </Flex>
+        {readyToFinish && <Button type="button" size="2" color="green" disabled={disabled}
+          onClick={() => void save?.('finishGroup', group.id)}>
+          {completed.size + 1 === progress.groups.length ? '完成并结束本期作业' : '保存本组进度'}
+        </Button>}
+      </>
+    }} />
 }

@@ -95,7 +95,7 @@ export function ResourcePlayer({ resource, close, onMediaReady, loop = false }: 
         if (controller.signal.aborted) return
         authorized.current = true
         playTimeout.current = setTimeout(() => failed('媒体加载超时，请重试。'), 45000)
-        await playWhenReady({ url, label: resource.label, mediaType: resource.type === 'video' ? 'video' : 'audio', source: null, refLink: null })
+        await playWhenReady({ url, label: resource.label, mediaType: resource.type === 'video' ? 'video' : 'audio', source: null, refLink: null }, resource.startSeconds)
       } catch (cause) {
         failed(cause instanceof Error && cause.name === 'NotAllowedError' ? '浏览器需要再次点击，请点“重试播放”。' : cause instanceof Error ? cause.message : '播放失败，请重试。')
       }
@@ -116,7 +116,7 @@ export function ResourcePlayer({ resource, close, onMediaReady, loop = false }: 
       // Call play directly in the click gesture after authorization, for browsers that block async autoplay.
       if (playTimeout.current) clearTimeout(playTimeout.current)
       playTimeout.current = setTimeout(() => { stop(); setBusy(false); setError('媒体加载超时，请重试。') }, 45000)
-      void playWhenReady({ url: resourceHref(resource.url), label: resource.label, mediaType: resource.type === 'video' ? 'video' : 'audio', source: null, refLink: null })
+      void playWhenReady({ url: resourceHref(resource.url), label: resource.label, mediaType: resource.type === 'video' ? 'video' : 'audio', source: null, refLink: null }, resource.startSeconds)
         .catch(() => { if (playTimeout.current) clearTimeout(playTimeout.current); setBusy(false); setError('播放失败，请检查链接后重试。') })
     }}>重试播放</Button></Flex>}
     <PlayerDock player={player} appearance="quiet" placement="inline" density="compact"

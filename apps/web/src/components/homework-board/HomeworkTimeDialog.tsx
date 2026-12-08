@@ -8,7 +8,7 @@ import { Button, Flex, Text, TextField } from '@rosie/ui/themes'
 export default function HomeworkTimeDialog({ date, range, returnFocusRef, onSave, onClose }: {
   date: string
   range: HomeworkTimeRange
-  returnFocusRef: RefObject<HTMLIFrameElement | null>
+  returnFocusRef: RefObject<HTMLElement | null>
   onSave: (range: HomeworkTimeRange, scope: HomeworkTimeScope) => Promise<void>
   onClose: () => void
 }) {

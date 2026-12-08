@@ -20,6 +20,8 @@ Homework priority ranges from P0 (highest) to P4. Existing and new homework defa
 `/tasks/homework` opens the homework board by default. `?view=manage` opens template
 management and the existing journal. The web layer supplies the board from saved life-tree
 assignments, including official history, and uses the shared timetable availability calculation.
+The board and `/dev-preview/homework-density-board` share React views in `apps/web/src/components/homework-board`.
+The web layer supplies course capacity, formal progress, and per-unit placement through typed callbacks.
 The board's pencil edits the Beijing homework window, which defaults to 18:00–21:30. 「仅今天」 saves a single-date override. 「全部应用」 sets a default beginning today and preserves previous dates. Both use the existing owner-scoped timetable preference JSON. The display and homework preference editors merge their changes using the same revision check.
 The board opens the same homework editor and execution details as management. A board check-in
 confirms planned units through `/api/time-tree`. Only unsettled board check-ins can be undone.

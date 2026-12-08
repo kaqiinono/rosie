@@ -1,0 +1,94 @@
+.homework-board .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+.homework-board .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+.homework-board .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+.homework-board .board-matrix {
+  --matrix-task-width: 230px;
+  --matrix-day-width: 120px;
+  width: max(100%, calc(var(--matrix-task-width) + var(--matrix-day-count) * var(--matrix-day-width)));
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.homework-board .board-matrix .task-name-col { width: var(--matrix-task-width); }
+.homework-board .board-matrix :is(th, td):not(:last-child) { border-right: 1px solid #edf2f7; }
+.homework-board .board-matrix tr > :first-child { border-right-color: #e2e8f0; }
+.homework-board .board-matrix thead th { border-bottom: 1px solid #e2e8f0; }
+.homework-board .board-matrix tbody tr + tr > td { border-top: 1px solid #e2e8f0; }
+.homework-board .board-matrix .task-date-heading { border-top: 2px solid transparent; }
+.homework-board .board-matrix .task-date-heading[aria-current="date"] { border-top-color: #3b82f6; }
+.homework-board .week-matrix thead th { position: sticky; top: 0; z-index: 40; }
+.homework-board .week-matrix thead th:first-child { z-index: 50; }
+.homework-board .habit-cookie {
+  --habit-edge: #86bda2;
+  position: relative;
+  min-height: 28px;
+  border: 1px solid var(--habit-edge);
+  border-radius: 8px 10px 8px 10px;
+  background: #e9f7e9;
+  box-shadow: 0 1px 0 var(--habit-edge);
+  color: #175744;
+  touch-action: manipulation;
+}
+.homework-board .habit-cookie::before {
+  position: absolute;
+  inset: 2px;
+  border: 1px dotted var(--habit-edge);
+  border-radius: 6px 8px 6px 8px;
+  content: '';
+  pointer-events: none;
+}
+.homework-board .habit-cookie[data-done="true"] {
+  --habit-edge: #9ccab2;
+  background: #d7efdf;
+}
+.homework-board .task-cell-note:empty { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .homework-board .date-tab-arrow:hover .date-tab-arrow-icon { background-color: #eef2ff; color: #4338ca; }
+  .homework-board .habit-cookie:not(:disabled):hover { background: #d7efdf; }
+}
+@media (min-width: 768px) and (hover: hover) and (pointer: fine) {
+  .homework-board .matrix-task-cell:where(:not(:hover):not(:focus-within)) .task-cell-completion {
+    position: absolute;
+    inset-inline-start: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .homework-board .matrix-task-cell:where(:not([data-actions-visible="true"]):not(:hover):not(:focus-within)) .task-cell-state { margin-inline: auto; }
+  .homework-board .matrix-task-cell:where(:not([data-actions-visible="true"]):not(:hover):not(:focus-within)) .task-cell-actions {
+    position: absolute;
+    inset-inline-end: 0;
+    visibility: hidden;
+  }
+}
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+  .homework-board .task-cell-drawer[open] { animation: task-cell-drawer-in 250ms ease-out; }
+}
+@keyframes task-cell-drawer-in {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+@media (max-height: 520px) {
+  .homework-board .week-matrix-card { flex-shrink: 0; max-height: 65dvh; }
+}
+@media (hover: none), (any-pointer: coarse) {
+  .homework-board .task-cell { min-height: 36px; }
+  .homework-board .day-skip-action { min-height: 32px; touch-action: manipulation; }
+  .homework-board .date-tab-arrow { min-width: 44px; min-height: 44px; }
+}
+@media (max-width: 767px), (hover: none), (any-pointer: coarse) {
+  .homework-board .board-matrix { --matrix-day-width: 148px; }
+  .homework-board .task-cell .task-cell-state { margin-inline: 0; }
+  .homework-board .task-cell .task-cell-actions { position: relative; visibility: visible; }
+  .homework-board .task-cell-action { width: 28px; touch-action: manipulation; }
+  .homework-board .matrix-task-cell { min-height: 46px; }
+  .homework-board .matrix-task-cell .task-cell-state {
+    display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 3px;
+  }
+  .homework-board .matrix-task-cell .task-cell-dot { display: block; grid-area: 1 / 1; }
+  .homework-board .matrix-task-cell .task-cell-value { grid-area: 1 / 2; font-weight: 700; }
+  .homework-board .matrix-task-cell .task-cell-note { grid-area: 2 / 2; line-height: 1; }
+  .homework-board .matrix-task-cell .task-cell-skip { display: none; }
+}
+@media (max-width: 540px) {
+  .homework-board .board-matrix { --matrix-task-width: clamp(160px, 44vw, 178px); }
+}

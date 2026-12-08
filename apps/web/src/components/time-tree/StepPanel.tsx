@@ -88,6 +88,8 @@ export function StepPanel({
   allowSkip = true,
   planLabel,
   planDate,
+  planMinutes,
+  planUnitIds,
   extraActions,
 }: {
   api: TreeController
@@ -100,6 +102,8 @@ export function StepPanel({
   allowSkip?: boolean
   planLabel?: string
   planDate?: string
+  planMinutes?: number
+  planUnitIds?: readonly string[]
   extraActions?: ReactNode
 }) {
   const tree = api.tree!
@@ -253,7 +257,8 @@ export function StepPanel({
   const homeworkContent = <>
     {planProgress && <Text size="2" color="gray" className="tabular-nums">{planProgress}</Text>}
     {preview}
-    {step.periodic && <PeriodicHomeworkProgress step={step} today={tree.today} busy={api.busy} save={savePeriodic} />}
+    {step.periodic && <PeriodicHomeworkProgress step={step} today={tree.today} planDate={planDate}
+      planUnitIds={planUnitIds} busy={api.busy} save={savePeriodic} />}
   </>
   const canStartTimer = !step.periodic || (step.minutes > 0 && !!step.planned && step.planned <= tree.today)
   const noteButton = (
@@ -356,11 +361,13 @@ export function StepPanel({
       </AppDialog>
     )
   }
-  const scheduleSummary = step.periodic ? `周期预计 ${step.minutes} 分钟` : weekStart
+  const detailDate = planDate ?? step.planned
+  const planEstimate = planMinutes === undefined ? null : `当日预计 ${planMinutes} 分钟`
+  const scheduleSummary = planEstimate ?? (step.periodic ? `周期预计 ${step.minutes} 分钟` : weekStart
     ? `${MONTH_DAY.format(new Date(weekStart))} – ${MONTH_DAY.format(new Date(step.deadline))} · 周目标 ${step.minutes} 分钟`
     : template
       ? `${step.end || step.skipped ? '当前安排 · ' : ''}${describeSchedule(template, { compact: true, weeklyGroups: template.cycle === 'weekly' })} · ${template.cycle === 'weekly' ? '周目标' : '每次'} ${template.estimated_minutes} 分钟`
-      : null
+      : null)
   if (!homework) {
     const subjectIcon = <Avatar size="5" radius="large" color={SUBJECT_BADGE[step.subject]} fallback={taskIcon} className="shrink-0" aria-hidden="true" />
     const note = kidNote(step)
@@ -370,7 +377,7 @@ export function StepPanel({
     const spent = step.start ? Math.max(0, Math.floor((now - Date.parse(step.start)) / 60000)) : 0
     const left = step.minutes - spent
     let timeLabel = '预计'
-    let timeValue: string | number = step.minutes
+    let timeValue: string | number = planMinutes ?? step.minutes
     let timeUnit: string | undefined = '分钟'
     let timeTone: StatTileTone = 'white'
     if (step.skipped) {
@@ -403,7 +410,7 @@ export function StepPanel({
     } else if (overdue) {
       timeTone = 'warning'
     }
-    const showStepTime = timeLabel !== '预计' || !weekStart && template?.estimated_minutes !== step.minutes
+    const showStepTime = timeLabel !== '预计' || !planEstimate && !weekStart && template?.estimated_minutes !== step.minutes
     const tomato = !step.end && !step.skipped && step.minutes > 0 ? homeworkTomatoProgress(step, now) : null
     return (
       <AppDialog
@@ -437,11 +444,11 @@ export function StepPanel({
                     {step.priority}
                   </Badge>
                 </Flex>
-                {(step.planned || showStepTime) && (
+                {(detailDate || showStepTime) && (
                   <Text as="p" size={{ initial: '2', xs: '3' }} weight="bold"
                     className="w-full text-text-secondary tabular-nums min-[520px]:w-auto sm:border-l-2 sm:border-kid-line sm:pl-4">
-                    {step.planned && MONTH_DAY.format(new Date(step.planned))}
-                    {step.planned && showStepTime && ' · '}
+                    {detailDate && MONTH_DAY.format(new Date(detailDate))}
+                    {detailDate && showStepTime && ' · '}
                     {showStepTime && <>{timeLabel !== '预计' && `${timeLabel} `}{timeValue}{timeUnit && ` ${timeUnit}`}</>}
                   </Text>
                 )}
@@ -488,7 +495,7 @@ export function StepPanel({
                 label={timeLabel === '预计' ? null : timeLabel}
                 value={timeValue}
                 unit={timeUnit}
-                hint={step.planned ? <span className="tabular-nums">📅 {step.planned}</span> : undefined}
+                hint={detailDate ? <span className="tabular-nums">📅 {detailDate}</span> : undefined}
                 className={styles.taskDuration}
               />
               <IconButton variant="soft" color="gray" aria-label={step.start && !step.end ? '收起，继续计时' : '关闭'} disabled={finishing || stopping} onClick={close}>
@@ -567,13 +574,13 @@ export function StepPanel({
       onOpenChange={(v) => {
         if (!v) close()
       }}
-      description={`${SUBJECTS[step.subject].label} · ${(weekStart || template?.estimated_minutes === step.minutes) && scheduleSummary
-        ? scheduleSummary : `预计 ${step.minutes} 分钟`}`}
+      description={`${SUBJECTS[step.subject].label} · ${planEstimate ?? ((weekStart || template?.estimated_minutes === step.minutes) && scheduleSummary
+        ? scheduleSummary : `预计 ${step.minutes} 分钟`)}`}
       closeDisabled={finishing || stopping}
       footer={completionFooter}
     >
       <Flex direction="column" gap="3">
-        {scheduleSummary && !weekStart && template?.estimated_minutes !== step.minutes && <Text size="2" color="gray">{scheduleSummary}</Text>}
+        {scheduleSummary && !planEstimate && !weekStart && template?.estimated_minutes !== step.minutes && <Text size="2" color="gray">{scheduleSummary}</Text>}
         {step.notes && <Text>{step.notes}</Text>}
         {step.planNote && (
           <Text className="whitespace-pre-wrap break-words"><strong>本次备注</strong>　{step.planNote}</Text>

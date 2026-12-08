@@ -1,50 +1,113 @@
 'use client'
 
 import { useState } from 'react'
-import { ListeningClipText } from '@rosie/english'
-import type { PracticeEntryRow } from '@rosie/tasks'
+import { useAuth } from '@rosie/core'
+import { lessonAudioUrl, ListeningClipText, readingSegments, useAudioSlots, useReadingPassageAudio } from '@rosie/english'
+import { findPassage, findPassageByKey, type ReadingPassage } from '@rosie/english/utils/reading-data'
+import type { PracticeEntryRow, PracticeResource } from '@rosie/tasks'
 import { Badge, Button, Flex, Text } from '@rosie/ui/themes'
+import { useAlignedReadingPassage, useReadingAudioAlignment } from '../reading/useReadingAudioAlignment'
 import { ResourcePlayer } from '../time-tree/ResourcePlayer'
 import ReadingPreviewDrawer from './ReadingPreviewDrawer'
+import ReadingResourceActions, { type ReadingCardLayout } from './ReadingResourceActions'
 
-export default function SentenceRowPreview({ row }: { row: PracticeEntryRow }) {
-  const [activeId, setActiveId] = useState<string | null>(null)
-  const [replay, setReplay] = useState(0)
+function sentenceInterval(passage: ReadingPassage | undefined, sentenceId: string) {
+  const match = /^(\d+)-(\d+)$/.exec(sentenceId)
+  if (!passage || !match) return undefined
+  const paragraph = Number(match[1])
+  const cues = passage.narrationCues?.[paragraph]
+  if (!cues || passage.paragraphs[paragraph] === undefined || readingSegments(passage, paragraph).length !== cues.length) return undefined
+  const cue = cues[Number(match[2])]
+  return cue && Number.isFinite(cue[0]) && Number.isFinite(cue[1]) && cue[0] >= 0 && cue[1] > cue[0] ? cue : undefined
+}
+
+export default function SentenceRowPreview({ row, layout }: { row: PracticeEntryRow; layout?: ReadingCardLayout }) {
+  const { user } = useAuth()
+  const [playback, setPlayback] = useState<{ resource: PracticeResource; replay: number } | null>(null)
+  const [queued, setQueued] = useState(false)
   const [loop, setLoop] = useState(false)
   const [readingOpen, setReadingOpen] = useState(false)
-  const resources = (row.resources ?? []).filter((resource) => resource.type === 'audio')
-  const resource = resources.find((item) => item.label === '句子听记') ?? resources.find((item) => item.label === '原文单句') ?? resources[0]
-  const active = resource?.id === activeId ? resource : undefined
+  const expanded = layout?.expanded ?? true
+  const [wasExpanded, setWasExpanded] = useState(expanded)
+  const { key, stage, unit, lesson, sentenceId } = row.values
+  const passage = key ? findPassageByKey(key) : unit && lesson ? findPassage(stage, unit, lesson) : undefined
+  const passageKey = passage?.key ?? ''
+  const resources = (row.resources ?? []).filter(resource => resource.type === 'audio' &&
+    (resource.startSeconds != null || (resource.label !== '课文朗读' && resource.id !== `audio:${passageKey}:narration`)))
+  const savedClip = resources.find(item => item.label === '句子听记') ?? resources.find(item => item.source === 'manual')
+  const readingUser = expanded && passage && sentenceId && !savedClip ? user : null
+  const narrationUrl = useReadingPassageAudio(readingUser, passageKey)
+  const { data: slots, isLoading: audioLoading } = useAudioSlots(readingUser)
+  const slot = `clip:${sentenceId}`
+  const clipId = `audio:${passageKey}:${slot}`
+  const segmentId = `sentence:${passageKey}:${sentenceId}`
+  const hidden = row.hiddenResourceIds ?? []
+  const hasClip = Boolean(readingUser && !hidden.includes(clipId) && slots.includes(`${passageKey}#${slot}`))
+  const { tracks, isLoading: timingLoading } = useReadingAudioAlignment(passageKey, readingUser?.id,
+    !hasClip && !hidden.includes(segmentId) && narrationUrl === lessonAudioUrl(passageKey, 'narration'))
+  const timedPassage = useAlignedReadingPassage(passage, narrationUrl, tracks?.narration)
+  const interval = !timingLoading && !hidden.includes(segmentId) && sentenceInterval(timedPassage, sentenceId)
+  const resource: PracticeResource | undefined = savedClip ?? (hasClip
+    ? { id: clipId, label: '句子听记', type: 'audio', source: 'auto', url: lessonAudioUrl(passageKey, slot) }
+    : narrationUrl && interval
+      ? { id: segmentId, label: '原文单句', type: 'audio', source: 'auto', url: narrationUrl,
+        startSeconds: interval[0], endSeconds: interval[1] }
+      : resources.find(item => item.label === '原文单句') ?? resources[0])
+  const loading = Boolean(readingUser && (audioLoading || timingLoading))
+  const active = expanded ? playback : null
   const blocks = (row.content ?? []).filter((block) => block.text)
 
-  return <Flex direction="column" gap="3" aria-label="单句听记预览">
+  if (wasExpanded !== expanded) {
+    setWasExpanded(expanded)
+    if (!expanded) {
+      setPlayback(null)
+      setQueued(false)
+    }
+  }
+  if (expanded && queued && resource) {
+    setPlayback({ resource, replay: (playback?.replay ?? 0) + 1 })
+    setQueued(false)
+  }
+
+  function play() {
+    if (layout && !expanded) layout.expand()
+    if (resource) setPlayback(current => ({ resource, replay: (current?.replay ?? 0) + 1 }))
+    else setQueued(true)
+  }
+
+  function openFullText() {
+    setQueued(false)
+    setPlayback(null)
+    setReadingOpen(true)
+  }
+
+  const fullTextKey = passage?.key ?? key
+  const body = <Flex direction="column" gap="3" aria-label="单句听记预览">
     {row.values.requiresRecite === 'true' && <Flex><Badge color="orange">需背诵</Badge></Flex>}
     {blocks.map((block, index) => <div key={index} className="min-w-0 py-3">
       <ListeningClipText english={block.text} chinese={block.translation} />
     </div>)}
     {!blocks.length && <Text size="2" color="gray">这项没有可预览的正文。</Text>}
     <Flex gap="2" align="center" wrap="wrap">
-      {resource && <>
-      <Button color="orange"
-        variant={activeId === resource.id ? 'solid' : 'soft'}
-        aria-pressed={activeId === resource.id}
-        onClick={() => { setActiveId(resource.id); setReplay((value) => value + 1) }}>
-        {activeId === resource.id ? '重播' : '播放'}
-      </Button>
-      <Button color="orange" variant={loop ? 'solid' : 'soft'} aria-pressed={loop}
+      {!layout && resource && <Button color="orange"
+        variant={active ? 'solid' : 'soft'} aria-pressed={!!active} onClick={play}>
+        {active ? '重播' : '播放'}
+      </Button>}
+      {resource && <Button color="orange" variant={loop ? 'solid' : 'soft'} aria-pressed={loop}
         onClick={() => setLoop((value) => !value)}>
         单曲循环{loop ? '：开' : '：关'}
-      </Button>
-      </>}
-      {row.values.key && <Button variant="soft" onClick={() => { setActiveId(null); setReadingOpen(true) }}>查看全文</Button>}
+      </Button>}
+      {!layout && fullTextKey && <Button variant="soft" onClick={openFullText}>查看全文</Button>}
     </Flex>
-    {row.values.key && <>
-      <ReadingPreviewDrawer passageKey={row.values.key} open={readingOpen} onClose={() => setReadingOpen(false)} />
-    </>}
-    {!resources.length && <Text size="2" color="gray">此句尚未绑定单句音频，可在绑定后刷新资源。</Text>}
+    {fullTextKey && <ReadingPreviewDrawer passageKey={fullTextKey} open={readingOpen} onClose={() => setReadingOpen(false)} />}
+    {!resource && <Text size="2" color="gray" role="status">
+      {loading ? '正在读取单句音频和朗读时间标记…' : narrationUrl ? '这句话暂无朗读时间标记。' : '暂未找到可以播放的单句音频或整篇朗读。'}
+    </Text>}
     {row.resourceStatus === 'error' && <Text size="2" color="red" role="status">
       {row.resourceError || '部分音频读取失败，请刷新资源重试。'}
     </Text>}
-    {active && <ResourcePlayer key={`${active.id}:${replay}`} resource={active} loop={loop} close={() => setActiveId(null)} />}
+    {active && <ResourcePlayer key={`${active.resource.id}:${active.replay}`} resource={active.resource} loop={loop} close={() => setPlayback(null)} />}
   </Flex>
+  return layout ? layout.render(<ReadingResourceActions active={!!active} replay disabled={layout.disabled}
+    onPlay={resource || loading || (!expanded && passage) ? play : undefined} onReadFull={fullTextKey ? openFullText : undefined} />, body) : body
 }

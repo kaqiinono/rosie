@@ -5,7 +5,7 @@ import { englishWeeklyPlansStore } from '@rosie/english/hooks/useWeeklyPlan'
 import { useTimetableData, type Homework } from '@rosie/tasks'
 import { LoadingOverlay } from '@rosie/ui'
 import { Button, Flex, Text } from '@rosie/ui/themes'
-import BoardFrame, { defaultBoardDates } from '@/components/homework-board/BoardFrame'
+import BoardPanel, { defaultBoardDates } from '@/components/homework-board/BoardPanel'
 import { makeFormalBoardTasks } from '@/components/homework-board/formalPlan'
 import { useTreeHistory, type TreeController } from '@/components/time-tree/useTimeTree'
 import { isDailyEnglishPlanPath } from '@/components/time-tree/weeklyPlanPractice'
@@ -66,7 +66,7 @@ export default function HomeworkBoard({ account, homework, scene, onAdd }: {
       <Text size="2">{history.message}</Text>
       <Button type="button" size="1" variant="soft" onClick={history.retry}>重试</Button>
     </Flex>}
-    <BoardFrame key={account} mode="formal" account={account} seed={seed} today={today} homework={homework} scene={history}
+    <BoardPanel key={account} mode="formal" account={account} seed={seed} today={today} homework={homework} scene={history}
       timetable={timetable.error ? null : timetable.data} project={project} onAdd={onAdd} onVisibleDates={setVisibleDates}
       onSaveHomeworkTime={timetable.saveHomeworkTime} />
   </>

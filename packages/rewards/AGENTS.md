@@ -12,11 +12,10 @@ admin/vouchers/today/math/english — it is NOT calc-specific (despite some `use
 
 **Tables:** `calc_sessions`, voucher/wallet tables. Barrel: `import { … } from '@rosie/rewards'`.
 
-Personal draw pools are shared by /draw, /setting/draw-pools and the life tree.
-`/draw` embeds the user-approved lucky-wheel renderer under `apps/web/public/draw-wheel/`;
-its React host owns authentication, LoadingOverlay, AppDialog confirmations and the
-same-origin/source-checked message bridge. Credentials never enter the renderer.
-This isolated route intentionally preserves the supplied demo's exact visual styling.
+Personal draw pools are shared by `/draw`, `/setting/draw-pools` and the life tree.
+The web layer composes the React wheel under `apps/web/src/components/draw-wheel/` in the
+formal workshop, life-tree blind box and in-memory `/dev-preview/draw`. Each caller supplies
+typed commands and results. The wheel preserves the supplied demo's scoped visual styling.
 
 `drawWorkshop.ts` owns the per-user `draw_workshop` session store and authenticated
 `/api/draw-wheel/workshop` reads/mutations. Persistent preferences, catalog metadata and

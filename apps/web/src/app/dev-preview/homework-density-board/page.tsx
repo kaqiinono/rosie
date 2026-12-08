@@ -10,7 +10,7 @@ import { Button } from '@rosie/ui/themes'
 import { useTimeTree } from '@/components/time-tree/useTimeTree'
 import { isDailyEnglishPlanPath } from '@/components/time-tree/weeklyPlanPractice'
 import { dayOf } from '@/lib/time-tree/types'
-import BoardFrame from '@/components/homework-board/BoardFrame'
+import BoardPanel from '@/components/homework-board/BoardPanel'
 import { makeBoardTasks } from '@/components/homework-board/plan'
 
 export default function HomeworkDensityBoardPreview() {
@@ -42,6 +42,6 @@ export default function HomeworkDensityBoardPreview() {
 
   const today = scene.tree?.today ?? dayOf(new Date())
   const seed = makeBoardTasks(homework.data, scene.tree, today, wordPlans.error ? undefined : wordPlans.data)
-  return <BoardFrame key={homework.user.id} account={homework.user.id} seed={seed} today={today}
+  return <BoardPanel key={homework.user.id} account={homework.user.id} seed={seed} today={today}
     timetable={timetable.error ? null : timetable.data} homework={homework.data} scene={scene} />
 }

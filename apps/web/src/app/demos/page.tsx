@@ -59,6 +59,12 @@ const demos = [
     description: '体验计时界面和专注、休息状态。',
     icon: <span className="text-2xl">🍅</span>,
   },
+  {
+    href: '/dev-preview/draw',
+    title: '星愿奇趣大转盘',
+    description: '用示例奖池体验蓄力、抽奖和战绩打卡。',
+    icon: <span className="text-2xl">🎡</span>,
+  },
 ]
 
 export default function DemosPage() {

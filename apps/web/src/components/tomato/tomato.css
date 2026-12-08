@@ -1,0 +1,1417 @@
+/* Scoped styles from the original tomato timer. */
+
+.tomato-app {
+  /* Dynamic Theme Tokens (Default: Focus Mode) */
+  --bg-top: #fff6eb;
+  --bg-bottom: #ffe6dc;
+  --surface: #ffffff;
+  --surface-soft: #fff9f4;
+  --surface-tint: #fff0e8;
+  --text-main: #4a3531;
+  --text-sub: #8a6c66;
+  --text-muted: #b0958f;
+  --accent: #ff6b5b;
+  --accent-hover: #ff5644;
+  --accent-dark: #d94333;
+  --accent-soft: #ffe4df;
+  --accent-ring: #ff7f6e;
+  --secondary: #43b97f;
+  --secondary-dark: #2c9661;
+  --secondary-soft: #e4f8ed;
+  --star-color: #ffb703;
+  --star-dark: #d98d00;
+  --star-soft: #fff5d6;
+  --border-soft: #f5ddd4;
+  --shadow-card: 0 14px 34px rgba(150, 78, 58, 0.1); /* visual-ok: 保留原番茄计时界面样式 */
+  --radius-xl: 32px;
+  --radius-lg: 22px;
+  --radius-md: 16px;
+  --font-sans: "Nunito", "PingFang SC", "Hiragino Maru Gothic ProN", "YouYuan", "Microsoft YaHei UI", "Rounded Mplus 1c", system-ui, -apple-system, sans-serif;
+}
+
+.tomato-app[data-theme="shortBreak"] {
+  --bg-top: #eafcf6;
+  --bg-bottom: #daf2ff;
+  --surface-soft: #f4fdfb;
+  --surface-tint: #e3f9f3;
+  --text-main: #274743;
+  --text-sub: #58817c;
+  --text-muted: #88aba6;
+  --accent: #2bb598;
+  --accent-hover: #22a388;
+  --accent-dark: #197f6a;
+  --accent-soft: #d7f5ee;
+  --accent-ring: #38c9aa;
+  --border-soft: #cdeee6;
+  --shadow-card: 0 14px 34px rgba(34, 130, 114, 0.11); /* visual-ok: 保留原番茄计时界面样式 */
+}
+
+.tomato-app[data-theme="longBreak"] {
+  --bg-top: #f4eeff;
+  --bg-bottom: #ffeef7;
+  --surface-soft: #faf7ff;
+  --surface-tint: #f0e8ff;
+  --text-main: #3b2e58;
+  --text-sub: #746494;
+  --text-muted: #a193bd;
+  --accent: #8b5cf6;
+  --accent-hover: #7c49f0;
+  --accent-dark: #6334cc;
+  --accent-soft: #ebe2ff;
+  --accent-ring: #9d75f8;
+  --border-soft: #e2d5fa;
+  --shadow-card: 0 14px 34px rgba(105, 67, 178, 0.12); /* visual-ok: 保留原番茄计时界面样式 */
+}
+
+.tomato-app * {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+.tomato-app {
+  min-height: 100%;
+}
+
+.tomato-app {
+  font-family: var(--font-sans);
+  color: var(--text-main);
+  background: linear-gradient(160deg, var(--bg-top) 0%, var(--bg-bottom) 100%); /* visual-ok: 保留原番茄计时界面样式 */
+  background-attachment: fixed;
+  transition: background 0.6s ease, color 0.3s ease;
+  overflow-x: hidden;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Decorative Floating Clouds & Sparkles */
+.tomato-app .sky-decor {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.tomato-app .cloud {
+  position: absolute;
+  background: rgba(255, 255, 255, 0.68);
+  border-radius: 999px;
+  filter: blur(0.4px);
+  animation: tomato-floatCloud linear infinite;
+}
+.tomato-app .cloud::before, .tomato-app .cloud::after {
+  content: "";
+  position: absolute;
+  background: inherit;
+  border-radius: 50%;
+}
+.tomato-app .cloud-1 {
+  width: 150px;
+  height: 48px;
+  top: 8%;
+  left: -180px;
+  animation-duration: 52s;
+}
+.tomato-app .cloud-1::before { width: 64px; height: 64px; top: -28px; left: 24px; }
+.tomato-app .cloud-1::after { width: 48px; height: 48px; top: -18px; right: 24px; }
+
+.tomato-app .cloud-2 {
+  width: 190px;
+  height: 58px;
+  top: 22%;
+  left: -240px;
+  opacity: 0.55;
+  animation-duration: 68s;
+  animation-delay: -26s;
+}
+.tomato-app .cloud-2::before { width: 80px; height: 80px; top: -36px; left: 34px; }
+.tomato-app .cloud-2::after { width: 58px; height: 58px; top: -24px; right: 28px; }
+
+.tomato-app .cloud-3 {
+  width: 130px;
+  height: 42px;
+  bottom: 14%;
+  left: -160px;
+  opacity: 0.5;
+  animation-duration: 58s;
+  animation-delay: -40s;
+}
+.tomato-app .cloud-3::before { width: 56px; height: 56px; top: -24px; left: 22px; }
+.tomato-app .cloud-3::after { width: 42px; height: 42px; top: -16px; right: 20px; }
+
+@keyframes tomato-floatCloud {
+  from { transform: translateX(0); }
+  to { transform: translateX(calc(100vw + 300px)); }
+}
+
+.tomato-app .dot-pattern {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.28;
+  background-image: radial-gradient(var(--accent) 1.2px, transparent 1.2px); /* visual-ok: 保留原番茄计时界面样式 */
+  background-size: 32px 32px;
+  mask-image: radial-gradient(circle at 50% 45%, transparent 25%, black 100%); /* visual-ok: 保留原番茄计时界面样式 */
+}
+
+/* Layout Container */
+.tomato-app .app-shell {
+  position: relative;
+  z-index: 1;
+  max-width: 1220px;
+  margin: 0 auto;
+  padding: 18px 20px 44px;
+}
+
+/* Tactile 3D Button System */
+.tomato-app button {
+  font-family: inherit;
+  cursor: pointer;
+  border: none;
+  outline: none;
+  color: inherit;
+  background: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tomato-app button:focus-visible, .tomato-app input:focus-visible, .tomato-app select:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.tomato-app .btn-toy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 20px;
+  border-radius: 18px;
+  font-weight: 800;
+  font-size: 15px;
+  background: var(--surface);
+  color: var(--text-main);
+  border: 2px solid var(--border-soft);
+  box-shadow: 0 5px 0 var(--border-soft);
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.2s ease, border-color 0.2s ease;
+}
+.tomato-app .btn-toy:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 7px 0 var(--border-soft);
+}
+.tomato-app .btn-toy:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 var(--border-soft);
+}
+.tomato-app .btn-toy:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.tomato-app .btn-primary {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent-dark);
+  box-shadow: 0 6px 0 var(--accent-dark), 0 12px 24px rgba(255, 107, 91, 0.25); /* visual-ok: 保留原番茄计时界面样式 */
+}
+.tomato-app .btn-primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+  box-shadow: 0 8px 0 var(--accent-dark), 0 14px 26px rgba(255, 107, 91, 0.3); /* visual-ok: 保留原番茄计时界面样式 */
+}
+.tomato-app .btn-primary:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow: 0 2px 0 var(--accent-dark);
+}
+
+.tomato-app .btn-green {
+  background: var(--secondary);
+  color: #fff;
+  border-color: var(--secondary-dark);
+  box-shadow: 0 5px 0 var(--secondary-dark);
+}
+.tomato-app .btn-green:hover:not(:disabled) {
+  box-shadow: 0 7px 0 var(--secondary-dark);
+}
+.tomato-app .btn-green:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 var(--secondary-dark);
+}
+
+.tomato-app .btn-star {
+  background: var(--star-color);
+  color: #5b3b00;
+  border-color: var(--star-dark);
+  box-shadow: 0 5px 0 var(--star-dark);
+}
+.tomato-app .btn-star:hover:not(:disabled) {
+  box-shadow: 0 7px 0 var(--star-dark);
+}
+.tomato-app .btn-star:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 var(--star-dark);
+}
+
+.tomato-app .btn-sm {
+  padding: 7px 13px;
+  font-size: 13px;
+  border-radius: 14px;
+  box-shadow: 0 3px 0 var(--border-soft);
+}
+.tomato-app .btn-sm:hover:not(:disabled) {
+  box-shadow: 0 4px 0 var(--border-soft);
+}
+.tomato-app .btn-sm:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--border-soft);
+}
+
+/* Card Shell */
+.tomato-app .card {
+  background: var(--surface);
+  border-radius: var(--radius-xl);
+  border: 3px solid var(--border-soft);
+  box-shadow: var(--shadow-card);
+  transition: border-color 0.4s ease, box-shadow 0.4s ease;
+}
+
+/* Top Header */
+.tomato-app .top-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+  padding: 12px 18px;
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(12px); /* visual-ok: 保留原番茄计时界面样式 */
+  border-radius: 26px;
+  border: 2.5px solid var(--border-soft);
+  box-shadow: 0 10px 26px rgba(120, 65, 52, 0.08); /* visual-ok: 保留原番茄计时界面样式 */
+}
+
+.tomato-app .brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+.tomato-app .brand-badge {
+  width: 46px;
+  height: 46px;
+  border-radius: 16px;
+  background: var(--accent-soft);
+  border: 2px solid var(--border-soft);
+  display: grid;
+  place-items: center;
+  font-size: 26px;
+  animation: tomato-gentleBob 3s ease-in-out infinite;
+}
+.tomato-app .brand-title {
+  font-size: 19px;
+  font-weight: 900;
+  letter-spacing: 0.3px;
+  line-height: 1.15;
+}
+.tomato-app .brand-sub {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-sub);
+}
+
+.tomato-app .nav-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--surface-tint);
+  padding: 5px;
+  border-radius: 20px;
+  border: 2px solid var(--border-soft);
+  flex-wrap: wrap;
+}
+.tomato-app .nav-pill {
+  padding: 8px 15px;
+  border-radius: 15px;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text-sub);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.2s ease;
+}
+.tomato-app .nav-pill:hover {
+  color: var(--text-main);
+  background: rgba(255, 255, 255, 0.65);
+}
+.tomato-app .nav-pill.active {
+  background: var(--surface);
+  color: var(--accent-dark);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.08); /* visual-ok: 保留原番茄计时界面样式 */
+}
+
+.tomato-app .header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tomato-app .stat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 900;
+  border: 2px solid var(--border-soft);
+  background: var(--surface-soft);
+}
+.tomato-app .stat-pill.stars {
+  background: var(--star-soft);
+  border-color: #f6d57a;
+  color: #8a5b00;
+}
+.tomato-app .stat-pill.tomatoes {
+  background: var(--accent-soft);
+  border-color: #ffc5bc;
+  color: #a83327;
+}
+.tomato-app .stat-pill.pop {
+  animation: tomato-popBounce 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes tomato-popBounce {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.22); }
+  100% { transform: scale(1); }
+}
+
+/* Views */
+.tomato-app .view-panel {
+  display: none;
+  animation: tomato-fadeUp 0.28s ease;
+}
+.tomato-app .view-panel.active {
+  display: block;
+}
+@keyframes tomato-fadeUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Main Timer Workspace Grid */
+.tomato-app .timer-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.32fr) minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+
+@media (max-width: 960px) {
+  .tomato-app .timer-grid {
+    grid-template-columns: 1fr;
+  }
+  .tomato-app .top-header {
+    justify-content: center;
+  }
+}
+
+/* Left: Timer Stage Card */
+.tomato-app .timer-card {
+  padding: 24px 26px 26px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+  overflow: hidden;
+}
+
+.tomato-app .mode-switcher {
+  display: inline-flex;
+  background: var(--surface-tint);
+  padding: 5px;
+  border-radius: 20px;
+  border: 2px solid var(--border-soft);
+  gap: 5px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.tomato-app .mode-btn {
+  padding: 8px 16px;
+  border-radius: 15px;
+  font-weight: 800;
+  font-size: 14px;
+  color: var(--text-sub);
+  transition: all 0.2s ease;
+}
+.tomato-app .mode-btn.active {
+  background: var(--accent);
+  color: #fff;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.12); /* visual-ok: 保留原番茄计时界面样式 */
+}
+
+/* Kid Presets Strip */
+.tomato-app .presets-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-bottom: 14px;
+}
+.tomato-app .preset-chip {
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 800;
+  background: var(--surface-soft);
+  border: 2px solid var(--border-soft);
+  color: var(--text-sub);
+  transition: all 0.18s ease;
+}
+.tomato-app .preset-chip:hover {
+  border-color: var(--accent);
+  color: var(--text-main);
+  transform: translateY(-1px);
+}
+.tomato-app .preset-chip.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-dark);
+}
+
+/* Active Task Banner */
+.tomato-app .active-task-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 16px;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  border: 2px dashed var(--border-soft);
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--text-sub);
+  margin-bottom: 14px;
+  max-width: 100%;
+}
+.tomato-app .active-task-pill.has-task {
+  border-style: solid;
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--text-main);
+}
+.tomato-app .active-task-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 300px;
+}
+
+/* Hero Ring + Mascot */
+.tomato-app .hero-stage {
+  position: relative;
+  width: 280px;
+  height: 280px;
+  display: grid;
+  place-items: center;
+  margin: 4px 0 6px;
+}
+.tomato-app .ring-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  overflow: visible;
+}
+.tomato-app .ring-track {
+  fill: none;
+  stroke: var(--surface-tint);
+  stroke-width: 16;
+}
+.tomato-app .ring-progress {
+  fill: none;
+  stroke: var(--accent-ring);
+  stroke-width: 16;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.35s linear, stroke 0.5s ease;
+  filter: drop-shadow(0 4px 10px rgba(255, 107, 91, 0.25)); /* visual-ok: 保留原番茄计时界面样式 */
+}
+
+.tomato-app .mascot-wrap {
+  width: 204px;
+  height: 204px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 42%, #ffffff 0%, var(--surface-soft) 100%); /* visual-ok: 保留原番茄计时界面样式 */
+  box-shadow: inset 0 -6px 14px rgba(0, 0, 0, 0.04); /* visual-ok: 保留原番茄计时界面样式 */
+  position: relative;
+  cursor: pointer;
+}
+.tomato-app .mascot-svg {
+  width: 184px;
+  height: 184px;
+  overflow: visible;
+}
+
+/* Mascot Animations */
+@keyframes tomato-gentleBob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+@keyframes tomato-focusPulse {
+  0%, 100% { transform: scale(1) translateY(0); }
+  50% { transform: scale(1.025) translateY(-3px); }
+}
+@keyframes tomato-jumpHappy {
+  0%, 100% { transform: translateY(0) scale(1); }
+  35% { transform: translateY(-14px) scale(1.05); }
+  70% { transform: translateY(0) scale(0.97); }
+}
+@keyframes tomato-eyeBlink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  96% { transform: scaleY(0.08); }
+}
+@keyframes tomato-floatBubble {
+  0%, 100% { transform: translateY(0) scale(1); opacity: 0.85; }
+  50% { transform: translateY(-8px) scale(1.1); opacity: 1; }
+}
+
+.tomato-app .anim-bob { animation: tomato-gentleBob 2.8s ease-in-out infinite; }
+.tomato-app .anim-focus { animation: tomato-focusPulse 2.2s ease-in-out infinite; }
+.tomato-app .anim-celebrate { animation: tomato-jumpHappy 0.85s ease-in-out infinite; }
+.tomato-app .eye-blink-group {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: tomato-eyeBlink 4.2s infinite;
+}
+.tomato-app .float-spark { animation: tomato-floatBubble 2.2s ease-in-out infinite; }
+
+/* Speech Bubble */
+.tomato-app .mascot-speech {
+  position: relative;
+  background: var(--surface-soft);
+  border: 2px solid var(--border-soft);
+  border-radius: 18px;
+  padding: 7px 16px;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--text-sub);
+  margin-bottom: 8px;
+  text-align: center;
+  max-width: 92%;
+}
+
+/* Countdown Display */
+.tomato-app .countdown-text {
+  font-size: clamp(48px, 6.5vw, 66px);
+  font-weight: 900;
+  letter-spacing: 2px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.05;
+  color: var(--text-main);
+  text-shadow: 0 3px 0 var(--surface-tint);
+  margin: 4px 0 10px;
+}
+
+/* 5-Stage Tomato Sprout Growth Bar */
+.tomato-app .growth-bar {
+  width: 100%;
+  max-width: 440px;
+  background: var(--surface-soft);
+  border: 2px solid var(--border-soft);
+  border-radius: 20px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+}
+.tomato-app .growth-stages {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 7px;
+}
+.tomato-app .growth-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--text-muted);
+  transition: transform 0.25s ease, color 0.25s ease;
+}
+.tomato-app .growth-step .emoji {
+  font-size: 19px;
+  filter: grayscale(0.75) opacity(0.55);
+  transition: transform 0.25s ease, filter 0.25s ease;
+}
+.tomato-app .growth-step.reached {
+  color: var(--text-main);
+}
+.tomato-app .growth-step.reached .emoji {
+  filter: none;
+}
+.tomato-app .growth-step.current .emoji {
+  transform: scale(1.26);
+}
+.tomato-app .growth-track {
+  height: 10px;
+  border-radius: 999px;
+  background: var(--surface-tint);
+  overflow: hidden;
+}
+.tomato-app .growth-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #68d391 0%, #f6ad55 55%, #ff6b5b 100%); /* visual-ok: 保留原番茄计时界面样式 */
+  transition: width 0.35s linear;
+}
+
+/* Round Cycle Dots */
+.tomato-app .cycle-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text-sub);
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.tomato-app .cycle-dots {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.tomato-app .cycle-dot {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  background: var(--surface-tint);
+  border: 2px solid var(--border-soft);
+  transition: transform 0.2s ease;
+}
+.tomato-app .cycle-dot.done {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.tomato-app .cycle-dot.current {
+  border-color: var(--accent);
+  transform: scale(1.14);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+/* Main Timer Controls */
+.tomato-app .controls-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  width: 100%;
+}
+.tomato-app .btn-main-start {
+  min-width: 184px;
+  padding: 14px 28px;
+  font-size: 18px;
+  border-radius: 22px;
+}
+
+/* Break Wellness Banner */
+.tomato-app .wellness-box {
+  width: 100%;
+  margin-top: 16px;
+  padding: 13px 16px;
+  border-radius: 20px;
+  background: var(--secondary-soft);
+  border: 2px solid #b2ead0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.tomato-app .wellness-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #1f5c43;
+}
+.tomato-app .breath-orb {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #6ee7b7, #34d399); /* visual-ok: 保留原番茄计时界面样式 */
+  flex-shrink: 0;
+  animation: tomato-breatheOrb 6s ease-in-out infinite;
+}
+@keyframes tomato-breatheOrb {
+  0%, 100% { transform: scale(0.82); opacity: 0.85; }
+  50% { transform: scale(1.18); opacity: 1; }
+}
+
+/* Right Column: Tasks + Quick Ambient Mixer */
+.tomato-app .side-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.tomato-app .panel-card {
+  padding: 20px 22px;
+}
+.tomato-app .panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+.tomato-app .panel-title {
+  font-size: 17px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Task Add Form */
+.tomato-app .task-form {
+  background: var(--surface-soft);
+  border: 2px solid var(--border-soft);
+  border-radius: 20px;
+  padding: 12px;
+  margin-bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.tomato-app .task-input-row {
+  display: flex;
+  gap: 8px;
+}
+.tomato-app .input-cute {
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 2px solid var(--border-soft);
+  background: var(--surface);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+.tomato-app .input-cute::placeholder {
+  color: var(--text-muted);
+}
+
+.tomato-app .task-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.tomato-app .sticker-picker {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.tomato-app .sticker-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  font-size: 16px;
+  display: grid;
+  place-items: center;
+  border: 2px solid transparent;
+  background: var(--surface);
+  transition: transform 0.15s ease;
+}
+.tomato-app .sticker-btn:hover { transform: scale(1.1); }
+.tomato-app .sticker-btn.selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.tomato-app .est-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--text-sub);
+}
+.tomato-app .est-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  font-weight: 900;
+  font-size: 12px;
+  background: var(--surface);
+  border: 2px solid var(--border-soft);
+}
+.tomato-app .est-btn.selected {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent-dark);
+}
+
+/* Task List */
+.tomato-app .task-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  max-height: 360px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.tomato-app .task-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 18px;
+  background: var(--surface-soft);
+  border: 2px solid var(--border-soft);
+  transition: transform 0.15s ease, border-color 0.2s ease, background 0.2s ease;
+  cursor: pointer;
+}
+.tomato-app .task-item:hover {
+  border-color: var(--accent);
+}
+.tomato-app .task-item.active-task {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  box-shadow: 0 4px 12px rgba(255, 107, 91, 0.12); /* visual-ok: 保留原番茄计时界面样式 */
+}
+.tomato-app .task-item.completed {
+  opacity: 0.68;
+  background: #f6f6f6;
+}
+.tomato-app .task-item.completed .task-name {
+  text-decoration: line-through;
+}
+
+.tomato-app .task-check {
+  width: 26px;
+  height: 26px;
+  border-radius: 9px;
+  border: 2.5px solid var(--accent);
+  background: var(--surface);
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  font-weight: 900;
+  color: #fff;
+  flex-shrink: 0;
+  transition: all 0.18s ease;
+}
+.tomato-app .task-item.completed .task-check {
+  background: var(--secondary);
+  border-color: var(--secondary-dark);
+}
+
+.tomato-app .task-icon {
+  font-size: 22px;
+  flex-shrink: 0;
+}
+.tomato-app .task-body {
+  flex: 1;
+  min-width: 0;
+}
+.tomato-app .task-name {
+  font-size: 14.5px;
+  font-weight: 800;
+  word-break: break-word;
+}
+.tomato-app .task-tomato-slots {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--text-sub);
+  font-weight: 700;
+}
+.tomato-app .task-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.tomato-app .icon-mini-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  background: var(--surface);
+  border: 1.5px solid var(--border-soft);
+  color: var(--text-sub);
+}
+.tomato-app .icon-mini-btn:hover {
+  background: #fff;
+  color: var(--accent-dark);
+  border-color: var(--accent);
+}
+
+.tomato-app .empty-box {
+  text-align: center;
+  padding: 22px 14px;
+  border-radius: 18px;
+  border: 2px dashed var(--border-soft);
+  color: var(--text-sub);
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+/* Ambient Quick Grid */
+.tomato-app .ambient-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.tomato-app .ambient-chip {
+  padding: 10px 8px;
+  border-radius: 16px;
+  border: 2px solid var(--border-soft);
+  background: var(--surface-soft);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--text-sub);
+  transition: all 0.18s ease;
+}
+.tomato-app .ambient-chip .amb-emoji { font-size: 20px; }
+.tomato-app .ambient-chip.playing {
+  background: var(--secondary-soft);
+  border-color: var(--secondary);
+  color: #165e41;
+  box-shadow: 0 4px 12px rgba(67, 185, 127, 0.18); /* visual-ok: 保留原番茄计时界面样式 */
+}
+
+.tomato-app .volume-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text-sub);
+}
+.tomato-app input[type="range"] {
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.tomato-app .section-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+}
+@media (max-width: 860px) {
+  .tomato-app .section-grid-2 { grid-template-columns: 1fr; }
+}
+
+
+/* Rewards & Coupons */
+.tomato-app .badge-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+  gap: 12px;
+}
+.tomato-app .badge-card {
+  padding: 14px;
+  border-radius: 20px;
+  border: 2px solid var(--border-soft);
+  background: var(--surface-soft);
+  display: flex;
+  gap: 11px;
+  align-items: center;
+  opacity: 0.62;
+  filter: grayscale(0.5);
+  transition: all 0.2s ease;
+}
+.tomato-app .badge-card.unlocked {
+  opacity: 1;
+  filter: none;
+  background: linear-gradient(135deg, #fffdf5 0%, #fff4d8 100%); /* visual-ok: 保留原番茄计时界面样式 */
+  border-color: #f6cd61;
+}
+.tomato-app .badge-icon-wrap {
+  width: 48px;
+  height: 48px;
+  border-radius: 16px;
+  background: #fff;
+  border: 2px solid var(--border-soft);
+  display: grid;
+  place-items: center;
+  font-size: 26px;
+  flex-shrink: 0;
+}
+.tomato-app .badge-card.unlocked .badge-icon-wrap {
+  border-color: #f6cd61;
+  box-shadow: 0 4px 10px rgba(255, 183, 3, 0.2); /* visual-ok: 保留原番茄计时界面样式 */
+}
+.tomato-app .badge-progress {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.08);
+  margin-top: 6px;
+  overflow: hidden;
+}
+.tomato-app .badge-progress > div {
+  height: 100%;
+  background: var(--star-color);
+  border-radius: 999px;
+}
+
+.tomato-app .coupon-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.tomato-app .coupon-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 15px;
+  border-radius: 18px;
+  background: var(--surface-soft);
+  border: 2px dashed var(--border-soft);
+  flex-wrap: wrap;
+}
+.tomato-app .coupon-card.redeemed-ticket {
+  background: #fffbeb;
+  border-color: #f5c352;
+  border-style: solid;
+}
+
+/* Stats / Growth Diary */
+.tomato-app .metrics-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 20px;
+}
+@media (max-width: 760px) {
+  .tomato-app .metrics-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.tomato-app .metric-box {
+  padding: 16px;
+  border-radius: 22px;
+  background: var(--surface);
+  border: 2.5px solid var(--border-soft);
+  box-shadow: var(--shadow-card);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.tomato-app .metric-emoji {
+  width: 48px;
+  height: 48px;
+  border-radius: 16px;
+  background: var(--accent-soft);
+  display: grid;
+  place-items: center;
+  font-size: 24px;
+  flex-shrink: 0;
+}
+.tomato-app .metric-val {
+  font-size: 24px;
+  font-weight: 900;
+  line-height: 1.1;
+}
+.tomato-app .metric-lbl {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--text-sub);
+}
+
+.tomato-app .chart-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+.tomato-app .history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 310px;
+  overflow-y: auto;
+}
+.tomato-app .history-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 15px;
+  background: var(--surface-soft);
+  border: 1.5px solid var(--border-soft);
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+/* Modals & Overlays */
+.tomato-app .modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(54, 34, 30, 0.45);
+  backdrop-filter: blur(5px); /* visual-ok: 保留原番茄计时界面样式 */
+  z-index: 50;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+}
+.tomato-app .modal-backdrop.open {
+  display: flex;
+  animation: tomato-fadeIn 0.2s ease;
+}
+@keyframes tomato-fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+.tomato-app .modal-card {
+  width: 100%;
+  max-width: 540px;
+  max-height: 90vh;
+  overflow-y: auto;
+  background: var(--surface);
+  border-radius: 30px;
+  border: 3px solid var(--border-soft);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.22); /* visual-ok: 保留原番茄计时界面样式 */
+  padding: 24px;
+  position: relative;
+  animation: tomato-popModal 0.26s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes tomato-popModal {
+  from { transform: scale(0.9); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+.tomato-app .modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+.tomato-app .modal-title {
+  font-size: 20px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tomato-app .setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 0;
+  border-bottom: 1.5px solid var(--surface-tint);
+  font-size: 14px;
+  font-weight: 800;
+}
+.tomato-app .setting-row:last-child { border-bottom: none; }
+
+.tomato-app .stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--surface-soft);
+  border: 2px solid var(--border-soft);
+  padding: 4px 8px;
+  border-radius: 14px;
+}
+.tomato-app .stepper button {
+  width: 28px;
+  height: 28px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1.5px solid var(--border-soft);
+  font-weight: 900;
+  font-size: 16px;
+}
+.tomato-app .stepper span {
+  min-width: 44px;
+  text-align: center;
+  font-weight: 900;
+}
+
+/* Toggle Switch */
+.tomato-app .switch {
+  position: relative;
+  width: 50px;
+  height: 28px;
+  border-radius: 999px;
+  background: #ded6d3;
+  transition: background 0.2s ease;
+  flex-shrink: 0;
+}
+.tomato-app .switch::after {
+  content: "";
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fff;
+  top: 3px;
+  left: 3px;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2); /* visual-ok: 保留原番茄计时界面样式 */
+  transition: transform 0.2s ease;
+}
+.tomato-app .switch.on {
+  background: var(--secondary);
+}
+.tomato-app .switch.on::after {
+  transform: translateX(22px);
+}
+
+/* Zen Fullscreen Overlay */
+.tomato-app .zen-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: linear-gradient(160deg, var(--bg-top) 0%, var(--bg-bottom) 100%); /* visual-ok: 保留原番茄计时界面样式 */
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  text-align: center;
+}
+.tomato-app .zen-overlay.open {
+  display: flex;
+  animation: tomato-fadeIn 0.3s ease;
+}
+.tomato-app .zen-exit-btn {
+  position: absolute;
+  top: 22px;
+  right: 24px;
+}
+.tomato-app .zen-countdown {
+  font-size: clamp(64px, 11vw, 110px);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 3px;
+  margin: 12px 0;
+}
+
+/* Toast Stack */
+.tomato-app .toast-stack {
+  position: fixed;
+  top: 18px;
+  right: 18px;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  pointer-events: none;
+}
+.tomato-app .toast-item {
+  pointer-events: auto;
+  background: var(--surface);
+  border: 2.5px solid var(--accent);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.14); /* visual-ok: 保留原番茄计时界面样式 */
+  border-radius: 18px;
+  padding: 11px 16px;
+  font-size: 14px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  animation: tomato-slideToast 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  max-width: 340px;
+}
+@keyframes tomato-slideToast {
+  from { transform: translateX(40px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+/* Confetti Canvas */
+.tomato-app #confetti-canvas {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 90;
+}
+
+/* Custom Scrollbar */
+.tomato-app ::-webkit-scrollbar { width: 7px; height: 7px; }
+.tomato-app ::-webkit-scrollbar-track { background: transparent; }
+.tomato-app ::-webkit-scrollbar-thumb { background: var(--border-soft); border-radius: 999px; }
+
+.tomato-app .text-sub { color: var(--text-sub); font-size: 13px; font-weight: 700; }
+.tomato-app .divider { height: 1px; background: var(--border-soft); margin: 14px 0; }
+
+/* Standalone focus timer preview */
+.tomato-app[data-layout="demo"], .tomato-app[data-layout="demo"] .zen-overlay {
+  background: var(--surface);
+}
+.tomato-app[data-layout="demo"] [data-full-timer-control],
+.tomato-app[data-layout="demo"] :is(.sky-decor, .dot-pattern, .top-header, .side-stack, .mode-switcher, .presets-strip, .active-task-pill) {
+  display: none;
+}
+.tomato-app[data-layout="demo"] .app-shell {
+  max-width: 668px;
+  padding: 0 16px 22px;
+}
+.tomato-app[data-layout="demo"] .timer-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+.tomato-app[data-layout="demo"] .timer-card {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: visible;
+}
+.tomato-app[data-layout="demo"] .hero-stage {
+  width: min(280px, 84vw);
+  height: auto;
+  aspect-ratio: 1;
+  margin: -2px 0 5px;
+}
+.tomato-app[data-layout="demo"] :is(.mascot-wrap, .mascot-wrap .mascot-svg) {
+  width: auto;
+  height: auto;
+  aspect-ratio: 1;
+}
+.tomato-app[data-layout="demo"] .mascot-wrap {
+  width: 73%;
+}
+.tomato-app[data-layout="demo"] .mascot-wrap .mascot-svg {
+  width: 90%;
+}
+.tomato-app[data-layout="demo"] .countdown-text {
+  font-size: clamp(48px, 8vw, 55px);
+}
+.tomato-app[data-layout="demo"] .growth-fill {
+  background: var(--accent);
+}
+.tomato-app[data-layout="demo"] .timer-card .btn-toy {
+  min-height: 46px;
+  white-space: nowrap;
+}
+.tomato-app[data-layout="demo"] .timer-card .btn-main-start {
+  min-height: 56px;
+}
+.tomato-app { position: relative; min-height: 100dvh; isolation: isolate; }

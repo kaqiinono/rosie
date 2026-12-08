@@ -23,8 +23,6 @@ import {
   ListeningDrawer,
   playableListeningClips,
   lessonAudioUrl,
-  audioAlignmentUrl,
-  readingSegments,
   useAudioSlots,
   PassageView,
   ReadingPlaybackToolbar,
@@ -39,7 +37,7 @@ import { GlossaryPanel } from '@rosie/english'
 import { ReadingLearningSections } from '@rosie/english'
 import { DarkScope, LearningIcon } from '@rosie/ui'
 import { Button, Flex, IconButton, SegmentedControl, Spinner, Switch, Theme } from '@rosie/ui/themes'
-import type { AudioMarks } from '@/lib/audio-alignment-contract'
+import { useAlignedReadingPassage, useReadingAudioAlignment } from './useReadingAudioAlignment'
 
 const LEGEND: { level: MasteryLevel; label: string; dot: string }[] = [
   { level: 0, label: '未掌握', dot: 'bg-amber-400' },
@@ -85,31 +83,9 @@ export default function ReadingPassageDetail({ passageKey: key, scrollContainerR
   const passage = findPassageByKey(key)
   const { data: slots } = useAudioSlots(user)
   const [timingRequest, setTimingRequest] = useState(0)
-  const [currentTiming, setCurrentTiming] = useState<{ key: string; userId: string; tracks: Record<string, AudioMarks> } | null>(null)
-  const userId = user?.id
   const hasBoundAudio = slots.some(slot => slot.startsWith(key + '#'))
-  useEffect(() => {
-    if (!userId || !hasBoundAudio) return
-    const controller = new AbortController()
-    void fetch(audioAlignmentUrl(key), { signal: controller.signal, cache: 'no-store' })
-      .then(response => response.ok ? response.json() : null)
-      .then(tracks => {
-        if (tracks && !controller.signal.aborted) setCurrentTiming({ key, userId, tracks })
-      })
-      .catch(() => {})
-    return () => controller.abort()
-  }, [key, userId, hasBoundAudio, timingRequest])
-  const tracks = currentTiming?.key === key && currentTiming.userId === userId ? currentTiming.tracks : undefined
-  const readingPassage = useMemo(() => {
-    if (!passage || !tracks?.narration || audioUrl !== lessonAudioUrl(key, 'narration')) return passage
-    return {
-      ...passage,
-      narrationCues: passage.paragraphs.map((_, paragraph) => readingSegments(passage, paragraph).map((_, sentence) => {
-        const mark = tracks.narration[`${paragraph}-${sentence}`]
-        return (mark?.status === 'timed' ? [mark.startMs / 1000, mark.endMs / 1000] : [0, 0]) as [number, number]
-      })),
-    }
-  }, [passage, tracks, audioUrl, key])
+  const { tracks } = useReadingAudioAlignment(key, user?.id, hasBoundAudio, timingRequest)
+  const readingPassage = useAlignedReadingPassage(passage, audioUrl, tracks?.narration)
   const clips = useMemo(() => playableListeningClips(passage, slots).map(clip => {
     const mark = tracks?.['clip:' + clip.target]?.[clip.target]
     return clip.sourceUrl && mark?.status === 'timed'

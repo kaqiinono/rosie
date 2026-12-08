@@ -32,6 +32,9 @@ type Props = {
   compact?: boolean
   activeHomeworkId?: string
   scheduledDate?: string
+  initialExpandedRowId?: string
+  summary?: ReactNode
+  rowControls?: (rowId: string) => ReactNode
   onEdit?: (edit: NonNullable<TreeAction['questionEdit']>, rowId?: string) => Promise<void>
   onRetry?: () => void
 }
@@ -76,16 +79,39 @@ function PracticeItemCard({ row, href, disabled, onCorrect, title, expanded, tog
   </Button>
   const detailButton = href && !reading ? <Button type="button" variant="soft" disabled={disabled}
     size={math ? { initial: '1', xs: '2' } : undefined} onClick={() => openPractice(entryHref(href, {}))}>进入详情页</Button> : null
+  const label = <span className="block min-w-0 break-words">
+    {name && <Text size="4" weight="bold" className="block">{name}</Text>}
+    <Text size={compact ? '3' : '2'} color={name ? 'gray' : undefined} weight="bold">{title}</Text>
+  </span>
+  const arrow = <ArrowIcon size={18} className={expanded ? '-rotate-90' : 'rotate-90'} />
+  if (row && reading && !math) return <PracticeResources row={row} detailPassage={lessonPassage} activeHomeworkId={activeHomeworkId}
+    readingLayout={{ expanded, disabled, expand: () => { if (!expanded) toggle() }, render: (actions, body) => (
+      <StickerCard size="none" tone={compact ? 'paper' : 'white'} elevation="flat" radius="md" className="min-w-0">
+        <div className="relative isolate overflow-clip rounded-[inherit]">
+          <Button type="button" variant="ghost" color="gray" className="absolute inset-0"
+            style={{ boxSizing: 'border-box', width: '100%', height: '100%', margin: 0, padding: 0, borderRadius: 'inherit', outlineOffset: -2 }}
+            aria-label={`${expanded ? '收起' : '展开'} ${title}`} aria-expanded={expanded} aria-controls={detailId} onClick={toggle} />
+          <Flex align="center" gap="3" p="3" className="pointer-events-none relative">
+            <div className="min-w-0 flex-1">{label}</div>
+            <Flex flexShrink="0" align="center" gap="2" className="[&_button]:pointer-events-auto">
+              {actions}
+              <span aria-hidden="true" className="grid size-8 place-items-center text-text-secondary">{arrow}</span>
+            </Flex>
+          </Flex>
+        </div>
+        <div id={detailId} hidden={!expanded} inert={disabled || undefined} className="px-3 pb-3">
+          {body}
+          {controls && <Flex gap="2" wrap="wrap" mt="3">{controls}</Flex>}
+        </div>
+      </StickerCard>
+    ) }} />
   return <StickerCard size="none" tone={compact ? 'paper' : 'white'} elevation="flat" radius="md" className="min-w-0">
     <Button type="button" variant="ghost" color="gray" aria-expanded={expanded} aria-controls={detailId}
       style={{ boxSizing: 'border-box', width: '100%', height: 'auto', minHeight: 44, margin: 0, padding: 12, borderRadius: 'inherit', outlineOffset: -2, justifyContent: 'space-between', whiteSpace: 'normal', textAlign: 'left' }}
       onClick={() => { setOpened(true); toggle() }}>
-      <span className="block min-w-0 break-words">
-        {name && <Text size="4" weight="bold" className="block">{name}</Text>}
-        <Text size={compact ? '3' : '2'} color={name ? 'gray' : undefined} weight="bold">{title}</Text>
-      </span>
+      {label}
       <span aria-hidden="true" className="shrink-0">
-        <ArrowIcon size={18} className={expanded ? '-rotate-90' : 'rotate-90'} />
+        {arrow}
       </span>
     </Button>
     <div id={detailId} hidden={!expanded} inert={disabled || undefined} className="px-3 pb-3">
@@ -102,9 +128,12 @@ function PracticeItemCard({ row, href, disabled, onCorrect, title, expanded, tog
 }
 
 /** Preview callers omit the editing callbacks. */
-export default function HomeworkContentPanel({ name, row, href, items, exhausted = false, loading = false, error, disabled = false, completedRows, addedRows, canAppend, compact = false, activeHomeworkId, scheduledDate, onEdit, onCorrect, onRetry }: Props) {
+export default function HomeworkContentPanel({ name, row, href, items, exhausted = false, loading = false, error, disabled = false, completedRows, addedRows, canAppend, compact = false, activeHomeworkId, scheduledDate, initialExpandedRowId, summary, rowControls, onEdit, onCorrect, onRetry }: Props) {
   const entries = items?.length ? items : [{ row, href }]
-  const [expandedKey, setExpandedKey] = useState<string | null>(null)
+  const onlyRow = entries.length === 1 ? entries[0].row : null
+  const defaultKey = initialExpandedRowId ?? (onlyRow?.values.sentenceId ? onlyRow.id : null)
+  const [expandedKey, setExpandedKey] = useState<string | null>()
+  const activeKey = expandedKey === undefined ? defaultKey : expandedKey
   const weeklyPlan = hasWeeklyPlanPractice({ items: entries })
   const compactItem = compact && !loading && !error && !exhausted && !weeklyPlan && !completedRows &&
     entries.length === 1 && !!(entries[0].row || entries[0].href)
@@ -123,6 +152,7 @@ export default function HomeworkContentPanel({ name, row, href, items, exhausted
           {onRetry && <Button variant="soft" disabled={disabled} onClick={onRetry}>重试读取内容</Button>}
         </Flex> : <>
           {name && !compactItem && <Text size="2">{name}{!completedRows && entries.length > 1 ? ` · 共 ${entries.length} 项` : ''}</Text>}
+          {summary}
           {!exhausted && weeklyPlan && <HomeworkWeeklyPlanPractice items={entries} disabled={disabled} />}
           {exhausted ? <Text size="2">全部练习内容已完成，可以继续线下完成作业，或在作业设置中选择新的开始项。</Text> : entries.map((item, index) => {
             if (weeklyPlanPracticeTarget(item)) return null
@@ -132,7 +162,7 @@ export default function HomeworkContentPanel({ name, row, href, items, exhausted
             const rowId = item.row?.id
             const done = !!rowId && completedRows?.includes(rowId)
             const ordinal = entries.length > 1 ? `第 ${index + 1} 项 · ` : ''
-            const controls = onEdit && rowId && item.row?.values.problemId && (
+            const controls = rowId && rowControls ? rowControls(rowId) : onEdit && rowId && item.row?.values.problemId && (
               <>
                 <Button variant="soft" size={{ initial: '1', xs: '2' }} color="green" aria-pressed={!!done} disabled={disabled}
                   onClick={() => void onEdit(done ? 'undo' : 'complete', rowId)}>
@@ -147,8 +177,8 @@ export default function HomeworkContentPanel({ name, row, href, items, exhausted
               compact={compactItem} name={compactItem && name !== label ? name : undefined} activeHomeworkId={activeHomeworkId}
               scheduledDate={scheduledDate}
               title={`${done ? '✓ ' : ''}${ordinal}${label}`}
-              expanded={expandedKey === key}
-              toggle={() => setExpandedKey(current => current === key ? null : key)} />
+              expanded={activeKey === key}
+              toggle={() => setExpandedKey(activeKey === key ? null : key)} />
           })}
           {onEdit && canAppend && <Button variant="soft" disabled={disabled} onClick={() => void onEdit('append')}>再来一题</Button>}
         </>}

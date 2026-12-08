@@ -1078,6 +1078,7 @@ export default function LiveTree() {
           allowSkip={false}
           planLabel={selectedPlan && !step.skipped ? dayPlanLabel(selectedPlan, selectedDay ?? today, today) : undefined}
           planDate={selectedPlan ? selectedDay : undefined}
+          planUnitIds={selectedPlan?.days.get(selectedDay ?? today)?.unitIds}
           onFinishBubble={(current) => {
             if ((busy && api.startingStepId !== current.id) || completingBubble.current) return
             setStep(null)

@@ -1,15 +1,18 @@
 'use client'
 
 import Link from 'next/link'
+import dynamic from 'next/dynamic'
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from '@rosie/core'
+import type { WorkshopSnapshot } from '@rosie/rewards'
 import { AppDialog, Gift, LoadingOverlay, StickerCard } from '@rosie/ui'
 import { Button, Flex, Text } from '@rosie/ui/themes'
+import type { DrawWheelCommand, DrawWheelResponse } from '@/components/draw-wheel/DrawWheel'
 import { blindBoxChances } from '@/lib/time-tree/rewards'
 import type { BoxWheelItem, TreeData } from '@/lib/time-tree/types'
 import type { TreeController } from './useTimeTree'
 
-const CHANNEL = 'rosie-draw-v1'
+const DrawWheel = dynamic(() => import('@/components/draw-wheel/DrawWheel'), { ssr: false })
 type Prize = NonNullable<TreeData['prize']>
 export type BoxDraw = { kind: 'openBox' } | { kind: 'openTomatoBox'; tomatoPrice: number }
 type WheelPayload = {
@@ -17,7 +20,11 @@ type WheelPayload = {
   preferences: { soundOn?: boolean; voiceOn?: boolean; noRepeatMode?: boolean }
 }
 
-async function readWheel(owner: string) {
+function wheelEntries(items: BoxWheelItem[]): WorkshopSnapshot['entries'] {
+  return items.map((item, position) => ({ ...item, position, reserved: false, treeEligible: true }))
+}
+
+async function readWheel(owner: string): Promise<WorkshopSnapshot> {
   const { data: { session } } = await supabase.auth.getSession()
   if (!session || session.user.id !== owner) throw new Error('请重新登录。')
   const response = await fetch('/api/time-tree?box=wheel', {
@@ -29,7 +36,7 @@ async function readWheel(owner: string) {
   const { entries, preferences } = await response.json() as WheelPayload
   return {
     revision: 0,
-    entries,
+    entries: wheelEntries(entries),
     history: [],
     preferences: {
       mode: 'reward', mysteryMode: false,
@@ -43,83 +50,56 @@ async function readWheel(owner: string) {
 function BoxWheel({ owner, startOnLoad, draw, onSpinEnd }: {
   owner: string; startOnLoad: boolean; draw: () => Promise<Prize>; onSpinEnd: () => void
 }) {
-  const frame = useRef<HTMLIFrameElement>(null)
-  const handlers = useRef({ startOnLoad, draw, onSpinEnd })
+  const snapshot = useRef<WorkshopSnapshot | null>(null)
+  const mounted = useRef(false)
+  const activeSpin = useRef<{ ticket: string; timeout: number } | null>(null)
+  const drawing = useRef(false)
   const [ready, setReady] = useState(false)
   const [empty, setEmpty] = useState(false)
   const [error, setError] = useState('')
   const [generation, setGeneration] = useState(0)
-  useEffect(() => { handlers.current = { startOnLoad, draw, onSpinEnd } }, [startOnLoad, draw, onSpinEnd])
 
   useEffect(() => {
-    let mounted = true
-    let working = false
-    let ticket: string | undefined
-    let spinTimer = 0
-    let snapshot: Awaited<ReturnType<typeof readWheel>> | undefined
-    const origin = window.location.origin
-    function reply(id: string, value?: unknown, failure?: string) {
-      if (mounted) frame.current?.contentWindow?.postMessage({ channel: CHANNEL, type: 'response', id, value, error: failure }, origin)
-    }
-    function finishSpin() {
-      ticket = undefined
-      window.clearTimeout(spinTimer)
-      handlers.current.onSpinEnd()
-    }
-    async function receive(event: MessageEvent<unknown>) {
-      if (event.origin !== origin || event.source !== frame.current?.contentWindow || !event.data || typeof event.data !== 'object') return
-      const message = event.data as Record<string, unknown>
-      if (message.channel !== CHANNEL) return
-      if (message.type === 'ready') {
-        window.clearTimeout(timer)
-        setReady(true)
-        setError('')
-        return
-      }
-      if (message.type === 'fatal') {
-        window.clearTimeout(timer)
-        setError(typeof message.error === 'string' ? message.error : '转盘载入失败。')
-        if (ticket) finishSpin()
-        return
-      }
-      if (message.type === 'spin-finished' && ticket && message.ticket === ticket) {
-        finishSpin()
-        return
-      }
-      if (message.type !== 'request' || typeof message.id !== 'string' || !message.command || typeof message.command !== 'object') return
-      const { action } = message.command as Record<string, unknown>
-      if (action !== 'read' && action !== 'draw') return
-      const id = message.id
-      if (working || ticket) { reply(id, undefined, '本次抽奖尚未结束。'); return }
-      working = true
-      try {
-        if (action === 'read') {
-          snapshot = await readWheel(owner)
-          if (mounted) setEmpty(snapshot.entries.length === 0)
-          reply(id, { snapshot, startSpin: handlers.current.startOnLoad && snapshot.entries.length > 0 })
-        } else if (snapshot?.entries.length) {
-          const prize = await handlers.current.draw()
-          if (!mounted) return
-          if (!prize.wheel) throw new Error('奖品已保存，请在盲盒中领取。')
-          ticket = prize.ticket
-          spinTimer = window.setTimeout(finishSpin, 12_000)
-          reply(id, { snapshot, result: { ...prize.wheel, id: ticket, mode: 'reward', text: prize.name } })
-        } else {
-          reply(id, undefined, '奖励池暂时没有可抽奖品。')
-        }
-      } catch (cause) {
-        reply(id, undefined, cause instanceof Error ? cause.message : '转盘暂时不可用。')
-      } finally { working = false }
-    }
-    window.addEventListener('message', receive)
-    const timer = window.setTimeout(() => setError('转盘载入超时，请重试。'), 20_000)
+    mounted.current = true
     return () => {
-      mounted = false
-      window.clearTimeout(timer)
-      window.clearTimeout(spinTimer)
-      window.removeEventListener('message', receive)
+      mounted.current = false
+      if (activeSpin.current) window.clearTimeout(activeSpin.current.timeout)
+      activeSpin.current = null
     }
-  }, [owner, generation])
+  }, [])
+
+  function finishSpin(ticket: string) {
+    const spin = activeSpin.current
+    if (spin?.ticket !== ticket) return
+    window.clearTimeout(spin.timeout)
+    activeSpin.current = null
+    onSpinEnd()
+  }
+
+  async function request(command: DrawWheelCommand): Promise<DrawWheelResponse> {
+    if (command.action === 'read') {
+      const next = await readWheel(owner)
+      snapshot.current = next
+      return { snapshot: next, result: null, startSpin: startOnLoad && next.entries.length > 0 }
+    }
+    if (command.action !== 'draw') throw new Error('盲盒只支持抽取奖励。')
+    if (drawing.current || activeSpin.current) throw new Error('本次抽奖尚未结束。')
+    const current = snapshot.current
+    if (!current?.entries.length) throw new Error('奖励池暂时没有可抽奖品。')
+    drawing.current = true
+    try {
+      const prize = await draw()
+      if (!mounted.current || !prize.wheel) throw new Error('奖品已保存，请在盲盒中领取。')
+      const { ticket, name, wheel } = prize
+      activeSpin.current = { ticket, timeout: window.setTimeout(() => finishSpin(ticket), 12_000) }
+      return { snapshot: current, result: {
+        ...wheel, id: ticket, text: name, mode: 'reward', done: false, createdAt: new Date().toISOString(),
+        items: wheelEntries(wheel.items),
+      } }
+    } finally {
+      drawing.current = false
+    }
+  }
 
   function retry() {
     setReady(false)
@@ -128,14 +108,21 @@ function BoxWheel({ owner, startOnLoad, draw, onSpinEnd }: {
     setGeneration(current => current + 1)
   }
 
-  const hasFrameSpace = !empty && !error
-  const showFrame = ready && hasFrameSpace
+  const hasWheelSpace = !empty && !error
+  const showWheel = ready && hasWheelSpace
   return (
-    <div className={hasFrameSpace ? 'relative h-[min(55dvh,440px)]' : 'relative'}>
-      <iframe key={generation} ref={frame} title="盲盒奖励转盘" src="/draw-wheel/index.html?mode=tree&v=4" allow="autoplay"
-        className={hasFrameSpace ? `block h-full w-full border-0 ${ready ? '' : 'invisible'}` : 'invisible pointer-events-none absolute size-px'}
-        aria-hidden={!showFrame} tabIndex={showFrame ? 0 : -1} />
-      {!ready && hasFrameSpace && <LoadingOverlay visible placement="content" />}
+    <div className={hasWheelSpace ? 'relative h-[min(55dvh,440px)]' : 'relative'}>
+      <div className={hasWheelSpace ? `h-full w-full ${showWheel ? '' : 'invisible'}` : 'invisible pointer-events-none absolute size-px overflow-hidden'}
+        aria-hidden={!showWheel}>
+        <DrawWheel key={generation} variant="tree" request={request} onSpinFinished={finishSpin}
+          onReady={next => { setEmpty(next.entries.length === 0); setReady(true); setError('') }}
+          onError={message => {
+            setError(message)
+            const ticket = activeSpin.current?.ticket
+            if (ticket) finishSpin(ticket)
+          }} />
+      </div>
+      {!ready && hasWheelSpace && <LoadingOverlay visible placement="content" />}
       {(error || empty) && (
         <Flex direction="column" gap="3" align="center" py="3">
           <Text role={error ? 'alert' : 'status'}>{error || '奖励池暂时没有可抽奖品。'}</Text>
@@ -201,7 +188,7 @@ export default function BlindBoxDrawer({ api, initialDraw, close }: {
             <Text align="center" size="2" color="gray">
               {spinning ? '正在抽奖…' : `还能抽 ${chances.total} 次 · ${chances.ordinary ? '本次使用普通机会' : `本次消耗 ${chances.price} 颗番茄`}`}
             </Text>
-            {api.user && <BoxWheel owner={api.user.id} startOnLoad={!!requestedDraw} draw={draw} onSpinEnd={() => setSpinning(false)} />}
+            {api.user && <BoxWheel key={api.user.id} owner={api.user.id} startOnLoad={!!requestedDraw} draw={draw} onSpinEnd={() => setSpinning(false)} />}
           </>
         ) : (
           <Text size="2" color="gray">摘下彩虹果可获得普通机会，也可用 {chances.price} 颗番茄抽一次。</Text>

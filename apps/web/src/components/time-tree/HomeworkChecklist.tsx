@@ -72,9 +72,11 @@ export default function HomeworkChecklist({ api, tree, onFinished, onRewards }: 
       extraPractice: steps.filter(step => savedCountFlowerToday(step, today) && step.planned && step.planned <= today &&
         !plans.get(step.id)?.days.has(today)),
       pendingSteps: steps.flatMap(step => {
-        if (step.subject === 'life' || step.skipped || step.end || isCycleHomework(step)) return []
+        if (step.subject === 'life' || step.skipped || step.end) return []
+        const cycle = isCycleHomework(step)
+        if (cycle && step.deadline >= today) return []
         const plan = plans.get(step.id)
-        const day = plan ? pendingPlanDate(plan) : step.planned
+        const day = plan ? pendingPlanDate(plan) : cycle ? step.deadline : step.planned
         return day && day < today ? [{ step, day }] : []
       }).sort((a, b) => a.day.localeCompare(b.day)),
       runningOccurrences,
@@ -297,7 +299,7 @@ export default function HomeworkChecklist({ api, tree, onFinished, onRewards }: 
         setDetailId(null)
         restoreFocus(detail.id)
       }} onFinished={onFinished} planLabel={detailPlan && !detail.skipped ? dayPlanLabel(detailPlan, detailDay, today) : undefined}
-        planDate={detailPlan ? detailDay : undefined} homework />}
+        planDate={detailPlan ? detailDay : undefined} planUnitIds={detailPlan?.days.get(detailDay)?.unitIds} homework />}
     </>
   )
 }

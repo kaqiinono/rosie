@@ -1,5 +1,6 @@
 import type { WeeklyPlan } from '@rosie/core'
-import { homeworkPeriod, WEEKLY_HOMEWORK_ORDINAL, type Homework } from '@rosie/tasks'
+import { homeworkDayCount, homeworkIncludesWeekends, homeworkPeriod, isHomeworkWeekend, nextHomeworkDate,
+  WEEKLY_HOMEWORK_ORDINAL, type Homework } from '@rosie/tasks'
 import { treeDates } from '@/components/time-tree/useTimeTree'
 import { isDailyEnglishPlanPath, weeklyPlanForDate, weeklyPlanPracticeTarget } from '@/components/time-tree/weeklyPlanPractice'
 import { previewPeriodicHomeworkPlan, usesPeriodicHomework } from '@/lib/time-tree/periodicHomework'
@@ -12,8 +13,6 @@ const subjects = {
   english: { label: '英语', color: 'emerald' },
   life: { label: '习惯', color: 'emerald' },
 } as const
-
-const dateIndex = (day: string) => Date.parse(`${day}T00:00:00Z`) / 86_400_000
 
 type Quantity = { value: number; unit: '题' | '句' | '词' | '次' | '组' | '项' }
 type BoardWordPlan = Pick<WeeklyPlan, 'id' | 'weekStart' | 'days'>
@@ -110,15 +109,16 @@ function periodQuantity(homework: Homework, period: Period, start: string, steps
 }
 
 function planCell(homework: Homework, day: string, created: string, quantityForWindow: (period: Period, start: string) => Quantity | undefined) {
-  if (day < created) return null
+  const includeWeekends = homeworkIncludesWeekends(homework)
+  if (day < created || !includeWeekends && isHomeworkWeekend(day)) return null
   if (homework.subject === 'life') return { capacity: 1, unit: '项', start: day, deadline: day, minutesPerUnit: 0 }
 
   const period = homeworkPeriod(homework, day)
   if (!period || day > period.end) return null
 
-  const start = period.start < created ? created : period.start
-  const days = dateIndex(period.end) - dateIndex(start) + 1
-  const index = dateIndex(day) - dateIndex(start)
+  const start = nextHomeworkDate(period.start < created ? created : period.start, includeWeekends)
+  const days = homeworkDayCount(start, period.end, includeWeekends)
+  const index = homeworkDayCount(start, day, includeWeekends) - 1
   const cycleBudget = homework.cycle === 'weekly' || !!homework.completion_mode
   const totalMinutes = homework.estimated_minutes * (cycleBudget ? 1 : period.count)
   const totalQuantity = quantityForWindow(period, start)
@@ -187,6 +187,7 @@ export function makeBoardTasks(homework: Homework[], tree: TreeData | null, toda
         title: item.name,
         priority: item.priority,
         optional: item.subject === 'life',
+        ...(!homeworkIncludesWeekends(item) ? { weekdaysOnly: true as const } : {}),
         subject: subject.label,
         color: subject.color,
         mode: unit === 'm' ? 'duration' : 'count',

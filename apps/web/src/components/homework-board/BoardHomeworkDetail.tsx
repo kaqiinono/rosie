@@ -19,11 +19,12 @@ function pickStep(steps: WorkStep[]) {
     steps.find(step => !step.end && !step.skipped) ?? steps.find(step => step.practice) ?? steps[0]
 }
 
-export default function BoardHomeworkDetail({ api, homework, date, planDate, boardStepId, allowSkip, actions, onClose }: {
+export default function BoardHomeworkDetail({ api, homework, date, planDate, planMinutes, boardStepId, allowSkip, actions, onClose }: {
   api: TreeController
   homework?: Homework
   date: string
   planDate?: string
+  planMinutes?: number
   boardStepId?: string
   allowSkip: boolean
   actions: ReactNode
@@ -48,10 +49,13 @@ export default function BoardHomeworkDetail({ api, homework, date, planDate, boa
 
   if (step && tree) {
     const plan = plans.get(step.id)
+    const openedFromCell = step.id === originalStep?.id
+    const scheduledDate = openedFromCell ? planDate : undefined
     return <StepPanel key={step.id} api={history} step={step} select={select} close={onClose}
-      onFinished={onClose} allowSkip={allowSkip} planDate={planDate}
-      planLabel={plan && planDate && !step.skipped ? dayPlanLabel(plan, planDate, tree.today) : undefined}
-      extraActions={step.id === originalStep?.id ? actions : undefined} />
+      onFinished={onClose} allowSkip={allowSkip} planDate={scheduledDate} planMinutes={openedFromCell ? planMinutes : undefined}
+      planUnitIds={scheduledDate ? plan?.days.get(scheduledDate)?.unitIds : undefined}
+      planLabel={plan && scheduledDate && !step.skipped ? dayPlanLabel(plan, scheduledDate, tree.today) : undefined}
+      extraActions={openedFromCell ? actions : undefined} />
   }
 
   const binding = schedule?.practice_binding
@@ -67,6 +71,7 @@ export default function BoardHomeworkDetail({ api, homework, date, planDate, boa
     onOpenChange={open => { if (!open) onClose() }}>
     {!tree ? <TreeWait api={history} /> : <Flex direction="column" gap="3">
       <Text size="2" color="gray">原计划 {date}</Text>
+      {planMinutes !== undefined && <Text size="2" color="gray">当日预计 {planMinutes} 分钟</Text>}
       {homework?.notes && <Text className="whitespace-pre-wrap break-words">{homework.notes}</Text>}
       {content ? <HomeworkContentPanel name={content.name} row={content.row} href={content.href}
         items={content.items} exhausted={content.exhausted} scheduledDate={window?.practiceDay} />

@@ -1,5 +1,4 @@
-
-    :root {
+.draw-wheel {
       /* Reward Mode Theme (Default: Candy Carnival) */
       --bg-1: #fff6e6;
       --bg-2: #ffe5ee;
@@ -27,7 +26,7 @@
       --font-sans: "Nunito", "PingFang SC", "Hiragino Maru Gothic ProN", "YouYuan", "Microsoft YaHei UI", system-ui, -apple-system, sans-serif;
     }
 
-    body[data-mode="punishment"] {
+    .draw-wheel[data-mode="punishment"] {
       /* Punishment Mode Theme (Playful Monster Arcade) */
       --bg-1: #1e123b;
       --bg-2: #2f1554;
@@ -54,18 +53,14 @@
       --card-shadow: 0 20px 50px rgba(8, 3, 24, 0.55); /* visual-ok: 转盘演示自带插画阴影 */
     }
 
-    * {
+    .draw-wheel * {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
       -webkit-tap-highlight-color: transparent;
     }
 
-    html, body {
-      min-height: 100%;
-    }
-
-    body {
+    .draw-wheel {
       font-family: var(--font-sans);
       color: var(--text-main);
       background:
@@ -77,12 +72,16 @@
         linear-gradient(155deg, var(--bg-1) 0%, var(--bg-2) 55%, var(--bg-3) 100%);
       background-attachment: fixed;
       transition: background 0.55s ease, color 0.35s ease;
-      overflow-x: hidden;
+      overflow: auto;
+      isolation: isolate;
+      position: relative;
+      width: 100%;
+      height: 100%;
       line-height: 1.45;
     }
 
     /* Ambient Floating Decor */
-    .ambient-layer {
+    .draw-wheel .ambient-layer {
       position: fixed;
       inset: 0;
       pointer-events: none;
@@ -90,29 +89,29 @@
       overflow: hidden;
     }
 
-    .float-shape {
+    .draw-wheel .float-shape {
       position: absolute;
       opacity: 0.45;
       font-size: 28px;
-      animation: floatDrift linear infinite;
+      animation: draw-wheel-floatDrift linear infinite;
       filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.08));
       user-select: none;
     }
 
-    body[data-mode="punishment"] .float-shape {
+    .draw-wheel[data-mode="punishment"] .float-shape {
       opacity: 0.55;
       filter: drop-shadow(0 0 12px rgba(0, 245, 212, 0.35));
     }
 
-    @keyframes floatDrift {
-      0% { transform: translateY(105vh) rotate(0deg) scale(0.9); opacity: 0; }
+    @keyframes draw-wheel-floatDrift {
+      0% { transform: translateY(105dvh) rotate(0deg) scale(0.9); opacity: 0; }
       10% { opacity: 0.5; }
       90% { opacity: 0.5; }
-      100% { transform: translateY(-15vh) rotate(360deg) scale(1.1); opacity: 0; }
+      100% { transform: translateY(-15dvh) rotate(360deg) scale(1.1); opacity: 0; }
     }
 
     /* Confetti Fullscreen Canvas */
-    #confetti-canvas {
+    .draw-wheel [data-wheel-part="confetti-canvas"] {
       position: fixed;
       inset: 0;
       width: 100%;
@@ -122,21 +121,21 @@
     }
 
     /* Main Container */
-    .app-shell {
+    .draw-wheel .app-shell {
       position: relative;
       z-index: 2;
       max-width: 1320px;
       margin: 0 auto;
     /* visual-ok: 用户明确要求 lucky-wheel demo 1:1 还原，仅隔离转盘页面使用 */
       padding: 16px 20px 32px;
-      min-height: 100vh;
+      min-height: 100%;
       display: flex;
       flex-direction: column;
       gap: 16px;
     }
 
     /* Top Bar */
-    .top-bar {
+    .draw-wheel .top-bar {
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -153,13 +152,13 @@
       box-shadow: var(--card-shadow);
     }
 
-    .brand {
+    .draw-wheel .brand {
       display: flex;
       align-items: center;
       gap: 12px;
     }
 
-    .brand-logo {
+    .draw-wheel .brand-logo {
       width: 46px;
       height: 46px;
       border-radius: 16px;
@@ -169,15 +168,15 @@
       place-items: center;
       font-size: 26px;
       box-shadow: 0 6px 14px var(--primary-glow); /* visual-ok: 转盘演示自带插画阴影 */
-      animation: wobbleLogo 4s ease-in-out infinite;
+      animation: draw-wheel-wobbleLogo 4s ease-in-out infinite;
     }
 
-    @keyframes wobbleLogo {
+    @keyframes draw-wheel-wobbleLogo {
       0%, 100% { transform: rotate(-4deg) scale(1); }
       50% { transform: rotate(5deg) scale(1.06); }
     }
 
-    .brand-title {
+    .draw-wheel .brand-title {
       font-size: 20px;
       font-weight: 900;
       letter-spacing: 0.4px;
@@ -186,14 +185,14 @@
       gap: 8px;
     }
 
-    .brand-sub {
+    .draw-wheel .brand-sub {
       font-size: 12px;
       font-weight: 700;
       color: var(--text-sub);
     }
 
     /* 3D Mode Switcher */
-    .mode-switcher {
+    .draw-wheel .mode-switcher {
       display: flex;
       align-items: center;
       background: var(--surface-tint);
@@ -204,7 +203,7 @@
       position: relative;
     }
 
-    .mode-btn {
+    .draw-wheel .mode-btn {
       border: none;
       cursor: pointer;
       font-family: inherit;
@@ -221,12 +220,12 @@
       position: relative;
     }
 
-    .mode-btn:hover {
+    .draw-wheel .mode-btn:hover {
       color: var(--text-main);
       transform: translateY(-1px);
     }
 
-    .mode-btn.active[data-target-mode="reward"] {
+    .draw-wheel .mode-btn.active[data-target-mode="reward"] {
     /* visual-ok: 用户明确要求 lucky-wheel demo 1:1 还原，仅隔离转盘页面使用 */
       background: linear-gradient(135deg, #ff7a59, #ffb703);
       color: #ffffff;
@@ -234,7 +233,7 @@
       transform: scale(1.03);
     }
 
-    .mode-btn.active[data-target-mode="punishment"] {
+    .draw-wheel .mode-btn.active[data-target-mode="punishment"] {
     /* visual-ok: 用户明确要求 lucky-wheel demo 1:1 还原，仅隔离转盘页面使用 */
       background: linear-gradient(135deg, #ff4791, #7b2cbf);
       color: #ffffff;
@@ -242,14 +241,14 @@
       transform: scale(1.03);
     }
 
-    .top-actions {
+    .draw-wheel .top-actions {
       display: flex;
       align-items: center;
       gap: 8px;
       flex-wrap: wrap;
     }
 
-    .pill-toggle {
+    .draw-wheel .pill-toggle {
       border: 2px solid var(--border-soft);
       background: var(--surface-soft);
       color: var(--text-main);
@@ -265,12 +264,12 @@
       transition: all 0.2s ease;
     }
 
-    .pill-toggle:hover {
+    .draw-wheel .pill-toggle:hover {
       transform: translateY(-2px);
       border-color: var(--primary);
     }
 
-    .pill-toggle.on {
+    .draw-wheel .pill-toggle.on {
       background: var(--primary);
       border-color: var(--primary-dark);
       color: #fff;
@@ -278,7 +277,7 @@
     }
 
     /* Main Workspace Grid */
-    .main-grid {
+    .draw-wheel .main-grid {
       display: grid;
       grid-template-columns: minmax(0, 1.18fr) minmax(350px, 0.88fr);
       gap: 20px;
@@ -287,7 +286,7 @@
     }
 
     /* Left: Wheel Stage Card */
-    .stage-card {
+    .draw-wheel .stage-card {
       background: var(--surface);
     /* visual-ok: 用户明确要求 lucky-wheel demo 1:1 还原，仅隔离转盘页面使用 */
       backdrop-filter: blur(16px);
@@ -306,7 +305,7 @@
       overflow: hidden;
     }
 
-    .stage-card::before {
+    .draw-wheel .stage-card::before {
       content: "";
       position: absolute;
       inset: -40% -20% auto;
@@ -318,7 +317,7 @@
     }
 
     /* Mascot Companion Strip */
-    .mascot-row {
+    .draw-wheel .mascot-row {
       width: 100%;
       display: flex;
       align-items: center;
@@ -328,7 +327,7 @@
       z-index: 2;
     }
 
-    .mascot-avatar {
+    .draw-wheel .mascot-avatar {
       width: 66px;
       height: 66px;
       flex-shrink: 0;
@@ -337,20 +336,20 @@
       user-select: none;
     }
 
-    .mascot-avatar:hover {
+    .draw-wheel .mascot-avatar:hover {
       transform: scale(1.1) rotate(-5deg);
     }
 
-    .mascot-avatar.bounce {
-      animation: mascotJump 0.55s ease-in-out infinite alternate;
+    .draw-wheel .mascot-avatar.bounce {
+      animation: draw-wheel-mascotJump 0.55s ease-in-out infinite alternate;
     }
 
-    @keyframes mascotJump {
+    @keyframes draw-wheel-mascotJump {
       0% { transform: translateY(0) scale(1); }
       100% { transform: translateY(-7px) scale(1.06); }
     }
 
-    .speech-bubble {
+    .draw-wheel .speech-bubble {
       position: relative;
       background: var(--surface-solid);
       border: 2px solid var(--border-soft);
@@ -366,7 +365,7 @@
       align-items: center;
     }
 
-    .speech-bubble::before {
+    .draw-wheel .speech-bubble::before {
       content: "";
       position: absolute;
       left: -10px;
@@ -378,7 +377,7 @@
       border-color: transparent var(--border-soft) transparent transparent;
     }
 
-    .speech-bubble::after {
+    .draw-wheel .speech-bubble::after {
       content: "";
       position: absolute;
       left: -7px;
@@ -391,7 +390,7 @@
     }
 
     /* Wheel Stage Wrapper */
-    .wheel-stage {
+    .draw-wheel .wheel-stage {
       position: relative;
       width: 100%;
       max-width: 500px;
@@ -405,28 +404,28 @@
       transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
     }
 
-    .wheel-stage.flip-switch {
-      animation: modeFlip 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
+    .draw-wheel .wheel-stage.flip-switch {
+      animation: draw-wheel-modeFlip 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
     }
 
-    @keyframes modeFlip {
+    @keyframes draw-wheel-modeFlip {
       0% { transform: scale(0.92) rotateY(0deg); }
       50% { transform: scale(1.04) rotateY(90deg); }
       100% { transform: scale(1) rotateY(0deg); }
     }
 
-    .wheel-stage.charging {
-      animation: chargeShake 0.1s linear infinite;
+    .draw-wheel .wheel-stage.charging {
+      animation: draw-wheel-chargeShake 0.1s linear infinite;
     }
 
-    @keyframes chargeShake {
+    @keyframes draw-wheel-chargeShake {
       0%, 100% { transform: translate(0, 0) scale(0.985); }
       25% { transform: translate(-2px, 1px) scale(0.985); }
       50% { transform: translate(2px, -1px) scale(0.985); }
       75% { transform: translate(-1px, -2px) scale(0.985); }
     }
 
-    .wheel-halo {
+    .draw-wheel .wheel-halo {
       position: absolute;
       inset: 4%;
       border-radius: 50%;
@@ -437,11 +436,11 @@
       transition: opacity 0.3s ease, transform 0.3s ease;
     }
 
-    .wheel-stage:hover .wheel-halo {
+    .draw-wheel .wheel-stage:hover .wheel-halo {
       transform: scale(1.05);
     }
 
-    #wheel-canvas {
+    .draw-wheel [data-wheel-part="wheel-canvas"] {
       position: relative;
       z-index: 2;
       width: 100%;
@@ -451,7 +450,7 @@
     }
 
     /* Center Arcade Spin Cap Overlay (Visual Polish + Crisp Interaction) */
-    .wheel-center-btn {
+    .draw-wheel .wheel-center-btn {
       position: absolute;
       z-index: 4;
       width: 22%;
@@ -477,12 +476,12 @@
       pointer-events: none; /* Let parent wheel-stage capture unified click & hold */
     }
 
-    .wheel-stage:hover .wheel-center-btn {
+    .draw-wheel .wheel-stage:hover .wheel-center-btn {
       transform: scale(1.05);
     }
 
-    .wheel-stage:active .wheel-center-btn,
-    .wheel-stage.charging .wheel-center-btn {
+    .draw-wheel .wheel-stage:active .wheel-center-btn,
+    .draw-wheel .wheel-stage.charging .wheel-center-btn {
       transform: translateY(4px) scale(0.96);
       box-shadow:
         0 3px 0 var(--primary-dark),
@@ -490,28 +489,28 @@
         inset 0 4px 8px rgba(255, 255, 255, 0.4); /* visual-ok: 转盘演示自带插画阴影 */
     }
 
-    .wheel-center-btn .cap-emoji {
+    .draw-wheel .wheel-center-btn .cap-emoji {
       font-size: clamp(18px, 3vw, 26px);
       line-height: 1;
     }
 
-    .wheel-center-btn .cap-label {
+    .draw-wheel .wheel-center-btn .cap-label {
       font-size: clamp(11px, 1.5vw, 15px);
       letter-spacing: 0.5px;
       text-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
     }
 
-    .wheel-center-btn.spinning {
-      animation: pulseSpinCap 0.45s ease-in-out infinite alternate;
+    .draw-wheel .wheel-center-btn.spinning {
+      animation: draw-wheel-pulseSpinCap 0.45s ease-in-out infinite alternate;
     }
 
-    @keyframes pulseSpinCap {
+    @keyframes draw-wheel-pulseSpinCap {
       0% { transform: scale(0.96); }
       100% { transform: scale(1.04); }
     }
 
     /* Power Charge Meter */
-    .power-bar-wrap {
+    .draw-wheel .power-bar-wrap {
       width: 100%;
       max-width: 440px;
       display: flex;
@@ -520,7 +519,7 @@
       z-index: 2;
     }
 
-    .power-header {
+    .draw-wheel .power-header {
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -529,7 +528,7 @@
       color: var(--text-sub);
     }
 
-    .power-track {
+    .draw-wheel .power-track {
       height: 14px;
       background: var(--surface-tint);
       border: 2px solid var(--border-soft);
@@ -538,7 +537,7 @@
       padding: 2px;
     }
 
-    .power-fill {
+    .draw-wheel .power-fill {
       height: 100%;
       width: 0%;
       border-radius: 999px;
@@ -549,7 +548,7 @@
     }
 
     /* Bottom Spin Controls */
-    .spin-controls {
+    .draw-wheel .spin-controls {
       width: 100%;
       display: flex;
       align-items: center;
@@ -559,7 +558,7 @@
       z-index: 2;
     }
 
-    .btn-arcade {
+    .draw-wheel .btn-arcade {
       border: none;
       font-family: inherit;
       font-weight: 900;
@@ -577,22 +576,22 @@
       transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.2s ease;
     }
 
-    .btn-arcade:hover:not(:disabled) {
+    .draw-wheel .btn-arcade:hover:not(:disabled) {
       transform: translateY(-2px);
       filter: brightness(1.05);
     }
 
-    .btn-arcade:active:not(:disabled) {
+    .draw-wheel .btn-arcade:active:not(:disabled) {
       transform: translateY(4px);
       box-shadow: 0 2px 0 var(--primary-dark), 0 5px 12px var(--primary-glow); /* visual-ok: 转盘演示自带插画阴影 */
     }
 
-    .btn-arcade:disabled {
+    .draw-wheel .btn-arcade:disabled {
       opacity: 0.65;
       cursor: not-allowed;
     }
 
-    .btn-secondary {
+    .draw-wheel .btn-secondary {
       border: 2px solid var(--border-soft);
       font-family: inherit;
       font-weight: 800;
@@ -609,17 +608,17 @@
       transition: all 0.15s ease;
     }
 
-    .btn-secondary:hover:not(:disabled) {
+    .draw-wheel .btn-secondary:hover:not(:disabled) {
       transform: translateY(-2px);
       border-color: var(--primary);
     }
 
-    .btn-secondary:active:not(:disabled) {
+    .draw-wheel .btn-secondary:active:not(:disabled) {
       transform: translateY(2px);
       box-shadow: 0 1px 0 var(--border-soft);
     }
 
-    .btn-secondary.active-flag {
+    .draw-wheel .btn-secondary.active-flag {
       background: var(--secondary);
       border-color: var(--secondary-dark);
       box-shadow: 0 4px 0 var(--secondary-dark);
@@ -627,7 +626,7 @@
     }
 
     /* Right: Control & Customization Panel */
-    .panel-card {
+    .draw-wheel .panel-card {
       background: var(--surface);
     /* visual-ok: 用户明确要求 lucky-wheel demo 1:1 还原，仅隔离转盘页面使用 */
       backdrop-filter: blur(16px);
@@ -643,7 +642,7 @@
       gap: 14px;
     }
 
-    .panel-tabs {
+    .draw-wheel .panel-tabs {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 8px;
@@ -653,7 +652,7 @@
       border: 2px solid var(--border-soft);
     }
 
-    .tab-btn {
+    .draw-wheel .tab-btn {
       border: none;
       background: transparent;
       color: var(--text-sub);
@@ -670,13 +669,13 @@
       transition: all 0.2s ease;
     }
 
-    .tab-btn.active {
+    .draw-wheel .tab-btn.active {
       background: var(--surface-solid);
       color: var(--text-main);
       box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08); /* visual-ok: 转盘演示自带插画阴影 */
     }
 
-    .badge-count {
+    .draw-wheel .badge-count {
       background: var(--primary);
       color: #fff;
       font-size: 11px;
@@ -688,7 +687,7 @@
     }
 
     /* Add Item Form */
-    .add-box {
+    .draw-wheel .add-box {
       background: var(--surface-soft);
       border: 2px solid var(--border-soft);
       border-radius: 22px;
@@ -699,7 +698,7 @@
       position: relative;
     }
 
-    .add-box-title {
+    .draw-wheel .add-box-title {
       font-size: 14px;
       font-weight: 900;
       color: var(--text-main);
@@ -708,13 +707,13 @@
       justify-content: space-between;
     }
 
-    .add-input-row {
+    .draw-wheel .add-input-row {
       display: flex;
       gap: 8px;
       align-items: center;
     }
 
-    .emoji-trigger {
+    .draw-wheel .emoji-trigger {
       width: 46px;
       height: 46px;
       flex-shrink: 0;
@@ -728,12 +727,12 @@
       transition: transform 0.15s ease, border-color 0.2s ease;
     }
 
-    .emoji-trigger:hover {
+    .draw-wheel .emoji-trigger:hover {
       transform: scale(1.06);
       border-color: var(--primary);
     }
 
-    .text-input {
+    .draw-wheel .text-input {
       flex: 1;
       min-width: 0;
       height: 46px;
@@ -749,17 +748,17 @@
       transition: border-color 0.2s ease, box-shadow 0.2s ease;
     }
 
-    .text-input:focus {
+    .draw-wheel .text-input:focus {
       border-color: var(--primary);
       box-shadow: 0 0 0 3px var(--primary-glow);
     }
 
-    .text-input::placeholder {
+    .draw-wheel .text-input::placeholder {
       color: var(--text-muted);
       font-weight: 600;
     }
 
-    .add-options-row {
+    .draw-wheel .add-options-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -767,20 +766,20 @@
       flex-wrap: wrap;
     }
 
-    .weight-pills {
+    .draw-wheel .weight-pills {
       display: flex;
       align-items: center;
       gap: 5px;
     }
 
-    .weight-label {
+    .draw-wheel .weight-label {
       font-size: 12px;
       font-weight: 800;
       color: var(--text-sub);
       margin-right: 2px;
     }
 
-    .w-pill {
+    .draw-wheel .w-pill {
       border: 2px solid var(--border-soft);
       background: var(--surface-solid);
       color: var(--text-sub);
@@ -793,13 +792,13 @@
       transition: all 0.15s ease;
     }
 
-    .w-pill.active {
+    .draw-wheel .w-pill.active {
       background: var(--primary);
       border-color: var(--primary-dark);
       color: #ffffff;
     }
 
-    .btn-add-submit {
+    .draw-wheel .btn-add-submit {
       border: none;
       border-radius: 14px;
     /* visual-ok: 用户明确要求 lucky-wheel demo 1:1 还原，仅隔离转盘页面使用 */
@@ -817,17 +816,17 @@
       transition: transform 0.12s ease;
     }
 
-    .btn-add-submit:hover {
+    .draw-wheel .btn-add-submit:hover {
       transform: translateY(-1px);
       filter: brightness(1.05);
     }
 
-    .btn-add-submit:active {
+    .draw-wheel .btn-add-submit:active {
       transform: translateY(2px);
     }
 
     /* Emoji Popover */
-    .emoji-popover {
+    .draw-wheel .emoji-popover {
       position: absolute;
       top: 96px;
       left: 14px;
@@ -843,17 +842,17 @@
       gap: 8px;
     }
 
-    .emoji-popover.open {
+    .draw-wheel .emoji-popover.open {
       display: flex;
-      animation: popIn 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+      animation: draw-wheel-popIn 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
     }
 
-    @keyframes popIn {
+    @keyframes draw-wheel-popIn {
       from { opacity: 0; transform: scale(0.92) translateY(-6px); }
       to { opacity: 1; transform: scale(1) translateY(0); }
     }
 
-    .emoji-grid {
+    .draw-wheel .emoji-grid {
       display: grid;
       grid-template-columns: repeat(8, 1fr);
       gap: 4px;
@@ -861,7 +860,7 @@
       overflow-y: auto;
     }
 
-    .emoji-opt {
+    .draw-wheel .emoji-opt {
       border: none;
       background: transparent;
       font-size: 22px;
@@ -871,19 +870,19 @@
       transition: background 0.15s ease, transform 0.15s ease;
     }
 
-    .emoji-opt:hover {
+    .draw-wheel .emoji-opt:hover {
       background: var(--surface-tint);
       transform: scale(1.18);
     }
 
     /* Quick Idea Chips */
-    .presets-section {
+    .draw-wheel .presets-section {
       display: flex;
       flex-direction: column;
       gap: 8px;
     }
 
-    .presets-header {
+    .draw-wheel .presets-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -892,13 +891,13 @@
       color: var(--text-sub);
     }
 
-    .preset-chips {
+    .draw-wheel .preset-chips {
       display: flex;
       flex-wrap: wrap;
       gap: 6px;
     }
 
-    .preset-chip {
+    .draw-wheel .preset-chip {
       border: 1.5px dashed var(--border-soft);
       background: var(--surface-soft);
       color: var(--text-main);
@@ -914,7 +913,7 @@
       transition: all 0.16s ease;
     }
 
-    .preset-chip:hover {
+    .draw-wheel .preset-chip:hover {
       border-style: solid;
       border-color: var(--primary);
       background: var(--surface-tint);
@@ -922,7 +921,7 @@
     }
 
     /* Items List Toolbar */
-    .list-toolbar {
+    .draw-wheel .list-toolbar {
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -930,19 +929,19 @@
       flex-wrap: wrap;
     }
 
-    .list-stats {
+    .draw-wheel .list-stats {
       font-size: 13px;
       font-weight: 800;
       color: var(--text-sub);
     }
 
-    .mini-tools {
+    .draw-wheel .mini-tools {
       display: flex;
       gap: 6px;
       flex-wrap: wrap;
     }
 
-    .mini-btn {
+    .draw-wheel .mini-btn {
       border: 1.5px solid var(--border-soft);
       background: var(--surface-soft);
       color: var(--text-main);
@@ -958,13 +957,13 @@
       transition: all 0.15s ease;
     }
 
-    .mini-btn:hover {
+    .draw-wheel .mini-btn:hover {
       border-color: var(--primary);
       transform: translateY(-1px);
     }
 
     /* Slice List */
-    .items-list {
+    .draw-wheel .items-list {
       display: flex;
       flex-direction: column;
       gap: 8px;
@@ -973,16 +972,16 @@
       padding-right: 4px;
     }
 
-    .items-list::-webkit-scrollbar {
+    .draw-wheel .items-list::-webkit-scrollbar {
       width: 6px;
     }
 
-    .items-list::-webkit-scrollbar-thumb {
+    .draw-wheel .items-list::-webkit-scrollbar-thumb {
       background: var(--border-soft);
       border-radius: 999px;
     }
 
-    .item-row {
+    .draw-wheel .item-row {
       display: flex;
       align-items: center;
       gap: 10px;
@@ -993,33 +992,33 @@
       transition: transform 0.16s ease, opacity 0.2s ease, border-color 0.2s ease;
     }
 
-    .item-row:hover {
+    .draw-wheel .item-row:hover {
       border-color: var(--primary);
     }
 
-    .item-row.disabled {
+    .draw-wheel .item-row.disabled {
       opacity: 0.52;
       background: var(--surface-soft);
     }
 
-    .item-color-dot {
+    .draw-wheel .item-color-dot {
       width: 14px;
       height: 30px;
       border-radius: 8px;
       flex-shrink: 0;
     }
 
-    .item-emoji {
+    .draw-wheel .item-emoji {
       font-size: 22px;
       flex-shrink: 0;
     }
 
-    .item-info {
+    .draw-wheel .item-info {
       flex: 1;
       min-width: 0;
     }
 
-    .item-name {
+    .draw-wheel .item-name {
       font-size: 14px;
       font-weight: 800;
       color: var(--text-main);
@@ -1028,7 +1027,7 @@
       text-overflow: ellipsis;
     }
 
-    .item-meta {
+    .draw-wheel .item-meta {
       font-size: 11px;
       font-weight: 700;
       color: var(--text-muted);
@@ -1037,14 +1036,14 @@
       gap: 6px;
     }
 
-    .item-actions {
+    .draw-wheel .item-actions {
       display: flex;
       align-items: center;
       gap: 4px;
       flex-shrink: 0;
     }
 
-    .icon-btn {
+    .draw-wheel .icon-btn {
       border: none;
       background: var(--surface-tint);
       color: var(--text-main);
@@ -1062,25 +1061,25 @@
       transition: all 0.15s ease;
     }
 
-    .icon-btn:hover {
+    .draw-wheel .icon-btn:hover {
       background: var(--primary);
       color: #ffffff;
     }
 
-    .icon-btn.danger:hover {
+    .draw-wheel .icon-btn.danger:hover {
       background: #ef233c;
       color: #ffffff;
     }
 
     /* Inline Edit Row */
-    .edit-row-form {
+    .draw-wheel .edit-row-form {
       display: flex;
       align-items: center;
       gap: 6px;
       width: 100%;
     }
 
-    .edit-input {
+    .draw-wheel .edit-input {
       flex: 1;
       min-width: 0;
       height: 34px;
@@ -1096,13 +1095,13 @@
     }
 
     /* History Tab */
-    .history-stats-grid {
+    .draw-wheel .history-stats-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 8px;
     }
 
-    .stat-box {
+    .draw-wheel .stat-box {
       background: var(--surface-soft);
       border: 2px solid var(--border-soft);
       border-radius: 16px;
@@ -1110,21 +1109,21 @@
       text-align: center;
     }
 
-    .stat-num {
+    .draw-wheel .stat-num {
       font-size: 22px;
       font-weight: 900;
       color: var(--primary);
       line-height: 1.1;
     }
 
-    .stat-lbl {
+    .draw-wheel .stat-lbl {
       font-size: 11px;
       font-weight: 800;
       color: var(--text-sub);
       margin-top: 2px;
     }
 
-    .history-list {
+    .draw-wheel .history-list {
       display: flex;
       flex-direction: column;
       gap: 8px;
@@ -1133,7 +1132,7 @@
       padding-right: 4px;
     }
 
-    .history-item {
+    .draw-wheel .history-item {
       display: flex;
       align-items: center;
       gap: 10px;
@@ -1143,11 +1142,11 @@
       padding: 10px 12px;
     }
 
-    .history-item.done {
+    .draw-wheel .history-item.done {
       opacity: 0.72;
     }
 
-    .history-badge {
+    .draw-wheel .history-badge {
       font-size: 11px;
       font-weight: 900;
       padding: 2px 8px;
@@ -1155,10 +1154,10 @@
       color: #ffffff;
     }
 
-    .history-badge.reward { background: #ff7a59; }
-    .history-badge.punishment { background: #9b5de5; }
+    .draw-wheel .history-badge.reward { background: #ff7a59; }
+    .draw-wheel .history-badge.punishment { background: #9b5de5; }
 
-    .stamp-btn {
+    .draw-wheel .stamp-btn {
       border: 2px solid var(--border-soft);
       background: var(--surface-soft);
       color: var(--text-main);
@@ -1172,14 +1171,14 @@
       transition: all 0.2s ease;
     }
 
-    .stamp-btn.stamped {
+    .draw-wheel .stamp-btn.stamped {
       background: #2ec4b6;
       border-color: #1f9d91;
       color: #ffffff;
       transform: rotate(-3deg);
     }
 
-    .empty-box {
+    .draw-wheel .empty-box {
       text-align: center;
       padding: 28px 16px;
       color: var(--text-muted);
@@ -1191,7 +1190,7 @@
     }
 
     /* Result Celebration Modal */
-    .modal-backdrop {
+    .draw-wheel .modal-backdrop {
       position: fixed;
       inset: 0;
       z-index: 900;
@@ -1204,17 +1203,17 @@
       padding: 20px;
     }
 
-    .modal-backdrop.open {
+    .draw-wheel .modal-backdrop.open {
       display: flex;
-      animation: fadeIn 0.25s ease;
+      animation: draw-wheel-fadeIn 0.25s ease;
     }
 
-    @keyframes fadeIn {
+    @keyframes draw-wheel-fadeIn {
       from { opacity: 0; }
       to { opacity: 1; }
     }
 
-    .result-card {
+    .draw-wheel .result-card {
       position: relative;
       width: 100%;
       max-width: 440px;
@@ -1226,15 +1225,15 @@
       text-align: center;
       box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35); /* visual-ok: 转盘演示自带插画阴影 */
       overflow: hidden;
-      animation: cardPop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+      animation: draw-wheel-cardPop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
     }
 
-    @keyframes cardPop {
+    @keyframes draw-wheel-cardPop {
       0% { transform: scale(0.55) rotate(-5deg); opacity: 0; }
       100% { transform: scale(1) rotate(0deg); opacity: 1; }
     }
 
-    .sunburst-bg {
+    .draw-wheel .sunburst-bg {
       position: absolute;
       inset: -60%;
     /* visual-ok: 用户明确要求 lucky-wheel demo 1:1 还原，仅隔离转盘页面使用 */
@@ -1243,11 +1242,11 @@
         rgba(255, 190, 11, 0.14) 0deg 15deg,
         transparent 15deg 30deg
       );
-      animation: slowSpin 16s linear infinite;
+      animation: draw-wheel-slowSpin 16s linear infinite;
       pointer-events: none;
     }
 
-    body[data-mode="punishment"] .sunburst-bg {
+    .draw-wheel[data-mode="punishment"] .sunburst-bg {
     /* visual-ok: 用户明确要求 lucky-wheel demo 1:1 还原，仅隔离转盘页面使用 */
       background: repeating-conic-gradient(
         from 0deg,
@@ -1256,11 +1255,11 @@
       );
     }
 
-    @keyframes slowSpin {
+    @keyframes draw-wheel-slowSpin {
       to { transform: rotate(360deg); }
     }
 
-    .result-inner {
+    .draw-wheel .result-inner {
       position: relative;
       z-index: 2;
       display: flex;
@@ -1269,7 +1268,7 @@
       gap: 12px;
     }
 
-    .result-pill {
+    .draw-wheel .result-pill {
       display: inline-flex;
       align-items: center;
       gap: 6px;
@@ -1283,26 +1282,26 @@
       box-shadow: 0 4px 12px var(--primary-glow); /* visual-ok: 转盘演示自带插画阴影 */
     }
 
-    .result-emoji-big {
+    .draw-wheel .result-emoji-big {
       font-size: 76px;
       line-height: 1.1;
       filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.18));
-      animation: resultBounce 0.9s ease-in-out infinite alternate;
+      animation: draw-wheel-resultBounce 0.9s ease-in-out infinite alternate;
     }
 
-    @keyframes resultBounce {
+    @keyframes draw-wheel-resultBounce {
       0% { transform: translateY(0) scale(1); }
       100% { transform: translateY(-10px) scale(1.08); }
     }
 
-    .result-title {
+    .draw-wheel .result-title {
       font-size: 28px;
       font-weight: 900;
       color: var(--text-main);
       word-break: break-word;
     }
 
-    .result-desc {
+    .draw-wheel .result-desc {
       font-size: 15px;
       font-weight: 700;
       color: var(--text-sub);
@@ -1312,26 +1311,26 @@
       width: 100%;
     }
 
-    .result-meta {
+    .draw-wheel .result-meta {
       font-size: 12px;
       font-weight: 800;
       color: var(--text-muted);
     }
 
-    .result-actions {
+    .draw-wheel .result-actions {
       display: flex;
       gap: 10px;
       width: 100%;
       margin-top: 6px;
     }
 
-    .result-actions button {
+    .draw-wheel .result-actions button {
       flex: 1;
       justify-content: center;
     }
 
     /* Toast */
-    .toast-box {
+    .draw-wheel .toast-box {
       position: fixed;
       bottom: 24px;
       left: 50%;
@@ -1352,86 +1351,94 @@
       transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
     }
 
-    .toast-box.show {
+    .draw-wheel .toast-box.show {
       opacity: 1;
       transform: translateX(-50%) translateY(0);
     }
 
-    .hidden {
+    .draw-wheel .hidden {
       display: none !important;
     }
 
     /* Responsive Breakpoints */
     @media (max-width: 980px) {
-      .main-grid {
+      .draw-wheel .main-grid {
         grid-template-columns: 1fr;
       }
-      .wheel-stage {
+      .draw-wheel .wheel-stage {
         max-width: 430px;
       }
     }
 
     @media (max-width: 600px) {
-      .app-shell {
+      .draw-wheel .app-shell {
     /* visual-ok: 用户明确要求 lucky-wheel demo 1:1 还原，仅隔离转盘页面使用 */
         padding: 10px 12px 24px;
       }
-      .top-bar {
+      .draw-wheel .top-bar {
         justify-content: center;
         padding: 10px 12px;
       }
-      .mode-btn {
+      .draw-wheel .mode-btn {
         padding: 8px 14px;
         font-size: 14px;
       }
-      .stage-card {
+      .draw-wheel .stage-card {
     /* visual-ok: 用户明确要求 lucky-wheel demo 1:1 还原，仅隔离转盘页面使用 */
         padding: 14px 12px 18px;
         border-radius: 26px;
       }
-      .wheel-stage {
+      .draw-wheel .wheel-stage {
         max-width: 340px;
       }
-      .emoji-grid {
+      .draw-wheel .emoji-grid {
         grid-template-columns: repeat(6, 1fr);
       }
-      .result-title {
+      .draw-wheel .result-title {
         font-size: 23px;
       }
     }
   
 
 /* Host integration. The source demo owns this isolated page's visual tokens. */
-body[data-embed="tree"] { background: transparent; overflow: hidden; }
-body[data-embed="tree"] .app-shell { min-height: 0; padding: 0; }
-body[data-embed="tree"] :is(.top-bar, .panel-card, .mascot-row, .power-bar-wrap, .spin-controls, .ambient-layer),
-body[data-embed="tree"] .stage-card::before { display: none; }
-body[data-embed="tree"] .main-grid { grid-template-columns: minmax(0, 1fr); }
-body[data-embed="tree"] .stage-card {
+.draw-wheel[data-embed="tree"] { background: transparent; overflow: hidden; }
+.draw-wheel[data-embed="tree"] .app-shell { min-height: 0; padding: 0; }
+.draw-wheel[data-embed="tree"] :is(.top-bar, .panel-card, .mascot-row, .power-bar-wrap, .spin-controls, .ambient-layer),
+.draw-wheel[data-embed="tree"] .stage-card::before { display: none; }
+.draw-wheel[data-embed="tree"] .main-grid { grid-template-columns: minmax(0, 1fr); }
+.draw-wheel[data-embed="tree"] .stage-card {
   background: transparent; border: 0; border-radius: 0; box-shadow: none;
   /* visual-ok: 生命树嵌入模式关闭独立转盘的毛玻璃效果。 */
   backdrop-filter: none; -webkit-backdrop-filter: none;
   overflow: visible; padding: 16px;
 }
-body[data-embed="tree"] .wheel-stage { width: min(100%, calc(100dvh - 44px), 400px); }
-[hidden] { display: none !important; }
-.save-indicator {
+.draw-wheel[data-embed="tree"] .wheel-stage { width: min(100%, calc(min(55dvh, 440px) - 44px), 400px); }
+.draw-wheel [hidden] { display: none !important; }
+.draw-wheel .save-indicator {
   position: fixed; z-index: 1200; top: 8px; left: 50%; transform: translateX(-50%);
   padding: 8px 18px; border: 2px solid var(--border-soft); border-radius: 999px;
   background: var(--surface-solid); color: var(--text-main); font-size: 13px; font-weight: 800;
 }
-.recovery-bar {
+.draw-wheel .recovery-bar {
   position: fixed; z-index: 1300; bottom: 16px; left: 50%; transform: translateX(-50%);
   width: min(92vw, 620px); padding: 14px; border: 2px solid var(--primary); border-radius: 20px;
   background: var(--surface-solid); color: var(--text-main); display: flex; align-items: center; gap: 12px;
 }
-.recovery-bar > span { flex: 1; }
-.item-color-dot { padding: 0; cursor: pointer; }
-.emoji-cycle { background: transparent; border: none; padding: 0; cursor: pointer; }
-button:disabled { cursor: not-allowed; }
-:focus-visible { outline: 3px solid var(--accent-teal); outline-offset: 4px; }
-.item-name { overflow-wrap: anywhere; }
+.draw-wheel .recovery-bar > span { flex: 1; }
+.draw-wheel .item-color-dot { padding: 0; cursor: pointer; }
+.draw-wheel .emoji-cycle { background: transparent; border: none; padding: 0; cursor: pointer; }
+.draw-wheel button:disabled { cursor: not-allowed; }
+.draw-wheel :focus-visible { outline: 3px solid var(--accent-teal); outline-offset: 4px; }
+.draw-wheel .item-name { overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition: none !important; }
-  .ambient-layer { display: none; }
+  .draw-wheel *, .draw-wheel *::before, .draw-wheel *::after { animation: none !important; transition: none !important; }
+  .draw-wheel .ambient-layer { display: none; }
+}
+
+/* Constrain stage overlays to the life-tree drawer. */
+.draw-wheel[data-embed="tree"] :is([data-wheel-part="confetti-canvas"], .save-indicator, .recovery-bar, .toast-box) {
+  position: absolute;
+}
+.draw-wheel[data-embed="tree"] .recovery-bar {
+  width: min(92%, 620px);
 }
