@@ -1,0 +1,72 @@
+'use client'
+
+import { useState, type ReactNode } from 'react'
+import { homeworkPeriod, type Homework } from '@rosie/tasks'
+import { AppDialog } from '@rosie/ui'
+import { Button, Flex, Text } from '@rosie/ui/themes'
+import BubbleTaskIcon from '@/components/tree-demo/garden/BubbleTaskIcon'
+import HomeworkContentPanel from '@/components/time-tree/HomeworkContentPanel'
+import { StepPanel, TreeWait } from '@/components/time-tree/StepPanel'
+import { treeDates, useTreeHistory, type TreeController } from '@/components/time-tree/useTimeTree'
+import { previewPeriodicHomeworkPlan, usesPeriodicHomework } from '@/lib/time-tree/periodicHomework'
+import { homeworkCardWindow, previewHomeworkPractice } from '@/lib/time-tree/practicePreview'
+import type { WorkStep } from '@/lib/time-tree/types'
+
+function pickStep(steps: WorkStep[]) {
+  return steps.find(step => step.start && !step.end) ??
+    steps.find(step => !step.end && !step.skipped) ?? steps.find(step => step.practice) ?? steps[0]
+}
+
+export default function BoardHomeworkDetail({ api, homework, date, boardStepId, allowSkip, actions, onClose }: {
+  api: TreeController
+  homework?: Homework
+  date: string
+  boardStepId?: string
+  allowSkip: boolean
+  actions: ReactNode
+  onClose: () => void
+}) {
+  const [selectedStep, select] = useState<string>()
+  // The tree schedules habits as daily occurrences regardless of the original template cycle.
+  const schedule: Homework | undefined = homework?.subject === 'life'
+    ? { ...homework, cycle: 'daily', include_weekends: true, practice_binding: null }
+    : homework
+  const period = schedule && homeworkPeriod(schedule, date)
+  const history = useTreeHistory(api, period && date <= period.end ? treeDates(period.start, period.end) : [date])
+  const tree = history.tree
+  const window = tree && schedule ? homeworkCardWindow({ ...tree, today: date }, schedule) : null
+  const peers = homework ? tree?.steps.filter(step => step.occurrence.startsWith(`${homework.id}/`)) ?? [] : []
+  const originalStep = boardStepId ? tree?.steps.find(item => item.id === boardStepId)
+    : pickStep(peers.filter(item => item.occurrence === window?.occurrence)) ?? pickStep(peers.filter(item => item.scheduled === date))
+  const step = tree?.steps.find(item => item.id === selectedStep) ?? originalStep
+
+  if (step && tree) {
+    return <StepPanel key={step.id} api={history} step={step} select={select} close={onClose}
+      onFinished={onClose} allowSkip={allowSkip} extraActions={step.id === originalStep?.id ? actions : undefined} />
+  }
+
+  const binding = schedule?.practice_binding
+  const activeOccurrence = binding && !binding.progression && binding.rows.length
+    ? tree?.practiceProgress?.[binding.key]?.activeOccurrence : null
+  const waitingForPrevious = !!activeOccurrence && activeOccurrence !== window?.occurrence
+  const content = tree && window && schedule && date >= tree.today && (period && usesPeriodicHomework(schedule)
+    ? previewPeriodicHomeworkPlan(tree, schedule, period)?.practice
+    : !waitingForPrevious && previewHomeworkPractice(tree, binding, window.practiceDay, window.occurrence))
+
+  return <AppDialog open title={homework?.name ?? '作业详情'} icon={homework && <BubbleTaskIcon subject={homework.subject} />}
+    presentation="bottom-drawer" compactBottomDrawer centerBottomDrawerOnDesktop
+    onOpenChange={open => { if (!open) onClose() }}>
+    {!tree ? <TreeWait api={history} /> : <Flex direction="column" gap="3">
+      <Text size="2" color="gray">原计划 {date}</Text>
+      {homework?.notes && <Text className="whitespace-pre-wrap break-words">{homework.notes}</Text>}
+      {content ? <HomeworkContentPanel name={content.name} row={content.row} href={content.href}
+        items={content.items} exhausted={content.exhausted} scheduledDate={window?.practiceDay} />
+        : <Text size="2" color="gray">{date < tree.today ? '未找到该日期的作业记录。'
+          : waitingForPrevious ? '等待上次作业完成。' : '这项作业暂无已排定的练习内容。'}</Text>}
+    </Flex>}
+    <Flex justify="end" gap="2" mt="3">
+      {actions}
+      <Button variant="soft" onClick={onClose}>关闭</Button>
+    </Flex>
+  </AppDialog>
+}

@@ -57,6 +57,7 @@ export function nextFlowerSession(step: WorkStep, today: string, sessionNumber: 
   const day = shift(dayOf(step.end!), sameDay ? 0 : 1)
   const planned = sameDay ? today : day
   const next = structuredClone(step)
+  delete next.boardSchedule
   return {
     ...next, id: step.occurrence + '/session-' + day + (sameDay ? '-' + sessionNumber : ''),
     flowers: { ...next.flowers!, availableFrom: day },

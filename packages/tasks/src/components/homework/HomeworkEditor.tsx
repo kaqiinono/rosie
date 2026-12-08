@@ -26,7 +26,7 @@ import {
 } from '../../homework'
 import PracticeEntryPicker from './PracticeEntryPicker'
 import { localDate } from '../../time'
-import { defaultPracticeProgression, validatePracticeProgression } from '../../practiceProgression'
+import { defaultPracticeProgression, practiceAmountCalculation, suggestedPracticeAmount, validatePracticeProgression } from '../../practiceProgression'
 import { hasPeriodCourse, periodCourseGroups, refreshPracticeBinding } from '../../periodCourseGroups'
 import { usePracticeEntries } from '../../usePracticeEntries'
 import type { PracticeBinding, PracticeProgression } from '../../practiceEntries'
@@ -69,10 +69,16 @@ function defaultPeriodMode(binding?: PracticeBinding | null): HomeworkCompletion
 function periodBinding(binding?: PracticeBinding | null): PracticeBinding | null {
   if (!binding?.rows.length) return binding ?? null
   const group = periodCourseGroups(binding.rows).find(item => item.rows.some(row => row.id === binding.startId))
+  const previous = binding.progression
+  const manual = previous?.amountSource === 'manual' || (!previous?.amountSource && (previous?.amount ?? 1) > 1)
   return {
     ...binding,
     startId: group?.rows[0].id ?? null,
-    progression: defaultPracticeProgression(localDate(), true),
+    progression: {
+      ...defaultPracticeProgression(localDate(), true),
+      amountSource: manual ? 'manual' : 'auto',
+      ...(manual ? { amount: previous?.amount } : {}),
+    },
   }
 }
 
@@ -103,7 +109,7 @@ export default function HomeworkEditor({ homework, onSave, onClose }: Props) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const catalog = usePracticeEntries(draft.subject !== 'life')
-  const resetDraftKey = useRef<string | undefined>(undefined)
+  const resetDraftEntry = useRef<string | null>(null)
   const modeChosen = useRef(!!homework?.completion_mode)
   const eligible = supportsPeriodMode(draft)
   const period = eligible && !!draft.completion_mode
@@ -120,8 +126,21 @@ export default function HomeworkEditor({ homework, onSave, onClose }: Props) {
       : minutes.trim() === '' ? Number.NaN : Number(minutes),
     practice_binding: draft.subject === 'life' ? null : draft.practice_binding,
   }
+  const binding = input.practice_binding
+  const rule = binding?.progression
+  const amountCalculation = binding && rule?.enabled ? practiceAmountCalculation(binding, homeworkScheduleSnapshot(input),
+    rule.amountSource === 'auto' && binding === homework?.practice_binding ? rule.anchorDate : localDate()) : null
   const patch = (next: Partial<HomeworkInput>) => {
-    setDraft((prev) => ({ ...prev, ...next }))
+    setDraft((prev) => {
+      const updated = { ...prev, ...next }
+      const binding = updated.practice_binding
+      const rule = binding?.progression
+      if (!binding || !rule?.enabled || rule.amountSource !== 'auto') return updated
+      const schedule = homeworkScheduleSnapshot(updated)
+      if (binding === prev.practice_binding && JSON.stringify(schedule) === JSON.stringify(homeworkScheduleSnapshot(prev))) return updated
+      const amount = suggestedPracticeAmount(binding, schedule, localDate())
+      return { ...updated, practice_binding: { ...binding, progression: { ...rule, amount } } }
+    })
     setError('')
   }
 
@@ -139,6 +158,7 @@ export default function HomeworkEditor({ homework, onSave, onClose }: Props) {
   }
 
   function changeSubject(subject: HomeworkSubject) {
+    resetDraftEntry.current = null
     if (subject === draft.subject) return
     const next = { ...draft, subject, practice_binding: null }
     const mode = supportsPeriodMode(next) ? 'count' : null
@@ -149,6 +169,7 @@ export default function HomeworkEditor({ homework, onSave, onClose }: Props) {
   function changeMode(mode: HomeworkCompletionMode | 'legacy') {
     modeChosen.current = true
     if (mode === 'legacy') {
+      resetDraftEntry.current = null
       patch({ completion_mode: null, practice_binding: homework?.practice_binding ?? null })
     } else {
       patch({ completion_mode: mode, practice_binding: period ? draft.practice_binding : periodBinding(draft.practice_binding) })
@@ -156,8 +177,8 @@ export default function HomeworkEditor({ homework, onSave, onClose }: Props) {
   }
 
   function changeBinding(practice_binding: PracticeBinding | null, reset = false) {
-    if (reset) resetDraftKey.current = practice_binding?.key
     const changedEntry = practice_binding?.entryId !== draft.practice_binding?.entryId
+    if (reset || changedEntry) resetDraftEntry.current = reset ? practice_binding?.entryId ?? null : null
     if (period && changedEntry && !practice_binding?.rows.length) {
       modeChosen.current = false
       patch({ practice_binding, completion_mode: 'count' })
@@ -185,11 +206,15 @@ export default function HomeworkEditor({ homework, onSave, onClose }: Props) {
     try {
       let practice_binding = input.practice_binding
       const previous = homework?.practice_binding
-      const explicitReset = !!practice_binding && resetDraftKey.current === practice_binding.key
+      const explicitReset = !!practice_binding && resetDraftEntry.current === practice_binding.entryId
       if (explicitReset && practice_binding) {
         const entry = await catalog.readLatest(practice_binding.entryId)
         if (entry.subject !== input.subject) throw new Error('练习入口的科目已修改，请重新选择。')
         practice_binding = refreshPracticeBinding(practice_binding, entry, period)
+        if (practice_binding.rows.length && !practice_binding.startId) {
+          changeBinding(practice_binding, true)
+          throw new Error('最新清单中找不到所选起始句，请重新选择后保存。')
+        }
       }
       if (input.completion_mode === 'checklist' && !practice_binding?.rows.length)
         throw new Error('内容清单需要选择有内容的练习入口和起始课程。')
@@ -201,14 +226,20 @@ export default function HomeworkEditor({ homework, onSave, onClose }: Props) {
           ...(practice_binding.progression ?? defaultPracticeProgression(localDate(), period)),
           skipWeekends: input.cycle === 'daily' && input.include_weekends === false,
         }
-        progression.schedule = period || progression.mode === 'homework' ? homeworkScheduleSnapshot(input) : undefined
+        if (explicitReset) progression.amount = suggestedPracticeAmount(practice_binding, homeworkScheduleSnapshot(input), localDate())
+        const automaticWindow = progression.enabled && progression.amountSource === 'auto' && input.cycle !== 'daily'
+        progression.schedule = period || progression.mode === 'homework' || automaticWindow ? homeworkScheduleSnapshot(input) : undefined
         const changed = changedMode || !previous || previous.startId !== practice_binding.startId || previous.key !== practice_binding.key || !previous.progression ||
           progression.enabled !== previous.progression.enabled || progression.mode !== previous.progression.mode ||
           (progression.amount ?? 1) !== (previous.progression.amount ?? 1) ||
           progression.weekday !== previous.progression.weekday || progression.skipWeekends !== previous.progression.skipWeekends ||
           JSON.stringify(progression.schedule) !== JSON.stringify(previous.progression.schedule
             ? homeworkScheduleSnapshot(previous.progression.schedule) : undefined)
-        if (changed) progression.anchorDate = localDate()
+        if (changed) {
+          const today = localDate()
+          progression.anchorDate = (automaticWindow || (explicitReset && !period)) && progression.mode !== 'homework' &&
+            input.start_date && input.start_date > today ? input.start_date : today
+        }
         validatePracticeProgression(progression)
         const key = changed ? crypto.randomUUID() : practice_binding.key
         practice_binding = {
@@ -520,7 +551,7 @@ export default function HomeworkEditor({ homework, onSave, onClose }: Props) {
 
           {nextDates && <Text as="p" size="2" aria-live="polite">{nextDates}</Text>}
 
-          {draft.subject !== 'life' && <PracticeEntryPicker key={draft.subject} subject={draft.subject} period={period} catalog={catalog} value={draft.practice_binding ?? null} onChange={changeBinding} />}
+          {draft.subject !== 'life' && <PracticeEntryPicker key={draft.subject} subject={draft.subject} period={period} catalog={catalog} value={draft.practice_binding ?? null} amountCalculation={amountCalculation} onChange={changeBinding} />}
 
           <Row label="备注" hint="可选">
             <TextArea

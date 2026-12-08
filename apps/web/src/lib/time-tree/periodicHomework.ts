@@ -19,7 +19,7 @@ export function periodicOccurrence(t: Homework, start: string) {
 
 /** A partial check, timed receipt or a legacy split that started protects the whole window. */
 export function hasHomeworkProgress(step: WorkStep) {
-  return !!(step.start || step.end || step.skipped || step.settled || step.audit.length || step.returned ||
+  return !!(step.start || step.end || step.skipped || step.settled || step.audit.length || step.returned || step.boardProgress?.length ||
     step.flowers?.availableFrom || step.flowers?.elapsedMs || step.flowers?.collected || step.flowers?.answered?.length ||
     step.practice?.questions || step.stages.some(stage => stage > 0) || step.periodic?.checked.length ||
     step.periodic?.removedChecked?.length || step.periodic?.repetitions.length || step.periodic?.completed.length || step.periodic?.atDeadline)
@@ -124,12 +124,18 @@ function existingWindows(steps: WorkStep[], templateId: string) {
   return [...windows.values()]
 }
 
-export function previewPeriodicPractice(tree: TreeData, t: PeriodicHomework, window: Window) {
+export function previewPeriodicHomeworkPlan(tree: TreeData, t: PeriodicHomework, window: Window) {
   const existing = existingWindows(tree.steps, t.id)
   const anchor = courseAnchor({ ...tree, periodicCourseAnchors: { ...tree.periodicCourseAnchors } }, t,
     protectedCourseWindows(existing, t, tree.today))
   if (!anchor || window.start < anchor.start) return null
-  const { practice, groups } = curriculum(t, anchor.start, anchor.effective)(window.start, window.end)
+  return curriculum(t, anchor.start, anchor.effective)(window.start, window.end)
+}
+
+export function previewPeriodicPractice(tree: TreeData, t: PeriodicHomework, window: Window) {
+  const plan = previewPeriodicHomeworkPlan(tree, t, window)
+  if (!plan) return null
+  const { practice, groups } = plan
   if (!practice || !groups.length) return practice
   const available = new Set(groups.filter(group => group.availableFrom <= tree.today).flatMap(group => group.rowIds))
   const items = practice.items.filter(item => available.has(item.row.id))

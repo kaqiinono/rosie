@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from 'react'
 import { FormSelect } from '@rosie/ui'
 import { Flex, Switch, Text, TextField } from '@rosie/ui/themes'
 import { practiceSelectionPath, type PracticeBinding, type PracticeEntryRow, type PracticeProgression } from '../../practiceEntries'
-import { defaultPracticeProgression } from '../../practiceProgression'
+import { defaultPracticeProgression, type PracticeAmountCalculation } from '../../practiceProgression'
 import { periodCourseGroups, periodCoursePath } from '../../periodCourseGroups'
 import { localDate } from '../../time'
 import { HOMEWORK_WEEKDAYS, HOMEWORK_WEEKDAY_ORDER } from '../../homework'
@@ -18,13 +18,47 @@ function leafLevel(row: PracticeEntryRow): string {
   return '开始项'
 }
 
-type Props = { value: PracticeBinding; onChange: (value: PracticeBinding) => void; purpose?: 'start' | 'content' | 'period'; courseUnit?: '讲' | '课' }
+function practiceAmountUnit(rows: PracticeEntryRow[], courseUnit: '讲' | '课') {
+  const first = rows[0]
+  if (!first) return '项'
+  const level = leafLevel(first)
+  if (!rows.every(row => leafLevel(row) === level)) return '项'
+  const units: Record<string, string> = { 句子: '句', 题目: '题', 单元: '个单元', 古诗: '首', 课程: courseUnit }
+  return units[level] ?? '项'
+}
 
-export default function PracticeStartPicker({ value, onChange, purpose = 'start', courseUnit = '课' }: Props) {
+function PracticeAmountHint({ calculation, unit, progression }: {
+  calculation: PracticeAmountCalculation; unit: string; progression: PracticeProgression
+}) {
+  const { remaining, batches, amount, calendarDays } = calculation
+  const current = progression.amount ?? 1
+  const quotient = batches === null ? null : remaining / batches
+  const rounded = quotient === null ? null : Number(quotient.toFixed(2))
+  if (calendarDays) {
+    const perDay = remaining / calendarDays
+    return <Text as="p" size="2" color="gray" aria-live="polite">
+      剩余 {remaining} {unit}，需在 {calendarDays} 天内完成，日均约 {Number(perDay.toFixed(2))} {unit}，建议每天 {Math.ceil(perDay)} {unit}。
+      {batches !== calendarDays && ` 按当前每周次数，从起点可连续推进 ${batches} 批，建议每批 ${amount} ${unit}。`}
+      {current > 0 && (progression.amountSource === 'manual' || current !== amount) && ` 当前使用每批 ${current} ${unit}。`}
+    </Text>
+  }
+  return <Text as="p" size="2" color="gray" aria-live="polite">
+    {batches === null ? `剩余 ${remaining} ${unit}。每天作业没有截止日，默认每批 1 ${unit}。` :
+      `剩余 ${remaining} ${unit} ÷ ${batches} 个推进批次 ${quotient === rounded ? '=' : '≈'} ${rounded} ${unit}/批，向上取整后建议每批 ${amount} ${unit}。`}
+    {current > 0 && (progression.amountSource === 'manual' || current !== amount) && ` 当前使用每批 ${current} ${unit}。`}
+  </Text>
+}
+
+type Props = {
+  value: PracticeBinding; onChange: (value: PracticeBinding) => void; purpose?: 'start' | 'content' | 'period'; courseUnit?: '讲' | '课'
+  amountCalculation?: PracticeAmountCalculation | null
+}
+
+export default function PracticeStartPicker({ value, onChange, purpose = 'start', courseUnit = '课', amountCalculation }: Props) {
   const period = purpose === 'period'
   const isStart = purpose !== 'content'
-  const progression: PracticeProgression = value.progression ?? defaultPracticeProgression(localDate(), period)
-  const amountLabel = period ? `${progression.mode === 'weekly' ? '每周' : '每周期'}推进（${courseUnit}）` : progression.enabled ? '推进数量' : '显示数量'
+  const progression: PracticeProgression = value.progression ?? { ...defaultPracticeProgression(localDate(), period), amountSource: 'auto' }
+  const amountLabel = !progression.enabled ? '显示数量' : period ? `${progression.mode === 'weekly' ? '每周' : '每周期'}推进（${courseUnit}）` : '推进数量'
   const rows = useMemo(() => {
     if (period) {
       const sections = new Set(value.rows.map(row => row.values.section))
@@ -50,9 +84,12 @@ export default function PracticeStartPicker({ value, onChange, purpose = 'start'
   const visible = fallback && query.trim() ? rows.filter(({ row }) => row.label.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())) : rows
   const advanceSwitch = <Flex asChild align="center" gap="2">
     <label><Switch aria-label="自动推进课程" checked={progression.enabled}
-      onCheckedChange={enabled => onChange({ ...value, progression: {
-        ...progression, enabled, ...(period && !enabled ? { amount: 1 } : {}),
-      } })} />
+      onCheckedChange={enabled => {
+        const useAutomaticAmount = enabled && (progression.amount === 0 || (!progression.amountSource && (progression.amount ?? 1) === 1))
+        onChange({ ...value, progression: {
+          ...progression, enabled, ...(useAutomaticAmount ? { amountSource: 'auto' } : {}),
+        } })
+      }} />
       <Text size="2">自动推进</Text></label>
   </Flex>
   const controls = []
@@ -74,7 +111,10 @@ export default function PracticeStartPicker({ value, onChange, purpose = 'start'
           setSelected(next)
           const leaf = rows.find(({ path }) => path.length === next.length && path.every((node, i) => node.id === next[i]))
           const startId = leaf?.row.id ?? null
-          onChange({ ...value, startId, key: !period && startId && startId !== originalStart.current ? crypto.randomUUID() : value.key })
+          onChange({ ...value, startId,
+            ...(isStart && startId && startId !== originalStart.current ? { progression } : {}),
+            key: !period && startId && startId !== originalStart.current ? crypto.randomUUID() : value.key,
+          })
         }} />
     </Flex>)
     if (!selected[depth]) break
@@ -97,15 +137,17 @@ export default function PracticeStartPicker({ value, onChange, purpose = 'start'
                 { value: 'weekly', label: '按周推进' }, { value: 'homework', label: period ? '随作业周期推进' : '随作业推进' }]}
               onValueChange={(mode) => onChange({ ...value, progression: { ...progression, mode: mode as PracticeProgression['mode'] } })} />
           </Flex>}
-          {(!period || progression.enabled) && <Flex direction="column" gap="1" width="7rem" flexShrink="0">
+          <Flex direction="column" gap="1" width="7rem" flexShrink="0">
             <Text as="label" size="2" htmlFor="practice-advance-amount">{amountLabel}</Text>
             <TextField.Root id="practice-advance-amount" type="number" min="1" step="1"
               value={progression.amount === 0 ? '' : progression.amount ?? 1}
               onChange={(event) => onChange({ ...value, progression: {
-                ...progression, amount: event.target.value === '' ? 0 : Number(event.target.value),
+                ...progression, amount: event.target.value === '' ? 0 : Number(event.target.value), amountSource: 'manual',
               } })} />
-          </Flex>}
+          </Flex>
         </Flex>
+        {progression.enabled && amountCalculation && <PracticeAmountHint calculation={amountCalculation} progression={progression}
+          unit={period ? courseUnit : practiceAmountUnit(value.rows.slice(-amountCalculation.remaining), courseUnit)} />}
         {!period && progression.enabled && progression.mode === 'weekly' && <Flex direction="column" gap="1" flexGrow="1" minWidth="0">
           <Text size="2">推进星期</Text>
           <FormSelect ariaLabel="推进星期" value={String(progression.weekday)}
@@ -116,7 +158,7 @@ export default function PracticeStartPicker({ value, onChange, purpose = 'start'
     )}
     {!visible.length && <Text size="2">没有匹配的内容</Text>}
     {!value.startId && <Text size="2" color="gray">{purpose === 'content' ? '选择具体内容后，下方直接展示。' : '请选择到具体开始项后保存。'}</Text>}
-    {period && <Text size="1" color="gray">{!progression.enabled ? '每个周期固定使用所选课程。' :
+    {period && <Text size="1" color="gray">{!progression.enabled ? `每个周期固定使用从所选课程开始的 ${progression.amount || 1} ${courseUnit}。` :
       progression.mode === 'weekly' ? `从周期开始，每周开放接下来的 ${progression.amount || 1} ${courseUnit}。` :
         `每个作业周期使用接下来的 ${progression.amount || 1} ${courseUnit}。`}</Text>}
     {purpose === 'start' && <Text size="1" color="gray">{!progression.enabled

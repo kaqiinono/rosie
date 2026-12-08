@@ -10,7 +10,7 @@ import { isWeeklyPartialReceipt, savedCountFlowerToday, weeklyHomeworkStart } fr
 import { previewPractice } from '@/lib/time-tree/practicePreview'
 import { isInstantHomework, timeZone, type TreeData, type WorkStep } from '@/lib/time-tree/types'
 import { homeworkCardSummary } from './homeworkCardSummary'
-import { availableCourseContent, periodicProgressLabel } from './kidStepCopy'
+import { availableCourseContent, boardPlanProgress, periodicProgressLabel } from './kidStepCopy'
 import { StepPanel } from './StepPanel'
 import type { TreeController } from './useTimeTree'
 
@@ -205,7 +205,8 @@ export default function HomeworkChecklist({ api, tree, onFinished }: {
             const parts = pendingPartCounts.get(step.occurrence) ?? 0
             const skipLabel = parts > 1 ? `本次作业未完成的 ${parts} 段都不用做` : '本次作业不用做'
             const date = new Date(`${step.planned}T12:00:00Z`)
-            const duration = step.periodic ? periodicProgressLabel(step) : `${weeklyHomeworkStart(step) ? '周目标' : '预计'} ${step.minutes} 分钟`
+            const duration = step.periodic ? periodicProgressLabel(step) : boardPlanProgress(step, tree.steps)?.label ??
+              `${weeklyHomeworkStart(step) ? '周目标' : '预计'} ${step.minutes} 分钟`
             const template = templates.get(step.occurrence.split('/')[0])
             const preview = availableCourseContent(step, previewPractice(tree, step, template), today)
             const summary = homeworkCardSummary(preview, step.scheduled)

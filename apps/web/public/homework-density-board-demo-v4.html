@@ -1,0 +1,1084 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>作业密度燃尽看板 v4 - 离线单文件版</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+      background-color: #f8fafc;
+      color: #1e293b;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input, select { font-family: inherit; }
+    button { cursor: pointer; border: none; background: none; }
+
+    /* Layout & Header */
+    .app-container { min-height: 100vh; display: flex; flex-direction: column; }
+    .header {
+      background: #ffffff;
+      border-bottom: 1px solid #e2e8f0;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      padding: 14px 24px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+    }
+    .header-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-logo {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: #4f46e5; color: #fff; font-weight: 700; font-size: 16px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .brand-title { font-size: 16px; font-weight: 700; color: #0f172a; }
+    .brand-sub { font-size: 12px; color: #64748b; }
+
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .seg-group { background: #f1f5f9; padding: 4px; border-radius: 8px; display: flex; gap: 2px; }
+    .seg-btn {
+      padding: 5px 12px; border-radius: 6px; font-size: 12px; font-weight: 500;
+      color: #475569; transition: all 0.15s;
+    }
+    .seg-btn:hover { color: #0f172a; }
+    .seg-btn.active { background: #ffffff; color: #4f46e5; font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,0.06); }
+    .seg-btn.active-dark { background: #0f172a; color: #ffffff; font-weight: 600; }
+    .seg-btn.active-emerald { background: #059669; color: #ffffff; font-weight: 600; }
+
+    .btn {
+      padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 600;
+      display: inline-flex; align-items: center; gap: 5px; transition: all 0.15s;
+    }
+    .btn-outline { background: #ffffff; border: 1px solid #cbd5e1; color: #334155; }
+    .btn-outline:hover { background: #f8fafc; }
+    .btn-outline.active { background: #eef2ff; border-color: #a5b4fc; color: #4338ca; }
+    .btn-warning { background: #fffbeb; border: 1px solid #fcd34d; color: #b45309; }
+    .btn-warning:hover { background: #fef3c7; }
+    .btn-overdue-alert { background: #fef2f2; border: 1px solid #fca5a5; color: #b91c1c; }
+    .btn-overdue-alert:hover { background: #fee2e2; }
+    .btn-primary { background: #4f46e5; color: #ffffff; }
+    .btn-primary:hover { background: #4338ca; }
+
+    /* Main Board */
+    .main { flex: 1; max-width: 1280px; width: 100%; margin: 0 auto; padding: 24px; }
+    .card-box {
+      background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.03); overflow: hidden;
+    }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; text-align: left; }
+    th, td { border-bottom: 1px solid #f1f5f9; border-right: 1px solid #f1f5f9; }
+    th { background: #f8fafc; padding: 10px 8px; text-align: center; min-width: 96px; cursor: pointer; transition: background 0.15s; }
+    th:hover { background: #eef2ff; }
+    th.sticky-col, td.sticky-col {
+      position: sticky; left: 0; z-index: 10; background: #ffffff;
+      min-width: 255px; max-width: 270px; text-align: left; padding: 14px 16px;
+      border-right: 1px solid #e2e8f0;
+    }
+    th.sticky-col { background: #f8fafc; cursor: default; font-size: 12px; font-weight: 600; color: #475569; }
+    th.today-col { background: #eef2ff; }
+    td.today-col { background: rgba(238, 242, 255, 0.35); }
+    td.cell-td { padding: 10px 8px; vertical-align: top; }
+
+    .th-day { font-size: 11px; color: #94a3b8; font-weight: 500; }
+    .today-col .th-day { color: #4f46e5; font-weight: 600; }
+    .th-date { font-size: 13px; font-weight: 700; color: #334155; margin-top: 2px; }
+    .today-col .th-date { color: #3730a3; }
+    .th-badge {
+      display: inline-block; margin-top: 6px; padding: 2px 8px; border-radius: 999px;
+      font-size: 10px; font-weight: 600;
+    }
+    .badge-zero { background: #f1f5f9; color: #94a3b8; }
+    .badge-normal { background: #e0e7ff; color: #4338ca; }
+    .badge-heavy { background: #fee2e2; color: #b91c1c; }
+    .badge-review { background: #d1fae5; color: #047857; }
+
+    /* Task Row Header */
+    .task-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+    .task-title-row { display: flex; align-items: center; gap: 6px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    .task-title { font-size: 14px; font-weight: 700; color: #0f172a; }
+    .task-meta { font-size: 11px; color: #64748b; margin-top: 3px; }
+    .task-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+
+    .btn-step {
+      padding: 4px 9px; border-radius: 7px; font-size: 11px; font-weight: 600;
+      background: #0f172a; color: #ffffff; transition: all 0.12s;
+    }
+    .btn-step:hover { background: #4f46e5; }
+    .btn-step:active { transform: scale(0.95); }
+
+    .btn-defer {
+      padding: 4px 8px; border-radius: 7px; font-size: 11px; font-weight: 600;
+      background: #fffbeb; border: 1px solid #fcd34d; color: #b45309;
+      display: inline-flex; align-items: center; gap: 3px; transition: all 0.12s;
+    }
+    .btn-defer:hover { background: #fef3c7; border-color: #f59e0b; }
+
+    .task-foot {
+      margin-top: 10px; display: flex; align-items: center; justify-content: space-between;
+      font-size: 11px; color: #64748b;
+    }
+    .btn-del { color: #cbd5e1; font-size: 11px; }
+    .btn-del:hover { color: #ef4444; }
+
+    /* Grid Cells */
+    .cell-stack { display: flex; flex-direction: column; gap: 6px; }
+    .grid-cell {
+      position: relative; width: 100%; height: 30px; border-radius: 8px;
+      border: 1px solid transparent; font-size: 11px; font-weight: 600;
+      display: flex; align-items: center; justify-content: center;
+      overflow: hidden; transition: all 0.12s; user-select: none;
+    }
+    .grid-cell:hover { filter: brightness(0.96); }
+    .grid-cell.starred { box-shadow: 0 0 0 2px #f59e0b; border-color: #f59e0b !important; }
+    .grid-cell.overdue-cell { border: 1.5px dashed #ef4444 !important; }
+    .grid-cell.done-cell { background: #10b981 !important; color: #ffffff !important; border-color: #059669 !important; }
+
+    .progress-fill {
+      position: absolute; left: 0; top: 0; bottom: 0;
+      background: rgba(16, 185, 129, 0.35); transition: width 0.25s ease;
+    }
+    .cell-label { position: relative; z-index: 2; display: flex; align-items: center; gap: 3px; }
+    .star-btn {
+      position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+      z-index: 3; font-size: 12px; line-height: 1; padding: 2px;
+      opacity: 0; transition: opacity 0.15s; color: #64748b;
+    }
+    .grid-cell:hover .star-btn, .star-btn.is-starred { opacity: 1; }
+    .star-btn.is-starred { color: #f59e0b; }
+
+    .tag-pill {
+      position: absolute; left: 3px; top: 2px; z-index: 3;
+      font-size: 9px; line-height: 1; padding: 1px 3px; border-radius: 3px; font-weight: 700;
+    }
+    .tag-catchup { background: #ede9fe; color: #6d28d9; }
+    .tag-overdue { background: #fee2e2; color: #b91c1c; }
+
+    /* Themes */
+    .theme-blue { background: #eff6ff; border-color: #93c5fd; color: #1d4ed8; }
+    .dot-blue { background: #3b82f6; }
+    .theme-orange { background: #fff7ed; border-color: #fdba74; color: #c2410c; }
+    .dot-orange { background: #f97316; }
+    .theme-emerald { background: #ecfdf5; border-color: #6ee7b7; color: #047857; }
+    .dot-emerald { background: #10b981; }
+    .theme-purple { background: #faf5ff; border-color: #d8b4fe; color: #7e22ce; }
+    .dot-purple { background: #a855f7; }
+    .theme-rose { background: #fff1f2; border-color: #fda4af; color: #be123c; }
+    .dot-rose { background: #f43f5e; }
+
+    /* Collapsed Completed Banner */
+    .collapsed-bar {
+      background: #f8fafc; padding: 10px 16px; border-top: 1px solid #e2e8f0;
+      display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; color: #64748b;
+    }
+    .collapsed-chip {
+      background: #ffffff; border: 1px solid #e2e8f0; padding: 2px 8px;
+      border-radius: 6px; color: #334155; font-weight: 500;
+    }
+
+    /* Day View */
+    .day-container { max-width: 680px; margin: 0 auto; }
+    .day-nav {
+      background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px;
+      padding: 16px 20px; margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between;
+    }
+    .day-card {
+      background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px;
+      padding: 16px 20px; margin-bottom: 12px;
+    }
+    .day-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin-top: 12px; }
+    .day-cell-btn { height: 38px; font-size: 12px; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45);
+      display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 50;
+    }
+    .modal-panel {
+      background: #ffffff; border-radius: 16px; max-width: 440px; width: 100%;
+      padding: 24px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1);
+    }
+    .form-group { margin-bottom: 14px; }
+    .form-label { display: block; font-size: 12px; font-weight: 600; color: #475569; margin-bottom: 5px; }
+    .form-input {
+      width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 13px;
+    }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .color-picker { display: flex; gap: 8px; align-items: center; height: 36px; }
+    .color-dot-btn { width: 24px; height: 24px; border-radius: 50%; border: 2px solid transparent; }
+    .color-dot-btn.selected { border-color: #0f172a; transform: scale(1.12); }
+
+    /* Toast & Footer */
+    .toast {
+      position: fixed; bottom: 20px; right: 20px; z-index: 60;
+      background: #0f172a; color: #ffffff; padding: 10px 16px; border-radius: 12px;
+      font-size: 12px; font-weight: 500; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.15);
+    }
+    .footer-bar {
+      margin-top: 24px; padding-top: 16px; border-top: 1px solid #e2e8f0;
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px;
+      font-size: 12px; color: #94a3b8;
+    }
+    .link-btn { color: #64748b; text-decoration: underline; font-size: 12px; }
+    .link-btn:hover { color: #0f172a; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script>
+    // ==================== 纯原生零依赖响应式状态引擎 ====================
+    const STORAGE_KEY = 'homework_density_board_v4_offline';
+
+    const formatDate = (date) => {
+      const d = new Date(date);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    };
+
+    const addDays = (dateStr, days) => {
+      const d = new Date(dateStr + 'T00:00:00');
+      d.setDate(d.getDate() + days);
+      return formatDate(d);
+    };
+
+    const getDaysBetween = (startStr, endStr) => {
+      const res = [];
+      let cur = startStr;
+      while (cur <= endStr) {
+        res.push(cur);
+        cur = addDays(cur, 1);
+      }
+      return res;
+    };
+
+    const getWeekdayLabel = (dateStr) => {
+      const names = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+      return names[new Date(dateStr + 'T00:00:00').getDay()];
+    };
+
+    const TODAY_STR = formatDate(new Date());
+
+    const createDistributedCells = (totalAmount, unitPerBlock, startDate, endDate) => {
+      const dates = getDaysBetween(startDate, endDate);
+      if (dates.length === 0) return [];
+      const totalBlocks = Math.ceil(totalAmount / unitPerBlock);
+      const cells = [];
+      let rem = totalAmount;
+      for (let i = 0; i < totalBlocks; i++) {
+        const cap = Math.min(unitPerBlock, rem);
+        rem -= cap;
+        const assignedDate = dates[i % dates.length];
+        cells.push({
+          id: 'c_' + Date.now() + '_' + i + '_' + Math.random().toString(36).slice(2, 6),
+          date: assignedDate,
+          capacity: cap,
+          completed: 0,
+          isStarred: false,
+          isCatchUp: false,
+          isOverdue: assignedDate < TODAY_STR
+        });
+      }
+      return cells.sort((a, b) => a.date.localeCompare(b.date));
+    };
+
+    const getInitialTasks = () => [
+      {
+        id: 't_1',
+        title: '微积分习题集',
+        subject: '数学',
+        color: 'blue',
+        mode: 'count',
+        totalAmount: 18,
+        unitPerBlock: 3,
+        atomicStep: 1,
+        startDate: addDays(TODAY_STR, -1),
+        endDate: addDays(TODAY_STR, 4),
+        cells: createDistributedCells(18, 3, addDays(TODAY_STR, -1), addDays(TODAY_STR, 4))
+      },
+      {
+        id: 't_2',
+        title: '电磁学实验报告',
+        subject: '物理',
+        color: 'orange',
+        mode: 'duration',
+        totalAmount: 80,
+        unitPerBlock: 20,
+        atomicStep: 10,
+        startDate: TODAY_STR,
+        endDate: addDays(TODAY_STR, 3),
+        cells: createDistributedCells(80, 20, TODAY_STR, addDays(TODAY_STR, 3))
+      },
+      {
+        id: 't_3',
+        title: '数据结构算法题',
+        subject: '计算机',
+        color: 'purple',
+        mode: 'count',
+        totalAmount: 25,
+        unitPerBlock: 5,
+        atomicStep: 1,
+        startDate: TODAY_STR,
+        endDate: addDays(TODAY_STR, 4),
+        cells: createDistributedCells(25, 5, TODAY_STR, addDays(TODAY_STR, 4))
+      }
+    ];
+
+    const loadTasks = () => {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : getInitialTasks();
+      } catch (e) {
+        return getInitialTasks();
+      }
+    };
+
+    const state = {
+      tasks: loadTasks(),
+      history: [],
+      viewMode: 'week',      // 'day' | 'week' | 'multi'
+      displayMode: 'focus',  // 'focus' | 'review'
+      selectedDate: TODAY_STR,
+      autoRebalance: false,
+      modalOpen: false,
+      toast: '',
+      toastTimer: null
+    };
+
+    const saveTasks = () => {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state.tasks)); } catch (e) {}
+    };
+
+    const pushHistory = () => {
+      state.history.push(JSON.parse(JSON.stringify(state.tasks)));
+      if (state.history.length > 15) state.history.shift();
+    };
+
+    const showToast = (msg) => {
+      state.toast = msg;
+      if (state.toastTimer) clearTimeout(state.toastTimer);
+      state.toastTimer = setTimeout(() => {
+        state.toast = '';
+        render();
+      }, 2800);
+    };
+
+    const rebalanceFromDate = (task, fromDate) => {
+      const unfinished = task.cells.filter(c => c.completed < c.capacity);
+      const finished = task.cells.filter(c => c.completed >= c.capacity);
+      if (unfinished.length === 0) return task;
+
+      const start = fromDate > task.startDate ? fromDate : task.startDate;
+      if (task.endDate < start) {
+        // 已到或已过 DDL，全部归集到 fromDate 并标记逾期
+        const updatedUnfinished = unfinished.map(c => ({
+          ...c,
+          date: fromDate,
+          isOverdue: fromDate > task.endDate
+        }));
+        return { ...task, cells: [...finished, ...updatedUnfinished].sort((a, b) => a.date.localeCompare(b.date)) };
+      }
+
+      const targetDates = getDaysBetween(start, task.endDate);
+      unfinished.sort((a, b) => (b.completed > 0 ? 1 : 0) - (a.completed > 0 ? 1 : 0));
+      const redistributed = unfinished.map((c, idx) => ({
+        ...c,
+        date: targetDates[idx % targetDates.length],
+        isOverdue: false
+      }));
+
+      return { ...task, cells: [...finished, ...redistributed].sort((a, b) => a.date.localeCompare(b.date)) };
+    };
+
+    // ==================== 核心交互动作 ====================
+    const actions = {
+      setView(v) { state.viewMode = v; render(); },
+      setDisplay(d) { state.displayMode = d; render(); },
+      selectDay(d) { state.selectedDate = d; state.viewMode = 'day'; render(); },
+      stepDay(delta) { state.selectedDate = addDays(state.selectedDate, delta); render(); },
+      goToday() { state.selectedDate = TODAY_STR; render(); },
+
+      undo() {
+        if (state.history.length === 0) return;
+        state.tasks = state.history.pop();
+        saveTasks();
+        showToast('已撤销上一步操作');
+        render();
+      },
+
+      toggleAutoRebalance() {
+        state.autoRebalance = !state.autoRebalance;
+        if (state.autoRebalance) {
+          pushHistory();
+          state.tasks = state.tasks.map(t => rebalanceFromDate(t, TODAY_STR));
+          saveTasks();
+          showToast('已开启剩余自动重排，后续负载已均摊');
+        }
+        render();
+      },
+
+      // 统一单击直接完成 / 复盘模式下恢复
+      toggleCellComplete(taskId, cellId) {
+        pushHistory();
+        state.tasks = state.tasks.map(t => {
+          if (t.id !== taskId) return t;
+          const cells = t.cells.map(c => {
+            if (c.id !== cellId) return c;
+            const isDone = c.completed >= c.capacity;
+            if (!isDone && c.date > TODAY_STR) {
+              showToast(`已超前完成 ${c.date.slice(5)} 的任务块！`);
+            }
+            return { ...c, completed: isDone ? 0 : c.capacity };
+          });
+          const updated = { ...t, cells };
+          return state.autoRebalance ? rebalanceFromDate(updated, TODAY_STR) : updated;
+        });
+        saveTasks();
+        render();
+      },
+
+      // 悬停小星星独立标重点
+      toggleCellStar(e, taskId, cellId) {
+        e.stopPropagation();
+        pushHistory();
+        state.tasks = state.tasks.map(t => {
+          if (t.id !== taskId) return t;
+          return {
+            ...t,
+            cells: t.cells.map(c => c.id === cellId ? { ...c, isStarred: !c.isStarred } : c)
+          };
+        });
+        saveTasks();
+        render();
+      },
+
+      // 原子步进 (+1题 / +10m)，今日优先 -> 历史补账 -> 最远截止日倒推借调
+      atomicStep(taskId, preferredDate = null) {
+        pushHistory();
+        state.tasks = state.tasks.map(t => {
+          if (t.id !== taskId) return t;
+          const step = t.atomicStep;
+          const cells = t.cells.map(c => ({ ...c }));
+          const incomplete = cells.filter(c => c.completed < c.capacity);
+          if (incomplete.length === 0) return t;
+
+          let target = null;
+          let borrowed = false;
+
+          if (preferredDate) {
+            const dCells = incomplete.filter(c => c.date === preferredDate);
+            target = dCells.find(c => c.completed > 0) || dCells[0];
+          }
+          if (!target) {
+            const todayCells = incomplete.filter(c => c.date === TODAY_STR);
+            target = todayCells.find(c => c.completed > 0) || todayCells.find(c => c.isStarred) || todayCells[0];
+          }
+          if (!target) {
+            const pastCells = incomplete.filter(c => c.date < TODAY_STR).sort((a, b) => a.date.localeCompare(b.date));
+            target = pastCells.find(c => c.completed > 0) || pastCells[0];
+          }
+          if (!target) {
+            const futureCells = incomplete.filter(c => c.date > TODAY_STR).sort((a, b) => b.date.localeCompare(a.date));
+            target = futureCells.find(c => c.completed > 0) || futureCells[0];
+            if (target) borrowed = true;
+          }
+
+          if (target) {
+            target.completed = Math.min(target.capacity, target.completed + step);
+            if (borrowed) {
+              const u = t.mode === 'count' ? '题' : 'm';
+              showToast(`超额推进！已从截止日 (${target.date.slice(5)}) 倒推借调 ${step}${u}`);
+            }
+          }
+          const updated = { ...t, cells };
+          return state.autoRebalance ? rebalanceFromDate(updated, TODAY_STR) : updated;
+        });
+        saveTasks();
+        render();
+      },
+
+      // 单科顺延：将今天及之前未完成格子均摊到明天至 DDL
+      deferSubject(taskId) {
+        pushHistory();
+        const tomorrow = addDays(TODAY_STR, 1);
+        state.tasks = state.tasks.map(t => {
+          if (t.id !== taskId) return t;
+          const dueOrPastUnfinished = t.cells.filter(c => c.date <= TODAY_STR && c.completed < c.capacity);
+          if (dueOrPastUnfinished.length === 0) return t;
+
+          const futureUnfinished = t.cells.filter(c => c.date > TODAY_STR && c.completed < c.capacity);
+          const finished = t.cells.filter(c => c.completed >= c.capacity);
+          const pool = [...dueOrPastUnfinished, ...futureUnfinished];
+
+          if (t.endDate >= tomorrow) {
+            const dates = getDaysBetween(tomorrow, t.endDate);
+            const redistributed = pool.map((c, idx) => ({
+              ...c,
+              date: dates[idx % dates.length],
+              isCatchUp: true,
+              isOverdue: false
+            }));
+            showToast(`已将「${t.title}」今日未完成任务均摊至 ${tomorrow.slice(5)} ~ ${t.endDate.slice(5)}`);
+            return { ...t, cells: [...finished, ...redistributed].sort((a, b) => a.date.localeCompare(b.date)) };
+          } else {
+            // 已到或已过 DDL，顺延至明天并标红逾期
+            const overdueMoved = t.cells.map(c => {
+              if (c.date <= TODAY_STR && c.completed < c.capacity) {
+                return { ...c, date: tomorrow, isOverdue: true, isCatchUp: true };
+              }
+              return c;
+            });
+            showToast(`「${t.title}」已达截止日，未完成方块已顺延至明天并标记逾期`);
+            return { ...t, cells: overdueMoved.sort((a, b) => a.date.localeCompare(b.date)) };
+          }
+        });
+        saveTasks();
+        render();
+      },
+
+      // 全局一键平摊历史遗留 (date < TODAY_STR -> 均摊至 TODAY_STR ~ DDL)
+      spreadOverdueAll() {
+        pushHistory();
+        let movedCount = 0;
+        state.tasks = state.tasks.map(t => {
+          const pastUnfinished = t.cells.filter(c => c.date < TODAY_STR && c.completed < c.capacity);
+          if (pastUnfinished.length === 0) return t;
+          movedCount += pastUnfinished.length;
+
+          const currentAndFutureUnfinished = t.cells.filter(c => c.date >= TODAY_STR && c.completed < c.capacity);
+          const finished = t.cells.filter(c => c.completed >= c.capacity);
+          const pool = [...pastUnfinished, ...currentAndFutureUnfinished];
+
+          if (t.endDate >= TODAY_STR) {
+            const dates = getDaysBetween(TODAY_STR, t.endDate);
+            const redistributed = pool.map((c, idx) => ({
+              ...c,
+              date: dates[idx % dates.length],
+              isCatchUp: pastUnfinished.some(p => p.id === c.id) ? true : c.isCatchUp,
+              isOverdue: false
+            }));
+            return { ...t, cells: [...finished, ...redistributed].sort((a, b) => a.date.localeCompare(b.date)) };
+          } else {
+            // 彻底过期：归集到今天并标红逾期
+            const archived = t.cells.map(c => {
+              if (c.date < TODAY_STR && c.completed < c.capacity) {
+                return { ...c, date: TODAY_STR, isOverdue: true, isCatchUp: true };
+              }
+              return c;
+            });
+            return { ...t, cells: archived.sort((a, b) => a.date.localeCompare(b.date)) };
+          }
+        });
+        saveTasks();
+        showToast(`已将 ${movedCount} 块历史遗留均匀摊派至今日及后续可用日期`);
+        render();
+      },
+
+      deleteTask(taskId) {
+        pushHistory();
+        state.tasks = state.tasks.filter(t => t.id !== taskId);
+        saveTasks();
+        render();
+      },
+
+      resetDemo() {
+        pushHistory();
+        state.tasks = getInitialTasks();
+        saveTasks();
+        showToast('已恢复初始示例数据（含昨日遗留样例）');
+        render();
+      },
+
+      exportJson() {
+        const blob = new Blob([JSON.stringify(state.tasks, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `homework-board-backup-${TODAY_STR}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('已导出 JSON 备份文件');
+      },
+
+      openModal() { state.modalOpen = true; render(); },
+      closeModal() { state.modalOpen = false; render(); },
+
+      addTask(payload) {
+        pushHistory();
+        const cells = createDistributedCells(payload.totalAmount, payload.unitPerBlock, payload.startDate, payload.endDate);
+        state.tasks.push({
+          id: 't_' + Date.now(),
+          title: payload.title,
+          subject: payload.subject,
+          color: payload.color,
+          mode: payload.mode,
+          totalAmount: payload.totalAmount,
+          unitPerBlock: payload.unitPerBlock,
+          atomicStep: payload.mode === 'count' ? 1 : 10,
+          startDate: payload.startDate,
+          endDate: payload.endDate,
+          cells
+        });
+        state.modalOpen = false;
+        saveTasks();
+        showToast(`已生成「${payload.title}」，共 ${cells.length} 个计划方块`);
+        render();
+      }
+    };
+
+    // ==================== 视图渲染器 ====================
+    const escapeHtml = (str) => String(str).replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
+
+    const DEFER_ICON_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/></svg>`;
+
+    function render() {
+      const root = document.getElementById('root');
+
+      // 统计过去遗留未完成数量
+      let overduePastCount = 0;
+      state.tasks.forEach(t => {
+        t.cells.forEach(c => {
+          if (c.date < TODAY_STR && c.completed < c.capacity) overduePastCount++;
+        });
+      });
+
+      const activeTasks = state.tasks.filter(t => t.cells.some(c => c.completed < c.capacity));
+      const completedTasks = state.tasks.filter(t => t.cells.every(c => c.completed >= c.capacity));
+      const renderedTasks = state.displayMode === 'focus' ? activeTasks : state.tasks;
+
+      let visibleDates = [];
+      if (state.viewMode === 'day') visibleDates = [state.selectedDate];
+      else if (state.viewMode === 'week') visibleDates = Array.from({ length: 7 }, (_, i) => addDays(TODAY_STR, i - 1));
+      else visibleDates = Array.from({ length: 21 }, (_, i) => addDays(TODAY_STR, i - 2));
+
+      root.innerHTML = `
+        <div class="app-container">
+          <header class="header">
+            <div class="header-inner">
+              <div class="brand">
+                <div class="brand-logo">燃</div>
+                <div>
+                  <div class="brand-title">作业密度燃尽看板 <span style="font-size:11px;color:#4f46e5;background:#eef2ff;padding:1px 6px;border-radius:6px;margin-left:4px;">v4 离线版</span></div>
+                  <div class="brand-sub">统一单击消除 · 截止日倒推借调 · 单科智能顺延</div>
+                </div>
+              </div>
+
+              <div class="controls">
+                <div class="seg-group">
+                  <button class="seg-btn ${state.viewMode === 'day' ? 'active' : ''}" onclick="actions.setView('day')">日视图</button>
+                  <button class="seg-btn ${state.viewMode === 'week' ? 'active' : ''}" onclick="actions.setView('week')">周视图</button>
+                  <button class="seg-btn ${state.viewMode === 'multi' ? 'active' : ''}" onclick="actions.setView('multi')">三周全景</button>
+                </div>
+
+                <div class="seg-group">
+                  <button class="seg-btn ${state.displayMode === 'focus' ? 'active-dark' : ''}" onclick="actions.setDisplay('focus')">专注消除</button>
+                  <button class="seg-btn ${state.displayMode === 'review' ? 'active-emerald' : ''}" onclick="actions.setDisplay('review')">复盘战绩</button>
+                </div>
+
+                ${overduePastCount > 0 ? `
+                  <button class="btn btn-overdue-alert" onclick="actions.spreadOverdueAll()">
+                    ⚡ 平摊历史遗留 (${overduePastCount}块)
+                  </button>
+                ` : ''}
+
+                <button class="btn btn-outline ${state.autoRebalance ? 'active' : ''}" onclick="actions.toggleAutoRebalance()">
+                  ${state.autoRebalance ? '✓ 自动重排已开' : '剩余自动重排'}
+                </button>
+
+                ${state.history.length > 0 ? `
+                  <button class="btn btn-warning" onclick="actions.undo()">↩ 撤销</button>
+                ` : ''}
+
+                <button class="btn btn-primary" onclick="actions.openModal()">+ 添加作业</button>
+              </div>
+            </div>
+          </header>
+
+          ${state.toast ? `<div class="toast">${escapeHtml(state.toast)}</div>` : ''}
+
+          <main class="main">
+            ${state.viewMode === 'day'
+              ? renderDayView()
+              : renderMatrixView(visibleDates, renderedTasks, completedTasks)}
+
+            <div class="footer-bar">
+              <div>操作提示：左键<strong>单击任意格子</strong>直接完成；悬停右上角 <strong>☆</strong> 标星今日重点；点击单科 <strong>顺延</strong> 将今日未完成任务均摊至后续日期。</div>
+              <div style="display:flex;gap:14px;">
+                <button class="link-btn" onclick="actions.exportJson()">导出 JSON 备份</button>
+                <button class="link-btn" onclick="actions.resetDemo()">恢复初始示例</button>
+              </div>
+            </div>
+          </main>
+
+          ${state.modalOpen ? renderModal() : ''}
+        </div>
+      `;
+    }
+
+    function renderMatrixView(visibleDates, renderedTasks, completedTasks) {
+      const thHtml = visibleDates.map(d => {
+        const isToday = d === TODAY_STR;
+        let remBlocks = 0;
+        let totalBlocks = 0;
+        renderedTasks.forEach(t => {
+          t.cells.forEach(c => {
+            if (c.date === d) {
+              totalBlocks++;
+              if (c.completed < c.capacity) remBlocks++;
+            }
+          });
+        });
+
+        let badgeHtml = '';
+        if (state.displayMode === 'focus') {
+          const cls = remBlocks === 0 ? 'badge-zero' : (remBlocks >= 4 ? 'badge-heavy' : 'badge-normal');
+          badgeHtml = `<span class="th-badge ${cls}">剩 ${remBlocks} 块</span>`;
+        } else {
+          badgeHtml = `<span class="th-badge badge-review">${totalBlocks - remBlocks}/${totalBlocks} 块</span>`;
+        }
+
+        return `
+          <th class="${isToday ? 'today-col' : ''}" onclick="actions.selectDay('${d}')" title="点击进入该日专注视图">
+            <div class="th-day">${isToday ? '今天' : getWeekdayLabel(d)}</div>
+            <div class="th-date">${d.slice(5)}</div>
+            ${badgeHtml}
+          </th>
+        `;
+      }).join('');
+
+      const rowsHtml = renderedTasks.map(t => {
+        const unitLabel = t.mode === 'count' ? '题' : 'm';
+        const totalDone = t.cells.reduce((s, c) => s + c.completed, 0);
+        const totalCap = t.cells.reduce((s, c) => s + c.capacity, 0);
+        const rem = totalCap - totalDone;
+        const isAllDone = rem === 0;
+        const hasTodayOrPastUnfinished = t.cells.some(c => c.date <= TODAY_STR && c.completed < c.capacity);
+
+        const cellsTdHtml = visibleDates.map(d => {
+          const isToday = d === TODAY_STR;
+          const dayCells = t.cells.filter(c => c.date === d);
+          const shown = state.displayMode === 'focus' ? dayCells.filter(c => c.completed < c.capacity) : dayCells;
+
+          const innerCells = shown.map(c => {
+            const isDone = c.completed >= c.capacity;
+            const pct = Math.round((c.completed / c.capacity) * 100);
+            if (isDone) {
+              return `
+                <button class="grid-cell done-cell" onclick="actions.toggleCellComplete('${t.id}', '${c.id}')" title="点击恢复未完成">
+                  <span class="cell-label">✓ ${c.capacity}${unitLabel}</span>
+                </button>
+              `;
+            }
+            const labelTxt = pct > 0 ? `${c.completed}/${c.capacity}${unitLabel}` : `${c.capacity}${unitLabel}`;
+            const tagHtml = c.isOverdue
+              ? `<span class="tag-pill tag-overdue">逾期</span>`
+              : (c.isCatchUp ? `<span class="tag-pill tag-catchup">补</span>` : '');
+
+            return `
+              <button class="grid-cell theme-${t.color} ${c.isStarred ? 'starred' : ''} ${c.isOverdue ? 'overdue-cell' : ''}"
+                      onclick="actions.toggleCellComplete('${t.id}', '${c.id}')">
+                ${pct > 0 ? `<div class="progress-fill" style="width:${pct}%"></div>` : ''}
+                ${tagHtml}
+                <span class="cell-label">${labelTxt}</span>
+                <span class="star-btn ${c.isStarred ? 'is-starred' : ''}"
+                      onclick="actions.toggleCellStar(event, '${t.id}', '${c.id}')"
+                      title="标记/取消今日重点">${c.isStarred ? '★' : '☆'}</span>
+              </button>
+            `;
+          }).join('');
+
+          return `<td class="cell-td ${isToday ? 'today-col' : ''}"><div class="cell-stack">${innerCells}</div></td>`;
+        }).join('');
+
+        return `
+          <tr>
+            <td class="sticky-col">
+              <div class="task-head">
+                <div>
+                  <div class="task-title-row">
+                    <span class="dot dot-${t.color}"></span>
+                    <span class="task-title">${escapeHtml(t.title)}</span>
+                  </div>
+                  <div class="task-meta">${escapeHtml(t.subject)} · ${t.unitPerBlock}${unitLabel}/块 · 截止 ${t.endDate.slice(5)}</div>
+                </div>
+                <div class="task-actions">
+                  ${!isAllDone ? `
+                    <button class="btn-step" onclick="actions.atomicStep('${t.id}')" title="原子步进打卡（超额自动从截止日倒推）">+${t.atomicStep}${unitLabel}</button>
+                    ${hasTodayOrPastUnfinished ? `
+                      <button class="btn-defer" onclick="actions.deferSubject('${t.id}')" title="将今天及之前未完成方块均摊到明天至截止日">
+                        ${DEFER_ICON_SVG}<span>顺延</span>
+                      </button>
+                    ` : ''}
+                  ` : `<span style="font-size:11px;font-weight:600;color:#059669;background:#ecfdf5;padding:2px 7px;border-radius:6px;">已清零</span>`}
+                </div>
+              </div>
+              <div class="task-foot">
+                ${state.displayMode === 'focus'
+                  ? `<span>剩余 <strong style="color:#0f172a;">${rem}</strong> ${unitLabel}</span>`
+                  : `<span style="color:#047857;font-weight:600;">战绩 ${totalDone}/${totalCap}${unitLabel} (${Math.round(totalDone / totalCap * 100)}%)</span>`}
+                <button class="btn-del" onclick="actions.deleteTask('${t.id}')">删除</button>
+              </div>
+            </td>
+            ${cellsTdHtml}
+          </tr>
+        `;
+      }).join('');
+
+      const collapsedHtml = (state.displayMode === 'focus' && completedTasks.length > 0) ? `
+        <div class="collapsed-bar">
+          <span style="font-weight:600;color:#059669;">🎉 已清零折叠 (${completedTasks.length})：</span>
+          ${completedTasks.map(t => `<span class="collapsed-chip">${escapeHtml(t.title)} ✓</span>`).join('')}
+        </div>
+      ` : '';
+
+      return `
+        <div class="card-box">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th class="sticky-col">作业科目与快捷控制</th>
+                  ${thHtml}
+                </tr>
+              </thead>
+              <tbody>
+                ${rowsHtml.length > 0 ? rowsHtml : `<tr><td colspan="${visibleDates.length + 1}" style="padding:36px;text-align:center;color:#94a3b8;font-size:13px;">当前视图下所有作业均已清零！</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+          ${collapsedHtml}
+        </div>
+      `;
+    }
+
+    function renderDayView() {
+      const d = state.selectedDate;
+      const isToday = d === TODAY_STR;
+
+      const items = state.tasks.map(t => {
+        const dayCells = t.cells.filter(c => c.date === d);
+        const shown = state.displayMode === 'focus' ? dayCells.filter(c => c.completed < c.capacity) : dayCells;
+        return { task: t, shown };
+      }).filter(x => x.shown.length > 0);
+
+      const borrowable = state.tasks.filter(t => t.cells.some(c => c.date > d && c.completed < c.capacity));
+
+      const cardsHtml = items.length > 0 ? items.map(({ task, shown }) => {
+        const u = task.mode === 'count' ? '题' : 'm';
+        const cellsHtml = shown.map(c => {
+          const isDone = c.completed >= c.capacity;
+          const pct = Math.round((c.completed / c.capacity) * 100);
+          return `
+            <button class="grid-cell day-cell-btn ${isDone ? 'done-cell' : `theme-${task.color}`} ${c.isStarred ? 'starred' : ''}"
+                    onclick="actions.toggleCellComplete('${task.id}', '${c.id}')">
+              ${!isDone && pct > 0 ? `<div class="progress-fill" style="width:${pct}%"></div>` : ''}
+              <span class="cell-label">${isDone ? `✓ 已完成 (${c.capacity}${u})` : `${c.completed}/${c.capacity}${u}`}</span>
+            </button>
+          `;
+        }).join('');
+
+        return `
+          <div class="day-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;">
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span class="dot dot-${task.color}"></span>
+                <strong style="font-size:15px;">${escapeHtml(task.title)}</strong>
+                <span style="font-size:12px;color:#94a3b8;">(${escapeHtml(task.subject)})</span>
+              </div>
+              <button class="btn btn-primary" onclick="actions.atomicStep('${task.id}', '${d}')">+${task.atomicStep}${u} 打卡</button>
+            </div>
+            <div class="day-grid">${cellsHtml}</div>
+          </div>
+        `;
+      }).join('') : `
+        <div class="day-card" style="text-align:center;padding:36px 20px;">
+          <div style="font-size:28px;margin-bottom:8px;">✨</div>
+          <div style="font-weight:700;font-size:15px;">当日计划已全部清零！</div>
+          <p style="font-size:12px;color:#64748b;margin-top:4px;">你可以轻松休息，或直接从未来截止日提前借调任务加练</p>
+          ${borrowable.length > 0 ? `
+            <div style="margin-top:16px;padding-top:14px;border-top:1px solid #f1f5f9;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;">
+              ${borrowable.map(t => {
+                const u = t.mode === 'count' ? '题' : 'm';
+                return `<button class="btn-step" style="padding:6px 12px;font-size:12px;" onclick="actions.atomicStep('${t.id}')">借调 ${escapeHtml(t.title)} (+${t.atomicStep}${u})</button>`;
+              }).join('')}
+            </div>
+          ` : ''}
+        </div>
+      `;
+
+      return `
+        <div class="day-container">
+          <div class="day-nav">
+            <button class="btn btn-outline" onclick="actions.stepDay(-1)">← 前一天</button>
+            <div style="text-align:center;">
+              <div style="font-weight:700;font-size:15px;">
+                ${d} · ${getWeekdayLabel(d)}
+                ${isToday ? `<span style="margin-left:6px;font-size:11px;background:#e0e7ff;color:#4338ca;padding:2px 8px;border-radius:999px;">今天</span>` : ''}
+              </div>
+              ${!isToday ? `<button class="link-btn" style="color:#4f46e5;margin-top:2px;" onclick="actions.goToday()">回到今天</button>` : ''}
+            </div>
+            <button class="btn btn-outline" onclick="actions.stepDay(1)">后一天 →</button>
+          </div>
+          ${cardsHtml}
+        </div>
+      `;
+    }
+
+    function renderModal() {
+      const defaultEnd = addDays(TODAY_STR, 4);
+      return `
+        <div class="modal-backdrop" onclick="if(event.target===this) actions.closeModal()">
+          <form class="modal-panel" onsubmit="handleCreateSubmit(event)">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+              <strong style="font-size:16px;">新建自动均分作业</strong>
+              <button type="button" onclick="actions.closeModal()" style="color:#94a3b8;font-size:16px;">✕</button>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">作业名称</label>
+              <input id="f_title" class="form-input" type="text" required placeholder="例如：纳约数学作业 / 英语完形填空" />
+            </div>
+
+            <div class="form-row form-group">
+              <div>
+                <label class="form-label">学科标签</label>
+                <input id="f_subject" class="form-input" type="text" value="数学" />
+              </div>
+              <div>
+                <label class="form-label">卡片颜色</label>
+                <div class="color-picker" id="f_colors">
+                  ${['blue','orange','emerald','purple','rose'].map((c, idx) => `
+                    <button type="button" class="color-dot-btn dot-${c} ${idx===0?'selected':''}" data-color="${c}" onclick="selectModalColor(this)"></button>
+                  `).join('')}
+                </div>
+                <input type="hidden" id="f_color_val" value="blue" />
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">度量换算模式</label>
+              <select id="f_mode" class="form-input" onchange="onModalModeChange(this.value)">
+                <option value="count">按题目数量 (快捷打卡 +1 题)</option>
+                <option value="duration">按预估耗时 (快捷打卡 +10 分钟)</option>
+              </select>
+            </div>
+
+            <div class="form-row form-group">
+              <div>
+                <label class="form-label" id="lbl_amount">总题目数量 (题)</label>
+                <input id="f_amount" class="form-input" type="number" min="1" max="500" value="12" required oninput="updateBlockPreview()" />
+              </div>
+              <div>
+                <label class="form-label" id="lbl_unit">合并颗粒度 (题/格)</label>
+                <select id="f_unit" class="form-input" onchange="updateBlockPreview()">
+                  <option value="1">1 题 / 格 (大题/压轴题)</option>
+                  <option value="3" selected>3 题 / 格 (常规解答题)</option>
+                  <option value="5">5 题 / 格 (选择/填空题)</option>
+                  <option value="10">10 题 / 格 (单词/口算)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row form-group">
+              <div>
+                <label class="form-label">开始日期</label>
+                <input id="f_start" class="form-input" type="date" value="${TODAY_STR}" required />
+              </div>
+              <div>
+                <label class="form-label">截止日期 (DDL)</label>
+                <input id="f_end" class="form-input" type="date" value="${defaultEnd}" min="${TODAY_STR}" required />
+              </div>
+            </div>
+
+            <div style="background:#eef2ff;color:#3730a3;padding:10px 14px;border-radius:10px;font-size:12px;display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+              <span>看板将自动均分生成：</span>
+              <strong id="preview_blocks" style="font-size:14px;">共 4 格</strong>
+            </div>
+
+            <div style="display:flex;justify-content:flex-end;gap:8px;">
+              <button type="button" class="btn btn-outline" onclick="actions.closeModal()">取消</button>
+              <button type="submit" class="btn btn-primary">生成计划格子</button>
+            </div>
+          </form>
+        </div>
+      `;
+    }
+
+    window.selectModalColor = (btn) => {
+      document.querySelectorAll('.color-dot-btn').forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      document.getElementById('f_color_val').value = btn.dataset.color;
+    };
+
+    window.onModalModeChange = (mode) => {
+      const lblA = document.getElementById('lbl_amount');
+      const lblU = document.getElementById('lbl_unit');
+      const inpA = document.getElementById('f_amount');
+      const selU = document.getElementById('f_unit');
+      if (mode === 'count') {
+        lblA.textContent = '总题目数量 (题)';
+        lblU.textContent = '合并颗粒度 (题/格)';
+        inpA.value = 12;
+        selU.innerHTML = `
+          <option value="1">1 题 / 格 (大题/压轴题)</option>
+          <option value="3" selected>3 题 / 格 (常规解答题)</option>
+          <option value="5">5 题 / 格 (选择/填空题)</option>
+          <option value="10">10 题 / 格 (单词/口算)</option>
+        `;
+      } else {
+        lblA.textContent = '总预估耗时 (分钟)';
+        lblU.textContent = '单格专注时长 (分/格)';
+        inpA.value = 60;
+        selU.innerHTML = `
+          <option value="10">10 分钟 / 格</option>
+          <option value="20" selected>20 分钟 / 格 (标准单元)</option>
+          <option value="30">30 分钟 / 格</option>
+          <option value="45">45 分钟 / 格 (整套试卷)</option>
+        `;
+      }
+      updateBlockPreview();
+    };
+
+    window.updateBlockPreview = () => {
+      const a = Math.max(1, Number(document.getElementById('f_amount').value || 1));
+      const u = Math.max(1, Number(document.getElementById('f_unit').value || 1));
+      document.getElementById('preview_blocks').textContent = `共 ${Math.ceil(a / u)} 格`;
+    };
+
+    window.handleCreateSubmit = (e) => {
+      e.preventDefault();
+      const title = document.getElementById('f_title').value.trim();
+      if (!title) return;
+      const start = document.getElementById('f_start').value;
+      let end = document.getElementById('f_end').value;
+      if (end < start) end = start;
+      actions.addTask({
+        title,
+        subject: document.getElementById('f_subject').value.trim() || '综合',
+        color: document.getElementById('f_color_val').value,
+        mode: document.getElementById('f_mode').value,
+        totalAmount: Math.max(1, Number(document.getElementById('f_amount').value)),
+        unitPerBlock: Math.max(1, Number(document.getElementById('f_unit').value)),
+        startDate: start,
+        endDate: end
+      });
+    };
+
+    render();
+  </script>
+</body>
+</html>

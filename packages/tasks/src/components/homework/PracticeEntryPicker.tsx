@@ -5,6 +5,7 @@ import { Button, Flex, Select, Text } from '@rosie/ui/themes'
 import { bindEntry, type PracticeBinding } from '../../practiceEntries'
 import type { HomeworkSubject } from '../../homework'
 import { refreshPracticeBinding } from '../../periodCourseGroups'
+import type { PracticeAmountCalculation } from '../../practiceProgression'
 import type { usePracticeEntries } from '../../usePracticeEntries'
 import PracticeStartPicker from './PracticeStartPicker'
 
@@ -12,10 +13,11 @@ type Props = {
   period?: boolean
   subject: HomeworkSubject
   value: PracticeBinding | null
+  amountCalculation: PracticeAmountCalculation | null
   catalog: ReturnType<typeof usePracticeEntries>
   onChange: (value: PracticeBinding | null, reset?: boolean) => void
 }
-export default function PracticeEntryPicker({ subject, value, catalog, onChange, period = false }: Props) {
+export default function PracticeEntryPicker({ subject, value, catalog, onChange, amountCalculation, period = false }: Props) {
   const { data, isLoading, error, refresh } = catalog
   const [message, setMessage] = useState('')
   const entries = data.filter((item) => item.subject === subject)
@@ -43,11 +45,13 @@ export default function PracticeEntryPicker({ subject, value, catalog, onChange,
         </Select.Content>
       </Select.Root>}
     {mismatched && <Flex direction="column" gap="1"><Text size="2" color="red">原入口不属于当前科目，请重新选择。</Text><Button type="button" variant="soft" onClick={() => onChange(null)}>移除原入口</Button></Flex>}
-    {!mismatched && !!value?.rows.length && <PracticeStartPicker key={`${value.key}:${period}`} purpose={period ? 'period' : 'start'} courseUnit={subject === 'math' ? '讲' : '课'} value={value} onChange={onChange} />}
+    {!mismatched && !!value?.rows.length && <PracticeStartPicker key={`${value.key}:${period}`} purpose={period ? 'period' : 'start'} courseUnit={subject === 'math' ? '讲' : '课'} value={value} amountCalculation={amountCalculation} onChange={onChange} />}
     {entry && value && <Button type="button" size="1" variant="soft" onClick={() => {
       try {
-        onChange(refreshPracticeBinding(value, entry, period), true)
-        setMessage('保存作业时将同步入口的最新内容。')
+        const updated = refreshPracticeBinding(value, entry, period)
+        onChange(updated, true)
+        setMessage(updated.rows.length && !updated.startId
+          ? '请从同步后的清单选择起点。' : '保存作业时将同步最新清单，并从所选起点开始。')
       }
       catch (cause) { setMessage(cause instanceof Error ? cause.message : '同步失败') }
     }}>同步入口内容并重设起点</Button>}

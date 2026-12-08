@@ -1,7 +1,7 @@
 'use client'
 
 import dynamic from 'next/dynamic'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { describeSchedule, useHomeworkData } from '@rosie/tasks'
 import { previewPractice } from '@/lib/time-tree/practicePreview'
 import { AppDialog, LoadingOverlay, Moon, StickerCard, StatTile, Timer, X, type StatTileTone } from '@rosie/ui'
@@ -23,7 +23,7 @@ import {
 } from '@/lib/time-tree/types'
 import { SUBJECTS, type SubjectKey } from '@/components/tree-demo/garden/model'
 import BubbleTaskIcon from '@/components/tree-demo/garden/BubbleTaskIcon'
-import { availableCourseContent, kidNote, kidReward, kidTime } from './kidStepCopy'
+import { availableCourseContent, boardPlanProgress, kidNote, kidReward, kidTime } from './kidStepCopy'
 import { HomeworkNotesDialog } from './HomeworkNotesDialog'
 import FlowerCollection from './FlowerCollection'
 import HomeworkContentPanel from './HomeworkContentPanel'
@@ -85,6 +85,8 @@ export function StepPanel({
   onFinished,
   onFinishBubble,
   homework = false,
+  allowSkip = true,
+  extraActions,
 }: {
   api: TreeController
   step: WorkStep
@@ -93,6 +95,8 @@ export function StepPanel({
   onFinished: (step: WorkStep, tree: TreeData, bloom: boolean) => void
   onFinishBubble?: (step: WorkStep) => void
   homework?: boolean
+  allowSkip?: boolean
+  extraActions?: ReactNode
 }) {
   const tree = api.tree!
   const homeworkData = useHomeworkData()
@@ -229,6 +233,9 @@ export function StepPanel({
     const saved = result?.steps.find(item => item.id === step.id)
     return mounted.current && !!saved?.start && !saved.end && !saved.skipped
   }
+  const boardPlan = boardPlanProgress(step, tree.steps)
+  const hasQuestionProgress = !dailyCalc && (step.practice?.questions || flowerQuestionProgress(step, content))
+  const planProgress = boardPlan?.unit === '题' && hasQuestionProgress ? undefined : boardPlan?.label
   const preview = dailyCalc
     ? !manual && <EmbeddedCalcStartPanel taskId={step.id} disabled={calcDisabled} beforeStart={startCalc} />
     : step.periodic?.mode === 'checklist' ? null : step.practice || (step.practice === undefined && step.practiceEntryName && !step.end && !step.skipped)
@@ -238,6 +245,7 @@ export function StepPanel({
             ? async problemId => { await api.run({ kind: 'answerHomeworkQuestion', id: step.id, problemId }) } : undefined} />
       : null
   const homeworkContent = <>
+    {planProgress && <Text size="2" color="gray" className="tabular-nums">{planProgress}</Text>}
     {preview}
     {step.periodic && <PeriodicHomeworkProgress step={step} today={tree.today} busy={api.busy} save={savePeriodic} />}
   </>
@@ -307,10 +315,12 @@ export function StepPanel({
       <AppDialog open title={step.name} icon={taskIcon} onOpenChange={open => { if (!open) close() }}>
         <Flex direction="column" gap="3">
           {progress && <Text>本周期已完成 {progress.done}/{progress.total} 次</Text>}
+          {planProgress && <Text size="2" color="gray" className="tabular-nums">{planProgress}</Text>}
           <Text>{status}</Text>
           {step.notes && <Text>{step.notes}</Text>}
           {step.planNote && <Text>本次备注：{step.planNote}</Text>}
           <Button onClick={close}>知道了</Button>
+          {extraActions}
         </Flex>
       </AppDialog>
     )
@@ -335,6 +345,7 @@ export function StepPanel({
             </>
           )}
           {api.message && <Text color="red" role="alert">{api.message}</Text>}
+          {extraActions}
         </Flex>
       </AppDialog>
     )
@@ -531,6 +542,7 @@ export function StepPanel({
               </Flex>
             )}
           </Flex>
+          {extraActions && <Flex justify="end">{extraActions}</Flex>}
           {api.message && !completionFooter && (
             <Text color="red" align="center" role="alert">
               {api.message}
@@ -653,14 +665,14 @@ export function StepPanel({
               >
                 {instant ? '戳破泡泡' : '直接完成'}
               </Button>}
-              <Button
+              {allowSkip && <Button
                 variant="soft"
                 color="gray"
                 disabled={api.busy}
                 onClick={() => void submit({ kind: 'skip' })}
               >
                 不用做
-              </Button>
+              </Button>}
               {!step.periodic && <Button variant="soft" disabled={api.busy} onClick={() => setMove(!move)}>
                 改日期
               </Button>}

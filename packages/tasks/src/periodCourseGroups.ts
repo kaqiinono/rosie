@@ -70,13 +70,23 @@ export function periodCoursePath(row: PracticeEntryRow): Path {
 }
 
 export function refreshPracticeBinding(value: PracticeBinding, entry: PracticeEntry, period: boolean): PracticeBinding {
-  let startId = entry.rows.find(row => row.id === value.startId)?.id ?? entry.rows[0]?.id ?? null
+  let startId: string | null = entry.rows.find(row => row.id === value.startId)?.id ?? entry.rows[0]?.id ?? null
   if (period) {
     const previous = periodCourseGroups(value.rows).find(group => group.rows.some(row => row.id === value.startId))
     const groups = periodCourseGroups(entry.rows)
     startId = (groups.find(group => group.id === previous?.id) ?? groups[0])?.rows[0].id ?? null
+  } else {
+    const selected = value.rows.find(row => row.id === value.startId)
+    if (selected?.values.sentenceId) {
+      const { key, sentenceId } = selected.values
+      const matches = entry.rows.filter(row => row.values.sentenceId === sentenceId &&
+        (key ? row.values.key === key : row.id === selected.id))
+      startId = matches.find(row => row.id === selected.id)?.id ?? (matches.length === 1 ? matches[0].id : null)
+    } else if (!value.startId && entry.rows.some(row => row.values.sentenceId)) {
+      startId = null
+    }
   }
-  return { ...bindEntry(entry, startId), progression: value.progression }
+  return { ...bindEntry(entry, startId ?? entry.rows[0]?.id ?? null), startId, progression: value.progression }
 }
 
 export function hasPeriodCourse(rows: PracticeEntryRow[]): boolean {

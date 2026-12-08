@@ -13,6 +13,16 @@ Course settings store outbound and return travel independently in minutes. Cours
 Homework management lives at `/tasks/homework` as the 「作业」 tab beside 课程表/日程/课程 (tab list in `components/taskSections.ts`; the other three switch inside `/tasks/timetable`, which also accepts `?section=agenda|courses`). `useHomeworkData` reads/writes `task_homework` (owner RLS) through the `task_homework` session store and patches the cache after each write. Fields: name, subject (chinese/math/english/life), cycle (daily/weekly/biweekly/three_weekly/monthly/custom), times_per_week (weekly/custom, default 1), start/end weekday (weekly) or start/end date (custom), times_per_cycle (positive count for biweekly/three_weekly/monthly, default 1), estimated_minutes (0–120), notes, enabled. Biweekly and three-weekly periods span 14 and 21 days from start_date. Monthly periods use calendar months. Validation in `homework.ts` mirrors the table's check constraints.
 Homework priority ranges from P0 (highest) to P4. Existing and new homework default to P2. The homework list shows higher priorities first and keeps the newest entries first within each priority.
 
+`/tasks/homework` opens the homework board by default. `?view=manage` opens template
+management and the existing journal. The web layer supplies the board from saved life-tree
+assignments, including official history, and uses the shared timetable availability calculation.
+The board opens the same homework editor and execution details as management. A board check-in
+confirms planned units through `/api/time-tree`. Only unsettled board check-ins can be undone.
+Postponement and weighted rebalancing save each affected unfinished unit's planned date on its
+original work step through `/api/time-tree`. The account shares those dates across devices.
+The management journal handles whole-occurrence skips. The board displays those outcomes and
+stores stars as browser preferences scoped to the account. See `tree.md` for completion semantics.
+
 Daily homework has an `include_weekends` switch beside its cycle selector. New definitions default
 to false (Monday–Friday); migration `20261115104319_task_homework_include_weekends.sql` preserves
 true for existing rows and sets the insert default to false. Missing legacy values mean true.
@@ -85,6 +95,8 @@ for a failed request or generate performance timestamps from estimated minutes.
 保存当日所在有效窗口作为首组；若当日不在排期中，下一有效窗口作为首组。改排期生成新 binding key 并重设锚点。
 该模式的数学题同样保留份次快照，不因其他作业完成而重排后续组。
 「推进数量」与推进方式同一行，默认 1，须为正整数；每份作业包含该数量的连续项，每周期切换下一组（数量 3：1–3、4–6），末组保留剩余项。快照 `items` 保存整组内容及逐项链接，列表和详情完整展示；旧单项快照继续读取 `row`/`href`，不改写。
+开启自动推进时，从起始项到清单末尾的剩余数量按当前周期内可用的连续推进批次平摊，向上取整。自定义作业算至结束日期，日常作业无截止日时默认 1。按内容清单和周期计次的作业按课程组计算，计次目标独立。手填数量保留在既有绑定 JSON 中，开关关闭后仍可调整。
+逐句入口同步时按所选句的课文和句子标识找回起点。选中句计入剩余数量。最新清单中无法确认该句时，重新选定起点后再保存。
 旧配置缺少 `progression.amount` 时按 1 处理；修改数量同样生成新版本并重设锚点。
 保存课程设置时将 `progression` 写入既有 `practice_binding` JSON，无需新增数据库列。
 新版本以保存日为锚点；改变起点、规则、周末排期或显式同步会生成新 key 并重设锚点。
@@ -94,6 +106,7 @@ for a failed request or generate performance timestamps from estimated minutes.
 补做、改期、完成不会改变课程或再次推进，也不受旧 occurrence 占用限制。
 普通数学题作业在结算后，按已做的参数行 ID 跳过已完成题目，为未开始且未编辑的后续作业重新分配剩余题目。分次收花和关闭自动推进的配置沿用各自规则。详见 `tree.md`。
 编辑保存后，按北京时间的计划日（缺失时取原排定日），仅今天及以后的未完成步骤同步新 binding。枯萎箱补做沿用原快照或旧入口游标。
+自定义作业用份次原始日期计算课程批次，负荷均衡后的排期仅用于展示和执行日期。尚未产生进度的偏移快照可在下次同步时纠正。
 周末暂存保留日期课程快照，只有旧游标的预览占用会释放。只读列表和生成/开始共用日期解析。
 手动验收：周五到周一不跳课、周末新建的首个工作日、指定星期切换、未完成仍按日期推进、
 关闭固定课程、同周重复课程、拆分与补做、耗尽、编辑后仅未完成快照更新；本次未运行检查或测试。

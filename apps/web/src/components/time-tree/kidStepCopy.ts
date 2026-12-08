@@ -2,6 +2,7 @@ import type { PracticePreview } from '@/lib/time-tree/practicePreview'
 import type { PracticeEntryRow } from '@rosie/tasks'
 import { completionReward } from '@/lib/time-tree/rewards'
 import { weeklyHomeworkStart } from '@/lib/time-tree/flowers'
+import { homeworkBoardUnits } from '@/lib/time-tree/homeworkBoardUnits'
 import { elapsed, type TreeData, type WorkStep } from '@/lib/time-tree/types'
 
 /** 孩子卡片上的说明：这次备注优先，否则用作业说明。 */
@@ -57,6 +58,15 @@ export function periodicProgressLabel(step: WorkStep, view: 'detail' | 'bubble' 
   const items = `${rowIds.filter(id => checked.has(id)).length}/${rowIds.length} ${rowUnit}`
   if (view === 'bubble') return items
   return `${snapshot?.completed?.length ?? pendingCount ?? progress.completed.length}/${progress.groups.length} ${rowUnit === '题' ? '讲' : '课'} · ${items}`
+}
+
+export function boardPlanProgress(step: WorkStep, peers: readonly WorkStep[]) {
+  if (!step.boardProgress?.length || step.periodic || step.skipped || (step.end && (!step.flowers || step.flowers.complete))) return
+  const { unit, unitIds, completedUnitIds } = homeworkBoardUnits(step, undefined, peers)
+  const total = unitIds.length
+  const done = completedUnitIds.length
+  if (!done || done >= total) return
+  return { unit, label: `计划完成 ${done}/${total}${unit}` }
 }
 
 export function periodicRowUnit(rows: PracticeEntryRow[]): string {

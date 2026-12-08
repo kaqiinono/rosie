@@ -312,6 +312,10 @@ export function useTimeTree() {
     const step = page.steps.find(item => item.id === stepId)
     return step ? { ...saved.tree, steps: [...saved.tree.steps, step] } : saved.tree
   }
+  function getCommittedScene() {
+    const snapshot = id ? store.getSessionData(id) : null
+    return snapshot ? { tree: visibleHomeworkTree(snapshot.tree), revision: snapshot.revision } : null
+  }
   return {
     tree,
     startingStepId,
@@ -322,6 +326,7 @@ export function useTimeTree() {
     busy,
     run,
     readCompletion,
+    getCommittedScene,
     retry,
     message: actionError?.message || (error instanceof TimeTreeRequestError ? error.message : error ? '无法读取生命树，请重试。' : ''),
     syncDeferred: data?.syncDeferred === true,

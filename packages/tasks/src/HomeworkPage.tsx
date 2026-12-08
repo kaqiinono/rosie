@@ -1,18 +1,24 @@
 'use client'
 
 import { useState, type ReactNode } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { LoadingOverlay, PageBreadcrumb, StickerCard } from '@rosie/ui'
 import { Button, Flex, Tabs, Text } from '@rosie/ui/themes'
 import { useHomeworkData } from './useHomeworkData'
-import type { Homework } from './homework'
+import type { Homework, HomeworkInput } from './homework'
+import HomeworkEditor from './components/homework/HomeworkEditor'
 import HomeworkManager from './components/homework/HomeworkManager'
-import { TASK_SECTIONS, sectionHref, type TaskSection } from './components/taskSections'
+import { HOMEWORK_PATH, TASK_SECTIONS, sectionHref, type TaskSection } from './components/taskSections'
 
-export default function HomeworkPage({ children, onPreview, renderPracticeSummary }: {
+const navigationItemWidth = 'w-[clamp(3.25rem,17vw,5.5rem)]'
+
+export default function HomeworkPage({ children, onPreview, renderPracticeSummary, view, renderBoard }: {
   children?: ReactNode
   onPreview?: (homework: Homework) => void
   renderPracticeSummary?: (homework: Homework) => ReactNode
+  view?: 'board' | 'manage'
+  renderBoard?: (onAdd: () => void) => ReactNode
 }) {
   const router = useRouter()
   const api = useHomeworkData()
@@ -20,6 +26,14 @@ export default function HomeworkPage({ children, onPreview, renderPracticeSummar
   const [message, notify] = useState('')
   const [refreshing, setRefreshing] = useState(false)
   const [refreshError, setRefreshError] = useState('')
+  const [creating, setCreating] = useState(false)
+  const openNew = () => setCreating(true)
+  const showBoard = !!renderBoard && view !== 'manage'
+
+  async function createHomework(input: HomeworkInput) {
+    await api.create(input)
+    notify('作业已新增')
+  }
 
   async function reload() {
     setRefreshing(true)
@@ -35,7 +49,7 @@ export default function HomeworkPage({ children, onPreview, renderPracticeSummar
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <h1 className="sr-only">作业管理</h1>
+      <h1 className="sr-only">{showBoard ? '作业看板' : '作业管理'}</h1>
       <Flex
         direction="column"
         gap="3"
@@ -76,7 +90,7 @@ export default function HomeworkPage({ children, onPreview, renderPracticeSummar
               size="none"
               elevation="lg"
               className="min-w-0 overflow-hidden"
-              aria-label="作业管理"
+              aria-label="作业"
             >
               <Tabs.Root
                 value="homework"
@@ -84,24 +98,43 @@ export default function HomeworkPage({ children, onPreview, renderPracticeSummar
                   if (value !== 'homework') router.push(sectionHref(value as TaskSection))
                 }}
               >
-                <div className="px-3 pt-1 sm:px-5">
-                  <Tabs.List size="2" aria-label="课程安排模块">
+                <div className={`px-3 pt-1 sm:px-5 ${renderBoard ? 'grid grid-cols-[minmax(0,1fr)_auto]' : ''}`}>
+                  <Tabs.List size={renderBoard ? { initial: '1', sm: '2' } : '2'} aria-label="课程安排模块">
                     {TASK_SECTIONS.map(([value, label]) => (
-                      <Tabs.Trigger key={value} value={value}>
+                      <Tabs.Trigger key={value} value={value} className={renderBoard ? navigationItemWidth : undefined}
+                        onClick={renderBoard && value === 'homework' && !showBoard ? () => router.push(HOMEWORK_PATH) : undefined}>
                         {label}
                       </Tabs.Trigger>
                     ))}
                   </Tabs.List>
+                  {renderBoard && (
+                    <div className="relative flex after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:border-b-2 after:border-[var(--gray-a4)]">
+                      <Link href={showBoard ? `${HOMEWORK_PATH}?view=manage` : HOMEWORK_PATH}
+                        aria-label={showBoard ? '作业管理' : '返回看板'}
+                        className={`${navigationItemWidth} grid grid-cols-[0.75rem_minmax(0,1fr)_0.75rem] items-center whitespace-nowrap text-center text-xs text-[var(--gray-11)] hover:text-[var(--gray-12)] hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--focus-8)] sm:text-sm`}>
+                        <span className="col-start-2 row-start-1">
+                          <span className="hidden min-[420px]:inline">{showBoard ? '作业管理' : '返回看板'}</span>
+                          <span className="min-[420px]:hidden">{showBoard ? '管理' : '看板'}</span>
+                        </span>
+                        <span aria-hidden="true" className={`row-start-1 ${showBoard ? 'col-start-3' : 'col-start-1'}`}>
+                          {showBoard ? '›' : '‹'}
+                        </span>
+                      </Link>
+                    </div>
+                  )}
                 </div>
                 <Tabs.Content value="homework">
-                  {children}
-                  <HomeworkManager api={api} notify={notify} onPreview={onPreview} renderPracticeSummary={renderPracticeSummary} />
+                  {showBoard ? renderBoard?.(openNew) : <>
+                    {children}
+                    <HomeworkManager api={api} notify={notify} onAdd={openNew} onPreview={onPreview} renderPracticeSummary={renderPracticeSummary} />
+                  </>}
                 </Tabs.Content>
               </Tabs.Root>
             </StickerCard>
           )}
         </Flex>
       </Flex>
+      {creating && <HomeworkEditor onSave={createHomework} onClose={() => setCreating(false)} />}
     </div>
   )
 }

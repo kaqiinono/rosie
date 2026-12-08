@@ -3,7 +3,7 @@ import type { DecorationCollection, DecorationPrices, DecorationPurchase, Decora
 import type { Apple, CoreSubject, SubjectKey } from '@/components/tree-demo/garden/model'
 
 export const WEEKLY_SCHEDULE_VERSION = 2
-export const PRACTICE_SCHEDULE_VERSION = 3
+export const PRACTICE_SCHEDULE_VERSION = 4
 
 /** Cumulative snapshot at the end of the previous or current daily session. */
 export interface FlowerProgress {
@@ -18,7 +18,7 @@ export interface PeriodicProgress {
   mode: 'count' | 'checklist'
   target: number
   groups: { id: string; label: string; rowIds: string[]; availableFrom: string }[]
-  repetitions: { id: string; day: string; flower?: true }[]
+  repetitions: { id: string; day: string; flower?: true; boardUnitId?: string }[]
   checked: string[]
   /** Previously checked rows outside the current checklist, with their original labels. */
   removedChecked?: { id: string; label: string }[]
@@ -28,6 +28,12 @@ export interface PeriodicProgress {
 }
 
 export interface WorkStep {
+  /** Untimed plan units confirmed on the homework board. */
+  boardProgress?: { unitId: string; day: string; rowIds?: string[]; problemIds?: string[] }[]
+  /** Date overrides for individual plan units, on the board's original step. */
+  boardSchedule?: Record<string, BoardPlacement>
+  /** Exact vocabulary list from the referenced weekly plan at first confirmation. */
+  boardWords?: string[]
   /** This completion earned the day's all-academic-work rainbow. */
   dailyRainbow?: true
   crown?: true
@@ -166,7 +172,7 @@ export function isExhaustedPendingStep(tree: Pick<TreeData, 'practiceProgress'>,
     ? step.practiceBindingKey && tree.practiceProgress?.[step.practiceBindingKey]?.exhausted
     : step.practice?.exhausted
   return exhausted === true && step.subject !== 'life' && !step.start && !step.end && !step.skipped && !step.settled &&
-    !step.audit.length && !step.practice?.questions && !step.flowers?.availableFrom && !step.flowers?.collected &&
+    !step.audit.length && !step.boardProgress?.length && !step.practice?.questions && !step.flowers?.availableFrom && !step.flowers?.collected &&
     !step.flowers?.elapsedMs && !step.flowers?.answered?.length && !step.stages.some(stage => stage > 0)
 }
 
@@ -184,6 +190,8 @@ export type ActionKind =
   | 'stop'
   | 'collectFlowers'
   | 'periodicProgress'
+  | 'boardProgress'
+  | 'boardSchedule'
   | 'editMathQuestion'
   | 'answerHomeworkQuestion'
   | 'finish'
@@ -207,6 +215,13 @@ export type ActionKind =
   | 'openBox'
   | 'openTomatoBox'
   | 'acceptBox'
+export type BoardPlacement = { date: string; catchUp?: true }
+export type BoardSchedule = {
+  today: string
+  mode: 'defer' | 'history' | 'all' | 'undo'
+  changes: (BoardPlacement & { stepId: string; unitIds: string[]; from: BoardPlacement })[]
+}
+
 export interface TreeAction {
   kind: ActionKind
   decorationPurchase?: DecorationPurchase
@@ -216,6 +231,8 @@ export interface TreeAction {
   name?: string
   flowerSelection?: { complete: boolean }
   periodicEdit?: 'repeat' | 'saveRepeat' | 'undoRepeat' | 'check' | 'uncheck' | 'finishGroup'
+  boardProgress?: { unitIds: string[]; complete: boolean }
+  boardSchedule?: BoardSchedule
   expectedCount?: number
   questionEdit?: 'complete' | 'undo' | 'append' | 'remove'
   rowId?: string

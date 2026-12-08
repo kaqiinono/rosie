@@ -1,5 +1,5 @@
-import { entryHref, scheduledPracticeRow, validateEntry, type Homework, type PracticeBinding, type PracticeEntryRow } from '@rosie/tasks'
-import type { TreeData, WorkStep } from './types'
+import { entryHref, homeworkPeriod, scheduledPracticeRow, validateEntry, type Homework, type PracticeBinding, type PracticeEntryRow } from '@rosie/tasks'
+import { dayOf, shift, type TreeData, type WorkStep } from './types'
 import { isCycleHomework } from './cycleHomework'
 
 export interface PracticeProgress {
@@ -41,6 +41,18 @@ export function legacyPracticeCursor(tree: TreeData, binding: PracticeBinding) {
   }
 }
 
+/** Custom occurrence IDs retain their authored date even if scheduling placed the work later. */
+export function practiceDateForStep(tree: Pick<TreeData, 'firstDay'>, step: WorkStep, homework?: Homework): string {
+  if (homework?.cycle !== 'custom') return step.scheduled
+  const [id, cycle, start, ordinalText] = step.occurrence.split('/')
+  if (id !== homework.id || cycle !== 'custom' || !/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d+$/.test(ordinalText)) return step.scheduled
+  const window = homeworkPeriod(homework, start)
+  const ordinal = Number(ordinalText)
+  if (!window || window.start !== start || ordinal >= window.count) return step.scheduled
+  const origin = shift(start, Math.floor(ordinal * window.span / window.count))
+  return [origin, dayOf(homework.created_at), tree.firstDay].sort().at(-1)!
+}
+
 export function calendarPractice(binding: PracticeBinding, day: string, occurrence?: string): StepPractice {
   const { row, rows, exhausted } = scheduledPracticeRow(binding, day, occurrence)
   return {
@@ -68,7 +80,7 @@ export function bindPractice(tree: TreeData, step: WorkStep, homework?: Homework
   if (!/^[0-9a-f-]{36}$/i.test(binding.key)) throw new Error('练习配置无效，请重新选择入口')
   validateEntry({ ...binding, subject: step.subject })
   if (binding.progression) {
-    const snapshot = calendarPractice(binding, step.scheduled, step.occurrence)
+    const snapshot = calendarPractice(binding, practiceDateForStep(tree, step, homework), step.occurrence)
     for (const peer of peers) peer.practice = structuredClone(snapshot)
     return
   }

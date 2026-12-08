@@ -27,15 +27,16 @@ import type { useHomeworkData } from '../../useHomeworkData'
 import HomeworkEditor from './HomeworkEditor'
 
 type Api = ReturnType<typeof useHomeworkData>
-type Editor = { homework?: Homework }
 
 export default function HomeworkManager({
   api,
   notify,
+  onAdd,
   onPreview,
   renderPracticeSummary,
 }: {
   api: Api
+  onAdd: () => void
   onPreview?: (homework: Homework) => void
   renderPracticeSummary?: (homework: Homework) => ReactNode
   notify: (message: string) => void
@@ -44,7 +45,7 @@ export default function HomeworkManager({
   const [query, setQuery] = useState(''),
     [subject, setSubject] = useState<'all' | HomeworkSubject>('all')
   const [status, setStatus] = useState<'all' | 'enabled' | 'disabled'>('all')
-  const [editor, setEditor] = useState<Editor | null>(null),
+  const [editing, setEditing] = useState<Homework | null>(null),
     [removing, setRemoving] = useState<Homework | null>(null)
   const [busyId, setBusyId] = useState(''),
     [deleting, setDeleting] = useState(false),
@@ -67,13 +68,9 @@ export default function HomeworkManager({
   const filtering = subject !== 'all' || status !== 'all' || !!keyword
 
   async function save(input: HomeworkInput) {
-    if (editor?.homework) {
-      await api.update(editor.homework.id, input)
-      notify('作业已更新')
-    } else {
-      await api.create(input)
-      notify('作业已新增')
-    }
+    if (!editing) return
+    await api.update(editing.id, input)
+    notify('作业已更新')
   }
   async function toggle(item: Homework, enabled: boolean) {
     setBusyId(item.id)
@@ -155,7 +152,7 @@ export default function HomeworkManager({
             <Select.Item value="disabled">已停用</Select.Item>
           </Select.Content>
         </Select.Root>
-        <Button onClick={() => setEditor({})}>新增作业</Button>
+        <Button onClick={onAdd}>新增作业</Button>
       </Flex>
 
       <Flex wrap="wrap" align="center" gap="2">
@@ -274,7 +271,7 @@ export default function HomeworkManager({
                     <Button
                       variant="soft"
                       aria-label={`编辑${item.name}`}
-                      onClick={() => setEditor({ homework: item })}
+                      onClick={() => setEditing(item)}
                     >
                       编辑
                     </Button>
@@ -303,16 +300,16 @@ export default function HomeworkManager({
               ? '调整搜索或筛选条件试试。'
               : '新增第一项作业，设置科目、周期和预计耗时。'}
           </Text>
-          {!data.length && <Button onClick={() => setEditor({})}>新增作业</Button>}
+          {!data.length && <Button onClick={onAdd}>新增作业</Button>}
         </Flex>
       )}
 
-      {editor && (
+      {editing && (
         <HomeworkEditor
-          key={editor.homework?.id ?? 'new'}
-          homework={editor.homework}
+          key={editing.id}
+          homework={editing}
           onSave={save}
-          onClose={() => setEditor(null)}
+          onClose={() => setEditing(null)}
         />
       )}
 

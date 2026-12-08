@@ -24,6 +24,12 @@ const demos = [
     icon: <LearningIcon name="plan" size={28} />,
   },
   {
+    href: '/dev-preview/homework-density-board',
+    title: '作业密度看板',
+    description: '按作业周期查看每天的数量和预计用时。',
+    icon: <LearningIcon name="plan" size={28} />,
+  },
+  {
     href: '/dev-preview/exams',
     title: '考一考题型',
     description: '查看 14 种题面和 3 个专项预览，调试作答交互。',

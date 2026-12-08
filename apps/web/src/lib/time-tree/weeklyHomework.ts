@@ -92,7 +92,7 @@ export function syncWeeklyHomework(tree: TreeData, templates: Homework[]) {
   const consolidated: WorkStep[] = []
   for (const [occurrence, { template, start, end, count, peers }] of weeks) {
     const pending = peers.filter(step => !step.end && !step.skipped)
-    if (pending.some(step => keepsPastPractice(step, tree.today, template.practice_binding))) continue
+    if (pending.some(step => step.boardProgress?.length || keepsPastPractice(step, tree.today, template.practice_binding))) continue
     const resolved = new Set(peers.filter(step => step.skipped || step.end && (!step.flowers || step.flowers.complete))
       .map(step => step.occurrence))
     if (!pending.length && resolved.size >= count) continue

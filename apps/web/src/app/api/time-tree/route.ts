@@ -1,11 +1,14 @@
 import { NextResponse } from 'next/server'
 import type { Homework } from '@rosie/tasks'
+import { parsePlanDataFromSupabase } from '@rosie/english/utils/weeklyPlanPayload'
 import { createAdminSupabase, lookupUserFromClaims, lookupUserFromRequest } from '@/lib/api-auth'
 import { isValidParentPin, verifyParentPin } from '@/lib/parent-pin'
 import { applyTreeAction, awardGoal, newTree, placeTodayBubbles, roll, TreeConflict } from '@/lib/time-tree/engine'
 import { loadHomeworkTemplates, settleSavedLeaves } from '@/lib/time-tree/maintenance'
 import { bindPractice, settlePractice } from '@/lib/time-tree/practice'
 import { editMathQuestion, hasMathQuestions, settleMathQuestions } from '@/lib/time-tree/mathQuestions'
+import { MAX_HOMEWORK_BOARD_UNITS, resolveHomeworkBoardWords } from '@/lib/time-tree/homeworkBoardUnits'
+import { applyBoardSchedule, validBoardSchedule } from '@/lib/time-tree/boardSchedule'
 import { schedule } from '@/lib/time-tree/schedule'
 import { regenerateHomework, regenerationTargets } from '@/lib/time-tree/regenerate'
 import { tomatoPrices } from '@/lib/time-tree/rewards'
@@ -105,6 +108,24 @@ export async function POST(req: Request) {
   let needsOnlineCheck = claims?.user?.verifiedOnline === false
   try {
     const db = createAdminSupabase()
+    const boardEdit = input.kind === 'boardProgress'
+    const boardSchedule = input.kind === 'boardSchedule' ? input.boardSchedule : undefined
+    if (input.kind === 'boardSchedule' && !validBoardSchedule(boardSchedule, validDate))
+      return failure('请选择有效的作业排期。', 400)
+    async function boardWordPlans(userId: string) {
+      const plans = await db.from('weekly_plans').select('id,week_start,plan_data').eq('user_id', userId)
+      if (plans.error) throw plans.error
+      return (plans.data ?? []).map(row => ({
+        id: row.id, weekStart: row.week_start, days: parsePlanDataFromSupabase(row.plan_data).days,
+      }))
+    }
+    if (boardEdit) {
+      const change = input.boardProgress
+      if (typeof input.id !== 'string' || !input.id || input.id.includes('#') || typeof change?.complete !== 'boolean' ||
+        !Array.isArray(change.unitIds) || !change.unitIds.length || change.unitIds.length > MAX_HOMEWORK_BOARD_UNITS ||
+        !change.unitIds.every(id => typeof id === 'string' && id.length > 0 && id.length <= 1024) ||
+        new Set(change.unitIds).size !== change.unitIds.length) return failure('请选择有效的作业格。', 400)
+    }
     const offlineCompletion = input.kind === 'completeOffline'
     const decorating = input.kind === 'buyDecoration' || input.kind === 'setDecorationShown'
     if (offlineCompletion && (
@@ -119,6 +140,10 @@ export async function POST(req: Request) {
         'popOnFinish','regenerate','color','rules','tomatoPrice','periodicEdit','expectedCount','playRoundId',
         'decorationPurchase','decorationVisibility',
       ].includes(key)))
+    if (boardEdit && input.boardProgress) Object.assign(command, {
+      boardProgress: { unitIds: input.boardProgress.unitIds, complete: input.boardProgress.complete },
+    })
+    if (boardSchedule) Object.assign(command, { boardSchedule })
     // Read the overlap window used for time records, keeping a distinct command hash.
     if (offlineCompletion) Object.assign(command, { kind: 'record', offline: true })
     if (input.kind === 'addCrown') {
@@ -157,6 +182,7 @@ export async function POST(req: Request) {
         Date.parse(input.end!) > Date.parse(now))) return failure('请填写有效的实际起止时间。', 400)
       const ids = input.notes?.map(note => note.id) ?? []
       if (input.id) ids.push(input.id.split('#')[0])
+      if (boardSchedule) ids.push(...new Set(boardSchedule.changes.map(change => change.stepId)))
       const read = await db.rpc('read_time_tree_command', { p_user: user.id, p_command: command,
         p_operation: input.operationId, p_today: today, p_ids: ids, p_known: input.knownRevision ?? null,
         p_known_day: input.knownDay ?? null, p_known_homework: input.knownHomeworkRevision ?? null,
@@ -168,7 +194,7 @@ export async function POST(req: Request) {
       const revision = Number(saved?.revision ?? 0)
       const independent = input.kind === 'pop' || input.kind === 'pick' || isPlayAction(input.kind) || (
         ['start','stop','finish','completeUntimed','return','move','nextDay','saveNotes','preparePractice','water',
-          'collectFlowers','editMathQuestion','answerHomeworkQuestion','periodicProgress','skip','completeOffline'].includes(input.kind) &&
+          'collectFlowers','editMathQuestion','answerHomeworkQuestion','periodicProgress','boardProgress','skip','completeOffline'].includes(input.kind) &&
         targetVersion != null && Number.isSafeInteger(input.revision) && input.revision! <= revision && targetVersion <= input.revision!)
       if (input.kind !== 'sync' && !independent && revision !== input.revision)
         return failure(decorating ? '生命树有新变化，请查看最新状态后重试。' :
@@ -197,11 +223,12 @@ export async function POST(req: Request) {
         (step.start && step.start !== input.start))) return failure('这份作业状态已变化，请在生命树中核对。', 409, 'offline_conflict')
       const editingQuestions = input.kind === 'editMathQuestion'
       const instantPop = input.kind === 'pop' && step && isInstantHomework(step)
-      const settling = !step?.end && !step?.skipped && (instantPop || ['finish', 'completeUntimed', 'collectFlowers', 'periodicProgress', 'record', 'skip'].includes(input.kind))
+      const wasOpen = !step?.end && !step?.skipped
+      const settling = wasOpen && (instantPop || ['finish', 'completeUntimed', 'collectFlowers', 'periodicProgress', 'record', 'skip'].includes(input.kind))
       const needsBinding = step && step.practice === undefined && step.subject !== 'life' && !step.end &&
-        (instantPop || editingQuestions || ['preparePractice', 'start', 'completeUntimed', 'collectFlowers', 'record'].includes(input.kind))
+        (instantPop || editingQuestions || ['preparePractice', 'start', 'completeUntimed', 'collectFlowers', 'record', 'boardProgress'].includes(input.kind))
       let template: Homework | null = null
-      const needsCatalog = (editingQuestions && input.questionEdit === 'append') || (settling && step && hasMathQuestions(step))
+      const needsCatalog = (editingQuestions && input.questionEdit === 'append') || ((settling || boardEdit) && step && hasMathQuestions(step))
       if (step && (needsBinding || needsCatalog)) {
         const result = await db.from('task_homework').select('*').eq('user_id', user.id)
           .eq('id', step.occurrence.split('/')[0]).maybeSingle()
@@ -212,11 +239,19 @@ export async function POST(req: Request) {
           catch (error) { return failure(error instanceof Error ? error.message : '练习入口配置无效', 409) }
         }
       }
-      if (editingQuestions) {
+      if (boardEdit && step && wasOpen && !step.boardWords && input.boardProgress?.unitIds.some(id => id.startsWith('word:'))) {
+        step.boardWords = resolveHomeworkBoardWords(step, await boardWordPlans(user.id))
+      }
+      if (boardSchedule) {
+        templates ??= await loadHomeworkTemplates(db, user.id)
+        const targeted = new Set(ids)
+        const plans = tree.steps.some(item => targeted.has(item.id) && item.subject === 'english') ? await boardWordPlans(user.id) : []
+        applyBoardSchedule(tree, boardSchedule, templates, plans)
+      } else if (editingQuestions) {
         if (!step) throw new TreeConflict('找不到这份作业，请刷新。')
         editMathQuestion(tree, step, template?.practice_binding ?? undefined, input)
       } else if (input.kind !== 'regenerate') applyTreeAction(tree, input, now)
-      if (step && settling) {
+      if (step && (settling || (boardEdit && wasOpen && step.end))) {
         if (hasMathQuestions(step) && (step.end || step.practice?.questions)) {
           if (step.practice && !step.practice.questions) step.practice.questions = { completed: [], added: [] }
           settleMathQuestions(tree, step, template)
@@ -224,7 +259,7 @@ export async function POST(req: Request) {
         if (step.end && dayOf(step.end) === tree.today) awardGoal(tree, now)
       }
       if (step) awardPlayCompletion(tree, original?.steps.find(previous => previous.id === step.id), step)
-      if ((!isPlayAction(input.kind) && !decorating) || scheduleNeeded || previousDay !== today) {
+      if ((!isPlayAction(input.kind) && !decorating && !boardSchedule) || scheduleNeeded || previousDay !== today) {
         await settleSavedLeaves(db, user.id, tree, now, input.id)
         placeTodayBubbles(tree)
       }

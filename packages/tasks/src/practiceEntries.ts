@@ -82,6 +82,8 @@ export interface PracticeProgression {
   mode: 'daily' | 'weekly' | 'homework'
   /** Consecutive entries included per assignment/period; legacy rules default to one. */
   amount?: number
+  /** Manual amounts keep precedence over schedule and catalog changes in the editor. */
+  amountSource?: 'auto' | 'manual'
   weekday: number
   anchorDate: string
   skipWeekends: boolean

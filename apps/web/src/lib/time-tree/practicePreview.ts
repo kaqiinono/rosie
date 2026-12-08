@@ -2,7 +2,7 @@ import { entryHref, homeworkPeriod, scheduledPracticeRow, type Homework, type Pr
 import { dayOf, shift, type TreeData, type WorkStep } from './types'
 import { usesWeeklyHomework, weeklyOccurrence } from './weeklyHomework'
 import { hasHomeworkProgress, periodicOccurrence, previewPeriodicPractice, usesPeriodicHomework } from './periodicHomework'
-import { isPastPracticeStep, stepPracticeBinding } from './practice'
+import { isPastPracticeStep, practiceDateForStep, stepPracticeBinding } from './practice'
 
 export type PracticePreview = {
   name: string
@@ -100,7 +100,7 @@ export function previewPractice(tree: TreeData, step: WorkStep, homework?: Homew
   } : null
   // Never replace a historical task's missing snapshot with today's curriculum.
   if (step.end || step.skipped) return null
-  return previewHomeworkPractice(tree, binding, step.scheduled, step.occurrence)
+  return previewHomeworkPractice(tree, binding, practiceDateForStep(tree, step, homework), step.occurrence)
 }
 
 export function previewHomeworkPractice(

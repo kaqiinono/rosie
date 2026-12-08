@@ -1,6 +1,7 @@
 import type { PracticeBinding, PracticeProgression } from './practiceEntries'
 import { EMPTY_HOMEWORK, HOMEWORK_CYCLES, validateHomework } from './homework'
 import { homeworkPeriod, shiftHomeworkDate, WEEKLY_HOMEWORK_ORDINAL, type HomeworkSchedule } from './homeworkSchedule'
+import { periodCourseGroups } from './periodCourseGroups'
 
 const DAY = 86400000
 const dateNumber = (day: string) => Date.parse(`${day}T00:00:00Z`)
@@ -55,6 +56,7 @@ function homeworkOffset(schedule: HomeworkSchedule, anchor: string, day: string,
       // Saving halfway through a window keeps its current occurrence as the first group.
       if (end >= anchor && start <= day) count++
     }
+    if (period.end >= day) break
     cursor = schedule.cycle === 'weekly'
       ? shiftHomeworkDate(period.start, 7)
       : shiftHomeworkDate(period.end, 1)
@@ -62,18 +64,117 @@ function homeworkOffset(schedule: HomeworkSchedule, anchor: string, day: string,
   return Math.max(0, count - 1)
 }
 
-/** Pure date resolution: previews, generation and execution agree without consuming a cursor. */
-export function scheduledPracticeRow(binding: PracticeBinding, day: string, occurrence?: string) {
-  const rule = binding.progression
-  if (!rule) throw new Error('尚未设置课程推进方式。')
-  validatePracticeProgression(rule)
+function calendarPracticeOffset(rule: PracticeProgression, day: string): number {
   let anchor = dateNumber(rule.anchorDate)
-  if (rule.mode !== 'homework' && rule.skipWeekends) {
+  if (rule.skipWeekends) {
     while ([0, 6].includes(new Date(anchor).getUTCDay())) anchor += DAY
   }
   const days = Math.max(0, Math.floor((dateNumber(day) - anchor) / DAY))
   if (!Number.isFinite(days)) throw new Error('课程日期无效。')
   const weekday = new Date(anchor).getUTCDay()
+  if (rule.mode === 'weekly') {
+    const firstAdvance = ((rule.weekday - weekday + 6) % 7) + 1
+    return days < firstAdvance ? 0 : 1 + Math.floor((days - firstAdvance) / 7)
+  }
+  if (!rule.skipWeekends) return days
+  let offset = Math.floor(days / 7) * 5
+  for (let i = 1; i <= days % 7; i++) {
+    if (![0, 6].includes((weekday + i) % 7)) offset++
+  }
+  return offset
+}
+
+function availableCalendarBatches(schedule: HomeworkSchedule, rule: PracticeProgression, end: string): number {
+  if (schedule.cycle === 'custom') {
+    if (rule.mode === 'weekly') {
+      // Repeating seven-day windows cannot skip a weekly advance.
+      const last = homeworkPeriod(schedule, end)!
+      const lastStart = shiftHomeworkDate(last.start, Math.floor((last.count - 1) * last.span / last.count))
+      return calendarPracticeOffset(rule, lastStart) + 1
+    }
+    if ((schedule.times_per_cycle ?? schedule.times_per_week ?? 0) >= 7) return calendarPracticeOffset(rule, end) + 1
+  }
+  let batches = 0
+  let day = rule.anchorDate
+  while (day <= end) {
+    const period = homeworkPeriod(schedule, day)
+    if (!period) break
+    for (let ordinal = 0; ordinal < period.count; ordinal++) {
+      const start = shiftHomeworkDate(period.start, Math.floor(ordinal * period.span / period.count))
+      const last = shiftHomeworkDate(period.start, Math.floor((ordinal + 1) * period.span / period.count) - 1)
+      if (last < day) continue
+      const offset = calendarPracticeOffset(rule, start < day ? day : start)
+      // Calendar progression can skip a batch when homework is scheduled less often.
+      // Size the initial consecutive batches so no items fall into that gap.
+      if (offset > batches) return batches
+      if (offset < batches) continue
+      batches++
+    }
+    if (period.end >= end) break
+    day = shiftHomeworkDate(period.end, 1)
+  }
+  return batches
+}
+
+export type PracticeAmountCalculation = { remaining: number; batches: number | null; amount: number; calendarDays?: number }
+
+export function practiceAmountCalculation(binding: PracticeBinding, schedule: HomeworkSchedule, today: string): PracticeAmountCalculation | null {
+  const rule = binding.progression
+  if (!rule?.enabled || !binding.startId || validateHomework({ ...EMPTY_HOMEWORK, ...schedule, name: '课程排期' })) return null
+  if ([schedule.start_date, schedule.end_date].some(day => day && !Number.isFinite(dateNumber(day)))) return null
+
+  const groups = schedule.completion_mode ? periodCourseGroups(binding.rows, binding.startId) : null
+  const start = groups
+    ? groups.findIndex(group => group.rows.some(row => row.id === binding.startId))
+    : binding.rows.findIndex(row => row.id === binding.startId)
+  if (start < 0) return null
+  const remaining = (groups?.length ?? binding.rows.length) - start
+  if (schedule.cycle === 'daily') return { remaining, batches: null, amount: 1 }
+  const anchor = schedule.start_date && schedule.start_date > today ? schedule.start_date : today
+  let period = homeworkPeriod(schedule, anchor)
+  if (schedule.cycle === 'weekly' && period && anchor > period.end) {
+    period = homeworkPeriod(schedule, shiftHomeworkDate(period.start, 7))
+  }
+  if (!period) return null
+
+  const end = schedule.cycle === 'custom' ? schedule.end_date! : period.end
+  let batches = 1
+  if (groups) {
+    if (rule.mode === 'weekly') {
+      const firstWeek = Math.max(0, Math.floor((dateNumber(anchor) - dateNumber(period.start)) / (7 * DAY)))
+      batches = Math.ceil(period.span / 7) - firstWeek
+    }
+  } else if (rule.mode === 'homework') {
+    const elapsed = Math.max(0, (dateNumber(anchor) - dateNumber(period.start)) / DAY)
+    batches = period.count - Math.ceil((elapsed + 1) * period.count / period.span) + 1
+    if (schedule.cycle === 'custom' && end > period.end) {
+      const last = homeworkPeriod(schedule, end)!
+      const fullWeeks = (dateNumber(last.start) - dateNumber(period.start)) / (7 * DAY) - 1
+      batches += fullWeeks * period.count + last.count
+    }
+  } else if (schedule.cycle !== 'weekly') {
+    batches = availableCalendarBatches(schedule, { ...rule, anchorDate: anchor, skipWeekends: false }, end)
+  }
+  batches = Math.max(1, batches)
+  const calculation: PracticeAmountCalculation = { remaining, batches, amount: Math.ceil(remaining / batches) }
+  if (schedule.cycle === 'custom' && rule.mode === 'daily') {
+    calculation.calendarDays = (dateNumber(end) - dateNumber(anchor)) / DAY + 1
+  }
+  return calculation
+}
+
+export function suggestedPracticeAmount(binding: PracticeBinding, schedule: HomeworkSchedule, today: string): number | undefined {
+  const rule = binding.progression
+  if (!rule?.enabled || rule.amountSource !== 'auto') return rule?.amount
+  return practiceAmountCalculation(binding, schedule, today)?.amount ?? 1
+}
+
+/** Pure date resolution: previews, generation and execution agree without consuming a cursor. */
+export function scheduledPracticeRow(binding: PracticeBinding, day: string, occurrence?: string) {
+  const rule = binding.progression
+  if (!rule) throw new Error('尚未设置课程推进方式。')
+  validatePracticeProgression(rule)
+  if (!Number.isFinite(dateNumber(day))) throw new Error('课程日期无效。')
   let offset = 0
   let batches = 1
   if (rule.enabled && rule.mode === 'homework') {
@@ -92,17 +193,8 @@ export function scheduledPracticeRow(binding: PracticeBinding, day: string, occu
     } else {
       offset = homeworkOffset(schedule, rule.anchorDate, day, occurrence)
     }
-  } else if (rule.enabled && rule.mode === 'weekly') {
-    const firstAdvance = ((rule.weekday - weekday + 6) % 7) + 1
-    offset = days < firstAdvance ? 0 : 1 + Math.floor((days - firstAdvance) / 7)
   } else if (rule.enabled) {
-    offset = days
-    if (rule.skipWeekends) {
-      offset = Math.floor(days / 7) * 5
-      for (let i = 1; i <= days % 7; i++) {
-        if (![0, 6].includes((weekday + i) % 7)) offset++
-      }
-    }
+    offset = calendarPracticeOffset(rule, day)
   }
   if (!binding.rows.length) return { row: null, rows: [], exhausted: false }
   const start = binding.rows.findIndex((row) => row.id === binding.startId)

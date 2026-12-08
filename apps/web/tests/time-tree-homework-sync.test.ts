@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { PracticeBinding } from '@rosie/tasks'
 import { EMPTY_HOMEWORK, type Homework } from '../../../packages/tasks/src/homework'
 import { act, newTree, roll } from '@/lib/time-tree/engine'
+import { homeworkBoardUnits } from '@/lib/time-tree/homeworkBoardUnits'
 import { schedule } from '@/lib/time-tree/schedule'
 import { bindPractice } from '@/lib/time-tree/practice'
 import { previewPractice } from '@/lib/time-tree/practicePreview'
@@ -19,6 +20,40 @@ function template(): Homework {
 }
 
 describe('homework content synchronization', () => {
+  it('records plan minutes, allows undo before settlement, and locks the completed step', () => {
+    const day = '2026-11-16'
+    const at = day + 'T04:00:00Z'
+    const tree = newTree(day)
+    const homework = { ...template(), cycle: 'daily' as const, estimated_minutes: 20, practice_binding: null }
+    schedule(tree, [homework], day, day)
+    const [step] = tree.steps
+    const { unitIds } = homeworkBoardUnits(step, day)
+    const firstTen = unitIds.slice(0, 10)
+    const remaining = unitIds.slice(10)
+    const submit = (unitIds: string[], complete: boolean) =>
+      act(tree, { kind: 'boardProgress', id: step.id, boardProgress: { unitIds, complete } }, at)
+
+    submit(firstTen, true)
+    expect(homeworkBoardUnits(step, day)).toMatchObject({ unit: 'm', unitIds, completedUnitIds: firstTen, undoableUnitIds: firstTen })
+    expect(unitIds).toHaveLength(20)
+    expect(step).toMatchObject({ start: null, end: null })
+    expect(tree).toMatchObject({ sun: 0, water: 0, tomatoWallet: { earned: 0 }, diary: [] })
+
+    submit(firstTen, false)
+    expect(homeworkBoardUnits(step, day)).toMatchObject({ completedUnitIds: [], undoableUnitIds: [] })
+    submit(firstTen, true)
+    submit(remaining, true)
+
+    expect(step).toMatchObject({ start: null, end: day, popped: true })
+    expect(homeworkBoardUnits(step, day)).toMatchObject({ locked: true, completedUnitIds: unitIds, undoableUnitIds: [] })
+    expect(tree.sun).toBeGreaterThan(0)
+    expect(tree.tomatoWallet?.earned).toBe(0)
+    const rewards = { sun: tree.sun, water: tree.water, tomatoes: tree.tomatoWallet?.earned, diary: [...(tree.diary ?? [])] }
+    expect(() => submit(remaining, true)).toThrow('已结算')
+    expect(() => submit(firstTen, false)).toThrow('已结算')
+    expect({ sun: tree.sun, water: tree.water, tomatoes: tree.tomatoWallet?.earned, diary: tree.diary }).toEqual(rewards)
+  })
+
   it('pops life tasks once without timing, grants rewards and settles their fruit', () => {
     const tree = newTree('2026-11-16')
     const life: Homework = { ...template(), subject: 'life', estimated_minutes: 90 }

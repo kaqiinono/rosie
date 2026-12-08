@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { EMPTY_HOMEWORK, type Homework } from '../../../packages/tasks/src/homework'
 import { homeworkScheduleSnapshot } from '../../../packages/tasks/src/homeworkSchedule'
-import { defaultPracticeProgression, scheduledPracticeRow } from '../../../packages/tasks/src/practiceProgression'
-import type { PracticeBinding } from '../../../packages/tasks/src/practiceEntries'
+import { refreshPracticeBinding } from '../../../packages/tasks/src/periodCourseGroups'
+import { defaultPracticeProgression, practiceAmountCalculation, scheduledPracticeRow, suggestedPracticeAmount } from '../../../packages/tasks/src/practiceProgression'
+import type { PracticeBinding, PracticeEntry } from '../../../packages/tasks/src/practiceEntries'
 import { newTree } from '@/lib/time-tree/engine'
+import { bindPractice, calendarPractice } from '@/lib/time-tree/practice'
 import { schedule } from '@/lib/time-tree/schedule'
 import { previewHomeworkCard, previewPractice } from '@/lib/time-tree/practicePreview'
 
@@ -25,7 +27,141 @@ function homework(overrides: Partial<Homework> = {}, anchor = '2026-11-16'): Hom
 const rowOn = (task: Homework, day: string, occurrence?: string) =>
   scheduledPracticeRow(task.practice_binding!, day, occurrence).row?.id
 
+describe('suggested homework progression amount', () => {
+  it('keeps the selected sentence as the first assigned row and counts it after syncing row IDs', () => {
+    const day = '2026-12-08'
+    const task = homework({ cycle: 'custom', start_date: day, end_date: '2026-12-15', times_per_week: 7 }, day)
+    const binding = task.practice_binding!
+    binding.rows = Array.from({ length: 23 }, (_, index) => ({
+      id: `old-${index + 1}`, label: `句子 ${index + 1}`, values: { key: 'lesson', sentenceId: String(index + 1) },
+    }))
+    binding.progression = { ...binding.progression!, mode: 'daily', amount: 3 }
+    const entry: PracticeEntry = {
+      id: binding.entryId, user_id: task.user_id, name: binding.name, subject: 'english',
+      path: binding.path, updated_at: task.updated_at,
+      rows: binding.rows.map((row, index) => ({ ...row, id: `new-${index + 1}` })),
+    }
+    const schedule = homeworkScheduleSnapshot(task)
+
+    for (const start of [1, 2]) {
+      const refreshed = refreshPracticeBinding({ ...binding, startId: `old-${start}` }, entry, false)
+      expect(refreshed.startId).toBe(`new-${start}`)
+      expect(scheduledPracticeRow(refreshed, day).rows.map(row => row.id))
+        .toEqual([`new-${start}`, `new-${start + 1}`, `new-${start + 2}`])
+      expect(practiceAmountCalculation(refreshed, schedule, day)?.remaining).toBe(24 - start)
+    }
+
+    const missing = refreshPracticeBinding({ ...binding, startId: 'old-2' }, {
+      ...entry, rows: entry.rows.filter(row => row.id !== 'new-2'),
+    }, false)
+    expect(missing.startId).toBeNull()
+    expect(practiceAmountCalculation(missing, schedule, day)).toBeNull()
+  })
+
+  it('spreads the remaining rows across the custom date range', () => {
+    const task = homework({ cycle: 'custom', start_date: '2026-11-16', end_date: '2026-11-27', times_per_week: 2 })
+    const binding = task.practice_binding!
+    binding.startId = '3'
+    binding.progression!.amountSource = 'auto'
+    expect(suggestedPracticeAmount(binding, homeworkScheduleSnapshot(task), '2026-11-16')).toBe(3)
+    expect(suggestedPracticeAmount(binding, homeworkScheduleSnapshot(task), '2026-11-20')).toBe(4)
+  })
+
+  it('reports all available batches even when a manual amount is in use', () => {
+    const task = homework({ cycle: 'custom', start_date: '2026-11-16', end_date: '2026-11-20', times_per_week: 5 })
+    const binding = task.practice_binding!
+    binding.startId = '11'
+    binding.progression = { ...binding.progression!, amount: 2, amountSource: 'manual' }
+    const schedule = homeworkScheduleSnapshot(task)
+    expect(practiceAmountCalculation(binding, schedule, '2026-11-16')).toEqual({ remaining: 2, batches: 5, amount: 1 })
+    expect(suggestedPracticeAmount(binding, schedule, '2026-11-16')).toBe(2)
+  })
+
+  it('uses the remaining courses and weeks in a three-week checklist', () => {
+    const task = homework({ cycle: 'three_weekly', start_date: '2026-11-16', times_per_cycle: 1, completion_mode: 'checklist' })
+    const binding = task.practice_binding!
+    binding.rows = binding.rows.map((row, index) => ({
+      ...row, values: { key: `lesson-${Math.floor(index / 2)}`, sentenceId: row.id },
+    }))
+    binding.startId = '3'
+    binding.progression = { ...binding.progression!, mode: 'weekly', amountSource: 'auto' }
+    expect(suggestedPracticeAmount(binding, homeworkScheduleSnapshot(task), '2026-11-16')).toBe(2)
+    expect(suggestedPracticeAmount(binding, homeworkScheduleSnapshot(task), '2026-11-23')).toBe(3)
+  })
+
+  it('uses consecutive assignment days for daily progression within a custom range', () => {
+    const task = homework({ cycle: 'custom', start_date: '2026-11-16', end_date: '2026-11-20', times_per_week: 5 })
+    const binding = task.practice_binding!
+    binding.progression = { ...binding.progression!, mode: 'daily', amountSource: 'auto' }
+    expect(suggestedPracticeAmount(binding, homeworkScheduleSnapshot(task), '2026-11-16')).toBe(3)
+    expect(suggestedPracticeAmount(binding, homeworkScheduleSnapshot({ ...task, times_per_week: 2 }), '2026-11-16')).toBe(12)
+  })
+
+  it('reports calendar days separately from scheduled daily batches', () => {
+    const day = '2026-12-08'
+    const task = homework({ cycle: 'custom', start_date: day, end_date: '2026-12-15', times_per_week: 1 }, day)
+    const binding = task.practice_binding!
+    binding.rows = Array.from({ length: 23 }, (_, index) => ({ id: String(index + 1), label: `句子 ${index + 1}`, values: {} }))
+    binding.progression = { ...binding.progression!, mode: 'daily', amountSource: 'auto' }
+
+    expect(practiceAmountCalculation(binding, homeworkScheduleSnapshot(task), day))
+      .toEqual({ remaining: 23, calendarDays: 8, batches: 1, amount: 23 })
+    expect(practiceAmountCalculation(binding, homeworkScheduleSnapshot({ ...task, times_per_week: 7 }), day))
+      .toEqual({ remaining: 23, calendarDays: 8, batches: 8, amount: 3 })
+  })
+
+  it('keeps a manual amount when the schedule or the progression switch changes', () => {
+    const task = homework()
+    const binding = task.practice_binding!
+    binding.progression = { ...binding.progression!, amount: 4, amountSource: 'manual' }
+    expect(suggestedPracticeAmount(binding, homeworkScheduleSnapshot(task), '2026-11-16')).toBe(4)
+    binding.progression.enabled = false
+    expect(suggestedPracticeAmount(binding, homeworkScheduleSnapshot(task), '2026-11-17')).toBe(4)
+  })
+})
+
 describe('homework occurrence progression', () => {
+  it('resets a moved custom occurrence from the selected row at its original date', () => {
+    const day = '2026-12-08'
+    const task = homework({ cycle: 'custom', start_date: day, end_date: '2026-12-15', times_per_week: 1, estimated_minutes: 120 }, day)
+    const binding = task.practice_binding!
+    binding.progression = { ...binding.progression!, mode: 'daily', amount: 3 }
+    const tree = newTree(day)
+    schedule(tree, [task], day, '2026-12-14')
+    expect(tree.steps).toHaveLength(2)
+    for (const step of tree.steps) step.scheduled = step.planned = '2026-12-12'
+
+    task.practice_binding = { ...binding, key: '22222222-2222-4222-8222-222222222222', startId: '2' }
+    schedule(tree, [task], day, '2026-12-14')
+    expect(previewHomeworkCard(tree, task)?.content?.rows?.map(row => row.id)).toEqual(['2', '3', '4'])
+    expect(tree.steps.map(step => step.planned)).toEqual(['2026-12-12', '2026-12-12'])
+
+    for (const step of tree.steps) delete step.practice
+    expect(previewPractice(tree, tree.steps[0], task)?.row?.id).toBe('2')
+    bindPractice(tree, tree.steps[0], task)
+    expect(tree.steps.map(step => step.practice?.row?.id)).toEqual(['2', '2'])
+  })
+
+  it('repairs a cached late custom batch on sync while keeping work with board progress', () => {
+    const day = '2026-12-08'
+    const task = homework({ cycle: 'custom', start_date: day, end_date: '2026-12-15', times_per_week: 1 }, day)
+    const binding = task.practice_binding!
+    binding.rows = Array.from({ length: 23 }, (_, index) => ({ id: String(index + 1), label: `句子 ${index + 1}`, values: { key: String(index + 1) } }))
+    binding.progression = { ...binding.progression!, mode: 'daily', amount: 3 }
+    const tree = newTree(day)
+    schedule(tree, [task], day, '2026-12-14')
+    const [step] = tree.steps
+    step.scheduled = step.planned = '2026-12-12'
+    step.practice = calendarPractice(binding, step.scheduled, step.occurrence)
+    const started = structuredClone(tree)
+    started.steps[0].boardProgress = [{ unitId: 'minute:0', day }]
+
+    schedule(tree, [task], day, '2026-12-14')
+    schedule(started, [task], day, '2026-12-14')
+    expect(step.practice?.row?.id).toBe('1')
+    expect(started.steps[0].practice?.row?.id).toBe('13')
+  })
+
   it('keeps the completed current assignment on the card when an earlier one is still pending', () => {
     const task = homework({ include_weekends: true })
     const tree = newTree('2026-11-16')

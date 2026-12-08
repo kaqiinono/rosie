@@ -11,6 +11,8 @@ import {
 import { cycleAvailableFrom, cycleBubbleIds, homeworkCycleKey, isCycleHomework, taskLeafDay } from './cycleHomework'
 import { CORE_SUBJECTS } from '@/components/tree-demo/garden/model'
 import { harvestCompletedLeaves } from './harvest'
+import { boardRepetitions, homeworkBoardUnits } from './homeworkBoardUnits'
+import { editMathQuestion, hasMathQuestions } from './mathQuestions'
 import { isPlayAction, updatePlayWallet } from './playTime'
 import {
   decorationOffers, decorationShortage, getDecorationOffer, getDecorationQuote, isDecorationDuration,
@@ -247,7 +249,7 @@ function collectFlowers(tree: TreeData, step: WorkStep, action: TreeAction, end:
   fill(tree)
 }
 
-function recordPeriodicProgress(tree: TreeData, step: WorkStep, action: TreeAction, now: string) {
+function recordPeriodicProgress(tree: TreeData, step: WorkStep, action: TreeAction, now: string, boardUnitId?: string) {
   const progress = step.periodic
   requireState(progress && step.flowers && !step.end && !step.settled && !step.skipped, '请选择尚未结束的周期作业。')
   const day = tree.today
@@ -268,7 +270,7 @@ function recordPeriodicProgress(tree: TreeData, step: WorkStep, action: TreeActi
         collectFlowers(tree, step, action, now, now)
         return
       }
-      progress.repetitions.push({ id: crypto.randomUUID(), day })
+      progress.repetitions.push({ id: crypto.randomUUID(), day, ...(boardUnitId ? { boardUnitId } : {}) })
     } else {
       requireState(periodicEdit === 'undoRepeat' && progress.repetitions.some(item => item.id === rowId && !item.flower), '请选择可撤销的完成记录。')
       progress.repetitions = progress.repetitions.filter(item => item.id !== rowId)
@@ -293,6 +295,100 @@ function recordPeriodicProgress(tree: TreeData, step: WorkStep, action: TreeActi
     if (progress.completed.length < progress.groups.length) return
   }
   collectFlowers(tree, step, action, now, now)
+}
+
+function recordBoardProgress(tree: TreeData, step: WorkStep, action: TreeAction, now: string) {
+  const command = action.boardProgress
+  requireState(command, '请选择要更新的作业格。')
+  const peers = tree.steps.filter(peer => peer.occurrence === step.occurrence)
+  const state = homeworkBoardUnits(step, tree.today, peers)
+  requireState(!state.locked, '这份作业已结算或当前不可更新。')
+  const allowed = new Set(command.complete ? state.availableUnitIds : state.undoableUnitIds)
+  requireState(command.unitIds.every(id => allowed.has(id)), command.complete
+    ? '作业内容或开放日期已变化，请查看最新作业。' : '只能撤销尚未结算的看板记录。')
+  const requested = new Set(command.unitIds)
+  const completed = new Set(state.completedUnitIds)
+  const receipts = new Map(step.boardProgress?.map(receipt => [receipt.unitId, receipt]))
+
+  if (step.periodic?.mode === 'count') {
+    const repeats = boardRepetitions(step, state.unitIds)
+    for (const unitId of requested) {
+      const repeat = repeats.get(unitId)
+      if (command.complete && !repeat) {
+        recordPeriodicProgress(tree, step, { kind: 'periodicProgress', periodicEdit: 'repeat',
+          expectedCount: step.periodic.repetitions.length }, now, unitId)
+      } else if (!command.complete && repeat) {
+        recordPeriodicProgress(tree, step, { kind: 'periodicProgress', periodicEdit: 'undoRepeat', rowId: repeat.id }, now)
+      }
+    }
+    return
+  }
+
+  if (step.periodic?.mode === 'checklist') {
+    const touched = new Set<string>()
+    const checked = new Set(step.periodic.checked)
+    const currentRows = new Set(step.periodic.groups.flatMap(group => group.rowIds))
+    for (const definition of state.definitions.filter(item => requested.has(item.unitId))) {
+      const unitId = definition.unitId
+      const rows = definition.group ? step.periodic.groups.find(group => group.id === definition.group)?.rowIds ?? []
+        : (definition.rows ?? []).map(row => row.id)
+      const rowIds = command.complete ? rows.filter(id => !checked.has(id)) :
+        (receipts.get(unitId)?.rowIds ?? []).filter(id => currentRows.has(id))
+      for (const rowId of rowIds) {
+        recordPeriodicProgress(tree, step, { kind: 'periodicProgress', periodicEdit: command.complete ? 'check' : 'uncheck', rowId }, now)
+        if (command.complete) checked.add(rowId)
+      }
+      if (command.complete) {
+        for (const rowId of rows) touched.add(rowId)
+        if (rowIds.length) receipts.set(unitId, { unitId, day: tree.today, rowIds })
+      } else receipts.delete(unitId)
+    }
+    step.boardProgress = receipts.size ? [...receipts.values()] : undefined
+    if (command.complete) {
+      for (const group of step.periodic.groups) {
+        if (group.availableFrom > tree.today || step.periodic.completed.includes(group.id) ||
+          !group.rowIds.some(id => touched.has(id)) || !group.rowIds.every(id => checked.has(id))) continue
+        recordPeriodicProgress(tree, step, { kind: 'periodicProgress', periodicEdit: 'finishGroup', rowId: group.id }, now)
+      }
+    }
+    return
+  }
+
+  const mathQuestions = hasMathQuestions(step)
+  for (const { unitId, rows } of state.definitions.filter(item => requested.has(item.unitId))) {
+    if (command.complete) {
+      if (completed.has(unitId)) continue
+      const receipt: NonNullable<WorkStep['boardProgress']>[number] = { unitId, day: tree.today }
+      if (mathQuestions) {
+        const rowIds = (rows ?? []).map(row => row.id).filter(id => !step.practice?.questions?.completed.includes(id))
+        for (const rowId of rowIds) editMathQuestion(tree, step, undefined, { kind: 'editMathQuestion', questionEdit: 'complete', rowId })
+        if (rowIds.length) receipt.rowIds = rowIds
+      } else if (step.flowers && rows?.some(row => row.values.problemId)) {
+        const answered = step.flowers.answered ??= []
+        const problemIds = [...new Set(rows.map(row => row.values.problemId).filter(id => id && !answered.includes(id)))]
+        if (problemIds.length) {
+          answered.push(...problemIds)
+          receipt.problemIds = problemIds
+        }
+      }
+      receipts.set(unitId, receipt)
+    } else {
+      const receipt = receipts.get(unitId)
+      if (mathQuestions) for (const rowId of receipt?.rowIds ?? []) {
+        editMathQuestion(tree, step, undefined, { kind: 'editMathQuestion', questionEdit: 'undo', rowId })
+      }
+      if (step.flowers?.answered && receipt?.problemIds?.length) {
+        const removed = new Set(receipt.problemIds)
+        step.flowers.answered = step.flowers.answered.filter(id => !removed.has(id))
+      }
+      receipts.delete(unitId)
+    }
+  }
+  step.boardProgress = receipts.size ? [...receipts.values()] : undefined
+  if (!command.complete && !receipts.size) delete step.boardWords
+  if (!command.complete || homeworkBoardUnits(step, tree.today, peers).completedUnitIds.length < state.unitIds.length) return
+  if (step.flowers) collectFlowers(tree, step, { kind: 'collectFlowers', flowerSelection: { complete: true } }, now, now)
+  else applyTreeAction(tree, { kind: step.start ? 'finish' : 'completeUntimed', id: step.id, popOnFinish: true }, now)
 }
 
 export function act(tree: TreeData, action: TreeAction, now: string) {
@@ -487,6 +583,10 @@ export function applyTreeAction(tree: TreeData, action: TreeAction, now: string)
   if (s.skipped && kind === 'skip') return
   requireState(!s.skipped, '本次作业不用做。')
   requireState(!isExhaustedPendingStep(tree, s), '这项作业的练习内容已用完，请在作业设置中选择新的开始项。')
+  if (kind === 'boardProgress') {
+    recordBoardProgress(tree, s, action, now)
+    return
+  }
   if (kind === 'periodicProgress') {
     recordPeriodicProgress(tree, s, action, now)
     return

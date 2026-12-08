@@ -86,6 +86,12 @@ security, and the absence of an anonymous delete grant.
 Read-back confirmed the migration record, owner-scoped read and insert
 policies, and the absence of anonymous read and authenticated update grants.
 
+## Homework board history
+
+`20261208090903_time_tree_homework_board_schedule_history.sql` is applied to `rosie-tokyo`.
+History includes occurrences by the plan dates saved on their board units. Read-back confirmed the
+migration, the additional date lookup, and service-role-only execution of the existing history RPC.
+
 ## Course travel times
 
 `20261201074606_task_course_travel_times.sql` is applied to `rosie-tokyo`. It adds per-course outbound and return travel in minutes and keeps timetable saves, travel-only edits and semester copies owner-scoped. The regular courses 厚海英语, 纳约 and 舞蹈 were initialized to 15/15, 30/30 and 30/30 minutes respectively on the daily learning account.
