@@ -465,6 +465,7 @@ export default function ReadingPassageDetail({ passageKey: key, scrollContainerR
       value={contentTab}
       onValueChange={(tab) => {
         if (tab !== 'article' && tab !== 'summary') return
+        if (tab === 'summary' && !hasSummary) return
         setContentTab(tab)
         if (tab === 'summary') setHasOpenedSummary(true)
         const scrollArea = scrollContainerRef?.current ?? window
@@ -472,7 +473,14 @@ export default function ReadingPassageDetail({ passageKey: key, scrollContainerR
       }}
     >
       <SegmentedControl.Item value="article" aria-controls="reading-article">文章</SegmentedControl.Item>
-      <SegmentedControl.Item value="summary" aria-controls="reading-summary" disabled={!hasSummary}>总结</SegmentedControl.Item>
+      <SegmentedControl.Item
+        value="summary"
+        aria-controls="reading-summary"
+        aria-disabled={!hasSummary}
+        className="aria-disabled:cursor-default aria-disabled:opacity-50"
+      >
+        总结
+      </SegmentedControl.Item>
     </SegmentedControl.Root>
   )
 

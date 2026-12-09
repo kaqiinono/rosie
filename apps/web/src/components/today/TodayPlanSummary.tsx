@@ -100,12 +100,8 @@ export function useTodayPlanOverview(date?: string) {
     return chinese.lessons.find((l) => l.lessonKey === chineseActivePlan.currentLessonKey) ?? null
   }, [chineseActivePlan, chinese.lessons])
 
-  // Today's Chinese run: boolean check — has any run been recorded today?
-  const chineseTodayRun = useMemo(() => {
-    if (!chineseFocusPlan) return null
-    const runs = runsByPlanId[chineseFocusPlan.id] ?? []
-    return runs.find((r) => r.finishedAt.startsWith(today)) ?? null
-  }, [chineseFocusPlan, runsByPlanId, today])
+  const chineseRuns = chineseFocusPlan ? runsByPlanId[chineseFocusPlan.id] : undefined
+  const chineseTodayRun = chineseRuns?.find((run) => run.finishedAt.startsWith(today)) ?? null
   const chineseHasTodayRun = chineseTodayRun !== null
 
   const chineseDone = chineseActivePlan
