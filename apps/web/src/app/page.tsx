@@ -1,10 +1,16 @@
 'use client'
 
 import dynamic from 'next/dynamic'
+import AiFloatingAssistant from '@rosie/ai/floating-assistant'
 import { NavigationLink, StickerCard } from '@rosie/ui'
 import { useAuth } from '@rosie/core'
 import { useGreeting } from '@/hooks/useGreeting'
 import HomeStatsPanel from '@/components/HomeStatsPanel'
+
+const AiOverlayChatPanel = dynamic(
+  () => import('@/components/AiEmbeddedChatPanel').then(module => module.AiOverlayChatPanel),
+  { loading: () => <p role="status" className="text-text-muted p-4 text-sm">正在加载对话…</p> },
+)
 
 const TodayPlanSummary = dynamic(() => import('@/components/today/TodayPlanSummary'), {
   ssr: false,
@@ -145,6 +151,7 @@ export default function HomePage() {
           Made with <em className="text-rose-500 not-italic">♥</em> for {username ?? 'Rosie'}
         </div>
       </div>
+      <AiFloatingAssistant panel={AiOverlayChatPanel} />
     </>
   )
 }

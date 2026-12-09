@@ -3,9 +3,9 @@ import {
   findStoryChapter,
   findStorySeries,
   findStoryVolume,
-  storySeries,
   StoryChapterView,
 } from '@rosie/english'
+import { storySeries } from '@rosie/english/utils/story-data'
 
 export default async function StoryChapterPage({
   params,

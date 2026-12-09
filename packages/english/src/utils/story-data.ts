@@ -424,4 +424,4 @@ export const storyBookSearchEntries: StoryBookSearchEntry[] = storySeries
     seriesTitle: series.title,
   })))
 
-export const STORY_STAGE = 'story'
+export { STORY_STAGE } from './story-types'

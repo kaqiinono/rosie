@@ -6,7 +6,6 @@ import { useAuth } from '@rosie/core'
 import { AuthGuard, TopRightBar } from '@rosie/ui'
 import { StarBurst, StarHudProvider } from '@rosie/rewards'
 import { DEFAULT_APP_TITLE } from '@/lib/app-title'
-import AiFloatingAssistantHost from './AiFloatingAssistantHost'
 import { useOfflineRouting } from './offline/useOfflineRouting'
 import TimeTreeLauncher from './time-tree/TimeTreeLauncher'
 
@@ -41,7 +40,6 @@ export default function AppContent({ children }: { children: ReactNode }) {
       <TopRightBar />
       <TimeTreeLauncher>
         {children}
-        {pathname === '/' && <AiFloatingAssistantHost />}
       </TimeTreeLauncher>
       <StarBurst />
     </StarHudProvider>

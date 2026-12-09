@@ -399,18 +399,18 @@ never depend on English.
 
 ## Public API & convention
 
-The package exposes a **single barrel** (`src/index.ts`) — there are no name collisions, so there is
-no `/pages/*` subpath (unlike calc). Components are re-exported as **named** barrel exports
-(`export { default as FlashCard }`); import them as `import { FlashCard } from '@rosie/english'`.
+The public entry `@rosie/english` exports named components and learning utilities.
+Story routes and server features that use the corpus import `@rosie/english/utils/story-data` directly.
+When saved words refer to stories, the client reads English volume and chapter titles from the
+authenticated `/api/stories/chapter-directory` endpoint.
 
 Imports **within** this package are **relative** (`../utils/english-helpers`, `./FlashCard`). Do not
 add a path alias — Next compiles this package via `transpilePackages`.
 
 ## How it plugs into the app
 
-Routes stay in `apps/web/src/app/english/**` (cards/daily/practice/reading/weekly/grammar + layout)
-and import everything from the `@rosie/english` barrel. `reading-data` is **English-owned**; the
-the audio module consumes it from `@rosie/english`.
+Routes stay in `apps/web/src/app/english/**` (cards/daily/practice/reading/weekly/grammar + layout).
+The audio module consumes English-owned `reading-data` from `@rosie/english`.
 
 ## Commands
 

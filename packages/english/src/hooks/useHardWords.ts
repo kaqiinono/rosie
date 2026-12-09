@@ -4,7 +4,7 @@ import { useMemo } from 'react'
 import { createUserSessionStore, supabase, useAuth } from '@rosie/core'
 import { createHardWordMatcher, hardWordKey, type HardWordSource } from '../utils/hard-words'
 import type { ReadingPassage } from '../utils/reading-data'
-import { findStoryChapter, findStorySeries, findStoryVolume } from '../utils/story-types'
+import type { StoryChapterDirectory } from '../utils/story-types'
 import { useEnglishWrong } from './useEnglishWrong'
 
 type SavedWord = { term: string; source: HardWordSource }
@@ -60,6 +60,17 @@ function filmWord(row: FilmRow): SavedWord {
   }
 }
 
+async function readStoryDirectory(userId: string): Promise<StoryChapterDirectory> {
+  const { data: { session } } = await supabase.auth.getSession()
+  if (!session || session.user.id !== userId) throw Error('登录已过期')
+  const response = await fetch('/api/stories/chapter-directory', {
+    headers: { Authorization: 'Bearer ' + session.access_token },
+    signal: AbortSignal.timeout(15_000),
+  })
+  if (!response.ok) throw Error('无法读取故事章节目录')
+  return response.json()
+}
+
 async function loadSavedWords(userId: string): Promise<SavedWord[]> {
   const [films, stories, readings] = await Promise.all([
     readFilmRows(userId),
@@ -72,12 +83,12 @@ async function loadSavedWords(userId: string): Promise<SavedWord[]> {
   const words = films.map(filmWord)
 
   if (stories.length) {
-    const { storySeries } = await import('../utils/story-data')
+    const directory = await readStoryDirectory(userId)
     for (const row of stories) {
-      const series = findStorySeries(storySeries, row.series_slug)
-      if (series?.language !== 'en') continue
-      const volume = findStoryVolume(series, row.volume_slug)
-      const chapter = volume && findStoryChapter(volume, row.chapter_key)
+      const series = directory.find(series => series.slug === row.series_slug)
+      if (!series) continue
+      const volume = series.volumes.find(volume => volume.slug === row.volume_slug)
+      const chapter = volume?.chapters.find(chapter => chapter.key === row.chapter_key)
       const path = [row.series_slug, row.volume_slug, row.chapter_key].map(encodeURIComponent).join('/')
       words.push({
         term: row.term,

@@ -1,5 +1,7 @@
 import type { GlossaryWord } from './reading-data'
 
+export const STORY_STAGE = 'story'
+
 export interface StoryIllustration {
   /** Zero-based paragraph index, or -1 for an illustration before the chapter heading. */
   afterParagraph: number
@@ -58,6 +60,15 @@ export interface StorySeries {
   description: string
   volumes: StoryVolume[]
 }
+
+export type StoryChapterDirectory = {
+  slug: string
+  volumes: {
+    slug: string
+    title: string
+    chapters: Pick<StoryChapter, 'key' | 'title'>[]
+  }[]
+}[]
 
 export interface StorySentence {
   id: string

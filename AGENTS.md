@@ -305,6 +305,7 @@ enabled; that enabled row is the default used by normal口算 and direct entry f
 - `/admin/plans` — plan hub (math, English, Chinese roadmap plans)
 
 The home 故事屋 card opens `/stories`, the shared Chinese and English story shelf. Legacy English reading story links redirect there.
+Story pages and server features import the full corpus from `@rosie/english/utils/story-data`. Saved-word clients request chapter titles on demand.
 
 ### Subject modules — read the package AGENTS.md, not here
 

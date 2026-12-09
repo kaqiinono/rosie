@@ -1,5 +1,6 @@
 import { notFound, redirect } from 'next/navigation'
-import { findStorySeries, findStoryVolume, standaloneChineseStoryVolume, storySeries, storyVolumeContents, StoryVolumeView } from '@rosie/english'
+import { findStorySeries, findStoryVolume, standaloneChineseStoryVolume, storyVolumeContents, StoryVolumeView } from '@rosie/english'
+import { storySeries } from '@rosie/english/utils/story-data'
 
 export default async function StoryVolumePage({
   params,

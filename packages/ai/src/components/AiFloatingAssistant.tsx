@@ -5,17 +5,20 @@ import {
   useEffect,
   useMemo,
   useState,
+  type ComponentType,
   type ReactNode,
 } from 'react'
+import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { STORAGE_KEYS, useFloatingLauncherPosition, useImmersive } from '@rosie/core'
 import type { AgentBlock, AiSubject, ChatContext, LessonNote, SimilarProblem } from '../types'
 import { findManifestByHref, findManifestByProblemId } from '../server/tools/resolve-links'
-import AiChatPanel from './AiChatPanel'
 import RosieAssistantAvatar from './RosieAssistantAvatar'
 import { IconButton } from '@rosie/ui/themes'
 import { FloatingLauncherCloseButton } from '@rosie/ui'
+
+const AiChatPanel = dynamic(() => import('./AiChatPanel'))
 
 export function shouldShowAiAssistant(pathname: string, isImmersive: boolean): boolean {
   if (isImmersive) return false
@@ -52,6 +55,7 @@ export function parseMathLessonPathname(pathname: string): boolean {
 }
 
 type AiFloatingAssistantProps = {
+  panel?: ComponentType<{ context: ChatContext; open: boolean }>
   renderMathProblem?: (problemId: string, renderRemainingActions?: () => ReactNode) => ReactNode
   renderWordCard?: (block: Extract<AgentBlock, { type: 'word_card' }>) => ReactNode
   renderCharCard?: (block: Extract<AgentBlock, { type: 'char_card' }>) => ReactNode
@@ -96,19 +100,15 @@ function mathLessonLabel(pathname: string): string | null {
 }
 
 export default function AiFloatingAssistant({
-  renderMathProblem,
-  renderWordCard,
-  renderCharCard,
-  renderPoemRecite,
-  renderPassage,
-  renderLearningStatus,
-  renderTodayTasks,
+  panel: Panel,
   onVisibilityChange,
   mathEnrichment,
+  ...renderers
 }: AiFloatingAssistantProps) {
   const pathname = usePathname()
   const { isImmersive } = useImmersive()
-  const [open, setOpen] = useState(false)
+  const [drawer, setDrawer] = useState<'initial' | 'open' | 'closed'>('initial')
+  const open = drawer === 'open'
   // 仅本次页面生命周期内隐藏；刷新后重新出现（不持久化）。对话抽屉打开时不会隐藏。
   const [dismissed, setDismissed] = useState(false)
   const launcherHidden = dismissed && !open
@@ -167,7 +167,7 @@ export default function AiFloatingAssistant({
     }
   }, [activeProblem, pathname, mathEnrichment])
   const closeAssistant = useCallback(() => {
-    setOpen(false)
+    setDrawer('closed')
     requestAnimationFrame(() => launcherRef.current?.focus())
   }, [launcherRef])
 
@@ -187,7 +187,7 @@ export default function AiFloatingAssistant({
           }
         : null,
     )
-    setOpen(true)
+    setDrawer('open')
   }, [])
 
   useEffect(() => {
@@ -270,6 +270,7 @@ export default function AiFloatingAssistant({
           <div className="flex items-center gap-1">
             <Link
               href={`/ai?from=${encodeURIComponent(pathname)}`}
+              prefetch={false}
               aria-label="在完整页面打开"
               className="grid size-9 place-items-center rounded-xl text-sm text-slate-500 transition hover:bg-slate-100 hover:text-violet-600"
             >
@@ -288,17 +289,10 @@ export default function AiFloatingAssistant({
           </div>
         </header>
         <div className="min-h-0 flex-1">
-          <AiChatPanel
-            mode="overlay"
-            context={context}
-            renderMathProblem={renderMathProblem}
-            renderWordCard={renderWordCard}
-            renderCharCard={renderCharCard}
-            renderPoemRecite={renderPoemRecite}
-            renderPassage={renderPassage}
-            renderLearningStatus={renderLearningStatus}
-            renderTodayTasks={renderTodayTasks}
-          />
+          {drawer !== 'initial' && (Panel
+            ? <Panel context={context} open={open} />
+            : <AiChatPanel mode="overlay" context={context} {...renderers} />
+          )}
         </div>
       </aside>
     </>

@@ -2,9 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
-import { AiChatPanel, AiFloatingAssistant, stripHtml, type AgentBlock } from '@rosie/ai'
-import type { LessonNote, SimilarProblem } from '@rosie/ai'
+import { AiChatPanel, stripHtml, type AgentBlock } from '@rosie/ai'
+import type { ChatContext, LessonNote, SimilarProblem } from '@rosie/ai'
 import { getWordMasteryLevel, useAuth, type WordEntry } from '@rosie/core'
 import {
   FlashCard,
@@ -852,36 +851,8 @@ function useMathEnrichment(
   return lessonId ? fetched : undefined
 }
 
-export default function AiFloatingAssistantHost() {
-  const pathname = usePathname()
-  const [assistantOpen, setAssistantOpen] = useState(false)
-  const renderers = useAiEmbeddedRenderers(assistantOpen)
-
-  // Read the active problem from DOM when assistant opens
-  const [activeProblemId, setActiveProblemId] = useState<string | undefined>()
-  useEffect(() => {
-    if (!assistantOpen) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- clearing on close
-      setActiveProblemId(undefined)
-      return
-    }
-    const el = document.querySelector<HTMLElement>('[data-ai-active-problem-id]')
-    const id = el?.dataset.aiActiveProblemId
-    setActiveProblemId(id)
-  }, [assistantOpen, pathname])
-
-  const mathEnrichment = useMathEnrichment(pathname, activeProblemId)
-
-  // Print routes must contain only the printable document. Do not mount the
-  // floating launcher at all: some browser print engines capture fixed layers
-  // before @media print styles are applied.
-  if (pathname.endsWith('/print')) return null
-
-  return (
-    <AiFloatingAssistant
-      {...renderers}
-      onVisibilityChange={setAssistantOpen}
-      mathEnrichment={mathEnrichment}
-    />
-  )
+export function AiOverlayChatPanel({ context, open }: { context: ChatContext; open: boolean }) {
+  const renderers = useAiEmbeddedRenderers(open)
+  const enrichment = useMathEnrichment(context.lessonId ?? '', context.activeContent?.problemId)
+  return <AiChatPanel mode="overlay" context={{ ...context, ...enrichment }} {...renderers} />
 }

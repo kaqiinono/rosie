@@ -1,8 +1,9 @@
 import { notFound } from 'next/navigation'
 import {
-  findStorySeries, standaloneChineseStoryVolume, storySeries, StorySeriesView, StoryShelf,
-  storyVolumeContents, StoryVolumeView, warriorsCollection,
+  findStorySeries, standaloneChineseStoryVolume, StorySeriesView, StoryShelf,
+  storyVolumeContents, StoryVolumeView,
 } from '@rosie/english'
+import { storySeries, warriorsCollection } from '@rosie/english/utils/story-data'
 
 export default async function StorySeriesPage({
   params,

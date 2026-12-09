@@ -29,7 +29,7 @@ src/
 └── components/              # AiChatPanel, AiVoiceInput, agent blocks
 ```
 
-`AppContent` 仅在首页 `/` 挂载 `AiFloatingAssistant` 悬浮入口。点击入口可在首页打开对话抽屉，
+首页 `/` 挂载 `@rosie/ai/floating-assistant`。首次打开抽屉时加载对话面板和学科组件，
 关闭抽屉会保留聊天状态，离开首页会卸载浮层。完整 `/ai` 页面用于长对话。
 启动器通过 core 的 `useFloatingLauncherPosition` 拖动和保存位置，应用层生命树浮标复用同一 hook。
 
@@ -114,7 +114,7 @@ Deep link 查 `link-manifest.json` + `resolve-links.ts`；**禁止**在 `@rosie/
 AI 的数学题解使用 `@rosie/ui` 的 `ProblemSolutionView`，与详情页的
 `@rosie/math-kit/.../ProblemSolutionPanel` 共享同一纯展示层。上传图从
 `math_problem_images` 只读解析，静态 `analysisImg` 由 catalog metadata 回退；AI 不直接依赖 math-kit。
-浮层中的三学科原生卡片由 `apps/web/src/components/AiFloatingAssistantHost.tsx` 注入：
+浮层中的三学科原生卡片由 `apps/web/src/components/AiEmbeddedChatPanel.tsx` 注入：
 `word_card` 复用英语 `FlashCard`，`char_card` 复用语文 `CharFlashCard`，`math_problem`
 复用数学 `EmbeddedMathProblemSession`。学科组件组合必须留在 app 层，禁止从 AI 包反向依赖学科包。
 单词卡可在消息内切换到 `SpellTiles` 拼写练习，生字卡可切换到 `CharWriter` 的笔顺演示与描写练习。

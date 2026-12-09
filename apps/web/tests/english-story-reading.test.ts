@@ -11,11 +11,9 @@ import {
   splitStorySentences,
   storyContentKey,
   storyRecordingStoragePath,
-  storySeries,
-  storyShelfEntries,
   storyVolumeContents,
-  warriorsCollection,
 } from '../../../packages/english/src'
+import { storySeries, storyShelfEntries, warriorsCollection } from '../../../packages/english/src/utils/story-data'
 
 describe('向着明亮那方', () => {
   it('lists six directory-only volumes in source order without merging same-named poems', () => {
