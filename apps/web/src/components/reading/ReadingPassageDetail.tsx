@@ -59,7 +59,11 @@ export default function ReadingPassageDetail({ passageKey: key, scrollContainerR
   const playbackError = useBaiduMediaError(audioRef)
   const baiduError = useBaiduReadingAudioError(user)
   const readingRef = useRef<HTMLElement>(null)
+  const lessonHeaderStartRef = useRef<HTMLDivElement>(null)
+  const lessonHeaderRef = useRef<HTMLDivElement>(null)
   const toolbarRef = useRef<HTMLDivElement>(null)
+  const [headerOffset, setHeaderOffset] = useState(0)
+  const [compactHeader, setCompactHeader] = useState(false)
   const playRequest = useRef(0)
   const [loadingAudioUrl, setLoadingAudioUrl] = useState<string | null>(null)
   const [narrationError, setNarrationError] = useState('')
@@ -74,11 +78,38 @@ export default function ReadingPassageDetail({ passageKey: key, scrollContainerR
       stop()
     }
   }, [audioRef, stop])
+  useEffect(() => {
+    if (scrollContainerRef) return
+    const header = document.querySelector<HTMLElement>('[data-english-words-header]')
+    if (!header) return
+    const sync = () => setHeaderOffset(header.offsetHeight)
+    sync()
+    const observer = new ResizeObserver(sync)
+    observer.observe(header)
+    return () => observer.disconnect()
+  }, [scrollContainerRef])
+  useEffect(() => {
+    const start = lessonHeaderStartRef.current
+    if (!start) return
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry?.rootBounds) {
+        setCompactHeader(!entry.isIntersecting && entry.boundingClientRect.bottom <= entry.rootBounds.top)
+      }
+    }, {
+      root: scrollContainerRef?.current ?? null,
+      rootMargin: `-${headerOffset}px 0px 0px`,
+    })
+    observer.observe(start)
+    return () => observer.disconnect()
+  }, [headerOffset, scrollContainerRef])
   const loadingNarration = Boolean(audioUrl && loadingAudioUrl === audioUrl)
   const narrationActive = player.current?.url === audioUrl
   const narrationPlaying = narrationActive && player.isPlaying && !player.isPaused
   const searchParams = useSearchParams()
   const focusWord = searchParams.get('focus')
+  const [contentTab, setContentTab] = useState<'article' | 'summary'>('article')
+  const [hasOpenedSummary, setHasOpenedSummary] = useState(false)
+  const showArticle = contentTab === 'article'
 
   const passage = findPassageByKey(key)
   const { data: slots } = useAudioSlots(user)
@@ -113,6 +144,7 @@ export default function ReadingPassageDetail({ passageKey: key, scrollContainerR
   const clipIndex = listening?.key === key ? listening.index : 0
   const target = listeningActive ? clips[clipIndex]?.target : undefined
   const selectClip = (index: number, openPanel = false) => {
+    setContentTab('article')
     setTimingRequest(request => request + 1)
     if (loadingAudioUrl) {
       playRequest.current += 1
@@ -163,15 +195,18 @@ export default function ReadingPassageDetail({ passageKey: key, scrollContainerR
     )
   }
   useEffect(() => {
-    if (!listeningOpen) return
+    if (!listeningOpen || !showArticle) return
     const drawer = document.getElementById('reading-listening-drawer')
     if (!target || !drawer) return
     const follow = () => {
       const node = (scrollContainerRef?.current ?? document).querySelector(`[data-narration-cue="${target}"]`)
-      if (!node) return
+      if (!node?.getClientRects().length) return
       const rect = node.getBoundingClientRect()
       const bottom = drawer.getBoundingClientRect().top - 12
-      const top = scrollContainerRef?.current ? scrollContainerRef.current.getBoundingClientRect().top + 12 : 80
+      const top = Math.max(
+        lessonHeaderRef.current?.getBoundingClientRect().bottom ?? 0,
+        scrollContainerRef?.current?.getBoundingClientRect().top ?? 0,
+      ) + 12
       if (rect.top < top || rect.bottom > bottom) {
         const scrollArea = scrollContainerRef?.current ?? window
         scrollArea?.scrollBy({
@@ -188,7 +223,7 @@ export default function ReadingPassageDetail({ passageKey: key, scrollContainerR
       window.removeEventListener('resize', follow)
       observer.disconnect()
     }
-  }, [target, clipIndex, listeningOpen, scrollContainerRef])
+  }, [target, clipIndex, listeningOpen, scrollContainerRef, showArticle])
   const [stripSelected, setStripSelected] = useState<WordEntry | null>(null)
   /** Two reading modes per design 2C. Defaults to 专注模式 (distraction-free reading). */
   const [readingMode, setReadingMode] = useState<'focus' | 'learn'>('focus')
@@ -208,7 +243,7 @@ export default function ReadingPassageDetail({ passageKey: key, scrollContainerR
     return parsed.unit === passage.unit && parsed.lesson === passage.lesson
   })()
   useEffect(() => {
-    if (!isFocusPassage || !weeklyPlan) return
+    if (!showArticle || !isFocusPassage || !weeklyPlan) return
     const today = todayStr()
     const todayProgress = weeklyPlan.progress[today]
     if (todayProgress?.readingDone) {
@@ -235,7 +270,7 @@ export default function ReadingPassageDetail({ passageKey: key, scrollContainerR
     const scrollArea = scrollContainerRef?.current ?? window
     scrollArea.addEventListener('scroll', onScroll, { passive: true })
     return () => scrollArea.removeEventListener('scroll', onScroll)
-  }, [isFocusPassage, weeklyPlan, updateDayProgress, scrollContainerRef])
+  }, [isFocusPassage, weeklyPlan, updateDayProgress, scrollContainerRef, showArticle])
 
   const unitWords = useMemo(() => {
     if (!passage) return [] as WordEntry[]
@@ -396,7 +431,9 @@ export default function ReadingPassageDetail({ passageKey: key, scrollContainerR
     setSeekMessage('请先滚动到想听的句子。')
   }
 
-  const renderLessonAudioButton = (slot: 'words' | 'recitation', label: string, size: '2' | '3') => {
+  const toolSize = compactHeader ? '1' : '2'
+  const toolTextClass = compactHeader ? 'hidden sm:inline' : undefined
+  const renderLessonAudioButton = (slot: 'words' | 'recitation', label: string, size: '1' | '2' | '3') => {
     if (!slots.includes(key + '#' + slot)) return null
     const url = lessonAudioUrl(key, slot)
     const active = player.current?.url === url && player.isPlaying
@@ -413,15 +450,36 @@ export default function ReadingPassageDetail({ passageKey: key, scrollContainerR
         size={size}
       >
         {slot === 'words' && <LearningIcon name={playing ? 'pause' : 'readAloud'} />}
-        {slot === 'words' ? '单词' : actionLabel}
+        {slot === 'words' ? <span className={toolTextClass}>单词</span> : actionLabel}
       </Button>
     )
   }
 
+  const hasSummary = unitWords.length > 0 || Boolean(passage.learningSections?.length)
+  const contentTabs = (
+    <SegmentedControl.Root
+      className="col-start-2 row-start-1 justify-self-end"
+      aria-label="课文内容"
+      size={toolSize}
+      radius="full"
+      value={contentTab}
+      onValueChange={(tab) => {
+        if (tab !== 'article' && tab !== 'summary') return
+        setContentTab(tab)
+        if (tab === 'summary') setHasOpenedSummary(true)
+        const scrollArea = scrollContainerRef?.current ?? window
+        scrollArea.scrollTo({ top: 0, behavior: 'instant' })
+      }}
+    >
+      <SegmentedControl.Item value="article" aria-controls="reading-article">文章</SegmentedControl.Item>
+      <SegmentedControl.Item value="summary" aria-controls="reading-summary" disabled={!hasSummary}>总结</SegmentedControl.Item>
+    </SegmentedControl.Root>
+  )
+
   return (
     <main ref={readingRef}
       className={`font-nunito relative z-[1] mx-auto w-full max-w-[1280px] px-3 pt-6 pb-32 md:px-4 ${appearance === 'light' ? 'bg-kid-paper text-text-primary' : ''}`}
-      style={{ colorScheme: 'light' }}
+      style={{ colorScheme: 'light', overflowAnchor: 'none' }}
     >
       {/* 全屏深色背景 —— iPhone Safari 深色模式下,某些浏览器版本会因为
           colorScheme: light 把父布局的 var(--wm-bg) 渲染异常;这里显式贴一层
@@ -429,8 +487,19 @@ export default function ReadingPassageDetail({ passageKey: key, scrollContainerR
       {appearance === 'dark' && <div aria-hidden className="fixed inset-0 -z-10 bg-[var(--wm-bg)]" />}
 
       {/* Page header */}
-      <Theme appearance="light" hasBackground={false} className="mb-5 rounded-2xl bg-amber-50 p-4 ring-1 ring-orange-200/60 sm:p-5">
-        <div className="mb-3 flex flex-wrap items-center gap-1.5">
+      <div ref={lessonHeaderStartRef} className="pointer-events-none -mb-px h-px" aria-hidden="true" />
+      <Theme
+        ref={lessonHeaderRef}
+        appearance="light"
+        hasBackground={false}
+        className={`sticky z-20 mb-5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 bg-amber-50 sm:gap-x-4 ${
+          compactHeader
+            ? 'rounded-b-xl border-b border-orange-200/60 px-2 py-1.5 sm:px-4'
+            : 'rounded-2xl p-4 ring-1 ring-orange-200/60 sm:p-5'
+        }`}
+        style={{ top: headerOffset }}
+      >
+        <div className={compactHeader ? 'hidden' : 'col-start-1 row-start-1 flex flex-wrap items-center gap-1.5'}>
           <div className="inline-flex items-center gap-1.5">
             {showBackLink && (
               <Link
@@ -447,12 +516,15 @@ export default function ReadingPassageDetail({ passageKey: key, scrollContainerR
             </div>
           </div>
           <Button
-            onClick={() => setPreReadingOpen((v) => !v)}
+            onClick={() => {
+              setPreReadingOpen((open) => !showArticle || !open)
+              setContentTab('article')
+            }}
             title="阅读前测 · 测一下全部词"
             aria-label="阅读前测"
-            aria-pressed={preReadingOpen}
-            variant={preReadingOpen ? 'solid' : 'outline'}
-            color={preReadingOpen ? 'sky' : 'orange'}
+            aria-pressed={showArticle && preReadingOpen}
+            variant={showArticle && preReadingOpen ? 'solid' : 'outline'}
+            color={showArticle && preReadingOpen ? 'sky' : 'orange'}
             size="1"
           >
             <span className="text-[13px] leading-none">📋</span>
@@ -481,44 +553,21 @@ export default function ReadingPassageDetail({ passageKey: key, scrollContainerR
               </span>
             </Button>
           )}
-          <SegmentedControl.Root
-            className="ml-auto shrink-0"
-            aria-label="阅读模式"
-            size="2"
-            radius="full"
-            value={readingMode}
-            onValueChange={(mode) => {
-              if (mode === 'learn' || mode === 'focus') setReadingMode(mode)
-            }}
-          >
-            <SegmentedControl.Item value="learn" aria-label="学习模式" title="段落末出现遮词回想题，掌握度会更新">
-              <Flex as="span" align="center" justify="center" gap="1">
-                <LearningIcon name="learn" />
-                学习
-              </Flex>
-            </SegmentedControl.Item>
-            <SegmentedControl.Item value="focus" aria-label="专注阅读模式" title="只显示词高亮，纯阅读不打断">
-              <Flex as="span" align="center" justify="center" gap="1">
-                <LearningIcon name="focus" />
-                专注
-              </Flex>
-            </SegmentedControl.Item>
-          </SegmentedControl.Root>
         </div>
 
-        <h1 className="font-fredoka text-2xl font-bold text-gray-900 sm:text-3xl">
+        <h1 className={compactHeader ? 'sr-only' : 'font-fredoka col-span-2 row-start-2 mt-3 text-2xl font-bold text-gray-900 sm:text-3xl'}>
           <span
             data-narration-cue="title"
             className={target === 'title' ? 'rounded bg-amber-100 text-[1.08em]' : undefined}
           >
             {passage.title}
           </span>
-          <span className="ml-2 inline-flex items-center align-middle empty:hidden">
+          <span className={compactHeader ? 'hidden' : 'ml-2 inline-flex items-center align-middle empty:hidden'}>
             {clipButton('title')}
           </span>
         </h1>
-        <div className="mt-3 flex flex-col items-start gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-[12px] text-gray-600">
+        <div className={compactHeader ? 'col-start-1 row-start-1 min-w-0' : 'col-span-2 row-start-3 mt-3 flex flex-col items-start gap-3 lg:flex-row lg:items-center lg:justify-between'}>
+          <div className={compactHeader ? 'hidden' : 'flex flex-wrap gap-x-4 gap-y-1.5 text-[12px] text-gray-600'}>
             {LEGEND.map((l) => (
               <div key={l.level} className="flex items-center gap-1.5">
                 <span className={`inline-block h-2 w-2 rounded-full ${l.dot}`} />
@@ -526,30 +575,35 @@ export default function ReadingPassageDetail({ passageKey: key, scrollContainerR
               </div>
             ))}
           </div>
-          <div className="flex w-full flex-wrap items-center gap-2 lg:w-auto">
+          <div className={compactHeader ? 'flex min-w-0 items-center gap-1.5 overflow-x-auto py-0.5 sm:gap-2' : 'flex w-full flex-wrap items-center gap-2 lg:w-auto'}>
             {clips.length > 0 && (
               <Button
+                type="button"
+                aria-label="听记"
                 onClick={() => selectClip(clipIndex, true)}
                 variant="outline"
                 color="orange"
-                size="2"
+                size={toolSize}
+                className="shrink-0"
               >
                 <LearningIcon name="listen" />
-                听记
+                <span className={toolTextClass}>听记</span>
               </Button>
             )}
             <Button
               type="button"
               onClick={() => window.open(`/english/words/reading/${passage.key}/print`, '_blank')}
+              aria-label="打印"
               title="打开适合打印的课文版"
               variant="outline"
               color="gray"
-              size="2"
+              size={toolSize}
+              className="shrink-0"
             >
               <LearningIcon name="print" />
-              打印
+              <span className={toolTextClass}>打印</span>
             </Button>
-            <div className="flex max-w-full flex-wrap items-center gap-2">
+            <div className={compactHeader ? 'flex shrink-0 items-center gap-1.5 sm:gap-2' : 'flex max-w-full flex-wrap items-center gap-2'}>
               <Button
                 type="button"
                 disabled={loadingNarration}
@@ -579,24 +633,25 @@ export default function ReadingPassageDetail({ passageKey: key, scrollContainerR
                 }}
                 variant={narrationPlaying ? 'solid' : 'outline'}
                 color="orange"
-                size="2"
+                size={toolSize}
                 loading={loadingNarration}
               >
                 <LearningIcon name={narrationPlaying ? 'pause' : 'readAloud'} />
-                {narrationPlaying ? '暂停朗读' : '朗读'}
+                <span className={toolTextClass}>{narrationPlaying ? '暂停朗读' : '朗读'}</span>
               </Button>
-              {renderLessonAudioButton('words', '全部单词音频', '2')}
+              {renderLessonAudioButton('words', '全部单词音频', toolSize)}
             </div>
-            <label className="inline-flex items-center gap-2 whitespace-nowrap text-sm font-bold text-gray-700">
-              <Switch checked={largeText} onCheckedChange={setLargeText} color="orange" />
+            <label className={`inline-flex shrink-0 items-center whitespace-nowrap font-bold text-gray-700 ${compactHeader ? 'gap-1 text-xs sm:gap-2 sm:text-sm' : 'gap-2 text-sm'}`}>
+              <Switch checked={largeText} onCheckedChange={setLargeText} color="orange" size={toolSize} />
               大字
             </label>
-            <label className="ml-auto inline-flex items-center gap-2 whitespace-nowrap text-sm font-bold text-gray-700">
-              <Switch checked={lessonFocus} onCheckedChange={setLessonFocus} color="orange" />
+            <label className={`ml-auto inline-flex shrink-0 items-center whitespace-nowrap font-bold text-gray-700 ${compactHeader ? 'gap-1 text-xs sm:gap-2 sm:text-sm' : 'gap-2 text-sm'}`}>
+              <Switch checked={lessonFocus} onCheckedChange={setLessonFocus} color="orange" size={toolSize} />
               只看本课词
             </label>
           </div>
         </div>
+        {contentTabs}
       </Theme>
 
       {renderLessonAudioButton('recitation', '背诵音频', '3')}
@@ -608,7 +663,7 @@ export default function ReadingPassageDetail({ passageKey: key, scrollContainerR
 
       {/* 阅读前测 · 由标题卡内「📋 前测」芯片触发,关闭后页面回归纯粹 */}
       <PreReadingRecall
-        open={preReadingOpen}
+        open={showArticle && preReadingOpen}
         onClose={() => setPreReadingOpen(false)}
         passage={passage}
         lessonWords={lessonWords}
@@ -625,53 +680,79 @@ export default function ReadingPassageDetail({ passageKey: key, scrollContainerR
         glossary={passage.glossary ?? []}
       />
 
-      {/* Passage body */}
-      <Theme appearance="light" hasBackground={false} className="ring-kid-line rounded-2xl bg-white p-5 ring-1 sm:p-7">
-        <PassageView
-          passage={readingPassage ?? passage}
-          canSaveHardWords
-          lessonWords={visibleWords}
-          masteryMap={masteryMap}
-          focusWord={focusWord}
-          listeningTarget={target}
-          listeningCollapsed={!listeningOpen || listeningCollapsed}
-          renderClipButton={clips.length ? clipButton : undefined}
-          narrationRef={
-            narrationActive && !listeningOpen && (listening?.key !== key || narrationPlaying)
-              ? player.audioRef
-              : undefined
-          }
-          recallOutcomes={recallOutcomes}
-          recallCounts={recallCounts}
-          mode={readingMode}
-          largeText={largeText}
-          renderParagraphFooter={readingMode === 'learn' ? renderQuizFooter : undefined}
-        />
-      </Theme>
-
-      {/* 补考区:列出本课还没被段落回想题考过的词,可选完成 */}
-      {readingMode === 'learn' && lessonWords.length > 0 && (
-        <UncoveredWordsReview
-          passage={passage}
-          lessonWords={lessonWords}
-          recallCounts={recallCounts}
-          onAnswer={handleRecallAnswer}
-        />
-      )}
-
-      {(unitWords.length > 0 || Boolean(passage.learningSections?.length)) && (
-        <DarkScope appearance="light">
-          <ReadingLearningSections
-            key={readingMode}
-            sections={passage.learningSections ?? []}
-            vocab={fullVocab}
-            lessonWords={lessonWords}
-            unitWords={unitWords}
-            defaultOpen={readingMode === 'learn'}
-            onWordClick={setStripSelected}
+      <div id="reading-article" hidden={!showArticle}>
+        <Theme appearance="light" hasBackground={false} className="ring-kid-line rounded-2xl bg-white p-5 ring-1 sm:p-7">
+          <PassageView
+            passage={readingPassage ?? passage}
+            canSaveHardWords
+            lessonWords={visibleWords}
+            masteryMap={masteryMap}
+            focusWord={focusWord}
+            listeningTarget={target}
+            listeningCollapsed={!listeningOpen || listeningCollapsed}
+            renderClipButton={clips.length ? clipButton : undefined}
+            narrationRef={
+              showArticle && narrationActive && !listeningOpen && (listening?.key !== key || narrationPlaying)
+                ? player.audioRef
+                : undefined
+            }
+            recallOutcomes={recallOutcomes}
+            recallCounts={recallCounts}
+            mode={readingMode}
+            largeText={largeText}
+            sourceLegendActions={
+              <SegmentedControl.Root
+                aria-label="阅读模式"
+                size="2"
+                radius="full"
+                value={readingMode}
+                onValueChange={(mode) => {
+                  if (mode === 'learn' || mode === 'focus') setReadingMode(mode)
+                }}
+              >
+                <SegmentedControl.Item value="learn" aria-label="学习模式" title="段落末出现遮词回想题，掌握度会更新">
+                  <Flex as="span" align="center" justify="center" gap="1">
+                    <LearningIcon name="learn" />
+                    学习
+                  </Flex>
+                </SegmentedControl.Item>
+                <SegmentedControl.Item value="focus" aria-label="专注阅读模式" title="只显示词高亮，纯阅读不打断">
+                  <Flex as="span" align="center" justify="center" gap="1">
+                    <LearningIcon name="focus" />
+                    专注
+                  </Flex>
+                </SegmentedControl.Item>
+              </SegmentedControl.Root>
+            }
+            renderParagraphFooter={readingMode === 'learn' ? renderQuizFooter : undefined}
           />
-        </DarkScope>
-      )}
+        </Theme>
+
+        {/* 补考区:列出本课还没被段落回想题考过的词,可选完成 */}
+        {readingMode === 'learn' && lessonWords.length > 0 && (
+          <UncoveredWordsReview
+            passage={passage}
+            lessonWords={lessonWords}
+            recallCounts={recallCounts}
+            onAnswer={handleRecallAnswer}
+          />
+        )}
+      </div>
+
+      <div id="reading-summary" hidden={showArticle}>
+        {hasSummary && hasOpenedSummary && (
+          <DarkScope appearance="light">
+            <ReadingLearningSections
+              sections={passage.learningSections ?? []}
+              vocab={fullVocab}
+              lessonWords={lessonWords}
+              unitWords={unitWords}
+              defaultOpen
+              onWordClick={setStripSelected}
+            />
+          </DarkScope>
+        )}
+      </div>
 
       <WordPopup
         entry={stripSelected}

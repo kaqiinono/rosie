@@ -50,7 +50,7 @@ export default function AppHeader() {
   }
 
   return (
-    <header className="sticky top-0 z-50 border-b border-[var(--wm-border)] bg-[var(--wm-bg)]/95 px-3 py-2.5 md:px-4">
+    <header data-english-words-header className="sticky top-0 z-50 border-b border-[var(--wm-border)] bg-[var(--wm-bg)]/95 px-3 py-2.5 md:px-4">
       <div className="mx-auto grid max-w-[1280px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2.5 md:flex md:flex-wrap md:justify-between md:gap-2.5">
         <Link href="/english" className="min-w-0">
           <div className="font-fredoka truncate text-xl font-bold whitespace-nowrap text-[var(--wm-accent)] md:text-2xl">

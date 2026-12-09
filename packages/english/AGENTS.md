@@ -89,9 +89,11 @@ primitive with a normalized initial region and inline preview. No direct exams/E
   scoped to the passage's own lesson. Story highlighting uses the explicitly loaded sources.
   When a passage contains matches from multiple word libraries, `PassageView` includes a source
   legend and keeps the current lesson visually identifiable without underlining; `WordPopup` shows
-  the exact stage / unit / lesson source. The passage-level 专注 switch controls whether text
-  highlighting and word-card navigation use only the current lesson or all matched 厚海 words;
-  recall exercises always remain current-lesson-only.
+  the exact stage / unit / lesson source. The sticky textbook header switches between 文章 (default)
+  and 总结. Once pinned, the header condenses to one row of reading controls and section tabs.
+  学习／专注 remains in the article's source legend row and controls paragraph recall and
+  highlighting style. 只看本课词 scopes highlights and word-card navigation to the current lesson.
+  Recall exercises always remain current-lesson-only.
   A passage may also carry optional `learningSections` for textbook comprehension, contextual
   grammar practice, vocabulary application, and guided writing. The learning area orders the
   available tabs as 词汇 → 语法 → 总结 → 写作. 单词学习 displays the lesson's flashcards

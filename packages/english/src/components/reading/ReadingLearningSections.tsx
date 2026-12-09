@@ -65,7 +65,7 @@ export default function ReadingLearningSections({
   if (tabs.length === 0) return null
 
   return (
-    <StickerCard as="section" tone="white" size="none" elevation="sm" className="mt-8 overflow-hidden">
+    <StickerCard as="section" tone="white" size="none" elevation="sm" className="overflow-hidden">
       <button // native-ok: 整块可点击容器（内含多行内容），Radix Button 是 inline-flex 居中，不适用
         type="button"
         onClick={() => setOpen((value) => !value)}

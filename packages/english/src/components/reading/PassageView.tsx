@@ -40,6 +40,7 @@ interface PassageViewProps {
   /** Reading mode — drives capsule styling intensity.
    *  'learn' = full color capsule. 'focus' = subtle bold + tint, no bg. */
   mode?: 'learn' | 'focus'
+  sourceLegendActions?: ReactNode
   cefrLabels?: ReadonlyMap<string, string>
   /** Optional render slot injected at the end of each paragraph (e.g. recall quiz). */
   renderParagraphFooter?: (paragraphIndex: number) => ReactNode
@@ -136,6 +137,7 @@ export default function PassageView({
   recallOutcomes,
   recallCounts,
   mode = 'learn',
+  sourceLegendActions,
   cefrLabels,
   renderParagraphFooter,
   listeningTarget,
@@ -212,6 +214,7 @@ export default function PassageView({
     () => [...new Set(lessonWords.map((word) => word.stage?.trim() || '未分级'))],
     [lessonWords],
   )
+  const showSourceLegend = sourceStages.length > 1 || (Boolean(sourceLegendActions) && sourceStages.length === 1)
 
   // Handle ?focus=<word> scroll-to-paragraph + flash.
   // Uses DOM class manipulation rather than React state to avoid a cascading
@@ -525,18 +528,23 @@ export default function PassageView({
 
   return (
     <div ref={containerRef} className="font-nunito">
-      {!sentenceGroups && sourceStages.length > 1 && (
-        <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-600">
-          <span className="font-bold text-slate-500">词库来源</span>
-          {sourceStages.map((stage) => (
-            <span key={stage} className="inline-flex items-center gap-1.5 font-bold">
-              <span
-                aria-hidden
-                className={`inline-block h-2 w-2 rounded-full ${sourceStyle(stage).dot}`}
-              />
-              {stage}
-            </span>
-          ))}
+      {!sentenceGroups && (showSourceLegend || sourceLegendActions) && (
+        <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-2">
+          {showSourceLegend && (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-600">
+              <span className="font-bold text-slate-500">词库来源</span>
+              {sourceStages.map((stage) => (
+                <span key={stage} className="inline-flex items-center gap-1.5 font-bold">
+                  <span
+                    aria-hidden
+                    className={`inline-block h-2 w-2 rounded-full ${sourceStyle(stage).dot}`}
+                  />
+                  {stage}
+                </span>
+              ))}
+            </div>
+          )}
+          {sourceLegendActions && <div className="ml-auto shrink-0">{sourceLegendActions}</div>}
         </div>
       )}
       {castPreface.length > 0 && (

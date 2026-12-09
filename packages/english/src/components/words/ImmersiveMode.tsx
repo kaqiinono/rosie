@@ -337,7 +337,8 @@ export default function ImmersiveMode({
           color="gray"
           radius="small"
           size="2"
-          className="min-h-11 shrink-0 whitespace-nowrap"
+          className="shrink-0 whitespace-nowrap"
+          style={{ margin: 0, padding: '6px 8px' }}
         >
           <LearningIcon name="wordCards" size={18} />
           退出
