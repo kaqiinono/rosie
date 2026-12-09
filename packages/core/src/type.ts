@@ -303,6 +303,7 @@ export interface WeekCompletion {
 export interface WeeklyPlanSessionStash {
   version: 3
   savedAt: string
+  dailyAssignment?: string
   phase: 'study' | 'quiz'
   selectedDate: string
   subTask: 'all' | 'consolidate' | 'preview'
@@ -319,9 +320,13 @@ export interface WeeklyPlanSessionStash {
   quizResults: { key: string; correct: boolean; evidence?: VocabularyEvidence }[]
 }
 
+export type DailyPlanLessonMode = 'consolidate' | 'preview' | 'both'
+
 export interface WeeklyPlan {
   id?: string // Supabase UUID primary key; undefined until first save
-  weekStart: string // ISO date of the Thursday starting this week
+  weekStart: string // ISO date of the first scheduled day
+  planKind?: 'daily'
+  dailyLessonModes?: Record<string, DailyPlanLessonMode>
   unit: string
   lesson: string
   weekStartDay: number // 0–6, 4 = Thursday

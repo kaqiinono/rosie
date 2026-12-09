@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { useAuth, todayStr } from '@rosie/core'
-import { useWeeklyPlan, useAdaptiveWordPlan } from '@rosie/english'
+import { useWeeklyPlan, useAdaptiveWordPlan, weeklyPlanForDate } from '@rosie/english'
 import { useMathWeeklyPlan } from '@rosie/math-kit/hooks/useMathWeeklyPlan'
 import { isPlanProblemDone } from '@rosie/math-kit/utils/math-helpers'
 import { useCalcSessionSummaries } from '@rosie/calc'
@@ -47,7 +47,7 @@ export default function PlanCalendar({ selectedDate, onSelectDate }: PlanCalenda
   const { user } = useAuth()
   const today = todayStr()
 
-  const { weeklyPlan: englishPlan } = useWeeklyPlan(user)
+  const { allPlans: englishPlans } = useWeeklyPlan(user)
   const { plans: adaptivePlans } = useAdaptiveWordPlan(user)
   const adaptivePlan = useMemo(
     () => adaptivePlans.find((p) => p.status === 'active') ?? null,
@@ -78,15 +78,6 @@ export default function PlanCalendar({ selectedDate, onSelectDate }: PlanCalenda
     return map
   }, [calcSessions])
 
-  const englishQuizDoneByDate = useMemo(() => {
-    const map = new Map<string, boolean>()
-    if (!englishPlan) return map
-    for (const day of englishPlan.days) {
-      map.set(day.date, englishPlan.progress[day.date]?.quizDone === true)
-    }
-    return map
-  }, [englishPlan])
-
   const chineseRunDates = useMemo(() => {
     const set = new Set<string>()
     for (const runs of Object.values(runsByPlanId)) {
@@ -99,13 +90,15 @@ export default function PlanCalendar({ selectedDate, onSelectDate }: PlanCalenda
   const months = useMemo(() => {
     const set = new Set<string>()
     set.add(monthOf(today))
-    if (englishPlan) for (const d of englishPlan.days) set.add(monthOf(d.date))
+    for (const plan of englishPlans) {
+      for (const day of plan.days) if (day.newWordKeys.length) set.add(monthOf(day.date))
+    }
     if (mathPlan) for (const d of mathPlan.days) set.add(monthOf(d.date))
     for (const s of calcSessions) set.add(monthOf(s.date))
     for (const date of chineseRunDates) set.add(monthOf(date))
     if (chineseActivePlan) set.add(monthOf(chineseActivePlan.createdAt.slice(0, 10)))
     return [...set].sort()
-  }, [today, englishPlan, mathPlan, calcSessions, chineseRunDates, chineseActivePlan])
+  }, [today, englishPlans, mathPlan, calcSessions, chineseRunDates, chineseActivePlan])
 
   const [monthIdx, setMonthIdx] = useState(() => Math.max(0, months.indexOf(monthOf(today))))
   // Keep index valid while data (and thus the month list) is still loading.
@@ -130,11 +123,11 @@ export default function PlanCalendar({ selectedDate, onSelectDate }: PlanCalenda
       marks.push({ key: 'calc', state: 'todo', future: false })
     }
 
-    // 英语 — weekly plan day first, adaptive history otherwise.
-    if (englishQuizDoneByDate.has(date)) {
+    const englishPlan = weeklyPlanForDate(englishPlans, date)
+    if (englishPlan) {
       marks.push({
         key: 'english',
-        state: englishQuizDoneByDate.get(date) ? 'done' : 'todo',
+        state: englishPlan.progress[date]?.quizDone ? 'done' : 'todo',
         future,
       })
     } else if (adaptivePlan) {

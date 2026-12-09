@@ -104,10 +104,13 @@ export function clearLocalSessionSnapshot(planId: string | undefined): void {
 export function pickBestPendingSnapshot(
   planId: string | undefined,
   cloud?: WeeklyPlanSessionStash | null,
+  dailyAssignment?: string,
 ): WeeklyPlanSessionStash | null {
-  const local = loadLocalSessionSnapshot(planId)
+  const cached = loadLocalSessionSnapshot(planId)
+  const local = cached && (!dailyAssignment || cached.dailyAssignment === dailyAssignment) ? cached : null
   const cloudValid =
-    cloud && isValidSessionStash(cloud) && isStashFromToday(cloud) ? cloud : null
+    cloud && isValidSessionStash(cloud) && isStashFromToday(cloud) &&
+    (!dailyAssignment || cloud.dailyAssignment === dailyAssignment) ? cloud : null
   if (!local && !cloudValid) return null
   if (!local) return cloudValid
   if (!cloudValid) return local

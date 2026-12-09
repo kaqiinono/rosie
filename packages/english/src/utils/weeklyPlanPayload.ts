@@ -1,4 +1,4 @@
-import type { WeeklyPlan, WeeklyPlanDay } from '@rosie/core'
+import type { DailyPlanLessonMode, WeeklyPlan, WeeklyPlanDay } from '@rosie/core'
 
 /**
  * Supabase `plan_data` is either a legacy JSON array of `WeeklyPlanDay`,
@@ -10,6 +10,7 @@ export function parsePlanDataFromSupabase(raw: unknown): {
   wordKinds?: Record<string, 'consolidate' | 'preview'>
   focusLessonKey?: string
   batchMode?: boolean
+  dailyLessonModes?: WeeklyPlan['dailyLessonModes']
 } {
   if (Array.isArray(raw)) {
     return { days: raw as WeeklyPlan['days'] }
@@ -21,6 +22,7 @@ export function parsePlanDataFromSupabase(raw: unknown): {
       wordKinds?: unknown
       focusLessonKey?: unknown
       batchMode?: unknown
+      dailyLessonModes?: unknown
     }
     if (Array.isArray(o.days)) {
       const wordKindsRaw = o.wordKinds
@@ -32,6 +34,12 @@ export function parsePlanDataFromSupabase(raw: unknown): {
         }
         if (Object.keys(wordKinds).length === 0) wordKinds = undefined
       }
+      const dailyLessonModes = o.dailyLessonModes && typeof o.dailyLessonModes === 'object'
+        ? Object.fromEntries(Object.entries(o.dailyLessonModes).filter(
+          (entry): entry is [string, DailyPlanLessonMode] =>
+            entry[1] === 'consolidate' || entry[1] === 'preview' || entry[1] === 'both',
+        ))
+        : undefined
       return {
         days: o.days as WeeklyPlan['days'],
         previewLessonKeys: Array.isArray(o.previewLessonKeys)
@@ -40,6 +48,7 @@ export function parsePlanDataFromSupabase(raw: unknown): {
         wordKinds,
         focusLessonKey: typeof o.focusLessonKey === 'string' ? o.focusLessonKey : undefined,
         batchMode: typeof o.batchMode === 'boolean' ? o.batchMode : undefined,
+        ...(dailyLessonModes !== undefined ? { dailyLessonModes } : {}),
       }
     }
   }
@@ -54,6 +63,7 @@ export type PlanDataRow =
       wordKinds?: Record<string, 'consolidate' | 'preview'>
       focusLessonKey?: string
       batchMode?: boolean
+      dailyLessonModes?: WeeklyPlan['dailyLessonModes']
     }
 
 export function serializePlanDataForSupabase(plan: WeeklyPlan): PlanDataRow {
@@ -61,7 +71,8 @@ export function serializePlanDataForSupabase(plan: WeeklyPlan): PlanDataRow {
     plan.previewLessonKeys !== undefined ||
     plan.wordKinds !== undefined ||
     plan.focusLessonKey !== undefined ||
-    plan.batchMode !== undefined
+    plan.batchMode !== undefined ||
+    plan.dailyLessonModes !== undefined
   ) {
     return {
       days: plan.days,
@@ -69,6 +80,7 @@ export function serializePlanDataForSupabase(plan: WeeklyPlan): PlanDataRow {
       ...(plan.wordKinds !== undefined ? { wordKinds: plan.wordKinds } : {}),
       ...(plan.focusLessonKey !== undefined ? { focusLessonKey: plan.focusLessonKey } : {}),
       ...(plan.batchMode !== undefined ? { batchMode: plan.batchMode } : {}),
+      ...(plan.dailyLessonModes !== undefined ? { dailyLessonModes: plan.dailyLessonModes } : {}),
     }
   }
   return plan.days

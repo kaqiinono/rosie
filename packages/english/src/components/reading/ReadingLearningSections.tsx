@@ -8,50 +8,61 @@ import type { ReadingLearningSection } from '../../utils/reading-data'
 import { resolveReadingWordRef } from '../../utils/reading-data'
 import GuidedWriting from './GuidedWriting'
 import ReadingGrammarSummary from './ReadingGrammarSummary'
+import ReadingLessonVocabulary from './ReadingLessonVocabulary'
 import { Button } from '@rosie/ui/themes'
 
 interface Props {
   sections: ReadingLearningSection[]
   vocab: WordEntry[]
+  lessonWords: WordEntry[]
+  unitWords: WordEntry[]
   defaultOpen: boolean
   onWordClick: (entry: WordEntry) => void
 }
 
-const TONES = [
-  'bg-sky-50 ring-sky-200',
-  'bg-violet-50 ring-violet-200',
-  'bg-amber-50 ring-amber-200',
-  'bg-rose-50 ring-rose-200',
+const TABS = [
+  { id: 'vocabulary', label: '词汇', tone: 'bg-amber-50 ring-amber-200' },
+  { id: 'grammar', label: '语法', tone: 'bg-violet-50 ring-violet-200' },
+  { id: 'summary', label: '总结', tone: 'bg-sky-50 ring-sky-200' },
+  { id: 'writing', label: '写作', tone: 'bg-rose-50 ring-rose-200' },
 ] as const
 
-function tabLabel(section: ReadingLearningSection): string {
-  if (section.id === 'reading-comprehension') return '总结'
-  if (section.type === 'grammar') return '语法'
-  if (section.id === 'place-vocabulary') return '词汇'
-  if (section.type === 'writing') return '写作'
-  return section.eyebrow
+type TabId = (typeof TABS)[number]['id']
+
+function sectionTab(section: ReadingLearningSection): TabId {
+  if (section.type === 'grammar') return 'grammar'
+  if (section.type === 'writing' || section.eyebrow === '写作准备') return 'writing'
+  if (section.id === 'place-vocabulary') return 'vocabulary'
+  return 'summary'
 }
 
 export default function ReadingLearningSections({
   sections,
   vocab,
+  lessonWords,
+  unitWords,
   defaultOpen,
   onWordClick,
 }: Props) {
   const [open, setOpen] = useState(defaultOpen)
-  const [activeId, setActiveId] = useState(sections[0]?.id ?? '')
+  const [selectedId, setSelectedId] = useState<TabId>('vocabulary')
   const handleResult = useCallback(() => undefined, [])
   const handlePreview = useCallback(() => undefined, [])
+  const tabs = TABS.map((tab) => ({
+    ...tab,
+    sections: sections.filter((section) => sectionTab(section) === tab.id),
+  })).filter((tab) => tab.sections.length > 0 || (tab.id === 'vocabulary' && unitWords.length > 0))
+  const activeId = tabs.find((tab) => tab.id === selectedId)?.id ?? tabs[0]?.id
   const tabColumns =
-    sections.length >= 4
+    tabs.length === 4
       ? 'grid-cols-4'
-      : sections.length === 3
+      : tabs.length === 3
         ? 'grid-cols-3'
-        : sections.length === 2
+        : tabs.length === 2
           ? 'grid-cols-2'
           : 'grid-cols-1'
 
-  if (sections.length === 0) return null
+  if (tabs.length === 0) return null
 
   return (
     <StickerCard as="section" tone="white" size="none" elevation="sm" className="mt-8 overflow-hidden">
@@ -85,30 +96,29 @@ export default function ReadingLearningSections({
             aria-label="本课学习内容"
             className={`bg-surface-dim mb-3 grid gap-1.5 rounded-2xl p-1.5 sm:mb-4 sm:gap-2 sm:p-2 ${tabColumns}`}
           >
-            {sections.map((section) => {
-              const index = sections.findIndex((candidate) => candidate.id === section.id)
-              const active = activeId === section.id
+            {tabs.map((tab, index) => {
+              const active = activeId === tab.id
               return (
                 <Button
-                  key={section.id}
-                  id={`reading-tab-${section.id}`}
+                  key={tab.id}
+                  id={`reading-tab-${tab.id}`}
                   type="button"
                   role="tab"
                   aria-selected={active}
-                  aria-controls={`reading-panel-${section.id}`}
+                  aria-controls={`reading-panel-${tab.id}`}
                   tabIndex={active ? 0 : -1}
-                  onClick={() => setActiveId(section.id)}
+                  onClick={() => setSelectedId(tab.id)}
                   onKeyDown={(event) => {
                     let nextIndex: number | null = null
-                    if (event.key === 'ArrowRight') nextIndex = (index + 1) % sections.length
+                    if (event.key === 'ArrowRight') nextIndex = (index + 1) % tabs.length
                     if (event.key === 'ArrowLeft')
-                      nextIndex = (index - 1 + sections.length) % sections.length
+                      nextIndex = (index - 1 + tabs.length) % tabs.length
                     if (event.key === 'Home') nextIndex = 0
-                    if (event.key === 'End') nextIndex = sections.length - 1
+                    if (event.key === 'End') nextIndex = tabs.length - 1
                     if (nextIndex === null) return
                     event.preventDefault()
-                    const next = sections[nextIndex]
-                    setActiveId(next.id)
+                    const next = tabs[nextIndex]
+                    setSelectedId(next.id)
                     document.getElementById(`reading-tab-${next.id}`)?.focus()
                   }}
                   variant={active ? 'solid' : 'soft'}
@@ -116,75 +126,91 @@ export default function ReadingLearningSections({
                   size="3"
                   className="sm:text-base"
                 >
-                  {tabLabel(section)}
+                  {tab.label}
                 </Button>
               )
             })}
           </div>
 
           <div>
-            {sections.map((section, index) => (
-              <article
-                key={section.id}
-                id={`reading-panel-${section.id}`}
-                role="tabpanel"
-                aria-labelledby={`reading-tab-${section.id}`}
-                hidden={activeId !== section.id}
-                className={`rounded-3xl p-4 ring-1 sm:p-6 ${TONES[index % TONES.length]}`}
-              >
-                <div className="mb-4">
-                  <div className="text-xs font-black tracking-[.16em] text-slate-500 uppercase">
-                    {section.eyebrow}
-                  </div>
-                  <h2 className="font-fredoka mt-1 text-xl font-black text-slate-900 sm:text-2xl">
-                    {section.title}
-                  </h2>
-                  {section.type === 'exercises' && section.description && (
-                    <p className="mt-1 text-sm leading-relaxed text-slate-600">
-                      {section.description}
-                    </p>
-                  )}
-                </div>
-
-                {section.type === 'grammar' && (
-                  <ReadingGrammarSummary refs={section.grammarRefs} summary={section.summary} />
-                )}
-
-                {(section.type === 'exercises' || section.type === 'grammar') && (
-                  <div className={section.type === 'grammar' ? 'mt-5' : ''}>
-                    {section.type === 'exercises' && section.wordRefs && (
-                      <div className="mb-4 flex flex-wrap gap-2">
-                        {section.wordRefs.map((ref) => {
-                          const entry = resolveReadingWordRef(ref, vocab)
-                          return (
-                            <Button
-                              key={`${ref.stage}-${ref.unit}-${ref.lesson}-${ref.word}`}
-                              type="button"
-                              disabled={!entry}
-                              onClick={() => entry && onWordClick(entry)}
-                              variant="outline"
-                              color="gray"
-                              size="1"
-                            >
-                              {ref.word}
-                            </Button>
-                          )
-                        })}
-                      </div>
+            {tabs.map((tab) => {
+              const content = tab.sections.map((section) => (
+                <section key={section.id}>
+                  <div className="mb-4">
+                    <div className="text-xs font-black tracking-[.16em] text-slate-500 uppercase">
+                      {section.eyebrow}
+                    </div>
+                    <h2 className="font-fredoka mt-1 text-xl font-black text-slate-900 sm:text-2xl">
+                      {section.title}
+                    </h2>
+                    {section.type === 'exercises' && section.description && (
+                      <p className="mt-1 text-sm leading-relaxed text-slate-600">
+                        {section.description}
+                      </p>
                     )}
-                    <ExerciseView
-                      groups={section.groups}
-                      isAdmin={false}
-                      pageImages={[]}
-                      onGroupResult={handleResult}
-                      onPreviewFigure={handlePreview}
-                    />
                   </div>
-                )}
 
-                {section.type === 'writing' && <GuidedWriting section={section} />}
-              </article>
-            ))}
+                  {section.type === 'grammar' && (
+                    <ReadingGrammarSummary refs={section.grammarRefs} summary={section.summary} />
+                  )}
+
+                  {section.type === 'writing' ? (
+                    <GuidedWriting section={section} />
+                  ) : (
+                    <div className={section.type === 'grammar' ? 'mt-5' : ''}>
+                      {section.type === 'exercises' && section.wordRefs && (
+                        <div className="mb-4 flex flex-wrap gap-2">
+                          {section.wordRefs.map((ref) => {
+                            const entry = resolveReadingWordRef(ref, vocab)
+                            return (
+                              <Button
+                                key={`${ref.stage}-${ref.unit}-${ref.lesson}-${ref.word}`}
+                                type="button"
+                                disabled={!entry}
+                                onClick={() => entry && onWordClick(entry)}
+                                variant="outline"
+                                color="gray"
+                                size="1"
+                              >
+                                {ref.word}
+                              </Button>
+                            )
+                          })}
+                        </div>
+                      )}
+                      <ExerciseView
+                        groups={section.groups}
+                        isAdmin={false}
+                        pageImages={[]}
+                        onGroupResult={handleResult}
+                        onPreviewFigure={handlePreview}
+                      />
+                    </div>
+                  )}
+                </section>
+              ))
+              return (
+                <article
+                  key={tab.id}
+                  id={`reading-panel-${tab.id}`}
+                  role="tabpanel"
+                  aria-labelledby={`reading-tab-${tab.id}`}
+                  hidden={activeId !== tab.id}
+                  className={`space-y-5 rounded-3xl p-4 ring-1 sm:p-6 ${tab.tone}`}
+                >
+                  {tab.id === 'vocabulary' ? (
+                    <ReadingLessonVocabulary
+                      lessonWords={lessonWords}
+                      unitWords={unitWords}
+                      vocab={vocab}
+                      hasTextbookExercises={tab.sections.length > 0}
+                    >
+                      {content}
+                    </ReadingLessonVocabulary>
+                  ) : content}
+                </article>
+              )
+            })}
           </div>
         </div>
       )}

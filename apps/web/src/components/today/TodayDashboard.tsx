@@ -352,7 +352,7 @@ export default function TodayDashboard({
             </h2>
             {englishPlan?.id && (
               <Link
-                href={`/english/words/weekly/${englishPlan.id}/practice`}
+                href={`/english/words/weekly/${englishPlan.id}/practice?date=${today}`}
                 className="flex items-center gap-1 text-[12px] font-bold text-teal-700 no-underline transition-opacity hover:opacity-70"
               >
                 前往练习

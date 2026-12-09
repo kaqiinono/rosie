@@ -11,7 +11,7 @@ interface PracticeSetupProps {
     preview: boolean,
     buttonStyle: SpellButtonStyle,
   ) => void
-  onPrint: (types: ('A' | 'B' | 'C' | 'D')[]) => void
+  onPrint?: (types: ('A' | 'B' | 'C' | 'D')[]) => void
   /** When true, the Type D toggle (课文语境填空) is shown — set when at least one
    *  filtered word comes from the focus lesson and has a passage sentence. */
   typeDAvailable?: boolean
@@ -57,7 +57,7 @@ export default function PracticeSetup({
       alert('请至少选一种题型！')
       return
     }
-    onPrint(types)
+    onPrint?.(types)
   }
 
   const baseTypes = [
@@ -169,9 +169,11 @@ export default function PracticeSetup({
         <Button onClick={handleStart} variant="solid" color="red" size="3">
           🚀 开始练习
         </Button>
-        <Button type="button" onClick={handlePrint} variant="outline" color="gray" size="3">
-          🖨️ 打印
-        </Button>
+        {onPrint && (
+          <Button type="button" onClick={handlePrint} variant="outline" color="gray" size="3">
+            🖨️ 打印
+          </Button>
+        )}
       </div>
     </div>
   )

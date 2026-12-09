@@ -5,11 +5,10 @@ import { dayOf, isExhaustedPendingStep, type ActionKind, type PlayWallet, type T
 const minute = 60_000
 export const PLAY_INCREMENT_MS = 5 * minute
 
-export function playRewardMs(estimateMinutes: number, actualMs: number, allowEarly = true) {
-  const estimate = estimateMinutes * minute
-  const actual = Math.max(0, actualMs)
-  const early = allowEarly ? Math.max(0, Math.min(2 * minute, (estimate - actual) * 0.1, (actual - estimate / 2) * 0.1)) : 0
-  return Math.round((estimate * 0.1 + Math.min(actual, estimate) * 0.15 + early) / 1000) * 1000
+export function playRewardMs(estimateMinutes: number, actualMs: number) {
+  const plannedMs = estimateMinutes * minute
+  const eligibleMs = Math.max(0, Math.min(plannedMs, actualMs))
+  return Math.floor((plannedMs + eligibleMs) / 12)
 }
 
 function occurrenceName(step: WorkStep) {
@@ -27,9 +26,9 @@ export function awardPlayCompletion(tree: TreeData, before: WorkStep | undefined
   if (parts.some(part => part.playReward)) return
   if (!step.flowers && parts.some(part => !part.end || part.skipped)) return
   const planned = step.flowers ? step.minutes : parts.reduce((sum, part) => sum + part.minutes, 0)
-  const actual = step.flowers?.elapsedMs ?? parts.reduce((sum, part) => sum + actualMilliseconds(part), 0)
-  const timed = step.flowers ? actual > 0 : parts.every(part => !!part.start)
-  const milliseconds = playRewardMs(planned, actual, timed)
+  const eligibleMs = step.flowers?.elapsedMs ?? parts.reduce((sum, part) =>
+    sum + Math.min(actualMilliseconds(part), part.minutes * minute), 0)
+  const milliseconds = playRewardMs(planned, eligibleMs)
   step.playReward = { milliseconds, day: dayOf(step.end) }
   if (!milliseconds) return
   const wallet = tree.playWallet ??= { earnedMs: 0, spentMs: 0 }

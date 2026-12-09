@@ -52,6 +52,7 @@ import { supabase } from '@rosie/core'
 import { todayStr } from '@rosie/core'
 import { Button, Flex, Text } from '@rosie/ui/themes'
 import { englishWeeklyPlansStore } from '../../hooks/useWeeklyPlan'
+import { wordEntriesStore } from '../../hooks/useWordData'
 
 interface WeeklyPlanSessionProps {
   initialPlan: WeeklyPlan
@@ -166,13 +167,21 @@ async function saveProgressToCloud(
 
 export default function WeeklyPlanSession({
   initialPlan,
-  vocab,
+  vocab: suppliedVocab,
   onBack,
   autoStart = false,
   startDate = null,
   embedded = false,
 }: WeeklyPlanSessionProps) {
   const { user } = useAuth()
+  const isDailyPlan = initialPlan.planKind === 'daily'
+  const fullVocabulary = wordEntriesStore.useSessionData(isDailyPlan ? user : null)
+  const vocab = isDailyPlan ? fullVocabulary.data : suppliedVocab
+  const dailyAssignment = useMemo(() => isDailyPlan ? JSON.stringify([
+    initialPlan.weekStart,
+    [...(initialPlan.days[0]?.newWordKeys ?? [])].sort(),
+    Object.entries(initialPlan.dailyLessonModes ?? {}).sort(([a], [b]) => a.localeCompare(b)),
+  ]) : undefined, [initialPlan, isDailyPlan])
   const { masteryMap, recordBatch, practiceButtonStyle, setPracticeButtonStyle } = useWordsContext()
   const { isImmersive, setIsImmersive } = useImmersive()
   const { awardStars, session: starSession } = useStarHud()
@@ -186,7 +195,7 @@ export default function WeeklyPlanSession({
 
   // Read localStorage exactly once via a lazy-init state (immutable after mount, not a ref)
   const [initialSnapshot] = useState(() =>
-    pickBestPendingSnapshot(initialPlan.id, initialPlan.pendingSession),
+    pickBestPendingSnapshot(initialPlan.id, initialPlan.pendingSession, dailyAssignment),
   )
   const otherDatePending = embedded && startDate && initialSnapshot && initialSnapshot.selectedDate !== startDate
     ? initialSnapshot : null
@@ -319,6 +328,7 @@ export default function WeeklyPlanSession({
     return {
       version: 3,
       savedAt: new Date().toISOString(),
+      ...(dailyAssignment !== undefined ? { dailyAssignment } : {}),
       phase,
       selectedDate: selectedDate ?? '',
       subTask: currentSubTask,
@@ -330,7 +340,7 @@ export default function WeeklyPlanSession({
         .slice(0, curQ)
         .map(({ entry, correct, evidence }) => ({ key: wordKey(entry), correct, evidence })),
     }
-  }, [phase, selectedDate, currentSubTask, studyIdx, wordKeys, quizQKeys, curQ])
+  }, [phase, selectedDate, currentSubTask, studyIdx, wordKeys, quizQKeys, curQ, dailyAssignment])
 
   const cloudUpsertWeekly = useCallback(
     async (env: PracticePendingEnvelope<WeeklyPlanSessionStash>) => {
@@ -514,15 +524,15 @@ export default function WeeklyPlanSession({
   useEffect(() => {
     if (!autoStart || autoStartDoneRef.current || snap0 || otherDatePending) return
     if (phase !== 'week-view') return
-    const target = startDate ?? todayStr()
+    const target = startDate ?? (plan.planKind === 'daily' ? plan.weekStart : todayStr())
     if (!plan.days.some((d) => d.date === target)) return
     if (buildSessionWords(target).length === 0) return
     autoStartDoneRef.current = true
     startStudy(target)
-  }, [autoStart, startDate, snap0, otherDatePending, phase, plan.days, buildSessionWords, startStudy])
+  }, [autoStart, startDate, snap0, otherDatePending, phase, plan.days, plan.planKind, plan.weekStart, buildSessionWords, startStudy])
 
   const resumePendingSession = useCallback(() => {
-    const snap = pickBestPendingSnapshot(plan.id, plan.pendingSession)
+    const snap = pickBestPendingSnapshot(plan.id, plan.pendingSession, dailyAssignment)
     if (!snap || (embedded && startDate && snap.selectedDate !== startDate)) return
     applySnapshotToState(snap, vocab, {
       setSelectedDate,
@@ -536,14 +546,15 @@ export default function WeeklyPlanSession({
       quizResultBuffer,
     })
     setIsImmersive(true)
-  }, [plan.id, plan.pendingSession, vocab, setIsImmersive, embedded, startDate])
+  }, [plan.id, plan.pendingSession, vocab, setIsImmersive, embedded, startDate, dailyAssignment])
 
   const startQuiz = useCallback(() => {
     const seed = Date.now()
     const shuffled = shuffle(words, seed)
     const groups = shuffled.map((w) => {
-      const raw = w.kind === 'consolidate' ? consolidateTypes : previewTypes
-      let types = normalizeQuizTypes(Array.from(raw))
+      const mixed = plan.dailyLessonModes?.[`${w.entry.unit}::${w.entry.lesson}`] === 'both'
+      const typesForWord = w.kind === 'consolidate' ? consolidateTypes : previewTypes
+      let types = normalizeQuizTypes(mixed ? [...consolidateTypes, ...previewTypes] : [...typesForWord])
       // Type D requires the word to be in the focus lesson AND have a passage sentence.
       // Filter out D for ineligible words rather than skipping the whole word.
       if (types.includes('D') && !isEligibleForTypeD(w.entry)) {
@@ -563,7 +574,7 @@ export default function WeeklyPlanSession({
     setReinforcementAppended(false)
     setMainPassSnapshot(null)
     setPhase('quiz')
-  }, [words, consolidateTypes, previewTypes, isEligibleForTypeD, rescue])
+  }, [words, plan.dailyLessonModes, consolidateTypes, previewTypes, isEligibleForTypeD, rescue])
 
   const handleAnswer = useCallback(
     (info: QuizCommitInfo) => {
@@ -757,12 +768,18 @@ export default function WeeklyPlanSession({
   }, [planClassification, masteryMap])
 
   const isLastDayToday = plan.days[plan.days.length - 1]?.date === todayStr()
-  const showSundayBanner = isLastDayToday && consolidateTotal - consolidateMet > 0
+  const showSundayBanner = !isDailyPlan && isLastDayToday && consolidateTotal - consolidateMet > 0
+
+  if (isDailyPlan && (fullVocabulary.isLoading || fullVocabulary.error)) {
+    return <Text as="p" className="p-4" role={fullVocabulary.error ? 'alert' : 'status'}>
+      {fullVocabulary.error ? '词库读取失败，请刷新后重试。' : '正在读取日计划单词…'}
+    </Text>
+  }
 
   // ── WEEK VIEW ────────────────────────────────────────────────────────────
   if (phase === 'week-view') {
     if (embedded && startDate) {
-      const pending = pickBestPendingSnapshot(plan.id, plan.pendingSession)
+      const pending = pickBestPendingSnapshot(plan.id, plan.pendingSession, dailyAssignment)
       const resume = pending?.selectedDate === startDate
       const available = buildSessionWords(startDate).length > 0
       return <Flex direction="column" gap="3" p="4" width="100%">
@@ -783,7 +800,7 @@ export default function WeeklyPlanSession({
       .filter(([, k]) => k === 'consolidate')
       .map(([key]) => key)
     const consolidateTotal = allConsolidateKeys.length
-    const pendingSessionSnap = pickBestPendingSnapshot(plan.id, plan.pendingSession)
+    const pendingSessionSnap = pickBestPendingSnapshot(plan.id, plan.pendingSession, dailyAssignment)
     const hasPendingResume = pendingSessionSnap !== null
     const pendingDate = pendingSessionSnap?.selectedDate ?? selectedDate
     const pendingDayIndex = pendingDate ? plan.days.findIndex((d) => d.date === pendingDate) : -1
@@ -853,7 +870,7 @@ export default function WeeklyPlanSession({
                       ? `${fmtDate(pendingDate)} ${cnDays[pendingDayIndex]}`
                       : pendingDate
                         ? fmtDate(pendingDate)
-                        : '本周练习'}
+                        : isDailyPlan ? '日计划练习' : '本周练习'}
                     {pendingProgressLine ? ` · ${pendingProgressLine}` : ''}
                   </div>
                 </div>
@@ -873,7 +890,7 @@ export default function WeeklyPlanSession({
             {consolidateTotal > 0 && (
               <div className="mt-3 rounded-[12px] border border-[var(--wm-border)] bg-[var(--wm-surface2)] px-4 py-2.5">
                 <div className="mb-1.5 flex items-center justify-between text-[.7rem] font-bold">
-                  <span className="text-[#93c5fd]">本周必记达标</span>
+                  <span className="text-[#93c5fd]">{isDailyPlan ? '日计划必记达标' : '本周必记达标'}</span>
                   <span className="text-[var(--wm-text-dim)]">
                     {consolidateMet} / {consolidateTotal}
                   </span>
@@ -1238,7 +1255,7 @@ export default function WeeklyPlanSession({
                       {isDone ? '🔄 重新练习' : '🚀 开始练习'}
                     </Button>
 
-                    {hasBothKinds && (
+                    {hasBothKinds && plan.planKind !== 'daily' && (
                       <>
                         <span className="text-[.7rem] font-bold text-[var(--wm-text-dim)] opacity-30 select-none">
                           |
@@ -1286,7 +1303,7 @@ export default function WeeklyPlanSession({
           vocab={vocab}
           masteryMap={masteryMap}
           orderedWordsInScope={planOrderedVocab}
-          panelTitle="本周词汇学习状态"
+          panelTitle={isDailyPlan ? '日计划词汇学习状态' : '本周词汇学习状态'}
         />
       </>
     )
@@ -1495,7 +1512,7 @@ export default function WeeklyPlanSession({
                 color="gray"
                 size="2"
               >
-                {embedded ? '返回本次练习' : '返回多日计划'}
+                {embedded ? '返回本次练习' : isDailyPlan ? '返回日计划' : '返回多日计划'}
               </Button>
               {isSubTask && hasOtherWords && !otherAlreadyDone && selectedDate && (
                 <Button
@@ -1515,7 +1532,7 @@ export default function WeeklyPlanSession({
           vocab={vocab}
           masteryMap={masteryMap}
           orderedWordsInScope={planOrderedVocab}
-          panelTitle="本周词汇学习状态"
+          panelTitle={isDailyPlan ? '日计划词汇学习状态' : '本周词汇学习状态'}
         />
       </>
     )

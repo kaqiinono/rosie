@@ -35,7 +35,7 @@ export default function EnglishPlanPicker({ disabled = false, selectedPlanIds, o
   function generate() {
     if (disabled || loading || !selectedPlans.length) return
     const rows = sortEnglishPlanRows(selectedPlans.flatMap((plan) => weeklyPlanRows(plan, [])))
-    const name = selectedPlans.length === 1 ? `${weeklyPlanTitle(selectedPlans[0])}英语计划` : '英语多日计划'
+    const name = selectedPlans.length === 1 ? `${weeklyPlanTitle(selectedPlans[0])}英语计划` : '英语单词计划'
     onCommit({ path: weeklyPlanPracticePath, rows, name: name.slice(0, 120) })
   }
 
@@ -51,11 +51,11 @@ export default function EnglishPlanPicker({ disabled = false, selectedPlanIds, o
   </Button>
   if (loading) return <Flex direction="column" minHeight="240px"><LoadingOverlay visible placement="content" /></Flex>
   return <Flex direction="column" gap="3">
-    <Text size="2" color="gray">多日计划可多选，选好后生成清单，所有计划按日期从早到晚排列。自适应计划单独选择，打开后直接练习。</Text>
+    <Text size="2" color="gray">日计划和多日计划可多选，生成的清单按日期排列。自适应计划单独选择，打开后直接练习。</Text>
     {!weekly.length && !activeAdaptive.length && <Text>还没有可以加入作业的英语计划。</Text>}
     {!!weekly.length && <Flex direction="column" gap="2">
-      <Text size="2" weight="bold">多日计划（可多选）</Text>
-      <FlowCheckboxCards layout="flow" aria-label="多日计划（可多选）" value={selectedPlanIds} onValueChange={onSelectionChange} disabled={disabled}>
+      <Text size="2" weight="bold">日计划和多日计划（可多选）</Text>
+      <FlowCheckboxCards layout="flow" aria-label="日计划和多日计划（可多选）" value={selectedPlanIds} onValueChange={onSelectionChange} disabled={disabled}>
         {weekly.map((plan) => {
           const span = planSpan(plan)
           return <CheckboxCards.Item key={plan.id} value={plan.id!} disabled={!span.days}>

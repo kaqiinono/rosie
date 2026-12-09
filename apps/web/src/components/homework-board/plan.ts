@@ -15,7 +15,7 @@ const subjects = {
 } as const
 
 type Quantity = { value: number; unit: '题' | '句' | '词' | '次' | '组' | '项' }
-type BoardWordPlan = Pick<WeeklyPlan, 'id' | 'weekStart' | 'days'>
+type BoardWordPlan = Pick<WeeklyPlan, 'id' | 'weekStart' | 'days' | 'planKind'>
 type Practice = Pick<NonNullable<WorkStep['practice']>, 'row' | 'items' | 'exhausted'> & { href?: string | null }
 type Period = NonNullable<ReturnType<typeof homeworkPeriod>>
 type BoardCell = {

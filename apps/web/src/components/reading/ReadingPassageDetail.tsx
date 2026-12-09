@@ -237,12 +237,13 @@ export default function ReadingPassageDetail({ passageKey: key, scrollContainerR
     return () => scrollArea.removeEventListener('scroll', onScroll)
   }, [isFocusPassage, weeklyPlan, updateDayProgress, scrollContainerRef])
 
-  const lessonWords = useMemo(() => {
+  const unitWords = useMemo(() => {
     if (!passage) return [] as WordEntry[]
     return fullVocab.filter(
-      (w) => w.stage === passage.stage && w.unit === passage.unit && w.lesson === passage.lesson,
+      (w) => w.stage === passage.stage && w.unit === passage.unit,
     )
   }, [fullVocab, passage])
+  const lessonWords = useMemo(() => unitWords.filter((word) => word.lesson === passage?.lesson), [unitWords, passage])
 
   // 厚海阅读跨 4A/5A 两个分辑匹配；StoryReader 继续独立匹配全部词库。
   // 回想练习仍只考当前课，避免跨分辑词意外进入本课测验。
@@ -429,22 +430,21 @@ export default function ReadingPassageDetail({ passageKey: key, scrollContainerR
 
       {/* Page header */}
       <Theme appearance="light" hasBackground={false} className="mb-5 rounded-2xl bg-amber-50 p-4 ring-1 ring-orange-200/60 sm:p-5">
-        {/* 独立阅读页的返回入口 */}
-        {showBackLink && <div className="mb-3 flex items-center gap-3">
-          {showBackLink && <Link
-            href="/english/words/reading"
-            className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-orange-700 ring-1 ring-orange-200 transition hover:-translate-x-0.5 hover:bg-white"
-            aria-label="返回阅读列表"
-          >
-            <span className="text-[14px] leading-none">←</span>
-            <span>返回</span>
-          </Link>}
-        </div>}
-
-        {/* Row 2 — 信息+工具:Lesson 标识 + 前测/难点词芯片,允许自然换行 */}
         <div className="mb-3 flex flex-wrap items-center gap-1.5">
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold tracking-wide text-orange-700 ring-1 ring-orange-200">
-            📖 {passage.unit} · {passage.lesson}
+          <div className="inline-flex items-center gap-1.5">
+            {showBackLink && (
+              <Link
+                href="/english/words/reading"
+                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-orange-700 ring-1 ring-orange-200 transition hover:-translate-x-0.5 hover:bg-white"
+                aria-label="返回阅读列表"
+              >
+                <span className="text-[14px] leading-none">←</span>
+                <span>返回</span>
+              </Link>
+            )}
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold tracking-wide text-orange-700 ring-1 ring-orange-200">
+              📖 {passage.unit} · {passage.lesson}
+            </div>
           </div>
           <Button
             onClick={() => setPreReadingOpen((v) => !v)}
@@ -659,12 +659,14 @@ export default function ReadingPassageDetail({ passageKey: key, scrollContainerR
         />
       )}
 
-      {passage.learningSections && passage.learningSections.length > 0 && (
+      {(unitWords.length > 0 || Boolean(passage.learningSections?.length)) && (
         <DarkScope appearance="light">
           <ReadingLearningSections
             key={readingMode}
-            sections={passage.learningSections}
+            sections={passage.learningSections ?? []}
             vocab={fullVocab}
+            lessonWords={lessonWords}
+            unitWords={unitWords}
             defaultOpen={readingMode === 'learn'}
             onWordClick={setStripSelected}
           />

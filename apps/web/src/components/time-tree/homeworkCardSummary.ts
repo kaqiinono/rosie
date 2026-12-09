@@ -3,7 +3,7 @@ import type { PracticeEntryRow } from '@rosie/tasks'
 import type { PracticePreview } from '@/lib/time-tree/practicePreview'
 import { isDailyEnglishPlanPath, weeklyPlanForDate, weeklyPlanPracticeTarget } from './weeklyPlanPractice'
 
-type WordPlan = Pick<WeeklyPlan, 'id' | 'weekStart' | 'unit' | 'lesson' | 'days'>
+type WordPlan = Pick<WeeklyPlan, 'id' | 'weekStart' | 'unit' | 'lesson' | 'days' | 'planKind'>
 
 function lessonScope(unit?: string, lesson?: string) {
   return [unit?.replace(/^(?:unit|u)\s*(\d+)$/i, 'Unit $1'), lesson?.replace(/^(?:lesson|l)\s*(\d+)$/i, 'Lesson $1')]

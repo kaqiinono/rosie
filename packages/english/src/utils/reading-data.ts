@@ -80,6 +80,7 @@ export interface ReadingGrammarSummary {
   contrasts: ReadingGrammarSummaryContrast[]
   decisionGuide: string[]
   reminders?: string[]
+  images?: { path: string; alt: string; width: number; height: number }[]
 }
 
 export interface ReadingExerciseSection {
@@ -452,6 +453,14 @@ export const readingPassages: ReadingPassage[] = [
           { book: 'essential', unitNumber: 25, role: 'extension', label: '现在进行时表示未来安排' },
         ],
         summary: {
+          images: [
+            {
+              path: 'houhai/5a/u1l1-present-simple-continuous.webp',
+              alt: '一般现在时与现在进行时',
+              width: 2167,
+              height: 1500,
+            },
+          ],
           cards: [
             {
               title: '一般现在时 · Present simple',
@@ -746,6 +755,20 @@ export const readingPassages: ReadingPassage[] = [
           { book: 'essential', unitNumber: 5, role: 'foundation', label: '一般现在时陈述句' },
         ],
         summary: {
+          images: [
+            {
+              path: 'houhai/5a/u1l2-stative-see-think.webp',
+              alt: '状态动词 see 和 think',
+              width: 1500,
+              height: 2102,
+            },
+            {
+              path: 'houhai/5a/u1l2-stative-verbs.webp',
+              alt: '状态动词的含义与种类',
+              width: 1500,
+              height: 2145,
+            },
+          ],
           cards: [
             {
               title: '静态动词通常不用进行时',
@@ -952,6 +975,14 @@ export const readingPassages: ReadingPassage[] = [
           { book: 'essential', unitNumber: 96, role: 'extension', label: '补充信息关系从句进阶' },
         ],
         summary: {
+          images: [
+            {
+              path: 'houhai/5a/u1l3-relative-clauses.webp',
+              alt: '定语从句',
+              width: 1500,
+              height: 2156,
+            },
+          ],
           cards: [
             {
               title: '关系从句补充说明人、动物、事物、地点或时间',
@@ -1629,14 +1660,34 @@ export const readingPassages: ReadingPassage[] = [
           { book: 'essential', unitNumber: 7, role: 'foundation', label: '一般过去时' },
           { book: 'essential', unitNumber: 18, role: 'extension', label: 'used to' },
         ],
-        summary: { cards: [
-          { title: '一般过去时', formula: '动词过去式', signals: 'yesterday · last night · in 2014', points: [{ label: '完成的过去动作', text: 'The path opened in 2014.' }] },
-          { title: '过去进行时', formula: 'was / were + doing', signals: 'while · when', points: [{ label: '过去某时正在进行', text: 'She was working as a secretary.' }] },
-          { title: 'used to', formula: 'used to + 动词原形', signals: 'when I was young · in the past', points: [{ label: '过去常常发生、现在不再发生', text: 'Televisions used to be only black and white.' }] },
-        ], contrastTitle: '本课最重要的区别', contrasts: [
-          { example: 'She was writing a letter when the paint disappeared.', note: '长动作用过去进行时；发生并打断它的动作用一般过去时。' },
-          { example: "I didn't use to send many messages from my phone.", note: 'used to 描述过去状态或习惯。' },
-        ], decisionGuide: ['过去完成的动作 → 一般过去时。', '过去某时正在发生的动作或故事背景 → 过去进行时。', '过去经常发生、现在不再发生的习惯或状态 → used to。'], reminders: ['否定形式用 didn’t use to，不用 didn’t used to。'] },
+        summary: {
+          images: [
+            {
+              path: 'houhai/5a/u2l1-used-to.webp',
+              alt: 'used to 的用法',
+              width: 2167,
+              height: 1485,
+            },
+            {
+              path: 'houhai/5a/u2l1-past-simple-continuous.webp',
+              alt: '一般过去时与过去进行时',
+              width: 2167,
+              height: 1485,
+            },
+          ],
+          cards: [
+            { title: '一般过去时', formula: '动词过去式', signals: 'yesterday · last night · in 2014', points: [{ label: '完成的过去动作', text: 'The path opened in 2014.' }] },
+            { title: '过去进行时', formula: 'was / were + doing', signals: 'while · when', points: [{ label: '过去某时正在进行', text: 'She was working as a secretary.' }] },
+            { title: 'used to', formula: 'used to + 动词原形', signals: 'when I was young · in the past', points: [{ label: '过去常常发生、现在不再发生', text: 'Televisions used to be only black and white.' }] },
+          ],
+          contrastTitle: '本课最重要的区别',
+          contrasts: [
+            { example: 'She was writing a letter when the paint disappeared.', note: '长动作用过去进行时；发生并打断它的动作用一般过去时。' },
+            { example: "I didn't use to send many messages from my phone.", note: 'used to 描述过去状态或习惯。' },
+          ],
+          decisionGuide: ['过去完成的动作 → 一般过去时。', '过去某时正在发生的动作或故事背景 → 过去进行时。', '过去经常发生、现在不再发生的习惯或状态 → used to。'],
+          reminders: ['否定形式用 didn’t use to，不用 didn’t used to。'],
+        },
         groups: [
           { section: '6', instruction: 'Complete the sentences with the correct form of do or make.', items: [
             { number: 1, type: 'fill_blank', prompt: 'Last week in science, we ______ an experiment with solar energy.', answer: 'did', explanation: 'do an experiment' },
@@ -1700,10 +1751,30 @@ export const readingPassages: ReadingPassage[] = [
       ] },
       { type: 'grammar', id: 'present-perfect-simple', eyebrow: '本课语法', title: 'Present perfect simple', grammarRefs: [
         { book: 'essential', unitNumber: 11, role: 'primary', label: '现在完成时（一）' }, { book: 'essential', unitNumber: 12, role: 'foundation', label: '现在完成时（二）' },
-      ], summary: { cards: [
-        { title: '构成', formula: 'have / has + 过去分词', signals: 'ever · never · already · just · for · since · yet', points: [{ label: '与现在有关的过去', text: 'Scientists have already spent much time looking for water.' }] },
-        { title: '时间', points: [{ label: '开始于过去并持续', text: 'How long have human beings lived on Earth?' }, { label: '过去发生、结果影响现在', text: 'I’ve just found a really good website about astronomy.' }] },
-      ], contrastTitle: '本课最重要的区别', contrasts: [{ example: 'He met Neil Armstrong.', note: '说清具体过去时间 → 一般过去时。' }, { example: "He’s met Neil Armstrong.", note: '不说具体时间、经历和现在有关 → 现在完成时。' }], decisionGuide: ['有 yesterday、last night、in 2018 等明确过去时间 → 一般过去时。', '强调经历、结果或延续到现在 → 现在完成时。'], reminders: ['have been 表示去过且已回来；have gone 表示去了还没回来。'] }, groups: [
+      ], summary: {
+        images: [
+          {
+            path: 'houhai/5a/u2l2-present-perfect.webp',
+            alt: '现在完成时的用法与句型',
+            width: 1500,
+            height: 2167,
+          },
+          {
+            path: 'houhai/5a/u2l2-present-perfect-been-gone.webp',
+            alt: '现在完成时的时间表达及 been 与 gone',
+            width: 1500,
+            height: 2015,
+          },
+        ],
+        cards: [
+          { title: '构成', formula: 'have / has + 过去分词', signals: 'ever · never · already · just · for · since · yet', points: [{ label: '与现在有关的过去', text: 'Scientists have already spent much time looking for water.' }] },
+          { title: '时间', points: [{ label: '开始于过去并持续', text: 'How long have human beings lived on Earth?' }, { label: '过去发生、结果影响现在', text: 'I’ve just found a really good website about astronomy.' }] },
+        ],
+        contrastTitle: '本课最重要的区别',
+        contrasts: [{ example: 'He met Neil Armstrong.', note: '说清具体过去时间 → 一般过去时。' }, { example: "He’s met Neil Armstrong.", note: '不说具体时间、经历和现在有关 → 现在完成时。' }],
+        decisionGuide: ['有 yesterday、last night、in 2018 等明确过去时间 → 一般过去时。', '强调经历、结果或延续到现在 → 现在完成时。'],
+        reminders: ['have been 表示去过且已回来；have gone 表示去了还没回来。'],
+      }, groups: [
         { section: '6', instruction: 'Complete the sentences with the past simple or present perfect simple.', items: [
           { number: 1, type: 'fill_blank', prompt: 'I ______ to go into outer space for years! (want)', answer: 'have wanted' },
           { number: 2, type: 'fill_blank', prompt: 'We ______ the TV programme about space last night. (watch)', answer: 'watched' },
@@ -1966,6 +2037,20 @@ export const readingPassages: ReadingPassage[] = [
           }
         ],
         "summary": {
+          "images": [
+            {
+              "path": "houhai/5a/u3l1-present-perfect-continuous.webp",
+              "alt": "现在完成进行时的用法与构成",
+              "width": 1500,
+              "height": 2145,
+            },
+            {
+              "path": "houhai/5a/u3l1-present-perfect-continuous-forms.webp",
+              "alt": "现在完成进行时的句型与时间表达",
+              "width": 1500,
+              "height": 1842,
+            },
+          ],
           "cards": [
             {
               "title": "从过去持续到现在",
@@ -2549,6 +2634,14 @@ export const readingPassages: ReadingPassage[] = [
           }
         ],
         "summary": {
+          "images": [
+            {
+              "path": "houhai/5a/u3l2-present-perfect-comparison.webp",
+              "alt": "现在完成时与现在完成进行时",
+              "width": 2167,
+              "height": 1470,
+            },
+          ],
           "cards": [
             {
               "title": "结果与数量",
@@ -2971,6 +3064,14 @@ export const readingPassages: ReadingPassage[] = [
           }
         ],
         "summary": {
+          "images": [
+            {
+              "path": "houhai/5a/u3l3-comparatives-superlatives.webp",
+              "alt": "比较级与最高级",
+              "width": 2167,
+              "height": 1485,
+            },
+          ],
           "cards": [
             {
               "title": "比较两者",
@@ -3404,6 +3505,14 @@ export const readingPassages: ReadingPassage[] = [
           }
         ],
         "summary": {
+          "images": [
+            {
+              "path": "houhai/5a/u4l1-past-perfect.webp",
+              "alt": "过去完成时",
+              "width": 1500,
+              "height": 2108,
+            },
+          ],
           "cards": [
             {
               "title": "过去的过去",
@@ -3880,6 +3989,14 @@ export const readingPassages: ReadingPassage[] = [
           }
         ],
         "summary": {
+          "images": [
+            {
+              "path": "houhai/5a/u4l2-past-simple-perfect.webp",
+              "alt": "一般过去时与过去完成时",
+              "width": 2167,
+              "height": 1485,
+            },
+          ],
           "cards": [
             {
               "title": "较早完成的动作",
@@ -4859,6 +4976,14 @@ export const readingPassages: ReadingPassage[] = [
           }
         ],
         "summary": {
+          "images": [
+            {
+              "path": "houhai/5a/u5l1-future-simple.webp",
+              "alt": "一般将来时：will 与 be going to 的使用场景和句型",
+              "width": 2167,
+              "height": 1500,
+            },
+          ],
           "cards": [
             {
               "title": "will",
@@ -4880,13 +5005,29 @@ export const readingPassages: ReadingPassage[] = [
                 {
                   "label": "请求",
                   "text": "Will you tell me your name and address?"
+                },
+                {
+                  "label": "肯定句",
+                  "text": "She will become a great dancer."
+                },
+                {
+                  "label": "否定句",
+                  "text": "I’m still full. I won’t have dinner later."
+                },
+                {
+                  "label": "一般疑问句",
+                  "text": "Will they help us?"
+                },
+                {
+                  "label": "简短回答",
+                  "text": "Yes, they will. / No, they won’t."
                 }
               ]
             },
             {
               "title": "be going to",
               "formula": "am / is / are going to + verb",
-              "signals": "已做的计划 · 眼前证据",
+              "signals": "事先定好的计划 · 已有线索或信息",
               "points": [
                 {
                   "label": "计划或意图",
@@ -4895,6 +5036,22 @@ export const readingPassages: ReadingPassage[] = [
                 {
                   "label": "有依据的预测",
                   "text": "He’s going to pass the test because he’s clever."
+                },
+                {
+                  "label": "肯定句",
+                  "text": "She’s going to practice dancing tomorrow."
+                },
+                {
+                  "label": "否定句",
+                  "text": "I’m not going to have dinner at home tonight."
+                },
+                {
+                  "label": "一般疑问句",
+                  "text": "Are they going to help us?"
+                },
+                {
+                  "label": "简短回答",
+                  "text": "Yes, they are. / No, they aren’t."
                 }
               ]
             }
@@ -4912,7 +5069,7 @@ export const readingPassages: ReadingPassage[] = [
           ],
           "decisionGuide": [
             "刚作决定、请求、承诺或个人预测 → will。",
-            "既有计划或根据眼前证据作预测 → be going to。"
+            "事先定好的计划或根据已有线索作预测 → be going to。"
           ],
           "reminders": []
         }
@@ -5429,6 +5586,14 @@ export const readingPassages: ReadingPassage[] = [
           }
         ],
         "summary": {
+          "images": [
+            {
+              "path": "houhai/5a/u5l2-future-continuous.webp",
+              "alt": "将来进行时",
+              "width": 1500,
+              "height": 2167,
+            },
+          ],
           "cards": [
             {
               "title": "将来某时正在进行",
@@ -6002,6 +6167,14 @@ export const readingPassages: ReadingPassage[] = [
           }
         ],
         "summary": {
+          "images": [
+            {
+              "path": "houhai/5a/u5l3-future-perfect.webp",
+              "alt": "将来完成时",
+              "width": 1500,
+              "height": 2113,
+            },
+          ],
           "cards": [
             {
               "title": "将来某时之前完成",

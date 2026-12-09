@@ -23,12 +23,14 @@ import { vocabularyEvidence, type QuizCommitInfo } from './useQuizRunner'
 import QuizQuestionBody from './QuizQuestionBody'
 import type { SpellButtonStyle } from './SpellTiles'
 import ZoomableWordImage from './ZoomableWordImage'
-import { Button, IconButton } from '@rosie/ui/themes'
+import { LearningIcon } from '@rosie/ui'
+import { Button, IconButton, Switch } from '@rosie/ui/themes'
 
 type ImmMode = 'vocab' | 'practice'
 
 interface ImmersiveModeProps {
   open: boolean
+  embedded?: boolean
   words: WordEntry[]
   allWords: WordEntry[]
   mode: ImmMode
@@ -36,17 +38,20 @@ interface ImmersiveModeProps {
   /** Type-C 拼写题字母池样式（默认 'candy'，'jelly' 切换到圆角果冻砖） */
   spellButtonStyle?: SpellButtonStyle
   onClose: () => void
+  onStudyComplete?: () => void
   onQuizComplete?: (results: WordPracticeResult[]) => void
 }
 
 export default function ImmersiveMode({
   open,
+  embedded = false,
   words,
   allWords,
   mode,
   practiceTypes,
   spellButtonStyle,
   onClose,
+  onStudyComplete,
   onQuizComplete,
 }: ImmersiveModeProps) {
   const [idx, setIdx] = useState(0)
@@ -93,7 +98,7 @@ export default function ImmersiveMode({
     if (open && mode === 'practice') quizResultBuffer.current = []
   }, [open, mode])
 
-  const [prevOpen, setPrevOpen] = useState(open)
+  const [prevOpen, setPrevOpen] = useState(false)
   if (prevOpen !== open) {
     setPrevOpen(open)
     if (open) {
@@ -112,17 +117,16 @@ export default function ImmersiveMode({
     if (open && mode === 'practice') startQuiz()
   }
 
-  const toggleDefOnly = useCallback(() => {
-    const newVal = !defOnly
-    setDefOnly(newVal)
-    if (newVal) {
+  const toggleDefOnly = useCallback((checked: boolean) => {
+    setDefOnly(checked)
+    if (checked) {
       setWordShown(false)
       setBodyMode('def-only')
     } else {
       setWordShown(true)
       setBodyMode('normal')
     }
-  }, [defOnly])
+  }, [])
 
   const handleRightClick = useCallback(() => {
     if (!defOnly) return
@@ -139,9 +143,10 @@ export default function ImmersiveMode({
         setBodyMode('def-only')
       }
     } else {
-      onClose()
+      const finishStudy = onStudyComplete ?? onClose
+      finishStudy()
     }
-  }, [idx, words.length, defOnly, onClose])
+  }, [idx, words.length, defOnly, onClose, onStudyComplete])
 
   const goPrev = useCallback(() => {
     if (idx > 0) {
@@ -322,60 +327,43 @@ export default function ImmersiveMode({
   })()
 
   return (
-    <div className="fixed inset-0 z-[200] flex flex-col overflow-hidden bg-[#090914]">
-      {/* Header */}
-      <div className="z-10 grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-white/[.07] bg-[rgba(9,9,20,.98)] px-4 py-2 md:px-5">
-        <div className="inline-flex w-fit min-w-0 items-stretch overflow-hidden rounded-full border border-white/10 bg-white/[.04] p-1">
+    <div className={`flex flex-col overflow-hidden bg-[#090914] ${embedded ? 'min-h-0 flex-1' : 'fixed inset-0 z-[200]'}`}>
+      <header className="z-10 flex min-h-14 shrink-0 items-center justify-between gap-3 border-b border-white/10 px-3 py-1.5 sm:px-5">
+        <Button
+          type="button"
+          onClick={onClose}
+          autoFocus={embedded}
+          variant="ghost"
+          color="gray"
+          radius="small"
+          size="2"
+          className="min-h-11 shrink-0 whitespace-nowrap"
+        >
+          <LearningIcon name="wordCards" size={18} />
+          退出
+        </Button>
+        <div className="flex items-center gap-3 sm:gap-5">
+          {mode === 'vocab' && (
+            <label className="flex min-h-11 cursor-pointer items-center gap-1.5 text-xs font-bold whitespace-nowrap text-white/85 sm:gap-2 sm:text-sm">
+              <LearningIcon name="focus" size={18} />
+              仅看释义
+              <Switch checked={defOnly} onCheckedChange={toggleDefOnly} color="violet" size="2" />
+            </label>
+          )}
           {mode === 'practice' && inReinforcement && (
             <span className="inline-flex items-center gap-1 rounded-full bg-teal-600 px-2.5 py-1.5 text-[10px] font-black tracking-wide text-white shadow-[0_2px_0_rgba(0,0,0,.25)]">
               🌱 巩固
             </span>
           )}
-          {mode === 'vocab' && (
-            <Button
-              type="button"
-              onClick={toggleDefOnly}
-              aria-pressed={defOnly}
-              variant={defOnly ? 'soft' : 'ghost'}
-              color={defOnly ? 'violet' : 'gray'}
-              size="2"
-            >
-              <span aria-hidden className="text-[.88rem]">
-                👁
-              </span>
-              <span
-                className={`text-[.72rem] font-bold whitespace-nowrap ${defOnly ? 'text-[#c4b5fd]' : 'text-white/45'}`}
-              >
-                仅看释义
-              </span>
-              <span
-                aria-hidden
-                className={`relative h-4 w-7 rounded-lg transition-colors ${defOnly ? 'bg-[#7c3aed]' : 'bg-white/[.14]'}`}
-              >
-                <span
-                  className={`shadow-sticker-sm absolute top-0.5 left-0.5 h-3 w-3 rounded-full bg-white transition-transform ${defOnly ? 'translate-x-3' : ''}`}
-                />
-              </span>
-            </Button>
-          )}
-          <Button
-            type="button"
-            onClick={onClose}
-            variant={mode === 'vocab' ? 'outline' : 'ghost'}
-            color="gray"
-            size="2"
-          >
-            ✕ 退出
-          </Button>
+          <span className="text-xs font-bold whitespace-nowrap text-white/80 tabular-nums sm:text-sm">
+            {mode === 'vocab'
+              ? `${idx + 1} / ${total}`
+              : showResults
+                ? '完成'
+                : `${curQ + 1} / ${qTotal}`}
+          </span>
         </div>
-        <div className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[.7rem] font-bold whitespace-nowrap text-white/[.38]">
-          {mode === 'vocab'
-            ? `${idx + 1} / ${total}`
-            : showResults
-              ? '完成'
-              : `${curQ + 1} / ${qTotal}`}
-        </div>
-      </div>
+      </header>
 
       {/* Progress bar */}
       <div className="h-0.5 shrink-0 bg-white/[.04]">

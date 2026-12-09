@@ -10,14 +10,13 @@ export async function loadWeeklyPlanById(
   try {
     const { data, error } = await supabase
       .from('weekly_plans')
-      .select('id, week_start, unit, lesson, week_start_day, new_words_per_day, plan_data, progress_data')
+      .select('id, week_start, unit, lesson, week_start_day, new_words_per_day, plan_data, progress_data, plan_kind')
       .eq('user_id', userId)
       .eq('id', planId)
       .single()
     if (error || !data) return null
     const row = data as Record<string, unknown>
     const { progress, weekCompletion, pendingSession } = decodeWeeklyPlanProgress(row.progress_data)
-    const { days, previewLessonKeys, wordKinds } = parsePlanDataFromSupabase(row.plan_data)
     return {
       id: row.id as string,
       weekStart: row.week_start as string,
@@ -25,9 +24,8 @@ export async function loadWeeklyPlanById(
       lesson: row.lesson as string,
       weekStartDay: (row.week_start_day as number) ?? 4,
       newWordsPerDay: (row.new_words_per_day as number) ?? 3,
-      days,
-      ...(previewLessonKeys !== undefined ? { previewLessonKeys } : {}),
-      ...(wordKinds !== undefined ? { wordKinds } : {}),
+      ...parsePlanDataFromSupabase(row.plan_data),
+      ...(row.plan_kind === 'daily' ? { planKind: 'daily' } : {}),
       progress,
       weekCompletion,
       ...(pendingSession !== undefined ? { pendingSession } : {}),

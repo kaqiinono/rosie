@@ -1,22 +1,11 @@
-import type { WeeklyPlan } from '@rosie/core'
 import type { PracticeEntryRow } from '@rosie/tasks'
+
+export { weeklyPlanForDate } from '@rosie/english/utils/englishPlanDate'
 
 type PracticeItem = { row?: PracticeEntryRow | null; href?: string | null }
 
 export function isDailyEnglishPlanPath(href?: string | null): boolean {
   return /^\/english\/words\/daily\/?(?:[?#]|$)/.test(href ?? '')
-}
-
-export function weeklyPlanForDate<Plan extends Pick<WeeklyPlan, 'id' | 'weekStart' | 'days'>>(
-  plans: readonly Plan[],
-  date: string,
-): Plan | undefined {
-  let match: Plan | undefined
-  for (const plan of plans) {
-    if (!plan.id || (match && plan.weekStart <= match.weekStart)) continue
-    if (plan.days.some(day => day.date === date && day.newWordKeys.length > 0)) match = plan
-  }
-  return match
 }
 
 export function weeklyPlanPracticeTarget({ row, href }: PracticeItem): { planId: string; date: string } | null {

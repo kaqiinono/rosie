@@ -17,6 +17,13 @@ Existing batched layouts are reused while their parameters and date range match.
 Legacy full-daily plans are redistributed when edited and explicitly saved.
 Both modes persist per-day assignments with `batchMode: true`.
 
+The daily English plan uses the same assignment and practice models. Creation defaults to the
+current Beijing date. Each account can save one daily plan per date, with every word from the
+selected lessons assigned to that date. A lesson can mix 必记 and 预习 question types. Both
+online and offline practice preserve each word's question order. Date-based reads prefer the
+daily assignment and explicit homework bindings keep their saved plan ID and date.
+Daily and multi-day plans share `weekly_plans` with a `plan_kind` discriminator.
+
 Grammar `FigureCropModal` now wraps the shared `@rosie/ui` `ImageCropper` in `AppDialog`.
 Its existing `onConfirm(blob)` upload/save contract is unchanged; exams uses the same crop
 primitive with a normalized initial region and inline preview. No direct exams/English dependency.
@@ -86,14 +93,21 @@ primitive with a normalized initial region and inline preview. No direct exams/E
   highlighting and word-card navigation use only the current lesson or all matched 厚海 words;
   recall exercises always remain current-lesson-only.
   A passage may also carry optional `learningSections` for textbook comprehension, contextual
-  grammar practice, vocabulary application, and guided writing. Exercise sections reuse the
+  grammar practice, vocabulary application, and guided writing. The learning area orders the
+  available tabs as 词汇 → 语法 → 总结 → 写作. 单词学习 displays the lesson's flashcards
+  with in-page practice for the lesson or unit and fullscreen study. 单词应用 shows the lesson's
+  textbook vocabulary exercises. The drawer uses the shared practice setup
+  and fullscreen quiz and records completed results through `WordsContext`. A lesson without
+  textbook vocabulary exercises can still show the vocabulary tab when its unit has words.
+  Exercise sections reuse the
   grammar `ExerciseView` engine (`fill_blank` / `multiple_choice` / `matching`) rather than
   duplicating answer checking. Existing vocabulary is referenced with the full
   `(stage, unit, lesson, word)` tuple and resolved at runtime; only out-of-library reading aids
   belong in `glossary`. Contextual grammar exercises stay separate from `grammar_mastery` and link
   to the canonical Cambridge unit through `grammarRefs`. Each grammar section also supplies a
-  data-driven `summary` (cards, contrasts, decision guide, reminders); `ReadingGrammarSummary`
-  must stay lesson-agnostic rather than hard-code one lesson's tense rules.
+  data-driven `summary` (cards, contrasts, decision guide, reminders, and optional textbook images).
+  Cropped Houhai summaries live under `/airosie/project/grammar-pages/houhai/<stage>/` and open
+  from the course grammar tab. `ReadingGrammarSummary` renders the same structure across lessons.
   The top-level bilingual 故事屋 shelf at /stories groups series by language (en/zh).
   The shelf remembers the language on the current browser and searches titles and authors within that filter.
   Chinese editions are registered in

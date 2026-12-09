@@ -61,7 +61,9 @@ export default function WeeklyPlanPracticePage() {
   }
 
   const requestedDate = searchParams.get('date')
-  const startDate = requestedDate && /^\d{4}-\d{2}-\d{2}$/.test(requestedDate) ? requestedDate : null
+  const startDate = requestedDate && /^\d{4}-\d{2}-\d{2}$/.test(requestedDate)
+    ? requestedDate
+    : plan.planKind === 'daily' ? plan.weekStart : null
   return (
     <WeeklyPlanSession
       key={plan.id ?? plan.weekStart}

@@ -60,7 +60,7 @@ export function validBoardSchedule(value: BoardSchedule | undefined, validDate: 
 }
 
 export function applyBoardSchedule(tree: TreeData, action: BoardSchedule, homework: Homework[],
-  wordPlans: readonly Pick<WeeklyPlan, 'id' | 'weekStart' | 'days'>[]) {
+  wordPlans: readonly Pick<WeeklyPlan, 'id' | 'weekStart' | 'days' | 'planKind'>[]) {
   const conflict = () => new TreeConflict('作业排期已变化，请刷新后重试。')
   if (action.today !== tree.today) throw conflict()
   const { today } = tree

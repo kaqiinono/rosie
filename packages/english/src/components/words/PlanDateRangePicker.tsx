@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react'
 import { todayStr } from '@rosie/core'
 import { addPlanDays } from './english-weekly-plan-shared'
+import { englishPlanToday } from '../../utils/englishPlanDate'
 import { IconButton } from '@rosie/ui/themes'
 
 const WEEKDAY_LABELS = ['日', '一', '二', '三', '四', '五', '六']
@@ -11,6 +12,7 @@ type Props = {
   startDate: string
   endDate: string
   occupiedDates: Set<string>
+  singleDay?: boolean
   onRangeChange: (start: string, end: string) => void
 }
 
@@ -51,9 +53,10 @@ export default function PlanDateRangePicker({
   startDate,
   endDate,
   occupiedDates,
+  singleDay = false,
   onRangeChange,
 }: Props) {
-  const today = todayStr()
+  const today = singleDay ? englishPlanToday() : todayStr()
   const initialMonth = startDate.slice(0, 7) || today.slice(0, 7)
   const [viewMonthKey, setViewMonthKey] = useState(initialMonth)
   const [pendingStart, setPendingStart] = useState<string | null>(null)
@@ -77,6 +80,10 @@ export default function PlanDateRangePicker({
   }
 
   const handleDayClick = (date: string) => {
+    if (singleDay) {
+      onRangeChange(date, date)
+      return
+    }
     if (occupiedDates.has(date)) return
 
     if (!pendingStart) {
@@ -139,7 +146,7 @@ export default function PlanDateRangePicker({
             return <div key={`empty-${idx}`} className="aspect-square" />
           }
 
-          const isOccupied = occupiedDates.has(cell.date)
+          const isOccupied = !singleDay && occupiedDates.has(cell.date)
           const isToday = cell.date === today
           const inRange = lo && hi && cell.date >= lo && cell.date <= hi
           const isEdge = cell.date === lo || cell.date === hi
@@ -150,6 +157,7 @@ export default function PlanDateRangePicker({
             <button
               key={cell.date}
               type="button"
+              aria-pressed={singleDay ? cell.date === startDate : undefined}
               disabled={isOccupied}
               onClick={() => handleDayClick(cell.date!)}
               className="relative flex aspect-square cursor-pointer items-center justify-center rounded-lg text-[12px] font-bold transition-all disabled:cursor-not-allowed"
@@ -189,16 +197,16 @@ export default function PlanDateRangePicker({
       <div className="mt-3 flex flex-wrap items-center gap-3 text-[11px] text-[var(--wm-text-dim)]">
         <span className="flex items-center gap-1.5">
           <span className="inline-block h-3 w-3 rounded-sm border border-[#f59e0b]/50 bg-[rgba(245,158,11,.2)]" />
-          已选时间段
+          {singleDay ? '已选日期' : '已选时间段'}
         </span>
-        <span className="flex items-center gap-1.5">
+        {!singleDay && <span className="flex items-center gap-1.5">
           <span
             className="inline-block h-3 w-3 rounded-sm border border-dashed border-[var(--wm-border)] bg-[var(--wm-surface2)]"
             style={{ textDecoration: 'line-through' }}
           />
           已有计划（不可选）
-        </span>
-        <span className="opacity-70">点击两次选择起止日期</span>
+        </span>}
+        {!singleDay && <span className="opacity-70">点击两次选择起止日期</span>}
       </div>
     </div>
   )

@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { LoadingOverlay, PageBreadcrumb, StickerCard } from '@rosie/ui'
+import { LoadingOverlay, PageAccountRow, PageBreadcrumb, StickerCard } from '@rosie/ui'
 import { Button, Flex, Tabs, Text } from '@rosie/ui/themes'
 import { useHomeworkData } from './useHomeworkData'
 import type { Homework, HomeworkInput } from './homework'
@@ -13,7 +13,7 @@ import { HOMEWORK_PATH, TASK_SECTIONS, sectionHref, type TaskSection } from './c
 
 const navigationItemWidth = 'w-[clamp(3.25rem,17vw,5.5rem)]'
 
-export default function HomeworkPage({ children, onPreview, renderPracticeSummary, describeNextCourseStart, view, renderBoard, boardNavigation }: {
+export default function HomeworkPage({ children, onPreview, renderPracticeSummary, describeNextCourseStart, view, renderBoard, boardNavigation, boardGuide }: {
   children?: ReactNode
   onPreview?: (homework: Homework) => void
   renderPracticeSummary?: (homework: Homework) => ReactNode
@@ -21,6 +21,7 @@ export default function HomeworkPage({ children, onPreview, renderPracticeSummar
   view?: 'board' | 'manage'
   renderBoard?: (onAdd: () => void) => ReactNode
   boardNavigation?: ReactNode
+  boardGuide?: ReactNode
 }) {
   const router = useRouter()
   const api = useHomeworkData()
@@ -63,7 +64,12 @@ export default function HomeworkPage({ children, onPreview, renderPracticeSummar
         pt="3"
         pb="5"
       >
-        <PageBreadcrumb variant="inline" showAccount />
+        <PageAccountRow>
+          <Flex gap="2" align="center" wrap="wrap" minWidth="0">
+            <PageBreadcrumb variant="inline" />
+            {showBoard && boardGuide}
+          </Flex>
+        </PageAccountRow>
         <Flex role="main" direction="column" gap="3" flexGrow="1">
           {message && (
             <Text role="status" size="2">

@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalS
 import { useLocalStorage } from '@rosie/core'
 import { AppDialog, Gift, LearningIcon, StickerCard, Sun } from '@rosie/ui'
 import { Badge, Button, Flex, IconButton, Text, Theme } from '@rosie/ui/themes'
+import HomeworkFieldGuide from '@/components/homework-guide/HomeworkFieldGuide'
 import TreeScene, { type ItemKind, type TreeSceneHandle } from '@/components/tree-demo/garden/TreeScene'
 import SceneDecorations, { visibleSceneDecorations } from '@/components/tree-demo/garden/SceneDecorations'
 import decorationStyles from '@/components/tree-demo/garden/SceneDecorations.module.css'
@@ -888,6 +889,7 @@ export default function LiveTree() {
               作业看板
             </Link>
           </StickerCard>
+          <HomeworkFieldGuide initialChapter="harvest" tree={tree} />
         </Flex>
         <Flex data-tree-obstacle className="pointer-events-auto min-w-0" gap="2" align="center">
           {desktop && status}

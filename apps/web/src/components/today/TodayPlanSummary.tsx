@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useEffect, useMemo, useState } from 'react'
 import { todayStr, useAuth } from '@rosie/core'
-import { useWeeklyPlan, useAdaptiveTodayProgress } from '@rosie/english'
+import { useWeeklyPlan, useAdaptiveTodayProgress, weeklyPlanForDate } from '@rosie/english'
 import { useMathWeeklyPlan } from '@rosie/math-kit/hooks/useMathWeeklyPlan'
 import { isPlanProblemDone } from '@rosie/math-kit/utils/math-helpers'
 import { useCalcDaily } from '@rosie/calc'
@@ -26,7 +26,7 @@ import { useOfflinePreparation } from '@/components/offline/OfflinePreparation'
 
 export function useTodayPlanOverview(date?: string) {
   const { user } = useAuth()
-  const { weeklyPlan: englishPlan, isLoading: englishLoading } = useWeeklyPlan(user)
+  const { allPlans: englishPlans, isLoading: englishLoading } = useWeeklyPlan(user)
   const {
     activePlan: activeAdaptive,
     summary: adaptiveToday,
@@ -37,13 +37,15 @@ export function useTodayPlanOverview(date?: string) {
   // stats are per-date, but live coins / adaptive summary are today-only.
   const today = date ?? todayStr()
   const isActualToday = today === todayStr()
+  const englishPlan = weeklyPlanForDate(englishPlans, today) ?? null
   const calcDaily = useCalcDaily(user, today)
   const { history: adaptiveHistory, isLoading: adaptiveHistoryLoading } = useAdaptiveDailyHistory(
     user,
     !isActualToday && activeAdaptive ? activeAdaptive.id : null,
   )
   const adaptiveHistoryRow = adaptiveHistory?.get(today) ?? null
-  const overviewAdaptive = isActualToday || adaptiveHistoryRow ? activeAdaptive : null
+  const overviewAdaptive = englishPlan?.planKind !== 'daily' && (isActualToday || adaptiveHistoryRow)
+    ? activeAdaptive : null
   const chinese = useChineseRoadmapProgress(user)
   const {
     activePlan: chineseActivePlan,
@@ -147,18 +149,17 @@ export function useTodayPlanOverview(date?: string) {
           ? '本关完成 🎉'
           : (chinese.currentNode?.lessonTitle ?? '当前关卡')
 
-  const loadingHistory = !isActualToday && !!activeAdaptive && adaptiveHistoryLoading
+  const loadingHistory = englishPlan?.planKind !== 'daily' && !isActualToday && !!activeAdaptive && adaptiveHistoryLoading
   const subjectLoading = {
     calc: calcDaily.isLoading,
-    english: englishLoading || (isActualToday && adaptiveLoading) || loadingHistory,
+    english: englishLoading || (englishPlan?.planKind !== 'daily' && isActualToday && adaptiveLoading) || loadingHistory,
     math: mathLoading,
     chinese: chinesePlanLoading || (chinese.isCharDataLoading && !chinese.isCharDataReady),
   }
 
   const hasMath = mathPlan && mathProblems.length > 0
   const hasEnglish = !!(englishPlan && newWordKeys.length > 0) || !!overviewAdaptive
-  // 英语单词预习区只跟随周计划：无周计划（或今日无词）时整块隐藏，
-  // 自适应计划由下方 AdaptivePlanTodayCard 独立展示（无计划时自身返回 null）。
+  // 自适应计划的详情由 AdaptivePlanTodayCard 独立展示。
   const hasWeeklyEnglish = !!(englishPlan && newWordKeys.length > 0)
   const hasChinese = !!chineseActivePlan || chinesePlanCleared || chinese.hasChinese
   const calcDoneCount = calcDaily.todayDone
@@ -167,14 +168,13 @@ export function useTodayPlanOverview(date?: string) {
   const calcAccuracy =
     calcDoneCount > 0 ? Math.round((calcDaily.todayCorrect / calcDoneCount) * 100) : 0
 
-  // Active adaptive wins over weekly.
-  // Done today → detail/hub; incomplete → practice.
   const englishPlanHref = overviewAdaptive
     ? `/english/words/adaptive/${overviewAdaptive.id}`
     : englishPlan?.id
       ? `/english/words/weekly/${englishPlan.id}`
       : undefined
-  const englishPracticeHref = englishPlanHref && `${englishPlanHref}/practice`
+  const englishPracticeHref = englishPlanHref &&
+    (overviewAdaptive ? `${englishPlanHref}/practice` : `${englishPlanHref}/practice?date=${today}`)
   const englishPlanDone = overviewAdaptive ? adaptiveToday?.allDone : englishDone
   const englishHref = (englishPlanDone ? englishPlanHref : englishPracticeHref) ?? '/english/words/daily'
 
@@ -216,7 +216,7 @@ export function useTodayPlanOverview(date?: string) {
           : adaptiveHistoryRow
             ? `自适应 · 新学 ${adaptiveHistoryRow.newDone}/${adaptiveHistoryRow.newGoal} · 复习 ${adaptiveHistoryRow.reviewDone}/${adaptiveHistoryRow.reviewGoal}`
             : undefined
-        : undefined,
+        : englishPlan?.planKind === 'daily' ? '日计划' : undefined,
     },
     math: {
       done: mathDoneCount,

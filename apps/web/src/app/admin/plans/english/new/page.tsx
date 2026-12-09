@@ -1,12 +1,22 @@
 'use client'
 
 import Link from 'next/link'
+import { Suspense } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { EnglishWeeklyPlanEditor, WordsProvider, useWordsContext } from '@rosie/english'
 import { DarkScope } from '@rosie/ui'
 
 function EnglishPlanEditorBody() {
   const { vocab } = useWordsContext()
-  return <EnglishWeeklyPlanEditor vocab={vocab} />
+  const search = useSearchParams()
+  const createDailyPlan = search.get('kind') === 'daily'
+  const chooseDailyDate = createDailyPlan && search.get('date') === 'choose'
+  return <EnglishWeeklyPlanEditor
+    key={chooseDailyDate ? 'choose' : createDailyPlan ? 'daily' : 'multi'}
+    vocab={vocab}
+    createDailyPlan={createDailyPlan}
+    chooseDailyDate={chooseDailyDate}
+  />
 }
 
 export default function AdminNewEnglishPlanPage() {
@@ -35,7 +45,9 @@ export default function AdminNewEnglishPlanPage() {
               <span className="text-[17px] font-extrabold text-[#e2e8f0]">新建英语计划</span>
             </div>
           </div>
-          <EnglishPlanEditorBody />
+          <Suspense fallback={<div role="status" className="p-6 text-center">加载中…</div>}>
+            <EnglishPlanEditorBody />
+          </Suspense>
         </div>
       </DarkScope>
     </WordsProvider>

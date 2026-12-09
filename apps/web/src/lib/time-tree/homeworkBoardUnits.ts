@@ -5,7 +5,7 @@ import { cycleAvailableFrom, homeworkCycleKey, periodicWindowStart } from './cyc
 import type { WorkStep } from './types'
 
 type Unit = 'm' | '题' | '句' | '词' | '次' | '组' | '项'
-type BoardWordPlan = Pick<WeeklyPlan, 'id' | 'weekStart' | 'days'>
+type BoardWordPlan = Pick<WeeklyPlan, 'id' | 'weekStart' | 'days' | 'planKind'>
 type Definition = { unitId: string; rows?: PracticeEntryRow[]; group?: string }
 type Definitions = { unit: Unit; definitions: Definition[] }
 

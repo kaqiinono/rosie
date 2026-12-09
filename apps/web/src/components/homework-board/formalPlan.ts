@@ -8,7 +8,7 @@ import type { TreeData, WorkStep } from '@/lib/time-tree/types'
 import type { makeBoardTasks } from './plan'
 
 type PreviewTask = ReturnType<typeof makeBoardTasks>['tasks'][number]
-type BoardWordPlan = Pick<WeeklyPlan, 'id' | 'weekStart' | 'days'>
+type BoardWordPlan = Pick<WeeklyPlan, 'id' | 'weekStart' | 'days' | 'planKind'>
 type FormalCell = PreviewTask['cells'][number] & {
   boardStepId: string
   boardSourceId: string

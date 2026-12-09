@@ -7,6 +7,7 @@ import { englishWeeklyPlansStore } from '@rosie/english/hooks/useWeeklyPlan'
 import { HomeworkPage, useHomeworkData, type Homework } from '@rosie/tasks'
 import { Flex, IconButton, Text, Tooltip } from '@rosie/ui/themes'
 
+import HomeworkFieldGuide from '@/components/homework-guide/HomeworkFieldGuide'
 import HomeworkJournal from '@/components/time-tree/HomeworkJournal'
 import HomeworkCardPreview from '@/components/time-tree/HomeworkCardPreview'
 import { availableCourseContent, periodicProgressLabel } from '@/components/time-tree/kidStepCopy'
@@ -108,7 +109,7 @@ export default function HomeworkWorkspace({ view }: { view: 'board' | 'manage' }
   return (
     <HomeworkPage view={view} renderBoard={onAdd => user && (
       <HomeworkBoard key={user.id} account={user.id} homework={homework} scene={scene} onAdd={onAdd} />
-    )} boardNavigation={
+    )} boardGuide={<HomeworkFieldGuide initialChapter="board" tree={scene.tree} />} boardNavigation={
       <Tooltip content="去生命树">
         <IconButton asChild size="2" variant="soft" color="green" radius="full" className="shrink-0 self-center">
           <Link href="/time-tree" aria-label="去生命树">

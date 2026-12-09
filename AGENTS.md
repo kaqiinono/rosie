@@ -326,6 +326,10 @@ Adding a new math lesson is a guided flow — see `.Codex/skills/add-lesson` + `
 
 ### Shared English vocabulary
 
+English word plans share `weekly_plans`. The `plan_kind` column distinguishes a one-day
+assignment from a multi-day plan. Date-based reads prefer the daily assignment, and explicitly
+bound homework keeps its plan ID and date. See `packages/english/AGENTS.md`.
+
 English course positions, including 厚海, retain their IDs and link to shared headwords,
 verified senses, usage and spelling groups. The admin and vocabulary import entry points use
 the catalog RPCs. The new skill progress and source receipts are installed by the two

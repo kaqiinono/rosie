@@ -14,8 +14,11 @@ export function isAdaptivePlanPath(path: string): boolean {
   return /^\/english\/words\/adaptive\/[^/]+\/practice\/?$/.test(path)
 }
 
-export function weeklyPlanTitle(plan: Pick<WeeklyPlan, 'unit' | 'lesson' | 'weekStart'>): string {
-  return formatPlanLessonLabel(plan.unit, plan.lesson) || `多日计划 ${fmtDate(plan.weekStart)}`
+export function weeklyPlanTitle(plan: Pick<WeeklyPlan, 'unit' | 'lesson' | 'weekStart' | 'planKind'>): string {
+  const label = formatPlanLessonLabel(plan.unit, plan.lesson)
+  return plan.planKind === 'daily'
+    ? `日计划 ${fmtDate(plan.weekStart)}${label ? ` · ${label}` : ''}`
+    : label || `多日计划 ${fmtDate(plan.weekStart)}`
 }
 
 function weekdayLabel(date: string): string {
@@ -61,6 +64,7 @@ function planFromRow(row: {
   week_start_day: number | null
   new_words_per_day: number | null
   plan_data: unknown
+  plan_kind: string
 }): WeeklyPlan {
   const parsed = parsePlanDataFromSupabase(row.plan_data)
   return {
@@ -72,6 +76,7 @@ function planFromRow(row: {
     newWordsPerDay: row.new_words_per_day ?? 3,
     days: parsed.days,
     progress: {},
+    ...(row.plan_kind === 'daily' ? { planKind: 'daily' } : {}),
     ...(parsed.previewLessonKeys !== undefined ? { previewLessonKeys: parsed.previewLessonKeys } : {}),
     ...(parsed.wordKinds !== undefined ? { wordKinds: parsed.wordKinds } : {}),
     ...(parsed.focusLessonKey !== undefined ? { focusLessonKey: parsed.focusLessonKey } : {}),
@@ -85,7 +90,7 @@ export async function refreshEnglishPlanRows(rows: PracticeEntryRow[]): Promise<
   if (!planIds.length) return rows
   const { data, error } = await supabase
     .from('weekly_plans')
-    .select('id, week_start, unit, lesson, week_start_day, new_words_per_day, plan_data')
+    .select('id, week_start, unit, lesson, week_start_day, new_words_per_day, plan_data, plan_kind')
     .in('id', planIds)
   if (error) throw error
   if (!data?.length) return rows

@@ -345,7 +345,7 @@ export default function PassageView({
               setSelectedMatch(wordFormMatch)
               setSourceContext({ title: passage.title, sentence, matchedForm: matched })
             }}
-            className={`relative inline cursor-pointer rounded-md px-1 py-0.5 font-bold transition-colors ${levelClass[level]} ${lessonEmphasisClass} ${outcomeClass}`}
+            className={`relative inline cursor-pointer rounded-md px-1 py-[0.08em] leading-[1.25] font-bold transition-colors ${levelClass[level]} ${lessonEmphasisClass} ${outcomeClass}`}
             title={`${cefrLevel ? `CEFR ${cefrLevel}` : isCurrentLesson ? '本课重点词' : `来自 ${source} 词库`} · 点击查看词卡`}
           >
             {matched}

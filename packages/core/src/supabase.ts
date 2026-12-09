@@ -206,6 +206,7 @@ export type Database = {
           id: string
           user_id: string
           week_start: string
+          plan_kind: 'multi' | 'daily'
           unit: string
           lesson: string
           plan_data: unknown
@@ -215,6 +216,7 @@ export type Database = {
         Insert: {
           user_id: string
           week_start: string
+          plan_kind?: 'multi' | 'daily'
           unit: string
           lesson: string
           plan_data: unknown

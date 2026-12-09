@@ -20,6 +20,14 @@ or a current schema dump. Do not use production as a reset target.
 
 ## Forward migrations
 
+`20261209064300_unify_english_word_plans.sql` is applied to `rosie-tokyo`.
+`weekly_plans.plan_kind` distinguishes daily and multi-day plans. The unique key is
+`(user_id, week_start, plan_kind)`. Read-back confirmed all 13 existing multi-day plans,
+the date and type constraints, row-level security and authenticated offline settlement.
+The empty daily table from `20261209063459_english_daily_plans.sql` is archived in
+`private` with application access revoked. Use the updated Web release, which writes and
+deletes plans by ID. Refresh open plan-management tabs after deployment.
+
 `20261208112948_custom_homework_single_window.sql` is applied to `rosie-tokyo`. Remote history and the validated homework completion-mode and schedule constraints were confirmed. Editing a legacy custom template opts it into the single-window format.
 
 `20261208124108_task_homework_weekend_schedule.sql` is applied to `rosie-tokyo`. The remote migration record, nullable boolean column and existing row-level security were confirmed. A null setting preserves the existing template's schedule.

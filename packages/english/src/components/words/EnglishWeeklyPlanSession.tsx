@@ -16,6 +16,7 @@ import OldReviewSession from './OldReviewSession'
 import { todayStr, useAuth } from '@rosie/core'
 import { useWordsContext } from '../../WordsContext'
 import { useWeeklyPlan } from '../../hooks/useWeeklyPlan'
+import { englishPlanToday } from '../../utils/englishPlanDate'
 import { useAdaptiveWordPlan } from '../../hooks/useAdaptiveWordPlan'
 import { buildDailyTask, type AdaptiveDailyTask } from '../../utils/adaptivePlanScheduler'
 import {
@@ -208,6 +209,9 @@ export default function EnglishWeeklyPlanSession({ vocab, stage }: Props) {
 
   /** Prefer this week's multi-day plan; otherwise the active adaptive plan. */
   const currentActiveKey = useMemo(() => {
+    const today = englishPlanToday()
+    const daily = visibleWeeklyPlans.find(plan => plan.planKind === 'daily' && plan.weekStart === today)
+    if (daily) return `weekly:${daily.id ?? daily.weekStart}`
     if (visibleWeeklyPlan && isWeeklyIncomplete(visibleWeeklyPlan)) {
       return `weekly:${visibleWeeklyPlan.id ?? visibleWeeklyPlan.weekStart}`
     }
@@ -216,7 +220,7 @@ export default function EnglishWeeklyPlanSession({ vocab, stage }: Props) {
       return `weekly:${visibleWeeklyPlan.id ?? visibleWeeklyPlan.weekStart}`
     }
     return null
-  }, [visibleWeeklyPlan, activeAdaptive])
+  }, [visibleWeeklyPlans, visibleWeeklyPlan, activeAdaptive])
 
   const unifiedCards = useMemo(() => {
     const cards: UnifiedPlanCard[] = []
@@ -246,7 +250,8 @@ export default function EnglishWeeklyPlanSession({ vocab, stage }: Props) {
 
   const currentAndNextWeekPlans = useMemo(() => {
     const today = todayStr()
-    const sorted = [...visibleWeeklyPlans].sort((a, b) => a.weekStart.localeCompare(b.weekStart))
+    const sorted = visibleWeeklyPlans.filter(plan => plan.planKind !== 'daily')
+      .sort((a, b) => a.weekStart.localeCompare(b.weekStart))
     let currentIdx = -1
     for (let i = sorted.length - 1; i >= 0; i--) {
       if (sorted[i].weekStart <= today) {
@@ -357,7 +362,7 @@ export default function EnglishWeeklyPlanSession({ vocab, stage }: Props) {
             <div className="py-12 text-center text-sm text-[var(--wm-text-dim)]">
               <div className="flex flex-col items-center gap-3">
                 <span>暂无练习计划</span>
-                <span className="text-[.75rem]">请家长在管理后台创建多日计划或自适应计划</span>
+                <span className="text-[.75rem]">请家长在计划管理中创建练习计划</span>
                 <Link
                   href="/setting/plans/english"
                   className="font-nunito rounded-[10px] border border-[rgba(96,165,250,.4)] bg-[rgba(96,165,250,.08)] px-4 py-2 text-[.8rem] font-extrabold text-[#93c5fd] no-underline"
@@ -427,6 +432,7 @@ function WeeklyPlanCard({
   const isExpired = showWeekExpiry && remaining < 0
   const weekEnd = planEndDate(plan)
   const lessonLabel = formatPlanLessonLabel(plan.unit, plan.lesson)
+  const isDailyPlan = plan.planKind === 'daily'
 
   return (
     <div className={cardShellClass('weekly', isCurrent)}>
@@ -437,7 +443,7 @@ function WeeklyPlanCard({
       >
         <div className="mb-2 flex flex-wrap items-center gap-1.5">
           <span className="rounded-full border border-[rgba(245,158,11,.4)] bg-[rgba(245,158,11,.12)] px-2 py-0.5 text-[.62rem] font-extrabold text-[#fbbf24]">
-            多日计划
+            {isDailyPlan ? '日计划' : '多日计划'}
           </span>
           {isCurrent && (
             <span className="rounded-full border border-[rgba(245,158,11,.55)] bg-[rgba(245,158,11,.22)] px-2 py-0.5 text-[.62rem] font-extrabold text-[#fcd34d] shadow-[0_0_12px_rgba(245,158,11,.25)]">
@@ -455,7 +461,7 @@ function WeeklyPlanCard({
         </div>
         <div className="flex flex-col gap-1 text-[.72rem] text-[var(--wm-text-dim)]">
           <span>
-            {fmtDate(plan.weekStart)} – {fmtDate(weekEnd)}
+            {isDailyPlan ? fmtDate(plan.weekStart) : `${fmtDate(plan.weekStart)} – ${fmtDate(weekEnd)}`}
           </span>
           <span>
             {doneDays}/{totalDays} 天完成

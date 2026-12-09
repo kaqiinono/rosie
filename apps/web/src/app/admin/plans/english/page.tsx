@@ -33,7 +33,7 @@ function EnglishPlanManageBody() {
           color={tab === 'multi' ? 'amber' : 'gray'}
           size="2"
         >
-          多日计划
+          单词计划
         </Button>
         <Button
           type="button"

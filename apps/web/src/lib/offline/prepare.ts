@@ -112,11 +112,13 @@ async function prepareEnglish(owner: string, input: PrepareInput): Promise<Offli
     const spellings = options.map((word) => word.word)
     const meanings = [...new Set(options.map((word) => (word.chineseDef || word.explanation).trim()))].filter(Boolean)
     const questions: OfflineEnglishRound['questions'] = []
-    if (spellings.length < 2 || (kind === 'preview' && meanings.length < 2)) return
+    const mixed = plan.dailyLessonModes?.[`${entry.unit}::${entry.lesson}`] === 'both'
+    if (spellings.length < 2 || ((mixed || kind === 'preview') && meanings.length < 2)) return
     questions.push({ id: crypto.randomUUID(), type: 'A', prompt: meaning, word: entry, answer: entry.word, choices: spellings })
-    if (kind === 'preview') {
+    if (mixed || kind === 'preview') {
       questions.push({ id: crypto.randomUUID(), type: 'B', prompt: entry.word, word: entry, answer: meaning, choices: meanings })
-    } else {
+    }
+    if (mixed || kind === 'consolidate') {
       questions.push({ id: crypto.randomUUID(), type: 'C', prompt: meaning, word: entry, answer: entry.word })
       const passage = findPassage(entry.stage, entry.unit, entry.lesson)
       const sentence = passage && findSentenceForWord(passage, entry)
@@ -127,7 +129,8 @@ async function prepareEnglish(owner: string, input: PrepareInput): Promise<Offli
   }
   const questions = interleaveOrderedQuizSlots(groups, dayIndex + 1)
   if (questions.length > 500) throw new Error('当天英语题量超出离线范围。')
-  return { id: crypto.randomUUID(), planId: plan.id, day: input.day, name: '英语周计划', questions }
+  return { id: crypto.randomUUID(), planId: plan.id, day: input.day,
+    name: plan.planKind === 'daily' ? '英语日计划' : '英语周计划', questions }
 }
 
 async function prepareTree(token: string, day: string): Promise<OfflinePack['tree']> {

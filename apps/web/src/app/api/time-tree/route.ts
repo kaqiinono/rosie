@@ -116,10 +116,11 @@ export async function POST(req: Request) {
     if (input.kind === 'boardSchedule' && !validBoardSchedule(boardSchedule, validDate))
       return failure('请选择有效的作业排期。', 400)
     async function boardWordPlans(userId: string) {
-      const plans = await db.from('weekly_plans').select('id,week_start,plan_data').eq('user_id', userId)
+      const plans = await db.from('weekly_plans').select('id,week_start,plan_data,plan_kind').eq('user_id', userId)
       if (plans.error) throw plans.error
       return (plans.data ?? []).map(row => ({
         id: row.id, weekStart: row.week_start, days: parsePlanDataFromSupabase(row.plan_data).days,
+        planKind: row.plan_kind === 'daily' ? 'daily' as const : undefined,
       }))
     }
     if (boardEdit) {

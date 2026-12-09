@@ -328,6 +328,7 @@ export async function loadStudentProfile(
       .from('weekly_plans')
       .select('week_start,unit,lesson,plan_data,progress_data')
       .eq('user_id', userId)
+      .eq('plan_kind', 'multi')
       .order('week_start', { ascending: false })
       .limit(1)
       .maybeSingle(),

@@ -10,72 +10,42 @@ import type { WeeklyPlan, WeekDayProgress } from '@rosie/core'
 
 const SYSTEM_DEFAULTS = { weekStartDay: 4, newWordsPerDay: 3 }
 
-async function loadAllPlansFromCloud(userId: string): Promise<WeeklyPlan[]> {
-  const { data, error } = await supabase
-    .from('weekly_plans')
-    .select(
-      'id, week_start, unit, lesson, week_start_day, new_words_per_day, plan_data, progress_data',
-    )
-    .eq('user_id', userId)
-    .order('week_start', { ascending: false })
-  if (error) throw error
-  return (data ?? []).map((row) => {
-    const { progress, weekCompletion, pendingSession } = decodeWeeklyPlanProgress(row.progress_data)
-    const { days, previewLessonKeys, wordKinds, focusLessonKey, batchMode } = parsePlanDataFromSupabase(
-      row.plan_data,
-    )
-    return {
-      id: row.id as string,
-      weekStart: row.week_start,
-      unit: row.unit,
-      lesson: row.lesson,
-      weekStartDay:
-        ((row as Record<string, unknown>).week_start_day as number) ??
-        SYSTEM_DEFAULTS.weekStartDay,
-      newWordsPerDay:
-        ((row as Record<string, unknown>).new_words_per_day as number) ??
-        SYSTEM_DEFAULTS.newWordsPerDay,
-      days,
-      ...(previewLessonKeys !== undefined ? { previewLessonKeys } : {}),
-      ...(wordKinds !== undefined ? { wordKinds } : {}),
-      ...(focusLessonKey !== undefined ? { focusLessonKey } : {}),
-      ...(batchMode !== undefined ? { batchMode } : {}),
-      progress,
-      weekCompletion,
-      ...(pendingSession !== undefined ? { pendingSession } : {}),
-    }
-  })
+const planColumns =
+  'id, week_start, unit, lesson, week_start_day, new_words_per_day, plan_data, progress_data, plan_kind'
+
+function planFromRow(row: {
+  id: string
+  week_start: string
+  unit: string
+  lesson: string
+  week_start_day: number | null
+  new_words_per_day: number | null
+  plan_data: unknown
+  progress_data: unknown
+  plan_kind: string
+}): WeeklyPlan {
+  return {
+    id: row.id,
+    weekStart: row.week_start,
+    unit: row.unit,
+    lesson: row.lesson,
+    weekStartDay: row.week_start_day ?? SYSTEM_DEFAULTS.weekStartDay,
+    newWordsPerDay: row.new_words_per_day ?? SYSTEM_DEFAULTS.newWordsPerDay,
+    ...parsePlanDataFromSupabase(row.plan_data),
+    ...decodeWeeklyPlanProgress(row.progress_data),
+    ...(row.plan_kind === 'daily' ? { planKind: 'daily' } : {}),
+  }
 }
 
-async function saveToCloud(userId: string, plan: WeeklyPlan): Promise<string | null> {
-  try {
-    const { data, error } = await supabase
-      .from('weekly_plans')
-      .upsert(
-        {
-          user_id: userId,
-          week_start: plan.weekStart,
-          unit: plan.unit,
-          lesson: plan.lesson,
-          week_start_day: plan.weekStartDay,
-          new_words_per_day: plan.newWordsPerDay,
-          plan_data: serializePlanDataForSupabase(plan),
-          progress_data: encodeWeeklyPlanProgress(
-            plan.progress,
-            plan.weekCompletion,
-            plan.pendingSession ?? null,
-          ),
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: 'user_id,week_start' },
-      )
-      .select('id')
-      .single()
-    if (error || !data) return null
-    return (data as { id: string }).id
-  } catch {
-    return null
-  }
+async function loadAllPlansFromCloud(userId: string): Promise<WeeklyPlan[]> {
+  const { data, error } = await supabase.from('weekly_plans').select(planColumns)
+    .eq('user_id', userId).order('week_start', { ascending: false })
+  if (error) throw error
+  return (data ?? []).map(planFromRow)
+}
+
+function planProgressData(plan: WeeklyPlan) {
+  return encodeWeeklyPlanProgress(plan.progress, plan.weekCompletion, plan.pendingSession ?? null)
 }
 
 export const englishWeeklyPlansStore = createUserSessionStore<WeeklyPlan[]>('weekly_plans', {
@@ -84,15 +54,15 @@ export const englishWeeklyPlansStore = createUserSessionStore<WeeklyPlan[]>('wee
 })
 
 export function useWeeklyPlan(user: User | null) {
-  const { data: allPlans, isLoading } = englishWeeklyPlansStore.useSessionData(user)
+  const { data: allPlans, isLoading, error } = englishWeeklyPlansStore.useSessionData(user)
   const weeklyPlanRef = useRef<WeeklyPlan | null>(null)
 
   const defaultParams = useMemo(() => {
-    if (allPlans.length === 0) return SYSTEM_DEFAULTS
-    return {
-      weekStartDay: allPlans[0].weekStartDay,
-      newWordsPerDay: allPlans[0].newWordsPerDay,
-    }
+    const latestMultiDayPlan = allPlans.find(plan => plan.planKind !== 'daily')
+    return latestMultiDayPlan ? {
+      weekStartDay: latestMultiDayPlan.weekStartDay,
+      newWordsPerDay: latestMultiDayPlan.newWordsPerDay,
+    } : SYSTEM_DEFAULTS
   }, [allPlans])
 
   const currentWeekStart = useMemo(() => {
@@ -100,7 +70,7 @@ export function useWeeklyPlan(user: User | null) {
   }, [defaultParams.weekStartDay])
 
   const weeklyPlan = useMemo(() => {
-    return allPlans.find((p) => p.weekStart === currentWeekStart) ?? null
+    return allPlans.find((p) => p.planKind !== 'daily' && p.weekStart === currentWeekStart) ?? null
   }, [allPlans, currentWeekStart])
 
   useEffect(() => {
@@ -112,38 +82,46 @@ export function useWeeklyPlan(user: User | null) {
   }, [])
 
   const deletePlan = useCallback(
-    async (weekStart: string) => {
+    async (id: string) => {
       if (!user) return
-      englishWeeklyPlansPatch(user.id, (prev) => prev.filter((p) => p.weekStart !== weekStart))
-      try {
-        await supabase
-          .from('weekly_plans')
-          .delete()
-          .eq('user_id', user.id)
-          .eq('week_start', weekStart)
-      } catch {
-        /* ignore */
-      }
+      const { error } = await supabase.from('weekly_plans').delete()
+        .eq('user_id', user.id).eq('id', id)
+      if (error) throw error
+      englishWeeklyPlansPatch(user.id, plans => plans.filter(plan => plan.id !== id))
     },
     [user],
   )
 
   const savePlan = useCallback(
-    async (plan: WeeklyPlan): Promise<WeeklyPlan> => {
-      if (!user) return plan
-      englishWeeklyPlansPatch(user.id, (prev) => {
-        const rest = prev.filter((p) => p.weekStart !== plan.weekStart)
-        return [plan, ...rest]
-      })
-      const savedId = await saveToCloud(user.id, plan)
-      if (savedId) {
-        const withId = { ...plan, id: savedId }
-        englishWeeklyPlansPatch(user.id, (prev) =>
-          prev.map((p) => (p.weekStart === withId.weekStart ? withId : p)),
-        )
-        return withId
+    async (plan: WeeklyPlan, saveProgress = false): Promise<WeeklyPlan> => {
+      if (!user) throw new Error('请先登录')
+      const timestamp = new Date().toISOString()
+      const table = supabase.from('weekly_plans')
+      const fields = {
+        week_start: plan.weekStart,
+        unit: plan.unit,
+        lesson: plan.lesson,
+        week_start_day: plan.weekStartDay,
+        new_words_per_day: plan.newWordsPerDay,
+        plan_data: serializePlanDataForSupabase(plan),
+        updated_at: timestamp,
       }
-      return plan
+      const write = plan.id
+        ? table.update(saveProgress ? { progress_data: planProgressData(plan), updated_at: timestamp } : fields)
+            .eq('id', plan.id).eq('user_id', user.id)
+        : table.insert({
+            ...fields,
+            user_id: user.id,
+            plan_kind: plan.planKind ?? 'multi',
+            progress_data: planProgressData(plan),
+          })
+      const { data, error } = await write.select(planColumns).single()
+      if (error) throw error
+      const saved = planFromRow(data)
+      englishWeeklyPlansPatch(user.id, plans =>
+        [saved, ...plans.filter(item => item.id !== saved.id)].sort((a, b) => b.weekStart.localeCompare(a.weekStart)),
+      )
+      return saved
     },
     [user],
   )
@@ -151,16 +129,17 @@ export function useWeeklyPlan(user: User | null) {
   const updateDayProgress = useCallback(
     async (date: string, progress: WeekDayProgress) => {
       const current = weeklyPlanRef.current
-      if (!current || !user) return
+      if (!current?.id || !user) return
       const updated: WeeklyPlan = {
         ...current,
         progress: { ...current.progress, [date]: progress },
       }
+      const { error } = await supabase.from('weekly_plans')
+        .update({ progress_data: planProgressData(updated), updated_at: new Date().toISOString() })
+        .eq('user_id', user.id).eq('id', current.id)
+      if (error) return
       weeklyPlanRef.current = updated
-      englishWeeklyPlansPatch(user.id, (prev) =>
-        prev.map((p) => (p.weekStart === updated.weekStart ? updated : p)),
-      )
-      void saveToCloud(user.id, updated)
+      englishWeeklyPlansPatch(user.id, plans => plans.map(plan => plan.id === updated.id ? updated : plan))
     },
     [user],
   )
@@ -176,6 +155,7 @@ export function useWeeklyPlan(user: User | null) {
     savePlan,
     updateDayProgress,
     isLoading,
+    error,
   }
 }
 

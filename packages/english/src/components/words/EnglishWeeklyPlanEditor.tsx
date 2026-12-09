@@ -1,8 +1,9 @@
 'use client'
 
 import { useState, useMemo, useCallback, useEffect } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import type { WordEntry, WeeklyPlan, WeeklyPlanDay } from '@rosie/core'
+import type { DailyPlanLessonMode, WordEntry, WeeklyPlan, WeeklyPlanDay } from '@rosie/core'
 import {
   buildAutoAssignedPlan,
   QUOTA_ALL,
@@ -16,7 +17,8 @@ import {
 import { CONSOLIDATE_PASS_STAGE } from '@rosie/core'
 import { useAuth } from '@rosie/core'
 import { useWordsContext } from '../../WordsContext'
-import { useWeeklyPlan } from '../../hooks/useWeeklyPlan'
+import { englishWeeklyPlansStore, useWeeklyPlan } from '../../hooks/useWeeklyPlan'
+import { englishPlanToday } from '../../utils/englishPlanDate'
 import { todayStr } from '@rosie/core'
 import {
   lessonKey,
@@ -55,14 +57,21 @@ import { Button, IconButton, Switch } from '@rosie/ui/themes'
 interface Props {
   vocab: WordEntry[]
   editPlanId?: string
+  createDailyPlan?: boolean
+  chooseDailyDate?: boolean
 }
 
-export default function EnglishWeeklyPlanEditor({ vocab, editPlanId }: Props) {
+export default function EnglishWeeklyPlanEditor({ vocab, editPlanId, createDailyPlan = false, chooseDailyDate = false }: Props) {
   const router = useRouter()
   const { user } = useAuth()
   const { masteryMap } = useWordsContext()
 
-  const { allPlans, savePlan, deletePlan, isLoading } = useWeeklyPlan(user)
+  const { allPlans, savePlan, isLoading, error: loadError } = useWeeklyPlan(user)
+  const multiDayPlans = useMemo(() => allPlans.filter(plan => plan.planKind !== 'daily'), [allPlans])
+  const isDailyPlan = createDailyPlan || allPlans.some(plan => plan.id === editPlanId && plan.planKind === 'daily')
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState('')
+  const [dateConfirmed, setDateConfirmed] = useState(!chooseDailyDate)
 
   // step: 'list' | 'params' | 'arrange'
   const [step, setStep] = useState<'params' | 'arrange'>('params')
@@ -84,8 +93,9 @@ export default function EnglishWeeklyPlanEditor({ vocab, editPlanId }: Props) {
   /** Single lesson key marked as this week's 重点 (focus). Mutually exclusive across lessons,
    *  must be a 必记 lesson; auto-clears when the lesson is removed or flipped to 预习. */
   const [focusLessonOverride, setFocusLessonOverride] = useState<string | null>(null)
-  const [planStartDate, setPlanStartDate] = useState<string>(todayStr())
-  const [planEndDateStr, setPlanEndDateStr] = useState(() => addPlanDays(todayStr(), 6))
+  const [dailyLessonModes, setDailyLessonModes] = useState<Record<string, DailyPlanLessonMode>>({})
+  const [planStartDate, setPlanStartDate] = useState(() => createDailyPlan ? englishPlanToday() : todayStr())
+  const [planEndDateStr, setPlanEndDateStr] = useState(() => createDailyPlan ? englishPlanToday() : addPlanDays(todayStr(), 6))
   const [editingPlanStart, setEditingPlanStart] = useState<string | null>(null)
   /** Manual per-lesson quotas when enabled; otherwise automatically spread all words. */
   const [batchMode, setBatchMode] = useState(false)
@@ -186,10 +196,12 @@ export default function EnglishWeeklyPlanEditor({ vocab, editPlanId }: Props) {
     const out: Record<string, 'consolidate' | 'preview'> = {}
     for (const l of baseLessons) {
       const k = lessonKey(l)
-      out[k] = lessonKindOverrides[k] ?? 'consolidate'
+      out[k] = isDailyPlan
+        ? (dailyLessonModes[k] === 'preview' ? 'preview' : 'consolidate')
+        : (lessonKindOverrides[k] ?? 'consolidate')
     }
     return out
-  }, [baseLessons, lessonKindOverrides])
+  }, [baseLessons, lessonKindOverrides, dailyLessonModes, isDailyPlan])
 
   // 必记 lessons in *selection order* (earlier-selected = higher priority); 预习
   // lessons keep unit/lesson order so preview behavior stays unchanged.
@@ -261,25 +273,25 @@ export default function EnglishWeeklyPlanEditor({ vocab, editPlanId }: Props) {
   )
 
   const occupiedDatesInForm = useMemo(
-    () => getOccupiedPlanDates(allPlans, editingPlanStart ?? undefined),
-    [allPlans, editingPlanStart],
+    () => getOccupiedPlanDates(multiDayPlans, editingPlanStart ?? undefined),
+    [multiDayPlans, editingPlanStart],
   )
 
   const rangeHasOverlap = useMemo(
-    () => planRangeOverlapsOccupied(planStartDate, planEndDateStr, occupiedDatesInForm),
-    [planStartDate, planEndDateStr, occupiedDatesInForm],
+    () => !isDailyPlan && planRangeOverlapsOccupied(planStartDate, planEndDateStr, occupiedDatesInForm),
+    [planStartDate, planEndDateStr, occupiedDatesInForm, isDailyPlan],
   )
 
   const applySuggestedDateRange = useCallback(
     (fromDate: string) => {
-      const occupied = getOccupiedPlanDates(allPlans, editingPlanStart ?? undefined)
+      const occupied = getOccupiedPlanDates(multiDayPlans, editingPlanStart ?? undefined)
       const suggested = suggestAvailablePlanRange(occupied, fromDate, 7)
       if (suggested) {
         setPlanStartDate(suggested.start)
         setPlanEndDateStr(suggested.end)
       }
     },
-    [allPlans, editingPlanStart],
+    [multiDayPlans, editingPlanStart],
   )
 
   // Lookup map wordKey → WordEntry
@@ -317,7 +329,8 @@ export default function EnglishWeeklyPlanEditor({ vocab, editPlanId }: Props) {
       setPlanStartDate(plan.weekStart)
       setPlanEndDateStr(planEndDate(plan))
       setEditingPlanStart(plan.weekStart)
-      setBatchMode(inferredBatch)
+      setBatchMode(plan.planKind !== 'daily' && inferredBatch)
+      setDailyLessonModes(plan.dailyLessonModes ?? {})
       setSelectedStage(stage)
       setPendingLessons(stageLessons)
       setLessonQuotas(quotas)
@@ -360,8 +373,8 @@ export default function EnglishWeeklyPlanEditor({ vocab, editPlanId }: Props) {
     setEditArrangeBaselineKey(null)
     setStep('params')
     /* eslint-enable react-hooks/set-state-in-effect */
-    applySuggestedDateRange(todayStr())
-  }, [isLoading, editPlanId, orderedLessonsFull, allStages, applySuggestedDateRange])
+    if (!createDailyPlan) applySuggestedDateRange(todayStr())
+  }, [isLoading, editPlanId, orderedLessonsFull, allStages, applySuggestedDateRange, createDailyPlan])
 
   useEffect(() => {
     if (!editPlanId || isLoading) return
@@ -370,10 +383,17 @@ export default function EnglishWeeklyPlanEditor({ vocab, editPlanId }: Props) {
     if (plan) openEditPlan(plan)
   }, [editPlanId, isLoading, allPlans, openEditPlan])
 
+  const existingDailyPlanId = createDailyPlan && dateConfirmed && !editPlanId
+    ? allPlans.find(plan => plan.planKind === 'daily' && plan.weekStart === planStartDate)?.id
+    : undefined
+  useEffect(() => {
+    if (existingDailyPlanId) router.replace(`/setting/plans/english/${existingDailyPlanId}`)
+  }, [existingDailyPlanId, router])
+
   const computeRolloverKeys = useCallback(
     (days: WeeklyPlanDay[], unassigned: string[]) => {
-      if (isEditingPlan) return []
-      const prevPlan = allPlans
+      if (isEditingPlan || isDailyPlan) return []
+      const prevPlan = multiDayPlans
         .filter((p) => planEndDate(p) < planStartDate)
         .sort((a, b) => planEndDate(b).localeCompare(planEndDate(a)))[0]
       if (!prevPlan) return []
@@ -387,10 +407,18 @@ export default function EnglishWeeklyPlanEditor({ vocab, editPlanId }: Props) {
         .map(([key]) => key)
         .filter((k) => !days.some((d) => d.newWordKeys.includes(k)) && !unassigned.includes(k))
     },
-    [isEditingPlan, allPlans, planStartDate, vocab, masteryMap],
+    [isEditingPlan, isDailyPlan, multiDayPlans, planStartDate, vocab, masteryMap],
   )
 
   const assignment = useMemo(() => {
+    if (isDailyPlan) {
+      const selectedWords = selectedStage ? lessonWords.filter(word => word.stage === selectedStage) : lessonWords
+      return {
+        days: [{ date: planStartDate, newWordKeys: [...new Set(selectedWords.map(wordKey))] }],
+        unassigned: [],
+        rolloverKeys: [],
+      }
+    }
     const baseline = buildArrangeBaselineKey(
       planStartDate, activeLessons, lessonKinds, lessonQuotas, batchMode,
     )
@@ -416,12 +444,12 @@ export default function EnglishWeeklyPlanEditor({ vocab, editPlanId }: Props) {
   }, [
     planStartDate, planEndDateStr, activeLessons, lessonKinds, lessonQuotas, batchMode,
     isEditingPlan, editingPlan, editArrangeBaselineKey, lessonWords, planGroups,
-    planQuotas, computeRolloverKeys,
+    planQuotas, computeRolloverKeys, isDailyPlan, selectedStage,
   ])
 
   const persistPlan = useCallback(
     async (days: WeeklyPlanDay[]) => {
-      if (!activeLesson) return
+      if (!activeLesson || saving || !user) return
       const wasEditing = isEditingPlan
       const previewLessonKeys = activeLessons
         .filter((l) => (lessonKinds[lessonKey(l)] ?? 'consolidate') === 'preview')
@@ -446,6 +474,12 @@ export default function EnglishWeeklyPlanEditor({ vocab, editPlanId }: Props) {
         previewLessonKeys,
         // Both automatic and custom quotas persist a per-day allocation.
         batchMode: true,
+        ...(isDailyPlan ? {
+          planKind: 'daily',
+          dailyLessonModes: Object.fromEntries(
+            activeLessons.map(lesson => [lessonKey(lesson), dailyLessonModes[lessonKey(lesson)] ?? 'consolidate']),
+          ),
+        } : {}),
         ...(validFocus !== undefined ? { focusLessonKey: validFocus } : {}),
         ...(wasEditing && editingPlan?.weekCompletion
           ? { weekCompletion: editingPlan.weekCompletion }
@@ -457,10 +491,28 @@ export default function EnglishWeeklyPlanEditor({ vocab, editPlanId }: Props) {
         ...planBase,
         wordKinds: Object.fromEntries(kindMap),
       }
-      if (wasEditing && editingPlanStart && editingPlanStart !== planStartDate) {
-        await deletePlan(editingPlanStart)
+      setSaveError('')
+      setSaving(true)
+      try {
+        await savePlan(plan)
+      } catch (error) {
+        if (isDailyPlan && !plan.id && (error as { code?: string } | null)?.code === '23505') {
+          try {
+            await englishWeeklyPlansStore.refreshInBackground(user.id)
+            const existing = englishWeeklyPlansStore.getSessionData(user.id)?.find(
+              item => item.planKind === 'daily' && item.weekStart === planStartDate,
+            )
+            if (existing?.id) {
+              router.replace(`/setting/plans/english/${existing.id}`)
+              return
+            }
+          } catch { /* Show the save error and keep the form available. */ }
+        }
+        setSaveError('保存失败，请重试。')
+        return
+      } finally {
+        setSaving(false)
       }
-      await savePlan(plan)
       saveCachedLessons(activeLessons)
       saveCachedStages(selectedStage ? [selectedStage] : [])
       setIsEditingPlan(false)
@@ -474,8 +526,10 @@ export default function EnglishWeeklyPlanEditor({ vocab, editPlanId }: Props) {
       activeLessons,
       planStartDate,
       savePlan,
-      deletePlan,
-      editingPlanStart,
+      saving,
+      user,
+      isDailyPlan,
+      dailyLessonModes,
       router,
       lessonKinds,
       focusLessonOverride,
@@ -521,12 +575,18 @@ export default function EnglishWeeklyPlanEditor({ vocab, editPlanId }: Props) {
     await persistPlan(draftDays)
   }, [persistPlan, draftDays])
 
-  if (isLoading) {
+  if (isLoading || existingDailyPlanId) {
     return (
       <div className="flex min-h-[40vh] items-center justify-center text-sm text-[var(--wm-text-dim)]">
         加载中…
       </div>
     )
+  }
+
+  if (loadError || (editPlanId && !allPlans.some(plan => plan.id === editPlanId))) {
+    return <p role="alert" className="p-6 text-center">
+      {loadError ? '无法读取英语计划，请刷新后重试。' : '找不到这份英语计划。'}
+    </p>
   }
 
   // ── PARAMS STEP ────────────────────────────────────────────────────────
@@ -553,35 +613,42 @@ export default function EnglishWeeklyPlanEditor({ vocab, editPlanId }: Props) {
         <div className="mx-auto max-w-[560px] px-4 py-6">
           <div className="rounded-[20px] border border-[var(--wm-border)] bg-[var(--wm-surface)] p-7">
             <div className="font-fredoka mb-4 text-2xl text-[#f59e0b]">
-              {isEditingPlan ? '修改多日计划' : '创建多日计划'}
+              {isEditingPlan ? '修改' : '创建'}{isDailyPlan ? '日计划' : '多日计划'}
             </div>
 
             {/* Date range picker */}
             <div className="mb-4">
               <div className="mb-3 flex items-center justify-between">
                 <div className="text-[.68rem] font-extrabold tracking-widest text-[var(--wm-text-dim)] uppercase">
-                  计划时间段
+                  {isDailyPlan ? '计划日期' : '计划时间段'}
                 </div>
                 <span className="text-[.75rem] font-bold text-[#fbbf24]">
-                  {fmtPlanRange(planStartDate, planEndDateStr)} · {planDays} 天
+                  {isDailyPlan ? planStartDate : `${fmtPlanRange(planStartDate, planEndDateStr)} · ${planDays} 天`}
                 </span>
               </div>
-              <PlanDateRangePicker
+              {isDailyPlan && isEditingPlan && (
+                <Button asChild size="2" variant="soft" color="amber">
+                  <Link href="/setting/plans/english/new?kind=daily&date=choose">新建其他日期的日计划</Link>
+                </Button>
+              )}
+              {(!isDailyPlan || !isEditingPlan) && <PlanDateRangePicker
                 key={editingPlanStart ?? 'new'}
                 startDate={planStartDate}
                 endDate={planEndDateStr}
                 occupiedDates={occupiedDatesInForm}
+                singleDay={isDailyPlan}
                 onRangeChange={(start, end) => {
                   setPlanStartDate(start)
                   setPlanEndDateStr(end)
+                  if (isDailyPlan) setDateConfirmed(true)
                 }}
-              />
+              />}
               {rangeHasOverlap && (
                 <div className="mt-3 text-[.72rem] font-medium text-[#f87171]">
                   所选时间段与已有计划重叠，请选择空闲日期
                 </div>
               )}
-              {occupiedDatesInForm.size > 0 && !rangeHasOverlap && !isEditingPlan && (
+              {!isDailyPlan && occupiedDatesInForm.size > 0 && !rangeHasOverlap && !isEditingPlan && (
                 <div className="mt-3 text-[.68rem] font-medium text-[var(--wm-text-dim)]">
                   灰色划线的日期已有计划，不可选择
                 </div>
@@ -598,13 +665,22 @@ export default function EnglishWeeklyPlanEditor({ vocab, editPlanId }: Props) {
                 {displayLessons.length > 0 && (
                   <div className="mb-4 rounded-xl border border-[var(--wm-border)] bg-[var(--wm-surface2)] px-4 py-3">
                     <div className="mb-2 text-[.68rem] font-extrabold tracking-widest text-[var(--wm-text-dim)] uppercase">
-                      本周类型（必记 / 预习 / ⭐重点）
+                      {isDailyPlan ? '练习类型' : '本周类型（必记 / 预习 / ⭐重点）'}
                     </div>
                     <div className="space-y-1">
                       {displayLessons.map((l) => {
                         const lk = lessonKey(l)
                         const kind = lessonKinds[lk] ?? 'consolidate'
-                        const isFocus = focusLessonOverride === lk
+                        const isFocus = !isDailyPlan && focusLessonOverride === lk
+                        const dailyMode = dailyLessonModes[lk] ?? 'consolidate'
+                        const toggleDailyMode = (mode: Exclude<DailyPlanLessonMode, 'both'>) => {
+                          const otherMode = mode === 'consolidate' ? 'preview' : 'consolidate'
+                          setDailyLessonModes(prev => ({
+                            ...prev, [lk]: dailyMode === 'both' ? otherMode : 'both',
+                          }))
+                        }
+                        const consolidate = isDailyPlan ? dailyMode !== 'preview' : kind === 'consolidate'
+                        const preview = isDailyPlan ? dailyMode !== 'consolidate' : kind === 'preview'
                         return (
                           <div
                             key={lk}
@@ -615,7 +691,7 @@ export default function EnglishWeeklyPlanEditor({ vocab, editPlanId }: Props) {
                               {isFocus && <span title="本周重点">⭐</span>}
                             </span>
                             <div className="flex items-center gap-1.5">
-                              <IconButton
+                              {!isDailyPlan && <IconButton
                                 type="button"
                                 disabled={kind !== 'consolidate'}
                                 title={
@@ -634,14 +710,17 @@ export default function EnglishWeeklyPlanEditor({ vocab, editPlanId }: Props) {
                                 radius="full"
                               >
                                 ⭐
-                              </IconButton>
+                              </IconButton>}
                               <Button
                                 type="button"
                                 onClick={() => {
-                                  setLessonKindOverrides((p) => ({ ...p, [lk]: 'consolidate' }))
+                                  if (isDailyPlan) toggleDailyMode('consolidate')
+                                  else setLessonKindOverrides((p) => ({ ...p, [lk]: 'consolidate' }))
                                 }}
-                                variant={kind === 'consolidate' ? 'soft' : 'outline'}
-                                color={kind === 'consolidate' ? 'blue' : 'gray'}
+                                aria-pressed={consolidate}
+                                disabled={isDailyPlan && dailyMode === 'consolidate'}
+                                variant={consolidate ? 'soft' : 'outline'}
+                                color={consolidate ? 'blue' : 'gray'}
                                 size="1"
                               >
                                 必记
@@ -649,11 +728,16 @@ export default function EnglishWeeklyPlanEditor({ vocab, editPlanId }: Props) {
                               <Button
                                 type="button"
                                 onClick={() => {
-                                  setLessonKindOverrides((p) => ({ ...p, [lk]: 'preview' }))
-                                  if (focusLessonOverride === lk) setFocusLessonOverride(null)
+                                  if (isDailyPlan) toggleDailyMode('preview')
+                                  else {
+                                    setLessonKindOverrides((p) => ({ ...p, [lk]: 'preview' }))
+                                    if (focusLessonOverride === lk) setFocusLessonOverride(null)
+                                  }
                                 }}
-                                variant={kind === 'preview' ? 'soft' : 'outline'}
-                                color={kind === 'preview' ? 'orange' : 'gray'}
+                                aria-pressed={preview}
+                                disabled={isDailyPlan && dailyMode === 'preview'}
+                                variant={preview ? 'soft' : 'outline'}
+                                color={preview ? 'orange' : 'gray'}
                                 size="1"
                               >
                                 预习
@@ -664,12 +748,12 @@ export default function EnglishWeeklyPlanEditor({ vocab, editPlanId }: Props) {
                       })}
                     </div>
                     <p className="mt-2 text-[.65rem] leading-snug text-[var(--wm-text-dim)]">
-                      必记：本周要掌握；预习：先接触；⭐：本周核心课（启用阅读+课文题型）。
+                      {isDailyPlan ? '同时选中必记和预习时，练习会混合两类题型。' : '必记：本周要掌握；预习：先接触；⭐：本周核心课（启用阅读+课文题型）。'}
                     </p>
                   </div>
                 )}
 
-                <div className="mb-4 rounded-xl border border-[var(--wm-border)] bg-[var(--wm-surface2)] px-4 py-3">
+                {!isDailyPlan && <div className="mb-4 rounded-xl border border-[var(--wm-border)] bg-[var(--wm-surface2)] px-4 py-3">
                   <div className="flex items-center justify-between gap-3">
                     <div>
                       <div className="text-[.68rem] font-extrabold tracking-widest text-[var(--wm-text-dim)] uppercase">
@@ -691,9 +775,9 @@ export default function EnglishWeeklyPlanEditor({ vocab, editPlanId }: Props) {
                       />
                     </label>
                   </div>
-                </div>
+                </div>}
 
-                {planDays > 0 && (
+                {!isDailyPlan && planDays > 0 && (
                   <div className="mb-4 rounded-xl border border-[rgba(245,158,11,.35)] bg-[rgba(245,158,11,.08)] px-4 py-3 text-[.75rem] font-bold text-[#fbbf24]">
                     {batchMode ? '当前分配' : '自动分批'}：{planDays} 天，每天依次为{' '}
                     {assignment.days.map(day => day.newWordKeys.length).join('、')} 个单词
@@ -703,8 +787,10 @@ export default function EnglishWeeklyPlanEditor({ vocab, editPlanId }: Props) {
                   </div>
                 )}
 
+                {isDailyPlan && <p className="mb-4 text-sm">全部纳入 · {assignment.days[0]?.newWordKeys.length ?? 0} 个单词</p>}
+
                 {/* 必记: per-lesson daily quota (only when batching) */}
-                {batchMode && consolidateLessons.length > 0 && (
+                {!isDailyPlan && batchMode && consolidateLessons.length > 0 && (
                   <div className="mb-4 rounded-xl border border-[var(--wm-border)] bg-[var(--wm-surface2)] px-4 py-4">
                     <div className="mb-3 text-[.68rem] font-extrabold tracking-widest text-[var(--wm-text-dim)] uppercase">
                       每天必记新词数量{consolidateLessons.length > 1 ? '（每课程）' : ''}
@@ -744,7 +830,7 @@ export default function EnglishWeeklyPlanEditor({ vocab, editPlanId }: Props) {
                 )}
 
                 {/* 预习: per-lesson daily quota (only when batching) */}
-                {batchMode && previewLessons.length > 0 && (
+                {!isDailyPlan && batchMode && previewLessons.length > 0 && (
                   <div className="mb-4 rounded-xl border border-[var(--wm-border)] bg-[var(--wm-surface2)] px-4 py-4">
                     <div className="mb-3 text-[.68rem] font-extrabold tracking-widest text-[var(--wm-text-dim)] uppercase">
                       每天预习新词数量{previewLessons.length > 1 ? '（每课程）' : ''}
@@ -794,6 +880,7 @@ export default function EnglishWeeklyPlanEditor({ vocab, editPlanId }: Props) {
               </div>
             )}
 
+            {saveError && <p role="alert" className="mb-3 text-sm text-red-400">{saveError}</p>}
             {activeLesson && (
               <div className="mt-2 flex flex-col items-center gap-4 border-t border-[var(--wm-border)] pt-5 sm:flex-row">
                 <Button
@@ -807,8 +894,10 @@ export default function EnglishWeeklyPlanEditor({ vocab, editPlanId }: Props) {
                   取消
                 </Button>
                 <Button
-                  onClick={handleGoToArrange}
-                  disabled={planDays <= 0 || planEndDateStr < planStartDate || rangeHasOverlap}
+                  onClick={isDailyPlan ? () => void persistPlan(assignment.days) : handleGoToArrange}
+                  loading={saving}
+                  disabled={planDays <= 0 || planEndDateStr < planStartDate || rangeHasOverlap ||
+                    (isDailyPlan && (!dateConfirmed || !assignment.days[0]?.newWordKeys.length))}
                   variant="solid"
                   color="amber"
                   highContrast
@@ -816,7 +905,7 @@ export default function EnglishWeeklyPlanEditor({ vocab, editPlanId }: Props) {
                   className="w-full sm:flex-1"
                   style={{ color: '#4A2C00' }}
                 >
-                  下一步
+                  {isDailyPlan ? (isEditingPlan ? '保存修改' : '创建日计划') : '下一步'}
                 </Button>
               </div>
             )}
@@ -1086,6 +1175,8 @@ export default function EnglishWeeklyPlanEditor({ vocab, editPlanId }: Props) {
             ))}
           </div>
 
+          {saveError && <p role="alert" className="mt-3 text-sm text-red-400">{saveError}</p>}
+
           {/* Actions */}
           <div className="mt-6 flex items-center gap-4 border-t border-[var(--wm-border)] pt-5">
             <Button
@@ -1099,6 +1190,7 @@ export default function EnglishWeeklyPlanEditor({ vocab, editPlanId }: Props) {
             </Button>
             <Button
               onClick={handleConfirmArrange}
+              loading={saving}
               variant="solid"
               color="amber"
               highContrast

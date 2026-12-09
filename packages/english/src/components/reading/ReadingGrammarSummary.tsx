@@ -1,6 +1,8 @@
 'use client'
 
 import Link from 'next/link'
+import { GrammarScanImage } from '../../grammar/components/GrammarScanImage'
+import { grammarPageImageUrl } from '../../grammar/types'
 import type {
   ReadingGrammarReference,
   ReadingGrammarSummary as ReadingGrammarSummaryData,
@@ -106,6 +108,34 @@ export default function ReadingGrammarSummary({ refs, summary }: Props) {
             ))}
           </div>
         </details>
+      )}
+
+      {summary.images && summary.images.length > 0 && (
+        <section className="space-y-3">
+          <h3 className="text-sm font-bold text-text-primary">教材语法总结</h3>
+          {summary.images.map(({ path, alt, width, height }) => {
+            const url = grammarPageImageUrl(path)
+            return (
+              <a
+                key={path}
+                href={url}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={`打开原图：${alt}`}
+                className="block cursor-zoom-in rounded-xl"
+              >
+                <GrammarScanImage
+                  src={url}
+                  alt={alt}
+                  width={width}
+                  height={height}
+                  loading="lazy"
+                  className="mx-auto block h-auto max-w-full rounded-xl"
+                />
+              </a>
+            )
+          })}
+        </section>
       )}
     </div>
   )
