@@ -245,6 +245,12 @@ export interface WeeklyPlanDay {
   newWordKeys: string[] // word keys for new words from active lesson
 }
 
+export type EnglishPlanExtraQuestion =
+  | { type: 'E'; mask: string; options: string[]; answer: string }
+  | { type: 'F'; prompt: string; options: string[]; answer: string; clue?: string }
+export type EnglishPlanQuestionFormat = { type: QuizType } | EnglishPlanExtraQuestion
+export type EnglishPlanQuizType = EnglishPlanQuestionFormat['type']
+
 export interface WeekDayProgress {
   quizDone: boolean
   lastScore?: number // 最近一次完成（子任务或全天）的得分 0–100

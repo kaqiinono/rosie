@@ -24,6 +24,8 @@ interface SpellTilesProps {
   onRetryAcknowledged?: () => void
   /** 半字母露出提示：预填并锁定前 N 个字母（按 word 顺序） */
   revealedHalf?: number
+  /** 下划线按从左到右填入所选组合，可跨过保留字母。 */
+  letterGap?: { mask: string; options: string[]; preserveOrder?: boolean }
   magicDemo?: { answer: string; count: number; fading: boolean; holding: boolean }
   magicReset?: number
 }
@@ -58,6 +60,7 @@ export default function SpellTiles({
   attempt = 'first',
   onRetryAcknowledged,
   revealedHalf,
+  letterGap,
   magicDemo,
   magicReset = 0,
 }: SpellTilesProps) {
@@ -65,8 +68,10 @@ export default function SpellTiles({
   // make the learner spell the annotation itself; size the board for either
   // real spelling and allow submission as soon as one is complete.
   const spellingAnswers = useMemo(
-    () => acceptedSpellings(entry ?? word).filter((answer) => !/[()]/.test(answer)),
-    [entry, word],
+    () => letterGap
+      ? [word]
+      : acceptedSpellings(entry ?? word).filter((answer) => !/[()]/.test(answer)),
+    [entry, letterGap, word],
   )
   const slotTemplate = useMemo(
     () =>
@@ -93,8 +98,25 @@ export default function SpellTiles({
     magicReset === 0 && revealedHalf && revealedHalf > 0
       ? Math.min(revealedHalf, primarySpelling.length)
       : 0
+  const runs = letterGap?.mask.match(/_+/g) ?? []
+  const optionLabel = (option: string) => {
+    if (runs.length <= 1) return option
+    let start = 0
+    return runs.map(({ length }) => {
+      const part = option.slice(start, start + length)
+      start += length
+      return part
+    }).join('_')
+  }
 
   const [poolState] = useState<PoolState>(() => {
+    if (letterGap) {
+      const pool = letterGap.preserveOrder || Math.random() < 0.5 ? letterGap.options : [...letterGap.options].reverse()
+      return buttonStyle === 'jelly'
+        ? { style: 'jelly', pool, tilePresets: pickNonAdjacentJellyPresets(pool.length) }
+        : { style: 'candy', pool, tilePresets: pickNonAdjacentCandyPresets(pool.length) }
+    }
+
     const letters = spellingAnswers.join('').replace(/ /g, '').split('')
     const uniqueLetters = [...new Set(letters)].sort()
     const wordLetterSet = new Set(uniqueLetters)
@@ -182,6 +204,7 @@ export default function SpellTiles({
   const pool = poolState.pool
 
   const [placed, setPlaced] = useState<(string | null)[]>(() => {
+    if (letterGap) return letterGap.mask.split('').map((char) => char === '_' ? null : char)
     const arr: (string | null)[] = Array(slotTemplate.length).fill(null)
     for (let i = 0; i < lockedCount; i++) arr[i] = primarySpelling[i]
     return arr
@@ -196,18 +219,25 @@ export default function SpellTiles({
   const allFilled = placed.length === slotTemplate.length && placed.every((p) => p !== null)
 
   const tileSizeSmall =
-    'w-12 h-12 text-[1.1rem] sm:w-14 sm:h-14 sm:text-[1.25rem] md:w-16 md:h-16 md:text-[1.4rem]'
+    'w-14 h-14 text-[1.25rem] sm:w-16 sm:h-16 sm:text-[1.4rem] md:w-[4.5rem] md:h-[4.5rem] md:text-[1.6rem]'
 
   const tileGap = 'gap-2 sm:gap-2.5'
-  const placeholderSize = 'text-[.75rem]'
+  const placeholderSize = 'text-[.95rem]'
 
-  const handlePoolTap = (letter: string) => {
+  const handlePoolTap = (choice: string) => {
     if (magicDemo || answered || allFilled) return
     const firstEmpty = placed.indexOf(null)
     if (firstEmpty === -1) return
+    if (letterGap) {
+      let choiceIndex = 0
+      const next = placed.map((letter) => letter ?? choice[choiceIndex++])
+      setPlaced(next)
+      onSubmit(next.join(''))
+      return
+    }
     setPlaced((prev) => {
       const next = [...prev]
-      next[firstEmpty] = letter
+      next[firstEmpty] = choice
       return next
     })
   }
@@ -291,7 +321,7 @@ export default function SpellTiles({
   const [retryHintSpell] = useState(() => pickMessage(RETRY_SPELL_MESSAGES))
 
   return (
-    <div inert={!!magicDemo} className="flex w-full flex-col gap-3">
+    <div inert={!!magicDemo} className="flex w-full flex-col gap-2.5">
       {/* Answer slots grouped by word segment */}
       <div className="flex w-full flex-wrap items-center justify-center gap-2">
         {segments.map((seg, si) => (
@@ -308,9 +338,13 @@ export default function SpellTiles({
                 !!magicDemo && slotIdx < magicDemo.count && slotIdx < magicDemo.answer.length
               const isCorrectSlot = retryFeedback?.correct.has(slotIdx)
               const isWrongSlot = retryFeedback?.wrong.has(slotIdx)
-              const isLockedSlot = slotIdx < lockedCount
+              const isLockedSlot = letterGap ? letterGap.mask[slotIdx] !== '_' : slotIdx < lockedCount
 
-              let cls = 'border-white/[.25] bg-white/[.04]'
+              if (letterGap && isLockedSlot && letter !== null && !/[a-z]/i.test(letter)) {
+                return <span key={ci} className="min-w-2 whitespace-pre font-bold">{letter}</span>
+              }
+
+              let cls = 'border-white/[.38] bg-white/[.05]'
               if (answered && isCorrect) {
                 cls = 'border-[#4ade80] bg-[rgba(74,222,128,.08)]'
               } else if (isCorrectSlot) {
@@ -341,15 +375,15 @@ export default function SpellTiles({
                       : undefined
                   }
                   onClick={() => {
-                    if (letter && !answered && slotIdx >= lockedCount) handlePlacedTap(slotIdx)
+                    if (letter && !answered && !isLockedSlot) handlePlacedTap(slotIdx)
                   }}
-                  className={`${tileSizeSmall} font-nunito flex touch-manipulation items-center justify-center rounded-lg border-2 font-black text-[#f0f0ff] transition-[transform,background,border-color] duration-150 ease-out select-none [-webkit-tap-highlight-color:transparent] ${letter && !answered && slotIdx >= lockedCount ? 'animate-pop-in cursor-pointer active:scale-90' : ''} ${cls}`}
+                  className={`${tileSizeSmall} font-nunito flex touch-manipulation items-center justify-center rounded-lg border-2 font-black text-[#f0f0ff] transition-[transform,background,border-color] duration-150 ease-out select-none [-webkit-tap-highlight-color:transparent] ${letter && !answered && !isLockedSlot ? 'animate-pop-in cursor-pointer active:scale-90' : ''} ${cls}`}
                 >
                   <span
                     style={magicDemo ? { color: MAGIC_STAR_COLOR } : undefined}
                     className={`transition-opacity duration-200 ${magicDemo?.fading ? 'opacity-0' : 'opacity-100'} `}
                   >
-                    {letter ?? <span className={`text-white/20 ${placeholderSize}`}>_</span>}
+                    {letter ?? <span className={`text-white/35 ${placeholderSize}`}>_</span>}
                   </span>
                 </div>
               )
@@ -364,8 +398,16 @@ export default function SpellTiles({
 
       {/* Pool tiles — render mode depends on buttonStyle */}
       {!answered &&
-        (poolState.style === 'candy' ? (
-          <div className="mt-2 flex w-full flex-wrap items-center justify-center gap-3 sm:gap-4">
+        (letterGap && pool.some((option) => optionLabel(option).length > 5) ? (
+          <div className="mt-1 flex w-full flex-wrap justify-center gap-3">
+            {pool.map((option) => (
+              <Button key={option} type="button" size="3" onClick={() => handlePoolTap(option)}>
+                {optionLabel(option)}
+              </Button>
+            ))}
+          </div>
+        ) : poolState.style === 'candy' ? (
+          <div className="mt-1 flex w-full flex-wrap items-center justify-center gap-3 sm:gap-4">
             {pool.map((letter, i) => {
               const preset = CANDY_PRESETS[poolState.tilePresets[i]]
               return (
@@ -378,8 +420,8 @@ export default function SpellTiles({
                     config={{
                       ...preset,
                       id: `pool-${i}-${letter}`,
-                      emoji: letter,
-                      textSize: 38,
+                      emoji: optionLabel(letter),
+                      textSize: Math.min(38, 72 / optionLabel(letter).length),
                       textColor: '#ffffff',
                       textWeight: 900,
                     }}
@@ -391,30 +433,32 @@ export default function SpellTiles({
                 </div>
               )
             })}
-            <div
-              style={{
-                transform: `rotate(${TILE_ROTATIONS[pool.length % TILE_ROTATIONS.length]}deg)`,
-              }}
-              className={`transition-opacity ${allFilled ? 'opacity-60' : ''}`}
-            >
-              <CandyButton
-                config={{
-                  ...CANDY_PRESETS[poolState.tilePresets[pool.length]],
-                  id: 'pool-space',
-                  emoji: '␣',
-                  textSize: 30,
-                  textColor: '#ffffff',
-                  textWeight: 900,
+            {!letterGap && (
+              <div
+                style={{
+                  transform: `rotate(${TILE_ROTATIONS[pool.length % TILE_ROTATIONS.length]}deg)`,
                 }}
-                showLabel={false}
-                size={72}
-                particleBurst="local"
-                onClick={() => handlePoolTap(' ')}
-              />
-            </div>
+                className={`transition-opacity ${allFilled ? 'opacity-60' : ''}`}
+              >
+                <CandyButton
+                  config={{
+                    ...CANDY_PRESETS[poolState.tilePresets[pool.length]],
+                    id: 'pool-space',
+                    emoji: '␣',
+                    textSize: 30,
+                    textColor: '#ffffff',
+                    textWeight: 900,
+                  }}
+                  showLabel={false}
+                  size={72}
+                  particleBurst="local"
+                  onClick={() => handlePoolTap(' ')}
+                />
+              </div>
+            )}
           </div>
         ) : (
-          <div className="mt-2 flex w-full flex-wrap items-center justify-center gap-2.5 sm:gap-3">
+          <div className="mt-1 flex w-full flex-wrap items-center justify-center gap-2.5 sm:gap-3">
             {pool.map((letter, i) => (
               <JellyButton
                 key={i}
@@ -423,25 +467,27 @@ export default function SpellTiles({
                 rotation={TILE_ROTATIONS[i % TILE_ROTATIONS.length]}
                 animationDelay={i * 35}
               >
-                {letter}
+                <span className={letter.length > 1 ? 'text-base' : undefined}>{optionLabel(letter)}</span>
               </JellyButton>
             ))}
-            <JellyButton
-              preset="cyan"
-              onClick={() => handlePoolTap(' ')}
-              rotation={TILE_ROTATIONS[pool.length % TILE_ROTATIONS.length]}
-              animationDelay={pool.length * 35}
-              ariaLabel="空格"
-            >
-              <span className="text-[clamp(1.1rem,3.5vw,1.4rem)] tracking-[.4em] [text-shadow:0_2px_0_rgba(8,51,68,.3)]">
-                ␣
-              </span>
-            </JellyButton>
+            {!letterGap && (
+              <JellyButton
+                preset="cyan"
+                onClick={() => handlePoolTap(' ')}
+                rotation={TILE_ROTATIONS[pool.length % TILE_ROTATIONS.length]}
+                animationDelay={pool.length * 35}
+                ariaLabel="空格"
+              >
+                <span className="text-[clamp(1.1rem,3.5vw,1.4rem)] tracking-[.4em] [text-shadow:0_2px_0_rgba(8,51,68,.3)]">
+                  ␣
+                </span>
+              </JellyButton>
+            )}
           </div>
         ))}
 
       {/* Confirm button — warm honey amber, encouraging not alarming */}
-      {canSubmit && !answered && !magicDemo && (
+      {!letterGap && canSubmit && !answered && !magicDemo && (
         <Button
           type="button"
           onClick={handleConfirm}

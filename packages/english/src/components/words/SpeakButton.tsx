@@ -15,13 +15,14 @@ interface SpeakButtonProps {
   beforeSpeak?: () => void
   /** Radix IconButton size, defaults to '2' */
   size?: '1' | '2' | '3'
+  label?: string
   /** 仅用于布局（外边距、shrink 等），不覆盖外观 */
   className?: string
 }
 
 let currentAudio: HTMLAudioElement | null = null
 
-export default function SpeakButton({ word, entry, beforeSpeak, size = '2', className }: SpeakButtonProps) {
+export default function SpeakButton({ word, entry, beforeSpeak, size = '2', label = `朗读 ${word}`, className }: SpeakButtonProps) {
   const { user } = useAuth()
   const { data: slots, isLoading } = useAudioSlots(entry?.stage ? user : null)
   const key = entry?.stage ? buildPassageKey(entry.stage, entry.unit, entry.lesson) : ''
@@ -44,8 +45,8 @@ export default function SpeakButton({ word, entry, beforeSpeak, size = '2', clas
       radius="full"
       disabled={isLoading}
       aria-busy={isLoading}
-      aria-label={`朗读 ${word}`}
-      title={`朗读 ${word}`}
+      aria-label={label}
+      title={label}
       onClick={(e) => {
         e.stopPropagation()
         beforeSpeak?.()

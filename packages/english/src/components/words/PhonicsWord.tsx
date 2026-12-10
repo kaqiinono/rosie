@@ -5,6 +5,7 @@ import { buildPhonicsSegments, type PhonicsSegment } from '../../utils/phonics'
 interface PhonicsWordProps {
   text: string
   syllables?: string[]
+  ipa?: string
   className?: string
 }
 
@@ -65,8 +66,8 @@ function GroupSpan({ group }: { group: PhonicsSegment[] }) {
   )
 }
 
-export default function PhonicsWord({ text, syllables, className = '' }: PhonicsWordProps) {
-  const wordGroups = buildPhonicsSegments(text, syllables)
+export default function PhonicsWord({ text, syllables, ipa, className = '' }: PhonicsWordProps) {
+  const wordGroups = buildPhonicsSegments(text, syllables, ipa)
 
   return (
     <span className={className}>

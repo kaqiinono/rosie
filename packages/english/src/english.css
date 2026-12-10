@@ -26,6 +26,8 @@
   --ph-r: #bb8fce;
   --ph-magic: #f7dc6f;
   --ph-suffix: #82e0aa;
+  --ph-rime: #80bfff;
+  --ph-weak: #c4b5fd;
   --ph-silent: #888;
   --ph-plain: #f0f0ff;
 
@@ -67,6 +69,14 @@
 }
 .ph-suffix {
   color: var(--ph-suffix);
+  font-weight: 900;
+}
+.ph-rime {
+  color: var(--ph-rime);
+  font-weight: 900;
+}
+.ph-weak {
+  color: var(--ph-weak);
   font-weight: 900;
 }
 .ph-silent {

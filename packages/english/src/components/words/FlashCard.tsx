@@ -161,7 +161,7 @@ export default function FlashCard({
           <div
             className={`font-nunito ${wordFontSize} text-center leading-tight font-black break-words`}
           >
-            <PhonicsWord text={entry.word} syllables={entry.syllables} />
+            <PhonicsWord text={entry.word} syllables={entry.syllables} ipa={entry.ipa} />
           </div>
           <SpeakButton entry={entry} word={entry.word} />
         </div>

@@ -4,6 +4,8 @@ import { useState } from 'react'
 import type { SpellButtonStyle } from './SpellTiles'
 import { Button } from '@rosie/ui/themes'
 
+export type WordRoundsPracticeType = 'gap' | 'extensions'
+
 interface PracticeSetupProps {
   scopeLabel: string
   onStart: (
@@ -17,6 +19,11 @@ interface PracticeSetupProps {
   typeDAvailable?: boolean
   /** Initial button style (typically from context). Defaults to 'candy'. */
   initialButtonStyle?: SpellButtonStyle
+  wordRounds?: {
+    available: Record<WordRoundsPracticeType, boolean>
+    loading: boolean
+    onStart: (type: WordRoundsPracticeType, includeSpelling: boolean, style: SpellButtonStyle) => void
+  }
 }
 
 export default function PracticeSetup({
@@ -25,6 +32,7 @@ export default function PracticeSetup({
   onPrint,
   typeDAvailable,
   initialButtonStyle = 'candy',
+  wordRounds,
 }: PracticeSetupProps) {
   const [typeA, setTypeA] = useState(true)
   const [typeB, setTypeB] = useState(false)
@@ -32,6 +40,8 @@ export default function PracticeSetup({
   const [typeD, setTypeD] = useState(true)
   const [preview, setPreview] = useState(false)
   const [buttonStyle, setButtonStyle] = useState<SpellButtonStyle>(initialButtonStyle)
+  const [wordRoundsType, setWordRoundsType] = useState<WordRoundsPracticeType | null>(null)
+  const activeWordRoundsType = wordRounds ? wordRoundsType : null
 
   const collectTypes = (): ('A' | 'B' | 'C' | 'D')[] => {
     const types: ('A' | 'B' | 'C' | 'D')[] = []
@@ -43,6 +53,10 @@ export default function PracticeSetup({
   }
 
   const handleStart = () => {
+    if (activeWordRoundsType && wordRounds) {
+      wordRounds.onStart(activeWordRoundsType, activeWordRoundsType === 'gap' && typeC, buttonStyle)
+      return
+    }
     const types = collectTypes()
     if (!types.length) {
       alert('请至少选一种题型！')
@@ -75,37 +89,74 @@ export default function PracticeSetup({
           题型
         </span>
         <div className="flex flex-wrap gap-2">
-          {baseTypes.map((t) => (
-            <Button
-              key={t.key}
-              onClick={() => t.toggle(!t.checked)}
-              aria-pressed={t.checked}
-              variant={t.checked ? 'solid' : 'soft'}
-              color={t.checked ? 'red' : 'gray'}
-              size="2"
-            >
-              {t.label}
-            </Button>
-          ))}
+          {baseTypes.map((t) => {
+            const combinesWithGap = activeWordRoundsType === 'gap' && t.key === 'C'
+            const checked = (!activeWordRoundsType || combinesWithGap) && t.checked
+            return (
+              <Button
+                key={t.key}
+                onClick={() => {
+                  if (activeWordRoundsType && !combinesWithGap) setWordRoundsType(null)
+                  t.toggle(!checked)
+                }}
+                aria-pressed={checked}
+                variant={checked ? 'solid' : 'soft'}
+                color={checked ? 'red' : 'gray'}
+                size="2"
+              >
+                {t.label}
+              </Button>
+            )
+          })}
           {typeDAvailable && (
             <Button
               key="D"
-              onClick={() => setTypeD(!typeD)}
+              onClick={() => {
+                setWordRoundsType(null)
+                setTypeD(activeWordRoundsType ? true : !typeD)
+              }}
               title="本周重点课的词，挖空课文原句作答"
-              aria-pressed={typeD}
-              variant={typeD ? 'solid' : 'soft'}
-              color={typeD ? 'red' : 'gray'}
+              aria-pressed={!activeWordRoundsType && typeD}
+              variant={!activeWordRoundsType && typeD ? 'solid' : 'soft'}
+              color={!activeWordRoundsType && typeD ? 'red' : 'gray'}
               size="2"
             >
               📖 D. 课文语境填空
             </Button>
           )}
+          {wordRounds && ([
+            { type: 'gap', label: 'E. 单词挖空' },
+            { type: 'extensions', label: 'F. 扩展填空' },
+          ] as const).map(({ type, label }) => (
+            <Button
+              key={type}
+              type="button"
+              onClick={() => setWordRoundsType(activeWordRoundsType === type ? null : type)}
+              disabled={wordRounds.loading || !wordRounds.available[type]}
+              aria-pressed={activeWordRoundsType === type}
+              variant={activeWordRoundsType === type ? 'solid' : 'soft'}
+              color={activeWordRoundsType === type ? 'red' : 'gray'}
+              size="2"
+            >
+              {label}
+            </Button>
+          ))}
         </div>
       </div>
+      {wordRounds && (wordRounds.loading ? <p role="status">正在加载词库…</p> : <>
+        {!wordRounds.available.gap && <p className="mb-3 text-sm text-[var(--wm-text-dim)]">E · 当前范围没有可挖空的单词。</p>}
+        {!wordRounds.available.extensions && <p className="mb-3 text-sm text-[var(--wm-text-dim)]">F · 当前范围没有含目标词或其词形的例句。</p>}
+      </>)}
+      {activeWordRoundsType && (
+        <p className="mb-3 text-sm text-[var(--wm-text-dim)]">
+          {activeWordRoundsType === 'gap' ? '按自然拼读补全字母组合，可搭配 C. 释义→默写。' : '根据词条例句，选出空位处的单词或词形。'}
+          按当前筛选的单词出题。
+        </p>
+      )}
 
       {/* Spell tile style — only matters when Type C is in the mix, but we always show
           it here so the choice is visible at the entry. */}
-      <div className="mb-3 flex flex-wrap items-center gap-2">
+      <div className={activeWordRoundsType === 'extensions' ? 'hidden' : 'mb-3 flex flex-wrap items-center gap-2'}>
         <span
           className="min-w-[60px] text-[0.875rem] font-bold text-[var(--wm-text-dim)]"
           title="默写题字母池按钮样式"
@@ -136,7 +187,7 @@ export default function PracticeSetup({
         </div>
       </div>
 
-      <div className="mb-3 flex flex-wrap items-center gap-2">
+      <div className={activeWordRoundsType ? 'hidden' : 'mb-3 flex flex-wrap items-center gap-2'}>
         <span className="min-w-[60px] text-[0.875rem] font-bold text-[var(--wm-text-dim)]">
           预览卡片
         </span>
@@ -166,10 +217,10 @@ export default function PracticeSetup({
       </div>
 
       <div className="flex flex-wrap gap-3">
-        <Button onClick={handleStart} variant="solid" color="red" size="3">
+        <Button onClick={handleStart} loading={Boolean(activeWordRoundsType && wordRounds?.loading)} disabled={Boolean(activeWordRoundsType && !wordRounds?.available[activeWordRoundsType])} variant="solid" color="red" size="3">
           🚀 开始练习
         </Button>
-        {onPrint && (
+        {onPrint && !activeWordRoundsType && (
           <Button type="button" onClick={handlePrint} variant="outline" color="gray" size="3">
             🖨️ 打印
           </Button>

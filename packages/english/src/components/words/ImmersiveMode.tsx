@@ -451,7 +451,7 @@ export default function ImmersiveMode({
                 <div
                   className={`font-nunito ${wordSizeClass} text-center leading-tight font-black break-words`}
                 >
-                  <PhonicsWord text={v.word} syllables={v.syllables} />
+                  <PhonicsWord text={v.word} syllables={v.syllables} ipa={v.ipa} />
                 </div>
                 {v.ipa && (
                   <div className="text-center text-[clamp(1rem,2vw,1.4rem)] font-semibold text-[#f0abfc] italic opacity-80">

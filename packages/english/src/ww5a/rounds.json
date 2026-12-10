@@ -1,0 +1,366 @@
+[
+  {
+    "lesson": "U1L1",
+    "extensions": [
+      {"id": "qs_69951a1d9ac27_5Qu7equV0A9", "prompt": "The ancient ______ ruled many lands for centuries.", "options": ["fort", "empire"], "correctIndex": 1},
+      {"id": "qs_690d8f03971f9_YHpnH99n0A3", "prompt": "My grandmother told us a ______ story about her life when she was young.", "options": ["fascinating", "ruin"], "correctIndex": 0},
+      {"id": "qs_69951a1d9abdf_Dz6brEk10A10", "prompt": "Soldiers defended the city from the old ______.", "options": ["straw", "fort"], "correctIndex": 1},
+      {"id": "qs_695c6e2d594d5_RxnYNr300A5", "prompt": "The Queen lives in a beautiful ______ with many rooms.", "options": ["palace", "bridge"], "correctIndex": 0},
+      {"id": "qs_695c6e2d5951c_XG9a6G3x0A4", "prompt": "My mom goes to the ______ every weekend to buy fresh vegetables and fruit.", "options": ["monument", "market"], "correctIndex": 1},
+      {"id": "qs_695c6e2d59561_TXaj3KmH0A3", "prompt": "In the park, we saw a beautiful ______ with water shooting up into the air.", "options": ["fountain", "border"], "correctIndex": 0},
+      {"id": "qs_690d8f0397237_eW0Njpo20A2", "prompt": "We had to show our passports at the ______ between the two countries.", "options": ["monument", "border"], "correctIndex": 1},
+      {"id": "qs_69951a1d9ab46_ZMbIpqRt0A12", "prompt": "A ______ helps us send messages around the world.", "options": ["satellite", "glacier"], "correctIndex": 0},
+      {"id": "qs_695c6e2d595a6_JHfKJfCa0A2", "prompt": "We walked over the ______ to get to the other side of the river.", "options": ["bridge", "fountain"], "correctIndex": 0},
+      {"id": "qs_695c6e2d59489_S5qLR2G60A6", "prompt": "In the park, there is a big stone ______ of a lion.", "options": ["fascinating", "sculpture"], "correctIndex": 1},
+      {"id": "qs_69951a1d9ad97_0ZMbYpzk0A4", "prompt": "This cloth will ______ if washed in hot water.", "options": ["honour", "shrink"], "correctIndex": 1},
+      {"id": "qs_69951a1d9ad07_3mHCfI360A6", "prompt": "Africa is a large ______ with many countries.", "options": ["sea level", "continent"], "correctIndex": 1},
+      {"id": "qs_69951a1d9ab93_MXBHuBH20A11", "prompt": "Farmers use ______ to feed the animals in winter.", "options": ["straw", "satellite"], "correctIndex": 0},
+      {"id": "qs_69951a1d9ad50_0uNNPLYr0A5", "prompt": "The school will ______ the top students at the ceremony.", "options": ["honour", "continent"], "correctIndex": 0},
+      {"id": "qs_690d8f0397172_l2lAgd870A5", "prompt": "They built a stone ______ in the town square to remember the country's hero.", "options": ["monument", "ruin"], "correctIndex": 0},
+      {"id": "qs_690d8f03971b8_D2kKAZyc0A4", "prompt": "The first time a person walked on the moon was a ______ moment for the world.", "options": ["historic", "border"], "correctIndex": 0},
+      {"id": "qs_69951a1d9ac77_8mHM5cH60A8", "prompt": "We visited a beautiful ______ in the old town.", "options": ["cathedral", "empire"], "correctIndex": 0},
+      {"id": "qs_69951a1d9addc_ci1MSHW70A3", "prompt": "We visited a bird ______ to watch rare birds.", "options": ["reserve", "shrink"], "correctIndex": 0},
+      {"id": "qs_69951a1d9acc1_TzVpWss40A7", "prompt": "The city is just above ______", "options": ["sea level", "cathedral"], "correctIndex": 0},
+      {"id": "qs_69951a1d9ae2a_0G6bBqdR0A2", "prompt": "Scientists found a huge ______ in the Arctic.", "options": ["glacier", "reserve"], "correctIndex": 0},
+      {"id": "qs_690d8f039712f_s9TJj2t30A6", "prompt": "After the big fire, the old building was just a ______.", "options": ["historic", "ruin"], "correctIndex": 1}
+    ]
+  },
+  {
+    "lesson": "U1L2",
+    "extensions": [
+      {"id": "qs_690d91c559dcf_naDD8IcO0A4", "prompt": "Let's meet at that ______ on the map.", "options": ["point", "rocky"], "correctIndex": 0},
+      {"id": "qs_69951a9b49fd2_ray0J4TF0A6", "prompt": "You should wear ______ when playing outside in summer.", "options": ["sunscreen", "approximately"], "correctIndex": 0},
+      {"id": "qs_695c6feae7ec2_aRGKcVnh0A4", "prompt": "The river is very ______ here, so we can walk across.", "options": ["shallow", "steep"], "correctIndex": 0},
+      {"id": "qs_695c6feae7e78_ijH6RLz20A5", "prompt": "The hill was very ______ and difficult to climb.", "options": ["suggest", "steep"], "correctIndex": 1},
+      {"id": "qs_69951a9b4a019_1VBilhRs0A5", "prompt": "She did a lot of ______ on plant growth for her project.", "options": ["sunscreen", "research"], "correctIndex": 1},
+      {"id": "qs_69951a9b4a061_OuHHofa20A4", "prompt": "The rainbow over the lake is a real ______.", "options": ["research", "wonder"], "correctIndex": 1},
+      {"id": "qs_690d91c559e10_NrKQZsNY0A3", "prompt": "It's important to learn from your mistakes in the ______.", "options": ["point", "past"], "correctIndex": 1},
+      {"id": "qs_695c6feae7e2c_Pe6xgtOr0A6", "prompt": "This is a very ______ road, so three cars can drive on it at the same time.", "options": ["wide", "shallow"], "correctIndex": 0},
+      {"id": "qs_690d91c559d90_Q26LAOnn0A5", "prompt": "Superman is a very ______ superhero; he can lift a whole car!", "options": ["powerful", "rocky"], "correctIndex": 0},
+      {"id": "qs_690d91c559e4f_DVgm5r910A2", "prompt": "The walls of the ______ were very steep and tall.", "options": ["powerful", "gorge"], "correctIndex": 1},
+      {"id": "qs_69951a9b4a0ec_beyN30OU0A2", "prompt": "Our school is ______ near the city park.", "options": ["located", "consider"], "correctIndex": 0},
+      {"id": "qs_69951a9b4a0a7_R7JeIlDh0A3", "prompt": "Many people ______ dogs as loyal friends.", "options": ["consider", "wonder"], "correctIndex": 0},
+      {"id": "qs_690d91c559d50_MQMYiZTp0A6", "prompt": "You should always wear a life jacket when you go ______.", "options": ["gorge", "rafting"], "correctIndex": 1},
+      {"id": "qs_695c6feae7f1c_6kPIS0tS0A3", "prompt": "We had to walk carefully across the ______ bridge over the river.", "options": ["narrow", "past"], "correctIndex": 0},
+      {"id": "qs_690d91c559ccb_C6Wy7OzN0A8", "prompt": "What book do you ______ I read next?", "options": ["suggest", "point"], "correctIndex": 0},
+      {"id": "qs_69951a9b49f85_SQrXS1bG0A7", "prompt": "The journey will take ______ two hours by train.", "options": ["approximately", "located"], "correctIndex": 0},
+      {"id": "qs_690d91c559d0f_sMblKTUz0A7", "prompt": "The path up the hill was ______ and steep, so we walked carefully.", "options": ["rocky", "past"], "correctIndex": 0},
+      {"id": "qs_695c6feae7f65_8CAF5wbw0A2", "prompt": "We need a ______ surface to build the Lego castle, not a bumpy one.", "options": ["powerful", "flat"], "correctIndex": 1}
+    ]
+  },
+  {
+    "lesson": "U1L3",
+    "extensions": [
+      {"id": "qs_69951b1bceac3_e8LpHguY0A3", "prompt": "The dancer’s performance was very ______.", "options": ["impressive", "expect"], "correctIndex": 0},
+      {"id": "qs_69951b1bcea87_sFHPdaEv0A4", "prompt": "We ______ the bus to arrive in five minutes.", "options": ["expect", "fjord"], "correctIndex": 0},
+      {"id": "qs_69951b1bcea40_awKqKERB0A5", "prompt": "The boat sailed through the beautiful ______ in Norway.", "options": ["trilogy", "fjord"], "correctIndex": 1},
+      {"id": "qs_69951b1bce9f3_qWGFzojq0A6", "prompt": "We watched the whole movie ______ over the weekend.", "options": ["route", "trilogy"], "correctIndex": 1},
+      {"id": "qs_69951b1bceb0b_IdjXlTUe0A2", "prompt": "We took a new ______ to avoid the traffic jam.", "options": ["impressive", "route"], "correctIndex": 1}
+    ]
+  },
+  {
+    "lesson": "U2L1",
+    "extensions": [
+      {"id": "qs_69951bcc06269_86mc2z8s0A5", "prompt": "Many houses use ______ to get clean energy.", "options": ["solar panel", "programme"], "correctIndex": 0},
+      {"id": "qs_695c71b6f01bc_uG7Z2pRE0A7", "prompt": "It's hard to ______ about which toy to buy with my birthday money.", "options": ["make a decision", "make a sound"], "correctIndex": 0},
+      {"id": "qs_695c71b6f02de_WmGdZ1y20A3", "prompt": "A firefighter has to ______ that is often very dangerous.", "options": ["make a mistake", "do a job"], "correctIndex": 1},
+      {"id": "qs_695c71b6f0204_5Qy5iXig0A6", "prompt": "Before I buy a new pet, I should ______ to learn how to take care of it.", "options": ["make a mistake", "do research"], "correctIndex": 1},
+      {"id": "qs_69951bcc062b5_EEHmA0dJ0A4", "prompt": "The little girl has great ______ for her teddy bear.", "options": ["affection", "solar panel"], "correctIndex": 0},
+      {"id": "qs_690d68d0111c1_TLoWkPYJ0A2", "prompt": "Dark clothes ______ more sunlight and can feel hotter in the summer.", "options": ["absorb", "smooth"], "correctIndex": 0},
+      {"id": "qs_690d68d01103d_7O6zJIt80A8", "prompt": "The writer is going to ______ a new story about a magical world.", "options": ["glow", "create"], "correctIndex": 1},
+      {"id": "qs_690d68d011144_2HI9ho460A4", "prompt": "The little star stickers on my ceiling ______ in the dark after I turn off the lights.", "options": ["glow", "absorb"], "correctIndex": 0},
+      {"id": "qs_695c71b6f0296_X8G1xv3O0A4", "prompt": "My teacher showed us how to ______ safely in the lab.", "options": ["do an experiment", "absorb"], "correctIndex": 0},
+      {"id": "qs_695c71b6f0091_r2UINOtP0A11", "prompt": "To be a good teammate, you should always ______ to help others.", "options": ["make a mistake", "make an effort"], "correctIndex": 1},
+      {"id": "qs_695c71b6f024d_Ock2XfeT0A5", "prompt": "After school, I need to ______ before I can play video games.", "options": ["make a sound", "do homework"], "correctIndex": 1},
+      {"id": "qs_695c71b6f0325_deoTa9AW0A2", "prompt": "My hands are full of bags. Could you please ______ for me and open the door?", "options": ["do research", "do a favour"], "correctIndex": 1},
+      {"id": "qs_690d68d0110c7_A3tcqwwb0A6", "prompt": "A ______ of sunshine came through the window and felt warm on my face.", "options": ["ray", "electricity"], "correctIndex": 0},
+      {"id": "qs_690d68d011087_gXzwCw940A7", "prompt": "The rock from the river feels very ______.", "options": ["smooth", "power"], "correctIndex": 0},
+      {"id": "qs_695c71b6f00e0_iHtcdPP10A10", "prompt": "If you hit this toy drum with the stick, it will ______.", "options": ["make a sound", "do a favour"], "correctIndex": 0},
+      {"id": "qs_695c71b6f0129_WxixJOaV0A9", "prompt": "Don't worry if you ______. Everyone does it sometimes.", "options": ["make a difference", "make a mistake"], "correctIndex": 1},
+      {"id": "qs_695c71b6f0171_Mwobhf130A8", "prompt": "If we all work together to clean the park, we can really ______.", "options": ["do an experiment", "make a difference"], "correctIndex": 1},
+      {"id": "qs_690d68d011106_zJtXjkVh0A5", "prompt": "The batteries ______ this toy car, so it can move very fast.", "options": ["glow", "power"], "correctIndex": 1},
+      {"id": "qs_69951bcc06343_0XOJfshv0A2", "prompt": "He can ______ the computer to play simple games.", "options": ["react", "programme"], "correctIndex": 1},
+      {"id": "qs_69951bcc062fd_JdOe396x0A3", "prompt": "The baby ______ happily when she sees her mother.", "options": ["affection", "reacts"], "correctIndex": 1},
+      {"id": "qs_690d68d011182_PlKraugu0A3", "prompt": "You need ______ to turn on the lights and use your computer.", "options": ["create", "electricity"], "correctIndex": 1}
+    ]
+  },
+  {
+    "lesson": "U2L2",
+    "extensions": [
+      {"id": "qs_695c73f8ef49c_oFdS3svS0A5", "prompt": "A ______ can fly to other planets like Mars to take pictures.", "options": ["telescope", "spacecraft"], "correctIndex": 1},
+      {"id": "qs_69951e3965c34_9jWWpzZh0A8", "prompt": "Astronauts completed their space ______ successfully.", "options": ["mission", "life form"], "correctIndex": 0},
+      {"id": "qs_69951e3965d43_QPlpMY5T0A4", "prompt": "Dark clouds are a ______ of coming rain.", "options": ["sign", "liquid"], "correctIndex": 0},
+      {"id": "qs_69951e3965d85_yN0u21rQ0A3", "prompt": "The key was hidden ______ the book on the desk.", "options": ["underneath", "sign"], "correctIndex": 0},
+      {"id": "qs_690d6ea5ec13a_OclKXhZJ0A7", "prompt": "I dream of traveling to ______ one day to see the Earth from a spaceship.", "options": ["discover", "outer space"], "correctIndex": 1},
+      {"id": "qs_690d6ea5ec1b7_ztborCnF0A5", "prompt": "Germs are ______, so you can only see them with a microscope.", "options": ["microscopic", "surface"], "correctIndex": 0},
+      {"id": "qs_695c73f8ef571_3bC9JQcR0A2", "prompt": "With a powerful telescope, you can see a faraway ______ that looks like a small, bright cloud.", "options": ["spacecraft", "galaxy"], "correctIndex": 1},
+      {"id": "qs_69951e3965cbf_Snt8rvKx0A6", "prompt": "There is a high ______ of snow tomorrow.", "options": ["liquid", "possibility"], "correctIndex": 1},
+      {"id": "qs_695c73f8ef529_kcDeey1I0A3", "prompt": "We live on a ______ called Earth.", "options": ["surface", "planet"], "correctIndex": 1},
+      {"id": "qs_690d6ea5ec287_ZxMFkQvO0A2", "prompt": "Did Christopher Columbus ______ America in 1492?", "options": ["discover", "exist"], "correctIndex": 0},
+      {"id": "qs_695c73f8ef4e3_5TxDdmCS0A4", "prompt": "The Sun is the big star at the center of our ______.", "options": ["solar system", "discover"], "correctIndex": 0},
+      {"id": "qs_695c73f8ef451_tptm13VO0A6", "prompt": "My dad bought me a ______ so I can look at the stars at night.", "options": ["telescope", "solar system"], "correctIndex": 0},
+      {"id": "qs_69951e3965cfe_fJ7xq8Jy0A5", "prompt": "Jupiter has more than 70 ______ around it.", "options": ["possibility", "moons"], "correctIndex": 1},
+      {"id": "qs_690d6ea5ec23f_DMlNOYSF0A3", "prompt": "Scientists want to know if life can ______ on other planets like Mars.", "options": ["support", "exist"], "correctIndex": 1},
+      {"id": "qs_690d6ea5ec0b1_1Uyu5slm0A9", "prompt": "The leaves float on the ______ of the water.", "options": ["surface", "support"], "correctIndex": 0},
+      {"id": "qs_690d6ea5ec1fb_JH2n6z5h0A4", "prompt": "The police will ______ the case of the missing cat.", "options": ["surface", "investigate"], "correctIndex": 1},
+      {"id": "qs_69951e3965dc6_zkz4HdIp0A2", "prompt": "Scientists are looking for new ______ on other planets.", "options": ["underneath", "life forms"], "correctIndex": 1},
+      {"id": "qs_69951e3965c7c_HjKtHhmv0A7", "prompt": "Milk is a ______ that we drink every day.", "options": ["liquid", "mission"], "correctIndex": 0},
+      {"id": "qs_695c73f8ef403_v0opznS30A7", "prompt": "The ______ is so big, with billions of stars and planets.", "options": ["surface", "universe"], "correctIndex": 1},
+      {"id": "qs_690d6ea5ec0f7_Il20w6nT0A8", "prompt": "A good friend will always ______ you when you have a problem.", "options": ["orbit", "support"], "correctIndex": 1},
+      {"id": "qs_690d6ea5ec17c_vfZz74uh0A6", "prompt": "Planets _________ the sun in our solar system.", "options": ["orbit", "surface"], "correctIndex": 0}
+    ]
+  },
+  {
+    "lesson": "U2L3",
+    "extensions": [
+      {"id": "qs_69951f16122c0_5123Nce20A3", "prompt": "My ______ came to this country 100 years ago.", "options": ["ancestor", "hammer"], "correctIndex": 0},
+      {"id": "qs_69951f1612227_b8pV2v2S0A5", "prompt": "She used a ______ to fix the hole on her shirt.", "options": ["sewing needle", "potter"], "correctIndex": 0},
+      {"id": "qs_69951f161214d_syZ1HYqp0A8", "prompt": "The ______ changed the way people spread books.", "options": ["printing press", "automobile"], "correctIndex": 0},
+      {"id": "qs_69951f16121df_vvHJhvwS0A6", "prompt": "The ______ made beautiful bowls from clay.", "options": ["demonstrate", "potter"], "correctIndex": 1},
+      {"id": "qs_69951f1612104_ciIab6BF0A9", "prompt": "We traveled across the country by ______.", "options": ["petrol", "automobile"], "correctIndex": 1},
+      {"id": "qs_69951f161206a_PSIwbXqN0A11", "prompt": "He flew a ______ to take photos of the mountain.", "options": ["drone", "mortar"], "correctIndex": 0},
+      {"id": "qs_69951f1612309_EtLF91Vi0A2", "prompt": "This new ______ can help us take better photos.", "options": ["ancestor", "gadget"], "correctIndex": 1},
+      {"id": "qs_69951f1612018_DDhbRipj0A12", "prompt": "Workers used ______ to build the brick wall.", "options": ["gadget", "mortar"], "correctIndex": 1},
+      {"id": "qs_69951f16120b8_cNHMRyVe0A10", "prompt": "My dad filled the car with ______ before the trip.", "options": ["petrol", "drone"], "correctIndex": 0},
+      {"id": "qs_69951f1612196_1QG1BfLD0A7", "prompt": "The teacher will ______ how to do the experiment.", "options": ["printing press", "demonstrate"], "correctIndex": 1},
+      {"id": "qs_69951f1612270_mcdEjn7S0A4", "prompt": "He used a ______ to hit the nail into the wall.", "options": ["hammer", "sewing needle"], "correctIndex": 0}
+    ]
+  },
+  {
+    "lesson": "U3L1",
+    "extensions": [
+      {"id": "qs_6916a461ae905_9hFV43v60A5", "prompt": "In case of an ______, you should call 119 immediately.", "options": ["spread", "emergency"], "correctIndex": 1},
+      {"id": "qs_6995209cb3ac2_CaDLehrY0A3", "prompt": "We heard thunder right after the ______.", "options": ["lightning", "alert"], "correctIndex": 0},
+      {"id": "qs_695c759e64a2a_5DvVb8Wx0A3", "prompt": "After three days of heavy rain, the river became too full and caused a big ______ in the town.", "options": ["flood", "wildfire"], "correctIndex": 0},
+      {"id": "qs_695c759e6494b_wrDteg3C0A6", "prompt": "A ______ is a very big fire in a forest that can spread quickly.", "options": ["hurricane", "wildfire"], "correctIndex": 1},
+      {"id": "qs_6916a461ae948_ults5G9P0A4", "prompt": "Be careful with my new camera, I don't want you to cause any ______ to it.", "options": ["damage", "emergency"], "correctIndex": 0},
+      {"id": "qs_6995209cb3990_XV2lyut60A7", "prompt": "Pollution leads to the ______ of many forests.", "options": ["destruction", "coral"], "correctIndex": 0},
+      {"id": "qs_6916a461ae98b_4e4QN2bu0A3", "prompt": "The heavy storm will ______ a lot of damage to the houses.", "options": ["put out", "cause"], "correctIndex": 1},
+      {"id": "qs_695c759e648f3_Wq3erkSa0A7", "prompt": "A big earthquake under the ocean can create a huge wave called a ______.", "options": ["tsunami", "volcano"], "correctIndex": 0},
+      {"id": "qs_6995209cb3a34_cXeohuZg0A5", "prompt": "A tiny ______ grew from the soil in the garden.", "options": ["view", "seedling"], "correctIndex": 1},
+      {"id": "qs_6995209cb3b08_sVLpRAVj0A2", "prompt": "Divers saw colorful ______ in the deep sea.", "options": ["lightning", "coral"], "correctIndex": 1},
+      {"id": "qs_6916a461ae87f_HZ4XqGSl0A7", "prompt": "The firefighters worked hard to ______ the fire in the building.", "options": ["cause", "put out"], "correctIndex": 1},
+      {"id": "qs_6916a461ae8c2_iV1fAUcS0A6", "prompt": "Putting on sunscreen can ______ you from getting a sunburn.", "options": ["prevent", "burn"], "correctIndex": 0},
+      {"id": "qs_6916a461ae9ce_RrG8EPHA0A2", "prompt": "Dry wood and paper can ______ very easily, so keep them away from sparks.", "options": ["burn", "put out"], "correctIndex": 0},
+      {"id": "qs_6995209cb39e8_J37ZXq590A6", "prompt": "Most students ______ their math teacher as strict but kind.", "options": ["destruction", "view"], "correctIndex": 1},
+      {"id": "qs_6995209cb3a7b_eWXDizOk0A4", "prompt": "The fire ______ went off when smoke was detected.", "options": ["alert", "seedling"], "correctIndex": 0},
+      {"id": "qs_695c759e64a70_vylMvyIl0A2", "prompt": "When there is a ______, the plants and flowers can die because there is no water.", "options": ["drought", "prevent"], "correctIndex": 0},
+      {"id": "qs_695c759e649e0_UXtk01Yi0A4", "prompt": "The ______ caused a lot of damage to the houses near the beach.", "options": ["hurricane", "burn"], "correctIndex": 0},
+      {"id": "qs_695c759e64995_NFnIFZq30A5", "prompt": "Hot lava comes out of the ______ when it erupts.", "options": ["drought", "volcano"], "correctIndex": 1},
+      {"id": "qs_6916a461ae836_gVy4ZvNk0A8", "prompt": "If you are not careful, a small fire can ______ very quickly.", "options": ["spread", "prevent"], "correctIndex": 0}
+    ]
+  },
+  {
+    "lesson": "U3L2",
+    "extensions": [
+      {"id": "qs_6916a710dc9fc_yqtYx2eb0A3", "prompt": "A whale lives in the ocean, but it is a ______ and not a fish.", "options": ["mammal", "predator"], "correctIndex": 0},
+      {"id": "qs_69952223812c3_3xXBDRyy0A4", "prompt": "The cactus has ______ leaves to protect itself.", "options": ["spiked", "cheerful"], "correctIndex": 0},
+      {"id": "qs_695c77ffaca61_jazf8Ooo0A5", "prompt": "A goat uses its ______ to protect itself from danger.", "options": ["horn", "scales"], "correctIndex": 0},
+      {"id": "qs_699522238134c_tGmalsBv0A2", "prompt": "Ducks have ______ feet to swim better.", "options": ["webbed", "nurse"], "correctIndex": 0},
+      {"id": "qs_6916a710dca3f_J5FEFICK0A2", "prompt": "The tiger has a striking ______ with its orange fur and black stripes.", "options": ["appearance", "reptile"], "correctIndex": 0},
+      {"id": "qs_6916a710dc8ec_O9HpE9pi0A7", "prompt": "The zoo has many different ______ of animals, like lions and monkeys.", "options": ["species", "defend"], "correctIndex": 0},
+      {"id": "qs_6995222381247_RXUK0Mf80A6", "prompt": "The old man has been ______ for many years.", "options": ["webbed", "bald"], "correctIndex": 1},
+      {"id": "qs_6995222381307_xB42Y7V90A3", "prompt": "The mother lioness is ______ her cubs.", "options": ["spiked", "nursing"], "correctIndex": 1},
+      {"id": "qs_695c77ffacb2a_eLTrLL1D0A2", "prompt": "That duck has a wide, flat ______ that helps it find food in the water.", "options": ["bill", "claw"], "correctIndex": 0},
+      {"id": "qs_6916a710dc9b8_qu4nJxcy0A4", "prompt": "A lion is a large ______ that hunts other animals like zebras for food.", "options": ["reptile", "predator"], "correctIndex": 1},
+      {"id": "qs_6916a710dc932_tX603kO20A6", "prompt": "The brave soldiers ______ their country in the war.", "options": ["defend", "species"], "correctIndex": 0},
+      {"id": "qs_6916a710dc975_zOpvBmJa0A5", "prompt": "My book says a ______ has cold blood and skin with scales.", "options": ["species", "reptile"], "correctIndex": 1},
+      {"id": "qs_695c77ffacaa6_5b9hTjFG0A4", "prompt": "A bear's thick ______ keeps it warm in the winter.", "options": ["horn", "fur"], "correctIndex": 1},
+      {"id": "qs_695c77ffaca1d_6MrPY3gG0A6", "prompt": "A snake is a type of reptile, and its body is covered in shiny ______.", "options": ["beak", "scales"], "correctIndex": 1},
+      {"id": "qs_695c77ffac9d4_e8R4D7wD0A7", "prompt": "A parrot uses its strong ______ to crack open nuts and seeds.", "options": ["beak", "fur"], "correctIndex": 0},
+      {"id": "qs_695c77ffacae8_6QnuWgfl0A3", "prompt": "A cat uses its sharp ______ to climb trees and defend itself.", "options": ["claw", "fur"], "correctIndex": 0},
+      {"id": "qs_699522238127b_aLF3JdbT0A5", "prompt": "Our new classmate is always ______ and friendly.", "options": ["cheerful", "bald"], "correctIndex": 0}
+    ]
+  },
+  {
+    "lesson": "U3L3",
+    "extensions": [
+      {"id": "qs_699522ea1cdfa_FgjQzS360A8", "prompt": "The magician performed an ______ trick for the kids.", "options": ["incredible", "beauty"], "correctIndex": 0},
+      {"id": "qs_699522ea1d007_IbDoLGxt0A2", "prompt": "We all admire the ______ of the sunset.", "options": ["beauty", "crystal"], "correctIndex": 0},
+      {"id": "qs_699522ea1cfb1_hyzU7WpO0A3", "prompt": "She wore a necklace with a shiny ______.", "options": ["lagoon", "crystal"], "correctIndex": 1},
+      {"id": "qs_699522ea1ce93_2qrDDsb20A6", "prompt": "Her ring has a small ______ that sparkles.", "options": ["diamond", "gas"], "correctIndex": 0},
+      {"id": "qs_699522ea1cf58_kNKL4NbX0A4", "prompt": "Tourists love to swim in the clear ______.", "options": ["lagoon", "melt"], "correctIndex": 0},
+      {"id": "qs_699522ea1ce46_s1O8cZer0A7", "prompt": "Oxygen is a kind of ______ we need to breathe.", "options": ["incredible", "gas"], "correctIndex": 1},
+      {"id": "qs_699522ea1ceeb_Ifn1jUgk0A5", "prompt": "Ice will ______ quickly in the warm sun.", "options": ["melt", "diamond"], "correctIndex": 0}
+    ]
+  },
+  {
+    "lesson": "U4L1",
+    "extensions": [
+      {"id": "qs_69952366629db_cS59NZl00A2", "prompt": "There is a ______ about a magic sword in the village.", "options": ["legend", "log"], "correctIndex": 0},
+      {"id": "qs_695c7aa9459dc_MhjATfJm0A3", "prompt": "It is ______ to play with fire because it is very dangerous.", "options": ["honest", "foolish"], "correctIndex": 1},
+      {"id": "qs_695c7aa945913_xE45bcmv0A6", "prompt": "As a pet owner, you are ______ for feeding your dog every day.", "options": ["responsible", "honest"], "correctIndex": 0},
+      {"id": "qs_6916a95d68c7e_7mx8Vbew0A3", "prompt": "When the sun goes down, it will ______ from the sky.", "options": ["zone", "disappear"], "correctIndex": 1},
+      {"id": "qs_6916a95d68b3f_Pd9JSqlx0A8", "prompt": "No one knows what is inside the old box. It's a complete ______.", "options": ["mystery", "evidence"], "correctIndex": 0},
+      {"id": "qs_6916a95d68cbd_xM92D9RE0A2", "prompt": "The driver was not looking at the road, so he ended up in a car ______.", "options": ["theory", "crash"], "correctIndex": 1},
+      {"id": "qs_695c7aa945a1e_SOGVB7w80A2", "prompt": "Please be ______ when you cross the street and look both ways.", "options": ["careful", "foolish"], "correctIndex": 0},
+      {"id": "qs_6916a95d68c00_qfzSSs0J0A5", "prompt": "Divers found an old ______ at the bottom of the sea.", "options": ["shipwreck", "mystery"], "correctIndex": 0},
+      {"id": "qs_695c7aa94599a_54yfzetp0A4", "prompt": "My best friend is a very ______ person; she always tells the truth.", "options": ["pleasant", "honest"], "correctIndex": 1},
+      {"id": "qs_695c7aa9458bd_My0gjJAc0A7", "prompt": "My grandpa is very ______ and always gives me good advice.", "options": ["wise", "foolish"], "correctIndex": 0},
+      {"id": "qs_695c7aa945957_riaNTjut0A5", "prompt": "The flowers in the garden have a very ______ smell.", "options": ["pleasant", "responsible"], "correctIndex": 0},
+      {"id": "qs_6995236662943_86gzFjiz0A4", "prompt": "We sat on a big ______ by the campfire.", "options": ["legend", "log"], "correctIndex": 1},
+      {"id": "qs_6916a95d68b81_6CnF0hhG0A7", "prompt": "Please be quiet. This is a quiet ______ in the library.", "options": ["zone", "evidence"], "correctIndex": 0},
+      {"id": "qs_6995236662991_vw0PHexj0A3", "prompt": "My grandma told me a ______ about a clever fox.", "options": ["log", "folk tale"], "correctIndex": 1},
+      {"id": "qs_6916a95d68c3f_4I8DW5rr0A4", "prompt": "The police are looking for ______ to solve the crime.", "options": ["evidence", "mystery"], "correctIndex": 0},
+      {"id": "qs_6916a95d68bc1_N8ioS4b00A6", "prompt": "My ______ is that the dinosaurs disappeared because a big rock from space hit the Earth.", "options": ["mystery", "theory"], "correctIndex": 1}
+    ]
+  },
+  {
+    "lesson": "U4L2",
+    "extensions": [
+      {"id": "qs_699527686b445_tlbwD6Tp0A2", "prompt": "The train is ______ to arrive at 3 p.m. sharp.", "options": ["due", "rusty"], "correctIndex": 0},
+      {"id": "qs_699527686b3ff_dOUKLF3z0A3", "prompt": "The old bike has been ______ from sitting in the rain.", "options": ["crash", "rusty"], "correctIndex": 1},
+      {"id": "qs_6916abb085807_3pq7Wt2Q0A3", "prompt": "When it gets cold, many birds ______ a warmer place in the south.", "options": ["head for", "navigator"], "correctIndex": 0},
+      {"id": "qs_6916abb085849_cV6R42v50A2", "prompt": "The car stopped because we ran out of ______. We need to go to the gas station.", "options": ["fuel", "record"], "correctIndex": 0},
+      {"id": "qs_6916abb085741_1jBW9HxC0A6", "prompt": "A good ______ must be able to read maps very well to guide the team.", "options": ["navigator", "legend"], "correctIndex": 0},
+      {"id": "qs_6916abb0856b8_GJs939vL0A8", "prompt": "He ran so fast and broke the world ______ for the 100-meter race!", "options": ["fuel", "record"], "correctIndex": 1},
+      {"id": "qs_699527686b376_vVZ6xQZV0A5", "prompt": "The movie is about a ______ who saves the country.", "options": ["capture", "spy"], "correctIndex": 1},
+      {"id": "qs_695c820064cba_BrgriMdx0A5", "prompt": "You will ______ when you see your big birthday present!", "options": ["get a job", "get a surprise"], "correctIndex": 1},
+      {"id": "qs_6916abb0856fe_oNNnF8Wi0A7", "prompt": "It was amazing to watch the big rocket ______ and fly into the sky.", "options": ["take off", "fuel"], "correctIndex": 0},
+      {"id": "qs_695c820064c72_Zmv7gA7V0A6", "prompt": "What time do you usually ______ after school?", "options": ["get home", "get a chance"], "correctIndex": 0},
+      {"id": "qs_695c820064d45_GfKZtPTs0A3", "prompt": "He needs to ______ so he can earn money to buy a car.", "options": ["head for", "get a job"], "correctIndex": 1},
+      {"id": "qs_6916abb0857c5_k5X2ajfG0A4", "prompt": "Look at the eagle! It's going to ______ on that tall tree.", "options": ["land", "fuel"], "correctIndex": 0},
+      {"id": "qs_699527686b32c_ElVyEBsO0A6", "prompt": "The police tried to ______ the thief who stole the jewels.", "options": ["due", "capture"], "correctIndex": 1},
+      {"id": "qs_695c820064d8e_AvnUHuPp0A2", "prompt": "I was sick last week, so I didn't ______ to see the new movie with my friends.", "options": ["get a chance", "take off"], "correctIndex": 0},
+      {"id": "qs_695c820064d00_XZ3L4FsI0A4", "prompt": "I sent an email to my friend yesterday, but I didn't ______ yet.", "options": ["get a chance", "get a reply"], "correctIndex": 1},
+      {"id": "qs_699527686b3bc_1SDvoJBx0A4", "prompt": "The car might ______ if the driver doesn’t slow down.", "options": ["crash", "spy"], "correctIndex": 0},
+      {"id": "qs_6916abb085783_S3s4VCgR0A5", "prompt": "After acting in many famous movies, she became a real ______ in Hollywood.", "options": ["fuel", "legend"], "correctIndex": 1},
+      {"id": "qs_695c820064c26_P4k50USP0A7", "prompt": "I don't know the new teacher well, but I ______ that she is very kind.", "options": ["get the impression", "get a surprise"], "correctIndex": 0}
+    ]
+  },
+  {
+    "lesson": "U4L3",
+    "extensions": [
+      {"id": "qs_699527c8c2947_cKk3r4dp0A3", "prompt": "They started a ______ for the missing hiker in the mountains.", "options": ["jealous", "search"], "correctIndex": 1},
+      {"id": "qs_699527c8c282d_4fTSrFJZ0A7", "prompt": "A bee’s honeycomb is made of ______ shapes.", "options": ["hexagon", "column"], "correctIndex": 0},
+      {"id": "qs_699527c8c28ff_0ItJa5UL0A4", "prompt": "She felt ______ when her friend got more attention.", "options": ["jealous", "causeway"], "correctIndex": 0},
+      {"id": "qs_699527c8c2874_fcNCoV4R0A6", "prompt": "The story tells of a ______ who helps the villagers.", "options": ["hexagon", "giant"], "correctIndex": 1},
+      {"id": "qs_699527c8c298e_9QZBt4w80A2", "prompt": "We can gain ______ from reading good books.", "options": ["wisdom", "search"], "correctIndex": 0},
+      {"id": "qs_699527c8c28b9_uNICnQzO0A5", "prompt": "We walked along the ______ to cross the wetland.", "options": ["causeway", "giant"], "correctIndex": 0},
+      {"id": "qs_699527c8c27e1_xllram1u0A8", "prompt": "The ancient temple has many stone ______ supporting the roof.", "options": ["column", "wisdom"], "correctIndex": 0}
+    ]
+  },
+  {
+    "lesson": "U5L1",
+    "extensions": [
+      {"id": "qs_6924054dedc1b_urKrDxHO0A2", "prompt": "My brother has an ______ goal: he wants to travel to the moon one day.", "options": ["ambitious", "experienced"], "correctIndex": 0},
+      {"id": "qs_6924054deda78_w5iGF2U40A8", "prompt": "To be a doctor, you need the right ______. You must go to school for many years.", "options": ["career", "qualification"], "correctIndex": 1},
+      {"id": "qs_6924054dedbd6_y7okqR9f0A3", "prompt": "To fix this difficult computer problem, we need an ______ person.", "options": ["leader", "experienced"], "correctIndex": 1},
+      {"id": "qs_69952827ee5e3_dOJq22Oc0A3", "prompt": "You can ask the ______ for advice on future jobs.", "options": ["quiz", "careers officer"], "correctIndex": 1},
+      {"id": "qs_6924054ded9b1_jgrCgIpZ0A11", "prompt": "My sister is studying an English ______ at the university.", "options": ["leader", "course"], "correctIndex": 1},
+      {"id": "qs_6924054ded8a5_85KL6Fkm0A15", "prompt": "After high school, many students go to ______ to continue their studies.", "options": ["university", "goal"], "correctIndex": 0},
+      {"id": "qs_69952827ee59b_F83K8kUR0A4", "prompt": "We had a short ______ on new words in English class.", "options": ["quiz", "preference"], "correctIndex": 0},
+      {"id": "qs_6924054ded96f_HhQ7aUWD0A12", "prompt": "My teacher has a ______ in history, so she knows a lot about the past.", "options": ["degree", "leader"], "correctIndex": 0},
+      {"id": "qs_69952827ee5ff_bhQUnTPl0A2", "prompt": "We climbed over a big ______ to reach the top of the hill.", "options": ["careers officer", "boulder"], "correctIndex": 1},
+      {"id": "qs_69952827ee554_8793PYe00A5", "prompt": "My ______ for fruit is apples rather than bananas.", "options": ["preference", "enthusiastic"], "correctIndex": 0},
+      {"id": "qs_6924054deda36_qQeD0gbb0A9", "prompt": "My father sent his ______ for the new job last week.", "options": ["application", "career"], "correctIndex": 0},
+      {"id": "qs_6924054dedb06_BN5Vjx2J0A6", "prompt": "My ______ this year is to learn how to swim.", "options": ["goal", "leader"], "correctIndex": 0},
+      {"id": "qs_6924054ded92d_xW54rf730A13", "prompt": "What is your father's ______? He is a teacher.", "options": ["creative", "occupation"], "correctIndex": 1},
+      {"id": "qs_6924054ded9f3_nAEW8V0A0A10", "prompt": "If you want to leave work early, you need to ask your ______ first.", "options": ["boss", "goal"], "correctIndex": 0},
+      {"id": "qs_6924054ded8ea_4JcADOgY0A14", "prompt": "My mom uses her ______ to buy food and clothes for our family.", "options": ["salary", "goal"], "correctIndex": 0},
+      {"id": "qs_6924054dedabf_E4cC6Fc50A7", "prompt": "A good ______ listens to everyone's ideas before making a decision.", "options": ["experienced", "leader"], "correctIndex": 1},
+      {"id": "qs_6924054dedb94_FMFuosnQ0A4", "prompt": "My dad has had a long ______ as a teacher; he started 20 years ago.", "options": ["leader", "career"], "correctIndex": 1},
+      {"id": "qs_6924054dedb52_EBRcP2ZE0A5", "prompt": "You can build anything you want with these blocks. Be ______!", "options": ["goal", "creative"], "correctIndex": 1},
+      {"id": "qs_6924054ded858_ALtDlotn0A16", "prompt": "After my brother finished university, he received his ______.", "options": ["creative", "diploma"], "correctIndex": 1},
+      {"id": "qs_69952827ee505_VrWHA0yJ0A6", "prompt": "Our teacher is ______ about teaching English.", "options": ["enthusiastic", "boulder"], "correctIndex": 0}
+    ]
+  },
+  {
+    "lesson": "U5L2",
+    "extensions": [
+      {"id": "qs_6995298a677bd_LBZAMDps0A3", "prompt": "This ______ is used to kill pests on plants.", "options": ["peel", "chemical"], "correctIndex": 1},
+      {"id": "qs_6995298a676dc_2KE0XDZZ0A6", "prompt": "She won a ______ to study at a famous university.", "options": ["crop", "scholarship"], "correctIndex": 1},
+      {"id": "qs_6924081500eb4_nm6gqE5F0A7", "prompt": "Water is a clear, liquid ______ that is important for life.", "options": ["effective", "substance"], "correctIndex": 1},
+      {"id": "qs_6924081500f37_f9tD8huJ0A5", "prompt": "It's ______ to save some of your money instead of spending it all.", "options": ["sensible", "substance"], "correctIndex": 0},
+      {"id": "qs_6924081500df0_rhAk0Pt70A10", "prompt": "Reading many books is a good way to get more ______.", "options": ["knowledge", "purpose"], "correctIndex": 0},
+      {"id": "qs_6995298a6772b_eNhjzRF80A5", "prompt": "______ is very important for feeding the world’s population.", "options": ["Agriculture", "Scholarship"], "correctIndex": 0},
+      {"id": "qs_6924081500ffc_J1JJs6pT0A2", "prompt": "He is ______ to win the race, so he practices running every single day.", "options": ["tough", "determined"], "correctIndex": 1},
+      {"id": "qs_6924081500dad_4G4irwsQ0A11", "prompt": "The students need to study hard to ______ for the big test on Friday.", "options": ["prepare", "purpose"], "correctIndex": 0},
+      {"id": "qs_6924081500fb9_PVil4Tyl0A3", "prompt": "This medicine is very ______ for a headache. I feel better now.", "options": ["effective", "tough"], "correctIndex": 0},
+      {"id": "qs_6924081500d24_qV6mbYLb0A13", "prompt": "It was difficult to ______ that he didn't break the window because nobody saw what happened.", "options": ["tough", "prove"], "correctIndex": 1},
+      {"id": "qs_6924081500e73_HPMMA5zJ0A8", "prompt": "The rainy weather can ______ my mood and make me feel a little sad.", "options": ["affect", "sensible"], "correctIndex": 0},
+      {"id": "qs_6924081500d6a_TpD7V4dO0A12", "prompt": "For our science class, we have to do a ______ about planets.", "options": ["purpose", "project"], "correctIndex": 1},
+      {"id": "qs_6924081500f78_08pVQUZb0A4", "prompt": "What is the ______ of your visit today?", "options": ["sensible", "purpose"], "correctIndex": 1},
+      {"id": "qs_6924081500e32_8GeEhteh0A9", "prompt": "My teacher's amazing stories ______ me to read more books.", "options": ["tough", "inspire"], "correctIndex": 1},
+      {"id": "qs_6924081500ef6_MpOop7gR0A6", "prompt": "That math test was so ______. I didn't know how to answer many questions.", "options": ["tough", "sensible"], "correctIndex": 0},
+      {"id": "qs_6995298a67774_vPRuA6uy0A4", "prompt": "Please throw the orange ______ into the trash bin.", "options": ["peel", "agriculture"], "correctIndex": 0},
+      {"id": "qs_6995298a67805_cKbycgAq0A2", "prompt": "Farmers grow different ______ in different seasons.", "options": ["crops", "chemicals"], "correctIndex": 0}
+    ]
+  },
+  {
+    "lesson": "U5L3",
+    "extensions": [
+      {"id": "qs_699529d7d870e_CNZvlbIJ0A3", "prompt": "She wants to ______ her own bakery in the future.", "options": ["succeed", "run"], "correctIndex": 1},
+      {"id": "qs_699529d7d85ea_vFcXAWBL0A7", "prompt": "Don’t ______ about small things; be more positive.", "options": ["complain", "be about to do"], "correctIndex": 0},
+      {"id": "qs_699529d7d8755_p2lFAQDS0A2", "prompt": "We were ______ leave the party when he arrived.", "options": ["about to", "tour"], "correctIndex": 0},
+      {"id": "qs_699529d7d8637_S9QIV10v0A6", "prompt": "The band will go on a ______ across Europe next year.", "options": ["complain", "tour"], "correctIndex": 1},
+      {"id": "qs_699529d7d86c7_0AoEMpGl0A4", "prompt": "If you work hard, you will ______ in your exams.", "options": ["succeed", "millionaire"], "correctIndex": 0},
+      {"id": "qs_699529d7d867f_Xe7UGJHl0A5", "prompt": "The hardworking entrepreneur became a ______ at 30.", "options": ["millionaire", "tour"], "correctIndex": 0}
+    ]
+  },
+  {
+    "lesson": "U6L1",
+    "extensions": [
+      {"id": "qs_69240d157179e_IWXUAa5n0A14", "prompt": "My older sister is a great ______. She plays the violin in an orchestra.", "options": ["musician", "object"], "correctIndex": 0},
+      {"id": "qs_69952a520579e_Rt9f58sr0A6", "prompt": "The museum has a rare butterfly ______ on display.", "options": ["the rest", "specimen"], "correctIndex": 1},
+      {"id": "qs_69240d1571a1b_USIfn9qW0A4", "prompt": "The goal of their ______ was to climb the highest mountain.", "options": ["expedition", "voyage"], "correctIndex": 0},
+      {"id": "qs_69240d1571920_O6eB5cfx0A8", "prompt": "The lawyer will ______ to the question because it is not fair.", "options": ["voyage", "object"], "correctIndex": 1},
+      {"id": "qs_69952a520570e_DWPrJyYW0A8", "prompt": "______ ______ explains how animals adapt to nature.", "options": ["natural selection", "marine"], "correctIndex": 0},
+      {"id": "qs_69240d1571863_UjwL7lKY0A11", "prompt": "The ______ gave a speech on TV about making the city better.", "options": ["voyage", "politician"], "correctIndex": 1},
+      {"id": "qs_69240d15719dc_xdSCsmGR0A5", "prompt": "In our science class, we get to ______ how a little seed grows into a big plant.", "options": ["adapt", "observe"], "correctIndex": 1},
+      {"id": "qs_69240d1571824_JA4pFm6N0A12", "prompt": "When I grow up, I want to be a ______ and create amazing stories.", "options": ["biology", "writer"], "correctIndex": 1},
+      {"id": "qs_69240d157199e_FGkUDmj50A6", "prompt": "The ancient temple is a special place for people of that ______.", "options": ["voyage", "religion"], "correctIndex": 1},
+      {"id": "qs_69952a5205757_gW9NOHBb0A7", "prompt": "I have read most of the book, and I will finish ______ ______ tomorrow.", "options": ["natural selection", "the rest"], "correctIndex": 1},
+      {"id": "qs_69240d157195f_myHB8C3L0A7", "prompt": "The pirate's ______ across the big ocean took many months.", "options": ["voyage", "biology"], "correctIndex": 0},
+      {"id": "qs_69952a520582d_BY0NWs1B0A4", "prompt": "The old building might ______ in a strong wind.", "options": ["collapse", "sick"], "correctIndex": 0},
+      {"id": "qs_69952a52056e8_MBadWsiS0A9", "prompt": "Scientists study ______ life in the ocean research center.", "options": ["marine", "remarkable"], "correctIndex": 0},
+      {"id": "qs_69240d1571a59_uMAw2gel0A3", "prompt": "She loves animals, so she wants to study ______ at the university.", "options": ["object", "biology"], "correctIndex": 1},
+      {"id": "qs_69240d1571a88_Jb2056dT0A2", "prompt": "When my family moved to the city, it was hard to ______ to the noisy streets.", "options": ["voyage", "adapt"], "correctIndex": 1},
+      {"id": "qs_69952a5205873_z7RVDlwj0A3", "prompt": "An ______ digs up ancient objects to study history.", "options": ["collapse", "archaeologist"], "correctIndex": 1},
+      {"id": "qs_69240d15717e2_YmRJt1Tm0A13", "prompt": "If you have a problem with the law, you should talk to a ______.", "options": ["lawyer", "biology"], "correctIndex": 0},
+      {"id": "qs_69240d15718a2_M8qvk5Cs0A10", "prompt": "A ______ is a scientist who studies living things like plants and animals.", "options": ["biologist", "observe"], "correctIndex": 0},
+      {"id": "qs_69952a52057e6_g2OxBH3I0A5", "prompt": "She felt ______ after eating too much candy.", "options": ["sick", "specimen"], "correctIndex": 0},
+      {"id": "qs_69240d15718e2_gfItQCg20A9", "prompt": "To be a good ______, you need to be strong and practice every day.", "options": ["athlete", "object"], "correctIndex": 0},
+      {"id": "qs_69952a52058ba_Wkf1bjPw0A2", "prompt": "The child has a ______ ability to learn languages.", "options": ["archaeologist", "remarkable"], "correctIndex": 1}
+    ]
+  },
+  {
+    "lesson": "U6L2",
+    "extensions": [
+      {"id": "qs_69241296f2f7a_pOC8wp1D0A10", "prompt": "I don't know what to draw for the art project. Can you ______ me ______ of what to do?", "options": ["medal", "give (somebody) an idea"], "correctIndex": 1},
+      {"id": "qs_69952b1555827_Mvfff31r0A2", "prompt": "The gymnast can ______ across the floor gracefully.", "options": ["tumble", "take in"], "correctIndex": 0},
+      {"id": "qs_69952b15557e0_l4niva0y0A3", "prompt": "Our family decided to ______ ______ the homeless cat.", "options": ["by accident", "take in"], "correctIndex": 1},
+      {"id": "qs_69241296f2e30_r7ZVirTl0A15", "prompt": "If you are not sure what to do, you should ______ from your parents.", "options": ["achievement", "take advice"], "correctIndex": 1},
+      {"id": "qs_69241296f3128_TOkeFN6D0A3", "prompt": "Many people came to ______ the famous painting in the museum.", "options": ["admire", "medal"], "correctIndex": 0},
+      {"id": "qs_69241296f3081_VfMgze8Q0A6", "prompt": "Winning the competition was an ______ moment for the whole team.", "options": ["extraordinary", "adopt"], "correctIndex": 0},
+      {"id": "qs_69952b1555787_lO9pIKri0A5", "prompt": "You can ______ ______ for the art class online.", "options": ["title", "sign up"], "correctIndex": 1},
+      {"id": "qs_69241296f2eb5_ogCMJmOs0A13", "prompt": "You need to ______ your new puppy by feeding it every day.", "options": ["appear", "take good care of"], "correctIndex": 1},
+      {"id": "qs_69241296f2ef7_ZWIVufJg0A12", "prompt": "Building this big Lego castle will ______.", "options": ["admire", "take a long time"], "correctIndex": 1},
+      {"id": "qs_69952b15556f3_sLiLFTN60A7", "prompt": "All his efforts to learn piano finally ______ ______.", "options": ["pay off", "tumble"], "correctIndex": 0},
+      {"id": "qs_69241296f2f39_zbXwq6VI0A11", "prompt": "When students don't know what to do, a good teacher can ______.", "options": ["give advice", "adopt"], "correctIndex": 0},
+      {"id": "qs_69241296f2ffd_nXSN87nD0A8", "prompt": "It was starting to rain, so I asked my neighbor, \"Could you please ______ me ______ to the station?\"", "options": ["admire", "give (somebody) a lift"], "correctIndex": 1},
+      {"id": "qs_69241296f2fbc_ubLfLayK0A9", "prompt": "If you need help with your homework, just ______ me ______.", "options": ["give (somebody) a ring", "admire"], "correctIndex": 0},
+      {"id": "qs_69952b155579b_hk5LPALJ0A4", "prompt": "I found my lost key ______ ______ in the park.", "options": ["by accident", "sign up"], "correctIndex": 0},
+      {"id": "qs_69241296f30e6_ucRzBTbF0A4", "prompt": "If you want a pet, you can ______ a cat or a dog from the animal shelter.", "options": ["adopt", "appear"], "correctIndex": 0},
+      {"id": "qs_69241296f303f_xG5HlMaR0A7", "prompt": "After winning the race, the runner got a gold ______.", "options": ["achievement", "medal"], "correctIndex": 1},
+      {"id": "qs_69241296f2e73_K5E7TgeE0A14", "prompt": "Please smile! I want to ______ of our family in front of the castle.", "options": ["medal", "take a photo"], "correctIndex": 1},
+      {"id": "qs_69241296f3169_pi9xnQBe0A2", "prompt": "It is a great ______ to learn a new language.", "options": ["achievement", "extraordinary"], "correctIndex": 0},
+      {"id": "qs_69952b1555740_mnwmZAKI0A6", "prompt": "He won the ______ in the national swimming competition.", "options": ["title", "pay off"], "correctIndex": 0},
+      {"id": "qs_69241296f2dea_h0S29VlD0A16", "prompt": "I want to ______ the school's music competition next month.", "options": ["admire", "take part in"], "correctIndex": 1},
+      {"id": "qs_69241296f309d_a5X5V4ae0A5", "prompt": "After the rain stops, a beautiful rainbow might ______ in the sky.", "options": ["admire", "appear"], "correctIndex": 1}
+    ]
+  },
+  {
+    "lesson": "U6L3",
+    "extensions": [
+      {"id": "qs_69952bce9c42d_V5iyFmR90A8", "prompt": "It takes great ______ to overcome fear.", "options": ["gap", "strength"], "correctIndex": 1},
+      {"id": "qs_69952bce9c512_m1YIXEp00A5", "prompt": "Don’t ______ yourself ______ unnecessary trouble.", "options": ["involve in", "marathon"], "correctIndex": 0},
+      {"id": "qs_69952bce9c483_4qnkIUY70A7", "prompt": "A positive ______ helps you face difficulties better.", "options": ["strength", "attitude"], "correctIndex": 1},
+      {"id": "qs_69952bce9c558_lVgBBtaH0A4", "prompt": "The ______ students organized a charity event.", "options": ["teenage", "involve in"], "correctIndex": 0},
+      {"id": "qs_69952bce9c59e_OSW4uQWK0A3", "prompt": "They will ______ her for the best actress award.", "options": ["teenage", "nominate"], "correctIndex": 1},
+      {"id": "qs_69952bce9c5e3_kRzI2Tyu0A2", "prompt": "We should ______ everyone with kindness and respect.", "options": ["treat", "nominate"], "correctIndex": 0},
+      {"id": "qs_69952bce9c3cb_oF6HidRC0A9", "prompt": "There is a small ______ between the two books on the shelf.", "options": ["gap", "treat"], "correctIndex": 0},
+      {"id": "qs_69952bce9c4cb_FPKNK2C40A6", "prompt": "Many runners take part in the city ______ every year.", "options": ["marathon", "attitude"], "correctIndex": 0}
+    ]
+  }
+]

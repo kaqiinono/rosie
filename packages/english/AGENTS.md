@@ -45,6 +45,19 @@ primitive with a normalized initial region and inline preview. No direct exams/E
   Select a lesson and its main directory (a bookmark or one of its descendants). The file panel
   pages through that entire subtree and shows relative paths. Once the scan completes, 自动匹配
   fills empty draft bindings by imported clip number, word text and lesson track names. Ambiguous
+- **Word rounds** use the filtered vocabulary in ordinary practice and the selected
+  lesson on the dedicated 5A page. E generates one gap per eligible spelling.
+  It prefers unseen silent-letter patterns, then other phonics groups from the card match.
+  If neither can form a choice, it blanks every written vowel together or falls back to one
+  alphabetic slot. `SpellTiles` fills contiguous or split slots with one selection.
+  Account-scoped browser rotation remembers the gap positions the learner has seen and a session
+  prefers unused patterns across its questions.
+  The optional C pass uses the selected vocabulary. Whole-lesson 5B U12L3 dictation includes
+  the U12L2 entries `host` and `prop` through `word-rounds/dictation-scope.ts`.
+  F builds sentence choices from the entry's example and vocabulary. The original F sentences
+  in `ww5a/rounds.json` and `ww5b/rounds.json` are retained as source archives.
+  Practice does not load them.
+  The dedicated 5A page remains at `/english/words/practice/ww5a`.
   matches stay available for manual selection. Saving commits the directory and
   all audio bindings together under one lesson revision. Previously published bindings outside
   the selected directory remain available until explicitly replaced or removed.
@@ -375,10 +388,15 @@ ExerciseView）。路由壳在 `apps/web/src/app/english/grammar/**`：`/english
 
 ## Adding phonics rules
 
-Phonics rules live in `utils/phonics.ts` in `PH_RULES_RAW`. They're auto-sorted longest-first
-(longer patterns beat shorter prefixes — add 3-letter rules before their 2-letter subsets for
-readability). Categories: `ph-r` (R-controlled), `ph-digraph` (vowel combo), `ph-cluster`
-(consonant combo), `ph-blend` (consonant blend), `ph-suffix`, `ph-long`, `ph-vowel`. Each
+Card, immersive, study and quiz views pass the entry IPA to `PhonicsWord`.
+Add spelling, sound alternatives, display class and position constraints in
+`src/utils/phonics-rules.ts`. Silent spelling candidates carry their letter offsets and
+position constraints. The matcher emits them only when the word and IPA align, so a spoken
+variant such as the /t/ in `often` can still match. The matcher in `src/utils/phonics.ts` prefers longer
+teaching chunks only when both the remaining spelling and IPA align. It respects
+authored syllable breaks and uses a small spelling-only fallback for missing or
+unmatched pronunciations. The regression and transfer cases live in
+`apps/web/tests/english-phonics.test.ts`. Each
 category's color is a CSS variable in this package's own `src/english.css` (`--ph-digraph`, …)
 mirrored in `PHONICS_LEGEND` in `phonics.ts`. `english.css` is package-private (imported once from
 `src/index.ts`) and also holds the `.ph-*`/`.kw-*` classes, the word-monster (`--wm-*`) + rescue

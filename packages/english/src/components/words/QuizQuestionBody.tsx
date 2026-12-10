@@ -176,10 +176,10 @@ function QuestionBody({
         ? 'border-amber-400/30 bg-amber-400/[.12] text-amber-300'
         : 'border-violet-400/30 bg-violet-400/[.12] text-violet-300'
 
-  const promptText = isA
-    ? '请选出对应的英文单词：'
-    : isC
-      ? '请拼写出对应的英文单词或短语：'
+  const promptText = isC
+    ? null
+    : isA
+      ? '请选出对应的英文单词：'
       : isD
         ? '请选出填入空格的单词或短语：'
         : '请选出正确的释义：'
@@ -190,6 +190,8 @@ function QuestionBody({
   // Available across all 4 types; for Type B (word already visible) it still serves
   // as a comprehension hint via the example sentence.
   const showHelpAvailable = !runner.answered && !!question.word.example && !!onHelpReveal
+  const showMagicAvailable = !runner.answered && !!onMagicReveal
+  const showPromptRow = promptText || showHintAvailable || showHelpAvailable || showMagicAvailable
 
   return (
     <>
@@ -235,7 +237,7 @@ function QuestionBody({
               question.word.explanation
             ) : (
               <div className="flex items-center gap-2">
-                <PhonicsWord text={question.word.word} syllables={question.word.syllables} />
+                <PhonicsWord text={question.word.word} syllables={question.word.syllables} ipa={question.word.ipa} />
                 <SpeakButton
                   entry={question.word}
                   word={question.word.word}
@@ -253,11 +255,13 @@ function QuestionBody({
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-[clamp(.78rem,2.2cqi,.9rem)] font-semibold text-white/[.38]">
-            {promptText}
-          </span>
-          <div className="flex shrink-0 items-center gap-1.5">
+        <div className={showPromptRow ? 'flex flex-wrap items-center justify-between gap-2' : 'hidden'}>
+          {promptText && (
+            <span className="text-[clamp(.78rem,2.2cqi,.9rem)] font-semibold text-white/[.38]">
+              {promptText}
+            </span>
+          )}
+          <div className="ml-auto flex shrink-0 items-center gap-1.5">
             {showHintAvailable && (
               <Button
                 disabled={magicBusy}
@@ -296,7 +300,7 @@ function QuestionBody({
                 <span>帮助</span>
               </Button>
             )}
-            {onMagicReveal && !runner.answered && (
+            {showMagicAvailable && (
               <Button
                 type="button"
                 data-magic-source

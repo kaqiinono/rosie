@@ -1,0 +1,47 @@
+import type { EnglishPlanExtraQuestion, EnglishPlanQuizType, WordEntry } from '@rosie/core'
+import { acceptedSpellings, shuffle } from './english-helpers'
+import { hasExampleQuestion } from '../word-rounds/example-question'
+import { generatePhonicsGaps, schedulePhonicsGaps } from '../word-rounds/phonics-gap'
+
+export const PLAN_TYPE_LABELS = {
+  A: '看释义选单词', B: '看单词选释义', C: '看释义默写单词',
+  D: '课文语境填空', E: '单词挖空', F: '扩展填空',
+} satisfies Record<EnglishPlanQuizType, string>
+export const PLAN_TYPES = Object.keys(PLAN_TYPE_LABELS) as EnglishPlanQuizType[]
+
+function buildGaps(word: WordEntry) {
+  const spellings = acceptedSpellings(word)
+  for (const answer of spellings) {
+    if (/[()]/.test(answer) || !/[a-z]/i.test(answer)) continue
+    const gaps = generatePhonicsGaps(answer, word.syllables, word.ipa, spellings)
+    if (gaps.length) return { answer, gaps }
+  }
+  return null
+}
+const gapCache = new WeakMap<WordEntry, ReturnType<typeof buildGaps>>()
+export function wordGapSource(word: WordEntry) {
+  if (gapCache.has(word)) return gapCache.get(word)
+  const choices = buildGaps(word)
+  gapCache.set(word, choices)
+  return choices
+}
+
+export function supportsPlanType(word: WordEntry, type: EnglishPlanQuizType,
+  canUsePassage: (word: WordEntry) => boolean) {
+  if (type === 'D') return canUsePassage(word)
+  if (type === 'E') return Boolean(wordGapSource(word)?.gaps.length)
+  if (type === 'F') return hasExampleQuestion(word)
+  return true
+}
+
+export function planLetterGaps(words: WordEntry[], seed: number, owner?: string) {
+  const entries = words.flatMap(word => {
+    const source = wordGapSource(word)
+    return source?.gaps.length ? [{ word, ...source }] : []
+  })
+  const result = new Map<WordEntry, Extract<EnglishPlanExtraQuestion, { type: 'E' }>>()
+  for (const [source, gap] of schedulePhonicsGaps(entries, owner)) {
+    result.set(source.word, { type: 'E', mask: gap.mask, answer: source.answer, options: shuffle(gap.options, seed + result.size) })
+  }
+  return result
+}

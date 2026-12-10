@@ -74,6 +74,7 @@ function exerciseExample(item: GrammarExerciseItem): ExerciseExample | null {
  */
 function promptParts(item: GrammarExerciseItem): string[] {
   if (item.type !== 'multiple_choice') return item.prompt.replace(/_+/g, BLANK).split(BLANK)
+  if (item.preserveChoiceBlanks) return [item.prompt]
 
   let foundBlank = false
   const prompt = item.prompt

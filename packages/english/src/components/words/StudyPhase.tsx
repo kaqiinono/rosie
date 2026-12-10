@@ -305,7 +305,7 @@ export default function StudyPhase({
           </div>
           <div className="relative z-[1] flex items-center gap-3">
             <div className="font-nunito text-center text-[clamp(2rem,5vw,3.5rem)] leading-tight font-black break-words">
-              <PhonicsWord text={entry.word} syllables={entry.syllables} />
+              <PhonicsWord text={entry.word} syllables={entry.syllables} ipa={entry.ipa} />
             </div>
             <SpeakButton entry={entry} word={entry.word} size="3" />
           </div>

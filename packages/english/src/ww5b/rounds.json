@@ -1,0 +1,354 @@
+[
+  {
+    "lesson": "U7L1",
+    "extensions": [
+      {"prompt":"I always feel ______ before a big exam.","options":["tense","muscle"],"correctIndex":0},
+      {"prompt":"This new sofa is very ______; I can sit on it for hours.","options":["sore","comfortable"],"correctIndex":1},
+      {"prompt":"Running and jumping are kinds of ______ activity.","options":["physical","emotional"],"correctIndex":0},
+      {"prompt":"My sister bought a ________ candle that smells like lavender.","options":["scented","physical"],"correctIndex":0},
+      {"prompt":"If you exercise and lift weights, you can build a strong ______.","options":["stress","muscle"],"correctIndex":1},
+      {"prompt":"Eating lots of fruits and vegetables is part of a healthy ______.","options":["diet","stress"],"correctIndex":0},
+      {"prompt":"I lifted some heavy boxes yesterday, and now my back is ______.","options":["stress","sore"],"correctIndex":1},
+      {"prompt":"It's important to talk about your ______ health, not just your physical health.","options":["emotional","sore"],"correctIndex":0},
+      {"prompt":"The little boy gently ________ the cat’s soft fur.","options":["emotional","stroked"],"correctIndex":1},
+      {"prompt":"After a good night's sleep, I feel ______ and ready for school.","options":["physical","energetic"],"correctIndex":1},
+      {"prompt":"He trains hard every day to become a top ________.","options":["sprinter","muscle"],"correctIndex":0},
+      {"prompt":"You need to do exercise every day to stay ______ and healthy.","options":["fit","sense"],"correctIndex":0},
+      {"prompt":"I fell off my bike and now I feel a lot of ______ in my leg.","options":["stress","pain"],"correctIndex":1},
+      {"prompt":"We should respect and help people with a ________.","options":["sense","disability"],"correctIndex":1},
+      {"prompt":"Please keep your ______ on your homework so you can finish fast.","options":["mind","stress"],"correctIndex":0},
+      {"prompt":"Having too much homework can cause ______ for many students.","options":["physical","stress"],"correctIndex":1},
+      {"prompt":"After running for a long time, it's hard to ______.","options":["sore","breathe"],"correctIndex":1},
+      {"prompt":"We had a picnic by the clear ________ in the forest.","options":["stream","diet"],"correctIndex":0},
+      {"prompt":"A dog has a very good ______ of smell.","options":["sense","muscle"],"correctIndex":0}
+    ]
+  },
+  {
+    "lesson": "U7L2",
+    "extensions": [
+      {"prompt":"The funny dance quickly ________ among the students.","options":["catches on","active"],"correctIndex":0},
+      {"prompt":"My grandfather is 80 years old, but he is still very ______ and goes for a walk every day.","options":["active","anxious"],"correctIndex":0},
+      {"prompt":"If you feel ______ for a long time, it's a good idea to talk to your parents or a teacher.","options":["self-confident","depressed"],"correctIndex":1},
+      {"prompt":"Eating too much junk food has a ______ effect on your health.","options":["anxious","negative"],"correctIndex":1},
+      {"prompt":"Our bodies are made up of millions of tiny ________.","options":["cells","anxious"],"correctIndex":0},
+      {"prompt":"He was in a bad ______ because he argued with his best friend.","options":["active","mood"],"correctIndex":1},
+      {"prompt":"If you have a headache, you ______ from pain in your head.","options":["active","suffer"],"correctIndex":1},
+      {"prompt":"This blue book doesn't ______ on the red shelf. Please put it back where it goes.","options":["belong","active"],"correctIndex":0},
+      {"prompt":"A big ______ of teamwork is that you can learn from your friends.","options":["benefit","depressed"],"correctIndex":0},
+      {"prompt":"After eating a big and delicious meal, I felt full and ______.","options":["brain","satisfied"],"correctIndex":1},
+      {"prompt":"The company will ________ a new phone next month.","options":["depressed","bring out"],"correctIndex":1},
+      {"prompt":"My grandmother has a great ______. She can remember stories from when she was a little girl.","options":["mood","memory"],"correctIndex":1},
+      {"prompt":"You need to use your ______ to solve this difficult math problem.","options":["mood","brain"],"correctIndex":1},
+      {"prompt":"My teacher gave me a very ______ comment on my drawing, and it made me feel self-confident.","options":["positive","depressed"],"correctIndex":0},
+      {"prompt":"Doing sports can ______ good feelings and make you happy.","options":["produce","memory"],"correctIndex":0},
+      {"prompt":"I have a big math test tomorrow, so I'm feeling a bit ______.","options":["active","anxious"],"correctIndex":1},
+      {"prompt":"To be a good leader, you need to be ______ and believe in your decisions.","options":["self-confident","depressed"],"correctIndex":0}
+    ]
+  },
+  {
+    "lesson": "U7L3",
+    "extensions": [
+      {"prompt":"After climbing the mountain, we all felt ________.","options":["exhausted","upset"],"correctIndex":0},
+      {"prompt":"She felt ________ when her best friend forgot her birthday.","options":["text","upset"],"correctIndex":1},
+      {"prompt":"I will ________ you when I arrive at the station.","options":["text","energetic"],"correctIndex":0},
+      {"prompt":"Eating fresh vegetables can provide your body with necessary ________.","options":["vitamin","sense"],"correctIndex":0}
+    ]
+  },
+  {
+    "lesson": "U8L1",
+    "extensions": [
+      {"prompt":"I lost my drawing, but luckily I have a photo of it. I wish I still had the ______.","options":["original","permission"],"correctIndex":0},
+      {"prompt":"We walked through a narrow ________ to get to the old town.","options":["alley","dull"],"correctIndex":0},
+      {"prompt":"You must ask your parents for ______ before you go to your friend's house.","options":["permission","public"],"correctIndex":0},
+      {"prompt":"There is a new library for everyone in the ______ to enjoy.","options":["mural","community"],"correctIndex":1},
+      {"prompt":"The artist painted a beautiful ______ of the mountains and the river.","options":["copy","landscape"],"correctIndex":1},
+      {"prompt":"My mom keeps a small ______ of me in her wallet.","options":["permission","portrait"],"correctIndex":1},
+      {"prompt":"Every ________ has the right to express their own ideas.","options":["individual","exhibition"],"correctIndex":0},
+      {"prompt":"We went to the museum to see a new ______ of dinosaur bones.","options":["exhibition","public"],"correctIndex":0},
+      {"prompt":"Water flows into the house through a metal ________.","options":["pipe","graffiti"],"correctIndex":0},
+      {"prompt":"I took a photo of a pretty beach ______, with the sun setting over the water.","options":["exhibition","scene"],"correctIndex":1},
+      {"prompt":"The city workers came to clean the ______ off the park bench.","options":["graffiti","permission"],"correctIndex":0},
+      {"prompt":"The library is a ______ place, so everyone can go inside to read books.","options":["public","abandoned"],"correctIndex":0},
+      {"prompt":"My new toy robot is very ______. It can talk and walk by itself.","options":["graffiti","sophisticated"],"correctIndex":1},
+      {"prompt":"Her ________ is to become a doctor when she grows up.","options":["aim","original"],"correctIndex":0},
+      {"prompt":"There is a colorful ______ on the wall of the subway station that shows the city's history.","options":["public","mural"],"correctIndex":1},
+      {"prompt":"There are many tall buildings in the ________ area.","options":["urban","landscape"],"correctIndex":0},
+      {"prompt":"The movie was so ______ that I fell asleep in the middle of it.","options":["public","dull"],"correctIndex":1},
+      {"prompt":"Let’s ________ the room with balloons for the birthday party.","options":["decorate","permission"],"correctIndex":0},
+      {"prompt":"The painting in the museum is not the original; it's a very good ______.","options":["copy","mural"],"correctIndex":0},
+      {"prompt":"We should ________ our screen time to one hour a day.","options":["sophisticated","limit"],"correctIndex":1},
+      {"prompt":"The town has an ______ factory where nobody has worked for years.","options":["community","abandoned"],"correctIndex":1}
+    ]
+  },
+  {
+    "lesson": "U8L2",
+    "extensions": [
+      {"prompt":"I like this song. It has a very catchy ______.","options":["tune","donate"],"correctIndex":0},
+      {"prompt":"The library will ________ free books to children during the holiday.","options":["offer","motivate"],"correctIndex":0},
+      {"prompt":"What musical ______ do you play? I play the piano.","options":["instrument","proud"],"correctIndex":0},
+      {"prompt":"After the big storm, many people came to ______ food and water to the residents.","options":["run out (of)","donate"],"correctIndex":1},
+      {"prompt":"The school trip is a good ______ to learn something new outside the classroom.","options":["opportunity","cello"],"correctIndex":0},
+      {"prompt":"Mozart was a great musician who started to ______ music when he was only five years old.","options":["compose","motivate"],"correctIndex":0},
+      {"prompt":"The new park is for every ______ of the town to enjoy.","options":["donate","resident"],"correctIndex":1},
+      {"prompt":"The musician held the shiny, gold ______ and played a beautiful jazz song.","options":["perform","saxophone"],"correctIndex":1},
+      {"prompt":"The internet is a useful ______ for learning about the world.","options":["resource","tune"],"correctIndex":0},
+      {"prompt":"For my birthday, my parents gave me a new ______ because I want to learn how to play music.","options":["resident","violin"],"correctIndex":1},
+      {"prompt":"We need to finish the puzzle quickly! We will ______ time.","options":["resource","run out of"],"correctIndex":1},
+      {"prompt":"My favorite singer will ______ at the big concert tonight.","options":["motivate","perform"],"correctIndex":1},
+      {"prompt":"She danced to the ________ of the music at the party.","options":["rhythm","donate"],"correctIndex":0},
+      {"prompt":"An ______ is a large group of musicians who play together.","options":["orchestra","resource"],"correctIndex":0},
+      {"prompt":"When my sister plays the ______, she has to sit down and hold it between her knees.","options":["cello","resident"],"correctIndex":0},
+      {"prompt":"Winning the game will ______ the players to train even harder.","options":["resident","motivate"],"correctIndex":1},
+      {"prompt":"She felt so ______ when she finished her big school project all by herself.","options":["violin","proud"],"correctIndex":1}
+    ]
+  },
+  {
+    "lesson": "U8L3",
+    "extensions": [
+      {"prompt":"My dad will ________ my broken bike this weekend.","options":["architecture","repair"],"correctIndex":1},
+      {"prompt":"Learning a foreign language is a long and interesting ________.","options":["process","abandoned"],"correctIndex":0},
+      {"prompt":"The red flag ________ courage and loyalty in many countries.","options":["represents","repairs"],"correctIndex":0},
+      {"prompt":"The artist drew a quick ________ of the beautiful sunset.","options":["represent","sketch"],"correctIndex":1},
+      {"prompt":"He is studying ________ because he loves designing buildings.","options":["architecture","sketch"],"correctIndex":0}
+    ]
+  },
+  {
+    "lesson": "U9L1",
+    "extensions": [
+      {"prompt":"Please ________ the stamp to the envelope before mailing.","options":["goggles","attach"],"correctIndex":1},
+      {"prompt":"The strong wind can ________ the sailboat forward quickly.","options":["propel","abseiling"],"correctIndex":0},
+      {"prompt":"When there is ice on the road, it is very easy to ______ and fall down.","options":["get the hang of","slip"],"correctIndex":1},
+      {"prompt":"When you jump from a plane, you need a ______ to land safely.","options":["gloves","parachute"],"correctIndex":1},
+      {"prompt":"It's not a difficult recipe. You ______ need flour, water, and salt.","options":["instructor","simply"],"correctIndex":1},
+      {"prompt":"Surfing in big waves is an exciting ________.","options":["extreme sport","attach"],"correctIndex":0},
+      {"prompt":"The boy had to ______ forward to see the small words on the screen.","options":["lean","risk"],"correctIndex":0},
+      {"prompt":"We tried ________ during our mountain trip last summer.","options":["simply","abseiling"],"correctIndex":1},
+      {"prompt":"I put my ______ on my foot to help me swim faster.","options":["flippers","harness"],"correctIndex":0},
+      {"prompt":"The ocean is very cold, so I need to wear a ______ to go surfing.","options":["wetsuit","instructor"],"correctIndex":0},
+      {"prompt":"It's important to wear ______ to protect your eyes from the snow when you are skiing.","options":["risk","goggles"],"correctIndex":1},
+      {"prompt":"Climbing that old wall is not a good idea; there is a ______ of falling.","options":["risk","slip"],"correctIndex":0},
+      {"prompt":"When you go rock climbing, you must wear a safety ______ to keep you from falling.","options":["instructor","harness"],"correctIndex":1},
+      {"prompt":"The baseball players need special ______ to catch the fast ball.","options":["gloves","risk"],"correctIndex":0},
+      {"prompt":"When you go on a boat, you must wear a ______ to be safe in the water.","options":["lifejacket","instructor"],"correctIndex":0},
+      {"prompt":"Riding a bike is difficult at first, but you will soon ______ it.","options":["slip","get the hang of"],"correctIndex":1},
+      {"prompt":"Our ski ______ told us to be careful on the mountain.","options":["instructor","risk"],"correctIndex":0}
+    ]
+  },
+  {
+    "lesson": "U9L2",
+    "extensions": [
+      {"prompt":"In Hawaii, many people go to the ocean to ______ every morning.","options":["cliff","surf"],"correctIndex":1},
+      {"prompt":"They decided to ________ a club to practice English together.","options":["cliff","form"],"correctIndex":1},
+      {"prompt":"My mom asked me to run an ________ to buy some milk from the store.","options":["errand","carry on"],"correctIndex":0},
+      {"prompt":"Engineers had to ________ the rock to build the road.","options":["blast","errand"],"correctIndex":0},
+      {"prompt":"Our school's basketball team is very good; they can ______ any other team.","options":["beat","strength"],"correctIndex":0},
+      {"prompt":"The photo is amazing! Your ______ was perfect to catch the bird flying by.","options":["timing","challenge"],"correctIndex":0},
+      {"prompt":"Some birds build their nests on the side of a tall ______.","options":["cliff","aim"],"correctIndex":0},
+      {"prompt":"The surfer waited for the perfect ______ to ride.","options":["wave","cliff"],"correctIndex":0},
+      {"prompt":"My job is to help customers and ______ their questions.","options":["beat","deal with"],"correctIndex":1},
+      {"prompt":"Climbing that tall mountain was a difficult ______, but we did it!","options":["strength","challenge"],"correctIndex":1},
+      {"prompt":"Please write your name on the ______ of the paper, not in the middle.","options":["fear","edge"],"correctIndex":1},
+      {"prompt":"Can you ________ the movie for a minute? I need to get some water.","options":["pause","form"],"correctIndex":0},
+      {"prompt":"We should ________ the good tradition of helping others.","options":["wave","carry on"],"correctIndex":1},
+      {"prompt":"The ________ rises and falls twice a day along the coast.","options":["tide","fear"],"correctIndex":0},
+      {"prompt":"My ______ is to become a doctor when I grow up.","options":["strength","aim"],"correctIndex":1},
+      {"prompt":"The path up the mountain is very ________, so we need to be careful.","options":["steep","pause"],"correctIndex":0},
+      {"prompt":"You must face your ______ to become brave.","options":["wave","fear"],"correctIndex":1},
+      {"prompt":"Our school has a special ______ of planting a tree every spring.","options":["tradition","wave"],"correctIndex":0},
+      {"prompt":"What is the ______ now? Is our team winning the game?","options":["wave","score"],"correctIndex":1},
+      {"prompt":"An elephant is known for its amazing ______ and can carry heavy things.","options":["strength","tradition"],"correctIndex":0}
+    ]
+  },
+  {
+    "lesson": "U9L3",
+    "extensions": [
+      {"prompt":"There’s a ________ on my dress because I folded it carelessly.","options":["nickname","wrinkle"],"correctIndex":1},
+      {"prompt":"Each ________ in the competition will get a small gift.","options":["participant","iron"],"correctIndex":0},
+      {"prompt":"She needs to ________ her shirt before the important meeting.","options":["iron","participate"],"correctIndex":0},
+      {"prompt":"Everyone can ________ in the school sports meeting if they want.","options":["participate","wrinkle"],"correctIndex":0},
+      {"prompt":"His friends gave him the ________ “Sunny” because he is always happy.","options":["nickname","participate"],"correctIndex":0}
+    ]
+  },
+  {
+    "lesson": "U10L1",
+    "extensions": [
+      {"prompt":"Please be careful not to break the egg ______ when you cook.","options":["shell","marine"],"correctIndex":0},
+      {"prompt":"We need to protect the oceans to keep all ______ life safe.","options":["marine","ecosystem"],"correctIndex":0},
+      {"prompt":"She used a special detergent to ________ the white shirt white again.","options":["maintain","bleach"],"correctIndex":1},
+      {"prompt":"Pollution from factories has a big ______ on our rivers and lakes.","options":["impact","shell"],"correctIndex":0},
+      {"prompt":"The jungle is the natural ______ for monkeys and tigers.","options":["habitat","shell"],"correctIndex":0},
+      {"prompt":"Many colourful fish live in the beautiful ______ near the beach.","options":["shell","coral reef"],"correctIndex":1},
+      {"prompt":"A GPS is a ______ that can help you find your way when you are lost.","options":["ecosystem","device"],"correctIndex":1},
+      {"prompt":"It's important to eat fruits and vegetables to ______ a healthy body.","options":["keep track of","maintain"],"correctIndex":1},
+      {"prompt":"The teacher will ________ our performance in the group project.","options":["assess","bleach"],"correctIndex":0},
+      {"prompt":"Before you can solve the puzzle, you need to ______ all the pieces.","options":["analyse","marine"],"correctIndex":0},
+      {"prompt":"That new bakery doesn't sell bread; they ______ in cakes for birthdays.","options":["endangered","specialise"],"correctIndex":1},
+      {"prompt":"Pandas are an ______ species; we need to protect them.","options":["endangered","marine"],"correctIndex":0},
+      {"prompt":"It's hard to ______ how many books I've read this year because there are so many!","options":["endangered","keep track of"],"correctIndex":1},
+      {"prompt":"A forest is a type of ______ where many plants and animals live together.","options":["shell","ecosystem"],"correctIndex":1}
+    ]
+  },
+  {
+    "lesson": "U10L2",
+    "extensions": [
+      {"prompt":"In the museum, we saw an ancient ______ from thousands of years ago.","options":["harbour","artefact"],"correctIndex":1},
+      {"prompt":"The price of fruits may ________ during the cold winter.","options":["jump","strike"],"correctIndex":0},
+      {"prompt":"He apologized for his ________ and promised not to do it again.","options":["wrongdoing","jump"],"correctIndex":0},
+      {"prompt":"It is wrong to ______ things that do not belong to you.","options":["steal","fort"],"correctIndex":0},
+      {"prompt":"The earthquake was a natural ______ that destroyed many homes.","options":["disaster","pirate"],"correctIndex":0},
+      {"prompt":"You can see many big boats and fishing boats in the ______.","options":["fort","harbour"],"correctIndex":1},
+      {"prompt":"Many years ago, ships sailed across the sea to ______ for spices and silk.","options":["sink","trade"],"correctIndex":1},
+      {"prompt":"The big ship carries ______ from one country to another.","options":["goods","harbour"],"correctIndex":0},
+      {"prompt":"Stealing is wrong, and the ______ for it can be serious.","options":["punishment","harbour"],"correctIndex":0},
+      {"prompt":"The brave police officer ran fast to ______ the thief.","options":["capture","steal"],"correctIndex":0},
+      {"prompt":"Doing exercise regularly can ________ our health a lot.","options":["behave","benefit"],"correctIndex":1},
+      {"prompt":"He didn’t ________ his mistake until his teacher pointed it out.","options":["realise","benefit"],"correctIndex":0},
+      {"prompt":"The boat was very old and full of water, so it started to ______.","options":["goods","sink"],"correctIndex":1},
+      {"prompt":"A ______ is someone who sails on a ship and steals from others.","options":["goods","pirate"],"correctIndex":1},
+      {"prompt":"Children should ________ politely when visiting others’ homes.","options":["behave","wrongdoing"],"correctIndex":0},
+      {"prompt":"I had a ______ dream last night about a monster under my bed.","options":["horrible","fort"],"correctIndex":0},
+      {"prompt":"In the past, people built a ______ on the hill to see enemies coming.","options":["pirate","fort"],"correctIndex":1},
+      {"prompt":"A heavy rainstorm will ________ the city tonight.","options":["realise","strike"],"correctIndex":1}
+    ]
+  },
+  {
+    "lesson": "U10L3",
+    "extensions": [
+      {"prompt":"We had an ________ experience in the dark old house.","options":["abominable","prey"],"correctIndex":0},
+      {"prompt":"Fireflies use ________ to glow in the dark and attract mates.","options":["bioluminescence","vampire"],"correctIndex":0},
+      {"prompt":"She told us a ________ story about a talking tree.","options":["bizarre","vampire"],"correctIndex":0},
+      {"prompt":"The lion waited quietly for its ________ near the river.","options":["prey","bioluminescence"],"correctIndex":0},
+      {"prompt":"Washing hands often can kill harmful ________ on our skin.","options":["muscular","bacteria"],"correctIndex":1},
+      {"prompt":"Some people believe the ________ lives in the snowy Himalayan Mountains.","options":["yeti","abominable"],"correctIndex":0},
+      {"prompt":"Bats use ________ to find food in the dark caves.","options":["echolocation","yeti"],"correctIndex":0},
+      {"prompt":"The cake will be ready in 20 minutes; ________ let’s make some drinks.","options":["blind","in the meantime"],"correctIndex":1},
+      {"prompt":"In the horror movie, the ________ hunts people at night.","options":["blind","vampire"],"correctIndex":1},
+      {"prompt":"The little bird was born ________, but it can find food by sound.","options":["blind","bacteria"],"correctIndex":0},
+      {"prompt":"The athlete has a strong and ________ body because of daily training.","options":["muscular","echolocation"],"correctIndex":0}
+    ]
+  },
+  {
+    "lesson": "U11L1",
+    "extensions": [
+      {"prompt":"On my phone, I can use a special ______ like a heart emoji ♥.","options":["joke","character"],"correctIndex":1},
+      {"prompt":"I'm hungry. Can you ______ a good place to eat lunch?","options":["joke","suggest"],"correctIndex":1},
+      {"prompt":"You can find interesting science facts on this educational ________.","options":["site","fake"],"correctIndex":0},
+      {"prompt":"I am learning English so I can ______ with people from other countries.","options":["communicate","publish"],"correctIndex":0},
+      {"prompt":"The famous writer will ______ her new book next month.","options":["suggest","publish"],"correctIndex":1},
+      {"prompt":"The teacher is showing us how to use ______ like commas and periods.","options":["punctuation","text message"],"correctIndex":0},
+      {"prompt":"My grandpa is very funny. He always likes to ______ with me.","options":["abbreviation","joke"],"correctIndex":1},
+      {"prompt":"Please ______ your name and address in the message.","options":["joke","type"],"correctIndex":1},
+      {"prompt":"A ________ of wolves was seen running across the grassland.","options":["pack","site"],"correctIndex":0},
+      {"prompt":"A heart shape is a common ______ for love.","options":["poem","symbol"],"correctIndex":1},
+      {"prompt":"I'm sorry I broke your cup. I didn't do it ______.","options":["on purpose","suggest"],"correctIndex":0},
+      {"prompt":"My favorite book has a beautiful ______ on each page with a picture.","options":["communicate","poem"],"correctIndex":1},
+      {"prompt":"The letters 'USA' are an ______ for 'the United States of America'.","options":["abbreviation","joke"],"correctIndex":0},
+      {"prompt":"The famous ________ wrote many beautiful poems about nature.","options":["poet","symbol"],"correctIndex":0},
+      {"prompt":"This watch is ________; it doesn’t work properly after only a week.","options":["fake","on purpose"],"correctIndex":0},
+      {"prompt":"I have to go now, I'll send you a ______ later.","options":["publish","text message"],"correctIndex":1}
+    ]
+  },
+  {
+    "lesson": "U11L2",
+    "extensions": [
+      {"prompt":"The police officer asked the man to ______ the person who stole his bag.","options":["command","identify"],"correctIndex":1},
+      {"prompt":"Can you ________ the word “happiness” in your own words?","options":["define","blow"],"correctIndex":0},
+      {"prompt":"There was a loud ________ when the balloon burst suddenly.","options":["pop","whistle"],"correctIndex":0},
+      {"prompt":"My sister and I have a close ______, and we share everything.","options":["relationship","whistle"],"correctIndex":0},
+      {"prompt":"This math problem is too ______ for me. I need help from the teacher.","options":["identify","complex"],"correctIndex":1},
+      {"prompt":"She takes ________ lessons to improve her singing skills.","options":["complex","vocal"],"correctIndex":1},
+      {"prompt":"A red traffic light is a ______ for cars to stop.","options":["whistle","signal"],"correctIndex":1},
+      {"prompt":"My dad gave a short ______ to call our dog back.","options":["unique","whistle"],"correctIndex":1},
+      {"prompt":"Parrots are clever birds; they can ______ the sounds people make.","options":["imitate","command"],"correctIndex":0},
+      {"prompt":"The child likes to ________ bubbles with soapy water in the park.","options":["bite","blow"],"correctIndex":1},
+      {"prompt":"The door lock made a soft ________ when she turned the key.","options":["click","indicate"],"correctIndex":0},
+      {"prompt":"The red light on the camera will ______ that it is recording.","options":["command","indicate"],"correctIndex":1},
+      {"prompt":"Every snowflake is ______. No two are the same.","options":["unique","imitate"],"correctIndex":0},
+      {"prompt":"The captain gave a ______ to his soldiers to march forward.","options":["command","complex"],"correctIndex":0},
+      {"prompt":"You can use painting to ______ yourself without using words.","options":["express","signal"],"correctIndex":0},
+      {"prompt":"The dog looked very ______ when it started to bark, so I stayed away.","options":["complex","aggressive"],"correctIndex":1},
+      {"prompt":"A hug is a simple way to show ______ to friends and family.","options":["signal","affection"],"correctIndex":1},
+      {"prompt":"The dog gave him a small ________ on the hand when he tried to feed it.","options":["bite","pop"],"correctIndex":0}
+    ]
+  },
+  {
+    "lesson": "U11L3",
+    "extensions": [
+      {"prompt":"Is there an extra ________ for using the gym’s locker?","options":["charge","order"],"correctIndex":0},
+      {"prompt":"I sent him an ________ to tell him the meeting was cancelled.","options":["instant message","connection"],"correctIndex":0},
+      {"prompt":"One of the ________ of living in the city is the heavy traffic.","options":["pros","cons"],"correctIndex":1},
+      {"prompt":"Let’s list the ________ and cons of studying abroad before making a decision.","options":["pros","cons"],"correctIndex":0},
+      {"prompt":"They formed a close ________ after working together for many years.","options":["customer service","connection"],"correctIndex":1},
+      {"prompt":"If you have any questions, you can call the ________ hotline.","options":["customer service","charge"],"correctIndex":0},
+      {"prompt":"My dad will ________ a new computer online for my study.","options":["order","connection"],"correctIndex":0}
+    ]
+  },
+  {
+    "lesson": "U12L1",
+    "extensions": [
+      {"prompt":"Did you ______ the letter I sent you yesterday?","options":["hand","receive"],"correctIndex":1},
+      {"prompt":"About 80 ________ of the students in our class like playing sports.","options":["per cent","for"],"correctIndex":0},
+      {"prompt":"My parents give me a weekly ______ of five dollars for doing my chores.","options":["allowance","hand"],"correctIndex":0},
+      {"prompt":"Education has great ______ because it helps you learn new things and get a good job.","options":["independent","value"],"correctIndex":1},
+      {"prompt":"We should ________ the importance of protecting the environment.","options":["recognise","argument"],"correctIndex":0},
+      {"prompt":"My parents ______ for our family trip every year to make sure we have enough money.","options":["receive","budget"],"correctIndex":1},
+      {"prompt":"Could you please ______ me the salt?","options":["hand","receive"],"correctIndex":0},
+      {"prompt":"In our family, everyone helps with at least one ______ to keep the house tidy.","options":["value","chore"],"correctIndex":1},
+      {"prompt":"My older sister works at a cafe on weekends to ______ money for college.","options":["receive","earn"],"correctIndex":1},
+      {"prompt":"There was a heated ________ in class about whether students should have mobile phones.","options":["recognise","debate"],"correctIndex":1},
+      {"prompt":"He made a strong ________ to support his opinion in the discussion.","options":["argument","appreciate"],"correctIndex":0},
+      {"prompt":"Most people are ________ smoking in public places.","options":["for","against"],"correctIndex":1},
+      {"prompt":"It's hard to ______ all my chores and my schoolwork at the same time.","options":["manage","value"],"correctIndex":0},
+      {"prompt":"In ancient times, people often ________ goods instead of using money.","options":["barter","minted"],"correctIndex":0},
+      {"prompt":"At the market, I tried to ______ with the seller to get a lower price for the toy.","options":["earn","bargain"],"correctIndex":1},
+      {"prompt":"If you finish all your homework, you can have some ice cream as a ______.","options":["reward","chore"],"correctIndex":0},
+      {"prompt":"My parents taught me to ______ what I have.","options":["appreciate","chore"],"correctIndex":0},
+      {"prompt":"You worked so hard on your school project, you ______ a special treat.","options":["bargain","deserve"],"correctIndex":1},
+      {"prompt":"Cats are very ______ animals; they often like to be alone.","options":["allowance","independent"],"correctIndex":1},
+      {"prompt":"Are you ________ or against the new rule of the school?","options":["for","against"],"correctIndex":0},
+      {"prompt":"The bank released newly ________ coins to celebrate the festival.","options":["per cent","minted"],"correctIndex":1}
+    ]
+  },
+  {
+    "lesson": "U12L2",
+    "extensions": [
+      {"prompt":"My school is an ______ school. We have students from many different countries.","options":["cash","international"],"correctIndex":1},
+      {"prompt":"Is that a real twenty-euro ______ or is it fake?","options":["wheat","note"],"correctIndex":1},
+      {"prompt":"People had to ________ in line to buy tickets for the popular concert.","options":["queue","cashpoint"],"correctIndex":0},
+      {"prompt":"I found a shiny ______ on the street and put it in my pocket.","options":["coin","international"],"correctIndex":0},
+      {"prompt":"Ancient hunters used ________ to catch animals for food.","options":["cashpoints","spears"],"correctIndex":1},
+      {"prompt":"On my grandfather's farm, he raises ______ to sell at the market.","options":["extra","cattle"],"correctIndex":1},
+      {"prompt":"You can get ______ from an ATM if you have a bank card.","options":["cash","standard"],"correctIndex":0},
+      {"prompt":"The police found a dangerous ________ in the criminal’s bag.","options":["weapon","spear"],"correctIndex":0},
+      {"prompt":"Pasta is a popular food in Italy, and it's made from ______.","options":["exchange","wheat"],"correctIndex":1},
+      {"prompt":"Washing hands with soap can kill most ________ on our hands.","options":["germs","weapons"],"correctIndex":0},
+      {"prompt":"A ______ is a small plastic card from a bank that you can use to buy things.","options":["credit card","access"],"correctIndex":0},
+      {"prompt":"Before my trip to Europe, I went to the bank to get some European ______.","options":["currency","standard"],"correctIndex":0},
+      {"prompt":"I need to withdraw some money from the ________ near the supermarket.","options":["cashpoint","queue"],"correctIndex":0},
+      {"prompt":"I can't ______ my online school account because I forgot my password.","options":["cattle","access"],"correctIndex":1},
+      {"prompt":"This hotel room has a ______ bed, which is big enough for one person.","options":["standard","international"],"correctIndex":0},
+      {"prompt":"My mom always packs an ______ sandwich for me in case I get hungry.","options":["cattle","extra"],"correctIndex":1},
+      {"prompt":"At the party, we will ______ gifts with our friends.","options":["access","exchange"],"correctIndex":1}
+    ]
+  },
+  {
+    "lesson": "U12L3",
+    "extensions": [
+      {"prompt":"We need to ________ difficulties bravely instead of running away from them.","options":["face","come by"],"correctIndex":0},
+      {"prompt":"Don’t ________ he will help you; you should try to do it yourself first.","options":["assume","invite over"],"correctIndex":0},
+      {"prompt":"Could you ________ my house tomorrow to return the book you borrowed?","options":["come by","assume"],"correctIndex":0},
+      {"prompt":"I want to ________ my classmates over for dinner this weekend.","options":["invite","script"],"correctIndex":0},
+      {"prompt":"The town holds an ________ flower show in spring that attracts many visitors.","options":["annual","add up"],"correctIndex":0},
+      {"prompt":"We went ________ on the mountain top last night and saw many stars.","options":["star-gazing","host"],"correctIndex":0},
+      {"prompt":"Can you find the Big Dipper （北斗七星） in the ________ Ursa Major（大熊座） ?","options":["receipt","constellation"],"correctIndex":1},
+      {"prompt":"Small savings every month will ________ to a large amount in a year.","options":["star-gazing","add up"],"correctIndex":1},
+      {"prompt":"A large ________ of cattle was moving slowly across the grassland.","options":["constellation","herd"],"correctIndex":1},
+      {"prompt":"My mom teaches me to do some simple ________ chores, like washing dishes.","options":["annual","household"],"correctIndex":1},
+      {"prompt":"The actor used a fake sword as a ________ in the historical play.","options":["prop","constellation"],"correctIndex":0},
+      {"prompt":"Our school will ________ a science festival next month to encourage students’ interest in science.","options":["host","prop"],"correctIndex":0},
+      {"prompt":"Please keep the ________ in case you need to return the product.","options":["receipt","face"],"correctIndex":0},
+      {"prompt":"My secretary will ________ a meeting with the clients next Monday.","options":["arrange","household"],"correctIndex":0},
+      {"prompt":"She spent a month writing the ________ for the school play.","options":["script","prop"],"correctIndex":0}
+    ]
+  }
+]

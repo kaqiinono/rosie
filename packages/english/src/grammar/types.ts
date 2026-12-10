@@ -248,6 +248,8 @@ export interface GrammarExerciseItem {
   /** 每组答案按空格顺序完整匹配。旧题仅使用 answer。 */
   acceptedAnswerSets?: string[][]
   options?: string[] | null
+  /** 整组短语作为选项时，保留题干中原有的多个空位。 */
+  preserveChoiceBlanks?: boolean
   /** 作答后展示的简短解析；旧剑桥数据未设置时不显示。 */
   explanation?: string
   /** 学习指导题目右侧标注的相关学习单元（可多个） */
