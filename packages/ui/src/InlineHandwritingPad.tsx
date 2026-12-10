@@ -81,9 +81,9 @@ export function InlineHandwritingPad({ label, strokes, onChange, readOnly, word 
       </StickerCard>
     </div>
     {!readOnly && <StickerCard size="none" elevation="flat" variant={crossGuides ? 'soft' : 'outlined'} radius="none" className={crossGuides ? 'shrink-0' : '-ml-0.5 shrink-0'}>
-      <Flex direction={crossGuides ? 'row' : 'column'} justify={crossGuides ? 'end' : 'between'} align="center" gap={crossGuides ? '3' : '0'} height="100%" p="1" aria-label={`${label}书写操作`}>
-      <IconButton size={crossGuides ? '3' : '1'} variant="ghost" color="gray" title="撤销最后一笔" aria-label={`撤销${label}最后一笔`} disabled={drawing || !strokes.length} onClick={() => onChange(strokes.slice(0, -1))}><Undo2 size={16} strokeWidth={1.5} aria-hidden="true" /></IconButton>
-      <IconButton size={crossGuides ? '3' : '1'} variant="ghost" color="gray" title="清除本格" aria-label={`清除${label}`} disabled={drawing || !strokes.length} onClick={() => onChange([])}><Eraser size={16} strokeWidth={1.5} aria-hidden="true" /></IconButton>
+      <Flex direction={crossGuides ? 'row' : 'column'} justify={crossGuides ? 'end' : 'between'} align="center" gap={crossGuides ? '4' : '0'} height="100%" p={crossGuides ? '2' : '1'} aria-label={`${label}书写操作`}>
+      <IconButton size={crossGuides ? '4' : '1'} variant={crossGuides ? 'soft' : 'ghost'} color="gray" title="撤销最后一笔" aria-label={`撤销${label}最后一笔`} disabled={drawing || !strokes.length} onClick={() => onChange(strokes.slice(0, -1))}><Undo2 size={crossGuides ? 24 : 16} strokeWidth={crossGuides ? 2 : 1.5} aria-hidden="true" /></IconButton>
+      <IconButton size={crossGuides ? '4' : '1'} variant={crossGuides ? 'soft' : 'ghost'} color="gray" title="清除本格" aria-label={`清除${label}`} disabled={drawing || !strokes.length} onClick={() => onChange([])}><Eraser size={crossGuides ? 24 : 16} strokeWidth={crossGuides ? 2 : 1.5} aria-hidden="true" /></IconButton>
       {onKeyboardRequest && <IconButton size="1" variant="ghost" color="gray" title={strokes.length ? '清除笔迹后可切换键盘' : '键盘输入'} aria-label={`${label}切换键盘输入`} disabled={drawing || strokes.length > 0} onClick={onKeyboardRequest}><Keyboard size={16} strokeWidth={1.5} aria-hidden="true" /></IconButton>}
       </Flex>
     </StickerCard>}
