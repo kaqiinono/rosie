@@ -261,12 +261,12 @@ function PracticePage({ owner, book }: { owner: string; book: ChineseBookSlug })
           onChange={next => { changeScope(); setKinds(next) }} />
         <fieldset disabled={busy} className="space-y-2">
           <legend className="mb-2 text-lg font-extrabold">练习顺序</legend>
-          <SegmentedControl.Root size="3" value={order} aria-label="练习顺序"
+          <SegmentedControl.Root size="3" value={order} disabled={busy} aria-label="练习顺序"
             onValueChange={value => {
               if (value === 'lesson' || value === 'kind') { changeScope(); setOrder(value) }
             }}>
-            <SegmentedControl.Item value="lesson" disabled={busy}>按课练习</SegmentedControl.Item>
-            <SegmentedControl.Item value="kind" disabled={busy}>按题型练习</SegmentedControl.Item>
+            <SegmentedControl.Item value="lesson">按课练习</SegmentedControl.Item>
+            <SegmentedControl.Item value="kind">按题型练习</SegmentedControl.Item>
           </SegmentedControl.Root>
           <p className="text-sm text-text-secondary" aria-live="polite">
             {order === 'lesson' ? '练完一课选中的题型，再进入下一课。' : '练完所有选中课次的同一题型，再换下一种题型。'}
