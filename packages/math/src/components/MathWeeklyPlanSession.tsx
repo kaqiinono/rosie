@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import Link from 'next/link'
 import { useAuth } from '@rosie/core'
-import { useMathWeeklyPlan } from '@rosie/math-kit/hooks/useMathWeeklyPlan'
+import { mathPlanAssignment, useMathWeeklyPlan } from '@rosie/math-kit/hooks/useMathWeeklyPlan'
 import { useProblemMastery } from '@rosie/math-kit/hooks/useProblemMastery'
 import { useMathPracticeStats } from '@rosie/math-kit/hooks/useMathPracticeStats'
 import {
@@ -82,7 +82,7 @@ export default function MathWeeklyPlanSession({ problemSets, autoStart = false }
     priorProblemMap,
     addDoneKey,
     postponeAllOverdue,
-    isLoading,
+    isLoading, error: loadError,
   } = useMathWeeklyPlan(user)
   const { masteryMap, recordProblemResult } = useProblemMastery(user)
   const { practiceCount, correctCount, lastCorrectAt } = useMathPracticeStats(user)
@@ -91,7 +91,9 @@ export default function MathWeeklyPlanSession({ problemSets, autoStart = false }
   const { resume, isActive: practiceActive } = usePracticeQueue()
 
   const today = todayStr()
+  const [selectedPlanId, setSelectedPlanId] = useState<string>()
   const weeklyPlan =
+    activePlans.find((p) => p.id === selectedPlanId) ??
     activeWeeklyPlan ??
     allPlans.find((plan) => collectOverduePlanProblems(plan, today).length > 0) ??
     null
@@ -105,7 +107,7 @@ export default function MathWeeklyPlanSession({ problemSets, autoStart = false }
 
   // Auto-select date when plan loads (during-render).
   const [autoSelectKey, setAutoSelectKey] = useState('')
-  const newSelectKey = `${isLoading}|${weeklyPlan?.weekStart ?? ''}`
+  const newSelectKey = `${isLoading}|${weeklyPlan?.id ?? ''}|${today}`
   if (autoSelectKey !== newSelectKey) {
     setAutoSelectKey(newSelectKey)
     if (!isLoading && weeklyPlan) {
@@ -116,7 +118,7 @@ export default function MathWeeklyPlanSession({ problemSets, autoStart = false }
 
   // Derived: review keys per day
   const reviewKeys = useMemo(() => {
-    if (!weeklyPlan) return {} as Record<string, string[]>
+    if (!weeklyPlan || weeklyPlan.randomMode) return {} as Record<string, string[]>
     const currentWeekKeys = weeklyPlan.days.flatMap((d) =>
       [...d.problems, ...d.optionalProblems].map((p) => p.key),
     )
@@ -146,12 +148,14 @@ export default function MathWeeklyPlanSession({ problemSets, autoStart = false }
     return todayPlan.problems.every((p) => isPlanProblemDone(p, selectedDate, prog.doneKeys))
   }, [weeklyPlan, selectedDate])
 
+  const reconciling = useRef(new Set<string>())
+
   // Reconcile plan progress with actual solve data from Supabase.
   // Only a correct attempt made ON the assignment's own date may auto-complete
   // it — earlier practice (even within this plan period) must not mark a later
   // day's assignment done, or today's progress shows phantom completions.
   useEffect(() => {
-    if (!weeklyPlan || isLoading) return
+    if (!weeklyPlan || weeklyPlan.randomMode || isLoading) return
     for (const day of weeklyPlan.days) {
       const doneSet = new Set((weeklyPlan.progress[day.date] ?? { doneKeys: [] }).doneKeys)
       for (const prob of [...day.problems, ...day.optionalProblems]) {
@@ -165,13 +169,20 @@ export default function MathWeeklyPlanSession({ problemSets, autoStart = false }
           // Skip: reconcile only when the correct attempt happened on this day.
           const correctAt = lastCorrectAt[prob.problemId]
           if (!correctAt || localDateStr(new Date(correctAt)) !== day.date) continue
-          if (prob.isDeferred) continue
-          void addDoneKey(weeklyPlan.weekStart, day.date, planAssignmentId(prob, day.date))
-          recordProblemResult(prob.key, true)
+          if (prob.isDeferred || allPlans.some((other) => other.id !== weeklyPlan.id &&
+            other.days.find((d) => d.date === day.date)?.problems.some((p) => p.problemId === prob.problemId))) continue
+          const assignment = planAssignmentId(prob, day.date)
+          const identity = `${weeklyPlan.id}::${assignment}`
+          if (reconciling.current.has(identity)) continue
+          reconciling.current.add(identity)
+          void addDoneKey(weeklyPlan.id ?? weeklyPlan.weekStart, day.date, assignment)
+            .then(() => recordProblemResult(prob.key, true))
+            .catch(() => undefined)
+            .finally(() => reconciling.current.delete(identity))
         }
       }
     }
-  }, [weeklyPlan, correctCount, lastCorrectAt, isLoading, addDoneKey, recordProblemResult])
+  }, [weeklyPlan, allPlans, correctCount, lastCorrectAt, isLoading, addDoneKey, recordProblemResult])
 
   // Session pool for celebration "继续练习". Ref so the checker always reads
   // the latest correctCount (rebuilt every render below).
@@ -195,22 +206,7 @@ export default function MathWeeklyPlanSession({ problemSets, autoStart = false }
       const items = mathPlanProblemsToQueueItems(
         pool,
         problemSets,
-        (problem) => {
-          const assignmentId = problem.assignmentId
-          if (!assignmentId) return undefined
-          for (const plan of allPlans) {
-            for (const day of plan.days) {
-              if (
-                day.problems.some(
-                  (candidate) => planAssignmentId(candidate, day.date) === assignmentId,
-                )
-              ) {
-                return { planStart: plan.weekStart, date: day.date, assignmentId }
-              }
-            }
-          }
-          return undefined
-        },
+        mathPlanAssignment,
         practiceCount,
       )
       if (items.length === 0 || !user) return false
@@ -228,7 +224,7 @@ export default function MathWeeklyPlanSession({ problemSets, autoStart = false }
       })
       return true
     },
-    [problemSets, startPractice, user, allPlans, practiceCount],
+    [problemSets, startPractice, user, practiceCount],
   )
 
   // Resume / auto-start only on `/math/ny/plan/practice` (autoStart).
@@ -236,7 +232,7 @@ export default function MathWeeklyPlanSession({ problemSets, autoStart = false }
   // and resuming would immediately drop the child back into practice.
   const userId = user?.id
   useEffect(() => {
-    if (!canAutoEnterMathPlanPractice(autoStart)) {
+    if (!canAutoEnterMathPlanPractice(autoStart) || new URLSearchParams(location.search).has('assignment')) {
       setResumeChecked(true)
       return
     }
@@ -253,7 +249,10 @@ export default function MathWeeklyPlanSession({ problemSets, autoStart = false }
     )
 
     const tryResume = (pending: NonNullable<ReturnType<typeof readMathPracticeSnapshot>>) => {
-      if (!isResumablePlanPracticeSnapshot(pending, todayProblemIds, today)) {
+      const validAssignments = pending.items.every(({ planAssignment: ref }) => !ref ||
+        activePlans.some((plan) => (plan.id === ref.planStart || plan.legacyStart === ref.planStart) &&
+          ref.date === today && plan.days.find((d) => d.date === today)?.problems.some((p) => p.assignmentId === ref.assignmentId)))
+      if (!validAssignments || !isResumablePlanPracticeSnapshot(pending, todayProblemIds, today)) {
         void clearMathPendingEverywhere(userId, 'plan')
         return false
       }
@@ -266,10 +265,10 @@ export default function MathWeeklyPlanSession({ problemSets, autoStart = false }
 
       // Resume is always today's plan session — pin the checker pool to today
       // (not selectedDate). Fresh correctCount comes from the every-render rebuild.
-      const todayDay = weeklyPlan.days.find((d) => d.date === today)
-      if (todayDay && todayDay.problems.length > 0) {
+      const problems = activePlans.flatMap((p) => p.days.find((d) => d.date === today)?.problems ?? [])
+      if (problems.length) {
         remainingPoolRef.current = {
-          pool: todayDay.problems,
+          pool: problems,
           title: pending.title || '每日一练',
           preserveOrder: true,
         }
@@ -370,6 +369,14 @@ export default function MathWeeklyPlanSession({ problemSets, autoStart = false }
       }
       return true
     })
+    const params = new URLSearchParams(location.search)
+    if (params.has('assignment')) {
+      const plan = activePlans.find((p) => p.id === params.get('plan'))
+      const target = plan?.days.find((d) => d.date === today)?.problems.find((p) => p.assignmentId === params.get('assignment'))
+      if (target) beginPractice([target], target.problemId)
+      autoStartDoneRef.current = true
+      return
+    }
     const firstUndone = undone[0]
     // All required problems done — stay on the plan page; do not re-enter practice.
     if (!firstUndone) {
@@ -467,14 +474,17 @@ export default function MathWeeklyPlanSession({ problemSets, autoStart = false }
     return Object.fromEntries(weeklyPlan.days.map((d) => [d.date, d.problems.length]))
   }, [weeklyPlan])
 
+  // Legacy review state belongs to one regular plan per account.
+  const reviewPlan = activePlans.find((p) => !p.randomMode) ?? (weeklyPlan?.randomMode ? null : weeklyPlan)
+  const showingReviewPlan = Boolean(reviewPlan && reviewPlan === weeklyPlan)
   const {
     reviewProblems: rotatingReviews,
     markReviewDone,
     isCompletedToday,
   } = useMathRotatingReview(
-    user,
-    weeklyPlan?.lessonId ?? '',
-    selectedDate,
+    reviewPlan ? user : null,
+    reviewPlan?.lessonId ?? '',
+    showingReviewPlan ? selectedDate : null,
     priorLessonProbs,
     masteryMap,
     dailyRequiredCounts,
@@ -483,13 +493,13 @@ export default function MathWeeklyPlanSession({ problemSets, autoStart = false }
 
   // Detect rotating review completions
   useEffect(() => {
-    if (weeklyPlan?.lessonId !== '1-36') return
+    if (!showingReviewPlan || weeklyPlan?.lessonId !== '1-36') return
     for (const prob of rotatingReviews) {
       if ((correctCount[prob.problemId] ?? 0) > 0 && !isCompletedToday(prob.key)) {
         markReviewDone(prob.key)
       }
     }
-  }, [correctCount, rotatingReviews, weeklyPlan?.lessonId, isCompletedToday, markReviewDone])
+  }, [correctCount, rotatingReviews, showingReviewPlan, weeklyPlan?.lessonId, isCompletedToday, markReviewDone])
 
   const rotatingReviewKeys = useMemo(
     () => new Set(rotatingReviews.map((p) => p.key)),
@@ -505,20 +515,20 @@ export default function MathWeeklyPlanSession({ problemSets, autoStart = false }
     markDone: markWeeklyLessonDone,
     markSkipped: markWeeklyLessonSkipped,
   } = useMathWeeklyLessonReview(
-    user,
-    weeklyPlan?.lessonId ?? '',
-    selectedDate,
+    reviewPlan ? user : null,
+    reviewPlan?.lessonId ?? '',
+    showingReviewPlan ? selectedDate : null,
     priorLessonProbs,
     rotatingReviewKeys,
   )
 
   // Detect weekly lesson review completions
   useEffect(() => {
-    if (!weeklyLessonProblem || weeklyLessonIsDone) return
+    if (!showingReviewPlan || !weeklyLessonProblem || weeklyLessonIsDone) return
     if ((correctCount[weeklyLessonProblem.problemId] ?? 0) > 0) {
       markWeeklyLessonDone(weeklyLessonProblem.key)
     }
-  }, [correctCount, weeklyLessonProblem, weeklyLessonIsDone, markWeeklyLessonDone])
+  }, [showingReviewPlan, correctCount, weeklyLessonProblem, weeklyLessonIsDone, markWeeklyLessonDone])
 
   // One batched draft-presence load for the selected day (avoids N per-card fetches).
   // Must stay above early returns (Rules of Hooks).
@@ -593,15 +603,13 @@ export default function MathWeeklyPlanSession({ problemSets, autoStart = false }
       const cfg = remainingPoolRef.current
       if (!cfg || cfg.pool.length === 0) return null
       const remaining = cfg.pool.filter((problem) => {
-        if (!problem.assignmentId) return (correctCount[problem.problemId] ?? 0) === 0
-        for (const plan of allPlans) {
-          for (const day of plan.days) {
-            if (day.problems.some((p) => planAssignmentId(p, day.date) === problem.assignmentId)) {
-              return !isPlanProblemDone(problem, day.date, plan.progress[day.date]?.doneKeys ?? [])
-            }
-          }
-        }
-        return true
+        const ref = mathPlanAssignment(problem)
+        if (!ref) return (correctCount[problem.problemId] ?? 0) === 0
+        const plan = allPlans.find((p) => p.id === ref.planStart)
+        const day = plan?.days.find((d) => d.date === ref.date)
+        if (!day || !plan || plan.randomStatus === 'paused') return false
+        return day.problems.some((p) => p.assignmentId === ref.assignmentId) &&
+          !isPlanProblemDone(problem, ref.date, plan.progress[ref.date]?.doneKeys ?? [])
       })
       if (remaining.length === 0) return null
       return {
@@ -629,10 +637,12 @@ export default function MathWeeklyPlanSession({ problemSets, autoStart = false }
     )
   }
 
+  if (loadError) return <p role="alert">无法读取数学计划，请刷新后重试。</p>
+
   // ── Empty-state View (no current-week plan) ─────────────────────────────────
   if (!weeklyPlan) {
     const today = todayStr()
-    const inactivePlans = allPlans.filter((p) => !(p.weekStart <= today && today <= planEndDate(p)))
+    const inactivePlans = allPlans.filter((p) => !activePlans.includes(p))
 
     return (
       <>
@@ -652,7 +662,7 @@ export default function MathWeeklyPlanSession({ problemSets, autoStart = false }
               {allPlans.length === 0
                 ? '请家长在管理后台创建数学计划，然后回来做题吧'
                 : inactivePlans.length > 0
-                  ? `共有 ${allPlans.length} 个计划，但都不覆盖今天（可能已过期或尚未开始）`
+                  ? `共有 ${allPlans.length} 个计划，今天没有已启用的题单`
                   : '请家长在管理后台检查计划日期'}
             </div>
             <Link
@@ -682,13 +692,13 @@ export default function MathWeeklyPlanSession({ problemSets, autoStart = false }
                   const expired = today > end
                   return (
                     <li
-                      key={plan.weekStart}
+                      key={plan.id ?? plan.weekStart}
                       className="flex items-center justify-between gap-2 text-[12px] text-gray-600"
                     >
                       <span>
-                        {fmtPlanRange(plan.weekStart, end)}
+                        {plan.randomMode ? mathPlanDisplayName(plan) : fmtPlanRange(plan.weekStart, end)}
                         <span className="ml-1.5 text-[10px] font-bold text-gray-400">
-                          {notStarted ? '未开始' : expired ? '已过期' : '—'}
+                          {plan.randomMode ? (plan.randomStatus === 'completed' ? '已完成' : '待启用') : notStarted ? '未开始' : expired ? '已过期' : '—'}
                         </span>
                       </span>
                       <Link
@@ -737,6 +747,10 @@ export default function MathWeeklyPlanSession({ problemSets, autoStart = false }
   return (
     <>
       <div className="mx-auto w-full px-4 py-6 md:px-6">
+        {activePlans.length > 1 && <div className="mb-3 flex flex-wrap gap-2" aria-label="选择数学计划">
+          {activePlans.map((plan) => <Button key={plan.id} variant={weeklyPlan.id === plan.id ? 'solid' : 'soft'}
+            onClick={() => setSelectedPlanId(plan.id)}>{mathPlanDisplayName(plan)}</Button>)}
+        </div>}
         {/* Week header — merged with today's progress */}
         <div
           className="mb-5 rounded-2xl px-5 py-4"
@@ -753,7 +767,7 @@ export default function MathWeeklyPlanSession({ problemSets, autoStart = false }
                   {headerTitle}
                 </div>
                 <div className="mt-0.5 text-[11px] font-medium text-gray-500">
-                  {fmtPlanRange(weeklyPlan.weekStart, planEndDate(weeklyPlan))}
+                  {weeklyPlan.randomMode ? (weeklyPlan.randomMode === 'rotation' ? '讲次轮换' : '每讲一题') : fmtPlanRange(weeklyPlan.weekStart, planEndDate(weeklyPlan))}
                   <span className="mx-1 text-gray-300">·</span>
                   每天约 {weeklyPlan.problemsPerDay} 题
                   {weeklyPlan.originalPlanEnd &&
@@ -793,7 +807,7 @@ export default function MathWeeklyPlanSession({ problemSets, autoStart = false }
                       {selectedDate === today ? '今天全部完成啦！' : '这天全部完成啦！'}
                     </div>
                     <div className="text-[12px] font-medium text-green-500">
-                      {selectedDate === today ? '你真棒！明天继续加油 ⭐' : '你真棒！继续加油 ⭐'}
+                      {weeklyPlan.randomStatus === 'completed' ? '整个随机计划都完成啦！' : selectedDate === today ? '你真棒！明天继续加油 ⭐' : '你真棒！继续加油 ⭐'}
                     </div>
                   </div>
                   <span
@@ -858,7 +872,7 @@ export default function MathWeeklyPlanSession({ problemSets, autoStart = false }
           today={today}
           mode={mapMode}
           onModeChange={setMapMode}
-          onPracticeProblem={(prob, dayProblems) => {
+          onPracticeProblem={weeklyPlan.randomMode && selectedDate !== today ? undefined : (prob, dayProblems) => {
             beginPractice(dayProblems, prob.problemId, '每日一练', true, true)
           }}
           headerExtra={
@@ -913,7 +927,7 @@ export default function MathWeeklyPlanSession({ problemSets, autoStart = false }
                       const preview = allPlans.flatMap((plan) => {
                         const batchDates = new Set(
                           overdueUndoneItems
-                            .filter((item) => item.planStart === plan.weekStart)
+                            .filter((item) => item.planStart === (plan.id ?? plan.weekStart))
                             .map((item) => item.date),
                         )
                         if (batchDates.size === 0) return []
@@ -953,9 +967,9 @@ export default function MathWeeklyPlanSession({ problemSets, autoStart = false }
                 过去日期尚未完成的必做题；做完后进度仍记回原来的那天。
               </p>
               <div className="space-y-2.5">
-                {overduePageItems.map(({ date, problem }) => (
+                {overduePageItems.map(({ planStart, date, problem }) => (
                   <ProblemCard
-                    key={`${date}::${problem.key}`}
+                    key={`${planStart}::${date}::${problem.key}`}
                     prob={problem}
                     done={false}
                     isWrong={wrongIds.has(problem.problemId)}
@@ -1027,7 +1041,7 @@ export default function MathWeeklyPlanSession({ problemSets, autoStart = false }
                       )}
                       overdueDate={
                         selectedDate &&
-                        selectedDate < today &&
+                        !weeklyPlan.randomMode && selectedDate < today &&
                         !isPlanProblemDone(prob, selectedDate, doneKeys)
                           ? selectedDate
                           : undefined
@@ -1035,6 +1049,7 @@ export default function MathWeeklyPlanSession({ problemSets, autoStart = false }
                       problemSets={problemSets}
                       hasDraft={draftProblemIds.has(prob.problemId)}
                       onPractice={
+                        (weeklyPlan.randomMode && selectedDate !== today) ||
                         isPlanProblemDone(prob, selectedDate!, doneKeys) ||
                         (weeklyPlan.deferredBatches ?? []).some((batch) =>
                           batch.sourceAssignmentIds.includes(planAssignmentId(prob, selectedDate!)),
@@ -1059,6 +1074,7 @@ export default function MathWeeklyPlanSession({ problemSets, autoStart = false }
 
             {/* Wrong-answer reinforcement */}
             {(() => {
+              if (weeklyPlan.randomMode) return null
               const extraWrong = wrongByDay[selectedDate!] ?? []
               const wrongInRequired = dayPlan.problems.filter((p) =>
                 wrongIds.has(p.problemId),
@@ -1099,7 +1115,7 @@ export default function MathWeeklyPlanSession({ problemSets, autoStart = false }
             })()}
 
             {/* Review problems */}
-            {weeklyPlan?.lessonId === '1-36'
+            {showingReviewPlan && weeklyPlan?.lessonId === '1-36'
               ? rotatingReviews.length > 0 && (
                   <CollapsibleSection
                     icon="🔄"
@@ -1161,7 +1177,7 @@ export default function MathWeeklyPlanSession({ problemSets, autoStart = false }
                 )}
 
             {/* Weekly lesson review */}
-            {weeklyLessonProblem && !weeklyLessonIsSkipped && (
+            {showingReviewPlan && weeklyLessonProblem && !weeklyLessonIsSkipped && (
               <WeeklyLessonSection
                 problem={weeklyLessonProblem}
                 lessonId={weeklyLessonId!}

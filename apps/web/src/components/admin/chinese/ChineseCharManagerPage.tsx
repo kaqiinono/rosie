@@ -68,7 +68,7 @@ function PaginationBar({
         n === '…' ? (
           <span
             key={`ellipsis-${i}`}
-            className="flex h-8 w-8 items-center justify-center text-xs text-slate-400"
+            className="flex h-8 w-8 items-center justify-center text-xs text-text-muted"
           >
             …
           </span>
@@ -97,7 +97,7 @@ function PaginationBar({
       >
         ›
       </IconButton>
-      <span className="ml-1 text-[11px] text-slate-400">
+      <span className="ml-1 text-[11px] text-text-muted">
         {(page - 1) * pageSize + 1}–{Math.min(page * pageSize, total)} / {total}
       </span>
     </div>
@@ -216,7 +216,7 @@ export default function ChineseCharManagerPage({ user }: Props) {
 
   if (!user) {
     return (
-      <div className="flex min-h-screen items-center justify-center text-sm text-slate-500">
+      <div className="flex min-h-screen items-center justify-center text-sm text-text-secondary">
         请先登录
       </div>
     )
@@ -242,7 +242,7 @@ export default function ChineseCharManagerPage({ user }: Props) {
           </Link>
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-[17px] font-extrabold text-amber-900">语文 · 字词维护</h1>
-            <p className="truncate text-[11px] text-slate-500">
+            <p className="truncate text-[11px] text-text-secondary">
               已加载 {chars.length} 字 · {lessons.length} 课
               {bookOptions.map((b) => {
                 const n = loadedBookCounts.get(b.slug)
@@ -341,7 +341,7 @@ export default function ChineseCharManagerPage({ user }: Props) {
             ]}
           />
           {activeList.length > 0 && (
-            <span className="text-xs text-slate-400">
+            <span className="text-xs text-text-muted">
               共 {activeList.length} 条{totalPages > 1 ? ` · 第 ${safePage}/${totalPages} 页` : ''}
             </span>
           )}
@@ -350,7 +350,7 @@ export default function ChineseCharManagerPage({ user }: Props) {
         {tab === 'chars' ? (
           <StickerCard size="none" elevation="sm" radius="md" className="overflow-hidden">
             <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 text-[11px] font-extrabold tracking-wide text-slate-500 uppercase">
+              <thead className="bg-slate-50 text-[11px] font-extrabold tracking-wide text-text-secondary">
                 <tr>
                   <th className="px-3 py-2">字</th>
                   <th className="px-3 py-2">拼音</th>
@@ -364,12 +364,12 @@ export default function ChineseCharManagerPage({ user }: Props) {
                 {pagedChars.map((c) => (
                   <tr key={c.charKey} className="border-kid-line border-t">
                     <td className="px-3 py-2 text-lg font-extrabold">{c.char}</td>
-                    <td className="px-3 py-2 text-slate-600">{c.pinyin}</td>
-                    <td className="hidden px-3 py-2 text-slate-500 sm:table-cell">
+                    <td className="px-3 py-2 text-text-secondary">{c.pinyin}</td>
+                    <td className="hidden px-3 py-2 text-text-secondary sm:table-cell">
                       {c.radical}（{c.radicalName}）
                     </td>
-                    <td className="hidden px-3 py-2 text-slate-500 sm:table-cell">{c.structure}</td>
-                    <td className="hidden max-w-[200px] truncate px-3 py-2 text-slate-500 md:table-cell">
+                    <td className="hidden px-3 py-2 text-text-secondary sm:table-cell">{c.structure}</td>
+                    <td className="hidden max-w-[200px] truncate px-3 py-2 text-text-secondary md:table-cell">
                       {c.phrases.join(' ')}
                     </td>
                     <td className="px-3 py-2">
@@ -388,7 +388,7 @@ export default function ChineseCharManagerPage({ user }: Props) {
               </tbody>
             </table>
             {filteredChars.length === 0 && (
-              <p className="p-6 text-center text-sm text-slate-400">无匹配生字</p>
+              <p className="p-6 text-center text-sm text-text-muted">无匹配生字</p>
             )}
             <PaginationBar
               page={safePage}
@@ -407,12 +407,12 @@ export default function ChineseCharManagerPage({ user }: Props) {
                 key={l.lessonKey}
               >
                 <div className="min-w-0">
-                  <p className="text-xs font-bold text-slate-400">
+                  <p className="text-xs font-bold text-text-muted">
                     第{l.unit}单元 · {l.lessonKind === 'garden' ? '园地' : `第${l.lesson}课`}
                   </p>
-                  <h3 className="font-extrabold text-slate-800">{l.lessonTitle}</h3>
+                  <h3 className="font-extrabold text-text-primary">{l.lessonTitle}</h3>
                   {l.recallPhrases.length > 0 ? (
-                    <p className="mt-1 line-clamp-2 text-xs text-slate-500">
+                    <p className="mt-1 line-clamp-2 text-xs text-text-secondary">
                       {l.recallPhrases.join(' · ')}
                     </p>
                   ) : (
@@ -432,7 +432,7 @@ export default function ChineseCharManagerPage({ user }: Props) {
               </StickerCard>
             ))}
             {filteredLessons.length === 0 && (
-              <p className="p-6 text-center text-sm text-slate-400">无匹配课文</p>
+              <p className="p-6 text-center text-sm text-text-muted">无匹配课文</p>
             )}
             <PaginationBar
               page={safePage}
@@ -443,7 +443,7 @@ export default function ChineseCharManagerPage({ user }: Props) {
           </div>
         )}
 
-        <p className="mt-6 text-center text-[11px] text-slate-400">
+        <p className="mt-6 text-center text-[11px] text-text-muted">
           首次使用请在 Supabase 执行 docs/sql/chinese-char-entries-admin-rls.sql
         </p>
       </main>

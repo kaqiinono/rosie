@@ -9,6 +9,7 @@ import { getLessonPassage } from '../utils/chinese-lesson-passage-helpers'
 import { useChineseContext } from '../context/ChineseContext'
 import LessonPassageView from './units/LessonPassageView'
 import { StickerCard } from '@rosie/ui'
+import { Badge, Button } from '@rosie/ui/themes'
 
 function lessonKeyFor(unit: number, lesson: ChineseLessonMeta): string {
   if (lesson.kind === 'garden') return `u${unit}-garden`
@@ -44,7 +45,7 @@ function LessonCard({ unit, lesson, lessonGroups, lessons }: LessonCardProps) {
     <StickerCard as="article" elevation="sm" radius="md">
       <header className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h3 className="font-extrabold text-slate-900">{lesson.title}</h3>
+          <h3 className="font-extrabold text-text-primary">{lesson.title}</h3>
           {lesson.requiresRecite && (
             <span className="text-[10px] font-semibold text-violet-600">需背诵</span>
           )}
@@ -52,27 +53,18 @@ function LessonCard({ unit, lesson, lessonGroups, lessons }: LessonCardProps) {
         {!isHappyReading && (
           <div className="flex flex-wrap gap-1.5">
             {isGarden ? (
-              <Link
-                href={`${chineseRoute(bookSlug, 'garden')}?lesson=${key}`}
-                className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[10px] font-bold text-white no-underline"
-              >
-                识字加油站
-              </Link>
+              <Button asChild variant="solid" color="green" size="1" className="text-[10px]">
+                <Link href={`${chineseRoute(bookSlug, 'garden')}?lesson=${key}`}>识字加油站</Link>
+              </Button>
             ) : (
               <>
-                <Link
-                  href={`${chineseRoute(bookSlug, 'chars')}?lesson=${key}`}
-                  className="rounded-lg bg-sky-100 px-2.5 py-1 text-[10px] font-bold text-sky-800 no-underline"
-                >
-                  生字
-                </Link>
+                <Button asChild variant="soft" color="sky" size="1" className="text-[10px]">
+                  <Link href={`${chineseRoute(bookSlug, 'chars')}?lesson=${key}`}>生字</Link>
+                </Button>
                 {passage?.paragraphs.length ? (
-                  <Link
-                    href={chineseRoute(bookSlug, 'reading', key)}
-                    className="rounded-lg bg-amber-100 px-2.5 py-1 text-[10px] font-bold text-amber-800 no-underline"
-                  >
-                    阅读
-                  </Link>
+                  <Button asChild variant="soft" color="orange" size="1" className="text-[10px]">
+                    <Link href={chineseRoute(bookSlug, 'reading', key)}>阅读</Link>
+                  </Button>
                 ) : null}
               </>
             )}
@@ -87,15 +79,16 @@ function LessonCard({ unit, lesson, lessonGroups, lessons }: LessonCardProps) {
               <p className="text-[10px] font-bold text-sky-700">会认（{group.recognize.length}）</p>
               <div className="mt-1 flex flex-wrap gap-1">
                 {group.recognize.map((ch, i) => (
-                  <span
+                  <Badge
                     key={`r-${ch}-${i}`}
-                    className="rounded border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-center text-sm font-bold text-sky-900"
+                    variant="soft"
+                    radius="small"
+                    color="sky"
+                    className="min-w-8 flex-col px-1.5 py-0.5 text-sm font-bold"
                   >
                     {ch}
-                    <span className="block text-[9px] font-normal text-sky-600">
-                      {group.recognizePinyin[i]}
-                    </span>
-                  </span>
+                    <span className="text-[9px] font-normal">{group.recognizePinyin[i]}</span>
+                  </Badge>
                 ))}
               </div>
             </div>
@@ -105,15 +98,16 @@ function LessonCard({ unit, lesson, lessonGroups, lessons }: LessonCardProps) {
               <p className="text-[10px] font-bold text-rose-700">会写（{group.write.length}）</p>
               <div className="mt-1 flex flex-wrap gap-1">
                 {group.write.map((ch, i) => (
-                  <span
+                  <Badge
                     key={`w-${ch}-${i}`}
-                    className="rounded border border-rose-200 bg-rose-50 px-1.5 py-0.5 text-center text-sm font-bold text-rose-900"
+                    variant="soft"
+                    radius="small"
+                    color="ruby"
+                    className="min-w-8 flex-col px-1.5 py-0.5 text-sm font-bold"
                   >
                     {ch}
-                    <span className="block text-[9px] font-normal text-rose-600">
-                      {group.writePinyin[i]}
-                    </span>
-                  </span>
+                    <span className="text-[9px] font-normal">{group.writePinyin[i]}</span>
+                  </Badge>
                 ))}
               </div>
             </div>
@@ -122,20 +116,20 @@ function LessonCard({ unit, lesson, lessonGroups, lessons }: LessonCardProps) {
       )}
 
       {row && row.recallPhrases.length > 0 && (
-        <section className="mt-3 rounded-xl bg-amber-50 px-3 py-2">
+        <StickerCard as="section" variant="soft" tone="warning" size="sm" radius="md" className="mt-3">
           <p className="text-[10px] font-bold text-amber-800">读一读，记一记</p>
           <p className="mt-1 text-xs leading-relaxed text-amber-900">
             {row.recallPhrases.join(' · ')}
           </p>
-        </section>
+        </StickerCard>
       )}
 
       {!isGarden && !isHappyReading && (
         <section className="border-kid-line mt-4 border-t pt-3">
-          <p className="mb-2 text-[10px] font-bold tracking-wide text-slate-400 uppercase">课文</p>
+          <p className="mb-2 text-[10px] font-bold tracking-wide text-text-muted">课文</p>
           <LessonPassageView lessonKey={key} group={group} />
           {passage?.paragraphs.length ? null : (
-            <p className="mt-1 text-[10px] text-slate-400">生字表与词语练习已可用；正文录入中。</p>
+            <p className="mt-1 text-[10px] text-text-muted">生字表与词语练习已可用；正文录入中。</p>
           )}
         </section>
       )}
@@ -155,15 +149,16 @@ type Props = {
 }
 
 export default function ChineseUnitPage({ unit, lessonGroups, lessons, isLoading }: Props) {
+  const { bookSlug } = useChineseContext()
   if (isLoading) {
-    return <p className="p-6 text-center text-sm text-slate-500">加载中…</p>
+    return <p className="p-6 text-center text-sm text-text-secondary">加载中…</p>
   }
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-6">
       <header>
-        <h1 className="text-xl font-extrabold text-slate-900">{unit.title}</h1>
-        <p className="mt-1 text-sm text-slate-500">
+        <h1 className="text-xl font-extrabold text-text-primary">{unit.title}</h1>
+        <p className="mt-1 text-sm text-text-secondary">
           {unit.unitType === 'literacy' ? '识字单元' : '阅读单元'} · {unit.lessons.length} 篇
         </p>
       </header>
@@ -180,12 +175,11 @@ export default function ChineseUnitPage({ unit, lessonGroups, lessons, isLoading
         ))}
       </div>
 
-      <Link
-        href={`/chinese/accumulation?unit=${unit.unit}`}
-        className="mt-8 block rounded-xl border border-teal-200 bg-teal-50 py-3 text-center text-sm font-bold text-teal-800 no-underline"
-      >
-        第 {unit.unit} 单元 · 日积月累 →
-      </Link>
+      <StickerCard asChild interactive size="sm" radius="md" tone="mint" className="mt-8 block text-center text-sm font-bold text-emerald-900 no-underline">
+        <Link href={`${chineseRoute(bookSlug, 'accumulation')}?unit=${unit.unit}`}>
+          第 {unit.unit} 单元 · 日积月累 →
+        </Link>
+      </StickerCard>
     </div>
   )
 }

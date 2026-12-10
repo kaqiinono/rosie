@@ -198,7 +198,7 @@ export default function ChinesePinyinWritePrintPage() {
 
   if (!isCharDataReady) {
     return (
-      <div className="flex min-h-screen items-center justify-center text-sm text-stone-500">
+      <div className="flex min-h-screen items-center justify-center text-sm text-text-secondary">
         加载字库中…
       </div>
     )
@@ -207,7 +207,7 @@ export default function ChinesePinyinWritePrintPage() {
   if (!hasPrintContent) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-3 px-4 text-center">
-        <p className="text-stone-600">当前筛选下没有可打印的{kindLabel}内容</p>
+        <p className="text-text-secondary">当前筛选下没有可打印的{kindLabel}内容</p>
         <Link href={backHref} className="text-sm text-amber-700 no-underline hover:underline">
           ← 返回生字库
         </Link>
@@ -221,11 +221,11 @@ export default function ChinesePinyinWritePrintPage() {
         <div className="mx-auto flex h-14 max-w-[800px] items-center gap-2 px-3 sm:px-4">
           <Link
             href={backHref}
-            className="shrink-0 text-sm text-stone-500 no-underline transition hover:text-stone-700"
+            className="shrink-0 text-sm text-text-secondary no-underline transition hover:text-text-primary"
           >
             ← 返回
           </Link>
-          <h1 className="min-w-0 flex-1 truncate text-center text-sm font-bold text-stone-800">
+          <h1 className="min-w-0 flex-1 truncate text-center text-sm font-bold text-text-primary">
             打印预览 · {pageTitle}
           </h1>
           <Button

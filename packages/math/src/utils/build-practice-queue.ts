@@ -27,7 +27,8 @@ export function buildPracticeQueue(
   const seen = new Set<string>()
   const unique: PracticeQueueItem[] = []
   for (const item of pool) {
-    const identity = item.planAssignment?.assignmentId ?? item.problem.id
+    const identity = item.planAssignment
+      ? `${item.planAssignment.planStart}::${item.planAssignment.assignmentId}` : item.problem.id
     if (seen.has(identity)) continue
     seen.add(identity)
     unique.push(item)

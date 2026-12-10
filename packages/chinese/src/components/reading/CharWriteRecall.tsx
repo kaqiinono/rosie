@@ -38,16 +38,16 @@ function WriteCard({
   return (
     <div
       className={clsx(
-        'rounded-2xl border-[1.5px] bg-white p-3 transition',
+        'rounded-2xl border-2 bg-white p-3 transition',
         result === true
-          ? 'border-emerald-300 bg-emerald-50/70'
+          ? 'border-emerald-300 bg-emerald-50'
           : result === false
-            ? 'border-amber-300 bg-amber-50/60'
-            : 'border-rose-200/80',
+            ? 'border-amber-300 bg-amber-50'
+            : 'border-rose-200',
       )}
     >
       <div className="flex items-center gap-2">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-rose-200 bg-rose-50 text-2xl font-black text-rose-900">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-2 border-rose-200 bg-rose-50 text-2xl font-black text-rose-900">
           {item.char}
         </span>
         <div className="min-w-0 flex-1">
@@ -55,7 +55,7 @@ function WriteCard({
             <p className="text-sm font-black text-rose-800">{item.pinyin}</p>
             <CharSpeakButton text={item.char} size="sm" />
           </div>
-          <p className="text-[11px] text-slate-400">
+          <p className="text-[11px] text-text-muted">
             {result === true
               ? '书写正确 ✓'
               : result === false
@@ -121,12 +121,12 @@ export default function CharWriteRecall({ chars, answered, onAnswer }: CharWrite
           <span className="inline-block h-3 w-3 rounded border border-rose-400 bg-rose-100" />
           书写回想 · 会写字（{chars.length}）
         </h3>
-        <span className="text-[11px] font-bold text-rose-600/70">
+        <span className="text-[11px] font-bold text-rose-600">
           已写 {done}/{chars.length}
           {done === chars.length && ` · 对 ${correct} 🎉`}
         </span>
       </div>
-      <p className="mb-2.5 text-[11px] text-slate-400">按笔顺默写会写字，检验能不能写出来</p>
+      <p className="mb-2.5 text-[11px] text-text-muted">按笔顺默写会写字，检验能不能写出来</p>
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
         {chars.map((item) => (
           <WriteCard

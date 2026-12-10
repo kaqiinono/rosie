@@ -17,7 +17,7 @@ import {
   findWordByKey,
 } from '@rosie/english'
 import { useMathWeeklyPlan } from '@rosie/math-kit/hooks/useMathWeeklyPlan'
-import { isPlanProblemDone } from '@rosie/math-kit/utils/math-helpers'
+import { mathAssignmentsForDate } from '@rosie/math-kit/utils/math-helpers'
 import { useMathTodayAttempts } from '@rosie/math-kit/hooks/useMathTodayAttempts'
 import { lessonDisplayLabel } from '@rosie/math'
 import { fetchAttemptCanvas } from '@rosie/math-kit/utils/math-scratch-db'
@@ -248,14 +248,12 @@ export default function TodayPracticeRecords() {
   }, [masteryMap, vocab, today])
 
   // ── Math ──
-  const { weeklyPlan: mathPlan, isLoading: mathPlanLoading } = useMathWeeklyPlan(user)
+  const { allPlans: mathPlans, isLoading: mathPlanLoading } = useMathWeeklyPlan(user)
   const { attempts: mathAttempts, isLoading: mathAttemptsLoading } = useMathTodayAttempts(user)
-  const mathToday = mathPlan?.days.find((d) => d.date === today)
-  const mathProgress = mathPlan?.progress[today] ?? { doneKeys: [] }
-  const mathProblems = mathToday?.problems ?? []
-  const mathDoneCount = mathProblems.filter((p) =>
-    isPlanProblemDone(p, today, mathProgress.doneKeys),
-  ).length
+  const mathProblems = mathAssignmentsForDate(mathPlans, today)
+  const mathDoneCount = mathProblems.filter((p) => p.done).length
+  const mathCompletedAt = mathDoneCount === mathProblems.length
+    ? mathProblems.map((p) => p.completedAt ?? '').sort().at(-1) : undefined
   const [mathPreviewId, setMathPreviewId] = useState<string | null>(null)
 
   // ── Chinese ──
@@ -513,7 +511,7 @@ export default function TodayPracticeRecords() {
         footer={
           <Link
             href={
-              mathPlan && mathProblems.length > 0 && mathDoneCount >= mathProblems.length
+              mathProblems.length > 0 && mathDoneCount >= mathProblems.length
                 ? '/math/ny/plan'
                 : '/math/ny/plan/practice'
             }
@@ -526,18 +524,18 @@ export default function TodayPracticeRecords() {
         <PendingBanner
           sync={syncBySubject.math}
           href={
-            mathPlan && mathProblems.length > 0 && mathDoneCount >= mathProblems.length
+            mathProblems.length > 0 && mathDoneCount >= mathProblems.length
               ? '/math/ny/plan'
               : '/math/ny/plan/practice'
           }
         />
-        {mathPlan && mathProblems.length > 0 && (
+        {mathProblems.length > 0 && (
           <div className="mb-2 rounded-xl border border-amber-100 bg-amber-50/50 px-3 py-2.5">
             <div className="text-[13px] font-bold text-amber-900">
               今日计划 {mathDoneCount}/{mathProblems.length}
-              {mathProgress.completedAt ? (
+              {mathCompletedAt ? (
                 <span className="ml-2 text-[11px] font-semibold text-amber-800/80">
-                  · {formatClock(mathProgress.completedAt) ?? '已完成'}
+                  · {formatClock(mathCompletedAt) ?? '已完成'}
                 </span>
               ) : null}
             </div>

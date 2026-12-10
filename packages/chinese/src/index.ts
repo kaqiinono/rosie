@@ -127,6 +127,7 @@ export { default as PassageRecorder } from './components/reading/PassageRecorder
 export type { PassageRecorderProps } from './components/reading/PassageRecorder'
 export { default as ChineseWrongPage } from './components/ChineseWrongPage'
 export { default as ChineseHomePage } from './components/ChineseHomePage'
+export { default as ChineseSpecialPage } from './special/ChineseSpecialPage'
 export { default as ChineseDailyCard } from './components/ChineseDailyCard'
 export { default as ChineseMasteryStatsBar } from './components/ChineseMasteryStatsBar'
 export { default as ChineseDailyPage } from './components/ChineseDailyPage'

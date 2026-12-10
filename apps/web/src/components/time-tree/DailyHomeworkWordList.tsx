@@ -30,15 +30,16 @@ export default function DailyHomeworkWordList({ date }: { date: string }) {
 
   const keys = [...new Set(day.newWordKeys)]
   return <Flex direction="column" gap="1" minWidth="0">
-    <Heading as="h4" size="3">当日新词 · {keys.length} 个</Heading>
+    <Heading as="h4" size="3">{plan.practice ? '当日单词' : '当日新词'} · {keys.length} 个</Heading>
     {vocabulary.isLoading && <Text size="2" color="gray" role="status">正在读取释义…</Text>}
-    <ul aria-label="当日新词" className="m-0 max-h-[45dvh] list-none divide-y divide-kid-line overflow-y-auto p-0">
+    <ul aria-label={plan.practice ? '当日单词' : '当日新词'} className="m-0 max-h-[45dvh] list-none divide-y divide-kid-line overflow-y-auto p-0">
       {keys.map(key => {
         const word = byKey.get(key) ?? byKey.get(`${plan.unit}::${plan.lesson}::${key}`)
         const spelling = word?.word ?? (key.split('::').slice(2).join('::') || key)
         return <li key={key} className="min-w-0 space-y-1 py-3 break-words">
           <Flex align="baseline" gap="2" wrap="wrap">
             <Text lang="en" size="4" weight="bold">{spelling}</Text>
+            {plan.practice && <Text size="2" color="gray">{plan.wordKinds?.[key] === 'preview' ? '预习' : '必做'}</Text>}
             {word?.ipa && <Text size="2" color="gray">{word.ipa}</Text>}
           </Flex>
           {word?.explanation && <Text as="p" lang="en" size="4" weight="medium">{word.explanation}</Text>}

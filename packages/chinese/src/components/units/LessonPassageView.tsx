@@ -29,21 +29,21 @@ export default function LessonPassageView({ lessonKey, group }: Props) {
   const write = useMemo(() => new Set(group?.write ?? []), [group])
 
   if (!passage?.paragraphs.length) {
-    return <p className="text-xs text-slate-400 italic">课文原文待录入</p>
+    return <p className="text-xs text-text-muted italic">课文原文待录入</p>
   }
 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap gap-3 text-[10px] font-bold">
-        <span className="flex items-center gap-1 text-slate-500">
+        <span className="flex items-center gap-1 text-text-secondary">
           <span className="inline-block h-3 w-3 rounded border border-sky-300 bg-sky-100" />
           会认
         </span>
-        <span className="flex items-center gap-1 text-slate-500">
+        <span className="flex items-center gap-1 text-text-secondary">
           <span className="inline-block h-3 w-3 rounded border border-rose-400 bg-rose-100" />
           会写
         </span>
-        <span className="flex items-center gap-1 text-slate-500">
+        <span className="flex items-center gap-1 text-text-secondary">
           <span className="inline-block h-3 w-3 rounded border border-violet-400 bg-rose-100" />
           认+写
         </span>
@@ -53,7 +53,7 @@ export default function LessonPassageView({ lessonKey, group }: Props) {
         return (
           <p
             key={`${lessonKey}-p-${i}`}
-            className="text-base leading-loose tracking-wide whitespace-pre-line text-slate-800"
+            className="text-base leading-loose tracking-wide whitespace-pre-line text-text-primary"
           >
             {segments.map((seg, j) => (
               <span

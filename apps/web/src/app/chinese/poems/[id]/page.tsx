@@ -3,6 +3,7 @@
 import { use, useMemo } from 'react'
 import Link from 'next/link'
 import { PoemRecite, getBookPoems, useChineseContext } from '@rosie/chinese'
+import { Button } from '@rosie/ui/themes'
 
 export default function ChinesePoemDetailPage({
   params,
@@ -19,19 +20,19 @@ export default function ChinesePoemDetailPage({
   if (!poem) {
     return (
       <div className="p-6 text-center">
-        <p className="text-sm text-slate-500">未找到该古诗</p>
-        <Link href="/chinese/poems" className="mt-2 text-sm text-violet-600">
-          返回列表
-        </Link>
+        <p className="text-sm text-text-secondary">未找到该古诗</p>
+        <Button asChild variant="ghost" color="violet" size="2" className="mt-2">
+          <Link href={`/chinese/${bookSlug}/poems`}>返回列表</Link>
+        </Button>
       </div>
     )
   }
 
   return (
     <div className="px-4 py-6">
-      <Link href="/chinese/poems" className="text-xs font-semibold text-violet-600 no-underline">
-        ← 古诗列表
-      </Link>
+      <Button asChild variant="soft" color="violet" size="1">
+        <Link href={`/chinese/${bookSlug}/poems`}>← 古诗列表</Link>
+      </Button>
       <div className="mt-4">
         <PoemRecite poem={poem} />
       </div>

@@ -25,7 +25,7 @@ export default function ChineseCharQuizPage() {
 
   if (!isCharDataReady) {
     return (
-      <p className="p-6 text-center text-sm text-slate-500">
+      <p className="p-6 text-center text-sm text-text-secondary">
         字库未就绪，请先在 Supabase 灌入一年级下册字表。
       </p>
     )
@@ -33,7 +33,7 @@ export default function ChineseCharQuizPage() {
 
   if (!todayPlan || items.length === 0) {
     return (
-      <p className="p-6 text-center text-sm text-slate-500">
+      <p className="p-6 text-center text-sm text-text-secondary">
         今日暂无测验。请先在「今日」页生成本周计划。
       </p>
     )
@@ -44,8 +44,8 @@ export default function ChineseCharQuizPage() {
 
   return (
     <div className="px-4 py-6">
-      <h1 className="mb-1 text-center text-lg font-extrabold text-slate-800">拼音测验</h1>
-      <p className="mb-6 text-center text-xs text-slate-500">
+      <h1 className="mb-1 text-center text-lg font-extrabold text-text-primary">拼音测验</h1>
+      <p className="mb-6 text-center text-xs text-text-secondary">
         新字 {newCount}
         {reviewCount > 0 ? ` · 复习 ${reviewCount}` : ''}
       </p>

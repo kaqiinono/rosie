@@ -4,7 +4,7 @@ import { useEffect, useMemo } from 'react'
 import { useAuth, todayStr } from '@rosie/core'
 import { useWeeklyPlan, useAdaptiveTodayProgress } from '@rosie/english'
 import { useMathWeeklyPlan } from '@rosie/math-kit/hooks/useMathWeeklyPlan'
-import { isPlanProblemDone } from '@rosie/math-kit/utils/math-helpers'
+import { mathAssignmentsForDate } from '@rosie/math-kit/utils/math-helpers'
 import { useCalcDaily } from '@rosie/calc'
 import {
   useChineseRoadmapProgress,
@@ -57,13 +57,9 @@ export default function TodayReport() {
   const englishDone = !!englishProgress?.quizDone
 
   // ── Math ──
-  const { weeklyPlan: mathPlan } = useMathWeeklyPlan(user)
-  const mathToday = mathPlan?.days.find((d) => d.date === today)
-  const mathProgress = mathPlan?.progress[today] ?? { doneKeys: [] }
-  const mathProblems = mathToday?.problems ?? []
-  const mathDoneCount = mathProblems.filter((p) =>
-    isPlanProblemDone(p, today, mathProgress.doneKeys),
-  ).length
+  const { allPlans: mathPlans } = useMathWeeklyPlan(user)
+  const mathProblems = mathAssignmentsForDate(mathPlans, today)
+  const mathDoneCount = mathProblems.filter((p) => p.done).length
 
   // ── Calc ──
   const calcDaily = useCalcDaily(user)

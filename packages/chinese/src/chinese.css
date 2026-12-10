@@ -1,21 +1,17 @@
 /* @rosie/chinese — module-private styles (田字格 etc.) */
+/* 视觉规范：纯色 + 2px 暖描边 + 平底边阴影（docs/visual-guidelines.md）。
+   卡片一律用 StickerCard；这里的类只服务田字格、字卡翻转、朗读小按钮等私有场景。 */
 
 :root {
-  --cn-ink: #1c1917;
-  --cn-paper: #fffbeb;
-  --cn-paper-deep: #fef3c7;
+  --cn-ink: var(--color-text-primary);
   --cn-cinnabar: #c2410c;
-  --cn-cinnabar-soft: #fed7aa;
-  --cn-indigo: #4338ca;
-  --cn-indigo-soft: #e0e7ff;
-  --cn-jade: #047857;
-  --cn-border: rgba(180, 83, 9, 0.18);
-  --cn-shadow: 0 4px 0 rgba(120, 113, 108, 0.18);
+  --cn-grid-line: rgba(180, 83, 9, 0.32);
+  --cn-grid-diagonal: rgba(180, 83, 9, 0.18);
+  --cn-grid-border: rgba(180, 83, 9, 0.4);
 }
 
 .cn-filter-bar {
-  border-bottom: 1px solid var(--cn-border);
-  background: #fffdf7;
+  background: var(--color-kid-paper);
 }
 
 .cn-speak-btn {
@@ -25,20 +21,21 @@
   width: 2rem;
   height: 2rem;
   border-radius: 9999px;
-  border: 1.5px solid rgba(180, 83, 9, 0.25);
-  background: rgba(255, 251, 235, 0.9);
+  border: 2px solid var(--kid-line);
+  background: #fff;
+  box-shadow: 0 2px 0 var(--kid-edge);
   color: var(--cn-cinnabar);
   cursor: pointer;
-  transition: transform 150ms ease, box-shadow 150ms ease, opacity 150ms ease;
+  transition: transform 150ms cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 150ms ease;
 }
 
 .cn-speak-btn:hover {
-  transform: scale(1.05);
-  box-shadow: 0 3px 0 rgba(194, 65, 12, 0.3);
+  transform: translateY(-1px);
 }
 
 .cn-speak-btn:active {
-  transform: scale(0.95);
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 var(--kid-edge);
 }
 
 .cn-start-btn {
@@ -52,18 +49,8 @@
   cursor: not-allowed;
 }
 
-.cn-content-section {
-  border: 1px solid var(--cn-border);
-  background: rgba(255, 255, 255, 0.72);
-  box-shadow: var(--cn-shadow);
-}
-
-.cn-content-section-compact {
-  box-shadow: 0 2px 0 rgba(120, 113, 108, 0.15);
-}
-
 .cn-immersive-bg {
-  background: #fff7ed;
+  background: var(--color-kid-paper);
 }
 
 @keyframes cn-card-rise {
@@ -81,19 +68,26 @@
   animation: cn-card-rise 0.35s ease backwards;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .cn-card-rise {
+    animation: none;
+  }
+}
+
+/* 课文内的认读 / 会写高亮：纯色浅底 + 同族实色下划线 */
 .cn-char-recognize {
-  background: rgba(186, 230, 253, 0.65);
-  border-bottom: 2px solid rgba(14, 165, 233, 0.45);
+  background: #e0f2fe;
+  border-bottom: 2px solid #38bdf8;
 }
 
 .cn-char-write {
-  background: rgba(254, 205, 211, 0.7);
-  border-bottom: 2px solid rgba(244, 63, 94, 0.5);
+  background: #ffe4e6;
+  border-bottom: 2px solid #fb7185;
 }
 
 .cn-char-both {
-  background: rgba(186, 230, 253, 0.55);
-  border-bottom: 2px solid rgba(139, 92, 246, 0.45);
+  background: #ede9fe;
+  border-bottom: 2px solid #a78bfa;
 }
 
 .cn-grid-cell {
@@ -104,16 +98,16 @@
   height: 4.5rem;
   font-size: 2.25rem;
   font-weight: 700;
-  color: #1e293b;
+  color: var(--cn-ink);
   background:
-    linear-gradient(to right, rgba(148, 163, 184, 0.45) 1px, transparent 1px), /* visual-ok: 田字格线 */
-    linear-gradient(to bottom, rgba(148, 163, 184, 0.45) 1px, transparent 1px), /* visual-ok: 田字格线 */
-    linear-gradient(45deg, transparent 49.5%, rgba(148, 163, 184, 0.25) 49.5%, rgba(148, 163, 184, 0.25) 50.5%, transparent 50.5%), /* visual-ok: 田字格线 */
-    linear-gradient(-45deg, transparent 49.5%, rgba(148, 163, 184, 0.25) 49.5%, rgba(148, 163, 184, 0.25) 50.5%, transparent 50.5%); /* visual-ok: 田字格线 */
+    linear-gradient(to right, var(--cn-grid-line) 1px, transparent 1px), /* visual-ok: 田字格线 */
+    linear-gradient(to bottom, var(--cn-grid-line) 1px, transparent 1px), /* visual-ok: 田字格线 */
+    linear-gradient(45deg, transparent 49.5%, var(--cn-grid-diagonal) 49.5%, var(--cn-grid-diagonal) 50.5%, transparent 50.5%), /* visual-ok: 田字格线 */
+    linear-gradient(-45deg, transparent 49.5%, var(--cn-grid-diagonal) 49.5%, var(--cn-grid-diagonal) 50.5%, transparent 50.5%); /* visual-ok: 田字格线 */
   background-size: 50% 50%, 50% 50%, 100% 100%, 100% 100%;
   background-position: center, center, center, center;
-  border: 2px solid rgba(148, 163, 184, 0.55);
-  border-radius: 0.375rem;
+  border: 2px solid var(--cn-grid-border);
+  border-radius: 0.5rem;
 }
 
 /* 拼音选择题的主生字：保持田字格比例，并在手机与平板上都足够醒目。 */
@@ -134,16 +128,16 @@
   height: 3rem;
   font-size: 1.65rem;
   font-weight: 700;
-  color: #1e293b;
+  color: var(--cn-ink);
   background:
-    linear-gradient(to right, rgba(148, 163, 184, 0.4) 1px, transparent 1px), /* visual-ok: 田字格线 */
-    linear-gradient(to bottom, rgba(148, 163, 184, 0.4) 1px, transparent 1px), /* visual-ok: 田字格线 */
-    linear-gradient(45deg, transparent 49.5%, rgba(148, 163, 184, 0.22) 49.5%, rgba(148, 163, 184, 0.22) 50.5%, transparent 50.5%), /* visual-ok: 田字格线 */
-    linear-gradient(-45deg, transparent 49.5%, rgba(148, 163, 184, 0.22) 49.5%, rgba(148, 163, 184, 0.22) 50.5%, transparent 50.5%); /* visual-ok: 田字格线 */
+    linear-gradient(to right, var(--cn-grid-line) 1px, transparent 1px), /* visual-ok: 田字格线 */
+    linear-gradient(to bottom, var(--cn-grid-line) 1px, transparent 1px), /* visual-ok: 田字格线 */
+    linear-gradient(45deg, transparent 49.5%, var(--cn-grid-diagonal) 49.5%, var(--cn-grid-diagonal) 50.5%, transparent 50.5%), /* visual-ok: 田字格线 */
+    linear-gradient(-45deg, transparent 49.5%, var(--cn-grid-diagonal) 49.5%, var(--cn-grid-diagonal) 50.5%, transparent 50.5%); /* visual-ok: 田字格线 */
   background-size: 50% 50%, 50% 50%, 100% 100%, 100% 100%;
   background-position: center, center, center, center;
-  border: 1.5px solid rgba(148, 163, 184, 0.5);
-  border-radius: 0.3rem;
+  border: 2px solid var(--cn-grid-border);
+  border-radius: 0.375rem;
 }
 
 /* 生字卡片翻转面：中间大字区占满剩余空间 */
@@ -169,16 +163,16 @@
   height: 5.5rem;
   font-size: 3rem;
   font-weight: 700;
-  color: #1e293b;
+  color: var(--cn-ink);
   background:
-    linear-gradient(to right, rgba(148, 163, 184, 0.4) 1px, transparent 1px), /* visual-ok: 田字格线 */
-    linear-gradient(to bottom, rgba(148, 163, 184, 0.4) 1px, transparent 1px), /* visual-ok: 田字格线 */
-    linear-gradient(45deg, transparent 49.5%, rgba(148, 163, 184, 0.22) 49.5%, rgba(148, 163, 184, 0.22) 50.5%, transparent 50.5%), /* visual-ok: 田字格线 */
-    linear-gradient(-45deg, transparent 49.5%, rgba(148, 163, 184, 0.22) 49.5%, rgba(148, 163, 184, 0.22) 50.5%, transparent 50.5%); /* visual-ok: 田字格线 */
+    linear-gradient(to right, var(--cn-grid-line) 1px, transparent 1px), /* visual-ok: 田字格线 */
+    linear-gradient(to bottom, var(--cn-grid-line) 1px, transparent 1px), /* visual-ok: 田字格线 */
+    linear-gradient(45deg, transparent 49.5%, var(--cn-grid-diagonal) 49.5%, var(--cn-grid-diagonal) 50.5%, transparent 50.5%), /* visual-ok: 田字格线 */
+    linear-gradient(-45deg, transparent 49.5%, var(--cn-grid-diagonal) 49.5%, var(--cn-grid-diagonal) 50.5%, transparent 50.5%); /* visual-ok: 田字格线 */
   background-size: 50% 50%, 50% 50%, 100% 100%, 100% 100%;
   background-position: center, center, center, center;
-  border: 2px solid rgba(148, 163, 184, 0.5);
-  border-radius: 0.375rem;
+  border: 2px solid var(--cn-grid-border);
+  border-radius: 0.5rem;
   width: min(88cqw, 88cqh, 7rem);
   height: min(88cqw, 88cqh, 7rem);
   font-size: min(48cqmin, 4rem);
@@ -230,11 +224,9 @@
   height: calc(1.28em + 0.45rem);
   padding: 0 0.3em;
   border-radius: 0.7em;
-  border: 2.5px dashed transparent;
-  background: #fff9f0;
-  border-color: #fb923c;
-  box-shadow: 0 3px 0 rgba(251, 146, 60, 0.35);
-  animation: cn-blank-float 2.6s ease-in-out infinite;
+  border: 2px dashed #fb923c;
+  background: #fff7ed;
+  box-shadow: 0 2px 0 var(--kid-edge);
 }
 
 .cn-blank-slot-mark {
@@ -242,24 +234,7 @@
   font-size: 0.58em;
   font-weight: 900;
   line-height: 1;
-  color: #f97316;
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.85);
-}
-
-@keyframes cn-blank-float {
-  0%,
-  100% {
-    transform: translateY(0) scale(1);
-  }
-  50% {
-    transform: translateY(-2px) scale(1.04);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .cn-blank-slot {
-    animation: none;
-  }
+  color: #ea580c;
 }
 
 /* Answer choices react to their own available width (not the viewport): exactly

@@ -7,7 +7,7 @@ import { ChinesePageHeader, ChinesePageShell } from '../ChinesePageLayout'
 import { useChineseContext } from '../../context/ChineseContext'
 import { useChineseReadingRecordings } from '../../hooks/useChineseReadingRecordings'
 import type { ChineseReadingRecording } from '../../utils/chinese-reading-recording-helpers'
-import { Button } from '@rosie/ui/themes'
+import { Badge, Button } from '@rosie/ui/themes'
 
 function formatDuration(ms: number | null): string {
   if (ms == null || ms < 0) return '—'
@@ -31,19 +31,16 @@ function RecordingsSkeleton() {
       aria-label="正在加载朗读录音"
     >
       {[0, 1, 2].map((index) => (
-        <div
-          key={index}
-          className="border-kid-line shadow-sticker-sm animate-pulse rounded-2xl border-2 bg-white p-4"
-        >
+        <StickerCard key={index} elevation="sm" radius="md" className="animate-pulse">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
-              <div className="h-5 w-2/5 rounded-md bg-slate-200" />
-              <div className="mt-2 h-3 w-1/3 rounded bg-slate-100" />
+              <div className="bg-kid-line h-5 w-2/5 rounded-md" />
+              <div className="bg-kid-paper mt-2 h-3 w-1/3 rounded" />
             </div>
-            <div className="h-7 w-14 rounded-full bg-rose-100" />
+            <div className="bg-rose-100 h-7 w-14 rounded-full" />
           </div>
-          <div className="mt-3 h-10 w-full rounded-xl bg-amber-100/70" />
-        </div>
+          <div className="bg-orange-100 mt-3 h-10 w-full rounded-xl" />
+        </StickerCard>
       ))}
     </div>
   )
@@ -90,12 +87,12 @@ function RecordingRow({
     <StickerCard as="li" elevation="sm" radius="md" className="flex min-w-0 flex-col">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="truncate text-base font-extrabold text-slate-900">
+          <h2 className="truncate text-base font-extrabold text-text-primary">
             {recording.lessonTitle}
           </h2>
-          <p className="mt-0.5 text-[12px] text-slate-500">
+          <p className="mt-0.5 text-[12px] text-text-secondary">
             {formatCreatedAt(recording.createdAt)}
-            <span className="mx-1.5 text-slate-300">·</span>
+            <span className="mx-1.5 text-text-muted">·</span>
             {formatDuration(recording.durationMs)}
           </p>
         </div>
@@ -123,21 +120,24 @@ function RecordingRow({
             onError={() => setAudioError(true)}
           />
         ) : (
-          <button // native-ok: 整块可点击容器（内含多行内容），Radix Button 是 inline-flex 居中，不适用
-            type="button"
-            disabled={loadingAudio}
-            onClick={() => void handleActivate()}
-            className="flex h-10 w-full cursor-pointer items-center gap-3 rounded-full bg-slate-100 px-3 text-left text-slate-700 transition hover:bg-slate-200 disabled:cursor-wait"
-            aria-label={`播放${recording.lessonTitle}`}
-          >
-            <span className="grid size-7 shrink-0 place-items-center rounded-full bg-slate-800 text-xs text-white">
-              {loadingAudio ? '…' : '▶'}
-            </span>
-            <span className="h-1 flex-1 rounded-full bg-slate-300" />
-            <span className="shrink-0 text-[11px] font-semibold tabular-nums">
-              0:00 / {formatDuration(recording.durationMs)}
-            </span>
-          </button>
+          <StickerCard asChild tone="paper" radius="lg" elevation="flat" className="h-10 w-full">
+            {/* native-ok: 录音播放整行是 StickerCard asChild 容器按钮（图标 + 标题 + 时长多内容），Radix Button 会居中挤压内容 */}
+            <button
+              type="button"
+              disabled={loadingAudio}
+              onClick={() => void handleActivate()}
+              className="flex h-full w-full cursor-pointer items-center gap-3 px-3 text-left text-text-primary disabled:cursor-wait"
+              aria-label={`播放${recording.lessonTitle}`}
+            >
+              <span className="bg-text-primary grid size-7 shrink-0 place-items-center rounded-full text-xs text-white">
+                {loadingAudio ? '…' : '▶'}
+              </span>
+              <span className="bg-kid-line h-1 flex-1 rounded-full" />
+              <span className="shrink-0 text-[11px] font-semibold tabular-nums">
+                0:00 / {formatDuration(recording.durationMs)}
+              </span>
+            </button>
+          </StickerCard>
         )}
       </div>
       {audioError && (
@@ -240,21 +240,25 @@ export default function ChineseReadingRecordingsPage() {
         className="mb-5 sm:mb-6"
         title={
           <span className="flex items-center gap-3">
-            <span
-              className="shadow-sticker-sm grid size-10 shrink-0 place-items-center rounded-2xl bg-amber-100 text-xl ring-1 ring-amber-200/70 sm:size-11"
+            <StickerCard
+              tone="peach"
+              size="none"
+              radius="md"
+              elevation="sm"
+              className="grid size-10 shrink-0 place-items-center text-xl sm:size-11"
               aria-hidden
             >
               🎙️
-            </span>
+            </StickerCard>
             <span>我的朗读</span>
           </span>
         }
         description="集中回听本册课文朗读，记录每一次进步。"
         action={
           !isLoading && bookRecordings.length > 0 ? (
-            <span className="shadow-sticker-sm inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-extrabold text-amber-700">
+            <Badge variant="soft" radius="full" color="orange" className="px-3 py-1.5 text-xs font-extrabold">
               共 {bookRecordings.length} 条录音
-            </span>
+            </Badge>
           ) : undefined
         }
       />
@@ -262,11 +266,11 @@ export default function ChineseReadingRecordingsPage() {
       {isLoading ? (
         <RecordingsSkeleton />
       ) : bookRecordings.length === 0 ? (
-        <div className="border-kid-line rounded-2xl border-2 bg-white p-8 text-center">
+        <StickerCard size="lg" radius="md" className="text-center">
           <div className="mb-2 text-4xl">🎙️</div>
-          <div className="font-bold text-slate-800">还没有朗读录音</div>
-          <div className="mt-1 text-[12px] text-slate-500">读课文时可以录一段，会保存在这里。</div>
-        </div>
+          <div className="font-bold text-text-primary">还没有朗读录音</div>
+          <div className="mt-1 text-[12px] text-text-secondary">读课文时可以录一段，会保存在这里。</div>
+        </StickerCard>
       ) : (
         <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,20rem),1fr))] gap-4">
           {bookRecordings.map((r) => (

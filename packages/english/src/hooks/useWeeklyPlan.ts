@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useRef, useEffect } from 'react'
 import type { User } from '@supabase/supabase-js'
-import { createUserSessionStore, supabase } from '@rosie/core'
+import { createUserSessionStore, patchWeeklyPlanCloudProgress, supabase } from '@rosie/core'
 import { getWeekStart } from '../utils/english-helpers'
 import { decodeWeeklyPlanProgress, encodeWeeklyPlanProgress } from '../utils/weeklyPlanProgress'
 import { parsePlanDataFromSupabase, serializePlanDataForSupabase } from '../utils/weeklyPlanPayload'
@@ -92,9 +92,42 @@ export function useWeeklyPlan(user: User | null) {
     [user],
   )
 
+  const renamePlan = useCallback(async (id: string, name: string) => {
+    if (!user) throw new Error('请先登录')
+    const trimmed = name.trim()
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const { data: row, error } = await supabase.from('weekly_plans').select('plan_data, updated_at')
+        .eq('user_id', user.id).eq('id', id).single()
+      if (error) throw error
+      const payload: Record<string, unknown> = Array.isArray(row.plan_data) ? { days: row.plan_data } : { ...row.plan_data }
+      if (trimmed) payload.name = trimmed
+      else delete payload.name
+      const write = supabase.from('weekly_plans').update({ plan_data: payload, updated_at: new Date().toISOString() })
+        .eq('user_id', user.id).eq('id', id)
+      const guarded = row.updated_at == null ? write.is('updated_at', null) : write.eq('updated_at', row.updated_at)
+      const result = await guarded.select(planColumns).maybeSingle()
+      if (result.error) throw result.error
+      if (result.data) {
+        const saved = planFromRow(result.data)
+        englishWeeklyPlansPatch(user.id, plans => plans.map(plan => plan.id === id ? saved : plan))
+        return
+      }
+    }
+    throw new Error('计划刚刚更新，请重试。')
+  }, [user])
+
   const savePlan = useCallback(
     async (plan: WeeklyPlan, saveProgress = false): Promise<WeeklyPlan> => {
       if (!user) throw new Error('请先登录')
+      if (plan.id && plan.practice && saveProgress) {
+        const saved = await patchWeeklyPlanCloudProgress(user.id, plan.id, progress => ({
+          ...progress, ...encodeWeeklyPlanProgress({}, plan.weekCompletion),
+        }))
+        if (!saved) throw new Error('找不到这份英语计划。')
+        const updated = { ...plan, ...decodeWeeklyPlanProgress(saved) }
+        englishWeeklyPlansPatch(user.id, plans => plans.map(item => item.id === updated.id ? updated : item))
+        return updated
+      }
       const timestamp = new Date().toISOString()
       const table = supabase.from('weekly_plans')
       const fields = {
@@ -130,6 +163,17 @@ export function useWeeklyPlan(user: User | null) {
     async (date: string, progress: WeekDayProgress) => {
       const current = weeklyPlanRef.current
       if (!current?.id || !user) return
+      if (current.practice) {
+        const saved = await patchWeeklyPlanCloudProgress(user.id, current.id, raw => {
+          const previous = decodeWeeklyPlanProgress(raw).progress[date]
+          return { ...raw, [date]: { quizDone: false, ...previous, readingDone: progress.readingDone } }
+        }).catch(() => null)
+        if (!saved) return
+        const updated = { ...current, ...decodeWeeklyPlanProgress(saved) }
+        weeklyPlanRef.current = updated
+        englishWeeklyPlansPatch(user.id, plans => plans.map(plan => plan.id === updated.id ? updated : plan))
+        return
+      }
       const updated: WeeklyPlan = {
         ...current,
         progress: { ...current.progress, [date]: progress },
@@ -153,6 +197,7 @@ export function useWeeklyPlan(user: User | null) {
     currentWeekStart,
     defaultParams,
     savePlan,
+    renamePlan,
     updateDayProgress,
     isLoading,
     error,

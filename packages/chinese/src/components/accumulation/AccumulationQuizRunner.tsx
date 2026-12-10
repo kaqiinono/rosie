@@ -4,6 +4,7 @@ import { useCallback, useState } from 'react'
 import type { AccumulationQuizItem } from '../../utils/chinese-accumulation-helpers'
 import { ACCUMULATION_KIND_LABEL } from '../../utils/chinese-accumulation-helpers'
 import { Button } from '@rosie/ui/themes'
+import { StickerCard } from '@rosie/ui'
 
 interface AccumulationQuizRunnerProps {
   items: AccumulationQuizItem[]
@@ -39,18 +40,18 @@ export default function AccumulationQuizRunner({ items, onComplete }: Accumulati
   }, [idx, items.length, onComplete, results])
 
   if (items.length === 0) {
-    return <p className="text-center text-sm text-slate-500">暂无题目</p>
+    return <p className="text-center text-sm text-text-secondary">暂无题目</p>
   }
 
   if (finished) {
     const score = results.filter((r) => r.correct).length
     return (
-      <div className="mx-auto max-w-md rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-center">
+      <StickerCard tone="success" size="lg" radius="md" className="mx-auto max-w-md text-center">
         <p className="text-lg font-bold text-emerald-800">完成！</p>
         <p className="mt-1 text-sm text-emerald-700">
           {score} / {items.length} 正确
         </p>
-      </div>
+      </StickerCard>
     )
   }
 
@@ -62,7 +63,7 @@ export default function AccumulationQuizRunner({ items, onComplete }: Accumulati
         <p className="text-xs font-semibold text-teal-600">
           第 {idx + 1} / {items.length} 题 · {ACCUMULATION_KIND_LABEL[current.kind]}
         </p>
-        <p className="mt-4 text-xl leading-relaxed font-bold text-slate-900">{current.prompt}</p>
+        <p className="mt-4 text-xl leading-relaxed font-bold text-text-primary">{current.prompt}</p>
       </div>
 
       <div className="flex flex-col gap-2">

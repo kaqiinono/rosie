@@ -1,12 +1,13 @@
 'use client'
 
-import type { CalcQuestion, CalcSettings, MathPlanProblem, QuizType, WordEntry } from '@rosie/core'
+import type { CalcQuestion, CalcSettings, EnglishPlanQuestionFormat, MathPlanProblem, WordEntry } from '@rosie/core'
 import type { TodayPlanCardModel } from '@/components/today/TodayPlanOverview'
 
 export const OFFLINE_OWNER_KEY = 'rosie-offline-owner-v1'
 export const OFFLINE_CHANGED = 'rosie:offline-changed'
 
 export type OfflineMathQuestion = {
+  planId?: string
   assignment?: MathPlanProblem
   id: string
   section: string
@@ -23,7 +24,10 @@ export type OfflineEnglishRound = {
   planId: string
   day: string
   name: string
-  questions: { id: string; prompt: string; word: WordEntry; type: QuizType; answer: string; choices?: string[] }[]
+  configured?: boolean
+  questions: (EnglishPlanQuestionFormat & {
+    id: string; prompt: string; word: WordEntry; answer: string; choices?: string[]; revealedHalf?: number
+  })[]
 }
 
 export type OfflineTreeTask = {
@@ -59,7 +63,7 @@ export type CalcDraft = {
 export type OfflineOperation =
   | { kind: 'calc'; id: string; finishedAt: string; draft: CalcDraft }
   | { kind: 'math'; id: string; day: string; planId: string; questionId: string; section: string; assignment?: MathPlanProblem; answer: string; correct: boolean }
-  | { kind: 'english'; id: string; day: string; round: OfflineEnglishRound; answers: string[] }
+  | { kind: 'english'; id: string; day: string; round: OfflineEnglishRound; answers: string[]; finishedAt?: string }
   | { kind: 'tree'; id: string; stepId: string; day: string; revision: number; start: string; end: string; proof: string }
 
 export type OfflineState = {

@@ -49,13 +49,11 @@ export function ChinesePageHeader({
     >
       <div className="min-w-0">
         {eyebrow && (
-          <p className="mb-1 text-xs font-extrabold tracking-[0.12em] text-amber-700 uppercase">
-            {eyebrow}
-          </p>
+          <p className="mb-1 text-xs font-extrabold tracking-wide text-orange-700">{eyebrow}</p>
         )}
-        <h1 className="text-2xl leading-tight font-black text-slate-900 sm:text-3xl">{title}</h1>
+        <h1 className="text-text-primary text-2xl leading-tight font-black sm:text-3xl">{title}</h1>
         {description && (
-          <p className="mt-1.5 max-w-2xl text-sm leading-6 font-medium text-slate-500 sm:text-[15px]">
+          <p className="text-text-secondary mt-1.5 max-w-2xl text-sm leading-6 font-medium sm:text-[15px]">
             {description}
           </p>
         )}

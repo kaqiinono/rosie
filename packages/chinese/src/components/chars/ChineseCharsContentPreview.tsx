@@ -1,6 +1,7 @@
 'use client'
 
 import type { LessonContentBlock } from '../../utils/chinese-chars-session-helpers'
+import { StickerCard } from '@rosie/ui'
 
 interface ChineseCharsContentPreviewProps {
   blocks: LessonContentBlock[]
@@ -47,20 +48,20 @@ function LessonBlock({ block }: { block: LessonContentBlock }) {
     block.accumulationLabels.length > 0
 
   return (
-    <section className="cn-content-section cn-content-section-compact rounded-xl p-2.5">
-      <header className="mb-1.5 flex min-w-0 items-center gap-1 border-b border-amber-900/8 pb-1.5">
-        <h3 className="min-w-0 truncate text-[13px] leading-tight font-extrabold text-stone-900">
+    <StickerCard as="section" radius="md" elevation="sm" className="p-2.5">
+      <header className="mb-1.5 flex min-w-0 items-center gap-1 border-b-2 border-kid-line pb-1.5">
+        <h3 className="min-w-0 truncate text-[13px] leading-tight font-extrabold text-text-primary">
           {block.lessonLabel}
         </h3>
-        <span className="shrink-0 text-[9px] font-bold text-amber-800/40">U{block.unit}</span>
+        <span className="shrink-0 text-[9px] font-bold text-amber-800">U{block.unit}</span>
         {block.bookLessonNo !== null && (
-          <span className="shrink-0 text-[9px] font-bold text-indigo-700/50">
+          <span className="shrink-0 text-[9px] font-bold text-indigo-700">
             #{block.bookLessonNo}
           </span>
         )}
         {block.hasPassage && (
           <span
-            className="ml-auto shrink-0 rounded bg-amber-100/80 px-1 py-px text-[8px] font-extrabold text-amber-800/55"
+            className="ml-auto shrink-0 rounded bg-amber-100 px-1 py-px text-[8px] font-extrabold text-amber-800"
             title="含课文原文"
           >
             课文
@@ -87,9 +88,9 @@ function LessonBlock({ block }: { block: LessonContentBlock }) {
           )}
 
           {block.phrases.length > 0 && (
-            <ContentRow label="词" labelClass="bg-violet-100 text-violet-700">
+            <ContentRow label="词" labelClass="bg-teal-100 text-teal-700">
               {block.phrases.map((p) => (
-                <TextItem key={p} text={p} className="text-violet-800" />
+                <TextItem key={p} text={p} className="text-teal-800" />
               ))}
             </ContentRow>
           )}
@@ -103,32 +104,32 @@ function LessonBlock({ block }: { block: LessonContentBlock }) {
           )}
 
           {block.poems.length > 0 && (
-            <ContentRow label="诗" labelClass="bg-indigo-100 text-indigo-700">
+            <ContentRow label="诗" labelClass="bg-violet-100 text-violet-700">
               {block.poems.map((poem) => (
-                <TextItem key={poem.id} text={poem.title} className="text-indigo-800" />
+                <TextItem key={poem.id} text={poem.title} className="text-violet-800" />
               ))}
             </ContentRow>
           )}
 
           {block.accumulationLabels.length > 0 && (
-            <ContentRow label="积" labelClass="bg-emerald-100 text-emerald-700">
+            <ContentRow label="积" labelClass="bg-teal-100 text-teal-700">
               {block.accumulationLabels.map((label) => (
-                <TextItem key={label} text={label} className="text-emerald-800" />
+                <TextItem key={label} text={label} className="text-teal-800" />
               ))}
             </ContentRow>
           )}
         </div>
       ) : (
-        <p className="text-[10px] font-medium text-amber-900/40">暂无生字与拓展内容</p>
+        <p className="text-text-muted text-[10px] font-medium">暂无生字与拓展内容</p>
       )}
-    </section>
+    </StickerCard>
   )
 }
 
 export default function ChineseCharsContentPreview({ blocks }: ChineseCharsContentPreviewProps) {
   if (blocks.length === 0) {
     return (
-      <p className="py-6 text-center text-sm text-amber-900/45">
+      <p className="text-text-muted py-6 text-center text-sm">
         请选择单元或课文，下方将显示对应的学习内容
       </p>
     )

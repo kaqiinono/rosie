@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useAuth, todayStr } from '@rosie/core'
 import { useWeeklyPlan, useAdaptiveWordPlan, weeklyPlanForDate } from '@rosie/english'
 import { useMathWeeklyPlan } from '@rosie/math-kit/hooks/useMathWeeklyPlan'
-import { isPlanProblemDone } from '@rosie/math-kit/utils/math-helpers'
+import { mathAssignmentsForDate } from '@rosie/math-kit/utils/math-helpers'
 import { useCalcSessionSummaries } from '@rosie/calc'
 import { useChineseRoadmapPlan } from '@rosie/chinese'
 import { IconButton } from '@rosie/ui/themes'
@@ -54,7 +54,7 @@ export default function PlanCalendar({ selectedDate, onSelectDate }: PlanCalenda
     [adaptivePlans],
   )
   const { history: adaptiveHistory } = useAdaptiveDailyHistory(user, adaptivePlan?.id ?? null)
-  const { weeklyPlan: mathPlan } = useMathWeeklyPlan(user)
+  const { allPlans: mathPlans } = useMathWeeklyPlan(user)
   const { sessions: calcSessions, target: calcTarget } = useCalcSessionSummaries(user)
   const {
     activePlan: chineseActivePlan,
@@ -93,12 +93,12 @@ export default function PlanCalendar({ selectedDate, onSelectDate }: PlanCalenda
     for (const plan of englishPlans) {
       for (const day of plan.days) if (day.newWordKeys.length) set.add(monthOf(day.date))
     }
-    if (mathPlan) for (const d of mathPlan.days) set.add(monthOf(d.date))
+    for (const plan of mathPlans) for (const d of plan.days) set.add(monthOf(d.date))
     for (const s of calcSessions) set.add(monthOf(s.date))
     for (const date of chineseRunDates) set.add(monthOf(date))
     if (chineseActivePlan) set.add(monthOf(chineseActivePlan.createdAt.slice(0, 10)))
     return [...set].sort()
-  }, [today, englishPlans, mathPlan, calcSessions, chineseRunDates, chineseActivePlan])
+  }, [today, englishPlans, mathPlans, calcSessions, chineseRunDates, chineseActivePlan])
 
   const [monthIdx, setMonthIdx] = useState(() => Math.max(0, months.indexOf(monthOf(today))))
   // Keep index valid while data (and thus the month list) is still loading.
@@ -137,13 +137,12 @@ export default function PlanCalendar({ selectedDate, onSelectDate }: PlanCalenda
     }
 
     // 数学 — per-problem completion within the day's assignment.
-    const mathDay = mathPlan?.days.find((d) => d.date === date)
-    if (mathDay && mathDay.problems.length > 0 && mathPlan) {
-      const doneKeys = mathPlan.progress[date]?.doneKeys ?? []
-      const doneCount = mathDay.problems.filter((p) => isPlanProblemDone(p, date, doneKeys)).length
+    const mathProblems = mathAssignmentsForDate(mathPlans, date)
+    if (mathProblems.length) {
+      const doneCount = mathProblems.filter((p) => p.done).length
       marks.push({
         key: 'math',
-        state: doneCount === mathDay.problems.length ? 'done' : doneCount > 0 ? 'partial' : 'todo',
+        state: doneCount === mathProblems.length ? 'done' : doneCount > 0 ? 'partial' : 'todo',
         future,
       })
     }

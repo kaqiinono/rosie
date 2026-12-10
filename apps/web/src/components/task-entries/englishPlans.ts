@@ -14,7 +14,8 @@ export function isAdaptivePlanPath(path: string): boolean {
   return /^\/english\/words\/adaptive\/[^/]+\/practice\/?$/.test(path)
 }
 
-export function weeklyPlanTitle(plan: Pick<WeeklyPlan, 'unit' | 'lesson' | 'weekStart' | 'planKind'>): string {
+export function weeklyPlanTitle(plan: Pick<WeeklyPlan, 'unit' | 'lesson' | 'weekStart' | 'planKind' | 'name'>): string {
+  if (plan.name) return plan.name
   const label = formatPlanLessonLabel(plan.unit, plan.lesson)
   return plan.planKind === 'daily'
     ? `日计划 ${fmtDate(plan.weekStart)}${label ? ` · ${label}` : ''}`
@@ -75,6 +76,7 @@ function planFromRow(row: {
     weekStartDay: row.week_start_day ?? 4,
     newWordsPerDay: row.new_words_per_day ?? 3,
     days: parsed.days,
+    name: parsed.name,
     progress: {},
     ...(row.plan_kind === 'daily' ? { planKind: 'daily' } : {}),
     ...(parsed.previewLessonKeys !== undefined ? { previewLessonKeys: parsed.previewLessonKeys } : {}),

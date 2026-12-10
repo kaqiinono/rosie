@@ -37,6 +37,7 @@ interface StudyPhaseProps {
   onNext: () => void
   onComplete: () => void
   completeButtonText: string
+  showExitPreview?: boolean
   onStash?: () => void
   isStashing?: boolean
   onRestart?: () => void
@@ -62,6 +63,7 @@ export default function StudyPhase({
   onNext,
   onComplete,
   completeButtonText,
+  showExitPreview = false,
   onStash,
   isStashing = false,
   onRestart,
@@ -82,6 +84,20 @@ export default function StudyPhase({
   const isLast = currentIdx === totalCount - 1
   const imageSrc = entry.imagePath ? getWordImagePublicUrl(entry.imagePath) : ''
   const useCompactControls = isImmersive && compactImmersiveControls
+  const exitPreviewButton = showExitPreview && (
+    <Button
+      type="button"
+      onClick={onComplete}
+      disabled={isStashing}
+      title="跳过剩余卡片，开始测试"
+      variant="outline"
+      color="gray"
+      size="2"
+      className="shrink-0"
+    >
+      退出预览
+    </Button>
+  )
 
   return (
     <div
@@ -155,6 +171,7 @@ export default function StudyPhase({
           >
             {currentIdx + 1} / {totalCount}
           </div>
+          {exitPreviewButton}
         </div>
       ) : (
         <div className="mb-0 grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2 py-2.5 md:flex md:flex-wrap">
@@ -233,6 +250,7 @@ export default function StudyPhase({
                 ✕ 退出沉浸
               </Button>
             )}
+            {exitPreviewButton}
           </div>
         </div>
       )}
@@ -398,6 +416,7 @@ export default function StudyPhase({
             }}
             variant="solid"
             color={nextButtonColor}
+            style={nextButtonColor === 'amber' ? { color: 'var(--amber-contrast)' } : undefined}
             size="3"
             radius="full"
           >

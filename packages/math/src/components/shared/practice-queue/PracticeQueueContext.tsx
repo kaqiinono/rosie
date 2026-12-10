@@ -341,16 +341,12 @@ export function PracticeQueueProvider({ children }: { children: ReactNode }) {
     // meanwhile (跳过, a second submit) would be silently rolled back. Bail instead.
     const indexAtEntry = currentIndex
 
-    try {
-      if (item.planAssignment) {
-        await addDoneKey(
-          item.planAssignment.planStart,
-          item.planAssignment.date,
-          item.planAssignment.assignmentId,
-        )
-      }
-    } catch {
-      // Sync failure must not block advancing to the next problem.
+    if (item.planAssignment) {
+      await addDoneKey(
+        item.planAssignment.planStart,
+        item.planAssignment.date,
+        item.planAssignment.assignmentId,
+      )
     }
 
     if (currentIndexRef.current !== indexAtEntry) return

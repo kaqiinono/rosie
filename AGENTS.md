@@ -309,6 +309,8 @@ Story pages and server features import the full corpus from `@rosie/english/util
 
 ### Subject modules — read the package AGENTS.md, not here
 
+语文各册的「专项练习」支持单元多选、五类字词与诗文书写、设备端识别和家长 PIN 批改。题库、去重和作答存储见 `packages/chinese/AGENTS.md`。
+
 Each subject module is its own package with an authoritative in-package `AGENTS.md`. To work on a
 module, **read that package's AGENTS.md** (scoped, up to date) instead of relying on this file:
 
@@ -325,11 +327,17 @@ Shared foundations: `@rosie/core` (Supabase, contexts, types, constants, utils),
 `@rosie/tasks` reads owner-scoped timetable data through core. See `packages/tasks/AGENTS.md`.
 Adding a new math lesson is a guided flow — see `.Codex/skills/add-lesson` + `docs/add-new-lesson.md`.
 
+Math plans at `/setting/plans/math` use the plan UUID for editing, practice and offline settlement.
+Multiple regular plans and one active random plan can share a day. See [the math plan rules](packages/math/AGENTS.md#数学计划).
+
 ### Shared English vocabulary
 
 English word plans share `weekly_plans`. The `plan_kind` column distinguishes a one-day
 assignment from a multi-day plan. Date-based reads prefer the daily assignment, and explicitly
 bound homework keeps its plan ID and date. See `packages/english/AGENTS.md`.
+Configured plans keep all required words on each scheduled day and allocate preview words
+once by the confirmed lesson quotas. The saved assignment is shared by the plan, homework,
+and offline practice. Question mode and word-level progress live in the existing plan JSON.
 
 English course positions, including 厚海, retain their IDs and link to shared headwords,
 verified senses, usage and spelling groups. The admin and vocabulary import entry points use

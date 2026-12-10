@@ -125,7 +125,7 @@ function lessonKeyForPoem(
 
 function WrongAnswerPanel({ correct, onNext }: { correct: string; onNext: () => void }) {
   return (
-    <div className="rounded-2xl border border-rose-200 bg-rose-50/90 px-4 py-3 text-center">
+    <StickerCard tone="danger" size="sm" radius="md" className="text-center">
       <p className="text-sm font-bold text-rose-700">再想想看～正确答案是「{correct}」</p>
       <Button
         type="button"
@@ -137,7 +137,7 @@ function WrongAnswerPanel({ correct, onNext }: { correct: string; onNext: () => 
       >
         下一题
       </Button>
-    </div>
+    </StickerCard>
   )
 }
 
@@ -893,18 +893,18 @@ export default function ChineseCharsPracticeSession() {
   )
 
   if (!isCharDataReady || !plan) {
-    return <p className="p-6 text-center text-sm text-amber-900/50">字库未就绪</p>
+    return <p className="p-6 text-center text-sm text-amber-900">字库未就绪</p>
   }
 
   if (filtered.length === 0) {
     return (
       <div className="mx-auto max-w-md p-6 text-center">
-        <p className="text-sm text-stone-600">没有可练习的内容，请返回重新筛选。</p>
+        <p className="text-sm text-text-secondary">没有可练习的内容，请返回重新筛选。</p>
         <Button
           type="button"
           onClick={exitPractice}
           variant="solid"
-          color="amber"
+          color="orange"
           size="2"
           className="mt-4"
         >
@@ -918,9 +918,15 @@ export default function ChineseCharsPracticeSession() {
     <div className="cn-immersive-bg fixed inset-0 z-30 overflow-y-auto">
       <div className="mx-auto flex min-h-full max-w-2xl flex-col px-4 py-4">
         {stashToast && (
-          <div className="shadow-sticker fixed top-4 left-1/2 z-50 -translate-x-1/2 rounded-full border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-bold text-emerald-800">
+          <StickerCard
+            role="status"
+            radius="lg"
+            size="sm"
+            tone="success"
+            className="fixed top-4 left-1/2 z-50 -translate-x-1/2 text-sm font-bold text-emerald-800"
+          >
             {stashToast}
-          </div>
+          </StickerCard>
         )}
 
         <header className="mb-3 flex items-center gap-2">
@@ -933,13 +939,13 @@ export default function ChineseCharsPracticeSession() {
               onClick={() => void stashAndExit()}
               disabled={isStashing}
               variant="soft"
-              color="amber"
+              color="orange"
               size="1"
             >
               {isStashing ? '暂存中…' : '💾 暂存'}
             </Button>
           )}
-          <span className="text-sm font-extrabold text-stone-800">
+          <span className="text-sm font-extrabold text-text-primary">
             {phase === 'chars' && isCharRetryRound ? '错题补练' : PHASE_LABEL[phase]}
           </span>
           <div className="ml-auto flex items-center gap-1 text-xs font-bold text-rose-700">
@@ -949,19 +955,19 @@ export default function ChineseCharsPracticeSession() {
         </header>
 
         {phase !== 'done' && (
-          <div className="mb-4 rounded-2xl border border-rose-200/70 bg-white px-4 py-2.5">
+          <StickerCard size="sm" radius="md" className="mb-4">
             <StarProgressBar
               color="red"
               target={Math.max(1, plan.possibleMoons)}
               label="本次红月亮"
               compact
             />
-          </div>
+          </StickerCard>
         )}
 
         {phase === 'cards' && currentCard && (
           <div className="flex flex-1 flex-col">
-            <p className="mb-3 text-center text-xs font-semibold text-amber-900/45">
+            <p className="mb-3 text-center text-xs font-semibold text-amber-900">
               卡片 {cardIdx + 1} / {plan.cards.length}
             </p>
             <CharFlashCard
@@ -1020,21 +1026,26 @@ export default function ChineseCharsPracticeSession() {
 
         {phase === 'chars' && currentCharQ && (
           <div className="cn-candy-choice-container flex flex-1 flex-col gap-4">
-            <p className="text-center text-xs font-semibold text-amber-900/45">
+            <p className="text-center text-xs font-semibold text-text-secondary">
               {isCharRetryRound ? '错题补练' : '文字练习'} {charQIdx + 1} /{' '}
               {activeCharQuestions.length}
             </p>
 
             {isCharRetryRound && (
-              <div className="rounded-2xl border border-rose-200 bg-rose-50/90 px-4 py-2 text-center text-sm font-extrabold text-rose-700">
+              <StickerCard
+                size="sm"
+                radius="md"
+                tone="danger"
+                className="text-center text-sm font-extrabold text-rose-700"
+              >
                 再练一次刚才做错的题，加深记忆
-              </div>
+              </StickerCard>
             )}
 
             {currentCharQ.kind === 'recognize' && (
               <>
                 <div className="text-center">
-                  <p className="text-sm text-stone-500">选出正确的拼音</p>
+                  <p className="text-sm text-text-secondary">选出正确的拼音</p>
                   <div className="mt-4 flex justify-center">
                     <span className="cn-grid-cell cn-grid-cell-quiz">{currentCharQ.char}</span>
                   </div>
@@ -1045,7 +1056,7 @@ export default function ChineseCharsPracticeSession() {
                         .map((phrase) => (
                           <span
                             key={phrase}
-                            className="rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-base font-extrabold text-sky-900"
+                            className="rounded-full border-2 border-sky-200 bg-sky-50 px-3 py-1 text-base font-extrabold text-sky-900"
                           >
                             {phrase}
                           </span>
@@ -1100,7 +1111,7 @@ export default function ChineseCharsPracticeSession() {
 
             {currentCharQ.kind === 'stroke' && (
               <div className="flex flex-col items-center gap-3">
-                <p className="text-sm font-semibold text-stone-600">
+                <p className="text-sm font-semibold text-text-secondary">
                   按笔顺书写「{currentCharQ.char}」
                 </p>
                 {strokeWrongMistakes === null ? (
@@ -1142,7 +1153,7 @@ export default function ChineseCharsPracticeSession() {
             {currentCharQ.kind === 'phrase-char' && (
               <>
                 <div className="text-center">
-                  <p className="text-sm font-semibold text-amber-800/70">
+                  <p className="text-sm font-semibold text-amber-800">
                     词语检测 · 选出彩色小空格里应该填的字
                   </p>
                   <div className="mt-4">
@@ -1188,7 +1199,7 @@ export default function ChineseCharsPracticeSession() {
 
         {phase === 'phrases' && currentPhrase && (
           <div className="cn-candy-choice-container flex flex-1 flex-col gap-4">
-            <p className="text-center text-xs font-semibold text-amber-900/45">
+            <p className="text-center text-xs font-semibold text-text-secondary">
               词汇练习 {phraseIdx + 1} / {plan.phraseItems.length}
             </p>
             <QuizBlankSentence display={currentPhrase.display} size="lg" />
@@ -1230,7 +1241,7 @@ export default function ChineseCharsPracticeSession() {
 
         {phase === 'poems' && currentPoem && (
           <div className="flex flex-1 flex-col">
-            <p className="mb-2 text-center text-xs font-semibold text-amber-900/45">
+            <p className="mb-2 text-center text-xs font-semibold text-amber-900">
               古诗词 {poemIdx + 1} / {plan.poems.length}
             </p>
             <PoemRecite
@@ -1259,7 +1270,7 @@ export default function ChineseCharsPracticeSession() {
 
         {phase === 'accumulation' && currentAcc && (
           <div className="flex flex-1 flex-col gap-4">
-            <p className="text-center text-xs font-semibold text-amber-900/45">
+            <p className="text-center text-xs font-semibold text-text-secondary">
               日积月累 {accIdx + 1} / {plan.accumulationItems.length} ·{' '}
               {ACCUMULATION_KIND_LABEL[currentAcc.kind]}
             </p>
@@ -1310,7 +1321,7 @@ export default function ChineseCharsPracticeSession() {
 
         {phase === 'passage' && currentReading && passageStep === 'read' && currentReadingMeta && (
           <div className="flex flex-1 flex-col">
-            <p className="mb-3 text-center text-xs font-semibold text-amber-900/45">
+            <p className="mb-3 text-center text-xs font-semibold text-amber-900">
               阅读 {passageLessonIdx + 1} / {plan.readingLessons.length}
             </p>
             <LessonPassageReader
@@ -1354,12 +1365,12 @@ export default function ChineseCharsPracticeSession() {
           passageStep === 'blank' &&
           currentReading && (
             <div className="cn-candy-choice-container flex flex-1 flex-col gap-4">
-              <p className="text-center text-xs font-semibold text-amber-900/45">
+              <p className="text-center text-xs font-semibold text-text-secondary">
                 回想 {passageBlankIdx + 1} / {currentReading.blankItems.length}
                 {' · '}
                 {currentReading.lessonTitle}
               </p>
-              <p className="text-center text-sm font-semibold text-amber-800/70">
+              <p className="text-center text-sm font-semibold text-amber-800">
                 {currentPassageBlank.blankKind === 'word'
                   ? '选出句子里彩色小空格里应该填的词语'
                   : '选出句子里彩色小空格里应该填的字'}
@@ -1408,10 +1419,10 @@ export default function ChineseCharsPracticeSession() {
 
         {phase === 'blank' && currentBlank && (
           <div className="flex flex-1 flex-col gap-4">
-            <p className="text-center text-xs font-semibold text-amber-900/45">
+            <p className="text-center text-xs font-semibold text-text-secondary">
               填空题 {blankIdx + 1} / {plan.blankItems.length}
             </p>
-            <p className="text-center text-sm font-semibold text-amber-800/70">
+            <p className="text-center text-sm font-semibold text-amber-800">
               {currentBlank.blankKind === 'word'
                 ? '选出句子里彩色小空格里应该填的词语'
                 : '选出句子里彩色小空格里应该填的字'}
@@ -1462,7 +1473,7 @@ export default function ChineseCharsPracticeSession() {
 
         {phase === 'pinyin-write' && currentPinyinWrite && (
           <div className="flex flex-1 flex-col">
-            <p className="mb-3 text-center text-xs font-semibold text-amber-900/45">
+            <p className="mb-3 text-center text-xs font-semibold text-amber-900">
               看拼写字 {pinyinWriteIdx + 1} / {plan.pinyinWriteItems.length} ·{' '}
               {currentPinyinWrite.lessonTitle}
             </p>
@@ -1492,15 +1503,15 @@ export default function ChineseCharsPracticeSession() {
               <ColoredStar color="red" size={36} />
               <span className="text-4xl font-black text-rose-700">{earnedMoons}</span>
             </div>
-            <h2 className="text-xl font-extrabold text-stone-900">练习完成！</h2>
-            <p className="mt-2 text-sm text-stone-500">
+            <h2 className="text-xl font-extrabold text-text-primary">练习完成！</h2>
+            <p className="mt-2 text-sm text-text-secondary">
               正确 {correctCounts.correct} / {correctCounts.total} 题 · 获得 {earnedMoons} 个红月亮
             </p>
             <Button
               type="button"
               onClick={exitPractice}
               variant="solid"
-              color="amber"
+              color="orange"
               size="2"
               className="mt-6"
             >

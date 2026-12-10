@@ -11,7 +11,7 @@ import {
   useChineseContext,
 } from '@rosie/chinese'
 import { useImmersive } from '@rosie/core'
-import { BrandLogo, SelectControl } from '@rosie/ui'
+import { SelectControl } from '@rosie/ui'
 
 const BOOK_SHORT_LABEL: Record<ChineseBookSlug, string> = {
   g1b: '一下',
@@ -38,7 +38,7 @@ function ChineseNavInner() {
     },
     {
       href: chineseRoute(bookSlug, 'chars'),
-      label: '字',
+      label: '生字',
       match: (p: string) => p.startsWith(chineseRoute(bookSlug, 'chars')),
     },
     {
@@ -58,6 +58,11 @@ function ChineseNavInner() {
       label: '积累',
       match: (p: string) => p.startsWith(chineseRoute(bookSlug, 'accumulation')),
     },
+    {
+      href: chineseRoute(bookSlug, 'special'),
+      label: '专项',
+      match: (p: string) => p.startsWith(chineseRoute(bookSlug, 'special')),
+    },
   ]
 
   const switchBook = (nextBookSlug: ChineseBookSlug) => {
@@ -72,6 +77,7 @@ function ChineseNavInner() {
       'poems',
       'accumulation',
       'recordings',
+      'special',
     ])
     const nextPath =
       section && portableSections.has(section)
@@ -82,9 +88,16 @@ function ChineseNavInner() {
   }
 
   return (
-    <nav className="sticky top-0 z-20 border-b border-amber-100/80 bg-white">
-      <div className="mx-auto flex max-w-[1280px] items-center gap-2 px-3 py-2 sm:gap-3 sm:px-6 lg:px-8">
-        <BrandLogo size="lg" priority />
+    <nav className="border-kid-line sticky top-0 z-20 border-b-2 bg-white">
+      <div className="mx-auto flex max-w-[1280px] items-center gap-1.5 px-2 py-2 sm:gap-3 sm:px-6 lg:px-8">
+        <Link
+          href="/chinese"
+          aria-label="返回语文选册"
+          className="shadow-sticker-sm border-kid-line inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border-2 bg-white px-3 text-xs font-extrabold text-orange-700 no-underline"
+        >
+          <span aria-hidden>←</span>
+          <span>语文</span>
+        </Link>
 
         <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none] sm:justify-center [&::-webkit-scrollbar]:hidden">
           {tabs.map((tab) => {
@@ -93,10 +106,10 @@ function ChineseNavInner() {
               <Link
                 key={tab.href}
                 href={tab.href}
-                className={`relative inline-flex min-h-11 shrink-0 items-center rounded-lg px-2 py-1 text-[11px] font-bold no-underline transition sm:rounded-full sm:px-3 sm:py-2 sm:text-xs ${
+                className={`relative inline-flex min-h-11 shrink-0 items-center rounded-full px-3 py-1 text-[11px] font-bold no-underline transition sm:px-4 sm:py-2 sm:text-xs ${
                   active
-                    ? 'sm:shadow-sticker-sm bg-amber-50 text-amber-700 after:absolute after:right-2 after:bottom-0 after:left-2 after:h-0.5 after:rounded-full after:bg-amber-500 sm:bg-amber-500 sm:text-white sm:after:hidden'
-                    : 'text-amber-900/65 hover:bg-amber-50 hover:text-amber-800'
+                    ? 'shadow-sticker-sm bg-orange-600 text-white'
+                    : 'text-text-secondary hover:bg-orange-50 hover:text-orange-800'
                 }`}
               >
                 {tab.label}
@@ -125,8 +138,7 @@ function ChineseNavInner() {
             options={openBooks.map((book) => ({ value: book.slug, label: book.label }))}
             onValueChange={(value) => switchBook(value as ChineseBookSlug)}
             ariaLabel="切换语文教材"
-            label="教材"
-            selectClassName="min-w-32"
+            selectClassName="min-w-28"
           />
         </div>
       </div>
@@ -153,7 +165,7 @@ export default function ChineseLayout({ children }: { children: React.ReactNode 
 
   return (
     <ChineseProvider>
-      <div className="font-nunito min-h-screen bg-amber-50/80">
+      <div className="font-nunito bg-kid-paper min-h-screen">
         {!hideNav && <ChineseNav />}
         {children}
       </div>

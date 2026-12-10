@@ -53,6 +53,7 @@ registerRoute(
     url.pathname === '/api/draw-wheel' || url.pathname.startsWith('/api/draw-wheel/') ||
     url.pathname === '/api/time-tree' ||
     url.pathname === '/api/vocabulary-assessment' ||
+    url.pathname === '/api/chinese/special' ||
     url.pathname === '/api/math/extra-practice' ||
     url.pathname === '/api/exams' || url.pathname.startsWith('/api/exams/') ||
     url.pathname === '/api/theater' || url.pathname.startsWith('/api/theater/') ||

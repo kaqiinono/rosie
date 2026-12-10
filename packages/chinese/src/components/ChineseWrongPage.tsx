@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { useChineseContext } from '../context/ChineseContext'
+import { StickerCard } from '@rosie/ui'
 
 const KIND_LABEL: Record<string, string> = {
   pinyin: '拼音',
@@ -17,12 +18,12 @@ export default function ChineseWrongPage() {
   return (
     <div className="mx-auto max-w-lg px-4 py-6">
       <header>
-        <h1 className="text-xl font-extrabold text-slate-900">错题本</h1>
-        <p className="mt-1 text-sm text-slate-500">练错的字词会出现在这里</p>
+        <h1 className="text-xl font-extrabold text-text-primary">错题本</h1>
+        <p className="mt-1 text-sm text-text-secondary">练错的字词会出现在这里</p>
       </header>
 
       {unresolvedWrong.length === 0 ? (
-        <p className="mt-8 text-center text-sm text-slate-500">暂无错题，继续保持！</p>
+        <p className="mt-8 text-center text-sm text-text-secondary">暂无错题，继续保持！</p>
       ) : (
         <ul className="mt-6 space-y-2">
           {unresolvedWrong.map((row) => {
@@ -35,9 +36,14 @@ export default function ChineseWrongPage() {
                 : row.itemKey.split('::').find((p) => /[\u4e00-\u9fff]{2,}/.test(p)) ??
                   row.itemKey
             return (
-              <li
+              <StickerCard
+                as="li"
+                tone="danger"
+                size="sm"
+                radius="md"
+                elevation="sm"
                 key={`${row.itemKey}-${row.wrongKind}`}
-                className="flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50/80 px-4 py-3"
+                className="flex items-center justify-between"
               >
                 <div>
                   <span className="text-lg font-bold text-rose-900">{label}</span>
@@ -77,7 +83,7 @@ export default function ChineseWrongPage() {
                     再练
                   </Link>
                 )}
-              </li>
+              </StickerCard>
             )
           })}
         </ul>
@@ -85,7 +91,7 @@ export default function ChineseWrongPage() {
 
       <Link
         href="/chinese/daily"
-        className="mt-8 block text-center text-xs font-semibold text-amber-700 no-underline"
+        className="mt-8 block text-center text-xs font-semibold text-text-secondary no-underline hover:underline"
       >
         返回今日语文 →
       </Link>

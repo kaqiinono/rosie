@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { hashSeed, shuffle } from '../../utils/chinese-helpers'
 import { Button } from '@rosie/ui/themes'
+import { StickerCard } from '@rosie/ui'
 
 export interface CharQuizItem {
   char: string
@@ -67,18 +68,18 @@ export default function CharQuizRunner({ items, pinyinPool, onComplete }: CharQu
   }, [idx, items.length, onComplete, results])
 
   if (items.length === 0) {
-    return <p className="text-center text-sm text-slate-500">暂无测验题目</p>
+    return <p className="text-center text-sm text-text-secondary">暂无测验题目</p>
   }
 
   if (finished) {
     const score = results.filter((r) => r.correct).length
     return (
-      <div className="mx-auto max-w-md rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-center">
+      <StickerCard tone="success" size="lg" radius="md" className="mx-auto max-w-md text-center">
         <p className="text-lg font-bold text-emerald-800">完成！</p>
         <p className="mt-1 text-sm text-emerald-700">
           {score} / {items.length} 正确
         </p>
-      </div>
+      </StickerCard>
     )
   }
 
@@ -87,10 +88,10 @@ export default function CharQuizRunner({ items, pinyinPool, onComplete }: CharQu
   return (
     <div className="mx-auto flex w-full max-w-md flex-col gap-5">
       <div className="text-center">
-        <p className="text-xs font-semibold tracking-wide text-slate-400 uppercase">
+        <p className="text-xs font-semibold tracking-wide text-text-muted">
           第 {idx + 1} / {items.length} 题
         </p>
-        <p className="mt-3 text-sm text-slate-500">选出正确的拼音</p>
+        <p className="mt-3 text-sm text-text-secondary">选出正确的拼音</p>
         <div className="mt-4 flex justify-center">
           <span className="cn-grid-cell cn-grid-cell-quiz">{current.char}</span>
         </div>
@@ -99,7 +100,7 @@ export default function CharQuizRunner({ items, pinyinPool, onComplete }: CharQu
             {current.phrases.slice(0, 3).map((phrase) => (
               <span
                 key={phrase}
-                className="rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-base font-extrabold text-sky-900"
+                className="rounded-full border-2 border-sky-200 bg-sky-50 px-3 py-1 text-base font-extrabold text-sky-900"
               >
                 {phrase}
               </span>

@@ -7,6 +7,7 @@ import type { ChineseBookSlug } from '../../utils/chinese-books'
 import { buildPlanRoadmapNodes } from '../../utils/chineseRoadmapPlanLogic'
 import type { ChineseRoadmapPlan } from '../../utils/chineseRoadmapPlanTypes'
 import type { RoadmapNode } from '../../utils/chinese-roadmap'
+import { StickerCard } from '@rosie/ui'
 
 type Props = {
   plan: Pick<ChineseRoadmapPlan, 'completedLessonKeys' | 'currentLessonKey'>
@@ -44,26 +45,23 @@ export default function ChinesePlanRoadmapPreview({
 
   if (nodes.length === 0) {
     return (
-      <div
-        className={clsx(
-          'rounded-2xl px-4 py-6 text-center text-[13px] text-amber-800/70',
-          className,
-        )}
-        style={{
-          background: 'rgba(255,248,240,0.65)',
-          border: '1.5px dashed rgba(245,158,11,.35)',
-        }}
+      <StickerCard
+        variant="dashed"
+        tone="peach"
+        elevation="flat"
+        size="none"
+        className={clsx('px-4 py-6 text-center text-[13px] text-text-secondary', className)}
       >
         暂无路线图关卡
-      </div>
+      </StickerCard>
     )
   }
 
   return (
-    <div className={clsx('rounded-2xl border border-amber-200/80 bg-white px-3 py-3', className)}>
+    <StickerCard size="none" radius="md" elevation="sm" className={clsx('px-3 py-3', className)}>
       <div className="mb-2 flex items-center justify-between gap-2 px-1">
-        <span className="text-[12px] font-extrabold text-amber-900">计划路线图</span>
-        <span className="text-[11px] font-bold text-amber-700/80">
+        <span className="text-[12px] font-extrabold text-text-primary">计划路线图</span>
+        <span className="text-[11px] font-bold text-text-secondary">
           已完成 {completedCount} / {nodes.length} 关
         </span>
       </div>
@@ -79,9 +77,9 @@ export default function ChinesePlanRoadmapPreview({
               onClick={() => onSelectLesson?.(node.lessonKey)}
               className={clsx(
                 'flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition',
-                clickable && 'cursor-pointer hover:bg-amber-50',
+                clickable && 'cursor-pointer hover:bg-orange-50',
                 !clickable && 'cursor-default',
-                selected && 'bg-amber-50 ring-1 ring-amber-300',
+                selected && 'bg-orange-50 ring-2 ring-orange-300',
                 node.state === 'locked' && 'opacity-60',
               )}
             >
@@ -89,17 +87,17 @@ export default function ChinesePlanRoadmapPreview({
                 className={clsx(
                   'flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[12px] font-extrabold',
                   node.state === 'completed' && 'bg-emerald-500 text-white',
-                  node.state === 'current' && 'shadow-sticker-sm bg-amber-500 text-white',
-                  node.state === 'locked' && 'bg-slate-200 text-slate-500',
+                  node.state === 'current' && 'shadow-sticker-sm bg-orange-600 text-white',
+                  node.state === 'locked' && 'bg-kid-line text-text-secondary',
                 )}
               >
                 {nodeBadge(node)}
               </span>
               <div className="min-w-0 flex-1">
-                <div className="truncate text-[13px] font-extrabold text-slate-800">
+                <div className="truncate text-[13px] font-extrabold text-text-primary">
                   {node.label}
                 </div>
-                <div className="text-[11px] font-semibold text-slate-400">
+                <div className="text-[11px] font-semibold text-text-muted">
                   第{node.unit}单元
                   {node.state === 'current' ? ' · 当前关' : ''}
                   {node.state === 'completed' ? ' · 已通关' : ''}
@@ -109,6 +107,6 @@ export default function ChinesePlanRoadmapPreview({
           )
         })}
       </div>
-    </div>
+    </StickerCard>
   )
 }

@@ -40,7 +40,7 @@ export default function QuizBlankSentence({
   return (
     <p
       className={clsx(
-        'cn-blank-sentence text-stone-800',
+        'cn-blank-sentence text-text-primary',
         align === 'start' ? 'text-left' : 'text-center',
         size === 'lg' ? 'cn-blank-sentence--lg' : 'cn-blank-sentence--md',
         className,

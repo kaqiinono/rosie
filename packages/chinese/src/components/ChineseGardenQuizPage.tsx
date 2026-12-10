@@ -33,21 +33,21 @@ export default function ChineseGardenQuizPage() {
   const group = gardenGroups.find((g) => lessonKeysMatch(g.lessonKey, resolvedKey, bookSlug))
 
   if (!isCharDataReady) {
-    return <p className="p-6 text-center text-sm text-slate-500">字库未就绪</p>
+    return <p className="p-6 text-center text-sm text-text-secondary">字库未就绪</p>
   }
 
   if (gardenGroups.length === 0) {
-    return <p className="p-6 text-center text-sm text-slate-500">暂无园地课文数据</p>
+    return <p className="p-6 text-center text-sm text-text-secondary">暂无园地课文数据</p>
   }
 
   return (
     <div className="mx-auto max-w-lg px-4 py-6">
       <header className="text-center">
-        <h1 className="text-xl font-extrabold text-slate-900">识字加油站</h1>
-        <p className="mt-1 text-sm text-slate-500">语文园地 · 扩展认读生字</p>
+        <h1 className="text-xl font-extrabold text-text-primary">识字加油站</h1>
+        <p className="mt-1 text-sm text-text-secondary">语文园地 · 扩展认读生字</p>
       </header>
 
-      <label className="mt-4 block text-xs font-bold text-slate-500">
+      <label className="mt-4 block text-xs font-bold text-text-secondary">
         选择园地
         <FormSelect
           value={resolvedKey}
@@ -70,7 +70,7 @@ export default function ChineseGardenQuizPage() {
 
       <div className="mt-6">
         {items.length === 0 ? (
-          <p className="text-center text-sm text-slate-500">本园地暂无认读字测验</p>
+          <p className="text-center text-sm text-text-secondary">本园地暂无认读字测验</p>
         ) : (
           <CharQuizRunner
             items={items}

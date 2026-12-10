@@ -13,6 +13,7 @@ import CharWriteRecall, { type WriteRecallChar } from './CharWriteRecall'
 import LessonPassageReader from './LessonPassageReader'
 import PassageRecorder from './PassageRecorder'
 import { Button } from '@rosie/ui/themes'
+import { StickerCard } from '@rosie/ui'
 
 interface Props {
   lessonKey: string
@@ -102,16 +103,13 @@ export default function ChineseReadingPassagePage({ lessonKey }: Props) {
     return (
       <main className="mx-auto max-w-2xl px-4 py-12 text-center">
         <div className="mb-3 text-4xl">📭</div>
-        <h2 className="mb-2 text-xl font-extrabold text-slate-900">课文暂未录入</h2>
-        <p className="mb-6 text-sm text-slate-500">
+        <h2 className="mb-2 text-xl font-extrabold text-text-primary">课文暂未录入</h2>
+        <p className="mb-6 text-sm text-text-secondary">
           课文 <code>{lessonKey}</code> 的正文还在整理中。
         </p>
-        <Link
-          href={chineseRoute(bookSlug, 'reading')}
-          className="rounded-full bg-amber-500 px-5 py-2 text-sm font-bold text-white no-underline"
-        >
-          ← 返回阅读列表
-        </Link>
+        <Button asChild variant="solid" color="orange" size="2">
+          <Link href={chineseRoute(bookSlug, 'reading')}>← 返回阅读列表</Link>
+        </Button>
       </main>
     )
   }
@@ -133,13 +131,9 @@ export default function ChineseReadingPassagePage({ lessonKey }: Props) {
         writePinyin={group?.writePinyin ?? []}
         recallPhrases={lessonRow?.recallPhrases ?? []}
         headerStart={
-          <Link
-            href={chineseRoute(bookSlug, 'reading')}
-            className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-amber-700 no-underline ring-1 ring-amber-200 transition hover:-translate-x-0.5"
-          >
-            <span className="text-[14px] leading-none">←</span>
-            <span>返回</span>
-          </Link>
+          <Button asChild variant="outline" color="orange" size="1" className="shrink-0">
+            <Link href={chineseRoute(bookSlug, 'reading')}>← 返回</Link>
+          </Button>
         }
         footer={
           <div className="mt-6 flex flex-col gap-4">
@@ -150,24 +144,34 @@ export default function ChineseReadingPassagePage({ lessonKey }: Props) {
             />
             {recallCount > 0 ? (
               !recallOpen ? (
-                <button // native-ok: 整块可点击容器（内含多行内容），Radix Button 是 inline-flex 居中，不适用
-                  type="button"
-                  onClick={() => setRecallOpen(true)}
-                  className="shadow-sticker-sm flex w-full items-center justify-center gap-2 rounded-2xl bg-teal-600 px-6 py-4 text-white transition hover:-translate-y-0.5"
+                <StickerCard
+                  asChild
+                  interactive
+                  size="lg"
+                  radius="md"
+                  tone="mint"
+                  className="w-full text-emerald-950"
                 >
-                  <span className="text-[20px]">🧠</span>
-                  <div className="text-center">
-                    <div className="text-[15px] leading-tight font-extrabold">开始回想测试</div>
-                    <div className="mt-0.5 text-[11px] font-medium opacity-90">
-                      会认字 {recognizeChars.length} · 会写字 {writeChars.length} · 读完来回想一下
-                    </div>
-                  </div>
-                  <span className="text-[18px] font-extrabold">→</span>
-                </button>
+                  {/* native-ok: 回想测试触发器是整块卡片按钮（StickerCard asChild 已提供外观），Radix Button 会居中挤压内容 */}
+                  <button type="button" onClick={() => setRecallOpen(true)} className="w-full">
+                    <span className="flex w-full items-center justify-center gap-2">
+                      <span className="text-[20px]">🧠</span>
+                      <span className="text-center">
+                        <span className="block text-[15px] leading-tight font-extrabold">
+                          开始回想测试
+                        </span>
+                        <span className="mt-0.5 block text-[11px] font-medium">
+                          会认字 {recognizeChars.length} · 会写字 {writeChars.length} · 读完来回想一下
+                        </span>
+                      </span>
+                      <span className="text-[18px] font-extrabold">→</span>
+                    </span>
+                  </button>
+                </StickerCard>
               ) : (
-                <div className="space-y-6 rounded-2xl border border-emerald-200/70 bg-white p-4 sm:p-5">
+                <StickerCard radius="md" className="space-y-6">
                   <div className="flex items-center justify-between gap-2">
-                    <h2 className="text-sm font-extrabold tracking-wide text-emerald-700 uppercase">
+                    <h2 className="text-sm font-extrabold tracking-wide text-emerald-700">
                       🧠 回想测试
                     </h2>
                     <Button
@@ -191,7 +195,7 @@ export default function ChineseReadingPassagePage({ lessonKey }: Props) {
                     answered={writeAnswers}
                     onAnswer={handleWriteAnswer}
                   />
-                </div>
+                </StickerCard>
               )
             ) : null}
           </div>

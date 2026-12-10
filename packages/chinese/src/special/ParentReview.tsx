@@ -1,0 +1,145 @@
+'use client'
+
+import { useRef, useState } from 'react'
+import { StickerCard } from '@rosie/ui'
+import { Button, TextField } from '@rosie/ui/themes'
+import type { ChineseBookSlug } from '../utils/chinese-books'
+import { readAttempt, readReviews, saveReview, specialKindLabels } from './client'
+import { SpecialInk } from './PracticeBoard'
+import { CellResult, CompletedPrompt } from './SpecialResult'
+import type { SpecialAttempt } from './types'
+
+const pageSize = 15
+type Props = { owner: string; book: ChineseBookSlug; onUpdated: () => void }
+
+export default function ParentReview({ owner, book, onUpdated }: Props) {
+  const [pin, setPin] = useState('')
+  const [verified, setVerified] = useState(false)
+  const [items, setItems] = useState<SpecialAttempt[]>([])
+  const [offset, setOffset] = useState(0)
+  const [hasMore, setHasMore] = useState(false)
+  const [attempt, setAttempt] = useState<SpecialAttempt | null>(null)
+  const [index, setIndex] = useState(0)
+  const [decisions, setDecisions] = useState<Record<string, Record<number, boolean>>>({})
+  const [busy, setBusy] = useState(false)
+  const lock = useRef(false)
+  const [error, setError] = useState('')
+
+  async function run(task: () => Promise<void>) {
+    if (lock.current) return
+    lock.current = true
+    setBusy(true)
+    setError('')
+    try { await task() }
+    catch (cause) { setError(cause instanceof Error ? cause.message : '操作失败，请重试。') }
+    finally { lock.current = false; setBusy(false) }
+  }
+
+  async function select(id: string) {
+    const response = await readAttempt(owner, id)
+    setAttempt(response.attempt)
+    setDecisions(prior => ({
+      ...prior,
+      [id]: Object.fromEntries(Object.entries(prior[id] ?? {}).filter(([i]) =>
+        response.attempt.cells?.[Number(i)]?.outcome === 'pending')),
+    }))
+    setIndex(Math.max(0, response.attempt.cells?.findIndex(cell => cell.outcome === 'pending') ?? 0))
+  }
+
+  async function loadPage(nextOffset: number) {
+    const queue = await readReviews(owner, book, pin, nextOffset)
+    setVerified(true)
+    setOffset(nextOffset)
+    setItems(queue.attempts)
+    setHasMore(queue.hasMore)
+    setAttempt(null)
+    if (queue.attempts.length > 0) await select(queue.attempts[0].id)
+  }
+
+  const cells = attempt?.cells ?? []
+  const cell = cells[index]
+  const selected = attempt ? decisions[attempt.id] ?? {} : {}
+
+  function mark(correct: boolean) {
+    if (!attempt || cell?.outcome !== 'pending') return
+    const updated = { ...selected, [index]: correct }
+    setDecisions(prior => ({ ...prior, [attempt.id]: updated }))
+    const next = cells.findIndex((item, i) => item.outcome === 'pending' && updated[i] === undefined)
+    if (next >= 0) setIndex(next)
+  }
+
+  async function save() {
+    if (!attempt) return
+    const changes = Object.entries(selected).map(([position, correct]) => ({ index: Number(position), correct }))
+    const { attempt: updated } = await saveReview(owner, attempt.id, pin, changes)
+    setDecisions(prior => { const copy = { ...prior }; delete copy[updated.id]; return copy })
+    onUpdated()
+    const nextIndex = updated.cells?.findIndex(item => item.outcome === 'pending') ?? -1
+    if (nextIndex >= 0) {
+      setAttempt(updated)
+      setIndex(nextIndex)
+      return
+    }
+    const remaining = items.filter(item => item.id !== updated.id)
+    setAttempt(null)
+    setItems(remaining)
+    if (remaining.length) await select(remaining[0].id)
+    else if (hasMore) await loadPage(offset)
+    else if (offset > 0) await loadPage(Math.max(0, offset - pageSize))
+  }
+
+  const warning = error && <p role="alert" className="text-sm text-red-700">{error}</p>
+  if (!verified) return <StickerCard className="mx-auto max-w-md space-y-4">
+    <h2 className="text-lg font-extrabold">输入家长 PIN</h2>
+    <form className="space-y-3" onSubmit={event => { event.preventDefault(); if (pin.length === 6) void run(() => loadPage(0)) }}>
+      <TextField.Root type="password" inputMode="numeric" autoComplete="off" maxLength={6} disabled={busy}
+        size="3" aria-label="六位家长 PIN" placeholder="六位家长 PIN" value={pin}
+        onChange={event => setPin(event.target.value.replace(/\D/g, '').slice(0, 6))} />
+      <Button type="submit" size="3" disabled={pin.length !== 6 || busy} loading={busy}>查看待批题目</Button>
+    </form>
+    {warning}
+  </StickerCard>
+
+  return <div className="space-y-4" aria-busy={busy}>
+    {warning}
+    {items.length ? <StickerCard className="space-y-3">
+      <h2 className="font-extrabold">待批题目</h2>
+      <div className="flex flex-wrap gap-2">
+        {items.map((item, i) => <Button key={item.id} variant={attempt?.id === item.id ? 'solid' : 'soft'}
+          disabled={busy} aria-pressed={attempt?.id === item.id} onClick={() => void run(() => select(item.id))}>
+          {offset + i + 1} · {item.question.title}
+        </Button>)}
+      </div>
+    </StickerCard> : <StickerCard>本页没有待批题目。</StickerCard>}
+    {(offset > 0 || hasMore) && <div className="flex gap-2">
+      <Button variant="soft" disabled={!offset || busy} onClick={() => void run(() => loadPage(Math.max(0, offset - pageSize)))}>上一页</Button>
+      <Button variant="soft" disabled={!hasMore || busy} onClick={() => void run(() => loadPage(offset + items.length))}>下一页</Button>
+    </div>}
+    {attempt && <StickerCard className="space-y-4">
+      <h2 className="text-lg font-extrabold">{specialKindLabels[attempt.question.kind]} · {attempt.question.title}</h2>
+      <CompletedPrompt attempt={attempt} />
+      <div aria-label="查看各格笔迹" className="flex flex-wrap gap-2">
+        {cells.map((item, i) => <Button key={i} disabled={busy} variant={index === i ? 'solid' : 'soft'}
+          aria-pressed={index === i} onClick={() => setIndex(i)}>
+          第 {i + 1} 格 · {selected[i] !== undefined ? selected[i] ? '拟判正确' : '拟判有误' :
+            item.outcome === 'pending' ? '待批' : item.outcome === 'correct' ? '正确' : item.outcome === 'unanswered' ? '未答' : '有误'}
+        </Button>)}
+      </div>
+      {cell && <div className="flex flex-wrap items-center gap-5">
+        <StickerCard variant="soft" tone="paper" size="sm" className="aspect-square w-full max-w-64">
+          {cell.strokes.length ? <SpecialInk strokes={cell.strokes} label={`第 ${index + 1} 格原笔迹`} /> :
+            <span className="grid h-full place-items-center text-3xl">{cell.recognized || '—'}</span>}
+        </StickerCard>
+        <div className="space-y-3">
+          <p className="text-lg font-bold">第 {index + 1} 格 · 参考字「{Array.from(attempt.question.answer)[index]}」</p>
+          <CellResult cell={cell} />
+          {cell.outcome === 'pending' && <div className="flex gap-2">
+            <Button size="3" color="green" aria-pressed={selected[index] === true} variant={selected[index] === true ? 'solid' : 'soft'} disabled={busy} onClick={() => mark(true)}>正确</Button>
+            <Button size="3" color="red" aria-pressed={selected[index] === false} variant={selected[index] === false ? 'solid' : 'soft'} disabled={busy} onClick={() => mark(false)}>有误</Button>
+          </div>}
+        </div>
+      </div>}
+      <Button size="3" disabled={busy || !Object.keys(selected).length} onClick={() => void run(save)}>保存本题批改</Button>
+    </StickerCard>}
+  </div>
+}

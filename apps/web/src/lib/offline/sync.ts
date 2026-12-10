@@ -1,8 +1,11 @@
 'use client'
 
 import { settleOfflineCalc } from '@rosie/calc'
-import { invalidateSessionStore, supabase, type VocabularyEvidence } from '@rosie/core'
-import { isAcceptedSpelling } from '@rosie/english'
+import { invalidateSessionStore, supabase, type EnglishPlanAttempt, type VocabularyEvidence } from '@rosie/core'
+import { isAcceptedSpelling, wordKey } from '@rosie/english/utils/english-helpers'
+import { configuredQuestionStage } from '@rosie/english/utils/configuredEnglishPlan'
+import { englishPlanToday } from '@rosie/english/utils/englishPlanDate'
+import { saveConfiguredPlanProgress } from '@rosie/english/utils/saveConfiguredPlanProgress'
 import { lessonIdFromProblemId } from '@rosie/math-kit/constants'
 import { planAssignmentId } from '@rosie/math-kit/utils/math-helpers'
 import { dayOf } from '@/lib/time-tree/types'
@@ -29,25 +32,42 @@ async function settle(owner: string, accessToken: string, item: OfflineOperation
     }
     case 'english': {
       const attempts: VocabularyEvidence[] = []
+      const planAttempts: EnglishPlanAttempt[] = []
+      const finishedAt = item.finishedAt ?? `${item.day}T04:00:00.000Z`
+      const practisedDay = englishPlanToday(new Date(finishedAt))
       let correctCount = 0
       for (const [index, question] of item.round.questions.entries()) {
         const value = item.answers[index]
-        const correct = question.choices ? value === question.answer : isAcceptedSpelling(value, question.word)
+        const correct = question.type === 'C' ? isAcceptedSpelling(value, question.word) : value === question.answer
         if (correct) correctCount++
-        const skill = question.type === 'C' ? 'spelling' : question.type === 'D' ? 'usage' : 'meaning'
+        if (item.round.configured) {
+          const task = configuredQuestionStage(question)
+          planAttempts.push({ id: question.id, key: wordKey(question.word), task, correct,
+            independent: true, day: practisedDay, at: finishedAt })
+          if (task === 'cloze' || task === 'E') continue
+        }
+        const skill = question.type === 'C' ? 'spelling' : question.type === 'D' || question.type === 'F' ? 'usage' : 'meaning'
         const targetId = skill === 'spelling' ? question.word.spellingGroupId : question.word.practiceSenseId
         if (question.word.id && targetId) attempts.push({
           id: question.id, wordEntryId: question.word.id, targetId, skill, correct, independent: true,
         })
       }
-      const { error } = await supabase.rpc('settle_offline_english_weekly', {
-        p_operation: item.id, p_plan: item.round.planId, p_day: item.day,
-        p_score: Math.round(correctCount / item.round.questions.length * 100), p_attempts: attempts,
-      })
-      if (error) {
-        if (error.code === 'PT409') throw new Error('英语周计划已变化，请联网核对。')
-        throw error
+      const score = Math.round(correctCount / item.round.questions.length * 100)
+      // Reuse stable IDs from the downloaded round so a partial sync can be retried.
+      const attemptsPerRequest = 500
+      for (let offset = 0; offset < Math.max(1, attempts.length); offset += attemptsPerRequest) {
+        const batch = attempts.slice(offset, offset + attemptsPerRequest)
+        const { error } = await supabase.rpc('settle_offline_english_weekly', {
+          p_operation: offset === 0 ? item.id : batch[0].id,
+          p_plan: item.round.planId, p_day: item.day,
+          p_score: score, p_attempts: batch,
+        })
+        if (error) {
+          if (error.code === 'PT409') throw new Error('英语周计划已变化，请联网核对。')
+          throw error
+        }
       }
+      if (item.round.configured) await saveConfiguredPlanProgress(owner, item.round.planId, item.day, planAttempts, score)
       break
     }
     case 'tree': {

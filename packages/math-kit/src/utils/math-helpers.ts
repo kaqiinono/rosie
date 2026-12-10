@@ -35,6 +35,19 @@ export function isPlanProblemDone(
   )
 }
 
+export function mathAssignmentsForDate(plans: MathWeeklyPlan[], date: string) {
+  const today = todayStr()
+  return plans.flatMap((plan) => {
+    if (date === today && plan.randomStatus === 'paused') return []
+    const day = plan.days.find((d) => d.date === date)
+    const progress = plan.progress[date]
+    return (day?.problems ?? []).map((p) => ({
+      ...p, planId: plan.id ?? plan.weekStart, assignmentId: planAssignmentId(p, date),
+      done: isPlanProblemDone(p, date, progress?.doneKeys ?? []), completedAt: progress?.completedAt,
+    }))
+  })
+}
+
 export function ensureMathPlanAssignmentIds(days: MathWeeklyPlanDay[]): MathWeeklyPlanDay[] {
   return days.map((day) => ({
     ...day,
@@ -271,7 +284,7 @@ function isExistingDayFullyComplete(
   return day.problems.every((p) => isPlanProblemDone(p, day.date, done))
 }
 
-function collectPoolItems(
+export function collectPoolItems(
   lessonIds: string[],
   sectionFilters: Record<string, string[]>,
   problemSets: Record<string, ProblemSet>,
@@ -473,9 +486,10 @@ export type OverduePlanProblem = {
 /** Required problems on days before `today` that are not yet in that day's doneKeys. */
 export function collectOverduePlanProblems(
   plan: Pick<MathWeeklyPlan, 'days' | 'progress'> &
-    Partial<Pick<MathWeeklyPlan, 'weekStart' | 'deferredBatches'>>,
+    Partial<Pick<MathWeeklyPlan, 'id' | 'weekStart' | 'deferredBatches' | 'randomMode'>>,
   today: string,
 ): OverduePlanProblem[] {
+  if (plan.randomMode) return []
   const out: OverduePlanProblem[] = []
   const deferredSources = new Set(
     (plan.deferredBatches ?? []).flatMap((batch) => batch.sourceAssignmentIds),
@@ -487,7 +501,7 @@ export function collectOverduePlanProblems(
       const assignmentId = planAssignmentId(p, day.date)
       if (!isPlanProblemDone(p, day.date, done) && !deferredSources.has(assignmentId)) {
         out.push({
-          planStart: plan.weekStart,
+          planStart: plan.id ?? plan.weekStart,
           date: day.date,
           problem: p,
           assignmentId,

@@ -77,7 +77,7 @@ export default function ChineseCharCardsPage() {
 
   if (!isCharDataReady) {
     return (
-      <p className="p-6 text-center text-sm text-slate-500">
+      <p className="p-6 text-center text-sm text-text-secondary">
         字库未就绪，请先在 Supabase 灌入一年级下册字表。
       </p>
     )
@@ -85,7 +85,7 @@ export default function ChineseCharCardsPage() {
 
   if (items.length === 0) {
     return (
-      <p className="p-6 text-center text-sm text-slate-500">
+      <p className="p-6 text-center text-sm text-text-secondary">
         请从生字库选择课文，或先生成本周计划。
       </p>
     )
@@ -95,7 +95,7 @@ export default function ChineseCharCardsPage() {
 
   return (
     <div className="mx-auto max-w-lg px-4 py-6">
-      <p className="text-center text-xs font-semibold text-slate-400">
+      <p className="text-center text-xs font-semibold text-text-muted">
         {idx + 1} / {items.length} · {current.lessonTitle}
         {current.isReview && <span className="ml-1 text-violet-500">复习</span>}
       </p>
@@ -141,7 +141,7 @@ export default function ChineseCharCardsPage() {
             setFlipped(false)
           }}
           variant="solid"
-          color="amber"
+          color="orange"
           size="2"
         >
           下一字

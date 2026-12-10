@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, type CSSProperties } from 'react'
+import { useMemo } from 'react'
 import CharSpeakButton from './CharSpeakButton'
 import type { WordCardItem } from '../../utils/chinese-pinyin-write-helpers'
 
@@ -12,9 +12,6 @@ interface WordFlashCardProps {
 }
 
 const CARD_MIN_H = 260
-
-const FRONT_BG: CSSProperties = { background: '#f0fdf4' }
-const BACK_BG: CSSProperties = { background: '#fdf4ff' }
 
 export default function WordFlashCard({ data, flipped, onFlip, index = 0 }: WordFlashCardProps) {
   const { word, pinyin, unit, unitLessonNo, bookLessonNo, lessonTitle } = data
@@ -31,18 +28,16 @@ export default function WordFlashCard({ data, flipped, onFlip, index = 0 }: Word
 
   const frontFace = (
     <div
-      className="cn-flash-face absolute inset-0 flex flex-col overflow-hidden rounded-xl border border-emerald-200/70 p-2.5"
+      className="cn-flash-face shadow-sticker-sm border-kid-line absolute inset-0 flex flex-col overflow-hidden rounded-2xl border-2 bg-teal-50 p-2.5"
       style={{
         backfaceVisibility: 'hidden',
         WebkitBackfaceVisibility: 'hidden',
         transform: 'rotateY(0deg) translateZ(0.01px)',
         WebkitTransform: 'rotateY(0deg) translateZ(0.01px)',
-        boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.5), 0 3px 0 rgba(28,25,23,.3)',
-        ...FRONT_BG,
       }}
     >
       <div className="flex shrink-0 flex-wrap gap-1">
-        <span className="min-w-0 rounded-full border border-emerald-300/50 bg-emerald-100/80 px-2.5 py-1 text-xs leading-tight font-extrabold tracking-wide text-emerald-800">
+        <span className="min-w-0 rounded-full bg-teal-100 px-2.5 py-1 text-xs leading-tight font-extrabold tracking-wide text-teal-800">
           {infoLabel}
         </span>
         <span className="shrink-0 rounded-full bg-teal-100 px-2.5 py-1 text-xs font-bold whitespace-nowrap text-teal-700">
@@ -51,17 +46,17 @@ export default function WordFlashCard({ data, flipped, onFlip, index = 0 }: Word
       </div>
 
       <div className="cn-flash-char-stage relative flex items-center justify-center">
-        <span className={`${wordSize} font-black tracking-widest text-emerald-900`}>{word}</span>
+        <span className={`${wordSize} font-black tracking-widest text-teal-900`}>{word}</span>
         <CharSpeakButton text={word} size="sm" className="absolute right-0 bottom-0" />
       </div>
 
       {lessonTitle && (
-        <p className="shrink-0 truncate text-center text-[10px] font-medium text-emerald-900/45">
+        <p className="shrink-0 truncate text-center text-[10px] font-medium text-teal-800">
           {lessonTitle}
         </p>
       )}
 
-      <span className="absolute right-2 bottom-1 text-[9px] font-bold text-emerald-900/20 select-none">
+      <span className="text-text-muted absolute right-2 bottom-1 text-[9px] font-bold select-none">
         翻转
       </span>
     </div>
@@ -69,28 +64,25 @@ export default function WordFlashCard({ data, flipped, onFlip, index = 0 }: Word
 
   const backFace = (
     <div
-      className="cn-flash-face absolute inset-0 flex flex-col overflow-hidden rounded-xl p-2.5"
+      className="cn-flash-face shadow-sticker-sm border-kid-line absolute inset-0 flex flex-col overflow-hidden rounded-2xl border-2 bg-teal-50 p-2.5"
       style={{
         backfaceVisibility: 'hidden',
         WebkitBackfaceVisibility: 'hidden',
         transform: 'rotateY(180deg) translateZ(0.01px)',
         WebkitTransform: 'rotateY(180deg) translateZ(0.01px)',
-        border: '1px solid rgba(192,38,211,0.12)',
-        boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.5), 0 3px 0 rgba(28,25,23,.3)',
-        ...BACK_BG,
       }}
     >
       <div className="flex flex-1 flex-col items-center justify-center gap-2 px-1 text-center">
-        <p className="text-2xl leading-relaxed font-black text-fuchsia-900">{pinyin}</p>
-        <p className="text-sm font-semibold text-fuchsia-800/60">看拼音写词语</p>
+        <p className="text-2xl leading-relaxed font-black text-teal-900">{pinyin}</p>
+        <p className="text-sm font-semibold text-teal-700">看拼音写词语</p>
       </div>
 
       {lessonTitle && (
-        <p className="shrink-0 truncate text-center text-[9px] font-medium text-fuchsia-900/40">
+        <p className="shrink-0 truncate text-center text-[9px] font-medium text-teal-800">
           {lessonTitle}
         </p>
       )}
-      <span className="absolute right-2 bottom-1 text-[9px] font-bold text-fuchsia-900/20 select-none">
+      <span className="text-text-muted absolute right-2 bottom-1 text-[9px] font-bold select-none">
         ↩
       </span>
     </div>
@@ -98,7 +90,7 @@ export default function WordFlashCard({ data, flipped, onFlip, index = 0 }: Word
 
   return (
     <div
-      className="rounded-xl"
+      className="rounded-2xl"
       style={{
         minHeight: CARD_MIN_H,
         perspective: '1000px',

@@ -1,9 +1,9 @@
 'use client'
 
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { createUserSessionStore, getWeekStart, supabase, todayStr } from '@rosie/core'
-import type { MathWeeklyPlan, MathDayProgress, MathDeferredBatch } from '@rosie/core'
+import type { MathWeeklyPlan, MathDayProgress, MathDeferredBatch, MathPlanProblem } from '@rosie/core'
 import {
   addPlanDays,
   collectOverduePlanProblems,
@@ -45,58 +45,78 @@ function withPlanMeta(plan: MathWeeklyPlan): ProgressPayload {
   }
 }
 
-async function loadAllPlansFromCloud(userId: string): Promise<MathWeeklyPlan[]> {
-  try {
-    const { data } = await supabase
-      .from('math_weekly_plans')
-      .select('lesson_id, week_start, week_start_day, problems_per_day, plan_data, progress_data')
-      .eq('user_id', userId)
-    if (!data) return []
-    return data.map((row) => {
-      const days = ensureMathPlanAssignmentIds(row.plan_data as MathWeeklyPlan['days'])
-      const { progress: rawProgress, meta } = stripPlanMeta((row.progress_data as ProgressPayload) ?? {})
-      const progress = normalizeMathPlanProgress(days, rawProgress)
-      return {
-        weekStart: row.week_start,
-        planEnd: meta?.planEnd,
-        originalPlanEnd: meta?.originalPlanEnd,
-        deferredBatches: meta?.deferredBatches,
-        name: meta?.name,
-        lessonId: row.lesson_id,
-        lessonIds: meta?.lessonIds,
-        sectionFilters: meta?.sectionFilters,
-        tagFilters: meta?.tagFilters,
-        weekStartDay: row.week_start_day ?? SYSTEM_DEFAULTS.weekStartDay,
-        problemsPerDay: row.problems_per_day ?? SYSTEM_DEFAULTS.problemsPerDay,
-        days,
-        progress,
-      }
-    })
-  } catch {
-    return []
-  }
+// Keep each in-memory problem bound to its original occurrence, including in an open
+// practice queue that outlives a store refresh. Occurrence refs never enter plan_data.
+type Assignment = { planStart: string; date: string; assignmentId: string }
+const assignments = new WeakMap<MathPlanProblem, Assignment>()
+
+export function mathPlanAssignment(problem: MathPlanProblem) {
+  return assignments.get(problem)
 }
 
-async function saveToCloud(userId: string, plan: MathWeeklyPlan): Promise<void> {
-  try {
-    await supabase
-      .from('math_weekly_plans')
-      .upsert(
-        {
-          user_id: userId,
-          week_start: plan.weekStart,
-          lesson_id: plan.lessonId,
-          week_start_day: plan.weekStartDay,
-          problems_per_day: plan.problemsPerDay,
-          plan_data: plan.days,
-          progress_data: withPlanMeta(plan),
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: 'user_id,week_start' },
-      )
-  } catch {
-    /* ignore */
+const loadedDays = new Map<string, string>()
+const rollovers = new Set<string>()
+
+async function loadAllPlansFromCloud(userId: string): Promise<MathWeeklyPlan[]> {
+  const loadedDay = todayStr()
+  const prepared = await supabase.rpc('prepare_math_random_day', { p_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone })
+  if (prepared.error) throw prepared.error
+  const { data, error } = await supabase.from('math_weekly_plans')
+    .select('id, legacy_start, updated_at, random_mode, random_status, batch_index, lesson_id, week_start, week_start_day, problems_per_day, plan_data, progress_data')
+    .eq('user_id', userId)
+  if (error) throw error
+  loadedDays.set(userId, loadedDay)
+  return data.map((row) => {
+    const days = ensureMathPlanAssignmentIds(row.plan_data as MathWeeklyPlan['days'])
+    for (const day of days) {
+      for (const p of [...day.problems, ...day.optionalProblems]) {
+        assignments.set(p, { planStart: row.id, date: day.date, assignmentId: p.assignmentId! })
+      }
+    }
+    const { progress: rawProgress, meta } = stripPlanMeta((row.progress_data as ProgressPayload) ?? {})
+    const progress = normalizeMathPlanProgress(days, rawProgress)
+    return {
+      id: row.id,
+      legacyStart: row.legacy_start ?? undefined,
+      updatedAt: row.updated_at,
+      randomMode: row.random_mode ?? undefined,
+      randomStatus: row.random_status ?? undefined,
+      batchIndex: row.batch_index,
+      weekStart: row.week_start,
+      planEnd: meta?.planEnd,
+      originalPlanEnd: meta?.originalPlanEnd,
+      deferredBatches: meta?.deferredBatches,
+      name: meta?.name,
+      lessonId: row.lesson_id,
+      lessonIds: meta?.lessonIds,
+      sectionFilters: meta?.sectionFilters,
+      tagFilters: meta?.tagFilters,
+      weekStartDay: row.week_start_day ?? SYSTEM_DEFAULTS.weekStartDay,
+      problemsPerDay: row.problems_per_day ?? SYSTEM_DEFAULTS.problemsPerDay,
+      days,
+      progress,
+    }
+  })
+}
+
+async function saveToCloud(userId: string, plan: MathWeeklyPlan, batches?: MathPlanProblem[][]) {
+  const values = {
+    user_id: userId, week_start: plan.weekStart, lesson_id: plan.lessonId,
+    week_start_day: plan.weekStartDay, problems_per_day: plan.problemsPerDay,
+    plan_data: plan.days, progress_data: withPlanMeta(plan), updated_at: new Date().toISOString(),
+    ...(batches && { random_mode: plan.randomMode, random_status: 'paused', random_batches: batches }),
   }
+  const query = plan.updatedAt
+    ? supabase.from('math_weekly_plans').update(values).eq('id', plan.id).eq('user_id', userId).eq('updated_at', plan.updatedAt)
+    : supabase.from('math_weekly_plans').insert({ ...values, id: plan.id })
+  const { data, error } = await query.select('id').maybeSingle()
+  if (error?.code === '23505' && !plan.updatedAt) {
+    // A previous insert can have committed even if the client lost the response.
+    const prior = await supabase.from('math_weekly_plans').select('id').eq('id', plan.id).eq('user_id', userId).maybeSingle()
+    if (prior.data) return
+  }
+  if (error) throw error
+  if (!data) throw new Error('计划已在其他设备更新，请刷新后重试')
 }
 
 export const mathWeeklyPlansStore = createUserSessionStore<MathWeeklyPlan[]>('math_weekly_plans', {
@@ -105,14 +125,36 @@ export const mathWeeklyPlansStore = createUserSessionStore<MathWeeklyPlan[]>('ma
 })
 
 export function useMathWeeklyPlan(user: User | null) {
-  const { data: plansState, isLoading } = mathWeeklyPlansStore.useSessionData(user)
+  const { data: plansState, isLoading, error } = mathWeeklyPlansStore.useSessionData(user)
+
+  const today = todayStr()
+  const owner = user?.id
+  // The session store survives navigation. Also roll an open/sleeping tab into the new day.
+  useEffect(() => {
+    if (!owner) return
+    const refresh = (force = false) => {
+      if ((force || loadedDays.get(owner) !== todayStr()) && !rollovers.has(owner) && mathWeeklyPlansStore.getSnapshot(owner).status === 'ready') {
+        rollovers.add(owner)
+        void mathWeeklyPlansStore.refreshInBackground(owner).catch(() => undefined).finally(() => rollovers.delete(owner))
+      }
+    }
+    const midnight = new Date()
+    midnight.setHours(24, 0, 0, 100)
+    const timer = window.setTimeout(refresh, midnight.getTime() - Date.now())
+    const onFocus = () => refresh(true)
+    window.addEventListener('focus', onFocus)
+    refresh()
+    return () => { window.clearTimeout(timer); window.removeEventListener('focus', onFocus) }
+  }, [owner, today, plansState])
 
   const activePlans = useMemo(() => {
-    const t = todayStr()
+    const t = today
     return plansState
-      .filter((plan) => plan.weekStart <= t && t <= planEndDate(plan))
+      .filter((plan) => plan.randomMode
+        ? plan.randomStatus === 'active' || (plan.randomStatus === 'completed' && plan.days.at(-1)?.date === t)
+        : plan.weekStart <= t && t <= planEndDate(plan))
       .sort((a, b) => a.weekStart.localeCompare(b.weekStart))
-  }, [plansState])
+  }, [plansState, today])
   const weeklyPlan = activePlans[0] ?? null
 
   const priorPlans = useMemo(
@@ -135,57 +177,39 @@ export function useMathWeeklyPlan(user: User | null) {
   }, [defaultParams.weekStartDay])
 
   const savePlan = useCallback(
-    async (plan: MathWeeklyPlan) => {
-      if (!user) return
-      const normalized = { ...plan, days: ensureMathPlanAssignmentIds(plan.days) }
-      mathWeeklyPlansStore.patchSessionData(user.id, (prev) => {
-        const idx = prev.findIndex((p) => p.weekStart === normalized.weekStart)
-        if (idx >= 0) {
-          const copy = [...prev]
-          copy[idx] = normalized
-          return copy
-        }
-        return [...prev, normalized]
+    async (plan: MathWeeklyPlan, batches?: MathPlanProblem[][]) => {
+      if (!user || !plan.id) throw new Error('请登录后保存计划')
+      const assign = (p: MathPlanProblem, date: string) => ({
+        ...p, assignmentId: p.assignmentId ?? `${plan.id}::${date}::${p.key}`,
       })
-      await saveToCloud(user.id, normalized)
-    },
-    [user],
+      const days = plan.days.map((d) => ({ ...d,
+        problems: d.problems.map((p) => assign(p, d.date)),
+        optionalProblems: d.optionalProblems.map((p) => assign(p, d.date)),
+      }))
+      await saveToCloud(user.id, { ...plan, days }, batches)
+      await mathWeeklyPlansStore.refreshInBackground(user.id)
+    }, [user],
   )
 
-  const addDoneKey = useCallback(
-    async (planStart: string, date: string, assignmentId: string) => {
-      if (!user) return
-      let updatedPlan: MathWeeklyPlan | null = null
-      mathWeeklyPlansStore.patchSessionData(user.id, (prev) => {
-        const idx = prev.findIndex((plan) => plan.weekStart === planStart)
-        if (idx < 0) return prev
-        const plan = prev[idx]
-        const existing = plan.progress[date] ?? { doneKeys: [] }
-        if (existing.doneKeys.includes(assignmentId)) return prev
-        const now = new Date().toISOString()
-        const dayPlan = plan.days.find((d) => d.date === date)
-        const newDoneKeys = [...existing.doneKeys, assignmentId]
-        const allDone = dayPlan?.problems.every((p) =>
-          isPlanProblemDone(p, date, newDoneKeys),
-        ) ?? false
-        updatedPlan = {
-          ...plan,
-          progress: {
-            ...plan.progress,
-            [date]: {
-              doneKeys: newDoneKeys,
-              completedAt: allDone ? (existing.completedAt ?? now) : existing.completedAt,
-            },
-          },
-        }
-        const copy = [...prev]
-        copy[idx] = updatedPlan
-        return copy
-      })
-      if (updatedPlan) void saveToCloud(user.id, updatedPlan)
-    },
-    [user],
-  )
+  const setRandomActive = useCallback(async (id: string, active: boolean) => {
+    if (!user) return
+    const { error } = await supabase.rpc('set_math_random_active', { p_id: id, p_active: active, p_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone })
+    if (error) throw error
+    await mathWeeklyPlansStore.refreshInBackground(user.id)
+  }, [user])
+
+  const addDoneKey = useCallback(async (planKey: string, date: string, assignmentId: string) => {
+    if (!user) return
+    const plans = mathWeeklyPlansStore.getSnapshot(user.id).data
+    const plan = plans.find((p) => p.id === planKey || p.legacyStart === planKey)
+    if (!plan?.id) throw new Error('计划已更新，请重新打开练习')
+    if (plan.progress[date]?.doneKeys.includes(assignmentId)) return
+    const { error } = await supabase.rpc('complete_math_plan_assignment', {
+      p_id: plan.id, p_date: date, p_assignment: assignmentId, p_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    })
+    if (error) throw error
+    await mathWeeklyPlansStore.refreshInBackground(user.id)
+  }, [user])
 
   const postponeAllOverdue = useCallback(async (): Promise<{
     problemCount: number
@@ -199,10 +223,10 @@ export function useMathWeeklyPlan(user: User | null) {
     let batchCount = 0
     const newEndDates: Record<string, string> = {}
 
-    mathWeeklyPlansStore.patchSessionData(user.id, (prev) => prev.map((rawPlan) => {
+    for (const rawPlan of mathWeeklyPlansStore.getSnapshot(user.id).data) {
       const plan = { ...rawPlan, days: ensureMathPlanAssignmentIds(rawPlan.days) }
       const overdue = collectOverduePlanProblems(plan, today)
-      if (overdue.length === 0) return plan
+      if (overdue.length === 0) continue
 
       const byDate = new Map<string, typeof overdue>()
       for (const item of overdue) {
@@ -252,54 +276,24 @@ export function useMathWeeklyPlan(user: User | null) {
         deferredBatches: newBatches,
         days: newDays.sort((a, b) => a.date.localeCompare(b.date)),
       }
-      newEndDates[plan.weekStart] = nextEnd
+      newEndDates[plan.id ?? plan.weekStart] = nextEnd
       updatedPlans.push(updated)
-      return updated
-    }))
+    }
 
-    await Promise.all(updatedPlans.map((plan) => saveToCloud(user.id, plan)))
+    try {
+      await Promise.all(updatedPlans.map((plan) => saveToCloud(user.id, plan)))
+    } finally {
+      await mathWeeklyPlansStore.refreshInBackground(user.id)
+    }
     return { problemCount, batchCount, newEndDates }
   }, [user])
 
-  const updateDayProgress = useCallback(
-    async (date: string, progress: MathDayProgress) => {
-      if (!user) return
-      let updatedPlan: MathWeeklyPlan | null = null
-      mathWeeklyPlansStore.patchSessionData(user.id, (prev) => {
-        const idx = prev.findIndex((plan) => plan.days.some((d) => d.date === date))
-        if (idx < 0) return prev
-        const plan = prev[idx]
-        updatedPlan = {
-          ...plan,
-          progress: { ...plan.progress, [date]: progress },
-        }
-        const copy = [...prev]
-        copy[idx] = updatedPlan
-        return copy
-      })
-      if (updatedPlan) void saveToCloud(user.id, updatedPlan)
-    },
-    [user],
-  )
-
-  const deletePlan = useCallback(
-    async (weekStart: string) => {
-      if (!user) return
-      try {
-        await supabase
-          .from('math_weekly_plans')
-          .delete()
-          .eq('user_id', user.id)
-          .eq('week_start', weekStart)
-      } catch {
-        /* ignore */
-      }
-      mathWeeklyPlansStore.patchSessionData(user.id, (prev) =>
-        prev.filter((p) => p.weekStart !== weekStart),
-      )
-    },
-    [user],
-  )
+  const deletePlan = useCallback(async (id: string) => {
+    if (!user) return
+    const { error } = await supabase.from('math_weekly_plans').delete().eq('user_id', user.id).eq('id', id)
+    if (error) throw error
+    await mathWeeklyPlansStore.refreshInBackground(user.id)
+  }, [user])
 
   const allPlans = useMemo(
     () => [...plansState].sort((a, b) => b.weekStart.localeCompare(a.weekStart)),
@@ -340,7 +334,8 @@ export function useMathWeeklyPlan(user: User | null) {
     savePlan,
     addDoneKey,
     postponeAllOverdue,
-    updateDayProgress,
+    setRandomActive,
+    error,
     deletePlan,
     isLoading,
   }

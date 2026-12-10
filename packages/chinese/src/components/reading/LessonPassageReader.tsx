@@ -10,7 +10,8 @@ import {
 } from '../../utils/chinese-lesson-passage-helpers'
 import { speakChinese } from '../../utils/speak-chinese'
 import CharFlashCard from '../chars/CharFlashCard'
-import { Button, IconButton } from '@rosie/ui/themes'
+import { Badge, Button, IconButton } from '@rosie/ui/themes'
+import { StickerCard } from '@rosie/ui'
 
 const MARK_CLASS: Record<CharMarkKind, string> = {
   plain: '',
@@ -91,14 +92,14 @@ export default function LessonPassageReader({
   return (
     <>
       {/* Header card */}
-      <div className="mb-5 rounded-2xl border border-amber-200/70 bg-amber-50 p-4">
+      <StickerCard tone="peach" radius="md" className="mb-5">
         <div className="mb-3 flex items-center justify-between gap-3">
           <div className="min-w-0">{headerStart}</div>
           <Button
             type="button"
             onClick={speakAll}
             variant="outline"
-            color="amber"
+            color="orange"
             size="1"
             className="shrink-0"
           >
@@ -107,15 +108,15 @@ export default function LessonPassageReader({
         </div>
 
         {unit != null && (
-          <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-amber-700 ring-1 ring-amber-200">
+          <Badge variant="soft" radius="full" color="orange" className="mb-2 gap-1.5 text-[11px] font-bold">
             📖 第{unit}单元
             {bookLessonNo ? ` · 全册${bookLessonNo}` : ''}
-          </div>
+          </Badge>
         )}
-        <h1 className="text-2xl font-extrabold text-slate-900">{lessonTitle}</h1>
+        <h1 className="text-2xl font-extrabold text-text-primary">{lessonTitle}</h1>
 
         {/* Legend */}
-        <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1.5 text-[11px] font-bold text-slate-500">
+        <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1.5 text-[11px] font-bold text-text-secondary">
           <span className="flex items-center gap-1">
             <span className="inline-block h-3 w-3 rounded border border-sky-300 bg-sky-100" />
             会认（{recognize.length}）
@@ -129,17 +130,17 @@ export default function LessonPassageReader({
             认+写
           </span>
         </div>
-      </div>
+      </StickerCard>
 
       {/* Passage body — highlighted chars open their full character card. */}
-      <article className="border-kid-line rounded-2xl border-2 bg-white p-5 sm:p-6">
+      <StickerCard as="article" size="lg" radius="md">
         <div className="space-y-5">
           {paragraphs.map((para, i) => {
             const segments = annotatePassageParagraph(para, recognizeSet, writeSet)
             return (
               <p
                 key={`${lessonKey}-p-${i}`}
-                className="text-xl leading-[2.15] tracking-wide whitespace-pre-line text-slate-800 sm:text-2xl sm:leading-[2.05]"
+                className="text-xl leading-[2.15] tracking-wide whitespace-pre-line text-text-primary sm:text-2xl sm:leading-[2.05]"
               >
                 {segments.map((seg, j) =>
                   seg.kind === 'plain' ? (
@@ -172,20 +173,20 @@ export default function LessonPassageReader({
         </div>
 
         {recallPhrases.length > 0 && (
-          <div className="mt-4 rounded-xl bg-amber-50 px-3 py-2">
-            <p className="text-[10px] font-bold text-amber-800">读一读，记一记</p>
-            <p className="mt-1 text-lg leading-relaxed font-semibold text-amber-900">
+          <StickerCard as="section" variant="soft" tone="peach" size="sm" radius="md" className="mt-4">
+            <p className="text-[10px] font-bold text-orange-800">读一读，记一记</p>
+            <p className="mt-1 text-lg leading-relaxed font-semibold text-orange-900">
               {recallPhrases.join(' · ')}
             </p>
-          </div>
+          </StickerCard>
         )}
-      </article>
+      </StickerCard>
 
       {footer}
 
       {selectedChar && (
         <div
-          className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/45 p-4"
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-amber-950/30 p-4"
           role="dialog"
           aria-modal="true"
           aria-label={`生字「${selectedChar}」详情`}

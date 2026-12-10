@@ -465,6 +465,7 @@ export function fmtPlanRange(start: string, end: string): string {
 export function mathPlanDisplayName(plan: MathWeeklyPlan): string {
   const trimmed = plan.name?.trim()
   if (trimmed) return trimmed
+  if (plan.randomMode) return plan.randomMode === 'rotation' ? '讲次轮换' : '每讲一题'
   const ids = plan.lessonIds ?? [plan.lessonId]
   if (ids.length === 1) {
     return (
@@ -777,7 +778,7 @@ export function PlanPreviewCalendar({
               isPlanProblemDone(problem, cell.date!, dayDoneKeys),
             ).length
             const isComplete = problems.length > 0 && doneCount === problems.length
-            const isOverdueDay = cell.date < todayStr() && !isComplete
+            const isOverdueDay = !plan.randomMode && cell.date < todayStr() && !isComplete
             const isDeferredDay = problems.some((problem) => problem.isDeferred)
             const deferredSourceIds = new Set(
               (plan.deferredBatches ?? []).flatMap((batch) => batch.sourceAssignmentIds),
@@ -1544,12 +1545,14 @@ export function AllPlansList({
   currentWeekStart: _currentWeekStart,
   onDelete,
   onEdit,
+  onActivate,
   defaultExpanded = false,
   problemSets,
 }: {
   plans: MathWeeklyPlan[]
   currentWeekStart: string
   onDelete: (weekStart: string) => void
+  onActivate: (id: string, active: boolean) => void
   onEdit: (plan: MathWeeklyPlan) => void
   /** 管理页应设为 true，避免计划列表默认折叠看不见 */
   defaultExpanded?: boolean
@@ -1595,16 +1598,17 @@ export function AllPlansList({
             const lessonInfo =
               MATH_PLAN_LESSONS.find((l) => l.id === plan.lessonId) ?? MATH_PLAN_LESSONS[0]
             const title = mathPlanDisplayName(plan)
+            const id = plan.id ?? plan.weekStart
             const t = todayStr()
-            const isCurrent = plan.weekStart <= t && t <= planEndDate(plan)
+            const isCurrent = plan.randomMode ? plan.randomStatus === 'active' : plan.weekStart <= t && t <= planEndDate(plan)
             const endDate = planEndDate(plan)
-            const isPast = endDate < todayStr()
+            const isPast = !plan.randomMode && endDate < todayStr()
             const totalProblems = plan.days.reduce((sum, d) => sum + d.problems.length, 0)
             const dayCount = plan.days.length
-            const daysOpen = openDays.has(plan.weekStart)
+            const daysOpen = openDays.has(id)
             return (
               <div
-                key={plan.weekStart}
+                key={id}
                 className="rounded-lg px-3.5 py-3"
                 style={{
                   background: isCurrent ? `${lessonInfo.bg}` : 'rgba(255,255,255,.7)',
@@ -1630,6 +1634,10 @@ export function AllPlansList({
                         </span>
                       )}
                     </div>
+                    {plan.randomMode ? <p className="mt-1 text-xs">
+                      随机计划 · {plan.randomMode === 'all' ? '每讲一题' : `轮换 ${plan.problemsPerDay} 讲`}
+                      {' · '}{plan.randomStatus === 'completed' ? '已完成' : plan.randomStatus === 'active' ? '已启用' : '待启用'}
+                    </p> : <>
                     <div className="mt-0.5 text-[10px] text-gray-400">
                       {fmtDate(plan.weekStart)} — {fmtDate(endDate)}
                       <span className="mx-1 text-gray-300">·</span>
@@ -1638,10 +1646,12 @@ export function AllPlansList({
                     <div className="mt-1 text-[10px] font-bold text-orange-600/80">
                       {totalProblems} 题 · {dayCount} 天 · 每天约 {plan.problemsPerDay} 题
                     </div>
+                    </>}
                   </div>
                   <Button
                     type="button"
-                    onClick={() => toggleDayPreview(plan.weekStart)}
+                    disabled={plan.days.length === 0}
+                    onClick={() => toggleDayPreview(id)}
                     variant="soft"
                     color="gray"
                     size="1"
@@ -1650,7 +1660,12 @@ export function AllPlansList({
                   >
                     {daysOpen ? '收起' : '预览'}
                   </Button>
-                  <Button
+                  {plan.randomMode && plan.randomStatus !== 'completed' && (
+                    <Button size="1" color="orange" onClick={() => onActivate(id, plan.randomStatus !== 'active')}>
+                      {plan.randomStatus === 'active' ? '暂停' : '启用'}
+                    </Button>
+                  )}
+                  {(!plan.randomMode || plan.batchIndex === -1) && (<Button
                     type="button"
                     onClick={() => onEdit(plan)}
                     variant="soft"
@@ -1659,10 +1674,11 @@ export function AllPlansList({
                     radius="full"
                   >
                     编辑
-                  </Button>
+                  </Button>)}
+
                   <Button
                     type="button"
-                    onClick={() => onDelete(plan.weekStart)}
+                    onClick={() => onDelete(id)}
                     variant="soft"
                     color="red"
                     size="1"

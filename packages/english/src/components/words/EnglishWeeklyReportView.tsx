@@ -78,7 +78,9 @@ export default function EnglishWeeklyReportView({ report, completedAtLabel, clas
       <ul className="mb-5 list-inside list-disc space-y-1.5 text-[.82rem] text-[var(--wm-text-dim)]">
         <li>本计划词位（去重后）约 {report.vocabulary.totalPlanWordKeys} 个</li>
         <li>必记 {report.vocabulary.consolidateCount} 个；预习 {report.vocabulary.previewCount} 个</li>
-        <li>必记中达到巩固线（阶段 2+）约 {report.vocabulary.consolidateMet} 个</li>
+        {report.vocabulary.configuredPreviewCovered === undefined
+          ? <li>必记中达到巩固线（阶段 2+）约 {report.vocabulary.consolidateMet} 个</li>
+          : <li>必做默写达标 {report.vocabulary.consolidateMet} 个，预习已覆盖 {report.vocabulary.configuredPreviewCovered} 个</li>}
         <li>排期上每日新词位：{report.vocabulary.newWordSlotsPerDay} 个/天</li>
       </ul>
 

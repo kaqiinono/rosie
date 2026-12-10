@@ -251,6 +251,23 @@ export type EnglishPlanExtraQuestion =
 export type EnglishPlanQuestionFormat = { type: QuizType } | EnglishPlanExtraQuestion
 export type EnglishPlanQuizType = EnglishPlanQuestionFormat['type']
 
+export interface EnglishPlanAttempt {
+  id: string
+  key: string
+  task: EnglishPlanQuizType | 'cloze'
+  correct: boolean
+  independent: boolean
+  day: string
+  at: string
+}
+
+export interface EnglishPlanPractice {
+  mode: 'adaptive' | 'all' | 'random'
+  consolidateTypes: EnglishPlanQuizType[]
+  previewTypes: EnglishPlanQuizType[]
+  previewDailyCounts?: Record<string, number>
+}
+
 export interface WeekDayProgress {
   quizDone: boolean
   lastScore?: number // 最近一次完成（子任务或全天）的得分 0–100
@@ -261,6 +278,7 @@ export interface WeekDayProgress {
   previewScore?: number // 0–100
   /** True once the learner has scrolled past 50% of the focus-lesson passage on this day. */
   readingDone?: boolean
+  wordAttempts?: EnglishPlanAttempt[]
 }
 
 export interface EnglishWeeklyReport {
@@ -289,6 +307,7 @@ export interface EnglishWeeklyReport {
     previewCount: number
     consolidateMet: number
     newWordSlotsPerDay: number
+    configuredPreviewCovered?: number
   }
   spotlightWords: {
     word: string
@@ -315,24 +334,25 @@ export interface WeeklyPlanSessionStash {
   subTask: 'all' | 'consolidate' | 'preview'
   studyIdx: number
   words: { key: string; kind: 'consolidate' | 'preview' }[]
-  quizQs: {
+  quizQs: (EnglishPlanQuestionFormat & {
     key: string
-    type: 'A' | 'B' | 'C' | 'D'
     kind: 'consolidate' | 'preview'
     revealedHalf?: number
     rescueRole?: string
-  }[]
+  })[]
   curQ: number
-  quizResults: { key: string; correct: boolean; evidence?: VocabularyEvidence }[]
+  quizResults: { key: string; correct: boolean; evidence?: VocabularyEvidence; planAttempt?: EnglishPlanAttempt }[]
 }
 
 export type DailyPlanLessonMode = 'consolidate' | 'preview' | 'both'
 
 export interface WeeklyPlan {
   id?: string // Supabase UUID primary key; undefined until first save
+  name?: string
   weekStart: string // ISO date of the first scheduled day
   planKind?: 'daily'
   dailyLessonModes?: Record<string, DailyPlanLessonMode>
+  practice?: EnglishPlanPractice
   unit: string
   lesson: string
   weekStartDay: number // 0–6, 4 = Thursday
@@ -406,6 +426,12 @@ export interface MathDayProgress {
 }
 
 export interface MathWeeklyPlan {
+  id?: string
+  legacyStart?: string
+  updatedAt?: string
+  randomMode?: 'rotation' | 'all'
+  randomStatus?: 'paused' | 'active' | 'completed'
+  batchIndex?: number
   weekStart: string // plan start date (ISO)
   planEnd?: string // plan end date (ISO); falls back to last day in `days`
   /** Immutable end date before the first extension. */

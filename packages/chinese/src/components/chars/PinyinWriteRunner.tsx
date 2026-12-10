@@ -5,6 +5,7 @@ import clsx from 'clsx'
 import type { PinyinWriteQuizItem } from '../../utils/chinese-pinyin-write-helpers'
 import CharWriter from './CharWriter'
 import { Button } from '@rosie/ui/themes'
+import { StickerCard } from '@rosie/ui'
 
 function splitWordChars(word: string, pinyin: string): { char: string; pinyin: string }[] {
   const chars = [...word]
@@ -79,15 +80,15 @@ function WriteItem({ item, onComplete }: PinyinWriteRunnerProps) {
 
   return (
     <div className="flex flex-1 flex-col gap-4">
-      <div className="rounded-2xl border border-teal-200/70 bg-white p-4 text-center sm:p-5">
-        <p className="text-sm font-semibold text-teal-700/70">看拼音，按笔顺写出词语</p>
+      <StickerCard tone="mint" radius="md" className="text-center">
+        <p className="text-sm font-semibold text-teal-700">看拼音，按笔顺写出词语</p>
         <p className="mt-2 text-2xl font-black tracking-wide text-teal-900 sm:text-3xl">
           {item.pinyin}
         </p>
-        <p className="mt-2 text-xs font-semibold text-teal-800/50">
+        <p className="mt-2 text-xs font-semibold text-teal-800">
           已写 {doneCount} / {segments.length} 字
         </p>
-      </div>
+      </StickerCard>
 
       <div
         className={clsx(
@@ -104,9 +105,9 @@ function WriteItem({ item, onComplete }: PinyinWriteRunnerProps) {
               key={`${item.id}::${index}::${seg.char}`}
               className={clsx(
                 'flex flex-col items-center rounded-2xl border-2 p-2 transition',
-                done && mistakes === 0 && 'border-emerald-300 bg-emerald-50/60',
-                done && mistakes > 0 && 'border-amber-300 bg-amber-50/60',
-                !done && 'border-teal-200/80 bg-white',
+                done && mistakes === 0 && 'border-emerald-300 bg-emerald-50',
+                done && mistakes > 0 && 'border-amber-300 bg-amber-50',
+                !done && 'border-teal-200 bg-white',
               )}
             >
               {seg.pinyin && <p className="mb-1 text-sm font-black text-teal-800">{seg.pinyin}</p>}
@@ -123,7 +124,7 @@ function WriteItem({ item, onComplete }: PinyinWriteRunnerProps) {
                   >
                     {seg.char}
                   </span>
-                  <p className="text-[10px] font-bold text-stone-500">
+                  <p className="text-[10px] font-bold text-text-secondary">
                     {mistakes === 0 ? '写好了' : `有 ${mistakes} 处笔误`}
                   </p>
                   <Button
@@ -151,7 +152,7 @@ function WriteItem({ item, onComplete }: PinyinWriteRunnerProps) {
       </div>
 
       {showWrongSummary && (
-        <div className="rounded-2xl border border-rose-200 bg-rose-50/90 px-4 py-3 text-center">
+        <StickerCard tone="danger" size="sm" radius="md" className="text-center">
           <p className="text-sm font-bold text-rose-700">再想想看～正确答案是「{item.word}」</p>
           <Button
             type="button"
@@ -163,7 +164,7 @@ function WriteItem({ item, onComplete }: PinyinWriteRunnerProps) {
           >
             下一题
           </Button>
-        </div>
+        </StickerCard>
       )}
     </div>
   )

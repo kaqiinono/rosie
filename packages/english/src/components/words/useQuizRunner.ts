@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { QuizQuestion, VocabularyEvidence } from '@rosie/core'
+import type { EnglishPlanQuizType, QuizQuestion, VocabularyEvidence } from '@rosie/core'
 import { isAcceptedSpelling } from '../../utils/english-helpers'
 
 export type QuizAttempt = 'first' | 'retry' | 'done'
@@ -13,25 +13,26 @@ export interface QuizCommitInfo {
 }
 
 export function vocabularyEvidence(
-  question: Pick<QuizQuestion, 'word' | 'type'>,
+  question: Pick<QuizQuestion, 'word'> & { type: EnglishPlanQuizType },
   result: QuizCommitInfo,
   usedHelp: boolean,
 ): VocabularyEvidence | undefined {
   const { word, type } = question
+  if (type === 'E') return
   const target = type === 'C' ? word.spellingGroupId : word.practiceSenseId
   if (!word.id || !target) return
   return {
     id: crypto.randomUUID(),
     wordEntryId: word.id,
     targetId: target,
-    skill: type === 'C' ? 'spelling' : type === 'D' ? 'usage' : 'meaning',
+    skill: type === 'C' ? 'spelling' : type === 'D' || type === 'F' ? 'usage' : 'meaning',
     correct: result.finalCorrect && !result.usedRetry,
     independent: !usedHelp && !result.usedContextHint,
   }
 }
 
 export interface QuizRunnerOptions {
-  question: QuizQuestion | null
+  question: Pick<QuizQuestion, 'word'> | null
   /** 单次最终结论（含 retry/补练）回传给 session */
   onCommit: (info: QuizCommitInfo) => void
   /** 用户按"下一题"或自动 advance 时调用 */
@@ -56,7 +57,7 @@ export interface QuizRunnerState {
   showHelp: boolean
   openHelp: () => void
   closeHelp: () => void
-  handleMCAnswer: (chosen: string) => void
+  handleMCAnswer: (chosen: string, answer?: string) => void
   handleSpellSubmit: (val: string) => void
   /** SpellTiles 调；reset 输入区给第二次拼 */
   acknowledgeSpellRetry: () => void
@@ -117,9 +118,9 @@ export function useQuizRunner({
   }, [usedContextHint])
 
   const handleMCAnswer = useCallback(
-    (chosen: string) => {
+    (chosen: string, answer = question?.word.word) => {
       if (!question || attempt === 'done') return
-      const correct = chosen === question.word.word
+      const correct = chosen === answer
       setSelected(chosen)
       if (correct) {
         finish(true, attempt === 'retry')

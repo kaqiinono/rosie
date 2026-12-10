@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import clsx from 'clsx'
 import { Button } from '@rosie/ui/themes'
+import { StickerCard } from '@rosie/ui'
 import { useChineseContext } from '../context/ChineseContext'
 import { setActiveChineseBook } from '../hooks/useActiveChineseBook'
 import { chineseRoute } from '../utils/chinese-routes'
@@ -112,29 +113,29 @@ export default function ChineseWeeklyPage() {
 
   if (!isCharDataReady) {
     if (isCharDataLoading) {
-      return <p className="p-6 text-center text-sm text-slate-500">加载中…</p>
+      return <p className="p-6 text-center text-sm text-text-secondary">加载中…</p>
     }
     return (
-      <p className="p-6 text-center text-sm text-slate-500">
+      <p className="p-6 text-center text-sm text-text-secondary">
         字库未就绪，无法生成学习路线。请先灌入 Supabase 字表数据。
       </p>
     )
   }
 
   if (!roadmap) {
-    return <p className="p-6 text-center text-sm text-slate-500">加载中…</p>
+    return <p className="p-6 text-center text-sm text-text-secondary">加载中…</p>
   }
 
   return (
     <div className="mx-auto max-w-lg px-4 py-6">
       <header>
-        <h1 className="text-xl font-extrabold text-slate-900">闯关路线</h1>
-        <p className="mt-1 text-sm text-slate-500">按课文顺序闯关 · 学完一课解锁下一课</p>
+        <h1 className="text-xl font-extrabold text-text-primary">闯关路线</h1>
+        <p className="mt-1 text-sm text-text-secondary">按课文顺序闯关 · 学完一课解锁下一课</p>
       </header>
 
       {gradeOptions.length > 0 && (
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold text-slate-400">年级</span>
+          <span className="text-xs font-semibold text-text-muted">年级</span>
           {gradeOptions.map((opt) => {
             const active =
               effectiveGrade?.grade === opt.grade && effectiveGrade?.semester === opt.semester
@@ -144,7 +145,7 @@ export default function ChineseWeeklyPage() {
                 type="button"
                 onClick={() => setSelectedGrade(opt)}
                 variant={active ? 'solid' : 'soft'}
-                color="amber"
+                color="orange"
                 size="1"
                 radius="full"
               >
@@ -155,11 +156,11 @@ export default function ChineseWeeklyPage() {
         </div>
       )}
 
-      <div className="mt-4 flex items-center gap-3 rounded-2xl border border-amber-200 bg-white px-4 py-3">
-        <div className="text-sm font-bold text-amber-800">
+      <StickerCard size="sm" radius="md" className="mt-4 flex items-center gap-3">
+        <div className="text-sm font-bold text-orange-800">
           已完成 {roadmap.completedCount} / {roadmap.totalCount} 课
         </div>
-        <div className="ml-auto h-2 w-28 overflow-hidden rounded-full bg-amber-100">
+        <div className="ml-auto h-2 w-28 overflow-hidden rounded-full bg-orange-100">
           <div
             className="h-full rounded-full bg-emerald-400 transition-all"
             style={{
@@ -171,19 +172,19 @@ export default function ChineseWeeklyPage() {
             }}
           />
         </div>
-      </div>
+      </StickerCard>
 
-      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-semibold text-slate-500">
+      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-semibold text-text-secondary">
         <span className="flex items-center gap-1">
           <span className="inline-block h-3 w-3 rounded-full bg-emerald-500" />
           已完成
         </span>
         <span className="flex items-center gap-1">
-          <span className="inline-block h-3 w-3 rounded-full bg-amber-500" />
+          <span className="inline-block h-3 w-3 rounded-full bg-orange-500" />
           进行中
         </span>
         <span className="flex items-center gap-1">
-          <span className="inline-block h-3 w-3 rounded-full bg-slate-300" />
+          <span className="bg-kid-line inline-block h-3 w-3 rounded-full" />
           未解锁
         </span>
       </div>
@@ -245,7 +246,7 @@ export default function ChineseWeeklyPage() {
                     'cursor-pointer bg-emerald-600 text-white ring-2 ring-emerald-200 hover:brightness-105',
                   isCurrent &&
                     'animate-pulse cursor-pointer bg-orange-600 text-white ring-4 ring-amber-300 hover:brightness-105',
-                  isLocked && 'ring-kid-line cursor-not-allowed bg-slate-200 text-slate-400 ring-2',
+                  isLocked && 'ring-kid-line cursor-not-allowed bg-slate-200 text-text-muted ring-2',
                 )}
               >
                 {nodeInner(node)}
@@ -258,13 +259,13 @@ export default function ChineseWeeklyPage() {
                 <p
                   className={clsx(
                     'truncate text-[11px] font-bold',
-                    isLocked ? 'text-slate-400' : 'text-slate-700',
+                    isLocked ? 'text-text-muted' : 'text-text-primary',
                   )}
                 >
                   {node.label}
                 </p>
                 {isCurrent && (
-                  <p className="text-[10px] font-semibold text-amber-600">
+                  <p className="text-[10px] font-semibold text-orange-600">
                     {node.status.correct}/{node.status.total} · 开始练习
                   </p>
                 )}

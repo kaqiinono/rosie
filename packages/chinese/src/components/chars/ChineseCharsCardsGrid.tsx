@@ -38,7 +38,7 @@ export default function ChineseCharsCardsGrid({
 }: ChineseCharsCardsGridProps) {
   if (cards.length === 0) {
     return (
-      <p className="py-10 text-center text-sm text-amber-900/45">当前筛选下暂无生字卡片</p>
+      <p className="py-10 text-center text-sm text-amber-900">当前筛选下暂无生字卡片</p>
     )
   }
 

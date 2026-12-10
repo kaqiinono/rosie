@@ -14,7 +14,12 @@ import {
   PINYIN_WRITE_WORDS as G2A_PINYIN_WRITE_WORDS,
   PINYIN_WRITE_WORDS_TEACHER as G2A_PINYIN_WRITE_WORDS_TEACHER,
 } from './g2a'
-import { LESSON_PASSAGES as G2B_PASSAGES, POEMS as G2B_POEMS, ACCUMULATION as G2B_ACCUMULATION } from './g2b'
+import {
+  LESSON_PASSAGES as G2B_PASSAGES,
+  POEMS as G2B_POEMS,
+  ACCUMULATION as G2B_ACCUMULATION,
+  PINYIN_WRITE_WORDS as G2B_PINYIN_WRITE_WORDS,
+} from './g2b'
 
 const PASSAGES_BY_BOOK: Record<ChineseBookSlug, LessonPassageEntry[]> = {
   g1b: G1B_PASSAGES,
@@ -39,7 +44,7 @@ const PINYIN_WRITE_BY_BOOK: Record<ChineseBookSlug, PinyinWriteWordEntry[]> = {
   // 二上补充了老师提供的词语表（source: 'teacher'）：同词以后者为准（带上来源标记），
   // 保证文档内全部词都能按来源筛选，且练习不出现重复题
   g2a: mergePinyinWriteWords(G2A_PINYIN_WRITE_WORDS, G2A_PINYIN_WRITE_WORDS_TEACHER),
-  g2b: [],
+  g2b: G2B_PINYIN_WRITE_WORDS,
 }
 
 /** 按 (lessonKey, word) 合并多个词库；同词后者优先（用于用带来源标记的条目覆盖基础条目） */

@@ -97,7 +97,7 @@ export default function ChineseCharWritingPage() {
 
   if (!isCharDataReady) {
     return (
-      <p className="p-6 text-center text-sm text-slate-500">
+      <p className="p-6 text-center text-sm text-text-secondary">
         字库未就绪，请先在 Supabase 灌入一年级下册字表。
       </p>
     )
@@ -105,9 +105,9 @@ export default function ChineseCharWritingPage() {
 
   if (items.length === 0) {
     return (
-      <div className="mx-auto max-w-md p-6 text-center text-sm text-slate-600">
+      <div className="mx-auto max-w-md p-6 text-center text-sm text-text-secondary">
         <p>今天没有会写字练习。</p>
-        <Link href="/chinese/chars" className="mt-4 inline-block text-amber-700 no-underline">
+        <Link href="/chinese/chars" className="mt-4 inline-block text-orange-700 no-underline">
           去生字库选课文 →
         </Link>
       </div>
@@ -121,20 +121,20 @@ export default function ChineseCharWritingPage() {
   return (
     <div className="mx-auto max-w-lg px-4 py-6">
       <header className="text-center">
-        <h1 className="text-lg font-extrabold text-slate-900">笔顺书写</h1>
-        <p className="mt-1 text-xs text-slate-500">
+        <h1 className="text-lg font-extrabold text-text-primary">笔顺书写</h1>
+        <p className="mt-1 text-xs text-text-secondary">
           {idx + 1} / {items.length} · {current.lessonTitle}
           {current.isReview && <span className="ml-1 text-violet-600">复习</span>}
         </p>
         <p className="mt-1 text-sm font-semibold text-rose-800">
           {current.char}
-          <span className="ml-2 font-normal text-slate-500">{current.pinyin}</span>
+          <span className="ml-2 font-normal text-text-secondary">{current.pinyin}</span>
         </p>
         {profile?.radicalName && (
           <p className="mt-0.5 text-xs text-indigo-700">部首：{profile.radicalName}</p>
         )}
         {profile?.structure && (
-          <p className="mt-0.5 text-xs text-slate-500">结构：{profile.structure}</p>
+          <p className="mt-0.5 text-xs text-text-secondary">结构：{profile.structure}</p>
         )}
       </header>
 
@@ -204,7 +204,7 @@ export default function ChineseCharWritingPage() {
         </Button>
       </div>
 
-      <p className="mt-6 text-center text-[11px] text-slate-400">
+      <p className="mt-6 text-center text-[11px] text-text-muted">
         在格子里按笔顺描红；连错 3 次会高亮提示下一笔。
       </p>
     </div>

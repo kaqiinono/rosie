@@ -5,6 +5,7 @@ import { useAuth } from '@rosie/core'
 import type { ChineseBookSlug } from '../../utils/chinese-books'
 import { useChineseReadingRecordings } from '../../hooks/useChineseReadingRecordings'
 import { Button } from '@rosie/ui/themes'
+import { StickerCard } from '@rosie/ui'
 
 export type PassageRecorderProps = {
   bookSlug: ChineseBookSlug
@@ -315,14 +316,14 @@ export default function PassageRecorder({
 
   if (hydrated && !supported) {
     return (
-      <div className="rounded-2xl border border-amber-200/70 bg-amber-50 px-4 py-3">
-        <p className="text-center text-xs font-semibold text-amber-900/50">当前浏览器不支持录音</p>
-      </div>
+      <StickerCard tone="warning" size="sm" radius="md">
+        <p className="text-center text-xs font-semibold text-amber-900">当前浏览器不支持录音</p>
+      </StickerCard>
     )
   }
 
   return (
-    <div className="rounded-2xl border border-amber-200/70 bg-amber-50 p-4">
+    <StickerCard tone="warning" radius="md">
       <div className="mb-2 flex items-center justify-between gap-2">
         <p className="text-[11px] font-bold text-amber-800">朗读录音（可选）</p>
         {(phase === 'recording' || phase === 'preview' || phase === 'uploading') && (
@@ -339,7 +340,7 @@ export default function PassageRecorder({
             onClick={() => void startRecording()}
             disabled={!hydrated || phase === 'starting'}
             variant="solid"
-            color="amber"
+            color="orange"
             size="2"
           >
             {phase === 'starting' ? '准备中…' : '开始录音'}
@@ -365,7 +366,7 @@ export default function PassageRecorder({
               disabled={phase === 'uploading'}
               onClick={() => void upload()}
               variant="solid"
-              color="amber"
+              color="orange"
               size="2"
             >
               {phase === 'uploading' ? '上传中…' : '上传保存'}
@@ -375,7 +376,7 @@ export default function PassageRecorder({
               disabled={phase === 'uploading'}
               onClick={discard}
               variant="outline"
-              color="amber"
+              color="orange"
               size="2"
             >
               放弃
@@ -392,6 +393,6 @@ export default function PassageRecorder({
         <p className="mt-2 text-center text-[11px] font-semibold text-amber-800">{capNote}</p>
       )}
       {error && <p className="mt-2 text-center text-[11px] font-semibold text-rose-600">{error}</p>}
-    </div>
+    </StickerCard>
   )
 }

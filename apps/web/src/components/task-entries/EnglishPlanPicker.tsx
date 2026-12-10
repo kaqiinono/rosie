@@ -35,7 +35,8 @@ export default function EnglishPlanPicker({ disabled = false, selectedPlanIds, o
   function generate() {
     if (disabled || loading || !selectedPlans.length) return
     const rows = sortEnglishPlanRows(selectedPlans.flatMap((plan) => weeklyPlanRows(plan, [])))
-    const name = selectedPlans.length === 1 ? `${weeklyPlanTitle(selectedPlans[0])}英语计划` : '英语单词计划'
+    const single = selectedPlans.length === 1 ? selectedPlans[0] : undefined
+    const name = single ? single.name || `${weeklyPlanTitle(single)}英语计划` : '英语单词计划'
     onCommit({ path: weeklyPlanPracticePath, rows, name: name.slice(0, 120) })
   }
 

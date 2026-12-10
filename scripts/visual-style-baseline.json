@@ -27,22 +27,7 @@
   "packages/audio/src/admin/CollectionView.tsx": {
     "hand-card": 1
   },
-  "packages/chinese/src/components/chars/ChineseCharsFilterBar.tsx": {
-    "hand-card": 1
-  },
   "packages/chinese/src/components/chars/ChinesePinyinWritePrintPage.tsx": {
-    "hand-card": 1
-  },
-  "packages/chinese/src/components/ChineseDailyPage.tsx": {
-    "hand-card": 1
-  },
-  "packages/chinese/src/components/ChineseHomePage.tsx": {
-    "hand-card": 1
-  },
-  "packages/chinese/src/components/reading/ChineseReadingIndexPage.tsx": {
-    "hand-card": 1
-  },
-  "packages/chinese/src/components/reading/ChineseReadingRecordingsPage.tsx": {
     "hand-card": 1
   },
   "packages/english/src/components/reading/ReadingPassagePrintPage.tsx": {

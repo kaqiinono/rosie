@@ -7,6 +7,7 @@ import { ALL_CHAR_QUIZ_TYPES } from '../../utils/chinese-chars-session-helpers'
 import type { UnitOption } from '../../utils/chinese-chars-session-helpers'
 import { getLessonDisplayInfo } from '../../utils/chinese-lesson-display'
 import { Button, Switch } from '@rosie/ui/themes'
+import { StickerCard } from '@rosie/ui'
 
 const QUIZ_TYPE_LABEL: Record<CharQuizType, string> = {
   recognize: '认字',
@@ -43,7 +44,7 @@ interface ChineseCharsFilterBarProps {
 function PreviewToggle({ enabled, onToggle }: { enabled: boolean; onToggle: () => void }) {
   return (
     <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 select-none">
-      <span className="text-[11px] font-extrabold tracking-wide text-amber-900/50">卡片预览</span>
+      <span className="text-text-secondary text-[11px] font-extrabold tracking-wide">卡片预览</span>
       <Switch checked={enabled} onCheckedChange={onToggle} color="jade" size="1" />
     </label>
   )
@@ -51,7 +52,7 @@ function PreviewToggle({ enabled, onToggle }: { enabled: boolean; onToggle: () =
 
 function FilterLabel({ children }: { children: ReactNode }) {
   return (
-    <span className="inline-flex h-6 shrink-0 items-center rounded-md bg-amber-900/[0.06] px-2 text-[11px] font-extrabold tracking-wide text-amber-900/50">
+    <span className="bg-kid-paper text-text-secondary inline-flex h-6 shrink-0 items-center rounded-md px-2 text-[11px] font-extrabold tracking-wide">
       {children}
     </span>
   )
@@ -128,7 +129,7 @@ export default function ChineseCharsFilterBar({
 
   return (
     <div className="cn-filter-bar px-4 py-3 sm:px-6 lg:px-8">
-      <div className="shadow-sticker-sm mx-auto max-w-[1280px] rounded-3xl border border-amber-200/60 bg-white p-3 sm:p-5">
+      <StickerCard className="mx-auto max-w-[1280px]" elevation="sm">
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <FilterLabel>单元</FilterLabel>
@@ -150,7 +151,7 @@ export default function ChineseCharsFilterBar({
               {visibleLessons.map(({ unit, title, lessons: unitLessons }) => (
                 <div key={unit} className="flex flex-wrap items-center gap-2">
                   {visibleLessons.length > 1 && (
-                    <span className="min-w-[64px] text-[10px] font-bold text-amber-900/40">
+                    <span className="text-text-muted min-w-[64px] text-[10px] font-bold">
                       {title}
                     </span>
                   )}
@@ -170,7 +171,7 @@ export default function ChineseCharsFilterBar({
           </div>
         </div>
 
-        <div className="mt-4 flex flex-col gap-3 border-t border-amber-900/[0.06] pt-4">
+        <div className="border-kid-line mt-4 flex flex-col gap-3 border-t pt-4">
           <div className="flex w-full flex-wrap items-center gap-2">
             <FilterLabel>题型</FilterLabel>
             {ALL_CHAR_QUIZ_TYPES.map((type) => {
@@ -188,7 +189,7 @@ export default function ChineseCharsFilterBar({
               )
             })}
             {quizTypes.has('passage') && (
-              <span className="text-[10px] font-bold text-amber-900/40">填空已含在阅读题中</span>
+              <span className="text-text-muted text-[10px] font-bold">填空已含在阅读题中</span>
             )}
             {hasTeacherWords && (
               <>
@@ -197,7 +198,7 @@ export default function ChineseCharsFilterBar({
                   老师词语 📝
                 </PillButton>
                 {teacherOnly && (
-                  <span className="text-[10px] font-bold text-amber-900/40">
+                  <span className="text-text-muted text-[10px] font-bold">
                     看拼写字 / 词语卡 / 打印仅用老师词语表（建议题型只选「看拼写字」）
                   </span>
                 )}
@@ -234,7 +235,7 @@ export default function ChineseCharsFilterBar({
             <PreviewToggle enabled={cardPreviewEnabled} onToggle={onToggleCardPreview} />
 
             <div className="grid w-full grid-cols-[auto_1fr_auto] items-center gap-2 sm:ml-auto sm:flex sm:w-auto">
-              <span className="inline-flex min-h-11 items-center rounded-lg border border-amber-200/70 bg-white px-2.5 py-1 text-[13px] font-bold whitespace-nowrap text-amber-900/55">
+              <span className="border-kid-line bg-kid-paper text-text-secondary inline-flex min-h-11 items-center rounded-full border-2 px-3 py-1 text-[13px] font-bold whitespace-nowrap">
                 {contentCount} 项内容
               </span>
               <Button
@@ -260,7 +261,7 @@ export default function ChineseCharsFilterBar({
             </div>
           </div>
         </div>
-      </div>
+      </StickerCard>
     </div>
   )
 }

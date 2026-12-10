@@ -10,12 +10,12 @@ audio).
 
 ## What's inside
 
-The multi-day English plan editor always previews the daily assignment before saving.
-「自定义每日词数」off automatically spreads all selected words evenly across the date range;
-on uses per-lesson quotas. The parameter summary and preview use the same assignment.
-Existing batched layouts are reused while their parameters and date range match.
-Legacy full-daily plans are redistributed when edited and explicitly saved.
-Both modes persist per-day assignments with `batchMode: true`.
+New English plans use `plan_data.practice` for their configured question mode.
+Every day lists all required words. Multi-day preview
+lessons introduce each word once, using the confirmed daily quota for that lesson.
+The editor defaults each quota to the ceiling of preview words divided by plan days,
+checks that the schedule can cover the whole preview list, and saves without manual arrangement.
+Plans without `practice` keep their legacy assignment and practice path until explicitly converted.
 
 The daily English plan uses the same assignment and practice models. Creation defaults to the
 current Beijing date. Each account can save one daily plan per date, with every word from the
@@ -23,6 +23,20 @@ selected lessons assigned to that date. A lesson can mix 必记 and 预习 quest
 online and offline practice preserve each word's question order. Date-based reads prefer the
 daily assignment and explicit homework bindings keep their saved plan ID and date.
 Daily and multi-day plans share `weekly_plans` with a `plan_kind` discriminator.
+Both support an optional `plan_data.name`. Unnamed plans retain their existing display
+labels. Renaming a plan preserves its saved word assignments and practice progress.
+Configured rounds use one exact date's assignment. Adaptive questions progress from
+recognition to letter completion and full-word spelling. Type C always uses selectable
+letter tiles in both online and offline practice. Manual modes cover every
+selected format available for a word or draw one per word. The manual picker shows
+A–F for required and preview words. E works for any entry that yields a phonics or
+letter gap. F blanks the actual word or inflected phrase in the entry's own example.
+Both use the same material rules across textbooks. Sessions and offline packs
+retain the selected mask or sentence, options and answer. E counts as practice and F
+as usage. Neither counts as independent full-word spelling. Daily progress stores word-level attempts
+in `progress_data`. The two-date spelling criterion uses actual practice dates and
+first unassisted correct answers. Online, homework and offline rounds share the same
+question selector. Offline keeps the downloaded round, then merges its results on sync.
 
 Grammar `FigureCropModal` now wraps the shared `@rosie/ui` `ImageCropper` in `AppDialog`.
 Its existing `onConfirm(blob)` upload/save contract is unchanged; exams uses the same crop
@@ -31,6 +45,19 @@ primitive with a normalized initial region and inline preview. No direct exams/E
 - **Vocabulary (`components/words/`)** — flash cards, quiz runner, spelling tiles, study/practice
   phases, daily + weekly-plan sessions, mastery panels, monster-eat error feedback, xlsx import.
   Mastery uses the spaced-repetition stage system (logic in `@rosie/core`'s `masteryUtils`).
+- **Word rounds** use the filtered vocabulary in ordinary practice and the selected
+  lesson on the dedicated 5A page. E generates one gap per eligible spelling.
+  It prefers unseen silent-letter patterns, then other phonics groups from the card match.
+  If neither can form a choice, it blanks every written vowel together or falls back to one
+  alphabetic slot. `SpellTiles` fills contiguous or split slots with one selection.
+  Account-scoped browser rotation remembers the gap positions the learner has seen and a session
+  prefers unused patterns across its questions.
+  The optional C pass uses the selected vocabulary. Whole-lesson 5B U12L3 dictation includes
+  the U12L2 entries `host` and `prop` through `word-rounds/dictation-scope.ts`.
+  F builds sentence choices from the entry's example and vocabulary. The original F sentences
+  in `ww5a/rounds.json` and `ww5b/rounds.json` are retained as source archives.
+  Practice does not load them.
+  The dedicated 5A page remains at `/english/words/practice/ww5a`.
 - **Quiz assistance** — `QuizQuestionBody` owns per-question letter hints and the decorative
   `MagicWand` demo. Demo letters never submit answers; `SpellTiles` clears all input and unlocks
   prefilled letters after the demo. Every session tracks assisted words separately from reveal
@@ -45,19 +72,6 @@ primitive with a normalized initial region and inline preview. No direct exams/E
   Select a lesson and its main directory (a bookmark or one of its descendants). The file panel
   pages through that entire subtree and shows relative paths. Once the scan completes, 自动匹配
   fills empty draft bindings by imported clip number, word text and lesson track names. Ambiguous
-- **Word rounds** use the filtered vocabulary in ordinary practice and the selected
-  lesson on the dedicated 5A page. E generates one gap per eligible spelling.
-  It prefers unseen silent-letter patterns, then other phonics groups from the card match.
-  If neither can form a choice, it blanks every written vowel together or falls back to one
-  alphabetic slot. `SpellTiles` fills contiguous or split slots with one selection.
-  Account-scoped browser rotation remembers the gap positions the learner has seen and a session
-  prefers unused patterns across its questions.
-  The optional C pass uses the selected vocabulary. Whole-lesson 5B U12L3 dictation includes
-  the U12L2 entries `host` and `prop` through `word-rounds/dictation-scope.ts`.
-  F builds sentence choices from the entry's example and vocabulary. The original F sentences
-  in `ww5a/rounds.json` and `ww5b/rounds.json` are retained as source archives.
-  Practice does not load them.
-  The dedicated 5A page remains at `/english/words/practice/ww5a`.
   matches stay available for manual selection. Saving commits the directory and
   all audio bindings together under one lesson revision. Previously published bindings outside
   the selected directory remain available until explicitly replaced or removed.

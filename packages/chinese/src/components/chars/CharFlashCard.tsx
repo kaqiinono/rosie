@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, type CSSProperties, type ReactNode } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import CharSpeakButton from './CharSpeakButton'
 
 export interface CharFlashCardData {
@@ -29,9 +29,6 @@ interface CharFlashCardProps {
 
 const CARD_MIN_H = 260
 
-const FRONT_BG: CSSProperties = { background: '#fff7ed' }
-const BACK_BG: CSSProperties = { background: '#eef2ff' }
-
 export default function CharFlashCard({ data, flipped, onFlip, index = 0 }: CharFlashCardProps) {
   const {
     char,
@@ -59,7 +56,7 @@ export default function CharFlashCard({ data, flipped, onFlip, index = 0 }: Char
 
   const infoBadges: ReactNode = (
     <>
-      <span className="min-w-0 rounded-full border border-amber-300/50 bg-amber-100/80 px-2.5 py-1 text-xs leading-tight font-extrabold tracking-wide text-amber-800">
+      <span className="min-w-0 rounded-full bg-orange-100 px-2.5 py-1 text-xs leading-tight font-extrabold tracking-wide text-orange-800">
         {infoLabel}
       </span>
       {isReview && (
@@ -85,12 +82,12 @@ export default function CharFlashCard({ data, flipped, onFlip, index = 0 }: Char
 
   const hasMeta = Boolean(structure || (strokeCount && strokeCount > 0) || radicalName)
   const metaLine = hasMeta ? (
-    <p className="flex flex-wrap items-center justify-center gap-x-1.5 text-sm font-bold text-indigo-800/70">
+    <p className="flex flex-wrap items-center justify-center gap-x-1.5 text-sm font-bold text-sky-800">
       {structure && <span>{structure}结构</span>}
-      {structure && (strokeCount || radicalName) && <span className="text-indigo-300">·</span>}
+      {structure && (strokeCount || radicalName) && <span className="text-sky-300">·</span>}
       {Boolean(strokeCount && strokeCount > 0) && <span>{strokeCount}画</span>}
       {Boolean(strokeCount && strokeCount > 0) && radicalName && (
-        <span className="text-indigo-300">·</span>
+        <span className="text-sky-300">·</span>
       )}
       {radicalName && <span>部首{radical ?? radicalName}</span>}
     </p>
@@ -102,7 +99,7 @@ export default function CharFlashCard({ data, flipped, onFlip, index = 0 }: Char
         {displayPhrases.map((p) => (
           <span
             key={p}
-            className="rounded-lg border border-indigo-100 bg-white px-2.5 py-1.5 text-base leading-tight font-extrabold text-indigo-900"
+            className="rounded-lg border-2 border-sky-200 bg-white px-2.5 py-1.5 text-base leading-tight font-extrabold text-sky-900"
           >
             {p}
           </span>
@@ -112,21 +109,19 @@ export default function CharFlashCard({ data, flipped, onFlip, index = 0 }: Char
 
   const frontPhrases =
     displayPhrases.length > 0 ? (
-      <p className="max-w-full truncate text-center text-sm font-extrabold text-amber-800/75">
+      <p className="max-w-full truncate text-center text-sm font-extrabold text-orange-800">
         {displayPhrases.join(' · ')}
       </p>
     ) : null
 
   const frontFace = (
     <div
-      className="cn-flash-face absolute inset-0 flex flex-col overflow-hidden rounded-xl border border-amber-200/70 p-2.5"
+      className="cn-flash-face shadow-sticker-sm border-kid-line absolute inset-0 flex flex-col overflow-hidden rounded-2xl border-2 bg-orange-50 p-2.5"
       style={{
         backfaceVisibility: 'hidden',
         WebkitBackfaceVisibility: 'hidden',
         transform: 'rotateY(0deg) translateZ(0.01px)',
         WebkitTransform: 'rotateY(0deg) translateZ(0.01px)',
-        boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.5), 0 3px 0 rgba(28,25,23,.3)',
-        ...FRONT_BG,
       }}
     >
       <div className="relative z-[1] flex shrink-0 flex-wrap gap-1">{infoBadges}</div>
@@ -135,7 +130,7 @@ export default function CharFlashCard({ data, flipped, onFlip, index = 0 }: Char
 
       <div className="relative z-[1] shrink-0">{frontPhrases}</div>
 
-      <span className="absolute right-2 bottom-1 text-[9px] font-bold text-amber-900/20 select-none">
+      <span className="text-text-muted absolute right-2 bottom-1 text-[9px] font-bold select-none">
         翻转
       </span>
     </div>
@@ -143,25 +138,22 @@ export default function CharFlashCard({ data, flipped, onFlip, index = 0 }: Char
 
   const backFace = (
     <div
-      className="cn-flash-face absolute inset-0 flex flex-col overflow-hidden rounded-xl p-2.5"
+      className="cn-flash-face shadow-sticker-sm border-kid-line absolute inset-0 flex flex-col overflow-hidden rounded-2xl border-2 bg-sky-50 p-2.5"
       style={{
         backfaceVisibility: 'hidden',
         WebkitBackfaceVisibility: 'hidden',
         transform: 'rotateY(180deg) translateZ(0.01px)',
         WebkitTransform: 'rotateY(180deg) translateZ(0.01px)',
-        border: '1px solid rgba(67,56,202,0.12)',
-        boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.5), 0 3px 0 rgba(28,25,23,.3)',
-        ...BACK_BG,
       }}
     >
       <div className="flex shrink-0 flex-col items-center gap-0.5 px-1 pt-0.5 text-center">
-        <p className="text-xl leading-none font-black text-indigo-900">{pinyin}</p>
+        <p className="text-xl leading-none font-black text-sky-900">{pinyin}</p>
         {metaLine}
       </div>
 
       {charStage()}
       <div className="relative z-[1] shrink-0">{phraseBlock}</div>
-      <span className="absolute right-2 bottom-1 text-[9px] font-bold text-indigo-900/20 select-none">
+      <span className="text-text-muted absolute right-2 bottom-1 text-[9px] font-bold select-none">
         ↩
       </span>
     </div>
@@ -169,7 +161,7 @@ export default function CharFlashCard({ data, flipped, onFlip, index = 0 }: Char
 
   return (
     <div
-      className="rounded-xl"
+      className="rounded-2xl"
       style={{
         minHeight: CARD_MIN_H,
         perspective: '1000px',

@@ -22,8 +22,8 @@ import {
   planRunTypeLabel,
   planStatusLabel,
 } from './chinese-roadmap-plan-shared'
-import { FormSelect } from '@rosie/ui'
-import { Button, TextField } from '@rosie/ui/themes'
+import { FormSelect, StickerCard } from '@rosie/ui'
+import { Badge, Button, TextField } from '@rosie/ui/themes'
 
 type Props = {
   editPlanId?: string
@@ -244,7 +244,7 @@ export default function ChineseRoadmapPlanEditor({ editPlanId }: Props) {
 
   if (isEdit && plansLoading) {
     return (
-      <div className="flex min-h-[40vh] items-center justify-center text-[14px] font-bold text-amber-600">
+      <div className="flex min-h-[40vh] items-center justify-center text-[14px] font-bold text-text-secondary">
         加载中…
       </div>
     )
@@ -253,7 +253,7 @@ export default function ChineseRoadmapPlanEditor({ editPlanId }: Props) {
   if (isEdit && !plansLoading && !existingPlan) {
     return (
       <div className="mx-auto max-w-[640px] px-4 py-10 text-center">
-        <p className="text-[14px] font-bold text-slate-600">未找到该计划（可能已归档）。</p>
+        <p className="text-[14px] font-bold text-text-secondary">未找到该计划（可能已归档）。</p>
         <Button
           type="button"
           onClick={() => router.push('/setting/plans/chinese')}
@@ -277,10 +277,10 @@ export default function ChineseRoadmapPlanEditor({ editPlanId }: Props) {
         className="flex flex-col gap-5"
       >
         <div>
-          <h1 className="text-[20px] font-extrabold text-amber-900">
+          <h1 className="text-[20px] font-extrabold text-text-primary">
             {isEdit ? '编辑语文计划' : '新建语文计划'}
           </h1>
-          <p className="mt-1 text-[12px] text-gray-500">
+          <p className="mt-1 text-[12px] text-text-secondary">
             {isEdit
               ? '教材创建后不可更换；可调整标题、当前关、每批关数与题型'
               : '选择教材与起始关后创建；教材创建后不可改'}
@@ -289,17 +289,13 @@ export default function ChineseRoadmapPlanEditor({ editPlanId }: Props) {
 
         {/* Book */}
         <label className="block">
-          <span className="mb-1.5 block text-[12px] font-extrabold text-amber-900">教材</span>
+          <span className="mb-1.5 block text-[12px] font-extrabold text-text-primary">教材</span>
           {isEdit ? (
             <div
-              className="rounded-xl px-3.5 py-2.5 text-[14px] font-bold text-slate-700"
-              style={{
-                background: 'rgba(255,248,240,0.9)',
-                border: '1.5px solid rgba(245,158,11,.25)',
-              }}
+              className="border-kid-line bg-kid-paper rounded-xl border-2 px-3.5 py-2.5 text-[14px] font-bold text-text-primary"
             >
               {bookMeta?.label ?? existingPlan?.bookSlug}
-              <span className="ml-2 text-[11px] font-semibold text-slate-400">（不可更改）</span>
+              <span className="ml-2 text-[11px] font-semibold text-text-muted">（不可更改）</span>
             </div>
           ) : (
             <FormSelect
@@ -325,7 +321,7 @@ export default function ChineseRoadmapPlanEditor({ editPlanId }: Props) {
 
         {/* Title */}
         <label className="block">
-          <span className="mb-1.5 block text-[12px] font-extrabold text-amber-900">标题</span>
+          <span className="mb-1.5 block text-[12px] font-extrabold text-text-primary">标题</span>
           <TextField.Root
             type="text"
             value={title}
@@ -341,15 +337,15 @@ export default function ChineseRoadmapPlanEditor({ editPlanId }: Props) {
 
         {/* Start / current lesson */}
         <label className="block">
-          <span className="mb-1.5 block text-[12px] font-extrabold text-amber-900">
+          <span className="mb-1.5 block text-[12px] font-extrabold text-text-primary">
             {isEdit ? '当前关' : '起始关'}
           </span>
           {lessonsLoading ? (
-            <div className="rounded-xl border border-dashed border-amber-200 px-3.5 py-2.5 text-[13px] text-amber-700/70">
+            <div className="rounded-xl border-2 border-dashed border-amber-200 px-3.5 py-2.5 text-[13px] text-text-secondary">
               加载课文…
             </div>
           ) : selectableLessons.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-amber-200 px-3.5 py-2.5 text-[13px] text-amber-700/70">
+            <div className="rounded-xl border-2 border-dashed border-amber-200 px-3.5 py-2.5 text-[13px] text-text-secondary">
               该册暂无可用课文
             </div>
           ) : (
@@ -376,7 +372,7 @@ export default function ChineseRoadmapPlanEditor({ editPlanId }: Props) {
 
         {/* K */}
         <label className="block">
-          <span className="mb-1.5 block text-[12px] font-extrabold text-amber-900">
+          <span className="mb-1.5 block text-[12px] font-extrabold text-text-primary">
             每批关数 K（1–10）
           </span>
           <TextField.Root
@@ -392,7 +388,7 @@ export default function ChineseRoadmapPlanEditor({ editPlanId }: Props) {
 
         {/* Quiz types */}
         <fieldset>
-          <legend className="mb-2 text-[12px] font-extrabold text-amber-900">题型</legend>
+          <legend className="mb-2 text-[12px] font-extrabold text-text-primary">题型</legend>
           <div className="flex flex-wrap gap-2">
             {CHINESE_PLAN_QUIZ_TYPES.map((type) => {
               const on = quizTypes.includes(type)
@@ -417,7 +413,7 @@ export default function ChineseRoadmapPlanEditor({ editPlanId }: Props) {
             })}
           </div>
           {quizTypes.includes('passage') && (
-            <p className="mt-1.5 text-[11px] font-semibold text-amber-900/45">填空已含在阅读题中</p>
+            <p className="mt-1.5 text-[11px] font-semibold text-text-primary">填空已含在阅读题中</p>
           )}
           {quizTypes.length === 0 && (
             <p className="mt-1.5 text-[11px] font-semibold text-red-500">请至少选择一种题型</p>
@@ -430,11 +426,11 @@ export default function ChineseRoadmapPlanEditor({ editPlanId }: Props) {
               type="checkbox"
               checked={activateNow}
               onChange={(e) => setActivateNow(e.target.checked)}
-              className="h-4 w-4 accent-amber-600"
+              className="h-4 w-4 accent-orange-600"
             />
-            <span className="text-[13px] font-bold text-slate-700">
+            <span className="text-[13px] font-bold text-text-primary">
               创建后立即激活
-              <span className="ml-1 text-[11px] font-semibold text-slate-400">
+              <span className="ml-1 text-[11px] font-semibold text-text-muted">
                 （若已有进行中计划将先暂停对方）
               </span>
             </span>
@@ -443,17 +439,18 @@ export default function ChineseRoadmapPlanEditor({ editPlanId }: Props) {
 
         {isEdit && existingPlan && (
           <div className="flex flex-wrap items-center gap-2">
-            <span
-              className={`rounded-full border px-2.5 py-0.5 text-[12px] font-extrabold ${
+            <Badge
+              variant="soft"
+              color={
                 existingPlan.status === 'active'
-                  ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
+                  ? 'jade'
                   : existingPlan.status === 'paused'
-                    ? 'border-kid-line bg-slate-50 text-slate-600'
-                    : 'border-blue-300 bg-blue-50 text-blue-700'
-              }`}
+                    ? 'gray'
+                    : 'sky'
+              }
             >
               {planStatusLabel(existingPlan.status)}
-            </span>
+            </Badge>
             {existingPlan.status === 'active' && (
               <Button
                 type="button"
@@ -498,41 +495,39 @@ export default function ChineseRoadmapPlanEditor({ editPlanId }: Props) {
               selectedLessonKey={selectedRunLessonKey}
               onSelectLesson={setSelectedRunLessonKey}
             />
-            <div className="rounded-2xl border border-amber-200/80 bg-white px-3 py-3">
+            <StickerCard size="none" radius="md" elevation="sm" className="px-3 py-3">
               <div className="mb-2 flex items-center justify-between gap-2 px-1">
-                <span className="text-[12px] font-extrabold text-amber-900">关卡练习记录</span>
+                <span className="text-[12px] font-extrabold text-text-primary">关卡练习记录</span>
                 {runsLoading && (
-                  <span className="text-[11px] font-bold text-amber-600">加载中…</span>
+                  <span className="text-[11px] font-bold text-text-secondary">加载中…</span>
                 )}
               </div>
               {!selectedRunLessonKey ? (
-                <p className="px-1 py-4 text-center text-[12px] text-slate-400">
+                <p className="px-1 py-4 text-center text-[12px] text-text-muted">
                   点选左侧关卡查看记录
                 </p>
               ) : selectedRuns.length === 0 ? (
-                <p className="px-1 py-4 text-center text-[12px] text-slate-400">该关暂无练习记录</p>
+                <p className="px-1 py-4 text-center text-[12px] text-text-muted">该关暂无练习记录</p>
               ) : (
                 <div className="flex max-h-[320px] flex-col gap-2 overflow-y-auto pr-1">
                   {selectedRuns.map((run) => (
-                    <div
+                    <StickerCard
                       key={run.id}
-                      className="border-kid-line rounded-xl border-2 bg-slate-50/80 px-3 py-2"
+                      size="none"
+                      radius="md"
+                      elevation="flat"
+                      tone="paper"
+                      className="px-3 py-2"
                     >
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-[12px] font-extrabold text-slate-700">
+                        <span className="text-[12px] font-extrabold text-text-primary">
                           {fmtPlanDateTime(run.finishedAt)}
                         </span>
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
-                            run.completed
-                              ? 'bg-emerald-100 text-emerald-700'
-                              : 'bg-amber-100 text-amber-700'
-                          }`}
-                        >
+                        <Badge variant="soft" color={run.completed ? 'jade' : 'orange'}>
                           {run.completed ? '已完成' : '未完成'}
-                        </span>
+                        </Badge>
                         {run.source && run.source !== 'plan' && (
-                          <span className="border-kid-line rounded-full border-2 bg-slate-50 px-1.5 py-0.5 text-[9px] font-bold text-slate-500">
+                          <span className="border-kid-line rounded-full border-2 bg-kid-paper px-1.5 py-0.5 text-[9px] font-bold text-text-secondary">
                             {run.source === 'free'
                               ? '自由练习'
                               : run.source === 'review'
@@ -541,21 +536,21 @@ export default function ChineseRoadmapPlanEditor({ editPlanId }: Props) {
                           </span>
                         )}
                         {run.durationSeconds != null && run.durationSeconds > 0 && (
-                          <span className="text-[10px] font-semibold text-slate-400">
+                          <span className="text-[10px] font-semibold text-text-muted">
                             {run.durationSeconds < 60
                               ? `${run.durationSeconds}秒`
                               : `${Math.floor(run.durationSeconds / 60)}分${run.durationSeconds % 60 > 0 ? `${run.durationSeconds % 60}秒` : ''}`}
                           </span>
                         )}
                       </div>
-                      <div className="mt-1 text-[12px] font-bold text-slate-500">
+                      <div className="mt-1 text-[12px] font-bold text-text-secondary">
                         正确率 {accuracyLabel(run)}
                       </div>
                       {(() => {
                         const byTypeRows = formatPlanRunByType(run.byType)
                         if (byTypeRows.length === 0) {
                           return run.quizTypes.length > 0 ? (
-                            <div className="mt-0.5 text-[11px] text-slate-400">
+                            <div className="mt-0.5 text-[11px] text-text-muted">
                               {run.quizTypes.map((t) => planRunTypeLabel(t)).join(' · ')}
                             </div>
                           ) : null
@@ -565,7 +560,7 @@ export default function ChineseRoadmapPlanEditor({ editPlanId }: Props) {
                             {byTypeRows.map((row) => (
                               <li
                                 key={row.key}
-                                className="flex items-center justify-between gap-2 text-[11px] text-slate-500"
+                                className="flex items-center justify-between gap-2 text-[11px] text-text-secondary"
                               >
                                 <span>{row.label}</span>
                                 <span className="tabular-nums">
@@ -577,18 +572,18 @@ export default function ChineseRoadmapPlanEditor({ editPlanId }: Props) {
                           </ul>
                         )
                       })()}
-                    </div>
+                    </StickerCard>
                   ))}
                 </div>
               )}
-            </div>
+            </StickerCard>
           </div>
         )}
 
         {formError && <p className="text-[13px] font-bold text-red-500">{formError}</p>}
 
         <div className="flex flex-wrap gap-3 pt-1">
-          <Button type="submit" disabled={!canSubmit} variant="solid" color="amber" size="2">
+          <Button type="submit" disabled={!canSubmit} variant="solid" color="orange" size="2">
             {isSubmitting ? '保存中…' : isEdit ? '保存修改' : '创建计划'}
           </Button>
           <Button

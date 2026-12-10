@@ -15,6 +15,7 @@ import {
   orderedPlanLessonKeys,
 } from '../utils/chineseRoadmapPlanLogic'
 import { formatPlanQuizTypes } from './plans/chinese-roadmap-plan-shared'
+import { StickerCard } from '@rosie/ui'
 
 export default function ChineseDailyCard() {
   const { user } = useAuth()
@@ -109,118 +110,119 @@ export default function ChineseDailyCard() {
   const quizSummary = activePlan ? formatPlanQuizTypes(activePlan.quizTypes) : ''
 
   return (
-    <Link
-      href={href}
-      onClick={() => {
-        if (focusPlan) setActiveChineseBook(focusPlan.bookSlug)
-      }}
-      className="group shadow-sticker-sm hover:shadow-sticker relative flex w-full flex-col overflow-hidden rounded-2xl border-2 border-amber-200/80 bg-amber-50 no-underline transition hover:-translate-y-0.5"
-    >
-      <div className="pointer-events-none absolute -top-6 -right-6 h-24 w-24 rounded-full bg-amber-300/20" />
-      <div className="relative px-4 py-4">
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="shrink-0 text-lg">📖</span>
-            <span className="truncate text-sm font-extrabold text-amber-900">今日任务</span>
-            <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-700">
-              {focusPlan ? focusPlan.title || bookLabel : bookLabel}
-            </span>
+    <StickerCard asChild interactive tone="peach" size="none" radius="md">
+      <Link
+        href={href}
+        onClick={() => {
+          if (focusPlan) setActiveChineseBook(focusPlan.bookSlug)
+        }}
+        className="group relative block w-full no-underline"
+      >
+        <div className="px-4 py-4">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="shrink-0 text-lg">📖</span>
+              <span className="truncate text-sm font-extrabold text-orange-900">今日任务</span>
+              <span className="shrink-0 rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-bold text-orange-800">
+                {focusPlan ? focusPlan.title || bookLabel : bookLabel}
+              </span>
+            </div>
+            <div className="flex shrink-0 items-center gap-1 text-xs font-bold text-orange-700 transition-transform group-hover:translate-x-0.5">
+              {(() => {
+                if (isLoading) return '…'
+                if (planCompleted || (!activePlan && allDone)) return '✅ 通关'
+                if (activePlan) return '去练习'
+                if (lessonDone) return '继续'
+                return '去学习'
+              })()}
+              <span>→</span>
+            </div>
           </div>
-          <div className="flex shrink-0 items-center gap-1 text-xs font-bold text-amber-600 transition-transform group-hover:translate-x-0.5">
-            {(() => {
-              if (isLoading) return '…'
-              if (planCompleted || (!activePlan && allDone)) return '✅ 通关'
-              if (activePlan) return '去练习'
-              if (lessonDone) return '继续'
-              return '去学习'
-            })()}
-            <span>→</span>
-          </div>
-        </div>
 
-        {isLoading ? (
-          <div className="h-2 w-full animate-pulse rounded-full bg-amber-100" />
-        ) : planCompleted ? (
-          <p className="text-xs font-medium text-amber-800/70">
-            {completedPlan?.title ? `「${completedPlan.title}」已通关` : '计划已通关'}
-            ，可到路线图复习任意一课 ✨
-          </p>
-        ) : activePlan ? (
-          <>
-            <p className="text-[11px] font-semibold text-amber-700">
-              {planLesson
-                ? `第${planLesson.unit}单元 · ${planDisplay?.label ?? planLesson.lessonTitle}`
-                : '当前计划'}
+          {isLoading ? (
+            <div className="h-2 w-full animate-pulse rounded-full bg-orange-100" />
+          ) : planCompleted ? (
+            <p className="text-xs font-medium text-orange-800">
+              {completedPlan?.title ? `「${completedPlan.title}」已通关` : '计划已通关'}
+              ，可到路线图复习任意一课 ✨
             </p>
-            <p className="mt-0.5 truncate text-sm font-extrabold text-slate-900">
-              {planLesson?.lessonTitle ?? activePlan.currentLessonKey}
-            </p>
-            <p className="mt-1 truncate text-[11px] font-medium text-amber-700/80">{quizSummary}</p>
-            {batchKeys.length > 1 && (
-              <p className="mt-1 text-[10px] font-semibold text-amber-600">
-                本批 {batchKeys.length} 关
+          ) : activePlan ? (
+            <>
+              <p className="text-[11px] font-semibold text-orange-700">
+                {planLesson
+                  ? `第${planLesson.unit}单元 · ${planDisplay?.label ?? planLesson.lessonTitle}`
+                  : '当前计划'}
               </p>
-            )}
-          </>
-        ) : allDone ? (
-          <p className="text-xs font-medium text-amber-800/70">
-            本册生字已全部通关，可复习任意一课 ✨
-          </p>
-        ) : currentNode ? (
-          <>
-            <p className="text-[11px] font-semibold text-amber-700">
-              第{currentNode.unit}单元 · {display?.label ?? currentNode.lessonTitle}
+              <p className="text-text-primary mt-0.5 truncate text-sm font-extrabold">
+                {planLesson?.lessonTitle ?? activePlan.currentLessonKey}
+              </p>
+              <p className="mt-1 truncate text-[11px] font-medium text-orange-700">{quizSummary}</p>
+              {batchKeys.length > 1 && (
+                <p className="mt-1 text-[10px] font-semibold text-orange-600">
+                  本批 {batchKeys.length} 关
+                </p>
+              )}
+            </>
+          ) : allDone ? (
+            <p className="text-xs font-medium text-orange-800">
+              本册生字已全部通关，可复习任意一课 ✨
             </p>
-            <p className="mt-0.5 truncate text-sm font-extrabold text-slate-900">
-              {currentNode.lessonTitle}
-            </p>
+          ) : currentNode ? (
+            <>
+              <p className="text-[11px] font-semibold text-orange-700">
+                第{currentNode.unit}单元 · {display?.label ?? currentNode.lessonTitle}
+              </p>
+              <p className="text-text-primary mt-0.5 truncate text-sm font-extrabold">
+                {currentNode.lessonTitle}
+              </p>
 
-            {total > 0 && (
-              <div className="mt-3 flex items-center gap-2">
-                <div className="relative h-2.5 flex-1 overflow-hidden rounded-full bg-amber-100">
-                  <div
-                    className="absolute inset-y-0 left-0 rounded-full transition-all duration-500"
-                    style={{
-                      width: `${pct}%`,
-                      background: lessonDone ? '#22c55e' : '#f59e0b',
-                    }}
-                  />
-                </div>
-                <span
-                  className={`shrink-0 text-xs font-extrabold ${lessonDone ? 'text-green-600' : 'text-amber-700'}`}
-                >
-                  {done}/{total}
-                </span>
-              </div>
-            )}
-
-            {previewChars.length > 0 && (
-              <div className="mt-3 flex flex-wrap gap-1.5">
-                {previewChars.slice(0, 6).map((item) => (
+              {total > 0 && (
+                <div className="mt-3 flex items-center gap-2">
+                  <div className="relative h-2.5 flex-1 overflow-hidden rounded-full bg-orange-100">
+                    <div
+                      className="absolute inset-y-0 left-0 rounded-full transition-all duration-500"
+                      style={{
+                        width: `${pct}%`,
+                        background: lessonDone ? '#22c55e' : '#f97316',
+                      }}
+                    />
+                  </div>
                   <span
-                    key={`${item.ch}-${item.isWrite ? 'w' : 'r'}`}
-                    className={`rounded-lg border px-2 py-0.5 text-xs font-bold ${
-                      item.done
-                        ? 'border-emerald-200 bg-emerald-50 text-emerald-800 line-through opacity-80'
-                        : 'border-amber-200 bg-white text-slate-800'
-                    }`}
+                    className={`shrink-0 text-xs font-extrabold ${lessonDone ? 'text-green-600' : 'text-orange-700'}`}
                   >
-                    {item.ch}
-                    {item.isWrite && <span className="ml-0.5 text-[9px] text-rose-500">写</span>}
+                    {done}/{total}
                   </span>
-                ))}
-                {previewChars.length > 6 && (
-                  <span className="rounded-lg border border-amber-100 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-500">
-                    +{previewChars.length - 6}
-                  </span>
-                )}
-              </div>
-            )}
-          </>
-        ) : (
-          <p className="text-xs font-medium text-amber-800/70">字库加载中，请稍候…</p>
-        )}
-      </div>
-    </Link>
+                </div>
+              )}
+
+              {previewChars.length > 0 && (
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {previewChars.slice(0, 6).map((item) => (
+                    <span
+                      key={`${item.ch}-${item.isWrite ? 'w' : 'r'}`}
+                      className={`rounded-lg border-2 px-2 py-0.5 text-xs font-bold ${
+                        item.done
+                          ? 'border-emerald-200 bg-emerald-50 text-emerald-800 line-through opacity-80'
+                          : 'border-orange-200 text-text-primary bg-white'
+                      }`}
+                    >
+                      {item.ch}
+                      {item.isWrite && <span className="ml-0.5 text-[9px] text-rose-500">写</span>}
+                    </span>
+                  ))}
+                  {previewChars.length > 6 && (
+                    <span className="rounded-lg border-2 border-orange-200 bg-orange-50 px-2 py-0.5 text-[10px] font-bold text-orange-700">
+                      +{previewChars.length - 6}
+                    </span>
+                  )}
+                </div>
+              )}
+            </>
+          ) : (
+            <p className="text-xs font-medium text-orange-800">字库加载中，请稍候…</p>
+          )}
+        </div>
+      </Link>
+    </StickerCard>
   )
 }

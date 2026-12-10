@@ -6,8 +6,9 @@ import { todayStr, useAuth } from '@rosie/core'
 import { useWeeklyPlan } from '@rosie/english/hooks/useWeeklyPlan'
 import { useAdaptiveTodayProgress } from '@rosie/english/hooks/useAdaptiveTodayProgress'
 import { weeklyPlanForDate } from '@rosie/english/utils/englishPlanDate'
+import { configuredPlanProgress } from '@rosie/english/utils/configuredEnglishPlan'
 import { useMathWeeklyPlan } from '@rosie/math-kit/hooks/useMathWeeklyPlan'
-import { isPlanProblemDone } from '@rosie/math-kit/utils/math-helpers'
+import { mathAssignmentsForDate } from '@rosie/math-kit/utils/math-helpers'
 import { useCalcDaily } from '@rosie/calc'
 import {
   useChineseRoadmapProgress,
@@ -34,7 +35,7 @@ export function useTodayPlanOverview(date?: string) {
     summary: adaptiveToday,
     isLoading: adaptiveLoading,
   } = useAdaptiveTodayProgress(user)
-  const { weeklyPlan: mathPlan, isLoading: mathLoading } = useMathWeeklyPlan(user)
+  const { allPlans: mathPlans, isLoading: mathLoading } = useMathWeeklyPlan(user)
   // `today` may be a historical date picked on the plan-calendar page; calc
   // stats are per-date, but live coins / adaptive summary are today-only.
   const today = date ?? todayStr()
@@ -46,7 +47,8 @@ export function useTodayPlanOverview(date?: string) {
     !isActualToday && activeAdaptive ? activeAdaptive.id : null,
   )
   const adaptiveHistoryRow = adaptiveHistory?.get(today) ?? null
-  const overviewAdaptive = englishPlan?.planKind !== 'daily' && (isActualToday || adaptiveHistoryRow)
+  const preferEnglishAssignment = englishPlan?.planKind === 'daily' || Boolean(englishPlan?.practice)
+  const overviewAdaptive = !preferEnglishAssignment && (isActualToday || adaptiveHistoryRow)
     ? activeAdaptive : null
   const chinese = useChineseRoadmapProgress(user)
   const {
@@ -71,15 +73,14 @@ export function useTodayPlanOverview(date?: string) {
   const englishToday = englishPlan?.days.find((d) => d.date === today)
   const englishProgress = englishPlan?.progress[today]
   const newWordKeys = englishToday?.newWordKeys ?? []
-  const englishDone = !!englishProgress?.quizDone
+  const configured = englishPlan?.practice ? configuredPlanProgress(englishPlan, today) : null
+  const englishDone = configured
+    ? (configured.requiredToday ? englishProgress?.consolidateDone === true : englishProgress?.previewDone === true)
+    : !!englishProgress?.quizDone
 
   // Math: today's required problems
-  const mathToday = mathPlan?.days.find((d) => d.date === today)
-  const mathProgress = mathPlan?.progress[today] ?? { doneKeys: [] }
-  const mathProblems = mathToday?.problems ?? []
-  const mathDoneCount = mathProblems.filter((p) =>
-    isPlanProblemDone(p, today, mathProgress.doneKeys),
-  ).length
+  const mathProblems = mathAssignmentsForDate(mathPlans, today)
+  const mathDoneCount = mathProblems.filter((p) => p.done).length
   const mathAllDone = mathProblems.length > 0 && mathDoneCount >= mathProblems.length
 
   const chineseOrderedKeys = useMemo(
@@ -147,15 +148,15 @@ export function useTodayPlanOverview(date?: string) {
           ? '本关完成 🎉'
           : (chinese.currentNode?.lessonTitle ?? '当前关卡')
 
-  const loadingHistory = englishPlan?.planKind !== 'daily' && !isActualToday && !!activeAdaptive && adaptiveHistoryLoading
+  const loadingHistory = !preferEnglishAssignment && !isActualToday && !!activeAdaptive && adaptiveHistoryLoading
   const subjectLoading = {
     calc: calcDaily.isLoading,
-    english: englishLoading || (englishPlan?.planKind !== 'daily' && isActualToday && adaptiveLoading) || loadingHistory,
+    english: englishLoading || (!preferEnglishAssignment && isActualToday && adaptiveLoading) || loadingHistory,
     math: mathLoading,
     chinese: chinesePlanLoading || (chinese.isCharDataLoading && !chinese.isCharDataReady),
   }
 
-  const hasMath = mathPlan && mathProblems.length > 0
+  const hasMath = mathProblems.length > 0
   const hasEnglish = !!(englishPlan && newWordKeys.length > 0) || !!overviewAdaptive
   // 自适应计划的详情由 AdaptivePlanTodayCard 独立展示。
   const hasWeeklyEnglish = !!(englishPlan && newWordKeys.length > 0)
@@ -190,14 +191,18 @@ export function useTodayPlanOverview(date?: string) {
         ? isActualToday
           ? (adaptiveToday?.done ?? 0)
           : (adaptiveHistoryRow?.newDone ?? 0) + (adaptiveHistoryRow?.reviewDone ?? 0)
-        : englishDone
+        : configured
+          ? (configured.requiredToday ? configured.requiredPractised : configured.previewPractised)
+          : englishDone
           ? newWordKeys.length
           : 0,
       total: overviewAdaptive
         ? isActualToday
           ? (adaptiveToday?.total ?? overviewAdaptive.newWordsPerDay)
           : (adaptiveHistoryRow?.newGoal ?? 0) + (adaptiveHistoryRow?.reviewGoal ?? 0)
-        : newWordKeys.length,
+        : configured
+          ? (configured.requiredToday || configured.previewToday)
+          : newWordKeys.length,
       lastScore: overviewAdaptive ? undefined : englishProgress?.lastScore,
       allDone: overviewAdaptive
         ? isActualToday
@@ -214,7 +219,15 @@ export function useTodayPlanOverview(date?: string) {
           : adaptiveHistoryRow
             ? `自适应 · 新学 ${adaptiveHistoryRow.newDone}/${adaptiveHistoryRow.newGoal} · 复习 ${adaptiveHistoryRow.reviewDone}/${adaptiveHistoryRow.reviewGoal}`
             : undefined
-        : englishPlan?.planKind === 'daily' ? '日计划' : undefined,
+        : configured
+          ? [
+            englishPlan?.planKind === 'daily' ? '日计划' : '多日计划',
+            ...(configured.requiredTotal ? [englishPlan?.planKind === 'daily'
+              ? `独立默写 ${configured.requiredSpelled}/${configured.requiredToday}`
+              : `必做达标 ${configured.requiredMastered}/${configured.requiredTotal}`] : []),
+            ...(configured.previewTotal ? [`预习覆盖 ${configured.previewCovered}/${configured.previewTotal}`] : []),
+          ].join(' · ')
+          : englishPlan?.planKind === 'daily' ? '日计划' : undefined,
     },
     math: {
       done: mathDoneCount,
@@ -264,7 +277,7 @@ export function useTodayPlanOverview(date?: string) {
     }
     if (subjectHasPlan[card.key]) return card
     const hasWeeklyPlan =
-      (card.key === 'english' && englishPlan) || (card.key === 'math' && mathPlan)
+      (card.key === 'english' && englishPlan) || (card.key === 'math' && hasMath)
     const subtitle = hasWeeklyPlan ? '当天没有安排练习' : '暂无计划'
     return { ...card, href: null, done: '', total: null, subtitle, pct: 0 }
   })
@@ -283,8 +296,6 @@ export function useTodayPlanOverview(date?: string) {
     hasWeeklyEnglish,
     hasEnglish,
     mathProblems,
-    mathPlanId: mathPlan?.weekStart,
-    mathProgress,
     mathAllDone,
     hasMath,
     chineseHref,
@@ -303,11 +314,11 @@ export function useTodayPlanOverview(date?: string) {
 }
 
 export default function TodayPlanSummary() {
-  const { today, overviewCards, offlineReady, englishPlan, mathPlanId, mathProblems, mathProgress } = useTodayPlanOverview()
+  const { today, overviewCards, offlineReady, englishPlan, mathProblems } = useTodayPlanOverview()
   const [resetToast, setResetToast] = useState<string | null>(null)
   const offline = useOfflinePreparation({
-    day: today, cards: overviewCards, englishPlan, mathPlanId,
-    math: mathProblems, mathDone: mathProgress.doneKeys,
+    day: today, cards: overviewCards, englishPlan,
+    math: mathProblems,
   }, offlineReady)
 
   useEffect(() => {

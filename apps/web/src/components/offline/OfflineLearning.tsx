@@ -87,7 +87,7 @@ export default function OfflineLearning() {
                 </StickerCard>
               </>}
             {activity === 'calc' && <CalcPractice state={state} change={change} />}
-            {activity === 'english' && <EnglishPractice state={state} change={change} />}
+            {activity === 'english' && <EnglishPractice state={state} change={change} owner={owner} />}
             {activity === 'math' && <MathPractice state={state} change={change} />}
             {activity === 'tree' && <TreePractice state={state} change={change} />}
             <p className="text-text-secondary text-sm" aria-live="polite">

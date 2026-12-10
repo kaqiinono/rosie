@@ -12,7 +12,7 @@ type Props = {
 }
 
 const STRUCTURE_OPTIONS = ['上下', '左右', '独体', '半包围', '全包围', '上中下'] as const
-const labelCls = 'mb-1 block text-[11px] font-extrabold tracking-wide text-slate-500 uppercase'
+const labelCls = 'mb-1 block text-[11px] font-extrabold tracking-wide text-text-secondary'
 
 function splitList(raw: string): string[] {
   return raw
@@ -70,8 +70,8 @@ export default function ChineseCharFormModal({ char, onCancel, onSubmit }: Props
       }}
     >
       <div>
-        <p className="text-xs text-slate-400">{char.charKey}</p>
-        <p className="mt-2 text-[11px] text-slate-400">
+        <p className="text-xs text-text-muted">{char.charKey}</p>
+        <p className="mt-2 text-[11px] text-text-muted">
           笔顺数据请用{' '}
           <code className="rounded bg-slate-100 px-1">
             pnpm --filter @rosie/chinese generate-sql

@@ -20,7 +20,8 @@ import { chineseRoute } from '../utils/chinese-routes'
 import type { CharTrack } from '../utils/chinese-helpers'
 import { formatPlanQuizTypes } from './plans/chinese-roadmap-plan-shared'
 import { ChinesePageHeader, ChinesePageShell } from './ChinesePageLayout'
-import { Button } from '@rosie/ui/themes'
+import { Badge, Button } from '@rosie/ui/themes'
+import { StickerCard } from '@rosie/ui'
 
 interface LessonChar {
   char: string
@@ -141,12 +142,12 @@ export default function ChineseDailyPage() {
       : ''
 
   if (plansLoading || (isCharDataLoading && !isCharDataReady)) {
-    return <p className="p-6 text-center text-sm text-slate-500">加载中…</p>
+    return <p className="p-6 text-center text-sm text-text-secondary">加载中…</p>
   }
 
   if (!isCharDataReady) {
     return (
-      <p className="p-6 text-center text-sm text-slate-500">
+      <p className="p-6 text-center text-sm text-text-secondary">
         字库未就绪。请在 Supabase 执行 chinese-char-entries.sql，再按 docs/sql/chinese-g1b/README.md
         灌库。
       </p>
@@ -157,17 +158,14 @@ export default function ChineseDailyPage() {
     return (
       <div className="mx-auto max-w-md p-6 text-center">
         <p className="text-4xl">🎉</p>
-        <p className="mt-3 text-lg font-extrabold text-slate-900">计划已通关！</p>
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="mt-3 text-lg font-extrabold text-text-primary">计划已通关！</p>
+        <p className="mt-1 text-sm text-text-secondary">
           {completedPlan?.title ? `「${completedPlan.title}」` : '本计划'}
           已完成，可以回到路线图复习任意一课。
         </p>
-        <Link
-          href="/chinese/weekly"
-          className="mt-6 inline-block rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white no-underline hover:bg-emerald-700"
-        >
-          查看学习路线 →
-        </Link>
+        <Button asChild variant="solid" color="green" size="3" className="mt-6">
+          <Link href="/chinese/weekly">查看学习路线 →</Link>
+        </Button>
       </div>
     )
   }
@@ -176,14 +174,11 @@ export default function ChineseDailyPage() {
     return (
       <div className="mx-auto max-w-md p-6 text-center">
         <p className="text-4xl">🎉</p>
-        <p className="mt-3 text-lg font-extrabold text-slate-900">全部课程已通关！</p>
-        <p className="mt-1 text-sm text-slate-500">可以回到路线图复习任意一课。</p>
-        <Link
-          href="/chinese/weekly"
-          className="mt-6 inline-block rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white no-underline hover:bg-emerald-700"
-        >
-          查看学习路线 →
-        </Link>
+        <p className="mt-3 text-lg font-extrabold text-text-primary">全部课程已通关！</p>
+        <p className="mt-1 text-sm text-text-secondary">可以回到路线图复习任意一课。</p>
+        <Button asChild variant="solid" color="green" size="3" className="mt-6">
+          <Link href="/chinese/weekly">查看学习路线 →</Link>
+        </Button>
       </div>
     )
   }
@@ -207,11 +202,11 @@ export default function ChineseDailyPage() {
       <ChinesePageHeader title="今日语文" description={today} />
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)] lg:gap-8">
-        <section className="shadow-sticker-sm rounded-3xl border border-amber-200 bg-white p-4 sm:p-6 lg:min-h-full">
-          <p className="text-xs font-semibold tracking-wide text-amber-700">{headerMeta}</p>
-          <h2 className="mt-1 text-lg font-extrabold text-slate-900">{headerTitle}</h2>
+        <StickerCard as="section" size="lg" className="lg:min-h-full">
+          <p className="text-xs font-semibold tracking-wide text-orange-700">{headerMeta}</p>
+          <h2 className="mt-1 text-lg font-extrabold text-text-primary">{headerTitle}</h2>
           {activePlan && (
-            <p className="mt-1 text-xs font-medium text-amber-700/80">
+            <p className="mt-1 text-xs font-medium text-orange-700">
               {formatPlanQuizTypes(activePlan.quizTypes)}
               {batchKeys.length > 1 ? ` · 本批 ${batchKeys.length} 关` : ''}
             </p>
@@ -219,7 +214,7 @@ export default function ChineseDailyPage() {
 
           {!activePlan && currentNode && (
             <div className="mt-3 flex items-center gap-3">
-              <div className="h-2 flex-1 overflow-hidden rounded-full bg-amber-100">
+              <div className="h-2 flex-1 overflow-hidden rounded-full bg-orange-100">
                 <div
                   className="h-full rounded-full bg-emerald-400 transition-all"
                   style={{
@@ -231,7 +226,7 @@ export default function ChineseDailyPage() {
                   }}
                 />
               </div>
-              <span className="text-xs font-bold text-slate-500">
+              <span className="text-xs font-bold text-text-secondary">
                 {currentNode.status.correct}/{currentNode.status.total}
               </span>
             </div>
@@ -240,19 +235,19 @@ export default function ChineseDailyPage() {
           {lessonChars.length > 0 && (
             <ul className="mt-4 flex flex-wrap gap-2">
               {lessonChars.map((item) => (
-                <li
-                  key={`${item.charKey}-${item.track}`}
-                  className={`relative rounded-lg border px-3 py-1.5 text-lg font-bold ${
-                    item.done
-                      ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                      : 'border-amber-200 bg-white text-slate-800'
-                  }`}
-                  title={item.pinyin}
-                >
-                  {item.char}
-                  {item.track === 'write' && (
-                    <span className="ml-1 text-[10px] font-semibold text-rose-500">写</span>
-                  )}
+                <li key={`${item.charKey}-${item.track}`} className="relative list-none">
+                  <Badge
+                    variant="soft"
+                    radius="medium"
+                    color={item.done ? 'green' : 'orange'}
+                    className="text-lg font-bold"
+                    title={item.pinyin}
+                  >
+                    {item.char}
+                    {item.track === 'write' && (
+                      <span className="ml-1 text-[10px] font-semibold text-rose-500">写</span>
+                    )}
+                  </Badge>
                   {item.done && (
                     <span className="absolute -top-1 -right-1 text-xs text-emerald-500">✓</span>
                   )}
@@ -265,22 +260,22 @@ export default function ChineseDailyPage() {
             type="button"
             onClick={startPractice}
             variant="solid"
-            color="amber"
+            color="orange"
             size="3"
             className="mt-5 w-full"
           >
             {activePlan ? '开始练习本批' : '开始练习本课'}
           </Button>
-          <p className="mt-2 text-center text-[11px] text-slate-400">
+          <p className="mt-2 text-center text-[11px] text-text-muted">
             {activePlan
               ? '完成本批计划题型后，将自动推进下一关'
               : '本课生字全部答对后，将自动解锁下一课'}
           </p>
-        </section>
+        </StickerCard>
 
         {preview && (
           <section className="min-w-0">
-            <h2 className="mb-3 text-sm font-bold text-slate-500">本课生字预览</h2>
+            <h2 className="mb-3 text-sm font-bold text-text-secondary">本课生字预览</h2>
             <CharFlashCard
               key={preview.charKey}
               data={{
@@ -314,7 +309,7 @@ export default function ChineseDailyPage() {
                 >
                   上一字
                 </Button>
-                <span className="self-center text-xs text-slate-400">
+                <span className="self-center text-xs text-text-muted">
                   {previewIdx + 1} / {lessonChars.length}
                 </span>
                 <Button
@@ -336,20 +331,14 @@ export default function ChineseDailyPage() {
         )}
 
         <div className="flex flex-wrap items-center justify-center gap-3 lg:col-span-2">
-          <Link
-            href="/chinese/weekly"
-            className="inline-flex min-h-11 items-center rounded-xl border border-amber-200 bg-white px-4 text-sm font-bold text-amber-700 no-underline transition hover:bg-amber-50"
-          >
-            查看学习路线 →
-          </Link>
+          <Button asChild variant="outline" color="orange" size="3">
+            <Link href="/chinese/weekly">查看学习路线 →</Link>
+          </Button>
 
           {unresolvedWrong.length > 0 && (
-            <Link
-              href="/chinese/wrong"
-              className="inline-flex min-h-11 items-center rounded-xl border border-rose-200 bg-white px-4 text-sm font-bold text-rose-600 no-underline transition hover:bg-rose-50"
-            >
-              错题本（{unresolvedWrong.length}）→
-            </Link>
+            <Button asChild variant="outline" color="ruby" size="3">
+              <Link href="/chinese/wrong">错题本（{unresolvedWrong.length}）→</Link>
+            </Button>
           )}
         </div>
       </div>

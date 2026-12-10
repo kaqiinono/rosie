@@ -4,7 +4,6 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { useAuth } from '@rosie/core'
 import { findPassage, parseFocusLessonKey, useWordData } from '@rosie/english'
-import { isPlanProblemDone } from '@rosie/math-kit/utils/math-helpers'
 import { ChineseDailyCard, setActiveChineseBook } from '@rosie/chinese'
 import type { WordEntry } from '@rosie/core'
 import AdaptivePlanTodayCard from './AdaptivePlanTodayCard'
@@ -259,7 +258,6 @@ export default function TodayDashboard({
     hasWeeklyEnglish,
     hasEnglish,
     mathProblems,
-    mathProgress,
     mathAllDone,
     hasMath,
     chineseHref,
@@ -348,7 +346,7 @@ export default function TodayDashboard({
               <span className="shadow-sticker-sm inline-flex h-7 w-7 items-center justify-center rounded-xl bg-emerald-500 text-sm">
                 📖
               </span>
-              英语单词预习
+              {englishPlan?.practice ? '英语单词计划' : '英语单词预习'}
             </h2>
             {englishPlan?.id && (
               <Link
@@ -581,12 +579,14 @@ export default function TodayDashboard({
         {hasMath ? (
           <div className="grid gap-2 lg:grid-cols-2">
             {mathProblems.map((prob, i) => {
-              const done = isPlanProblemDone(prob, today, mathProgress.doneKeys)
+              const done = prob.done
               const sectionColor = SECTION_COLORS[prob.section] ?? '#94a3b8'
               return (
                 <Link
-                  key={prob.key}
-                  href={`/math/ny/${prob.lessonId}/${prob.section}/${prob.index}`}
+                  key={`${prob.planId}::${prob.assignmentId}`}
+                  href={isActualToday && !done
+                    ? `/math/ny/plan/practice?plan=${encodeURIComponent(prob.planId)}&assignment=${encodeURIComponent(prob.assignmentId)}`
+                    : `/math/ny/${prob.lessonId}/${prob.section}/${prob.index}`}
                   className="flex items-center gap-3 rounded-2xl px-3.5 py-3 no-underline transition-all hover:-translate-y-0.5"
                   style={{
                     background: done ? '#f0fdf4' : '#ffffff',

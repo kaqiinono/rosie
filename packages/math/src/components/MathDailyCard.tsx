@@ -130,7 +130,7 @@ export default function MathDailyCard() {
                 const isDone = isPlanProblemDone(p, today, plan.progress[today]?.doneKeys ?? [])
                 return (
                   <span
-                    key={`${plan.weekStart}::${p.assignmentId ?? p.key}`}
+                    key={`${plan.id ?? plan.weekStart}::${p.assignmentId ?? p.key}`}
                     className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold transition-all ${
                       isDone
                         ? 'bg-green-100 text-green-700 line-through opacity-70'

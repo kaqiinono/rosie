@@ -162,6 +162,8 @@ their existing layout. Approved exam attempts, submitted review, admin previews 
 
 InlineHandwritingPad docks a three-icon vertical toolbar against the canvas right edge. `onKeyboardRequest` enables its keyboard action (disabled until ink is cleared); demos and formal gaps both provide it. StickerCard `radius="left" | "right"` supports joined panels with square adjoining edges.
 
+For square character practice, combine `fullWidth`, a square `canvasSize` and `crossGuides` to show center guides with the controls below the canvas. A caller may set a lower `maxStrokes` bound for its answer storage.
+
 ### 练习抽屉
 
 `AppDialog` 支持可选 `presentation="drawer"`：桌面右侧全高面板，窄屏占满宽度，仍复用 Radix 的焦点、Escape 和遮罩关闭。`returnFocusRef` 可供没有 Dialog.Trigger 的调用者指定关闭后焦点。默认 `dialog` 不变；抽屉动效由 `themes.css` 拥有并遵守 reduced-motion。业务层 `PracticeDrawer` 组合此入口，不自行覆写控件外观。

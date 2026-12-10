@@ -9,6 +9,11 @@ export interface CharWriterProps {
   mode: 'animate' | 'quiz'
   size?: number
   onQuizComplete?: (summary: { totalMistakes: number }) => void
+  onQuizStroke?: (index: number, points: { x: number; y: number }[], mistakes: number) => void
+  onLoadError?: () => void
+  startStroke?: number
+  showOutline?: boolean
+  edgeToEdge?: boolean
   /** Optional offline fixture; omitted for the existing character loader. */
   characterData?: { strokes: string[]; medians: number[][][]; radStrokes?: number[] }
 }
@@ -18,12 +23,19 @@ export default function CharWriter({
   mode,
   size = 220,
   onQuizComplete,
+  onQuizStroke,
+  onLoadError,
+  startStroke = 0,
+  showOutline = true,
+  edgeToEdge = false,
   characterData,
 }: CharWriterProps) {
   const targetRef = useRef<HTMLDivElement>(null)
   const writerRef = useRef<HanziWriter | null>(null)
   const onCompleteRef = useRef(onQuizComplete)
   onCompleteRef.current = onQuizComplete
+  const strokeRef = useRef({ onQuizStroke, onLoadError, startStroke })
+  strokeRef.current = { onQuizStroke, onLoadError, startStroke }
 
   useEffect(() => {
     const el = targetRef.current
@@ -39,7 +51,7 @@ export default function CharWriter({
         width: size,
         height: size,
         padding: 14,
-        showOutline: true,
+        showOutline,
         outlineColor: '#cbd5e1',
         strokeColor: '#c2410c',
         radicalColor: '#059669',
@@ -47,6 +59,7 @@ export default function CharWriter({
         drawingWidth: 5,
         showHintAfterMisses: 3,
         highlightOnComplete: true,
+        ...(onLoadError ? { onLoadCharDataError: () => { if (!cancelled) strokeRef.current.onLoadError?.() } } : {}),
         ...(characterData ? { charDataLoader: () => characterData } : {}),
       })
       writerRef.current = writer
@@ -55,11 +68,21 @@ export default function CharWriter({
         writer.animateCharacter()
       } else {
         writer.quiz({
+          quizStartStrokeNum: strokeRef.current.startStroke,
+          onCorrectStroke: ({ strokeNum, drawnPath, totalMistakes }) => {
+            if (!cancelled && strokeRef.current.onQuizStroke) {
+              // Hanzi Writer supplies points in its 1024-square character space, y-up.
+              const coordinate = (value: number) => Math.max(0, Math.min(1000, Math.round(value * 1000 / 1024)))
+              strokeRef.current.onQuizStroke(strokeNum, drawnPath.points.map(point => ({
+                x: coordinate(point.x), y: coordinate(900 - point.y),
+              })), totalMistakes)
+            }
+          },
           onComplete: (summary) =>
-            onCompleteRef.current?.({ totalMistakes: summary.totalMistakes }),
+            !cancelled && onCompleteRef.current?.({ totalMistakes: summary.totalMistakes }),
         })
       }
-    })
+    }).catch(() => { if (!cancelled) strokeRef.current.onLoadError?.() })
 
     return () => {
       cancelled = true
@@ -68,13 +91,13 @@ export default function CharWriter({
       writerRef.current = null
       el.innerHTML = ''
     }
-  }, [char, mode, size, characterData])
+  }, [char, mode, size, characterData, showOutline, onLoadError])
 
   return (
     <div className="flex justify-center">
       <div
-        className="cn-grid-cell relative overflow-hidden !h-auto !w-auto p-2"
-        style={{ width: size + 24, height: size + 24 }}
+        className={edgeToEdge ? 'cn-grid-cell relative overflow-hidden' : 'cn-grid-cell relative overflow-hidden !h-auto !w-auto p-2'}
+        style={{ width: edgeToEdge ? size : size + 24, height: edgeToEdge ? size : size + 24 }}
       >
         <div ref={targetRef} className="mx-auto" />
       </div>

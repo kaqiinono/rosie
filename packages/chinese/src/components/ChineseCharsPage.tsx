@@ -36,12 +36,12 @@ export default function ChineseCharsPage() {
   const context = useChineseContext()
   const { isCharDataLoading, charDataError, isCharDataReady } = context
   if (isCharDataLoading && !isCharDataReady) {
-    return <p className="p-6 text-center text-sm text-amber-900/50">加载字库中…</p>
+    return <p className="text-text-secondary p-6 text-center text-sm">加载字库中…</p>
   }
 
   if (!isCharDataReady) {
     return (
-      <div className="mx-auto max-w-lg p-6 text-center text-sm text-stone-600">
+      <div className="mx-auto max-w-lg p-6 text-center text-sm text-text-secondary">
         <p>字库尚未加载。请在 Supabase 执行灌库脚本。</p>
         {charDataError && <p className="mt-2 text-rose-600">{charDataError}</p>}
       </div>
@@ -293,7 +293,7 @@ function CharsLibrary({ context }: { context: ReturnType<typeof useChineseContex
           cards.length > 0 && (
             <section className="mt-6">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-sm font-extrabold tracking-wide text-amber-900/55 uppercase">
+                <h2 className="text-text-secondary text-sm font-extrabold tracking-wide">
                   生字卡片
                 </h2>
                 <div className="flex items-center gap-2">
@@ -331,7 +331,7 @@ function CharsLibrary({ context }: { context: ReturnType<typeof useChineseContex
           wordCards.length > 0 && (
             <section className="mt-6">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-sm font-extrabold tracking-wide text-teal-800/55 uppercase">
+                <h2 className="text-text-secondary text-sm font-extrabold tracking-wide">
                   词语卡片
                 </h2>
                 <div className="flex items-center gap-2">

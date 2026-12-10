@@ -11,9 +11,11 @@ import {
 import AccumulationQuizRunner from './accumulation/AccumulationQuizRunner'
 import PoemList from './poems/PoemList'
 import { getGardenLessonGroups } from '../utils/chinese-garden-helpers'
+import { chineseRoute } from '../utils/chinese-routes'
 import { useChineseContext } from '../context/ChineseContext'
 import { ChinesePageHeader, ChinesePageShell } from './ChinesePageLayout'
 import { Button } from '@rosie/ui/themes'
+import { StickerCard } from '@rosie/ui'
 
 export default function ChineseAccumulationPage() {
   const searchParams = useSearchParams()
@@ -67,10 +69,7 @@ export default function ChineseAccumulationPage() {
 
       <section className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,20rem),1fr))] gap-3 sm:gap-4">
         {accumulation.map((block) => (
-          <div
-            key={`${block.unit}-${block.kind}`}
-            className="shadow-sticker-sm rounded-2xl border border-teal-200/70 bg-cyan-50 p-4 sm:p-5"
-          >
+          <StickerCard key={`${block.unit}-${block.kind}`} tone="mint" radius="md" elevation="sm">
             <div className="flex h-full flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0 flex-1">
                 <p className="text-xs font-bold text-teal-700">
@@ -78,13 +77,13 @@ export default function ChineseAccumulationPage() {
                 </p>
                 <ul className="mt-2 space-y-1">
                   {block.items.slice(0, 3).map((item) => (
-                    <li key={item.text} className="text-sm text-slate-700">
+                    <li key={item.text} className="text-sm text-text-primary">
                       {item.text}
                       {item.answer ? ` — ${item.answer}` : ''}
                     </li>
                   ))}
                   {block.items.length > 3 && (
-                    <li className="text-xs text-slate-400">…共 {block.items.length} 条</li>
+                    <li className="text-xs text-text-muted">…共 {block.items.length} 条</li>
                   )}
                 </ul>
               </div>
@@ -102,35 +101,43 @@ export default function ChineseAccumulationPage() {
                 练习
               </Button>
             </div>
-          </div>
+          </StickerCard>
         ))}
       </section>
 
       {gardenGroups.length > 0 && (
         <section className="mt-8">
-          <h2 className="mb-3 text-sm font-bold tracking-wide text-emerald-600 uppercase">
+          <h2 className="text-text-secondary mb-3 text-sm font-bold tracking-wide">
             识字加油站
           </h2>
           <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] gap-3 sm:gap-4">
             {gardenGroups.map((g) => (
-              <Link
+              <StickerCard
+                asChild
+                interactive
                 key={g.lessonKey}
-                href={`/chinese/garden?lesson=${g.lessonKey}`}
-                className="flex min-h-12 items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-900 no-underline transition hover:border-emerald-400 focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2"
+                tone="mint"
+                radius="md"
+                elevation="sm"
+                className="min-h-12 text-sm font-bold text-emerald-900 no-underline"
               >
-                <span>
-                  第{g.unit}单元 · {g.lessonTitle}
-                </span>
-                <span className="text-xs text-emerald-600">{g.recognize.length} 字 →</span>
-              </Link>
+                <Link href={`/chinese/garden?lesson=${g.lessonKey}`}>
+                  <span className="flex items-center justify-between gap-3">
+                    <span>
+                      第{g.unit}单元 · {g.lessonTitle}
+                    </span>
+                    <span className="text-xs text-emerald-600">{g.recognize.length} 字 →</span>
+                  </span>
+                </Link>
+              </StickerCard>
             ))}
           </div>
         </section>
       )}
 
       <section className="mt-8">
-        <h2 className="mb-3 text-sm font-bold tracking-wide text-violet-600 uppercase">园地古诗</h2>
-        <PoemList poems={gardenPoems} />
+        <h2 className="text-text-secondary mb-3 text-sm font-bold tracking-wide">园地古诗</h2>
+        <PoemList poems={gardenPoems} basePath={chineseRoute(bookSlug, 'poems')} />
       </section>
 
       <Button

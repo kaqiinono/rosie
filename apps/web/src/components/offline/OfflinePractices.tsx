@@ -2,10 +2,12 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { buildSession, checkAnswer, formatAnswer } from '@rosie/calc'
-import { isAcceptedSpelling } from '@rosie/english'
+import SpellTiles from '@rosie/english/components/words/SpellTiles'
+import PlanExtraQuestionView from '@rosie/english/components/words/PlanExtraQuestionView'
+import { isAcceptedSpelling } from '@rosie/english/utils/english-helpers'
 import { planAssignmentId } from '@rosie/math-kit/utils/math-helpers'
 import { sanitizeProblemText } from '@rosie/math-kit/utils/sanitize-problem-text'
-import { StickerCard } from '@rosie/ui'
+import { DarkScope, StickerCard } from '@rosie/ui'
 import { Button, TextField } from '@rosie/ui/themes'
 import type { OfflineMathQuestion, OfflineState } from '@/lib/offline/store'
 import { dayOf } from '@/lib/time-tree/types'
@@ -88,8 +90,7 @@ export function CalcPractice({ state, change }: Props) {
   </StickerCard>
 }
 
-export function EnglishPractice({ state, change }: Props) {
-  const [answer, setAnswer] = useState('')
+export function EnglishPractice({ state, change, owner }: Props & { owner: string | null }) {
   const { record, saving, feedback } = useRecording(change)
   const round = state.pack?.english
   const day = round?.day
@@ -100,8 +101,8 @@ export function EnglishPractice({ state, change }: Props) {
   async function submit(value: string) {
     const cleaned = value.trim()
     if (!round || !question || !day || !cleaned) return
-    const correct = question.choices ? cleaned === question.answer : isAcceptedSpelling(cleaned, question.word)
-    const saved = await record((current) => {
+    const correct = question.type === 'C' ? isAcceptedSpelling(cleaned, question.word) : cleaned === question.answer
+    await record((current) => {
       if (current.pack?.english?.id !== round.id ||
         (current.english?.roundId === round.id && current.english.answers.length !== answers.length)) {
         throw new Error('练习进度已更新。')
@@ -110,24 +111,30 @@ export function EnglishPractice({ state, change }: Props) {
       const english = { roundId: round.id, answers: next }
       if (next.length < round.questions.length) return { ...current, english }
       return { ...current, english,
-        queue: [...current.queue, { kind: 'english', id: round.id, day, round, answers: next }] }
+        queue: [...current.queue, { kind: 'english', id: round.id, day, round, answers: next, finishedAt: new Date().toISOString() }] }
     }, correct ? '答对了！' : '正确答案是 ' + question.answer + '。')
-    if (saved) setAnswer('')
   }
 
   return <StickerCard className="grid gap-3">
     <h2 className="font-bold">{round.name}</h2>
     {question ? <>
       <p className="text-sm">{answers.length + 1} / {round.questions.length}</p>
-      <p className="text-xl font-bold">{question.prompt}</p>
-      {question.choices ? <div className="flex flex-wrap gap-2">
+      {question.type !== 'E' && question.type !== 'F' && <p className="text-xl font-bold">{question.prompt}</p>}
+      {question.type === 'E' || question.type === 'F' ? <DarkScope>
+        <div className="rounded-2xl bg-[var(--gray-2)]">
+          <PlanExtraQuestionView key={`${question.id}-${saving}`} question={question} word={question.word} owner={owner}
+            disabled={saving} onAnswer={value => void submit(value)} />
+        </div>
+      </DarkScope> : question.type === 'C' ? <DarkScope>
+        <div className="rounded-2xl bg-[var(--gray-2)] p-4">
+          <SpellTiles key={question.id} word={question.word.word} entry={question.word}
+            revealedHalf={question.revealedHalf} answered={saving} isCorrect={null}
+            onSubmit={value => void submit(value)} />
+        </div>
+      </DarkScope> : question.choices?.length ? <div className="flex flex-wrap gap-2">
         {question.choices.map((choice) => <Button key={choice} disabled={saving} variant="soft"
           onClick={() => void submit(choice)}>{choice}</Button>)}
-      </div> : <form className="grid gap-3" onSubmit={(event) => { event.preventDefault(); void submit(answer) }}>
-        <TextField.Root aria-label="拼写答案" value={answer} onChange={(event) => setAnswer(event.target.value)}
-          autoComplete="off" autoCapitalize="none" />
-        <Button type="submit" disabled={saving || !answer.trim()}>提交答案</Button>
-      </form>}
+      </div> : <p role="alert">这道题缺少选项，请联网重新下载。</p>}
     </> : <p>本轮已完成。</p>}
     <Feedback text={feedback} />
   </StickerCard>
@@ -208,7 +215,7 @@ export function MathPractice({ state, change }: Props) {
   const question = pack.math.questions.find((item) => !completed.includes(assignmentKey(item, pack.day)))
   return <StickerCard>
     {question ? <MathQuestion key={assignmentKey(question, pack.day)} question={question}
-      day={pack.day} planId={pack.math.planId} change={change} /> : <p>本机可做的数学题已完成。</p>}
+      day={pack.day} planId={question.planId ?? pack.math.planId} change={change} /> : <p>本机可做的数学题已完成。</p>}
   </StickerCard>
 }
 

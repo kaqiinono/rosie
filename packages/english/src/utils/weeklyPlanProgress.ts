@@ -56,14 +56,14 @@ function isStashFromToday(stash: WeeklyPlanSessionStash, today = todayStr()): bo
   return localDateStr(saved) === today
 }
 
-export function loadLocalSessionSnapshot(planId: string | undefined): WeeklyPlanSessionStash | null {
+export function loadLocalSessionSnapshot(planId: string | undefined, allowEarlier = false): WeeklyPlanSessionStash | null {
   if (!planId || typeof window === 'undefined') return null
   try {
     const raw = localStorage.getItem(weeklySessionStorageKey(planId))
     if (!raw) return null
     const snap = JSON.parse(raw) as unknown
     if (!isValidSessionStash(snap)) return null
-    if (!isStashFromToday(snap)) {
+    if (!allowEarlier && !isStashFromToday(snap)) {
       clearLocalSessionSnapshot(planId)
       return null
     }
@@ -105,11 +105,12 @@ export function pickBestPendingSnapshot(
   planId: string | undefined,
   cloud?: WeeklyPlanSessionStash | null,
   dailyAssignment?: string,
+  allowEarlier = false,
 ): WeeklyPlanSessionStash | null {
-  const cached = loadLocalSessionSnapshot(planId)
+  const cached = loadLocalSessionSnapshot(planId, allowEarlier)
   const local = cached && (!dailyAssignment || cached.dailyAssignment === dailyAssignment) ? cached : null
   const cloudValid =
-    cloud && isValidSessionStash(cloud) && isStashFromToday(cloud) &&
+    cloud && isValidSessionStash(cloud) && (allowEarlier || isStashFromToday(cloud)) &&
     (!dailyAssignment || cloud.dailyAssignment === dailyAssignment) ? cloud : null
   if (!local && !cloudValid) return null
   if (!local) return cloudValid

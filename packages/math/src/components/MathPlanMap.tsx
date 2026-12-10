@@ -176,7 +176,7 @@ export default function MathPlanMap({
                 border = '#f97316'
                 textClr = '#92400e'
                 shadow = '0 3px 0 rgba(249,115,22,.3)'
-              } else if (isPast && total > 0 && done < total) {
+              } else if (isPast && !plan.randomMode && total > 0 && done < total) {
                 bg = 'rgba(254,202,202,.5)'
                 border = 'rgba(239,68,68,.3)'
                 textClr = '#ef4444'
@@ -237,7 +237,7 @@ export default function MathPlanMap({
                           : isDeferredSourceDay
                             ? '过期·已延期'
                             : isPast
-                              ? '已过期'
+                              ? (plan.randomMode ? '余题续做' : '已过期')
                               : isDeferredDay
                                 ? '延期任务'
                                 : '未执行'}

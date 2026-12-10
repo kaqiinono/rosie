@@ -20,6 +20,11 @@ or a current schema dump. Do not use production as a reset target.
 
 ## Forward migrations
 
+`20261210052859_math_random_plans.sql` 已应用到应用配置指向的 `rosie-tokyo`（`ypiapdlbtwbvtpnwlvbx`）。远端已核对同日多计划、每人一个启用的随机计划、RLS 和作答函数权限。迁移保留了 3 个既有计划的日期入口与离线绑定。
+
+
+`20261210035622_chinese_special_practice.sql` is applied to `rosie-tokyo`. Remote read-back confirmed the migration record, attempt RLS, service-only question reservation and history view. The application API owns submission, pending outcomes and parent grading.
+
 `20261209064300_unify_english_word_plans.sql` is applied to `rosie-tokyo`.
 `weekly_plans.plan_kind` distinguishes daily and multi-day plans. The unique key is
 `(user_id, week_start, plan_kind)`. Read-back confirmed all 13 existing multi-day plans,

@@ -11,7 +11,7 @@ type Props = {
   onSubmit: (recallPhrases: string[]) => Promise<void>
 }
 
-const labelCls = 'mb-1 block text-[11px] font-extrabold tracking-wide text-slate-500 uppercase'
+const labelCls = 'mb-1 block text-[11px] font-extrabold tracking-wide text-text-secondary'
 
 export default function ChineseLessonRecallModal({ lesson, onCancel, onSubmit }: Props) {
   const [text, setText] = useState(lesson.recallPhrases.join('\n'))
@@ -44,8 +44,8 @@ export default function ChineseLessonRecallModal({ lesson, onCancel, onSubmit }:
       }}
     >
       <div>
-        <p className="mt-1 text-sm text-slate-600">{lesson.lessonTitle}</p>
-        <p className="text-xs text-slate-400">{lesson.lessonKey}</p>
+        <p className="mt-1 text-sm text-text-secondary">{lesson.lessonTitle}</p>
+        <p className="text-xs text-text-muted">{lesson.lessonKey}</p>
 
         <label className="mt-4 block">
           <span className={labelCls}>词语（每行一条）</span>

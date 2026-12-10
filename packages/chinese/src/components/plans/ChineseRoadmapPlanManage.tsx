@@ -11,19 +11,17 @@ import {
   fmtPlanDateTime,
   planStatusLabel,
 } from './chinese-roadmap-plan-shared'
-import { Button } from '@rosie/ui/themes'
+import { Badge, Button } from '@rosie/ui/themes'
 import { StickerCard } from '@rosie/ui'
 
-function statusBadgeClass(status: ChineseRoadmapPlan['status']): string {
+function statusBadgeProps(status: ChineseRoadmapPlan['status']): { color: 'jade' | 'gray' | 'sky' } {
   switch (status) {
     case 'active':
-      return 'border-[rgba(34,197,94,.35)] bg-[rgba(34,197,94,.1)] text-emerald-700'
-    case 'paused':
-      return 'border-[rgba(148,163,184,.4)] bg-[rgba(148,163,184,.12)] text-slate-600'
+      return { color: 'jade' }
     case 'completed':
-      return 'border-[rgba(59,130,246,.35)] bg-[rgba(59,130,246,.1)] text-blue-700'
+      return { color: 'sky' }
     default:
-      return 'border-[rgba(148,163,184,.35)] bg-[rgba(148,163,184,.08)] text-slate-500'
+      return { color: 'gray' }
   }
 }
 
@@ -80,7 +78,7 @@ export default function ChineseRoadmapPlanManage() {
     return (
       <div className="flex min-h-[40vh] flex-col items-center justify-center gap-3">
         <div className="animate-bounce text-4xl">📜</div>
-        <div className="text-[14px] font-bold text-amber-600">正在加载计划…</div>
+        <div className="text-[14px] font-bold text-text-secondary">正在加载计划…</div>
       </div>
     )
   }
@@ -89,41 +87,24 @@ export default function ChineseRoadmapPlanManage() {
     <div className="mx-auto max-w-6xl px-4 py-6 md:px-6">
       <div className="mb-6 flex items-center justify-between gap-3">
         <div>
-          <h1 className="text-[20px] font-extrabold text-amber-900">语文计划</h1>
-          <p className="mt-1 text-[12px] text-gray-500">
+          <h1 className="text-[20px] font-extrabold text-text-primary">语文计划</h1>
+          <p className="mt-1 text-[12px] text-text-secondary">
             按教材路线图推进：控制关卡与题型，暂停 / 恢复
           </p>
         </div>
-        <Link
-          href="/setting/plans/chinese/new"
-          className="shrink-0 rounded-xl px-4 py-2.5 text-[13px] font-extrabold text-white no-underline transition-all hover:scale-105"
-          style={{
-            background: '#d97706',
-            boxShadow: '0 3px 0 rgba(217,119,6,.35)',
-          }}
-        >
-          + 创建计划
-        </Link>
+        <Button asChild size="2" color="orange" className="shrink-0">
+          <Link href="/setting/plans/chinese/new">+ 创建计划</Link>
+        </Button>
       </div>
 
       {sortedPlans.length === 0 ? (
-        <div
-          className="rounded-2xl px-5 py-10 text-center"
-          style={{
-            background: 'rgba(255,248,240,0.65)',
-            border: '2px dashed rgba(245,158,11,.35)',
-          }}
-        >
+        <StickerCard variant="dashed" tone="peach" elevation="flat" size="none" className="px-5 py-10 text-center">
           <div className="mb-2 text-4xl">📖</div>
-          <div className="mb-4 text-[14px] font-bold text-amber-800">还没有语文计划</div>
-          <Link
-            href="/setting/plans/chinese/new"
-            className="inline-block rounded-xl px-5 py-2.5 text-[13px] font-extrabold text-white no-underline"
-            style={{ background: '#d97706' }}
-          >
-            创建第一个计划
-          </Link>
-        </div>
+          <div className="mb-4 text-[14px] font-bold text-text-secondary">还没有语文计划</div>
+          <Button asChild size="2" color="orange">
+            <Link href="/setting/plans/chinese/new">创建第一个计划</Link>
+          </Button>
+        </StickerCard>
       ) : (
         <div className="flex flex-col gap-3">
           {sortedPlans.map((plan) => {
@@ -138,44 +119,39 @@ export default function ChineseRoadmapPlanManage() {
                 className="overflow-hidden"
                 key={plan.id}
               >
-                <div className="h-1 bg-amber-300" />
+                <div className="h-1 bg-orange-300" />
                 <div className="px-5 py-4">
-                  <h3 className="text-[1rem] leading-snug font-extrabold text-slate-900">
+                  <h3 className="text-[1rem] leading-snug font-extrabold text-text-primary">
                     {plan.title}
                   </h3>
                   <div className="mt-2.5 flex flex-wrap gap-2">
-                    <span
-                      className={`rounded-full border px-2.5 py-0.5 text-[12px] font-extrabold ${statusBadgeClass(plan.status)}`}
-                    >
+                    <Badge variant="soft" {...statusBadgeProps(plan.status)}>
                       {planStatusLabel(plan.status)}
-                    </span>
-                    <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[12px] font-bold text-amber-800">
+                    </Badge>
+                    <Badge variant="soft" color="orange">
                       {book?.label ?? plan.bookSlug}
-                    </span>
-                    <span className="border-kid-line rounded-full border-2 bg-slate-50 px-2.5 py-0.5 text-[12px] font-bold text-slate-500">
+                    </Badge>
+                    <Badge variant="soft" color="gray">
                       每批 {plan.lessonsPerBatch} 关
-                    </span>
-                    <span className="border-kid-line rounded-full border-2 bg-slate-50 px-2.5 py-0.5 text-[12px] font-bold text-slate-500">
+                    </Badge>
+                    <Badge variant="soft" color="gray">
                       {formatPlanQuizTypes(plan.quizTypes)}
-                    </span>
-                    <span className="border-kid-line rounded-full border-2 bg-slate-50 px-2.5 py-0.5 text-[12px] font-bold text-slate-500">
+                    </Badge>
+                    <Badge variant="soft" color="gray">
                       更新 {fmtPlanDateTime(plan.updatedAt)}
-                    </span>
+                    </Badge>
                   </div>
-                  <p className="mt-2 text-[12px] font-semibold text-slate-500">
+                  <p className="mt-2 text-[12px] font-semibold text-text-secondary">
                     当前关：{plan.currentLessonKey}
                     {plan.completedLessonKeys.length > 0
                       ? ` · 已通关 ${plan.completedLessonKeys.length} 课`
                       : ''}
                   </p>
                 </div>
-                <div className="flex flex-wrap items-center gap-2 border-t border-amber-100 bg-amber-50/40 px-5 py-3">
-                  <Link
-                    href={`/setting/plans/chinese/${plan.id}`}
-                    className="rounded-xl border border-[rgba(180,83,9,.35)] bg-[rgba(245,158,11,.08)] px-3.5 py-2 text-[13px] font-extrabold text-amber-800 no-underline transition-colors hover:bg-[rgba(245,158,11,.15)]"
-                  >
-                    编辑
-                  </Link>
+                <div className="flex flex-wrap items-center gap-2 border-t border-orange-100 bg-orange-50 px-5 py-3">
+                  <Button asChild size="2" variant="outline" color="orange">
+                    <Link href={`/setting/plans/chinese/${plan.id}`}>编辑</Link>
+                  </Button>
                   {plan.status === 'active' && (
                     <Button
                       type="button"
@@ -227,7 +203,7 @@ export default function ChineseRoadmapPlanManage() {
       <div className="mt-6 text-center">
         <Link
           href="/chinese"
-          className="text-[12px] font-bold text-amber-600 no-underline hover:underline"
+          className="text-[12px] font-bold text-text-secondary no-underline hover:underline"
         >
           前往语文首页 →
         </Link>

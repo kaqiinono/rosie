@@ -7,7 +7,7 @@ import type { WeeklyPlan, WordEntry, WordMasteryMap } from '@rosie/core'
 import {
   fmtDate,
   findWordByKey,
-  formatPlanLessonLabel,
+  englishPlanDisplayName,
   getOldReviewWords,
   wordKey,
 } from '../../utils/english-helpers'
@@ -431,7 +431,7 @@ function WeeklyPlanCard({
   const remaining = showWeekExpiry ? daysUntilExpiry(planEndDate(plan)) : 0
   const isExpired = showWeekExpiry && remaining < 0
   const weekEnd = planEndDate(plan)
-  const lessonLabel = formatPlanLessonLabel(plan.unit, plan.lesson)
+  const lessonLabel = englishPlanDisplayName(plan)
   const isDailyPlan = plan.planKind === 'daily'
 
   return (

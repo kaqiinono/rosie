@@ -8,38 +8,46 @@ import { useChineseContext } from '../context/ChineseContext'
 import ChineseDailyCard from './ChineseDailyCard'
 import ChineseMasteryStatsBar from './ChineseMasteryStatsBar'
 import { ChinesePageHeader, ChinesePageShell } from './ChinesePageLayout'
+import { LearningIcon, StickerCard, type LearningIconName } from '@rosie/ui'
+import { Badge } from '@rosie/ui/themes'
 
 function bookQuickLinks(bookSlug: ChineseBookSlug) {
   return [
     {
+      href: chineseRoute(bookSlug, 'special'),
+      label: '专项练习',
+      description: '选单元 · 写字词 · 诗文填空',
+      icon: 'learn' as LearningIconName,
+    },
+    {
       href: chineseRoute(bookSlug, 'chars'),
       label: '生字',
       description: '认读 · 会写 · 字卡',
-      className: 'bg-rose-50 border-rose-200 text-rose-900',
+      icon: 'wordCards' as LearningIconName,
     },
     {
       href: chineseRoute(bookSlug, 'reading'),
       label: '阅读',
       description: '课文 · 高亮 · 回想',
-      className: 'bg-amber-50 border-amber-200 text-amber-900',
+      icon: 'focus' as LearningIconName,
     },
     {
       href: chineseRoute(bookSlug, 'poems'),
       label: '古诗',
       description: '听读 · 填空 · 背诵',
-      className: 'bg-violet-50 border-violet-200 text-violet-900',
+      icon: 'bookmark' as LearningIconName,
     },
     {
       href: chineseRoute(bookSlug, 'daily'),
       label: '今日',
       description: '每日新字 · 测验',
-      className: 'bg-sky-50 border-sky-200 text-sky-900',
+      icon: 'plan' as LearningIconName,
     },
     {
       href: chineseRoute(bookSlug, 'accumulation'),
       label: '积累',
       description: '园地 · 谚语名言',
-      className: 'bg-teal-50 border-teal-200 text-teal-900',
+      icon: 'gift' as LearningIconName,
     },
   ] as const
 }
@@ -69,65 +77,75 @@ export default function ChineseHomePage({ bookSlug: bookSlugProp }: ChineseHomeP
         <ChineseMasteryStatsBar />
 
         <section>
-          <h2 className="mb-3 text-sm font-bold tracking-wide text-slate-400 uppercase">
-            快捷入口
-          </h2>
+          <h2 className="text-text-secondary mb-3 text-sm font-bold tracking-wide">快捷入口</h2>
           <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-3 sm:gap-4">
             {quickLinks.map((link) => (
-              <Link
-                key={link.href}
-                href={link.href}
-                className={`shadow-sticker-sm hover:shadow-sticker flex min-h-24 flex-col items-center justify-center gap-1 rounded-2xl border-2 p-4 text-center no-underline transition hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2 ${link.className}`}
-              >
-                <span className="text-sm font-extrabold">{link.label}</span>
-                <span className="text-[10px] leading-snug opacity-75">{link.description}</span>
-              </Link>
+              <StickerCard key={link.href} asChild interactive size="sm" radius="md">
+                <Link
+                  href={link.href}
+                  className="flex min-h-28 flex-col items-center justify-center gap-1.5 text-center no-underline focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2"
+                >
+                  <span className={link.label === '古诗' ? 'text-orange-600' : undefined}>
+                    <LearningIcon name={link.icon} size={34} />
+                  </span>
+                  <span className="text-text-primary text-sm font-extrabold">{link.label}</span>
+                  <span className="text-text-muted text-[11px] leading-snug">
+                    {link.description}
+                  </span>
+                </Link>
+              </StickerCard>
             ))}
             {unresolvedWrong.length > 0 && (
-              <Link
-                href="/chinese/wrong"
-                className="shadow-sticker-sm hover:shadow-sticker flex min-h-24 flex-col items-center justify-center gap-1 rounded-2xl border-2 border-rose-200 bg-pink-50 p-4 text-center text-rose-900 no-underline transition hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2"
-              >
-                <span className="text-sm font-extrabold">错题本</span>
-                <span className="text-[10px] leading-snug opacity-75">
-                  {unresolvedWrong.length} 道待复习
-                </span>
-              </Link>
+              <StickerCard asChild interactive size="sm" radius="md" tone="danger">
+                <Link
+                  href="/chinese/wrong"
+                  className="flex min-h-28 flex-col items-center justify-center gap-1.5 text-center no-underline focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2"
+                >
+                  <span className="text-[30px] leading-none" aria-hidden>
+                    📒
+                  </span>
+                  <span className="text-sm font-extrabold text-rose-900">错题本</span>
+                  <span className="text-[11px] leading-snug font-semibold text-rose-700">
+                    {unresolvedWrong.length} 道待复习
+                  </span>
+                </Link>
+              </StickerCard>
             )}
           </div>
         </section>
 
         <section>
-          <h2 className="mb-3 text-sm font-bold tracking-wide text-slate-400 uppercase">
+          <h2 className="text-text-secondary mb-3 text-sm font-bold tracking-wide">
             {units.length} 个单元
           </h2>
           <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] gap-3 sm:gap-4">
             {units.map((unit: ChineseUnitEntry) => (
-              <Link
-                key={unit.unit}
-                href={chineseRoute(bookSlug, 'units', String(unit.unit))}
-                className="border-kid-line shadow-sticker-sm hover:shadow-sticker block min-h-32 rounded-2xl border-2 bg-white p-4 no-underline transition hover:-translate-y-0.5 hover:border-amber-300 focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="font-extrabold text-slate-800">{unit.title}</h3>
-                  <span className="shrink-0 text-xs font-semibold text-amber-600">
-                    {unit.unitType === 'literacy' ? '识字' : '阅读'}
-                  </span>
-                </div>
-                <ul className="mt-2 space-y-0.5">
-                  {unit.lessons.slice(0, 4).map((lesson: ChineseLessonMeta) => (
-                    <li
-                      key={`${unit.unit}-${lesson.lesson}-${lesson.title}`}
-                      className="text-xs text-slate-500"
-                    >
-                      {lesson.title}
-                    </li>
-                  ))}
-                  {unit.lessons.length > 4 && (
-                    <li className="text-xs text-slate-400">…共 {unit.lessons.length} 课</li>
-                  )}
-                </ul>
-              </Link>
+              <StickerCard key={unit.unit} asChild interactive radius="md" elevation="sm">
+                <Link
+                  href={chineseRoute(bookSlug, 'units', String(unit.unit))}
+                  className="block min-h-32 no-underline focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-text-primary font-extrabold">{unit.title}</h3>
+                    <Badge variant="soft" radius="full" color="orange" className="shrink-0">
+                      {unit.unitType === 'literacy' ? '识字' : '阅读'}
+                    </Badge>
+                  </div>
+                  <ul className="mt-2 space-y-0.5">
+                    {unit.lessons.slice(0, 4).map((lesson: ChineseLessonMeta) => (
+                      <li
+                        key={`${unit.unit}-${lesson.lesson}-${lesson.title}`}
+                        className="text-text-secondary text-xs"
+                      >
+                        {lesson.title}
+                      </li>
+                    ))}
+                    {unit.lessons.length > 4 && (
+                      <li className="text-text-muted text-xs">…共 {unit.lessons.length} 课</li>
+                    )}
+                  </ul>
+                </Link>
+              </StickerCard>
             ))}
           </div>
         </section>

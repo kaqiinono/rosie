@@ -5,6 +5,7 @@
  * (cross-device). Local writes are eager; cloud syncs on exit / background debounce
  * / explicit stash — not every answer.
  */
+import { patchWeeklyPlanCloudProgress } from './weeklyPlanCloudProgress'
 import { useCallback, useEffect, useRef } from 'react'
 import { supabase } from './supabase'
 import { localDateStr, todayStr } from './constant'
@@ -394,32 +395,10 @@ async function syncWeeklyPendingToCloud(
   planId: string,
   stash: unknown,
 ): Promise<void> {
-  const { data, error } = await supabase
-    .from('weekly_plans')
-    .select('progress_data')
-    .eq('id', planId)
-    .eq('user_id', userId)
-    .maybeSingle()
-  if (error) throw error
-  if (!data) throw new Error('weekly plan not found')
-
-  const progress =
-    data.progress_data !== null &&
-    typeof data.progress_data === 'object' &&
-    !Array.isArray(data.progress_data)
-      ? { ...(data.progress_data as Record<string, unknown>) }
-      : {}
-  progress[WEEKLY_SESSION_META_KEY] = stash
-
-  const { error: upErr } = await supabase
-    .from('weekly_plans')
-    .update({
-      progress_data: progress,
-      updated_at: new Date().toISOString(),
-    })
-    .eq('id', planId)
-    .eq('user_id', userId)
-  if (upErr) throw upErr
+  const saved = await patchWeeklyPlanCloudProgress(userId, planId, progress => ({
+    ...progress, [WEEKLY_SESSION_META_KEY]: stash,
+  }))
+  if (!saved) throw new Error('weekly plan not found')
 }
 
 export type LocalPendingCounts = {
@@ -594,31 +573,12 @@ export function listTodayPendingForSubject(
 }
 
 async function clearWeeklyCloudSession(userId: string, planId: string): Promise<void> {
-  const { data, error } = await supabase
-    .from('weekly_plans')
-    .select('progress_data')
-    .eq('id', planId)
-    .eq('user_id', userId)
-    .maybeSingle()
-  if (error) throw error
-  if (!data) return
-  const progress =
-    data.progress_data !== null &&
-    typeof data.progress_data === 'object' &&
-    !Array.isArray(data.progress_data)
-      ? { ...(data.progress_data as Record<string, unknown>) }
-      : {}
-  if (!(WEEKLY_SESSION_META_KEY in progress)) return
-  delete progress[WEEKLY_SESSION_META_KEY]
-  const { error: upErr } = await supabase
-    .from('weekly_plans')
-    .update({
-      progress_data: progress,
-      updated_at: new Date().toISOString(),
-    })
-    .eq('id', planId)
-    .eq('user_id', userId)
-  if (upErr) throw upErr
+  await patchWeeklyPlanCloudProgress(userId, planId, current => {
+    if (!(WEEKLY_SESSION_META_KEY in current)) return null
+    const next = { ...current }
+    delete next[WEEKLY_SESSION_META_KEY]
+    return next
+  })
 }
 
 /**

@@ -10,7 +10,7 @@ interface DoneSummaryProps {
   /** Optional star reward line above the detail line. */
   starsEarned?: number
   detailLine: ReactNode
-  masteredCount: number
+  masteredCount?: number
   wordsCount: number
   actions: ReactNode
   fullWidth?: boolean
@@ -46,9 +46,9 @@ export default function DoneSummary({
       <div className="mb-2 text-[0.875rem] leading-loose text-[var(--wm-text-dim)]">
         {detailLine}
       </div>
-      <div className="mb-5 text-[1rem] font-bold text-[#4ade80]">
+      {masteredCount !== undefined && <div className="mb-5 text-[1rem] font-bold text-[#4ade80]">
         本次练习：{masteredCount}/{wordsCount} 个单词已掌握 🦋
-      </div>
+      </div>}
       <div className="flex flex-wrap justify-center gap-2.5">{actions}</div>
     </div>
   )

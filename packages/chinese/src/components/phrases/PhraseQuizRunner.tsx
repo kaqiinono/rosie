@@ -6,6 +6,7 @@ import { buildPhraseOptions } from '../../utils/chinese-phrase-helpers'
 import { hashSeed } from '../../utils/chinese-helpers'
 import QuizBlankSentence from '../chars/QuizBlankSentence'
 import { Button } from '@rosie/ui/themes'
+import { StickerCard } from '@rosie/ui'
 
 interface PhraseQuizRunnerProps {
   items: PhraseQuizItem[]
@@ -53,18 +54,18 @@ export default function PhraseQuizRunner({ items, charPool, onComplete }: Phrase
   )
 
   if (items.length === 0) {
-    return <p className="text-center text-sm text-slate-500">暂无词语题目</p>
+    return <p className="text-center text-sm text-text-secondary">暂无词语题目</p>
   }
 
   if (finished) {
     const score = results.filter((r) => r.correct).length
     return (
-      <div className="mx-auto max-w-md rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-center">
+      <StickerCard tone="success" size="lg" radius="md" className="mx-auto max-w-md text-center">
         <p className="text-lg font-bold text-emerald-800">完成！</p>
         <p className="mt-1 text-sm text-emerald-700">
           {score} / {items.length} 正确
         </p>
-      </div>
+      </StickerCard>
     )
   }
 
@@ -73,17 +74,17 @@ export default function PhraseQuizRunner({ items, charPool, onComplete }: Phrase
   return (
     <div className="mx-auto flex w-full max-w-md flex-col gap-5">
       <div className="text-center">
-        <p className="text-xs font-semibold tracking-wide text-slate-400 uppercase">
+        <p className="text-xs font-semibold tracking-wide text-text-muted">
           第 {idx + 1} / {items.length} 题
-          <span className="ml-2 text-violet-600 normal-case">
+          <span className="ml-2 text-violet-600">
             {current.source === 'recall' ? '读一读记一记' : '组词'}
           </span>
         </p>
-        <p className="mt-3 text-sm font-semibold text-violet-700/80">选出彩色小空格里应该填的字</p>
+        <p className="mt-3 text-sm font-semibold text-violet-700">选出彩色小空格里应该填的字</p>
         <div className="mt-4">
           <QuizBlankSentence display={current.display} size="lg" />
         </div>
-        <p className="mt-2 text-xs text-slate-400">{current.lessonTitle}</p>
+        <p className="mt-2 text-xs text-text-muted">{current.lessonTitle}</p>
       </div>
 
       <div className="grid grid-cols-4 gap-3">
@@ -111,7 +112,7 @@ export default function PhraseQuizRunner({ items, charPool, onComplete }: Phrase
       </div>
 
       {wrongFeedback && (
-        <div className="rounded-2xl border border-rose-200 bg-rose-50/90 px-4 py-3 text-center">
+        <StickerCard tone="danger" size="sm" radius="md" className="text-center">
           <p className="text-sm font-bold text-rose-700">
             再想想看～正确答案是「{wrongFeedback.correct}」
           </p>
@@ -133,7 +134,7 @@ export default function PhraseQuizRunner({ items, charPool, onComplete }: Phrase
           >
             {idx + 1 >= items.length ? '查看结果' : '下一题'}
           </Button>
-        </div>
+        </StickerCard>
       )}
     </div>
   )

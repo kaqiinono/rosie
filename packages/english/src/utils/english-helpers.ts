@@ -867,6 +867,10 @@ export function formatPlanLessonLabel(unitField: string, lessonField: string): s
   return tags.join(' · ')
 }
 
+export function englishPlanDisplayName(plan: Pick<WeeklyPlan, 'name' | 'unit' | 'lesson'>): string {
+  return plan.name?.trim() || formatPlanLessonLabel(plan.unit, plan.lesson)
+}
+
 export function getOrderedLessons(vocab: WordEntry[]): { unit: string; lesson: string }[] {
   const seen = new Set<string>()
   const result: { unit: string; lesson: string }[] = []
@@ -972,7 +976,7 @@ export function getDailySessionWords(
 
   const seen = new Set<string>()
   const introducedOrder: string[] = []
-  for (let i = 0; i <= dayIndex; i++) {
+  for (let i = plan.practice ? dayIndex : 0; i <= dayIndex; i++) {
     for (const k of plan.days[i].newWordKeys) {
       if (!seen.has(k)) {
         seen.add(k)

@@ -1,0 +1,30 @@
+import { patchWeeklyPlanCloudProgress, type EnglishPlanAttempt } from '@rosie/core'
+import { englishWeeklyPlansStore } from '../hooks/useWeeklyPlan'
+import { mergeConfiguredPlanDay } from './configuredEnglishPlan'
+import { parsePlanDataFromSupabase } from './weeklyPlanPayload'
+import { decodeWeeklyPlanProgress, WEEKLY_PLAN_SESSION_META_KEY } from './weeklyPlanProgress'
+
+export async function saveConfiguredPlanProgress(
+  userId: string, planId: string, date: string, attempts: EnglishPlanAttempt[], score: number,
+  clearPending = false,
+) {
+  const saved = await patchWeeklyPlanCloudProgress(userId, planId, (current, rawPlan) => {
+    const parsed = parsePlanDataFromSupabase(rawPlan)
+    const keys = new Set(parsed.days.find(day => day.date === date)?.newWordKeys)
+    if (!parsed.practice || attempts.some(attempt => !keys.has(attempt.key))) {
+      throw new Error('英语计划已修改，请重新打开练习。')
+    }
+
+    const { progress, pendingSession } = decodeWeeklyPlanProgress(current)
+    const day = mergeConfiguredPlanDay({ ...parsed, progress }, date, attempts, score)
+    const next: Record<string, unknown> = { ...current, [date]: day }
+    if (clearPending && pendingSession?.selectedDate === date) delete next[WEEKLY_PLAN_SESSION_META_KEY]
+    return next
+  })
+  if (!saved) throw new Error('找不到这份英语计划。')
+  const decoded = decodeWeeklyPlanProgress(saved)
+  englishWeeklyPlansStore.patchSessionData(userId, plans =>
+    plans.map(plan => plan.id === planId ? { ...plan, ...decoded } : plan),
+  )
+  return decoded
+}

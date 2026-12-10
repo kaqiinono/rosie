@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import { useAuth } from '@rosie/core'
-import { useWordsContext, WeeklyPlanSession } from '@rosie/english'
+import { useWordsContext, WeeklyPlanSession, SessionLoadingState } from '@rosie/english'
 import type { WeeklyPlan } from '@rosie/core'
 import { loadWeeklyPlanById } from '@/lib/loadWeeklyPlanById'
 import { Button } from '@rosie/ui/themes'
@@ -36,11 +36,7 @@ export default function WeeklyPlanPracticePage() {
   }, [user, planId])
 
   if (isLoading) {
-    return (
-      <div className="flex min-h-[60vh] items-center justify-center text-sm text-[var(--wm-text-dim)]">
-        加载中…
-      </div>
-    )
+    return <SessionLoadingState title="正在准备今日练习…" hint="正在读取计划单词和练习进度，马上就好。" />
   }
 
   if (!plan) {

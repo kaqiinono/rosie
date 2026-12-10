@@ -24,7 +24,7 @@ type Props = {
   returnHref: string
   onExit: () => void
   onStash?: () => void
-  onAnswerCorrect: () => void
+  onAnswerCorrect: () => void | Promise<void>
   onAnswerWrong: () => void
   onAdvance: () => void
   onDeferCurrent: () => DeferCurrentResult
@@ -67,7 +67,10 @@ export default function MathPracticePortal({
   }, [onAnswerWrong])
 
   const handleCorrect = useCallback(() => {
-    void Promise.resolve(onAnswerCorrect())
+    setDeferMessage(null)
+    void Promise.resolve(onAnswerCorrect()).catch(() => {
+      setDeferMessage('进度保存失败，请联网后再点一次继续')
+    })
   }, [onAnswerCorrect])
 
   const handleAdvance = useCallback(() => {

@@ -10,6 +10,7 @@ declare module 'hanzi-writer' {
     height?: number
     padding?: number
     showOutline?: boolean
+    onLoadCharDataError?: (reason: unknown) => void
     outlineColor?: string
     strokeColor?: string
     radicalColor?: string
@@ -31,6 +32,12 @@ declare module 'hanzi-writer' {
 
   export interface QuizOptions {
     onComplete?: (summary: QuizSummary) => void
+    quizStartStrokeNum?: number
+    onCorrectStroke?: (data: {
+      strokeNum: number
+      totalMistakes: number
+      drawnPath: { points: { x: number; y: number }[] }
+    }) => void
     onMistake?: (strokeData: { totalMistakes: number }) => void
     showHintAfterMisses?: number | false
   }

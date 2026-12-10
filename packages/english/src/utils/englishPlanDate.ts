@@ -4,8 +4,8 @@ export type DatedEnglishPlan = Pick<WeeklyPlan, 'id' | 'weekStart' | 'days' | 'p
 
 const beijingDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' })
 
-export function englishPlanToday(): string {
-  return beijingDate.format(new Date())
+export function englishPlanToday(now = new Date()): string {
+  return beijingDate.format(now)
 }
 
 export function weeklyPlanForDate<Plan extends DatedEnglishPlan>(

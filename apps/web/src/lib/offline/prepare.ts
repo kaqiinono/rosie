@@ -3,10 +3,10 @@
 import { calcSettingsStore } from '@rosie/calc'
 import { projectMediaUrl, supabase, type MathPlanProblem, type WeeklyPlan } from '@rosie/core'
 import { buildQuizOptions, getDailySessionWords, interleaveOrderedQuizSlots, wordEntriesStore, wordKey } from '@rosie/english'
+import { buildConfiguredPlanQuestions, readSharedPlanSkills } from '@rosie/english/utils/configuredEnglishPlan'
 import { blankWordInSentence, findPassage, findSentenceForWord } from '@rosie/english/utils/reading-data'
 import { SEA_POOL } from '@rosie/math/utils/sea-data'
 import { MATH_IMAGES_BUCKET } from '@rosie/math-kit/constants'
-import { isPlanProblemDone } from '@rosie/math-kit/utils/math-helpers'
 import type { Snapshot } from '@/lib/time-tree/types'
 import type { TodayPlanCardModel } from '@/components/today/TodayPlanOverview'
 import type { OfflinePack, OfflineMathQuestion, OfflineEnglishRound, OfflineTreeTask } from './store'
@@ -31,8 +31,8 @@ async function readImage(url: string, token: string): Promise<Blob> {
 }
 
 async function prepareMath(input: PrepareInput, token: string): Promise<OfflinePack['math']> {
-  if (!input.mathPlanId || !input.math.length) return undefined
-  const assigned = input.math.filter((problem) => !isPlanProblemDone(problem, input.day, input.mathDone))
+  if (!input.math.length) return undefined
+  const assigned = input.math.filter((p) => !p.done)
   const ids = [...new Set(assigned.map((item) => item.problemId))]
   const { data, error } = ids.length
     ? await supabase.from('math_problem_images')
@@ -72,6 +72,7 @@ async function prepareMath(input: PrepareInput, token: string): Promise<OfflineP
       const solutionUrl = solutionPath ? projectMediaUrl(MATH_IMAGES_BUCKET, solutionPath.storage_path) : problem.analysisImg
       const solutionImage = solutionUrl ? await image(solutionUrl).catch(() => undefined) : undefined
       questions.push({
+        planId: assignment.planId,
         assignment,
         id: problem.id,
         section: assignment.section,
@@ -87,12 +88,14 @@ async function prepareMath(input: PrepareInput, token: string): Promise<OfflineP
       // Keep successfully downloaded exercises available when an individual figure fails.
     }
   }
-  return { planId: input.mathPlanId, questions, unavailable: assigned.length - questions.length }
+  return { planId: input.math[0]!.planId, questions, unavailable: assigned.length - questions.length }
 }
 
 async function prepareEnglish(owner: string, input: PrepareInput): Promise<OfflineEnglishRound | undefined> {
   const plan = input.englishPlan
-  if (!plan?.id || plan.progress[input.day]?.quizDone || input.cards.find((card) => card.key === 'english')?.href?.includes('/adaptive/')) return
+  if (!plan?.id || input.cards.find((card) => card.key === 'english')?.href?.includes('/adaptive/')) return
+  const progress = plan.progress[input.day]
+  if (progress?.quizDone && (!plan.practice || progress.previewDone)) return
   const dayIndex = plan.days.findIndex((day) => day.date === input.day)
   if (dayIndex < 0) return
   await wordEntriesStore.ensureLoaded(owner)
@@ -101,8 +104,43 @@ async function prepareEnglish(owner: string, input: PrepareInput): Promise<Offli
   const words = getDailySessionWords(plan, library.data, {}, dayIndex)
   if (!words.length) return
   const preparedKeys = new Set(words.map(({ entry }) => wordKey(entry)))
-  if (plan.days.slice(0, dayIndex + 1).some((day) => day.newWordKeys.some((key) => !preparedKeys.has(key)))) {
+  const scheduledDays = plan.practice ? plan.days.slice(dayIndex, dayIndex + 1) : plan.days.slice(0, dayIndex + 1)
+  if (scheduledDays.some((day) => day.newWordKeys.some((key) => !preparedKeys.has(key)))) {
     throw new Error('英语计划有词条尚未下载。')
+  }
+  if (plan.practice) {
+    const remaining = words.filter(word => word.kind === 'consolidate' ? !progress?.consolidateDone : !progress?.previewDone)
+    if (!remaining.length) return
+    const shared = plan.practice.mode === 'adaptive'
+      ? await readSharedPlanSkills(owner, remaining.map(word => word.entry)).catch(() => undefined)
+      : undefined
+    const byKey = new Map(remaining.map(({ entry }) => [wordKey(entry), entry]))
+    const slots = buildConfiguredPlanQuestions(plan, remaining, Date.now(), entry => {
+      const passage = findPassage(entry.stage, entry.unit, entry.lesson)
+      return Boolean(passage && findSentenceForWord(passage, entry))
+    }, shared, undefined, library.data, owner)
+    const questions = slots.map<OfflineEnglishRound['questions'][number]>((slot, index) => {
+      const entry = byKey.get(slot.key)!
+      const id = crypto.randomUUID()
+      if (slot.type === 'F') return { ...slot, id, word: entry }
+      const meaning = (entry.explanation || entry.chineseDef || '').trim()
+      if (slot.type === 'E') return { ...slot, id, word: entry, prompt: meaning }
+      const { type, revealedHalf } = slot
+      if (!meaning) throw new Error(`${entry.word} 缺少离线练习所需的释义。`)
+      if (type === 'C') return { id, type, prompt: meaning, word: entry, answer: entry.word, revealedHalf }
+
+      const options = buildQuizOptions(entry, library.data, index + dayIndex)
+      const choices = [...new Set(type === 'B'
+        ? options.map(option => (option.explanation || option.chineseDef || '').trim()).filter(Boolean)
+        : options.map(option => option.word))]
+      if (choices.length < 2) throw new Error(`${entry.word} 缺少离线练习所需的选项。`)
+      const passage = type === 'D' ? findPassage(entry.stage, entry.unit, entry.lesson) : undefined
+      const sentence = passage && findSentenceForWord(passage, entry)
+      const prompt = type === 'B' ? entry.word : sentence ? blankWordInSentence(sentence.sentence, entry) : meaning
+      return { id, type, prompt, word: entry, answer: type === 'B' ? meaning : entry.word, choices }
+    })
+    return { id: crypto.randomUUID(), planId: plan.id, day: input.day, configured: true,
+      name: plan.name || (plan.planKind === 'daily' ? '英语日计划' : '英语多日计划'), questions }
   }
   const groups: OfflineEnglishRound['questions'][] = []
   for (const [index, { entry, kind }] of words.entries()) {
@@ -130,7 +168,7 @@ async function prepareEnglish(owner: string, input: PrepareInput): Promise<Offli
   const questions = interleaveOrderedQuizSlots(groups, dayIndex + 1)
   if (questions.length > 500) throw new Error('当天英语题量超出离线范围。')
   return { id: crypto.randomUUID(), planId: plan.id, day: input.day,
-    name: plan.planKind === 'daily' ? '英语日计划' : '英语周计划', questions }
+    name: plan.name || (plan.planKind === 'daily' ? '英语日计划' : '英语周计划'), questions }
 }
 
 async function prepareTree(token: string, day: string): Promise<OfflinePack['tree']> {
@@ -158,9 +196,7 @@ export type PrepareInput = {
   day: string
   cards: TodayPlanCardModel[]
   englishPlan: WeeklyPlan | null
-  mathPlanId?: string
-  math: MathPlanProblem[]
-  mathDone: string[]
+  math: (MathPlanProblem & { planId: string; done: boolean })[]
 }
 
 export async function prepareOfflinePack(owner: string, input: PrepareInput, prior?: OfflinePack): Promise<OfflinePack> {

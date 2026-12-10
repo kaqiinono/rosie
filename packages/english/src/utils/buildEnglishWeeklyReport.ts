@@ -10,6 +10,7 @@ import {
 } from './english-helpers'
 import { ensureStageInit, getWordMasteryLevel } from '@rosie/core'
 import { todayStr } from '@rosie/core'
+import { configuredPlanProgress } from './configuredEnglishPlan'
 
 /**
  * Build a detailed end-of-week report for the English weekly plan (display + persistence).
@@ -20,7 +21,9 @@ export function buildEnglishWeeklyReport(
   masteryMap: WordMasteryMap,
 ): EnglishWeeklyReport {
   const today = todayStr()
-  const weekRangeLabel = fmtWeekRange(plan.weekStart, plan.weekStartDay)
+  const weekRangeLabel = plan.practice
+    ? `${fmtDate(plan.weekStart)} – ${fmtDate(plan.days.at(-1)?.date ?? plan.weekStart)}`
+    : fmtWeekRange(plan.weekStart, plan.weekStartDay)
   const unitLessonLabel = formatPlanLessonLabel(plan.unit, plan.lesson)
   const generatedAt = new Date().toISOString()
   const planClassification = classifyPlanWords(plan, vocab)
@@ -71,12 +74,11 @@ export function buildEnglishWeeklyReport(
     else consolidateCount += 1
   }
 
-  let consolidateMet = 0
-  for (const k of allKeys) {
-    if (planClassification.get(k) !== 'consolidate') continue
-    const st = ensureStageInit(masteryMap[k] ?? { correct: 0, incorrect: 0, lastSeen: today }, today)
-    if ((st.stage ?? 0) >= 2) consolidateMet += 1
-  }
+  const configured = plan.practice ? configuredPlanProgress(plan, today) : null
+  const consolidateMet = configured?.requiredMastered ?? [...allKeys].filter(key =>
+    planClassification.get(key) === 'consolidate' &&
+    (ensureStageInit(masteryMap[key] ?? { correct: 0, incorrect: 0, lastSeen: today }, today).stage ?? 0) >= 2,
+  ).length
 
   const spotlightCandidates: EnglishWeeklyReport['spotlightWords'] = []
   for (const k of allKeys) {
@@ -101,7 +103,9 @@ export function buildEnglishWeeklyReport(
 
   const narrative: string[] = []
   narrative.push(
-    `本报告覆盖 ${weekRangeLabel}，教材范围：${unitLessonLabel}。计划按「周四起一周」共 ${daysInWeek} 个学习日排布，每日新词约 ${plan.newWordsPerDay} 个。`,
+    configured
+      ? `本报告覆盖 ${weekRangeLabel}，教材范围为 ${unitLessonLabel}，共 ${daysInWeek} 天。`
+      : `本报告覆盖 ${weekRangeLabel}，教材范围：${unitLessonLabel}。计划按「周四起一周」共 ${daysInWeek} 个学习日排布，每日新词约 ${plan.newWordsPerDay} 个。`,
   )
   narrative.push(
     daysWithQuiz === 0
@@ -116,7 +120,9 @@ export function buildEnglishWeeklyReport(
     narrative.push('部分日测未留下百分制分数，可重新练习该日以得到更完整的数据。')
   }
   narrative.push(
-    consolidateCount > 0
+    configured
+      ? `必做独立默写达标 ${consolidateMet}/${consolidateCount}，预习已覆盖 ${configured.previewCovered}/${previewCount}。`
+      : consolidateCount > 0
       ? `必记（巩固）向词汇共 ${consolidateCount} 个，其中约 ${consolidateMet} 个已达到阶段 2 及以上的巩固线（按当前掌握度与间隔复习算法估算）。预习向词汇 ${previewCount} 个，用于提前接触下一课。`
       : '本周以预习向词汇为主，适合建立语音与词形印象，后续周会逐步转入必记巩固。',
   )
@@ -137,7 +143,9 @@ export function buildEnglishWeeklyReport(
   }
   if (consolidateCount > 0 && consolidateMet < consolidateCount) {
     suggestions.push(
-      `必记词仍有 ${consolidateCount - consolidateMet} 个未达阶段 2，建议结合「仅看释义」模式多次短测，并关注橙红标出的预习词在下周一并转入必记。`,
+      configured
+        ? `还有 ${consolidateCount - consolidateMet} 个必做词需要独立默写复测。`
+        : `必记词仍有 ${consolidateCount - consolidateMet} 个未达阶段 2，建议结合「仅看释义」模式多次短测，并关注橙红标出的预习词在下周一并转入必记。`,
     )
   }
   if (weakScoreDays.length > 0) {
@@ -171,6 +179,7 @@ export function buildEnglishWeeklyReport(
       previewCount,
       consolidateMet,
       newWordSlotsPerDay: plan.newWordsPerDay,
+      ...(configured ? { configuredPreviewCovered: configured.previewCovered } : {}),
     },
     spotlightWords,
     narrative,

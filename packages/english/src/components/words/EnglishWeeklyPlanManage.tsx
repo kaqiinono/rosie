@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import type { WeeklyPlan } from '@rosie/core'
-import { fmtDate, formatPlanLessonLabel } from '../../utils/english-helpers'
+import { fmtDate, englishPlanDisplayName } from '../../utils/english-helpers'
 import { useAuth } from '@rosie/core'
 import { useWordsContext } from '../../WordsContext'
 import { useWeeklyPlan } from '../../hooks/useWeeklyPlan'
@@ -115,7 +115,7 @@ export default function EnglishWeeklyPlanManage({ vocab }: Props) {
             const isExpired = showWeekExpiry && remaining < 0
             const weekEnd = planEndDate(plan)
             const isDailyPlan = plan.planKind === 'daily'
-            const lessonLabel = formatPlanLessonLabel(plan.unit, plan.lesson)
+            const lessonLabel = englishPlanDisplayName(plan)
             return (
               <article
                 key={plan.id ?? plan.weekStart}

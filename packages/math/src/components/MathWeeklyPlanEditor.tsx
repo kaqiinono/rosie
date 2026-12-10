@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useCallback, useMemo } from 'react'
+import { useState, useCallback, useMemo, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@rosie/core'
 import { useMathWeeklyPlan } from '@rosie/math-kit/hooks/useMathWeeklyPlan'
@@ -14,7 +14,8 @@ import {
   getLessonSectionStats,
   planEndDate,
 } from '@rosie/math-kit/utils/math-helpers'
-import { Button, TextField } from '@rosie/ui/themes'
+import { drawMathPlanBatches } from '@rosie/math-kit/utils/math-random-plan'
+import { Button, Select, TextField } from '@rosie/ui/themes'
 import PlanDateRangePicker from './PlanDateRangePicker'
 import ProblemMasteryPanel from './ProblemMasteryPanel'
 import { useProblemMastery } from '@rosie/math-kit/hooks/useProblemMastery'
@@ -33,13 +34,14 @@ import {
 
 interface Props {
   problemSets: Record<string, ProblemSet>
+  random?: boolean
   editWeekStart?: string
 }
 
-export default function MathWeeklyPlanEditor({ problemSets, editWeekStart }: Props) {
+export default function MathWeeklyPlanEditor({ problemSets, editWeekStart, random = false }: Props) {
   const router = useRouter()
   const { user } = useAuth()
-  const { allPlans, priorProblemMap, defaultParams, savePlan, deletePlan, isLoading } =
+  const { allPlans, priorProblemMap, defaultParams, savePlan, isLoading, error: loadError } =
     useMathWeeklyPlan(user)
   const { masteryMap } = useProblemMastery(user)
 
@@ -65,6 +67,17 @@ export default function MathWeeklyPlanEditor({ problemSets, editWeekStart }: Pro
       return next
     })
   }, [])
+
+  const sourcePlan = editWeekStart
+    ? allPlans.find((p) => p.id === editWeekStart || p.legacyStart === editWeekStart)
+    : undefined
+  const isRandom = random || Boolean(sourcePlan?.randomMode)
+  const [mode, setMode] = useState<'rotation' | 'all'>('rotation')
+  const [quantity, setQuantity] = useState('3')
+  const newPlanId = useRef<string | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState('')
+  const dailyCount = mode === 'all' ? selectedLessons.size : Number(quantity)
 
   const selectedLessonIds = useMemo(
     () => [...selectedLessons].sort((a, b) => Number(a) - Number(b)),
@@ -154,11 +167,30 @@ export default function MathWeeklyPlanEditor({ problemSets, editWeekStart }: Pro
 
   const handleCreatePlan = useCallback(async () => {
     if (selectedLessonIds.length === 0 || previewDays <= 0 || previewTotal <= 0) return
-    if (planEndDateStr < planStartDate) return
+    if (!isRandom && planEndDateStr < planStartDate) return
 
-    const targetStart = editingPlanStart ?? planStartDate
-    const existingPlan = allPlans.find((p) => p.weekStart === targetStart)
+    const existingPlan = sourcePlan
     const primaryLesson = selectedLessonIds[selectedLessonIds.length - 1] ?? selectedLessonIds[0]!
+
+    if (editWeekStart && !existingPlan) return
+    newPlanId.current ??= crypto.randomUUID()
+    const id = existingPlan?.id ?? newPlanId.current
+    const base = {
+      id, updatedAt: existingPlan?.updatedAt, name: planName.trim() || undefined,
+      lessonId: primaryLesson, lessonIds: selectedLessonIds, sectionFilters, tagFilters,
+      weekStartDay: existingPlan?.weekStartDay ?? defaultParams.weekStartDay,
+    }
+    if (isRandom) {
+      if (existingPlan && existingPlan.batchIndex !== -1) return
+      const batches = drawMathPlanBatches(id, mode, dailyCount, selectedLessonIds, sectionFilters, tagFilters, problemSets)
+      if (!batches.length) return
+      await savePlan({
+        ...base, weekStart: existingPlan?.weekStart ?? today, days: [], progress: {},
+        randomMode: mode, problemsPerDay: dailyCount,
+      }, batches)
+      router.push('/setting/plans/math')
+      return
+    }
 
     // Edit: freeze today, past, and completed future days; rebuild only open days from the *current*
     // filter pool, excluding problems already scheduled on kept frozen days.
@@ -187,23 +219,14 @@ export default function MathWeeklyPlanEditor({ problemSets, editWeekStart }: Pro
       : {}
 
     const plan: MathWeeklyPlan = {
+      ...base,
       weekStart: planStartDate,
       planEnd: planEndDateStr,
       originalPlanEnd: existingPlan?.originalPlanEnd ?? planEndDateStr,
       deferredBatches: existingPlan?.deferredBatches,
-      name: planName.trim() || undefined,
-      lessonId: primaryLesson,
-      lessonIds: selectedLessonIds,
-      sectionFilters,
-      tagFilters,
-      weekStartDay: existingPlan?.weekStartDay ?? defaultParams.weekStartDay,
       problemsPerDay,
       days,
       progress,
-    }
-
-    if (editingPlanStart && editingPlanStart !== planStartDate) {
-      await deletePlan(editingPlanStart)
     }
 
     await savePlan(plan)
@@ -219,11 +242,9 @@ export default function MathWeeklyPlanEditor({ problemSets, editWeekStart }: Pro
     planName,
     previewDays,
     previewTotal,
-    editingPlanStart,
-    allPlans,
     defaultParams.weekStartDay,
     savePlan,
-    deletePlan,
+    sourcePlan, editWeekStart, isRandom, mode, dailyCount,
     practiceCount,
     today,
     router,
@@ -239,31 +260,27 @@ export default function MathWeeklyPlanEditor({ problemSets, editWeekStart }: Pro
     })
   }, [priorProblemMap])
 
-  const sourcePlan =
-    editWeekStart && !isLoading
-      ? allPlans.find((plan) => plan.weekStart === editWeekStart)
-      : undefined
-  const [loadedPlan, setLoadedPlan] = useState<MathWeeklyPlan>()
-  if (sourcePlan !== loadedPlan) {
-    setLoadedPlan(sourcePlan)
-    if (sourcePlan) {
-      const ids = sourcePlan.lessonIds ?? [sourcePlan.lessonId]
-      setSelectedLessons(new Set(ids))
-      setSectionFilters(
-        sourcePlan.sectionFilters ??
-          Object.fromEntries(ids.map((id) => [id, defaultSectionsForLesson(problemSets[id])])),
-      )
-      setTagFilters(sourcePlan.tagFilters ?? {})
-      for (const id of ids) {
-        const sections =
-          sourcePlan.sectionFilters?.[id] ?? defaultSectionsForLesson(problemSets[id])
-        if (!sourcePlan.tagFilters?.[id]) syncTagsForLesson(id, sections)
-      }
-      setPlanStartDate(sourcePlan.weekStart)
-      setPlanEndDateStr(planEndDate(sourcePlan))
-      setPlanName(sourcePlan.name ?? '')
-      setEditingPlanStart(sourcePlan.weekStart)
+  const [loadedId, setLoadedId] = useState<string>()
+  if (sourcePlan && sourcePlan.id !== loadedId) {
+    setLoadedId(sourcePlan.id)
+    setMode(sourcePlan.randomMode ?? 'rotation')
+    setQuantity(String(sourcePlan.problemsPerDay))
+    const ids = sourcePlan.lessonIds ?? [sourcePlan.lessonId]
+    setSelectedLessons(new Set(ids))
+    setSectionFilters(
+      sourcePlan.sectionFilters ??
+        Object.fromEntries(ids.map((id) => [id, defaultSectionsForLesson(problemSets[id])])),
+    )
+    setTagFilters(sourcePlan.tagFilters ?? {})
+    for (const id of ids) {
+      const sections =
+        sourcePlan.sectionFilters?.[id] ?? defaultSectionsForLesson(problemSets[id])
+      if (!sourcePlan.tagFilters?.[id]) syncTagsForLesson(id, sections)
     }
+    setPlanStartDate(sourcePlan.weekStart)
+    setPlanEndDateStr(planEndDate(sourcePlan))
+    setPlanName(sourcePlan.name ?? '')
+    setEditingPlanStart(sourcePlan.weekStart)
   }
 
   // ── Loading overlay ──────────────────────────────────────────────────────────
@@ -279,12 +296,14 @@ export default function MathWeeklyPlanEditor({ problemSets, editWeekStart }: Pro
     )
   }
 
+  if (loadError || (editWeekStart && !sourcePlan)) return <p role="alert">无法读取计划，请刷新后重试。</p>
+  if (sourcePlan?.randomMode && sourcePlan.batchIndex !== -1) return <p>此计划已开始，可在计划列表暂停或继续。</p>
   const isEditing = !!editingPlanStart
   const canCreate =
     selectedLessonIds.length > 0 &&
     previewDays > 0 &&
     previewTotal > 0 &&
-    planEndDateStr >= planStartDate
+    (isRandom ? Number.isSafeInteger(dailyCount) && dailyCount > 0 : planEndDateStr >= planStartDate)
 
   return (
     <div className="mx-auto max-w-130 px-4 py-8">
@@ -317,7 +336,7 @@ export default function MathWeeklyPlanEditor({ problemSets, editWeekStart }: Pro
         <div className="mb-2 inline-flex items-center gap-3">
           <span className="animate-wiggle inline-block text-4xl">🚀</span>
           <div className="text-[22px] leading-tight font-extrabold text-orange-800">
-            {isEditing ? '修改计划' : '创建计划'}
+            {isEditing ? '修改计划' : isRandom ? '新建随机计划' : '新建常规计划'}
           </div>
         </div>
       </div>
@@ -345,6 +364,25 @@ export default function MathWeeklyPlanEditor({ problemSets, editWeekStart }: Pro
             className="w-full"
           />
         </div>
+        {isRandom ? (
+          <div className="grid gap-3">
+            <label className="grid gap-1">
+              随机类型
+              <Select.Root value={mode} onValueChange={(v) => setMode(v === 'all' ? 'all' : 'rotation')}>
+                <Select.Trigger aria-label="随机类型" />
+                <Select.Content>
+                  <Select.Item value="rotation">讲次轮换</Select.Item>
+                  <Select.Item value="all">每讲一题</Select.Item>
+                </Select.Content>
+              </Select.Root>
+            </label>
+            {mode === 'rotation' && <label className="grid gap-1">
+              随机数量（每批题数）
+              <TextField.Root type="number" min={1} step={1} value={quantity}
+                onChange={(e) => setQuantity(e.target.value)} />
+            </label>}
+          </div>
+        ) : <>
         <div className="mb-3 flex items-center justify-between">
           <span className="text-[11px] font-extrabold tracking-widest text-gray-400 uppercase">
             计划时间段
@@ -363,6 +401,8 @@ export default function MathWeeklyPlanEditor({ problemSets, editWeekStart }: Pro
             setPlanEndDateStr(end)
           }}
         />
+        </>}
+
       </div>
 
       {/* Lesson multi-select */}
@@ -595,14 +635,16 @@ export default function MathWeeklyPlanEditor({ problemSets, editWeekStart }: Pro
         </div>
         <div className="text-[13px] font-medium text-orange-800">
           共 <span className="text-[15px] font-extrabold">{previewTotal}</span> 道题
+          {isRandom ? <span> · {mode === 'all' ? '每讲各抽 1 题' : `每批最多 ${dailyCount || 0} 讲，各抽 1 题`} · 由易到难</span> : <>
           <span className="mx-1.5 text-orange-300">·</span>
           <span className="text-[15px] font-extrabold">{previewDays}</span> 天
           <span className="mx-1.5 text-orange-300">·</span>
           每天约 <span className="text-[15px] font-extrabold">{previewProblemsPerDay}</span> 题
           <span className="mx-1.5 text-orange-300">·</span>
           按题型均衡分配（易→难）
+          </>}
         </div>
-        {isEditing && (
+        {isEditing && !isRandom && (
           <div className="mt-2 text-[12px] font-medium text-orange-600/90">
             保存时：今天及以前与已完成的天保持原题单；仅把当前筛选下、尚未排过的题重新分到余下未完成的天。
           </div>
@@ -612,17 +654,25 @@ export default function MathWeeklyPlanEditor({ problemSets, editWeekStart }: Pro
             请至少选择一个关卡并勾选题目来源
           </div>
         )}
-        {planEndDateStr < planStartDate && (
+        {!isRandom && planEndDateStr < planStartDate && (
           <div className="mt-2 text-[12px] font-medium text-red-400">结束日期不能早于开始日期</div>
         )}
       </div>
 
+      {isRandom && <p className="mb-3 text-sm">在计划列表启用后开始出题。当天剩余题次日继续，整批完成后隔天进入下一批。</p>}
+      {saveError && <p role="alert">{saveError}</p>}
       {/* CTA */}
       <div className="flex gap-3">
         <Button
           type="button"
-          onClick={handleCreatePlan}
-          disabled={!canCreate}
+          onClick={async () => {
+            setSaving(true)
+            setSaveError('')
+            try { await handleCreatePlan() }
+            catch (e) { setSaveError(e instanceof Error ? e.message : '保存失败，请重试') }
+            finally { setSaving(false) }
+          }}
+          disabled={!canCreate || saving}
           variant="solid"
           color="orange"
           size="3"

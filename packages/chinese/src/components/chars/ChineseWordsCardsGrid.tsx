@@ -16,7 +16,7 @@ export default function ChineseWordsCardsGrid({
 }: ChineseWordsCardsGridProps) {
   if (words.length === 0) {
     return (
-      <p className="py-10 text-center text-sm text-amber-900/45">当前筛选下暂无词语卡片</p>
+      <p className="py-10 text-center text-sm text-amber-900">当前筛选下暂无词语卡片</p>
     )
   }
 

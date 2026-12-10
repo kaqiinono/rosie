@@ -162,12 +162,12 @@ function QuestionBody({
         ? 'bg-[rgba(245,158,11,.18)] text-[#fbbf24]'
         : 'bg-[rgba(167,139,250,.15)] text-[#a78bfa]'
   const badgeText = isA
-    ? '题型 A · 看释义选单词'
+    ? '题型 A · 看释义选单词 (+1⭐/题)'
     : isC
       ? '题型 C · 看释义默写单词 (+2⭐/题)'
       : isD
         ? '📖 题型 D · 课文语境填空 (+2⭐/题)'
-        : '题型 B · 看单词选释义'
+        : '题型 B · 看单词选释义 (+1⭐/题)'
 
   const vocabTypeStyle =
     question.word.vocabType === 'Target'
@@ -197,7 +197,7 @@ function QuestionBody({
     <>
       <div
         ref={container}
-        className={`@container relative flex w-full flex-col gap-4 rounded-[20px] border border-white/[.08] bg-white/[.04] p-[clamp(1rem,3.5cqi,1.75rem)] ${fullWidth ? 'min-w-0' : 'max-w-[1000px]'}`}
+        className={`@container relative mx-auto flex w-full flex-col gap-4 rounded-[20px] border border-white/[.08] bg-white/[.04] p-[clamp(1rem,3.5cqi,1.75rem)] ${fullWidth ? 'min-w-0' : 'max-w-[1000px]'}`}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
@@ -216,7 +216,7 @@ function QuestionBody({
             )}
           </div>
           <div className="text-[clamp(.72rem,2cqi,.82rem)] font-bold text-white/[.32]">
-            ✓ {score} / {total}
+            答对 {score} / {total} 题
           </div>
         </div>
 
@@ -234,7 +234,14 @@ function QuestionBody({
         ) : (
           <div className="text-[clamp(1.3rem,4cqi,2.5rem)] leading-relaxed font-black text-[#f0f0ff]">
             {isA || isC ? (
-              question.word.explanation
+              <>
+                {question.word.explanation}
+                {question.word.chineseDef?.trim() && (
+                  <p lang="zh-CN" className="mt-1.5 text-[clamp(1rem,2.8cqi,1.3rem)] leading-relaxed font-bold text-[#f0f0ff]/75">
+                    {question.word.chineseDef}
+                  </p>
+                )}
+              </>
             ) : (
               <div className="flex items-center gap-2">
                 <PhonicsWord text={question.word.word} syllables={question.word.syllables} ipa={question.word.ipa} />

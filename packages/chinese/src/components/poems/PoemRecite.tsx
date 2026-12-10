@@ -70,7 +70,7 @@ export default function PoemRecite({ poem, onComplete }: PoemReciteProps) {
         <p className="mt-1 text-sm text-violet-600">
           {poem.dynasty} · {poem.author}
         </p>
-        <p className="mt-2 text-xs text-slate-500">填空背诵 — 写出挖空的字</p>
+        <p className="mt-2 text-xs text-text-secondary">填空背诵 — 写出挖空的字</p>
       </header>
 
       <StickerCard elevation="sm" radius="md" className="space-y-3">
@@ -78,7 +78,7 @@ export default function PoemRecite({ poem, onComplete }: PoemReciteProps) {
           const lineBlanks = blanks.filter((b) => b.lineIdx === lineIdx)
           if (lineBlanks.length === 0) {
             return (
-              <p key={lineIdx} className="text-center text-lg leading-loose text-slate-800">
+              <p key={lineIdx} className="text-center text-lg leading-loose text-text-primary">
                 {line}
               </p>
             )
@@ -119,7 +119,7 @@ export default function PoemRecite({ poem, onComplete }: PoemReciteProps) {
           }
 
           return (
-            <p key={lineIdx} className="text-center text-lg leading-loose text-slate-800">
+            <p key={lineIdx} className="text-center text-lg leading-loose text-text-primary">
               {parts}
             </p>
           )

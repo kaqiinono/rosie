@@ -19,7 +19,24 @@ workspace package.
 - **看拼写字词库（`pinyin-write-words.ts`）** — 运行时静态数据（不入 DB），由 `scripts/generate-*` 从教材答案页生成，勿手改。外部词语表（如老师提供的）放独立文件（如 `g2a/pinyin-write-words-teacher.ts`）并标 `source: 'teacher'`，在 `chinese-book-content.ts` 用 `mergePinyinWriteWords` 合并（同词以带标记条目覆盖，保证文档内全部词可按来源筛选且不重复出题）；筛选链：生字库页「老师词语」开关 → `?teacher=1` → 练习/打印/词语卡 `teacherOnly`（快照 scopeKey 含 `|tw=1` 隔离）。
 - **`utils/chinese-helpers.ts`** — `charKey`, lesson char lookups, shuffle; re-exports `getWeekStart`.
 
+## 视觉约定（软糖贴纸）
+
+- 身份色 = **橙**：主按钮 / 强调用 `orange`（Radix `color="orange"`、实心 `bg-orange-600` 白字、浅底 `bg-orange-50/100`）；页面大面板只用 `bg-white` 或橙浅底，不自创奶油色。
+- 卡片 / 面板 / 列表项 / 链接卡一律 `StickerCard`（链接卡 `asChild interactive`）；不要在调用处手写「圆角 + border + shadow-sticker」组合。
+- 语义色固定映射：会认 = sky、会写 = rose、完成 / 正确 = emerald、复习 / 古诗 = violet、词语 / 日积月累 = teal（mint 卡）、错误 / 错题 = rose（danger 卡）、语文主色 = orange。新场景沿用此映射，不要新增第六种配色。
+- 文字用令牌 `text-text-primary / secondary / muted`，不用 `text-slate-*`、不用 `/40` 这类透明度灰字；区块小标题不用 `uppercase`。
+- 田字格线、认读 / 会写高亮等私有写法集中在 `chinese.css`（`cn-*`），颜色引用 `--kid-line` / `--kid-edge` / 暖色变量；田字格渐变格线保留 `visual-ok` 注释。
+- 打印页（`cn-print-*`）是纸张样式，不套用屏幕卡片规范。
+
 ## Data model (DB-first)
+
+### 单元专项练习
+
+每册的 `/chinese/[bookSlug]/special` 支持多选单元。服务端从本册课次、会写字和词语表生成题目。二下使用教材附录的 240 个词，专项、打印和词语卡共用。古诗和积累素材在 `src/special/recitation.ts` 标记可挖的词句，结合前册和截至该单元的会写字筛选，公开题例只标在对应空位。服务端按原文和具体位置预留空位，跨设备和单元组合去重，耗尽后由用户显式开始新一轮。
+
+书写时多格共用一个大田字格。笔顺题复用 `CharWriter`；自由默写通过 `recognizeInk.ts` 在设备上用笔画轨迹匹配汉字，保留原始作答笔迹用于复核。字形模板和许可证位于 `apps/web/public/chinese-handwriting/`。更新模板时运行 `python3 packages/chinese/scripts/generate-handwriting-templates.py`。自动判分采用保守的距离和候选差距阈值，识别不确定时允许孩子前进并提交待批。
+
+`/api/chinese/special` 按登录用户读写题目快照、笔迹和逐格结果。写入与批改带并发保护；家长用当前账号 PIN 批改待定字格。迁移 `20261210035622_chinese_special_practice` 已应用至 `rosie-tokyo`。数据库将预留函数、书写记录和历史视图限制给服务端。
 
 Runtime reads Supabase (like English `word_entries`):
 
