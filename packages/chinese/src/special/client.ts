@@ -1,12 +1,11 @@
 import { supabase } from '@rosie/core'
 import type { ChineseBookSlug } from '../utils/chinese-books'
 import type { SpecialKind } from './bank'
-import type { PracticeOrder, SpecialAttempt, SpecialCell } from './types'
+import type { PracticeOrder, SpecialAttempt, SpecialCell, SpecialStartResult, SpecialNextPreview, SpecialSubmitResult } from './types'
 
 export { specialKindLabels } from './types'
 
 export type SpecialOverview = { pendingCount: number; recent: SpecialAttempt[] }
-type StartResult = { attempt: SpecialAttempt | null; empty?: boolean; exhausted?: boolean; progress?: SpecialAttempt['progress'] }
 export type ParentDecision = { index: number; correct: boolean }
 
 async function request<T>(owner: string, query: string, body?: object, signal?: AbortSignal): Promise<T> {
@@ -34,15 +33,22 @@ export function loadOverview(owner: string, book: ChineseBookSlug, signal: Abort
 }
 
 export function startPractice(owner: string, book: ChineseBookSlug, kinds: SpecialKind[], units: number[], requestId: string, restart: boolean, order: PracticeOrder) {
-  return request<StartResult>(owner, '', { action: 'start', book, kinds, units, requestId, restart, order })
+  return request<SpecialStartResult>(owner, '', { action: 'start', book, kinds, units, requestId, restart, order })
 }
 
 export function readAttempt(owner: string, id: string) {
   return request<{ attempt: SpecialAttempt }>(owner, '?id=' + encodeURIComponent(id))
 }
 
-export function submitPractice(owner: string, id: string, cells: SpecialCell[]) {
-  return request<{ attempt: SpecialAttempt }>(owner, '', { action: 'submit', id, cells })
+export function previewPractice(owner: string, currentId: string, signal: AbortSignal) {
+  return request<SpecialNextPreview>(owner, '?previewAfter=' + encodeURIComponent(currentId), undefined, signal)
+}
+
+export function submitPractice(owner: string, id: string, cells: SpecialCell[], nextRequestId: string, preview?: SpecialNextPreview) {
+  return request<SpecialSubmitResult>(owner, '', {
+    action: 'submit', id, cells, next: { requestId: nextRequestId, previewMode: true,
+      ...(preview && { key: preview.question?.key ?? null, stamp: preview.stamp }) },
+  })
 }
 
 export function readReviews(owner: string, book: ChineseBookSlug, pin: string, offset: number) {

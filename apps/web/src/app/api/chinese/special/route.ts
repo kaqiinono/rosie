@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createAdminSupabase, lookupUserFromRequest } from '@/lib/api-auth'
 import {
-  gradeQuestion, isRecord, parseBook, parseId, readAttempt, readReviews, readShelf,
+  gradeQuestion, isRecord, parseBook, parseId, previewQuestion, readAttempt, readReviews, readShelf,
   requireParent, SpecialError, startQuestion, submitQuestion,
 } from '@/lib/chinese-special-practice'
 
@@ -19,6 +19,7 @@ async function handle(request: Request) {
     const db = createAdminSupabase()
     if (request.method === 'GET') {
       const params = new URL(request.url).searchParams
+      if (params.has('previewAfter')) return json(await previewQuestion(db, user.id, parseId(params.get('previewAfter'))))
       if (params.has('id')) return json(await readAttempt(db, user.id, parseId(params.get('id'))))
       return json(await readShelf(db, user.id, parseBook(params.get('book'))))
     }
@@ -28,18 +29,8 @@ async function handle(request: Request) {
     switch (body.action) {
       case 'start':
         return json(await startQuestion(db, user.id, body))
-      case 'submit': {
-        const saved = await submitQuestion(db, user.id, parseId(body.id), body.cells)
-        // 看拼音写字逐题推进：提交后直接取下一题，省一次串行往返
-        if (isRecord(body.next) && saved.attempt.question.kind === 'pinyin') {
-          try {
-            return json({ attempt: saved.attempt, next: await startQuestion(db, user.id, body.next) })
-          } catch {
-            return json({ attempt: saved.attempt, nextError: true })
-          }
-        }
-        return json(saved)
-      }
+      case 'submit':
+        return json(await submitQuestion(db, user.id, parseId(body.id), body.cells, body.next))
       case 'reviews':
         await requireParent(db, user.id, body.pin)
         return json(await readReviews(db, user.id, parseBook(body.book), body.offset))

@@ -36,3 +36,19 @@ export type SpecialAttempt = {
   cells: GradedCell[] | null
   created_at: string
 }
+
+export type SpecialStartResult = {
+  attempt: SpecialAttempt | null
+  empty?: boolean
+  exhausted?: boolean
+  progress?: SpecialAttempt['progress']
+}
+
+export type SpecialNextPreview = { question: SpecialQuestion | null; stamp: string }
+export type SpecialSubmitResult = {
+  attempt: SpecialAttempt
+  nextRequestId?: string
+  confirmed?: Pick<SpecialAttempt, 'id' | 'created_at'>
+  next?: SpecialStartResult
+  nextError?: boolean
+}

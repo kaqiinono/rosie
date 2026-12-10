@@ -494,7 +494,7 @@ export default function SpellTiles({
           variant="outline"
           color="amber"
           size="3"
-          className="relative mt-1"
+          className="relative mt-1 min-h-[56px]"
         >
           ✓ 确认答案
         </Button>

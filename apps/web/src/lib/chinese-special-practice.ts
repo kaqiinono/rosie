@@ -1,8 +1,10 @@
 import 'server-only'
+import { createHash } from 'node:crypto'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import {
   buildSpecialBank, readSpecialCatalog, specialKinds, WRITING_AIDS, type ChineseBookSlug, type GradedCell,
-  type SpecialAttempt, type SpecialKind, type SpecialQuestion, type PracticeOrder,
+  type SpecialAttempt, type SpecialKind, type SpecialQuestion, type PracticeOrder, type SpecialStartResult,
+  type SpecialNextPreview, type SpecialSubmitResult,
 } from '@rosie/chinese/special-bank'
 import { isValidParentPin, verifyParentPin } from './parent-pin'
 import { isDistributedRateLimited, isLocallyRateLimited } from './rate-limit'
@@ -37,6 +39,7 @@ export function parseId(value: unknown) {
 type Stored = Omit<SpecialAttempt, 'units' | 'kinds' | 'order' | 'question' | 'progress'> & {
   question: SpecialQuestion & { scopeUnits?: number[]; scopeKinds?: SpecialKind[]; scopeOrder?: PracticeOrder }
   revision?: number
+  in_round?: boolean
 }
 
 function present(row: Stored): SpecialAttempt {
@@ -78,7 +81,7 @@ async function practiceResult(db: SupabaseClient, owner: string, row: Stored, ca
   return { attempt }
 }
 
-export async function startQuestion(db: SupabaseClient, owner: string, body: Record<string, unknown>) {
+export async function startQuestion(db: SupabaseClient, owner: string, body: Record<string, unknown>): Promise<SpecialStartResult> {
   const book = parseBook(body.book)
   const id = parseId(body.requestId)
   const order = body.order === undefined ? 'lesson' : body.order
@@ -95,7 +98,7 @@ export async function startQuestion(db: SupabaseClient, owner: string, body: Rec
   if (existing.error) throw existing.error
   if (existing.data) return practiceResult(db, owner, existing.data)
   const candidates = buildSpecialBank(book, units, kinds, await catalog(db, book), order)
-  if (!candidates.length) return { attempt: null, empty: true }
+  if (!candidates.length) return { attempt: null, empty: true, progress: { completed: 0, total: 0 } }
   const { data, error } = await db.rpc('start_chinese_special_practice', {
     p_user: owner, p_id: id, p_book: book, p_restart: body.restart === true,
     p_candidates: candidates.map(question => ({ ...question, scopeUnits: units, scopeKinds: kinds, scopeOrder: order })),
@@ -114,6 +117,41 @@ async function readStored(db: SupabaseClient, owner: string, id: string) {
 
 export async function readAttempt(db: SupabaseClient, owner: string, id: string) {
   return practiceResult(db, owner, await readStored(db, owner, id))
+}
+
+type PreviewContext = { row: Stored; bank: SpecialQuestion[]; until: number }
+const previews = new Map<string, PreviewContext>()
+
+async function previewContext(db: SupabaseClient, owner: string, id: string) {
+  const cacheKey = owner + '/' + id
+  const cached = previews.get(cacheKey)
+  if (cached && cached.until > Date.now()) return cached
+  const row = await readStored(db, owner, id)
+  const book = parseBook(row.book)
+  const bank = buildSpecialBank(book, row.question.scopeUnits ?? [row.question.unit],
+    row.question.scopeKinds ?? [row.question.kind], await catalog(db, book), row.question.scopeOrder)
+  const context = { row, bank, until: Date.now() + 60_000 }
+  // Cache only immutable question data. The commit always checks the live attempt and round.
+  if (row.cells === null) {
+    if (previews.size >= 32) previews.delete(previews.keys().next().value!)
+    previews.set(cacheKey, context)
+  }
+  return context
+}
+
+function questionStamp(question: SpecialQuestion | null) {
+  return createHash('sha256').update(question
+    ? JSON.stringify(question, Object.keys(question).sort()) : 'null').digest('base64url')
+}
+
+export async function previewQuestion(db: SupabaseClient, owner: string, id: string): Promise<SpecialNextPreview> {
+  const { row, bank } = await previewContext(db, owner, id)
+  const { data, error } = await db.rpc('peek_chinese_special_key', {
+    p_user: owner, p_book: row.book, p_keys: bank.map(q => q.key),
+  })
+  if (error) throw error
+  const question = bank.find(q => q.key === data) ?? null
+  return { question, stamp: questionStamp(question) }
 }
 
 export async function readShelf(db: SupabaseClient, owner: string, book: string) {
@@ -168,14 +206,91 @@ function markCells(question: SpecialQuestion, input: unknown): GradedCell[] {
   })
 }
 
-export async function submitQuestion(db: SupabaseClient, owner: string, id: string, input: unknown) {
+async function saveAnswer(db: SupabaseClient, owner: string, id: string, input: unknown): Promise<Stored> {
   const current = await readStored(db, owner, id)
-  if (current.cells !== null) return practiceResult(db, owner, current)
+  if (current.cells !== null) return current
   const cells = markCells(current.question, input)
   const { data, error } = await db.from(TABLE).update({ cells, revision: 1 })
-    .eq('user_id', owner).eq('id', id).is('cells', null).select(COLUMNS).maybeSingle<Stored>()
+    .eq('user_id', owner).eq('id', id).is('cells', null).select('id').maybeSingle()
   if (error) throw error
-  return data ? practiceResult(db, owner, data) : readAttempt(db, owner, id)
+  return data ? { ...current, cells } : readStored(db, owner, id)
+}
+
+async function followingQuestion(db: SupabaseClient, owner: string, row: Stored, nextRequestId: unknown): Promise<SpecialSubmitResult> {
+  const attempt = present(row)
+  try {
+    const requestId = parseId(nextRequestId)
+    if (requestId === row.id) throw new SpecialError('下一题编号重复。')
+    const next = await startQuestion(db, owner, {
+      requestId, book: row.book, units: attempt.units, kinds: attempt.kinds, order: attempt.order,
+    })
+    // Both questions use the saved scope. Reserving a question does not count as completing it.
+    attempt.progress = next.attempt?.progress ?? next.progress
+    return { attempt, next }
+  } catch {
+    // The answer is committed. A retry only needs to recover the next reservation.
+    return { ...await practiceResult(db, owner, row), nextError: true }
+  }
+}
+
+// Retries and devices continuing the same attempt must agree on one reservation ID.
+function continuationId(owner: string, id: string) {
+  const h = createHash('sha256').update(`chinese-special/next/${owner}/${id.toLowerCase()}`).digest('hex')
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-8${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`
+}
+
+export async function submitQuestion(db: SupabaseClient, owner: string, id: string, input: unknown,
+  next?: unknown): Promise<SpecialSubmitResult> {
+  if (!isRecord(next) || next.previewMode !== true) {
+    const row = await saveAnswer(db, owner, id, input)
+    return isRecord(next) && next.requestId !== undefined
+      ? followingQuestion(db, owner, row, next.requestId) : practiceResult(db, owner, row)
+  }
+  const nextRequestId = continuationId(owner, id)
+  // If the shared continuation has already been finished, this device can request a fresh one.
+  const replacementId = continuationId(owner, id + '/' + parseId(next.requestId))
+  async function recover(row: Stored, requestId = nextRequestId): Promise<SpecialSubmitResult> {
+    const result = await followingQuestion(db, owner, row, requestId)
+    if (result.next?.attempt?.cells && requestId !== replacementId) return recover(row, replacementId)
+    return { ...result, nextRequestId: requestId }
+  }
+  if (typeof next.stamp === 'string' && (next.key === null || typeof next.key === 'string')) {
+    try {
+      const { row, bank } = await previewContext(db, owner, id)
+      const current = present(row)
+      const cells = row.cells ?? markCells(row.question, input)
+      const candidate = bank.find(q => q.key === next.key)
+      const { data, error } = await db.rpc('submit_chinese_special_preview', {
+        p_user: owner, p_id: id, p_cells: cells, p_next_id: nextRequestId, p_keys: bank.map(q => q.key),
+        p_candidate: candidate ? { ...candidate, scopeUnits: current.units, scopeKinds: current.kinds, scopeOrder: current.order } : null,
+      })
+      if (error || !data) throw error ?? new Error('未收到保存结果')
+      previews.delete(owner + '/' + id)
+      const result = data as { prior_cells: GradedCell[] | null; next_row: Stored | null; retry: boolean; completed: number }
+      current.cells = result.prior_cells ?? cells
+      current.progress = { completed: result.completed, total: bank.length }
+      if (result.retry) {
+        // The preview was taken on another device. Fetch its replacement without resubmitting ink.
+        return recover({ ...row, cells: current.cells })
+      }
+      if (!result.next_row) return { attempt: current, nextRequestId, next: {
+        attempt: null, ...(bank.length ? { exhausted: true } : { empty: true }), progress: current.progress,
+      } }
+      const reserved = present(result.next_row)
+      if (reserved.cells !== null || result.next_row.in_round === false) {
+        return recover({ ...row, cells: current.cells }, replacementId)
+      }
+      if (reserved.question.key === next.key && questionStamp(reserved.question) === next.stamp) {
+        return { attempt: current, nextRequestId, confirmed: { id: reserved.id, created_at: reserved.created_at } }
+      }
+      return { attempt: current, nextRequestId, next: { attempt: { ...reserved, progress: current.progress } } }
+    } catch (cause) {
+      if (cause instanceof SpecialError) throw cause
+      // A missing preview service or ambiguous commit can use the same idempotent save and reservation.
+    }
+  }
+  const row = await saveAnswer(db, owner, id, input)
+  return recover(row)
 }
 
 export async function requireParent(db: SupabaseClient, owner: string, pin: unknown) {

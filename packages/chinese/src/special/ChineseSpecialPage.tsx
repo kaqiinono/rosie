@@ -8,11 +8,11 @@ import { useChineseContext } from '../context/ChineseContext'
 import { ChinesePageHeader, ChinesePageShell } from '../components/ChinesePageLayout'
 import { getChineseBook, type ChineseBookSlug } from '../utils/chinese-books'
 import type { SpecialKind } from './bank'
-import { loadOverview, readAttempt, specialKindLabels, startPractice, submitPractice, type SpecialOverview } from './client'
+import { loadOverview, previewPractice, readAttempt, specialKindLabels, startPractice, submitPractice, type SpecialOverview } from './client'
 import PracticeBoard from './PracticeBoard'
 import ParentReview from './ParentReview'
 import { resultSummary } from './SpecialResult'
-import { specialKinds, type PracticeOrder, type SpecialAttempt, type SpecialCell } from './types'
+import { specialKinds, type PracticeOrder, type SpecialAttempt, type SpecialCell, type SpecialStartResult, type SpecialNextPreview } from './types'
 
 const kindOptions = specialKinds.map(value => ({ value, label: specialKindLabels[value] }))
 
@@ -66,7 +66,8 @@ function PracticePage({ owner, book }: { owner: string; book: ChineseBookSlug })
   const [poolState, setPoolState] = useState<{ exhausted: boolean; progress?: SpecialAttempt['progress'] } | null>(null)
   const [busy, setBusy] = useState(false)
   const busyRef = useRef(false)
-  const pendingStart = useRef<{ scope: string; id: string } | null>(null)
+  const pendingStart = useRef<{ scope: string; id: string; afterId?: string; ready?: SpecialStartResult } | null>(null)
+  const preview = useRef<{ afterId: string; value: SpecialNextPreview } | null>(null)
   const [error, setError] = useState('')
   const refresh = useCallback(() => setRevision(value => value + 1), [])
 
@@ -81,6 +82,16 @@ function PracticePage({ owner, book }: { owner: string; book: ChineseBookSlug })
   }, [owner, book, revision])
 
   const writing = !!attempt && attempt.cells === null
+  const writingId = writing ? attempt.id : null
+  useEffect(() => {
+    preview.current = null
+    if (!writingId) return
+    const controller = new AbortController()
+    void previewPractice(owner, writingId, controller.signal).then(value => {
+      if (!controller.signal.aborted) preview.current = { afterId: writingId, value }
+    }).catch(() => { /* Submission can select the next question without a preview. */ })
+    return () => controller.abort()
+  }, [owner, writingId])
   const practicing = writing || reviewDelay !== 'idle' || (!!attempt && busy)
   const { setIsImmersive } = useImmersive()
   useEffect(() => {
@@ -98,6 +109,8 @@ function PracticePage({ owner, book }: { owner: string; book: ChineseBookSlug })
   }, [])
 
   function goHome() {
+    // Keep the reservation ID for reentry, but read its latest state when returning from the shelf.
+    if (pendingStart.current) delete pendingStart.current.ready
     setAttempt(null)
     setReviewDelay('idle')
     setDirty(false)
@@ -124,18 +137,22 @@ function PracticePage({ owner, book }: { owner: string; book: ChineseBookSlug })
     finally { busyRef.current = false; setBusy(false) }
   }, [])
 
+  const startRequest = useCallback((restart: boolean) => {
+    const scope = [book, kinds.join(','), units.join(','), order, restart].join('|')
+    if (pendingStart.current?.scope !== scope) pendingStart.current = { scope, id: crypto.randomUUID() }
+    return pendingStart.current
+  }, [book, kinds, units, order])
+
   const start = useCallback((restart = false) => {
     void perform(async () => {
       setReviewDelay('idle')
-      const scope = [book, kinds.join(','), units.join(','), order, restart].join('|')
-      if (pendingStart.current?.scope !== scope) pendingStart.current = { scope, id: crypto.randomUUID() }
-      const next = await startPractice(owner, book, kinds, units, pendingStart.current.id, restart, order)
+      const request = startRequest(restart)
+      const next = request.ready ?? await startPractice(owner, book, kinds, units, request.id, restart, order)
       pendingStart.current = null
       if (next.attempt) enter(next.attempt)
       else setPoolState({ exhausted: !!next.exhausted, progress: next.progress })
-      refresh()
     })
-  }, [book, kinds, units, order, owner, enter, perform, refresh])
+  }, [book, kinds, units, order, owner, enter, perform, startRequest])
 
   useEffect(() => {
     if (reviewDelay !== 'reading') return
@@ -150,7 +167,7 @@ function PracticePage({ owner, book }: { owner: string; book: ChineseBookSlug })
   function resume(id: string) {
     void perform(async () => {
       const { attempt: saved } = await readAttempt(owner, id)
-      changeScope()
+      if (pendingStart.current?.afterId !== saved.id) changeScope()
       setKinds(saved.kinds ?? [saved.question.kind])
       setUnits(saved.units ?? [saved.question.unit])
       setOrder(saved.order ?? 'lesson')
@@ -165,13 +182,20 @@ function PracticePage({ owner, book }: { owner: string; book: ChineseBookSlug })
     setReviewDelay('reading')
     try {
       const currentId = attempt.id
-      const saved = await submitPractice(owner, currentId, await prepareCells())
+      const request = startRequest(false)
+      request.afterId = currentId
+      const cells = await prepareCells()
+      const prepared = preview.current?.afterId === currentId ? preview.current.value : undefined
+      const saved = await submitPractice(owner, currentId, cells, request.id, prepared)
+      request.id = saved.nextRequestId ?? request.id
+      request.ready = saved.confirmed && prepared?.question ? { attempt: {
+        ...saved.attempt, ...saved.confirmed, question: prepared.question, cells: null,
+      } } : saved.next
       setAttempt(previous => previous?.id === currentId
         ? { ...saved.attempt, question: previous.question } : previous)
       setDirty(false)
       setPoolState(null)
       setError('')
-      refresh()
     } catch (cause) {
       setReviewDelay('idle')
       throw cause
@@ -220,9 +244,12 @@ function PracticePage({ owner, book }: { owner: string; book: ChineseBookSlug })
         />
         {(attempt.cells !== null || reviewDelay !== 'idle') && <>
           {reviewDelay !== 'idle' && <p role="status" className="text-sm text-text-secondary">
-            {reviewDelay === 'reading' ? '3 秒后自动进入下一题' : writing ? '正在保存笔迹…' : '正在进入下一题…'}
+            {reviewDelay === 'reading' ? '3 秒后自动进入下一题' : writing ? '正在保存笔迹并准备下一题…' : '正在进入下一题…'}
           </p>}
-          {poolMessage || <Button size="3" disabled={busy} loading={busy} onClick={() => start()}>下一题</Button>}
+          {poolMessage || <Button size="3" disabled={busy} loading={busy} onClick={() => {
+            if (reviewDelay === 'idle') start()
+            else setReviewDelay('elapsed')
+          }}>下一题</Button>}
         </>}
       </section>
     ) : <div className="space-y-5">
