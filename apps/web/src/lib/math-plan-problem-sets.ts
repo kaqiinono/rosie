@@ -33,6 +33,7 @@ import { PROBLEMS as G2Lesson12PROBLEMS } from '@rosie/math-content/utils/g2/les
 import { PROBLEMS as G2Lesson13PROBLEMS } from '@rosie/math-content/utils/g2/lesson13-data'
 import { PROBLEMS as G2Lesson14PROBLEMS } from '@rosie/math-content/utils/g2/lesson14-data'
 import { PROBLEMS as G2Lesson15PROBLEMS } from '@rosie/math-content/utils/g2/lesson15-data'
+import { PROBLEMS as G2Lesson16PROBLEMS } from '@rosie/math-content/utils/g2/lesson16-data'
 import type { ProblemSet } from '@rosie/core'
 
 export const MATH_PLAN_PROBLEM_SETS: Record<string, ProblemSet> = {
@@ -71,4 +72,5 @@ export const MATH_PLAN_PROBLEM_SETS: Record<string, ProblemSet> = {
   '2-13': G2Lesson13PROBLEMS,
   '2-14': G2Lesson14PROBLEMS,
   '2-15': G2Lesson15PROBLEMS,
+  '2-16': G2Lesson16PROBLEMS,
 }

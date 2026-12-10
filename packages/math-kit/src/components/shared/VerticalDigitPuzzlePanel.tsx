@@ -9,6 +9,7 @@ import type {
   VerticalPuzzleBlock,
   VerticalPuzzleCell,
 } from '@rosie/core'
+import { longArithmeticRows } from '../../utils/long-arithmetic-layout'
 import VerticalDigitPad from '@rosie/calc/components/VerticalDigitPad'
 import {
   allBlanksFilled,
@@ -126,6 +127,7 @@ function renderRow(
   onSelect: (rowKey: string, col: number) => void,
   leadContent?: string,
   readonly?: boolean,
+  divisionAt = -1,
 ) {
   const padded = padPuzzleRow(row, totalCols)
   const offset = totalCols - row.length
@@ -142,7 +144,14 @@ function renderRow(
         const origCol = col - offset
         const isPadSpacer = origCol < 0
         if (isPadSpacer || cell === 'spacer') {
-          return <div key={`${rowKeyStr}-${col}`} style={GEO.cell} />
+          return (
+            <div key={`${rowKeyStr}-${col}`} className="relative" style={GEO.cell}>
+              {col === divisionAt && (
+                <span aria-label="除号" role="img"
+                  className="absolute -top-1 -right-0.5 h-full w-4 rounded-br-full border-r-2 border-sky-300" />
+              )}
+            </div>
+          )
         }
 
         const blankId = blankIdAt(blanks, rowKeyStr, origCol)
@@ -460,13 +469,23 @@ export default function VerticalDigitPuzzlePanel({
     if (!disabled && !locked && !readonly) setActive({ rowKey, col })
   }
 
+  const longArithmetic = spec.op === '×' || spec.op === '÷'
   const grid = (
     <div
       ref={exportGridRef}
       data-scratch-puzzle-grid=""
-      className={`shadow-sticker-sm mx-auto w-fit rounded-2xl border border-sky-100 bg-white p-3 sm:p-4 ${embedded ? 'shadow-none' : ''}`}
+      className={`shadow-sticker-sm mx-auto ${longArithmetic ? 'w-max' : 'w-fit'} rounded-2xl border border-sky-100 bg-white p-3 sm:p-4 ${embedded ? 'shadow-none' : ''}`}
     >
-      {renderEquation(spec, '', totalCols, blanks, fills, active, graded, onSelect)}
+      {longArithmetic ? longArithmeticRows(spec).map(row => (
+        <div key={row.key}>
+          {row.ruleStart !== undefined && (
+            <div className="my-1 ml-auto border-t-2 border-sky-300"
+              style={{ width: (row.width - row.ruleStart) * (GEO.cell.width + 2) - 2 }} />
+          )}
+          {renderRow(row.cells, row.key, totalCols, blanks, fills, active, graded,
+            spec.solutionFills, spec.knownSymbols, onSelect, row.sign, readonly, row.divisionAt)}
+        </div>
+      )) : renderEquation(spec, '', totalCols, blanks, fills, active, graded, onSelect)}
       {spec.blocks && spec.blocks.length > 0 && (
         <div
           className={`mt-3 flex flex-wrap justify-center gap-3 ${spec.blocks.length > 1 ? 'border-t border-sky-100 pt-3' : ''}`}
@@ -479,6 +498,7 @@ export default function VerticalDigitPuzzlePanel({
     </div>
   )
 
+  const scrollableGrid = longArithmetic ? <div className="max-w-full overflow-x-auto">{grid}</div> : grid
   const pad = !readonly && (
     <div className={padLocked ? 'pointer-events-none opacity-50' : ''}>
       <VerticalDigitPad
@@ -506,7 +526,7 @@ export default function VerticalDigitPuzzlePanel({
   if (embedded) {
     return (
       <div className="flex flex-col gap-2">
-        {grid}
+        {scrollableGrid}
         {feedback?.message && (
           <div
             className={`text-center text-[12px] font-medium ${feedback.ok ? 'text-emerald-600' : 'text-rose-600'}`}
@@ -532,7 +552,7 @@ export default function VerticalDigitPuzzlePanel({
       )}
 
       <div className="rounded-xl border border-sky-100 bg-sky-50/40 p-3 sm:p-4">
-        {grid}
+        {scrollableGrid}
         {padNode}
         {!embedded && feedback?.message && (
           <div

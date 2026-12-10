@@ -97,3 +97,5 @@ probe again for a readable error. Closing or switching files cancels obsolete pr
 Homework content may opt into `ProblemWorkspaceRuntimeValue.preview`; answer feedback stays local and answer submission, lesson rewards and wrong-list writes are skipped. Default routed detail behavior is unchanged. `useProblemVideoCatalog.retry` refreshes the shared published-binding cache and exposes loading/error state.
 
 Math media stores relative object keys and serves them through the Baidu project media API. The rich-text sanitizer and scratch image loader also resolve historical Supabase URLs.
+
+乘除法数字谜使用 `VerticalDigitPuzzleSpec` 的 `×` / `÷`。按教材顺序保存各行和对齐空位，以唯一解的 `solutionFills` 判分。除法保留商中的零，省略其乘减行。`longArithmeticRows` 统一详情、草稿纸与纸卷的除号和横线位置。

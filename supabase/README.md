@@ -20,6 +20,8 @@ or a current schema dump. Do not use production as a reset target.
 
 ## Forward migrations
 
+`20261210125740_ordered_chinese_special_practice.sql` 已应用至 `rosie-tokyo`。远端已核对专项练习按候选顺序取题、重开一轮从首题开始，以及本轮计数只包含已提交题目。取题和计数函数仅向服务角色开放。
+
 `20261210052859_math_random_plans.sql` 已应用到应用配置指向的 `rosie-tokyo`（`ypiapdlbtwbvtpnwlvbx`）。远端已核对同日多计划、每人一个启用的随机计划、RLS 和作答函数权限。迁移保留了 3 个既有计划的日期入口与离线绑定。
 
 

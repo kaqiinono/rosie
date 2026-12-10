@@ -1,18 +1,12 @@
 import { supabase } from '@rosie/core'
 import type { ChineseBookSlug } from '../utils/chinese-books'
 import type { SpecialKind } from './bank'
-import type { SpecialAttempt, SpecialCell } from './types'
+import type { PracticeOrder, SpecialAttempt, SpecialCell } from './types'
 
-export const specialKindLabels: Record<SpecialKind, string> = {
-  pinyin: '看拼音写字',
-  character: '会写字书写',
-  word: '会写词书写',
-  accumulation: '日积月累挖空',
-  poem: '古诗词挖空',
-}
+export { specialKindLabels } from './types'
 
 export type SpecialOverview = { pendingCount: number; recent: SpecialAttempt[] }
-type StartResult = { attempt: SpecialAttempt | null; empty?: boolean; exhausted?: boolean }
+type StartResult = { attempt: SpecialAttempt | null; empty?: boolean; exhausted?: boolean; progress?: SpecialAttempt['progress'] }
 export type ParentDecision = { index: number; correct: boolean }
 
 async function request<T>(owner: string, query: string, body?: object, signal?: AbortSignal): Promise<T> {
@@ -39,28 +33,16 @@ export function loadOverview(owner: string, book: ChineseBookSlug, signal: Abort
   return request<SpecialOverview>(owner, '?book=' + book, undefined, signal)
 }
 
-export function startPractice(owner: string, book: ChineseBookSlug, kind: SpecialKind, units: number[], requestId: string, restart: boolean) {
-  return request<StartResult>(owner, '', { action: 'start', book, kind, units, requestId, restart })
+export function startPractice(owner: string, book: ChineseBookSlug, kinds: SpecialKind[], units: number[], requestId: string, restart: boolean, order: PracticeOrder) {
+  return request<StartResult>(owner, '', { action: 'start', book, kinds, units, requestId, restart, order })
 }
 
 export function readAttempt(owner: string, id: string) {
   return request<{ attempt: SpecialAttempt }>(owner, '?id=' + encodeURIComponent(id))
 }
 
-export type SpecialNextRequest = {
-  book: ChineseBookSlug
-  kind: SpecialKind
-  units: number[]
-  requestId: string
-  restart: boolean
-}
-
-export function submitPractice(owner: string, id: string, cells: SpecialCell[], next?: SpecialNextRequest) {
-  return request<{ attempt: SpecialAttempt; next?: StartResult; nextError?: boolean }>(
-    owner,
-    '',
-    { action: 'submit', id, cells, ...(next ? { next } : {}) },
-  )
+export function submitPractice(owner: string, id: string, cells: SpecialCell[]) {
+  return request<{ attempt: SpecialAttempt }>(owner, '', { action: 'submit', id, cells })
 }
 
 export function readReviews(owner: string, book: ChineseBookSlug, pin: string, offset: number) {

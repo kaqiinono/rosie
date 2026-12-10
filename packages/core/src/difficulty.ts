@@ -19,7 +19,10 @@ export interface VerticalPuzzleBlock {
 
 /** Structured竖式数字谜 — rendered interactively in the answer area. */
 export interface VerticalDigitPuzzleSpec {
-  op: '+' | '-'
+  op: '+' | '-' | '×' | '÷'
+  /** Written multiplication/division uses operands as the displayed work rows, then result.
+   * For division row 0 is the quotient and row 1 is divisor, spacer, dividend. */
+  dividendDigits?: number
   /** Operand rows above the divider (one row for subtraction minuend, etc.). */
   operands: VerticalPuzzleCell[][]
   /** Result row below the divider. */

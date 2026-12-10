@@ -343,6 +343,16 @@ export const MATH_PLAN_LESSONS = [
     desc: '平面与立体·正方体展开·立体染色',
   },
   {
+    id: '2-16',
+    label: '第16讲 · 乘除法数字谜',
+    short: '数字谜',
+    emoji: '🧩',
+    color: 'rgba(20,184,166,1)',
+    bg: 'rgba(20,184,166,.08)',
+    border: 'rgba(20,184,166,.3)',
+    desc: '乘法部分积·除法试商·文字数字谜',
+  },
+  {
     id: '2-6',
     label: '第6讲 · 简单枚举',
     short: '简单枚举',

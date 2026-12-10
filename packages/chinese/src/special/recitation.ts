@@ -69,6 +69,7 @@ const gardenTargets: Record<string, string> = {
 interface Passage {
   id: string
   unit: number
+  lesson?: number
   title: string
   text: string
   targets: string[]
@@ -100,7 +101,7 @@ export function recitationQuestions(
 ): SpecialQuestion[] {
   const poems = getBookPoems(book).filter(p => kind === 'poem' || p.source === 'garden')
   const passages: Passage[] = poems.map(p => ({
-    id: p.id, unit: p.unit, title: p.title, text: p.lines.join(''),
+    id: p.id, unit: p.unit, lesson: p.source === 'lesson' ? p.lesson : undefined, title: p.title, text: p.lines.join(''),
     targets: (poemTargets[p.id] ?? '').split(' ').filter(Boolean), evidence: evidencedTargets[p.id],
   }))
   if (kind === 'accumulation') passages.push(...gardenPassages(book))
@@ -108,6 +109,8 @@ export function recitationQuestions(
   const questions = new Map<string, SpecialQuestion>()
   for (const passage of passages) {
     if (!units.has(passage.unit)) continue
+    const blanks = new Map<string, SpecialQuestion>()
+    const lessonKey = `u${passage.unit}-${passage.lesson ? `l${passage.lesson}` : 'garden'}`
     const learned = (ch: string) => (learnedBy.get(ch) ?? Infinity) <= passage.unit
     const add = (start: number, answer: string, source?: string) => {
       const before = passage.text.slice(0, start)
@@ -115,8 +118,8 @@ export function recitationQuestions(
       if (before.includes(answer) || after.includes(answer)) return
       // Garden poems retain their key when reached through either practice mode.
       const key = [book, 'blank', passage.id, start, answer.length].join(':')
-      if (!questions.has(key)) questions.set(key, {
-        key, unit: passage.unit, kind, title: passage.title, before, after, answer, source,
+      if (!blanks.has(key)) blanks.set(key, {
+        key, unit: passage.unit, lessonKey, kind, title: passage.title, before, after, answer, source,
       })
     }
     for (const target of new Set([...(passage.evidence?.terms ?? []), ...passage.targets])) {
@@ -131,6 +134,9 @@ export function recitationQuestions(
           if (learned(target[i]) && !'之其而以于的则不有'.includes(target[i])) add(start + i, target[i])
         }
       }
+    }
+    for (const q of [...blanks.values()].sort((a, b) => a.before.length - b.before.length)) {
+      if (!questions.has(q.key)) questions.set(q.key, q)
     }
   }
   return [...questions.values()]

@@ -124,9 +124,16 @@ function lessonKeyForPoem(
 }
 
 function WrongAnswerPanel({ correct, onNext }: { correct: string; onNext: () => void }) {
+  // Show the answer in place, then keep the practice flowing: auto-advance after
+  // 3s (same rule as 专项练习); the button still allows continuing immediately.
+  useEffect(() => {
+    const timer = window.setTimeout(onNext, 3000)
+    return () => window.clearTimeout(timer)
+  }, [onNext])
   return (
     <StickerCard tone="danger" size="sm" radius="md" className="text-center">
       <p className="text-sm font-bold text-rose-700">再想想看～正确答案是「{correct}」</p>
+      <p role="status" className="mt-1 text-xs font-bold text-rose-400">3 秒后自动进入下一题</p>
       <Button
         type="button"
         onClick={onNext}

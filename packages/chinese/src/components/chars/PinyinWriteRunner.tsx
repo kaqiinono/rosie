@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import clsx from 'clsx'
 import type { PinyinWriteQuizItem } from '../../utils/chinese-pinyin-write-helpers'
 import CharWriter from './CharWriter'
@@ -40,6 +40,20 @@ function WriteItem({ item, onComplete }: PinyinWriteRunnerProps) {
   const [writerAttempts, setWriterAttempts] = useState<number[]>(() => segments.map(() => 0))
   const [showWrongSummary, setShowWrongSummary] = useState(false)
   const finishedRef = useRef(false)
+  const autoAdvanceFired = useRef(false)
+
+  // Wrong answers reveal the word in place and keep flowing: auto-advance after
+  // 3s (same rule as 专项练习); the button still allows continuing immediately.
+  useEffect(() => {
+    if (!showWrongSummary) return
+    autoAdvanceFired.current = false
+    const timer = window.setTimeout(() => {
+      if (autoAdvanceFired.current) return
+      autoAdvanceFired.current = true
+      onComplete(false)
+    }, 3000)
+    return () => window.clearTimeout(timer)
+  }, [showWrongSummary, onComplete])
 
   const handleCharComplete = useCallback(
     (index: number, totalMistakes: number) => {
@@ -154,9 +168,13 @@ function WriteItem({ item, onComplete }: PinyinWriteRunnerProps) {
       {showWrongSummary && (
         <StickerCard tone="danger" size="sm" radius="md" className="text-center">
           <p className="text-sm font-bold text-rose-700">再想想看～正确答案是「{item.word}」</p>
+          <p role="status" className="mt-1 text-xs font-bold text-rose-400">3 秒后自动进入下一题</p>
           <Button
             type="button"
-            onClick={() => onComplete(false)}
+            onClick={() => {
+              autoAdvanceFired.current = true
+              onComplete(false)
+            }}
             variant="solid"
             color="orange"
             size="2"

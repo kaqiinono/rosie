@@ -3,17 +3,46 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useImmersive } from '@rosie/core'
 import { AppDialog, StickerCard } from '@rosie/ui'
-import { Badge, Button } from '@rosie/ui/themes'
+import { Badge, Button, SegmentedControl } from '@rosie/ui/themes'
 import { useChineseContext } from '../context/ChineseContext'
 import { ChinesePageHeader, ChinesePageShell } from '../components/ChinesePageLayout'
 import { getChineseBook, type ChineseBookSlug } from '../utils/chinese-books'
-import { speakChinese } from '../utils/speak-chinese'
 import type { SpecialKind } from './bank'
 import { loadOverview, readAttempt, specialKindLabels, startPractice, submitPractice, type SpecialOverview } from './client'
 import PracticeBoard from './PracticeBoard'
 import ParentReview from './ParentReview'
-import SpecialResult, { resultSummary } from './SpecialResult'
-import type { SpecialAttempt, SpecialCell } from './types'
+import { resultSummary } from './SpecialResult'
+import { specialKinds, type PracticeOrder, type SpecialAttempt, type SpecialCell } from './types'
+
+const kindOptions = specialKinds.map(value => ({ value, label: specialKindLabels[value] }))
+
+function PracticeSelection<T extends string | number>({ title, options, selected, onChange, disabled }: {
+  title: string
+  options: { value: T; label: string }[]
+  selected: T[]
+  onChange: (selection: T[]) => void
+  disabled: boolean
+}) {
+  const values = options.map(option => option.value)
+  const allSelected = values.every(value => selected.includes(value))
+  const action = allSelected ? '取消全选' : '全选'
+  return <fieldset disabled={disabled} aria-label={title}>
+    <legend className="mb-3 w-full">
+      <span className="flex items-center justify-between gap-2">
+        <span className="text-lg font-extrabold">{title} <span className="text-sm font-normal text-text-secondary">可多选</span></span>
+        <Button size="3" variant="outline" disabled={disabled} aria-label={`${title}，${action}`}
+          onClick={() => onChange(allSelected ? [] : values)}>{action}</Button>
+      </span>
+    </legend>
+    <div className="flex flex-wrap gap-2">
+      {options.map(({ value, label }) => {
+        const checked = selected.includes(value)
+        return <Button key={value} size="3" aria-pressed={checked} variant={checked ? 'solid' : 'soft'}
+          onClick={() => onChange(values.filter(item => item === value ? !checked : selected.includes(item)))}>{label}</Button>
+      })}
+    </div>
+  </fieldset>
+}
 
 export default function ChineseSpecialPage() {
   const { user, bookSlug } = useChineseContext()
@@ -24,16 +53,17 @@ export default function ChineseSpecialPage() {
 function PracticePage({ owner, book }: { owner: string; book: ChineseBookSlug }) {
   const meta = getChineseBook(book)!
   const [units, setUnits] = useState<number[]>([meta.units[0].unit])
-  const [kind, setKind] = useState<SpecialKind>('pinyin')
+  const [kinds, setKinds] = useState<SpecialKind[]>(['pinyin'])
+  const [order, setOrder] = useState<PracticeOrder>('lesson')
   const [overview, setOverview] = useState<SpecialOverview | null>(null)
   const [overviewError, setOverviewError] = useState('')
   const [revision, setRevision] = useState(0)
   const [reviewing, setReviewing] = useState(false)
   const [attempt, setAttempt] = useState<SpecialAttempt | null>(null)
-  const [showWord, setShowWord] = useState(false)
+  const [reviewDelay, setReviewDelay] = useState<'idle' | 'reading' | 'elapsed'>('idle')
   const [dirty, setDirty] = useState(false)
   const [confirmLeave, setConfirmLeave] = useState(false)
-  const [poolState, setPoolState] = useState<'empty' | 'exhausted' | null>(null)
+  const [poolState, setPoolState] = useState<{ exhausted: boolean; progress?: SpecialAttempt['progress'] } | null>(null)
   const [busy, setBusy] = useState(false)
   const busyRef = useRef(false)
   const pendingStart = useRef<{ scope: string; id: string } | null>(null)
@@ -50,26 +80,27 @@ function PracticePage({ owner, book }: { owner: string; book: ChineseBookSlug })
     return () => controller.abort()
   }, [owner, book, revision])
 
-  const writing = !!attempt && attempt.cells === null && !showWord
+  const writing = !!attempt && attempt.cells === null
+  const practicing = writing || reviewDelay !== 'idle' || (!!attempt && busy)
   const { setIsImmersive } = useImmersive()
   useEffect(() => {
-    if (!writing) return
+    if (!practicing) return
     setIsImmersive(true)
     return () => setIsImmersive(false)
-  }, [writing, setIsImmersive])
+  }, [practicing, setIsImmersive])
 
-  function enter(next: SpecialAttempt) {
+  const enter = useCallback((next: SpecialAttempt) => {
     setAttempt(next)
+    setReviewDelay('idle')
     setDirty(false)
-    setShowWord(next.cells === null && next.question.kind === 'word')
     setPoolState(null)
     setError('')
-  }
+  }, [])
 
   function goHome() {
     setAttempt(null)
+    setReviewDelay('idle')
     setDirty(false)
-    setShowWord(false)
     setReviewing(false)
     setConfirmLeave(false)
     setPoolState(null)
@@ -83,7 +114,7 @@ function PracticePage({ owner, book }: { owner: string; book: ChineseBookSlug })
     setError('')
   }
 
-  async function perform(task: () => Promise<void>) {
+  const perform = useCallback(async (task: () => Promise<void>) => {
     if (busyRef.current) return
     busyRef.current = true
     setBusy(true)
@@ -91,75 +122,72 @@ function PracticePage({ owner, book }: { owner: string; book: ChineseBookSlug })
     try { await task() }
     catch (cause) { setError(cause instanceof Error ? cause.message : '暂时无法打开练习，请重试。') }
     finally { busyRef.current = false; setBusy(false) }
-  }
+  }, [])
 
-  async function openNext(restart: boolean, completed?: SpecialAttempt) {
-    const scope = [book, kind, units.join(','), restart].join('|')
-    if (pendingStart.current?.scope !== scope) pendingStart.current = { scope, id: crypto.randomUUID() }
-    const next = await startPractice(owner, book, kind, units, pendingStart.current.id, restart)
-    pendingStart.current = null
-    if (next.attempt) enter(next.attempt)
-    else {
-      if (completed) enter(completed)
-      setPoolState(next.exhausted ? 'exhausted' : 'empty')
-    }
-  }
-
-  function start(restart = false) {
+  const start = useCallback((restart = false) => {
     void perform(async () => {
-      await openNext(restart)
+      setReviewDelay('idle')
+      const scope = [book, kinds.join(','), units.join(','), order, restart].join('|')
+      if (pendingStart.current?.scope !== scope) pendingStart.current = { scope, id: crypto.randomUUID() }
+      const next = await startPractice(owner, book, kinds, units, pendingStart.current.id, restart, order)
+      pendingStart.current = null
+      if (next.attempt) enter(next.attempt)
+      else setPoolState({ exhausted: !!next.exhausted, progress: next.progress })
       refresh()
     })
-  }
+  }, [book, kinds, units, order, owner, enter, perform, refresh])
+
+  useEffect(() => {
+    if (reviewDelay !== 'reading') return
+    const timer = window.setTimeout(() => setReviewDelay('elapsed'), 3000)
+    return () => window.clearTimeout(timer)
+  }, [reviewDelay])
+
+  useEffect(() => {
+    if (reviewDelay === 'elapsed' && attempt?.cells && !busy) start()
+  }, [reviewDelay, attempt, busy, start])
 
   function resume(id: string) {
     void perform(async () => {
       const { attempt: saved } = await readAttempt(owner, id)
       changeScope()
-      setKind(saved.question.kind)
+      setKinds(saved.kinds ?? [saved.question.kind])
       setUnits(saved.units ?? [saved.question.unit])
+      setOrder(saved.order ?? 'lesson')
       enter(saved)
     })
   }
 
-  async function submit(cells: SpecialCell[]) {
+  async function submit(prepareCells: () => Promise<SpecialCell[]>) {
     if (!attempt || busyRef.current) return
     busyRef.current = true
     setBusy(true)
+    setReviewDelay('reading')
     try {
-      const current = attempt
-      // 看拼音写字逐题推进：把「取下一题」合并进提交请求，少一次串行往返
-      const nextPayload = current.question.kind === 'pinyin'
-        ? (() => {
-            const scope = [book, kind, units.join(','), false].join('|')
-            if (pendingStart.current?.scope !== scope) pendingStart.current = { scope, id: crypto.randomUUID() }
-            return { book, kind, units, requestId: pendingStart.current.id, restart: false }
-          })()
-        : undefined
-      const saved = await submitPractice(owner, current.id, cells, nextPayload)
-      if (saved.next) {
-        pendingStart.current = null
-        if (saved.next.attempt) enter(saved.next.attempt)
-        else { enter(saved.attempt); setPoolState(saved.next.exhausted ? 'exhausted' : 'empty') }
-      } else if (nextPayload) {
-        try {
-          await openNext(false, saved.attempt)
-        } catch {
-          enter(saved.attempt)
-          setError('本题已保存。下一题暂时未能打开，点「再练一题」重试。')
-        }
-      } else {
-        enter(saved.attempt)
-      }
+      const currentId = attempt.id
+      const saved = await submitPractice(owner, currentId, await prepareCells())
+      setAttempt(previous => previous?.id === currentId
+        ? { ...saved.attempt, question: previous.question } : previous)
+      setDirty(false)
+      setPoolState(null)
+      setError('')
       refresh()
+    } catch (cause) {
+      setReviewDelay('idle')
+      throw cause
     } finally { busyRef.current = false; setBusy(false) }
   }
 
+  const progress = poolState?.progress ?? attempt?.progress
+  const progressLabel = progress ? `本轮已练习 ${progress.completed} / ${progress.total} 题` : '本轮进度暂不可用'
   const poolMessage = poolState && <StickerCard role="status" variant="soft" tone="warning" className="space-y-3">
-    <p>{poolState === 'exhausted' ? '所选单元的这一轮已经练完。' : '所选单元暂时没有这类题目。'}</p>
+    {poolState.exhausted && !attempt && <p className="font-bold">{progressLabel}</p>}
+    <p>{poolState.exhausted
+      ? progress && progress.completed === progress.total ? '本轮全部完成。' : '本轮已没有新题，尚未提交的题目不计入进度。'
+      : '所选单元没有这些题型的题目，请调整选择。'}</p>
     <div className="flex flex-wrap gap-2">
-      {attempt && <Button variant="soft" onClick={goHome}>重选单元</Button>}
-      {poolState === 'exhausted' && <Button disabled={busy} onClick={() => start(true)}>重新开始一轮</Button>}
+      {attempt && <Button variant="soft" onClick={goHome}>重选练习范围</Button>}
+      {poolState.exhausted && <Button disabled={busy} onClick={() => start(true)}>重新开始一轮</Button>}
     </div>
   </StickerCard>
   const backButton = <Button variant="soft" disabled={busy} onClick={() => {
@@ -169,7 +197,10 @@ function PracticePage({ owner, book }: { owner: string; book: ChineseBookSlug })
 
   return <ChinesePageShell width="standard">
     <ChinesePageHeader eyebrow={attempt ? `${meta.label} · 第 ${attempt.question.unit} 单元` : meta.label}
-      title={reviewing ? '家长批改' : attempt ? specialKindLabels[attempt.question.kind] : '专项练习'}
+      title={reviewing ? '家长批改' : attempt ? <span className="inline-flex flex-wrap items-center gap-2">
+        {specialKindLabels[attempt.question.kind]}
+        <Badge color="orange" variant="soft" radius="full" aria-live="polite">{progressLabel}</Badge>
+      </span> : '专项练习'}
       action={attempt || reviewing ? backButton :
         <Button variant="soft" disabled={busy} onClick={() => { setError(''); setReviewing(true) }}>
           家长批改{overview && overview.pendingCount > 0 && <Badge color="amber" radius="full">{overview.pendingCount} 题待批</Badge>}
@@ -178,42 +209,43 @@ function PracticePage({ owner, book }: { owner: string; book: ChineseBookSlug })
     {error && <p role="alert" className="mb-3 text-sm text-red-700">{error}</p>}
     {reviewing ? <ParentReview owner={owner} book={book} onUpdated={refresh} /> : attempt ? (
       <section className="space-y-4">
-        {!writing && <p className="text-sm font-bold text-text-secondary">{attempt.question.title}</p>}
-        {attempt.cells !== null ? <>
-          <SpecialResult key={attempt.id} attempt={attempt} />
-          {poolMessage || <Button size="3" disabled={busy} loading={busy} onClick={() => start()}>再练一题</Button>}
-        </> : showWord ? (
-          <StickerCard tone="paper" className="space-y-5 text-center">
-            <h2 className="text-base font-bold">记住这个词</h2>
-            <p className="text-4xl font-black tracking-widest">{attempt.question.answer}</p>
-            <div className="flex flex-wrap justify-center gap-3">
-              <Button size="3" variant="soft" onClick={() => speakChinese(attempt.question.answer)}>听读音</Button>
-              <Button size="3" onClick={() => setShowWord(false)}>遮住词语，开始写</Button>
-            </div>
-          </StickerCard>
-        ) : <PracticeBoard key={attempt.id} question={attempt.question} onSubmit={submit} disabled={busy} onDirtyChange={setDirty} />}
+        {/* One persistent board: the answer shows in place after submitting, then the next
+            question loads inside the same writing board — no dialog close/reopen per item. */}
+        <PracticeBoard
+          question={attempt.question}
+          graded={attempt.cells !== null ? attempt : undefined}
+          onSubmit={submit}
+          disabled={busy}
+          onDirtyChange={attempt.cells !== null ? undefined : setDirty}
+        />
+        {(attempt.cells !== null || reviewDelay !== 'idle') && <>
+          {reviewDelay !== 'idle' && <p role="status" className="text-sm text-text-secondary">
+            {reviewDelay === 'reading' ? '3 秒后自动进入下一题' : writing ? '正在保存笔迹…' : '正在进入下一题…'}
+          </p>}
+          {poolMessage || <Button size="3" disabled={busy} loading={busy} onClick={() => start()}>下一题</Button>}
+        </>}
       </section>
     ) : <div className="space-y-5">
       <StickerCard className="space-y-6">
-        <fieldset disabled={busy}>
-          <legend className="mb-3 text-lg font-extrabold">选择单元 <span className="text-sm font-normal text-text-secondary">可多选</span></legend>
-          <div className="flex flex-wrap gap-2">
-            {meta.units.map(unit => (
-              <Button key={unit.unit} size="3" aria-pressed={units.includes(unit.unit)} variant={units.includes(unit.unit) ? 'solid' : 'soft'} onClick={() => {
-                changeScope()
-                setUnits(current => current.includes(unit.unit) ? current.filter(value => value !== unit.unit) : [...current, unit.unit].sort((a, b) => a - b))
-              }}>{unit.title.split(/[·・]/)[0]}</Button>
-            ))}
-          </div>
+        <PracticeSelection title="选择单元" disabled={busy} selected={units}
+          options={meta.units.map(unit => ({ value: unit.unit, label: unit.title.split(/[·・]/)[0] }))}
+          onChange={next => { changeScope(); setUnits(next) }} />
+        <PracticeSelection title="练习内容" disabled={busy} selected={kinds} options={kindOptions}
+          onChange={next => { changeScope(); setKinds(next) }} />
+        <fieldset disabled={busy} className="space-y-2">
+          <legend className="mb-2 text-lg font-extrabold">练习顺序</legend>
+          <SegmentedControl.Root size="3" value={order} aria-label="练习顺序"
+            onValueChange={value => {
+              if (value === 'lesson' || value === 'kind') { changeScope(); setOrder(value) }
+            }}>
+            <SegmentedControl.Item value="lesson" disabled={busy}>按课练习</SegmentedControl.Item>
+            <SegmentedControl.Item value="kind" disabled={busy}>按题型练习</SegmentedControl.Item>
+          </SegmentedControl.Root>
+          <p className="text-sm text-text-secondary" aria-live="polite">
+            {order === 'lesson' ? '练完一课选中的题型，再进入下一课。' : '练完所有选中课次的同一题型，再换下一种题型。'}
+          </p>
         </fieldset>
-        <fieldset disabled={busy}>
-          <legend className="mb-3 text-lg font-extrabold">练习内容</legend>
-          <div className="flex flex-wrap gap-2">
-            {(Object.keys(specialKindLabels) as SpecialKind[]).map(value => <Button key={value} size="3" variant={kind === value ? 'solid' : 'soft'}
-              aria-pressed={kind === value} onClick={() => { changeScope(); setKind(value) }}>{specialKindLabels[value]}</Button>)}
-          </div>
-        </fieldset>
-        {poolMessage || <Button size="3" loading={busy} disabled={!units.length || busy} onClick={() => start()}>开始练习</Button>}
+        {poolMessage || <Button size="3" loading={busy} disabled={!units.length || !kinds.length || busy} onClick={() => start()}>开始练习</Button>}
       </StickerCard>
       {overviewError && <div className="flex items-center gap-2" role="alert">
         <span>{overviewError}</span><Button variant="soft" onClick={refresh}>重读记录</Button>

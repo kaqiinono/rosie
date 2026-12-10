@@ -1,12 +1,13 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AppDialog, BookOpen, InlineHandwritingPad, StickerCard, X, type HandwritingStroke } from '@rosie/ui'
-import { Badge, Button, IconButton } from '@rosie/ui/themes'
+import { BookOpen, InlineHandwritingPad, StickerCard, type HandwritingStroke } from '@rosie/ui'
+import { Badge, Button } from '@rosie/ui/themes'
 import CharWriter from '../components/chars/CharWriter'
+import type { WritingAid } from '../types/chineseCharData'
 import type { SpecialQuestion } from './bank'
 import { expectedStrokeCount, recognizeInk } from './recognizeInk'
-import type { SpecialCell } from './types'
+import type { SpecialAttempt, SpecialCell } from './types'
 
 type Ink = SpecialCell['strokes']
 const canvasSize = { width: 1000, height: 1000 }
@@ -31,10 +32,11 @@ export function SpecialInk({ strokes, label = '原始笔迹' }: { strokes: Ink; 
   </svg>
 }
 
-function GuidedPad({ char, cell, outline, demo, onStroke, onComplete, onUnavailable }: {
+function GuidedPad({ char, cell, outline, demo, onStroke, onComplete, onUnavailable, onAidShown }: {
   char: string; cell: SpecialCell; outline: boolean; demo: boolean
   onStroke: (index: number, stroke: Ink[number], mistakes: number) => void
   onComplete: (mistakes: number) => void; onUnavailable: () => void
+  onAidShown: (aid: WritingAid) => void
 }) {
   const host = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState(0)
@@ -53,48 +55,89 @@ function GuidedPad({ char, cell, outline, demo, onStroke, onComplete, onUnavaila
       showOutline={outline} startStroke={cell.strokes.length}
       onQuizStroke={(i, points, mistakes) => onStroke(i, points, baseMistakes.current + mistakes)}
       onQuizComplete={({ totalMistakes }) => onComplete(baseMistakes.current + totalMistakes)}
-      onLoadError={onUnavailable} />}
+      onLoadError={onUnavailable} onAidShown={onAidShown} />}
   </div>
 }
 
 type BoardProps = {
   question: SpecialQuestion
-  onSubmit: (cells: SpecialCell[]) => Promise<void>
+  onSubmit: (prepareCells: () => Promise<SpecialCell[]>) => Promise<void>
   disabled?: boolean
   onDirtyChange?: (dirty: boolean) => void
+  /** Graded attempt from the server. Once it arrives it replaces the local in-place
+   *  review so the child keeps flowing into the next question on one page. */
+  graded?: SpecialAttempt
 }
 
 export default function PracticeBoard(props: BoardProps) {
-  return <QuestionBoard key={props.question.key} {...props} />
+  // No key remount across questions: the board stays mounted for the whole practice
+  // session; QuestionBoard resets in place so nothing flashes between questions.
+  return <QuestionBoard {...props} />
 }
 
-function QuestionBoard({ question, onSubmit, disabled, onDirtyChange }: BoardProps) {
+function QuestionBoard({ question, onSubmit, disabled, onDirtyChange, graded }: BoardProps) {
   const chars = [...question.answer]
-  const [cells, setCells] = useState(() => chars.map(emptyCell))
+  const [cells, setCells] = useState<SpecialCell[]>(() => chars.map(() =>
+    question.kind === 'character' ? { ...emptyCell(), writingAids: [] } : emptyCell()))
   const currentCells = useRef(cells)
   const finished = useRef(chars.map(() => false))
   const [active, setActive] = useState(0)
-  const [open, setOpen] = useState(true)
   const [drawing, setDrawing] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const submitLock = useRef(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const [outline, setOutline] = useState(true)
+  const [outline, setOutline] = useState(false)
   const [demo, setDemo] = useState(false)
   const [freeFallback, setFreeFallback] = useState(false)
+  // Handwriting recognition is unreliable on a device, so the child view never
+  // judges right/wrong: the moment 写好了 is tapped we show the correct answer
+  // locally (no server round-trip) and submit in the background.
+  const review = submitting || !!graded
+  const displayedCells = graded?.cells ?? cells
+  const answerLine = useRef<HTMLParagraphElement>(null)
   const version = useRef(0)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  const summaryAction = useRef<HTMLButtonElement>(null)
   const slotButtons = useRef<(HTMLButtonElement | null)[]>([])
   const promptScroller = useRef<HTMLDivElement>(null)
   const notifyDirty = useRef(onDirtyChange)
   notifyDirty.current = onDirtyChange
-  const locked = !!disabled || submitting
+  useEffect(() => {
+    if (submitting) answerLine.current?.scrollIntoView({ block: 'nearest' })
+  }, [submitting])
+
+  // Keep one persistent board across questions: instead of remounting or swapping
+  // views, reset per-question state in place so the page never animates or jumps.
+  const [seenQuestion, setSeenQuestion] = useState(question)
+  if (seenQuestion !== question) {
+    setSeenQuestion(question)
+    const freshCells: SpecialCell[] = [...question.answer].map(() =>
+      question.kind === 'character' ? { ...emptyCell(), writingAids: [] } : emptyCell())
+    currentCells.current = freshCells
+    setCells(freshCells)
+    finished.current = [...question.answer].map(() => false)
+    setActive(0)
+    setDrawing(false)
+    setDemo(false)
+    setOutline(false)
+    setFreeFallback(false)
+    setNotice('')
+    setError('')
+    setSubmitting(false)
+    submitLock.current = false
+    version.current++
+    clearTimeout(timer.current)
+    notifyDirty.current?.(false)
+  }
+
+  // In review the writing surface is read-only.
+  const busy = !!disabled || submitting
+  const locked = busy || !!review
   const isPinyin = question.kind === 'pinyin'
   const guided = question.kind === 'character' && !freeFallback
   const cell = cells[active]
   const targetChar = chars[active]
+  const lastBlank = finished.current.every((done, index) => done || index === active)
   const cancel = useCallback(() => {
     version.current++
     clearTimeout(timer.current)
@@ -102,7 +145,6 @@ function QuestionBoard({ question, onSubmit, disabled, onDirtyChange }: BoardPro
   useEffect(() => cancel, [cancel])
   useEffect(() => { if (locked) cancel() }, [locked, cancel])
   useEffect(() => {
-    if (!open) return
     const slot = slotButtons.current[active]
     const viewport = promptScroller.current
     if (!slot || !viewport) return
@@ -110,17 +152,25 @@ function QuestionBoard({ question, onSubmit, disabled, onDirtyChange }: BoardPro
     const field = slot.getBoundingClientRect(), region = viewport.getBoundingClientRect()
     if (field.top < region.top) viewport.scrollTop += field.top - region.top
     else if (field.bottom > region.bottom) viewport.scrollTop += field.bottom - region.bottom
-  }, [active, open])
+  }, [active])
   useEffect(() => {
-    if (open && !guided) void expectedStrokeCount(targetChar)
-  }, [open, guided, targetChar])
+    if (!guided) void expectedStrokeCount(targetChar)
+  }, [guided, targetChar])
 
   function store(index: number, value: SpecialCell) {
     const next = [...currentCells.current]
-    next[index] = value
+    // Keep assistance for this attempt even when the child clears the ink or rewrites.
+    next[index] = { ...value, writingAids: value.writingAids ?? next[index].writingAids }
     currentCells.current = next
     setCells(next)
     notifyDirty.current?.(next.some(item => item.strokes.length > 0 || item.guided))
+  }
+
+  function recordAid(index: number, aid: WritingAid) {
+    const item = currentCells.current[index]
+    if (item.writingAids && !item.writingAids.includes(aid)) {
+      store(index, { ...item, writingAids: [...item.writingAids, aid] })
+    }
   }
 
   function select(index: number) {
@@ -129,7 +179,6 @@ function QuestionBoard({ question, onSubmit, disabled, onDirtyChange }: BoardPro
     setDrawing(false)
     setDemo(false)
     setActive(index)
-    setOpen(true)
   }
 
   function finish(index: number, value: SpecialCell) {
@@ -141,7 +190,6 @@ function QuestionBoard({ question, onSubmit, disabled, onDirtyChange }: BoardPro
       if (!finished.current[next]) { select(next); return }
     }
     setNotice('')
-    setOpen(false)
   }
 
   async function read(index: number, ink: Ink, ticket: number) {
@@ -151,7 +199,7 @@ function QuestionBoard({ question, onSubmit, disabled, onDirtyChange }: BoardPro
     if (ticket !== version.current) return
     // The target's length only prevents jumping on a partial glyph. The recognizer never sees the answer.
     if (!recognized || (expectedCount && ink.length < expectedCount)) {
-      setNotice(isPinyin ? '写完后点「写好了」进入下一题。' : '可以继续写，写好后也可以点「下一格」。')
+      setNotice(lastBlank ? '写完后点「写好了」核对答案。' : '可以继续写，写好后也可以点「下一格」。')
       return
     }
     const value = { strokes: ink, recognized }
@@ -194,13 +242,14 @@ function QuestionBoard({ question, onSubmit, disabled, onDirtyChange }: BoardPro
       const snapshot = currentCells.current
       const strokeCount = snapshot.reduce((total, item) => total + item.strokes.length, 0)
       const limit = Math.max(2, Math.floor(32000 / Math.max(1, strokeCount)))
-      const answers = await Promise.all(snapshot.map(async item => ({
+      await onSubmit(() => Promise.all(snapshot.map(async item => ({
         ...item,
         recognized: item.recognized ?? (item.strokes.length && !guided ? await recognizeInk(item.strokes) : null),
         strokes: item.strokes.map(stroke => compactStroke(stroke, limit)),
-      })))
-      await onSubmit(answers)
+      }))))
     } catch (cause) {
+      // Submission failed: fall back to the writing state with the ink intact so the
+      // child can try again without losing anything.
       setError(cause instanceof Error ? cause.message : '提交失败，请再试一次。')
     } finally {
       submitLock.current = false
@@ -223,7 +272,7 @@ function QuestionBoard({ question, onSubmit, disabled, onDirtyChange }: BoardPro
         className={`whitespace-pre-line pt-6 pb-1.5 text-2xl leading-loose font-bold ${editing ? 'max-h-48 overflow-y-auto md:max-h-96' : ''}`}
         aria-label="题目与作答字格">
         {question.before}
-        {cells.map((item, i) => {
+        {displayedCells.map((item, i) => {
           const filled = item.strokes.length > 0 || !!item.guided
           const isActive = editing && active === i
           return (
@@ -236,7 +285,7 @@ function QuestionBoard({ question, onSubmit, disabled, onDirtyChange }: BoardPro
                   {slotPinyin(i)}
                 </span>
               )}
-              <Button type="button"
+              {editing ? <Button type="button"
                 ref={element => { if (editing) slotButtons.current[i] = element }}
                 disabled={locked || drawing} aria-pressed={isActive}
                 aria-label={`第 ${i + 1} 个字，${filled ? '已写，可修改' : '未写'}`}
@@ -250,7 +299,9 @@ function QuestionBoard({ question, onSubmit, disabled, onDirtyChange }: BoardPro
                 }`}
                 onClick={() => select(i)}>
                 {item.strokes.length ? <SpecialInk strokes={item.strokes} /> : item.guided ? item.recognized : null}
-              </Button>
+              </Button> : <span className="grid size-11 place-items-center rounded-lg border-2 border-orange-300 bg-white">
+                {item.strokes.length ? <SpecialInk strokes={item.strokes} label={`第 ${i + 1} 格笔迹`} /> : item.recognized || '—'}
+              </span>}
             </span>
           )
         })}
@@ -259,78 +310,73 @@ function QuestionBoard({ question, onSubmit, disabled, onDirtyChange }: BoardPro
     </div>
   }
 
-  return <>
-    <StickerCard size="md" className="space-y-4">
-      {prompt(false)}
-      <Button ref={summaryAction} type="button" disabled={locked} onClick={() => select(active)} variant="soft" color="orange">打开写字板</Button>
-      <Button type="button" className="ml-2" color="orange" disabled={locked || (isPinyin && !cell.strokes.length)} onClick={() => void submit()}>{submitting ? '提交中…' : isPinyin ? '写好了' : '提交本题'}</Button>
-      {error && <p role="alert">{error}</p>}
+  // One page, no dialog, no view switch: a single centered column — question on top,
+  // writing pad below — that flips into the in-place answer review after submitting.
+  return <div className="mx-auto flex w-full max-w-xl flex-col items-center gap-3">
+    <StickerCard variant="soft" tone="peach" size="sm" radius="md" className="w-full">
+      {prompt(!review)}
+      {review && <p ref={answerLine} role="status" className="mt-2 flex flex-wrap items-baseline gap-2">
+        <span className="text-sm font-bold text-text-secondary">正确答案</span>
+        <strong className="text-2xl break-all text-amber-900">{question.answer}</strong>
+      </p>}
     </StickerCard>
-    <AppDialog title="写字板" size="preview" chrome="none" mobileFullscreen open={open}
-      returnFocusRef={summaryAction} closeDisabled={drawing || locked} onOpenChange={value => {
-        if (drawing || locked) return
-        cancel()
-        setOpen(value)
-      }}>
-      <div className="flex items-center justify-between gap-2 p-4 pb-0">
-        <p className="text-base font-extrabold text-text-primary">写字板</p>
-        <IconButton
-          type="button"
-          variant="soft"
-          color="gray"
-          aria-label="收起写字板"
-          disabled={drawing || locked}
-          onClick={() => { cancel(); setOpen(false) }}
-        >
-          <X size={18} aria-hidden="true" />
-        </IconButton>
+    {!review && <Badge aria-live="polite" variant="soft" color="orange" radius="full">
+          第 {active + 1} 个字，共 {chars.length} 个字
+        </Badge>}
+    {review ? (() => {
+      const reviewCells = displayedCells
+      // Single characters get a large pad-sized display; longer answers fall back
+      // to a row of smaller boxes.
+      const boxSize = reviewCells.length <= 1 ? 220 : reviewCells.length <= 4 ? 140 : 96
+      return <div className="flex w-full flex-wrap justify-center gap-3">
+        {reviewCells.map((gradedCell, index) => (
+          <div key={index} className="flex flex-col items-center gap-1">
+            <span className="text-xs">第 {index + 1} 格 · 你写的</span>
+            {gradedCell.strokes.length > 0
+              ? <span className="block rounded-xl border-2 border-kid-line bg-white p-2" style={{ width: boxSize, height: boxSize }}><SpecialInk strokes={gradedCell.strokes} label="原笔迹" /></span>
+              : <span className="grid place-items-center rounded-xl border-2 border-kid-line bg-white text-4xl font-bold" style={{ width: boxSize, height: boxSize }}>{gradedCell.recognized || '—'}</span>}
+          </div>
+        ))}
       </div>
-      <div className="grid items-start gap-4 p-4 md:grid-cols-[minmax(12rem,1fr)_minmax(0,30rem)]">
-        <div className="space-y-3">
-          <StickerCard variant="soft" tone="peach" size="sm" radius="md">
-            {prompt(true)}
-          </StickerCard>
-          <Badge aria-live="polite" variant="soft" color="orange" radius="full">
-            第 {active + 1} 个字，共 {chars.length} 个字
-          </Badge>
-        </div>
-        <div className="mx-auto w-full max-w-[480px] space-y-2">
-          {guided ? <>
-            <div className="flex flex-wrap gap-2">
-              <Button variant={demo ? 'solid' : 'soft'} color="orange" onClick={() => setDemo(true)}>看笔顺</Button>
-              <Button variant={!demo && outline ? 'solid' : 'soft'} color="orange" onClick={() => { setDemo(false); setOutline(true) }}>跟着写</Button>
-              <Button variant={!demo && !outline ? 'solid' : 'soft'} color="orange" onClick={() => { setDemo(false); setOutline(false) }}>独立写</Button>
-            </div>
+    })() : <>
+      {guided && <div className="flex flex-wrap justify-center gap-2">
+        <Button aria-pressed={demo} variant={demo ? 'solid' : 'soft'} color="orange" onClick={() => setDemo(true)}>看笔顺</Button>
+        <Button aria-pressed={!demo && outline} variant={!demo && outline ? 'solid' : 'soft'} color="orange" onClick={() => { setDemo(false); setOutline(true) }}>跟着写</Button>
+        <Button aria-pressed={!demo && !outline} variant={!demo && !outline ? 'solid' : 'soft'} color="orange" onClick={() => { setDemo(false); setOutline(false) }}>独立写</Button>
+      </div>}
+      {guided
+        ? <div className="mx-auto aspect-square w-full max-w-[340px]">
             {cell.guided && !demo
-              ? <div className="aspect-square"><SpecialInk strokes={cell.strokes} /></div>
+              ? <SpecialInk strokes={cell.strokes} />
               : <GuidedPad key={`${active}-${outline}-${demo}`} char={chars[active]} cell={cell} outline={outline} demo={demo}
-                  onUnavailable={onUnavailable}
+                  onUnavailable={onUnavailable} onAidShown={aid => recordAid(active, aid)}
                   onStroke={(index, points, mistakes) => {
                     const ink = currentCells.current[active].strokes.slice(0, index)
                     ink.push(compactStroke(points, 192))
                     store(active, { strokes: ink, recognized: null, mistakes })
                   }}
                   onComplete={mistakes => finish(active, { ...currentCells.current[active], guided: true, recognized: chars[active], mistakes })} />}
-            {cell.guided && <Button variant="soft" onClick={() => {
-              finished.current[active] = false
-              store(active, emptyCell())
-              setDemo(false)
-            }}>重新写这个字</Button>}
-          </> : <InlineHandwritingPad key={active} label={`第 ${active + 1} 个字`} fullWidth crossGuides
-            readOnly={locked} canvasSize={canvasSize} maxStrokes={64} strokes={cell.strokes} onChange={changeInk}
-            onDrawingChange={value => {
-              setDrawing(value)
-              if (value) { cancel(); setNotice(''); notifyDirty.current?.(true) }
-            }} />}
-          {notice && <p role="status" className="text-sm text-text-secondary">{notice}</p>}
-          {error && <p role="alert">{error}</p>}
-          <div className="flex flex-wrap justify-end gap-2">
-            {!guided && <Button loading={submitting} color="orange" disabled={locked || drawing || !cell.strokes.length} onClick={isPinyin ? () => void submit() : manualNext}>
-              {cells.length === 1 || finished.current.filter(Boolean).length >= cells.length - 1 ? '写好了' : '下一格'}
-            </Button>}
           </div>
-        </div>
+        : <div className="mx-auto w-full max-w-[420px]">
+            <InlineHandwritingPad key={active} label={`第 ${active + 1} 个字`} fullWidth crossGuides
+              readOnly={locked} canvasSize={canvasSize} maxStrokes={64} strokes={cell.strokes} onChange={changeInk}
+              onDrawingChange={value => {
+                setDrawing(value)
+                if (value) { cancel(); setNotice(''); notifyDirty.current?.(true) }
+              }} />
+          </div>}
+      {notice && <p role="status" className="text-sm text-text-secondary">{notice}</p>}
+      {error && <p role="alert">{error}</p>}
+      <div className="flex flex-wrap justify-center gap-2">
+        {guided && cell.guided && <Button variant="soft" onClick={() => {
+          finished.current[active] = false
+          store(active, emptyCell())
+          setDemo(false)
+        }}>重新写这个字</Button>}
+        {(!guided || cell.guided) && <Button loading={submitting} color="orange" disabled={locked || drawing || (!cell.strokes.length && !cell.guided)} onClick={lastBlank ? () => void submit() : manualNext}>
+          {lastBlank ? '写好了' : '下一格'}
+        </Button>}
       </div>
-    </AppDialog>
-  </>
+    </>}
+  </div>
 }

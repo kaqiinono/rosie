@@ -2,6 +2,9 @@
 
 import { useEffect, useRef } from 'react'
 import type HanziWriter from 'hanzi-writer'
+import type { WritingAid } from '../../types/chineseCharData'
+
+const HINT_AFTER_MISSES = 3
 
 export interface CharWriterProps {
   char: string
@@ -11,6 +14,7 @@ export interface CharWriterProps {
   onQuizComplete?: (summary: { totalMistakes: number }) => void
   onQuizStroke?: (index: number, points: { x: number; y: number }[], mistakes: number) => void
   onLoadError?: () => void
+  onAidShown?: (aid: WritingAid) => void
   startStroke?: number
   showOutline?: boolean
   edgeToEdge?: boolean
@@ -25,6 +29,7 @@ export default function CharWriter({
   onQuizComplete,
   onQuizStroke,
   onLoadError,
+  onAidShown,
   startStroke = 0,
   showOutline = true,
   edgeToEdge = false,
@@ -34,8 +39,8 @@ export default function CharWriter({
   const writerRef = useRef<HanziWriter | null>(null)
   const onCompleteRef = useRef(onQuizComplete)
   onCompleteRef.current = onQuizComplete
-  const strokeRef = useRef({ onQuizStroke, onLoadError, startStroke })
-  strokeRef.current = { onQuizStroke, onLoadError, startStroke }
+  const strokeRef = useRef({ onQuizStroke, onLoadError, onAidShown, startStroke })
+  strokeRef.current = { onQuizStroke, onLoadError, onAidShown, startStroke }
 
   useEffect(() => {
     const el = targetRef.current
@@ -51,14 +56,20 @@ export default function CharWriter({
         width: size,
         height: size,
         padding: 14,
+        showCharacter: mode === 'animate' || showOutline,
         showOutline,
         outlineColor: '#cbd5e1',
         strokeColor: '#c2410c',
         radicalColor: '#059669',
         drawingColor: '#1e40af',
         drawingWidth: 5,
-        showHintAfterMisses: 3,
+        showHintAfterMisses: HINT_AFTER_MISSES,
         highlightOnComplete: true,
+        onLoadCharDataSuccess: () => {
+          if (cancelled) return
+          if (mode === 'animate') strokeRef.current.onAidShown?.('demo')
+          else if (showOutline) strokeRef.current.onAidShown?.('outline')
+        },
         ...(onLoadError ? { onLoadCharDataError: () => { if (!cancelled) strokeRef.current.onLoadError?.() } } : {}),
         ...(characterData ? { charDataLoader: () => characterData } : {}),
       })
@@ -69,6 +80,9 @@ export default function CharWriter({
       } else {
         writer.quiz({
           quizStartStrokeNum: strokeRef.current.startStroke,
+          onMistake: ({ mistakesOnStroke }) => {
+            if (!cancelled && mistakesOnStroke === HINT_AFTER_MISSES) strokeRef.current.onAidShown?.('strokeHint')
+          },
           onCorrectStroke: ({ strokeNum, drawnPath, totalMistakes }) => {
             if (!cancelled && strokeRef.current.onQuizStroke) {
               // Hanzi Writer supplies points in its 1024-square character space, y-up.

@@ -41,6 +41,7 @@ import { PROBLEMS as G2Lesson12PROBLEMS } from '@rosie/math-content/utils/g2/les
 import { PROBLEMS as G2Lesson13PROBLEMS } from '@rosie/math-content/utils/g2/lesson13-data'
 import { PROBLEMS as G2Lesson14PROBLEMS } from '@rosie/math-content/utils/g2/lesson14-data'
 import { PROBLEMS as G2Lesson15PROBLEMS } from '@rosie/math-content/utils/g2/lesson15-data'
+import { PROBLEMS as G2Lesson16PROBLEMS } from '@rosie/math-content/utils/g2/lesson16-data'
 import { PROBLEMS as G2Lesson5PROBLEMS } from '@rosie/math-content/utils/g2/lesson5-data'
 import { PROBLEMS as G2Lesson4PROBLEMS } from '@rosie/math-content/utils/g2/lesson4-data'
 import { PROBLEMS as G2Lesson3PROBLEMS } from '@rosie/math-content/utils/g2/lesson3-data'
@@ -94,6 +95,7 @@ const LESSON_DATA: Record<string, ProblemSet> = {
   '2-13': G2Lesson13PROBLEMS,
   '2-14': G2Lesson14PROBLEMS,
   '2-15': G2Lesson15PROBLEMS,
+  '2-16': G2Lesson16PROBLEMS,
   '2-5': G2Lesson5PROBLEMS,
   '2-4': G2Lesson4PROBLEMS,
   '2-3': G2Lesson3PROBLEMS,
@@ -130,6 +132,7 @@ const LESSON_NAMES: Record<string, string> = {
   '2-13': '抽屉原理初步与植树问题',
   '2-14': '枚举法进阶',
   '2-15': '几何图形认知',
+  '2-16': '乘除法数字谜',
   '2-5': '找规律',
   '2-4': '差倍问题',
   '2-3': '等量代换与归一问题',
@@ -740,6 +743,12 @@ export default function QuizDetailPage({ params }: { params: Promise<{ id: strin
                   </div>
                 )}
 
+                {answerMode === 'readonly-puzzle-numeric' && problem.verticalPuzzle && (
+                  <div className="border-kid-line mb-4 overflow-x-auto rounded-lg border-2 bg-white p-2">
+                    <VerticalDigitPuzzlePanel spec={problem.verticalPuzzle} embedded onSubmit={() => {}} />
+                  </div>
+                )}
+
                 {/* ── Answer area ── */}
                 {answerMode === 'custom-widget' ? (
                   <div
@@ -782,59 +791,6 @@ export default function QuizDetailPage({ params }: { params: Promise<{ id: strin
                     )}
                     {!submitted && interactiveTouched[item.problemId] && (
                       <p className="mt-2 text-xs font-medium text-indigo-600">已记录作答，可交卷</p>
-                    )}
-                  </div>
-                ) : answerMode === 'readonly-puzzle-numeric' && problem.verticalPuzzle ? (
-                  <div
-                    className="rounded-xl p-3"
-                    style={{
-                      background: submitted ? 'transparent' : '#f8fafc',
-                      border: submitted ? 'none' : '1px solid #e2e8f0',
-                    }}
-                  >
-                    <div className="border-kid-line mb-4 overflow-x-auto rounded-lg border-2 bg-white p-2">
-                      <VerticalDigitPuzzlePanel
-                        spec={problem.verticalPuzzle}
-                        embedded
-                        onSubmit={() => {}}
-                      />
-                    </div>
-                    {problem.finalQ && (
-                      <p className="mb-2.5 text-sm text-slate-600">{problem.finalQ}</p>
-                    )}
-                    <div className="flex items-center gap-2">
-                      <div className="relative max-w-[180px] flex-1">
-                        <TextField.Root
-                          type="number"
-                          size="2"
-                          disabled={submitted}
-                          value={ans}
-                          color={submitted ? (isCorrect ? 'green' : 'red') : undefined}
-                          onChange={(e) =>
-                            setAnswers((prev) => ({
-                              ...prev,
-                              [item.problemId]: e.target.value,
-                            }))
-                          }
-                          placeholder="填写答案"
-                          className="w-full"
-                        />
-                      </div>
-                      {problem.finalUnit && (
-                        <span className="shrink-0 text-sm text-slate-500">{problem.finalUnit}</span>
-                      )}
-                      {submitted && isCorrect && (
-                        <span className="shrink-0 text-lg text-emerald-500">✓</span>
-                      )}
-                      {submitted && !isCorrect && (
-                        <span className="shrink-0 text-lg text-rose-400">✗</span>
-                      )}
-                    </div>
-                    {submitted && !isCorrect && (
-                      <p className="mt-2 text-xs font-semibold" style={{ color: '#dc2626' }}>
-                        正确答案：{problem.finalAns}
-                        {problem.finalUnit ? ` ${problem.finalUnit}` : ''}
-                      </p>
                     )}
                   </div>
                 ) : problem.additionalQuestions?.length ? (

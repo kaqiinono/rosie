@@ -212,6 +212,13 @@ export function evaluateVerticalPuzzle(
 
   if (!validateSymbolConstraints(spec, fills, blanks)) return false
 
+  // Long-arithmetic banks supply the unique completed grid, including every intermediate row.
+  if (spec.op === '×' || spec.op === '÷') {
+    const solution = spec.solutionFills
+    return !!solution && blanks.every(({ id }) =>
+      Number.isInteger(fills[id]) && fills[id] === solution[id])
+  }
+
   const operandNums = spec.operands.map((row, ri) =>
     rowNumber(row, `op${ri}`, fills, blanks, known),
   )

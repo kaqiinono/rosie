@@ -4,6 +4,7 @@ import { isValidElement, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
 import type { Problem } from '@rosie/core'
+import { longArithmeticFigure } from './long-arithmetic-figure'
 import type { QuestionContent, WorksheetFigure } from './model'
 
 function plainText(markup: string) {
@@ -14,6 +15,7 @@ function plainText(markup: string) {
 }
 
 function puzzleFigure(spec: NonNullable<Problem['verticalPuzzle']>): WorksheetFigure {
+  if (spec.op === '×' || spec.op === '÷') return longArithmeticFigure(spec)
   type Row = typeof spec.result
   const labels: { x: number; y: number; text: string }[] = []
   const paths: { d: string }[] = []

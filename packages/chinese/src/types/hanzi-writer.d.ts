@@ -9,7 +9,9 @@ declare module 'hanzi-writer' {
     width?: number
     height?: number
     padding?: number
+    showCharacter?: boolean
     showOutline?: boolean
+    onLoadCharDataSuccess?: (data: HanziCharData) => void
     onLoadCharDataError?: (reason: unknown) => void
     outlineColor?: string
     strokeColor?: string
@@ -38,7 +40,7 @@ declare module 'hanzi-writer' {
       totalMistakes: number
       drawnPath: { points: { x: number; y: number }[] }
     }) => void
-    onMistake?: (strokeData: { totalMistakes: number }) => void
+    onMistake?: (strokeData: { totalMistakes: number; mistakesOnStroke: number }) => void
     showHintAfterMisses?: number | false
   }
 

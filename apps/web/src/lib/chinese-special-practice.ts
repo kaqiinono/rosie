@@ -1,8 +1,8 @@
 import 'server-only'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import {
-  buildSpecialBank, readSpecialCatalog, type ChineseBookSlug, type GradedCell,
-  type SpecialAttempt, type SpecialKind, type SpecialQuestion,
+  buildSpecialBank, readSpecialCatalog, specialKinds, WRITING_AIDS, type ChineseBookSlug, type GradedCell,
+  type SpecialAttempt, type SpecialKind, type SpecialQuestion, type PracticeOrder,
 } from '@rosie/chinese/special-bank'
 import { isValidParentPin, verifyParentPin } from './parent-pin'
 import { isDistributedRateLimited, isLocallyRateLimited } from './rate-limit'
@@ -12,7 +12,6 @@ const HISTORY = 'chinese_special_history'
 const COLUMNS = 'id,book,question,cells,created_at'
 const REVIEW_PAGE = 15
 const BOOKS = new Set(['g1b', 'g2a', 'g2b'])
-const KINDS = new Set(['pinyin', 'character', 'word', 'accumulation', 'poem'])
 const catalogs = new Map<ChineseBookSlug, { until: number; promise: ReturnType<typeof readSpecialCatalog> }>()
 
 export class SpecialError extends Error {
@@ -35,11 +34,15 @@ export function parseId(value: unknown) {
   return value
 }
 
-type Stored = Omit<SpecialAttempt, 'units'> & { question: SpecialQuestion & { scopeUnits?: number[] }; revision?: number }
+type Stored = Omit<SpecialAttempt, 'units' | 'kinds' | 'order' | 'question' | 'progress'> & {
+  question: SpecialQuestion & { scopeUnits?: number[]; scopeKinds?: SpecialKind[]; scopeOrder?: PracticeOrder }
+  revision?: number
+}
 
 function present(row: Stored): SpecialAttempt {
-  const { scopeUnits, ...question } = row.question
-  return { id: row.id, book: row.book, question, units: scopeUnits ?? [question.unit], cells: row.cells, created_at: row.created_at }
+  const { scopeUnits, scopeKinds, scopeOrder, ...question } = row.question
+  return { id: row.id, book: row.book, question, units: scopeUnits ?? [question.unit],
+    kinds: scopeKinds ?? [question.kind], order: scopeOrder ?? 'lesson', cells: row.cells, created_at: row.created_at }
 }
 
 async function catalog(db: SupabaseClient, book: ChineseBookSlug) {
@@ -53,25 +56,53 @@ async function catalog(db: SupabaseClient, book: ChineseBookSlug) {
   }
 }
 
+async function roundProgress(db: SupabaseClient, owner: string, book: ChineseBookSlug, candidates: SpecialQuestion[]) {
+  const { data, error } = await db.rpc('chinese_special_completed_count', {
+    p_user: owner, p_book: book, p_keys: candidates.map(question => question.key),
+  })
+  if (error || typeof data !== 'number') throw error ?? new Error('题数读取失败')
+  return { completed: data, total: candidates.length }
+}
+
+async function practiceResult(db: SupabaseClient, owner: string, row: Stored, candidates?: SpecialQuestion[]) {
+  const attempt = present(row)
+  try {
+    const book = parseBook(row.book)
+    const bank = candidates ?? buildSpecialBank(book, row.question.scopeUnits ?? [row.question.unit],
+      row.question.scopeKinds ?? [row.question.kind], await catalog(db, book))
+    attempt.progress = await roundProgress(db, owner, book, bank)
+  } catch {
+    // A counter outage must not turn a saved answer into a submission failure.
+    console.warn('[chinese-special] round progress unavailable')
+  }
+  return { attempt }
+}
+
 export async function startQuestion(db: SupabaseClient, owner: string, body: Record<string, unknown>) {
   const book = parseBook(body.book)
   const id = parseId(body.requestId)
-  if (typeof body.kind !== 'string' || !KINDS.has(body.kind)) throw new SpecialError('请选择练习类型。')
+  const order = body.order === undefined ? 'lesson' : body.order
+  if (order !== 'lesson' && order !== 'kind') throw new SpecialError('请选择有效的练习顺序。')
+  const requested = body.kinds === undefined ? [body.kind] : body.kinds
+  if (!Array.isArray(requested) || !requested.length || requested.length > specialKinds.length) throw new SpecialError('请选择练习类型。')
+  const kinds = specialKinds.filter(kind => requested.includes(kind))
+  if (kinds.length !== requested.length) throw new SpecialError('练习类型无效或重复。')
   if (!Array.isArray(body.units) || !body.units.length || body.units.length > 8 ||
     !body.units.every(unit => Number.isInteger(unit) && unit >= 1 && unit <= 8)) throw new SpecialError('请选择练习单元。')
   const units = [...new Set<number>(body.units)].sort((a, b) => a - b)
   // A retry must recover the reserved question even after a curriculum edit.
   const existing = await db.from(TABLE).select(COLUMNS).eq('user_id', owner).eq('id', id).maybeSingle<Stored>()
   if (existing.error) throw existing.error
-  if (existing.data) return { attempt: present(existing.data) }
-  const candidates = buildSpecialBank(book, units, body.kind as SpecialKind, await catalog(db, book))
+  if (existing.data) return practiceResult(db, owner, existing.data)
+  const candidates = buildSpecialBank(book, units, kinds, await catalog(db, book), order)
   if (!candidates.length) return { attempt: null, empty: true }
   const { data, error } = await db.rpc('start_chinese_special_practice', {
     p_user: owner, p_id: id, p_book: book, p_restart: body.restart === true,
-    p_candidates: candidates.map(question => ({ ...question, scopeUnits: units })),
+    p_candidates: candidates.map(question => ({ ...question, scopeUnits: units, scopeKinds: kinds, scopeOrder: order })),
   })
   if (error) throw error
-  return data ? { attempt: present(data as Stored) } : { attempt: null, exhausted: true }
+  if (data) return practiceResult(db, owner, data as Stored, candidates)
+  return { attempt: null, exhausted: true, progress: await roundProgress(db, owner, book, candidates) }
 }
 
 async function readStored(db: SupabaseClient, owner: string, id: string) {
@@ -82,7 +113,7 @@ async function readStored(db: SupabaseClient, owner: string, id: string) {
 }
 
 export async function readAttempt(db: SupabaseClient, owner: string, id: string) {
-  return { attempt: present(await readStored(db, owner, id)) }
+  return practiceResult(db, owner, await readStored(db, owner, id))
 }
 
 export async function readShelf(db: SupabaseClient, owner: string, book: string) {
@@ -97,6 +128,13 @@ export async function readShelf(db: SupabaseClient, owner: string, book: string)
 
 function coordinate(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1000
+}
+
+function readWritingAids(value: unknown) {
+  if (!Array.isArray(value) || value.length > WRITING_AIDS.length) throw new SpecialError('书写辅助记录无效。')
+  const aids = WRITING_AIDS.filter(aid => value.includes(aid))
+  if (aids.length !== value.length) throw new SpecialError('书写辅助记录无效。')
+  return aids
 }
 
 function markCells(question: SpecialQuestion, input: unknown): GradedCell[] {
@@ -122,20 +160,22 @@ function markCells(question: SpecialQuestion, input: unknown): GradedCell[] {
     if (guided && (!Number.isSafeInteger(cell.mistakes) || Number(cell.mistakes) < 0 || recognized !== expected[index])) {
       throw new SpecialError('笔顺练习的完成记录无效。')
     }
-    if (!guided && !strokes.length) return { strokes, recognized: null, outcome: 'unanswered' }
+    const writing = question.kind === 'character' && cell.writingAids !== undefined
+      ? { writingAids: readWritingAids(cell.writingAids) } : {}
+    if (!guided && !strokes.length) return { strokes, recognized: null, outcome: 'unanswered', ...writing }
     const outcome = recognized === null ? 'pending' : recognized === expected[index] ? 'correct' : 'incorrect'
-    return { strokes, recognized, outcome, ...(guided && { guided, mistakes: Number(cell.mistakes) }) }
+    return { strokes, recognized, outcome, ...writing, ...(guided && { guided, mistakes: Number(cell.mistakes) }) }
   })
 }
 
 export async function submitQuestion(db: SupabaseClient, owner: string, id: string, input: unknown) {
   const current = await readStored(db, owner, id)
-  if (current.cells !== null) return { attempt: present(current) }
+  if (current.cells !== null) return practiceResult(db, owner, current)
   const cells = markCells(current.question, input)
   const { data, error } = await db.from(TABLE).update({ cells, revision: 1 })
     .eq('user_id', owner).eq('id', id).is('cells', null).select(COLUMNS).maybeSingle<Stored>()
   if (error) throw error
-  return data ? { attempt: present(data) } : readAttempt(db, owner, id)
+  return data ? practiceResult(db, owner, data) : readAttempt(db, owner, id)
 }
 
 export async function requireParent(db: SupabaseClient, owner: string, pin: unknown) {

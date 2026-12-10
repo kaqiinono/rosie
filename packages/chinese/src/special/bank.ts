@@ -3,12 +3,14 @@ import type { ChineseBookSlug } from '../utils/chinese-books'
 import { getBookLessonPassages, getBookPinyinWriteWords } from '../utils/chinese-book-content'
 import type { LessonCharGroup } from '../utils/g1b/types'
 import { recitationQuestions } from './recitation'
+import { specialKinds, type PracticeOrder } from './types'
 
 export type SpecialKind = 'pinyin' | 'character' | 'word' | 'accumulation' | 'poem'
 
 export interface SpecialQuestion {
   key: string
   unit: number
+  lessonKey?: string
   kind: SpecialKind
   title: string
   before: string
@@ -56,15 +58,19 @@ function groupWords(words: WordModel[]): Map<string, WordModel[]> {
 
 function pinyinPrompt(
   char: string, words: WordModel[], profile: SpecialBankData['chars'][number] | undefined,
-  reading: string, clauses: string[],
+  reading: string, clauses: string[], matchLessonReading = false,
 ) {
   // A repeated character would display the answer in the same word (e.g. 妹妹).
   const oneOccurrence = (text: string) => text.includes(char) && text.indexOf(char) === text.lastIndexOf(char)
-  const annotated = words.find(({ word, pinyin }) =>
-    word.length > 1 && oneOccurrence(word) && pinyin.split(/\s+/).length === word.length,
-  )
+  const annotated = words.find(({ word, pinyin }) => {
+    if (word.length <= 1 || !oneOccurrence(word)) return false
+    const syllables = pinyin.split(/\s+/)
+    return syllables.length === word.length &&
+      (!matchLessonReading || !reading || syllables[word.indexOf(char)] === reading)
+  })
   const phrase = annotated?.word ?? profile?.phrases.find(word =>
-    /^[\u3400-\u9fff]{2,6}$/.test(word) && oneOccurrence(word) && !profile.pinyinAlt.length,
+    /^[\u3400-\u9fff]{2,6}$/.test(word) && oneOccurrence(word) && !profile.pinyinAlt.length &&
+      (!matchLessonReading || !reading || profile.pinyin === reading),
   )
   if (!phrase) return null
   const pinyin = annotated
@@ -79,6 +85,27 @@ function pinyinPrompt(
 }
 
 export function buildSpecialBank(
+  book: ChineseBookSlug, units: readonly number[], kinds: readonly SpecialKind[], data: SpecialBankData,
+  order: PracticeOrder = 'lesson',
+): SpecialQuestion[] {
+  // A garden poem can supply the same blank through two selected kinds.
+  const questions = new Map<string, SpecialQuestion>()
+  for (const kind of specialKinds.filter(value => kinds.includes(value))) {
+    for (const question of questionsForKind(book, units, kind, data)) {
+      if (!questions.has(question.key)) questions.set(question.key, question)
+    }
+  }
+  const lessonOrder = new Map(data.lessonGroups.map((group, index) =>
+    [group.lessonKey.split('::').pop()!, index] as const))
+  const rank = (q: SpecialQuestion) => lessonOrder.get(q.lessonKey ?? '') ?? Number.MAX_SAFE_INTEGER
+  return [...questions.values()].sort((a, b) => {
+    const lesson = a.unit - b.unit || rank(a) - rank(b)
+    const kind = specialKinds.indexOf(a.kind) - specialKinds.indexOf(b.kind)
+    return order === 'lesson' ? lesson || kind : kind || lesson
+  })
+}
+
+function questionsForKind(
   book: ChineseBookSlug, units: readonly number[], kind: SpecialKind, data: SpecialBankData,
 ): SpecialQuestion[] {
   const selected = new Set(units)
@@ -94,7 +121,7 @@ export function buildSpecialBank(
     if (!selected.has(group.unit)) continue
     const localKey = group.lessonKey.split('::').pop()!
     const lessonWords = words.get(localKey) ?? []
-    const base = { kind, title: group.lessonTitle, unit: group.unit, before: '', after: '' }
+    const base = { kind, title: group.lessonTitle, unit: group.unit, lessonKey: localKey, before: '', after: '' }
     if (kind === 'word') {
       for (const { word, pinyin } of lessonWords) {
         if (!/^[\u3400-\u9fff]{2,8}$/.test(word)) continue
@@ -111,7 +138,9 @@ export function buildSpecialBank(
       const key = [book, kind, char].join(':')
       if (questions.has(key)) continue
       if (kind === 'character') {
-        questions.set(key, { ...base, key, answer: char, hint: group.writePinyin[index] })
+        const reading = group.writePinyin[index]
+        const prompt = pinyinPrompt(char, lessonWords, profiles.get(char), reading, [], true)
+        questions.set(key, { ...base, key, answer: char, hint: reading, ...prompt })
       } else {
         const prompt = pinyinPrompt(char, lessonWords, profiles.get(char), group.writePinyin[index], clauses)
         if (prompt) questions.set(key, { ...base, ...prompt, key, answer: char })

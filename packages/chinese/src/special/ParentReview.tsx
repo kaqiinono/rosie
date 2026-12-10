@@ -132,7 +132,7 @@ export default function ParentReview({ owner, book, onUpdated }: Props) {
         </StickerCard>
         <div className="space-y-3">
           <p className="text-lg font-bold">第 {index + 1} 格 · 参考字「{Array.from(attempt.question.answer)[index]}」</p>
-          <CellResult cell={cell} />
+          <CellResult cell={cell} showWritingMode={attempt.question.kind === 'character'} />
           {cell.outcome === 'pending' && <div className="flex gap-2">
             <Button size="3" color="green" aria-pressed={selected[index] === true} variant={selected[index] === true ? 'solid' : 'soft'} disabled={busy} onClick={() => mark(true)}>正确</Button>
             <Button size="3" color="red" aria-pressed={selected[index] === false} variant={selected[index] === false ? 'solid' : 'soft'} disabled={busy} onClick={() => mark(false)}>有误</Button>

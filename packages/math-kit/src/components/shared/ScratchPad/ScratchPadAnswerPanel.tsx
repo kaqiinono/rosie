@@ -103,7 +103,7 @@ export default function ScratchPadAnswerPanel({
   )
 
   useEffect(() => {
-    if (answerMode === 'numeric') {
+    if (answerMode === 'numeric' || answerMode === 'readonly-puzzle-numeric') {
       onAnswerDraftChange(answer)
     }
   }, [answer, answerMode, onAnswerDraftChange])

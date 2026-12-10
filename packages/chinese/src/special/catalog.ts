@@ -3,7 +3,9 @@ import type { ChineseBookSlug } from '../utils/chinese-books'
 import type { SpecialBankData } from './bank'
 
 export { buildSpecialBank, type SpecialQuestion, type SpecialKind } from './bank'
-export type { SpecialAttempt, GradedCell, SpecialCell } from './types'
+export type { SpecialAttempt, GradedCell, SpecialCell, PracticeOrder } from './types'
+export { specialKinds } from './types'
+export { WRITING_AIDS } from '../types/chineseCharData'
 export type { ChineseBookSlug } from '../utils/chinese-books'
 
 /** This catalog contains shared textbook content only. */

@@ -18,6 +18,7 @@ const lessons: Record<string, () => Promise<{ default: WorksheetLesson }>> = {
   'g2-13': () => import('./lesson13'),
   'g2-14': () => import('./lesson14'),
   'g2-15': () => import('./lesson15'),
+  'g2-16': () => import('./lesson16'),
 }
 
 export const worksheetLessonTopics = Object.keys(lessons)
