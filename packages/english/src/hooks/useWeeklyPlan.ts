@@ -166,7 +166,7 @@ export function useWeeklyPlan(user: User | null) {
       if (current.practice) {
         const saved = await patchWeeklyPlanCloudProgress(user.id, current.id, raw => {
           const previous = decodeWeeklyPlanProgress(raw).progress[date]
-          return { ...raw, [date]: { quizDone: false, ...previous, readingDone: progress.readingDone } }
+          return { ...raw, [date]: { ...previous, quizDone: previous?.quizDone ?? false, readingDone: progress.readingDone } }
         }).catch(() => null)
         if (!saved) return
         const updated = { ...current, ...decodeWeeklyPlanProgress(saved) }
