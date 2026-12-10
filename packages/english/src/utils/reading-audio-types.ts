@@ -1,3 +1,6 @@
+export type AudioMark = { status: 'timed'; startMs: number; endMs: number } | { status: 'skipped' }
+export type AudioMarks = Record<string, AudioMark>
+
 /** Supabase Storage bucket for reading passage narration. */
 export const READING_AUDIO_BUCKET = 'reading'
 

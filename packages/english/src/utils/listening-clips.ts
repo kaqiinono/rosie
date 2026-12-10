@@ -1,12 +1,17 @@
-import { lessonAudioUrl } from './reading-audio-types'
+import { baiduReadingAudioUrl, lessonAudioUrl, type AudioMarks } from './reading-audio-types'
 import type { ReadingPassage } from './reading-data'
+import { u5l2Listening } from './u5l2-listening'
 
 export interface ListeningClip {
   singleRead: [number, number]
-  sourceUrl?: string
   target: string
   english: string
   chinese: string
+}
+
+export interface PlayableListeningClip extends ListeningClip {
+  sourceUrl: string
+  narrationRange?: [number, number]
 }
 
 // In recording order. Two sentences are practiced in separate clauses.
@@ -160,7 +165,9 @@ export function readingSegments(passage: ReadingPassage, index: number): string[
 
 export function listeningClipsFor(passage: ReadingPassage | undefined): ListeningClip[] {
   if (!passage) return []
-  const clips = clipsByPassage[passage.key]
+  const clips = passage.key === '5a-u5l2'
+    ? u5l2Listening.map(([target, chinese]): [string, string, [number, number]] => [target, chinese, [0, Infinity]])
+    : clipsByPassage[passage.key]
   if (!clips) return []
   return clips.map(([target, chinese, singleRead]) => {
     const [paragraph, sentence] = target.split('-')
@@ -177,12 +184,52 @@ export function listeningClipsFor(passage: ReadingPassage | undefined): Listenin
 export function playableListeningClips(
   passage: ReadingPassage | undefined,
   slots: string[],
-): ListeningClip[] {
+  narrationUrl: string | null | undefined,
+  tracks: Record<string, AudioMarks> | undefined,
+  missing: ReadonlySet<string>,
+): PlayableListeningClip[] {
   if (!passage) return []
   const available = new Set(slots)
-  return listeningClipsFor(passage).map((clip) => {
-    const slot = 'clip:' + clip.target
-    if (!available.has(passage.key + '#' + slot)) return clip
-    return { ...clip, singleRead: [0, Infinity] as [number, number], sourceUrl: lessonAudioUrl(passage.key, slot) }
+  const { key } = passage
+  const catalog = new Map(listeningClipsFor(passage).map((clip, index) => [clip.target, { clip, index }]))
+  const boundNarration = narrationUrl === lessonAudioUrl(key, 'narration')
+  const narrationMarks = boundNarration ? tracks?.narration : undefined
+  const usePassageCues = !boundNarration || (tracks !== undefined && !narrationMarks)
+  const clips: PlayableListeningClip[] = []
+  function add(target: string, english: string, cue?: [number, number]) {
+    const entry = catalog.get(target)
+    const chinese = entry?.clip.chinese ?? ''
+    const slot = 'clip:' + target
+    const url = lessonAudioUrl(key, slot)
+    if (available.has(key + '#' + slot) && !missing.has(url)) {
+      const mark = tracks?.[slot]?.[target]
+      clips.push({ target, english, chinese, sourceUrl: url, singleRead: mark?.status === 'timed'
+        ? [mark.startMs / 1000, mark.endMs / 1000] : [0, Infinity] })
+      return
+    }
+    if (entry && clipsByPassage[key]) {
+      const legacy = baiduReadingAudioUrl(key) + '?clip=' + String(entry.index + 1).padStart(2, '0')
+      if (!missing.has(legacy)) {
+        clips.push({ ...entry.clip, sourceUrl: legacy })
+        return
+      }
+    }
+    const mark = narrationMarks?.[target]
+    const range: [number, number] | undefined = mark?.status === 'timed'
+      ? [mark.startMs / 1000, mark.endMs / 1000]
+      : usePassageCues ? cue : undefined
+    if (narrationUrl && !missing.has(narrationUrl) && range &&
+        Number.isFinite(range[0]) && Number.isFinite(range[1]) && range[0] >= 0 && range[1] > range[0]) {
+      clips.push({ target, english, chinese, sourceUrl: narrationUrl, singleRead: range, narrationRange: range })
+    }
+  }
+  add('title', passage.title)
+  passage.paragraphs.forEach((_, p) => {
+    const heading = passage.paragraphTitles?.[p]
+    if (heading) add('heading-' + p, heading)
+    const sentences = readingSegments(passage, p)
+    const cues = passage.narrationCues?.[p]
+    sentences.forEach((text, s) => add(p + '-' + s, text, cues?.length === sentences.length ? cues[s] : undefined))
   })
+  return clips
 }

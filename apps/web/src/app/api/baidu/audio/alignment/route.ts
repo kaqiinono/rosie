@@ -1,5 +1,6 @@
 import { type NextRequest } from 'next/server'
 import { formatStoryCues } from '@rosie/english/utils/story-timing'
+import { reviewedListeningMarks } from '@rosie/english/utils/u5l2-listening'
 import { alignmentSignature, alignmentTracks, readBoundAlignments } from '@/lib/audio-alignment'
 import { getUserFromRequest } from '@/lib/api-auth'
 import { BAIDU_AUDIO_COOKIE } from '@/lib/baidu-reading-audio'
@@ -40,8 +41,11 @@ export async function GET(request: NextRequest) {
     }
     const marks = Object.fromEntries(bound.flatMap(row => {
       const track = tracks.find(item => item.slot === row.slot)
-      if (!track || !row.marks) return []
-      return [[row.slot, row.source_signature === alignmentSignature(track, row) ? row.marks : {}]]
+      if (!track) return []
+      const signature = alignmentSignature(track, row)
+      if (row.marks && row.source_signature !== signature) return [[row.slot, {}]]
+      const marks = row.slot === 'narration' ? reviewedListeningMarks(key, signature, row.marks) : row.marks
+      return marks ? [[row.slot, marks]] : []
     }))
     return Response.json(marks, { headers })
   } catch (cause) {

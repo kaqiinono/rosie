@@ -40,7 +40,8 @@ Barrel: `import { … } from '@rosie/core'`. Internal cross-file imports are rel
 
 `baiduErrors` contains the shared public authorization error codes/messages and a same-origin
 one-byte media probe. `useBaiduMediaError` attaches error listeners to a caller-owned media ref;
-it cancels obsolete probes on source changes and unmount. These helpers serve English and math
+it cancels obsolete probes on source changes and unmount. Callers may handle a confirmed 404
+to select another media source. Authorization and network failures retain their error messages. These helpers serve English and math
 without importing either subject or the player. No credential storage belongs in these helpers.
 
 `AuthProvider` preserves user object identity on token refresh but accepts `USER_UPDATED`

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useBaiduMediaError } from '@rosie/core'
 import { Button, Switch } from '@rosie/ui/themes'
-import type { ListeningClip } from '../../utils/listening-clips'
+import type { PlayableListeningClip } from '../../utils/listening-clips'
 import ListeningClipPicker from './ListeningClipPicker'
 import ListeningClipText from './ListeningClipText'
 
@@ -13,8 +13,8 @@ const CLIP_GAP_MS = 1000
 
 type Props = {
   panelOpen?: boolean
-  passageKey: string
-  clips: ListeningClip[]
+  clips: PlayableListeningClip[]
+  onMissingSource: (url: string) => void
   index: number
   replayRequest: number
   onLoadingClipChange: (index: number | null) => void
@@ -31,7 +31,7 @@ type Props = {
 
 export default function ListeningDrawer({
   panelOpen = true,
-  passageKey,
+  onMissingSource,
   clips,
   index,
   replayRequest,
@@ -64,11 +64,14 @@ export default function ListeningDrawer({
   const previousPlayback = useRef({ key: '', replayRequest })
   const clip = clips[index]
   const [startedClip, setStartedClip] = useState('')
-  const currentKey = clip.sourceUrl ?? passageKey + '-' + index
+  const start = clip.narrationRange?.[0] ?? (playSingleRead ? clip.singleRead[0] : 0)
+  const end = clip.narrationRange?.[1] ?? (playSingleRead ? clip.singleRead[1] + SINGLE_READ_WAIT_SECONDS : Infinity)
+  const currentKey = `${clip.target}|${clip.sourceUrl}|${start}|${end}`
+  const missing = useCallback(() => onMissingSource(clip.sourceUrl), [onMissingSource, clip.sourceUrl])
   // Finished/failed markers are tokens of the playback inputs: any input change
   // invalidates them, replacing the reset-on-effect-change pattern.
   const playToken = `${currentKey}|${index}|${attempt}|${paused}|${replayRequest}`
-  const mediaError = useBaiduMediaError(audio, currentKey)
+  const mediaError = useBaiduMediaError(audio, currentKey, missing)
   const multiple = selected.length > 1
   const position = selected.indexOf(index)
   const nextIndex = multiple ? selected[(position + 1) % selected.length] : index + 1
@@ -86,39 +89,72 @@ export default function ListeningDrawer({
     const el = audio.current
     if (!el) return
     const previous = previousPlayback.current
-    if ((previous.key !== currentKey || previous.replayRequest !== replayRequest) && el.readyState >= 1) {
-      el.currentTime = 0
-    }
+    const restart = previous.key !== currentKey || previous.replayRequest !== replayRequest
     previousPlayback.current = { key: currentKey, replayRequest }
-    if (paused) return
-    let current = true
-    reportLoading(true)
-    if (el.error) el.load()
-    void el.play().then(
-      () => {
-        if (current) reportLoading(false)
-      },
-      () => {
-        if (!current) return
+    if (paused) {
+      el.pause()
+      if (restart) el.currentTime = start
+      return
+    }
+
+    let active = true
+    let finished = false
+    let timer: number | undefined
+    const clearTimer = () => window.clearTimeout(timer)
+    const fail = () => {
+      if (active && !finished) {
         setFailedToken(playToken)
         reportLoading(false)
-      },
-    )
+      }
+    }
+    const play = () => {
+      void el.play().then(() => { if (active) reportLoading(false) }, fail)
+    }
+    const finish = () => {
+      if (finished || !active) return
+      finished = true
+      clearTimer()
+      el.pause()
+      el.currentTime = start
+      if (multiple) setFinishedToken(playToken)
+      else if (loop) {
+        finished = false
+        play()
+      } else setPaused(true)
+    }
+    const scheduleEnd = () => {
+      clearTimer()
+      if (!active || finished || el.paused || el.seeking || !Number.isFinite(end)) return
+      const remaining = (end - el.currentTime) / el.playbackRate
+      if (remaining <= 0.01) finish()
+      else timer = window.setTimeout(scheduleEnd, Math.max(10, remaining * 1000))
+    }
+    const seekStart = () => { el.currentTime = start }
+    el.addEventListener('loadedmetadata', seekStart)
+    el.addEventListener('playing', scheduleEnd)
+    el.addEventListener('seeked', scheduleEnd)
+    el.addEventListener('timeupdate', scheduleEnd)
+    el.addEventListener('pause', clearTimer)
+    el.addEventListener('ended', finish)
+    el.addEventListener('error', fail)
+    reportLoading(true)
+    if (el.error) el.load()
+    if (restart || el.ended || el.currentTime < start || el.currentTime >= end) seekStart()
+    play()
     return () => {
-      current = false
+      active = false
+      clearTimer()
+      el.removeEventListener('loadedmetadata', seekStart)
+      el.removeEventListener('playing', scheduleEnd)
+      el.removeEventListener('seeked', scheduleEnd)
+      el.removeEventListener('timeupdate', scheduleEnd)
+      el.removeEventListener('pause', clearTimer)
+      el.removeEventListener('ended', finish)
+      el.removeEventListener('error', fail)
       reportLoading(false)
       el.pause()
     }
-  }, [currentKey, index, attempt, paused, replayRequest, reportLoading, playToken])
-
-  const [singleStart, singleEnd] = clip.singleRead
-  useEffect(() => {
-    const el = audio.current
-    if (!playSingleRead || !el || el.readyState < 1 || el.paused) return
-    if (el.currentTime < singleStart || el.currentTime >= singleEnd + SINGLE_READ_WAIT_SECONDS) {
-      el.currentTime = singleStart
-    }
-  }, [playSingleRead, singleStart, singleEnd])
+  }, [currentKey, paused, replayRequest, playToken, start, end, multiple, loop, setPaused, reportLoading])
 
   function navigateClip(button: 'previous' | 'next') {
     audio.current?.pause()
@@ -130,17 +166,11 @@ export default function ListeningDrawer({
     const media = audio.current
     if (media) {
       media.pause()
-      if (media.readyState >= 1) media.currentTime = 0
+      media.currentTime = start
     }
     setPaused(true)
     setSelected(next)
     if (next.length) select(next[0])
-  }
-
-  function finishClip() {
-    if (paused) return
-    if (multiple) setFinishedToken(playToken)
-    else setPaused(true)
   }
 
   const failed = failedToken === playToken
@@ -311,10 +341,7 @@ export default function ListeningDrawer({
             <Switch
               color="orange"
               checked={single}
-              onCheckedChange={(enabled) => {
-                if (audio.current) audio.current.currentTime = enabled ? clip.singleRead[0] : 0
-                setSingle(enabled)
-              }}
+              onCheckedChange={setSingle}
             />
           </label>
           {multiple ? (
@@ -333,67 +360,17 @@ export default function ListeningDrawer({
   return (
     <>
       {[index, nextIndex]
-        .filter((i, pos, indices) => i >= 0 && i < clips.length && indices.indexOf(i) === pos)
+        .filter((i, pos) => clips[i] && (pos === 0 || clips[i].sourceUrl !== clip.sourceUrl))
         .map((i) => {
           const active = i === index
           const shouldPreload = (active && panelOpen) || (!paused && (active || startedClip === currentKey))
-          const number = String(i + 1).padStart(2, '0')
           return (
             <audio
-              key={passageKey + '-' + i}
+              key={clips[i].sourceUrl}
               ref={active ? audio : undefined}
-              src={clips[i].sourceUrl ?? '/api/baidu/audio/' + passageKey + '?clip=' + number}
+              src={clips[i].sourceUrl}
               preload={shouldPreload ? 'auto' : 'none'}
-              loop={active && loop && !multiple}
-              onLoadedMetadata={
-                active && playSingleRead
-                  ? (e) => {
-                      e.currentTarget.currentTime = clips[i].singleRead[0]
-                    }
-                  : undefined
-              }
-              onPlay={
-                active && playSingleRead
-                  ? (e) => {
-                      const el = e.currentTarget
-                      const [start, end] = clip.singleRead
-                      if (
-                        el.currentTime < start ||
-                        el.currentTime >= end + SINGLE_READ_WAIT_SECONDS
-                      )
-                        el.currentTime = start
-                    }
-                  : undefined
-              }
-              onTimeUpdate={
-                active && playSingleRead
-                  ? (e) => {
-                      const el = e.currentTarget
-                      if (
-                        el.paused ||
-                        el.currentTime < clip.singleRead[1] + SINGLE_READ_WAIT_SECONDS
-                      )
-                        return
-                      if (multiple || !loop) {
-                        el.pause()
-                        finishClip()
-                      }
-                      el.currentTime = clip.singleRead[0]
-                    }
-                  : undefined
-              }
-              onPlaying={
-                active
-                  ? () => {
-                      setStartedClip(currentKey)
-                    }
-                  : undefined
-              }
-              onEnded={active ? finishClip : undefined}
-              onError={active && !paused ? () => {
-                setFailedToken(playToken)
-                reportLoading(false)
-              } : undefined}
+              onPlaying={active ? () => setStartedClip(currentKey) : undefined}
             />
           )
         })}

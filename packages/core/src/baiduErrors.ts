@@ -22,14 +22,17 @@ export async function baiduResponseMessage(response: Response, fallback: string)
 }
 
 /** Native media elements hide HTTP errors; probe only after failure or before preview. */
-export async function probeBaiduMedia(url: string, signal: AbortSignal): Promise<string | null> {
+export async function probeBaiduMedia(url: string, signal: AbortSignal, onMissing?: () => void): Promise<string | null> {
   const target = new URL(url, window.location.origin)
   if (target.origin !== window.location.origin || !/^\/api\/baidu\/(audio|video)\//.test(target.pathname)) return null
   return withAbortTimeout(signal, 30_000, async (requestSignal) => {
     const response = await fetch(target, {
       headers: { Range: 'bytes=0-0' }, cache: 'no-store', signal: requestSignal,
     })
-    if (!response.ok) return baiduResponseMessage(response, '网盘资源暂时无法读取，请稍后重试。')
+    if (!response.ok) {
+      if (response.status === 404 && !requestSignal.aborted) onMissing?.()
+      return baiduResponseMessage(response, '网盘资源暂时无法读取，请稍后重试。')
+    }
     await response.body?.cancel()
     return null
   })

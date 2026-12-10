@@ -47,6 +47,7 @@ const LEGEND: { level: MasteryLevel; label: string; dot: string }[] = [
 ]
 
 const HOUHAI_STAGES = new Set(['4A', '5A'])
+const NO_MISSING_AUDIO = new Set<string>()
 
 export default function ReadingPassageDetail({ passageKey: key, scrollContainerRef, appearance = 'dark', showBackLink = true }: { passageKey: string; scrollContainerRef?: RefObject<HTMLDivElement | null>; appearance?: 'light' | 'dark'; showBackLink?: boolean }) {
   const { masteryMap, recordRecallAttempt } = useWordsContext()
@@ -117,31 +118,35 @@ export default function ReadingPassageDetail({ passageKey: key, scrollContainerR
   const hasBoundAudio = slots.some(slot => slot.startsWith(key + '#'))
   const { tracks } = useReadingAudioAlignment(key, user?.id, hasBoundAudio, timingRequest)
   const readingPassage = useAlignedReadingPassage(passage, audioUrl, tracks?.narration)
-  const clips = useMemo(() => playableListeningClips(passage, slots).map(clip => {
-    const mark = tracks?.['clip:' + clip.target]?.[clip.target]
-    return clip.sourceUrl && mark?.status === 'timed'
-      ? { ...clip, singleRead: [mark.startMs / 1000, mark.endMs / 1000] as [number, number] }
-      : clip
-  }), [passage, slots, tracks])
+  const [missing, setMissing] = useState<{ key: string; urls: Set<string> } | null>(null)
+  const missingUrls = missing?.key === key ? missing.urls : NO_MISSING_AUDIO
+  const clips = useMemo(() => playableListeningClips(passage, slots, audioUrl, tracks, missingUrls),
+    [passage, slots, audioUrl, tracks, missingUrls])
+  const markMissing = useCallback((url: string) => {
+    setMissing(previous => ({ key, urls: new Set(previous?.key === key ? previous.urls : []).add(url) }))
+  }, [key])
   const [listening, setListening] = useState<{
     key: string
-    index: number
+    target: string
     mode: 'inline' | 'panel' | 'closed'
   } | null>(null)
   const [listeningCollapsed, setListeningCollapsed] = useState(false)
   const [listeningPaused, setListeningPaused] = useState(true)
   const [clipReplayRequest, setClipReplayRequest] = useState(0)
   const [loadingClipIndex, setLoadingClipIndex] = useState<number | null>(null)
-  const [selectedClips, setSelectedClips] = useState<number[]>([])
+  const [selectedTargets, setSelectedTargets] = useState<string[]>([])
+  const selectedClips = clips.flatMap((clip, i) => selectedTargets.includes(clip.target) ? [i] : [])
+  const setSelectedClips = (indices: number[]) => setSelectedTargets(indices.map(i => clips[i].target))
   const showClip = useCallback(
     (index: number) => {
-      setListening({ key, index, mode: 'panel' })
+      if (clips[index]) setListening({ key, target: clips[index].target, mode: 'panel' })
     },
-    [key],
+    [key, clips],
   )
-  const listeningOpen = listening?.key === key && listening.mode === 'panel'
-  const listeningActive = listening?.key === key && listening.mode !== 'closed'
-  const clipIndex = listening?.key === key ? listening.index : 0
+  const activeIndex = listening?.key === key ? clips.findIndex(clip => clip.target === listening.target) : -1
+  const listeningActive = activeIndex >= 0 && listening?.mode !== 'closed'
+  const listeningOpen = listeningActive && listening?.mode === 'panel'
+  const clipIndex = Math.max(0, activeIndex)
   const target = listeningActive ? clips[clipIndex]?.target : undefined
   const selectClip = (index: number, openPanel = false) => {
     setContentTab('article')
@@ -165,11 +170,11 @@ export default function ReadingPassageDetail({ passageKey: key, scrollContainerR
       }
       showClip(index)
     } else {
-      setListening({ key, index, mode: 'inline' })
+      setListening({ key, target: clips[index].target, mode: 'inline' })
       setSelectedClips([])
     }
   }
-  const closeListening = () => setListening({ key, index: clipIndex, mode: 'closed' })
+  const closeListening = () => setListening({ key, target: clips[clipIndex].target, mode: 'closed' })
   const clipButton = (cue: string) => {
     const index = clips.findIndex((clip) => clip.target === cue)
     if (index < 0) return null
@@ -787,11 +792,11 @@ export default function ReadingPassageDetail({ passageKey: key, scrollContainerR
         <DarkScope appearance="light">
           <ListeningDrawer
             panelOpen={listeningOpen}
-            passageKey={key}
             clips={clips}
             index={clipIndex}
             replayRequest={clipReplayRequest}
             onLoadingClipChange={setLoadingClipIndex}
+            onMissingSource={markMissing}
             select={showClip}
             close={closeListening}
             collapsed={listeningCollapsed}

@@ -1,0 +1,149 @@
+'use client'
+
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import { createPortal } from 'react-dom'
+import { BookOpen } from '@rosie/ui'
+import { Button } from '@rosie/ui/themes'
+
+export type ReadingSelectionSentence = { sourceKey: string; index: number; text: string }
+type Props = {
+  root: RefObject<HTMLDivElement | null>
+  language: 'en' | 'zh'
+  sentenceForRange: (range: Range, sourceKey: string, selected: string) => ReadingSelectionSentence | undefined
+  onSave?: (sentence: ReadingSelectionSentence, term: string) => Promise<boolean>
+  saveLabel: string
+  maxTermLength?: number
+  onLookUp?: (selection: LookupTerm) => void
+  lookupButtonRef?: RefObject<HTMLButtonElement | null>
+}
+
+type LookupTerm = { term: string; sourceKey: string }
+type SelectedTerm = LookupTerm & {
+  top: number; left: number; width: number; portal: HTMLElement; canLookUp: boolean; sentence?: ReadingSelectionSentence
+}
+const lookupButtonHeight = 44
+const lookupButtonGap = 8
+
+// Inline recall badges, ruby annotations and audio controls are outside the prose.
+export function selectedProse(range: Range) {
+  const content = range.cloneContents()
+  content.querySelectorAll('rt, rp, [aria-hidden="true"], button[aria-label]').forEach(node => node.remove())
+  return content.textContent ?? ''
+}
+
+function readSelection(root: HTMLDivElement | null, language: Props['language'], lookupEnabled: boolean,
+  sentenceForRange: Props['sentenceForRange'] | undefined, maxTermLength: number): SelectedTerm | null {
+  const selection = window.getSelection()
+  if (!root || !selection?.rangeCount || selection.isCollapsed) return null
+  const range = selection.getRangeAt(0)
+  const ancestor = range.commonAncestorContainer
+  const element = ancestor instanceof Element ? ancestor : ancestor.parentElement
+  const article = element?.closest<HTMLElement>('article[data-reading-source]')
+  const sourceKey = article?.dataset.readingSource
+  if (!article || !sourceKey || !root.contains(article)) return null
+  if (element?.closest('rt, rp, [aria-hidden="true"], button[aria-label]')) return null
+  const selected = selectedProse(range)
+  const term = selected.normalize('NFKC').replace(/’/g, "'")
+    .replace(/[‐‑–]/g, '-').replace(/\s+/g, ' ').replace(/^[\s\p{P}]+|[\s\p{P}]+$/gu, '')
+  const canLookUp = lookupEnabled && (language === 'zh' ? [...term].length <= 16 && /^\p{Script=Han}+(?:[·・]\p{Script=Han}+)*$/u.test(term)
+    : term.length <= 48 && /^[a-z]+(?:[' -][a-z]+)*$/i.test(term))
+  const canSave = [...term].length <= maxTermLength && /^[\p{L}\p{N}][\p{L}\p{N}\p{M}\p{P} ]*$/u.test(term)
+  const sentence = canSave ? sentenceForRange?.(range, sourceKey, selected) : undefined
+  if (!canLookUp && !sentence) return null
+  const rect = range.getBoundingClientRect()
+  const viewport = window.visualViewport
+  const passage = root.getBoundingClientRect()
+  const screenTop = viewport?.offsetTop ?? 0
+  const screenLeft = viewport?.offsetLeft ?? 0
+  const viewportTop = Math.max(screenTop, passage.top)
+  const viewportLeft = Math.max(screenLeft, passage.left)
+  const viewportBottom = Math.min(screenTop + (viewport?.height ?? window.innerHeight), passage.bottom)
+  const viewportRight = Math.min(screenLeft + (viewport?.width ?? window.innerWidth), passage.right)
+  if (!rect.height || rect.bottom <= viewportTop || rect.top >= viewportBottom) return null
+  const above = rect.top - lookupButtonHeight - lookupButtonGap
+  const below = rect.bottom + lookupButtonGap
+  const width = sentence ? (canLookUp ? 216 : 128) : 88
+  const inset = width / 2 + lookupButtonGap
+  const minTop = viewportTop + lookupButtonGap
+  const maxTop = viewportBottom - lookupButtonHeight - lookupButtonGap
+  if (maxTop < minTop || viewportRight - viewportLeft < width + 2 * lookupButtonGap) return null
+  return {
+    term, sourceKey, sentence, width, canLookUp,
+    top: above >= minTop ? above : Math.min(below, maxTop),
+    left: Math.max(viewportLeft + inset, Math.min(viewportRight - inset, (rect.left + rect.right) / 2)),
+    portal: article.closest<HTMLElement>('.radix-themes') ?? document.body,
+  }
+}
+
+export default function ReadingSelectionToolbar({ root, language, sentenceForRange, onSave, saveLabel,
+  maxTermLength = 48, onLookUp, lookupButtonRef }: Props) {
+  const [selection, setSelection] = useState<SelectedTerm | null>(null)
+  const [saveState, setSaveState] = useState<{ key: string; status: 'saving' | 'saved' | 'error' } | null>(null)
+  const selectionActions = useRef<HTMLDivElement>(null)
+  const hasSelection = selection !== null
+  const canAdd = Boolean(onSave)
+  const lookupEnabled = Boolean(onLookUp)
+  const selectionKey = selection?.sentence ? JSON.stringify([selection.sentence, selection.term]) : null
+  const saveStatus = saveState && saveState.key === selectionKey ? saveState.status : null
+
+  const updateSelection = useCallback(() => {
+    const next = readSelection(root.current, language, lookupEnabled, canAdd ? sentenceForRange : undefined, maxTermLength)
+    if (!next && selectionActions.current?.contains(document.activeElement)) return
+    setSelection((current) => {
+      if (next?.term === current?.term && next?.sourceKey === current?.sourceKey
+        && next?.sentence?.text === current?.sentence?.text
+        && next?.sentence?.index === current?.sentence?.index && next?.width === current?.width
+        && next?.top === current?.top && next?.left === current?.left && next?.portal === current?.portal) return current
+      return next
+    })
+  }, [root, language, lookupEnabled, canAdd, sentenceForRange, maxTermLength])
+
+  useEffect(() => {
+    document.addEventListener('selectionchange', updateSelection)
+    return () => document.removeEventListener('selectionchange', updateSelection)
+  }, [updateSelection])
+
+  useEffect(() => {
+    if (!hasSelection) return
+    const viewport = window.visualViewport
+    window.addEventListener('scroll', updateSelection, { capture: true, passive: true })
+    window.addEventListener('resize', updateSelection)
+    viewport?.addEventListener('resize', updateSelection)
+    viewport?.addEventListener('scroll', updateSelection)
+    return () => {
+      window.removeEventListener('scroll', updateSelection, true)
+      window.removeEventListener('resize', updateSelection)
+      viewport?.removeEventListener('resize', updateSelection)
+      viewport?.removeEventListener('scroll', updateSelection)
+    }
+  }, [hasSelection, updateSelection])
+
+  async function saveSelectedWord() {
+    if (!selection?.sentence || !selectionKey || !onSave) return
+    const key = selectionKey
+    setSaveState({ key, status: 'saving' })
+    const saved = await onSave(selection.sentence, selection.term).catch(() => false)
+    setSaveState((current) => current?.key === key ? { key, status: saved ? 'saved' : 'error' } : current)
+  }
+
+  return selection && createPortal(
+    <div ref={selectionActions} className="fixed z-50 -translate-x-1/2" style={{
+      top: selection.top, left: selection.left, width: selection.width,
+    }} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) updateSelection() }}>
+      <div className="flex gap-2">
+        {selection.canLookUp && <Button ref={lookupButtonRef} className="min-h-11 flex-1" type="button" size="2" color="amber" variant="surface" radius="full"
+          aria-haspopup="dialog" aria-label={`查词 ${selection.term}`}
+          onPointerDown={(event) => event.preventDefault()} onClick={() => onLookUp?.(selection)}>
+          <BookOpen size={16} aria-hidden />
+          查词
+        </Button>}
+        {selection.sentence && <Button className="min-h-11 flex-1" type="button" size="2" color="orange" variant="solid"
+          loading={saveStatus === 'saving'} disabled={saveStatus === 'saved'}
+          onPointerDown={(event) => event.preventDefault()} onClick={() => void saveSelectedWord()}>
+          {saveStatus === 'saved' ? '已' + saveLabel : saveLabel}
+        </Button>}
+      </div>
+      {saveStatus === 'error' && <p role="status" className="mt-1 rounded-full bg-white px-2 py-1 text-sm font-bold text-rose-700">添加失败，请重试。</p>}
+    </div>, selection.portal,
+  )
+}

@@ -1,5 +1,5 @@
-export type AudioMark = { status: 'timed'; startMs: number; endMs: number } | { status: 'skipped' }
-export type AudioMarks = Record<string, AudioMark>
+import type { AudioMarks } from '@rosie/english/utils/reading-audio-types'
+export type { AudioMark, AudioMarks } from '@rosie/english/utils/reading-audio-types'
 
 export type AlignmentChoice = { key: string; label: string; module: string; moduleLabel: string }
 export type AlignmentTrack = { slot: string; label: string }

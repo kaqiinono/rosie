@@ -79,9 +79,13 @@ primitive with a normalized initial region and inline preview. No direct exams/E
   references and lesson revisions. New bindings stream from Netdisk. Reading queues and lesson
   details prefer explicit narration bindings. Lesson details also play whole-vocabulary and
   recitation tracks. Individual pronunciations use the entry's stage/unit/lesson and normalized
-  word. Sync and playback both use the imported listening clip list from `listeningClipsFor` in
-  recording order. Lessons without a list have no sentence slots. Published clip bindings outside
-  the list can be kept or removed. Configured clips without a binding use their original recording.
+  word. Sync uses the imported clip order from `listeningClipsFor` for sentence bindings.
+  Reading offers listening in passage order, preferring each sentence’s bound clip, then its
+  original numbered listening file when catalogued, then a timed range of the available narration.
+  A confirmed missing file advances to the next available source for that sentence. Untimed
+  sentences without a clip are omitted. U5L2 includes the 23 body segments and the spoken
+  “Guess what!” heading from its reviewed recording. Its cut sheet is tied to the file and text
+  signature. Edited body marks on that recording take precedence.
   For lessons awaiting migration, narration uses discovered Baidu files under
   `/airosie/english/audio/{4A|5A}/U{unit}L{lesson}.mp3`. `useBaiduReadingAudio` caches available
   keys per user through `createUserSessionStore` and establishes/renews an HttpOnly audio session;
@@ -564,6 +568,9 @@ film and English Story marks with textbook passage marks in
 saved sentence and source. The theater endpoint resolves movie titles only for
 the signed-in user's word records. Its source links open the movie at the saved
 subtitle time. Textbook passage popups can save the current word and sentence.
+Textbook prose also shares the Story selection toolbar. Selecting a word or phrase
+within one sentence saves it with the passage title and full sentence, including
+when the sentence spans multiple listening clips.
 Story and textbook prose, the listening sentence panel and interactive film
 captions highlight saved terms and practice wrong words and open word details
 on click. The practice wrong-word tab still follows the selected textbook.

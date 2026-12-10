@@ -21,6 +21,7 @@ import WordPopup, { type WordSourceContext } from './WordPopup'
 import GlossaryPopup from './GlossaryPopup'
 import StoryIllustrationFigure from './StoryIllustrationFigure'
 import SaveReadingHardWordButton from './SaveReadingHardWordButton'
+import TextbookSelectionToolbar from './TextbookSelectionToolbar'
 import HardWordDetails from '../words/HardWordDetails'
 import { useHardWords } from '../../hooks/useHardWords'
 import { hardWordHighlight } from '../../utils/hard-words'
@@ -580,7 +581,7 @@ export default function PassageView({
           </div>
         </header>
       )}
-      <article data-story-dictionary-chapter={storyChapter?.key}
+      <article data-reading-source={storyChapter?.key ?? (canSaveHardWords ? passage.key : undefined)}
         lang={storyLanguage === 'zh' ? 'zh-CN' : storyLanguage} className={`${storyEnTextSize} leading-[1.9] text-gray-800 sm:leading-[2] ${
         bodyOffset ? 'space-y-4' : 'space-y-7'
       } ${storyChapter ? 'p-5 sm:p-7' : ''}`}>
@@ -600,7 +601,14 @@ export default function PassageView({
                   {renderClipButton?.(`heading-${i}`)}
                 </h2>
               )}
-              <p className={storyChapter ? 'break-words whitespace-pre-line' : 'break-words'}>
+              <p data-textbook-paragraph={canSaveHardWords ? i : undefined}
+                className={storyChapter ? 'break-words whitespace-pre-line' : canSaveHardWords ? 'break-words [&_button:not([aria-label])]:select-text' : 'break-words'}
+                onClickCapture={canSaveHardWords ? (event) => {
+                  const target = event.target instanceof Element ? event.target.closest('button:not([aria-label])') : null
+                  const selection = window.getSelection()
+                  if (target && event.detail > 0 && selection?.rangeCount && !selection.isCollapsed
+                    && selection.getRangeAt(0).intersectsNode(target)) event.stopPropagation()
+                } : undefined}>
                 {sentenceGroups?.[i]
                   ? renderStoryParagraph(sentenceGroups[i], p, i)
                   : renderTextbookParagraph(p, i)}
@@ -612,6 +620,7 @@ export default function PassageView({
           </Fragment>
         ))}
       </article>
+      {canSaveHardWords && <TextbookSelectionToolbar root={containerRef} passage={passage} />}
 
       <WordPopup
         entry={selected}

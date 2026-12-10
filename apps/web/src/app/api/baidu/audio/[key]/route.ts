@@ -49,7 +49,7 @@ export async function GET(req: NextRequest, context: { params: Promise<{ key: st
       asset === null
         ? await fetchBaiduReadingAudio(key, range, req.signal, clip)
         : await fetchEnglishAudio(key, asset, range, req.signal)
-    if (asset !== null && !upstream) return failure('audio_not_found', 404)
+    if ((asset !== null || clip !== null) && !upstream) return failure('audio_not_found', 404)
   } catch (error) {
     authError = baiduAuthErrorCode(error)
     if (asset !== null) return unavailable()
