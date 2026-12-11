@@ -6,12 +6,14 @@ import { useMathFavorites } from '@rosie/math-kit/hooks/useMathFavorites'
 
 export interface MathFavoritesContextValue {
   favorites: Set<string>
+  isLoading: boolean
   isFavorite: (problemId: string) => boolean
   toggleFavorite: (problemId: string) => void
 }
 
 const MathFavoritesContext = createContext<MathFavoritesContextValue>({
   favorites: new Set(),
+  isLoading: false,
   isFavorite: () => false,
   toggleFavorite: () => {},
 })

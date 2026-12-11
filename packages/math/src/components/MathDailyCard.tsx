@@ -1,15 +1,26 @@
 'use client'
 
+import Image from 'next/image'
 import Link from 'next/link'
-import { useAuth } from '@rosie/core'
+import { todayStr, useAuth } from '@rosie/core'
+import { StickerCard } from '@rosie/ui'
+import { Badge, Progress, Spinner } from '@rosie/ui/themes'
 import { useMathWeeklyPlan } from '@rosie/math-kit/hooks/useMathWeeklyPlan'
-import { todayStr } from '@rosie/core'
-import { MATH_PLAN_LESSONS, mathPlanDisplayName } from './math-weekly-plan-shared'
+import {
+  MATH_PLAN_LESSONS,
+  mathPlanDisplayName,
+} from './math-weekly-plan-shared'
+import { mathLandingArt } from './mathLandingArt'
 import { isPlanProblemDone } from '@rosie/math-kit/utils/math-helpers'
 
-export default function MathDailyCard() {
+export default function MathDailyCard({
+  illustrated = false,
+}: {
+  illustrated?: boolean
+}) {
   const { user } = useAuth()
-  const { weeklyPlan, activePlans, isLoading, allPlans } = useMathWeeklyPlan(user)
+  const { weeklyPlan, activePlans, isLoading, allPlans } =
+    useMathWeeklyPlan(user)
 
   const today = todayStr()
   const todayAssignments = activePlans.flatMap((plan) => {
@@ -26,14 +37,22 @@ export default function MathDailyCard() {
       plan.days.reduce((dayCount, day) => {
         if (day.date >= today) return dayCount
         const deferred = new Set(
-          (plan.deferredBatches ?? []).flatMap((batch) => batch.sourceAssignmentIds),
+          (plan.deferredBatches ?? []).flatMap(
+            (batch) => batch.sourceAssignmentIds,
+          ),
         )
         return (
           dayCount +
           day.problems.filter(
             (problem) =>
-              !deferred.has(problem.assignmentId ?? `${day.date}::${problem.key}`) &&
-              !isPlanProblemDone(problem, day.date, plan.progress[day.date]?.doneKeys ?? []),
+              !deferred.has(
+                problem.assignmentId ?? `${day.date}::${problem.key}`,
+              ) &&
+              !isPlanProblemDone(
+                problem,
+                day.date,
+                plan.progress[day.date]?.doneKeys ?? [],
+              ),
           ).length
         )
       }, 0),
@@ -42,119 +61,141 @@ export default function MathDailyCard() {
   const pct = total > 0 ? Math.round((done / total) * 100) : 0
   const allDone = total > 0 && done >= total
   const lessonInfo = weeklyPlan
-    ? (MATH_PLAN_LESSONS.find((l) => l.id === weeklyPlan.lessonId) ?? MATH_PLAN_LESSONS[0])
+    ? (MATH_PLAN_LESSONS.find((l) => l.id === weeklyPlan.lessonId) ??
+      MATH_PLAN_LESSONS[0])
     : null
   const displayName = weeklyPlan ? mathPlanDisplayName(weeklyPlan) : null
 
-  return (
-    <Link
-      href="/math/ny/plan"
-      className="group hover:shadow-sticker relative flex h-full w-full flex-col overflow-hidden rounded-[20px] no-underline transition-all duration-300 hover:-translate-y-1"
-      style={{
-        background: '#fef3c7',
-        border: '2px solid rgba(251,146,60,.3)',
-        boxShadow: '0 3px 0 rgba(251,146,60,.3)',
-      }}
-    >
-      {/* Decorative blobs */}
-      <div className="pointer-events-none absolute -top-6 -right-6 h-24 w-24 rounded-full bg-orange-300/20" />
-      <div className="pointer-events-none absolute -bottom-4 left-8 h-16 w-16 rounded-full bg-yellow-300/25" />
-      <div className="pointer-events-none absolute right-12 bottom-2 h-10 w-10 rounded-full bg-pink-300/20" />
+  let status = total > 0 ? '去做题' : '查看计划'
+  if (!weeklyPlan)
+    status = overdueCount > 0 ? `欠 ${overdueCount} 题` : '暂无计划'
+  else if (allDone) status = '已完成'
+  else if (activePlans.length > 1) status = `${activePlans.length} 个计划`
 
-      <div className="relative px-5 py-4">
-        {/* Header row */}
-        <div className="mb-3 flex items-center justify-between">
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="animate-wiggle inline-block text-xl">⭐</span>
-            <span className="shrink-0 text-[14px] font-extrabold tracking-tight text-orange-800">
+  return (
+    <StickerCard
+      asChild
+      interactive
+      tone="warning"
+      radius={illustrated ? 'lg' : 'md'}
+      size="none"
+      elevation="sm"
+      className="relative isolate block min-w-0 overflow-hidden px-3.5 py-3 sm:px-4"
+    >
+      <Link
+        href="/math/ny/plan"
+        aria-busy={isLoading}
+        className="no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-700"
+      >
+        {illustrated && (
+          <span
+            aria-hidden
+            className="pointer-events-none absolute -top-12 -right-8 -z-10 size-40 rounded-full bg-amber-100"
+          />
+        )}
+        <div className="flex min-w-0 items-center gap-2">
+          {illustrated ? (
+            <Image
+              src={mathLandingArt.plan}
+              alt=""
+              width={42}
+              height={42}
+              unoptimized
+              className="shrink-0"
+            />
+          ) : (
+            <span aria-hidden className="shrink-0 text-xl">
+              ⭐
+            </span>
+          )}
+          <span className="min-w-0 grow">
+            <span
+              className={`block font-black text-amber-950 ${illustrated ? 'text-[17px]' : 'text-sm'}`}
+            >
               周计划
             </span>
             {displayName && (
-              <span className="truncate rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-bold text-orange-700">
-                {lessonInfo?.emoji ? `${lessonInfo.emoji} ` : ''}
+              <span className="block text-[11px] leading-snug font-semibold wrap-anywhere text-amber-900">
+                {!illustrated && lessonInfo?.emoji
+                  ? `${lessonInfo.emoji} `
+                  : ''}
                 {displayName}
               </span>
             )}
-          </div>
-          <div className="flex shrink-0 items-center gap-1 text-[12px] font-bold text-orange-500 transition-transform group-hover:translate-x-0.5">
-            {(() => {
-              if (isLoading) return '…'
-              if (!weeklyPlan) return overdueCount > 0 ? `欠 ${overdueCount} 题` : '暂无计划'
-              return allDone
-                ? '✅ 完成！'
-                : activePlans.length > 1
-                  ? `${activePlans.length} 个计划`
-                  : '去做题'
-            })()}
-            <span className="text-[14px]">→</span>
-          </div>
+          </span>
+          {!isLoading && (
+            <Badge
+              color={allDone ? 'green' : 'amber'}
+              variant="soft"
+              radius="full"
+            >
+              {status} <span aria-hidden>›</span>
+            </Badge>
+          )}
         </div>
 
         {isLoading ? (
-          <div className="h-2 w-full animate-pulse rounded-full bg-orange-100" />
+          <span
+            role="status"
+            className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-amber-900"
+          >
+            <Spinner size="1" />
+            正在读取周计划…
+          </span>
         ) : weeklyPlan && total > 0 ? (
-          <>
-            {/* Progress bar */}
+          <div className="mt-2">
             <div className="mb-2 flex items-center gap-2">
-              <div className="relative h-3 flex-1 overflow-hidden rounded-full bg-orange-100">
-                <div
-                  className="absolute inset-y-0 left-0 rounded-full transition-all duration-700"
-                  style={{
-                    width: `${pct}%`,
-                    background: allDone ? '#22c55e' : '#f97316',
-                  }}
-                />
-                {/* Shimmer on incomplete */}
-                {!allDone && pct > 5 && (
-                  <div
-                    className="absolute inset-y-0 left-0 rounded-full opacity-50"
-                    style={{
-                      width: `${pct}%`,
-                      background: 'transparent',
-                      backgroundSize: '200% 100%',
-                      animation: 'shimmer 2s linear infinite',
-                    }}
-                  />
-                )}
-              </div>
-              <span
-                className={`shrink-0 text-[12px] font-extrabold ${allDone ? 'text-green-600' : 'text-orange-600'}`}
-              >
-                {done}/{total}
+              <Progress
+                size="1"
+                color={allDone ? 'green' : 'amber'}
+                value={pct}
+                aria-label="今日数学计划完成进度"
+                className="min-w-0 flex-1"
+              />
+              <span className="shrink-0 text-xs font-bold text-amber-950 tabular-nums">
+                {done}/{total} 题
               </span>
             </div>
-
-            {/* Today's problems preview */}
             <div className="flex flex-wrap gap-1.5">
-              {todayAssignments.slice(0, 4).map(({ problem: p, plan }, i) => {
-                const isDone = isPlanProblemDone(p, today, plan.progress[today]?.doneKeys ?? [])
+              {todayAssignments.slice(0, 4).map(({ problem, plan }, index) => {
+                const isDone = isPlanProblemDone(
+                  problem,
+                  today,
+                  plan.progress[today]?.doneKeys ?? [],
+                )
                 return (
-                  <span
-                    key={`${plan.id ?? plan.weekStart}::${p.assignmentId ?? p.key}`}
-                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold transition-all ${
-                      isDone
-                        ? 'bg-green-100 text-green-700 line-through opacity-70'
-                        : 'border border-orange-200 bg-white text-orange-700'
-                    }`}
+                  <Badge
+                    key={`${plan.id ?? plan.weekStart}::${problem.assignmentId ?? problem.key}`}
+                    radius="full"
+                    variant="soft"
+                    color={isDone ? 'green' : 'amber'}
+                    className="max-w-full"
                   >
-                    {isDone ? '⭐' : `${i + 1}.`} {p.isDeferred ? '延期 · ' : ''}
-                    {p.title.split('·')[0].trim()}
-                  </span>
+                    <span className="truncate">
+                      {isDone ? '已完成' : `${index + 1}.`}{' '}
+                      {problem.isDeferred ? '延期 · ' : ''}
+                      {problem.title.split('·')[0].trim()}
+                    </span>
+                  </Badge>
                 )
               })}
               {total > 4 && (
-                <span className="rounded-full border border-orange-100 bg-orange-50 px-2.5 py-0.5 text-[10px] font-bold text-orange-400">
+                <Badge color="amber" radius="full" variant="soft">
                   +{total - 4} 题
-                </span>
+                </Badge>
               )}
             </div>
-          </>
-        ) : (
-          <div className="text-[12px] font-medium text-orange-700/70">
-            还没有进行中的计划，请家长在计划中心创建
           </div>
+        ) : (
+          <p className="mt-1 text-[12px] leading-snug font-medium text-amber-900">
+            {weeklyPlan
+              ? '今天没有安排练习'
+              : overdueCount > 0
+                ? '打开周计划查看未完成练习'
+                : '请家长在计划中心创建数学计划'}
+          </p>
         )}
-      </div>
-    </Link>
+      </Link>
+    </StickerCard>
   )
 }
