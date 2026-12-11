@@ -37,7 +37,8 @@ export async function generateExtraPracticeSections(mode: ExtraMode, selection: 
       questions: questions.map((question, index) => ({
         ...question,
         id: `${grade}-${lesson.seq}-${index + 1}`,
-        fields: mode === 'grouping-practice' || mode === 'balance-couplets' || mode === 'relationship-diagram'
+        fields: (question.verticalPuzzle && !question.verticalPuzzle.readonly) ||
+          mode === 'grouping-practice' || mode === 'balance-couplets' || mode === 'relationship-diagram'
           ? []
           : buildExtraAnswerFields(question),
       })),

@@ -167,15 +167,19 @@ export default function ScratchPadAnswerPanel({
     const puzzle = problem.verticalPuzzle!
     return (
       <div className="border-kid-line mt-3 border-t pt-3">
-        <div className="mb-2 text-[11px] font-bold tracking-wide text-slate-400 uppercase">
-          竖式
-        </div>
-        <VerticalDigitPuzzlePanel
-          spec={puzzle}
-          embedded
-          exportGridRef={exportHostRef}
-          onSubmit={() => {}}
-        />
+        {!problem.figureNode && (
+          <>
+            <div className="mb-2 text-[11px] font-bold tracking-wide text-slate-400 uppercase">
+              竖式
+            </div>
+            <VerticalDigitPuzzlePanel
+              spec={puzzle}
+              embedded
+              exportGridRef={exportHostRef}
+              onSubmit={() => {}}
+            />
+          </>
+        )}
         <NumericAnswerPanel
           problem={problem}
           answer={answer}

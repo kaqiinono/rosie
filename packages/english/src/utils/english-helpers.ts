@@ -559,6 +559,67 @@ export function wordKey(e: WordEntry): string {
   return `${e.unit}::${e.lesson}::${e.word}`
 }
 
+type PlanWordIds = Pick<WeeklyPlan, 'dailyWordEntryIds'>
+
+/** The offline settlement RPC also checks the legacy key, so each group keeps one. */
+export function buildDailyWordEntryIds(
+  vocab: WordEntry[], selectedWords: WordEntry[], previous?: Record<string, string>,
+): Record<string, string> {
+  const seen = new Set<string>()
+  const duplicates = new Set<string>()
+  for (const entry of vocab) {
+    const key = wordKey(entry)
+    if (seen.has(key)) duplicates.add(key)
+    seen.add(key)
+  }
+  const selected = new Map<string, Set<string>>()
+  for (const entry of selectedWords) {
+    const key = wordKey(entry)
+    if (!entry.id || !duplicates.has(key)) continue
+    const ids = selected.get(key) ?? new Set<string>()
+    ids.add(entry.id)
+    selected.set(key, ids)
+  }
+  const bindings: Record<string, string> = {}
+  for (const [key, ids] of selected) {
+    const prior = previous?.[key]
+    const primary = prior && ids.has(prior) ? prior : [...ids].sort()[0]!
+    bindings[key] = primary
+    for (const id of ids) if (id !== primary) bindings[`entry:${id}::${key}`] = id
+  }
+  return bindings
+}
+
+export function planWordKey(plan: PlanWordIds, entry: WordEntry): string {
+  const key = wordKey(entry)
+  if (!entry.id || !plan.dailyWordEntryIds) return key
+  const scoped = `entry:${entry.id}::${key}`
+  return plan.dailyWordEntryIds[scoped] === entry.id ? scoped : key
+}
+
+export function planWordLegacyKey(key: string) {
+  return key.replace(/^entry:[0-9a-f-]{36}::/i, '')
+}
+
+export function planWordIndex(plan: PlanWordIds, vocab: WordEntry[]) {
+  const index = new Map<string, WordEntry>()
+  for (const entry of vocab) {
+    const key = planWordKey(plan, entry)
+    const boundId = plan.dailyWordEntryIds?.[key]
+    if (!boundId || boundId === entry.id) index.set(key, entry)
+  }
+  return index
+}
+
+export function dailyLessonKey({ stage, unit, lesson }: Pick<WordEntry, 'stage' | 'unit' | 'lesson'>) {
+  return JSON.stringify([stage ?? '', unit, lesson])
+}
+
+export function planLessonMode(plan: Pick<WeeklyPlan, 'dailyLessonModes'>, entry: WordEntry) {
+  return plan.dailyLessonModes?.[dailyLessonKey(entry)] ??
+    plan.dailyLessonModes?.[`${entry.unit}::${entry.lesson}`]
+}
+
 export function findWordByKey(vocab: WordEntry[], key: string): WordEntry | undefined {
   return vocab.find(w => wordKey(w) === key)
 }
@@ -909,8 +970,7 @@ export function classifyPlanWords(
   for (const day of plan.days) for (const k of day.newWordKeys) planKeys.add(k)
   if (planKeys.size === 0) return result
 
-  const keyToEntry = new Map<string, WordEntry>()
-  for (const w of vocab) keyToEntry.set(wordKey(w), w)
+  const keyToEntry = planWordIndex(plan, vocab)
 
   if (plan.previewLessonKeys !== undefined) {
     const previewSet = new Set(plan.previewLessonKeys)
@@ -918,7 +978,8 @@ export function classifyPlanWords(
       const entry = keyToEntry.get(k)
       if (!entry) continue
       const lk = `${entry.unit}::${entry.lesson}`
-      result.set(k, previewSet.has(lk) ? 'preview' : 'consolidate')
+      const mode = planLessonMode(plan, entry)
+      result.set(k, (mode ? mode === 'preview' : previewSet.has(lk)) ? 'preview' : 'consolidate')
     }
   } else {
     const lessonsInPlan = new Set<string>()
@@ -985,8 +1046,7 @@ export function getDailySessionWords(
     }
   }
 
-  const keyToEntry = new Map<string, WordEntry>()
-  for (const w of vocab) keyToEntry.set(wordKey(w), w)
+  const keyToEntry = planWordIndex(plan, vocab)
 
   type Bucket = DailySessionWord & { order: number }
   const consolidateUnmet: Bucket[] = []
@@ -997,7 +1057,7 @@ export function getDailySessionWords(
     const entry = keyToEntry.get(k)
     if (!entry) return
     const kind = cls.get(k) ?? 'consolidate'
-    const m = masteryMap[k]
+    const m = masteryMap[wordKey(entry)]
     const stage = m?.stage ?? 0
     const met = stage >= CONSOLIDATE_PASS_STAGE
     const item: Bucket = { entry, kind, met, order }

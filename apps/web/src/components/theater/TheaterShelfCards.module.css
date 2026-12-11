@@ -1,0 +1,137 @@
+.stack {
+  position: relative;
+  isolation: isolate;
+  min-inline-size: 0;
+  padding-block-start: 10px;
+}
+
+.stack::before,
+.stack::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 17px 12px;
+  pointer-events: none;
+  border: 2px solid #bb8256;
+  border-radius: 1rem;
+  background: #e6ac74;
+}
+
+.stack::after {
+  inset: 5px 8px 6px;
+  border-color: #bc925b;
+  background: #f7d599;
+}
+
+.box {
+  position: relative;
+  display: flex;
+  gap: clamp(.55rem, 2vw, 1rem);
+  align-items: center;
+  min-block-size: 5.25rem;
+  block-size: 100%;
+}
+
+.cassette {
+  flex: none;
+  inline-size: clamp(2.5rem, 6vw, 3.8rem);
+}
+
+.boxLabel,
+.caption {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: .25rem;
+  min-inline-size: 0;
+}
+
+.title {
+  overflow-wrap: anywhere;
+  color: #492d27;
+}
+
+.meta,
+.progress {
+  font-size: .8125rem;
+  line-height: 1.45;
+  color: #695447;
+}
+
+.progress {
+  font-weight: 700;
+  color: #823443;
+  font-variant-numeric: tabular-nums;
+}
+
+.chevron {
+  flex: none;
+  margin-inline-start: auto;
+  color: #8e532b;
+  font-size: 1.7rem;
+  line-height: 1;
+}
+
+.poster {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  min-block-size: 100%;
+  overflow: hidden;
+}
+
+.cover {
+  --poster-base: #923b4a;
+  --poster-paper: #fff1d2;
+  --poster-ink: #492c29;
+  --poster-accent: #ffc773;
+  display: grid;
+  place-items: center;
+  position: relative;
+  aspect-ratio: 1 / 1.1;
+  background: var(--poster-base);
+  border-bottom: 2px solid var(--poster-ink);
+}
+
+.cover[data-edition='popcorn'] {
+  --poster-base: #c95c41;
+  --poster-accent: #ffdc82;
+}
+
+.cover[data-edition='clapper'] {
+  --poster-base: #537678;
+  --poster-accent: #edbb72;
+  --poster-ink: #2b4243;
+}
+
+.cover::before,
+.cover::after {
+  content: '';
+  position: absolute;
+  inset-inline: .6rem;
+  block-size: 4px;
+  border-inline: .85rem solid var(--poster-paper);
+}
+
+.cover::before {
+  inset-block-start: .6rem;
+}
+
+.cover::after {
+  inset-block-end: .6rem;
+}
+
+.art {
+  inline-size: 90%;
+  max-block-size: 7.5rem;
+}
+
+.caption {
+  padding: .65rem .75rem .8rem;
+}
+
+.poster:focus-visible,
+.box:focus-visible {
+  outline: 3px solid #863747;
+  outline-offset: 3px;
+}

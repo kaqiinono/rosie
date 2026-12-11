@@ -27,8 +27,10 @@ export interface VerticalDigitPuzzleSpec {
   operands: VerticalPuzzleCell[][]
   /** Result row below the divider. */
   result: VerticalPuzzleCell[]
-  /** Optional reference fill for per-cell feedback when the puzzle has one solution. */
+  /** Reference digits in reading order, including every copy in an all-solutions exercise. */
   solutionFills?: Record<string, number>
+  /** For written ×/÷, show this many identical grids and require all solutions in any order. */
+  requiredSolutionCount?: number
   /** After the addition `result`, subtract this row to get `chainResult` (e.g. L18). */
   chainSubtract?: VerticalPuzzleCell[]
   chainResult?: VerticalPuzzleCell[]

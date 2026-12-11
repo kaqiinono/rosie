@@ -1,5 +1,5 @@
 import type { WordEntry, WordMasteryInfo, WordMasteryMap, WeeklyPlan } from '@rosie/core'
-import { classifyPlanWords, getDailySessionWords, wordKey } from './english-helpers'
+import { classifyPlanWords, getDailySessionWords, planWordIndex, planWordKey, wordKey } from './english-helpers'
 import {
   getWordMasteryLevel,
   MASTERY_ICON,
@@ -53,26 +53,30 @@ export function buildWeeklyReportWordRows(
   masteryMap: WordMasteryMap,
 ): WeeklyReportWordRow[] {
   const today = todayStr()
-  const keyToEntry = new Map<string, WordEntry>()
-  for (const w of vocab) keyToEntry.set(wordKey(w), w)
+  const keyToEntry = planWordIndex(plan, vocab)
   const cls = classifyPlanWords(plan, vocab)
 
   const firstDay = new Map<string, string>()
-  for (const day of plan.days) {
+  const lastQuiz = new Map<string, { date: string; score: number | null }>()
+  for (const [index, day] of plan.days.entries()) {
     for (const k of day.newWordKeys) {
       if (!firstDay.has(k)) firstDay.set(k, day.date)
     }
+    const progress = plan.progress[day.date]
+    if (progress?.quizDone) {
+      const quiz = { date: day.date, score: progress.lastScore ?? null }
+      for (const { entry } of getDailySessionWords(plan, vocab, masteryMap, index)) {
+        lastQuiz.set(planWordKey(plan, entry), quiz)
+      }
+    }
   }
 
-  const allKeys = new Set<string>()
-  for (const day of plan.days) for (const k of day.newWordKeys) allKeys.add(k)
-
   const rows: WeeklyReportWordRow[] = []
-  for (const k of allKeys) {
+  for (const [k, firstScheduledDay] of firstDay) {
     const entry = keyToEntry.get(k)
     if (!entry) continue
     const kind: 'consolidate' | 'preview' = cls.get(k) === 'preview' ? 'preview' : 'consolidate'
-    const m0: WordMasteryInfo = masteryMap[k] ?? { correct: 0, incorrect: 0, lastSeen: today }
+    const m0: WordMasteryInfo = masteryMap[wordKey(entry)] ?? { correct: 0, incorrect: 0, lastSeen: today }
     const c = m0.correct ?? 0
     const ic = m0.incorrect ?? 0
     const totalGrades = c + ic
@@ -90,21 +94,7 @@ export function buildWeeklyReportWordRows(
         : null
     const reviewRounds = m0.reviewHistory?.length ?? 0
     const lastSeenDisplay = m0.lastSeen || null
-    let lastQuizDay: string | null = null
-    let lastScore: number | null = null
-    for (let i = 0; i < plan.days.length; i += 1) {
-      const date = plan.days[i].date
-      const inSession = getDailySessionWords(plan, vocab, masteryMap, i).some(
-        (s) => wordKey(s.entry) === k,
-      )
-      if (!inSession) continue
-      const p = plan.progress[date]
-      if (p?.quizDone) {
-        lastQuizDay = date
-        lastScore = p.lastScore !== undefined ? p.lastScore : null
-      }
-    }
-    const didQuiz = lastQuizDay !== null
+    const quiz = lastQuiz.get(k)
 
     rows.push({
       key: k,
@@ -112,10 +102,10 @@ export function buildWeeklyReportWordRows(
       kind,
       unit: entry.unit,
       lesson: entry.lesson,
-      firstScheduledDay: firstDay.get(k) ?? plan.days[0]?.date ?? today,
-      lastQuizDay,
-      lastScore,
-      didQuiz,
+      firstScheduledDay,
+      lastQuizDay: quiz?.date ?? null,
+      lastScore: quiz?.score ?? null,
+      didQuiz: Boolean(quiz),
       correct: c,
       incorrect: ic,
       totalGrades,

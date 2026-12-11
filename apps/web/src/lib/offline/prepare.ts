@@ -2,7 +2,8 @@
 
 import { calcSettingsStore } from '@rosie/calc'
 import { projectMediaUrl, supabase, type MathPlanProblem, type WeeklyPlan } from '@rosie/core'
-import { buildQuizOptions, getDailySessionWords, interleaveOrderedQuizSlots, wordEntriesStore, wordKey } from '@rosie/english'
+import { buildQuizOptions, getDailySessionWords, interleaveOrderedQuizSlots, wordEntriesStore } from '@rosie/english'
+import { planLessonMode, planWordKey } from '@rosie/english/utils/english-helpers'
 import { buildConfiguredPlanQuestions, readSharedPlanSkills } from '@rosie/english/utils/configuredEnglishPlan'
 import { blankWordInSentence, findPassage, findSentenceForWord } from '@rosie/english/utils/reading-data'
 import { SEA_POOL } from '@rosie/math/utils/sea-data'
@@ -103,7 +104,7 @@ async function prepareEnglish(owner: string, input: PrepareInput): Promise<Offli
   if (library.status !== 'ready') throw library.error ?? new Error('英语词条未下载。')
   const words = getDailySessionWords(plan, library.data, {}, dayIndex)
   if (!words.length) return
-  const preparedKeys = new Set(words.map(({ entry }) => wordKey(entry)))
+  const preparedKeys = new Set(words.map(({ entry }) => planWordKey(plan, entry)))
   const scheduledDays = plan.practice ? plan.days.slice(dayIndex, dayIndex + 1) : plan.days.slice(0, dayIndex + 1)
   if (scheduledDays.some((day) => day.newWordKeys.some((key) => !preparedKeys.has(key)))) {
     throw new Error('英语计划有词条尚未下载。')
@@ -114,7 +115,7 @@ async function prepareEnglish(owner: string, input: PrepareInput): Promise<Offli
     const shared = plan.practice.mode === 'adaptive'
       ? await readSharedPlanSkills(owner, remaining.map(word => word.entry)).catch(() => undefined)
       : undefined
-    const byKey = new Map(remaining.map(({ entry }) => [wordKey(entry), entry]))
+    const byKey = new Map(remaining.map(({ entry }) => [planWordKey(plan, entry), entry]))
     const slots = buildConfiguredPlanQuestions(plan, remaining, Date.now(), entry => {
       const passage = findPassage(entry.stage, entry.unit, entry.lesson)
       return Boolean(passage && findSentenceForWord(passage, entry))
@@ -127,7 +128,7 @@ async function prepareEnglish(owner: string, input: PrepareInput): Promise<Offli
       if (slot.type === 'E') return { ...slot, id, word: entry, prompt: meaning }
       const { type, revealedHalf } = slot
       if (!meaning) throw new Error(`${entry.word} 缺少离线练习所需的释义。`)
-      if (type === 'C') return { id, type, prompt: meaning, word: entry, answer: entry.word, revealedHalf }
+      if (type === 'C') return { id, key: slot.key, type, prompt: meaning, word: entry, answer: entry.word, revealedHalf }
 
       const options = buildQuizOptions(entry, library.data, index + dayIndex)
       const choices = [...new Set(type === 'B'
@@ -137,7 +138,7 @@ async function prepareEnglish(owner: string, input: PrepareInput): Promise<Offli
       const passage = type === 'D' ? findPassage(entry.stage, entry.unit, entry.lesson) : undefined
       const sentence = passage && findSentenceForWord(passage, entry)
       const prompt = type === 'B' ? entry.word : sentence ? blankWordInSentence(sentence.sentence, entry) : meaning
-      return { id, type, prompt, word: entry, answer: type === 'B' ? meaning : entry.word, choices }
+      return { id, key: slot.key, type, prompt, word: entry, answer: type === 'B' ? meaning : entry.word, choices }
     })
     return { id: crypto.randomUUID(), planId: plan.id, day: input.day, configured: true,
       name: plan.name || (plan.planKind === 'daily' ? '英语日计划' : '英语多日计划'), questions }
@@ -150,7 +151,7 @@ async function prepareEnglish(owner: string, input: PrepareInput): Promise<Offli
     const spellings = options.map((word) => word.word)
     const meanings = [...new Set(options.map((word) => (word.chineseDef || word.explanation).trim()))].filter(Boolean)
     const questions: OfflineEnglishRound['questions'] = []
-    const mixed = plan.dailyLessonModes?.[`${entry.unit}::${entry.lesson}`] === 'both'
+    const mixed = planLessonMode(plan, entry) === 'both'
     if (spellings.length < 2 || ((mixed || kind === 'preview') && meanings.length < 2)) return
     questions.push({ id: crypto.randomUUID(), type: 'A', prompt: meaning, word: entry, answer: entry.word, choices: spellings })
     if (mixed || kind === 'preview') {

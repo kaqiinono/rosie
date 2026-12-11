@@ -59,4 +59,4 @@ Follow `docs/add-new-lesson/data.md#题目-id`: preserve textbook numbers and ga
 
 Reusable read-only CLI: `node scripts/audit-math-problem-numbers.mjs` (optional `--lesson`, `--json`, `--strict`), including factory/map-generated questions. This command, all project checks and browser verification are user-manual only. See the numbering guide for manual acceptance.
 
-二年级第16讲的教材条件和解法在 `utils/g2/lesson16-sources.ts`。竖式由 `lesson16-arithmetic.ts` 生成，各行问号是独立的待填数字，具名符号代表同一个数字。修改原题时同步维护 `worksheets/lesson16.ts` 的原题映射，以及在对应掩码和附加条件下有唯一解的变式参数。
+二年级第16讲的课堂及附加题在 `utils/g2/lesson16-sources.ts`，课后巩固 20 题按乘除法放在同目录的 `lesson16-homework-multiply.ts` 和 `lesson16-homework-divide.ts`。竖式由 `lesson16-arithmetic.ts` 生成，各行问号是独立的待填数字，具名符号代表同一个数字。修改原题时同步维护 `worksheets/lesson16.ts` 的原题映射和变式参数。单解模板须由题面确定所求答案，要求找全解的题目须提供每组完整竖式。题面、打印题解和课外题判分共用同一份竖式数据。

@@ -4,6 +4,8 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import { englishWeeklyPlansStore } from '@rosie/english/hooks/useWeeklyPlan'
+import { wordEntriesStore } from '@rosie/english/hooks/useWordData'
+import { wordKey } from '@rosie/english/utils/english-helpers'
 import { HomeworkPage, useHomeworkData, type Homework } from '@rosie/tasks'
 import { Flex, IconButton, Text, Tooltip } from '@rosie/ui/themes'
 
@@ -51,15 +53,29 @@ export default function HomeworkWorkspace({ view }: { view: 'board' | 'manage' }
   })
   const wordPlans = englishWeeklyPlansStore.useSessionData(hasWordPlan ? user : null)
   const plans = hasWordPlan && !wordPlans.isLoading && !wordPlans.error ? wordPlans.data : undefined
+  const needsWordStages = useMemo(() => plans?.some(plan => {
+    const courses = plan.dailySelection?.lessons
+    return courses && new Set(courses.map(course => JSON.stringify([course.unit, course.lesson]))).size < courses.length
+  }), [plans])
+  const vocabulary = wordEntriesStore.useSessionData(needsWordStages ? user : null)
+  const wordStages = useMemo(() => {
+    if (!needsWordStages) return undefined
+    const stages = new Map<string, string>()
+    for (const entry of vocabulary.data) {
+      stages.set(wordKey(entry), entry.stage ?? '')
+      if (entry.id) stages.set(entry.id, entry.stage ?? '')
+    }
+    return stages
+  }, [needsWordStages, vocabulary.data])
   const cards = useMemo(() => {
     return new Map((view === 'manage' ? homework : []).map(item => {
       const tree = history.cards.has(item.id) ? api.tree : scene.tree
       const preview = tree ? previewHomeworkCard(tree, item) : null
       const current = tree && preview ? { ...preview, content: availableCourseContent(preview.step, preview.content, tree.today) } : null
-      const summary = current ? homeworkCardSummary(current.content, current.date, plans) : null
+      const summary = current ? homeworkCardSummary(current.content, current.date, plans, wordStages) : null
       return [item.id, { current, summary, hasTree: !!tree }] as const
     }))
-  }, [api.tree, history.cards, homework, plans, scene.tree, view])
+  }, [api.tree, history.cards, homework, plans, wordStages, scene.tree, view])
   const preview = homework.find(item => item.id === previewId)
   const selected = preview ? cards.get(preview.id) : undefined
   const previewApi = preview && history.cards.has(preview.id) ? api : scene

@@ -36,6 +36,8 @@ type Props = {
   exportGridRef?: RefObject<HTMLDivElement | null>
   feedback?: AnswerCheckResult | null
   disabled?: boolean
+  /** The enclosing paper saves edits and grades them together on submission. */
+  deferGrading?: boolean
   /** Embed in question card (no outer section chrome). */
   embedded?: boolean
   /** When set, digit pad portals here (e.g. scratch-pad sticky footer). */
@@ -377,6 +379,7 @@ export default function VerticalDigitPuzzlePanel({
   exportGridRef,
   feedback,
   disabled = false,
+  deferGrading = false,
   embedded = false,
   padSlot,
 }: Props) {
@@ -416,11 +419,9 @@ export default function VerticalDigitPuzzlePanel({
     if (readonly || disabled || locked || !active) return
     const id = blankIdAt(blanks, active.rowKey, active.col)
     if (!id) return
-    setFills((prev) => {
-      const next = { ...prev, [id]: digit }
-      onFillsChange?.(next)
-      return next
-    })
+    const updated = { ...fills, [id]: digit }
+    setFills(updated)
+    onFillsChange?.(updated)
     notifyChange()
 
     const idx = blanks.findIndex((b) => b.id === id)
@@ -432,17 +433,15 @@ export default function VerticalDigitPuzzlePanel({
     if (readonly || disabled || locked || !active) return
     const id = blankIdAt(blanks, active.rowKey, active.col)
     if (!id) return
-    setFills((prev) => {
-      const next = { ...prev }
-      delete next[id]
-      onFillsChange?.(next)
-      return next
-    })
+    const updated = { ...fills }
+    delete updated[id]
+    setFills(updated)
+    onFillsChange?.(updated)
     notifyChange()
   }
 
   const handleCheck = () => {
-    if (readonly || locked || !complete) return
+    if (readonly || locked || deferGrading || !complete) return
     const ok = evaluateVerticalPuzzle(spec, fills)
     setGraded(true)
     onSubmit(fills)
@@ -478,12 +477,16 @@ export default function VerticalDigitPuzzlePanel({
     >
       {longArithmetic ? longArithmeticRows(spec).map(row => (
         <div key={row.key}>
+          {row.firstRow && (spec.requiredSolutionCount ?? 1) > 1 && (
+            <p className="mt-2 text-sm font-bold text-text-secondary">第 {row.copy + 1} 组</p>
+          )}
           {row.ruleStart !== undefined && (
             <div className="my-1 ml-auto border-t-2 border-sky-300"
               style={{ width: (row.width - row.ruleStart) * (GEO.cell.width + 2) - 2 }} />
           )}
           {renderRow(row.cells, row.key, totalCols, blanks, fills, active, graded,
-            spec.solutionFills, spec.knownSymbols, onSelect, row.sign, readonly, row.divisionAt)}
+            (spec.requiredSolutionCount ?? 1) > 1 ? (locked ? fills : undefined) : spec.solutionFills,
+            spec.knownSymbols, onSelect, row.sign, readonly, row.divisionAt)}
         </div>
       )) : renderEquation(spec, '', totalCols, blanks, fills, active, graded, onSelect)}
       {spec.blocks && spec.blocks.length > 0 && (
@@ -507,7 +510,7 @@ export default function VerticalDigitPuzzlePanel({
         disabled={disabled || locked}
         onDigit={handleDigit}
         onDelete={handleDelete}
-        onAction={handleAction}
+        onAction={deferGrading && complete ? undefined : handleAction}
       />
     </div>
   )

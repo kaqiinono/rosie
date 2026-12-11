@@ -1,6 +1,6 @@
 import type { EnglishPlanAttempt, EnglishPlanQuestionFormat, EnglishPlanQuizType, WeeklyPlan, WeekDayProgress, WordEntry } from '@rosie/core'
 import { supabase } from '@rosie/core'
-import { interleaveOrderedQuizSlots, shuffle, wordKey, type DailySessionWord } from './english-helpers'
+import { interleaveOrderedQuizSlots, planLessonMode, planWordKey, shuffle, type DailySessionWord } from './english-helpers'
 import { createExampleQuestionPicker } from '../word-rounds/example-question'
 import { PLAN_TYPES, planLetterGaps, supportsPlanType } from './planQuestionMaterials'
 
@@ -134,7 +134,7 @@ export function selectedPlanWordTypes(plan: Pick<WeeklyPlan, 'practice' | 'daily
   const { practice } = plan
   if (!practice || practice.mode === 'adaptive') return []
   const { entry, kind } = word
-  const mixed = plan.dailyLessonModes?.[`${entry.unit}::${entry.lesson}`] === 'both'
+  const mixed = planLessonMode(plan, entry) === 'both'
   const selected = mixed ? [...practice.consolidateTypes, ...practice.previewTypes]
     : kind === 'consolidate' ? practice.consolidateTypes : practice.previewTypes
   return PLAN_TYPES.filter(type => selected.includes(type))
@@ -155,9 +155,8 @@ export function configuredPlanLetterCue(entry: WordEntry) {
   return parts.length >= 2 ? Math.floor(parts.length / 2) : undefined
 }
 
-function adaptiveQuestion(word: DailySessionWord, attempts: EnglishPlanAttempt[], shared?: SharedPlanSkills): ConfiguredPlanQuestion {
+function adaptiveQuestion(key: string, word: DailySessionWord, attempts: EnglishPlanAttempt[], shared?: SharedPlanSkills): ConfiguredPlanQuestion {
   const { entry, kind } = word
-  const key = wordKey(entry)
   const recognisedA = attempts.some(a => a.task === 'A' && a.correct)
   const recognisedB = attempts.some(a => a.task === 'B' && a.correct)
   if (kind === 'preview') return { key, kind, type: recognisedA ? 'B' : 'A' }
@@ -197,10 +196,10 @@ export function buildConfiguredPlanQuestions(
     else attemptsByKey.set(answer.key, [answer])
   }
   const groups = shuffle(words, seed).map((word, index): ConfiguredPlanQuestion[] => {
-    const key = wordKey(word.entry)
+    const key = planWordKey(plan, word.entry)
     if (plan.practice?.mode === 'adaptive') {
       const attempts = attemptsByKey.get(key) ?? []
-      const question = adaptiveQuestion(word, attempts.filter(answer => answer.independent)
+      const question = adaptiveQuestion(key, word, attempts.filter(answer => answer.independent)
         .sort((a, b) => b.at.localeCompare(a.at)), shared)
       if (advanceDay && (word.kind === 'preview' || attempts.some(answer =>
         answer.day === advanceDay && answer.task === configuredQuestionStage(question)))) return []

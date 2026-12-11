@@ -85,9 +85,11 @@ export default function ProblemAnswerSection({
     return (
       <>
         {tip}
-        <div className={puzzleWrapperClassName}>
-          <VerticalDigitPuzzlePanel spec={verticalPuzzle} embedded onSubmit={() => {}} />
-        </div>
+        {!problem.figureNode && (
+          <div className={puzzleWrapperClassName}>
+            <VerticalDigitPuzzlePanel spec={verticalPuzzle} embedded onSubmit={() => {}} />
+          </div>
+        )}
         <NumericAnswerPanel
           problem={problem}
           answer={answer}

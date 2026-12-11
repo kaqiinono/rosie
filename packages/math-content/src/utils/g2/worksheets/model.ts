@@ -1,3 +1,5 @@
+import type { VerticalDigitPuzzleSpec } from '@rosie/core'
+
 export type WorksheetFigure =
   | { kind: 'text'; lines: string[] }
   | { kind: 'svg'; viewBox: string; paths: { d: string; fill?: string; stroke?: string; dash?: string }[]; labels?: { x: number; y: number; text: string }[] }
@@ -9,6 +11,7 @@ export type QuestionContent = {
   figure?: WorksheetFigure
   answerFigure?: WorksheetFigure
   gradingAnswer?: string
+  verticalPuzzle?: VerticalDigitPuzzleSpec
 }
 export type WorksheetRandom = { int(min: number, max: number): number; pick<T>(items: readonly T[]): T }
 export type Original = string | { id: string; answer: string }

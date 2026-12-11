@@ -41,7 +41,7 @@ export async function GET(request: Request) {
       return NextResponse.json(collection, { headers: theaterPrivateHeaders })
     }
     if (params.get('shelf') === '1') {
-      return NextResponse.json(await readTheaterShelf(), { headers: theaterPrivateHeaders })
+      return NextResponse.json(await readTheaterShelf(user.id), { headers: theaterPrivateHeaders })
     }
     if (filmId === null) return NextResponse.json(await readTheaterCatalog(), { headers: theaterPrivateHeaders })
     if (!validTheaterId(filmId)) return theaterError('这部影片不可播放。', 404)

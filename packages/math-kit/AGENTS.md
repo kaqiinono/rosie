@@ -98,4 +98,4 @@ Homework content may opt into `ProblemWorkspaceRuntimeValue.preview`; answer fee
 
 Math media stores relative object keys and serves them through the Baidu project media API. The rich-text sanitizer and scratch image loader also resolve historical Supabase URLs.
 
-乘除法数字谜使用 `VerticalDigitPuzzleSpec` 的 `×` / `÷`。按教材顺序保存各行和对齐空位，以唯一解的 `solutionFills` 判分。除法保留商中的零，省略其乘减行。`longArithmeticRows` 统一详情、草稿纸与纸卷的除号和横线位置。
+乘除法数字谜使用 `VerticalDigitPuzzleSpec` 的 `×` / `÷`。按教材顺序保存各行和对齐空位，以 `solutionFills` 逐格判分。需要填出所有解时，`requiredSolutionCount` 决定相同题面的份数，各组共用连续的格号，每份作答必须匹配一种不同的解，顺序不限。除法保留商中的零，省略其乘减行。`longArithmeticRows` 统一详情、草稿纸与纸卷的除号和横线位置。

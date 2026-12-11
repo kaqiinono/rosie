@@ -26,7 +26,9 @@ export function arithmeticLines(op: ArithmeticOp, a: number, b: number, remainde
 
 /** A question mark is an independent box. Other non-digit characters are named symbols.
  * A slash marks the division bracket. Neither the bracket nor trailing alignment occupies an answer slot. */
-export function writtenPuzzle(op: ArithmeticOp, lines: WorkLine[], masks: string[]): VerticalDigitPuzzleSpec {
+export function writtenPuzzle(
+  op: ArithmeticOp, lines: WorkLine[], masks: string[], additionalSolutions: WorkLine[][] = [],
+): VerticalDigitPuzzleSpec {
   const solutionFills: Record<string, number> = {}
   let blank = 0
   const rows = lines.map(({ digits, shift }, i) => {
@@ -38,8 +40,14 @@ export function writtenPuzzle(op: ArithmeticOp, lines: WorkLine[], masks: string
     })
     return [...cells, ...Array<VerticalPuzzleCell>(shift).fill('spacer')]
   })
+  for (const other of additionalSolutions) {
+    masks.forEach((mask, i) => [...mask].forEach((c, j) => {
+      if (!/[0-9/]/.test(c)) solutionFills['b' + blank++] = Number(other[i].digits[j])
+    }))
+  }
   return {
     op, operands: rows.slice(0, -1), result: rows[rows.length - 1], solutionFills,
     ...(op === '÷' && { dividendDigits: lines[1].digits.split('/')[1].length }),
+    ...(additionalSolutions.length > 0 && { requiredSolutionCount: 1 + additionalSolutions.length }),
   }
 }

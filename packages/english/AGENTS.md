@@ -19,7 +19,14 @@ Plans without `practice` keep their legacy assignment and practice path until ex
 
 The daily English plan uses the same assignment and practice models. Creation defaults to the
 current Beijing date. Each account can save one daily plan per date, with every word from the
-selected lessons assigned to that date. A lesson can mix 必记 and 预习 question types. Both
+selected lessons assigned to that date. Editors can change the date and select multiple
+stages, units and lessons. `plan_data.dailySelection` keeps each selected unit and lesson with
+its stage. `dailyWordEntryIds` disambiguates assignment words from different stages that
+share the same legacy word key. Older plans can omit both fields. Daily edits use an
+`updated_at` check when saving the schedule and progress together. Attempts keep their
+actual practice dates when the plan moves. Changing the assigned words recalculates
+completion for the scheduled date.
+A lesson can mix 必记 and 预习 question types. Both
 online and offline practice preserve each word's question order. Date-based reads prefer the
 daily assignment and explicit homework bindings keep their saved plan ID and date.
 Daily and multi-day plans share `weekly_plans` with a `plan_kind` discriminator.

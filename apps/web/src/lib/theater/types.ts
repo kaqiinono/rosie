@@ -49,20 +49,26 @@ export interface TheaterEpisode extends TheaterFilm {
   episodeNumber: number
 }
 
+export type TheaterCollectionKind = 'tv_series' | 'film_series'
+
 export interface TheaterCollectionSummary {
   slug: string
   title: string
+  kind: TheaterCollectionKind
   episodeCount: number
 }
 
 export interface TheaterCollection {
   title: string
+  kind: TheaterCollectionKind
   seasons: { id: string; title: string; episodes: TheaterEpisode[] }[]
 }
 
 export interface TheaterShelf {
   films: TheaterFilm[]
   collections: TheaterCollectionSummary[]
+  positions: Record<string, number>
+  resume: { filmId: string; title: string; episodeLabel?: string; positionMs: number } | null
 }
 
 export function validTheaterCollectionSlug(slug: string) {

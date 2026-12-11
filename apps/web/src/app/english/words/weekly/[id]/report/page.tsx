@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { useAuth } from '@rosie/core'
-import { useWordsContext } from '@rosie/english'
+import { useWordsContext, wordEntriesStore, SessionLoadingState } from '@rosie/english'
 import type { WeeklyPlan } from '@rosie/core'
 import { loadWeeklyPlanById } from '@/lib/loadWeeklyPlanById'
 import { EnglishWeeklyReportView } from '@rosie/english'
@@ -17,9 +17,12 @@ export default function WeeklyPlanReportPage() {
   const params = useParams()
   const id = typeof params.id === 'string' ? params.id : ''
   const { user } = useAuth()
-  const { vocab, masteryMap } = useWordsContext()
+  const { vocab: stageVocab, masteryMap } = useWordsContext()
   const [plan, setPlan] = useState<WeeklyPlan | null>(null)
   const [isLoading, setIsLoading] = useState(true)
+  const isDailyPlan = plan?.planKind === 'daily'
+  const fullVocabulary = wordEntriesStore.useSessionData(isDailyPlan ? user : null)
+  const vocab = isDailyPlan ? fullVocabulary.data : stageVocab
 
   useEffect(() => {
     if (!user || !id) return
@@ -42,7 +45,10 @@ export default function WeeklyPlanReportPage() {
     [plan, vocab, masteryMap],
   )
 
-  if (isLoading) {
+  if (!isLoading && isDailyPlan && fullVocabulary.error) {
+    return <SessionLoadingState error title="计划词库读取失败" hint="请刷新页面重试。" />
+  }
+  if (isLoading || (isDailyPlan && fullVocabulary.isLoading)) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center text-sm text-[var(--wm-text-dim)]">
         加载中…

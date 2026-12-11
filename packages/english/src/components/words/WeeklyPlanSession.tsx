@@ -26,6 +26,10 @@ import {
   getDailySessionWords,
   interleaveOrderedQuizSlots,
   normalizeQuizTypes,
+  planLessonMode,
+  planWordIndex,
+  planWordKey,
+  planWordLegacyKey,
   shuffle,
   wordKey,
   ALL_CN_DAYS,
@@ -97,7 +101,7 @@ function getWeekDayLabels(startDay: number): string[] {
 
 function applySnapshotToState(
   snap: WeeklyPlanSessionStash,
-  vocab: WordEntry[],
+  entriesByKey: ReadonlyMap<string, WordEntry>,
   handlers: {
     setSelectedDate: (d: string | null) => void
     setCurrentSubTask: (t: 'all' | 'consolidate' | 'preview') => void
@@ -124,7 +128,7 @@ function applySnapshotToState(
   handlers.setScore(snap.quizResults.filter((r) => r.correct).length)
   handlers.quizResultBuffer.current = snap.quizResults
     .map<PlanPracticeResult | null>(({ key, correct, evidence, planAttempt }) => {
-      const entry = vocab.find((w) => wordKey(w) === key)
+      const entry = entriesByKey.get(key)
       return entry ? { entry, correct, evidence, planAttempt } : null
     })
     .filter((r): r is PlanPracticeResult => r !== null)
@@ -196,15 +200,20 @@ export default function WeeklyPlanSession({
   const usesFullVocabulary = isDailyPlan || Boolean(initialPlan.practice)
   const fullVocabulary = wordEntriesStore.useSessionData(usesFullVocabulary ? user : null)
   const vocab = usesFullVocabulary ? fullVocabulary.data : suppliedVocab
+  const { dailyWordEntryIds } = initialPlan
+  const assignmentKey = useCallback((entry: WordEntry) => planWordKey({ dailyWordEntryIds }, entry), [dailyWordEntryIds])
+  const entriesByKey = useMemo(() => planWordIndex({ dailyWordEntryIds }, vocab), [dailyWordEntryIds, vocab])
   const dailyAssignment = useMemo(() => {
     if (initialPlan.practice) return JSON.stringify([
       initialPlan.days.map(day => [day.date, day.newWordKeys.filter(key => initialPlan.wordKinds?.[key] === 'preview')]),
       initialPlan.practice, initialPlan.wordKinds, initialPlan.dailyLessonModes,
+      ...(initialPlan.dailyWordEntryIds ? [initialPlan.dailyWordEntryIds] : []),
     ])
     if (isDailyPlan) return JSON.stringify([
       initialPlan.weekStart,
       [...(initialPlan.days[0]?.newWordKeys ?? [])].sort(),
       Object.entries(initialPlan.dailyLessonModes ?? {}).sort(([a], [b]) => a.localeCompare(b)),
+      ...(initialPlan.dailyWordEntryIds ? [initialPlan.dailyWordEntryIds] : []),
     ])
     return undefined
   }, [initialPlan, isDailyPlan])
@@ -280,11 +289,11 @@ export default function WeeklyPlanSession({
     () =>
       wordKeys
         .map(({ key, kind }) => {
-          const entry = vocab.find((w) => wordKey(w) === key)
+          const entry = entriesByKey.get(key)
           return entry ? { entry, kind } : null
         })
         .filter((w): w is { entry: WordEntry; kind: WordKind } => w !== null),
-    [wordKeys, vocab],
+    [wordKeys, entriesByKey],
   )
 
   const [studyIdx, setStudyIdx] = useState(() => snap0?.studyIdx ?? 0)
@@ -304,11 +313,11 @@ export default function WeeklyPlanSession({
     () =>
       quizQKeys
         .map(({ key, ...slot }): DpQuizQ | null => {
-          const entry = vocab.find((w) => wordKey(w) === key)
+          const entry = entriesByKey.get(key)
           return entry ? { ...slot, word: entry } : null
         })
         .filter((q): q is DpQuizQ => q !== null),
-    [quizQKeys, vocab],
+    [quizQKeys, entriesByKey],
   )
 
   const [curQ, setCurQ] = useState(() => snap0?.curQ ?? 0)
@@ -338,16 +347,16 @@ export default function WeeklyPlanSession({
 
   // One-time: hydrate quizResultBuffer (ref write — no setState) and activate immersive mode
   useEffect(() => {
-    if (hydrationDone.current || !snap0 || !vocab.length) return
+    if (hydrationDone.current || !snap0 || !entriesByKey.size) return
     hydrationDone.current = true
     quizResultBuffer.current = snap0.quizResults
       .map<PlanPracticeResult | null>(({ key, correct, evidence, planAttempt }) => {
-        const entry = vocab.find((w) => wordKey(w) === key)
+        const entry = entriesByKey.get(key)
         return entry ? { entry, correct, evidence, planAttempt } : null
       })
       .filter((r): r is PlanPracticeResult => r !== null)
     setIsImmersive(true)
-  }, [snap0, vocab, setIsImmersive])
+  }, [snap0, entriesByKey, setIsImmersive])
 
   const buildCurrentStash = useCallback((): WeeklyPlanSessionStash | null => {
     if (phase !== 'study' && phase !== 'quiz') return null
@@ -364,9 +373,9 @@ export default function WeeklyPlanSession({
       curQ,
       quizResults: quizResultBuffer.current
         .slice(0, curQ)
-        .map(({ entry, correct, evidence, planAttempt }) => ({ key: wordKey(entry), correct, evidence, planAttempt })),
+        .map(({ entry, correct, evidence, planAttempt }) => ({ key: assignmentKey(entry), correct, evidence, planAttempt })),
     }
-  }, [phase, selectedDate, currentSubTask, studyIdx, wordKeys, quizQKeys, curQ, dailyAssignment])
+  }, [phase, selectedDate, currentSubTask, studyIdx, wordKeys, quizQKeys, curQ, dailyAssignment, assignmentKey])
 
   const cloudUpsertWeekly = useCallback(
     async (env: PracticePendingEnvelope<WeeklyPlanSessionStash>) => {
@@ -434,19 +443,18 @@ export default function WeeklyPlanSession({
 
   /** Unique plan words in calendar order (Thu→Wed), for mastery panel scope. */
   const planOrderedVocab = useMemo(() => {
-    const byKey = new Map(vocab.map((w) => [wordKey(w), w]))
     const out: WordEntry[] = []
     const seen = new Set<string>()
     for (const d of plan.days) {
       for (const k of d.newWordKeys) {
         if (seen.has(k)) continue
         seen.add(k)
-        const e = byKey.get(k)
+        const e = entriesByKey.get(k)
         if (e) out.push(e)
       }
     }
     return out
-  }, [plan.days, vocab])
+  }, [plan.days, entriesByKey])
 
   const updateDayProgress = useCallback(
     async (date: string, progress: WeekDayProgress) => {
@@ -545,8 +553,8 @@ export default function WeeklyPlanSession({
       setSelectedDate(date)
       setCurrentSubTask(subTask)
       const included = new Set(slots.map(slot => slot.key))
-      setWordKeys(words.filter(word => included.has(wordKey(word.entry)))
-        .map(({ entry, kind }) => ({ key: wordKey(entry), kind })))
+      setWordKeys(words.filter(word => included.has(assignmentKey(word.entry)))
+        .map(({ entry, kind }) => ({ key: assignmentKey(entry), kind })))
       setQuizQKeys(slots)
       quizResultBuffer.current = []
       setCurQ(0)
@@ -563,7 +571,7 @@ export default function WeeklyPlanSession({
     } finally {
       sessionStarting.current = false
     }
-  }, [user, vocab, buildSessionWords, isEligibleForTypeD, clearPendingSession, setIsImmersive])
+  }, [user, vocab, buildSessionWords, isEligibleForTypeD, clearPendingSession, setIsImmersive, assignmentKey])
 
   const startStudy = useCallback(
     (dateStr: string, subTask: 'all' | 'consolidate' | 'preview' = 'all') => {
@@ -583,7 +591,7 @@ export default function WeeklyPlanSession({
       if (filtered.length === 0) return
       void clearPendingSession()
       setCurrentSubTask(subTask)
-      setWordKeys(filtered.map(({ entry, kind }) => ({ key: wordKey(entry), kind })))
+      setWordKeys(filtered.map(({ entry, kind }) => ({ key: assignmentKey(entry), kind })))
       setStudyIdx(0)
       setStudyDefOnly(false)
       setSelectedDate(dateStr)
@@ -594,7 +602,7 @@ export default function WeeklyPlanSession({
       setScore(0)
       quizResultBuffer.current = []
     },
-    [consolidateTypes, previewTypes, buildSessionWords, setIsImmersive, clearPendingSession, plan.practice, beginConfiguredQuiz],
+    [consolidateTypes, previewTypes, buildSessionWords, setIsImmersive, clearPendingSession, plan.practice, beginConfiguredQuiz, assignmentKey],
   )
 
   // Homepage today-plan card: jump straight into today's study (unless a pending session is restoring).
@@ -615,7 +623,7 @@ export default function WeeklyPlanSession({
   const resumePendingSession = useCallback(() => {
     const snap = pickBestPendingSnapshot(plan.id, plan.pendingSession, dailyAssignment, Boolean(plan.practice))
     if (!snap || (embedded && startDate && snap.selectedDate !== startDate)) return
-    applySnapshotToState(snap, vocab, {
+    applySnapshotToState(snap, entriesByKey, {
       setSelectedDate,
       setCurrentSubTask,
       setWordKeys,
@@ -627,13 +635,13 @@ export default function WeeklyPlanSession({
       quizResultBuffer,
     })
     setIsImmersive(true)
-  }, [plan.id, plan.pendingSession, plan.practice, vocab, setIsImmersive, embedded, startDate, dailyAssignment])
+  }, [plan.id, plan.pendingSession, plan.practice, entriesByKey, setIsImmersive, embedded, startDate, dailyAssignment])
 
   const startQuiz = useCallback(() => {
     const seed = Date.now()
     const shuffled = shuffle(words, seed)
     const groups = shuffled.map((w) => {
-      const mixed = plan.dailyLessonModes?.[`${w.entry.unit}::${w.entry.lesson}`] === 'both'
+      const mixed = planLessonMode(plan, w.entry) === 'both'
       const typesForWord = w.kind === 'consolidate' ? consolidateTypes : previewTypes
       let types = normalizeQuizTypes(mixed ? [...consolidateTypes, ...previewTypes] : [...typesForWord])
       // Type D requires the word to be in the focus lesson AND have a passage sentence.
@@ -641,7 +649,7 @@ export default function WeeklyPlanSession({
       if (types.includes('D') && !isEligibleForTypeD(w.entry)) {
         types = types.filter((t) => t !== 'D')
       }
-      return types.map((t) => ({ key: wordKey(w.entry), type: t, kind: w.kind }))
+      return types.map((t) => ({ key: assignmentKey(w.entry), type: t, kind: w.kind }))
     })
     const qs = interleaveOrderedQuizSlots(groups, seed + 1)
     rescue.clear()
@@ -655,20 +663,20 @@ export default function WeeklyPlanSession({
     setReinforcementAppended(false)
     setMainPassSnapshot(null)
     setPhase('quiz')
-  }, [words, plan.dailyLessonModes, consolidateTypes, previewTypes, isEligibleForTypeD, rescue])
+  }, [words, plan, consolidateTypes, previewTypes, isEligibleForTypeD, rescue, assignmentKey])
 
   const handleAnswer = useCallback(
     (info: QuizCommitInfo) => {
       const q = quizQs[curQ]
       if (!q) return
-      const k = wordKey(q.word)
+      const k = assignmentKey(q.word)
       if (info.finalCorrect) setScore((s) => s + 1)
 
       if (plan.practice) {
         const task = configuredQuestionStage(q)
         const usedHelp = (helpClicks[k] ?? 0) > 0
         const planAttempt: EnglishPlanAttempt = {
-          id: crypto.randomUUID(), key: k, task, day: englishPlanToday(), at: new Date().toISOString(),
+          id: crypto.randomUUID(), key: k, wordEntryId: q.word.id, task, day: englishPlanToday(), at: new Date().toISOString(),
           correct: info.finalCorrect && !info.usedRetry, independent: !usedHelp && !info.usedContextHint,
         }
         quizResultBuffer.current.push({
@@ -690,7 +698,7 @@ export default function WeeklyPlanSession({
         quizResultBuffer.current.push({
           entry: q.word,
           correct: info.finalCorrect,
-          evidence: vocabularyEvidence(q, info, (helpClicks[wordKey(q.word)] ?? 0) > 0),
+          evidence: vocabularyEvidence(q, info, (helpClicks[k] ?? 0) > 0),
         })
       } else {
         // reinforcement/rescue-ladder question: advance its queue stage
@@ -702,7 +710,7 @@ export default function WeeklyPlanSession({
         void awardStars('red', amount, { soundOnly: true })
       }
     },
-    [quizQs, curQ, awardStars, rescue, helpClicks, plan.practice],
+    [quizQs, curQ, awardStars, rescue, helpClicks, plan.practice, assignmentKey],
   )
 
   const finishConfiguredQuiz = useCallback(async () => {
@@ -751,7 +759,7 @@ export default function WeeklyPlanSession({
         ? { reviewWords: [], practice: [] }
         : rescue.buildBatches(Date.now())
       const helpExtras = Object.values(helpClicks).some((c) => c > 0)
-        ? buildReinforcementQuestions(helpClicks, vocab, wordKey, Date.now() + 1)
+        ? buildReinforcementQuestions(helpClicks, planOrderedVocab, assignmentKey, Date.now() + 1)
         : []
       // Rescue ladder steps retain their own progression; help adds one full spelling.
       const extras = [...practice, ...helpExtras]
@@ -759,11 +767,11 @@ export default function WeeklyPlanSession({
         const mainScore = quizResultBuffer.current.filter((r) => r.correct).length
         if (!reinforcementAppended) setMainPassSnapshot({ score: mainScore, total: quizQs.length })
         const kindByKey = new Map<string, WordKind>()
-        for (const q of quizQs) kindByKey.set(wordKey(q.word), q.kind)
+        for (const q of quizQs) kindByKey.set(assignmentKey(q.word), q.kind)
         const newKeys = extras.map((q) => ({
-          key: wordKey(q.word),
+          key: assignmentKey(q.word),
           type: q.type,
-          kind: kindByKey.get(wordKey(q.word)) ?? ('consolidate' as WordKind),
+          kind: kindByKey.get(assignmentKey(q.word)) ?? ('consolidate' as WordKind),
           revealedHalf: q.revealedHalf,
           // help-reinforcement questions have no rescueRole; tag them so they are treated as
           // reinforcement (no buffer row, no monster) rather than main-round originals.
@@ -818,7 +826,7 @@ export default function WeeklyPlanSession({
     const allRescue = [...rescue.retryList, ...rescue.eatenList]
     const masteryBatch: WordPracticeResult[] = []
     for (const r of quizResultBuffer.current) {
-      const k = wordKey(r.entry)
+      const k = assignmentKey(r.entry)
       const queueItem = allRescue.find((i) => i.wordKey === k)
       if (queueItem) {
         // Record each rescued/half word's FINAL demonstrated outcome as one result.
@@ -852,6 +860,8 @@ export default function WeeklyPlanSession({
     quizQs,
     plan.practice,
     finishConfiguredQuiz,
+    assignmentKey,
+    planOrderedVocab,
     helpClicks,
     reinforcementAppended,
     mainPassSnapshot,
@@ -880,9 +890,9 @@ export default function WeeklyPlanSession({
 
   const handleHelpReveal = useCallback(() => {
     if (!currentQuestion) return
-    const k = wordKey(currentQuestion.word)
+    const k = assignmentKey(currentQuestion.word)
     setHelpClicks((prev) => ({ ...prev, [k]: 1 }))
-  }, [currentQuestion])
+  }, [currentQuestion, assignmentKey])
 
   const inReinforcement =
     reinforcementAppended && mainPassSnapshot !== null && curQ >= mainPassSnapshot.total
@@ -898,7 +908,7 @@ export default function WeeklyPlanSession({
     }
     const keys: string[] = []
     for (const [k, kind] of planClassification) if (kind === 'consolidate') keys.push(k)
-    const met = keys.filter((k) => (masteryMap[k]?.stage ?? 0) >= 2).length
+    const met = keys.filter((k) => (masteryMap[planWordLegacyKey(k)]?.stage ?? 0) >= 2).length
     return { consolidateTotal: keys.length, consolidateMet: met }
   }, [planClassification, masteryMap, configuredProgress, isDailyPlan])
 
@@ -1162,7 +1172,7 @@ export default function WeeklyPlanSession({
               const session = getDailySessionWords(plan, vocab, masteryMap, dayIndex)
               const progress = plan.practice ? configuredPlanProgress(plan, selectedDate) : null
               const consolidateList = session.filter((s) => s.kind === 'consolidate').map(word => progress
-                ? { ...word, met: progress.requiredMasteredKeys.has(wordKey(word.entry)) }
+                ? { ...word, met: progress.requiredMasteredKeys.has(assignmentKey(word.entry)) }
                 : word)
               const previewList = session.filter((s) => s.kind === 'preview')
               const metCount = progress?.requiredMastered ?? consolidateList.filter((s) => s.met).length
@@ -1209,7 +1219,7 @@ export default function WeeklyPlanSession({
                           )
                           return (
                             <span
-                              key={wordKey(s.entry)}
+                              key={assignmentKey(s.entry)}
                               className={`inline-flex flex-col items-center rounded-2xl border-[1.5px] px-2.5 py-1 ${
                                 s.met
                                   ? 'border-[rgba(74,222,128,.4)] bg-[rgba(74,222,128,.1)] text-[#86efac]'
@@ -1244,7 +1254,7 @@ export default function WeeklyPlanSession({
                           )
                           return (
                             <span
-                              key={wordKey(s.entry)}
+                              key={assignmentKey(s.entry)}
                               className="inline-flex flex-col items-center rounded-2xl border-[1.5px] border-[rgba(249,115,22,.4)] bg-[rgba(249,115,22,.08)] px-2.5 py-1 text-[#fb923c]"
                             >
                               <span className="inline-flex items-center text-[0.875rem] leading-tight font-bold">
@@ -1591,7 +1601,7 @@ export default function WeeklyPlanSession({
             words={rescueReview}
             onStartPractice={() => {
               // Mark every reviewed word as seen (flashcard_done) before practice starts.
-              rescueReview.forEach((w) => rescue.advance(wordKey(w), 'correct'))
+              rescueReview.forEach((w) => rescue.advance(assignmentKey(w), 'correct'))
               setRescueReview(null)
             }}
           />

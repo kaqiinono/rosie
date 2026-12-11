@@ -5,7 +5,7 @@ type VerticalDigitPadProps = {
   disabled?: boolean
   onDigit: (digit: number) => void
   onDelete: () => void
-  onAction: () => void
+  onAction?: () => void
   variant?: 'dark' | 'light'
 }
 
@@ -93,7 +93,7 @@ export default function VerticalDigitPad({
       >
         0
       </button>
-      <button
+      {onAction && <button
         type="button"
         disabled={disabled}
         onClick={onAction}
@@ -121,7 +121,7 @@ export default function VerticalDigitPad({
         }
       >
         {!complete ? 'Enter' : '✓'}
-      </button>
+      </button>}
     </div>
   )
 }

@@ -46,28 +46,6 @@ export function cmpLesson(
   return cmpNatural(a.unit, b.unit) || cmpNatural(a.lesson, b.lesson)
 }
 
-/** Reverse `unit` / `lesson` comma lists saved on `WeeklyPlan`. */
-export function parsePlanLessons(plan: WeeklyPlan): { unit: string; lesson: string }[] {
-  const units = plan.unit
-    .split(/\s*,\s*/)
-    .map((s) => s.trim())
-    .filter(Boolean)
-  const lessons = plan.lesson
-    .split(/\s*,\s*/)
-    .map((s) => s.trim())
-    .filter(Boolean)
-  if (units.length === 0) return []
-  const n = Math.max(units.length, lessons.length)
-  const out: { unit: string; lesson: string }[] = []
-  for (let i = 0; i < n; i++) {
-    out.push({
-      unit: units[i] ?? units[0]!,
-      lesson: lessons[i] ?? lessons[lessons.length - 1]! ?? '',
-    })
-  }
-  return out
-}
-
 export function inferLessonQuotasFromAssignments(
   plan: WeeklyPlan,
   lessons: { unit: string; lesson: string }[],

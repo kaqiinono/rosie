@@ -1,8 +1,10 @@
 import { NextResponse } from 'next/server'
 import { createAdminSupabase, lookupUserFromRequest } from '@/lib/api-auth'
 import { gradeExtraAnswers } from '@rosie/math-content/utils/g2/worksheets/extra-grading'
-import type { ExtraStoredSection } from './generate'
-import { EXTRA_ANSWER_MAX_LENGTH, EXTRA_PRACTICE_LIMIT, type ExtraAnswers, type ExtraLessonSelection, type ExtraMode, type ExtraPaper, type ExtraPaperSummary, type ExtraResult } from './model'
+import { evaluateVerticalPuzzle } from '@rosie/math-kit/utils/vertical-digit-puzzle'
+import type { VerticalDigitPuzzleSpec } from '@rosie/core'
+import type { ExtraStoredQuestion, ExtraStoredSection } from './generate'
+import { EXTRA_ANSWER_MAX_LENGTH, EXTRA_PRACTICE_LIMIT, extraAnswerSlotCount, type ExtraAnswers, type ExtraLessonSelection, type ExtraMode, type ExtraPaper, type ExtraPaperSummary, type ExtraResult } from './model'
 
 export const EXTRA_SUMMARY_COLUMNS = 'id,title,question_count,created_at,submitted_at'
 export const EXTRA_PAPER_COLUMNS = `${EXTRA_SUMMARY_COLUMNS},sections,answers,result,revision`
@@ -31,13 +33,20 @@ export function readExtraSummary(row: ExtraSummaryRow): ExtraPaperSummary {
   return { id: row.id, title: row.title, questionCount: row.question_count, createdAt: row.created_at, submittedAt: row.submitted_at }
 }
 
+function publicVerticalPuzzle(spec: VerticalDigitPuzzleSpec) {
+  const visible = { ...spec }
+  delete visible.solutionFills
+  return visible
+}
+
 export function readExtraPaper(row: ExtraPaperRow): ExtraPaper {
   return {
     ...readExtraSummary(row), answers: row.answers, result: row.result, revision: row.revision,
     sections: row.sections.map(({ questions, ...section }) => ({
       ...section,
-      questions: questions.map(({ id, type, variant, text, figure, sharedStem, fields, answer, answerFigure }) => ({
+      questions: questions.map(({ id, type, variant, text, figure, sharedStem, fields, verticalPuzzle, answer, answerFigure }) => ({
         id, type, variant, text, figure, sharedStem,
+        ...(verticalPuzzle && { verticalPuzzle: publicVerticalPuzzle(verticalPuzzle) }),
         fields: fields.map(({ kind, label }) => ({ kind, label })),
         ...(row.submitted_at && { answer, answerFigure }),
       })),
@@ -81,16 +90,25 @@ export function parseExtraCreate(input: unknown) {
   return { id: input.id, mode: input.mode as ExtraMode, lessons }
 }
 
+const isGridValue = (value: unknown): value is string => typeof value === 'string' && (value === '' || /^[0-9]$/.test(value))
+
 export function parseExtraProgress(input: unknown) {
   if (!record(input) || !validPaperId(input.id) || typeof input.revision !== 'number' || !Number.isSafeInteger(input.revision) || input.revision < 0 ||
     (input.action !== 'save' && input.action !== 'submit') || !record(input.answers) || Object.keys(input.answers).length > EXTRA_PRACTICE_LIMIT) return null
   const answers: ExtraAnswers = {}
   for (const [id, values] of Object.entries(input.answers)) {
-    if (!/^(?:[1-9]\d?-)?\d{1,2}-\d{1,3}$/.test(id) || !Array.isArray(values) || values.length > 40 ||
+    if (!/^(?:[1-9]\d?-)?\d{1,2}-\d{1,3}$/.test(id) || !Array.isArray(values)) return null
+    // Longer arrays encode one digit per cell, bounded like one written response until the saved grid is loaded.
+    if (values.length > 40 ? values.length > EXTRA_ANSWER_MAX_LENGTH || !values.every(isGridValue) :
       !values.every(value => typeof value === 'string' && value.length <= EXTRA_ANSWER_MAX_LENGTH)) return null
     if (values.some(value => value.trim())) answers[id] = values
   }
   return { id: input.id, revision: input.revision, action: input.action, answers }
+}
+
+export function validExtraQuestionAnswers(question: ExtraStoredQuestion, values: string[]) {
+  if (values.length !== (extraAnswerSlotCount(question) || 1)) return false
+  return question.verticalPuzzle && !question.verticalPuzzle.readonly ? values.every(isGridValue) : values.length <= 40
 }
 
 export function gradeExtraPaper(sections: ExtraStoredSection[], answers: ExtraAnswers): ExtraResult {
@@ -99,8 +117,16 @@ export function gradeExtraPaper(sections: ExtraStoredSection[], answers: ExtraAn
   let graded = 0
   for (const { questions } of sections) {
     for (const question of questions) {
-      if (!question.fields.length) continue
-      const matches = gradeExtraAnswers(question.fields, answers[question.id] ?? [])
+      const puzzle = question.verticalPuzzle
+      const values = answers[question.id] ?? []
+      let matches: boolean
+      if (puzzle && !puzzle.readonly) {
+        matches = validExtraQuestionAnswers(question, values) && values.every(value => value !== '') &&
+          evaluateVerticalPuzzle(puzzle, Object.fromEntries(values.map((value, index) => ['b' + index, Number(value)])))
+      } else {
+        if (!question.fields.length) continue
+        matches = gradeExtraAnswers(question.fields, values)
+      }
       checks[question.id] = matches
       graded++
       if (matches) correct++

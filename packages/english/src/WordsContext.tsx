@@ -63,8 +63,8 @@ const ALL_VOCAB_TYPES: WordVocabType[] = ['Target', 'Context', 'Extension']
  * cache, switched from the header); `"all"` keeps the legacy full library
  * (admin editors, etc.).
  *
- * Stage-scoped mode is intentionally single-textbook: 难词本 / 计划练习 only
- * see the active book. availableStages[0] is the newest (compareStages).
+ * 难词本 and the plan list use the active textbook. Opened daily plans load
+ * vocabulary from their own stages. availableStages[0] is the newest (compareStages).
  */
 export function WordsProvider({
   children,

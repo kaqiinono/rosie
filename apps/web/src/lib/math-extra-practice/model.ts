@@ -1,3 +1,5 @@
+import type { VerticalDigitPuzzleSpec } from '@rosie/core'
+import { listPuzzleBlanks } from '@rosie/math-kit/utils/vertical-digit-puzzle'
 import { readSettings, type LessonMenu, type WorksheetFigure, type WorksheetSettings } from '@rosie/math-content/utils/g2/worksheets/model'
 
 export const EXTRA_PRACTICE_API = '/api/math/extra-practice'
@@ -18,9 +20,15 @@ export type ExtraQuestionView = {
   variant?: string
   sharedStem?: string
   figure?: WorksheetFigure
+  verticalPuzzle?: Omit<VerticalDigitPuzzleSpec, 'solutionFills'>
   fields: { label: string; kind: 'number' | 'choice' | 'set' | 'sequence' }[]
   answer?: string
   answerFigure?: WorksheetFigure
+}
+
+/** An editable grid saves one digit per blank in b0, b1, … order. */
+export function extraAnswerSlotCount({ fields, verticalPuzzle }: Pick<ExtraQuestionView, 'fields' | 'verticalPuzzle'>) {
+  return verticalPuzzle && !verticalPuzzle.readonly ? listPuzzleBlanks(verticalPuzzle).length : fields.length
 }
 
 export type ExtraSectionView = {

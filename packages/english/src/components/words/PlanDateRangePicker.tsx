@@ -80,11 +80,11 @@ export default function PlanDateRangePicker({
   }
 
   const handleDayClick = (date: string) => {
+    if (occupiedDates.has(date)) return
     if (singleDay) {
       onRangeChange(date, date)
       return
     }
-    if (occupiedDates.has(date)) return
 
     if (!pendingStart) {
       setPendingStart(date)
@@ -146,7 +146,7 @@ export default function PlanDateRangePicker({
             return <div key={`empty-${idx}`} className="aspect-square" />
           }
 
-          const isOccupied = !singleDay && occupiedDates.has(cell.date)
+          const isOccupied = occupiedDates.has(cell.date)
           const isToday = cell.date === today
           const inRange = lo && hi && cell.date >= lo && cell.date <= hi
           const isEdge = cell.date === lo || cell.date === hi
@@ -199,12 +199,12 @@ export default function PlanDateRangePicker({
           <span className="inline-block h-3 w-3 rounded-sm border border-[#f59e0b]/50 bg-[rgba(245,158,11,.2)]" />
           {singleDay ? '已选日期' : '已选时间段'}
         </span>
-        {!singleDay && <span className="flex items-center gap-1.5">
+        {(!singleDay || occupiedDates.size > 0) && <span className="flex items-center gap-1.5">
           <span
             className="inline-block h-3 w-3 rounded-sm border border-dashed border-[var(--wm-border)] bg-[var(--wm-surface2)]"
             style={{ textDecoration: 'line-through' }}
           />
-          已有计划（不可选）
+          {singleDay ? '已有日计划（不可选）' : '已有计划（不可选）'}
         </span>}
         {!singleDay && <span className="opacity-70">点击两次选择起止日期</span>}
       </div>

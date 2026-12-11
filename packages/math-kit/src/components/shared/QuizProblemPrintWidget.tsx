@@ -100,7 +100,8 @@ export default function QuizProblemPrintWidget({ problem, interactiveState }: Pr
   const [raster, setRaster] = useState<{ problemId: string; state: Props['interactiveState']; url: string } | null>(null)
   const dataUrl = raster?.problemId === problem.id && raster.state === interactiveState ? raster.url : null
   const answerMode = getProblemAnswerMode(problem)
-  const needsRaster = answerMode === 'custom-widget' || answerMode === 'readonly-puzzle-numeric'
+  const hasOriginalGrid = problem.verticalPuzzle && problem.figureNode && interactiveState == null
+  const needsRaster = !hasOriginalGrid && (answerMode === 'custom-widget' || answerMode === 'readonly-puzzle-numeric')
 
   useEffect(() => {
     if (!needsRaster) return

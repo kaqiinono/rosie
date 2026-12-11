@@ -4,7 +4,7 @@ import { useMemo } from 'react'
 import { useAuth } from '@rosie/core'
 import { englishWeeklyPlansStore } from '@rosie/english/hooks/useWeeklyPlan'
 import { wordEntriesStore } from '@rosie/english/hooks/useWordData'
-import { wordKey } from '@rosie/english/utils/english-helpers'
+import { planWordIndex, planWordLegacyKey } from '@rosie/english/utils/english-helpers'
 import { Button, Flex, Heading, Text } from '@rosie/ui/themes'
 import { weeklyPlanForDate } from './weeklyPlanPractice'
 
@@ -14,7 +14,7 @@ export default function DailyHomeworkWordList({ date }: { date: string }) {
   const plan = weeklyPlanForDate(plans.data, date)
   const day = plan?.days.find(item => item.date === date)
   const vocabulary = wordEntriesStore.useSessionData(day?.newWordKeys.length ? user : null)
-  const byKey = useMemo(() => new Map(vocabulary.data.map(entry => [wordKey(entry), entry])), [vocabulary.data])
+  const byKey = useMemo(() => planWordIndex(plan ?? {}, vocabulary.data), [plan, vocabulary.data])
 
   if (!user) return null
   if (plans.isLoading) return <Text size="2" role="status">正在读取当日新词…</Text>
@@ -35,10 +35,12 @@ export default function DailyHomeworkWordList({ date }: { date: string }) {
     <ul aria-label={plan.practice ? '当日单词' : '当日新词'} className="m-0 max-h-[45dvh] list-none divide-y divide-kid-line overflow-y-auto p-0">
       {keys.map(key => {
         const word = byKey.get(key) ?? byKey.get(`${plan.unit}::${plan.lesson}::${key}`)
-        const spelling = word?.word ?? (key.split('::').slice(2).join('::') || key)
+        const spelling = word?.word ?? (planWordLegacyKey(key).split('::').slice(2).join('::') || key)
         return <li key={key} className="min-w-0 space-y-1 py-3 break-words">
           <Flex align="baseline" gap="2" wrap="wrap">
             <Text lang="en" size="4" weight="bold">{spelling}</Text>
+            {word && (plan.dailySelection?.stages.length ?? 0) > 1 &&
+              <Text size="2" color="gray">{[word.stage || '未分词库', word.unit, word.lesson].filter(Boolean).join(' · ')}</Text>}
             {plan.practice && <Text size="2" color="gray">{plan.wordKinds?.[key] === 'preview' ? '预习' : '必做'}</Text>}
             {word?.ipa && <Text size="2" color="gray">{word.ipa}</Text>}
           </Flex>

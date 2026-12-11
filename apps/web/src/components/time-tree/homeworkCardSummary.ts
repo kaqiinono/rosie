@@ -1,9 +1,10 @@
 import type { WeeklyPlan } from '@rosie/core'
+import { planWordLegacyKey } from '@rosie/english/utils/english-helpers'
 import type { PracticeEntryRow } from '@rosie/tasks'
 import type { PracticePreview } from '@/lib/time-tree/practicePreview'
 import { isDailyEnglishPlanPath, weeklyPlanForDate, weeklyPlanPracticeTarget } from './weeklyPlanPractice'
 
-type WordPlan = Pick<WeeklyPlan, 'id' | 'weekStart' | 'unit' | 'lesson' | 'days' | 'planKind'>
+type WordPlan = Pick<WeeklyPlan, 'id' | 'weekStart' | 'unit' | 'lesson' | 'days' | 'planKind' | 'dailySelection' | 'dailyWordEntryIds'>
 
 function lessonScope(unit?: string, lesson?: string) {
   return [unit?.replace(/^(?:unit|u)\s*(\d+)$/i, 'Unit $1'), lesson?.replace(/^(?:lesson|l)\s*(\d+)$/i, 'Lesson $1')]
@@ -21,7 +22,7 @@ function itemLabel(row: PracticeEntryRow): string {
     .filter(Boolean).join(' · ')
 }
 
-export function homeworkCardSummary(content: PracticePreview | null, date: string, plans?: WordPlan[]) {
+export function homeworkCardSummary(content: PracticePreview | null, date: string, plans?: WordPlan[], wordStages?: ReadonlyMap<string, string>) {
   if (!content || content.exhausted) return null
   const items = content.items?.length ? content.items : [content]
   const labels: string[] = []
@@ -38,11 +39,23 @@ export function homeworkCardSummary(content: PracticePreview | null, date: strin
     const daily = isDailyEnglishPlanPath(href)
     const plan = target ? plans?.find(plan => plan.id === target.planId) : daily && plans ? weeklyPlanForDate(plans, date) : undefined
     const day = plan?.days.find(day => day.date === (target?.date ?? date))
-    if (day?.newWordKeys.length) {
+    if (plan && day?.newWordKeys.length) {
+      const stagesByCourse = new Map<string, string[]>()
+      if (plan.dailySelection && plan.dailySelection.stages.length > 1) {
+        for (const course of plan.dailySelection.lessons) {
+          const courseKey = JSON.stringify([course.unit, course.lesson])
+          const stages = stagesByCourse.get(courseKey) ?? []
+          stages.push(course.stage)
+          stagesByCourse.set(courseKey, stages)
+        }
+      }
       for (const key of day.newWordKeys) {
-        const [unit, lesson, ...word] = key.split('::')
-        if (word.length) addWords(lessonScope(unit, lesson), [word.join('::')])
-        else addWords(lessonScope(plan?.unit, plan?.lesson), [key])
+        const [unit, lesson, ...word] = planWordLegacyKey(key).split('::')
+        if (word.length) {
+          const stages = stagesByCourse.get(JSON.stringify([unit, lesson]))
+          const stage = stages?.length === 1 ? stages[0] : stages && wordStages?.get(plan.dailyWordEntryIds?.[key] ?? key)
+          addWords([stage, lessonScope(unit, lesson)].filter(Boolean).join(' · '), [word.join('::')])
+        } else addWords(lessonScope(plan.unit, plan.lesson), [key])
       }
       continue
     }

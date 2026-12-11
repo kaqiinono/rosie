@@ -26,7 +26,7 @@ export type OfflineEnglishRound = {
   name: string
   configured?: boolean
   questions: (EnglishPlanQuestionFormat & {
-    id: string; prompt: string; word: WordEntry; answer: string; choices?: string[]; revealedHalf?: number
+    id: string; key?: string; prompt: string; word: WordEntry; answer: string; choices?: string[]; revealedHalf?: number
   })[]
 }
 

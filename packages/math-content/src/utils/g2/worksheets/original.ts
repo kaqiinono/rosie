@@ -99,7 +99,8 @@ export async function originalContent(problem: Problem, answerOverride?: string,
   if (problem.checkAnswer && !problem.verticalPuzzle?.readonly && !answerOverride) return null
   let figure: WorksheetFigure | undefined
   try {
-    figure = problem.verticalPuzzle ? puzzleFigure(problem.verticalPuzzle)
+    figure = problem.verticalPuzzle && !problem.figureNode
+      ? puzzleFigure(problem.verticalPuzzle)
       : await readImageFigure(uploaded?.figure, '题图') ?? await freezeFigure(problem.figureNode)
     if (problem.requiresFigure && !figure) return null
   } catch {
@@ -108,6 +109,8 @@ export async function originalContent(problem: Problem, answerOverride?: string,
   }
   const answerFigure = await readImageFigure(uploaded?.analysis, '参考答案图')
     ?? await readImageFigure(problem.analysisImg, '参考答案图')
+    ?? (problem.verticalPuzzle?.solutionFills && (problem.verticalPuzzle.op === '×' || problem.verticalPuzzle.op === '÷')
+      ? longArithmeticFigure(problem.verticalPuzzle, true) : undefined)
   const parts = [problem, ...(problem.additionalQuestions ?? [])]
   let text = plainText(problem.text)
   const extra = parts.filter(q => q.finalQ && !text.includes(plainText(q.finalQ)) &&

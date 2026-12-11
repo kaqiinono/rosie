@@ -1,7 +1,39 @@
 import type { DailyPlanLessonMode, EnglishPlanPractice, EnglishPlanQuizType, WeeklyPlan, WeeklyPlanDay } from '@rosie/core'
 
+/** Reverse `unit` / `lesson` comma lists saved on `WeeklyPlan`. */
+export function parsePlanLessons(plan: WeeklyPlan): { unit: string; lesson: string }[] {
+  const units = plan.unit
+    .split(/\s*,\s*/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+  const lessons = plan.lesson
+    .split(/\s*,\s*/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+  if (units.length === 0) return []
+  const n = Math.max(units.length, lessons.length)
+  const out: { unit: string; lesson: string }[] = []
+  for (let i = 0; i < n; i++) {
+    out.push({
+      unit: units[i] ?? units[0]!,
+      lesson: lessons[i] ?? lessons[lessons.length - 1]! ?? '',
+    })
+  }
+  return out
+}
+
 function isPlanQuizType(value: unknown): value is EnglishPlanQuizType {
   return value === 'A' || value === 'B' || value === 'C' || value === 'D' || value === 'E' || value === 'F'
+}
+
+function parseDailySelection(raw: unknown): WeeklyPlan['dailySelection'] {
+  if (!raw || typeof raw !== 'object') return undefined
+  const { stages, units, lessons } = raw as Record<string, unknown>
+  if (!Array.isArray(stages) || !stages.every(stage => typeof stage === 'string') ||
+      !Array.isArray(units) || !units.every(unit => unit && typeof unit.stage === 'string' && typeof unit.unit === 'string') ||
+      !Array.isArray(lessons) || !lessons.every(lesson => lesson && typeof lesson.stage === 'string' &&
+        typeof lesson.unit === 'string' && typeof lesson.lesson === 'string')) return undefined
+  return { stages, units, lessons }
 }
 
 function parsePractice(raw: unknown): EnglishPlanPractice | undefined {
@@ -31,6 +63,8 @@ export function parsePlanDataFromSupabase(raw: unknown): {
   wordKinds?: Record<string, 'consolidate' | 'preview'>
   focusLessonKey?: string
   batchMode?: boolean
+  dailySelection?: WeeklyPlan['dailySelection']
+  dailyWordEntryIds?: WeeklyPlan['dailyWordEntryIds']
   dailyLessonModes?: WeeklyPlan['dailyLessonModes']
   practice?: EnglishPlanPractice
 } {
@@ -45,6 +79,8 @@ export function parsePlanDataFromSupabase(raw: unknown): {
       wordKinds?: unknown
       focusLessonKey?: unknown
       batchMode?: unknown
+      dailySelection?: unknown
+      dailyWordEntryIds?: unknown
       dailyLessonModes?: unknown
       practice?: unknown
     }
@@ -58,6 +94,12 @@ export function parsePlanDataFromSupabase(raw: unknown): {
         }
         if (Object.keys(wordKinds).length === 0) wordKinds = undefined
       }
+      const dailySelection = parseDailySelection(o.dailySelection)
+      const dailyWordEntryIds = o.dailyWordEntryIds && typeof o.dailyWordEntryIds === 'object' && !Array.isArray(o.dailyWordEntryIds)
+        ? Object.fromEntries(Object.entries(o.dailyWordEntryIds).filter(
+          (entry): entry is [string, string] => typeof entry[1] === 'string' && entry[1].length > 0,
+        ))
+        : undefined
       const dailyLessonModes = o.dailyLessonModes && typeof o.dailyLessonModes === 'object'
         ? Object.fromEntries(Object.entries(o.dailyLessonModes).filter(
           (entry): entry is [string, DailyPlanLessonMode] =>
@@ -74,6 +116,8 @@ export function parsePlanDataFromSupabase(raw: unknown): {
         wordKinds,
         focusLessonKey: typeof o.focusLessonKey === 'string' ? o.focusLessonKey : undefined,
         batchMode: typeof o.batchMode === 'boolean' ? o.batchMode : undefined,
+        ...(dailySelection !== undefined ? { dailySelection } : {}),
+        ...(dailyWordEntryIds !== undefined ? { dailyWordEntryIds } : {}),
         ...(dailyLessonModes !== undefined ? { dailyLessonModes } : {}),
         ...(practice !== undefined ? { practice } : {}),
       }
@@ -91,6 +135,8 @@ export type PlanDataRow =
       wordKinds?: Record<string, 'consolidate' | 'preview'>
       focusLessonKey?: string
       batchMode?: boolean
+      dailySelection?: WeeklyPlan['dailySelection']
+      dailyWordEntryIds?: WeeklyPlan['dailyWordEntryIds']
       dailyLessonModes?: WeeklyPlan['dailyLessonModes']
       practice?: EnglishPlanPractice
     }
@@ -103,6 +149,8 @@ export function serializePlanDataForSupabase(plan: WeeklyPlan): PlanDataRow {
     plan.wordKinds !== undefined ||
     plan.focusLessonKey !== undefined ||
     plan.batchMode !== undefined ||
+    plan.dailySelection !== undefined ||
+    plan.dailyWordEntryIds !== undefined ||
     plan.dailyLessonModes !== undefined ||
     plan.practice !== undefined
   ) {
@@ -113,6 +161,8 @@ export function serializePlanDataForSupabase(plan: WeeklyPlan): PlanDataRow {
       ...(plan.wordKinds !== undefined ? { wordKinds: plan.wordKinds } : {}),
       ...(plan.focusLessonKey !== undefined ? { focusLessonKey: plan.focusLessonKey } : {}),
       ...(plan.batchMode !== undefined ? { batchMode: plan.batchMode } : {}),
+      ...(plan.dailySelection !== undefined ? { dailySelection: plan.dailySelection } : {}),
+      ...(plan.dailyWordEntryIds !== undefined ? { dailyWordEntryIds: plan.dailyWordEntryIds } : {}),
       ...(plan.dailyLessonModes !== undefined ? { dailyLessonModes: plan.dailyLessonModes } : {}),
       ...(plan.practice !== undefined ? { practice: plan.practice } : {}),
     }

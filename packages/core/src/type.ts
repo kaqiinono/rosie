@@ -254,6 +254,7 @@ export type EnglishPlanQuizType = EnglishPlanQuestionFormat['type']
 export interface EnglishPlanAttempt {
   id: string
   key: string
+  wordEntryId?: string
   task: EnglishPlanQuizType | 'cloze'
   correct: boolean
   independent: boolean
@@ -351,6 +352,13 @@ export interface WeeklyPlan {
   name?: string
   weekStart: string // ISO date of the first scheduled day
   planKind?: 'daily'
+  dailySelection?: {
+    stages: string[]
+    units: { stage: string; unit: string }[]
+    lessons: { stage: string; unit: string; lesson: string }[]
+  }
+  /** Maps daily assignment keys to word_entries IDs when legacy word keys are ambiguous. */
+  dailyWordEntryIds?: Record<string, string>
   dailyLessonModes?: Record<string, DailyPlanLessonMode>
   practice?: EnglishPlanPractice
   unit: string

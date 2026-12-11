@@ -3,7 +3,7 @@ import { generateExtraPracticeSections } from '@/lib/math-extra-practice/generat
 import { EXTRA_PRACTICE_HISTORY_PAGE } from '@/lib/math-extra-practice/model'
 import {
   EXTRA_PAPER_COLUMNS, EXTRA_PAPERS_TABLE, EXTRA_SUMMARY_COLUMNS, extraJson, extraRequestUser,
-  gradeExtraPaper, parseExtraCreate, parseExtraProgress, readExtraPaper, readExtraSummary, validPaperId,
+  gradeExtraPaper, parseExtraCreate, parseExtraProgress, readExtraPaper, readExtraSummary, validExtraQuestionAnswers, validPaperId,
   type ExtraPaperRow, type ExtraSummaryRow,
 } from '@/lib/math-extra-practice/server'
 import type { SupabaseClient } from '@supabase/supabase-js'
@@ -82,7 +82,7 @@ export async function PATCH(request: Request) {
   const questions = new Map(paper.sections.flatMap(section => section.questions.map(question => [question.id, question] as const)))
   for (const [id, values] of Object.entries(input.answers)) {
     const question = questions.get(id)
-    if (!question || values.length !== (question.fields.length || 1)) return extraJson({ error: '答题记录和当前试卷不一致。' }, 400)
+    if (!question || !validExtraQuestionAnswers(question, values)) return extraJson({ error: '答题记录和当前试卷不一致。' }, 400)
   }
 
   const updated = await db.from(EXTRA_PAPERS_TABLE).update({

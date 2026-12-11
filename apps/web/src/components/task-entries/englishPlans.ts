@@ -1,5 +1,6 @@
 import { supabase, type WeeklyPlan, type WordEntry } from '@rosie/core'
 import { ALL_CN_DAYS, fmtDate, formatPlanLessonLabel, parsePlanDataFromSupabase } from '@rosie/english'
+import { planWordLegacyKey } from '@rosie/english/utils/english-helpers'
 import type { PracticeEntryRow } from '@rosie/tasks'
 import { readAll } from './catalogData'
 
@@ -28,7 +29,8 @@ function weekdayLabel(date: string): string {
 }
 
 function wordText(key: string, vocab: Array<Pick<WordEntry, 'unit' | 'lesson' | 'word'>>): string {
-  return vocab.find((word) => `${word.unit}::${word.lesson}::${word.word}` === key)?.word ?? key.split('::').pop() ?? key
+  const legacyKey = planWordLegacyKey(key)
+  return vocab.find((word) => `${word.unit}::${word.lesson}::${word.word}` === legacyKey)?.word ?? (legacyKey.split('::').slice(2).join('::') || legacyKey)
 }
 
 /** Ordered practice rows for a saved multi-day plan. Days without words are omitted. */

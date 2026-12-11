@@ -1,18 +1,15 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useAuth } from '@rosie/core'
 import { findPassage, parseFocusLessonKey, useWordData } from '@rosie/english'
+import { planWordIndex } from '@rosie/english/utils/english-helpers'
 import { ChineseDailyCard, setActiveChineseBook } from '@rosie/chinese'
 import type { WordEntry } from '@rosie/core'
 import AdaptivePlanTodayCard from './AdaptivePlanTodayCard'
 import { TodayPlanOverviewCards } from './TodayPlanOverview'
 import { useTodayPlanOverview } from './TodayPlanSummary'
-
-function wordKeyStr(e: WordEntry): string {
-  return `${e.unit}::${e.lesson}::${e.word}`
-}
 
 const SECTION_LABELS: Record<string, string> = {
   lesson: '课堂',
@@ -282,8 +279,8 @@ export default function TodayDashboard({
   }, [resetToast])
 
   // English: today's word keys -> full WordEntry objects
-  const vocabByKey = Object.fromEntries(vocab.map((w) => [wordKeyStr(w), w]))
-  const todayWords = newWordKeys.map((k) => vocabByKey[k]).filter(Boolean) as WordEntry[]
+  const vocabByKey = useMemo(() => englishPlan ? planWordIndex(englishPlan, vocab) : undefined, [englishPlan, vocab])
+  const todayWords = newWordKeys.map(key => vocabByKey?.get(key)).filter((word): word is WordEntry => !!word)
 
   // Reading prompt (Stage 1 of three-stage loop): surfaces when *any* of
   // today's new-word lessons has a passage available. If the week-plan has a
@@ -422,7 +419,7 @@ export default function TodayDashboard({
                 <div className="scrollbar-none -mx-4 flex gap-3 overflow-x-auto px-4 pb-3">
                   {todayWords.map((word) => (
                     <WordCard
-                      key={`${word.unit}::${word.lesson}::${word.word}`}
+                      key={word.id ?? JSON.stringify([word.stage, word.unit, word.lesson, word.word])}
                       entry={word}
                       isNew={true}
                     />

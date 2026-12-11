@@ -6,6 +6,7 @@ import { createUserSessionStore, patchWeeklyPlanCloudProgress, supabase } from '
 import { getWeekStart } from '../utils/english-helpers'
 import { decodeWeeklyPlanProgress, encodeWeeklyPlanProgress } from '../utils/weeklyPlanProgress'
 import { parsePlanDataFromSupabase, serializePlanDataForSupabase } from '../utils/weeklyPlanPayload'
+import { reconcileDailyPlanProgress } from '../utils/reconcileDailyPlanProgress'
 import type { WeeklyPlan, WeekDayProgress } from '@rosie/core'
 
 const SYSTEM_DEFAULTS = { weekStartDay: 4, newWordsPerDay: 3 }
@@ -138,6 +139,31 @@ export function useWeeklyPlan(user: User | null) {
         new_words_per_day: plan.newWordsPerDay,
         plan_data: serializePlanDataForSupabase(plan),
         updated_at: timestamp,
+      }
+      if (plan.id && plan.planKind === 'daily' && !saveProgress) {
+        for (let attempt = 0; attempt < 4; attempt++) {
+          const { data: row, error } = await table.select(`${planColumns}, updated_at`)
+            .eq('id', plan.id).eq('user_id', user.id).single()
+          if (error) throw error
+          const previous = planFromRow(row)
+          const raw = row.progress_data && typeof row.progress_data === 'object' && !Array.isArray(row.progress_data)
+            ? row.progress_data : {}
+          // weekly_plans.updated_at is a UTC timestamp without a time zone.
+          const previousTime = Date.parse(`${row.updated_at}Z`)
+          const updatedAt = new Date(Math.max(Date.now(), Number.isFinite(previousTime) ? previousTime + 1 : 0)).toISOString()
+          const write = table.update({ ...fields, updated_at: updatedAt,
+            progress_data: reconcileDailyPlanProgress(previous, plan, raw),
+          }).eq('id', plan.id).eq('user_id', user.id)
+          const guarded = row.updated_at == null ? write.is('updated_at', null) : write.eq('updated_at', row.updated_at)
+          const result = await guarded.select(planColumns).maybeSingle()
+          if (result.error) throw result.error
+          if (!result.data) continue
+          const saved = planFromRow(result.data)
+          englishWeeklyPlansPatch(user.id, plans =>
+            [saved, ...plans.filter(item => item.id !== saved.id)].sort((a, b) => b.weekStart.localeCompare(a.weekStart)))
+          return saved
+        }
+        throw new Error('计划进度刚刚更新，请重试。')
       }
       const write = plan.id
         ? table.update(saveProgress ? { progress_data: planProgressData(plan), updated_at: timestamp } : fields)

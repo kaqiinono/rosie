@@ -6,6 +6,7 @@ import {
   fmtDate,
   fmtWeekRange,
   formatPlanLessonLabel,
+  planWordIndex,
   wordKey,
 } from './english-helpers'
 import { ensureStageInit, getWordMasteryLevel } from '@rosie/core'
@@ -61,8 +62,7 @@ export function buildEnglishWeeklyReport(
   const dayCompletionRatePercent =
     daysInWeek > 0 ? Math.round((daysWithQuiz / daysInWeek) * 100) : 0
 
-  const keyToEntry = new Map<string, WordEntry>()
-  for (const w of vocab) keyToEntry.set(wordKey(w), w)
+  const keyToEntry = planWordIndex(plan, vocab)
 
   const allKeys = new Set<string>()
   for (const day of plan.days) for (const k of day.newWordKeys) allKeys.add(k)
@@ -75,17 +75,19 @@ export function buildEnglishWeeklyReport(
   }
 
   const configured = plan.practice ? configuredPlanProgress(plan, today) : null
-  const consolidateMet = configured?.requiredMastered ?? [...allKeys].filter(key =>
-    planClassification.get(key) === 'consolidate' &&
-    (ensureStageInit(masteryMap[key] ?? { correct: 0, incorrect: 0, lastSeen: today }, today).stage ?? 0) >= 2,
-  ).length
+  const consolidateMet = configured?.requiredMastered ?? [...allKeys].filter(key => {
+    const entry = keyToEntry.get(key)
+    if (!entry || planClassification.get(key) !== 'consolidate') return false
+    const mastery = masteryMap[wordKey(entry)] ?? { correct: 0, incorrect: 0, lastSeen: today }
+    return (ensureStageInit(mastery, today).stage ?? 0) >= 2
+  }).length
 
   const spotlightCandidates: EnglishWeeklyReport['spotlightWords'] = []
   for (const k of allKeys) {
     const entry = keyToEntry.get(k)
     if (!entry) continue
     const kind = planClassification.get(k) === 'preview' ? 'preview' : 'consolidate'
-    const m = masteryMap[k]
+    const m = masteryMap[wordKey(entry)]
     const level = getWordMasteryLevel(m?.correct ?? 0)
     const st = ensureStageInit(m ?? { correct: 0, incorrect: 0, lastSeen: today }, today)
     spotlightCandidates.push({

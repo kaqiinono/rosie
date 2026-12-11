@@ -5,6 +5,7 @@ export type Lesson16Source = {
   id: string; title: string; op: ArithmeticOp; a: number; b: number; masks: string
   level: Problem['difficulty']; hint: string; text?: string; rem?: number
   fields?: [string, number][]; symbols?: string
+  otherFactorPairs?: [number, number][]
 }
 
 const multiplication = { op: '×' } as const

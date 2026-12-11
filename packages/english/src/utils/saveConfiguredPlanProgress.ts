@@ -4,16 +4,23 @@ import { mergeConfiguredPlanDay } from './configuredEnglishPlan'
 import { parsePlanDataFromSupabase } from './weeklyPlanPayload'
 import { decodeWeeklyPlanProgress, WEEKLY_PLAN_SESSION_META_KEY } from './weeklyPlanProgress'
 
+export function validateConfiguredPlanAttempts(
+  parsed: ReturnType<typeof parsePlanDataFromSupabase>, date: string, attempts: EnglishPlanAttempt[],
+) {
+  const keys = new Set(parsed.days.find(day => day.date === date)?.newWordKeys)
+  if (!parsed.practice || attempts.some(attempt => !keys.has(attempt.key) ||
+    (parsed.dailyWordEntryIds?.[attempt.key] && parsed.dailyWordEntryIds[attempt.key] !== attempt.wordEntryId))) {
+    throw new Error('英语计划已修改，请重新打开练习。')
+  }
+}
+
 export async function saveConfiguredPlanProgress(
   userId: string, planId: string, date: string, attempts: EnglishPlanAttempt[], score: number,
   clearPending = false,
 ) {
   const saved = await patchWeeklyPlanCloudProgress(userId, planId, (current, rawPlan) => {
     const parsed = parsePlanDataFromSupabase(rawPlan)
-    const keys = new Set(parsed.days.find(day => day.date === date)?.newWordKeys)
-    if (!parsed.practice || attempts.some(attempt => !keys.has(attempt.key))) {
-      throw new Error('英语计划已修改，请重新打开练习。')
-    }
+    validateConfiguredPlanAttempts(parsed, date, attempts)
 
     const { progress, pendingSession } = decodeWeeklyPlanProgress(current)
     const day = mergeConfiguredPlanDay({ ...parsed, progress }, date, attempts, score)

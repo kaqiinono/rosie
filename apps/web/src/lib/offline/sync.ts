@@ -5,7 +5,8 @@ import { invalidateSessionStore, supabase, type EnglishPlanAttempt, type Vocabul
 import { isAcceptedSpelling, wordKey } from '@rosie/english/utils/english-helpers'
 import { configuredQuestionStage } from '@rosie/english/utils/configuredEnglishPlan'
 import { englishPlanToday } from '@rosie/english/utils/englishPlanDate'
-import { saveConfiguredPlanProgress } from '@rosie/english/utils/saveConfiguredPlanProgress'
+import { saveConfiguredPlanProgress, validateConfiguredPlanAttempts } from '@rosie/english/utils/saveConfiguredPlanProgress'
+import { parsePlanDataFromSupabase } from '@rosie/english/utils/weeklyPlanPayload'
 import { lessonIdFromProblemId } from '@rosie/math-kit/constants'
 import { planAssignmentId } from '@rosie/math-kit/utils/math-helpers'
 import { dayOf } from '@/lib/time-tree/types'
@@ -42,7 +43,7 @@ async function settle(owner: string, accessToken: string, item: OfflineOperation
         if (correct) correctCount++
         if (item.round.configured) {
           const task = configuredQuestionStage(question)
-          planAttempts.push({ id: question.id, key: wordKey(question.word), task, correct,
+          planAttempts.push({ id: question.id, key: question.key ?? wordKey(question.word), wordEntryId: question.word.id, task, correct,
             independent: true, day: practisedDay, at: finishedAt })
           if (task === 'cloze' || task === 'E') continue
         }
@@ -53,6 +54,12 @@ async function settle(owner: string, accessToken: string, item: OfflineOperation
         })
       }
       const score = Math.round(correctCount / item.round.questions.length * 100)
+      if (item.round.configured) {
+        const { data, error } = await supabase.from('weekly_plans').select('plan_data')
+          .eq('id', item.round.planId).eq('user_id', owner).single()
+        if (error) throw error
+        validateConfiguredPlanAttempts(parsePlanDataFromSupabase(data.plan_data), item.day, planAttempts)
+      }
       // Reuse stable IDs from the downloaded round so a partial sync can be retried.
       const attemptsPerRequest = 500
       for (let offset = 0; offset < Math.max(1, attempts.length); offset += attemptsPerRequest) {

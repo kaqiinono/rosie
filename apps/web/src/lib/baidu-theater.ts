@@ -27,6 +27,7 @@ import {
   type TheaterSubtitleMatchResult,
   type TheaterAdminFilm,
   type TheaterCollection,
+  type TheaterCollectionKind,
   type TheaterAudioSelection,
   type TheaterDirectoryFile,
   type TheaterDirectoryInventory,
@@ -74,6 +75,7 @@ interface FilmRow {
 type CollectionRow = {
   slug: string
   title: string
+  kind: TheaterCollectionKind
   theater_seasons: { id: string; title: string; sort_order: number }[]
 }
 
@@ -167,29 +169,72 @@ export async function readTheaterCatalog(): Promise<TheaterFilm[]> {
 
 function publishedCollections(account: Account) {
   return createAdminSupabase().from('theater_collections')
-    .select('slug,title,theater_seasons(id,title,sort_order)')
+    .select('slug,title,kind,theater_seasons(id,title,sort_order)')
     .eq('account_id', account.accountId).eq('account_generation', account.generation).eq('published', true)
 }
 
-export async function readTheaterShelf(): Promise<TheaterShelf> {
+async function readShelfPages<T>(
+  read: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>,
+) {
+  const rows: T[] = []
+  const size = 500
+  for (let offset = 0; ; offset += size) {
+    const { data, error } = await read(offset, offset + size - 1)
+    if (error) throw error
+    if (data) rows.push(...data)
+    if (!data || data.length < size) return rows
+  }
+}
+
+export async function readTheaterShelf(userId: string): Promise<TheaterShelf> {
   const account = await getBaiduAccountContext()
-  const [films, collections] = await Promise.all([
-    scopedFilms(account).eq('published', true).not('directory_id', 'is', null).order('created_at', { ascending: false }),
-    publishedCollections(account).order('title'),
+  const db = createAdminSupabase()
+  const [films, collections, progress] = await Promise.all([
+    readShelfPages((from, to) => scopedFilms(account).eq('published', true).not('directory_id', 'is', null)
+      .order('created_at', { ascending: false }).order('id').range(from, to).returns<FilmRow[]>()),
+    readShelfPages((from, to) => publishedCollections(account).order('title').order('slug')
+      .range(from, to).returns<CollectionRow[]>()),
+    readShelfPages((from, to) => db.from('theater_progress').select('film_id,position_ms')
+      .eq('user_id', userId).gt('position_ms', 0).order('updated_at', { ascending: false }).order('film_id')
+      .range(from, to).returns<{ film_id: string; position_ms: number }[]>()).catch(() => []),
   ])
-  if (films.error) throw films.error
-  if (collections.error) throw collections.error
   const standalone: TheaterFilm[] = []
+  const byId = new Map(films.map(film => [film.id, film]))
+  const seasons = new Map(collections.flatMap(collection => collection.theater_seasons.map(season =>
+    [season.id, { collection: collection.title, kind: collection.kind, season: season.title }] as const)))
   const seasonCounts = new Map<string, number>()
-  for (const film of films.data as FilmRow[]) {
+  for (const film of films) {
     if (film.season_id) seasonCounts.set(film.season_id, (seasonCounts.get(film.season_id) ?? 0) + 1)
     else standalone.push(publicFilm(film))
   }
+  const positions: Record<string, number> = {}
+  let resume: TheaterShelf['resume'] = null
+  for (const { film_id, position_ms } of progress) {
+    const film = byId.get(film_id)
+    if (!film) continue
+    if (!film.season_id) {
+      positions[film.id] = position_ms
+      resume ??= { filmId: film.id, title: film.title, positionMs: position_ms }
+    } else if (!resume && film.episode_number !== null) {
+      const season = seasons.get(film.season_id)
+      if (season) {
+        const isFilmSeries = season.kind === 'film_series'
+        resume = {
+          filmId: film.id,
+          title: isFilmSeries ? film.title : season.collection,
+          episodeLabel: isFilmSeries ? '第 ' + film.episode_number + ' 部' : season.season + ' · 第 ' + film.episode_number + ' 集',
+          positionMs: position_ms,
+        }
+      }
+    }
+  }
   return {
     films: standalone,
-    collections: (collections.data as CollectionRow[]).flatMap(({ slug, title, theater_seasons }) => {
+    positions,
+    resume,
+    collections: collections.flatMap(({ slug, title, kind, theater_seasons }) => {
       const episodeCount = theater_seasons.reduce((total, season) => total + (seasonCounts.get(season.id) ?? 0), 0)
-      return episodeCount ? [{ slug, title, episodeCount }] : []
+      return episodeCount ? [{ slug, title, kind, episodeCount }] : []
     }),
   }
 }
@@ -212,7 +257,7 @@ export async function readTheaterCollection(slug: string): Promise<TheaterCollec
       grouped.get(film.season_id)?.episodes.push({ ...publicFilm(film), episodeNumber: film.episode_number })
   }
   const available = [...grouped.values()].filter(season => season.episodes.length > 0)
-  return available.length ? { title: collection.title, seasons: available } : null
+  return available.length ? { title: collection.title, kind: collection.kind, seasons: available } : null
 }
 
 export async function readTheaterAdminCatalog(account: Account): Promise<TheaterAdminFilm[]> {

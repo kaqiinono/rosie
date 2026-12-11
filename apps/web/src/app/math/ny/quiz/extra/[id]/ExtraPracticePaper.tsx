@@ -3,15 +3,16 @@
 import { GRADE_LABEL } from '@rosie/math-kit/utils/lesson-grade'
 
 import Link from 'next/link'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useAuth } from '@rosie/core'
 import { StickerCard } from '@rosie/ui'
 import { Badge, Button, TextArea, TextField } from '@rosie/ui/themes'
 import { QUIZ_PRINT_STYLE } from '@rosie/math-kit/components/shared/quiz-print-style'
 import { ExtraPracticeRequestError, requestExtraPractice } from '@/lib/math-extra-practice/client'
-import { EXTRA_ANSWER_MAX_LENGTH, type ExtraAnswers, type ExtraPaper, type ExtraQuestionView } from '@/lib/math-extra-practice/model'
+import { EXTRA_ANSWER_MAX_LENGTH, extraAnswerSlotCount, type ExtraAnswers, type ExtraPaper, type ExtraQuestionView } from '@/lib/math-extra-practice/model'
 import WorksheetFigure from '../../../worksheets/WorksheetFigure'
+import ExtraVerticalPuzzle from './ExtraVerticalPuzzle'
 
 function questionBlocks(questions: ExtraQuestionView[]) {
   let number = 0
@@ -65,6 +66,8 @@ function AccountPaper({ userId, id }: { userId: string; id: string }) {
   const [printAnswers, setPrintAnswers] = useState(false)
   const lock = useRef(false)
   const query = `?id=${encodeURIComponent(id)}`
+  const slotsByQuestion = useMemo(() => new Map(paper?.sections.flatMap(section =>
+    section.questions.map(q => [q.id, extraAnswerSlotCount(q)] as const))), [paper])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -95,14 +98,16 @@ function AccountPaper({ userId, id }: { userId: string; id: string }) {
     setReload(current => current + 1)
   }
 
-  function updateAnswer(question: ExtraQuestionView, index: number, value: string) {
-    setDraft(current => {
-      const fields = current[question.id]?.slice() ?? Array<string>(question.fields.length || 1).fill('')
-      fields[index] = value
-      return { ...current, [question.id]: fields }
-    })
+  function updateAnswers(questionId: string, values: string[]) {
+    setDraft(current => ({ ...current, [questionId]: values }))
     setNotice('')
     setConfirmSubmit(false)
+  }
+
+  function updateAnswer(question: ExtraQuestionView, index: number, value: string) {
+    const fields = Array.from({ length: question.fields.length || 1 }, (_, i) =>
+      i === index ? value : draft[question.id]?.[i] ?? '')
+    updateAnswers(question.id, fields)
   }
 
   async function persist(action: 'save' | 'submit') {
@@ -146,9 +151,14 @@ function AccountPaper({ userId, id }: { userId: string; id: string }) {
     {loading ? <p role="status">正在读取试卷…</p> : <div role="alert" className="flex items-center gap-3">{error}<Button onClick={reloadPaper} variant="soft">重试</Button></div>}
   </main>
 
-  const allQuestions = paper.sections.flatMap(section => section.questions)
-  const autoGradeCount = allQuestions.filter(question => question.fields.length > 0).length
-  const unanswered = allQuestions.filter(question => question.fields.length > 0 && !question.fields.every((_, index) => draft[question.id]?.[index]?.trim())).length
+  const gradedSlots = [...slotsByQuestion].filter(([, count]) => count > 0)
+  const autoGradeCount = gradedSlots.length
+  const unanswered = gradedSlots.filter(([questionId, count]) => {
+    const answers = draft[questionId]
+    if (!answers) return true
+    for (let i = 0; i < count; i++) if (!answers[i]?.trim()) return true
+    return false
+  }).length
   return <main className="print-root mx-auto max-w-3xl px-4 py-6 text-text-primary print:max-w-none print:p-0">
     <style>{QUIZ_PRINT_STYLE}</style>
     <div className="no-print space-y-5">
@@ -175,22 +185,27 @@ function AccountPaper({ userId, id }: { userId: string; id: string }) {
           {questionBlocks(section.questions).map(({ question, startsStem, label }) => {
             const answers = draft[question.id] ?? []
             const result = paper.result?.checks[question.id]
+            const slotCount = slotsByQuestion.get(question.id) ?? 0
+            const gridAnswer = !!question.verticalPuzzle && !question.verticalPuzzle.readonly
             return <li key={question.id}>
               {startsStem && <p className="mb-2 whitespace-pre-line font-bold">已知：{question.sharedStem}</p>}
               <StickerCard size="md">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-bold">{label}.</span><span className="text-sm text-text-secondary">{question.variant ?? question.type}</span>
-                  {!question.fields.length && <Badge variant="soft">自评题</Badge>}
+                  {!slotCount && <Badge variant="soft">自评题</Badge>}
                   {result !== undefined && <Badge color={result ? 'green' : 'red'} variant="soft">{result ? '正确' : answers.some(answer => answer.trim()) ? '有误' : '未作答'}</Badge>}
                 </div>
                 <p className="mt-2 whitespace-pre-line leading-relaxed">{question.text}</p>
-                {question.figure && <WorksheetFigure figure={question.figure} />}
+                {question.verticalPuzzle ? <ExtraVerticalPuzzle spec={question.verticalPuzzle}
+                  saved={paper.answers[question.id]} slotCount={slotCount} submitted={!!paper.submittedAt}
+                  disabled={!!pending || loading || conflict} onChange={values => updateAnswers(question.id, values)} />
+                  : question.figure && <WorksheetFigure figure={question.figure} />}
                 {paper.submittedAt ? <div className="mt-3 space-y-1 text-sm">
-                  {answers.some(answer => answer.trim()) && <p className="whitespace-pre-line">我的作答：{question.fields.length > 1
+                  {!gridAnswer && answers.some(answer => answer.trim()) && <p className="whitespace-pre-line">我的作答：{question.fields.length > 1
                     ? question.fields.map((field, index) => `${field.label} ${answers[index] || '未填写'}`).join('，') : answers[0]}</p>}
                   <p className="whitespace-pre-line font-semibold">参考答案：{question.answer}</p>
                   {question.answerFigure && <WorksheetFigure figure={question.answerFigure} />}
-                </div> : question.fields.length ? <div className="mt-3 flex flex-wrap gap-3">
+                </div> : gridAnswer ? null : question.fields.length ? <div className="mt-3 flex flex-wrap gap-3">
                   {question.fields.map((field, index) => <label key={index} className="min-w-32 flex-1 space-y-1 text-sm">
                     <span>{field.label}</span>
                     <TextField.Root className="w-full" size="3" maxLength={EXTRA_ANSWER_MAX_LENGTH} inputMode={field.kind === 'number' ? 'decimal' : 'text'}

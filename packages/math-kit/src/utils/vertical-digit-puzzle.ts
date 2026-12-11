@@ -75,6 +75,8 @@ function collectSpecBlanks(spec: VerticalDigitPuzzleSpec, prefix: string, blanks
 export function listPuzzleBlanks(spec: VerticalDigitPuzzleSpec): BlankSlot[] {
   const blanks: BlankSlot[] = []
   collectSpecBlanks(spec, '', blanks)
+  for (let copy = 1; copy < (spec.requiredSolutionCount ?? 1); copy++)
+    collectSpecBlanks(spec, `copy${copy}_`, blanks)
   return blanks
 }
 
@@ -210,14 +212,26 @@ export function evaluateVerticalPuzzle(
   const blanks = listPuzzleBlanks(spec)
   const known = spec.knownSymbols
 
-  if (!validateSymbolConstraints(spec, fills, blanks)) return false
-
-  // Long-arithmetic banks supply the unique completed grid, including every intermediate row.
+  // Match each completed grid, including its intermediate rows, to a different reference.
   if (spec.op === '×' || spec.op === '÷') {
     const solution = spec.solutionFills
-    return !!solution && blanks.every(({ id }) =>
+    const count = spec.requiredSolutionCount ?? 1
+    if (count > 1 && solution) {
+      const size = blanks.length / count
+      const unused = new Set(Array.from({ length: count }, (_, i) => i))
+      for (let i = 0; i < count; i++) {
+        const grid = blanks.slice(i * size, (i + 1) * size)
+        const match = [...unused].find(ref => grid.every(({ id }, j) =>
+          Number.isInteger(fills[id]) && fills[id] === solution[blanks[ref * size + j].id]))
+        if (match === undefined) return false
+        unused.delete(match)
+      }
+      return true
+    }
+    return !!solution && validateSymbolConstraints(spec, fills, blanks) && blanks.every(({ id }) =>
       Number.isInteger(fills[id]) && fills[id] === solution[id])
   }
+  if (!validateSymbolConstraints(spec, fills, blanks)) return false
 
   const operandNums = spec.operands.map((row, ri) =>
     rowNumber(row, `op${ri}`, fills, blanks, known),

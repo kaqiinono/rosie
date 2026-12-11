@@ -737,13 +737,14 @@ export default function QuizDetailPage({ params }: { params: Promise<{ id: strin
                   style={{ lineHeight: '1.75' }}
                   dangerouslySetInnerHTML={{ __html: sanitizeProblemText(problem.text) }}
                 />
-                {(problem.figureNode || problem.requiresFigure) && !isInteractiveProblem(problem) && (
+                {(problem.figureNode || problem.requiresFigure) &&
+                  (!isInteractiveProblem(problem) || Boolean(problem.verticalPuzzle && problem.figureNode)) && (
                   <div className="mb-4 flex justify-center">
                     {problem.figureNode ?? <ProblemFigureImage problem={problem} />}
                   </div>
                 )}
 
-                {answerMode === 'readonly-puzzle-numeric' && problem.verticalPuzzle && (
+                {answerMode === 'readonly-puzzle-numeric' && problem.verticalPuzzle && !problem.figureNode && (
                   <div className="border-kid-line mb-4 overflow-x-auto rounded-lg border-2 bg-white p-2">
                     <VerticalDigitPuzzlePanel spec={problem.verticalPuzzle} embedded onSubmit={() => {}} />
                   </div>

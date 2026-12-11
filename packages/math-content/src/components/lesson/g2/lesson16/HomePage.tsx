@@ -90,6 +90,12 @@ export default function HomePage({
           </Link>
         </StickerCard>
         <StickerCard asChild interactive elevation="sm" radius="md">
+          <Link href={`${BASE}/homework`} className="no-underline">
+            <div className="mb-1 text-sm font-bold">✏️ 课后巩固</div>
+            <p className="text-text-muted text-xs">共 {problems.homework.length} 题</p>
+          </Link>
+        </StickerCard>
+        <StickerCard asChild interactive elevation="sm" radius="md">
           <Link href={`${BASE}/supplement`} className="no-underline">
             <div className="mb-1 text-sm font-bold">📒 附加题</div>
             <p className="text-text-muted text-xs">共 {problems.supplement?.length ?? 0} 题</p>

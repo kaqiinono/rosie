@@ -140,7 +140,8 @@ function adaptivePlanMatchesStage(
   return true
 }
 
-function weeklyPlanMatchesStage(plan: WeeklyPlan, wordKeys: Set<string>): boolean {
+function weeklyPlanMatchesStage(plan: WeeklyPlan, stage: string, wordKeys: Set<string>): boolean {
+  if (plan.dailySelection) return plan.dailySelection.lessons.some(lesson => lesson.stage === stage)
   const plannedKeys = plan.days.flatMap((day) => day.newWordKeys)
   return plannedKeys.some((key) => wordKeys.has(key))
 }
@@ -183,13 +184,13 @@ export default function EnglishWeeklyPlanSession({ vocab, stage }: Props) {
   )
 
   const visibleWeeklyPlans = useMemo(
-    () => allPlans.filter((plan) => weeklyPlanMatchesStage(plan, stageWordKeys)),
-    [allPlans, stageWordKeys],
+    () => allPlans.filter((plan) => weeklyPlanMatchesStage(plan, stage, stageWordKeys)),
+    [allPlans, stage, stageWordKeys],
   )
 
   const visibleWeeklyPlan = useMemo(
-    () => (weeklyPlan && weeklyPlanMatchesStage(weeklyPlan, stageWordKeys) ? weeklyPlan : null),
-    [weeklyPlan, stageWordKeys],
+    () => (weeklyPlan && weeklyPlanMatchesStage(weeklyPlan, stage, stageWordKeys) ? weeklyPlan : null),
+    [weeklyPlan, stage, stageWordKeys],
   )
 
   const visibleAdaptivePlans = useMemo(

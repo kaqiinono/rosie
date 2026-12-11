@@ -83,6 +83,10 @@ references to old file paths should point to `legacy-migrations/`.
 
 ## Theater film bindings
 
+`20261211064644_theater_harry_potter_film_series.sql` is applied to `rosie-tokyo`.
+Remote read-back confirmed that the six published Harry Potter films retained their original
+IDs, titles and four progress records, and occupy positions 1–6 in the published film series.
+
 `20261205072741_theater_film_binding_management.sql` is applied to `rosie-tokyo`.
 Read-back confirmed the archive column and publication constraint, the unique active
 video binding index, the rebind trigger and service-role-only subtitle revision RPC.

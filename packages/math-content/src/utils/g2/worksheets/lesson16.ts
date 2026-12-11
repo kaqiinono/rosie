@@ -1,5 +1,8 @@
-import { arithmeticLines, writtenPuzzle, type WorkLine } from '../lesson16-arithmetic'
+import { arithmeticLines, writtenPuzzle } from '../lesson16-arithmetic'
 import { lessons, supplements, type Lesson16Source } from '../lesson16-sources'
+import { homeworkMultiply } from '../lesson16-homework-multiply'
+import { homeworkDivide } from '../lesson16-homework-divide'
+import { generatedHomework, originalAnswer, rowAnswers } from './lesson16-homework'
 import { longArithmeticFigure } from './long-arithmetic-figure'
 import { group, shuffled, variant, type WorksheetLesson, type WorksheetRandom } from './model'
 
@@ -34,21 +37,7 @@ const seeds: Record<string, readonly Seed[]> = {
   S3: [[123,284,4],[121,186,2],[122,686,2],[107,295,3],[190,454,6],[314,233,2]],
   S4: [[147,643],[104,411],[120,438],[175,435],[171,144],[191,451]],
 }
-const sources = new Map([...lessons, ...supplements].map(source => [source.id, source]))
-const ordinal = ['一', '二', '三', '四']
-
-function rowAnswers(multiply: boolean, lines: WorkLine[]) {
-  return lines.flatMap(({ digits }, i) => {
-    if (!multiply && i === 1) {
-      const [divisor, dividend] = digits.split('/')
-      return ['除数=' + divisor, '被除数=' + dividend]
-    }
-    const last = i === lines.length - 1
-    const name = multiply ? (i === 0 ? '被乘数' : i === 1 ? '乘数' : last ? '积' : '第' + ordinal[i - 2] + '个部分积')
-      : i === 0 ? '商' : last ? '余数' : (i % 2 === 0 ? '第' + ordinal[i / 2 - 1] + '次减去' : '第' + ordinal[(i - 3) / 2 + 1] + '次参与除法的数')
-    return [name + '=' + digits]
-  })
-}
+const sources = new Map([...lessons, ...supplements, ...homeworkMultiply, ...homeworkDivide].map(source => [source.id, source]))
 
 function generated(s: Lesson16Source, r: WorksheetRandom) {
   const [a, b, banned] = r.pick(seeds[s.id])
@@ -82,7 +71,7 @@ function generated(s: Lesson16Source, r: WorksheetRandom) {
   if (!multiply && !s.rem && s.id !== 'L18') instruction += '这个除法恰好除尽。'
   const rows = rowAnswers(multiply, lines)
   const mapping = Array.from(symbols, ([d, c]) => c + '=' + d)
-  let ask = '补全竖式，按从上到下的顺序填写各行的完整数。'
+  let ask = '在方框内填入数字，使竖式成立。'
   let grading = rows.join('，')
   if (s.id === 'L7') { ask = '第一个三位乘数是多少？'; grading = String(a) }
   else if (s.symbols) {
@@ -91,50 +80,56 @@ function generated(s: Lesson16Source, r: WorksheetRandom) {
   } else if (s.id === 'L20') { ask = '除数与商的和是多少？'; grading = String(a + b) }
   else if (s.id === 'S3') { ask = '被除数是多少？'; grading = String(a * b) }
   else if (s.fields) { ask = '乘积是多少？'; grading = String(a * b) }
-  else if (s.id === 'L16') ask += '第二行依次填写除数和被除数。'
-  else if (symbols.size) ask = '还原每个符号，并按从上到下的顺序填写完整竖式的各行。'
+  else if (symbols.size) ask = '还原每个符号，补全竖式。'
   const answer = [...mapping, ...rows, ...(s.id === 'L20' ? ['除数与商的和=' + (a + b)] : [])].join('，')
-  return { text: instruction + ask, answer, gradingAnswer: grading, figure: longArithmeticFigure(writtenPuzzle(s.op, lines, masks)) }
+  const verticalPuzzle = writtenPuzzle(s.op, lines, masks)
+  if (s.symbols || s.fields) verticalPuzzle.readonly = true
+  return { text: instruction + ask, answer, gradingAnswer: grading, verticalPuzzle, figure: longArithmeticFigure(verticalPuzzle), answerFigure: longArithmeticFigure(verticalPuzzle, true) }
 }
 
-function item(id: string, label: string, ...ids: string[]) {
-  const items = ids.map(key => sources.get(key)!)
-  return variant(id, label, r => generated(r.pick(items), r), items.map(s => {
-    const lines = arithmeticLines(s.op, s.a, s.b, s.rem)
-    const masks = s.masks.split(' ')
-    const mapping = new Map<string, string>()
-    masks.forEach((mask, i) => [...mask].forEach((c, j) => {
-      if (!/[0-9?/]/.test(c)) mapping.set(c, lines[i].digits[j])
-    }))
-    return { id: s.id, answer: [...Array.from(mapping, ([c, d]) => c + '=' + d),
-      ...rowAnswers(s.op === '×', lines), ...(s.id === 'L20' ? ['除数与商的和=983'] : [])].join('，') }
-  }))
+// The first source supplies the generated template. Every listed source can be selected in bank mode.
+function item(id: string, label: string, template: string, ...alsoMatches: string[]) {
+  const s = sources.get(template)!
+  return variant(id, label, r => template.startsWith('H') ? generatedHomework(s, r) : generated(s, r),
+    [s, ...alsoMatches.map(key => sources.get(key)!)].map(originalAnswer))
 }
 export default {
   seq: 16, title: '乘除法数字谜',
   groups: [
     group('multiply', '乘法填框', [
-      item('carry', '从个位追踪进位', 'L1'), item('short-parts', '两个两位部分积', 'L2'),
-      item('length', '用部分积的位数试乘数', 'L3'), item('units', '由两行部分积确定末位', 'L4'),
+      item('carry', '从个位追踪进位', 'L1', 'H1'), item('short-parts', '两个两位部分积', 'L2'),
+      item('length', '用部分积的位数试乘数', 'L3', 'H2'), item('units', '由两行部分积确定末位', 'L4'),
       item('two-digits', '从积的末两位倒推', 'L4-1'),
-      item('middle-digits', '从部分积中间两位反推因数', 'L5'), item('once', '给定数字各用一次', 'L6'),
-      item('exclude', '禁用数字求积', 'S1'),
+      item('middle-digits', '从部分积中间两位反推因数', 'L5', 'H4'), item('once', '给定数字各用一次', 'L6'),
+      item('exclude', '禁用数字求积', 'S1'), item('all-completions', '找全两位数乘法竖式的所有解', 'H3'),
     ]),
     group('multiply-symbols', '乘法换数字', [
       item('shapes', '从图形还原三位乘数', 'L7'), item('partial-symbols', '在两行部分积中追踪汉字', 'L8'),
       item('repeated', '积的各位相同', 'L9'), item('rotation', '积与乘数的数位循环移动', 'L10'),
       item('square', '两位数的平方', 'L11'), item('mixed', '汉字与方框混排求积', 'S2'),
+      item('square-parts', '从三个部分积的末位还原平方数的因数', 'H5'),
+      item('repeated-product-digit', '从两个部分积求积中重复的数字', 'H6'),
+      item('factor-from-product', '由已知积和相同的个位还原因数', 'H7', 'H9'),
+      item('factor-from-repdigit', '积的各位与因数末位相同', 'H8'),
+      item('reversed-digits', '积和因数的数字顺序相反', 'H10'),
     ]),
     group('divide', '除法填框', [
-      item('both-products', '根据两次乘积反推除数', 'L12'),
-      item('first-product', '由首个部分积确定除数', 'L12-1'), item('ends', '由两个末位反推商', 'L14'),
-      item('zero-remainder', '商中间有零且有余数', 'L13'), item('remainder', '用位数和余数估计除数', 'L15'),
+      item('both-products', '根据两次乘积反推除数', 'L12', 'H11'),
+      item('first-product', '由首个部分积确定除数', 'L12-1'), item('ends', '由两个末位反推商', 'L14', 'H13'),
+      item('zero-remainder', '商中间有零且有余数', 'L13', 'H14'), item('remainder', '用位数和余数估计除数', 'L15'),
       item('dividend', '还原含零商和五位被除数', 'L16'), item('quotient', '用不同部分积的位数估商', 'L17'),
       item('ordered', '用数字大小关系求除数与商的和', 'L20'), item('exclude', '禁用数字求被除数', 'S3'),
+      item('known-remainder', '用首个部分积和已知余数补全除法', 'H12'),
+      item('hidden-remainder', '由两位余数和末次减法倒推', 'H15'),
+      item('divisor-bound', '从余数的大小确定两位除数', 'H16'),
+      item('skipped-place', '还原有余数的四位商及中间缺位', 'H17'),
     ]),
     group('divide-symbols', '除法换数字', [
       item('remainder-symbol', '用末次相减确定余数对应的字', 'L18'),
       item('square', '从除数的平方辨认图形', 'L19'), item('three-steps', '追踪三次乘减中的颜色字', 'S4'),
+      item('symbol-divisor', '根据余数和最后一个部分积求各字母', 'H18'),
+      item('compose-digits', '用相同的部分积推求字母组合数', 'H19'),
+      item('three-symbol-steps', '从末次相减还原三次乘减的字母竖式', 'H20'),
     ]),
   ],
 } satisfies WorksheetLesson

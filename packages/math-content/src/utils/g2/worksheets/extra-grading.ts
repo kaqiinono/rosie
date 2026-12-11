@@ -37,8 +37,9 @@ function makeField(value: string, label: string): ExtraAnswerField | null {
 }
 
 // Only use answer forms with an unambiguous representation. Explanations and drawings use self-review.
-export function buildExtraAnswerFields({ text, answer, answerFigure, gradingAnswer }: QuestionContent): ExtraAnswerField[] {
-  if (answerFigure || /为什么|(?:说明|写出)(?:你的)?(?:理由|思路|原因)|说明(?:它|这样)|解释|证明|举例|反例|(?:请|再|并|试着|分别)画|画出|画一[个条幅张]|把.+画成|(?:怎样|怎么)(?:拼|剪|画|折|摆|分割)|(?:请|并)写出(?:算式|过程|方法)/u.test(text)) return []
+export function buildExtraAnswerFields({ text, answer, answerFigure, gradingAnswer, verticalPuzzle }: QuestionContent): ExtraAnswerField[] {
+  if (answerFigure && !(verticalPuzzle?.readonly && gradingAnswer)) return []
+  if (/为什么|(?:说明|写出)(?:你的)?(?:理由|思路|原因)|说明(?:它|这样)|解释|证明|举例|反例|(?:请|再|并|试着|分别)画|画出|画一[个条幅张]|把.+画成|(?:怎样|怎么)(?:拼|剪|画|折|摆|分割)|(?:请|并)写出(?:算式|过程|方法)/u.test(text)) return []
 
   const explicitAnswer = gradingAnswer ?? answer.split(/(?:^|\n)答[：:]/u).at(-1) ?? answer
   const value = clean(explicitAnswer).replace(/^依次(?:为|是)\s*/u, '')

@@ -1,7 +1,9 @@
 import type { Problem, ProblemSet } from '@rosie/core'
 import { makeVerticalPuzzleChecker } from '@rosie/math-kit/utils/vertical-digit-puzzle'
 import { arithmeticLines, writtenPuzzle } from './lesson16-arithmetic'
-
+import { homeworkMultiply } from './lesson16-homework-multiply'
+import { homeworkDivide } from './lesson16-homework-divide'
+import { lesson16OriginalFigure } from './lesson16-original-figure'
 import { lessons, supplements, type Lesson16Source } from './lesson16-sources'
 
 export const LESSON_TIP = '乘法从末位和部分积的位数入手。除法先把每个乘积对准商的那一位，再检查余数。'
@@ -19,14 +21,14 @@ function makeProblem(s: Lesson16Source): Problem {
   const product = s.op === '×'
   const lines = arithmeticLines(s.op, s.a, s.b, s.rem)
   const masks = s.masks.split(' ')
-  const puzzle = writtenPuzzle(s.op, lines, masks)
+  const puzzle = writtenPuzzle(s.op, lines, masks, s.otherFactorPairs?.map(([a, b]) => arithmeticLines('×', a, b)))
   const values = new Map<string, number>()
   masks.forEach((mask, i) => [...mask].forEach((symbol, j) => {
     if (!/[0-9?/]/.test(symbol)) values.set(symbol, Number(lines[i].digits[j]))
   }))
   const fields = s.fields ?? (s.symbols ? [...s.symbols].map((c): [string, number] => [c, values.get(c)!]) : [])
   const tag = (product ? 'multiply' : 'divide') + (values.size && s.id !== 'L20' ? '-symbols' : '')
-  const label = s.id.startsWith('S') ? '附加题' + s.id.slice(1) :
+  const label = s.id.startsWith('H') ? '练习' + s.id.slice(1) : s.id.startsWith('S') ? '附加题' + s.id.slice(1) :
     s.id.endsWith('-1') ? '例题' + s.id.slice(1, -2) + ' · 练一练' : '例题' + s.id.slice(1)
   const n = s.a * s.b + (s.rem ?? 0)
   const steps = product
@@ -36,23 +38,29 @@ function makeProblem(s: Lesson16Source): Problem {
         return before + '－' + part.digits + '＝' + (before - Number(part.digits))
       }).join('，') + '。'
   const equation = product ? s.a + '×' + s.b + '＝' + n : n + '÷' + s.a + '＝' + s.b + (s.rem ? '余' + s.rem : '')
-  const analysis = [s.hint, ...(steps ? [steps] : []),
+  const analysis = s.otherFactorPairs?.length ? [s.hint] : [s.hint, ...(steps ? [steps] : []),
     ...(values.size ? [Array.from(values, ([key, value]) => key + '＝' + value).join('，') + '。'] : []),
     equation + '。' + (s.id === 'L20' ? '除数与商的和是75＋908＝983。' : ''),
   ]
   if (fields.length) puzzle.readonly = true
+  const figureNode = lesson16OriginalFigure(s.id, label)
   return {
     id: '2-16-' + s.id, title: label + ' · ' + s.title, tag, tagLabel: PROBLEM_TYPES.find(t => t.tag === tag)!.label,
     type: 'none', difficulty: s.level, analysis,
     text: s.text ?? (s.symbols ? '相同汉字同数，不同汉字异数。' + [...s.symbols].map(c => '“' + c + '”').join('、') + '分别代表什么数字？' :
       '在方框内填入合适的数字，使' + (product ? '乘法' : '除法') + '竖式成立。'),
     verticalPuzzle: puzzle,
-    finalQ: fields[0]?.[0] ?? (product ? '积' : '被除数'),
+    ...(figureNode && { figureNode, requiresFigure: true }),
+    finalQ: fields[0]?.[0] ?? (s.otherFactorPairs?.length ? '一组解的积' : product ? '积' : '被除数'),
     finalAns: fields[0]?.[1] ?? n, finalUnit: '',
     ...(fields.length > 1 && { additionalQuestions: fields.slice(1).map(([finalQ, finalAns]) => ({ finalQ, finalAns, finalUnit: '' })) }),
-    ...(!puzzle.readonly && { checkAnswer: makeVerticalPuzzleChecker(puzzle, '检查方框的数字，并对齐每一行的数位。') }),
+    ...(s.otherFactorPairs?.length && { additionalQuestions: s.otherFactorPairs.map(([a, b]) =>
+      ({ finalQ: '另一组解的积', finalAns: a * b, finalUnit: '' })) }),
+    ...(!puzzle.readonly && { checkAnswer: makeVerticalPuzzleChecker(puzzle, s.otherFactorPairs?.length
+      ? '两组竖式都要成立，并且填法不能重复。' : '检查方框的数字，并对齐每一行的数位。') }),
   }
 }
 export const PROBLEMS: ProblemSet = {
-  pretest: [], lesson: lessons.map(makeProblem), homework: [], workbook: [], supplement: supplements.map(makeProblem),
+  pretest: [], lesson: lessons.map(makeProblem), homework: [...homeworkMultiply, ...homeworkDivide].map(makeProblem),
+  workbook: [], supplement: supplements.map(makeProblem),
 }
