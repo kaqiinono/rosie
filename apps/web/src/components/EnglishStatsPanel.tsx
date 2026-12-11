@@ -1,7 +1,9 @@
 'use client'
 
+import Image from 'next/image'
 import { StickerCard } from '@rosie/ui'
-import { useMemo, useState } from 'react'
+import { Progress, Spinner } from '@rosie/ui/themes'
+import { useId, useMemo, useState } from 'react'
 import { useAuth } from '@rosie/core'
 import { compareStages, useWordData, useWordMastery, wordKey } from '@rosie/english'
 
@@ -14,6 +16,7 @@ type StageProgress = {
 export default function EnglishStatsPanel() {
   const { user } = useAuth()
   const [expanded, setExpanded] = useState(false)
+  const panelId = useId()
   const requestUser = expanded ? user : null
   const { vocab, isLoading: isVocabLoading } = useWordData(requestUser)
   const { masteryMap, isLoading: isMasteryLoading } = useWordMastery(requestUser)
@@ -47,74 +50,83 @@ export default function EnglishStatsPanel() {
   if (!user) return null
 
   return (
-    <section className="w-full max-w-[840px]">
-      <StickerCard asChild interactive size="none" elevation="sm" radius="md">
-        <button // native-ok: 整块可点击容器（内含多行内容），Radix Button 是 inline-flex 居中，不适用
-          type="button"
-          onClick={() => setExpanded((value) => !value)}
-          aria-expanded={expanded}
-          className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
+    <StickerCard as="section" size="none" elevation="sm">
+      <button // native-ok: 整行展开学习概览，内容包含图标、标题与副标题
+        type="button"
+        onClick={() => setExpanded((value) => !value)}
+        aria-expanded={expanded}
+        aria-controls={panelId}
+        className="flex min-h-16 w-full cursor-pointer items-center gap-3 rounded-3xl px-3.5 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 sm:px-4"
+      >
+        <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-amber-50">
+          <Image
+            src="/english-adventure/progress.webp"
+            alt=""
+            width={34}
+            height={34}
+            unoptimized
+          />
+        </span>
+        <span className="grid min-w-0 grow gap-0.5 sm:flex sm:items-baseline sm:gap-3">
+          <span className="text-text-primary text-[15px] leading-tight font-black">学习概览</span>
+          <span className="text-text-secondary text-xs leading-snug font-semibold">查看各词库进度</span>
+        </span>
+        <span
+          aria-hidden
+          className="grid size-7 shrink-0 place-items-center rounded-full bg-amber-100 text-amber-900"
         >
-          <span className="flex min-w-0 items-center gap-2">
-            <span className="text-base leading-none" aria-hidden>
-              📊
-            </span>
-            <span className="text-text-primary text-[13px] font-extrabold tracking-wide">
-              学习概览
-            </span>
-            {!expanded && (
-              <span className="text-text-muted truncate text-[11px] font-semibold">
-                点击展开查看各词库进度
-              </span>
-            )}
-            {expanded && isLoading && (
-              <span className="text-text-muted text-[11px] font-semibold">同步中…</span>
-            )}
-          </span>
           <span
-            className={`text-text-muted shrink-0 text-xs font-bold transition-transform ${expanded ? 'rotate-180' : ''}`}
-            aria-hidden
-          >
-            ▼
-          </span>
-        </button>
-      </StickerCard>
+            className={`size-2 rounded-[1px] border-r-2 border-b-2 border-current transition-transform motion-reduce:transition-none ${expanded ? 'mt-1 -rotate-135' : '-mt-1 rotate-45'}`}
+          />
+        </span>
+      </button>
 
-      {expanded && (
-        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-          {isLoading ? (
-            <div className="col-span-full rounded-2xl border border-emerald-100 bg-cyan-50 px-4 py-6 text-center text-xs font-semibold text-emerald-700">
-              正在加载词库进度…
-            </div>
-          ) : progress.length > 0 ? (
-            progress.map((item) => (
+      <div id={panelId} hidden={!expanded}>
+        {expanded && (
+          <div className="grid grid-cols-2 gap-2.5 px-3.5 pb-3.5 sm:grid-cols-3 sm:px-4 lg:grid-cols-4">
+            {isLoading ? (
               <div
-                key={item.stage}
-                className="rounded-2xl border border-emerald-100 bg-cyan-50 p-3.5"
+                role="status"
+                className="text-text-secondary col-span-full flex items-center justify-center gap-2 py-3 text-xs font-semibold"
               >
-                <div className="mb-2 flex items-center gap-1.5">
-                  <span className="text-lg leading-none" aria-hidden>
-                    📖
-                  </span>
-                  <span className="text-[11px] font-extrabold tracking-wide text-emerald-700">
-                    {item.stage} 词库
-                  </span>
-                </div>
-                <div className="font-fredoka text-[clamp(22px,4vw,28px)] leading-none font-black text-emerald-700 tabular-nums">
-                  {item.practiced}/{item.total}
-                </div>
-                <div className="text-text-muted mt-1.5 text-[10px] leading-snug font-semibold">
-                  已练习 / 总单词
-                </div>
+                <Spinner />
+                正在加载词库进度…
               </div>
-            ))
-          ) : (
-            <div className="text-text-muted border-kid-line col-span-full rounded-2xl border-2 bg-white px-4 py-6 text-center text-xs font-semibold">
-              暂无词库数据
-            </div>
-          )}
-        </div>
-      )}
-    </section>
+            ) : progress.length > 0 ? (
+              progress.map((item) => (
+                <StickerCard key={item.stage} variant="soft" tone="mint" size="sm" radius="md">
+                  <div className="mb-2 flex items-center gap-1.5">
+                    <Image
+                      src="/english-adventure/reading.webp"
+                      alt=""
+                      width={24}
+                      height={24}
+                      unoptimized
+                    />
+                    <span className="text-xs font-extrabold text-emerald-950">{item.stage} 词库</span>
+                  </div>
+                  <div className="mb-1.5 font-fredoka text-xl leading-none font-black text-emerald-900 tabular-nums">
+                    {item.practiced}/{item.total}
+                  </div>
+                  <Progress
+                    size="1"
+                    color="green"
+                    value={(item.practiced / item.total) * 100}
+                    aria-label={`${item.stage} 词库练习进度`}
+                  />
+                  <div className="text-text-secondary mt-1.5 text-[11px] leading-snug font-semibold">
+                    已练习 / 总单词
+                  </div>
+                </StickerCard>
+              ))
+            ) : (
+              <div className="text-text-secondary col-span-full py-3 text-center text-xs font-semibold">
+                暂无词库数据
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </StickerCard>
   )
 }

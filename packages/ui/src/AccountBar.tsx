@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import type { ReactNode } from 'react'
 import { useAuth, useImmersive } from '@rosie/core'
 import { UserRound } from 'lucide-react'
 import { DropdownMenu, IconButton } from './themes'
@@ -8,12 +9,13 @@ import { DropdownMenu, IconButton } from './themes'
 type AccountBarProps = {
   /** `header` — compact neutral chrome for in-page toolbars (e.g. math lesson nav). */
   variant?: 'default' | 'header' | 'menu'
+  menuIcon?: ReactNode
 }
 
 const HEADER_ICON_BTN =
   'inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border-2 border-kid-line bg-white text-text-muted transition-colors hover:border-kid-line-strong hover:bg-gray-50 sm:h-9 sm:w-9'
 
-export default function AccountBar({ variant = 'default' }: AccountBarProps) {
+export default function AccountBar({ variant = 'default', menuIcon }: AccountBarProps) {
   const { user, signOut, loading } = useAuth()
   const { isImmersive } = useImmersive()
 
@@ -28,7 +30,7 @@ export default function AccountBar({ variant = 'default' }: AccountBarProps) {
       <DropdownMenu.Root>
         <DropdownMenu.Trigger>
           <IconButton type="button" size="2" color="gray" variant="soft" aria-label="账号菜单" className="print:hidden">
-            <UserRound size={16} aria-hidden />
+            {menuIcon ?? <UserRound size={16} aria-hidden />}
           </IconButton>
         </DropdownMenu.Trigger>
         <DropdownMenu.Content align="end" size="2" className="max-w-64 print:hidden">

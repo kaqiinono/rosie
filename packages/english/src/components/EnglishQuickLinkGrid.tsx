@@ -3,52 +3,48 @@
 import { useEffect, useState } from 'react'
 import { supabase, useAuth } from '@rosie/core'
 import { useEnglishWrong } from '../hooks/useEnglishWrong'
-import EnglishQuickLinkCard from './EnglishQuickLinkCard'
+import EnglishQuickLinkCard, { type EnglishQuickLinkCardProps } from './EnglishQuickLinkCard'
 
 const BASE = '/english/words'
+const ART = '/english-adventure'
 
-const STATIC_LINKS = [
+const LINKS = [
   {
     href: `${BASE}/cards`,
-    icon: '🃏',
+    illustration: `${ART}/words.webp`,
     label: '单词',
-    description: '单词卡片 · 翻转记忆 · 沉浸浏览',
-    gradient: '#ffe4e6',
-    border: 'rgba(233,69,96,.35)',
-    shadow: '0 3px 0 rgba(233,69,96,.3)',
-    text: '#9f1239',
+    description: '翻卡片，记单词',
+    color: 'peach',
   },
   {
     href: `${BASE}/practice`,
-    icon: '✏️',
+    illustration: `${ART}/practice.webp`,
     label: '练习',
-    description: '选择题 · 拼写 · 多种题型',
-    gradient: '#fae8ff',
-    border: 'rgba(168,85,247,.35)',
-    shadow: '0 3px 0 rgba(168,85,247,.3)',
-    text: '#6b21a8',
+    description: '做选择，练拼写',
+    color: 'violet',
   },
   {
     href: `${BASE}/daily`,
-    icon: '📅',
+    illustration: `${ART}/plan.webp`,
     label: '计划',
-    description: '每日新词 · 多日计划 · 进度追踪',
-    gradient: '#dbeafe',
-    border: 'rgba(59,130,246,.35)',
-    shadow: '0 3px 0 rgba(59,130,246,.3)',
-    text: '#1e40af',
+    description: '学新词，跟进计划',
+    color: 'sky',
   },
   {
     href: `${BASE}/reading`,
-    icon: '📖',
+    illustration: `${ART}/reading.webp`,
     label: '阅读',
-    description: '课文朗读 · 生词点读 · 回忆测验',
-    gradient: '#d1fae5',
-    border: 'rgba(16,185,129,.35)',
-    shadow: '0 3px 0 rgba(16,185,129,.3)',
-    text: '#047857',
+    description: '读课文，听朗读',
+    color: 'mint',
   },
-] as const
+  {
+    href: '/english/grammar',
+    illustration: `${ART}/grammar.webp`,
+    label: '语法',
+    description: '学句型，做练习',
+    color: 'sky',
+  },
+] as const satisfies readonly EnglishQuickLinkCardProps[]
 
 export default function EnglishQuickLinkGrid() {
   const { user } = useAuth()
@@ -72,44 +68,29 @@ export default function EnglishQuickLinkGrid() {
   }, [user])
 
   return (
-    <div className="grid grid-cols-2 gap-2 min-[500px]:grid-cols-3 md:grid-cols-4">
-      {STATIC_LINKS.map((link) => (
+    <nav aria-label="英语学习入口" className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
+      {LINKS.map((link) => (
         <EnglishQuickLinkCard key={link.href} {...link} />
       ))}
       <EnglishQuickLinkCard
-        href="/english/grammar"
-        icon="📗"
-        label="语法"
-        description="剑桥初级语法 · 116 单元 · 讲解+练习"
-        gradient="#dcfce7"
-        border="rgba(34,197,94,.35)"
-        shadow="0 3px 0 rgba(34,197,94,.3)"
-        text="#166534"
-      />
-      <EnglishQuickLinkCard
         href={`${BASE}/hard`}
-        icon="📕"
+        illustration={`${ART}/notebook.webp`}
         label="难词本"
-        description={
-          hardCount > 0 ? `电影、阅读收藏 · ${hardCount} 个练习错词待巩固` : '电影、阅读收藏 · 练习错词'
-        }
-        gradient="#fee2e2"
-        border="rgba(239,68,68,.35)"
-        shadow="0 3px 0 rgba(239,68,68,.3)"
-        text="#991b1b"
+        description="查收藏，复习错词"
+        color="rose"
         badge={hardCount > 0 ? String(hardCount) : undefined}
+        badgeLabel="个待巩固的练习错词"
       />
       <EnglishQuickLinkCard
         href="/english/library"
-        icon="🗂️"
+        illustration={`${ART}/library.webp`}
         label="词库"
-        description="按单词或中英文释义检索词库"
-        gradient="#fef3c7"
-        border="rgba(245,158,11,.35)"
-        shadow="0 3px 0 rgba(245,158,11,.3)"
-        text="#92400e"
+        description="按单词或中英文释义查找"
+        color="gold"
         badge={wordCount > 0 ? String(wordCount) : undefined}
+        badgeLabel="条词库记录"
+        wide
       />
-    </div>
+    </nav>
   )
 }

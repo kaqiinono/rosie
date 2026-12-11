@@ -1,40 +1,61 @@
-'use client'
-
-import { OrbBackground, PageBreadcrumb } from '@rosie/ui'
-import { useAuth } from '@rosie/core'
+import Image from 'next/image'
+import Link from 'next/link'
+import { PageAccountRow, StickerCard } from '@rosie/ui'
+import { Button } from '@rosie/ui/themes'
 import { EnglishQuickLinkGrid } from '@rosie/english'
 import EnglishStatsPanel from '@/components/EnglishStatsPanel'
 
 export default function EnglishPage() {
-  const { user } = useAuth()
-  const raw = user?.email?.replace('@rosie.app', '') ?? user?.email?.split('@')[0]
-  const username = raw ? raw.charAt(0).toUpperCase() + raw.slice(1) : undefined
-
   return (
-    <>
-      <OrbBackground variant="home" />
+    <main className="min-h-screen bg-[#fffaf1] px-3.5 pt-4 pb-8 sm:px-6 sm:pt-6 sm:pb-12">
+      <div className="mx-auto flex max-w-[840px] flex-col gap-4 sm:gap-5">
+        <PageAccountRow
+          accountMenuIcon={
+            <Image src="/icons/favicon-48.png" alt="" width={25} height={25} unoptimized />
+          }
+        >
+          <Button asChild color="amber" variant="soft" radius="full" size="3">
+            <Link href="/">返回首页</Link>
+          </Button>
+        </PageAccountRow>
 
-      {/* 面包屑 inline 与内容同层（fixed 变体宽屏时会悬在左侧留白里） */}
-      <div className="relative z-1 flex min-h-screen flex-col items-center gap-7 px-5 pt-5 pb-12 max-[500px]:gap-5 max-[500px]:px-3.5 max-[500px]:pb-8">
-        <PageBreadcrumb variant="inline" showAccount />
-        <section className="max-w-[480px] text-center">
-          <div className="animate-bounce-slow inline-block text-5xl">📚</div>
-          <h1 className="mt-2 text-[clamp(26px,5vw,34px)] leading-tight font-black text-sky-600">
-            英语探险乐园
-          </h1>
-          <p className="text-text-secondary mt-1.5 text-sm leading-relaxed">
-            背单词、做练习、读课文，开启今天的英语冒险吧
-          </p>
-        </section>
+        <StickerCard
+          as="header"
+          tone="mint"
+          size="none"
+          elevation="lg"
+          className="relative isolate flex min-h-[155px] items-center overflow-hidden px-4 py-4 sm:min-h-[200px] sm:px-8 md:px-10"
+        >
+          <div
+            aria-hidden
+            className="pointer-events-none absolute -right-10 -bottom-25 -z-10 size-64 rounded-full bg-[#cbeed5] sm:-right-5 sm:-bottom-38 sm:size-96"
+          />
+          <div
+            aria-hidden
+            className="pointer-events-none absolute right-[13%] -bottom-21 -z-10 size-31 rounded-full bg-[#aee3cb] sm:right-[15%] sm:-bottom-26 sm:size-48"
+          />
+          <div className="relative w-[58%] sm:w-[65%]">
+            <h1 className="text-[clamp(24px,6.25vw,43px)] leading-[1.15] font-black tracking-tight text-emerald-950">
+              英语探险乐园
+            </h1>
+            <p className="mt-2 max-w-[22em] text-[13px] leading-relaxed font-semibold text-emerald-900 sm:mt-3 sm:text-base">
+              背单词、做练习、读课文，开启今天的英语冒险吧！
+            </p>
+          </div>
+          <Image
+            src="/english-adventure/rosie-reading.webp"
+            alt=""
+            width={360}
+            height={360}
+            priority
+            unoptimized
+            className="pointer-events-none absolute right-1 bottom-1 h-[94%] w-[43%] object-contain object-right-bottom sm:right-5 sm:bottom-1 md:right-8"
+          />
+        </StickerCard>
 
         <EnglishStatsPanel />
-
-        <section className="w-full max-w-[840px]">
-          <EnglishQuickLinkGrid />
-        </section>
-
-        <div className="text-text-muted text-xs">{username ?? 'Rosie'} 的英语探险乐园</div>
+        <EnglishQuickLinkGrid />
       </div>
-    </>
+    </main>
   )
 }
