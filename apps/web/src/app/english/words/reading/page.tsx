@@ -173,7 +173,7 @@ export default function ReadingIndexPage() {
   )
 
   const current = player.current
-
+  const playbackActive = player.isPlaying
 
   return (
     <main
@@ -182,51 +182,49 @@ export default function ReadingIndexPage() {
     >
       <div aria-hidden className="fixed inset-0 -z-10 bg-[var(--wm-bg)]" />
 
-      <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
-        <div className="flex min-w-0 flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-3">
-          <h1 className="font-fredoka text-xl font-bold text-[var(--wm-text)] sm:text-2xl">
-            📚 厚海阅读
-          </h1>
-          {houhaiStages.length > 0 && (
-            <SegmentedControl.Root
-              aria-label="厚海阅读册别"
-              size="3"
-              value={selectedVolume}
-              onValueChange={(volume) => {
-                const params = new URLSearchParams(searchParams.toString())
-                params.set('volume', volume)
-                router.replace(`/english/words/reading?${params}`, { scroll: false })
-              }}
-            >
-              {houhaiStages.map((stage) => (
-                <SegmentedControl.Item key={stage} value={stage}>
-                  {stage}
-                </SegmentedControl.Item>
-              ))}
-            </SegmentedControl.Root>
-          )}
-        </div>
-        <div className="flex items-center gap-2 sm:ml-auto">
+      <div className="mb-4 flex items-center gap-2 sm:gap-3">
+        <h1 className="font-fredoka shrink-0 text-base font-bold text-[var(--wm-text)] sm:text-2xl">
+          📚 厚海阅读
+        </h1>
+        {houhaiStages.length > 0 && (
+          <SegmentedControl.Root
+            aria-label="厚海阅读册别"
+            size="2"
+            value={selectedVolume}
+            onValueChange={(volume) => {
+              const params = new URLSearchParams(searchParams.toString())
+              params.set('volume', volume)
+              router.replace(`/english/words/reading?${params}`, { scroll: false })
+            }}
+          >
+            {houhaiStages.map((stage) => (
+              <SegmentedControl.Item key={stage} value={stage}>
+                {stage}
+              </SegmentedControl.Item>
+            ))}
+          </SegmentedControl.Root>
+        )}
+        <div className="ml-auto shrink-0">
           <Button
             type="button"
-            disabled={audiobookKeys.length === 0}
-            onClick={() => playKeys(hasSelection ? selectedKeys : audiobookKeys)}
+            disabled={!playbackActive && audiobookKeys.length === 0}
+            onClick={() => {
+              if (playbackActive) player.stop()
+              else playKeys(hasSelection ? selectedKeys : audiobookKeys)
+            }}
             variant="solid"
             color="amber"
+            highContrast
             size="2"
           >
-            ▶{' '}
-            {audiobookKeys.length === 0
-              ? '暂无音频'
-              : hasSelection
-                ? `播放选中 ${selectedKeys.length}`
-                : `播放全部 ${audiobookKeys.length}`}
+            {playbackActive
+              ? '■ 停止播放'
+              : audiobookKeys.length === 0
+                ? '暂无音频'
+                : hasSelection
+                  ? `▶ 播放选中 ${selectedKeys.length}`
+                  : `▶ 播放全部 ${audiobookKeys.length}`}
           </Button>
-          {player.queue.length > 0 && (
-            <Button type="button" onClick={player.stop} variant="outline" color="orange" size="2">
-              停止
-            </Button>
-          )}
         </div>
       </div>
       {isLoading && <div className="mb-3 text-[11px] text-[var(--wm-text-dim)]">载入多日计划…</div>}

@@ -58,7 +58,7 @@ export function isTheaterSubtitleNotice(cue: TheaterCue) {
 
 export function useTheaterLearning({ userId, filmId, onPause, onReview }: Props) {
   const recordsId = useId()
-  const { match: matchHardWords, savedWords } = useHardWords()
+  const { match: matchHardWords } = useHardWords()
   const [recordsOpen, setRecordsOpen] = useState(false)
   const [items, setItems] = useState<LearningItem[] | null>(null)
   const [lookupTarget, setLookupTarget] = useState<{ cue: TheaterCue; surface: CueSurface; wordIndex: number; hard: boolean } | null>(null)
@@ -272,7 +272,6 @@ export function useTheaterLearning({ userId, filmId, onPause, onReview }: Props)
       <Flex direction="column" gap="2" className="border-kid-line mt-2 border-t pt-2">
         {pending === 'lookup' && <Text role="status" size="2"><Spinner /> 正在查词…</Text>}
         {lookupTarget.hard && lookup && <HardWordDetails term={lookup.word} knownEntry={lookup.entry}
-          sources={savedWords.get(hardWordKey(lookup.word))?.sources}
           context={{ title: '影片台词', sentence: cue.en ?? cueSnapshot(cue), matchedForm: lookup.word }}
           onClose={() => setLookupTarget(null)} actions={<Flex direction="column" gap="2" align="start">
             {error && <Text role="alert" color="red" size="2">{error}</Text>}

@@ -5968,6 +5968,13 @@ export const readingPassages: ReadingPassage[] = [
         "meaningCn": "n. 高吸水性聚合物（SAP）",
         "meaningEn": "a material that absorbs and holds a large amount of water",
         "category": "超纲词汇"
+      },
+      {
+        "word": "avocado",
+        "ipa": "/ˌævəˈkɑːdəʊ/",
+        "meaningCn": "n. 牛油果，鳄梨",
+        "meaningEn": "a fruit with soft green flesh and a large seed",
+        "category": "超纲词汇"
       }
     ]
   },
