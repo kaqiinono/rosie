@@ -18,7 +18,7 @@ export const mathFavoritesStore = createUserSessionStore<Set<string>>('math_favo
 })
 
 export function useMathFavorites(user: User | null) {
-  const { data: favorites } = mathFavoritesStore.useSessionData(user)
+  const { data: favorites, isLoading } = mathFavoritesStore.useSessionData(user)
 
   const isFavorite = useCallback(
     (problemId: string) => favorites.has(problemId),
@@ -73,5 +73,5 @@ export function useMathFavorites(user: User | null) {
     [user, favorites],
   )
 
-  return { favorites, isFavorite, toggleFavorite }
+  return { favorites, isLoading, isFavorite, toggleFavorite }
 }
