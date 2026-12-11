@@ -65,6 +65,8 @@ export interface WorkStep {
   /** ISO timestamp for timed work, or a Beijing calendar date for untimed completion. */
   end: string | null
   skipped?: boolean
+  /** Beijing calendar date when this part was marked as skipped. */
+  skippedDay?: string | null
   settled: boolean
   popped: boolean
   slot: number | null
@@ -75,6 +77,17 @@ export interface WorkStep {
   playReward?: { milliseconds: number; day: string }
   stages: number[]
   audit: { at: string; previousStart: string | null; previousEnd: string | null }[]
+}
+
+export type SkippedHomeworkStep = Pick<WorkStep, 'id' | 'occurrence' | 'name' | 'subject' | 'planned' | 'scheduled' | 'skippedDay'>
+
+export function skippedHomeworkWindowStart(today: string) {
+  return shift(today, -6)
+}
+
+export function isRecentSkippedHomework(step: SkippedHomeworkStep, today: string, from = skippedHomeworkWindowStart(today)) {
+  const day = step.skippedDay ?? step.planned ?? step.scheduled
+  return day >= from && day <= today && (step.subject !== 'life' || step.scheduled === today)
 }
 
 export function isInstantHomework(step: WorkStep): boolean {
@@ -204,6 +217,7 @@ export type ActionKind =
   | 'completeUntimed'
   | 'completeOffline'
   | 'skip'
+  | 'unskip'
   | 'pop'
   | 'return'
   | 'move'
@@ -225,7 +239,7 @@ export type ActionKind =
 export type BoardPlacement = { date: string; catchUp?: true }
 export type BoardSchedule = {
   today: string
-  mode: 'defer' | 'deferCell' | 'deferDaily' | 'history' | 'all' | 'undo'
+  mode: 'overdueToday' | 'nextDay' | 'defer' | 'deferCell' | 'deferDaily' | 'history' | 'all' | 'undo'
   changes: (BoardPlacement & { stepId: string; unitIds: string[]; from: BoardPlacement })[]
 }
 

@@ -11,7 +11,8 @@ import {
   planProblemAnswerStatus,
   isPlanProblemDone,
 } from '@rosie/math-kit/utils/math-helpers'
-import { Button } from '@rosie/ui/themes'
+import { LearningIcon, StickerCard } from '@rosie/ui'
+import { Badge, Button } from '@rosie/ui/themes'
 import FavoriteHeart from '@rosie/math-kit/components/shared/FavoriteHeart'
 import PracticeCountBadge from '@rosie/math-kit/components/shared/PracticeCountBadge'
 import PracticeViewDraftButton from '@rosie/math/components/shared/practice-queue/PracticeViewDraftButton'
@@ -1571,6 +1572,7 @@ export function AllPlansList({
 }) {
   const [expanded, setExpanded] = useState(defaultExpanded)
   const [openDays, setOpenDays] = useState<Set<string>>(() => new Set())
+  const today = todayStr()
 
   const toggleDayPreview = (weekStart: string) => {
     setOpenDays((prev) => {
@@ -1582,127 +1584,112 @@ export function AllPlansList({
   }
 
   return (
-    <div className="mb-5">
-      {/* native-ok: 整行可点击的折叠头，含图标 / 标题 / 箭头多块内容，Radix Button 会居中挤压 */}
-      <button
-        type="button"
-        onClick={() => setExpanded((e) => !e)}
-        className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2.5 text-left transition-all hover:bg-black/3"
-        style={{ border: '1.5px dashed rgba(0,0,0,.08)' }}
-      >
-        <span className="text-base">📋</span>
-        <span className="text-[12px] font-extrabold tracking-wider text-gray-400 uppercase">
-          计划列表 · {plans.length} 个
-        </span>
-        <span
-          className="ml-auto text-[12px] text-gray-300 transition-transform"
-          style={{ transform: expanded ? 'rotate(180deg)' : 'none' }}
+    <section aria-label="计划列表">
+      <div className="mb-3 flex items-center gap-2">
+        <h2 className="text-text-primary text-lg font-bold">计划列表</h2>
+        <Badge radius="full" color="blue">{plans.length} 个</Badge>
+        <Button
+          type="button"
+          variant="ghost"
+          color="gray"
+          className="ml-auto"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((value) => !value)}
         >
-          ▾
-        </span>
-      </button>
+          {expanded ? '收起列表' : '展开列表'}
+        </Button>
+      </div>
       {expanded && (
-        <div className="mt-2 space-y-2">
+        <ul className="space-y-3">
           {plans.map((plan) => {
-            const ids = plan.lessonIds ?? [plan.lessonId]
-            const lessonInfo =
-              MATH_PLAN_LESSONS.find((l) => l.id === plan.lessonId) ?? MATH_PLAN_LESSONS[0]
             const title = mathPlanDisplayName(plan)
             const id = plan.id ?? plan.weekStart
-            const t = todayStr()
-            const isCurrent = plan.randomMode ? plan.randomStatus === 'active' : plan.weekStart <= t && t <= planEndDate(plan)
             const endDate = planEndDate(plan)
-            const isPast = !plan.randomMode && endDate < todayStr()
+            const isCurrent = plan.randomMode
+              ? plan.randomStatus === 'active'
+              : plan.weekStart <= today && today <= endDate
+            let status = '未开始'
+            if (plan.randomMode) {
+              if (isCurrent) status = '已启用'
+              else if (plan.randomStatus === 'completed') status = '已完成'
+              else status = (plan.batchIndex ?? -1) >= 0 ? '已暂停' : '待启用'
+            } else if (isCurrent) status = '进行中'
+            else if (endDate < today) status = '已过期'
             const totalProblems = plan.days.reduce((sum, d) => sum + d.problems.length, 0)
             const dayCount = plan.days.length
             const daysOpen = openDays.has(id)
             return (
-              <div
-                key={id}
-                className="rounded-lg px-3.5 py-3"
-                style={{
-                  background: isCurrent ? `${lessonInfo.bg}` : 'rgba(255,255,255,.7)',
-                  border: `1.5px solid ${isCurrent ? lessonInfo.border : 'rgba(0,0,0,.07)'}`,
-                  opacity: isPast && !isCurrent ? 0.7 : 1,
-                }}
-              >
-                <div className="flex items-center gap-3">
-                  <span className="shrink-0 text-xl">
-                    {ids.length === 1 ? lessonInfo.emoji : '📚'}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="text-[12px] font-bold text-gray-700">
-                      {title}
-                      {isCurrent && (
-                        <span className="ml-1.5 rounded-full bg-orange-100 px-1.5 py-px text-[9px] font-extrabold text-orange-600">
-                          进行中
-                        </span>
-                      )}
-                      {isPast && !isCurrent && (
-                        <span className="ml-1.5 rounded-full bg-gray-100 px-1.5 py-px text-[9px] font-bold text-gray-400">
-                          已过期
-                        </span>
-                      )}
+              <StickerCard as="li" key={id} tone={isCurrent ? 'sky' : 'white'} elevation="sm">
+                <div className="flex flex-col gap-4 lg:flex-row lg:items-center">
+                  <div className="flex min-w-0 flex-1 items-start gap-3">
+                    <div className="shrink-0 pt-1">
+                      <LearningIcon name={plan.randomMode ? 'wordCards' : 'plan'} size={32} />
                     </div>
-                    {plan.randomMode ? <p className="mt-1 text-xs">
-                      随机计划 · {plan.randomMode === 'all' ? '每讲一题' : `轮换 ${plan.problemsPerDay} 讲`}
-                      {' · '}{plan.randomStatus === 'completed' ? '已完成' : plan.randomStatus === 'active' ? '已启用' : '待启用'}
-                    </p> : <>
-                    <div className="mt-0.5 text-[10px] text-gray-400">
-                      {fmtDate(plan.weekStart)} — {fmtDate(endDate)}
-                      <span className="mx-1 text-gray-300">·</span>
-                      截止 {fmtDate(endDate)}
+                    <div className="min-w-0">
+                      <div className="mb-1.5 flex flex-wrap items-center gap-2">
+                        <Badge radius="full" color={plan.randomMode ? 'violet' : 'blue'}>
+                          {plan.randomMode ? '随机计划' : '常规计划'}
+                        </Badge>
+                        <Badge radius="full" color={isCurrent ? 'green' : 'gray'}>{status}</Badge>
+                      </div>
+                      <h3 className="text-text-primary break-words text-lg font-bold">{title}</h3>
+                      <p className="text-text-secondary mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm">
+                        {plan.randomMode ? (
+                          <span>{plan.randomMode === 'all' ? '每个讲次各出一题' : `每批轮换 ${plan.problemsPerDay} 讲`}</span>
+                        ) : (
+                          <>
+                            <span>{fmtPlanRange(plan.weekStart, endDate)}</span>
+                            <span>{dayCount} 天 · 共 {totalProblems} 题 · 每天约 {plan.problemsPerDay} 题</span>
+                          </>
+                        )}
+                      </p>
                     </div>
-                    <div className="mt-1 text-[10px] font-bold text-orange-600/80">
-                      {totalProblems} 题 · {dayCount} 天 · 每天约 {plan.problemsPerDay} 题
-                    </div>
-                    </>}
                   </div>
-                  <Button
-                    type="button"
-                    disabled={plan.days.length === 0}
-                    onClick={() => toggleDayPreview(id)}
-                    variant="soft"
-                    color="gray"
-                    size="1"
-                    radius="full"
-                    aria-expanded={daysOpen}
-                  >
-                    {daysOpen ? '收起' : '预览'}
-                  </Button>
-                  {plan.randomMode && plan.randomStatus !== 'completed' && (
-                    <Button size="1" color="orange" onClick={() => onActivate(id, plan.randomStatus !== 'active')}>
-                      {plan.randomStatus === 'active' ? '暂停' : '启用'}
+                  <div className="flex flex-wrap items-center gap-2" role="group" aria-label={`${title}的操作`}>
+                    <Button
+                      type="button"
+                      disabled={plan.days.length === 0}
+                      onClick={() => toggleDayPreview(id)}
+                      variant="soft"
+                      color="blue"
+                      radius="full"
+                      aria-expanded={daysOpen}
+                    >
+                      {daysOpen ? '收起' : '预览'}
                     </Button>
-                  )}
-                  {(!plan.randomMode || plan.batchIndex === -1) && (<Button
-                    type="button"
-                    onClick={() => onEdit(plan)}
-                    variant="soft"
-                    color="gray"
-                    size="1"
-                    radius="full"
-                  >
-                    编辑
-                  </Button>)}
+                    {plan.randomMode && plan.randomStatus !== 'completed' && (
+                      <Button variant="soft" radius="full" color="orange" onClick={() => onActivate(id, plan.randomStatus !== 'active')}>
+                        {plan.randomStatus === 'active' ? '暂停' : '启用'}
+                      </Button>
+                    )}
+                    {(!plan.randomMode || plan.batchIndex === -1) && (<Button
+                      type="button"
+                      onClick={() => onEdit(plan)}
+                      variant="soft"
+                      color="gray"
+                      radius="full"
+                    >
+                      编辑
+                    </Button>)}
 
-                  <Button
-                    type="button"
-                    onClick={() => onDelete(id)}
-                    variant="soft"
-                    color="red"
-                    size="1"
-                    radius="full"
-                  >
-                    删除
-                  </Button>
+                    <Button
+                      type="button"
+                      onClick={() => onDelete(id)}
+                      variant="ghost"
+                      color="red"
+                      className="ml-auto lg:ml-2"
+                      radius="full"
+                    >
+                      删除
+                    </Button>
+                  </div>
                 </div>
                 {daysOpen && <PlanPreviewCalendar plan={plan} problemSets={problemSets} />}
-              </div>
+              </StickerCard>
             )
           })}
-        </div>
+        </ul>
       )}
-    </div>
+    </section>
   )
 }

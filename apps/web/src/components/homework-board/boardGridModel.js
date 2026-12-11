@@ -1,9 +1,23 @@
 import { isHomeworkWeekend as isWeekend, nextHomeworkDate, shiftHomeworkDate as addDays } from '@rosie/tasks'
-import { getDailyCapacity, getPlannedLoad } from './capacity'
+import { getDailyCapacity, getPlannedLoad, reallocate } from './capacity'
 
 export const isOptional = task => task.optional || task.subject === '习惯';
 export const remainingUnits = cell => cell.skipped ? 0 : Math.max(0, cell.capacity - cell.completed);
 export const isPendingCell = cell => remainingUnits(cell) > 0;
+
+export function getBoardCellStatus(task, cell, today) {
+  if (cell.skipped) return { kind: 'skipped', label: '不做' };
+  if (!isPendingCell(cell)) return { kind: 'done', label: '已完成' };
+  const deadline = cell.endDate || task.endDate;
+  if (deadline && today > deadline) {
+    // Both inputs are Beijing calendar dates. ISO date-only strings parse at UTC midnight.
+    const days = (Date.parse(today) - Date.parse(deadline)) / 86_400_000;
+    return { kind: 'overdue', label: `逾期 ${days} 天` };
+  }
+  if (cell.date < today) return { kind: 'missed', label: '待补做' };
+  return { kind: 'pending', label: cell.completed > 0 ? '进行中' : '待做' };
+}
+
 export const canCompleteUnit = (cell, id) => !cell.boardLocked && !cell.boardCompleted.includes(id) &&
   (!cell.boardAvailable || cell.boardAvailable.includes(id));
 export const canCheckIn = cell => !cell.boardStepId || cell.boardUnits.some(id => canCompleteUnit(cell, id));
@@ -47,11 +61,12 @@ export const getWeekdayLabel = (dateStr) => {
 };
 
 export const COLOR_THEMES = {
-  blue:    { name: '数学蓝', light: 'bg-blue-50',    border: 'border-blue-300',    text: 'text-blue-700',    dot: 'bg-blue-500' },
-  orange:  { name: '物理橙', light: 'bg-orange-50',  border: 'border-orange-300',  text: 'text-orange-700',  dot: 'bg-orange-500' },
-  emerald: { name: '英语绿', light: 'bg-emerald-50', border: 'border-emerald-300', text: 'text-emerald-700', dot: 'bg-emerald-500' },
-  purple:  { name: '编程紫', light: 'bg-purple-50',  border: 'border-purple-300',  text: 'text-purple-700',  dot: 'bg-purple-500' },
-  rose:    { name: '语文红', light: 'bg-rose-50',    border: 'border-rose-300',    text: 'text-rose-700',    dot: 'bg-rose-500' },
+  blue:    { name: '数学蓝', light: 'bg-blue-50',    dot: 'bg-blue-500',    edge: 'var(--color-blue-500)' },
+  orange:  { name: '物理橙', light: 'bg-orange-50',  dot: 'bg-orange-500',  edge: 'var(--color-orange-500)' },
+  emerald: { name: '英语绿', light: 'bg-emerald-50', dot: 'bg-emerald-500', edge: 'var(--color-emerald-500)' },
+  purple:  { name: '编程紫', light: 'bg-purple-50',  dot: 'bg-purple-500',  edge: 'var(--color-purple-500)' },
+  // Keep the existing key so saved boards also pick up the new Chinese subject color.
+  rose:    { name: '语文暖橙', light: 'bg-orange-50', dot: 'bg-orange-600', edge: 'var(--color-orange-600)' },
 };
 
 // ==================== 周期均分生成函数 ====================
@@ -78,30 +93,36 @@ export const createDistributedCells = (totalAmount, unitPerBlock, startDate, end
   return cells.sort((a, b) => a.date.localeCompare(b.date));
 };
 
-export function canPostpone(task, today) {
-  return !isOptional(task) && task.cells.some(cell => isPendingCell(cell) && cell.date <= today && !isNextDayMakeup(cell));
+export function isMovableBoardCell(cell) {
+  return isPendingCell(cell) && !cell.boardSaving && !cell.boardScheduleLocked;
 }
 
-export function canMoveDailyCell(cell, today, includeOverdue = false) {
-  return cell.canMakeUpNextDay && cell.date === cell.endDate && (cell.date >= today || includeOverdue) && isPendingCell(cell);
+export function canPostpone(task, today) {
+  return !isOptional(task) && !(task.weekdaysOnly && isWeekend(today)) &&
+    task.cells.some(cell => cell.date < today && isMovableBoardCell(cell));
 }
 
 export function isNextDayMakeup(cell) {
   return cell.canMakeUpNextDay && cell.isCatchUp && cell.date > cell.endDate;
 }
 
-export function cellPostponeDates(task, cell, today, includeOverdue) {
-  if (isOptional(task) || !isPendingCell(cell) || isNextDayMakeup(cell)) return [];
-  if (canMoveDailyCell(cell, today, includeOverdue)) {
-    const after = cell.date < today ? today : cell.date;
-    const dates = getDaysBetween(addDays(after, 1), addDays(after, 7));
-    if (task.weekdaysOnly) return dates.filter(date => !isWeekend(date));
-    return [...dates.filter(date => !isWeekend(date)), ...dates.filter(isWeekend)];
-  }
-  const due = cell.endDate || task.endDate;
-  if (due <= today) return cell.date < today && (!task.weekdaysOnly || !isWeekend(today)) ? [today] : [];
-  const next = addDays(cell.date, 1);
-  return getDaysBetween(next < today ? today : next, due).filter(date => !task.weekdaysOnly || !isWeekend(date));
+export function cellPostponeDates(task, cell) {
+  if (isOptional(task) || !isMovableBoardCell(cell)) return [];
+  return [nextHomeworkDate(addDays(cell.date, 1), !task.weekdaysOnly)];
+}
+
+export function movePendingBoardCells(task, cells, date) {
+  if (isOptional(task) || (task.weekdaysOnly && isWeekend(date))) return task;
+  const selected = new Set(cells);
+  const moved = task.cells.flatMap(cell => {
+    if (!selected.has(cell) || !isMovableBoardCell(cell) || cell.date === date) return [cell];
+    // reallocate keeps the completed piece on its original day and preserves source unit IDs.
+    return reallocate([cell], [date], null).map(piece => {
+      if (piece.date !== date) return piece;
+      return { ...piece, isCatchUp: !!cell.isCatchUp || date > (cell.endDate || task.endDate) };
+    });
+  });
+  return restoreTask({ ...task, unitPerBlock: undefined, cells: moved.sort((a, b) => a.date.localeCompare(b.date)) });
 }
 
 export function findAdvanceCell(cells, afterDate) {
@@ -345,7 +366,7 @@ export function recoverFutureOverdueCells(tasks, today) {
   const restored = tasks.map(task => {
     const date = nextHomeworkDate(today, !task.weekdaysOnly);
     const cells = task.cells.map(cell => {
-      if (!isPendingCell(cell) || isNextDayMakeup(cell) || cell.date <= date || (cell.endDate || task.endDate) > today) return cell;
+      if (!isPendingCell(cell) || cell.isCatchUp || cell.date <= date || (cell.endDate || task.endDate) > today) return cell;
       recovered = true;
       return { ...cell, date };
     });

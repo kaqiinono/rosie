@@ -16,6 +16,12 @@ export type PracticePreview = {
   provisional: boolean
 }
 
+export function homeworkContentRows(content?: Pick<PracticePreview, 'row' | 'rows' | 'items' | 'exhausted'> | null): PracticeEntryRow[] {
+  if (!content || content.exhausted) return []
+  if (content.items?.length) return content.items.map(item => item.row)
+  return content.rows?.length ? content.rows : content.row ? [content.row] : []
+}
+
 export function homeworkCardWindow(tree: TreeData, homework: Homework) {
   const { today } = tree
   const includeWeekends = homeworkIncludesWeekends(homework)

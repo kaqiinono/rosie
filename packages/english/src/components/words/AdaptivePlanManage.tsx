@@ -1,5 +1,6 @@
 'use client'
 
+import Image from 'next/image'
 import Link from 'next/link'
 import { useEffect, useMemo, useState } from 'react'
 import { todayStr, useAuth } from '@rosie/core'
@@ -15,7 +16,8 @@ import type { AdaptivePlanWordProgress, AdaptiveWordPlan } from '../../utils/ada
 import { useWordsContext } from '../../WordsContext'
 import AdaptivePlanSettingsPanel from './AdaptivePlanSettingsPanel'
 import AdaptivePlanStageRoadmap from './AdaptivePlanStageRoadmap'
-import { Button } from '@rosie/ui/themes'
+import { DarkScope, LearningIcon, LoadingOverlay, StickerCard } from '@rosie/ui'
+import { Badge, Button } from '@rosie/ui/themes'
 
 function fmtDateTime(value: string): string {
   const date = new Date(value)
@@ -220,46 +222,40 @@ export default function AdaptivePlanManage() {
 
   if (isLoading) {
     return (
-      <div className="flex min-h-[40vh] items-center justify-center text-sm text-[var(--wm-text-dim)]">
-        加载中…
+      <div className="relative min-h-[40vh]">
+        <LoadingOverlay visible placement="content" />
       </div>
     )
   }
 
   return (
-    <div>
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="font-fredoka text-xl font-extrabold text-[#3b82f6]">自适应计划</h2>
-          <p className="mt-0.5 text-[12px] text-[var(--wm-text-dim)]">按掌握度自动推进的单词挑战</p>
+    <div className="grid min-w-0 gap-5">
+      <StickerCard as="section" tone="mint" className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex min-w-0 items-center gap-3 sm:gap-5">
+          <Image src="/english-adventure/progress.webp" alt="" width={96} height={96} unoptimized className="size-16 shrink-0 object-contain sm:size-24" />
+          <div>
+            <h2 className="text-2xl font-bold text-emerald-950 sm:text-3xl">自适应计划</h2>
+            <p className="text-text-secondary mt-1 text-sm">根据单词掌握情况，分批安排新词和复习。</p>
+          </div>
         </div>
-        <Link
-          href="/setting/plans/english/adaptive/new"
-          className="font-nunito shadow-sticker-sm hover:shadow-sticker-sm shrink-0 cursor-pointer rounded-xl border-0 bg-[#7c3aed] px-5 py-2.5 text-[13px] font-extrabold text-white no-underline transition-all hover:-translate-y-px"
-        >
-          + 创建自适应计划
-        </Link>
-      </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button asChild color="jade" size="3">
+            <Link href="/setting/plans/english/adaptive/new">创建自适应计划</Link>
+          </Button>
+          <Button asChild variant="soft" color="jade" size="3">
+            <Link href="/english/words/daily">前往练习</Link>
+          </Button>
+        </div>
+      </StickerCard>
 
       {sortedPlans.length === 0 ? (
-        <div
-          className="rounded-2xl px-5 py-10 text-center"
-          style={{
-            background: 'rgba(15,23,42,0.35)',
-            border: '2px dashed rgba(139,92,246,.35)',
-          }}
-        >
-          <div className="mb-2 text-4xl">🧭</div>
-          <div className="mb-4 text-[14px] font-bold text-[#c4b5fd]">还没有自适应计划</div>
-          <Link
-            href="/setting/plans/english/adaptive/new"
-            className="font-nunito inline-block rounded-xl bg-[#7c3aed] px-5 py-2.5 text-[13px] font-extrabold text-white no-underline"
-          >
-            创建第一个计划
-          </Link>
-        </div>
+        <StickerCard variant="dashed" elevation="flat" size="lg" className="grid justify-items-center gap-2 text-center">
+          <LearningIcon name="wordCards" size={40} />
+          <h3 className="text-text-primary text-lg font-bold">还没有自适应计划</h3>
+          <p className="text-text-secondary text-sm">创建计划后，就能在这里看到每批新词的学习进度。</p>
+        </StickerCard>
       ) : (
-        <div className="flex flex-col gap-3">
+        <ul className="grid min-w-0 gap-4" aria-label="自适应计划列表">
           {sortedPlans.map((plan) => {
             const settingsOpen = settingsPlanId === plan.id
             const planRows = (progressByPlanId[plan.id] ?? []).filter(
@@ -270,174 +266,90 @@ export default function AdaptivePlanManage() {
                 ? buildDailyTask(plan, planRows, todayStr()).activateKeys
                 : []
             return (
-              <article
-                key={plan.id}
-                className="overflow-hidden rounded-2xl border border-[var(--wm-border)] bg-[var(--wm-surface2)]"
-              >
-                <div className="h-1 bg-[#60a5fa]" />
-                <div className="px-5 py-4">
-                  <div>
-                    {planRows.length > 0 ? (
-                      <AdaptivePlanStageRoadmap
-                        rows={planRows}
-                        activationKeys={activationKeys}
-                        today={todayStr()}
-                        compact
-                        className="border-0 bg-transparent px-0 py-0"
-                      />
-                    ) : progressByPlanId[plan.id] ? (
-                      <div className="text-[12px] font-bold text-[var(--wm-text-dim)]">
-                        暂无有效单词进度
-                      </div>
-                    ) : (
-                      <div className="text-[12px] font-bold text-[var(--wm-text-dim)]">
-                        加载词汇状态…
-                      </div>
+              <StickerCard as="li" key={plan.id} className="grid min-w-0 gap-4" elevation="sm">
+                <div>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                    <h3 className="text-text-primary min-w-0 break-words text-lg font-bold">{plan.title}</h3>
+                    <Badge radius="full" color={plan.status === 'paused' ? 'gray' : plan.status === 'completed' ? 'blue' : 'green'}>
+                      {plan.status === 'completed' ? '已完成' : plan.status === 'paused' ? '已暂停' : '进行中'}
+                    </Badge>
+                  </div>
+                  <p className="text-text-secondary mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                    <span>每批 {plan.newWordsPerDay} 个新词</span>
+                    <span>更新于 <time dateTime={plan.updatedAt}>{fmtDateTime(plan.updatedAt)}</time></span>
+                  </p>
+                </div>
+
+                {planRows.length > 0 ? (
+                  <div className="min-w-0 overflow-hidden rounded-2xl bg-[var(--wm-surface)] text-[var(--wm-text)]">
+                    <DarkScope>
+                      <AdaptivePlanStageRoadmap rows={planRows} activationKeys={activationKeys} today={todayStr()} compact />
+                    </DarkScope>
+                  </div>
+                ) : (
+                  <p className="text-text-secondary text-sm">
+                    {progressByPlanId[plan.id] ? '暂无有效单词进度' : '加载词汇状态…'}
+                  </p>
+                )}
+
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-3" role="group" aria-label={`${plan.title}的操作`}>
+                  <div className="flex flex-wrap gap-2">
+                    <Button asChild variant="soft" color="green">
+                      <Link href={`/english/words/adaptive/${plan.id}/preview`}>轨迹预览</Link>
+                    </Button>
+                    <Button asChild variant="soft" color="green">
+                      <Link href={`/english/words/adaptive/${plan.id}`}>孩子端练习</Link>
+                    </Button>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {plan.status === 'active' && (
+                      <Button type="button" variant="soft" color="gray" aria-expanded={settingsOpen}
+                        onClick={() => setSettingsPlanId(settingsOpen ? null : plan.id)}>
+                        {settingsOpen ? '收起设置' : '设置'}
+                      </Button>
+                    )}
+                    {(plan.status === 'active' || plan.status === 'paused') && (
+                      <Button type="button" variant="soft" color="gray" disabled={togglingPlanId === plan.id}
+                        onClick={() => void (plan.status === 'active' ? handlePause(plan) : handleActivate(plan))}>
+                        {togglingPlanId === plan.id ? '处理中…' : plan.status === 'active' ? '暂停' : '恢复'}
+                      </Button>
+                    )}
+                    {plan.status === 'active' && (orphanCountByPlanId[plan.id] ?? 0) > 0 && (
+                      <Button type="button" variant="soft" color="orange" disabled={cleaningPlanId === plan.id}
+                        onClick={() => void handleCleanOrphans(plan)}>
+                        {cleaningPlanId === plan.id ? '清理中…' : `清理 ${orphanCountByPlanId[plan.id]} 个失效词`}
+                      </Button>
                     )}
                   </div>
-                  <div className="mt-2.5 flex flex-wrap gap-2">
-                    <span
-                      className={`rounded-full border px-2.5 py-0.5 text-[12px] font-extrabold ${
-                        plan.status === 'completed'
-                          ? 'border-[rgba(74,222,128,.35)] bg-[rgba(74,222,128,.1)] text-[#86efac]'
-                          : plan.status === 'paused'
-                            ? 'border-[rgba(148,163,184,.4)] bg-[rgba(148,163,184,.1)] text-[#cbd5e1]'
-                            : 'border-[rgba(96,165,250,.35)] bg-[rgba(96,165,250,.1)] text-[#93c5fd]'
-                      }`}
-                    >
-                      {plan.status === 'completed'
-                        ? '已完成'
-                        : plan.status === 'paused'
-                          ? '已暂停'
-                          : '进行中'}
-                    </span>
-                    <span className="rounded-full border border-[var(--wm-border)] bg-[rgba(255,255,255,.04)] px-2.5 py-0.5 text-[12px] font-bold text-[var(--wm-text-dim)]">
-                      每批新词 {plan.newWordsPerDay} 词
-                    </span>
-                    <span className="rounded-full border border-[var(--wm-border)] bg-[rgba(255,255,255,.04)] px-2.5 py-0.5 text-[12px] font-bold text-[var(--wm-text-dim)]">
-                      更新 {fmtDateTime(plan.updatedAt)}
-                    </span>
+                  <div className="ml-auto">
+                    <Button type="button" color="red" variant="ghost" disabled={deletingPlanId === plan.id}
+                      onClick={() => void handleDelete(plan)}>
+                      {deletingPlanId === plan.id ? '删除中…' : '删除'}
+                    </Button>
                   </div>
                 </div>
 
                 {plan.status === 'active' && settingsOpen && (
-                  <AdaptivePlanSettingsPanel
-                    plan={plan}
-                    loadProgress={loadProgress}
-                    onChangeNewWords={(n) => {
-                      void handleChangeNewWords(plan, n)
-                    }}
-                    onChangeReviewCap={(n) => {
-                      void handleChangeReviewCap(plan, n)
-                    }}
-                    onChangeBacklogFuse={(n) => {
-                      void handleChangeBacklogFuse(plan, n)
-                    }}
-                    onChangeBossEveryNNew={(n) => {
-                      void handleChangeBossEveryNNew(plan, n)
-                    }}
-                    savingQuota={savingQuotaPlanId === plan.id}
-                    savingTuning={savingTuningPlanId === plan.id}
-                  />
+                  <div className="min-w-0 overflow-hidden rounded-2xl bg-[var(--wm-surface)] text-[var(--wm-text)]">
+                    <DarkScope>
+                      <AdaptivePlanSettingsPanel
+                        plan={plan}
+                        loadProgress={loadProgress}
+                        onChangeNewWords={(n) => void handleChangeNewWords(plan, n)}
+                        onChangeReviewCap={(n) => void handleChangeReviewCap(plan, n)}
+                        onChangeBacklogFuse={(n) => void handleChangeBacklogFuse(plan, n)}
+                        onChangeBossEveryNNew={(n) => void handleChangeBossEveryNNew(plan, n)}
+                        savingQuota={savingQuotaPlanId === plan.id}
+                        savingTuning={savingTuningPlanId === plan.id}
+                      />
+                    </DarkScope>
+                  </div>
                 )}
-
-                <div className="flex flex-wrap items-center gap-2 border-t border-[var(--wm-border)] bg-[rgba(0,0,0,.12)] px-5 py-3">
-                  <Link
-                    href={`/english/words/adaptive/${plan.id}/preview`}
-                    className="font-nunito rounded-xl border border-[rgba(139,92,246,.4)] bg-[rgba(139,92,246,.08)] px-3.5 py-2 text-[13px] font-extrabold text-[#c4b5fd] no-underline transition-colors hover:bg-[rgba(139,92,246,.15)]"
-                  >
-                    轨迹预览
-                  </Link>
-                  <Link
-                    href={`/english/words/adaptive/${plan.id}`}
-                    className="font-nunito rounded-xl border border-[rgba(96,165,250,.4)] bg-[rgba(96,165,250,.08)] px-3.5 py-2 text-[13px] font-extrabold text-[#93c5fd] no-underline transition-colors hover:bg-[rgba(96,165,250,.15)]"
-                  >
-                    孩子端练习
-                  </Link>
-                  {plan.status === 'active' && (
-                    <Button
-                      type="button"
-                      aria-expanded={settingsOpen}
-                      onClick={() => setSettingsPlanId(settingsOpen ? null : plan.id)}
-                      variant="outline"
-                      color="gray"
-                      size="2"
-                    >
-                      {settingsOpen ? '收起设置' : '设置'}
-                    </Button>
-                  )}
-                  {plan.status === 'active' && (
-                    <Button
-                      type="button"
-                      disabled={togglingPlanId === plan.id}
-                      onClick={() => {
-                        void handlePause(plan)
-                      }}
-                      variant="outline"
-                      color="gray"
-                      size="2"
-                    >
-                      {togglingPlanId === plan.id ? '处理中…' : '暂停'}
-                    </Button>
-                  )}
-                  {plan.status === 'paused' && (
-                    <Button
-                      type="button"
-                      disabled={togglingPlanId === plan.id}
-                      onClick={() => {
-                        void handleActivate(plan)
-                      }}
-                      variant="outline"
-                      color="gray"
-                      size="2"
-                    >
-                      {togglingPlanId === plan.id ? '处理中…' : '恢复'}
-                    </Button>
-                  )}
-                  {plan.status === 'active' && (orphanCountByPlanId[plan.id] ?? 0) > 0 && (
-                    <Button
-                      type="button"
-                      disabled={cleaningPlanId === plan.id}
-                      onClick={() => {
-                        void handleCleanOrphans(plan)
-                      }}
-                      variant="outline"
-                      color="gray"
-                      size="2"
-                    >
-                      {cleaningPlanId === plan.id
-                        ? '清理中…'
-                        : `清理 ${orphanCountByPlanId[plan.id]} 个失效词`}
-                    </Button>
-                  )}
-                  <Button
-                    type="button"
-                    disabled={deletingPlanId === plan.id}
-                    onClick={() => {
-                      void handleDelete(plan)
-                    }}
-                    variant="outline"
-                    color="gray"
-                    size="2"
-                    className="ml-auto"
-                  >
-                    {deletingPlanId === plan.id ? '删除中…' : '删除'}
-                  </Button>
-                </div>
-              </article>
+              </StickerCard>
             )
           })}
-        </div>
+        </ul>
       )}
-
-      <div className="mt-6 text-center">
-        <Link
-          href="/english/words/daily"
-          className="text-[12px] font-bold text-[#93c5fd] no-underline hover:underline"
-        >
-          前往练习 →
-        </Link>
-      </div>
     </div>
   )
 }

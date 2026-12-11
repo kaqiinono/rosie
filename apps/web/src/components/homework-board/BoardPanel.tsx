@@ -23,7 +23,7 @@ type BoardSeed = ReturnType<typeof makeBoardTasks>
 type FormalSeed = ReturnType<typeof makeFormalBoardTasks>
 type Timetable = Parameters<typeof homeworkAvailabilityMinutes>[0]
 type CapacitySource = { timetable: Timetable | null; days: Map<string, DayCapacity> }
-type DetailRequest = { homeworkId: string; date: string; taskId: string; cellId: string; skipped: boolean; planDate?: string; planMinutes?: number; boardStepId?: string; canComplete?: boolean }
+type DetailRequest = { homeworkId: string; date: string; taskId: string; cellId: string; skipped: boolean; planDate?: string; planMinutes?: number; cellSummary?: string; boardStepId?: string; canComplete?: boolean }
 type BoardStar = { boardSourceId: string; boardUnits: string[]; isStarred: true }
 type PanelProps = { account: string; today: string; timetable: Timetable | null; homework: Homework[]; scene: TreeController } & (
   | { mode?: 'preview'; seed: BoardSeed }
@@ -225,7 +225,8 @@ export default function BoardPanel(props: PanelProps) {
     const request = current.mode === 'formal' ? readFormalDetail(data, current.seed) : readDetailRequest(data)
     const planMinutes = typeof data.planMinutes === 'number' && Number.isFinite(data.planMinutes) && data.planMinutes >= 0
       ? data.planMinutes : undefined
-    if (request) setDetail({ request: { ...request, planMinutes }, act })
+    const cellSummary = typeof data.cellSummary === 'string' ? data.cellSummary : undefined
+    if (request) setDetail({ request: { ...request, planMinutes, cellSummary }, act })
   }
 
   function editHomeworkTime(date: string, trigger: HTMLElement) {
@@ -271,7 +272,7 @@ export default function BoardPanel(props: PanelProps) {
         onSave={saveHomeworkTime} onClose={() => setEditingTime(null)} />}
       {request && (template || request.boardStepId ? <BoardHomeworkDetail key={request.cellId} api={scene} homework={template}
         date={request.date} planDate={request.planDate} planMinutes={request.planMinutes} boardStepId={request.boardStepId}
-        allowSkip={!formal} actions={detailActions} onClose={closeDetail} />
+        cellSummary={request.cellSummary} allowSkip={!formal} actions={detailActions} onClose={closeDetail} />
         : <AppDialog open title="作业详情" onOpenChange={open => { if (!open) closeDetail() }}>
           <p className="mb-3">未找到这项作业。</p>
           {detailActions}

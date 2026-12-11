@@ -6,10 +6,11 @@ import { AppDialog } from '@rosie/ui'
 import { Button, Flex, Text } from '@rosie/ui/themes'
 import BubbleTaskIcon from '@/components/tree-demo/garden/BubbleTaskIcon'
 import HomeworkContentPanel from '@/components/time-tree/HomeworkContentPanel'
+import HomeworkReadingScope, { HomeworkReadingAction } from '@/components/time-tree/HomeworkReadingScope'
 import { StepPanel, TreeWait } from '@/components/time-tree/StepPanel'
 import { treeDates, useTreeHistory, type TreeController } from '@/components/time-tree/useTimeTree'
 import { previewPeriodicHomeworkPlan, previewPeriodicPractice, usesPeriodicHomework } from '@/lib/time-tree/periodicHomework'
-import { homeworkCardWindow, previewHomeworkPractice } from '@/lib/time-tree/practicePreview'
+import { homeworkCardWindow, homeworkContentRows, previewHomeworkPractice } from '@/lib/time-tree/practicePreview'
 import type { WorkStep } from '@/lib/time-tree/types'
 import { dayPlanLabel } from './dailyPlan'
 import { useHomeworkDayPlans } from './useHomeworkDayPlans'
@@ -19,12 +20,13 @@ function pickStep(steps: WorkStep[]) {
     steps.find(step => !step.end && !step.skipped) ?? steps.find(step => step.practice) ?? steps[0]
 }
 
-export default function BoardHomeworkDetail({ api, homework, date, planDate, planMinutes, boardStepId, allowSkip, actions, onClose }: {
+export default function BoardHomeworkDetail({ api, homework, date, planDate, planMinutes, cellSummary, boardStepId, allowSkip, actions, onClose }: {
   api: TreeController
   homework?: Homework
   date: string
   planDate?: string
   planMinutes?: number
+  cellSummary?: string
   boardStepId?: string
   allowSkip: boolean
   actions: ReactNode
@@ -54,7 +56,8 @@ export default function BoardHomeworkDetail({ api, homework, date, planDate, pla
     return <StepPanel key={step.id} api={history} step={step} select={select} close={onClose}
       onFinished={onClose} allowSkip={allowSkip} planDate={scheduledDate} planMinutes={openedFromCell ? planMinutes : undefined}
       planUnitIds={scheduledDate ? plan?.days.get(scheduledDate)?.unitIds : undefined}
-      planLabel={plan && scheduledDate && !step.skipped ? dayPlanLabel(plan, scheduledDate, tree.today) : undefined}
+      planLabel={[openedFromCell && cellSummary, plan && scheduledDate && !step.skipped && dayPlanLabel(plan, scheduledDate, tree.today)]
+        .filter(Boolean).join(' · ') || undefined}
       extraActions={openedFromCell ? actions : undefined} />
   }
 
@@ -66,11 +69,12 @@ export default function BoardHomeworkDetail({ api, homework, date, planDate, pla
     ? custom ? previewPeriodicPractice(tree, schedule, period) : previewPeriodicHomeworkPlan(tree, schedule, period)?.practice
     : !waitingForPrevious && previewHomeworkPractice(tree, binding, window.practiceDay, window.occurrence))
 
-  return <AppDialog open title={homework?.name ?? '作业详情'} icon={homework && <BubbleTaskIcon subject={homework.subject} />}
+  const preview = <AppDialog open title={homework?.name ?? '作业详情'} icon={homework && <BubbleTaskIcon subject={homework.subject} />}
     presentation="bottom-drawer" compactBottomDrawer centerBottomDrawerOnDesktop
     onOpenChange={open => { if (!open) onClose() }}>
     {!tree ? <TreeWait api={history} /> : <Flex direction="column" gap="3">
       <Text size="2" color="gray">原计划 {date}</Text>
+      {cellSummary && <Text size="2" color="gray">{cellSummary}</Text>}
       {planMinutes !== undefined && <Text size="2" color="gray">当日预计 {planMinutes} 分钟</Text>}
       {homework?.notes && <Text className="whitespace-pre-wrap break-words">{homework.notes}</Text>}
       {content ? <HomeworkContentPanel name={content.name} row={content.row} href={content.href}
@@ -78,9 +82,11 @@ export default function BoardHomeworkDetail({ api, homework, date, planDate, pla
         : <Text size="2" color="gray">{date < tree.today ? '未找到该日期的作业记录。'
           : waitingForPrevious ? '等待上次作业完成。' : '这项作业暂无已排定的练习内容。'}</Text>}
     </Flex>}
-    <Flex justify="end" gap="2" mt="3">
+    <Flex justify="end" gap="2" mt="3" wrap="wrap">
+      <HomeworkReadingAction />
       {actions}
       <Button variant="soft" onClick={onClose}>关闭</Button>
     </Flex>
   </AppDialog>
+  return <HomeworkReadingScope rows={homeworkContentRows(content || null)}>{preview}</HomeworkReadingScope>
 }

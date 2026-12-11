@@ -122,6 +122,64 @@ function cubeViews(r: WorksheetRandom) {
   }
 }
 
+function cutCubeCorners(r: WorksheetRandom) {
+  const count = r.int(2, 8)
+  const cut = new Set(shuffled([0, 1, 2, 3, 4, 5, 6, 7], r).slice(0, count))
+  // The three bits select right, back and top. Clip a quarter of each incident edge.
+  const point = (v: number): Point => [8 + 54 * (v & 1) + 23 * ((v >> 1) & 1), 79 - 17 * ((v >> 1) & 1) - 54 * (v >> 2)]
+  function along(v: number, w: number): Point {
+    const [x, y] = point(v), [u, t] = point(w)
+    return [(3 * x + u) / 4, (3 * y + t) / 4]
+  }
+  const paths: Path[] = [[0, 1, 5, 4], [1, 3, 7, 5], [4, 5, 7, 6]].map(face => ({
+    d: polygon(face.flatMap((v, i) => cut.has(v)
+      ? [along(v, face[(i + 3) % 4]), along(v, face[(i + 1) % 4])]
+      : [point(v)])),
+  }))
+  for (const v of cut) {
+    if (!(v & 2)) paths.push({ d: polygon([along(v, v ^ 1), along(v, v ^ 2), along(v, v ^ 4)]), fill: '#e2e8f0' })
+  }
+  return {
+    text: `从正方体的${count}个顶点各切去一个小角，每个切口都是三角形，切口之间不相碰。图为切好后的样子。新的立体有几个面、几个顶点？`,
+    figure: svg('0 0 94 88', paths),
+    answer: `每切一个角，多1个三角形面；去掉1个旧顶点，增加3个新顶点。共有6＋${count}＝${6 + count}个面，8＋2×${count}＝${8 + 2 * count}个顶点。`,
+    gradingAnswer: `面${6 + count}个；顶点${8 + 2 * count}个`,
+  }
+}
+
+function rollLeft(r: WorksheetRandom) {
+  const [up, down, front, back, right, left] = shuffled([1, 2, 3, 4, 5, 6], r)
+  const turns = r.int(17, 98), rem = turns % 4
+  const result = [up, right, down, left][rem]
+  return {
+    text: `如图，正方体上${up}与${down}、${front}与${back}、${right}与${left}分别相对。朝图中左方连续翻滚${turns}次，每次翻滚四分之一圈。最后朝上的是哪个数字？`,
+    figure: svg('0 0 76 75', [{ d: 'M8 24L26 8H66V50L48 66H8Z M8 24H48L66 8 M48 24V66' }],
+      [{ x: 37, y: 20, text: String(up) }, { x: 28, y: 49, text: String(front) }, { x: 57, y: 41, text: String(right) }]),
+    answer: `每4次回到原样。翻滚0、1、2、3次时上面依次是${[up, right, down, left].join('、')}。${turns}除以4的余数是${rem}，朝上的数字是${result}。`,
+    gradingAnswer: String(result),
+  }
+}
+
+function diceBottomSum(r: WorksheetRandom) {
+  // Relabel a single physical die in all five views, preserving both adjacency and handedness.
+  const [a, b, c, d, e, f] = shuffled([1, 2, 3, 4, 5, 6], r)
+  const tops = [e, b, a, c, e], fronts = [b, c, d, e, f], bottoms = [d, f, c, a, d]
+  const paths: Path[] = [{ d: 'M22 24L6 8V42L22 58Z' }]
+  const labels: Label[] = [{ x: 14, y: 37, text: String(a) }]
+  tops.forEach((top, i) => {
+    const x = 22 + i * 34
+    paths.push({ d: cell(x, 24, 34) }, { d: `M${x} 24l-16 -16h34l16 16Z` })
+    labels.push({ x: x + 9, y: 20, text: String(top) }, { x: x + 17, y: 45, text: String(fronts[i]) })
+  })
+  const sum = bottoms.reduce((s, n) => s + n, 0)
+  return {
+    text: '五个完全相同的骰子并排放在桌上，图中数字表示该面的点数。根据图中相邻的面判断，五个骰子底面的点数之和是多少？',
+    figure: svg('0 0 199 65', paths, labels),
+    answer: `${e}与${[a, b, c, f].join('、')}都相邻，故${e}对${d}。${b}与${a}、${e}、${c}相邻，又不能与已配对的${d}相对，所以${b}对${f}，余下${a}对${c}。底面之和是${bottoms.join('＋')}＝${sum}。`,
+    gradingAnswer: String(sum),
+  }
+}
+
 function trapezoidRejoin(r: WorksheetRandom) {
   const short = r.int(14, 27), long = r.int(36, 54), height = r.int(27, 47)
   const width = short + long, seam = long + 8
@@ -346,8 +404,8 @@ export default {
       ]),
       variant('reject-short-waist', '腰底互换，排除一种', r => {
         const a = r.int(2, 7), b = 2 * a + r.int(0, 4)
-        return { text: `等腰三角形有两条边分别长${b}厘米和${a}厘米。试一试哪条边可以作腰，并求周长。`, answer: `只有${b}厘米可作腰，周长${2 * b + a}厘米。两条${a}厘米长的腰之和不大于${b}厘米。` }
-      }),
+        return { text: `等腰三角形有两条边分别长${b}厘米和${a}厘米。试一试哪条边可以作腰，并求周长。`, answer: `只有${b}厘米可作腰，周长${2 * b + a}厘米。两条${a}厘米长的腰之和不大于${b}厘米。`, gradingAnswer: `腰长${b}厘米；周长${2 * b + a}厘米` }
+      }, ['P12-2']),
       variant('integer-side', '枚举整数第三边', r => {
         const a = r.int(2, 7), b = r.int(a + 1, a + 6)
         return { text: `三角形的两条边长为${a}和${b}厘米，第三边是整厘米数。最短和最长各是多少厘米？共有几种可能？`, answer: `最短${b - a + 1}厘米，最长${a + b - 1}厘米，${2 * a - 1}种。` }
@@ -359,6 +417,14 @@ export default {
       variant('perimeter-lists', '按周长列举等腰三角形和长方形', perimeterLists, [
         { id: 'H4', answer: '等腰三角形2种，三边为（4、4、4）、（2、5、5）。长方形3种，长宽为（5、1）、（4、2）、（3、3）。' },
       ]),
+      variant('third-side-limits', '求整数第三边的最短和最长值', r => {
+        const a = r.int(2, 9), b = r.int(a + 1, a + 8)
+        return {
+          text: `三角形的两条边分别长${a}厘米、${b}厘米，第三边的长度是整厘米数。第三边最短、最长分别是多少厘米？`,
+          answer: `第三边要大于两边之差${b - a}厘米、小于两边之和${a + b}厘米。最短${b - a + 1}厘米，最长${a + b - 1}厘米。`,
+          gradingAnswer: `最短${b - a + 1}厘米；最长${a + b - 1}厘米`,
+        }
+      }, ['P12-1']),
     ]),
     group('solid', '立体图形', [
       variant('prism', '数棱柱的面、棱与顶点', r => {
@@ -393,6 +459,7 @@ export default {
           gradingAnswer: result,
         }
       }, ['H6']),
+      variant('cut-cube-corners', '截去正方体顶点后数面和顶点', cutCubeCorners, ['P12-3']),
     ]),
     group('cube', '正方体展开与转动', [
       variant('valid-net', '辨认能折成的展开图', r => netCandidate(r, true)),
@@ -418,6 +485,8 @@ export default {
         for (let i = 0; i < west; i++) [up, down, e, w] = [e, w, down, up]
         return { text: `方块最初上A、下B、东C、西D、北E、南F。贴着桌面向东滚${east}格，再向北滚${north}格，最后向西滚${west}格。每格滚动四分之一圈，最终哪个面朝上？`, answer: up + '面' }
       }, [{ id: 'L10', answer: 'F面（编号6）' }]),
+      variant('roll-left-cycle', '用周期求连续向左翻滚后的顶面', rollLeft, ['P12-4']),
+      variant('dice-bottom-sum', '由一排相同骰子的可见面求底面和', diceBottomSum, ['P12-5']),
     ]),
     group('paint', '立体染色', [
       paintVariant(0, 'all'), paintVariant(1, 'all'), paintVariant(2, 'all'),
@@ -453,6 +522,15 @@ export default {
         const choices = [a * (b + c - 2), b * (a + c - 2), c * (a + b - 2)]
         return { text: `一个${a}×${b}×${c}厘米的长方体，只选相邻的两个面染红。再切成棱长1厘米的小块，恰好一面红的小块最多有多少块？`, answer: `${Math.max(...choices)}块` }
       }, ['S4']),
+      variant('corners-and-edges', '六面全染，分别求三面和两面染色块数', r => {
+        const n = r.int(3, 8), unit = r.int(1, 3)
+        return {
+          text: `把棱长${unit * n}厘米的正方体六面都染红，再切成棱长${unit}厘米的小正方体。恰有三面染红、恰有两面染红的小正方体各有多少块？`,
+          figure: paintGrid(n, n, n),
+          answer: `三面染红的在8个顶点，共8块。两面染红的在12条棱上，每条棱去掉两端还有${n - 2}块，共12×${n - 2}＝${12 * (n - 2)}块。`,
+          gradingAnswer: `三面染红8块；两面染红${12 * (n - 2)}块`,
+        }
+      }, ['P12-6']),
     ]),
   ],
 } satisfies WorksheetLesson

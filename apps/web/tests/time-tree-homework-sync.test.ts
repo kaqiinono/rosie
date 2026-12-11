@@ -3,6 +3,7 @@ import type { PracticeBinding } from '@rosie/tasks'
 import { EMPTY_HOMEWORK, type Homework } from '../../../packages/tasks/src/homework'
 import { act, newTree, roll } from '@/lib/time-tree/engine'
 import { applyBoardSchedule, checkBoardPostponeCapacity } from '@/lib/time-tree/boardSchedule'
+import type { BoardPlacement } from '@/lib/time-tree/types'
 import { homeworkBoardUnits } from '@/lib/time-tree/homeworkBoardUnits'
 import { schedule } from '@/lib/time-tree/schedule'
 import { bindPractice } from '@/lib/time-tree/practice'
@@ -24,6 +25,37 @@ function template(): Homework {
 }
 
 describe('homework content synchronization', () => {
+  it('moves overdue work to Friday, then moves one cell to the next workday and can undo both moves', () => {
+    const thursday = '2026-12-10'
+    const friday = '2026-12-11'
+    const monday = '2026-12-14'
+    const homework = { ...template(), cycle: 'daily' as const, schedule_include_weekends: false,
+      estimated_minutes: 2, practice_binding: null }
+    const tree = newTree(thursday)
+    schedule(tree, [homework], thursday, friday)
+    const step = tree.steps.find(item => item.scheduled === thursday)!
+    act(tree, { kind: 'boardProgress', id: step.id, boardProgress: { unitIds: ['minute:0'], complete: true } },
+      thursday + 'T04:00:00Z')
+    roll(tree, friday)
+    const change = { stepId: step.id, unitIds: ['minute:1'] }
+    const original = { date: thursday }
+    const collected = { date: friday, catchUp: true as const }
+    const deferred = { date: monday, catchUp: true as const }
+    const move = (mode: 'overdueToday' | 'nextDay' | 'undo', from: BoardPlacement, to: BoardPlacement) =>
+      applyBoardSchedule(tree, { today: friday, mode, changes: [{ ...change, from, ...to }] }, [homework], [])
+    move('overdueToday', original, collected)
+    expect(() => move('nextDay', collected, { date: '2026-12-12' })).toThrow()
+    move('nextDay', collected, deferred)
+    expect(step.deadline).toBe(thursday)
+    expect(step.boardSchedule).toEqual({ 'minute:1': deferred })
+    const tuesday = { date: '2026-12-15', catchUp: true as const }
+    move('nextDay', deferred, tuesday)
+    move('undo', tuesday, deferred)
+    move('undo', deferred, collected)
+    move('undo', collected, original)
+    expect(step.boardSchedule).toBeUndefined()
+  })
+
   it('postpones only pending units from the selected cell and respects the original deadline', () => {
     const day = '2026-11-16'
     const tomorrow = '2026-11-17'

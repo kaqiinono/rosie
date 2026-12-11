@@ -133,10 +133,11 @@ export default function HomeworkPage({ children, onPreview, renderPracticeSummar
                   )}
                 </div>
                 <Tabs.Content value="homework">
-                  {showBoard ? renderBoard?.(openNew) : <>
-                    {children}
-                    <HomeworkManager api={api} notify={notify} onAdd={openNew} onPreview={onPreview} renderPracticeSummary={renderPracticeSummary} describeNextCourseStart={describeNextCourseStart} />
-                  </>}
+                  {showBoard ? renderBoard?.(openNew) : (
+                    <HomeworkManager api={api} notify={notify} onAdd={openNew} onPreview={onPreview} renderPracticeSummary={renderPracticeSummary} describeNextCourseStart={describeNextCourseStart}>
+                      {children}
+                    </HomeworkManager>
+                  )}
                 </Tabs.Content>
               </Tabs.Root>
             </StickerCard>

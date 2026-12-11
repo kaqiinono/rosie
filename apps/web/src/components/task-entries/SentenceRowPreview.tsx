@@ -8,8 +8,9 @@ import type { PracticeEntryRow, PracticeResource } from '@rosie/tasks'
 import { Badge, Button, Flex, Text } from '@rosie/ui/themes'
 import { useAlignedReadingPassage, useReadingAudioAlignment } from '../reading/useReadingAudioAlignment'
 import { ResourcePlayer } from '../time-tree/ResourcePlayer'
+import { useHomeworkReadingScope } from '../time-tree/HomeworkReadingScope'
 import ReadingPreviewDrawer from './ReadingPreviewDrawer'
-import ReadingResourceActions, { type ReadingCardLayout } from './ReadingResourceActions'
+import ReadingResourceActions, { ReadOriginalButton, type ReadingCardLayout } from './ReadingResourceActions'
 
 function sentenceInterval(passage: ReadingPassage | undefined, sentenceId: string) {
   const match = /^(\d+)-(\d+)$/.exec(sentenceId)
@@ -28,9 +29,11 @@ export default function SentenceRowPreview({ row, layout }: { row: PracticeEntry
   const [loop, setLoop] = useState(false)
   const [readingOpen, setReadingOpen] = useState(false)
   const expanded = layout?.expanded ?? true
-  const [wasExpanded, setWasExpanded] = useState(expanded)
+  const taskReading = useHomeworkReadingScope()
+  const playbackEnabled = expanded && !taskReading?.open
   const { key, stage, unit, lesson, sentenceId } = row.values
-  const passage = key ? findPassageByKey(key) : unit && lesson ? findPassage(stage, unit, lesson) : undefined
+  const passage = (key ? findPassageByKey(key) : undefined) ??
+    ((!key || stage) && unit && lesson ? findPassage(stage, unit, lesson) : undefined)
   const passageKey = passage?.key ?? ''
   const resources = (row.resources ?? []).filter(resource => resource.type === 'audio' &&
     (resource.startSeconds != null || (resource.label !== '课文朗读' && resource.id !== `audio:${passageKey}:narration`)))
@@ -57,14 +60,10 @@ export default function SentenceRowPreview({ row, layout }: { row: PracticeEntry
   const active = expanded ? playback : null
   const blocks = (row.content ?? []).filter((block) => block.text)
 
-  if (wasExpanded !== expanded) {
-    setWasExpanded(expanded)
-    if (!expanded) {
-      setPlayback(null)
-      setQueued(false)
-    }
-  }
-  if (expanded && queued && resource) {
+  if (!playbackEnabled && (playback || queued)) {
+    setPlayback(null)
+    setQueued(false)
+  } else if (playbackEnabled && queued && resource) {
     setPlayback({ resource, replay: (playback?.replay ?? 0) + 1 })
     setQueued(false)
   }
@@ -81,7 +80,6 @@ export default function SentenceRowPreview({ row, layout }: { row: PracticeEntry
     setReadingOpen(true)
   }
 
-  const fullTextKey = passage?.key ?? key
   const body = <Flex direction="column" gap="3" aria-label="单句听记预览">
     {row.values.requiresRecite === 'true' && <Flex><Badge color="orange">需背诵</Badge></Flex>}
     {blocks.map((block, index) => <div key={index} className="min-w-0 py-3">
@@ -97,9 +95,9 @@ export default function SentenceRowPreview({ row, layout }: { row: PracticeEntry
         onClick={() => setLoop((value) => !value)}>
         单曲循环{loop ? '：开' : '：关'}
       </Button>}
-      {!layout && fullTextKey && <Button variant="soft" onClick={openFullText}>查看全文</Button>}
+      {!taskReading && !layout && passage && <ReadOriginalButton onClick={openFullText} />}
     </Flex>
-    {fullTextKey && <ReadingPreviewDrawer passageKey={fullTextKey} open={readingOpen} onClose={() => setReadingOpen(false)} />}
+    {!taskReading && passage && <ReadingPreviewDrawer passageKey={passage.key} open={readingOpen} onClose={() => setReadingOpen(false)} />}
     {!resource && <Text size="2" color="gray" role="status">
       {loading ? '正在读取单句音频和朗读时间标记…' : narrationUrl ? '这句话暂无朗读时间标记。' : '暂未找到可以播放的单句音频或整篇朗读。'}
     </Text>}
@@ -109,5 +107,5 @@ export default function SentenceRowPreview({ row, layout }: { row: PracticeEntry
     {active && <ResourcePlayer key={`${active.resource.id}:${active.replay}`} resource={active.resource} loop={loop} close={() => setPlayback(null)} />}
   </Flex>
   return layout ? layout.render(<ReadingResourceActions active={!!active} replay disabled={layout.disabled}
-    onPlay={resource || loading || (!expanded && passage) ? play : undefined} onReadFull={fullTextKey ? openFullText : undefined} />, body) : body
+    onPlay={resource || loading || (!expanded && passage) ? play : undefined} onReadFull={!taskReading && passage ? openFullText : undefined} />, body) : body
 }

@@ -8,11 +8,12 @@ import { bubbleSubject, type SubjectKey } from '@/components/tree-demo/garden/mo
 import { dayOf, isInstantHomework, timing, type TreeAction, type TreeData, type WorkStep } from '@/lib/time-tree/types'
 import { cycleAvailableFrom, cycleHomeworkProgress, homeworkCycleKey, isCycleHomework } from '@/lib/time-tree/cycleHomework'
 import { flowerQuestionProgress, usesCountFlowers, weeklyHomeworkStart } from '@/lib/time-tree/flowers'
-import { previewPractice } from '@/lib/time-tree/practicePreview'
+import { homeworkContentRows, previewPractice } from '@/lib/time-tree/practicePreview'
 import { availableCourseContent, periodicProgressLabel } from './kidStepCopy'
 import { completionPreview, type TaskCompletions } from './useTaskCompletions'
 import { nextBubbleDay } from './sceneState'
 import TaskLearningContent from './TaskLearningContent'
+import HomeworkReadingScope, { HomeworkReadingAction } from './HomeworkReadingScope'
 import { dayPlanLabel, type HomeworkDayPlans } from '@/components/homework-board/dailyPlan'
 
 const SUBJECT_ICON = {
@@ -193,24 +194,27 @@ export default function TaskCardList({ tree, day: selectedDay, plans, steps, onS
             {retryAction && <Button type="button" size="2" radius="full" variant="soft" color="orange" disabled={busy}
               onClick={() => void completions.complete(step, retryAction)} aria-label={`重试保存：${step.name}`}>重试</Button>}
           </Flex>}
-          {expanded && <Flex id={detailsId} direction="column" gap="3" className="px-3 pb-3">
-            <Text size="2" color="gray">{subject.label}{step.flowers && ` · ${step.periodic ? '时间花' : '🌸'} ${step.flowers.collected} 朵`}{questions && ` · ${questions.done}/${questions.total}`}</Text>
-            {!step.periodic && progress && <Text size="2" color="gray">本周期完成 {progress.done}/{progress.total} 次</Text>}
-            {step.end && <Text size="2" color="gray">完成于 {dayOf(step.end)} · {timing(step)}</Text>}
-            <TaskLearningContent step={step} content={content} loading={contentLoading} error={contentError} />
-            {contentError && <Button variant="soft" loading={refreshing} onClick={() => void retryContents()}>再翻开一次</Button>}
-            {!showStart && !saving && <Button
-              size="3"
-              className="w-full"
-              color={done ? 'gray' : step.crown ? 'pink' : ACTION_COLOR[step.subject]}
-              variant={done ? 'soft' : 'solid'}
-              disabled={busy}
-              onClick={() => step.crown && completion.action ? void completions.complete(step, completion.action) : onSelect(step.id)}
-              aria-label={`${action}：${step.name}`}
-            >
-              {action}
-            </Button>}
-          </Flex>}
+          {expanded && <HomeworkReadingScope rows={homeworkContentRows(contentLoading || contentError ? null : content)} disabled={busy}>
+            <Flex id={detailsId} direction="column" gap="3" className="px-3 pb-3">
+              <Text size="2" color="gray">{subject.label}{step.flowers && ` · ${step.periodic ? '时间花' : '🌸'} ${step.flowers.collected} 朵`}{questions && ` · ${questions.done}/${questions.total}`}</Text>
+              {!step.periodic && progress && <Text size="2" color="gray">本周期完成 {progress.done}/{progress.total} 次</Text>}
+              {step.end && <Text size="2" color="gray">完成于 {dayOf(step.end)} · {timing(step)}</Text>}
+              <TaskLearningContent step={step} content={content} loading={contentLoading} error={contentError} />
+              {contentError && <Button variant="soft" loading={refreshing} onClick={() => void retryContents()}>再翻开一次</Button>}
+              <HomeworkReadingAction />
+              {!showStart && !saving && <Button
+                size="3"
+                className="w-full"
+                color={done ? 'gray' : step.crown ? 'pink' : ACTION_COLOR[step.subject]}
+                variant={done ? 'soft' : 'solid'}
+                disabled={busy}
+                onClick={() => step.crown && completion.action ? void completions.complete(step, completion.action) : onSelect(step.id)}
+                aria-label={`${action}：${step.name}`}
+              >
+                {action}
+              </Button>}
+            </Flex>
+          </HomeworkReadingScope>}
         </StickerCard>
       )
     })}

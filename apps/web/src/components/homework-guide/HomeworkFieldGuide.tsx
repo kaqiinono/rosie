@@ -52,7 +52,9 @@ function BoardChapter() {
     <GuideSection title="今天怎么做">
       <Text as="p"><KeyPoint>日视图</KeyPoint>看选中那天的作业。<KeyPoint>周视图</KeyPoint>看整周，三周全景看接下来有哪些事。格子里的「20m」表示那天计划做 20 分钟。</Text>
       <Text as="p">先把 <KeyPoint>P0、P1 必做</KeyPoint>完成，再看其他任务。只在工作日做的作业，排期会跳过周末。</Text>
-      <Text as="p">「负荷」拿还没做完的作业时间和当天空余时间比较。<KeyPoint>超过 100%</KeyPoint>就是排得太满，可以点「顺延」把没做的部分移到之后。</Text>
+      <Text as="p">格子左侧的色条表示学科。琥珀色虚线表示待补做，珊瑚红实线表示已过原截止日。鼠标停在格子的题量上，或点开详情，就能看到逾期天数和原截止日。做完后会盖上绿色印章。</Text>
+      <Text as="p">「负荷」超过 100% 表示预计要做的作业超过当天的空余时间。点作业行的<KeyPoint>顺延到今天</KeyPoint>，会把这项作业之前没做完的部分集中到今天。点格子里的<KeyPoint>顺延到下一天</KeyPoint>，只移动这一格剩下的内容。只在工作日做的作业会跳过周末。</Text>
+      <Text as="p">顺延保存后，可以在当前看板的工具栏点「撤销」恢复上一步。刷新页面会清空撤销记录。</Text>
     </GuideSection>
     <GuideSection title="做完记得打卡">
       <Text as="p"><KeyPoint>日视图点进度条</KeyPoint>记下对应计划量，点任务名字打开详情。周视图点格子看详情，点格里的勾可以直接记完成。</Text>

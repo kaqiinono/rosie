@@ -27,7 +27,15 @@ The board opens the same homework editor and execution details as management. A 
 confirms planned units through `/api/time-tree`. Only unsettled board check-ins can be undone.
 Postponement and weighted rebalancing save each affected unfinished unit's planned date on its
 original work step through `/api/time-tree`. The account shares those dates across devices.
-The management journal handles whole-occurrence skips. The board displays those outcomes and
+The row action moves only overdue unfinished units to today. The cell action moves only that cell's
+unfinished units to its next scheduled weekday or calendar day, according to its weekend setting.
+These explicit moves retain the original deadline and can exceed estimated capacity. Weighted
+rebalancing remains separate. While a move or undo is saving, both actions are disabled.
+The management journal groups skipped homework by occurrence in the 「不做」 list. It shows work marked
+on the current Beijing date or the six preceding dates. Older records without a skip date use their
+planned date, falling back to their scheduled date. Hidden records stay skipped.
+「撤销不做」 reopens the skipped parts on their saved schedule. Completed parts and
+earned rewards are retained. Life habits remain available only on their scheduled day. The board displays those outcomes and
 stores stars as browser preferences scoped to the account. The life-tree bubbles and both dated
 task lists project the same scheduled units and progress. Per-repetition flowers and whole-task
 rewards are settled by the same server operations. See `tree.md` for completion semantics.
@@ -103,6 +111,7 @@ for a failed request or generate performance timestamps from estimated minutes.
 「推进数量」与推进方式同一行，默认 1，须为正整数；每份作业包含该数量的连续项，每周期切换下一组（数量 3：1–3、4–6），末组保留剩余项。快照 `items` 保存整组内容及逐项链接，列表和详情完整展示；旧单项快照继续读取 `row`/`href`，不改写。
 开启自动推进时，从起始项到清单末尾的剩余数量按当前周期内可用的连续推进批次平摊，向上取整。自定义作业算至结束日期，日常作业无截止日时默认 1。按内容清单和周期计次的作业按课程组计算，计次目标独立。手填数量保留在既有绑定 JSON 中，开关关闭后仍可调整。
 逐句入口同步时按所选句的课文和句子标识找回起点。选中句计入剩余数量。最新清单中无法确认该句时，重新选定起点后再保存。
+逐句听读和背诵的任务详情在底部操作区提供一个「查看全文」按钮。同一篇课文的句子共用原文，涉及多篇课文时可在抽屉内切换。句子卡保留播放和展开操作。
 旧配置缺少 `progression.amount` 时按 1 处理；修改数量同样生成新版本并重设锚点。
 保存课程设置时将 `progression` 写入既有 `practice_binding` JSON，无需新增数据库列。
 新版本以保存日为锚点；改变起点、规则、周末排期或显式同步会生成新 key 并重设锚点。

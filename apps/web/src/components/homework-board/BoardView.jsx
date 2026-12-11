@@ -1,13 +1,13 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { isHomeworkWeekend as isWeekend, shiftHomeworkDate as addDays } from '@rosie/tasks'
+import { shiftHomeworkDate as addDays } from '@rosie/tasks'
 import { Button } from '@rosie/ui/themes'
-import { getDailyCapacity, getPlannedLoad, reallocate, reallocateByCapacity } from './capacity'
-import { boardScheduleChanges, canCheckIn, canCompleteCell, canCompleteUnit, canMoveDailyCell, canPostpone, cellPostponeDates,
-  findAdvanceCell, formalStars, formatWaterlinePercent, getDaysBetween, getWeekStart, isNextDayMakeup,
+import { getDailyCapacity, getPlannedLoad } from './capacity'
+import { boardScheduleChanges, canCheckIn, canCompleteCell, canCompleteUnit, canPostpone, cellPostponeDates,
+  findAdvanceCell, formalStars, formatWaterlinePercent, getBoardCellStatus, getDaysBetween, getWeekStart, isMovableBoardCell, movePendingBoardCells,
   isOptional, isPendingCell, overlayBoardCompletions, reconcileFormalBoard, recoverFutureOverdueCells,
-  restoreBoard, restoreTask, summarizeRebalance, waterlinePercent } from './boardGridModel'
+  restoreBoard, summarizeRebalance, waterlinePercent } from './boardGridModel'
 import { scheduleWeighted } from './weightedSchedule'
 import { AddTaskModal, BoardDetailsContext, BoardToolbarMore, DateTabArrow, GridAction, HabitTags,
   HomeworkTimeLabel, MatrixBoardView, RebalanceDialog } from './BoardGrid'
@@ -67,6 +67,8 @@ export default function BoardView({ today, seed, savedTasks, getCapacities, avai
   const { capacity, ensure } = useCourseCapacity(getCapacities);
   const currentTasks = useRef(tasks);
   const waitingForCapacity = useRef(false);
+  const scheduleActionRef = useRef(null);
+  const [scheduleAction, setScheduleAction] = useState(null);
   const waitingForProgress = useRef(false);
   const pendingCompletions = useRef([]);
   const formalState = useRef({ tasks: initialTasks, revision: revision ?? -1, today: initialToday });
@@ -81,6 +83,7 @@ export default function BoardView({ today, seed, savedTasks, getCapacities, avai
   const [autoRebalance, setAutoRebalance] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState('');
+  const toastTimer = useRef(null);
   const [progressError, setProgressError] = useState(null);
   const [rebalancePlan, setRebalancePlan] = useState(null);
   const [preparingRebalance, setPreparingRebalance] = useState(false);
@@ -113,9 +116,11 @@ export default function BoardView({ today, seed, savedTasks, getCapacities, avai
   }, [tasks, edited, formal, onSave]);
 
   const showToast = (msg) => {
+    window.clearTimeout(toastTimer.current);
     setToastMsg(msg);
-    setTimeout(() => setToastMsg(''), 2600);
+    toastTimer.current = window.setTimeout(() => setToastMsg(''), 3200);
   };
+  useEffect(() => () => window.clearTimeout(toastTimer.current), []);
 
   function refreshHomeworkTime() {
     if (!refreshRemainingTime().ok) showToast('暂时无法刷新剩余作业时间，请重试');
@@ -167,8 +172,12 @@ export default function BoardView({ today, seed, savedTasks, getCapacities, avai
   async function submitFormalProgress(cell, unitIds, complete, track = true) {
     if (!unitIds.length || waitingForProgress.current || pendingCompletions.current.length || !cell.boardStepId) return false;
     waitingForProgress.current = true;
-    const response = await onProgress({ stepId: cell.boardStepId, unitIds, complete });
-    waitingForProgress.current = false;
+    let response;
+    try {
+      response = await onProgress({ stepId: cell.boardStepId, unitIds, complete });
+    } finally {
+      waitingForProgress.current = false;
+    }
     if (response.tasks) installFormalState(response);
     if (!response.ok) {
       setProgressError({ message: response.message || '作业进度保存失败，请重试。' });
@@ -228,15 +237,14 @@ export default function BoardView({ today, seed, savedTasks, getCapacities, avai
     if (waitingForProgress.current || pendingCompletions.current.length) return false;
     waitingForProgress.current = true;
     const { today, revision } = formalState.current;
-    const result = await onSchedule({ schedule: { today, mode, changes }, revision });
-    waitingForProgress.current = false;
-    if (result.tasks) installFormalState(result);
-    if (!result.ok) {
-      const message = result.message || '作业排期保存失败，请重试。';
-      if (mode === 'defer' || mode === 'deferCell' || mode === 'deferDaily') setProgressError({ message });
-      else showToast(message);
+    try {
+      const result = await onSchedule({ schedule: { today, mode, changes }, revision });
+      if (result.tasks) installFormalState(result);
+      if (!result.ok) setProgressError({ message: result.message || '作业排期保存失败，请重试。' });
+      return result.ok;
+    } finally {
+      waitingForProgress.current = false;
     }
-    return result.ok;
   }
 
   async function saveFormalSchedule(before, after, mode) {
@@ -250,8 +258,30 @@ export default function BoardView({ today, seed, savedTasks, getCapacities, avai
     return true;
   }
 
-  const handleUndo = async () => {
-    if (pendingCompletions.current.length || history.length === 0) return;
+  // Lock synchronously so two taps cannot submit before the buttons re-render.
+  async function runScheduleAction(action, save) {
+    if (scheduleActionRef.current) return;
+    if (waitingForProgress.current || waitingForCapacity.current || pendingCompletions.current.length) {
+      setProgressError({ message: '正在保存其他调整，请稍后重试。' });
+      return;
+    }
+    scheduleActionRef.current = action;
+    setScheduleAction(action);
+    setProgressError(null);
+    try {
+      await save();
+    } catch {
+      setProgressError({ message: '未能确认保存结果，请查看最新排期后重试。' });
+    } finally {
+      scheduleActionRef.current = null;
+      setScheduleAction(null);
+    }
+  }
+
+  const handleUndo = () => runScheduleAction({ kind: 'undo' }, undoLastAction);
+
+  async function undoLastAction() {
+    if (!history.length) return;
     const last = history[history.length - 1];
     if (last.schedule) {
       if (!await submitFormalSchedule(last.schedule, 'undo')) return;
@@ -274,7 +304,7 @@ export default function BoardView({ today, seed, savedTasks, getCapacities, avai
     }
     setHistory(previous => previous.filter(item => item !== last));
     showToast('已撤销上一步操作');
-  };
+  }
 
   // 统计所有 date < todayStr 的未完成历史遗留格子数
   const overdueCount = useMemo(() => tasks.reduce((count, task) => isOptional(task) ? count : count +
@@ -382,120 +412,41 @@ export default function BoardView({ today, seed, savedTasks, getCapacities, avai
     }
   }
 
-  async function readPostponeCapacity(dates, before) {
-    waitingForCapacity.current = true;
-    try {
-      const [available, result] = await Promise.all([
-        ensure(dates),
-        dates.includes(todayStr) ? refreshRemainingTime() : null,
-      ]);
-      if (!available || dates.some(date => !getDailyCapacity(date, available)) || result?.ok === false) {
-        setProgressError({ message: '暂时无法读取目标日期的课表容量，请重试。' });
-        return null;
-      }
-      if (before !== currentTasks.current || waitingForProgress.current || pendingCompletions.current.length) {
-        setProgressError({ message: '作业排期已变化，请重新顺延。' });
-        return null;
-      }
-      return result?.remainingHomework
-        ? { ...available, [todayStr]: { ...getDailyCapacity(todayStr, available), netMinutes: result.remainingHomework.minutes } }
-        : available;
-    } finally {
-      waitingForCapacity.current = false;
-    }
-  }
-
-  async function savePostponement(before, after, mode) {
-    if (formal) return saveFormalSchedule(before, after, mode);
-    pushHistory(before);
-    setTasks(after);
-    return true;
-  }
-
-  const handlePostponeTask = async (taskId) => {
-    if (waitingForProgress.current || waitingForCapacity.current || pendingCompletions.current.length) {
-      setProgressError({ message: '正在处理作业，请稍后顺延。' });
-      return;
-    }
-    const before = currentTasks.current;
-    const row = before.find(task => task.id === taskId);
-    if (!row || !canPostpone(row, todayStr)) {
-      setProgressError({ message: '没有今天或更早的待做任务可以顺延。' });
-      return;
-    }
-    const dailyCells = row.cells.filter(cell => cell.date <= todayStr && canMoveDailyCell(cell, todayStr, true));
-    const dailyCell = dailyCells.find(cell => cell.date === todayStr) ?? dailyCells[0];
-    if (dailyCell) return handlePostponeCell(taskId, dailyCell.id, true);
-
-    const cells = row.cells.filter(cell => cell.date <= todayStr && isPendingCell(cell) && !isNextDayMakeup(cell));
-    const daily = cells.some(cell => cell.canMakeUpNextDay);
-    const dates = getDaysBetween(addDays(todayStr, 1), addDays(todayStr, daily ? 7 : 21))
-      .filter(date => !row.weekdaysOnly || !isWeekend(date));
-    const available = await readPostponeCapacity(dates, before);
-    if (!available) return;
-    const placed = reallocateByCapacity(row, cells, dates, available, getPlannedLoad(before), { preferWeekdays: daily });
-    if (!placed) {
-      setProgressError({ message: `未来${daily ? ' 7 天' : '三周'}的可用排期不足，无法顺延这些待做任务。` });
-      return;
-    }
-    const selected = new Set(cells);
-    const after = before.map(item => item === row ? restoreTask({ ...row, unitPerBlock: undefined,
-      cells: [...row.cells.filter(cell => !selected.has(cell)), ...placed.map(cell =>
-        cell.date > (cell.endDate || row.endDate) ? { ...cell, isCatchUp: true } : cell)]
-        .sort((a, b) => a.date.localeCompare(b.date)),
-    }) : item);
-    if (await savePostponement(before, after, 'defer')) showToast(`已按空余时间顺延「${row.title}」`);
-  };
-
-  async function handlePostponeCell(taskId, cellId, includeOverdueDaily = false) {
-    if (waitingForProgress.current || waitingForCapacity.current || pendingCompletions.current.length) {
-      setProgressError({ message: '正在处理作业，请稍后顺延。' });
-      return;
-    }
+  async function postpone(taskId, cellId) {
     const before = currentTasks.current;
     const task = before.find(item => item.id === taskId);
-    const cell = task?.cells.find(item => item.id === cellId);
-    const dates = cell ? cellPostponeDates(task, cell, todayStr, includeOverdueDaily) : [];
-    if (!dates.length) {
-      setProgressError({ message: '这格没有可顺延的日期。' });
+    if (!task) return;
+    const row = cellId === undefined;
+    const cells = row
+      ? task.cells.filter(cell => cell.date < todayStr && isMovableBoardCell(cell))
+      : task.cells.filter(cell => cell.id === cellId);
+    const date = row ? (canPostpone(task, todayStr) ? todayStr : null)
+      : cells.length ? cellPostponeDates(task, cells[0], todayStr)[0] : null;
+    if (!date || !cells.length) {
+      setProgressError({ message: row ? '没有可以移到今天的过期作业。' : '这格没有可以顺延的待做内容。' });
       return;
     }
-    const makeup = canMoveDailyCell(cell, todayStr, includeOverdueDaily);
-    const available = await readPostponeCapacity(dates, before);
-    if (!available) return;
-    const groups = before.map(item => ({
-      task: item,
-      cells: makeup && cell.boardOccurrence
-        ? item.cells.filter(part => part.boardOccurrence === cell.boardOccurrence &&
-          part.date === cell.date && canMoveDailyCell(part, todayStr, includeOverdueDaily))
-        : item === task ? [cell] : [],
-    })).filter(group => group.cells.length);
-    const workload = getPlannedLoad(groups.map(group => ({ ...group.task, cells: group.cells }))).get(cell.date) ?? 0;
-    const load = getPlannedLoad(before);
-    const date = dates.find(candidate => {
-      const free = getDailyCapacity(candidate, available).netMinutes - (load.get(candidate) ?? 0);
-      return free > 0 && free + 1e-8 >= workload;
-    });
-    if (!date) {
-      setProgressError({ message: makeup ? '未来 7 天的可用排期不足，无法安排补做。'
-        : '可顺延日期的空余时间不足，排期保持原样。' });
-      return;
+
+    const after = before.map(item => item === task ? movePendingBoardCells(task, cells, date) : item);
+    if (formal) {
+      if (!await saveFormalSchedule(before, after, row ? 'overdueToday' : 'nextDay')) return;
+    } else {
+      pushHistory(before);
+      currentTasks.current = after;
+      setTasks(after);
     }
-    const byTask = new Map(groups.map(group => [group.task, group.cells]));
-    const after = before.map(item => {
-      const selected = byTask.get(item);
-      if (!selected) return item;
-      const moved = reallocate(selected, [date], available).map(part =>
-        makeup && part.date === date ? { ...part, isCatchUp: true } : part);
-      return restoreTask({ ...item, unitPerBlock: undefined,
-        cells: item.cells.flatMap(part => part === selected[0] ? moved : selected.includes(part) ? [] : [part])
-          .sort((a, b) => a.date.localeCompare(b.date)),
-      });
-    });
-    if (!await savePostponement(before, after, makeup ? 'deferDaily' : 'deferCell')) return;
-    showToast(makeup ? `已将「${task.title}」剩余部分安排在 ${date.slice(5)} 补做`
-      : `已将「${task.title}」此格顺延至${date === todayStr ? '今天' : ` ${date.slice(5)}`}`);
+    const target = date === todayStr ? '今天' : date.slice(5);
+    const live = date === todayStr ? refreshRemainingTime() : null;
+    const available = live?.ok ? live.remainingHomework.minutes : getDailyCapacity(date, capacity)?.netMinutes;
+    const excess = Number.isFinite(available) ? Math.ceil((getPlannedLoad(after).get(date) ?? 0) - available) : 0;
+    const warning = excess > 0 ? `，预计超出可用时间 ${excess} 分钟` : '';
+    showToast(`已将「${task.title}」${row ? '过期未完成的部分' : '此格剩余部分'}移到${target}${warning}`);
   }
+
+  const handlePostponeTask = taskId =>
+    runScheduleAction({ kind: 'row', taskId }, () => postpone(taskId));
+  const handlePostponeCell = (taskId, cellId) =>
+    runScheduleAction({ kind: 'cell', taskId, cellId }, () => postpone(taskId, cellId));
 
   const rebalanceAfterEdit = (updated, taskId) => autoRebalance
     ? scheduleWeighted(updated, capacity, todayStr, { kind: 'all', taskId }).tasks
@@ -666,6 +617,7 @@ export default function BoardView({ today, seed, savedTasks, getCapacities, avai
       ? total + item.capacity * (item.minutesPerUnit ?? task.minutesPerUnit ?? 0) : total, 0);
     const planMinutes = minutes > 0 ? Math.max(1, Math.round(minutes)) : 0;
     onDetails({ sourceId, taskId: task.id, cellId: cell.id, planDate: cell.date,
+      cellSummary: `${getBoardCellStatus(task, cell, todayStr).label} · 原截止日 ${cell.endDate || task.endDate}`,
       planMinutes, skipped: !!cell.skipped, boardStepId: cell.boardStepId,
       canComplete: !formal && isPendingCell(cell) }, handleDetailAction);
   }
@@ -806,7 +758,7 @@ export default function BoardView({ today, seed, savedTasks, getCapacities, avai
               </div>
             </div>}
 
-            <div className={`flex flex-wrap items-center gap-2 ${formal ? 'w-full' : ''}`}>
+            <div className={`board-toolbar-actions flex flex-wrap items-center gap-2 ${formal ? 'w-full' : ''}`}>
               {!useCompactToolbar && spreadButton}
 
               {/* 日/周/月切换 */}
@@ -873,9 +825,13 @@ export default function BoardView({ today, seed, savedTasks, getCapacities, avai
               {history.length > 0 && (
                 <Button size="1" variant="ghost"
                   onClick={handleUndo}
+                  disabled={!!scheduleAction}
+                  loading={scheduleAction?.kind === 'undo'}
+                  aria-busy={scheduleAction?.kind === 'undo'}
+                  aria-label={scheduleAction?.kind === 'undo' ? '正在撤销' : '撤销上一步操作'}
                   className="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200"
                 >
-                  ↩ 撤销
+                  {scheduleAction?.kind === 'undo' ? '撤销中…' : '↩ 撤销'}
                 </Button>
               )}
 
@@ -908,7 +864,8 @@ export default function BoardView({ today, seed, savedTasks, getCapacities, avai
               habits={habits}
               displayMode={displayMode}
               onAtomicStep={handleAtomicStep}
-              onPostponeCell={handlePostponeCell}
+              onPostpone={handlePostponeTask}
+              scheduleAction={scheduleAction} onPostponeCell={handlePostponeCell}
               onCellClick={handleCellClick}
               onCompleteDay={handleCompleteDay}
               onToggleDayStar={handleToggleDayStar}
@@ -920,7 +877,7 @@ export default function BoardView({ today, seed, savedTasks, getCapacities, avai
               dailyLoad={dailyLoad} remainingHomework={remainingHomework} displayMode={displayMode}
               tasks={renderedTasks} habitTasks={orderedTasks.filter(isOptional)} renderTimeLabel={renderTimeLabel}
               onAtomicStep={handleAtomicStep} onPostpone={handlePostponeTask}
-              onPostponeCell={handlePostponeCell} onCellClick={handleCellClick} onToggleStar={handleToggleStar}
+              scheduleAction={scheduleAction} onPostponeCell={handlePostponeCell} onCellClick={handleCellClick} onToggleStar={handleToggleStar}
               onToggleSkip={formal ? undefined : handleToggleSkip} />
           ) : (
             <MatrixBoardView
@@ -940,7 +897,7 @@ export default function BoardView({ today, seed, savedTasks, getCapacities, avai
               displayMode={displayMode}
               onAtomicStep={handleAtomicStep}
               onPostpone={handlePostponeTask}
-              onPostponeCell={handlePostponeCell}
+              scheduleAction={scheduleAction} onPostponeCell={handlePostponeCell}
               onCellClick={handleCellClick}
               onToggleStar={handleToggleStar}
               onToggleSkip={formal ? undefined : handleToggleSkip}
@@ -954,7 +911,7 @@ export default function BoardView({ today, seed, savedTasks, getCapacities, avai
           {!dayView && !mobileWeek && habits.length > 0 && <HabitTags habits={habits} onComplete={handleCellClick} />}
 
           {(overloaded.length > 0 || pastDeadline) && (
-            <aside role="status" className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+            <aside role="status" className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
               {overloaded.length > 0 && <p>超过自习容量的日期：{overloaded.map(({ date, percent }) =>
                 `${date.slice(5)}（${formatWaterlinePercent(percent)}）`).join('、')}。</p>}
               {pastDeadline && <p>还有作业已过原截止日，请查看历史日期。</p>}

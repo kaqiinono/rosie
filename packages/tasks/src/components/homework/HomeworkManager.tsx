@@ -1,6 +1,7 @@
 'use client'
 
 import { useRef, useState, type ReactNode } from 'react'
+import Image from 'next/image'
 import { StickerCard } from '@rosie/ui'
 import {
   AlertDialog,
@@ -15,7 +16,6 @@ import {
   TextField,
 } from '@rosie/ui/themes'
 import {
-  HOMEWORK_CYCLES,
   HOMEWORK_SUBJECTS,
   HOMEWORK_SUBJECT_COLORS,
   describeSchedule,
@@ -33,12 +33,14 @@ export default function HomeworkManager({
   notify,
   onAdd,
   onPreview,
+  children,
   renderPracticeSummary,
   describeNextCourseStart,
 }: {
   api: Api
   onAdd: () => void
   onPreview?: (homework: Homework) => void
+  children?: ReactNode
   renderPracticeSummary?: (homework: Homework) => ReactNode
   describeNextCourseStart?: (homework: Homework) => string
   notify: (message: string) => void
@@ -101,9 +103,30 @@ export default function HomeworkManager({
   }
 
   return (
-    <Flex direction="column" gap="3" px={{ initial: '3', sm: '5' }} py="3">
-      <Flex wrap="wrap" align="center" gap="2">
-        <div className="min-w-40 flex-1">
+    <Flex direction="column" gap="4" px={{ initial: '3', sm: '5' }} py="4">
+      <StickerCard as="header" tone="accent" elevation="sm" className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <Image src="/home-stickers/homework.webp" width={60} height={60} alt="" unoptimized className="shrink-0" />
+          <div>
+            <h2 className="text-text-primary text-xl font-bold">作业管理</h2>
+            <p className="text-text-secondary mt-1 text-sm">共 {data.length} 项作业，已启用 {enabledCount} 项</p>
+            <p className="text-text-secondary text-xs">启用的学科作业预计共 {totalMinutes} 分钟</p>
+          </div>
+        </div>
+        <Flex wrap="wrap" gap="2">
+          <Button onClick={onAdd}>新增作业</Button>
+          {children && <Button asChild variant="soft" color="gray"><a href="#homework-records">查看执行记录</a></Button>}
+        </Flex>
+      </StickerCard>
+
+      {children && (
+        <section id="homework-records" aria-label="作业清单" tabIndex={-1} className="scroll-mt-4">
+          {children}
+        </section>
+      )}
+
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]" role="search" aria-label="筛选作业">
+        <div className="col-span-2 min-w-0 sm:col-span-1">
           <TextField.Root
             ref={searchRef}
             type="search"
@@ -154,33 +177,19 @@ export default function HomeworkManager({
             <Select.Item value="disabled">已停用</Select.Item>
           </Select.Content>
         </Select.Root>
-        <Button onClick={onAdd}>新增作业</Button>
-      </Flex>
+      </div>
 
       <Flex wrap="wrap" align="center" gap="2">
-        <Text size="1" color="gray">
-          <Text weight="bold" highContrast>
-            {data.length}
-          </Text>{' '}
-          项作业
-        </Text>
-        <Text size="1" color="gray">
-          <Text weight="bold" highContrast>
-            {enabledCount}
-          </Text>{' '}
-          项启用
-        </Text>
-        <Text size="1" color="gray">
-          启用作业预计共{' '}
-          <Text weight="bold" highContrast>
-            {totalMinutes}
-          </Text>{' '}
-          分钟
-        </Text>
+        <h3 className="text-text-primary text-base font-bold">作业模板</h3>
+        <span role="status" className="text-text-secondary text-sm">
+          {filtering ? `匹配 ${rows.length} 项` : `共 ${rows.length} 项`}
+        </span>
         {filtering && (
           <Button
-            size="1"
-            variant="soft"
+            size="2"
+            variant="ghost"
+            color="gray"
+            ml="auto"
             onClick={() => {
               setQuery('')
               setSubject('all')
@@ -209,62 +218,49 @@ export default function HomeworkManager({
                   elevation="sm"
                   radius="md"
                   tone={item.enabled ? 'white' : 'paper'}
-                  className="flex h-full flex-col gap-2"
+                  className="flex h-full flex-col gap-3"
                   aria-label={item.name}
                 >
-                  <Flex align="start" justify="between" gap="2">
-                    <Text as="p" size="3" weight="bold" className="min-w-0 break-words">
-                      {item.name}
-                    </Text>
-                    <Switch
-                      size="2"
-                      checked={item.enabled}
-                      disabled={busyId === item.id}
-                      aria-label={`${item.enabled ? '停用' : '启用'}${item.name}`}
-                      onCheckedChange={(enabled) => {
-                        void toggle(item, enabled)
-                      }}
-                    />
+                  <Flex align="center" justify="between" gap="2" wrap="wrap">
+                    <Flex align="center" gap="1" wrap="wrap">
+                      <Badge radius="full" color={HOMEWORK_SUBJECT_COLORS[item.subject]}>
+                        {HOMEWORK_SUBJECTS[item.subject]}
+                      </Badge>
+                      <Badge radius="full" color={item.priority === 'P0' ? 'red' : 'gray'}>
+                        优先级 {item.priority}
+                      </Badge>
+                    </Flex>
+                    <Flex align="center" gap="1">
+                      <Text size="1" color="gray">{item.enabled ? '已启用' : '已停用'}</Text>
+                      <Switch
+                        size="2"
+                        checked={item.enabled}
+                        disabled={busyId === item.id}
+                        aria-label={`${item.enabled ? '停用' : '启用'}${item.name}`}
+                        onCheckedChange={(enabled) => {
+                          void toggle(item, enabled)
+                        }}
+                      />
+                    </Flex>
                   </Flex>
-                  <Flex wrap="wrap" gap="1">
-                    <Badge
-                      variant="soft"
-                      radius="full"
-                      color={item.priority === 'P0' ? 'red' : 'gray'}
-                    >
-                      优先级 {item.priority}
-                    </Badge>
-                    <Badge
-                      variant="soft"
-                      radius="full"
-                      color={HOMEWORK_SUBJECT_COLORS[item.subject]}
-                    >
-                      {HOMEWORK_SUBJECTS[item.subject]}
-                    </Badge>
-                    <Badge variant="soft" radius="full" color="gray">
-                      {HOMEWORK_CYCLES[item.cycle]}
-                    </Badge>
-                    <Badge variant="soft" radius="full" color="gray">
+                  <div className="space-y-1">
+                    <h4 className="text-text-primary wrap-anywhere text-lg font-bold">{item.name}</h4>
+                    <Text as="p" size="2">
+                      {describeSchedule(item, { weeklyGroups: item.cycle === 'weekly' && item.subject !== 'life' })}
+                    </Text>
+                    <Text as="p" size="2" color="gray">
                       {item.subject === 'life' ? '不计时' : item.completion_mode
                         ? `周期预计 ${item.estimated_minutes} 分钟` : item.cycle === 'weekly'
                         ? `周目标 ${item.estimated_minutes} 分钟` : `约 ${item.estimated_minutes} 分钟`}
-                    </Badge>
-                    {!item.enabled && (
-                      <Badge variant="soft" radius="full" color="gray">
-                        已停用
-                      </Badge>
-                    )}
-                  </Flex>
-                  <Text as="p" size="2" color="gray">
-                    {describeSchedule(item, { weeklyGroups: item.cycle === 'weekly' && item.subject !== 'life' })}
-                  </Text>
+                    </Text>
+                  </div>
                   {renderPracticeSummary?.(item)}
                   {item.notes && (
                     <Text as="p" size="2" color="gray" className="break-words whitespace-pre-wrap">
-                      {item.notes}
+                      备注 · {item.notes}
                     </Text>
                   )}
-                  <Grid columns={onPreview && item.subject !== 'life' ? '3' : '2'} gap="2" mt="auto" pt="1">
+                  <Flex align="center" wrap="wrap" gap="2" mt="auto" pt="2">
                     {onPreview && item.subject !== 'life' && (
                       <Button variant="soft" color="blue" onClick={() => onPreview(item)} aria-label={`预览${item.name}`}>
                         预览
@@ -278,8 +274,9 @@ export default function HomeworkManager({
                       编辑
                     </Button>
                     <Button
-                      variant="soft"
+                      variant="ghost"
                       color="red"
+                      ml="auto"
                       aria-label={`删除${item.name}`}
                       onClick={() => {
                         setActionError('')
@@ -288,14 +285,14 @@ export default function HomeworkManager({
                     >
                       删除
                     </Button>
-                  </Grid>
+                  </Flex>
                 </StickerCard>
               </li>
             ))}
           </ul>
         </Grid>
       ) : (
-        <Flex direction="column" align="center" gap="2" py="6">
+        <StickerCard variant="dashed" tone="paper" elevation="flat" className="flex flex-col items-center gap-2 py-8 text-center">
           <Text weight="bold">{data.length ? '没有匹配的作业' : '还没有作业'}</Text>
           <Text size="2" color="gray">
             {data.length
@@ -303,7 +300,7 @@ export default function HomeworkManager({
               : '新增第一项作业，设置科目、周期和预计耗时。'}
           </Text>
           {!data.length && <Button onClick={onAdd}>新增作业</Button>}
-        </Flex>
+        </StickerCard>
       )}
 
       {editing && (

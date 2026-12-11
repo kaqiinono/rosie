@@ -1,6 +1,5 @@
 'use client'
 
-import { useMemo } from 'react'
 import { useAuth } from '@rosie/core'
 import { englishWeeklyPlansStore } from '@rosie/english/hooks/useWeeklyPlan'
 import { wordEntriesStore } from '@rosie/english/hooks/useWordData'
@@ -14,7 +13,6 @@ export default function DailyHomeworkWordList({ date }: { date: string }) {
   const plan = weeklyPlanForDate(plans.data, date)
   const day = plan?.days.find(item => item.date === date)
   const vocabulary = wordEntriesStore.useSessionData(day?.newWordKeys.length ? user : null)
-  const byKey = useMemo(() => planWordIndex(plan ?? {}, vocabulary.data), [plan, vocabulary.data])
 
   if (!user) return null
   if (plans.isLoading) return <Text size="2" role="status">正在读取当日新词…</Text>
@@ -28,6 +26,7 @@ export default function DailyHomeworkWordList({ date }: { date: string }) {
   }
   if (!plan || !day?.newWordKeys.length) return <Text size="2">这一天没有安排新词。</Text>
 
+  const byKey = planWordIndex(plan, vocabulary.data)
   const keys = [...new Set(day.newWordKeys)]
   return <Flex direction="column" gap="1" minWidth="0">
     <Heading as="h4" size="3">{plan.practice ? '当日单词' : '当日新词'} · {keys.length} 个</Heading>

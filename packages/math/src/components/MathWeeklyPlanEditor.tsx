@@ -21,7 +21,8 @@ import PlanDateRangePicker from './PlanDateRangePicker'
 import ProblemMasteryPanel from './ProblemMasteryPanel'
 import { useProblemMastery } from '@rosie/math-kit/hooks/useProblemMastery'
 import { todayStr } from '@rosie/core'
-import { gradeOf, GRADE_LABEL, gradesInOrder } from '@rosie/math-kit/utils/lesson-grade'
+import { gradeOf, GRADE_LABEL, gradesForLanding } from '@rosie/math-kit/utils/lesson-grade'
+import { compareLessonIds } from '@rosie/math-kit/utils/lesson-registry'
 import type { MathWeeklyPlan, MathPlanProblem, ProblemSet } from '@rosie/core'
 import type { MathPlanSectionKey } from '@rosie/math-kit/utils/math-helpers'
 import {
@@ -373,8 +374,9 @@ export default function MathWeeklyPlanEditor({ problemSets, editWeekStart, rando
           <div className="h-px flex-1 bg-orange-100" />
         </div>
         <div className="flex flex-col gap-5">
-          {gradesInOrder().map((g) => {
+          {gradesForLanding().map((g) => {
             const gradeLessons = MATH_PLAN_LESSONS.filter((l) => gradeOf(l.id) === g)
+              .sort((a, b) => compareLessonIds(b.id, a.id))
             if (gradeLessons.length === 0) return null
             const isCollapsed = collapsedGrades.has(g)
             const selectedInGrade = gradeLessons.filter((l) => selectedLessons.has(l.id)).length

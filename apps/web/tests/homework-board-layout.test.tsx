@@ -31,7 +31,8 @@ const assignment = (title: string, date: string, completed: number): FormalBoard
   }
 }
 
-function renderBoard(narrow: boolean, onProgress = vi.fn(), onDetails = vi.fn()) {
+function renderBoard(narrow: boolean, onProgress = vi.fn(), onDetails = vi.fn(),
+  onSchedule: Parameters<typeof BoardView>[0]['onSchedule'] = props.onSchedule) {
   vi.stubGlobal('matchMedia', (query: string) => ({
     matches: query.includes('prefers-reduced-motion') || (narrow && query.includes('max-width')),
     addEventListener: () => {},
@@ -42,10 +43,52 @@ function renderBoard(narrow: boolean, onProgress = vi.fn(), onDetails = vi.fn())
     tasks: [assignment('每日口算', today, 1), assignment('周四练习', yesterday, 0), assignment('词语复习', today, 2)],
     quantityCellIds: [],
   }
-  render(<BoardView {...props} seed={seed} onProgress={onProgress} onDetails={onDetails} />)
+  render(<BoardView {...props} seed={seed} onProgress={onProgress} onDetails={onDetails} onSchedule={onSchedule} />)
 }
 
 afterEach(() => vi.unstubAllGlobals())
+
+test('行顺延到今天和撤销各只提交一次，保存失败可以重试', async () => {
+  const move = Promise.withResolvers<{ ok: boolean }>()
+  const undo = Promise.withResolvers<{ ok: boolean }>()
+  const onSchedule = vi.fn().mockReturnValueOnce(move.promise).mockReturnValueOnce(undo.promise)
+  renderBoard(false, undefined, undefined, onSchedule)
+  const rowButton = screen.getByRole('button', { name: '周四练习，过期任务顺延到今天' })
+  fireEvent.click(rowButton)
+  expect(rowButton).toBeDisabled()
+  fireEvent.click(rowButton)
+  expect(onSchedule).toHaveBeenCalledTimes(1)
+  expect(onSchedule).toHaveBeenCalledWith(expect.objectContaining({ schedule: {
+    today, mode: 'overdueToday', changes: [{ stepId: '周四练习', unitIds: ['周四练习-1', '周四练习-2'],
+      from: { date: yesterday }, date: today, catchUp: true }],
+  } }))
+  await act(async () => { move.resolve({ ok: true }) })
+  const undoButton = screen.getByRole('button', { name: '撤销上一步操作' })
+  fireEvent.click(undoButton)
+  expect(undoButton).toBeDisabled()
+  expect(rowButton).toBeDisabled()
+  fireEvent.click(undoButton)
+  expect(onSchedule).toHaveBeenCalledTimes(2)
+  expect(onSchedule.mock.calls[1][0].schedule).toMatchObject({ mode: 'undo',
+    changes: [{ stepId: '周四练习', date: yesterday, from: { date: today, catchUp: true } }],
+  })
+  await act(async () => { undo.resolve({ ok: false }) })
+  expect(undoButton).toBeEnabled()
+  expect(screen.getByRole('alert')).toBeVisible()
+})
+
+test('格子顺延一天只移动未完成的部分', async () => {
+  const onSchedule = vi.fn().mockResolvedValue({ ok: true })
+  renderBoard(false, undefined, undefined, onSchedule)
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: /每日口算.*顺延到下一天/ }))
+  })
+  expect(onSchedule).toHaveBeenCalledTimes(1)
+  expect(onSchedule).toHaveBeenCalledWith(expect.objectContaining({ schedule: {
+    today, mode: 'nextDay', changes: [{ stepId: '每日口算', unitIds: ['每日口算-2'],
+      from: { date: today }, date: '2026-12-12', catchUp: true }],
+  } }))
+})
 
 test('手机选择当天列表并独立标重点，完成写入时立即消除，复盘显示完成章', async () => {
   const request = Promise.withResolvers<{ ok: boolean }>()

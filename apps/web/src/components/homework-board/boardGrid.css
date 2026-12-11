@@ -65,6 +65,7 @@
 
 .homework-board .board-task-cell {
   --cell-action-width: 26px;
+  border-left: 3px solid var(--board-subject-edge);
   min-height: 46px;
   grid-template-columns: var(--cell-action-width) minmax(0, 1fr);
   grid-auto-columns: var(--cell-action-width);
@@ -74,6 +75,13 @@
   --cell-action-width: 44px;
   min-height: 56px;
   padding-inline: 2px;
+}
+.homework-board .board-task-cell:is([data-status="done"], [data-status="skipped"]) {
+  border-left-color: color-mix(in srgb, var(--board-subject-edge) 38%, white);
+}
+.homework-board .board-task-cell:is([data-mobile="true"], [data-day="true"]) .board-postpone-action {
+  align-content: center;
+  gap: 3px;
 }
 @media (hover: none), (any-pointer: coarse) {
   .homework-board .board-task-cell { --cell-action-width: 44px; }
@@ -103,11 +111,11 @@
   width: 22px;
   height: 22px;
   place-items: center;
-  border: 1.5px solid #6bb99d;
+  border: 1.5px solid var(--gray-7);
   border-radius: 50%;
-  background: #f4fff8;
-  box-shadow: 0 2px 0 #a3d3be;
-  color: #256c56;
+  background: white;
+  box-shadow: 0 2px 0 var(--gray-5);
+  color: var(--gray-11);
 }
 .homework-board .completion-seal svg { width: 16px; height: 16px; }
 .homework-board [data-mobile="true"] .completion-seal,
@@ -125,12 +133,15 @@
 .homework-board .board-star-action { color: #59584f; }
 .homework-board .board-star-action[aria-pressed="true"] { color: #a26208; }
 .homework-board .mobile-board-date { color: #66614f; }
-.homework-board .mobile-board-date[aria-current="date"] { color: #126449; }
 .homework-board .mobile-board-date[aria-pressed="true"] {
-  border-color: #7bbca3;
+  border-color: var(--gray-9);
   background: #fff;
-  color: #16523f;
-  box-shadow: 0 2px 0 #abd5bc;
+  color: var(--gray-12);
+  box-shadow: 0 2px 0 var(--gray-9);
+}
+.homework-board .mobile-board-date[aria-current="date"] {
+  background: var(--color-blue-50);
+  color: var(--color-blue-800);
 }
 .homework-board .mobile-board-week .habit-cookie { min-height: 44px; }
 
@@ -138,7 +149,7 @@
   .homework-board button.board-cell-action:enabled:hover { background: #ffffffa8; }
   .homework-board .board-postpone-action:enabled:hover { color: #4338ca; }
   .homework-board .board-star-action:enabled:hover { color: #a26208; }
-  .homework-board .mobile-board-date:not([aria-pressed="true"]):hover { background: #fff; }
+  .homework-board .mobile-board-date:not([aria-pressed="true"], [aria-current="date"]):hover { background: #fff; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .homework-board :is(.completion-seal, .board-action-glyph) {
@@ -235,4 +246,21 @@
 @media (prefers-reduced-motion: no-preference) {
   .homework-board :is(.day-check-in, .day-secondary-action) { transition: transform 140ms ease-out; }
   .homework-board :is(.day-check-in, .day-secondary-action):enabled:active { transform: scale(.96); }
+}
+.homework-board .board-toolbar-actions {
+  flex-wrap: wrap;
+  column-gap: clamp(.75rem, 1.25vw, 1.25rem);
+  row-gap: .75rem;
+  padding-block: .25rem;
+}
+/* Ghost buttons have negative margins by default. Keep this toolbar's gaps between hit targets. */
+.homework-board .board-toolbar-actions .rt-BaseButton.rt-variant-ghost {
+  margin: 0;
+}
+.homework-board .board-toolbar-actions > div:has(> button[aria-pressed]) {
+  column-gap: .25rem;
+}
+.homework-board .board-toolbar-actions details > div {
+  gap: .625rem;
+  padding: .75rem;
 }

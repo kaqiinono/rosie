@@ -15,6 +15,7 @@ import { gemExchangeCost } from './gemExchange'
 import { harvestCompletedLeaves } from './harvest'
 import { boardRepetitions, homeworkBoardUnits } from './homeworkBoardUnits'
 import { editMathQuestion, hasMathQuestions } from './mathQuestions'
+import { restorePracticeReservation } from './practice'
 import { isPlayAction, updatePlayWallet } from './playTime'
 import {
   decorationOffers, decorationShortage, getDecorationOffer, getDecorationQuote, isDecorationDuration,
@@ -400,7 +401,7 @@ function recordBoardProgress(tree: TreeData, step: WorkStep, action: TreeAction,
 
 export function act(tree: TreeData, action: TreeAction, now: string) {
   applyTreeAction(tree, action, now)
-  settleTreeLeaves(tree, now, action.id)
+  if (action.kind !== 'unskip') settleTreeLeaves(tree, now, action.id)
 }
 
 /** Server commands settle the leaves after the bound practice cursor has advanced. */
@@ -593,6 +594,19 @@ export function applyTreeAction(tree: TreeData, action: TreeAction, now: string)
   const [stepId, flowerIndex] = (id ?? '').split('#')
   const s = tree.steps.find((step) => step.id === stepId)
   requireState(s, '找不到这项作业，请刷新。')
+  if (kind === 'unskip') {
+    if (!s.skipped) return
+    requireState(s.subject !== 'life' || s.scheduled === day, '生活习惯仅在当天可恢复。')
+    for (const part of tree.steps) {
+      if (part.occurrence !== s.occurrence || !part.skipped || part.end || part.settled) continue
+      delete part.skipped
+      delete part.skippedDay
+      if (part.planned && isCycleHomework(part)) part.planned = taskLeafDay(part, day)
+      restorePracticeReservation(tree, part)
+    }
+    fill(tree)
+    return
+  }
   if (s.skipped && kind === 'skip') return
   requireState(!s.skipped, '本次作业不用做。')
   requireState(!isExhaustedPendingStep(tree, s), '这项作业的练习内容已用完，请在作业设置中选择新的开始项。')
@@ -659,6 +673,7 @@ export function applyTreeAction(tree: TreeData, action: TreeAction, now: string)
       const pending = tree.steps.filter((part) => part.occurrence === s.occurrence && !part.end)
       requireState(pending.every((part) => !part.start), '这项作业正在计时。')
       for (const part of pending) {
+        if (!part.skipped) part.skippedDay = day
         part.skipped = true
         part.slot = null
       }

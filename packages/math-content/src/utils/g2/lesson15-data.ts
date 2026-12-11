@@ -84,6 +84,86 @@ function figure(name: string, alt: string, width: number, height: number) {
   })
 }
 
+// 二年级目标班秋季《第12次课前测》，原卷第1–2页。
+const PRETEST: Problem[] = [
+  {
+    id: '2-15-P12-1',
+    title: '第12次课前测第1题 · 三角形第三边的范围',
+    tag: 'triangle', tagLabel: '三角形边长', difficulty: 2,
+    text: '一个三角形的两条边分别长5厘米和10厘米，第三条边的长度是整厘米数。第三条边最短是多少厘米？第三条边最长是多少厘米？',
+    analysis: [
+      '如果第三边只有5厘米或更短，它和5厘米的边加起来不超过10厘米，围不成三角形。所以第三边要比10－5＝5厘米长。',
+      '第三边还要比10＋5＝15厘米短。能选的整厘米数从6到14，最短是6厘米，最长是14厘米。',
+    ],
+    type: 'none',
+    finalQ: '第三条边最短是多少厘米？', finalAns: 6, finalUnit: '厘米',
+    additionalQuestions: [{ finalQ: '第三条边最长是多少厘米？', finalAns: 14, finalUnit: '厘米' }],
+  },
+  {
+    id: '2-15-P12-2',
+    title: '第12次课前测第2题 · 判断等腰三角形的腰',
+    tag: 'triangle', tagLabel: '三角形边长', difficulty: 2,
+    text: '一个等腰三角形的两条边分别长4厘米和9厘米，这个等腰三角形的周长是多少厘米？',
+    analysis: [
+      '如果两条腰都长4厘米，4＋4＝8，比9厘米短，围不成三角形。',
+      '两条腰只能都长9厘米，底边长4厘米。周长是9＋9＋4＝22厘米。',
+    ],
+    type: 'none',
+    finalQ: '等腰三角形的周长是多少厘米？', finalAns: 22, finalUnit: '厘米',
+  },
+  {
+    id: '2-15-P12-3',
+    title: '第12次课前测第3题 · 正方体截去八个顶点',
+    tag: 'solid', tagLabel: '认识立体图形', difficulty: 3,
+    text: '如图，将正方体的8个顶点截去。新几何体有多少个面？新几何体有多少个顶点？',
+    analysis: [
+      '原来的6个面还在。每截去一个角，就多出一个三角形的面，一共有6＋8＝14个面。',
+      '每个切口都留下3个新顶点，图中各切口没有碰在一起。8个切口共有3×8＝24个顶点。',
+    ],
+    type: 'none', requiresFigure: true,
+    finalQ: '新几何体有多少个面？', finalAns: 14, finalUnit: '个',
+    additionalQuestions: [{ finalQ: '新几何体有多少个顶点？', finalAns: 24, finalUnit: '个' }],
+  },
+  {
+    id: '2-15-P12-4',
+    title: '第12次课前测第4题 · 正方体向左翻动',
+    tag: 'cube', tagLabel: '正方体展开与转动', difficulty: 2,
+    text: '下图正方体标2、3、4的三个面所对的面分别标着5、1、6。按图放在桌面上，连续向左翻动50次后，朝上的一面标着几？',
+    analysis: [
+      '每向左翻4次，正方体就回到原来的朝向。50＝4×12＋2，只需看从图中的位置再翻2次。',
+      '连续向左翻2次，原来的底面朝上。原来朝上的是4，它的对面是6，所以这时朝上的是6。',
+    ],
+    type: 'none', requiresFigure: true,
+    finalQ: '翻动50次后朝上的一面标着几？', finalAns: 6, finalUnit: '',
+  },
+  {
+    id: '2-15-P12-5',
+    title: '第12次课前测第5题 · 五个骰子的底面点数',
+    tag: 'cube', tagLabel: '正方体展开与转动', difficulty: 3,
+    text: '如图，五个完全相同的骰子摆成一排。五个骰子底面的点数之和是多少？',
+    analysis: [
+      '看第1、第4和第5个骰子，5点面分别挨着1、2、3、6点面，所以5点面的对面是4点。',
+      '再看前两个骰子，2点面和1点、3点都相邻。4和5已是一对，只剩6点能与2点相对。最后一对是1点和3点。',
+      '从左到右，顶面依次是5、2、1、3、5点，底面依次是4、6、3、1、4点，合起来是4＋6＋3＋1＋4＝18点。',
+    ],
+    type: 'none', requiresFigure: true,
+    finalQ: '五个骰子底面的点数之和是多少？', finalAns: 18, finalUnit: '点',
+  },
+  {
+    id: '2-15-P12-6',
+    title: '第12次课前测第6题 · 正方体表面染色',
+    tag: 'paint', tagLabel: '立体染色', difficulty: 2,
+    text: '如下图，把一个棱长5厘米的正方体表面都染成绿色，再切成棱长1厘米的小正方体。三面被染色的小正方体有多少个？两面被染色的小正方体有多少个？',
+    analysis: [
+      '三面染色的小块都在大正方体的角上。8个角各有1个这样的小块，共8个。',
+      '每条棱有5个小块，去掉两端的角，中间有5－2＝3个小块恰好染了两面。12条棱共有3×12＝36个。',
+    ],
+    type: 'none', requiresFigure: true,
+    finalQ: '三面被染色的小正方体有多少个？', finalAns: 8, finalUnit: '个',
+    additionalQuestions: [{ finalQ: '两面被染色的小正方体有多少个？', finalAns: 36, finalUnit: '个' }],
+  },
+]
+
 const LESSON: Problem[] = [
   {
     id: '2-15-L1',
@@ -243,6 +323,7 @@ const LESSON: Problem[] = [
     analysis: [
       "图中的金字塔是四棱锥。底面有4个顶点、4条棱，另有1个塔尖、4条侧棱和4个三角形侧面。",
       "正八面体可看作两个四棱锥底对底拼合。共有4个中间顶点和2个尖顶。棱有4条中间的棱加上下各4条，共12条。外面都是三角形，共8个面。",
+      "用“顶点数＋面数－棱数＝2”验算：四棱锥是5＋5－8＝2，正八面体是6＋8－12＝2。",
     ],
     type: 'none',
     figureNode: figure('L8', '金字塔与正八面体的透视图，虚线表示看不见的棱', 655, 273),
@@ -300,7 +381,7 @@ const LESSON: Problem[] = [
     difficulty: 3,
     text: "下面是正方体的11种展开图和2种伪装图（即它们不是正方体的展开图）。请你指出伪装图是哪两个。",
     analysis: [
-      "沿每条相接的边折90°，每个方格应成为一个不同的面。第10幅的最上面一格和最右边一格折到同一个面，第12幅也有同样的重叠。",
+      "正方体只有6个面。第12幅从上到下有1、2、4个方格，共7格，可以直接排除。第10幅虽然有6格，但沿边折起后，最上面一格和最右边一格会重叠。",
       "因此伪装图是第10幅、第12幅。",
     ],
     type: 'none',
@@ -671,7 +752,7 @@ const SUPPLEMENT: Problem[] = [
 ]
 
 export const PROBLEMS: ProblemSet = {
-  pretest: [],
+  pretest: PRETEST,
   lesson: LESSON,
   homework: HOMEWORK,
   workbook: [],

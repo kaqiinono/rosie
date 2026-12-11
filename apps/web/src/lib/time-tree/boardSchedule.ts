@@ -1,12 +1,13 @@
 import type { WeeklyPlan } from '@rosie/core'
-import { homeworkAvailabilityWindows, homeworkIncludesWeekends, isHomeworkWeekend, type Homework } from '@rosie/tasks'
+import { homeworkAvailabilityWindows, homeworkIncludesWeekends, isHomeworkWeekend, nextHomeworkDate, type Homework } from '@rosie/tasks'
 import { makeFormalBoardTasks } from '@/components/homework-board/formalPlan'
 import { TreeConflict } from './engine'
 import { MAX_HOMEWORK_BOARD_UNITS } from './homeworkBoardUnits'
 import { shift } from './types'
 import type { BoardPlacement, BoardSchedule, TreeData } from './types'
 
-export function isManualBoardPostpone(mode: BoardSchedule['mode']) {
+/** Older clients choose a destination by available capacity. Fixed-date moves do not. */
+export function needsBoardPostponeCapacity(mode: BoardSchedule['mode']) {
   return mode === 'defer' || mode === 'deferCell' || mode === 'deferDaily'
 }
 
@@ -38,9 +39,9 @@ export function checkBoardPostponeCapacity(tasks: ReturnType<typeof makeFormalBo
 export function validBoardSchedule(value: BoardSchedule | undefined, validDate: (value: unknown) => value is string) {
   const validPlacement = (placement: BoardPlacement | undefined) => placement && validDate(placement.date) &&
     (placement.catchUp === undefined || placement.catchUp === true)
-  if (!value || !validDate(value.today) || !['defer', 'deferCell', 'deferDaily', 'history', 'all', 'undo'].includes(value.mode) ||
+  if (!value || !validDate(value.today) || !['overdueToday', 'nextDay', 'defer', 'deferCell', 'deferDaily', 'history', 'all', 'undo'].includes(value.mode) ||
     !Array.isArray(value.changes) || !value.changes.length || value.changes.length > 2048 ||
-    (value.mode === 'deferCell' && value.changes.length !== 1)) return false
+    ((value.mode === 'nextDay' || value.mode === 'deferCell') && value.changes.length !== 1)) return false
   let units = 0
   const seen = new Map<string, Set<string>>()
   for (const change of value.changes) {
@@ -71,10 +72,12 @@ export function applyBoardSchedule(tree: TreeData, action: BoardSchedule, homewo
   const { tasks } = makeFormalBoardTasks(homework, source, wordPlans)
   type Cell = typeof tasks[number]['cells'][number]
   const cells = new Map<string, Map<string, Cell>>()
+  const rows = new Map<string, string>()
   for (const task of tasks) {
     for (const cell of task.cells) {
       const active = steps.get(cell.boardStepId)
       if (!active || active.end || active.skipped || active.settled) continue
+      rows.set(cell.boardScheduleStepId, task.id)
       const units = cells.get(cell.boardScheduleStepId) ?? new Map<string, Cell>()
       const completed = new Set(cell.boardCompleted)
       for (const id of cell.boardUnits) if (!completed.has(id)) units.set(id, cell)
@@ -88,9 +91,12 @@ export function applyBoardSchedule(tree: TreeData, action: BoardSchedule, homewo
     const step = steps.get(stepId)
     const candidates = cells.get(stepId)
     if (!step || !candidates) throw conflict()
+    if (action.mode === 'overdueToday' && rows.get(stepId) !== rows.get(firstChange.stepId)) throw conflict()
     const template = templates.get(step.occurrence.split('/')[0])
     const includeWeekends = template ? homeworkIncludesWeekends(template) : !step.weekdaysOnly
     if (!includeWeekends && isHomeworkWeekend(date)) throw new TreeConflict('这项作业只安排在周一至周五。')
+    const toNextDay = action.mode === 'nextDay' && date === nextHomeworkDate(shift(from.date, 1), includeWeekends)
+    const backOneDay = action.mode === 'undo' && from.date === nextHomeworkDate(shift(date, 1), includeWeekends)
     const sourceCellId = candidates.get(unitIds[0])?.id
     for (const unit of unitIds) {
       const cell = candidates.get(unit)
@@ -110,7 +116,14 @@ export function applyBoardSchedule(tree: TreeData, action: BoardSchedule, homewo
       const canDeferCell = step.subject !== 'life' && cell.id === sourceCellId && !dailyMakeup && withinPlan &&
         (due <= today ? current.date < today && date === today : date >= (nextDay < today ? today : nextDay)) &&
         catchUp === current.catchUp
-      const allowed = action.mode === 'undo' ? withinPlan || date === cell.date :
+      // Once a catch-up cell has been moved forward again, its previous date
+      // can itself be after the deadline. Only allow the inverse of one step.
+      const undoNextDay = backOneDay && step.subject !== 'life' &&
+        current.catchUp === true && date > latest && date >= cell.startDate
+      const manualPlacement = step.subject !== 'life' && !!catchUp === (!!current.catchUp || date > due)
+      const allowed = action.mode === 'overdueToday' ? manualPlacement && current.date < today && date === today :
+        action.mode === 'nextDay' ? manualPlacement && cell.id === sourceCellId && toNextDay :
+        action.mode === 'undo' ? withinPlan || date === cell.date || undoNextDay :
         action.mode === 'defer' ? !dailyMakeup && canDefer : action.mode === 'deferCell' ? canDeferCell :
           action.mode === 'deferDaily' ? canMakeUp :
             due >= today && current.date <= due && date >= today && withinPlan && step.subject !== 'life'

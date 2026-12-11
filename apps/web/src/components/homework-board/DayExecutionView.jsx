@@ -2,14 +2,14 @@ import { useContext, useState } from 'react'
 import Image from 'next/image'
 import { StickerCard } from '@rosie/ui'
 import { Badge } from '@rosie/ui/themes'
-import { BoardDetailsContext, CapacityWaterline, GridAction, HabitTags, PostponeGlyph,
+import { BoardDetailsContext, CapacityWaterline, GridAction, HabitTags, PostponeButton,
   SkipGlyph, StarGlyph, TaskCell, TaskCellDetails } from './BoardGrid'
 import { COLOR_THEMES, canCheckIn, canCompleteCell, canCompleteUnit, findAdvanceCell,
-  getWeekdayLabel, isNextDayMakeup, isPendingCell, remainingUnits } from './boardGridModel'
+  getWeekdayLabel, isPendingCell, remainingUnits } from './boardGridModel'
 
 const taskGrid = 'grid items-start gap-2.5 md:grid-cols-2 md:gap-3.5'
 
-function DayTaskCard({ item, selectedDate, today, borrowAfter, onAtomicStep, onPostponeCell, onCellClick,
+function DayTaskCard({ item, selectedDate, today, borrowAfter, scheduleAction, onAtomicStep, onPostpone, onPostponeCell, onCellClick,
   onCompleteDay, onToggleDayStar, onToggleSkip, onSkipDay }) {
   const { task, cells, pending, visibleCells, advanceCell } = item
   const [detailOpen, setDetailOpen] = useState(false)
@@ -18,11 +18,9 @@ function DayTaskCard({ item, selectedDate, today, borrowAfter, onAtomicStep, onP
   const unit = task.mode === 'count' ? task.quantityUnit || '题' : '分钟'
   const remaining = task.cells.reduce((total, cell) => total + remainingUnits(cell), 0)
   const detailCell = pending[0] ?? visibleCells[0] ?? advanceCell
-  const postponeCell = pending.find(cell => !isNextDayMakeup(cell)) ?? pending[0]
   const starred = pending.length > 0 && pending.every(cell => cell.isStarred)
   const hasPending = pending.length > 0
   const showFooter = hasPending && (visibleCells.length > 1 || onSkipDay)
-  const deadline = detailCell.endDate || task.endDate
   const advancing = !visibleCells.length
   const starLabel = starred ? '取消重点' : '标为重点'
   const advanceAmount = advancing && Math.min(task.atomicStep, advanceCell.boardStepId
@@ -38,7 +36,7 @@ function DayTaskCard({ item, selectedDate, today, borrowAfter, onAtomicStep, onP
   </GridAction>
 
   return <StickerCard as="li" className="min-w-0 p-2.5 sm:p-3" radius="md" size="none" elevation="sm">
-    <div className="flex min-w-0 items-start gap-1.5">
+    <div className="flex min-w-0 flex-wrap items-start gap-2">
       <div className="min-w-0 flex-1">
         <h3>
           <GridAction disabled={detailCell.boardSaving} aria-haspopup="dialog" aria-label={`查看 ${task.title} 详情`}
@@ -55,12 +53,8 @@ function DayTaskCard({ item, selectedDate, today, borrowAfter, onAtomicStep, onP
           </GridAction>
         </h3>
       </div>
-      {hasPending && <div className="day-task-actions flex shrink-0" role="group" aria-label={`${task.title} 的当日操作`}>
-        <GridAction className="board-cell-action board-postpone-action" disabled={postponeCell.boardSaving}
-          aria-label={`顺延 ${task.title}`} title="按空余时间顺延此格"
-          onClick={() => void onPostponeCell(task.id, postponeCell.id)}>
-          <PostponeGlyph className="board-action-glyph" />
-        </GridAction>
+      {hasPending && <div className="day-task-actions flex shrink-0 items-center gap-2" role="group" aria-label={`${task.title} 的操作`}>
+        {onPostpone && <PostponeButton task={task} today={today} scheduleAction={scheduleAction} onPostpone={onPostpone} />}
         <GridAction className="board-cell-action board-star-action" aria-pressed={starred}
           aria-label={`${starLabel} ${task.title}`} title={starLabel}
           onClick={() => onToggleDayStar(task.id, selectedDate)}>
@@ -75,9 +69,10 @@ function DayTaskCard({ item, selectedDate, today, borrowAfter, onAtomicStep, onP
       提前做 {advanceAmount} {unit} · {advanceCell.date.slice(5)}
     </GridAction> : <>
       <div className="mt-1.5 grid gap-1.5">
-        {visibleCells.map(cell => <div className="flex min-w-0 items-stretch gap-1.5" key={cell.id}>
+        {visibleCells.map((cell, index) => <div className="flex min-w-0 items-stretch gap-2" key={cell.id}>
           <div className="min-w-0 flex-1">
             <TaskCell task={task} cell={cell} theme={theme} unitLabel={unit} day today={today} showPlanDate={cells.length > 1}
+              position={index + 1} scheduleAction={scheduleAction} onPostponeCell={onPostponeCell}
               onCellClick={onCellClick} onToggleSkip={onToggleSkip} />
           </div>
           {visibleCells.length === 1 && checkIn}
@@ -98,8 +93,7 @@ function DayTaskCard({ item, selectedDate, today, borrowAfter, onAtomicStep, onP
         </div>
       )}
     </>}
-    {detailOpen && <TaskCellDetails task={task} cell={detailCell} theme={theme} unitLabel={unit}
-      isOverdue={isPendingCell(detailCell) && !isNextDayMakeup(detailCell) && (today > deadline || detailCell.date > deadline)}
+    {detailOpen && <TaskCellDetails task={task} cell={detailCell} today={today} theme={theme} unitLabel={unit}
       onComplete={onCellClick} onToggleSkip={onToggleSkip} onClose={() => setDetailOpen(false)} />}
   </StickerCard>
 }
@@ -132,7 +126,7 @@ export default function DayExecutionView({ selectedDate, todayStr, homeworkTimeL
         <h2 className="flex flex-wrap items-center gap-x-2 text-base font-bold text-slate-900 sm:text-lg">
           <time dateTime={selectedDate}>{selectedDate.slice(5)}</time>
           <span className="text-sm font-semibold text-slate-700">{getWeekdayLabel(selectedDate)}</span>
-          {selectedDate === todayStr && <Badge size="1" color="green" radius="full">今天</Badge>}
+          {selectedDate === todayStr && <Badge size="1" color="blue" radius="full">今天</Badge>}
         </h2>
         {homeworkTimeLabel}
       </div>

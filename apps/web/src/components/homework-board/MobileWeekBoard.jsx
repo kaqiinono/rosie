@@ -3,13 +3,13 @@ import { CapacityWaterline, GridAction, HabitTags, PostponeButton, TaskCell } fr
 import { COLOR_THEMES, canCheckIn, formatWaterlinePercent, getWeekdayLabel, isPendingCell, waterlinePercent } from './boardGridModel'
 
 export default function MobileWeekBoard({ dates, today, selectedDate, onSelectDate, capacity, dailyLoad, remainingHomework, displayMode,
-  tasks, habitTasks, renderTimeLabel, onAtomicStep, onPostpone, onCellClick, onPostponeCell, onToggleStar, onToggleSkip }) {
+  tasks, habitTasks, renderTimeLabel, scheduleAction, onAtomicStep, onPostpone, onCellClick, onPostponeCell, onToggleStar, onToggleSkip }) {
   const date = dates.includes(selectedDate) ? selectedDate : dates.includes(today) ? today : dates[0]
   const reviewing = displayMode === 'review'
   const entries = tasks.flatMap(task => {
     const cells = task.cells.filter(cell => cell.date === date)
-    return cells.filter(cell => reviewing || isPendingCell(cell)).map(cell => ({
-      task, cell, showPlanDate: cells.length > 1,
+    return cells.filter(cell => reviewing || isPendingCell(cell)).map((cell, index) => ({
+      task, cell, position: index + 1, showPlanDate: cells.length > 1,
     }))
   })
   const habits = habitTasks.flatMap(task => task.cells
@@ -26,12 +26,15 @@ export default function MobileWeekBoard({ dates, today, selectedDate, onSelectDa
         const weekday = getWeekdayLabel(day)
         return <GridAction key={day} onClick={() => onSelectDate(day)} aria-pressed={date === day}
           aria-current={day === today ? 'date' : undefined}
-          aria-label={`${day} ${weekday}，负荷 ${Number(load.toFixed(1))} 分钟${percent == null ? '' : `，水位 ${formatWaterlinePercent(percent)}`}`}
+          aria-label={`${day} ${weekday}${day === today ? '，今天' : ''}，负荷 ${Number(load.toFixed(1))} 分钟${percent == null ? '' : `，水位 ${formatWaterlinePercent(percent)}`}`}
           className="mobile-board-date flex min-h-12 min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl border border-transparent px-0.5 text-xs">
-          <span className="text-[10px] leading-none">{day === today ? '今' : weekday.slice(1)}</span>
-          <time dateTime={day} className="text-sm leading-tight font-bold tabular-nums">{Number(day.slice(-2))}</time>
+          <span className="text-xs leading-none">{weekday}</span>
+          <span className="flex flex-wrap items-baseline justify-center gap-x-0.5">
+            {day === today && <span className="text-xs font-bold">今天</span>}
+            <time dateTime={day} className="text-sm leading-tight font-bold tabular-nums">{Number(day.slice(-2))}</time>
+          </span>
           <span aria-hidden="true" className="mt-0.5 h-1 w-5/6 max-w-7 overflow-hidden rounded-full bg-amber-100">
-            {percent != null && <span className={`block h-full rounded-full ${percent > 100 ? 'bg-rose-500' : percent > 85 ? 'bg-amber-500' : 'bg-emerald-500'}`}
+            {percent != null && <span className={`block h-full rounded-full ${percent > 100 ? 'bg-orange-700' : percent > 85 ? 'bg-amber-500' : 'bg-emerald-500'}`}
               style={{ width: `${Math.min(100, percent)}%` }} />}
           </span>
         </GridAction>
@@ -50,9 +53,10 @@ export default function MobileWeekBoard({ dates, today, selectedDate, onSelectDa
     </div>
 
     {entries.length ? <ul aria-label="当天作业" className="space-y-1.5">
-      {entries.map(({ task, cell, showPlanDate }) => <li key={`${task.id}/${cell.id}`}>
+      {entries.map(({ task, cell, position, showPlanDate }) => <li key={`${task.id}/${cell.id}`}>
         <TaskCell task={task} cell={cell} theme={COLOR_THEMES[task.color] ?? COLOR_THEMES.blue}
           unitLabel={task.mode === 'count' ? task.quantityUnit || '题' : '分钟'} mobile showPlanDate={showPlanDate}
+          today={today} position={position} scheduleAction={scheduleAction}
           onCellClick={onCellClick} onPostponeCell={onPostponeCell} onToggleStar={onToggleStar} onToggleSkip={onToggleSkip} />
       </li>)}
     </ul> : <p className="rounded-xl border border-emerald-200 bg-white px-3 py-4 text-center text-sm text-emerald-900">
@@ -72,7 +76,7 @@ export default function MobileWeekBoard({ dates, today, selectedDate, onSelectDa
             className="min-h-11 shrink-0 rounded-lg bg-indigo-50 px-2 text-xs font-bold text-indigo-800 enabled:cursor-pointer disabled:opacity-40">
             +{task.atomicStep}{task.mode === 'count' ? task.quantityUnit || '题' : 'm'}
           </GridAction>
-          <PostponeButton task={task} enabled large onPostpone={onPostpone} />
+          <PostponeButton task={task} today={today} scheduleAction={scheduleAction} large onPostpone={onPostpone} />
         </li>)}
       </ul>
     </details>}

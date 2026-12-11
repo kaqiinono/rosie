@@ -1,12 +1,18 @@
 import type { ReactNode } from 'react'
 import { BookOpen, Play, RotateCw, X } from '@rosie/ui'
-import { IconButton, Tooltip } from '@rosie/ui/themes'
+import { Button, IconButton, Tooltip } from '@rosie/ui/themes'
 
 export type ReadingCardLayout = {
   expanded: boolean
   disabled?: boolean
   expand: () => void
   render: (actions: ReactNode, body: ReactNode) => ReactNode
+}
+
+export function ReadOriginalButton({ onClick, disabled }: { onClick: () => void; disabled?: boolean }) {
+  return <Button type="button" size="2" variant="soft" aria-haspopup="dialog" disabled={disabled} onClick={onClick}>
+    <BookOpen size={16} aria-hidden="true" />查看全文
+  </Button>
 }
 
 export default function ReadingResourceActions({ onPlay, onReadFull, active, replay, disabled }: {
@@ -23,9 +29,6 @@ export default function ReadingResourceActions({ onPlay, onReadFull, active, rep
       <IconButton type="button" variant={active ? 'soft' : 'ghost'} color="orange" aria-label={label}
         disabled={disabled} onClick={onPlay}><PlaybackIcon size={18} aria-hidden="true" /></IconButton>
     </Tooltip>}
-    {onReadFull && <Tooltip content="查看全文">
-      <IconButton type="button" variant="ghost" color="gray" aria-label="查看全文" aria-haspopup="dialog"
-        disabled={disabled} onClick={onReadFull}><BookOpen size={18} aria-hidden="true" /></IconButton>
-    </Tooltip>}
+    {onReadFull && <ReadOriginalButton onClick={onReadFull} disabled={disabled} />}
   </>
 }

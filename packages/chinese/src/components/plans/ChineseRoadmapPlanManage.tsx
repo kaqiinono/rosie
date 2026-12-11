@@ -5,7 +5,8 @@ import Link from 'next/link'
 import { useState } from 'react'
 import { useAuth } from '@rosie/core'
 import { useChineseRoadmapPlan } from '../../hooks/useChineseRoadmapPlan'
-import { getChineseBook } from '../../utils/chinese-books'
+import { getChineseBook, type ChineseBookMeta } from '../../utils/chinese-books'
+import { localLessonKey } from '../../utils/chinese-helpers'
 import type { ChineseRoadmapPlan } from '../../utils/chineseRoadmapPlanTypes'
 import {
   formatPlanQuizTypes,
@@ -13,7 +14,17 @@ import {
   planStatusLabel,
 } from './chinese-roadmap-plan-shared'
 import { Badge, Button } from '@rosie/ui/themes'
-import { LoadingOverlay, StickerCard } from '@rosie/ui'
+import { ArrowIcon, LoadingOverlay, StickerCard } from '@rosie/ui'
+
+function currentLessonLabel(book: ChineseBookMeta | null, key: string) {
+  const match = /^u(\d+)-(?:l(\d+)|(garden|happy-reading))$/.exec(localLessonKey(key))
+  if (!match || !book) return key
+  const unit = book.units.find((item) => item.unit === Number(match[1]))
+  const lesson = unit?.lessons.find((item) => match[2]
+    ? item.lesson === Number(match[2])
+    : item.kind === (match[3] === 'garden' ? 'garden' : 'happy_reading'))
+  return unit && lesson ? `第${unit.unit}单元 · ${lesson.title}` : key
+}
 
 function statusBadgeProps(status: ChineseRoadmapPlan['status']): { color: 'jade' | 'gray' | 'sky' } {
   switch (status) {
@@ -84,29 +95,36 @@ export default function ChineseRoadmapPlanManage() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6 md:px-6">
-      <StickerCard tone="peach" elevation="sm" size="sm" className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-text-primary text-base font-black">教材路线图</h2>
-          <p className="mt-1 text-[12px] text-text-secondary">
-            按教材路线图推进：控制关卡与题型，暂停 / 恢复
-          </p>
+    <div className="mx-auto grid max-w-5xl gap-5 px-4 py-5 sm:gap-6 md:px-6 md:py-7">
+      <StickerCard as="section" aria-labelledby="chinese-plan-intro" tone="peach" className="grid gap-4 md:flex md:items-center md:justify-between">
+        <div className="flex min-w-0 items-center gap-3 sm:gap-5">
+          <Image src="/chinese-adventure/rosie-writing.webp" alt="" width={96} height={96} className="size-16 shrink-0 object-contain sm:size-24" unoptimized />
+          <div>
+            <h2 id="chinese-plan-intro" className="text-2xl font-black text-orange-950 sm:text-3xl">教材路线图</h2>
+            <p className="text-text-secondary mt-1 text-sm leading-relaxed">选择起始课和题型，跟着教材一关一关练。</p>
+          </div>
         </div>
-        <Button asChild size="2" color="orange" className="shrink-0">
-          <Link href="/setting/plans/chinese/new">创建计划</Link>
-        </Button>
+        <div className="flex flex-wrap items-center gap-2 md:shrink-0">
+          <Button asChild size="3" color="orange">
+            <Link href="/setting/plans/chinese/new">创建计划</Link>
+          </Button>
+          <Button asChild size="3" color="orange" variant="soft">
+            <Link href="/chinese">前往语文首页 <span aria-hidden><ArrowIcon size={16} /></span></Link>
+          </Button>
+        </div>
       </StickerCard>
 
       {sortedPlans.length === 0 ? (
-        <StickerCard variant="dashed" tone="peach" elevation="flat" size="none" className="px-5 py-10 text-center">
-          <Image src="/home-stickers/calligraphy.webp" alt="" width={56} height={56} unoptimized className="mx-auto mb-2" />
-          <div className="mb-4 text-[14px] font-bold text-text-secondary">还没有语文计划</div>
-          <Button asChild size="2" color="orange">
+        <StickerCard as="section" variant="dashed" elevation="flat" size="lg" className="grid justify-items-center text-center">
+          <Image src="/home-stickers/calligraphy.webp" alt="" width={72} height={72} unoptimized className="mb-3 object-contain" />
+          <h3 className="text-text-primary text-lg font-bold">还没有语文计划</h3>
+          <p className="text-text-secondary mb-4 mt-1 text-sm">从正在学的那一课开始，为每批练习选好关数。</p>
+          <Button asChild size="3" color="orange">
             <Link href="/setting/plans/chinese/new">创建第一个计划</Link>
           </Button>
         </StickerCard>
       ) : (
-        <div className="flex flex-col gap-3">
+        <section aria-label="已建语文计划" className="grid gap-4">
           {sortedPlans.map((plan) => {
             const book = getChineseBook(plan.bookSlug)
             const busy = togglingId === plan.id
@@ -115,40 +133,38 @@ export default function ChineseRoadmapPlanManage() {
                 as="article"
                 size="none"
                 elevation="sm"
-                radius="md"
-                className="overflow-hidden"
                 key={plan.id}
               >
-                <div className="h-1 bg-orange-300" />
-                <div className="px-5 py-4">
-                  <h3 className="text-[1rem] leading-snug font-extrabold text-text-primary">
-                    {plan.title}
-                  </h3>
-                  <div className="mt-2.5 flex flex-wrap gap-2">
+                <div className="px-4 py-4 sm:px-5">
+                  <div className="mb-2 flex flex-wrap gap-2">
                     <Badge variant="soft" {...statusBadgeProps(plan.status)}>
                       {planStatusLabel(plan.status)}
                     </Badge>
                     <Badge variant="soft" color="orange">
                       {book?.label ?? plan.bookSlug}
                     </Badge>
-                    <Badge variant="soft" color="gray">
-                      每批 {plan.lessonsPerBatch} 关
-                    </Badge>
-                    <Badge variant="soft" color="gray">
-                      {formatPlanQuizTypes(plan.quizTypes)}
-                    </Badge>
-                    <Badge variant="soft" color="gray">
-                      更新 {fmtPlanDateTime(plan.updatedAt)}
-                    </Badge>
                   </div>
-                  <p className="mt-2 text-[12px] font-semibold text-text-secondary">
-                    当前关：{plan.currentLessonKey}
-                    {plan.completedLessonKeys.length > 0
-                      ? ` · 已通关 ${plan.completedLessonKeys.length} 课`
-                      : ''}
+                  <h3 className="text-text-primary break-words text-lg font-black">{plan.title}</h3>
+                  <StickerCard tone="peach" variant="soft" size="sm" radius="md" className="my-3">
+                    <dl className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
+                      <div>
+                        <dt className="text-xs font-bold text-orange-800">当前关</dt>
+                        <dd className="text-text-primary mt-1 break-words font-bold">{currentLessonLabel(book, plan.currentLessonKey)}</dd>
+                      </div>
+                      <div className="text-right">
+                        <dt className="text-xs font-bold text-orange-800">已通关</dt>
+                        <dd className="mt-1 font-black text-emerald-800">{plan.completedLessonKeys.length} 关</dd>
+                      </div>
+                    </dl>
+                  </StickerCard>
+                  <p className="text-text-secondary text-sm leading-relaxed">
+                    每批 {plan.lessonsPerBatch} 关 · {formatPlanQuizTypes(plan.quizTypes)}
+                  </p>
+                  <p className="text-text-secondary mt-1 text-xs">
+                    更新于 <time dateTime={plan.updatedAt}>{fmtPlanDateTime(plan.updatedAt)}</time>
                   </p>
                 </div>
-                <div className="flex flex-wrap items-center gap-2 border-t border-orange-100 bg-orange-50 px-5 py-3">
+                <div className="mx-4 flex flex-wrap items-center gap-2 border-t border-orange-100 py-3 sm:mx-5">
                   <Button asChild size="2" variant="outline" color="orange">
                     <Link href={`/setting/plans/chinese/${plan.id}`}>编辑</Link>
                   </Button>
@@ -197,17 +213,9 @@ export default function ChineseRoadmapPlanManage() {
               </StickerCard>
             )
           })}
-        </div>
+        </section>
       )}
 
-      <div className="mt-6 text-center">
-        <Link
-          href="/chinese"
-          className="text-[12px] font-bold text-text-secondary no-underline hover:underline"
-        >
-          前往语文首页 →
-        </Link>
-      </div>
     </div>
   )
 }

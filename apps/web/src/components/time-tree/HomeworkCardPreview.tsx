@@ -3,10 +3,12 @@
 import type { Homework } from '@rosie/tasks'
 import { AppDialog } from '@rosie/ui'
 import { Button, Flex, Text } from '@rosie/ui/themes'
-import type { previewHomeworkCard } from '@/lib/time-tree/practicePreview'
+import { homeworkContentRows, type previewHomeworkCard } from '@/lib/time-tree/practicePreview'
 import PeriodicHomeworkProgress from './PeriodicHomeworkProgress'
 import HomeworkContentPanel from './HomeworkContentPanel'
 import { hasWeeklyPlanPractice } from './weeklyPlanPractice'
+import HomeworkReadingScope, { HomeworkReadingAction } from './HomeworkReadingScope'
+import { availableCourseContent } from './kidStepCopy'
 
 export default function HomeworkCardPreview({ homework, current, today, wordGroups, loading, error, onRetry, onClose }: {
   homework: Homework
@@ -18,12 +20,12 @@ export default function HomeworkCardPreview({ homework, current, today, wordGrou
   onRetry: () => void
   onClose: () => void
 }) {
-  const content = current?.content
   const step = current?.step
+  const content = today ? availableCourseContent(step, current?.content, today) : current?.content
   const hasPractice = homework.subject !== 'life' && !!homework.practice_binding
   const notes = step?.notes || homework.notes
 
-  return (
+  return <HomeworkReadingScope rows={homeworkContentRows(loading || error ? null : content)}>
     <AppDialog open title={homework.name} presentation={hasWeeklyPlanPractice(content) ? 'bottom-drawer' : 'dialog'} onOpenChange={open => { if (!open) onClose() }}>
       <Flex direction="column" gap="3">
         {wordGroups?.filter(group => group.words.length).map(({ scope, words }) =>
@@ -54,8 +56,11 @@ export default function HomeworkCardPreview({ homework, current, today, wordGrou
         {!step?.periodic && !hasPractice && !notes && !step?.planNote && (
           <Text size="2" color="gray">这项任务暂无补充说明。</Text>
         )}
-        <Button variant="soft" onClick={onClose}>收起预览</Button>
+        <Flex justify="end" gap="2" wrap="wrap">
+          <HomeworkReadingAction />
+          <Button className="flex-1" variant="soft" onClick={onClose}>收起预览</Button>
+        </Flex>
       </Flex>
     </AppDialog>
-  )
+  </HomeworkReadingScope>
 }

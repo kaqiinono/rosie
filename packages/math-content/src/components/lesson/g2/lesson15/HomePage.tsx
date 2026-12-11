@@ -139,6 +139,12 @@ export default function HomePage({
       </StickerCard>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <StickerCard asChild interactive elevation="sm" radius="md">
+          <Link href={`${BASE}/pretest`} className="no-underline">
+            <div className="mb-1 text-sm font-bold">📝 课前测</div>
+            <p className="text-text-muted text-xs">共 {problems.pretest.length} 题</p>
+          </Link>
+        </StickerCard>
+        <StickerCard asChild interactive elevation="sm" radius="md">
           <Link href={`${BASE}/lesson`} className="no-underline">
             <div className="mb-1 text-sm font-bold">📖 课堂讲解</div>
             <p className="text-text-muted text-xs">共 {problems.lesson.length} 题</p>

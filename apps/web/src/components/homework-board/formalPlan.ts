@@ -20,6 +20,7 @@ type FormalCell = PreviewTask['cells'][number] & {
   boardUndoable: string[]
   boardAvailable?: string[]
   boardLocked: boolean
+  boardScheduleLocked?: true
   originalDate: string
   skipped?: boolean
 }
@@ -155,6 +156,7 @@ function cellsFor({ id, original, current, units, blocked }: Source, includeWeek
       boardUndoable,
       boardAvailable,
       boardLocked: units.locked || (!boardAvailable.length && !boardUndoable.length),
+      ...(current.end || current.skipped || current.settled ? { boardScheduleLocked: true as const } : {}),
     }
   })
 }

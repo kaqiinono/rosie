@@ -8,9 +8,10 @@ import { findPassageByKey, type ReadingPassage } from '@rosie/english/utils/read
 import { AppDialog, LearningIcon, StickerCard } from '@rosie/ui'
 import { Badge, Button, Flex, Text } from '@rosie/ui/themes'
 import { ResourcePlayer } from './ResourcePlayer'
+import { useHomeworkReadingScope } from './HomeworkReadingScope'
 import { useAlignedReadingPassage, useReadingAudioAlignment } from '../reading/useReadingAudioAlignment'
 import { useHomeworkPracticeNavigation } from './TimeTreeLauncher'
-import ReadingResourceActions, { type ReadingCardLayout } from '../task-entries/ReadingResourceActions'
+import ReadingResourceActions, { ReadOriginalButton, type ReadingCardLayout } from '../task-entries/ReadingResourceActions'
 import SentenceRowPreview from '../task-entries/SentenceRowPreview'
 import ReadingPreviewDrawer from '../task-entries/ReadingPreviewDrawer'
 import { resourceHref, type PracticeEntryRow, type PracticeResource } from '@rosie/tasks'
@@ -37,7 +38,8 @@ export default function PracticeResources({ row, detailPassage, actions, afterAc
   const narrationId = `audio:${passageKey}:narration`
   const narrationHidden = row.hiddenResourceIds?.includes(narrationId)
   const expanded = readingLayout?.expanded ?? true
-  const [wasExpanded, setWasExpanded] = useState(expanded)
+  const taskReading = useHomeworkReadingScope()
+  const playbackEnabled = expanded && !taskReading?.open
   const readingUser = expanded && fullPassage && !narrationHidden ? user : null
   const audioUrl = useReadingPassageAudio(readingUser, passageKey)
   const { isLoading: loadingAudio } = useAudioSlots(readingUser)
@@ -52,14 +54,10 @@ export default function PracticeResources({ row, detailPassage, actions, afterAc
     !loadingAudio && isNarration && active.url === lessonAudioUrl(passageKey, 'narration'))
   const readingPassage = useAlignedReadingPassage(fullPassage, isNarration ? active.url : undefined, tracks?.narration)
 
-  if (wasExpanded !== expanded) {
-    setWasExpanded(expanded)
-    if (!expanded) {
-      setActive(null)
-      setQueued(false)
-    }
-  }
-  if (expanded && queued && narration) {
+  if (!playbackEnabled && (active || queued)) {
+    setActive(null)
+    setQueued(false)
+  } else if (playbackEnabled && queued && narration) {
     setActive(narration)
     setQueued(false)
   }
@@ -118,15 +116,13 @@ export default function PracticeResources({ row, detailPassage, actions, afterAc
         onClick={() => toggleResource(resource)}>
         {resource.type === 'audio' ? <LearningIcon name="readAloud" /> : <span aria-hidden>{resource.type === 'video' ? '🎬' : '🔗'}</span>}{resource.label}
       </Button>)}
-      {!readingLayout && fullPassage && <Button variant="soft" onClick={openFullText}>
-        {detailPassage ? '进入详情页' : '查看全文'}
-      </Button>}
+      {!taskReading && !readingLayout && fullPassage && <ReadOriginalButton onClick={openFullText} />}
       {actions}
     </Flex>
     {afterActions}
     {row.resourceStatus === 'error' && <Text size="2" color="gray">{row.resourceError || '部分资源尚未读取成功，可在作业内容管理中刷新关联资源。'}</Text>}
     {error && <Text role="alert" color="red">{error}</Text>}
-    {fullPassage && <ReadingPreviewDrawer passageKey={fullPassage.key} open={readingOpen} onClose={() => setReadingOpen(false)} />}
+    {!taskReading && fullPassage && <ReadingPreviewDrawer passageKey={fullPassage.key} open={readingOpen} onClose={() => setReadingOpen(false)} />}
     {expanded && active?.type === 'audio' && !isNarration && <ResourcePlayer key={active.id} resource={active} close={() => setActive(null)} />}
     <AppDialog open={active?.type === 'video'} title={active?.label ?? '视频回放'} size="preview" onOpenChange={(open) => { if (!open) setActive(null) }}>
       {active?.type === 'video' && <ResourcePlayer key={active.id} resource={active} close={() => setActive(null)} onMediaReady={setNarrationRef} />}
@@ -134,5 +130,5 @@ export default function PracticeResources({ row, detailPassage, actions, afterAc
   </Flex>
   return readingLayout ? readingLayout.render(<ReadingResourceActions active={isNarration} disabled={readingLayout.disabled}
     onPlay={narration || (fullPassage && !narrationHidden && (!expanded || loadingAudio)) ? playNarration : undefined}
-    onReadFull={fullPassage ? openFullText : undefined} />, body) : body
+    onReadFull={!taskReading && fullPassage ? openFullText : undefined} />, body) : body
 }

@@ -16,9 +16,11 @@ import { isInstantHomework, timeZone, type TreeAction, type TreeData, type WorkS
 import { homeworkCardSummary } from './homeworkCardSummary'
 import { availableCourseContent, boardPlanProgress, periodicProgressLabel } from './kidStepCopy'
 import { StepPanel } from './StepPanel'
+import { useSkippedHomework, type SkippedHomeworkStep } from './useSkippedHomework'
 import type { TreeController } from './useTimeTree'
 
 const monthDay = new Intl.DateTimeFormat('zh-CN', { timeZone, month: 'long', day: 'numeric' })
+const yearMonthDay = new Intl.DateTimeFormat('zh-CN', { timeZone, year: 'numeric', month: 'long', day: 'numeric' })
 const weekday = new Intl.DateTimeFormat('zh-CN', { timeZone, weekday: 'short' })
 const subjectTone = { english: 'sky', math: 'violet', chinese: 'peach', life: 'mint' } as const
 
@@ -41,11 +43,11 @@ export default function HomeworkChecklist({ api, tree, onFinished, onRewards }: 
   onRewards: (steps: WorkStep[]) => void
 }) {
   const { steps, today } = tree
-  const [view, setView] = useState<'today' | 'pending'>('today')
+  const [view, setView] = useState<'today' | 'pending' | 'skipped'>('today')
   const [showHabits, setShowHabits] = useState(false)
   const [detailId, setDetailId] = useState<string | null>(null)
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(() => new Set())
-  const [saving, setSaving] = useState<{ action: QuickAction; batch: boolean } | null>(null)
+  const [saving, setSaving] = useState<{ action: QuickAction; batch: boolean } | { action: 'unskip'; batch: false; id: string } | null>(null)
   const [feedback, setFeedback] = useState<{ text: string; error?: true } | null>(null)
   const submitting = useRef(false)
   const activeFilter = useRef<HTMLButtonElement>(null)
@@ -54,6 +56,20 @@ export default function HomeworkChecklist({ api, tree, onFinished, onRewards }: 
   const { data: homework } = useHomeworkData()
   const templates = useMemo(() => new Map(homework.map(item => [item.id, item])), [homework])
   const plans = useHomeworkDayPlans(tree)
+  const skipped = useSkippedHomework(api)
+  const skippedGroups = useMemo(() => {
+    const groups = new Map<string, { step: SkippedHomeworkStep; firstDay: string; lastDay: string; parts: number }>()
+    for (const step of skipped.steps) {
+      const day = step.planned ?? step.scheduled
+      const group = groups.get(step.occurrence)
+      if (group) {
+        group.parts++
+        if (day < group.firstDay) group.firstDay = day
+        if (day > group.lastDay) group.lastDay = day
+      } else groups.set(step.occurrence, { step, firstDay: day, lastDay: day, parts: 1 })
+    }
+    return [...groups.values()].sort((a, b) => b.lastDay.localeCompare(a.lastDay) || a.step.id.localeCompare(b.step.id))
+  }, [skipped.steps])
   const { todaySteps, extraPractice, pendingSteps, runningOccurrences, pendingPartCounts } = useMemo(() => {
     const runningOccurrences = new Set<string>()
     const pendingPartCounts = new Map<string, number>()
@@ -84,7 +100,7 @@ export default function HomeworkChecklist({ api, tree, onFinished, onRewards }: 
     }
   }, [steps, today, showHabits, plans])
 
-  const cards = (view === 'today' ? todaySteps.map(step => ({ step, day: today })) : pendingSteps).map(({ step, day }) => {
+  const cards = (view === 'today' ? todaySteps.map(step => ({ step, day: today })) : view === 'pending' ? pendingSteps : []).map(({ step, day }) => {
     const eligible = canQuickAct(step, today)
     const plan = plans.get(step.id)
     const unitIds = plan?.days.get(day)?.available ?? []
@@ -112,6 +128,26 @@ export default function HomeworkChecklist({ api, tree, onFinished, onRewards }: 
       const target = (id ? document.getElementById(cardButtonId(id)) : batchToolbar.current) ?? activeFilter.current
       target?.focus({ preventScroll: true })
     })
+  }
+
+  async function undoSkip(step: SkippedHomeworkStep) {
+    if (busy || submitting.current) return
+    submitting.current = true
+    setSaving({ action: 'unskip', batch: false, id: step.id })
+    setFeedback(null)
+    try {
+      const result = await api.run({ kind: 'unskip', id: step.id })
+      setFeedback(result ? { text: `已撤销「${step.name}」的不做标记。` }
+        : { text: `「${step.name}」撤销失败，请重试。`, error: true })
+    } finally {
+      submitting.current = false
+      setSaving(null)
+      restoreFocus(step.id)
+    }
+  }
+
+  function skipDate(day: string) {
+    return (day.slice(0, 4) === today.slice(0, 4) ? monthDay : yearMonthDay).format(new Date(`${day}T12:00:00Z`))
   }
 
   async function save(targets: WorkStep[], action: QuickAction, batch = false) {
@@ -167,7 +203,7 @@ export default function HomeworkChecklist({ api, tree, onFinished, onRewards }: 
       <Flex align="center" gap={{ initial: '2', sm: '3' }} className="min-w-0 overflow-x-auto px-0.5 py-1 whitespace-nowrap">
         <SegmentedControl.Root size={{ initial: '1', sm: '2' }} className="shrink-0" aria-label="作业清单" value={view} disabled={busy}
           onValueChange={value => {
-            if ((value === 'today' || value === 'pending') && value !== view) {
+            if ((value === 'today' || value === 'pending' || value === 'skipped') && value !== view) {
               setView(value)
               setSelectedIds(new Set())
               setFeedback(null)
@@ -176,6 +212,9 @@ export default function HomeworkChecklist({ api, tree, onFinished, onRewards }: 
           <SegmentedControl.Item value="today" ref={view === 'today' ? activeFilter : undefined}>今日作业</SegmentedControl.Item>
           <SegmentedControl.Item value="pending" ref={view === 'pending' ? activeFilter : undefined}>
             待办作业 {pendingSteps.length}
+          </SegmentedControl.Item>
+          <SegmentedControl.Item value="skipped" ref={view === 'skipped' ? activeFilter : undefined}>
+            不做 {!skipped.loading && !skipped.error && skippedGroups.length}
           </SegmentedControl.Item>
         </SegmentedControl.Root>
         {view === 'today' && (
@@ -223,7 +262,33 @@ export default function HomeworkChecklist({ api, tree, onFinished, onRewards }: 
         {feedback.text}{feedback.error && api.message && ` ${api.message}`}
       </Text>}
       {!feedback && !saving && !detail && api.message && <Text size="2" color="red" role="alert">{api.message}</Text>}
-      {cards.length > 0 ? (
+      {view === 'skipped' ? <>
+        <Text size="2" color="gray">仅显示最近 7 天标记为不做的作业。</Text>
+        {skipped.error ? <Flex align="center" gap="2" wrap="wrap">
+          <Text size="2" color="red" role="alert">{skipped.error}</Text>
+          <Button type="button" size="1" variant="soft" disabled={busy || skipped.loading} onClick={skipped.retry}>重试</Button>
+        </Flex> : skipped.loading && <Text size="2" color="gray" role="status">正在读取不做的作业…</Text>}
+        {skippedGroups.length > 0 ? (
+          <ul aria-label="不做的作业" className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))] gap-3">
+            {skippedGroups.map(({ step, firstDay, lastDay, parts }) => (
+              <StickerCard as="li" key={step.occurrence} tone={subjectTone[step.subject]} size="none" elevation="sm" radius="md"
+                className="flex min-w-0 items-center justify-between gap-2 p-3">
+                <Flex direction="column" gap="1" minWidth="0">
+                  <Text size="3" weight="bold" className="wrap-anywhere">{step.name}</Text>
+                  <Text size="2" color="gray">
+                    {bubbleSubject(step).label} · 排期 <time dateTime={firstDay}>{skipDate(firstDay)}</time>
+                    {lastDay !== firstDay && <> 至 <time dateTime={lastDay}>{skipDate(lastDay)}</time></>}
+                    {parts > 1 && ` · ${parts} 个分段`}
+                  </Text>
+                </Flex>
+                <Button type="button" size="2" variant="soft" className="shrink-0" id={cardButtonId(step.id)}
+                  aria-label={`撤销不做，${step.name}，${skipDate(firstDay)}`} disabled={busy}
+                  loading={saving?.action === 'unskip' && saving.id === step.id} onClick={() => void undoSkip(step)}>撤销不做</Button>
+              </StickerCard>
+            ))}
+          </ul>
+        ) : !skipped.loading && !skipped.error && <Text size="2" color="gray">没有标记为不做的作业。</Text>}
+      </> : cards.length > 0 ? (
         <ul aria-label={view === 'today' ? '今日作业' : '待办作业'}
           className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))] gap-3">
           {cards.map(({ step, day, canComplete, canSkip }) => {

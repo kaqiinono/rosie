@@ -3,7 +3,7 @@
 import dynamic from 'next/dynamic'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { describeSchedule, isHomeworkWeekend, nextHomeworkDate, useHomeworkData } from '@rosie/tasks'
-import { previewPractice } from '@/lib/time-tree/practicePreview'
+import { homeworkContentRows, previewPractice } from '@/lib/time-tree/practicePreview'
 import { AppDialog, LoadingOverlay, Moon, StickerCard, StatTile, Timer, X, type StatTileTone } from '@rosie/ui'
 import { Avatar, Badge, Button, Flex, Grid, Heading, IconButton, Text, TextField } from '@rosie/ui/themes'
 import { flowerBudget, flowerQuestionProgress, usesCountFlowers, weeklyHomeworkStart } from '@/lib/time-tree/flowers'
@@ -27,6 +27,7 @@ import { availableCourseContent, boardPlanProgress, kidNote, kidReward, kidTime 
 import { HomeworkNotesDialog } from './HomeworkNotesDialog'
 import FlowerCollection from './FlowerCollection'
 import HomeworkContentPanel from './HomeworkContentPanel'
+import HomeworkReadingScope, { HomeworkReadingAction } from './HomeworkReadingScope'
 import PeriodicHomeworkProgress from './PeriodicHomeworkProgress'
 import HomeworkTomatoTimer from './HomeworkTomatoTimer'
 import { hasWeeklyPlanPractice, isDailyEnglishPlanPath } from './weeklyPlanPractice'
@@ -110,6 +111,7 @@ export function StepPanel({
   const homeworkData = useHomeworkData()
   const template = homeworkData.data.find(item => item.id === step.occurrence.split('/')[0])
   const content = useMemo(() => availableCourseContent(step, step.practice ?? previewPractice(tree, step, template), tree.today), [tree, step, template])
+  const readingRows = useMemo(() => homeworkContentRows(content), [content])
   const planDrawer = hasWeeklyPlanPractice(content) || isDailyEnglishPlanPath(content?.href)
   const [localNow, setNow] = useState(Date.now)
   const now = localNow + api.clockOffsetMs
@@ -318,6 +320,9 @@ export function StepPanel({
     </Flex>
   ) : undefined
   const taskIcon = <BubbleTaskIcon subject={step.subject} crown={step.crown} />
+  const withReading = (dialog: ReactNode) => (
+    <HomeworkReadingScope rows={readingRows} disabled={api.busy || finishing || stopping}>{dialog}</HomeworkReadingScope>
+  )
   const cycleNext = cycle ? cycleAvailableFrom(step) : null
   if (!step.periodic && cycle && cycleNext && !step.start && !step.end && !step.skipped && cycleNext > tree.today) {
     const progress = cycleHomeworkProgress(tree.steps).get(cycle)
@@ -412,7 +417,7 @@ export function StepPanel({
     }
     const showStepTime = timeLabel !== '预计' || !planEstimate && !weekStart && template?.estimated_minutes !== step.minutes
     const tomato = !step.end && !step.skipped && step.minutes > 0 ? homeworkTomatoProgress(step, now) : null
-    return (
+    return withReading(
       <AppDialog
         open
         title={step.name}
@@ -555,6 +560,7 @@ export function StepPanel({
               </Flex>
             )}
           </Flex>
+          <HomeworkReadingAction />
           {extraActions && <Flex justify="end">{extraActions}</Flex>}
           {api.message && !completionFooter && (
             <Text color="red" align="center" role="alert">
@@ -565,7 +571,7 @@ export function StepPanel({
       </AppDialog>
     )
   }
-  return (
+  return withReading(
     <AppDialog
       open
       title={step.name}
@@ -693,6 +699,7 @@ export function StepPanel({
                 {overdue ? '挪到今天' : '挪到下一天'}
               </Button>}
               {noteButton}
+              <HomeworkReadingAction />
             </Grid>
             {move && (
               <Flex gap="2" wrap="wrap">
@@ -712,6 +719,7 @@ export function StepPanel({
           </>
         )}
         {(step.skipped || step.end || step.start) && !manual && !finishing && noteButton}
+        {(step.skipped || step.end || step.start || manual || finishing) && <HomeworkReadingAction />}
         {homework && !step.periodic && !instant && !manual && !step.skipped && !step.end && (
           <Button variant="ghost" onClick={() => setManual(true)}>
             家长补录

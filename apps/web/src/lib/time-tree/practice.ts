@@ -104,6 +104,18 @@ export function bindPractice(tree: TreeData, step: WorkStep, homework?: Homework
   for (const peer of peers) peer.practice = structuredClone(snapshot)
 }
 
+/** Reclaim a released legacy row only while it is still current and unclaimed. */
+export function restorePracticeReservation(tree: TreeData, step: WorkStep): void {
+  const practice = step.practice
+  const progress = tree.practiceProgress
+  if (!progress || !practice?.row || practice.calendarBased) return
+  const cursor = progress[practice.key]
+  if (!cursor || cursor.exhausted || cursor.activeOccurrence || cursor.nextId !== practice.row.id) return
+  const prefix = step.occurrence.split('/')[0] + '/'
+  if (Object.values(progress).some(p => p.activeOccurrence !== step.occurrence && p.activeOccurrence?.startsWith(prefix))) return
+  cursor.activeOccurrence = step.occurrence
+}
+
 /** All split steps complete = one advance. Skipping releases the reservation without consuming a row. */
 export function settlePractice(tree: TreeData, step: WorkStep): void {
   const practice = step.practice
