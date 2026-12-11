@@ -2,7 +2,7 @@
 
 import Image from 'next/image'
 import Link from 'next/link'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useAuth } from '@rosie/core'
 import { useChineseRoadmapPlan } from '../../hooks/useChineseRoadmapPlan'
 import { getChineseBook, type ChineseBookMeta } from '../../utils/chinese-books'
@@ -13,8 +13,10 @@ import {
   fmtPlanDateTime,
   planStatusLabel,
 } from './chinese-roadmap-plan-shared'
-import { Badge, Button } from '@rosie/ui/themes'
+import { Badge, Button, DropdownMenu } from '@rosie/ui/themes'
 import { ArrowIcon, LoadingOverlay, StickerCard } from '@rosie/ui'
+import SpecialPlanDialog from '../../special/SpecialPlanDialog'
+import ChineseSpecialPlanList from './ChineseSpecialPlanList'
 
 function currentLessonLabel(book: ChineseBookMeta | null, key: string) {
   const match = /^u(\d+)-(?:l(\d+)|(garden|happy-reading))$/.exec(localLessonKey(key))
@@ -40,6 +42,9 @@ function statusBadgeProps(status: ChineseRoadmapPlan['status']): { color: 'jade'
 export default function ChineseRoadmapPlanManage() {
   const { user } = useAuth()
   const { plans, isLoading, pausePlan, activatePlan, archivePlan } = useChineseRoadmapPlan(user)
+  const [specialDialogOpen, setSpecialDialogOpen] = useState(false)
+  const [specialSaved, setSpecialSaved] = useState(false)
+  const newPlanButton = useRef<HTMLButtonElement>(null)
   const [togglingId, setTogglingId] = useState<string | null>(null)
   const [archivingId, setArchivingId] = useState<string | null>(null)
 
@@ -100,14 +105,27 @@ export default function ChineseRoadmapPlanManage() {
         <div className="flex min-w-0 items-center gap-3 sm:gap-5">
           <Image src="/chinese-adventure/rosie-writing.webp" alt="" width={96} height={96} className="size-16 shrink-0 object-contain sm:size-24" unoptimized />
           <div>
-            <h2 id="chinese-plan-intro" className="text-2xl font-black text-orange-950 sm:text-3xl">教材路线图</h2>
-            <p className="text-text-secondary mt-1 text-sm leading-relaxed">选择起始课和题型，跟着教材一关一关练。</p>
+            <h2 id="chinese-plan-intro" className="text-2xl font-black text-orange-950 sm:text-3xl">语文学习计划</h2>
+            <p className="text-text-secondary mt-1 text-sm leading-relaxed">跟着教材按课练，或选定单元和题型做专项练习。</p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2 md:shrink-0">
-          <Button asChild size="3" color="orange">
-            <Link href="/setting/plans/chinese/new">创建计划</Link>
-          </Button>
+          <DropdownMenu.Root>
+            <DropdownMenu.Trigger>
+              <Button ref={newPlanButton} size="3" color="orange">
+                新建计划 <DropdownMenu.TriggerIcon />
+              </Button>
+            </DropdownMenu.Trigger>
+            <DropdownMenu.Content align="end">
+              <DropdownMenu.Item asChild>
+                <Link href="/setting/plans/chinese/new">创建日常计划</Link>
+              </DropdownMenu.Item>
+              <DropdownMenu.Item disabled={!user} onSelect={() => {
+                setSpecialSaved(false)
+                setSpecialDialogOpen(true)
+              }}>创建专项计划</DropdownMenu.Item>
+            </DropdownMenu.Content>
+          </DropdownMenu.Root>
           <Button asChild size="3" color="orange" variant="soft">
             <Link href="/chinese">前往语文首页 <span aria-hidden><ArrowIcon size={16} /></span></Link>
           </Button>
@@ -117,14 +135,12 @@ export default function ChineseRoadmapPlanManage() {
       {sortedPlans.length === 0 ? (
         <StickerCard as="section" variant="dashed" elevation="flat" size="lg" className="grid justify-items-center text-center">
           <Image src="/home-stickers/calligraphy.webp" alt="" width={72} height={72} unoptimized className="mb-3 object-contain" />
-          <h3 className="text-text-primary text-lg font-bold">还没有语文计划</h3>
-          <p className="text-text-secondary mb-4 mt-1 text-sm">从正在学的那一课开始，为每批练习选好关数。</p>
-          <Button asChild size="3" color="orange">
-            <Link href="/setting/plans/chinese/new">创建第一个计划</Link>
-          </Button>
+          <h2 className="text-text-primary text-lg font-bold">还没有日常计划</h2>
+          <p className="text-text-secondary mt-1 text-sm">用上方的「新建计划」选择起始课和每批练习的关数。</p>
         </StickerCard>
       ) : (
-        <section aria-label="已建语文计划" className="grid gap-4">
+        <section aria-labelledby="chinese-daily-plans" className="grid gap-4">
+          <h2 id="chinese-daily-plans" className="text-xl font-black text-text-primary">日常计划</h2>
           {sortedPlans.map((plan) => {
             const book = getChineseBook(plan.bookSlug)
             const busy = togglingId === plan.id
@@ -216,6 +232,13 @@ export default function ChineseRoadmapPlanManage() {
         </section>
       )}
 
+      {specialSaved && <p role="status" className="text-sm text-text-secondary">专项练习计划已保存。</p>}
+      {user && <ChineseSpecialPlanList key={user.id} user={user} />}
+      {user && specialDialogOpen && <SpecialPlanDialog key={user.id} owner={user.id} returnFocusRef={newPlanButton}
+        onClose={() => setSpecialDialogOpen(false)} onSaved={() => {
+          setSpecialDialogOpen(false)
+          setSpecialSaved(true)
+        }} />}
     </div>
   )
 }
