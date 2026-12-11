@@ -168,10 +168,10 @@ export default function PassageView({
   const [hardSelection, setHardSelection] = useState<{ key: string; context: WordSourceContext; entry?: WordEntry }>()
   const { match: matchHardWords, savedWords } = useHardWords(storyLanguage !== 'zh')
   const hardSources = hardSelection ? savedWords.get(hardSelection.key)?.sources ?? [] : []
-  const otherHardSources = canSaveHardWords ? hardSources.filter(
-    (source) => !(source.kind === 'reading' && source.href.endsWith('/' + encodeURIComponent(passage.key))
-      && source.sentence === hardSelection?.context.sentence),
-  ) : hardSources
+  const savedCurrentQuote = hardSources.some(
+    (source) => source.kind === 'reading' && source.href.endsWith('/' + encodeURIComponent(passage.key))
+      && source.sentence === hardSelection?.context.sentence,
+  )
   const containerRef = useRef<HTMLDivElement>(null)
 
   const [activeCue, setActiveCue] = useState('')
@@ -656,8 +656,8 @@ export default function PassageView({
           passage={passage} term={sourceContext.matchedForm} sentence={sourceContext.sentence} />}
         onClose={() => { setGlossarySelected(null); setSourceContext(undefined) }} />
       {hardSelection && <HardWordDetails term={hardSelection.context.matchedForm}
-        knownEntry={hardSelection.entry} context={hardSelection.context} sources={otherHardSources}
-        actions={canSaveHardWords && otherHardSources.length === hardSources.length
+        knownEntry={hardSelection.entry} context={hardSelection.context} sources={hardSources}
+        actions={canSaveHardWords && !savedCurrentQuote
           && <SaveReadingHardWordButton passage={passage} term={hardSelection.context.matchedForm}
           sentence={hardSelection.context.sentence} />}
         onClose={() => setHardSelection(undefined)} />}

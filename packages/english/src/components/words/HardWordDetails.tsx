@@ -10,6 +10,10 @@ import WordPopup, { type WordSourceContext } from '../reading/WordPopup'
 
 const sourceNames = { film: '电影', story: '故事', reading: '课文' }
 
+function normalizeQuote(sentence: string) {
+  return sentence.replace(/\s+/gu, ' ').trim()
+}
+
 function filmTime(positionMs: number) {
   const seconds = Math.floor(positionMs / 1000)
   const hours = Math.floor(seconds / 3600)
@@ -44,6 +48,10 @@ type Props = {
 }
 
 export default function HardWordDetails({ term, sources = [], knownEntry, context, actions, onClose }: Props) {
+  const currentQuote = context && normalizeQuote(context.sentence)
+  const otherSources = currentQuote
+    ? sources.filter((source) => normalizeQuote(source.sentence) !== currentQuote)
+    : sources
   const [lookup, setLookup] = useState<{ term: string; definition: StoryCardDefinition | null } | null>(null)
   const key = hardWordKey(knownEntry?.word ?? term)
   const definition = lookup?.term === key ? lookup.definition : undefined
@@ -69,7 +77,7 @@ export default function HardWordDetails({ term, sources = [], knownEntry, contex
   }
   return <WordPopup entry={entry} sourceContext={context} mastery={undefined} showMastery={false} onClose={onClose}
     actions={<div className="space-y-3">
-      {sources.length > 0 && <section aria-label="收藏来源"><HardWordSources sources={sources} /></section>}
+      {otherSources.length > 0 && <section aria-label="收藏来源"><HardWordSources sources={otherSources} /></section>}
       {actions}
     </div>} />
 }
