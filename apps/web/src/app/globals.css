@@ -174,18 +174,6 @@
   50%, 100% { transform: rotate(0deg) }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .home-rosie-animation {
-    display: none;
-  }
-
-  .home-rosie-static {
-    display: block;
-  }
-
-
-}
-
 /* ── LoadingOverlay：方案三「左右蹦蹦」── */
 @keyframes rosieload-scurry {
   0%, 100% { transform: translateX(-64px) }

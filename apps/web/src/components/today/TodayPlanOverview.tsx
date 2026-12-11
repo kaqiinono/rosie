@@ -1,5 +1,6 @@
 'use client'
 
+import Image from 'next/image'
 import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
 import type { CSSProperties, MouseEvent } from 'react'
@@ -211,6 +212,7 @@ function shimmerStyle(color: string): CSSProperties {
 
 type TodayPlanOverviewCardsProps = {
   cards: TodayPlanCardModel[]
+  subjectIllustrations?: Record<TodayPlanSubjectKey, string>
   linkable?: boolean
   showProgressPercent?: boolean
   className?: string
@@ -251,6 +253,7 @@ function SyncStatusChip({ status }: { status: TodayPlanSyncStatus }) {
 
 export function TodayPlanOverviewCards({
   cards,
+  subjectIllustrations,
   linkable = false,
   showProgressPercent = false,
   className,
@@ -318,6 +321,7 @@ export function TodayPlanOverviewCards({
     <>
       <div className={className ?? 'grid grid-cols-2 gap-3 sm:grid-cols-4'}>
         {cards.map((card) => {
+          const illustration = subjectIllustrations?.[card.key]
           const sync = offlineActions ? 'none' : syncBySubject[card.key]
           const showActions = allowReset && sync !== 'none'
           const resumeHref = card.resumeHref ?? card.href
@@ -351,18 +355,21 @@ export function TodayPlanOverviewCards({
 
           const content = (
             <>
-              <div className="pointer-events-none absolute -right-1 -bottom-1 text-3xl opacity-15">
-                {card.icon}
-              </div>
+              {!illustration && (
+                <div className="pointer-events-none absolute -right-1 -bottom-1 text-3xl opacity-15">
+                  {card.icon}
+                </div>
+              )}
               <div className="absolute top-1.5 right-1.5 z-[1]">
                 <SyncStatusChip status={sync} />
               </div>
               <div
                 className={`mb-1 text-[11px] font-bold tracking-widest uppercase ${
                   sync !== 'none' ? 'pr-14' : ''
-                }`}
+                } ${illustration ? 'flex items-center gap-1.5' : ''}`}
                 style={{ color: card.tone.label }}
               >
+                {illustration && <Image src={illustration} alt="" width={22} height={22} unoptimized />}
                 {card.label}
               </div>
               {card.done === null ? (

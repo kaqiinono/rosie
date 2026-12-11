@@ -1,51 +1,57 @@
 'use client'
 
+import Image from 'next/image'
 import Link from 'next/link'
+import { StickerCard, type StickerCardTone } from '@rosie/ui'
 import { useAuth } from '@rosie/core'
 import { useHomeStats, type HomeStats } from '@/hooks/useHomeStats'
+import { homeIllustrations as art } from './home/homeIllustrations'
 
 type StatItem = {
   href: string
-  icon: string
+  illustration: string
   label: string
   value: string
   hint: string
   accent: string
-  accentBg: string
+  tone: StickerCardTone
 }
 
 function buildItems(stats: HomeStats): StatItem[] {
   return [
     {
       href: '/calc',
-      icon: '🧮',
+      illustration: art.calc,
       label: '口算',
       value: String(stats.calcTotal),
-      hint: stats.calcPracticeDays > 0 ? `累计题 · ${stats.calcPracticeDays} 天` : '累计题',
+      hint:
+        stats.calcPracticeDays > 0
+          ? `累计题 · ${stats.calcPracticeDays} 天`
+          : '累计题',
       accent: 'text-violet-700',
-      accentBg: 'bg-violet-50 border-violet-100',
+      tone: 'violet',
     },
     {
       href: '/english',
-      icon: '📖',
+      illustration: art.english,
       label: '英语',
       value: String(stats.englishPracticed),
       hint: '已练单词',
       accent: 'text-emerald-700',
-      accentBg: 'bg-emerald-50 border-emerald-100',
+      tone: 'mint',
     },
     {
       href: '/math',
-      icon: '🔢',
+      illustration: art.math,
       label: '数学',
       value: `${stats.mathPracticed}/${stats.mathTotal}`,
       hint: '已练 / 总题',
       accent: 'text-indigo-700',
-      accentBg: 'bg-blue-50 border-indigo-100',
+      tone: 'sky',
     },
     {
       href: '/chinese',
-      icon: '📜',
+      illustration: art.chinese,
       label: '语文',
       value:
         stats.chineseRecognizeTotal > 0
@@ -53,16 +59,16 @@ function buildItems(stats: HomeStats): StatItem[] {
           : String(stats.chineseRecognized),
       hint: stats.chineseRecognizeTotal > 0 ? '已认 / 会认' : '已认字',
       accent: 'text-orange-700',
-      accentBg: 'bg-orange-50 border-orange-100',
+      tone: 'peach',
     },
     {
       href: '/mistakes',
-      icon: '📕',
+      illustration: art.mistakes,
       label: '错题',
       value: String(stats.mistakesUnresolved),
       hint: stats.mistakesUnresolved > 0 ? '待改正' : '暂无待改',
       accent: 'text-amber-700',
-      accentBg: 'bg-amber-50 border-amber-100',
+      tone: 'warning',
     },
   ]
 }
@@ -73,30 +79,43 @@ export default function HomeStatsGrid() {
   const items = buildItems(stats)
 
   return (
-    <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
       {items.map((item) => (
-        <Link
+        <StickerCard
           key={item.href}
-          href={item.href}
-          className={`group hover:shadow-sticker rounded-2xl border p-3.5 no-underline transition-all hover:-translate-y-0.5 ${item.accentBg}`}
+          asChild
+          interactive
+          tone={item.tone}
+          size="sm"
+          radius="md"
+          elevation="sm"
         >
-          <div className="mb-2 flex items-center gap-1.5">
-            <span className="text-lg leading-none" aria-hidden>
-              {item.icon}
-            </span>
-            <span className={`text-[11px] font-extrabold tracking-wide ${item.accent}`}>
-              {item.label}
-            </span>
-          </div>
-          <div
-            className={`font-fredoka text-[clamp(22px,4vw,28px)] leading-none font-black tabular-nums ${item.accent}`}
+          <Link
+            href={item.href}
+            className="no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-700"
           >
-            {isLoading ? '—' : item.value}
-          </div>
-          <div className="text-text-muted mt-1.5 text-[10px] leading-snug font-semibold">
-            {isLoading ? '加载中' : item.hint}
-          </div>
-        </Link>
+            <div className="mb-2 flex items-center gap-1.5">
+              <Image
+                src={item.illustration}
+                alt=""
+                width={26}
+                height={26}
+                unoptimized
+              />
+              <span className={`text-xs font-extrabold ${item.accent}`}>
+                {item.label}
+              </span>
+            </div>
+            <div
+              className={`font-fredoka text-[clamp(22px,4vw,28px)] leading-none font-black tabular-nums ${item.accent}`}
+            >
+              {isLoading ? '—' : item.value}
+            </div>
+            <div className="text-text-secondary mt-1.5 text-[11px] leading-snug font-semibold">
+              {isLoading ? '加载中' : item.hint}
+            </div>
+          </Link>
+        </StickerCard>
       ))}
     </div>
   )

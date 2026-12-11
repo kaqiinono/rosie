@@ -1,5 +1,6 @@
 'use client'
 
+import Image from 'next/image'
 import Link from 'next/link'
 import { useEffect, useMemo, useState } from 'react'
 import { todayStr, useAuth } from '@rosie/core'
@@ -26,6 +27,7 @@ import { useAdaptiveDailyHistory } from './useAdaptiveDailyHistory'
 import { ChevronDown, RotateCw } from '@rosie/ui'
 import { Button, IconButton } from '@rosie/ui/themes'
 import { useOfflinePreparation } from '@/components/offline/OfflinePreparation'
+import { homeIllustrations } from '@/components/home/homeIllustrations'
 
 export function useTodayPlanOverview(date?: string) {
   const { user } = useAuth()
@@ -329,8 +331,11 @@ export default function TodayPlanSummary() {
 
   return <>
     <TodayProgressBackup renderHeader={(backupButton) => (
-      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <h2 id="home-today-title" className="text-text-primary text-sm font-bold">今日计划</h2>
+      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <h2 className="text-text-primary flex shrink-0 items-center gap-1.5 text-base leading-tight font-black sm:text-lg">
+          <Image src={homeIllustrations.calendar} alt="" width={27} height={27} unoptimized />
+          今日计划
+        </h2>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           {backupButton}
           <Button size="1" variant="soft" color="gray" radius="full" disabled={!offline.canSync} onClick={offline.sync}>
@@ -351,7 +356,14 @@ export default function TodayPlanSummary() {
         {resetToast}
       </p>
     )}
-    <TodayPlanOverviewCards cards={overviewCards} linkable showProgressPercent allowReset onResetToast={setResetToast} />
+    <TodayPlanOverviewCards
+      cards={overviewCards}
+      subjectIllustrations={homeIllustrations}
+      linkable
+      showProgressPercent
+      allowReset
+      onResetToast={setResetToast}
+    />
     {(offline.saved || offline.error) && <p className="text-text-secondary mt-2 text-xs" role="status">
       {[offline.saved, offline.error].filter(Boolean).join(' · ')}
     </p>}
