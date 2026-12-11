@@ -656,7 +656,7 @@ export default function PassageView({
           passage={passage} term={sourceContext.matchedForm} sentence={sourceContext.sentence} />}
         onClose={() => { setGlossarySelected(null); setSourceContext(undefined) }} />
       {hardSelection && <HardWordDetails term={hardSelection.context.matchedForm}
-        knownEntry={hardSelection.entry} context={hardSelection.context} sources={hardSources}
+        knownEntry={hardSelection.entry} context={hardSelection.context}
         actions={canSaveHardWords && !savedCurrentQuote
           && <SaveReadingHardWordButton passage={passage} term={hardSelection.context.matchedForm}
           sentence={hardSelection.context.sentence} />}

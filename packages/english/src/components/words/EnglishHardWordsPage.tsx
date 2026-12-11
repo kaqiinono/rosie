@@ -8,9 +8,36 @@ import { useHardWords } from '../../hooks/useHardWords'
 import { findWordByKey, practiceHrefForWord, wordKey } from '../../utils/english-helpers'
 import { getWordMasteryLevel } from '@rosie/core'
 import SpeakButton from './SpeakButton'
-import HardWordDetails, { HardWordSources } from './HardWordDetails'
+import HardWordDetails from './HardWordDetails'
+import type { HardWordSource } from '../../utils/hard-words'
 import { StickerCard } from '@rosie/ui'
-import { Button, IconButton, Tabs } from '@rosie/ui/themes'
+import { Badge, Button, IconButton, Tabs } from '@rosie/ui/themes'
+
+const sourceNames = { film: '电影', story: '故事屋', reading: '课文阅读' }
+
+function filmTime(positionMs: number) {
+  const seconds = Math.floor(positionMs / 1000)
+  const hours = Math.floor(seconds / 3600)
+  const minutes = Math.floor(seconds / 60) % 60
+  const remainder = String(seconds % 60).padStart(2, '0')
+  return hours ? hours + ':' + String(minutes).padStart(2, '0') + ':' + remainder : minutes + ':' + remainder
+}
+
+function HardWordSources({ sources }: { sources: HardWordSource[] }) {
+  return <ul className="space-y-2">
+    {sources.map((source) => <li key={source.id}>
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge variant="soft" radius="full" color="amber">{sourceNames[source.kind]}</Badge>
+        <Link className="text-sm font-bold underline underline-offset-2" href={source.href}>
+          {source.title}{source.positionMs !== undefined ? ' · ' + filmTime(source.positionMs) : ''}
+        </Link>
+      </div>
+      <p className="mt-1 whitespace-pre-line text-sm text-text-secondary" lang={source.kind === 'film' ? undefined : 'en'}>
+        {source.sentence}
+      </p>
+    </li>)}
+  </ul>
+}
 
 type StatusFilter = 'unresolved' | 'resolved' | 'all'
 
@@ -97,18 +124,21 @@ export default function EnglishHardWordsPage() {
             <p className="py-5 text-sm text-[var(--wm-text-dim)]">在电影、故事或课文中手动添加的难词会出现在这里。</p>
           )}
           <ul className="space-y-2">
-            {savedEntries.map(([key, { term, sources }]) => <li key={key}>
+            {savedEntries.map(([key, { term }]) => <li key={key}>
               <StickerCard tone="paper" elevation="flat" size="sm">
                 <div className="mb-2 flex items-center gap-2">
                   <Button type="button" variant="ghost" color="amber" className="font-bold"
                     onClick={() => setSelectedSavedKey(key)}>{term}</Button>
                   <SpeakButton word={term} size="1" />
                 </div>
-                <HardWordSources sources={sources} />
               </StickerCard>
             </li>)}
           </ul>
-          {selectedSaved && <HardWordDetails term={selectedSaved.term} sources={selectedSaved.sources}
+          {selectedSaved && <HardWordDetails term={selectedSaved.term}
+            actions={selectedSaved.sources.length > 0 && <section aria-labelledby="hard-word-sources">
+              <h4 id="hard-word-sources" className="mb-2 text-sm font-bold">收藏来源</h4>
+              <HardWordSources sources={selectedSaved.sources} />
+            </section>}
             onClose={() => setSelectedSavedKey(undefined)} />}
         </Tabs.Content>
         <Tabs.Content value="practice">
