@@ -1,60 +1,36 @@
 'use client'
 
+import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useImmersive } from '@rosie/core'
 import { AppDialog, StickerCard } from '@rosie/ui'
-import { Badge, Button, SegmentedControl } from '@rosie/ui/themes'
+import { Badge, Button } from '@rosie/ui/themes'
 import { useChineseContext } from '../context/ChineseContext'
 import { ChinesePageHeader, ChinesePageShell } from '../components/ChinesePageLayout'
-import { getChineseBook, type ChineseBookSlug } from '../utils/chinese-books'
-import type { SpecialKind } from './bank'
+import { getChineseBook } from '../utils/chinese-books'
 import { loadOverview, previewPractice, readAttempt, specialKindLabels, startPractice, submitPractice, type SpecialOverview } from './client'
 import PracticeBoard from './PracticeBoard'
+import SpecialPlanDialog from './SpecialPlanDialog'
+import SpecialScopeFields from './SpecialScopeFields'
+import { readSpecialScope, type SpecialScope, type SpecialScopeParams } from './selection'
 import ParentReview from './ParentReview'
 import { resultSummary } from './SpecialResult'
-import { specialKinds, type PracticeOrder, type SpecialAttempt, type SpecialCell, type SpecialStartResult, type SpecialNextPreview } from './types'
+import { type SpecialAttempt, type SpecialCell, type SpecialStartResult, type SpecialNextPreview } from './types'
 
-const kindOptions = specialKinds.map(value => ({ value, label: specialKindLabels[value] }))
-
-function PracticeSelection<T extends string | number>({ title, options, selected, onChange, disabled }: {
-  title: string
-  options: { value: T; label: string }[]
-  selected: T[]
-  onChange: (selection: T[]) => void
-  disabled: boolean
-}) {
-  const values = options.map(option => option.value)
-  const allSelected = values.every(value => selected.includes(value))
-  const action = allSelected ? '取消全选' : '全选'
-  return <fieldset disabled={disabled} aria-label={title}>
-    <legend className="mb-3 w-full">
-      <span className="flex items-center justify-between gap-2">
-        <span className="text-lg font-extrabold">{title} <span className="text-sm font-normal text-text-secondary">可多选</span></span>
-        <Button size="3" variant="outline" disabled={disabled} aria-label={`${title}，${action}`}
-          onClick={() => onChange(allSelected ? [] : values)}>{action}</Button>
-      </span>
-    </legend>
-    <div className="flex flex-wrap gap-2">
-      {options.map(({ value, label }) => {
-        const checked = selected.includes(value)
-        return <Button key={value} size="3" aria-pressed={checked} variant={checked ? 'solid' : 'soft'}
-          onClick={() => onChange(values.filter(item => item === value ? !checked : selected.includes(item)))}>{label}</Button>
-      })}
-    </div>
-  </fieldset>
-}
-
-export default function ChineseSpecialPage() {
+export default function ChineseSpecialPage({ params }: { params?: SpecialScopeParams }) {
   const { user, bookSlug } = useChineseContext()
-  return user ? <PracticePage key={`${user.id}-${bookSlug}`} owner={user.id} book={bookSlug} /> :
+  const scope = readSpecialScope(bookSlug, params)
+  return user ? <PracticePage key={JSON.stringify([user.id, scope])} owner={user.id} initialScope={scope} /> :
     <ChinesePageShell><p role="status">正在读取账号…</p></ChinesePageShell>
 }
 
-function PracticePage({ owner, book }: { owner: string; book: ChineseBookSlug }) {
+function PracticePage({ owner, initialScope }: { owner: string; initialScope: SpecialScope }) {
+  const [scope, setScope] = useState(initialScope)
+  const { book, units, kinds, order } = scope
   const meta = getChineseBook(book)!
-  const [units, setUnits] = useState<number[]>([meta.units[0].unit])
-  const [kinds, setKinds] = useState<SpecialKind[]>(['pinyin'])
-  const [order, setOrder] = useState<PracticeOrder>('lesson')
+  const [planDialogOpen, setPlanDialogOpen] = useState(false)
+  const [planSaved, setPlanSaved] = useState(false)
+  const createPlanButton = useRef<HTMLButtonElement>(null)
   const [overview, setOverview] = useState<SpecialOverview | null>(null)
   const [overviewError, setOverviewError] = useState('')
   const [revision, setRevision] = useState(0)
@@ -123,6 +99,7 @@ function PracticePage({ owner, book }: { owner: string; book: ChineseBookSlug })
 
   function changeScope() {
     pendingStart.current = null
+    setPlanSaved(false)
     setPoolState(null)
     setError('')
   }
@@ -168,9 +145,12 @@ function PracticePage({ owner, book }: { owner: string; book: ChineseBookSlug })
     void perform(async () => {
       const { attempt: saved } = await readAttempt(owner, id)
       if (pendingStart.current?.afterId !== saved.id) changeScope()
-      setKinds(saved.kinds ?? [saved.question.kind])
-      setUnits(saved.units ?? [saved.question.unit])
-      setOrder(saved.order ?? 'lesson')
+      setScope({
+        book,
+        kinds: saved.kinds ?? [saved.question.kind],
+        units: saved.units ?? [saved.question.unit],
+        order: saved.order ?? 'lesson',
+      })
       enter(saved)
     })
   }
@@ -254,25 +234,21 @@ function PracticePage({ owner, book }: { owner: string; book: ChineseBookSlug })
       </section>
     ) : <div className="space-y-5">
       <StickerCard className="space-y-6">
-        <PracticeSelection title="选择单元" disabled={busy} selected={units}
-          options={meta.units.map(unit => ({ value: unit.unit, label: unit.title.split(/[·・]/)[0] }))}
-          onChange={next => { changeScope(); setUnits(next) }} />
-        <PracticeSelection title="练习内容" disabled={busy} selected={kinds} options={kindOptions}
-          onChange={next => { changeScope(); setKinds(next) }} />
-        <fieldset disabled={busy} className="space-y-2">
-          <legend className="mb-2 text-lg font-extrabold">练习顺序</legend>
-          <SegmentedControl.Root size="3" value={order} disabled={busy} aria-label="练习顺序"
-            onValueChange={value => {
-              if (value === 'lesson' || value === 'kind') { changeScope(); setOrder(value) }
-            }}>
-            <SegmentedControl.Item value="lesson">按课练习</SegmentedControl.Item>
-            <SegmentedControl.Item value="kind">按题型练习</SegmentedControl.Item>
-          </SegmentedControl.Root>
-          <p className="text-sm text-text-secondary" aria-live="polite">
-            {order === 'lesson' ? '练完一课选中的题型，再进入下一课。' : '练完所有选中课次的同一题型，再换下一种题型。'}
-          </p>
-        </fieldset>
-        {poolMessage || <Button size="3" loading={busy} disabled={!units.length || !kinds.length || busy} onClick={() => start()}>开始练习</Button>}
+        <SpecialScopeFields scope={scope} disabled={busy} onChange={next => {
+          changeScope()
+          setScope(next)
+        }} />
+        {poolMessage}
+        <div className="flex flex-wrap items-center gap-2">
+          {!poolMessage && <Button size="3" loading={busy} disabled={!units.length || !kinds.length || busy}
+            onClick={() => start()}>开始练习</Button>}
+          <Button ref={createPlanButton} size="3" variant="soft" disabled={!units.length || !kinds.length || busy}
+            onClick={() => { setPlanSaved(false); setPlanDialogOpen(true) }}>创建专项练习计划</Button>
+        </div>
+        {planSaved && <div className="flex flex-wrap items-center gap-2">
+          <p role="status" className="text-sm text-text-secondary">专项练习计划已保存。</p>
+          <Button asChild size="2" variant="soft"><Link href="/setting/plans/chinese">查看计划</Link></Button>
+        </div>}
       </StickerCard>
       {overviewError && <div className="flex items-center gap-2" role="alert">
         <span>{overviewError}</span><Button variant="soft" onClick={refresh}>重读记录</Button>
@@ -290,6 +266,11 @@ function PracticePage({ owner, book }: { owner: string; book: ChineseBookSlug })
         </ul>
       </StickerCard>}
     </div>}
+    {planDialogOpen && <SpecialPlanDialog owner={owner} fixedScope={scope} returnFocusRef={createPlanButton}
+      onClose={() => setPlanDialogOpen(false)} onSaved={() => {
+        setPlanDialogOpen(false)
+        setPlanSaved(true)
+      }} />}
     <AppDialog open={confirmLeave} onOpenChange={setConfirmLeave} title="离开这道题？" description="题目会保留在最近练习中。本次还未提交的笔迹将清除。">
       <div className="flex justify-end gap-3">
         <Button variant="soft" onClick={() => setConfirmLeave(false)}>继续写</Button>

@@ -11,7 +11,7 @@ export default function AdminNewChinesePlanPage() {
       padded={false}
       backHref="/setting/plans/chinese"
       backLabel="返回语文计划"
-      title="新建语文计划"
+      title="创建语文日常计划"
     >
       <ChineseRoadmapPlanEditor />
     </SettingsPageShell>
