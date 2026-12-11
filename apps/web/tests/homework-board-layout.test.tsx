@@ -17,7 +17,6 @@ const props = {
     classPeriods: 0, netMinutes: 150, homeworkTime: { start: '18:00', end: '21:30' },
   }])),
   onSave: () => {},
-  onDetails: () => {},
   readRemainingTime: () => null,
 }
 const assignment = (title: string, date: string, completed: number): FormalBoardSeed['tasks'][number] => {
@@ -32,7 +31,7 @@ const assignment = (title: string, date: string, completed: number): FormalBoard
   }
 }
 
-function renderBoard(narrow: boolean, onProgress = vi.fn()) {
+function renderBoard(narrow: boolean, onProgress = vi.fn(), onDetails = vi.fn()) {
   vi.stubGlobal('matchMedia', (query: string) => ({
     matches: query.includes('prefers-reduced-motion') || (narrow && query.includes('max-width')),
     addEventListener: () => {},
@@ -43,7 +42,7 @@ function renderBoard(narrow: boolean, onProgress = vi.fn()) {
     tasks: [assignment('每日口算', today, 1), assignment('周四练习', yesterday, 0), assignment('词语复习', today, 2)],
     quantityCellIds: [],
   }
-  render(<BoardView {...props} seed={seed} onProgress={onProgress} />)
+  render(<BoardView {...props} seed={seed} onProgress={onProgress} onDetails={onDetails} />)
 }
 
 afterEach(() => vi.unstubAllGlobals())
@@ -88,4 +87,28 @@ test('大屏保留七天矩阵，进度保存失败后恢复待做格', async ()
   await act(async () => { request.resolve({ ok: false }) })
   expect(week.getByRole('button', { name: /完成 每日口算/ })).toBeEnabled()
   expect(screen.getByRole('alert')).toHaveTextContent('打卡未保存')
+})
+
+test('手机从周视图进入选中的日期，日视图可查看详情并盖章完成', async () => {
+  const onProgress = vi.fn().mockResolvedValue({ ok: true })
+  const onDetails = vi.fn()
+  renderBoard(true, onProgress, onDetails)
+
+  const dates = within(screen.getByRole('group', { name: '本周日期与负荷' }))
+  fireEvent.click(dates.getByRole('button', { name: /2026-12-10/ }))
+  fireEvent.click(screen.getByRole('button', { name: '日视图' }))
+  const overview = within(screen.getByRole('region', { name: '当日作业概况' }))
+  expect(overview.getByText('12-10')).toBeVisible()
+  const list = within(screen.getByRole('list', { name: '当天待做作业' }))
+  fireEvent.click(list.getByRole('button', { name: '查看 周四练习 详情' }))
+  expect(onDetails).toHaveBeenCalledWith(expect.objectContaining({ planDate: yesterday }), expect.any(Function))
+  expect(onProgress).not.toHaveBeenCalled()
+
+  await act(async () => { fireEvent.click(list.getByRole('button', { name: /完成 周四练习/ })) })
+  expect(screen.getByText('当天作业清零啦！')).toBeVisible()
+  expect(overview.getByText('待做 0 项')).toBeVisible()
+  expect(overview.getByText('已完成 1 项')).toBeVisible()
+
+  fireEvent.click(screen.getByRole('button', { name: '复盘战绩' }))
+  expect(within(screen.getByRole('list', { name: '当天作业记录' })).getByRole('img', { name: '已完成' })).toBeVisible()
 })

@@ -1,10 +1,10 @@
-import { createContext, Fragment, useContext, useEffect, useId, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useId, useRef, useState } from 'react'
 import Image from 'next/image'
 import { isHomeworkWeekend as isWeekend, shiftHomeworkDate as addDays } from '@rosie/tasks'
 import { AppDialog, FormSelect } from '@rosie/ui'
 import { Button, SegmentedControl, TextField } from '@rosie/ui/themes'
 import { getDailyCapacity } from './capacity'
-import { COLOR_THEMES, canCheckIn, canCompleteCell, canCompleteUnit, createDistributedCells, findAdvanceCell,
+import { COLOR_THEMES, canCheckIn, canCompleteCell, createDistributedCells,
   formatWaterlinePercent, getOriginalPlanDate, getWeekdayLabel, isNextDayMakeup, isOptional, isPendingCell,
   remainingUnits, waterlinePercent } from './boardGridModel'
 
@@ -300,14 +300,14 @@ export function PostponeButton({ task, enabled, onPostpone, iconOnly = false, la
   );
 }
 
-function PostponeGlyph({ className }) {
+export function PostponeGlyph({ className }) {
   return <svg aria-hidden="true" className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor"
     strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
     <path d="M15 14l5-5-5-5M4 20v-7a4 4 0 0 1 4-4h12" />
   </svg>;
 }
 
-function SkipGlyph() {
+export function SkipGlyph() {
   return <><circle cx="12" cy="12" r="9" /><path d="m5.6 5.6 12.8 12.8" /></>;
 }
 
@@ -320,7 +320,7 @@ function TaskDetailsIcon({ className }) {
   );
 }
 
-function TaskCellDetails({ task, cell, theme, unitLabel, isOverdue, onComplete, onToggleSkip, onClose }) {
+export function TaskCellDetails({ task, cell, theme, unitLabel, isOverdue, onComplete, onToggleSkip, onClose }) {
   const dialogRef = useRef(null);
   const titleId = useId();
   useEffect(() => {
@@ -382,15 +382,18 @@ function TaskCellDetails({ task, cell, theme, unitLabel, isOverdue, onComplete, 
   );
 }
 
-function quantityTimeSuffix(task, cells, skippedOnly = false) {
-  if (task.mode !== 'count') return '';
-  let total = 0;
-  for (const cell of cells) {
-    const perUnit = cell.minutesPerUnit ?? task.minutesPerUnit;
-    if (!Number.isFinite(perUnit) || perUnit <= 0) return '';
-    total += (skippedOnly ? cell.capacity - cell.completed : cell.capacity) * perUnit;
-  }
-  return total > 0 ? `·${Math.max(1, Math.round(total))}m` : '';
+function cellTimeSuffix(task, cell, amount, spacious) {
+  const minutesPerUnit = cell.minutesPerUnit ?? task.minutesPerUnit;
+  if (task.mode !== 'count' || !Number.isFinite(minutesPerUnit) || minutesPerUnit <= 0 || amount <= 0) return '';
+  const minutes = Math.max(1, Math.round(amount * minutesPerUnit));
+  return spacious ? ` · 约 ${minutes} 分钟` : `·${minutes}m`;
+}
+
+export function StarGlyph({ starred }) {
+  return <svg aria-hidden="true" className="board-action-glyph" viewBox="0 0 24 24" fill={starred ? 'currentColor' : 'none'}
+    stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d="m12 3 2.8 5.7 6.3.9-4.5 4.4 1 6.2-5.6-3-5.6 3 1-6.2-4.5-4.4 6.3-.9Z" />
+  </svg>;
 }
 
 export function CompletionSeal({ done = false, partial = false }) {
@@ -403,7 +406,7 @@ export function CompletionSeal({ done = false, partial = false }) {
 }
 
 export function TaskCell({ task, cell, theme, unitLabel, day = false, mobile = false, whiteBackground = false,
-  showOverdueLabel = true, showPlanDate = false, summary, progress, onCellClick, onPostponeCell, onToggleStar, onToggleSkip }) {
+  today, showPlanDate = false, onCellClick, onPostponeCell, onToggleStar, onToggleSkip }) {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const openTaskDetails = useContext(BoardDetailsContext);
   const openDetails = () => openTaskDetails(task, cell, () => setDetailsOpen(true));
@@ -412,19 +415,19 @@ export function TaskCell({ task, cell, theme, unitLabel, day = false, mobile = f
   const canComplete = !!onCellClick && canCompleteCell(cell);
   const completeCell = event => void onCellClick(task.id, cell.id, { completeOnly: true, stamp: event.currentTarget });
   const makeup = isNextDayMakeup(cell);
-  const overdue = pending && cell.date > (cell.endDate || task.endDate);
-  const pct = progress ?? Math.round((cell.completed / cell.capacity) * 100);
-  const unit = mobile && task.mode !== 'count' ? '分钟' : unitLabel;
-  const suffix = summary ? '' : quantityTimeSuffix(task, [cell], cell.skipped);
-  const estimate = mobile && suffix ? ` · 约 ${suffix.slice(1, -1)} 分钟` : suffix;
+  const spacious = day || mobile;
+  const deadline = cell.endDate || task.endDate;
+  const overdue = pending && !makeup && (cell.date > deadline || (day && today > deadline));
+  const pct = Math.round((cell.completed / cell.capacity) * 100);
   const amount = cell.skipped ? cell.capacity - cell.completed : cell.capacity;
   const amountLabel = pending && (day || cell.completed > 0)
-    ? `${cell.completed}${mobile ? ' / ' : '/'}${amount}` : String(amount);
-  const label = summary || `${amountLabel}${mobile ? ' ' : ''}${unit}${estimate}`;
+    ? `${cell.completed}${spacious ? ' / ' : '/'}${amount}` : String(amount);
+  const label = `${amountLabel}${spacious ? ' ' : ''}${unitLabel}${cellTimeSuffix(task, cell, amount, spacious)}`;
   const note = cell.skipped ? '不做' : makeup ? '补做'
-    : overdue && showOverdueLabel ? '逾期' : cell.isCatchUp && pending ? '补' : '';
-  const planDate = showPlanDate ? getOriginalPlanDate(task, cell) ?? cell.date : null;
-  const status = mobile && done ? '已完成' : note;
+    : overdue ? '逾期' : cell.isCatchUp && pending ? '补' : '';
+  const originalDate = showPlanDate || (day && makeup) ? getOriginalPlanDate(task, cell) ?? cell.date : null;
+  const planDate = day && !makeup && originalDate === cell.date ? null : originalDate;
+  const status = spacious && done ? '已完成' : note;
   const color = done ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
     : cell.skipped ? 'border-dashed border-slate-300 bg-slate-100 text-slate-600'
     : overdue ? 'border-dashed border-rose-400 bg-rose-50 text-rose-700'
@@ -434,26 +437,15 @@ export function TaskCell({ task, cell, theme, unitLabel, day = false, mobile = f
     className="pointer-events-none absolute inset-y-0 left-0 rounded-l-xl bg-emerald-300/30 motion-safe:transition-[width]"
     style={{ width: `${Math.min(100, pct)}%` }} />;
 
-  if (day) {
-    const dayLabel = `${done ? '✓ ' : ''}${note ? `${note} ` : ''}${label}`;
-    return <div aria-busy={cell.boardSaving}
-      className={`relative flex h-8 w-full items-center justify-center overflow-hidden rounded-xl border px-1.5 text-xs font-semibold ${color}`}>
-      {progressFill}
-      <GridAction disabled={!canComplete} aria-label={`${canComplete ? '完成 ' : ''}${task.title}，${dayLabel}`}
-        onClick={completeCell} className="absolute inset-0 z-10 enabled:cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-indigo-600" />
-      <span className="pointer-events-none relative truncate text-center tabular-nums">{dayLabel}</span>
-    </div>;
-  }
-
   const postponeLabel = '按空余时间顺延此格';
   const starLabel = cell.isStarred ? '取消重点' : '标为重点';
   return (
-    <div aria-busy={cell.boardSaving} data-mobile={mobile}
+    <div aria-busy={cell.boardSaving} data-mobile={mobile} data-day={day}
       className={`board-task-cell relative grid w-full items-center rounded-xl border ${color}`}>
       {progressFill}
       {done ? <span className="board-cell-action" role="img" aria-label="已完成"><CompletionSeal done /></span>
         : pending ? <GridAction className="board-cell-action board-completion-action" disabled={!canComplete}
-          aria-label={`完成 ${task.title}，${cell.date}`}
+          aria-label={`完成 ${task.title}，${day ? label : cell.date}`}
           title={canComplete ? '完成此格' : '此格暂不能全部完成'} onClick={completeCell}>
           <CompletionSeal partial={cell.completed > 0} />
         </GridAction> : <span aria-hidden="true" />}
@@ -466,22 +458,26 @@ export function TaskCell({ task, cell, theme, unitLabel, day = false, mobile = f
         </span>}
         <span className="flex flex-wrap items-baseline gap-x-1 text-[11px] font-semibold tabular-nums">
           {status && <span className={overdue ? 'text-rose-700' : 'font-bold'}>{status}</span>}
-          <span className={mobile ? 'text-xs leading-snug' : 'leading-tight'}>{label}</span>
-          {planDate && <span className="text-[10px] font-medium text-slate-600">原计划 {planDate.slice(5)}</span>}
+          <span className={spacious ? 'text-xs leading-snug' : 'leading-tight'}>{label}</span>
+          {planDate && <span className="text-[11px] font-medium text-slate-600">
+            {day && makeup ? '原截止' : '原计划'} {planDate.slice(5)}
+          </span>}
         </span>
+        {day && <svg aria-hidden="true" className="size-4 shrink-0 text-slate-500" viewBox="0 0 16 16" fill="none"
+          stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+          <path d="m6 3.5 4.5 4.5L6 12.5" />
+        </svg>}
       </GridAction>
 
-      {pending && !isOptional(task) && <GridAction className="board-cell-action board-postpone-action" title={postponeLabel}
+      {!day && pending && !isOptional(task) && <GridAction className="board-cell-action board-postpone-action" title={postponeLabel}
         aria-label={`${task.title}，${postponeLabel}`} disabled={cell.boardSaving}
         onClick={() => void onPostponeCell(task.id, cell.id)}>
         <PostponeGlyph className="board-action-glyph" />
       </GridAction>}
-      {pending && <GridAction className="board-cell-action board-star-action" aria-label={`${starLabel} ${task.title}`}
+      {!day && pending && <GridAction className="board-cell-action board-star-action" aria-label={`${starLabel} ${task.title}`}
         title={starLabel} aria-pressed={!!cell.isStarred} disabled={cell.boardSaving}
         onClick={event => onToggleStar(event, task.id, cell.id)}>
-        <svg aria-hidden="true" className="board-action-glyph" viewBox="0 0 24 24" fill={cell.isStarred ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-          <path d="m12 3 2.8 5.7 6.3.9-4.5 4.4 1 6.2-5.6-3-5.6 3 1-6.2-4.5-4.4 6.3-.9Z" />
-        </svg>
+        <StarGlyph starred={cell.isStarred} />
       </GridAction>}
       {detailsOpen && <TaskCellDetails task={task} cell={cell} theme={theme} unitLabel={unitLabel} isOverdue={overdue}
         onComplete={onCellClick} onToggleSkip={onToggleSkip} onClose={() => setDetailsOpen(false)} />}
@@ -489,7 +485,7 @@ export function TaskCell({ task, cell, theme, unitLabel, day = false, mobile = f
   );
 }
 
-export function HabitTags({ habits, dayView, compact = false, onComplete }) {
+export function HabitTags({ habits, compact = false, onComplete }) {
   const titleId = useId();
   const completed = habits.filter(({ cell }) => !isPendingCell(cell)).length;
   const tags = <ul className={`custom-scrollbar flex min-w-0 flex-1 gap-1.5 px-0.5 pb-0.5 ${compact ? 'flex-wrap pt-1' : 'overflow-x-auto'}`}>
@@ -517,7 +513,7 @@ export function HabitTags({ habits, dayView, compact = false, onComplete }) {
   </details>;
 
   return (
-    <section aria-labelledby={titleId} className={`mt-2.5 flex w-full shrink-0 items-center gap-2 ${dayView ? 'mx-auto max-w-2xl' : ''}`}>
+    <section aria-labelledby={titleId} className="mt-2.5 flex w-full shrink-0 items-center gap-2">
       <h2 id={titleId} className="shrink-0 whitespace-nowrap text-xs font-semibold text-emerald-800">习惯<span className="sr-only"> · 选做</span></h2>
       {tags}
     </section>
@@ -697,229 +693,6 @@ export function MatrixBoardView({
               {t.title}{isOptional(t) ? ' · 选做' : ''} ✓
             </span>
           ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function DayTaskBadge({ hasSchedule, hasPendingToday, dayDone, daySkipped }) {
-  let label = '当日已完成';
-  let tone = 'bg-emerald-50 text-emerald-700';
-  if (!hasSchedule) {
-    label = '当日无排期';
-    tone = 'bg-slate-100 text-slate-600';
-  } else if (hasPendingToday) {
-    label = dayDone ? '进行中' : '待完成';
-    tone = 'bg-indigo-50 text-indigo-700';
-  } else if (daySkipped) {
-    label = dayDone ? '部分完成' : '当日不做';
-    tone = dayDone ? 'bg-amber-50 text-amber-800' : 'bg-slate-100 text-slate-700';
-  }
-  return <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium ${tone}`}>{label}</span>;
-}
-
-// ==================== 单日沉浸执行视图 ====================
-export function DayExecutionView({
-  selectedDate,
-  todayStr,
-  homeworkTimeLabel,
-  remainingHomework,
-  capacity,
-  dailyLoad,
-  tasks,
-  displayMode,
-  onAtomicStep,
-  onPostponeCell,
-  onCellClick,
-  onCompleteDay,
-  onToggleDayStar,
-  onToggleSkip,
-  onSkipDay,
-}) {
-  const [dayDetail, setDayDetail] = useState(null);
-  const openTaskDetails = useContext(BoardDetailsContext);
-  const isToday = selectedDate === todayStr;
-  const borrowAfter = selectedDate > todayStr ? selectedDate : todayStr;
-
-  const taskItems = tasks.map((task) => {
-      const cells = task.cells.filter((c) => c.date === selectedDate);
-      const pending = cells.filter(isPendingCell);
-      const postponeCell = pending.find(cell => !isNextDayMakeup(cell)) ?? pending[0];
-      const dayDone = cells.reduce((sum, cell) => sum + Math.min(cell.completed, cell.capacity), 0);
-      return {
-        task,
-        cells,
-        hasSchedule: cells.length > 0,
-        hasPendingToday: pending.length > 0,
-        canCheckInToday: pending.some(canCheckIn),
-        canCompleteToday: pending.length > 0 && pending.every(canCompleteCell),
-        dayTotal: cells.reduce((sum, cell) => sum + cell.capacity, 0),
-        dayDone,
-        daySkipped: cells.reduce((sum, cell) => sum + (cell.skipped ? Math.max(0, cell.capacity - cell.completed) : 0), 0),
-        dayStarred: pending.length > 0 && pending.every(cell => cell.isStarred),
-        visibleCells: displayMode === 'focus' ? pending : cells,
-        postponeCell,
-        advanceCell: findAdvanceCell(task.cells, borrowAfter),
-      };
-    });
-  const scheduledItems = taskItems.filter(item => item.visibleCells.length > 0);
-  const requiredWorkDone = !scheduledItems.some(item => item.hasPendingToday && !isOptional(item.task));
-  const advanceItems = displayMode === 'review' && requiredWorkDone
-    ? taskItems.filter(item => !item.visibleCells.length && item.advanceCell)
-    : [];
-  const dayItems = [...scheduledItems, ...advanceItems];
-
-  return (
-    <div className="max-w-2xl mx-auto">
-      {dayDetail && <TaskCellDetails {...dayDetail} onComplete={onCellClick} onToggleSkip={onToggleSkip}
-        onClose={() => setDayDetail(null)} />}
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-1">
-        <div>
-          <h2 className="text-sm font-bold text-slate-900">
-            {selectedDate} · {getWeekdayLabel(selectedDate)}
-            {isToday && <span className="ml-2 rounded-full bg-indigo-100 px-2 py-0.5 text-xs text-indigo-700">今天</span>}
-          </h2>
-          {homeworkTimeLabel}
-        </div>
-        <CapacityWaterline date={selectedDate} capacity={capacity} load={dailyLoad.get(selectedDate) ?? 0}
-          remainingHomework={remainingHomework} className="w-full max-w-[174px]" />
-      </div>
-
-      {dayItems.length > 0 ? (
-        <div className="space-y-2">
-          {dayItems.map(({ task, cells, hasSchedule, hasPendingToday, canCheckInToday, canCompleteToday, dayTotal, dayDone, daySkipped, dayStarred, visibleCells, postponeCell, advanceCell }, index) => {
-            const optional = isOptional(task);
-            const theme = COLOR_THEMES[optional ? 'emerald' : task.color] || COLOR_THEMES.blue;
-            const unitLabel = task.mode === 'count' ? (task.quantityUnit || '题') : 'm';
-            const advanceAmount = advanceCell && Math.min(task.atomicStep, advanceCell.boardStepId
-              ? advanceCell.boardUnits.filter(id => canCompleteUnit(advanceCell, id)).length
-              : advanceCell.capacity - advanceCell.completed);
-            const remaining = task.cells.reduce((total, cell) => total + remainingUnits(cell), 0);
-            const dayProgress = dayTotal ? dayDone / dayTotal * 100 : 0;
-            const skipProgress = dayTotal ? daySkipped / dayTotal * 100 : 0;
-            const skipSummary = daySkipped ? ` · 不做 ${daySkipped}${unitLabel}` : '';
-            const summary = `${isToday ? '今日' : '当日'} ${dayDone}/${dayTotal}${unitLabel}${quantityTimeSuffix(task, cells)}${skipSummary} · 总余 ${remaining}${unitLabel}`;
-            const useCellForSummary = visibleCells.length === 1 && !daySkipped;
-            const showPlanDates = visibleCells.length > 1;
-            const detailCell = visibleCells.find(isPendingCell) ?? visibleCells[0] ?? advanceCell;
-            const showDetails = cell => openTaskDetails(task, cell, () => setDayDetail({ task, cell, theme, unitLabel }));
-
-            return (
-              <Fragment key={task.id}>
-              {index === scheduledItems.length && <h2 className="pt-1 text-sm font-bold text-slate-700">可提前做</h2>}
-              <div className={`rounded-2xl border px-3 py-2.5 shadow-xs ${optional ? 'bg-emerald-50 border-emerald-200' : 'bg-white border-slate-200'}`}>
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex min-w-0 flex-wrap items-center gap-2">
-                    <span className={`w-3 h-3 shrink-0 rounded-full ${theme.dot}`}></span>
-                    <h3 className="font-bold leading-tight text-slate-800">
-                      <GridAction type="button" aria-label={`查看 ${task.title} 详情`} aria-haspopup="dialog"
-                        disabled={detailCell.boardSaving} onClick={() => showDetails(detailCell)}
-                        className="enabled:cursor-pointer">{task.title}</GridAction>
-                    </h3>
-                    <span className="text-xs text-slate-400">({task.subject})</span>
-                    {optional && <span className="shrink-0 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">选做</span>}
-                    <DayTaskBadge hasSchedule={hasSchedule} hasPendingToday={hasPendingToday} dayDone={dayDone} daySkipped={daySkipped} />
-                  </div>
-                  <div className="flex max-w-[65%] shrink-0 flex-wrap items-center justify-end gap-1.5">
-                    <PostponeButton task={task} enabled={!!postponeCell && !optional && !postponeCell.boardSaving}
-                      onPostpone={taskId => onPostponeCell(taskId, postponeCell.id)} />
-                    {onSkipDay && hasPendingToday && (
-                      <GridAction
-                        type="button"
-                        title="将本项作业当日未完成格标为不做"
-                        aria-label={`当日不做 ${task.title}`}
-                        onClick={() => onSkipDay(task.id, selectedDate)}
-                        className="day-skip-action inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-lg bg-slate-100 px-2 text-xs font-semibold text-slate-600 transition-colors hover:bg-rose-50 hover:text-rose-700"
-                      >
-                        <svg aria-hidden="true" className="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                          <SkipGlyph />
-                        </svg>
-                        不做
-                      </GridAction>
-                    )}
-                    {hasPendingToday && (
-                      <GridAction
-                        type="button"
-                        aria-pressed={dayStarred}
-                        onClick={() => onToggleDayStar(task.id, selectedDate)}
-                        className={`inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-lg px-2 text-xs font-semibold transition-colors ${dayStarred ? 'bg-amber-100 text-amber-800 hover:bg-amber-200' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
-                      >
-                        <span aria-hidden="true" className="text-amber-500">{dayStarred ? '★' : '☆'}</span>
-                        {dayStarred ? '取消重点' : '标为重点'}
-                      </GridAction>
-                    )}
-                    {hasPendingToday ? (
-                      <GridAction
-                        type="button"
-                        onClick={() => onAtomicStep(task.id, { date: selectedDate })}
-                        disabled={!canCheckInToday}
-                        className="whitespace-nowrap rounded-lg bg-indigo-600 px-2.5 py-1 text-xs font-semibold text-white transition-colors enabled:hover:bg-indigo-700 disabled:opacity-40"
-                      >
-                        +{task.atomicStep}{unitLabel} 打卡
-                      </GridAction>
-                    ) : requiredWorkDone && advanceCell ? (
-                      <GridAction
-                        type="button"
-                        title={`从 ${advanceCell.date.slice(5)} 提前完成 ${advanceAmount}${unitLabel}`}
-                        aria-label={`提前做 ${task.title}，${advanceCell.date.slice(5)} 的 ${advanceAmount}${unitLabel}`}
-                        onClick={() => onAtomicStep(task.id, { borrowAfter })}
-                        className="inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 bg-slate-100 px-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-200"
-                      >
-                        <svg aria-hidden="true" className="shrink-0" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M12 5v14M5 12h14" />
-                        </svg>
-                        <span>{advanceAmount}{unitLabel} ({advanceCell.date.slice(5)})</span>
-                      </GridAction>
-                    ) : null}
-                  </div>
-                </div>
-
-                {visibleCells.length > 0 && <div className={`mt-2 grid gap-1.5 ${visibleCells.length === 1 ? 'grid-cols-1' : visibleCells.length === 2 ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'}`}>
-                  {visibleCells.map(cell => {
-                    const makeup = isNextDayMakeup(cell);
-                    const planDate = showPlanDates || makeup ? getOriginalPlanDate(task, cell) ?? cell.date : undefined;
-                    const deadline = cell.endDate || task.endDate;
-                    const overdue = !makeup && showPlanDates && isPendingCell(cell) && (todayStr > deadline || cell.date > deadline);
-                    return <div key={cell.id} className="min-w-0">
-                      <TaskCell task={task} cell={cell} theme={theme} unitLabel={unitLabel} day
-                        showOverdueLabel={!showPlanDates} summary={useCellForSummary ? summary : undefined}
-                        progress={useCellForSummary ? dayProgress : undefined}
-                        onCellClick={onCellClick} />
-                      {(planDate || overdue) && (
-                        <div className="mt-1 flex flex-wrap items-center justify-center gap-x-1.5 text-xs leading-tight text-slate-600">
-                          {planDate && <GridAction aria-haspopup="dialog" disabled={cell.boardSaving}
-                            aria-label={`查看 ${task.title} ${planDate.slice(5)} 详情`} onClick={() => showDetails(cell)}
-                            className="enabled:cursor-pointer">
-                            <time dateTime={planDate}>{makeup ? '原截止' : '原计划'} {planDate.slice(5)}</time>
-                          </GridAction>}
-                          {overdue && <span className="font-bold text-rose-700" title={`截止 ${deadline}`}>逾期</span>}
-                        </div>
-                      )}
-                    </div>;
-                  })}
-                </div>}
-                {dayTotal > 0 && !useCellForSummary && (
-                  <GridAction disabled={!canCompleteToday} aria-label={`${canCompleteToday ? '完成 ' : ''}${task.title}，${summary}`}
-                    onClick={() => onCompleteDay(task.id, selectedDate)}
-                    className="relative mt-2 flex h-6 w-full items-center justify-center overflow-hidden rounded-lg bg-slate-100 text-xs font-semibold tabular-nums text-slate-800 enabled:cursor-pointer focus-visible:outline-indigo-600">
-                    <div className="absolute inset-y-0 left-0 bg-emerald-400/40" style={{ width: `${dayProgress}%` }} />
-                    {daySkipped > 0 && <div className="absolute inset-y-0 bg-slate-300" style={{ left: `${dayProgress}%`, width: `${skipProgress}%` }} />}
-                    <span className="relative">{summary}</span>
-                  </GridAction>
-                )}
-                {!dayTotal && <p className="mt-1.5 text-right text-xs font-medium tabular-nums text-slate-600">
-                  总余 <strong className="text-slate-800">{remaining}{unitLabel}</strong>
-                </p>}
-              </div>
-              </Fragment>
-            );
-          })}
-        </div>
-      ) : (
-        <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center">
-          <div className="text-2xl mb-2">✨</div>
-          <div className="font-bold text-slate-800">当日学科作业已全部清零！</div>
         </div>
       )}
     </div>

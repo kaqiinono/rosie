@@ -1,12 +1,10 @@
-import { useState } from 'react'
 import { getDailyCapacity } from './capacity'
 import { CapacityWaterline, GridAction, HabitTags, PostponeButton, TaskCell } from './BoardGrid'
 import { COLOR_THEMES, canCheckIn, formatWaterlinePercent, getWeekdayLabel, isPendingCell, waterlinePercent } from './boardGridModel'
 
-export default function MobileWeekBoard({ dates, today, capacity, dailyLoad, remainingHomework, displayMode,
+export default function MobileWeekBoard({ dates, today, selectedDate, onSelectDate, capacity, dailyLoad, remainingHomework, displayMode,
   tasks, habitTasks, renderTimeLabel, onAtomicStep, onPostpone, onCellClick, onPostponeCell, onToggleStar, onToggleSkip }) {
-  const [chosenDate, setChosenDate] = useState(null)
-  const date = dates.includes(chosenDate) ? chosenDate : dates.includes(today) ? today : dates[0]
+  const date = dates.includes(selectedDate) ? selectedDate : dates.includes(today) ? today : dates[0]
   const reviewing = displayMode === 'review'
   const entries = tasks.flatMap(task => {
     const cells = task.cells.filter(cell => cell.date === date)
@@ -26,7 +24,7 @@ export default function MobileWeekBoard({ dates, today, capacity, dailyLoad, rem
         const available = remainingHomework?.date === day ? remainingHomework.minutes : getDailyCapacity(day, capacity)?.netMinutes
         const percent = available == null ? null : waterlinePercent(load, available)
         const weekday = getWeekdayLabel(day)
-        return <GridAction key={day} onClick={() => setChosenDate(day)} aria-pressed={date === day}
+        return <GridAction key={day} onClick={() => onSelectDate(day)} aria-pressed={date === day}
           aria-current={day === today ? 'date' : undefined}
           aria-label={`${day} ${weekday}，负荷 ${Number(load.toFixed(1))} 分钟${percent == null ? '' : `，水位 ${formatWaterlinePercent(percent)}`}`}
           className="mobile-board-date flex min-h-12 min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl border border-transparent px-0.5 text-xs">

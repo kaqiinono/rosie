@@ -56,7 +56,6 @@
   .homework-board .week-matrix-card { flex-shrink: 0; max-height: 65dvh; }
 }
 @media (hover: none), (any-pointer: coarse) {
-  .homework-board .day-skip-action { min-height: 32px; touch-action: manipulation; }
   .homework-board .date-tab-arrow { min-width: 44px; min-height: 44px; }
   .homework-board .board-matrix { --matrix-day-width: 184px; }
 }
@@ -183,4 +182,57 @@
 @media (prefers-reduced-motion: reduce) {
   .homework-board .board-completion-burst { opacity: 0; animation-duration: 1ms; }
   .homework-board :is(.board-burst-star, .board-burst-rosie) { animation: none; }
+}
+
+.homework-board .board-task-cell[data-day="true"] {
+  --cell-action-width: 44px;
+  min-height: 48px;
+  padding-inline-end: 8px;
+}
+.homework-board [data-day="true"] .board-cell-details {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.homework-board [data-day="true"] .completion-seal { width: 26px; height: 26px; }
+.homework-board .day-task-actions .board-cell-action {
+  width: 44px;
+  min-height: 44px;
+}
+.homework-board .day-task-actions .board-action-glyph { width: 19px; height: 19px; }
+.homework-board :is(.day-check-in, .day-secondary-action) {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding-inline: 9px;
+  border: 1px solid #a9d8c0;
+  border-radius: 11px;
+  background: #eaf8ef;
+  color: #155741;
+  font-size: 12px;
+  font-weight: 700;
+  touch-action: manipulation;
+}
+.homework-board .day-secondary-action {
+  border-color: #e7dcc8;
+  background: #fcf5e8;
+  color: #604b31;
+}
+.homework-board :is(.day-check-in, .day-secondary-action):enabled { cursor: pointer; }
+.homework-board :is(.day-check-in, .day-secondary-action):disabled { opacity: .48; }
+.homework-board :is(.day-task-name, .day-check-in, .day-secondary-action):focus-visible {
+  outline: 2px solid #4338ca;
+  outline-offset: -2px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .homework-board .day-task-actions .board-cell-action:enabled:hover { background: #fbf5e9; }
+  .homework-board .day-check-in:enabled:hover { background: #d9f2e3; }
+  .homework-board .day-secondary-action:enabled:hover { background: #f6ead4; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .homework-board :is(.day-check-in, .day-secondary-action) { transition: transform 140ms ease-out; }
+  .homework-board :is(.day-check-in, .day-secondary-action):enabled:active { transform: scale(.96); }
 }
