@@ -99,6 +99,9 @@ Radix `Badge` (see the 场景→组件速查 table in the guide and `packages/ui
 class recipes are blocked by the `hand-card` rule, and hand-written native `<button>/<input>/<select>/<textarea>`
 by the `native-control` rule (use `@rosie/ui/themes`; dark immersive areas wrap in `DarkScope`).
 
+For Rosie artwork, illustrated entry cards, and mobile layout on the site and subject homepages,
+follow [首页与模块首页的视觉规范](DESIGN.md#首页与模块首页的视觉规范).
+
 **Styling ownership:** `apps/web/src/app/globals.css` holds ONLY global/shared styles — the Tailwind
 import + `@source` scan list, theme tokens (`@theme`, design-token `:root`), shared `@keyframes`
 exposed as `animate-*` utilities, and cross-package animations. **Module-specific CSS (custom

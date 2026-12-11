@@ -1,5 +1,16 @@
 # Rosie design context
 
+## 首页与模块首页的视觉规范
+
+Rosie 总首页与学科首页统一使用「软糖贴纸」风格。欢迎区用简洁的标题配品牌角色插画。Rosie 保留珊瑚粉圆形轮廓、双马尾、黄色发圈和奶油色爱心，根据页面主题换姿势和道具，例如英语捧书、数学拿三角尺、语文拿毛笔。
+
+- 学科首页先展示当前计划或继续学习入口，再按使用顺序排列课程和工具。欢迎区、区块标题和卡片说明各自承担不同的信息。入口沿用业务名称，说明用一句话讲清可以做什么。
+- 卡片使用 `StickerCard` 的大圆角、实色浅底、暖色描边和平底投影。学科主题色随模块变化，语文沿用橙色。数量和状态使用 Radix `Badge`，进度使用已有进度组件或带无障碍名称的进度条，值取自真实学习数据。
+- 入口使用能表达功能的彩色卡通贴纸。项目内可复用的插画优先复用，新插画按实际展示尺寸导出透明 WebP。图标旁已有可见文字时用空替代文本。可点击卡片保留键盘焦点样式，插画动效尊重减少动态效果的系统设置。
+- 手机端紧凑入口优先双列，需要展示课本、课程摘要或进度的卡片用足整行。桌面按可用宽度展开网格。计划名称可以换行，章节、数量和状态在窄屏保留可读性。
+
+页面参考 [总首页](apps/web/src/app/page.tsx)、[英语首页](apps/web/src/app/english/page.tsx)、[数学首页](apps/web/src/app/math/page.tsx)和[语文首页](packages/chinese/src/components/ChineseLandingPage.tsx)。
+
 ## Theater subtitle editing
 
 The subtitle editor shows the selected cue's English and Chinese text together and
