@@ -33,9 +33,8 @@ function DayTaskCard({ item, selectedDate, today, borrowAfter, onAtomicStep, onP
   }
   const checkIn = hasPending && <GridAction onClick={() => onAtomicStep(task.id, { date: selectedDate })}
     disabled={!pending.some(canCheckIn)} aria-label={`${task.title} 打卡 +${task.atomicStep} ${unit}`}
-    className="day-check-in shrink-0 flex-col gap-0 leading-tight">
-    <span>+{task.atomicStep} {unit}</span>
-    <span className="text-[10px] font-medium">打卡</span>
+    title={`打卡 +${task.atomicStep} ${unit}`} className="day-check-in size-12 shrink-0 self-center tabular-nums">
+    +{task.atomicStep}
   </GridAction>
 
   return <StickerCard as="li" className="min-w-0 p-2.5 sm:p-3" radius="md" size="none" elevation="sm">

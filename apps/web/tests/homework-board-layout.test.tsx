@@ -100,6 +100,7 @@ test('手机从周视图进入选中的日期，日视图可查看详情并盖�
   const overview = within(screen.getByRole('region', { name: '当日作业概况' }))
   expect(overview.getByText('12-10')).toBeVisible()
   const list = within(screen.getByRole('list', { name: '当天待做作业' }))
+  expect(list.getByRole('button', { name: '周四练习 打卡 +1 题' }).textContent).toBe('+1')
   fireEvent.click(list.getByRole('button', { name: '查看 周四练习 详情' }))
   expect(onDetails).toHaveBeenCalledWith(expect.objectContaining({ planDate: yesterday }), expect.any(Function))
   expect(onProgress).not.toHaveBeenCalled()
