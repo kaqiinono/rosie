@@ -1,5 +1,6 @@
 'use client'
 
+import Image from 'next/image'
 import Link from 'next/link'
 import { useEffect, useMemo } from 'react'
 import { useAuth } from '@rosie/core'
@@ -16,8 +17,9 @@ import {
 } from '../utils/chineseRoadmapPlanLogic'
 import { formatPlanQuizTypes } from './plans/chinese-roadmap-plan-shared'
 import { StickerCard } from '@rosie/ui'
+import { Badge, Spinner } from '@rosie/ui/themes'
 
-export default function ChineseDailyCard() {
+export default function ChineseDailyCard({ illustration }: { illustration?: string }) {
   const { user } = useAuth()
   const {
     lessons,
@@ -108,39 +110,79 @@ export default function ChineseDailyCard() {
   const isLoading = plansLoading || (isCharDataLoading && !isCharDataReady)
   const pct = total > 0 ? Math.round((done / total) * 100) : 0
   const quizSummary = activePlan ? formatPlanQuizTypes(activePlan.quizTypes) : ''
+  const planLabel = focusPlan?.title || bookLabel
+  const completed = planCompleted || (!activePlan && allDone)
+
+  let action = lessonDone ? '继续' : '去学习'
+  if (isLoading) action = '…'
+  else if (completed) action = '通关'
+  else if (activePlan) action = '去练习'
 
   return (
-    <StickerCard asChild interactive tone="peach" size="none" radius="md">
+    <StickerCard
+      asChild
+      interactive
+      tone={illustration ? 'white' : 'peach'}
+      size="none"
+      radius={illustration ? 'lg' : 'md'}
+      elevation={illustration ? 'sm' : 'md'}
+    >
       <Link
         href={href}
         onClick={() => {
           if (focusPlan) setActiveChineseBook(focusPlan.bookSlug)
         }}
-        className="group relative block w-full no-underline"
+        aria-busy={illustration ? isLoading : undefined}
+        className="group relative block w-full no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700"
       >
         <div className="px-4 py-4">
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-2">
-              <span className="shrink-0 text-lg">📖</span>
-              <span className="truncate text-sm font-extrabold text-orange-900">今日任务</span>
-              <span className="shrink-0 rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-bold text-orange-800">
-                {focusPlan ? focusPlan.title || bookLabel : bookLabel}
+          {illustration ? (
+            <div className="mb-2 flex min-w-0 items-center gap-3">
+              <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-orange-50">
+                <Image src={illustration} alt="" width={38} height={38} unoptimized />
               </span>
+              <span className="min-w-0 grow">
+                <span className="text-text-primary block text-base leading-tight font-black">
+                  今日任务
+                </span>
+                <span className="text-text-secondary mt-0.5 block text-xs leading-snug font-semibold wrap-anywhere">
+                  {planLabel}
+                </span>
+              </span>
+              {!isLoading && (
+                <Badge color={completed ? 'green' : 'orange'} radius="full" variant="soft">
+                  {action} <span aria-hidden>›</span>
+                </Badge>
+              )}
             </div>
-            <div className="flex shrink-0 items-center gap-1 text-xs font-bold text-orange-700 transition-transform group-hover:translate-x-0.5">
-              {(() => {
-                if (isLoading) return '…'
-                if (planCompleted || (!activePlan && allDone)) return '✅ 通关'
-                if (activePlan) return '去练习'
-                if (lessonDone) return '继续'
-                return '去学习'
-              })()}
-              <span>→</span>
+          ) : (
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="shrink-0 text-lg">📖</span>
+                <span className="truncate text-sm font-extrabold text-orange-900">今日任务</span>
+                <span className="shrink-0 rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-bold text-orange-800">
+                  {planLabel}
+                </span>
+              </div>
+              <div className="flex shrink-0 items-center gap-1 text-xs font-bold text-orange-700 transition-transform group-hover:translate-x-0.5">
+                {completed && !isLoading ? `✅ ${action}` : action}
+                <span>→</span>
+              </div>
             </div>
-          </div>
+          )}
 
           {isLoading ? (
-            <div className="h-2 w-full animate-pulse rounded-full bg-orange-100" />
+            illustration ? (
+              <span
+                role="status"
+                className="text-text-secondary flex items-center gap-1.5 text-xs font-semibold"
+              >
+                <Spinner size="1" />
+                正在读取今日任务…
+              </span>
+            ) : (
+              <div className="h-2 w-full animate-pulse rounded-full bg-orange-100" />
+            )
           ) : planCompleted ? (
             <p className="text-xs font-medium text-orange-800">
               {completedPlan?.title ? `「${completedPlan.title}」已通关` : '计划已通关'}
@@ -178,7 +220,12 @@ export default function ChineseDailyCard() {
 
               {total > 0 && (
                 <div className="mt-3 flex items-center gap-2">
-                  <div className="relative h-2.5 flex-1 overflow-hidden rounded-full bg-orange-100">
+                  <div
+                    className="relative h-2.5 flex-1 overflow-hidden rounded-full bg-orange-100"
+                    role="progressbar"
+                    aria-label="本课生字练习进度"
+                    aria-valuenow={pct}
+                  >
                     <div
                       className="absolute inset-y-0 left-0 rounded-full transition-all duration-500"
                       style={{
@@ -203,7 +250,7 @@ export default function ChineseDailyCard() {
                       className={`rounded-lg border-2 px-2 py-0.5 text-xs font-bold ${
                         item.done
                           ? 'border-emerald-200 bg-emerald-50 text-emerald-800 line-through opacity-80'
-                          : 'border-orange-200 text-text-primary bg-white'
+                          : 'text-text-primary border-orange-200 bg-white'
                       }`}
                     >
                       {item.ch}
@@ -219,7 +266,9 @@ export default function ChineseDailyCard() {
               )}
             </>
           ) : (
-            <p className="text-xs font-medium text-orange-800">字库加载中，请稍候…</p>
+            <p className="text-xs font-medium text-orange-800">
+              {illustration ? '本册学习进度暂不可用，可以先选教材学习。' : '字库加载中，请稍候…'}
+            </p>
           )}
         </div>
       </Link>
