@@ -241,6 +241,7 @@ export function usePlaylistPlayer(): PlaylistPlayer {
 
   const notifyPlay = useCallback(() => {
     if (!ordinaryPlaybackAllowed()) { audioRef.current?.pause(); setIsPaused(true); return }
+    if (queueRef.current.length > 0) setIsPlaying(true)
     setIsPaused(false)
   }, [])
 
