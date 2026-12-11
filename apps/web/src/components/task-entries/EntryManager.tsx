@@ -3,7 +3,7 @@
 import { useId, useRef, useState } from 'react'
 import { isAdaptivePlanPath } from './englishPlans'
 import { applyEntryPresets, dailyCalcPath, presetApplyMessage } from './presets'
-import { AppDialog, LoadingOverlay, PageBreadcrumb, StickerCard } from '@rosie/ui'
+import { AppDialog, LoadingOverlay, StickerCard } from '@rosie/ui'
 import { Badge, Button, Flex, Grid, Heading, Select, Text, TextField } from '@rosie/ui/themes'
 import { entryVariables, usePracticeEntries, type PracticeEntry } from '@rosie/tasks'
 import { refreshSavedRows } from './refreshList'
@@ -11,6 +11,7 @@ import { attachResources } from './resources'
 import ScopeContentBuilder from './ScopeContentBuilder'
 import EntryRowPreview from './EntryRowPreview'
 import LessonResourceTags, { lessonResources } from './LessonResourceTags'
+import SettingsPageShell from '@/components/settings/SettingsPageShell'
 
 const subjects = { math: '数学', chinese: '语文', english: '英语', life: '生活 / 其他' }
 function isDailyCalcPath(path: string) {
@@ -114,37 +115,38 @@ export default function EntryManager({ initialSubject = 'math' }: { initialSubje
     ;[rows[index], rows[target]] = [rows[target], rows[index]]
     patch({ rows })
   }
-  return <Flex direction="column" gap="4" p="4" maxWidth="1100px" mx="auto" minHeight="85dvh">
-    <PageBreadcrumb variant="inline" />
-    <Flex justify="between" align="center" gap="3" wrap="wrap">
-      <Heading>作业内容管理</Heading>
-      <Flex gap="2" wrap="wrap">
-        <Button variant="soft" loading={presetBusy} disabled={!userId || presetBusy} onClick={() => void applyPresets()}>{presetFollowUp ? '更新预设' : '内容预设'}</Button>
-        <Button onClick={() => open(null)}>新增内容</Button>
-      </Flex>
-    </Flex>
-    <Text color="gray">维护作业内容及完整列表。进入页面只读取已保存的内容。点「内容预设」时才会检查：还没有就新增，已经有过就按当前预设更新。作业只需选择内容与开始项，各自记录进度。</Text>
-    {presetMessage && <Text role={presetIsError ? 'alert' : 'status'}>{presetMessage}</Text>}
-    <Select.Root value={subject} onValueChange={(value) => setSubject(value as Draft['subject'])}>
-      <Select.Trigger aria-label="筛选内容科目" /><Select.Content>{Object.entries(subjects).map(([id, label]) => <Select.Item key={id} value={id}>{label}</Select.Item>)}</Select.Content>
-    </Select.Root>
-    {message && editing === undefined && <Text role="status">{message}</Text>}
-    {api.isLoading ? <Flex flexGrow="1" position="relative"><LoadingOverlay visible placement="content" /></Flex> : api.error ?
-      <Button loading={busy} onClick={async () => { setBusy(true); try { await api.refresh() } catch { setMessage('读取失败，请重试') } finally { setBusy(false) } }}>读取失败，重试</Button> : <>
-      {!entries.length && <Text>本科目还没有作业内容。</Text>}
-      {entries.map((entry) => <StickerCard key={entry.id} size="md">
+  return <SettingsPageShell artwork="homework" title="作业内容管理" backHref="/setting" backLabel="返回个人配置" fillContent>
+    <Flex direction="column" gap="4" flexGrow="1">
+      <StickerCard tone="mint" size="sm" elevation="sm">
         <Flex direction="column" gap="2">
-          <Text weight="bold">{entry.name} · {subjects[entry.subject]}</Text>
-          <Text size="2">{entry.path}</Text>
-          <Text size="2" color="gray">{entryVariables(entry.path).length ? `${entry.rows.length} 项作业内容` : '固定链接，每次重复使用'}</Text>
+          <Text size="2">设置可供作业选用的内容与顺序。点击「内容预设」可按当前预设新增或更新清单。</Text>
           <Flex gap="2" wrap="wrap">
-            <Button variant="soft" disabled={refreshingId === entry.id} onClick={() => open(entry)}>编辑</Button>
-            {entry.rows.length > 0 && <Button variant="soft" loading={refreshingId === entry.id} disabled={refreshingId !== null && refreshingId !== entry.id} onClick={() => void refreshList(entry)}>刷新清单</Button>}
-            <Button variant="soft" color="red" disabled={refreshingId === entry.id} onClick={() => setDeleting(entry)}>删除</Button>
+            <Button variant="soft" loading={presetBusy} disabled={!userId || presetBusy} onClick={() => void applyPresets()}>{presetFollowUp ? '更新预设' : '内容预设'}</Button>
+            <Button onClick={() => open(null)}>新增内容</Button>
           </Flex>
         </Flex>
-      </StickerCard>)}
-    </>}
+      </StickerCard>
+      {presetMessage && <Text role={presetIsError ? 'alert' : 'status'}>{presetMessage}</Text>}
+      <Select.Root value={subject} onValueChange={(value) => setSubject(value as Draft['subject'])}>
+        <Select.Trigger aria-label="筛选内容科目" /><Select.Content>{Object.entries(subjects).map(([id, label]) => <Select.Item key={id} value={id}>{label}</Select.Item>)}</Select.Content>
+      </Select.Root>
+      {message && editing === undefined && <Text role="status">{message}</Text>}
+      {api.isLoading ? <Flex flexGrow="1" position="relative"><LoadingOverlay visible placement="content" /></Flex> : api.error ?
+        <Button loading={busy} onClick={async () => { setBusy(true); try { await api.refresh() } catch { setMessage('读取失败，请重试') } finally { setBusy(false) } }}>读取失败，重试</Button> : <>
+        {!entries.length && <Text>本科目还没有作业内容。</Text>}
+        {entries.map((entry) => <StickerCard key={entry.id} size="md">
+          <Flex direction="column" gap="2">
+            <Text weight="bold">{entry.name} · {subjects[entry.subject]}</Text>
+            <Text size="2" className="wrap-anywhere">{entry.path}</Text>
+            <Text size="2" color="gray">{entryVariables(entry.path).length ? `${entry.rows.length} 项作业内容` : '固定链接，每次重复使用'}</Text>
+            <Flex gap="2" wrap="wrap">
+              <Button variant="soft" disabled={refreshingId === entry.id} onClick={() => open(entry)}>编辑</Button>
+              {entry.rows.length > 0 && <Button variant="soft" loading={refreshingId === entry.id} disabled={refreshingId !== null && refreshingId !== entry.id} onClick={() => void refreshList(entry)}>刷新清单</Button>}
+              <Button variant="soft" color="red" disabled={refreshingId === entry.id} onClick={() => setDeleting(entry)}>删除</Button>
+            </Flex>
+          </Flex>
+        </StickerCard>)}
+      </>}
     <AppDialog open={editing !== undefined} title={editing ? '编辑作业内容' : '新增作业内容'} size="form" mobileFullscreen contentLayout={entryPhase === 'choose' ? 'fill' : 'scroll'}
       footer={<Flex direction="column" gap="2">
         <Flex gap="2" align="stretch" wrap="wrap">
@@ -254,5 +256,6 @@ export default function EntryManager({ initialSubject = 'math' }: { initialSubje
         finally { setBusy(false) }
       }}>确认删除</Button></Flex>
     </AppDialog>
-  </Flex>
+    </Flex>
+  </SettingsPageShell>
 }

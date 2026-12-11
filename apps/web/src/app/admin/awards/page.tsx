@@ -18,9 +18,10 @@ import {
   type StarColor,
 } from '@rosie/rewards'
 import type { VoucherCategory, VoucherTemplate } from '@rosie/core'
-import { AppDialog, PageShell } from '@rosie/ui'
+import { AppDialog, PageShell, StickerCard } from '@rosie/ui'
 import { Badge, Button, TextField } from '@rosie/ui/themes'
 import VoucherTemplateModal from '@/components/admin/VoucherTemplateModal'
+import { SettingsArtwork } from '@/components/settings/SettingsArtwork'
 
 const COLOR_TO_SOURCE: Record<StarColor, 'calc' | 'english' | 'math'> = {
   yellow: 'calc',
@@ -386,50 +387,44 @@ export default function AwardsAdminPage() {
 
   return (
     <PageShell
-      tone="rose"
+      tone={isTemplateAdmin ? 'rose' : 'paper'}
       width="default"
       backHref={isTemplateAdmin ? '/admin' : '/setting'}
-      backLabel={isTemplateAdmin ? '返回管理后台' : '返回用户配置'}
-      icon="🛠"
-      title={isTemplateAdmin ? '管理 · 奖券模板' : '配置 · 星星与奖券'}
+      backLabel={isTemplateAdmin ? '返回管理后台' : '返回个人配置'}
+      icon={isTemplateAdmin ? '🛠' : <SettingsArtwork name="awards" />}
+      title={isTemplateAdmin ? '管理 · 奖券模板' : '星星与奖券'}
+      headerFeedback={!isTemplateAdmin && flash && (
+        <Badge color="green" variant="soft" radius="full" size="2" role="status">
+          {flash}
+        </Badge>
+      )}
       actions={
-        <>
-          {flash && (
-            <Badge color="green" variant="soft" radius="full" size="2">
-              ✓ {flash}
-            </Badge>
-          )}
-          {isAdmin && !isTemplateAdmin && (
-            <Button
-              type="button"
-              size="1"
-              variant="soft"
-              color="gray"
-              radius="full"
-              disabled={!!busy}
-              loading={busy === 'compact'}
-              onClick={() => void handleCompactStars()}
-              title="把 7 天前的逐题星星记录按日合并，总额不变"
-            >
-              压缩历史记录
-            </Button>
-          )}
-        </>
+        isTemplateAdmin && flash ? (
+          <Badge color="green" variant="soft" radius="full" size="2">✓ {flash}</Badge>
+        ) : isAdmin && !isTemplateAdmin ? (
+          <Button
+            type="button"
+            size="1"
+            variant="soft"
+            color="gray"
+            radius="full"
+            disabled={!!busy}
+            loading={busy === 'compact'}
+            onClick={() => void handleCompactStars()}
+            title="把 7 天前的逐题星星记录按日合并，总额不变"
+          >
+            压缩历史记录
+          </Button>
+        ) : undefined
       }
     >
       <div className="space-y-6">
         {!isTemplateAdmin && (
           <>
             {/* Current balances + face value */}
-            <section
-              className="rounded-3xl p-5"
-              style={{
-                background: 'rgba(244,63,94,0.08)',
-                border: '1.5px solid rgba(245,158,11,0.22)',
-              }}
-            >
+            <StickerCard as="section" tone="warning" size="md" elevation="sm" aria-label="当前星星余额">
               <div className="mb-3 flex items-end justify-between gap-3">
-                <div className="text-[11px] font-extrabold tracking-[0.22em] text-amber-800/80 uppercase">
+                <div className="text-text-primary text-base font-black">
                   当前余额
                 </div>
                 <div className="text-right">
@@ -439,7 +434,7 @@ export default function AwardsAdminPage() {
                   </div>
                 </div>
               </div>
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-3 gap-1.5 sm:gap-3">
                 {COLORS.map((c) => {
                   const hex = STAR_COLOR_HEX[c]
                   const balance = balancesByColor[c]
@@ -459,7 +454,7 @@ export default function AwardsAdminPage() {
                   return (
                     <div
                       key={c}
-                      className="rounded-2xl p-3 text-center"
+                      className="min-w-0 rounded-2xl px-1 py-2 text-center sm:p-3"
                       style={{
                         background: `${hex.bg}`,
                         border: `1.5px solid ${hex.border}`,
@@ -518,7 +513,7 @@ export default function AwardsAdminPage() {
                   )
                 })}
               </div>
-            </section>
+            </StickerCard>
 
             <StarAdjustmentPanel
               balances={balancesByColor}

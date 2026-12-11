@@ -187,7 +187,7 @@ interface SectionHeadingProps {
 function SectionHeading({ children, suffix }: SectionHeadingProps) {
   return (
     <h2
-      className="mb-2 text-[11px] font-extrabold tracking-widest uppercase"
+      className="mb-2 flex items-center gap-2 border-l-4 border-violet-400 pl-2 text-sm font-black"
       style={{ color: 'rgba(196,181,253,0.45)' }}
     >
       {children}
@@ -480,7 +480,7 @@ export default function CalcSettingsPage() {
   if (isLoading) {
     return (
       <>
-        <CalcAppHeader title="策略设置" backHref="/setting/calc" backLabel="策略列表" />
+        <CalcAppHeader appearance="settings" title="策略设置" backHref="/setting/calc" backLabel="策略列表" />
         <div
           className="mx-auto max-w-[640px] px-4 py-10 text-center text-[13px]"
           style={{ color: 'rgba(196,181,253,0.4)' }}
@@ -494,7 +494,7 @@ export default function CalcSettingsPage() {
   if (strategyId && !strategy) {
     return (
       <>
-        <CalcAppHeader title="策略不存在" backHref="/setting/calc" backLabel="策略列表" />
+        <CalcAppHeader appearance="settings" title="策略不存在" backHref="/setting/calc" backLabel="策略列表" />
         <main className="mx-auto max-w-[640px] px-4 py-12 text-center">
           <p className="text-sm text-violet-200/60">这条口算策略可能已被删除。</p>
           <Link
@@ -534,6 +534,7 @@ export default function CalcSettingsPage() {
   return (
     <>
       <CalcAppHeader
+        appearance="settings"
         title={strategyId ? '编辑口算策略' : '新增口算策略'}
         backHref="/setting/calc"
         backLabel="策略列表"
@@ -548,7 +549,7 @@ export default function CalcSettingsPage() {
                 color: '#67e8f9',
               }}
             >
-              📊 学习报告
+              学习报告
             </Link>
             {/* 档位标准 — 全量运算四档建议耗时一览 */}
             <button
@@ -561,14 +562,14 @@ export default function CalcSettingsPage() {
                 color: '#c4b5fd',
               }}
             >
-              🎯 档位标准
+              档位标准
             </button>
           </div>
         }
       />
 
       <main className="relative mx-auto max-w-[640px] space-y-5 px-4 pt-5 pb-12">
-        <section>
+        <section className="rounded-2xl border border-violet-300/30 bg-[#211b3f] p-3.5">
           <SectionHeading>策略名称</SectionHeading>
           <label className="block">
             <span className="sr-only">策略名称</span>
@@ -589,7 +590,7 @@ export default function CalcSettingsPage() {
               }}
             />
           </label>
-          <p className="mt-1.5 text-[11px] text-violet-200/35">
+          <p className="mt-1.5 text-[11px] text-violet-200/75">
             名称会显示在策略列表中，最多 40 个字符。
           </p>
         </section>
