@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { isHomeworkWeekend as isWeekend, shiftHomeworkDate as addDays } from '@rosie/tasks'
 import { Button } from '@rosie/ui/themes'
 import { getDailyCapacity, getPlannedLoad, reallocate, reallocateByCapacity } from './capacity'
@@ -9,9 +9,22 @@ import { boardScheduleChanges, canCheckIn, canCompleteCell, canCompleteUnit, can
   isOptional, isPendingCell, overlayBoardCompletions, reconcileFormalBoard, recoverFutureOverdueCells,
   restoreBoard, restoreTask, summarizeRebalance, waterlinePercent } from './boardGridModel'
 import { scheduleWeighted } from './weightedSchedule'
-import { AddTaskModal, BoardDetailsContext, BoardToolbarMore, DateTabArrow, DayExecutionView, GridAction, HabitTags,
+import { AddTaskModal, BoardDetailsContext, BoardToolbarMore, DateTabArrow, GridAction, HabitTags,
   HomeworkTimeLabel, MatrixBoardView, RebalanceDialog } from './BoardGrid'
+import DayExecutionView from './DayExecutionView'
+import MobileWeekBoard from './MobileWeekBoard'
+import CompletionBursts from './CompletionBursts'
 import './boardGrid.css'
+
+const mobileWeekQuery = '(max-width: 767px)'
+const mobileWeekLayout = () => window.matchMedia(mobileWeekQuery).matches
+const serverWeekLayout = () => false
+
+function subscribeWeekLayout(update) {
+  const media = window.matchMedia(mobileWeekQuery)
+  media.addEventListener('change', update)
+  return () => media.removeEventListener('change', update)
+}
 
 const compactToolbarQuery = '(max-width: 1100px), (max-height: 560px)'
 
@@ -42,6 +55,9 @@ export default function BoardView({ today, seed, savedTasks, getCapacities, avai
   const [todayStr, setBoardToday] = useState(initialToday);
   const [remainingHomework, setRemainingHomework] = useState(availableTime);
   const [compactToolbar, setCompactToolbar] = useState(false);
+  const narrow = useSyncExternalStore(subscribeWeekLayout, mobileWeekLayout, serverWeekLayout);
+  const [bursts, setBursts] = useState([]);
+  const nextBurstId = useRef(0);
   const currentWeekStart = getWeekStart(todayStr);
   const [loadedBoard] = useState(() => {
     if (formal) return { tasks: reconcileFormalBoard(initialTasks, savedTasks), recovered: false };
@@ -162,12 +178,13 @@ export default function BoardView({ today, seed, savedTasks, getCapacities, avai
     return true;
   }
 
-  async function queueFormalCompletion(task, cell, unitIds, advanceMessage) {
+  async function queueFormalCompletion(task, cell, unitIds, advanceMessage, stamp) {
     if (!unitIds.length || !cell.boardStepId) return;
     if (waitingForProgress.current) {
       showToast('正在保存其他作业调整，请稍后打卡。');
       return;
     }
+    showCompletionBurst(stamp);
     pendingCompletions.current.push({
       taskId: task.id, title: task.title, boardSourceId: cell.boardSourceId,
       stepId: cell.boardStepId, unitIds, advanceMessage,
@@ -531,7 +548,14 @@ export default function BoardView({ today, seed, savedTasks, getCapacities, avai
     }
   };
 
-  const handleCellClick = async (taskId, cellId, { completeOnly = false } = {}) => {
+  function showCompletionBurst(stamp) {
+    if (!stamp || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const { left, top, width, height } = stamp.getBoundingClientRect();
+    const id = nextBurstId.current++;
+    setBursts(current => [...current, { id, x: left + width / 2, y: top + height / 2 }]);
+  }
+
+  const handleCellClick = async (taskId, cellId, { completeOnly = false, stamp } = {}) => {
     const task = (formal || completeOnly ? currentTasks.current : tasks).find(item => item.id === taskId);
     const target = task?.cells.find(cell => cell.id === cellId);
     if (!target || target.skipped || (completeOnly && !canCompleteCell(target))) return;
@@ -540,11 +564,12 @@ export default function BoardView({ today, seed, savedTasks, getCapacities, avai
       const units = complete ? target.boardUnits.filter(id => canCompleteUnit(target, id)) : target.boardUndoable ?? [];
       if (target.boardLocked || target.boardSaving || !units.length) return;
       if (complete) return queueFormalCompletion(task, target, units, target.date > todayStr
-        ? `已提前完成 ${target.date.slice(5)} 的计划量` : undefined);
+        ? `已提前完成 ${target.date.slice(5)} 的计划量` : undefined, stamp);
       if (!await submitFormalProgress(target, units, false)) return;
       if (autoRebalance) await applyWeighted({ kind: 'all', taskId });
       return;
     }
+    if (isPendingCell(target)) showCompletionBurst(stamp);
     pushHistory(tasks);
     if (isPendingCell(target) && isOptional(task)) {
       showToast(`已完成「${task.title}」`);
@@ -558,19 +583,20 @@ export default function BoardView({ today, seed, savedTasks, getCapacities, avai
     }), taskId));
   };
 
-  const handleCompleteDay = (taskId, date) => {
+  const handleCompleteDay = (taskId, date, stamp) => {
     const task = currentTasks.current.find(item => item.id === taskId);
     const cells = task?.cells.filter(cell => cell.date === date && isPendingCell(cell));
     if (!cells?.length || !cells.every(canCompleteCell)) return;
 
     if (formal) {
-      for (const cell of cells) {
+      for (const [index, cell] of cells.entries()) {
         const units = cell.boardUnits.filter(id => canCompleteUnit(cell, id));
-        void queueFormalCompletion(task, cell, units);
+        void queueFormalCompletion(task, cell, units, undefined, index === 0 ? stamp : undefined);
       }
       return;
     }
 
+    showCompletionBurst(stamp);
     const ids = new Set(cells.map(cell => cell.id));
     pushHistory(currentTasks.current);
     setTasks(previous => rebalanceAfterEdit(previous.map(item => item.id === taskId ? {
@@ -694,17 +720,16 @@ export default function BoardView({ today, seed, savedTasks, getCapacities, avai
     showToast('已导出 JSON 备份文件');
   };
 
-  const visibleDates = useMemo(() => {
-    if (viewMode === 'day') return [selectedDate];
-    if (viewMode === 'week') {
-      return Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
-    }
-    return Array.from({ length: 21 }, (_, i) => addDays(todayStr, i - 2));
-  }, [viewMode, selectedDate, todayStr, weekStart]);
-  const timeLabelDate = viewMode === 'day' ? selectedDate : todayStr;
-  const homeworkTimeLabel = <HomeworkTimeLabel date={timeLabelDate} capacity={capacity}
-    editable={formal && timeLabelDate === todayStr} refreshable={visibleDates.includes(todayStr)}
+  const dayView = viewMode === 'day';
+  const isWeek = viewMode === 'week';
+  const startDate = dayView ? selectedDate : isWeek ? weekStart : addDays(todayStr, -2);
+  const dateCount = dayView ? 1 : isWeek ? 7 : 21;
+  const visibleDates = useMemo(() => Array.from({ length: dateCount }, (_, index) => addDays(startDate, index)),
+    [dateCount, startDate]);
+  const renderTimeLabel = date => <HomeworkTimeLabel date={date} capacity={capacity}
+    editable={formal && date === todayStr} refreshable={date === todayStr && visibleDates.includes(todayStr)}
     remainingHomework={remainingHomework} onRefresh={refreshHomeworkTime} onEdit={onEditTime} />;
+  const homeworkTimeLabel = renderTimeLabel(dayView ? selectedDate : todayStr);
   useEffect(() => {
     if (formal) onVisibleDates?.(visibleDates);
   }, [formal, onVisibleDates, visibleDates]);
@@ -724,16 +749,24 @@ export default function BoardView({ today, seed, savedTasks, getCapacities, avai
   const visibleDaySet = new Set(visibleDates);
   const academicTasks = orderedTasks.filter(task => !isOptional(task));
   const tasksInView = academicTasks.filter(task => task.cells.some(cell => visibleDaySet.has(cell.date)));
-  const habitDay = viewMode === 'day' ? selectedDate : visibleDaySet.has(todayStr) ? todayStr : null;
+  const habitDay = dayView ? selectedDate : visibleDaySet.has(todayStr) ? todayStr : null;
   const habits = habitDay ? orderedTasks.filter(isOptional).flatMap(task => task.cells.filter(cell =>
-    cell.date === habitDay && !cell.skipped && (isPendingCell(cell) ? habitDay === todayStr : displayMode === 'review')
+    cell.date === habitDay && !cell.skipped && (isPendingCell(cell) ? habitDay === todayStr : dayView || displayMode === 'review')
   ).map(cell => ({ task, cell }))) : [];
   const completedTasks = formal ? [] : tasksInView.filter(task =>
     task.cells.some(cell => !cell.skipped) && task.cells.every(cell => !isPendingCell(cell)));
   const renderedTasks = displayMode === 'focus'
     ? tasksInView.filter(task => task.cells.some(cell => visibleDaySet.has(cell.date) && isPendingCell(cell)))
     : tasksInView;
-  const isWeek = viewMode === 'week';
+  const mobileWeek = isWeek && narrow;
+  const useCompactToolbar = compactToolbar || narrow;
+  const changeView = next => {
+    if (next === 'day' && mobileWeek && !visibleDaySet.has(selectedDate)) {
+      setSelectedDate(visibleDaySet.has(todayStr) ? todayStr : weekStart);
+    }
+    if (next === 'week' && dayView) setWeekStart(getWeekStart(selectedDate));
+    setViewMode(next);
+  };
   const spreadButton = overdueCount > 0 && (
     <Button size="1" variant="ghost" type="button" onClick={handleSpreadOverdue}
       className="flex items-center gap-1 rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-amber-600">
@@ -774,7 +807,7 @@ export default function BoardView({ today, seed, savedTasks, getCapacities, avai
             </div>}
 
             <div className={`flex flex-wrap items-center gap-2 ${formal ? 'w-full' : ''}`}>
-              {!compactToolbar && spreadButton}
+              {!useCompactToolbar && spreadButton}
 
               {/* 日/周/月切换 */}
               <div className="bg-slate-100 p-1 rounded-lg flex text-xs font-medium">
@@ -804,7 +837,7 @@ export default function BoardView({ today, seed, savedTasks, getCapacities, avai
                       <span className="sr-only" aria-live="polite">{range}</span>
                     </div>;
                   }
-                  return <GridAction type="button" key={id} aria-pressed={active} onClick={() => setViewMode(id)}
+                  return <GridAction type="button" key={id} aria-pressed={active} onClick={() => changeView(id)}
                     className={`whitespace-nowrap rounded-md px-3 py-1.5 transition ${
                       active ? 'bg-white text-indigo-600 shadow-xs font-semibold' : 'text-slate-600 hover:text-slate-900'
                     }`}>
@@ -816,6 +849,7 @@ export default function BoardView({ today, seed, savedTasks, getCapacities, avai
               {/* 专注模式 vs 复盘模式 */}
               <div className="bg-slate-100 p-1 rounded-lg flex text-xs font-medium">
                 <GridAction
+                  aria-pressed={displayMode === 'focus'}
                   onClick={() => setDisplayMode('focus')}
                   className={`px-3 py-1.5 rounded-md transition ${
                     displayMode === 'focus' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
@@ -824,6 +858,7 @@ export default function BoardView({ today, seed, savedTasks, getCapacities, avai
                   专注消除
                 </GridAction>
                 <GridAction
+                  aria-pressed={displayMode === 'review'}
                   onClick={() => setDisplayMode('review')}
                   className={`px-3 py-1.5 rounded-md transition ${
                     displayMode === 'review' ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
@@ -833,7 +868,7 @@ export default function BoardView({ today, seed, savedTasks, getCapacities, avai
                 </GridAction>
               </div>
 
-              {!compactToolbar && scheduleButtons}
+              {!useCompactToolbar && scheduleButtons}
 
               {history.length > 0 && (
                 <Button size="1" variant="ghost"
@@ -844,7 +879,7 @@ export default function BoardView({ today, seed, savedTasks, getCapacities, avai
                 </Button>
               )}
 
-              {compactToolbar ? <BoardToolbarMore>
+              {useCompactToolbar ? <BoardToolbarMore>
                 {spreadButton}
                 {scheduleButtons}
                 {addButton}
@@ -860,8 +895,8 @@ export default function BoardView({ today, seed, savedTasks, getCapacities, avai
         )}
 
         {/* 主体视图 */}
-        <div className={`flex-1 max-w-7xl w-full mx-auto px-4 md:px-6 py-6 ${isWeek ? 'flex min-h-0 flex-col overflow-y-auto' : ''}`}>
-          {viewMode === 'day' ? (
+        <div className={`mx-auto w-full min-w-0 flex-1 px-2 py-2.5 md:px-4 md:py-4 ${isWeek ? 'flex min-h-0 flex-col overflow-y-auto' : ''}`}>
+          {dayView ? (
             <DayExecutionView
               selectedDate={selectedDate}
               todayStr={todayStr}
@@ -870,6 +905,7 @@ export default function BoardView({ today, seed, savedTasks, getCapacities, avai
               capacity={capacity}
               dailyLoad={dailyLoad}
               tasks={academicTasks}
+              habits={habits}
               displayMode={displayMode}
               onAtomicStep={handleAtomicStep}
               onPostponeCell={handlePostponeCell}
@@ -879,6 +915,13 @@ export default function BoardView({ today, seed, savedTasks, getCapacities, avai
               onToggleSkip={formal ? undefined : handleToggleSkip}
               onSkipDay={formal ? undefined : handleSkipDay}
             />
+          ) : mobileWeek ? (
+            <MobileWeekBoard dates={visibleDates} today={todayStr} selectedDate={selectedDate} onSelectDate={setSelectedDate} capacity={capacity}
+              dailyLoad={dailyLoad} remainingHomework={remainingHomework} displayMode={displayMode}
+              tasks={renderedTasks} habitTasks={orderedTasks.filter(isOptional)} renderTimeLabel={renderTimeLabel}
+              onAtomicStep={handleAtomicStep} onPostpone={handlePostponeTask}
+              onPostponeCell={handlePostponeCell} onCellClick={handleCellClick} onToggleStar={handleToggleStar}
+              onToggleSkip={formal ? undefined : handleToggleSkip} />
           ) : (
             <MatrixBoardView
               key={isWeek ? weekStart : viewMode}
@@ -908,7 +951,7 @@ export default function BoardView({ today, seed, savedTasks, getCapacities, avai
             />
           )}
 
-          {habits.length > 0 && <HabitTags habits={habits} dayView={viewMode === 'day'} onComplete={handleCellClick} />}
+          {!dayView && !mobileWeek && habits.length > 0 && <HabitTags habits={habits} onComplete={handleCellClick} />}
 
           {(overloaded.length > 0 || pastDeadline) && (
             <aside role="status" className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
@@ -933,6 +976,8 @@ export default function BoardView({ today, seed, savedTasks, getCapacities, avai
             </div>
           </div>}
         </div>
+
+        <CompletionBursts bursts={bursts} onFinish={id => setBursts(current => current.filter(burst => burst.id !== id))} />
 
         {rebalancePlan && <RebalanceDialog plan={rebalancePlan} stale={rebalanceStale} saving={applyingRebalance}
           onClose={() => setRebalancePlan(null)} onConfirm={confirmRebalance} />}
