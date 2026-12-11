@@ -22,7 +22,7 @@ import {
   planRunTypeLabel,
   planStatusLabel,
 } from './chinese-roadmap-plan-shared'
-import { FormSelect, StickerCard } from '@rosie/ui'
+import { FormSelect, LoadingOverlay, StickerCard } from '@rosie/ui'
 import { Badge, Button, TextField } from '@rosie/ui/themes'
 
 type Props = {
@@ -244,8 +244,8 @@ export default function ChineseRoadmapPlanEditor({ editPlanId }: Props) {
 
   if (isEdit && plansLoading) {
     return (
-      <div className="flex min-h-[40vh] items-center justify-center text-[14px] font-bold text-text-secondary">
-        加载中…
+      <div className="relative flex min-h-[calc(100dvh-3.625rem)] items-center justify-center">
+        <LoadingOverlay visible placement="content" />
       </div>
     )
   }
@@ -276,149 +276,150 @@ export default function ChineseRoadmapPlanEditor({ editPlanId }: Props) {
         }}
         className="flex flex-col gap-5"
       >
-        <div>
-          <h1 className="text-[20px] font-extrabold text-text-primary">
-            {isEdit ? '编辑语文计划' : '新建语文计划'}
-          </h1>
-          <p className="mt-1 text-[12px] text-text-secondary">
-            {isEdit
-              ? '教材创建后不可更换；可调整标题、当前关、每批关数与题型'
-              : '选择教材与起始关后创建；教材创建后不可改'}
-          </p>
-        </div>
+        <StickerCard as="section" aria-labelledby="chinese-plan-configuration" size="md" elevation="sm" className="grid gap-4">
+          <div>
+            <h2 id="chinese-plan-configuration" className="text-text-primary text-base font-black">教材与关卡</h2>
+            <p className="text-text-secondary mt-1 text-xs">
+              教材创建后固定，标题、关卡和练习题型可以调整。
+            </p>
+          </div>
 
-        {/* Book */}
-        <label className="block">
-          <span className="mb-1.5 block text-[12px] font-extrabold text-text-primary">教材</span>
-          {isEdit ? (
-            <div
-              className="border-kid-line bg-kid-paper rounded-xl border-2 px-3.5 py-2.5 text-[14px] font-bold text-text-primary"
-            >
-              {bookMeta?.label ?? existingPlan?.bookSlug}
-              <span className="ml-2 text-[11px] font-semibold text-text-muted">（不可更改）</span>
-            </div>
-          ) : (
-            <FormSelect
-              value={bookSlug ?? ''}
-              onValueChange={(value) => {
-                const next = value as ChineseBookSlug
-                setBookSlug(next)
-                if (!titleTouched) {
-                  const meta = getChineseBook(next)
-                  if (meta) setTitle(`${meta.label}计划`)
-                }
+          {/* Book */}
+          <label className="block">
+            <span className="mb-1.5 block text-[12px] font-extrabold text-text-primary">教材</span>
+            {isEdit ? (
+              <div
+                className="border-kid-line bg-kid-paper rounded-xl border-2 px-3.5 py-2.5 text-[14px] font-bold text-text-primary"
+              >
+                {bookMeta?.label ?? existingPlan?.bookSlug}
+                <span className="ml-2 text-[11px] font-semibold text-text-muted">（不可更改）</span>
+              </div>
+            ) : (
+              <FormSelect
+                value={bookSlug ?? ''}
+                onValueChange={(value) => {
+                  const next = value as ChineseBookSlug
+                  setBookSlug(next)
+                  if (!titleTouched) {
+                    const meta = getChineseBook(next)
+                    if (meta) setTitle(`${meta.label}计划`)
+                  }
+                }}
+                options={CHINESE_BOOKS.filter((b) => b.isOpen).map((book) => ({
+                  value: book.slug,
+                  label: book.label,
+                }))}
+                ariaLabel="教材"
+                size="2"
+                className="w-full"
+              />
+            )}
+          </label>
+
+          {/* Title */}
+          <label className="block">
+            <span className="mb-1.5 block text-[12px] font-extrabold text-text-primary">标题</span>
+            <TextField.Root
+              type="text"
+              value={title}
+              onChange={(e) => {
+                setTitleTouched(true)
+                setTitle(e.target.value)
               }}
-              options={CHINESE_BOOKS.filter((b) => b.isOpen).map((book) => ({
-                value: book.slug,
-                label: book.label,
-              }))}
-              ariaLabel="教材"
+              placeholder={defaultTitle}
               size="2"
               className="w-full"
             />
-          )}
-        </label>
+          </label>
 
-        {/* Title */}
-        <label className="block">
-          <span className="mb-1.5 block text-[12px] font-extrabold text-text-primary">标题</span>
-          <TextField.Root
-            type="text"
-            value={title}
-            onChange={(e) => {
-              setTitleTouched(true)
-              setTitle(e.target.value)
-            }}
-            placeholder={defaultTitle}
-            size="2"
-            className="w-full"
-          />
-        </label>
+          {/* Start / current lesson */}
+          <label className="block">
+            <span className="mb-1.5 block text-[12px] font-extrabold text-text-primary">
+              {isEdit ? '当前关' : '起始关'}
+            </span>
+            {lessonsLoading ? (
+              <div className="rounded-xl border-2 border-dashed border-amber-200 px-3.5 py-2.5 text-[13px] text-text-secondary">
+                加载课文…
+              </div>
+            ) : selectableLessons.length === 0 ? (
+              <div className="rounded-xl border-2 border-dashed border-amber-200 px-3.5 py-2.5 text-[13px] text-text-secondary">
+                该册暂无可用课文
+              </div>
+            ) : (
+              <FormSelect
+                value={isEdit ? currentLessonKey : startLessonKey}
+                onValueChange={(value) => {
+                  if (isEdit) {
+                    setCurrentLessonKey(value)
+                    setSelectedRunLessonKey(value)
+                  } else {
+                    setStartLessonKey(value)
+                  }
+                }}
+                options={selectableLessons.map(({ lesson, label }) => ({
+                  value: lesson.lessonKey,
+                  label: `第${lesson.unit}单元 · ${label}`,
+                }))}
+                ariaLabel={isEdit ? '当前关' : '起始关'}
+                size="2"
+                className="w-full"
+              />
+            )}
+          </label>
 
-        {/* Start / current lesson */}
-        <label className="block">
-          <span className="mb-1.5 block text-[12px] font-extrabold text-text-primary">
-            {isEdit ? '当前关' : '起始关'}
-          </span>
-          {lessonsLoading ? (
-            <div className="rounded-xl border-2 border-dashed border-amber-200 px-3.5 py-2.5 text-[13px] text-text-secondary">
-              加载课文…
-            </div>
-          ) : selectableLessons.length === 0 ? (
-            <div className="rounded-xl border-2 border-dashed border-amber-200 px-3.5 py-2.5 text-[13px] text-text-secondary">
-              该册暂无可用课文
-            </div>
-          ) : (
-            <FormSelect
-              value={isEdit ? currentLessonKey : startLessonKey}
-              onValueChange={(value) => {
-                if (isEdit) {
-                  setCurrentLessonKey(value)
-                  setSelectedRunLessonKey(value)
-                } else {
-                  setStartLessonKey(value)
-                }
-              }}
-              options={selectableLessons.map(({ lesson, label }) => ({
-                value: lesson.lessonKey,
-                label: `第${lesson.unit}单元 · ${label}`,
-              }))}
-              ariaLabel={isEdit ? '当前关' : '起始关'}
+          {/* K */}
+          <label className="block">
+            <span className="mb-1.5 block text-[12px] font-extrabold text-text-primary">
+              每批关数 K（1–10）
+            </span>
+            <TextField.Root
+              type="number"
+              min={1}
+              max={10}
+              value={lessonsPerBatch}
+              onChange={(e) => setLessonsPerBatch(clampK(Number(e.target.value)))}
               size="2"
-              className="w-full"
+              className="w-28"
             />
-          )}
-        </label>
+          </label>
 
-        {/* K */}
-        <label className="block">
-          <span className="mb-1.5 block text-[12px] font-extrabold text-text-primary">
-            每批关数 K（1–10）
-          </span>
-          <TextField.Root
-            type="number"
-            min={1}
-            max={10}
-            value={lessonsPerBatch}
-            onChange={(e) => setLessonsPerBatch(clampK(Number(e.target.value)))}
-            size="2"
-            className="w-28"
-          />
-        </label>
+        </StickerCard>
 
         {/* Quiz types */}
-        <fieldset>
-          <legend className="mb-2 text-[12px] font-extrabold text-text-primary">题型</legend>
-          <div className="flex flex-wrap gap-2">
-            {CHINESE_PLAN_QUIZ_TYPES.map((type) => {
-              const on = quizTypes.includes(type)
-              const disabled = type === 'blank' && quizTypes.includes('passage')
-              return (
-                <Button
-                  key={type}
-                  type="button"
-                  disabled={disabled}
-                  onClick={() => {
-                    if (disabled) return
-                    setQuizTypes((prev) => toggleQuizType(prev, type))
-                  }}
-                  variant={on ? 'solid' : 'soft'}
-                  color="amber"
-                  size="1"
-                  radius="full"
-                >
-                  {PLAN_QUIZ_TYPE_LABELS[type]}
-                </Button>
-              )
-            })}
-          </div>
-          {quizTypes.includes('passage') && (
-            <p className="mt-1.5 text-[11px] font-semibold text-text-primary">填空已含在阅读题中</p>
-          )}
-          {quizTypes.length === 0 && (
-            <p className="mt-1.5 text-[11px] font-semibold text-red-500">请至少选择一种题型</p>
-          )}
-        </fieldset>
+        <StickerCard as="section" size="md" elevation="sm">
+          <fieldset>
+            <legend className="mb-2 text-[12px] font-extrabold text-text-primary">题型</legend>
+            <div className="flex flex-wrap gap-2">
+              {CHINESE_PLAN_QUIZ_TYPES.map((type) => {
+                const on = quizTypes.includes(type)
+                const disabled = type === 'blank' && quizTypes.includes('passage')
+                return (
+                  <Button
+                    key={type}
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => {
+                      if (disabled) return
+                      setQuizTypes((prev) => toggleQuizType(prev, type))
+                    }}
+                    variant={on ? 'solid' : 'soft'}
+                    color="amber"
+                    size="1"
+                    radius="full"
+                  >
+                    {PLAN_QUIZ_TYPE_LABELS[type]}
+                  </Button>
+                )
+              })}
+            </div>
+            {quizTypes.includes('passage') && (
+              <p className="mt-1.5 text-[11px] font-semibold text-text-primary">填空已含在阅读题中</p>
+            )}
+            {quizTypes.length === 0 && (
+              <p className="mt-1.5 text-[11px] font-semibold text-red-500">请至少选择一种题型</p>
+            )}
+          </fieldset>
+        </StickerCard>
 
         {!isEdit && (
           <label className="flex cursor-pointer items-center gap-2.5">

@@ -1,6 +1,8 @@
 'use client'
 
+import Image from 'next/image'
 import Link from 'next/link'
+import { LoadingOverlay, StickerCard } from '@rosie/ui'
 import { useState } from 'react'
 import { Button, DropdownMenu } from '@rosie/ui/themes'
 import { useRouter } from 'next/navigation'
@@ -39,36 +41,29 @@ export default function MathWeeklyPlanManage({ problemSets }: Props) {
 
   if (isLoading) {
     return (
-      <div className="flex min-h-[40vh] flex-col items-center justify-center gap-3">
-        <div className="animate-bounce-slow text-4xl">📋</div>
-        <div className="text-[14px] font-bold text-orange-400">正在加载计划…</div>
+      <div className="relative flex min-h-[calc(100dvh-3.625rem)] items-center justify-center">
+        <LoadingOverlay visible placement="content" />
       </div>
     )
   }
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 md:px-6">
-      <div className="mb-6 flex items-center justify-between gap-3">
+      <StickerCard tone="sky" size="sm" elevation="sm" className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-[20px] font-extrabold text-orange-900">数学计划</h1>
-          <p className="mt-1 text-[12px] text-gray-500">创建、修改与删除数学每日一练计划</p>
+          <h2 className="text-text-primary text-base font-black">每日一练</h2>
+          <p className="text-text-secondary mt-1 text-xs">管理常规计划和随机计划</p>
         </div>
         <NewPlanMenu />
-      </div>
+      </StickerCard>
 
       {Boolean(message || error) && <p role="alert">{message || '无法加载计划，请刷新后重试'}</p>}
       {allPlans.length === 0 ? (
-        <div
-          className="rounded-2xl px-5 py-10 text-center"
-          style={{
-            background: 'rgba(255,248,240,0.65)',
-            border: '2px dashed rgba(251,146,60,.35)',
-          }}
-        >
-          <div className="mb-2 text-4xl">📅</div>
+        <StickerCard variant="dashed" tone="sky" elevation="flat" className="py-9 text-center">
+          <Image src="/english-adventure/plan.webp" alt="" width={56} height={56} className="mx-auto mb-2" unoptimized />
           <div className="mb-4 text-[14px] font-bold text-orange-800">还没有数学计划</div>
           <NewPlanMenu first />
-        </div>
+        </StickerCard>
       ) : (
         <AllPlansList
           plans={allPlans}

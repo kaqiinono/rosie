@@ -1,14 +1,10 @@
-'use client'
-
-import { DrawPoolManager } from '@rosie/rewards'
-import { PageBreadcrumb } from '@rosie/ui'
+import { DrawPoolManager } from '@/components/settings/DrawPoolManager'
+import SettingsPageShell from '@/components/settings/SettingsPageShell'
 
 export default function DrawPoolsPage() {
   return (
-    <main className="mx-auto min-h-screen max-w-3xl space-y-5 px-4 py-8">
-      <PageBreadcrumb variant="inline" showAccount />
-      <h1 className="text-2xl font-black">奖惩管理</h1>
+    <SettingsPageShell artwork="draw" title="奖惩管理" backHref="/setting" backLabel="返回个人配置">
       <DrawPoolManager />
-    </main>
+    </SettingsPageShell>
   )
 }

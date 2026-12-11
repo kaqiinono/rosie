@@ -1,18 +1,19 @@
 'use client'
 
-import { PageShell } from '@rosie/ui'
+import SettingsPageShell from '@/components/settings/SettingsPageShell'
 import { ChineseRoadmapPlanEditor } from '@rosie/chinese'
 
 export default function AdminNewChinesePlanPage() {
   return (
-    <PageShell
-      tone="peach"
+    <SettingsPageShell
+      artwork="chinese"
       width="narrow"
       padded={false}
       backHref="/setting/plans/chinese"
+      backLabel="返回语文计划"
       title="新建语文计划"
     >
       <ChineseRoadmapPlanEditor />
-    </PageShell>
+    </SettingsPageShell>
   )
 }

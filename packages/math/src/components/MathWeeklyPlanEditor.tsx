@@ -15,6 +15,7 @@ import {
   planEndDate,
 } from '@rosie/math-kit/utils/math-helpers'
 import { drawMathPlanBatches } from '@rosie/math-kit/utils/math-random-plan'
+import { LoadingOverlay, StickerCard } from '@rosie/ui'
 import { Button, Select, TextField } from '@rosie/ui/themes'
 import PlanDateRangePicker from './PlanDateRangePicker'
 import ProblemMasteryPanel from './ProblemMasteryPanel'
@@ -286,12 +287,8 @@ export default function MathWeeklyPlanEditor({ problemSets, editWeekStart, rando
   // ── Loading overlay ──────────────────────────────────────────────────────────
   if (isLoading) {
     return (
-      <div
-        className="fixed inset-0 z-40 flex flex-col items-center justify-center gap-4"
-        style={{ background: 'rgba(255,248,240,0.75)' }}
-      >
-        <div className="animate-bounce-slow text-5xl">⭐</div>
-        <div className="text-[14px] font-bold text-orange-400">正在加载中…</div>
+      <div className="relative flex min-h-[calc(100dvh-3.625rem)] items-center justify-center">
+        <LoadingOverlay visible placement="content" />
       </div>
     )
   }
@@ -307,45 +304,7 @@ export default function MathWeeklyPlanEditor({ problemSets, editWeekStart, rando
 
   return (
     <div className="mx-auto max-w-130 px-4 py-8">
-      {/* Top nav */}
-      <div className="mb-5 flex items-center justify-between">
-        <Button
-          type="button"
-          onClick={() => router.push('/setting/plans/math')}
-          variant="soft"
-          color="orange"
-          size="2"
-          radius="full"
-        >
-          <span>←</span>
-          <span>返回</span>
-        </Button>
-        <Button
-          type="button"
-          onClick={() => router.push('/setting/plans/math')}
-          variant="soft"
-          color="gray"
-          size="2"
-          radius="full"
-        >
-          取消
-        </Button>
-      </div>
-
-      <div className="mb-6 text-center">
-        <div className="mb-2 inline-flex items-center gap-3">
-          <span className="animate-wiggle inline-block text-4xl">🚀</span>
-          <div className="text-[22px] leading-tight font-extrabold text-orange-800">
-            {isEditing ? '修改计划' : isRandom ? '新建随机计划' : '新建常规计划'}
-          </div>
-        </div>
-      </div>
-
-      {/* Date range */}
-      <div
-        className="mb-5 rounded-xl px-4 py-4"
-        style={{ background: 'rgba(255,255,255,.7)', border: '1.5px solid rgba(0,0,0,.06)' }}
-      >
+      <StickerCard as="section" aria-label="计划名称与时间" size="md" elevation="sm" className="mb-4">
         <div className="mb-3">
           <label
             className="mb-1.5 block text-[11px] font-extrabold tracking-widest text-gray-400 uppercase"
@@ -403,12 +362,12 @@ export default function MathWeeklyPlanEditor({ problemSets, editWeekStart, rando
         />
         </>}
 
-      </div>
+      </StickerCard>
 
       {/* Lesson multi-select */}
       <div className="mb-5">
         <div className="mb-3 flex items-center gap-2">
-          <span className="text-[11px] font-extrabold tracking-widest text-orange-400 uppercase">
+          <span className="text-text-primary border-l-4 border-sky-400 pl-2 text-sm font-black">
             选择关卡（可多选）
           </span>
           <div className="h-px flex-1 bg-orange-100" />
@@ -619,20 +578,8 @@ export default function MathWeeklyPlanEditor({ problemSets, editWeekStart, rando
         </div>
       </div>
 
-      {/* Preview card */}
-      <div
-        className="mb-5 rounded-[14px] px-4 py-3.5"
-        style={{
-          background: 'rgba(251,146,60,.08)',
-          border: '1.5px dashed rgba(251,146,60,.4)',
-        }}
-      >
-        <div className="mb-1 flex items-center gap-2">
-          <span className="text-[14px]">🗺️</span>
-          <span className="text-[11px] font-extrabold tracking-wider text-orange-600 uppercase">
-            计划预览
-          </span>
-        </div>
+      <StickerCard as="section" tone="peach" size="sm" elevation="sm" className="mb-4">
+        <h2 className="text-text-primary mb-1 text-sm font-black">计划预览</h2>
         <div className="text-[13px] font-medium text-orange-800">
           共 <span className="text-[15px] font-extrabold">{previewTotal}</span> 道题
           {isRandom ? <span> · {mode === 'all' ? '每讲各抽 1 题' : `每批最多 ${dailyCount || 0} 讲，各抽 1 题`} · 由易到难</span> : <>
@@ -657,14 +604,18 @@ export default function MathWeeklyPlanEditor({ problemSets, editWeekStart, rando
         {!isRandom && planEndDateStr < planStartDate && (
           <div className="mt-2 text-[12px] font-medium text-red-400">结束日期不能早于开始日期</div>
         )}
-      </div>
+      </StickerCard>
 
       {isRandom && <p className="mb-3 text-sm">在计划列表启用后开始出题。当天剩余题次日继续，整批完成后隔天进入下一批。</p>}
       {saveError && <p role="alert">{saveError}</p>}
       {/* CTA */}
-      <div className="flex gap-3">
+      <div className="mb-4 flex gap-2.5">
+        <Button type="button" color="gray" size="3" variant="soft" onClick={() => router.push('/setting/plans/math')}>
+          取消
+        </Button>
         <Button
           type="button"
+          loading={saving}
           onClick={async () => {
             setSaving(true)
             setSaveError('')
@@ -679,7 +630,6 @@ export default function MathWeeklyPlanEditor({ problemSets, editWeekStart, rando
           radius="full"
           className="flex-1"
         >
-          <span className="inline-block text-xl">🚀</span>
           {isEditing ? '保存修改' : '创建计划'}
         </Button>
       </div>
