@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useId, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import Image from 'next/image'
 import { isHomeworkWeekend as isWeekend, shiftHomeworkDate as addDays } from '@rosie/tasks'
 import { AppDialog, FormSelect } from '@rosie/ui'
@@ -541,10 +541,28 @@ export function MatrixBoardView({
   onToggleSkip,
   onSelectDate,
 }) {
+  const viewport = useRef(null);
+  const taskHeader = useRef(null);
+  const todayHeader = useRef(null);
+  const firstDate = visibleDates[0];
   const weekendDates = new Set(visibleDates.filter(isWeekend));
+
+  useLayoutEffect(() => {
+    const scrollArea = viewport.current;
+    const header = todayHeader.current;
+    if (!freezeHeader || !header || scrollArea.scrollWidth <= scrollArea.clientWidth) return;
+
+    // The frozen subject column takes up part of the visible table.
+    const { width: taskWidth } = taskHeader.current.getBoundingClientRect();
+    const { left: viewportLeft } = scrollArea.getBoundingClientRect();
+    const { left: todayLeft, width: todayWidth } = header.getBoundingClientRect();
+    const visibleDatesCenter = viewportLeft + (scrollArea.clientWidth + taskWidth) / 2;
+    scrollArea.scrollLeft += todayLeft + todayWidth / 2 - visibleDatesCenter;
+  }, [firstDate, freezeHeader, todayStr]);
+
   return (
     <div className={`bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden ${freezeHeader ? 'week-matrix-card flex min-h-0 flex-col' : ''}`}>
-      <div className={`isolate custom-scrollbar ${freezeHeader ? 'min-h-0 overflow-auto' : 'overflow-x-auto'}`}
+      <div ref={viewport} className={`isolate custom-scrollbar ${freezeHeader ? 'min-h-0 overflow-auto' : 'overflow-x-auto'}`}
         tabIndex={freezeHeader ? 0 : undefined} role={freezeHeader ? 'region' : undefined}
         aria-label={freezeHeader ? '周视图作业表' : undefined}>
         <table className={`board-matrix text-left ${freezeHeader ? 'week-matrix' : ''}`} style={{ '--matrix-day-count': visibleDates.length }}>
@@ -554,7 +572,7 @@ export function MatrixBoardView({
           </colgroup>
           <thead>
             <tr className="bg-slate-50/80">
-              <th className="sticky left-0 z-30 bg-slate-50 px-4 py-3 text-xs font-semibold text-slate-600">
+              <th ref={taskHeader} className="sticky left-0 z-30 bg-slate-50 px-4 py-3 text-xs font-semibold text-slate-600">
                 作业科目与原子打卡
                 {homeworkTimeLabel}
               </th>
@@ -572,6 +590,7 @@ export function MatrixBoardView({
                 return (
                   <th
                     key={dateStr}
+                    ref={isToday ? todayHeader : undefined}
                     aria-current={isToday ? 'date' : undefined}
                     className={`task-date-heading px-2 py-2 text-left align-top transition ${headerBackground} ${
                       isToday ? 'hover:bg-[#E5F1FF]' : isWeekend ? 'hover:bg-[#F1EDE5]' : freezeHeader ? 'hover:bg-indigo-50' : 'hover:bg-indigo-50/60'
