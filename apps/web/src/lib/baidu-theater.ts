@@ -33,6 +33,7 @@ import {
   type TheaterMediaDirectory,
   type TheaterFilm,
   type TheaterShelf,
+  type TheaterShelfEpisode,
   type TheaterPlaybackFilm,
   type TheaterLanguage,
 } from './theater/types'
@@ -180,18 +181,30 @@ export async function readTheaterShelf(): Promise<TheaterShelf> {
   if (films.error) throw films.error
   if (collections.error) throw collections.error
   const standalone: TheaterFilm[] = []
-  const seasonCounts = new Map<string, number>()
+  const episodesBySeason = new Map<string, FilmRow[]>()
   for (const film of films.data as FilmRow[]) {
-    if (film.season_id) seasonCounts.set(film.season_id, (seasonCounts.get(film.season_id) ?? 0) + 1)
-    else standalone.push(publicFilm(film))
+    if (!film.season_id) {
+      standalone.push(publicFilm(film))
+      continue
+    }
+    const episodes = episodesBySeason.get(film.season_id)
+    if (episodes) episodes.push(film)
+    else episodesBySeason.set(film.season_id, [film])
   }
-  return {
-    films: standalone,
-    collections: (collections.data as CollectionRow[]).flatMap(({ slug, title, theater_seasons }) => {
-      const episodeCount = theater_seasons.reduce((total, season) => total + (seasonCounts.get(season.id) ?? 0), 0)
-      return episodeCount ? [{ slug, title, episodeCount }] : []
-    }),
-  }
+  const episodes: TheaterShelfEpisode[] = []
+  const summaries = (collections.data as CollectionRow[]).flatMap(({ slug, title, theater_seasons }) => {
+    const firstEpisode = episodes.length
+    for (const season of theater_seasons) {
+      for (const film of episodesBySeason.get(season.id) ?? []) {
+        if (film.episode_number !== null) episodes.push({
+          id: film.id, collectionTitle: title, seasonTitle: season.title, episodeNumber: film.episode_number,
+        })
+      }
+    }
+    const episodeCount = episodes.length - firstEpisode
+    return episodeCount ? [{ slug, title, episodeCount }] : []
+  })
+  return { films: standalone, collections: summaries, episodes }
 }
 
 export async function readTheaterCollection(slug: string): Promise<TheaterCollection | null> {

@@ -290,6 +290,8 @@ Global admin sub-pages include:
   Moving a film out of the catalog archives its row and releases the video binding while retaining
   learning records and Baidu files. See [the theater binding workflow](docs/baidu-oauth.md#电影剧场媒体目录).
   The theater shelf supports collections with ordered seasons and numeric episode positions.
+  The theater home joins the published shelf and episode summaries to the signed-in viewer's
+  saved positions. Its continue-watching action opens the latest available film or episode.
   Collection and season data are service-role-only. The Bluey importer validates the
   existing video and English subtitle pairs in their Baidu directories and stages all five
   seasons. The publication RPC releases the collection and its episodes together.

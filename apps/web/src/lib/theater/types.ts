@@ -60,9 +60,17 @@ export interface TheaterCollection {
   seasons: { id: string; title: string; episodes: TheaterEpisode[] }[]
 }
 
+export interface TheaterShelfEpisode {
+  id: string
+  collectionTitle: string
+  seasonTitle: string
+  episodeNumber: number
+}
+
 export interface TheaterShelf {
   films: TheaterFilm[]
   collections: TheaterCollectionSummary[]
+  episodes: TheaterShelfEpisode[]
 }
 
 export function validTheaterCollectionSlug(slug: string) {

@@ -6,13 +6,13 @@ import { LoadingOverlay, NavigationLink, PageBreadcrumb, StickerCard } from '@ro
 import { Badge, Button, Flex, Heading, Text } from '@rosie/ui/themes'
 import { requestTheater } from '@/lib/theater/client'
 import { theaterTime } from '@/lib/theater/subtitle-timeline'
-import { theaterLanguageLabel, type TheaterCollection, type TheaterEpisode, type TheaterFilm, type TheaterShelf } from '@/lib/theater/types'
+import { theaterLanguageLabel, type TheaterCollection, type TheaterFilm } from '@/lib/theater/types'
 
-type LibraryData = (TheaterShelf | TheaterCollection) & { progress: Record<string, number> }
+type LibraryData = TheaterCollection & { progress: Record<string, number> }
 
-export default function TheaterLibrary({ collectionSlug }: { collectionSlug?: string }) {
+export default function TheaterLibrary({ collectionSlug }: { collectionSlug: string }) {
   const { user } = useAuth()
-  return user ? <Library key={user.id + ':' + (collectionSlug ?? '')} userId={user.id} collectionSlug={collectionSlug} /> : null
+  return user ? <Library key={user.id + ':' + collectionSlug} userId={user.id} collectionSlug={collectionSlug} /> : null
 }
 
 function FilmCard({ film, position, episodeNumber }: { film: TheaterFilm; position: number; episodeNumber?: number }) {
@@ -33,7 +33,7 @@ function FilmCard({ film, position, episodeNumber }: { film: TheaterFilm; positi
   )
 }
 
-function Library({ userId, collectionSlug }: { userId: string; collectionSlug?: string }) {
+function Library({ userId, collectionSlug }: { userId: string; collectionSlug: string }) {
   const [data, setData] = useState<LibraryData | null>(null)
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
@@ -42,12 +42,9 @@ function Library({ userId, collectionSlug }: { userId: string; collectionSlug?: 
     const controller = new AbortController()
     async function load() {
       try {
-        const options = { signal: controller.signal }
-        const library = collectionSlug
-          ? await requestTheater<TheaterCollection>(userId, '/api/theater?collection=' + encodeURIComponent(collectionSlug), options)
-          : await requestTheater<TheaterShelf>(userId, '/api/theater?shelf=1', options)
-        const hasFilms = 'films' in library ? library.films.length > 0 : library.seasons.length > 0
-        const result = hasFilms
+        const library = await requestTheater<TheaterCollection>(userId,
+          '/api/theater?collection=' + encodeURIComponent(collectionSlug), { signal: controller.signal })
+        const result = library.seasons.length > 0
           ? await supabase.from('theater_progress').select('film_id,position_ms').eq('user_id', userId)
             .abortSignal(controller.signal)
           : { data: [], error: null }
@@ -64,24 +61,19 @@ function Library({ userId, collectionSlug }: { userId: string; collectionSlug?: 
     return () => controller.abort()
   }, [attempt, collectionSlug, userId])
 
-  const collection = data && 'seasons' in data ? data : null
-  const shelf = data && 'films' in data ? data : null
-  const season = collection?.seasons.find(item => item.id === seasonId) ?? collection?.seasons[0]
-  const films: (TheaterFilm | TheaterEpisode)[] = shelf?.films ?? season?.episodes ?? []
+  const season = data?.seasons.find(item => item.id === seasonId) ?? data?.seasons[0]
 
   return (
     <main className="mx-auto flex min-h-[100dvh] w-full max-w-[1040px] flex-col gap-4 px-4 pb-8 pt-14 sm:px-6">
       <PageBreadcrumb variant="inline" />
-      <Heading as="h1" size="7">{collection?.title ?? (collectionSlug ? '合集' : '电影剧场')}</Heading>
+      <Heading as="h1" size="7">{data?.title ?? '合集'}</Heading>
       {!data && !error && <div className="relative flex min-h-48 flex-1 flex-col"><LoadingOverlay visible placement="content" /></div>}
       {error && <StickerCard><Flex gap="3" align="center" wrap="wrap">
         <Text role="alert">{error}</Text>
         <Button onClick={() => { setError(''); setAttempt(value => value + 1) }}>重新读取</Button>
       </Flex></StickerCard>}
-      {shelf && !shelf.films.length && !shelf.collections.length &&
-        <StickerCard><Text>片库暂时没有影片，家长上架后会出现在这里。</Text></StickerCard>}
-      {collection && <Flex gap="2" wrap="wrap" role="group" aria-label="选择季">
-        {collection.seasons.map(item =>
+      {data && <Flex gap="2" wrap="wrap" role="group" aria-label="选择季">
+        {data.seasons.map(item =>
           <Button key={item.id} variant={season?.id === item.id ? 'solid' : 'soft'}
             aria-pressed={season?.id === item.id} onClick={() => setSeasonId(item.id)}>
             {item.title}
@@ -89,19 +81,9 @@ function Library({ userId, collectionSlug }: { userId: string; collectionSlug?: 
         )}
       </Flex>}
       {data && <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {shelf?.collections.map(item => (
-          <StickerCard key={item.slug} asChild interactive>
-            <NavigationLink href={'/english/theater/collections/' + item.slug} className="block focus-visible:outline-2">
-              <Flex direction="column" gap="2">
-                <Heading as="h2" size="4" className="break-words">{item.title}</Heading>
-                <Text size="2" color="gray">{item.episodeCount} 集</Text>
-              </Flex>
-            </NavigationLink>
-          </StickerCard>
-        ))}
-        {films.map(film => (
+        {season?.episodes.map(film => (
           <FilmCard key={film.id} film={film} position={data.progress[film.id] ?? 0}
-            episodeNumber={'episodeNumber' in film ? film.episodeNumber : undefined} />
+            episodeNumber={film.episodeNumber} />
         ))}
       </div>}
     </main>
