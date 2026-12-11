@@ -45,24 +45,27 @@ type Props = {
 
 export default function HardWordDetails({ term, sources = [], knownEntry, context, actions, onClose }: Props) {
   const [lookup, setLookup] = useState<{ term: string; definition: StoryCardDefinition | null } | null>(null)
-  const key = hardWordKey(term)
+  const key = hardWordKey(knownEntry?.word ?? term)
   const definition = lookup?.term === key ? lookup.definition : undefined
-  const hasDefinition = Boolean(knownEntry?.explanation || knownEntry?.chineseDef)
+  const hasChineseDefinition = Boolean(knownEntry?.chineseDef?.trim())
   useEffect(() => {
-    if (hasDefinition || !key) return
+    if (hasChineseDefinition || !key) return
     const request = new AbortController()
     void lookupStoryCardWord('en', key, request.signal).catch(() => null).then((result) => {
       if (!request.signal.aborted) setLookup({ term: key, definition: result })
     })
     return () => request.abort()
-  }, [hasDefinition, key])
+  }, [hasChineseDefinition, key])
 
-  const entry: WordEntry = hasDefinition && knownEntry ? knownEntry : {
+  const entry: WordEntry = {
     word: term, unit: '', lesson: '',
-    explanation: definition?.meaningEn || definition?.meaningCn ||
-      (definition === undefined ? '正在查词…' : '暂未找到释义。'),
-    chineseDef: definition?.meaningEn ? definition.meaningCn : undefined,
-    ipa: definition?.ipa ?? knownEntry?.ipa,
+    ...knownEntry,
+    explanation: knownEntry?.explanation?.trim() || definition?.meaningEn ||
+      (hasChineseDefinition || definition?.meaningCn
+        ? ''
+        : definition === undefined && key ? '正在查词…' : '暂未找到释义。'),
+    chineseDef: knownEntry?.chineseDef?.trim() || definition?.meaningCn,
+    ipa: knownEntry?.ipa || definition?.ipa,
   }
   return <WordPopup entry={entry} sourceContext={context} mastery={undefined} showMastery={false} onClose={onClose}
     actions={<div className="space-y-3">

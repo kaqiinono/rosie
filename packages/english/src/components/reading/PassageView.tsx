@@ -167,6 +167,11 @@ export default function PassageView({
   const [sourceContext, setSourceContext] = useState<WordSourceContext>()
   const [hardSelection, setHardSelection] = useState<{ key: string; context: WordSourceContext; entry?: WordEntry }>()
   const { match: matchHardWords, savedWords } = useHardWords(storyLanguage !== 'zh')
+  const hardSources = hardSelection ? savedWords.get(hardSelection.key)?.sources ?? [] : []
+  const otherHardSources = canSaveHardWords ? hardSources.filter(
+    (source) => !(source.kind === 'reading' && source.href.endsWith('/' + encodeURIComponent(passage.key))
+      && source.sentence === hardSelection?.context.sentence),
+  ) : hardSources
   const containerRef = useRef<HTMLDivElement>(null)
 
   const [activeCue, setActiveCue] = useState('')
@@ -399,8 +404,8 @@ export default function PassageView({
       const glossaryEntry = entry ? undefined : resolveGlossaryMatch(match.text, glossary)
       const knownEntry = entry ?? (glossaryEntry ? {
         word: glossaryEntry.word, unit: '', lesson: '', ipa: glossaryEntry.ipa,
-        explanation: glossaryEntry.meaningEn ?? glossaryEntry.meaningCn,
-        chineseDef: glossaryEntry.meaningEn ? glossaryEntry.meaningCn : undefined,
+        explanation: glossaryEntry.meaningEn ?? '',
+        chineseDef: glossaryEntry.meaningCn,
       } : undefined)
       let id: string | undefined
       if (entry && occurrences && paragraphIndex !== undefined) {
@@ -651,11 +656,9 @@ export default function PassageView({
           passage={passage} term={sourceContext.matchedForm} sentence={sourceContext.sentence} />}
         onClose={() => { setGlossarySelected(null); setSourceContext(undefined) }} />
       {hardSelection && <HardWordDetails term={hardSelection.context.matchedForm}
-        knownEntry={hardSelection.entry} context={hardSelection.context} sources={savedWords.get(hardSelection.key)?.sources}
-        actions={canSaveHardWords && !savedWords.get(hardSelection.key)?.sources.some(
-          (source) => source.kind === 'reading' && source.href.endsWith('/' + encodeURIComponent(passage.key))
-            && source.sentence === hardSelection.context.sentence,
-        ) && <SaveReadingHardWordButton passage={passage} term={hardSelection.context.matchedForm}
+        knownEntry={hardSelection.entry} context={hardSelection.context} sources={otherHardSources}
+        actions={canSaveHardWords && otherHardSources.length === hardSources.length
+          && <SaveReadingHardWordButton passage={passage} term={hardSelection.context.matchedForm}
           sentence={hardSelection.context.sentence} />}
         onClose={() => setHardSelection(undefined)} />}
     </div>
