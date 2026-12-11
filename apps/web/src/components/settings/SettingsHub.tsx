@@ -1,8 +1,12 @@
 'use client'
 
+import Image from 'next/image'
 import Link from 'next/link'
 import { isAdminUser, useAuth } from '@rosie/core'
-import { PageShell, StickerCard } from '@rosie/ui'
+import { StickerCard } from '@rosie/ui'
+import SettingsCardGrid, { type SettingsLink } from './SettingsCardGrid'
+import SettingsPageShell from './SettingsPageShell'
+import type { SettingsArtworkName } from './SettingsArtwork'
 
 interface SettingTool {
   href: string
@@ -14,58 +18,60 @@ interface SettingTool {
   ring: string
 }
 
-const PERSONAL_TOOLS: SettingTool[] = [
-  { href: '/setting/task-entries', emoji: '🔗', title: '作业内容管理', description: '维护作业内容与有序内容列表。', from: 'rgba(16,185,129,0.15)', to: 'rgba(34,197,94,0.12)', ring: 'rgba(16,185,129,0.3)' },
-  {
-    href: '/setting/time-tree', emoji: '🌳', title: '生命树设置', description: '调整苹果与心愿兑换阈值。',
-    from: 'rgba(16,185,129,0.15)', to: 'rgba(34,197,94,0.12)', ring: 'rgba(16,185,129,0.3)',
-  },
-  {
-    href: '/setting/draw-pools',
-    emoji: '🃏',
-    title: '奖惩管理',
-    description: '添加或移除首页可抽取的奖励和惩罚。',
-    from: 'rgba(251,191,36,0.16)',
-    to: 'rgba(139,92,246,0.12)',
-    ring: 'rgba(139,92,246,0.28)',
-  },
-  {
-    href: '/setting/awards',
-    emoji: '🎁',
-    title: '星星与奖券',
-    description: '调整当前账户的三色星星余额、赠送兑换券并查看今日操作日志。',
-    from: 'rgba(251,191,36,0.16)',
-    to: 'rgba(244,63,94,0.10)',
-    ring: 'rgba(245,158,11,0.30)',
-  },
+const LEARNING_TOOLS = [
   {
     href: '/setting/plans',
-    emoji: '🗂️',
+    artwork: 'plans',
     title: '计划中心',
-    description: '为当前账户创建与修改数学、英语和语文学习计划。',
-    from: 'rgba(249,115,22,0.14)',
-    to: 'rgba(251,191,36,0.10)',
-    ring: 'rgba(249,115,22,0.28)',
+    description: '管理数学、英语和语文学习计划',
+    tone: 'peach',
+  },
+  {
+    href: '/setting/task-entries',
+    artwork: 'homework',
+    title: '作业内容管理',
+    description: '设置作业内容与练习顺序',
+    tone: 'mint',
   },
   {
     href: '/setting/calc',
-    emoji: '🧮',
+    artwork: 'calc',
     title: '口算设置',
-    description: '选择题型与题量、计时模式、音效与答题偏好。',
-    from: 'rgba(139,92,246,0.14)',
-    to: 'rgba(236,72,153,0.10)',
-    ring: 'rgba(139,92,246,0.28)',
+    description: '配置题型、题量、计时与音效',
+    tone: 'violet',
   },
   {
     href: '/setting/audio',
-    emoji: '🎧',
+    artwork: 'audio',
     title: '媒体收藏夹',
-    description: '管理当前账户的“我的最爱”和自建媒体收藏夹。',
-    from: 'rgba(34,197,94,0.14)',
-    to: 'rgba(59,130,246,0.10)',
-    ring: 'rgba(34,197,94,0.28)',
+    description: '整理我的最爱与自建收藏夹',
+    tone: 'sky',
   },
-]
+] as const satisfies readonly SettingsLink[]
+
+const REWARD_TOOLS = [
+  {
+    href: '/setting/time-tree',
+    artwork: 'tree',
+    title: '生命树设置',
+    description: '调整种植、兑换与摆件价格',
+    tone: 'mint',
+  },
+  {
+    href: '/setting/awards',
+    artwork: 'awards',
+    title: '星星与奖券',
+    description: '管理三色星星与奖券，查看操作记录',
+    tone: 'warning',
+  },
+  {
+    href: '/setting/draw-pools',
+    artwork: 'draw',
+    title: '奖惩管理',
+    description: '设置奖励池和惩罚池',
+    tone: 'violet',
+  },
+] as const satisfies readonly SettingsLink[]
 
 export const ADMIN_TOOLS: SettingTool[] = [
   {
@@ -213,27 +219,94 @@ export function AdminSettingsCards() {
   return <ToolGrid tools={ADMIN_TOOLS} />
 }
 
+const adminArtwork: Record<string, SettingsArtworkName> = {
+  '/admin/tools': 'notes',
+  '/admin/users': 'account',
+  '/admin/voucher-templates': 'awards',
+  '/admin/words': 'vocabulary',
+  '/admin/word-images': 'english',
+  '/admin/chinese': 'chinese',
+  '/admin/math': 'math',
+  '/admin/exams': 'homework',
+  '/admin/math-lesson-id-audit': 'plans',
+  '/admin/word-audit': 'vocabulary',
+  '/admin/sync': 'sync',
+}
+const adminLinks: SettingsLink[] = ADMIN_TOOLS.map(({ href, title, description }) => ({
+  href,
+  title,
+  description,
+  artwork: adminArtwork[href] ?? 'settings',
+  tone: 'white',
+}))
+
 export default function SettingsHub() {
   const { user } = useAuth()
-  const admin = isAdminUser(user)
   return (
-    <PageShell tone="rose" width="narrow" icon="⚙️" title="用户配置" showAccount>
-      <div className="space-y-10">
-        <section>
-          <h2 className="text-[22px] font-black text-slate-800">个人配置</h2>
-          <p className="mt-1 mb-5 text-[13px] text-slate-500">仅修改当前登录账户的学习与使用配置</p>
-          <ToolGrid tools={PERSONAL_TOOLS} />
-        </section>
-        {admin && (
-          <section>
-            <div className="mb-5">
-              <h2 className="text-[22px] font-black text-slate-800">全局配置</h2>
-              <p className="mt-1 text-[13px] text-slate-500">管理员专用 · 管理全局内容和账户</p>
-            </div>
-            <AdminSettingsCards />
+    <SettingsPageShell artwork="settings" width="narrow" title="个人配置" showAccount>
+      <div className="grid gap-5 sm:gap-7">
+        <StickerCard
+          as="section"
+          tone="violet"
+          size="none"
+          className="relative isolate flex min-h-31 items-center overflow-hidden px-4 py-3 sm:min-h-41 sm:px-7"
+        >
+          <span
+            aria-hidden
+            className="pointer-events-none absolute -right-8 -bottom-19 -z-10 size-59 rounded-full bg-violet-100 sm:size-85"
+          />
+          <div className="relative w-[58%]">
+            <h2 className="text-text-primary text-[clamp(19px,5.5vw,29px)] leading-tight font-black">
+              学习与使用设置
+            </h2>
+            <p className="text-text-secondary mt-1.5 text-xs leading-relaxed font-semibold sm:text-sm">
+              管理当前账户的计划、奖励和收藏。
+            </p>
+          </div>
+          <Image
+            src="/settings-art/rosie-tools.webp"
+            alt=""
+            width={504}
+            height={420}
+            unoptimized
+            priority
+            className="pointer-events-none absolute right-1.5 bottom-0 h-[94%] w-[43%] object-contain object-right-bottom sm:right-5"
+          />
+        </StickerCard>
+
+        <nav aria-label="个人配置">
+          <section aria-labelledby="settings-learning-title">
+            <h2
+              id="settings-learning-title"
+              className="text-text-primary mb-2.5 border-l-4 border-violet-400 pl-2 text-base font-black"
+            >
+              学习与内容
+            </h2>
+            <SettingsCardGrid links={LEARNING_TOOLS} />
           </section>
+          <section aria-labelledby="settings-rewards-title" className="mt-5 sm:mt-6">
+            <h2
+              id="settings-rewards-title"
+              className="text-text-primary mb-2.5 border-l-4 border-amber-400 pl-2 text-base font-black"
+            >
+              成长与奖励
+            </h2>
+            <SettingsCardGrid links={REWARD_TOOLS} />
+          </section>
+        </nav>
+
+        {isAdminUser(user) && (
+          <nav aria-labelledby="settings-admin-title">
+            <h2
+              id="settings-admin-title"
+              className="text-text-primary mb-2.5 border-l-4 border-sky-400 pl-2 text-base font-black"
+            >
+              全局配置
+            </h2>
+            <SettingsCardGrid links={adminLinks} />
+          </nav>
         )}
       </div>
-    </PageShell>
+    </SettingsPageShell>
   )
 }

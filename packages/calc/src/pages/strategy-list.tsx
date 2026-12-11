@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import Image from 'next/image'
 import Link from 'next/link'
 import { useAuth } from '@rosie/core'
 import CalcAppHeader from '../components/CalcAppHeader'
@@ -37,7 +38,7 @@ function StrategyCard({
     <article
       className="rounded-2xl p-4 transition-all hover:-translate-y-0.5"
       style={{
-        background: strategy.isActive ? 'rgba(124,58,237,.22)' : 'rgba(255,255,255,.045)',
+        background: strategy.isActive ? 'rgba(124,58,237,.22)' : '#17172e',
         border: `1.5px solid ${strategy.isActive ? 'rgba(167,139,250,.62)' : 'rgba(255,255,255,.10)'}`,
         boxShadow: strategy.isActive ? '0 3px 0 rgba(76,29,149,.3)' : 'none',
       }}
@@ -52,13 +53,13 @@ function StrategyCard({
               </span>
             )}
           </div>
-          <p className="mt-1 text-[11px] font-semibold text-violet-200/40">
+          <p className="mt-1 text-[11px] font-semibold text-violet-200/75">
             {strategy.settings.countMode === 'auto' ? '自适应分配' : '按占比分配'}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2.5">
           <div
-            className="flex h-7 items-center gap-0.5 text-[10px] font-bold whitespace-nowrap text-violet-200/40"
+            className="flex h-7 items-center gap-0.5 text-[10px] font-bold whitespace-nowrap text-violet-200/75"
             aria-label={`题目总数 ${questionCount} 题`}
           >
             总题数
@@ -87,7 +88,7 @@ function StrategyCard({
       </div>
 
       <div className="mt-3">
-        <div className="mb-2 text-[10px] font-black tracking-widest text-violet-200/35 uppercase">
+        <div className="mb-2 text-[10px] font-black tracking-widest text-violet-200/70 uppercase">
           运算标签 · {labels.length} 项
         </div>
         <div className="flex flex-wrap gap-1.5" aria-label="完整运算标签列表">
@@ -101,7 +102,7 @@ function StrategyCard({
               </span>
             ))
           ) : (
-            <span className="text-[11px] text-violet-200/35">尚未选择运算</span>
+            <span className="text-[11px] text-violet-200/70">尚未选择运算</span>
           )}
         </div>
       </div>
@@ -150,6 +151,7 @@ export default function CalcStrategyListPage() {
   return (
     <>
       <CalcAppHeader
+        appearance="settings"
         title="口算策略"
         backHref="/setting"
         backLabel="设置"
@@ -164,9 +166,10 @@ export default function CalcStrategyListPage() {
       />
 
       <main className="relative mx-auto max-w-[720px] px-4 pt-6 pb-14">
-        <div className="mb-5">
-          <p className="text-[13px] leading-6 text-violet-100/55">
-            启用的策略会作为默认口算配置；从今日计划进入时会直接使用它。每位用户同时只能启用一个策略。
+        <div className="mb-4 flex items-center gap-3 rounded-2xl border border-violet-300/30 bg-[#211b3f] px-3.5 py-3">
+          <Image src="/home-stickers/calculator.webp" alt="" width={52} height={52} unoptimized className="shrink-0" />
+          <p className="text-sm leading-relaxed text-violet-100">
+            今日计划使用已启用的口算策略。每个账户可启用一条策略。
           </p>
         </div>
 
@@ -180,12 +183,12 @@ export default function CalcStrategyListPage() {
         )}
 
         {isLoading ? (
-          <div className="py-16 text-center text-sm text-violet-200/40">正在加载策略…</div>
+          <div className="py-16 text-center text-sm text-violet-200/75">正在加载策略…</div>
         ) : strategies.length === 0 ? (
           <section className="rounded-3xl border border-dashed border-violet-300/25 bg-violet-400/[.06] px-6 py-14 text-center">
-            <div className="text-4xl">🧮</div>
+            <Image src="/home-stickers/calculator.webp" alt="" width={60} height={60} className="mx-auto" unoptimized />
             <h2 className="mt-4 text-lg font-black text-violet-50">还没有口算策略</h2>
-            <p className="mt-2 text-xs leading-5 text-violet-200/45">
+            <p className="mt-2 text-xs leading-5 text-violet-200/75">
               创建第一条策略后，它会自动成为默认策略。
             </p>
             <Link

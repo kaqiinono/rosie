@@ -1,5 +1,6 @@
 'use client'
 
+import Image from 'next/image'
 import Link from 'next/link'
 import { useState } from 'react'
 import { useAuth } from '@rosie/core'
@@ -12,7 +13,7 @@ import {
   planStatusLabel,
 } from './chinese-roadmap-plan-shared'
 import { Badge, Button } from '@rosie/ui/themes'
-import { StickerCard } from '@rosie/ui'
+import { LoadingOverlay, StickerCard } from '@rosie/ui'
 
 function statusBadgeProps(status: ChineseRoadmapPlan['status']): { color: 'jade' | 'gray' | 'sky' } {
   switch (status) {
@@ -76,30 +77,29 @@ export default function ChineseRoadmapPlanManage() {
 
   if (isLoading) {
     return (
-      <div className="flex min-h-[40vh] flex-col items-center justify-center gap-3">
-        <div className="animate-bounce text-4xl">📜</div>
-        <div className="text-[14px] font-bold text-text-secondary">正在加载计划…</div>
+      <div className="relative flex min-h-[calc(100dvh-3.625rem)] items-center justify-center">
+        <LoadingOverlay visible placement="content" />
       </div>
     )
   }
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 md:px-6">
-      <div className="mb-6 flex items-center justify-between gap-3">
+      <StickerCard tone="peach" elevation="sm" size="sm" className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-[20px] font-extrabold text-text-primary">语文计划</h1>
+          <h2 className="text-text-primary text-base font-black">教材路线图</h2>
           <p className="mt-1 text-[12px] text-text-secondary">
             按教材路线图推进：控制关卡与题型，暂停 / 恢复
           </p>
         </div>
         <Button asChild size="2" color="orange" className="shrink-0">
-          <Link href="/setting/plans/chinese/new">+ 创建计划</Link>
+          <Link href="/setting/plans/chinese/new">创建计划</Link>
         </Button>
-      </div>
+      </StickerCard>
 
       {sortedPlans.length === 0 ? (
         <StickerCard variant="dashed" tone="peach" elevation="flat" size="none" className="px-5 py-10 text-center">
-          <div className="mb-2 text-4xl">📖</div>
+          <Image src="/home-stickers/calligraphy.webp" alt="" width={56} height={56} unoptimized className="mx-auto mb-2" />
           <div className="mb-4 text-[14px] font-bold text-text-secondary">还没有语文计划</div>
           <Button asChild size="2" color="orange">
             <Link href="/setting/plans/chinese/new">创建第一个计划</Link>

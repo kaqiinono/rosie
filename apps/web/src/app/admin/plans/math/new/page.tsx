@@ -1,19 +1,20 @@
 'use client'
 
-import { PageShell } from '@rosie/ui'
+import SettingsPageShell from '@/components/settings/SettingsPageShell'
 import MathWeeklyPlanEditor from '@rosie/math/components/MathWeeklyPlanEditor'
 import { MATH_PLAN_PROBLEM_SETS } from '@/lib/math-plan-problem-sets'
 
 export default function AdminNewMathPlanPage() {
   return (
-    <PageShell
-      tone="peach"
+    <SettingsPageShell
+      artwork="math"
       width="narrow"
       padded={false}
       backHref="/setting/plans/math"
+      backLabel="返回数学计划"
       title="新建数学计划"
     >
       <MathWeeklyPlanEditor problemSets={MATH_PLAN_PROBLEM_SETS} />
-    </PageShell>
+    </SettingsPageShell>
   )
 }

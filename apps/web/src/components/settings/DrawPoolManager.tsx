@@ -2,7 +2,17 @@
 
 import { useState } from 'react'
 import { useAuth } from '@rosie/core'
-import { changePool, entriesStore, poolLabels, wheelStore, type PoolEntry, type PoolKind } from './drawPools'
+import { StickerCard } from '@rosie/ui'
+import { Badge, Button, Spinner, TextField } from '@rosie/ui/themes'
+import { SettingsArtwork } from './SettingsArtwork'
+import {
+  changePool,
+  entriesStore,
+  poolLabels,
+  wheelStore,
+  type PoolEntry,
+  type PoolKind,
+} from '@rosie/rewards'
 
 function PoolEditor({
   userId,
@@ -40,8 +50,14 @@ function PoolEditor({
   }
 
   return (
-    <section className="border-kid-line bg-surface shadow-sticker-sm rounded-3xl border-2 p-5">
-      <h2 className="text-lg font-black">{label}池</h2>
+    <StickerCard as="section" tone="white" size="md" elevation="sm">
+      <div className="flex items-center gap-2.5">
+        <SettingsArtwork name={kind === 'reward' ? 'awards' : 'draw'} size={44} />
+        <h2 className="text-text-primary text-lg font-black">{label}池</h2>
+        <Badge variant="soft" radius="full" color={kind === 'reward' ? 'amber' : 'violet'}>
+          {entries.length} 项
+        </Badge>
+      </div>
       <p className="text-text-secondary mt-1 text-sm">
         {kind === 'reward'
           ? '启用的奖励自动用于转盘和生命树盲盒。开启「抽后移出」后，抽中的奖励会停用。'
@@ -54,23 +70,19 @@ function PoolEditor({
           void save()
         }}
       >
-        {/* native-ok: 该包不能依赖 @rosie/ui */}
-        <input
+        <TextField.Root
           aria-label={label + '名称'}
           placeholder={label + '名称'}
           maxLength={100}
           value={name}
           disabled={busy}
           onChange={(event) => setName(event.target.value)}
-          className="border-border-light min-w-0 flex-1 rounded-xl border px-3 py-2"
+          className="min-w-0 flex-1"
+          size="3"
         />
-        {/* native-ok: 该包不能依赖 @rosie/ui */}
-        <button
-          disabled={busy || !name.trim()}
-          className="rounded-xl bg-indigo-600 px-4 font-bold text-white disabled:opacity-50"
-        >
+        <Button type="submit" size="3" disabled={busy || !name.trim()}>
           添加
-        </button>
+        </Button>
       </form>
       {error && (
         <p role="alert" className="text-sm text-rose-700">
@@ -81,37 +93,56 @@ function PoolEditor({
       <ul className="divide-border-light divide-y">
         {entries.map((entry) => (
           <li key={entry.id} className="flex items-center justify-between gap-4 py-2">
-            <span className="break-all">{entry.name}{entry.enabled === false ? "（已停用，可在转盘点亮）" : ""}</span>
-            {/* native-ok: 该包不能依赖 @rosie/ui */}
-            <button
+            <div className="min-w-0 wrap-anywhere">
+              {entry.name}
+              {entry.enabled === false && (
+                <div className="mt-1">
+                  <Badge variant="soft" color="gray">
+                    已停用，可在转盘点亮
+                  </Badge>
+                </div>
+              )}
+            </div>
+            <Button
+              type="button"
+              variant="soft"
+              color="red"
+              size="2"
               disabled={busy}
               aria-label={'删除' + entry.name}
-              className="shrink-0 p-2 text-sm text-rose-700"
+              className="shrink-0"
               onClick={() => void save(entry.id)}
             >
               删除
-            </button>
+            </Button>
           </li>
         ))}
       </ul>
-    </section>
+    </StickerCard>
   )
 }
 
 export function DrawPoolManager() {
   const { user } = useAuth()
   const { data, isLoading, error } = entriesStore.useSessionData(user)
-  if (!user || isLoading) return <p>正在读取奖惩池…</p>
+  if (!user || isLoading)
+    return (
+      <p role="status" className="text-text-secondary flex items-center gap-2">
+        <Spinner />
+        正在读取奖惩池…
+      </p>
+    )
   if (error)
     return (
-      <button // native-ok: 该包不能依赖 @rosie/ui
+      <Button
+        variant="soft"
         onClick={() => {
           entriesStore.invalidate(user.id)
           void entriesStore.ensureLoaded(user.id)
         }}
       >
         读取失败，点击重试
-      </button>
+      </Button>
     )
   return (
     <div className="grid items-start gap-4 sm:grid-cols-2">

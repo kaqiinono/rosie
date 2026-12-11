@@ -2,7 +2,8 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { PageBreadcrumb } from '@rosie/ui'
+import { LearningIcon, PageShell, StickerCard } from '@rosie/ui'
+import { Badge } from '@rosie/ui/themes'
 import type { User } from '@supabase/supabase-js'
 import { useAudioCollections } from '../hooks/useAudioCollections'
 import { usePlaylistPlayer } from '@rosie/player'
@@ -71,77 +72,60 @@ export default function AudioManagerPage({ user }: { user: User | null }) {
   }
 
   return (
-    <div className="min-h-screen pb-28" style={{ background: '#fdf4ff' }}>
-      <header
-        className="sticky top-0 z-30"
-        style={{
-          background: 'rgba(255,255,255,0.9)',
-          borderBottom: '1px solid rgba(245,158,11,0.15)',
-          boxShadow: '0 3px 0 rgba(0,0,0,.3)',
-        }}
-      >
-        <div className="mx-auto flex h-14 max-w-[960px] items-center gap-3 px-4">
-          <PageBreadcrumb variant="inline" />
-          <div>
-            <div className="text-[17px] font-extrabold text-amber-900">
-              媒体收藏夹
-            </div>
-            <div className="text-[10px] font-semibold text-amber-500/70">
-              我的最爱 · 自建收藏夹
-            </div>
-          </div>
-          {flash && (
-            <div
-              className="ml-auto animate-pulse rounded-full px-3 py-1 text-[12px] font-extrabold text-emerald-700"
-              style={{
-                background: 'rgba(16,185,129,0.1)',
-                border: '1px solid rgba(16,185,129,0.35)',
-              }}
-            >
-              ✓ {flash}
-            </div>
-          )}
-        </div>
-      </header>
+    <PageShell
+      icon={<LearningIcon name="readAloud" size={28} />}
+      title="媒体收藏夹"
+      backHref="/setting"
+      backLabel="返回个人配置"
+      width="default"
+      headerFeedback={
+        flash && (
+          <Badge color="green" variant="soft" role="status">
+            {flash}
+          </Badge>
+        )
+      }
+    >
+      <div className="flex flex-col items-start gap-4 pb-12 md:flex-row">
+        <StickerCard size="sm" elevation="sm" className="w-full shrink-0 md:w-auto">
+          <PlaylistSidebar
+            collections={col.collections}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+            onCreate={async (name) => {
+              await col.createPlaylist(name)
+              showFlash(`已创建「${name}」`)
+            }}
+            onRename={async (c, name) => {
+              const plId = resolvePlaylistId(c, col.favoriteId)
+              if (plId) await col.renamePlaylist(plId, name)
+            }}
+            onDelete={async (c) => {
+              const plId = resolvePlaylistId(c, col.favoriteId)
+              if (!plId) return
+              if (!window.confirm(`确定删除收藏夹「${c.name}」？`)) return
+              await col.deletePlaylist(plId)
+              if (selectedId === c.id) setSelectedId('favorites')
+            }}
+            onPlay={(c) => {
+              if (c.tracks.length === 0) {
+                showFlash('收藏夹为空')
+                return
+              }
+              player.play(c.tracks)
+            }}
+            onEnqueue={(c) => {
+              if (c.tracks.length === 0) {
+                showFlash('收藏夹为空')
+                return
+              }
+              player.enqueue(c.tracks)
+              showFlash(`已加入播放列表（${c.tracks.length}）`)
+            }}
+          />
+        </StickerCard>
 
-      <main className="mx-auto flex max-w-[960px] flex-col gap-4 px-4 py-6 md:flex-row md:gap-5">
-        <PlaylistSidebar
-          collections={col.collections}
-          selectedId={selectedId}
-          onSelect={setSelectedId}
-          onCreate={async (name) => {
-            await col.createPlaylist(name)
-            showFlash(`已创建「${name}」`)
-          }}
-          onRename={async (c, name) => {
-            const plId = resolvePlaylistId(c, col.favoriteId)
-            if (plId) await col.renamePlaylist(plId, name)
-          }}
-          onDelete={async (c) => {
-            const plId = resolvePlaylistId(c, col.favoriteId)
-            if (!plId) return
-            if (!window.confirm(`确定删除收藏夹「${c.name}」？`)) return
-            await col.deletePlaylist(plId)
-            if (selectedId === c.id) setSelectedId('favorites')
-          }}
-          onPlay={(c) => {
-            if (c.tracks.length === 0) {
-              showFlash('收藏夹为空')
-              return
-            }
-            player.play(c.tracks)
-          }}
-          onEnqueue={(c) => {
-            if (c.tracks.length === 0) {
-              showFlash('收藏夹为空')
-              return
-            }
-            player.enqueue(c.tracks)
-            showFlash(`已加入播放列表（${c.tracks.length}）`)
-          }}
-        />
-
-        <div className="min-w-0 flex-1">
+        <StickerCard size="md" elevation="sm" className="w-full min-w-0 flex-1">
           {selected ? (
             <CollectionView
               collection={selected}
@@ -156,8 +140,8 @@ export default function AudioManagerPage({ user }: { user: User | null }) {
               onRemove={(item) => void col.removeItem(item)}
             />
           ) : null}
-        </div>
-      </main>
+        </StickerCard>
+      </div>
 
       <PlayerDock
         player={player}
@@ -167,6 +151,6 @@ export default function AudioManagerPage({ user }: { user: User | null }) {
           if (player.current) void col.toggleFavorite(player.current)
         }}
       />
-    </div>
+    </PageShell>
   )
 }

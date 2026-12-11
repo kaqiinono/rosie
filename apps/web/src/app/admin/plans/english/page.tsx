@@ -1,88 +1,48 @@
 'use client'
 
-import Link from 'next/link'
-import { useState } from 'react'
 import {
   AdaptivePlanManage,
   EnglishWeeklyPlanManage,
   WordsProvider,
   useWordsContext,
 } from '@rosie/english'
-import { DarkScope } from '@rosie/ui'
-import { Button } from '@rosie/ui/themes'
-
-type PlanTab = 'multi' | 'adaptive'
+import EnglishPlanSettingsShell from '@/components/settings/EnglishPlanSettingsShell'
+import { Tabs } from '@rosie/ui/themes'
 
 function EnglishPlanManageBody() {
   const { vocab } = useWordsContext()
-  const [tab, setTab] = useState<PlanTab>('multi')
-
   return (
-    <div className="mx-auto max-w-[800px] px-4 py-6">
-      <div
-        className="mx-auto mb-6 flex w-fit items-center justify-center gap-3 rounded-xl border border-[var(--wm-border)] bg-white/[.03] p-3"
-        role="tablist"
-        aria-label="英语计划类型"
-      >
-        <Button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'multi'}
-          onClick={() => setTab('multi')}
-          variant="soft"
-          color={tab === 'multi' ? 'amber' : 'gray'}
-          size="2"
-        >
-          单词计划
-        </Button>
-        <Button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'adaptive'}
-          onClick={() => setTab('adaptive')}
-          variant="soft"
-          color={tab === 'adaptive' ? 'violet' : 'gray'}
-          size="2"
-        >
-          自适应计划
-        </Button>
+    <Tabs.Root defaultValue="multi" className="mx-auto max-w-[800px] px-4 py-6">
+      <div className="mb-4 rounded-2xl border border-violet-300/20 bg-[#1d1d39] px-2 sm:max-w-[420px]">
+        <Tabs.List size="2" aria-label="英语计划类型">
+          <Tabs.Trigger value="multi" className="flex-1">
+            单词计划
+          </Tabs.Trigger>
+          <Tabs.Trigger value="adaptive" className="flex-1">
+            自适应计划
+          </Tabs.Trigger>
+        </Tabs.List>
       </div>
-
-      {tab === 'multi' ? <EnglishWeeklyPlanManage vocab={vocab} /> : null}
-      {tab === 'adaptive' ? <AdaptivePlanManage /> : null}
-    </div>
+      <Tabs.Content value="multi">
+        <EnglishWeeklyPlanManage vocab={vocab} />
+      </Tabs.Content>
+      <Tabs.Content value="adaptive">
+        <AdaptivePlanManage />
+      </Tabs.Content>
+    </Tabs.Root>
   )
 }
 
 export default function AdminEnglishPlansPage() {
   return (
     <WordsProvider>
-      <DarkScope>
-        <div
-          className="font-nunito min-h-screen text-[15px]"
-          style={{ background: 'var(--wm-bg)', color: 'var(--wm-text)' }}
-        >
-          <div
-            className="sticky top-0 z-30 border-b border-[var(--wm-border)]"
-            style={{ background: 'rgb(15,23,42)' }}
-          >
-            <div className="mx-auto flex h-14 max-w-[800px] items-center gap-3 px-4">
-              <Link
-                href="/setting/plans"
-                className="flex h-9 w-9 items-center justify-center rounded-full text-[#93c5fd] no-underline transition-colors hover:text-[#bfdbfe]"
-                style={{
-                  background: 'rgba(96,165,250,.12)',
-                  border: '1.5px solid rgba(96,165,250,.3)',
-                }}
-              >
-                <span className="text-[14px] font-bold">←</span>
-              </Link>
-              <span className="text-[17px] font-extrabold text-[#e2e8f0]">英语计划管理</span>
-            </div>
-          </div>
-          <EnglishPlanManageBody />
-        </div>
-      </DarkScope>
+      <EnglishPlanSettingsShell
+        title="英语计划管理"
+        backHref="/setting/plans"
+        backLabel="返回计划中心"
+      >
+        <EnglishPlanManageBody />
+      </EnglishPlanSettingsShell>
     </WordsProvider>
   )
 }
