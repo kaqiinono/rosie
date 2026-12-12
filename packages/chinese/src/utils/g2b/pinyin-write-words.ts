@@ -16,7 +16,7 @@ const wordsByLesson: Record<string, string> = {
   'u3-l3': '钱币/qián-bì 生活/shēng-huó 故事/gù-shi 甲骨文/jiǎ-gǔ-wén 有关/yǒu-guān 钱财/qián-cái 样子/yàng-zi',
   'u3-l4': '美食/měi-shí 烤鸭/kǎo-yā 羊肉/yáng-ròu 水煮鱼/shuǐ-zhǔ-yú 茄子/qié-zi 蛋炒饭/dàn-chǎo-fàn',
   'u4-l8': '森林/sēn-lín 苹果/píng-guǒ 精灵/jīng-líng 雪松/xuě-sōng 铅笔盒/qiān-bǐ-hé 彩色/cǎi-sè 季节/jì-jié 歌声/gē-shēng 流动/liú-dòng',
-  'u4-l9': '波纹/bō-wén 柳树/liǔ-shù 恋恋不舍/liàn-liàn-bù-shě 妹妹/mèi-me 出色/chū-sè 不时/bù-shí 枝条/zhī-tiáo 碧绿/bì-lǜ',
+  'u4-l9': '波纹/bō-wén 柳树/liǔ-shù 恋恋不舍/liàn-liàn-bù-shě 妹妹/mèi-mei 出色/chū-sè 不时/bù-shí 枝条/zhī-tiáo 碧绿/bì-lǜ',
   'u4-l10': '童话/tóng-huà 发明/fā-míng 绿色/lǜ-sè 拼音/pīn-yīn 发现/fā-xiàn 弟弟/dì-di 一直/yì-zhí 字母/zì-mǔ 上升/shàng-shēng 阿姨/ā-yí 说话/shuō-huà',
   'u5-l11': '劝告/quàn-gào 禾苗/hé-miáo 亡羊补牢/wáng-yáng-bǔ-láo 明白/míng-bai 力气/lì-qi',
   'u5-l12': '座位/zuò-wèi 图画/tú-huà 神情/shén-qíng 杨桃/yáng-táo 画纸/huà-zhǐ 教室/jiào-shì 讲桌/jiǎng-zhuō 时候/shí-hou 老老实实/lǎo-lǎo-shí-shí 五角星/wǔ-jiǎo-xīng 哈哈大笑/hā-hā-dà-xiào',

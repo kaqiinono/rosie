@@ -20,6 +20,10 @@ or a current schema dump. Do not use production as a reset target.
 
 ## Forward migrations
 
+`20261212003325_correct_chinese_lesson_context_pinyin.sql` 已应用至 `rosie-tokyo`。更正一年级下册「当然」「北斗星」「高兴」和二年级下册「茄子」的课内读音。远端核对到 4 条字库和 8 条课内认读或会写记录已更新。
+
+`20261212002341_correct_g2a_du_pinyin_prompt.sql` 已应用至 `rosie-tokyo`。二上《植物妈妈有办法》以「肚子」为语境的专项题快照已更正为四声，核对到一条修正记录。
+
 `20261212001152_unify_chinese_plan_activation.sql` 已应用至 `rosie-tokyo`。核对了跨日常与专项的启用互斥、计划归档、账号隔离、专项续练和本轮提交计数。
 
 `20261211235354_chinese_special_plan_lesson_scope.sql` 已应用至 `rosie-tokyo`。已核对课次范围的可空列和约束、计划所有者的读取和创建权限，以及匿名角色不可读取的权限边界。既有计划继续使用整单元范围。

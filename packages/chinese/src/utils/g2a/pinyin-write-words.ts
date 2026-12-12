@@ -23,7 +23,7 @@ export const PINYIN_WRITE_WORDS: PinyinWriteWordEntry[] = [
   { lessonKey: "u1-l1", lessonTitle: "小蝌蚪找妈妈", unit: 1, word: "山顶", pinyin: "shān dǐng" },
   { lessonKey: "u1-l1", lessonTitle: "小蝌蚪找妈妈", unit: 1, word: "屋顶", pinyin: "wū dǐng" },
   { lessonKey: "u1-l1", lessonTitle: "小蝌蚪找妈妈", unit: 1, word: "顶用", pinyin: "dǐng yòng" },
-  { lessonKey: "u1-l1", lessonTitle: "小蝌蚪找妈妈", unit: 1, word: "肚子", pinyin: "dǔ zi" },
+  { lessonKey: "u1-l1", lessonTitle: "小蝌蚪找妈妈", unit: 1, word: "肚子", pinyin: "dù zi" },
   { lessonKey: "u1-l1", lessonTitle: "小蝌蚪找妈妈", unit: 1, word: "小肚", pinyin: "xiǎo dù" },
   { lessonKey: "u1-l1", lessonTitle: "小蝌蚪找妈妈", unit: 1, word: "肚量", pinyin: "dù liàng" },
   { lessonKey: "u1-l1", lessonTitle: "小蝌蚪找妈妈", unit: 1, word: "肚皮", pinyin: "dù pí" },

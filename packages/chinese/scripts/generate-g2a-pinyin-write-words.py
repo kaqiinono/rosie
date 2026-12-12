@@ -54,9 +54,12 @@ LITERACY_MAP = {
 
 NOISE = re.compile(r"更多免费|微信|vivian|vｉｖｉａｎ", re.I)
 WORD_RE = re.compile(r"[\u4e00-\u9fff]{2,8}")
+WORD_PINYIN_OVERRIDES = {"肚子": "dù zi"}
 
 
 def word_pinyin(word: str) -> str:
+    if word in WORD_PINYIN_OVERRIDES:
+        return WORD_PINYIN_OVERRIDES[word]
     return " ".join(s[0] for s in pinyin(word, style=Style.TONE, heteronym=False))
 
 

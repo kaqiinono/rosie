@@ -59,30 +59,31 @@ function groupWords(words: WordModel[]): Map<string, WordModel[]> {
 
 function pinyinPrompt(
   char: string, words: WordModel[], profile: SpecialBankData['chars'][number] | undefined,
-  reading: string, clauses: string[], matchLessonReading = false,
+  reading: string, clauses: string[],
 ) {
+  const profileReading = profile && !profile.pinyinAlt.length ? profile.pinyin.trim().normalize('NFC') : undefined
+  const expected = reading?.trim().normalize('NFC') || profileReading
+  if (!expected) return null
+
   // A repeated character would display the answer in the same word (e.g. 妹妹).
   const oneOccurrence = (text: string) => text.includes(char) && text.indexOf(char) === text.lastIndexOf(char)
-  const annotated = words.find(({ word, pinyin }) => {
-    if (word.length <= 1 || !oneOccurrence(word)) return false
-    const syllables = pinyin.split(/\s+/)
+  const candidates = words.filter(({ word }) => word.length > 1 && oneOccurrence(word))
+  const annotated = candidates.find(({ word, pinyin }) => {
+    const syllables = pinyin.trim().normalize('NFC').split(/\s+/)
     return syllables.length === word.length &&
-      (!matchLessonReading || !reading || syllables[word.indexOf(char)] === reading)
+      syllables[word.indexOf(char)].toLowerCase() === expected.toLowerCase()
   })
-  const phrase = annotated?.word ?? profile?.phrases.find(word =>
-    /^[\u3400-\u9fff]{2,6}$/.test(word) && oneOccurrence(word) && !profile.pinyinAlt.length &&
-      (!matchLessonReading || !reading || profile.pinyin === reading),
-  )
+  // A conflicting annotated example must not re-enter as an unannotated phrase.
+  const fallback = !candidates.length && profileReading === expected
+    ? profile?.phrases.find(word => /^[\u3400-\u9fff]{2,6}$/.test(word) && oneOccurrence(word))
+    : undefined
+  const phrase = annotated?.word ?? fallback
   if (!phrase) return null
-  const pinyin = annotated
-    ? annotated.pinyin.split(/\s+/)[phrase.indexOf(char)]
-    : reading || profile?.pinyin
-  if (!pinyin) return null
   const text = clauses.find(clause =>
     clause.length <= 36 && clause.includes(phrase) && oneOccurrence(clause),
   ) ?? phrase
   const position = text.indexOf(char)
-  return { before: text.slice(0, position), after: text.slice(position + 1), hint: pinyin }
+  return { before: text.slice(0, position), after: text.slice(position + 1), hint: expected }
 }
 
 export function buildSpecialBank(
@@ -144,7 +145,7 @@ function questionsForKind(
       if (questions.has(key)) continue
       if (kind === 'character') {
         const reading = group.writePinyin[index]
-        const prompt = pinyinPrompt(char, lessonWords, profiles.get(char), reading, [], true)
+        const prompt = pinyinPrompt(char, lessonWords, profiles.get(char), reading, [])
         questions.set(key, { ...base, key, answer: char, hint: reading, ...prompt })
       } else {
         const prompt = pinyinPrompt(char, lessonWords, profiles.get(char), group.writePinyin[index], clauses)
