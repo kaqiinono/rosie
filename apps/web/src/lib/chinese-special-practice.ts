@@ -66,6 +66,7 @@ async function catalog(db: SupabaseClient, book: ChineseBookSlug) {
 }
 
 async function roundProgress(db: SupabaseClient, owner: string, book: ChineseBookSlug, candidates: SpecialQuestion[]) {
+  if (!candidates.length) return { completed: 0, total: 0 }
   const { data, error } = await db.rpc('chinese_special_completed_count', {
     p_user: owner, p_book: book, p_keys: candidates.map(question => question.key),
   })
@@ -85,6 +86,21 @@ function parseLessonKeys(book: ChineseBookSlug, units: number[], input: unknown)
   const lessons = specialLessonOptions(book, units).map(lesson => lesson.value).filter(key => keys.has(key))
   if (lessons.length !== input.length) throw new SpecialError('课次无效、重复或不在所选单元。')
   return lessons
+}
+
+export async function readSpecialPlanProgress(db: SupabaseClient, owner: string) {
+  const { data, error } = await db.from('chinese_special_plans')
+    .select('id, book_slug, units, lesson_keys, kinds, practice_order')
+    .eq('user_id', owner)
+    .is('archived_at', null)
+  if (error) throw error
+
+  const progress = await Promise.all((data ?? []).map(async plan => {
+    const book = parseBook(plan.book_slug)
+    const bank = buildSpecialBank(book, plan.units, plan.kinds, await catalog(db, book), plan.practice_order, plan.lesson_keys ?? undefined)
+    return [plan.id, await roundProgress(db, owner, book, bank)] as const
+  }))
+  return Object.fromEntries(progress)
 }
 
 async function practiceResult(db: SupabaseClient, owner: string, row: Stored, candidates?: SpecialQuestion[]) {
@@ -119,7 +135,8 @@ export async function startQuestion(db: SupabaseClient, owner: string, body: Rec
   const lessonKeys = parseLessonKeys(book, units, body.lessonKeys)
   const candidates = buildSpecialBank(book, units, kinds, await catalog(db, book), order, lessonKeys)
   if (!candidates.length) return { attempt: null, empty: true, progress: { completed: 0, total: 0 } }
-  const { data, error } = await db.rpc('start_chinese_special_practice', {
+  const { data, error } = await db.rpc(
+    body.resumePending === true && body.restart !== true ? 'resume_chinese_special_plan_practice' : 'start_chinese_special_practice', {
     p_user: owner, p_id: id, p_book: book, p_restart: body.restart === true,
     p_candidates: candidates.map(question => ({
       ...question, scopeUnits: units, scopeKinds: kinds, scopeOrder: order, scopeLessonKeys: lessonKeys,

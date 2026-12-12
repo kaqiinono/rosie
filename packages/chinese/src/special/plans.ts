@@ -1,4 +1,8 @@
+'use client'
+
 import { createUserSessionStore, refreshSessionStore, supabase } from '@rosie/core'
+import type { User } from '@supabase/supabase-js'
+import { loadSpecialPlanProgress } from './client'
 import type { SpecialScope } from './selection'
 
 type SpecialPlanRow = Pick<SpecialScope, 'units' | 'kinds'> & {
@@ -7,14 +11,15 @@ type SpecialPlanRow = Pick<SpecialScope, 'units' | 'kinds'> & {
   book_slug: SpecialScope['book']
   practice_order: SpecialScope['order']
   lesson_keys: string[] | null
+  is_active: boolean
 }
 
-export type ChineseSpecialPlan = SpecialScope & { id: string; title: string }
+export type ChineseSpecialPlan = SpecialScope & { id: string; title: string; isActive: boolean }
 
-const PLAN_SELECT = 'id, title, book_slug, units, kinds, practice_order, lesson_keys'
+const PLAN_SELECT = 'id, title, book_slug, units, kinds, practice_order, lesson_keys, is_active'
 
-function toPlan({ book_slug, practice_order, lesson_keys, ...fields }: SpecialPlanRow): ChineseSpecialPlan {
-  return { ...fields, book: book_slug, order: practice_order, lessonKeys: lesson_keys ?? undefined }
+function toPlan({ book_slug, practice_order, lesson_keys, is_active, ...fields }: SpecialPlanRow): ChineseSpecialPlan {
+  return { ...fields, book: book_slug, order: practice_order, lessonKeys: lesson_keys ?? undefined, isActive: is_active }
 }
 
 export const chineseSpecialPlansStore = createUserSessionStore<ChineseSpecialPlan[]>('chinese_special_plans', {
@@ -28,6 +33,16 @@ export const chineseSpecialPlansStore = createUserSessionStore<ChineseSpecialPla
     if (error) throw error
     return (data as SpecialPlanRow[]).map(toPlan)
   },
+})
+
+export function useChineseSpecialPlans(user: User | null) {
+  const { data: plans, ...state } = chineseSpecialPlansStore.useSessionData(user)
+  return { plans, activeSpecialPlan: plans.find(plan => plan.isActive) ?? null, ...state }
+}
+
+export const chineseSpecialPlanProgressStore = createUserSessionStore('chinese_special_plan_progress', {
+  fetch: loadSpecialPlanProgress,
+  empty: {},
 })
 
 function updateLoadedPlans(owner: string, update: (plans: ChineseSpecialPlan[]) => ChineseSpecialPlan[]) {
@@ -51,15 +66,15 @@ export async function createChineseSpecialPlan(owner: string, id: string, title:
   }, { onConflict: 'user_id,id', ignoreDuplicates: true })
   if (error) throw error
 
-  updateLoadedPlans(owner, plans => [
-    { id, title, ...scope },
-    ...plans.filter(plan => plan.id !== id),
-  ])
+  updateLoadedPlans(owner, plans => plans.some(plan => plan.id === id)
+    ? plans
+    : [{ id, title, ...scope, isActive: false }, ...plans])
+  void refreshSessionStore(chineseSpecialPlanProgressStore.storeKey, owner).catch(() => undefined)
 }
 
 export async function archiveChineseSpecialPlan(owner: string, id: string) {
   const { error } = await supabase.from('chinese_special_plans')
-    .update({ archived_at: new Date().toISOString() })
+    .update({ archived_at: new Date().toISOString(), is_active: false })
     .eq('user_id', owner)
     .eq('id', id)
     .is('archived_at', null)

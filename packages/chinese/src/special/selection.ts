@@ -17,6 +17,7 @@ export type SpecialScopeParams = {
   lessonKeys?: string | string[]
   kinds?: string | string[]
   order?: string | string[]
+  start?: string | string[]
 }
 
 export function defaultSpecialScope(book: ChineseBookSlug): SpecialScope {
@@ -40,9 +41,10 @@ export function readSpecialScope(book: ChineseBookSlug, params?: SpecialScopePar
   return { book, units, kinds, lessonKeys, order: params.order === 'kind' ? 'kind' : 'lesson' }
 }
 
-export function specialPracticeHref({ book, units, lessonKeys, kinds, order }: SpecialScope) {
+export function specialPracticeHref({ book, units, lessonKeys, kinds, order }: SpecialScope, { start = false } = {}) {
   const query = new URLSearchParams({ units: units.join(','), kinds: kinds.join(','), order })
   if (lessonKeys !== undefined) query.set('lessonKeys', lessonKeys.join(','))
+  if (start) query.set('start', '1')
   return `/chinese/${book}/special?${query}`
 }
 

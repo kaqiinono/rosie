@@ -20,6 +20,8 @@ or a current schema dump. Do not use production as a reset target.
 
 ## Forward migrations
 
+`20261212001152_unify_chinese_plan_activation.sql` 已应用至 `rosie-tokyo`。核对了跨日常与专项的启用互斥、计划归档、账号隔离、专项续练和本轮提交计数。
+
 `20261211235354_chinese_special_plan_lesson_scope.sql` 已应用至 `rosie-tokyo`。已核对课次范围的可空列和约束、计划所有者的读取和创建权限，以及匿名角色不可读取的权限边界。既有计划继续使用整单元范围。
 
 `20261211232706_chinese_special_plans.sql` 已应用至 `rosie-tokyo`。已核对迁移记录、专项计划的所有者 RLS 以及登录角色的读取、创建和归档权限。

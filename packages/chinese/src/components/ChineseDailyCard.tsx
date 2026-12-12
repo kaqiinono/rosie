@@ -9,6 +9,8 @@ import { getLessonDisplayInfo } from '../utils/chinese-lesson-display'
 import { charKey, masteryKey } from '../utils/chinese-helpers'
 import { useChineseRoadmapProgress } from '../hooks/useChineseRoadmapProgress'
 import { useChineseRoadmapPlan } from '../hooks/useChineseRoadmapPlan'
+import { useChineseSpecialPlans } from '../special/plans'
+import { specialPracticeHref, specialScopeLabel } from '../special/selection'
 import { setActiveChineseBook } from '../hooks/useActiveChineseBook'
 import {
   buildChinesePlanPracticeHref,
@@ -35,12 +37,14 @@ export default function ChineseDailyCard({ illustration }: { illustration?: stri
     lessonDone,
   } = useChineseRoadmapProgress()
   const { activePlan, completedPlan, isLoading: plansLoading } = useChineseRoadmapPlan(user)
-  const planCompleted = !activePlan && !!completedPlan
+  const { activeSpecialPlan, isLoading: specialLoading } = useChineseSpecialPlans(user)
+  const planCompleted = !activeSpecialPlan && !activePlan && !!completedPlan
   const focusPlan = activePlan ?? completedPlan
+  const focusBook = activeSpecialPlan?.book ?? focusPlan?.bookSlug
 
   useEffect(() => {
-    if (focusPlan) setActiveChineseBook(focusPlan.bookSlug)
-  }, [focusPlan])
+    if (focusBook) setActiveChineseBook(focusBook)
+  }, [focusBook])
 
   const orderedKeys = useMemo(
     () => orderedPlanLessonKeys(lessons, activePlan?.bookSlug ?? bookSlug),
@@ -106,17 +110,18 @@ export default function ChineseDailyCard({ illustration }: { illustration?: stri
 
   const planHref =
     activePlan && batchKeys.length > 0 ? buildChinesePlanPracticeHref(activePlan, batchKeys) : null
-  const href = planCompleted ? '/chinese/weekly' : (planHref ?? chineseRoute(bookSlug, 'daily'))
-  const isLoading = plansLoading || (isCharDataLoading && !isCharDataReady)
+  const href = activeSpecialPlan ? specialPracticeHref(activeSpecialPlan, { start: true })
+    : planCompleted ? '/chinese/weekly' : (planHref ?? chineseRoute(bookSlug, 'daily'))
+  const isLoading = plansLoading || specialLoading || (!activeSpecialPlan && isCharDataLoading && !isCharDataReady)
   const pct = total > 0 ? Math.round((done / total) * 100) : 0
   const quizSummary = activePlan ? formatPlanQuizTypes(activePlan.quizTypes) : ''
-  const planLabel = focusPlan?.title || bookLabel
-  const completed = planCompleted || (!activePlan && allDone)
+  const planLabel = activeSpecialPlan?.title || focusPlan?.title || bookLabel
+  const completed = planCompleted || (!activeSpecialPlan && !activePlan && allDone)
 
   let action = lessonDone ? '继续' : '去学习'
   if (isLoading) action = '…'
   else if (completed) action = '通关'
-  else if (activePlan) action = '去练习'
+  else if (activePlan || activeSpecialPlan) action = '去练习'
 
   return (
     <StickerCard
@@ -129,10 +134,15 @@ export default function ChineseDailyCard({ illustration }: { illustration?: stri
     >
       <Link
         href={href}
-        onClick={() => {
-          if (focusPlan) setActiveChineseBook(focusPlan.bookSlug)
+        onClick={event => {
+          if (isLoading) {
+            event.preventDefault()
+            return
+          }
+          if (focusBook) setActiveChineseBook(focusBook)
         }}
-        aria-busy={illustration ? isLoading : undefined}
+        aria-disabled={isLoading}
+        aria-busy={isLoading}
         className="group relative block w-full no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700"
       >
         <div className="px-4 py-4">
@@ -160,9 +170,7 @@ export default function ChineseDailyCard({ illustration }: { illustration?: stri
               <div className="flex min-w-0 items-center gap-2">
                 <span className="shrink-0 text-lg">📖</span>
                 <span className="truncate text-sm font-extrabold text-orange-900">今日任务</span>
-                <span className="shrink-0 rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-bold text-orange-800">
-                  {planLabel}
-                </span>
+                <Badge variant="soft" color="orange" radius="full"><span className="max-w-28 truncate sm:max-w-52">{planLabel}</span></Badge>
               </div>
               <div className="flex shrink-0 items-center gap-1 text-xs font-bold text-orange-700 transition-transform group-hover:translate-x-0.5">
                 {completed && !isLoading ? `✅ ${action}` : action}
@@ -183,6 +191,8 @@ export default function ChineseDailyCard({ illustration }: { illustration?: stri
             ) : (
               <div className="h-2 w-full animate-pulse rounded-full bg-orange-100" />
             )
+          ) : activeSpecialPlan ? (
+            <p className="text-xs font-semibold text-orange-800">专项计划 · {specialScopeLabel(activeSpecialPlan)}</p>
           ) : planCompleted ? (
             <p className="text-xs font-medium text-orange-800">
               {completedPlan?.title ? `「${completedPlan.title}」已通关` : '计划已通关'}

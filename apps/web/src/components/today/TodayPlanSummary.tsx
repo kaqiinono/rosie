@@ -14,6 +14,8 @@ import { useCalcDaily } from '@rosie/calc'
 import {
   useChineseRoadmapProgress,
   useChineseRoadmapPlan,
+  useChineseSpecialPlans,
+  specialPracticeHref,
   chineseRoute,
   setActiveChineseBook,
   buildChinesePlanPracticeHref,
@@ -60,17 +62,18 @@ export function useTodayPlanOverview(date?: string) {
     runsByPlanId,
     isLoading: chinesePlanLoading,
   } = useChineseRoadmapPlan(user)
-  const chinesePlanCleared = !chineseActivePlan && !!chineseCompletedPlan
+  const { activeSpecialPlan, isLoading: chineseSpecialLoading } = useChineseSpecialPlans(isActualToday ? user : null)
+  const chinesePlanCleared = !activeSpecialPlan && !chineseActivePlan && !!chineseCompletedPlan
 
   const chineseFocusPlan = chineseActivePlan ?? chineseCompletedPlan
+  const chineseFocusBook = activeSpecialPlan?.book ?? chineseFocusPlan?.bookSlug
   useEffect(() => {
-    if (chineseFocusPlan) void loadRunsForPlan(chineseFocusPlan.id)
-  }, [chineseFocusPlan, loadRunsForPlan])
+    if (chineseFocusPlan && !activeSpecialPlan) void loadRunsForPlan(chineseFocusPlan.id)
+  }, [activeSpecialPlan, chineseFocusPlan, loadRunsForPlan])
 
   useEffect(() => {
-    if (chineseActivePlan) setActiveChineseBook(chineseActivePlan.bookSlug)
-    else if (chineseCompletedPlan) setActiveChineseBook(chineseCompletedPlan.bookSlug)
-  }, [chineseActivePlan, chineseCompletedPlan])
+    if (chineseFocusBook) setActiveChineseBook(chineseFocusBook)
+  }, [chineseFocusBook])
 
   const englishToday = englishPlan?.days.find((d) => d.date === today)
   const englishProgress = englishPlan?.progress[today]
@@ -107,10 +110,10 @@ export function useTodayPlanOverview(date?: string) {
   const chineseTodayRun = chineseRuns?.find((run) => run.finishedAt.startsWith(today)) ?? null
   const chineseHasTodayRun = chineseTodayRun !== null
 
-  const chineseDone = chineseActivePlan
+  const chineseDone = !activeSpecialPlan && (chineseActivePlan
     ? chineseHasTodayRun
-    : chinesePlanCleared || chinese.allDone || chinese.lessonDone
-  const chinesePct = chineseActivePlan
+    : chinesePlanCleared || chinese.allDone || chinese.lessonDone)
+  const chinesePct = activeSpecialPlan ? 0 : chineseActivePlan
     ? chineseHasTodayRun
       ? 100
       : 0
@@ -125,7 +128,7 @@ export function useTodayPlanOverview(date?: string) {
   const chinesePracticeHref = chineseActivePlan && chineseBatchKeys.length > 0
     ? buildChinesePlanPracticeHref(chineseActivePlan, chineseBatchKeys)
     : undefined
-  const chineseHref = chinesePlanCleared
+  const chineseHref = activeSpecialPlan ? specialPracticeHref(activeSpecialPlan, { start: true }) : chinesePlanCleared
     ? '/chinese/weekly'
     : chineseActivePlan && chineseHasTodayRun
       ? '/chinese/weekly'
@@ -138,7 +141,7 @@ export function useTodayPlanOverview(date?: string) {
   const chineseRunLesson = chineseTodayRun
     ? (chinese.lessons.find((l) => l.lessonKey === chineseTodayRun.lessonKey) ?? null)
     : null
-  const chineseSubtitle = chinesePlanCleared
+  const chineseSubtitle = activeSpecialPlan ? activeSpecialPlan.title : chinesePlanCleared
     ? '计划通关 🎉'
     : chineseActivePlan
       ? chineseHasTodayRun
@@ -155,14 +158,14 @@ export function useTodayPlanOverview(date?: string) {
     calc: calcDaily.isLoading,
     english: englishLoading || (!preferEnglishAssignment && isActualToday && adaptiveLoading) || loadingHistory,
     math: mathLoading,
-    chinese: chinesePlanLoading || (chinese.isCharDataLoading && !chinese.isCharDataReady),
+    chinese: chinesePlanLoading || chineseSpecialLoading || (!activeSpecialPlan && chinese.isCharDataLoading && !chinese.isCharDataReady),
   }
 
   const hasMath = mathProblems.length > 0
   const hasEnglish = !!(englishPlan && newWordKeys.length > 0) || !!overviewAdaptive
   // 自适应计划的详情由 AdaptivePlanTodayCard 独立展示。
   const hasWeeklyEnglish = !!(englishPlan && newWordKeys.length > 0)
-  const hasChinese = !!chineseActivePlan || chinesePlanCleared || chinese.hasChinese
+  const hasChinese = !!activeSpecialPlan || !!chineseActivePlan || chinesePlanCleared || chinese.hasChinese
   const calcDoneCount = calcDaily.todayDone
   const calcTargetCount = calcDaily.todayTarget
   const calcAllDone = calcDoneCount >= calcTargetCount && calcTargetCount > 0
@@ -239,7 +242,7 @@ export function useTodayPlanOverview(date?: string) {
     },
     chinese: {
       done:
-        chinesePlanCleared || (!chineseActivePlan && chinese.allDone)
+        activeSpecialPlan ? null : chinesePlanCleared || (!chineseActivePlan && chinese.allDone)
           ? '✓'
           : chineseActivePlan
             ? chineseHasTodayRun
@@ -247,7 +250,7 @@ export function useTodayPlanOverview(date?: string) {
               : ''
             : chinese.done,
       total:
-        chinesePlanCleared || (!chineseActivePlan && chinese.allDone)
+        activeSpecialPlan || chinesePlanCleared || (!chineseActivePlan && chinese.allDone)
           ? null
           : chineseActivePlan
             ? null
@@ -256,7 +259,7 @@ export function useTodayPlanOverview(date?: string) {
       pct: chinesePct,
       allDone: chineseDone,
       href: chineseHref,
-      resumeHref: chinesePracticeHref,
+      resumeHref: activeSpecialPlan ? null : chinesePracticeHref,
     },
   })
 
@@ -270,7 +273,8 @@ export function useTodayPlanOverview(date?: string) {
     if (subjectLoading[card.key]) {
       return {
         ...card,
-        href: subjectHasPlan[card.key] ? card.href : null,
+        href: card.key !== 'chinese' && subjectHasPlan[card.key] ? card.href : null,
+        resumeHref: card.key === 'chinese' ? null : card.resumeHref,
         done: null,
         total: null,
         subtitle: '正在读取进度…',
@@ -301,8 +305,8 @@ export function useTodayPlanOverview(date?: string) {
     mathAllDone,
     hasMath,
     chineseHref,
-    chineseActivePlan,
-    chineseCompletedPlan,
+    chineseFocusBook,
+    chineseLoading: subjectLoading.chinese,
     chineseTodayRun,
     chineseHasTodayRun,
     chineseRunLesson,

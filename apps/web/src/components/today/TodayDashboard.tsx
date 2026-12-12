@@ -258,8 +258,8 @@ export default function TodayDashboard({
     mathAllDone,
     hasMath,
     chineseHref,
-    chineseActivePlan,
-    chineseCompletedPlan,
+    chineseFocusBook,
+    chineseLoading,
     chineseTodayRun,
     chineseHasTodayRun,
     chineseRunLesson,
@@ -456,16 +456,15 @@ export default function TodayDashboard({
             </span>
             今日语文
           </h2>
-          <Link
-            href={chineseHref}
-            onClick={() => {
-              if (chineseActivePlan) setActiveChineseBook(chineseActivePlan.bookSlug)
-              else if (chineseCompletedPlan) setActiveChineseBook(chineseCompletedPlan.bookSlug)
-            }}
-            className="flex items-center gap-1 text-[12px] font-bold text-amber-700 no-underline transition-opacity hover:opacity-70"
-          >
-            前往学习
-          </Link>
+          {!chineseLoading && (
+            <Link
+              href={chineseHref}
+              onClick={() => { if (chineseFocusBook) setActiveChineseBook(chineseFocusBook) }}
+              className="flex items-center gap-1 text-[12px] font-bold text-amber-700 no-underline transition-opacity hover:opacity-70"
+            >
+              前往学习
+            </Link>
+          )}
         </div>
 
         {isActualToday ? (
