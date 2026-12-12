@@ -6,6 +6,7 @@ import {
   CHINESE_BOOKS,
   ChineseProvider,
   chineseRoute,
+  savePreferredChineseBook,
   setActiveChineseBook,
   type ChineseBookSlug,
   useChineseContext,
@@ -22,7 +23,7 @@ const BOOK_SHORT_LABEL: Record<ChineseBookSlug, string> = {
 function ChineseNavInner() {
   const pathname = usePathname()
   const router = useRouter()
-  const { bookSlug } = useChineseContext()
+  const { bookSlug, user } = useChineseContext()
   const openBooks = CHINESE_BOOKS.filter((book) => book.isOpen)
   const tabs = [
     {
@@ -83,6 +84,7 @@ function ChineseNavInner() {
       section && portableSections.has(section)
         ? chineseRoute(nextBookSlug, section)
         : chineseRoute(nextBookSlug)
+    if (user) savePreferredChineseBook(user.id, nextBookSlug)
     setActiveChineseBook(nextBookSlug)
     router.push(nextPath)
   }
@@ -91,7 +93,7 @@ function ChineseNavInner() {
     <nav className="border-kid-line sticky top-0 z-20 border-b-2 bg-white">
       <div className="mx-auto flex max-w-[1280px] items-center gap-1.5 px-2 py-2 sm:gap-3 sm:px-6 lg:px-8">
         <Link
-          href="/chinese"
+          href="/chinese?choose=1"
           aria-label="返回语文选册"
           className="shadow-sticker-sm border-kid-line inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border-2 bg-white px-3 text-xs font-extrabold text-orange-700 no-underline"
         >

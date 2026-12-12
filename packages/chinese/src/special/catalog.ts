@@ -5,6 +5,7 @@ import type { SpecialBankData } from './bank'
 export { buildSpecialBank, type SpecialQuestion, type SpecialKind } from './bank'
 export type { SpecialAttempt, SpecialStartResult, SpecialNextPreview, SpecialSubmitResult, GradedCell, SpecialCell, PracticeOrder } from './types'
 export { specialKinds } from './types'
+export { specialLessonOptions } from './selection'
 export { WRITING_AIDS } from '../types/chineseCharData'
 export type { ChineseBookSlug } from '../utils/chinese-books'
 

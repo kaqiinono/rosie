@@ -88,6 +88,7 @@ export {
 /** TS backup only — runtime reads Supabase via useChineseCharData */
 export * from './utils/g1b'
 export { CHINESE_BOOKS, getChineseBook, isChineseBookSlug, type ChineseBookSlug } from './utils/chinese-books'
+export { savePreferredChineseBook } from './utils/chinese-book-preference'
 export { chineseRoute, parseBookSlugFromPath } from './utils/chinese-routes'
 export {
   getBookAccumulation,

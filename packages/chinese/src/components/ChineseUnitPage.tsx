@@ -6,16 +6,11 @@ import type { ChineseLessonRow, LessonCharGroup } from '../types/chineseCharData
 import { getLessonGroup, findLessonRow } from '../utils/chinese-helpers'
 import { chineseRoute } from '../utils/chinese-routes'
 import { getLessonPassage } from '../utils/chinese-lesson-passage-helpers'
+import { textbookLessonKey } from '../utils/chinese-lesson-display'
 import { useChineseContext } from '../context/ChineseContext'
 import LessonPassageView from './units/LessonPassageView'
 import { StickerCard } from '@rosie/ui'
 import { Badge, Button } from '@rosie/ui/themes'
-
-function lessonKeyFor(unit: number, lesson: ChineseLessonMeta): string {
-  if (lesson.kind === 'garden') return `u${unit}-garden`
-  if (lesson.kind === 'happy_reading') return `u${unit}-happy-reading`
-  return `u${unit}-l${lesson.lesson}`
-}
 
 function resolveLessonRow(
   lessons: ChineseLessonRow[],
@@ -34,7 +29,7 @@ type LessonCardProps = {
 
 function LessonCard({ unit, lesson, lessonGroups, lessons }: LessonCardProps) {
   const { bookSlug } = useChineseContext()
-  const key = lessonKeyFor(unit.unit, lesson)
+  const key = textbookLessonKey(unit.unit, lesson)
   const group = getLessonGroup(lessonGroups, key, bookSlug)
   const row = resolveLessonRow(lessons, key, bookSlug)
   const passage = getLessonPassage(key, bookSlug)

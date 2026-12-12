@@ -1,8 +1,8 @@
 'use client'
 
-import { Button, SegmentedControl } from '@rosie/ui/themes'
+import { Button, SegmentedControl, Switch } from '@rosie/ui/themes'
 import { getChineseBook } from '../utils/chinese-books'
-import { specialOrderLabels, type SpecialScope } from './selection'
+import { specialLessonOptions, specialOrderLabels, specialUnitLabel, type SpecialScope } from './selection'
 import { specialKindLabels, specialKinds } from './types'
 
 const kindOptions = specialKinds.map(value => ({ value, label: specialKindLabels[value] }))
@@ -40,14 +40,37 @@ export default function SpecialScopeFields({ scope, disabled, onChange }: {
   disabled: boolean
   onChange: (scope: SpecialScope) => void
 }) {
-  const { book, units, kinds, order } = scope
+  const { book, units, lessonKeys, kinds, order } = scope
   const meta = getChineseBook(book)!
+  const lessonOptions = specialLessonOptions(book, units)
 
   return (
     <>
       <PracticeSelection title="选择单元" disabled={disabled} selected={units}
         options={meta.units.map(unit => ({ value: unit.unit, label: unit.title.split(/[·・]/)[0] }))}
-        onChange={next => onChange({ ...scope, units: next })} />
+        onChange={next => {
+          const available = new Set(specialLessonOptions(book, next).map(lesson => lesson.value))
+          onChange({ ...scope, units: next, lessonKeys: lessonKeys?.filter(key => available.has(key)) })
+        }} />
+      <div className="space-y-3">
+        <label className="flex min-h-11 items-center justify-between gap-3">
+          <span className="text-base font-extrabold">指定课次</span>
+          <Switch size="2" color="orange" checked={lessonKeys !== undefined} disabled={disabled || !units.length}
+            onCheckedChange={enabled => onChange({ ...scope, lessonKeys: enabled ? [] : undefined })} />
+        </label>
+        {lessonKeys && units.map(unit => {
+          const options = lessonOptions.filter(lesson => lesson.unit === unit)
+          const selected = lessonKeys.filter(key => options.some(option => option.value === key))
+          return <PracticeSelection key={unit} title={specialUnitLabel(unit)} options={options}
+            selected={selected} disabled={disabled} onChange={next => {
+              const keys = new Set([...lessonKeys.filter(key => !selected.includes(key)), ...next])
+              onChange({ ...scope, lessonKeys: lessonOptions.map(lesson => lesson.value).filter(key => keys.has(key)) })
+            }} />
+        })}
+        {lessonKeys?.length === 0 && units.length > 0 && (
+          <p className="text-sm text-text-secondary">请至少选一课。</p>
+        )}
+      </div>
       <PracticeSelection title="练习内容" disabled={disabled} selected={kinds} options={kindOptions}
         onChange={next => onChange({ ...scope, kinds: next })} />
       <fieldset disabled={disabled} className="space-y-2">

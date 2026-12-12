@@ -2,7 +2,7 @@ import 'server-only'
 import { createHash } from 'node:crypto'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import {
-  buildSpecialBank, readSpecialCatalog, specialKinds, WRITING_AIDS, type ChineseBookSlug, type GradedCell,
+  buildSpecialBank, readSpecialCatalog, specialKinds, specialLessonOptions, WRITING_AIDS, type ChineseBookSlug, type GradedCell,
   type SpecialAttempt, type SpecialKind, type SpecialQuestion, type PracticeOrder, type SpecialStartResult,
   type SpecialNextPreview, type SpecialSubmitResult,
 } from '@rosie/chinese/special-bank'
@@ -36,16 +36,22 @@ export function parseId(value: unknown) {
   return value
 }
 
-type Stored = Omit<SpecialAttempt, 'units' | 'kinds' | 'order' | 'question' | 'progress'> & {
-  question: SpecialQuestion & { scopeUnits?: number[]; scopeKinds?: SpecialKind[]; scopeOrder?: PracticeOrder }
+type Stored = Omit<SpecialAttempt, 'units' | 'lessonKeys' | 'kinds' | 'order' | 'question' | 'progress'> & {
+  question: SpecialQuestion & {
+    scopeUnits?: number[]
+    scopeLessonKeys?: string[]
+    scopeKinds?: SpecialKind[]
+    scopeOrder?: PracticeOrder
+  }
   revision?: number
   in_round?: boolean
 }
 
 function present(row: Stored): SpecialAttempt {
-  const { scopeUnits, scopeKinds, scopeOrder, ...question } = row.question
+  const { scopeUnits, scopeLessonKeys, scopeKinds, scopeOrder, ...question } = row.question
   return { id: row.id, book: row.book, question, units: scopeUnits ?? [question.unit],
-    kinds: scopeKinds ?? [question.kind], order: scopeOrder ?? 'lesson', cells: row.cells, created_at: row.created_at }
+    lessonKeys: scopeLessonKeys, kinds: scopeKinds ?? [question.kind], order: scopeOrder ?? 'lesson',
+    cells: row.cells, created_at: row.created_at }
 }
 
 async function catalog(db: SupabaseClient, book: ChineseBookSlug) {
@@ -67,12 +73,25 @@ async function roundProgress(db: SupabaseClient, owner: string, book: ChineseBoo
   return { completed: data, total: candidates.length }
 }
 
+async function buildStoredBank(db: SupabaseClient, book: ChineseBookSlug, question: Stored['question']) {
+  return buildSpecialBank(book, question.scopeUnits ?? [question.unit], question.scopeKinds ?? [question.kind],
+    await catalog(db, book), question.scopeOrder, question.scopeLessonKeys)
+}
+
+function parseLessonKeys(book: ChineseBookSlug, units: number[], input: unknown): string[] | undefined {
+  if (input === undefined) return undefined
+  if (!Array.isArray(input) || !input.length || input.length > 64) throw new SpecialError('请选择有效的练习课次。')
+  const keys = new Set(input)
+  const lessons = specialLessonOptions(book, units).map(lesson => lesson.value).filter(key => keys.has(key))
+  if (lessons.length !== input.length) throw new SpecialError('课次无效、重复或不在所选单元。')
+  return lessons
+}
+
 async function practiceResult(db: SupabaseClient, owner: string, row: Stored, candidates?: SpecialQuestion[]) {
   const attempt = present(row)
   try {
     const book = parseBook(row.book)
-    const bank = candidates ?? buildSpecialBank(book, row.question.scopeUnits ?? [row.question.unit],
-      row.question.scopeKinds ?? [row.question.kind], await catalog(db, book))
+    const bank = candidates ?? await buildStoredBank(db, book, row.question)
     attempt.progress = await roundProgress(db, owner, book, bank)
   } catch {
     // A counter outage must not turn a saved answer into a submission failure.
@@ -97,11 +116,14 @@ export async function startQuestion(db: SupabaseClient, owner: string, body: Rec
   const existing = await db.from(TABLE).select(COLUMNS).eq('user_id', owner).eq('id', id).maybeSingle<Stored>()
   if (existing.error) throw existing.error
   if (existing.data) return practiceResult(db, owner, existing.data)
-  const candidates = buildSpecialBank(book, units, kinds, await catalog(db, book), order)
+  const lessonKeys = parseLessonKeys(book, units, body.lessonKeys)
+  const candidates = buildSpecialBank(book, units, kinds, await catalog(db, book), order, lessonKeys)
   if (!candidates.length) return { attempt: null, empty: true, progress: { completed: 0, total: 0 } }
   const { data, error } = await db.rpc('start_chinese_special_practice', {
     p_user: owner, p_id: id, p_book: book, p_restart: body.restart === true,
-    p_candidates: candidates.map(question => ({ ...question, scopeUnits: units, scopeKinds: kinds, scopeOrder: order })),
+    p_candidates: candidates.map(question => ({
+      ...question, scopeUnits: units, scopeKinds: kinds, scopeOrder: order, scopeLessonKeys: lessonKeys,
+    })),
   })
   if (error) throw error
   if (data) return practiceResult(db, owner, data as Stored, candidates)
@@ -128,8 +150,7 @@ async function previewContext(db: SupabaseClient, owner: string, id: string) {
   if (cached && cached.until > Date.now()) return cached
   const row = await readStored(db, owner, id)
   const book = parseBook(row.book)
-  const bank = buildSpecialBank(book, row.question.scopeUnits ?? [row.question.unit],
-    row.question.scopeKinds ?? [row.question.kind], await catalog(db, book), row.question.scopeOrder)
+  const bank = await buildStoredBank(db, book, row.question)
   const context = { row, bank, until: Date.now() + 60_000 }
   // Cache only immutable question data. The commit always checks the live attempt and round.
   if (row.cells === null) {
@@ -222,7 +243,7 @@ async function followingQuestion(db: SupabaseClient, owner: string, row: Stored,
     const requestId = parseId(nextRequestId)
     if (requestId === row.id) throw new SpecialError('下一题编号重复。')
     const next = await startQuestion(db, owner, {
-      requestId, book: row.book, units: attempt.units, kinds: attempt.kinds, order: attempt.order,
+      requestId, book: row.book, units: attempt.units, lessonKeys: attempt.lessonKeys, kinds: attempt.kinds, order: attempt.order,
     })
     // Both questions use the saved scope. Reserving a question does not count as completing it.
     attempt.progress = next.attempt?.progress ?? next.progress
@@ -262,7 +283,10 @@ export async function submitQuestion(db: SupabaseClient, owner: string, id: stri
       const candidate = bank.find(q => q.key === next.key)
       const { data, error } = await db.rpc('submit_chinese_special_preview', {
         p_user: owner, p_id: id, p_cells: cells, p_next_id: nextRequestId, p_keys: bank.map(q => q.key),
-        p_candidate: candidate ? { ...candidate, scopeUnits: current.units, scopeKinds: current.kinds, scopeOrder: current.order } : null,
+        p_candidate: candidate ? {
+          ...candidate, scopeUnits: current.units, scopeLessonKeys: current.lessonKeys,
+          scopeKinds: current.kinds, scopeOrder: current.order,
+        } : null,
       })
       if (error || !data) throw error ?? new Error('未收到保存结果')
       previews.delete(owner + '/' + id)
