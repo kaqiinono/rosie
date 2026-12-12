@@ -10,13 +10,17 @@ export interface MasteryTransition {
   learningStatus: LearningStatus
 }
 
-function isFluentAt(attempts: QuestionAttempt[], endIndex: number): boolean {
-  const independent = attempts.slice(0, endIndex + 1).filter(isIndependentEvidence)
+// Old strategy counters could reuse an ordinal on another day.
+function sessionKey(attempt: QuestionAttempt): string | undefined {
+  return attempt.sessionNo === undefined ? undefined : `${attempt.date ?? ''}/${attempt.sessionNo}`
+}
+
+function isFluent(independent: QuestionAttempt[]): boolean {
   const latestFour = independent.slice(-4)
   const latestTwo = independent.slice(-2)
   const correctInFour = latestFour.filter((attempt) => attempt.correct).length
   const sessions = new Set(
-    latestFour.map((attempt) => attempt.sessionNo).filter((value) => value !== undefined),
+    latestFour.map(sessionKey).filter((value) => value !== undefined),
   )
   return (
     latestFour.length >= 3 &&
@@ -27,23 +31,39 @@ function isFluentAt(attempts: QuestionAttempt[], endIndex: number): boolean {
   )
 }
 
-function hasSpacedRecallAfterFluent(attempts: QuestionAttempt[]): boolean {
-  for (let index = 1; index < attempts.length; index++) {
-    const recall = attempts[index]
-    if (
-      recall.evidenceKind !== 'recall' ||
-      !recall.correct ||
-      recall.withinLimit !== true ||
-      !recall.date
-    ) {
+/** Only independent first attempts establish fluency. A failed check starts a new cycle. */
+function milestones(attempts: QuestionAttempt[]) {
+  const independent: QuestionAttempt[] = []
+  const seenSessions = new Set<string>()
+  let fluent = false
+  let mastered = false
+  let recovering = false
+  let lastPracticeDay: string | undefined
+  for (const attempt of attempts) {
+    if (!isMasteryEvidence(attempt)) continue
+    const key = sessionKey(attempt)
+    if (key !== undefined) {
+      if (seenSessions.has(key)) continue
+      seenSessions.add(key)
+    }
+    const recall = attempt.evidenceKind === 'recall'
+    if ((!attempt.correct || attempt.withinLimit !== true) && (fluent || recall)) {
+      independent.length = 0
+      fluent = false
+      mastered = false
+      recovering = true
       continue
     }
-    const prior = attempts.slice(0, index)
-    if (!isFluentAt(prior, prior.length - 1)) continue
-    const priorDates = prior.map((attempt) => attempt.date).filter((date): date is string => !!date)
-    if (priorDates.some((date) => date < recall.date!)) return true
+    if (isIndependentEvidence(attempt)) {
+      independent.push(attempt)
+      lastPracticeDay = attempt.date
+      fluent = isFluent(independent)
+      if (fluent) recovering = false
+    } else if (fluent && lastPracticeDay && attempt.date && attempt.date > lastPracticeDay) {
+      mastered = true
+    }
   }
-  return false
+  return { fluent, mastered, recovering }
 }
 
 export function learningStatusFromEvidence(
@@ -54,28 +74,33 @@ export function learningStatusFromEvidence(
 ): LearningStatus {
   if (state.appearanceCount <= 0) return 'unseen'
   const recent = state.recentResults
-  const latest = recent.at(-1)
+  const latest = recent.findLast(isMasteryEvidence)
   const hasV2 = recent.some(
     (attempt) => attempt.sessionNo !== undefined || attempt.date !== undefined,
   )
-  const hasLegacy = recent.some(
-    (attempt) => attempt.sessionNo === undefined && attempt.date === undefined,
-  )
-  const fluent = recent.length > 0 && isFluentAt(recent, recent.length - 1)
-  const wasFluent = recent.length > 1 && isFluentAt(recent, recent.length - 2)
-  const mastered = hasSpacedRecallAfterFluent(recent)
+  const { fluent, mastered, recovering } = milestones(recent)
+  if (recovering || (state.status === 'review' && !fluent)) return 'review-due'
   const regressed =
     state.status === 'lagging' || state.consecutiveWrong > 0 || latest?.correct === false
   if (regressed) {
-    return fluent || wasFluent || state.proficiency >= 3 || state.status === 'mastered'
+    return fluent || state.proficiency >= 3 || state.status === 'mastered'
       ? 'review-due'
       : 'learning'
   }
-  if (mastered || (state.status === 'mastered' && !regressed)) return 'mastered'
+  if (mastered || state.status === 'mastered') return 'mastered'
   if (fluent) return 'fluent'
-  if ((!hasV2 || hasLegacy) && state.status === 'mastered') return 'mastered'
   if (!hasV2 && state.proficiency >= 4 && recent.length >= 3) return 'fluent'
   return 'learning'
+}
+
+/** YYYY-MM-DD values represent calendar days, independent of DST or the local time of day. */
+export function isRecallDue(state: CalcProblemState, today: string): boolean {
+  if (state.needsRemediation) return false
+  const status = learningStatusFromEvidence(state)
+  if (status !== 'fluent' && status !== 'mastered') return false
+  const lastDay = state.recentResults.findLast(isMasteryEvidence)?.date ?? state.updatedAt.slice(0, 10)
+  const days = (Date.parse(today) - Date.parse(lastDay)) / 86_400_000
+  return days >= (status === 'mastered' ? 7 : 1)
 }
 
 export function nextMasteryTransition(
@@ -83,7 +108,15 @@ export function nextMasteryTransition(
   recentResults: QuestionAttempt[],
   attempt: QuestionAttempt,
 ): MasteryTransition {
-  const fullEvidence = isMasteryEvidence(attempt)
+  if (!isMasteryEvidence(attempt)) {
+    return {
+      proficiency: previous.proficiency,
+      consecutiveCorrect: previous.consecutiveCorrect,
+      consecutiveWrong: previous.consecutiveWrong,
+      status: previous.status,
+      learningStatus: learningStatusFromEvidence(previous),
+    }
+  }
   let proficiency = previous.proficiency
   let consecutiveCorrect = previous.consecutiveCorrect ?? 0
   let consecutiveWrong = previous.consecutiveWrong
@@ -91,19 +124,20 @@ export function nextMasteryTransition(
 
   if (attempt.correct && attempt.withinLimit) {
     consecutiveWrong = 0
-    if (fullEvidence) {
-      proficiency = Math.min(5, proficiency + 1)
-      consecutiveCorrect += 1
-    }
+    proficiency = Math.min(5, proficiency + 1)
+    consecutiveCorrect += 1
+    // Keep an existing verified mastery after its early evidence ages out of the window.
+    if (previous.status === 'mastered') status = 'mastered'
   } else if (attempt.correct) {
     consecutiveWrong = 0
     consecutiveCorrect = 0
-    if (fullEvidence) proficiency = Math.max(0, proficiency - 1)
+    proficiency = Math.max(0, proficiency - 1)
     status = 'lagging'
   } else {
     proficiency = Math.max(0, proficiency - 2)
     consecutiveWrong += 1
     consecutiveCorrect = 0
+    if (previous.status === 'mastered' || previous.status === 'review') status = 'review'
   }
 
   const provisional = {
@@ -116,8 +150,7 @@ export function nextMasteryTransition(
   }
   const learningStatus = learningStatusFromEvidence(provisional)
   if (learningStatus === 'mastered') status = 'mastered'
-  else if (learningStatus === 'review-due' && attempt.correct && !attempt.withinLimit)
-    status = 'lagging'
+  else if (learningStatus === 'review-due' && status !== 'lagging') status = 'review'
 
   return { proficiency, consecutiveCorrect, consecutiveWrong, status, learningStatus }
 }

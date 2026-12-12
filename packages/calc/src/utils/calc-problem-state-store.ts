@@ -36,6 +36,8 @@ export const PROBLEM_STATE_SELECT_COLS =
 /** On-load lazy grandfather — memory only; upsert on next settle. */
 export function grandfatherInMemory(s: CalcProblemState): CalcProblemState {
   const needs =
+    !s.needsRemediation &&
+    !s.recentResults.some((a) => a.sessionNo !== undefined || a.date || a.evidenceKind) &&
     s.proficiency >= 4 &&
     s.attemptCount >= 3 &&
     (s.consecutiveCorrect ?? 0) === 0 &&
@@ -106,16 +108,63 @@ export function problemStateToRow(s: CalcProblemState, userId: string) {
   }
 }
 
-async function fetchAllProblemStates(userId: string): Promise<ProblemStateRecord> {
-  const { data } = await supabase
+/** Read the actual formulas before settlement even if selection only saw a small candidate window. */
+export async function fetchProblemStatesBySignatures(
+  userId: string,
+  signatures: string[],
+): Promise<Map<string, CalcProblemState>> {
+  const states = new Map<string, CalcProblemState>()
+  const unique = [...new Set(signatures)]
+  // PostgREST encodes the IN filter in the URL, including nested mixed-operation signatures.
+  const batchSize = 40
+  async function loadBatch(offset: number) {
+    const { data, error } = await supabase
+      .from('calc_problem_state')
+      .select(PROBLEM_STATE_SELECT_COLS)
+      .eq('user_id', userId)
+      .in('signature', unique.slice(offset, offset + batchSize))
+    if (error) throw error
+    for (const row of data as ProblemStateRow[]) {
+      states.set(row.signature, rowToProblemState(row))
+    }
+  }
+  for (let offset = 0; offset < unique.length; offset += 3 * batchSize) {
+    await Promise.all([offset, offset + batchSize, offset + 2 * batchSize]
+      .filter((start) => start < unique.length).map(loadBatch))
+  }
+  return states
+}
+
+/** Weak-formula drills run across strategies and rotate least recently practised first. */
+export async function fetchWeakFormulas(userId: string): Promise<Map<string, CalcProblemState>> {
+  const { data, error } = await supabase
     .from('calc_problem_state')
     .select(PROBLEM_STATE_SELECT_COLS)
     .eq('user_id', userId)
+    .or('needs_remediation.eq.true,status.in.(lagging,review,forced),consecutive_wrong.gt.0,and(proficiency.lte.2,attempt_count.gte.3)')
+    .order('updated_at')
+    .order('signature')
+    .limit(200)
+  if (error) throw error
+  return new Map((data as ProblemStateRow[]).map((row) => [row.signature, rowToProblemState(row)]))
+}
+
+async function fetchAllProblemStates(userId: string): Promise<ProblemStateRecord> {
   const record: ProblemStateRecord = {}
-  for (const r of (data ?? []) as ProblemStateRow[]) {
-    record[r.signature] = rowToProblemState(r)
+  const pageSize = 500
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await supabase
+      .from('calc_problem_state')
+      .select(PROBLEM_STATE_SELECT_COLS)
+      .eq('user_id', userId)
+      .order('signature')
+      .range(offset, offset + pageSize - 1)
+    if (error) throw error
+    for (const row of data as ProblemStateRow[]) {
+      record[row.signature] = rowToProblemState(row)
+    }
+    if (data.length < pageSize) return record
   }
-  return record
 }
 
 export const calcProblemStateStore = createUserSessionStore<ProblemStateRecord>(
@@ -126,33 +175,34 @@ export const calcProblemStateStore = createUserSessionStore<ProblemStateRecord>(
   },
 )
 
-/**
- * Truncated mastered recall candidates (LIMIT recallSlot*3), then score in memory.
- * Avoids sorting the full mastered set in JS.
- */
-export async function fetchMasteredRecallCandidates(
+/** A separate bounded window lets fluent formulas get their first cross-day recall. */
+export async function fetchRecallCandidates(
   userId: string,
   blockIds: string[],
-  recallSlot: number,
+  mixedOpIds: string[],
 ): Promise<CalcProblemState[]> {
-  if (blockIds.length === 0 || recallSlot <= 0) return []
-  const limit = Math.max(recallSlot * 3, 3)
-  const { data, error } = await supabase
-    .from('calc_problem_state')
-    .select(PROBLEM_STATE_SELECT_COLS)
-    .eq('user_id', userId)
-    .eq('status', 'mastered')
-    .in('block_id', blockIds)
-    .order('updated_at', { ascending: true })
-    .limit(limit)
-  if (error || !data) return []
-  return (data as ProblemStateRow[]).map(rowToProblemState).sort((a, b) => {
-    const score = (s: CalcProblemState) => {
-      const ageDays = Math.max(0, (Date.now() - new Date(s.updatedAt).getTime()) / 86400000)
-      return ageDays * 2 + Math.max(0, 12 - s.attemptCount) * 3
-    }
-    return score(b) - score(a)
-  })
+  const limit = blockIds.length && mixedOpIds.length ? 100 : 200
+  async function fetchScope(column: 'block_id' | 'mixed_op_id', ids: string[]) {
+    if (!ids.length) return []
+    const { data, error } = await supabase
+      .from('calc_problem_state')
+      .select(PROBLEM_STATE_SELECT_COLS)
+      .eq('user_id', userId)
+      .eq('needs_remediation', false)
+      .or('report_fluent.eq.true,status.eq.mastered')
+      .in(column, ids)
+      .order('updated_at')
+      .order('signature')
+      .limit(limit)
+    if (error) throw error
+    return (data as ProblemStateRow[]).map(rowToProblemState)
+  }
+  const rows = await Promise.all([
+    fetchScope('block_id', blockIds),
+    fetchScope('mixed_op_id', mixedOpIds),
+  ])
+  const unique = new Map(rows.flat().map((state) => [state.signature, state] as const))
+  return [...unique.values()].sort((a, b) => a.updatedAt.localeCompare(b.updatedAt))
 }
 
 export { defaultProblemState }

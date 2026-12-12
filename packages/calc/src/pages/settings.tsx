@@ -1,15 +1,19 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useAuth } from '@rosie/core'
-import { DarkScope } from '@rosie/ui'
-import { Button } from '@rosie/ui/themes'
-import type { CalcSettings, CalcTimingMode } from '@rosie/core'
-import { DEFAULT_CALC_SETTINGS, useCalcStrategies } from '../hooks/useCalcSettings'
-import { clampBonusSec, sessionStarMultiplier } from '../utils/calc-session-policy'
-import CalcAppHeader from '../components/CalcAppHeader'
+import type { CalcSettings } from '@rosie/core'
+import { Check, LoadingOverlay, PageShell, StickerCard, Target, Trash2 } from '@rosie/ui'
+import { Badge, Button, IconButton, Switch, TextField } from '@rosie/ui/themes'
+import {
+  DEFAULT_CALC_SETTINGS,
+  normalizeCalcSettings,
+  useCalcStrategies,
+} from '../hooks/useCalcSettings'
+import SessionTimingControls from '../components/SessionTimingControls'
 import BlockPicker from '../components/BlockPicker'
 import MixedOpList from '../components/MixedOpList'
 import CalcConfigBar from '../components/CalcConfigBar'
@@ -17,13 +21,15 @@ import PerTypeTimeChips from '../components/PerTypeTimeChips'
 import TierTargetsSheet, { type TierTargetItem } from '../components/TierTargetsSheet'
 import { playSfx } from '../components/audio'
 import { blocksByGroup, blockById, BLOCK_GROUPS, type CalcBlock } from '../utils/calc-blocks'
-import { skeletonMeta, SKELETONS } from '../utils/calc-mixed'
+import { allocatePercentages } from '../utils/calc-helpers'
+import { isMixedOpValid, skeletonMeta, SKELETONS } from '../utils/calc-mixed'
 import { calcPlannedQuestionCount } from '../utils/calc-planned-question-count'
 
 interface PerTypeCardProps {
   label: string
   targetId: string
   count: number
+  plannedCount?: number
   seconds: number | null
   /** 显示占比行（仅按占比分配模式；自动分配时只显示目标时间）。 */
   showCount: boolean
@@ -43,6 +49,7 @@ function PerTypeConfigCard({
   label,
   targetId,
   count,
+  plannedCount,
   seconds,
   showCount,
   showSeconds,
@@ -51,305 +58,126 @@ function PerTypeConfigCard({
   onSeconds,
   onDelete,
 }: PerTypeCardProps) {
+  const [cleared, setCleared] = useState(false)
   return (
-    <div
-      className="space-y-2 rounded-xl px-3 py-2.5"
-      style={{ background: 'rgba(139,92,246,0.08)', border: '1px solid rgba(139,92,246,0.2)' }}
-    >
+    <StickerCard tone="violet" variant="soft" radius="md" size="sm" className="@container space-y-3">
       <div className="flex items-center gap-2">
-        <div className="min-w-0 flex-1 text-[13px] font-extrabold" style={{ color: '#e9d5ff' }}>
+        <h4 className="min-w-0 flex-1 text-[15px] font-bold text-violet-950 [overflow-wrap:anywhere]">
           {label}
-        </div>
+        </h4>
+        {plannedCount != null && (
+          <Badge color="violet" size="2" radius="full" highContrast className="shrink-0 tabular-nums">
+            预计 {plannedCount} 题
+          </Badge>
+        )}
         {showDelete && onDelete && (
-          <button
+          <IconButton
             type="button"
             onClick={onDelete}
             aria-label={`移除 ${label}`}
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[13px] transition-all active:scale-90"
-            style={{ background: 'rgba(255,255,255,0.06)', color: 'rgba(248,113,113,0.75)' }}
+            color="red"
+            variant="ghost"
+            size="3"
+            className="min-h-11 min-w-11 shrink-0"
           >
-            🗑️
-          </button>
+            <Trash2 size={17} aria-hidden />
+          </IconButton>
         )}
       </div>
       {showCount && (
-        <div className="flex flex-wrap items-center gap-1">
-          <span
-            className="mr-1 w-7 text-[10px] font-extrabold uppercase"
-            style={{ color: 'rgba(196,181,253,0.5)' }}
-          >
-            占比
-          </span>
-          {PERCENT_OPTIONS.map((n) => {
-            const on = count === n
-            return (
-              <button
+        <div className="space-y-2">
+          <div className="text-sm font-bold text-violet-950">占比</div>
+          <div role="group" aria-label={`${label}的占比`}
+            className="grid grid-cols-3 gap-2 @[28rem]:grid-cols-[repeat(5,minmax(0,1fr))_6rem]">
+            {PERCENT_OPTIONS.map((n) => (
+              <Button
                 key={n}
                 type="button"
                 onClick={() => onCount(n)}
-                className="rounded-md px-2 py-0.5 text-[11px] font-extrabold tabular-nums transition-all active:scale-95"
-                style={{
-                  background: on ? 'rgba(139,92,246,0.22)' : 'rgba(255,255,255,0.04)',
-                  border: `1px solid ${on ? 'rgba(139,92,246,0.6)' : 'rgba(255,255,255,0.1)'}`,
-                  color: on ? '#c4b5fd' : 'rgba(196,181,253,0.5)',
-                }}
+                aria-pressed={count === n}
+                color="violet"
+                variant={count === n ? 'solid' : 'soft'}
+                size="2"
+                className="min-h-11 min-w-0 tabular-nums"
               >
                 {n}%
-              </button>
-            )
-          })}
-          <label className="relative">
-            <span className="sr-only">自定义占比</span>
-            <input
+              </Button>
+            ))}
+            <TextField.Root
+              aria-label={`${label}的权重或占比`}
               type="number"
               inputMode="numeric"
               min={1}
               max={100}
-              value={count}
+              size="2"
+              color="violet"
+              className="min-h-11 min-w-0 tabular-nums"
+              value={cleared ? '' : count}
+              onFocus={(event) => event.currentTarget.select()}
+              onBlur={() => setCleared(false)}
               onChange={(event) => {
-                const value = Math.min(100, Math.max(1, Math.floor(Number(event.target.value))))
+                const raw = event.currentTarget.value
+                setCleared(raw === '')
+                if (raw === '') return
+                const value = Math.min(100, Math.max(1, Math.floor(Number(raw))))
                 if (Number.isFinite(value)) onCount(value)
               }}
-              className="w-16 rounded-md border border-violet-400/35 bg-white/[.04] py-0.5 pr-5 pl-2 text-right text-[11px] font-extrabold text-violet-200 outline-none focus:border-violet-400"
-            />
-            <span className="pointer-events-none absolute top-1/2 right-1.5 -translate-y-1/2 text-[10px] font-bold text-violet-200/45">
-              %
-            </span>
-          </label>
-        </div>
-      )}
-      {showSeconds && (
-        <div className="flex items-start gap-1">
-          <span
-            className="mr-1 w-7 shrink-0 pt-1 text-[10px] font-extrabold uppercase"
-            style={{ color: 'rgba(196,181,253,0.5)' }}
-          >
-            目标时间
-          </span>
-          <div className="min-w-0 flex-1">
-            <PerTypeTimeChips targetId={targetId} value={seconds} onChange={onSeconds} />
+            >
+              <TextField.Slot side="right">%</TextField.Slot>
+            </TextField.Root>
           </div>
         </div>
       )}
-    </div>
+      {showSeconds && (
+        <div className="space-y-2">
+          <div className="text-sm font-bold text-violet-950">目标时间</div>
+          <PerTypeTimeChips targetId={targetId} value={seconds} onChange={onSeconds} />
+        </div>
+      )}
+    </StickerCard>
   )
 }
 
 interface ToggleRowProps {
   label: string
-  description?: string
+  description: string
   value: boolean
   onChange: (v: boolean) => void
 }
 
 function ToggleRow({ label, description, value, onChange }: ToggleRowProps) {
   return (
-    <button
-      type="button"
-      onClick={() => onChange(!value)}
-      className="flex w-full items-center justify-between gap-3 rounded-xl px-4 py-3 text-left transition-all"
-      style={{
-        background: value ? 'rgba(139,92,246,0.1)' : 'rgba(255,255,255,0.04)',
-        border: `1px solid ${value ? 'rgba(139,92,246,0.3)' : 'rgba(255,255,255,0.08)'}`,
-      }}
-    >
-      <div className="min-w-0">
-        <div
-          className="text-[14px] font-extrabold"
-          style={{ color: value ? '#c4b5fd' : 'rgba(245,243,255,0.7)' }}
-        >
-          {label}
-        </div>
-        {description && (
-          <div className="mt-0.5 text-[11px]" style={{ color: 'rgba(245,243,255,0.35)' }}>
-            {description}
-          </div>
-        )}
-      </div>
-      <span
-        className="relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors"
-        style={{ background: value ? '#7c3aed' : 'rgba(255,255,255,0.1)' }}
-      >
-        <span
-          className="inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform"
-          style={{ transform: value ? 'translateX(22px)' : 'translateX(4px)' }}
-        />
+    <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4 py-3">
+      <span className="min-w-0">
+        <span className="text-text-primary block text-[15px] font-bold">{label}</span>
+        <span className="text-text-secondary mt-1 block text-[13px] leading-relaxed">{description}</span>
       </span>
-    </button>
+      <Switch
+        size="3"
+        checked={value}
+        color="violet"
+        className="shrink-0"
+        aria-label={label}
+        onCheckedChange={onChange}
+      />
+    </label>
   )
 }
 
-interface SectionHeadingProps {
-  children: React.ReactNode
-  suffix?: React.ReactNode
-}
+const SECTIONS = [
+  { id: 'types', title: '选题型', image: '/home-stickers/calculator.webp' },
+  { id: 'allocation', title: '分题量', image: '/math-adventure/notes.webp' },
+  { id: 'rules', title: '设规则', image: '/home-stickers/tomato.webp' },
+] as const
 
-function SectionHeading({ children, suffix }: SectionHeadingProps) {
+function SectionHeading({ section, detail }: { section: typeof SECTIONS[number]; detail?: string }) {
   return (
-    <h2
-      className="mb-2 flex items-center gap-2 border-l-4 border-violet-400 pl-2 text-sm font-black"
-      style={{ color: 'rgba(196,181,253,0.45)' }}
-    >
-      {children}
-      {suffix}
-    </h2>
-  )
-}
-
-const MODE_META: Record<CalcTimingMode, { label: string; emoji: string; desc: string }> = {
-  relaxed: { label: '宽松', emoji: '🌤️', desc: '不显示倒计时，按自己的节奏作答' },
-  strict: { label: '严格', emoji: '⏱️', desc: '始终显示倒计时，超时算最终错误' },
-  bonus: { label: '自定义加成', emoji: '➕', desc: '目标时间基础上多给几秒缓冲，超时算最终错误' },
-}
-
-const BONUS_PRESETS = [2, 3, 5]
-
-function fmtMultiplier(m: number): string {
-  const s = m.toFixed(2)
-  return s.endsWith('0') ? s.slice(0, -1) : s
-}
-
-function starBonusLine(mode: CalcTimingMode, bonusSec: number): string {
-  if (mode === 'relaxed') return '星星加成：无（×1.0）'
-  if (mode === 'strict') return '星星加成：+20%（×1.2）'
-  const multiplier = sessionStarMultiplier(mode, bonusSec)
-  if (multiplier <= 1) return '星星加成：无额外加成（×1.0）'
-  const pct = Math.round((multiplier - 1) * 100)
-  return `星星加成：+${pct}%（×${fmtMultiplier(multiplier)}）`
-}
-
-interface TimingModeDefaultsProps {
-  timingMode: CalcTimingMode
-  bonusSec: number
-  onChangeMode: (m: CalcTimingMode) => void
-  onChangeBonus: (n: number) => void
-}
-
-function TimingModeDefaults({
-  timingMode,
-  bonusSec,
-  onChangeMode,
-  onChangeBonus,
-}: TimingModeDefaultsProps) {
-  const [customOpen, setCustomOpen] = useState(!BONUS_PRESETS.includes(bonusSec))
-
-  return (
-    <div className="space-y-2">
-      {(Object.keys(MODE_META) as CalcTimingMode[]).map((m) => {
-        const meta = MODE_META[m]
-        const on = timingMode === m
-        return (
-          <button
-            key={m}
-            type="button"
-            onClick={() => onChangeMode(m)}
-            className="flex w-full items-start gap-3 rounded-xl px-4 py-3 text-left transition-all active:scale-[0.99]"
-            style={{
-              background: on ? 'rgba(139,92,246,0.16)' : 'rgba(255,255,255,0.04)',
-              border: `1.5px solid ${on ? 'rgba(139,92,246,0.6)' : 'rgba(255,255,255,0.1)'}`,
-            }}
-          >
-            <span className="text-xl leading-none">{meta.emoji}</span>
-            <div className="min-w-0 flex-1">
-              <div
-                className="text-[14px] font-extrabold"
-                style={{ color: on ? '#c4b5fd' : 'rgba(245,243,255,0.7)' }}
-              >
-                {meta.label}
-              </div>
-              <div className="mt-0.5 text-[11px]" style={{ color: 'rgba(245,243,255,0.35)' }}>
-                {meta.desc}
-              </div>
-            </div>
-            {on && (
-              <span className="mt-0.5 shrink-0 text-[13px]" style={{ color: '#c4b5fd' }}>
-                ✓
-              </span>
-            )}
-          </button>
-        )
-      })}
-
-      {timingMode === 'bonus' && (
-        <div
-          className="flex flex-wrap items-center gap-1.5 rounded-xl px-3 py-2.5"
-          style={{ background: 'rgba(139,92,246,0.08)', border: '1px solid rgba(139,92,246,0.2)' }}
-        >
-          <span
-            className="mr-1 text-[10px] font-extrabold uppercase"
-            style={{ color: 'rgba(196,181,253,0.5)' }}
-          >
-            加成秒数
-          </span>
-          {BONUS_PRESETS.map((n) => {
-            const on = !customOpen && bonusSec === n
-            return (
-              <button
-                key={n}
-                type="button"
-                onClick={() => {
-                  setCustomOpen(false)
-                  onChangeBonus(clampBonusSec(n))
-                }}
-                className="rounded-lg px-2.5 py-1 text-[11px] font-extrabold transition-all active:scale-95"
-                style={{
-                  background: on ? 'rgba(139,92,246,0.22)' : 'rgba(255,255,255,0.04)',
-                  border: `1px solid ${on ? 'rgba(139,92,246,0.6)' : 'rgba(255,255,255,0.1)'}`,
-                  color: on ? '#c4b5fd' : 'rgba(196,181,253,0.5)',
-                }}
-              >
-                +{n}秒
-              </button>
-            )
-          })}
-          <button
-            type="button"
-            onClick={() => setCustomOpen(true)}
-            className="rounded-lg px-2.5 py-1 text-[11px] font-extrabold transition-all active:scale-95"
-            style={{
-              background: customOpen ? 'rgba(139,92,246,0.22)' : 'rgba(255,255,255,0.04)',
-              border: `1px solid ${customOpen ? 'rgba(139,92,246,0.6)' : 'rgba(255,255,255,0.1)'}`,
-              color: customOpen ? '#c4b5fd' : 'rgba(196,181,253,0.5)',
-            }}
-          >
-            自定义
-          </button>
-          {customOpen && (
-            <span className="inline-flex items-center gap-1">
-              <input
-                type="number"
-                min={0}
-                max={15}
-                value={bonusSec}
-                onChange={(e) => {
-                  const v = Number(e.target.value)
-                  if (Number.isFinite(v)) onChangeBonus(clampBonusSec(v))
-                }}
-                className="w-14 rounded-md px-2 py-1 text-right text-[12px] font-extrabold tabular-nums"
-                style={{
-                  background: 'rgba(255,255,255,0.05)',
-                  border: '1px solid rgba(139,92,246,0.4)',
-                  color: '#c4b5fd',
-                  outline: 'none',
-                }}
-              />
-              <span className="text-[10px]" style={{ color: 'rgba(245,243,255,0.4)' }}>
-                秒（0–15）
-              </span>
-            </span>
-          )}
-        </div>
-      )}
-
-      <div
-        className="flex items-center gap-2 rounded-xl px-4 py-3"
-        style={{ background: 'rgba(251,191,36,0.1)', border: '1px solid rgba(251,191,36,0.25)' }}
-      >
-        <span className="text-[15px]">⭐</span>
-        <span className="text-[12.5px] font-extrabold" style={{ color: '#fbbf24' }}>
-          {starBonusLine(timingMode, bonusSec)}
-        </span>
-      </div>
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+      <h2 className="flex items-center gap-2 text-lg font-black text-violet-950 sm:text-xl">
+        <Image src={section.image} alt="" width={36} height={36} unoptimized />
+        {section.title}
+      </h2>
+      {detail && <Badge color="violet" radius="full" size="2">{detail}</Badge>}
     </div>
   )
 }
@@ -367,15 +195,15 @@ export default function CalcSettingsPage() {
     mixedOps: [],
   }))
   const [strategyName, setStrategyName] = useState('')
+  const nameInputRef = useRef<HTMLInputElement>(null)
+  const allocationRef = useRef<HTMLDivElement>(null)
   const initializedForRef = useRef<string | null>(null)
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle')
   const [saveError, setSaveError] = useState('')
   const [tierSheetOpen, setTierSheetOpen] = useState(false)
-  const configuredPercentageTotal =
-    settings.selectedBlocks.reduce((sum, block) => sum + block.count, 0) +
-    settings.mixedOps
-      .filter((operation) => operation.enabled)
-      .reduce((sum, operation) => sum + operation.count, 0)
+  const enabledMixed = settings.mixedOps.filter((operation) => operation.enabled)
+  const configuredSources = [...settings.selectedBlocks, ...enabledMixed]
+  const configuredPercentageTotal = configuredSources.reduce((sum, source) => sum + source.count, 0)
 
   const strategy = strategyId ? strategies.find((item) => item.id === strategyId) : undefined
 
@@ -413,16 +241,29 @@ export default function CalcSettingsPage() {
 
   const update = (patch: Partial<CalcSettings>) => {
     setSettings((current) => ({ ...current, ...patch }))
+    if (saveError) setSaveError('')
+  }
+
+  const normalizePercentages = () => {
+    const { selectedBlocks, mixedOps } = normalizeCalcSettings(settings)
+    update({ selectedBlocks, mixedOps })
   }
 
   const handleSave = async () => {
     if (saveStatus !== 'idle') return
     if (!strategyName.trim()) {
       setSaveError('请输入策略名称')
+      window.scrollTo({ top: 0 })
+      nameInputRef.current?.focus({ preventScroll: true })
+      return
+    }
+    if (!configuredSources.length || enabledMixed.some((op) => !isMixedOpValid(op))) {
+      setSaveError('请至少选择一种有效题型。混合运算中的除法需要选择整除题型。')
       return
     }
     if (settings.countMode === 'manual' && configuredPercentageTotal !== 100) {
       setSaveError(`各题型占比合计需要为 100%，当前为 ${configuredPercentageTotal}%`)
+      allocationRef.current?.scrollIntoView({ block: 'start' })
       return
     }
     setSaveError('')
@@ -477,41 +318,50 @@ export default function CalcSettingsPage() {
     patchMixed(id, { enabled: false })
   }
 
+  const pageProps = {
+    backHref: '/setting/calc',
+    backLabel: '返回策略列表',
+    width: 'narrow' as const,
+    icon: <Image src="/home-stickers/calculator.webp" alt="" width={28} height={28} unoptimized className="hidden sm:block" />,
+  }
+
   if (isLoading) {
     return (
-      <>
-        <CalcAppHeader appearance="settings" title="策略设置" backHref="/setting/calc" backLabel="策略列表" />
-        <div
-          className="mx-auto max-w-[640px] px-4 py-10 text-center text-[13px]"
-          style={{ color: 'rgba(196,181,253,0.4)' }}
-        >
-          加载中…
+      <PageShell {...pageProps} title="策略设置">
+        <div className="relative flex min-h-64 flex-col">
+          <LoadingOverlay visible placement="content" />
         </div>
-      </>
+      </PageShell>
     )
   }
 
   if (strategyId && !strategy) {
     return (
-      <>
-        <CalcAppHeader appearance="settings" title="策略不存在" backHref="/setting/calc" backLabel="策略列表" />
-        <main className="mx-auto max-w-[640px] px-4 py-12 text-center">
-          <p className="text-sm text-violet-200/60">这条口算策略可能已被删除。</p>
-          <Link
-            href="/setting/calc"
-            className="mt-5 inline-flex rounded-xl bg-violet-500 px-4 py-2 font-bold text-white"
-          >
-            返回策略列表
-          </Link>
-        </main>
-      </>
+      <PageShell {...pageProps} title="策略不存在">
+        <StickerCard tone="warning" className="space-y-4 text-center">
+          <p>这条口算策略可能已被删除。</p>
+          <Button asChild size="3">
+            <Link href="/setting/calc">返回策略列表</Link>
+          </Button>
+        </StickerCard>
+      </PageShell>
     )
   }
 
-  const blockCount = settings.selectedBlocks.length
-
-  const enabledMixed = settings.mixedOps.filter((m) => m.enabled)
   const totalQuestions = calcPlannedQuestionCount(settings)
+  const plannedCounts = new Map<string, number>()
+  if (settings.countMode === 'manual' && configuredPercentageTotal === 100) {
+    // 与 buildSession 保持相同的题型顺序和有效性筛选。
+    const sources = [
+      ...settings.selectedBlocks.filter((block) => blockById(block.id) != null),
+      ...enabledMixed.filter(isMixedOpValid),
+    ]
+    const counts = allocatePercentages(
+      totalQuestions,
+      sources.map((source) => source.count),
+    )
+    sources.forEach((source, index) => plannedCounts.set(source.id, counts[index]))
+  }
 
   // 全量运算档位一览：按组排列所有单运算 + 混合骨架
   const allTierItems: TierTargetItem[] = [
@@ -531,50 +381,60 @@ export default function CalcSettingsPage() {
     })),
   ]
 
-  return (
-    <>
-      <CalcAppHeader
-        appearance="settings"
-        title={strategyId ? '编辑口算策略' : '新增口算策略'}
-        backHref="/setting/calc"
-        backLabel="策略列表"
-        rightExtra={
-          <div className="flex shrink-0 items-center gap-2">
-            <Link
-              href="/calc/report"
-              className="shrink-0 rounded-lg px-2.5 py-1.5 text-[11px] font-extrabold transition-all active:scale-95"
-              style={{
-                background: 'rgba(34,211,238,0.12)',
-                border: '1px solid rgba(34,211,238,0.32)',
-                color: '#67e8f9',
-              }}
-            >
-              学习报告
-            </Link>
-            {/* 档位标准 — 全量运算四档建议耗时一览 */}
-            <button
-              type="button"
-              onClick={() => setTierSheetOpen(true)}
-              className="shrink-0 rounded-lg px-2.5 py-1.5 text-[11px] font-extrabold transition-all active:scale-95"
-              style={{
-                background: 'rgba(139,92,246,0.14)',
-                border: '1px solid rgba(139,92,246,0.35)',
-                color: '#c4b5fd',
-              }}
-            >
-              档位标准
-            </button>
-          </div>
-        }
-      />
+  const manual = settings.countMode === 'manual'
+  const balanced = configuredPercentageTotal === 100
+  const canNormalize = configuredSources.length > 0 && configuredSources.length <= 100 && !balanced
 
-      <main className="relative mx-auto max-w-[640px] space-y-5 px-4 pt-5 pb-12">
-        <section className="rounded-2xl border border-violet-300/30 bg-[#211b3f] p-3.5">
-          <SectionHeading>策略名称</SectionHeading>
-          <label className="block">
-            <span className="sr-only">策略名称</span>
-            <input
+  const editor = (
+    <PageShell
+      {...pageProps}
+      padded={false}
+      title={strategyId ? '编辑口算策略' : '新增口算策略'}
+      actions={
+        <>
+          <Button asChild variant="soft" radius="full" size="2" color="sky" className="min-h-11 min-w-11">
+            <Link href="/calc/report" aria-label="学习报告" title="学习报告">
+              <Image src="/math-adventure/trophy.webp" width={23} height={23} alt="" unoptimized />
+              <span className="hidden sm:inline">学习报告</span>
+            </Link>
+          </Button>
+          <Button
+            type="button"
+            onClick={() => setTierSheetOpen(true)}
+            aria-label="档位标准"
+            title="档位标准"
+            variant="soft"
+            color="violet"
+            size="2"
+            className="min-h-11 min-w-11"
+          >
+            <Target size={19} aria-hidden />
+            <span className="hidden min-[380px]:inline">档位标准</span>
+          </Button>
+        </>
+      }
+    >
+      <main className="mx-auto max-w-[860px] space-y-5 px-3.5 py-5 sm:px-4">
+        {/* 名称区滚出视口后才停住卡片，顶部只保留导航。 */}
+        <StickerCard
+          as="section"
+          tone="violet"
+          size="none"
+          className="sticky top-[calc(-1*var(--name-height)-2px)] z-30 px-4 pb-4 [--name-height:6.25rem] sm:px-5 sm:pb-5 sm:[--name-height:6.5rem]"
+        >
+          <div className="flex h-[var(--name-height)] flex-col justify-end gap-3">
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor="calc-strategy-name" className="text-base font-bold text-violet-950">策略名称</label>
+              <span className="text-xs font-semibold text-violet-800 tabular-nums">{strategyName.length} / 40</span>
+            </div>
+            <TextField.Root
+              ref={nameInputRef}
+              id="calc-strategy-name"
               type="text"
+              size="3"
+              color="violet"
+              radius="large"
+              className="min-h-12"
               value={strategyName}
               maxLength={40}
               autoFocus={!strategyId}
@@ -583,290 +443,261 @@ export default function CalcSettingsPage() {
                 if (saveError) setSaveError('')
               }}
               placeholder="例如：工作日 20 题"
-              className="h-12 w-full rounded-xl px-4 text-[15px] font-bold text-violet-50 transition-all outline-none placeholder:text-violet-200/25 focus:ring-2 focus:ring-violet-400/50"
-              style={{
-                background: 'rgba(255,255,255,0.06)',
-                border: '1px solid rgba(139,92,246,0.32)',
-              }}
             />
-          </label>
-          <p className="mt-1.5 text-[11px] text-violet-200/75">
-            名称会显示在策略列表中，最多 40 个字符。
-          </p>
-        </section>
-        {/* 单运算 — multi-select building blocks */}
-        <section>
-          <SectionHeading
-            suffix={
-              <span
-                className="ml-2 tracking-normal normal-case"
-                style={{ color: 'rgba(196,181,253,0.3)' }}
-              >
-                · 已选 {blockCount} 种
-              </span>
-            }
-          >
-            单运算
-          </SectionHeading>
+          </div>
+          <nav aria-label="跳转到策略设置" className="grid grid-cols-3 gap-2 pt-3">
+            {SECTIONS.map((section, index) => (
+              <Button key={section.id} asChild color="violet" size="2" variant="soft"
+                className="min-h-11 min-w-0">
+                <a href={`#${section.id}`}>
+                  <span className="font-fredoka font-black" aria-hidden>{index + 1}</span>
+                  {section.title}
+                </a>
+              </Button>
+            ))}
+          </nav>
+        </StickerCard>
+
+        <StickerCard as="section" id={SECTIONS[0].id} className="scroll-mt-24">
+          <SectionHeading section={SECTIONS[0]} detail={`已选 ${configuredSources.length} 种`} />
+          <h3 className="text-text-primary mb-2 text-base font-bold">单运算</h3>
           <BlockPicker
             selected={settings.selectedBlocks.map((b) => b.id)}
             onToggle={toggleBlock}
             onToggleGroup={toggleGroup}
           />
-        </section>
 
-        {/* 混合运算 */}
-        <section>
-          <SectionHeading>混合运算</SectionHeading>
-          <MixedOpList
-            mixedOps={settings.mixedOps}
-            onChange={(next) => update({ mixedOps: next })}
+          <div className="border-kid-line mt-5 border-t pt-4">
+            <h3 className="text-text-primary mb-2 text-base font-bold">混合运算</h3>
+            <MixedOpList
+              mixedOps={settings.mixedOps}
+              onChange={(next) => update({ mixedOps: next })}
+            />
+          </div>
+        </StickerCard>
+
+        <StickerCard as="section" id={SECTIONS[1].id} className="scroll-mt-24">
+          <SectionHeading section={SECTIONS[1]} detail={`共 ${totalQuestions} 题`} />
+          <CalcConfigBar
+            count={settings.lastCount}
+            onChange={(count) => update({ lastCount: count })}
           />
-        </section>
+          <h3 className="mt-5 mb-2 text-base font-bold">分配方式</h3>
+          <div role="group" aria-label="分配方式" className="grid grid-cols-2 gap-2">
+            {(['auto', 'manual'] as const).map((mode) => (
+              <Button
+                key={mode}
+                type="button"
+                onClick={() => update({ countMode: mode })}
+                aria-pressed={settings.countMode === mode}
+                variant={settings.countMode === mode ? 'solid' : 'soft'}
+                size="3"
+                radius="large"
+                color="violet"
+                className="min-h-11 min-w-0"
+              >
+                {mode === 'auto' ? '自适应分配' : '按占比分配'}
+              </Button>
+            ))}
+          </div>
+          <p className="text-text-secondary mt-2 text-sm leading-relaxed">
+            {manual
+              ? '可直接输入权重，再点「一键等比换算」转为合计 100% 的占比。每个有效题型至少 1 题。'
+              : '根据已选题型的练习进度和掌握情况自动分配题量，薄弱题型会多练几题。'}
+          </p>
+          <div className="border-kid-line mt-4 border-t">
+            <ToggleRow
+              label="限时答题"
+              description="开启后可以分别设置每种题型的目标时间。关闭后沿用系统目标，宽松模式不显示倒计时。"
+              value={settings.timedAnswerEnabled}
+              onChange={(v) => update({ timedAnswerEnabled: v })}
+            />
+          </div>
 
-        {/* 题型选项 */}
-        <section>
-          <SectionHeading>题型选项</SectionHeading>
-          <div className="space-y-2">
+          {(settings.timedAnswerEnabled || manual) && (
+            <div ref={allocationRef} className="scroll-mt-24 space-y-3 pt-1">
+              <h3 className="text-base font-bold">
+                {manual
+                  ? settings.timedAnswerEnabled ? '每个题型的占比和目标时间' : '每个题型的占比'
+                  : '每个题型的目标时间'}
+              </h3>
+              {manual && (
+                <StickerCard
+                  aria-live="polite"
+                  tone={balanced ? 'success' : 'warning'}
+                  radius="md"
+                  size="sm"
+                  elevation="sm"
+                  className="sticky top-22 z-20 flex flex-wrap items-center justify-between gap-2"
+                >
+                  <div className={`flex flex-wrap items-center gap-2 text-sm font-bold ${balanced ? 'text-green-900' : 'text-amber-950'}`}>
+                    占比合计
+                    <strong className="font-fredoka text-xl font-black tabular-nums">{configuredPercentageTotal}%</strong>
+                    <Badge color={balanced ? 'green' : 'amber'} radius="full" highContrast>
+                      {balanced
+                        ? '已完成 ✓'
+                        : configuredPercentageTotal < 100
+                          ? `还差 ${100 - configuredPercentageTotal}%`
+                          : `超出 ${configuredPercentageTotal - 100}%`}
+                    </Badge>
+                  </div>
+                  {configuredSources.length > 100 && (
+                    <span className="text-sm text-amber-950">每种题型至少占 1%，请减少到 100 种以内。</span>
+                  )}
+                  {canNormalize && (
+                    <Button
+                      type="button"
+                      size="2"
+                      color="amber"
+                      disabled={saveStatus !== 'idle'}
+                      onClick={normalizePercentages}
+                      className="min-h-11 grow sm:grow-0"
+                    >
+                      一键等比换算
+                    </Button>
+                  )}
+                </StickerCard>
+              )}
+              {configuredSources.length === 0 && (
+                <Button asChild color="violet" variant="soft">
+                  <a href="#types">先选择练习题型</a>
+                </Button>
+              )}
+              {settings.selectedBlocks.map((block) => {
+                const meta = blockById(block.id)
+                const group = BLOCK_GROUPS.find((item) => item.group === meta?.group)
+                return (
+                  <PerTypeConfigCard
+                    key={block.id}
+                    label={meta && group ? `${group.label} · ${meta.label}` : block.id}
+                    targetId={block.id}
+                    count={block.count}
+                    plannedCount={plannedCounts.get(block.id)}
+                    seconds={block.seconds}
+                    showCount={manual}
+                    showSeconds={settings.timedAnswerEnabled}
+                    showDelete={manual}
+                    onCount={(count) => patchBlock(block.id, { count })}
+                    onSeconds={(seconds) => patchBlock(block.id, { seconds })}
+                    onDelete={() => removeBlock(block.id)}
+                  />
+                )
+              })}
+              {enabledMixed.map((operation) => (
+                <PerTypeConfigCard
+                  key={operation.id}
+                  label={operation.label ?? skeletonMeta(operation.skeleton).label}
+                  targetId={operation.skeleton}
+                  count={operation.count}
+                  plannedCount={plannedCounts.get(operation.id)}
+                  seconds={operation.seconds}
+                  showCount={manual}
+                  showSeconds={settings.timedAnswerEnabled}
+                  showDelete={manual}
+                  onCount={(count) => patchMixed(operation.id, { count })}
+                  onSeconds={(seconds) => patchMixed(operation.id, { seconds })}
+                  onDelete={() => disableMixed(operation.id)}
+                />
+              ))}
+            </div>
+          )}
+        </StickerCard>
+
+        <StickerCard as="section" id={SECTIONS[2].id} className="scroll-mt-24">
+          <SectionHeading section={SECTIONS[2]} />
+          <SessionTimingControls
+            compact
+            timingMode={settings.timingMode}
+            bonusSec={settings.bonusSec}
+            onChangeMode={(timingMode) => update({ timingMode })}
+            onChangeBonus={(bonusSec) => update({ bonusSec })}
+          />
+          <p className="text-text-secondary mt-1 text-[13px] leading-relaxed">
+            这里设置默认计时模式，开始练习前还可以调整。严格和加时模式下，超时算答错。
+          </p>
+          <div className="border-kid-line divide-kid-line mt-4 divide-y border-t">
             <ToggleRow
               label="包含逆运算（挖空）"
-              description="部分单运算题以 48 + □ = 105 的形式出现，考察更深"
+              description="每轮先从整数加、减、乘和整除的单步题中抽取约 30% 挖空，有符合条件的题就至少出 1 道。挖空题用横式作答，例如 42 ÷ □ = 7。"
               value={settings.includeInverse}
               onChange={(v) => update({ includeInverse: v })}
             />
             <ToggleRow
               label="多位数题用竖式作答"
-              description="竖式：千以内进位/退位加减、万以内加减、两·三位数×一位数（进位）、两位数×两位数、多位数÷一位数。100以内加减、千以内不进位/不退位、两·三位数×一位数不进位、凑整等仍用数字键盘"
+              description="适用于千以内进退位、万以内加减、两三位数乘一位数的进位题、两位数乘两位数和多位数除以一位数。其他题型沿用数字键盘。"
               value={settings.verticalForBigNumbers}
               onChange={(v) => update({ verticalForBigNumbers: v })}
             />
             <ToggleRow
-              label="限时答题"
-              description="控制是否可编辑各题型目标时间；关闭后仍可用系统目标时间；宽松模式不显示倒计时"
-              value={settings.timedAnswerEnabled}
-              onChange={(v) => update({ timedAnswerEnabled: v })}
+              label="进位格辅助"
+              description="竖式需要进位或退位时自动跳到辅助格，填好后回到下方得数格。辅助格不计分。做题时可临时开关，下一题恢复策略设置。"
+              value={settings.carryAssistEnabled ?? true}
+              onChange={(v) => update({ carryAssistEnabled: v })}
             />
             <ToggleRow
               label="沉浸模式"
-              description="无答题反馈，提交后直接下一题；错题仍会在本轮末尾补练"
+              description="提交后直接进入下一题，不显示对错。错题会在本轮末尾补练。"
               value={settings.immersiveMode}
               onChange={(v) => update({ immersiveMode: v })}
             />
             <ToggleRow
               label="答对即过"
-              description="数字键盘或竖式填满正确答案时无需点确认，直接进入下一题；答错仍需确认。分数/余数不受影响。"
+              description="开启后，填对答案或在分数图上选对份数就自动进入下一题。答错时可以继续调整，也可以点确认提交。"
               value={settings.autoSubmitOnMatch}
               onChange={(v) => update({ autoSubmitOnMatch: v })}
             />
             <ToggleRow
               label="允许自动扩展下一题型"
-              description="达到覆盖、正确率和速度门槛后，可在已选范围外加入约20%的下一难度探索；关闭时只在已选题型内自适应。"
+              description="自适应分配时，达到覆盖、正确率和速度要求后，可用约 20% 的题量练习下一难度。关闭后只练已选题型。"
               value={settings.adaptiveExpansionEnabled}
               onChange={(v) => update({ adaptiveExpansionEnabled: v })}
             />
+            <ToggleRow
+              label="开启答题音效"
+              description="答题、获得金币、挑战和升档时播放提示音。"
+              value={settings.soundEnabled}
+              onChange={(v) => update({ soundEnabled: v })}
+            />
           </div>
-        </section>
-
-        {/* 默认计时模式 */}
-        <section>
-          <SectionHeading>默认计时模式</SectionHeading>
-          <p
-            className="mb-2 text-[11px] leading-relaxed"
-            style={{ color: 'rgba(245,243,255,0.35)' }}
-          >
-            每次开始练习前可临时调整；此处设为预填默认值。
-          </p>
-          <TimingModeDefaults
-            timingMode={settings.timingMode}
-            bonusSec={settings.bonusSec}
-            onChangeMode={(m) => update({ timingMode: m })}
-            onChangeBonus={(n) => update({ bonusSec: clampBonusSec(n) })}
-          />
-        </section>
-
-        {/* 题量模式 */}
-        <section>
-          <SectionHeading
-            suffix={
-              <span
-                className="ml-2 tracking-normal normal-case"
-                style={{ color: 'rgba(196,181,253,0.3)' }}
-              >
-                · 共 {totalQuestions} 题
-              </span>
-            }
-          >
-            题量
-          </SectionHeading>
-          <div className="mb-3 grid grid-cols-2 gap-2">
-            {(['auto', 'manual'] as const).map((m) => {
-              const on = settings.countMode === m
-              return (
-                <button
-                  key={m}
-                  type="button"
-                  onClick={() => update({ countMode: m })}
-                  className="rounded-xl px-3 py-2.5 text-[12px] font-extrabold transition-all active:scale-[0.98]"
-                  style={{
-                    background: on ? 'rgba(139,92,246,0.2)' : 'rgba(255,255,255,0.04)',
-                    border: `1.5px solid ${on ? 'rgba(139,92,246,0.6)' : 'rgba(255,255,255,0.1)'}`,
-                    color: on ? '#c4b5fd' : 'rgba(196,181,253,0.5)',
-                  }}
-                >
-                  {m === 'auto' ? '自适应分配' : '按占比分配'}
-                </button>
-              )
-            })}
-          </div>
-          <p
-            className="mb-3 text-[11px] leading-relaxed"
-            style={{ color: 'rgba(245,243,255,0.38)' }}
-          >
-            {settings.countMode === 'auto'
-              ? '只在已选择题型内，根据覆盖、薄弱和前置掌握自动调整比例；下一难度未准备好时仅少量探索。'
-              : '按各题型占比分配本次总题量；不足 1 题的已启用题型按 1 题计算。'}
-          </p>
-          <CalcConfigBar
-            count={settings.lastCount}
-            onChange={(count) => update({ lastCount: count })}
-          />
-
-          {/* 每个题型的设置：目标时间仅总开关打开时可设；占比仅手动模式显示。 */}
-          {(settings.timedAnswerEnabled || settings.countMode === 'manual') && (
-            <div className="mt-3">
-              <div
-                className="mb-1.5 text-[10px] font-extrabold tracking-wider uppercase"
-                style={{ color: 'rgba(196,181,253,0.45)' }}
-              >
-                {settings.countMode === 'manual'
-                  ? settings.timedAnswerEnabled
-                    ? '每个题型的占比 · 目标时间'
-                    : '每个题型的占比'
-                  : '每个题型的目标时间'}
-              </div>
-              {settings.countMode === 'manual' && (
-                <div
-                  aria-live="polite"
-                  className="shadow-sticker sticky top-[60px] z-20 mb-2 flex items-center justify-between rounded-xl px-3 py-2.5 text-[11px] font-bold"
-                  style={{
-                    background:
-                      configuredPercentageTotal === 100
-                        ? 'rgba(13,35,31,0.96)'
-                        : 'rgba(39,27,14,0.96)',
-                    color: configuredPercentageTotal === 100 ? '#86efac' : '#fbbf24',
-                    border: `1px solid ${
-                      configuredPercentageTotal === 100
-                        ? 'rgba(34,197,94,0.3)'
-                        : 'rgba(251,191,36,0.32)'
-                    }`,
-                  }}
-                >
-                  <span>占比合计</span>
-                  <span className="flex items-center gap-2">
-                    <strong className="text-[15px] font-black tabular-nums">
-                      {configuredPercentageTotal}%
-                    </strong>
-                    <span className="text-[10px] opacity-75">
-                      {configuredPercentageTotal === 100
-                        ? '已完成 ✓'
-                        : configuredPercentageTotal < 100
-                          ? `还差 ${100 - configuredPercentageTotal}%`
-                          : `超出 ${configuredPercentageTotal - 100}%`}
-                    </span>
-                  </span>
-                </div>
-              )}
-              {settings.selectedBlocks.length === 0 && enabledMixed.length === 0 ? (
-                <div className="text-[11px]" style={{ color: 'rgba(196,181,253,0.45)' }}>
-                  先在上方选择题型，这里会出现每个题型的设置。
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  {settings.selectedBlocks.map((b) => (
-                    <PerTypeConfigCard
-                      key={b.id}
-                      label={blockById(b.id)?.label ?? b.id}
-                      targetId={b.id}
-                      count={b.count}
-                      seconds={b.seconds}
-                      showCount={settings.countMode === 'manual'}
-                      showSeconds={settings.timedAnswerEnabled}
-                      showDelete={settings.countMode === 'manual'}
-                      onCount={(n) => patchBlock(b.id, { count: n })}
-                      onSeconds={(s) => patchBlock(b.id, { seconds: s })}
-                      onDelete={() => removeBlock(b.id)}
-                    />
-                  ))}
-                  {enabledMixed.map((m) => (
-                    <PerTypeConfigCard
-                      key={m.id}
-                      label={m.label ?? skeletonMeta(m.skeleton).label}
-                      targetId={m.skeleton}
-                      count={m.count}
-                      seconds={m.seconds}
-                      showCount={settings.countMode === 'manual'}
-                      showSeconds={settings.timedAnswerEnabled}
-                      showDelete={settings.countMode === 'manual'}
-                      onCount={(n) => patchMixed(m.id, { count: n })}
-                      onSeconds={(s) => patchMixed(m.id, { seconds: s })}
-                      onDelete={() => disableMixed(m.id)}
-                    />
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-        </section>
-
-        {/* 音效 */}
-        <section>
-          <SectionHeading>音效</SectionHeading>
-          <ToggleRow
-            label="开启答题音效"
-            description="答对、答错、金币、挑战、升档等提示音"
-            value={settings.soundEnabled}
-            onChange={(v) => update({ soundEnabled: v })}
-          />
-        </section>
-
-        {/* Actions */}
-        <div className="space-y-2.5">
-          {saveError && (
-            <p
-              role="alert"
-              className="rounded-xl border border-red-400/25 bg-red-400/10 px-3 py-2 text-center text-xs font-bold text-red-300"
-            >
-              {saveError}
-            </p>
-          )}
-          <DarkScope>
-            <div className="flex gap-2.5">
-              <Link
-                href="/setting/calc"
-                className="flex min-w-0 flex-1 items-center justify-center rounded-2xl border border-white/10 bg-white/5 px-3 py-3.5 text-[13px] font-black text-violet-100/65 transition-all hover:bg-white/10"
-              >
-                取消
-              </Link>
-              <Button
-                type="button"
-                onClick={handleSave}
-                loading={saveStatus === 'saving'}
-                aria-busy={saveStatus === 'saving'}
-                aria-disabled={saveStatus !== 'idle'}
-                color={saveStatus === 'saved' ? 'green' : 'violet'}
-                size="4"
-                className="min-w-0 flex-[2]"
-              >
-                {saveStatus === 'saved' ? '已保存 ✓' : strategyId ? '💾 保存修改' : '✨ 创建策略'}
-              </Button>
-            </div>
-          </DarkScope>
-        </div>
+        </StickerCard>
       </main>
+
+      <footer className="border-kid-line sticky bottom-0 z-30 border-t-2 bg-white pb-[env(safe-area-inset-bottom)]">
+        <div className="mx-auto max-w-[860px] space-y-2 px-4 py-3">
+          {saveError && (
+            <p role="alert" className="text-center text-sm font-bold text-red-700">{saveError}</p>
+          )}
+          <div className="flex items-center gap-3">
+            <span className="mr-auto hidden text-sm font-bold text-slate-700 tabular-nums sm:inline">
+              已选 {configuredSources.length} 种题型 · 共 {totalQuestions} 题
+            </span>
+            <Button asChild size="3" variant="soft" radius="large" color="gray" className="min-h-12 flex-1 sm:flex-none">
+              <Link href="/setting/calc">取消</Link>
+            </Button>
+            <Button
+              type="button"
+              onClick={handleSave}
+              loading={saveStatus === 'saving'}
+              disabled={saveStatus !== 'idle'}
+              aria-busy={saveStatus === 'saving'}
+              color={saveStatus === 'saved' ? 'green' : 'violet'}
+              size="3"
+              radius="large"
+              className="min-h-12 flex-[2] sm:min-w-44 sm:flex-none"
+            >
+              <Check size={18} aria-hidden />
+              {saveStatus === 'saved' ? '已保存' : strategyId ? '保存修改' : '创建策略'}
+            </Button>
+          </div>
+        </div>
+      </footer>
 
       {tierSheetOpen && (
         <TierTargetsSheet items={allTierItems} onClose={() => setTierSheetOpen(false)} />
       )}
-    </>
+    </PageShell>
   )
+
+  // 仅本页让 PageShell 的标题栏随文档滚动。
+  return <div className="[&>div>header]:static">{editor}</div>
 }

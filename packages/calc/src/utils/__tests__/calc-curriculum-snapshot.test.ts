@@ -55,6 +55,15 @@ describe('compact curriculum snapshots', () => {
     expect(snapshotMutationItems([state('add(1000,1000)', { blockId: 'add:10000' })])).toEqual([])
   })
 
+  it('writes one fact to all matching subgroup and combined bitmaps', () => {
+    const signature = 'mul(2,3)'
+    const items = snapshotMutationItems([state(signature, { blockId: 'mul:25' })])
+    expect(items.map((item) => item.block_id).sort()).toEqual(['mul:25', 'mul:29', 'mul:34'])
+    for (const item of items) {
+      expect(coverageUniverse(item.block_id)?.signatureAt(item.curriculum_index)).toBe(signature)
+    }
+  })
+
   it('uses compact history when a formula has no hot state', () => {
     const universe = coverageUniverse('add:10')!
     const snapshot: CurriculumSnapshot = {

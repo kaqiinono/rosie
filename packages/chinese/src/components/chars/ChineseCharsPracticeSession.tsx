@@ -24,7 +24,8 @@ import {
   getLessonGroup,
   hashSeed,
   parseBookSlug,
-  shuffle,
+  buildPinyinOptions,
+  localLessonKey,
 } from '../../utils/chinese-helpers'
 import { getLessonPassage } from '../../utils/chinese-lesson-passage-helpers'
 import { getLessonDisplayInfo, sortLessonsPedagogically } from '../../utils/chinese-lesson-display'
@@ -35,6 +36,7 @@ import {
   chinesePracticeScopeKey,
   clearChinesePendingEverywhere,
   resolveChinesePracticeSnapshot,
+  resumeChinesePositions,
   wrapChineseEnvelope,
   writeChinesePracticeSnapshot,
   type LessonTypeStats,
@@ -53,7 +55,7 @@ import QuizBlankSentence from './QuizBlankSentence'
 import PoemRecite from '../poems/PoemRecite'
 import LessonPassageReader from '../reading/LessonPassageReader'
 import PassageRecorder from '../reading/PassageRecorder'
-import { ACCUMULATION_KIND_LABEL } from '../../utils/chinese-accumulation-helpers'
+import { ACCUMULATION_KIND_LABEL, accumulationLessonKey } from '../../utils/chinese-accumulation-helpers'
 import { chineseRoute } from '../../utils/chinese-routes'
 import { Button } from '@rosie/ui/themes'
 
@@ -68,6 +70,10 @@ const PHASE_LABEL: Record<PracticePhase, string> = {
   'pinyin-write': '看拼写字',
   done: '练习结算',
 }
+
+const PHASE_ORDER: PracticePhase[] = [
+  'cards', 'chars', 'phrases', 'poems', 'accumulation', 'passage', 'blank', 'pinyin-write', 'done',
+]
 
 function parseUnits(raw: string | null): Set<number> {
   if (!raw) return new Set()
@@ -215,6 +221,7 @@ export default function ChineseCharsPracticeSession() {
     recordBatch,
     isCharDataReady,
     bookSlug,
+    reviewHolds,
   } = useChineseContext()
   const { plans, appendLessonRuns, advanceAfterSession } = useChineseRoadmapPlan(user)
 
@@ -267,6 +274,7 @@ export default function ChineseCharsPracticeSession() {
   // Frozen at hydrate from builtPlan. Mid-exit restore keeps this plan (not snap.plan):
   // option order is deterministic via hashSeed, and old snapshots may bake broken shuffles.
   const [plan, setPlan] = useState<PracticeSessionPlan | null>(null)
+  const appliedReview = useRef({ scopeKey, reviewHolds })
   const hydrateDoneRef = useRef(false)
   const planSettleDoneRef = useRef(false)
   const rewardSettleDoneRef = useRef(false)
@@ -344,17 +352,22 @@ export default function ChineseCharsPracticeSession() {
       if (!snap || snap.phase === 'done') return
       // Progress only — keep builtPlan so choices are not restored from a poisoned snap.plan
       // (pre-hashSeed seeds overflowed to 0 and pinned every correct answer at D).
-      setPhase(snap.phase)
-      setCardIdx(snap.cardIdx)
-      setCharQIdx(snap.charQIdx)
-      setPhraseIdx(snap.phraseIdx)
-      setPoemIdx(snap.poemIdx)
-      setAccIdx(snap.accIdx)
-      setBlankIdx(snap.blankIdx)
-      setPassageLessonIdx(snap.passageLessonIdx)
-      setPassageStep(snap.passageStep)
-      setPassageBlankIdx(snap.passageBlankIdx)
-      setPinyinWriteIdx(snap.pinyinWriteIdx)
+      const positions = resumeChinesePositions(
+        snap, builtPlan, reviewHolds.some(key => !snap.reviewHolds?.includes(key)),
+      )
+      setPhase(positions.activePhaseExhausted
+        ? PHASE_ORDER[PHASE_ORDER.indexOf(snap.phase) + 1] ?? 'done'
+        : snap.phase)
+      setCardIdx(positions.cardIdx)
+      setCharQIdx(positions.charQIdx)
+      setPhraseIdx(positions.phraseIdx)
+      setPoemIdx(positions.poemIdx ?? snap.poemIdx)
+      setAccIdx(positions.accIdx)
+      setBlankIdx(positions.blankIdx)
+      setPassageLessonIdx(positions.passageLessonIdx)
+      setPassageStep(positions.passageStep)
+      setPassageBlankIdx(positions.passageBlankIdx)
+      setPinyinWriteIdx(positions.pinyinWriteIdx)
       setEarnedMoons(snap.earnedMoons)
       setCorrectCounts(snap.correctCounts)
       setByLessonStats(snap.byLessonStats ?? {})
@@ -367,6 +380,7 @@ export default function ChineseCharsPracticeSession() {
   }, [
     isCharDataReady,
     builtPlan,
+    reviewHolds,
     bookSlug,
     scopeKey,
     legacyScopeKey,
@@ -396,6 +410,7 @@ export default function ChineseCharsPracticeSession() {
       earnedMoons,
       correctCounts,
       plan,
+      reviewHolds,
       planId,
       byLessonStats,
       sessionStartedAt: sessionStartedAtRef.current,
@@ -417,6 +432,7 @@ export default function ChineseCharsPracticeSession() {
     pinyinWriteIdx,
     earnedMoons,
     correctCounts,
+    reviewHolds,
     planId,
     byLessonStats,
   ])
@@ -462,6 +478,7 @@ export default function ChineseCharsPracticeSession() {
       earnedMoons,
       correctCounts,
       plan,
+      reviewHolds,
       planId,
       byLessonStats,
       sessionStartedAt: sessionStartedAtRef.current,
@@ -483,6 +500,7 @@ export default function ChineseCharsPracticeSession() {
     pinyinWriteIdx,
     earnedMoons,
     correctCounts,
+    reviewHolds,
     planId,
     byLessonStats,
     user?.id,
@@ -662,20 +680,9 @@ export default function ChineseCharsPracticeSession() {
   const goNextPhase = useCallback(
     (from: PracticePhase) => {
       if (!plan) return
-      const order: PracticePhase[] = [
-        'cards',
-        'chars',
-        'phrases',
-        'poems',
-        'accumulation',
-        'passage',
-        'blank',
-        'pinyin-write',
-        'done',
-      ]
-      const start = order.indexOf(from) + 1
-      for (let i = start; i < order.length; i++) {
-        const next = order[i]
+      const start = PHASE_ORDER.indexOf(from) + 1
+      for (let i = start; i < PHASE_ORDER.length; i++) {
+        const next = PHASE_ORDER[i]
         if (next === 'cards' && (!cardPreviewEnabled || plan.cards.length === 0)) continue
         if (next === 'chars' && plan.charQuestions.length === 0) continue
         if (next === 'phrases' && plan.phraseItems.length === 0) continue
@@ -691,6 +698,47 @@ export default function ChineseCharsPracticeSession() {
     },
     [plan, cardPreviewEnabled],
   )
+
+  // 缓存题库先到、审核状态稍后才刷新时，仅替换题面和定位，不重新结算或清空成绩。
+  useEffect(() => {
+    const previous = appliedReview.current
+    appliedReview.current = { scopeKey, reviewHolds }
+    if (previous.scopeKey !== scopeKey || !reviewHolds.some(key => !previous.reviewHolds.includes(key))) return
+    const snapshot = getEnvelope()?.stash
+    if (!snapshot || snapshot.plan === builtPlan) return
+    const retry = (q: CharPracticeQuestion) => charRetryIds.includes(q.id)
+    const retries = builtPlan.charQuestions.filter(retry)
+    const next = isCharRetryRound
+      ? resumeChinesePositions(
+          { ...snapshot, plan: { ...snapshot.plan, charQuestions: snapshot.plan.charQuestions.filter(retry) } },
+          { ...builtPlan, charQuestions: retries }, true,
+        )
+      : resumeChinesePositions(snapshot, builtPlan, true)
+    setPlan(builtPlan)
+    setCardIdx(next.cardIdx)
+    setPhraseIdx(next.phraseIdx)
+    setAccIdx(next.accIdx)
+    setBlankIdx(next.blankIdx)
+    setPassageLessonIdx(next.passageLessonIdx)
+    setPassageStep(next.passageStep)
+    setPassageBlankIdx(next.passageBlankIdx)
+    setPinyinWriteIdx(next.pinyinWriteIdx)
+    setPoemIdx(next.poemIdx ?? snapshot.poemIdx)
+    setCharQIdx(next.charQIdx)
+    setCharRetryIds(retries.map(q => q.id))
+    if (next.activePhaseExhausted) {
+      if (snapshot.phase === 'chars' && !isCharRetryRound && retries.length) {
+        setIsCharRetryRound(true)
+        setCharQIdx(0)
+      } else {
+        setPhase(PHASE_ORDER[PHASE_ORDER.indexOf(snapshot.phase) + 1] ?? 'done')
+      }
+    }
+    if (next.activeItemRemoved) {
+      setWrongFeedback(null)
+      setStrokeWrongMistakes(null)
+    }
+  }, [scopeKey, reviewHolds, builtPlan, getEnvelope, charRetryIds, isCharRetryRound])
 
   useEffect(() => {
     if (!isCharDataReady || !plan || phase === 'done') return
@@ -874,7 +922,9 @@ export default function ChineseCharsPracticeSession() {
 
   const handleCharAnswer = useCallback(
     (correct: boolean, q: CharPracticeQuestion, wrong?: { selected: string; correct: string }) => {
-      if (q.kind === 'recognize') {
+      // 写字表的拼音选择题只记本次答题成绩。它不能证明已经会写，
+      // 也不能覆盖同课识字表中另一种读音的掌握情况。
+      if (q.kind === 'recognize' && q.readingSource === '识字表') {
         recordBatch([{ charKey: q.charKey, track: 'recognize', correct }])
       } else if (q.kind === 'stroke') {
         recordBatch([{ charKey: q.charKey, track: 'write', correct }])
@@ -978,10 +1028,12 @@ export default function ChineseCharsPracticeSession() {
               卡片 {cardIdx + 1} / {plan.cards.length}
             </p>
             <CharFlashCard
-              key={currentCard.charKey}
+              key={`${currentCard.lessonKey}::${currentCard.charKey}::${currentCard.pinyin}`}
               data={{
                 char: currentCard.char,
                 pinyin: currentCard.pinyin,
+                lessonKey: currentCard.lessonKey,
+                reviewHolds,
                 unit: currentCard.unit,
                 unitLessonNo: currentCard.unitLessonNo,
                 bookLessonNo: currentCard.bookLessonNo,
@@ -1052,14 +1104,16 @@ export default function ChineseCharsPracticeSession() {
             {currentCharQ.kind === 'recognize' && (
               <>
                 <div className="text-center">
-                  <p className="text-sm text-text-secondary">选出正确的拼音</p>
+                  <p className="text-sm text-text-secondary">
+                    {currentCharQ.phrases.length ? '选出这个字在词里的读音'
+                      : `《${currentCharQ.lessonTitle}》· 选出${currentCharQ.readingSource}的单字读音`}
+                  </p>
                   <div className="mt-4 flex justify-center">
                     <span className="cn-grid-cell cn-grid-cell-quiz">{currentCharQ.char}</span>
                   </div>
-                  {getCharProfile(currentCharQ.charKey)?.phrases.length ? (
+                  {currentCharQ.phrases.length ? (
                     <div className="mt-3 flex flex-wrap justify-center gap-2" aria-label="组词提示">
-                      {getCharProfile(currentCharQ.charKey)
-                        ?.phrases.slice(0, 3)
+                      {currentCharQ.phrases.slice(0, 3)
                         .map((phrase) => (
                           <span
                             key={phrase}
@@ -1075,15 +1129,7 @@ export default function ChineseCharsPracticeSession() {
                   {(() => {
                     const pool = [...new Set(plan.cards.map((c) => c.pinyin))]
                     const seed = hashSeed(currentCharQ.id, 7)
-                    const distractors = shuffle(
-                      pool.filter((p) => p !== currentCharQ.pinyin),
-                      seed,
-                    ).slice(0, 3)
-                    while (distractors.length < 3) distractors.push(currentCharQ.pinyin)
-                    const opts = shuffle(
-                      [currentCharQ.pinyin, ...distractors.slice(0, 3)],
-                      seed + 1,
-                    )
+                    const opts = buildPinyinOptions(currentCharQ, pool, seed)
                     return opts.map((opt, optionIdx) => {
                       const locked = wrongFeedback !== null
                       const isCorrect = opt === currentCharQ.pinyin
@@ -1278,7 +1324,7 @@ export default function ChineseCharsPracticeSession() {
         {phase === 'accumulation' && currentAcc && (
           <div className="flex flex-1 flex-col gap-4">
             <p className="text-center text-xs font-semibold text-text-secondary">
-              日积月累 {accIdx + 1} / {plan.accumulationItems.length} ·{' '}
+              {currentAcc.lessonKey ? '课后积累' : '日积月累'} {accIdx + 1} / {plan.accumulationItems.length} ·{' '}
               {ACCUMULATION_KIND_LABEL[currentAcc.kind]}
             </p>
             <p className="text-center text-2xl font-bold">{currentAcc.prompt}</p>
@@ -1294,10 +1340,9 @@ export default function ChineseCharsPracticeSession() {
                     aria-disabled={locked}
                     onClick={() => {
                       if (locked) return
-                      const gardenKey =
+                      const sourceKey =
                         filtered.find(
-                          (f) =>
-                            f.lesson.unit === currentAcc.unit && f.lesson.lessonKind === 'garden',
+                          (f) => localLessonKey(f.lesson.lessonKey) === accumulationLessonKey(currentAcc),
                         )?.lesson.lessonKey ?? null
                       void handleChoiceAnswer(
                         opt === currentAcc.answer,
@@ -1306,7 +1351,7 @@ export default function ChineseCharsPracticeSession() {
                         opt === currentAcc.answer
                           ? undefined
                           : { selected: opt, correct: currentAcc.answer },
-                        { lessonKey: gardenKey, phaseName: 'accumulation' },
+                        { lessonKey: sourceKey, phaseName: 'accumulation' },
                       )
                     }}
                     variant={!locked ? 'outline' : isCorrect || isChosen ? 'solid' : 'soft'}

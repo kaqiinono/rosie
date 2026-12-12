@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { ChineseBookSlug } from '../utils/chinese-books'
 import type { SpecialBankData } from './bank'
 
-export { buildSpecialBank, type SpecialQuestion, type SpecialKind } from './bank'
+export { buildSpecialBank, specialQuestionHeld, type SpecialQuestion, type SpecialKind } from './bank'
 export type { SpecialAttempt, SpecialStartResult, SpecialNextPreview, SpecialSubmitResult, GradedCell, SpecialCell, PracticeOrder } from './types'
 export { specialKinds } from './types'
 export { specialLessonOptions } from './selection'

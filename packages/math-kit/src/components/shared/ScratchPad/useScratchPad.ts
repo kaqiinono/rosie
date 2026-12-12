@@ -159,6 +159,8 @@ export function useScratchPad(
     fitContent?: boolean
     /** 画布大于可视区域，可滚动（全屏草稿纸） */
     scrollableSurface?: boolean
+    /** The plan workspace supplies the paper beneath the transparent drawing layer. */
+    paperBackground?: boolean
   },
 ) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -178,6 +180,7 @@ export function useScratchPad(
   const objectsRef = useRef<ScratchObject[]>([])
   const selectedIdsRef = useRef<Set<string>>(new Set())
   const historyRef = useRef<ScratchSnapshot[]>([])
+  const redoRef = useRef<ScratchSnapshot[]>([])
   const dragRef = useRef<DragMode>({ kind: 'none' })
   const activePointerIdRef = useRef<number | null>(null)
   const eraserCursorRef = useRef<ScratchPoint | null>(null)
@@ -201,6 +204,7 @@ export function useScratchPad(
     onObjectsChangeRef.current?.(deepCloneObjects(objectsRef.current))
   }, [])
   const [historyLen, setHistoryLen] = useState(0)
+  const [canRedo, setCanRedo] = useState(false)
   const [selectionCount, setSelectionCount] = useState(0)
   const [selectionBoundsRect, setSelectionBoundsRect] = useState<ScratchBounds | null>(null)
   const [surfaceSize, setSurfaceSize] = useState({ width: 0, height: 0 })
@@ -214,6 +218,8 @@ export function useScratchPad(
   }, [])
 
   const pushHistory = useCallback(() => {
+    redoRef.current.length = 0
+    setCanRedo(false)
     historyRef.current.push({
       objects: deepCloneObjects(objectsRef.current),
       selectedIds: [...selectedIdsRef.current],
@@ -228,6 +234,7 @@ export function useScratchPad(
     objectsRef.current = []
     selectedIdsRef.current = new Set()
     historyRef.current = []
+    redoRef.current = []
     dragRef.current = { kind: 'none' }
     activePointerIdRef.current = null
     previewRef.current = {}
@@ -237,6 +244,7 @@ export function useScratchPad(
   const resetCanvas = useCallback(() => {
     resetCanvasRefs()
     setHistoryLen(0)
+    setCanRedo(false)
     setSelectionCount(0)
     setSelectionBoundsRect(null)
     forceRender()
@@ -246,6 +254,7 @@ export function useScratchPad(
     (afterSync?: () => void) => {
       queueMicrotask(() => {
         setHistoryLen(historyRef.current.length)
+        setCanRedo(redoRef.current.length > 0)
         setSelectionCount(selectedIdsRef.current.size)
         setSelectionBoundsRect(
           selectedIdsRef.current.size > 0
@@ -303,8 +312,10 @@ export function useScratchPad(
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     ctx.clearRect(0, 0, w, h)
-    ctx.fillStyle = '#fafafa'
-    ctx.fillRect(0, 0, w, h)
+    if (!options?.paperBackground) {
+      ctx.fillStyle = '#fafafa'
+      ctx.fillRect(0, 0, w, h)
+    }
 
     let viewActive = false
     let viewScale = 1
@@ -374,7 +385,7 @@ export function useScratchPad(
       const sy = viewActive ? eraserPos.y * viewScale + viewOffsetY : eraserPos.y
       renderEraserPreview(ctx, sx, sy, eraserWidth / 2)
     }
-  }, [colorId, strokeWidth, eraserWidth, ensureImageLoaded, options?.fitContent, shapeFillEnabled, triangleVariant])
+  }, [colorId, strokeWidth, eraserWidth, ensureImageLoaded, options?.fitContent, options?.paperBackground, shapeFillEnabled, triangleVariant])
 
   useEffect(() => {
     paintRef.current = paint
@@ -389,6 +400,14 @@ export function useScratchPad(
     let surfaceH = viewport.height
     if (options?.scrollableSurface && viewport.width > 0 && viewport.height > 0) {
       const expanded = computeScratchSurfaceSize(viewport.width, viewport.height)
+      // Reopening the question narrows the paper. Keep ink outside the new viewport reachable.
+      if (options?.paperBackground) {
+        const bounds = allObjectsBounds(objectsRef.current, 24)
+        if (bounds) {
+          expanded.width = Math.max(expanded.width, Math.ceil(bounds.maxX))
+          expanded.height = Math.max(expanded.height, Math.ceil(bounds.maxY))
+        }
+      }
       surfaceW = expanded.width
       surfaceH = expanded.height
       setSurfaceSize((prev) =>
@@ -398,12 +417,14 @@ export function useScratchPad(
       setSurfaceSize({ width: 0, height: 0 })
     }
     const dpr = window.devicePixelRatio || 1
-    canvas.width = Math.floor(surfaceW * dpr)
-    canvas.height = Math.floor(surfaceH * dpr)
+    const width = Math.floor(surfaceW * dpr)
+    const height = Math.floor(surfaceH * dpr)
+    if (canvas.width !== width) canvas.width = width
+    if (canvas.height !== height) canvas.height = height
     canvas.style.width = `${surfaceW}px`
     canvas.style.height = `${surfaceH}px`
     paint()
-  }, [paint, options?.scrollableSurface])
+  }, [paint, options?.scrollableSurface, options?.paperBackground])
 
   useEffect(() => {
     resizeCanvas()
@@ -455,6 +476,7 @@ export function useScratchPad(
 
     selectedIdsRef.current = new Set()
     historyRef.current = []
+    redoRef.current = []
     dragRef.current = { kind: 'none' }
     activePointerIdRef.current = null
     previewRef.current = {}
@@ -510,8 +532,8 @@ export function useScratchPad(
       id: nextScratchId(),
       kind: 'image',
       src,
-      x: layout.x + offset,
-      y: layout.y + offset,
+      x: layout.x + offset + (options?.paperBackground ? container.scrollLeft : 0),
+      y: layout.y + offset + (options?.paperBackground ? container.scrollTop : 0),
       w: layout.w,
       h: layout.h,
     }
@@ -521,7 +543,7 @@ export function useScratchPad(
     setSelection([imageObj.id])
     paint()
     notifyChange()
-  }, [pushHistory, ensureImageLoaded, setSelection, paint, notifyChange])
+  }, [pushHistory, ensureImageLoaded, setSelection, paint, notifyChange, options?.paperBackground])
 
   const clearSelection = useCallback(() => {
     if (selectedIdsRef.current.size === 0) return
@@ -552,8 +574,9 @@ export function useScratchPad(
     objectsRef.current = objectsRef.current.map((obj) =>
       selected.has(obj.id) && obj.kind !== 'image' ? { ...obj, color: hex } : obj,
     )
-    forceRender()
-  }, [pushHistory, forceRender])
+    paint()
+    notifyChange()
+  }, [pushHistory, paint, notifyChange])
 
   const pickColor = useCallback((id: ScratchColorId) => {
     setColorId(id)
@@ -586,14 +609,15 @@ export function useScratchPad(
     }
     objectsRef.current = [...objectsRef.current, ...copies]
     setSelection(newIds)
-    forceRender()
+    paint()
     notifyChange()
-  }, [pushHistory, setSelection, forceRender, notifyChange])
+  }, [pushHistory, setSelection, paint, notifyChange])
 
-  const undo = useCallback(() => {
-    const prev = historyRef.current.pop()
+  const stepHistory = useCallback((from: ScratchSnapshot[], to: ScratchSnapshot[]) => {
+    const prev = from.pop()
     if (!prev) return
-    objectsRef.current = deepCloneObjects(prev.objects)
+    to.push({ objects: objectsRef.current, selectedIds: [...selectedIdsRef.current] })
+    objectsRef.current = prev.objects
     selectedIdsRef.current = new Set(prev.selectedIds)
     setSelectionCount(prev.selectedIds.length)
     setSelectionBoundsRect(
@@ -602,14 +626,19 @@ export function useScratchPad(
         : null,
     )
     setHistoryLen(historyRef.current.length)
+    setCanRedo(redoRef.current.length > 0)
     dragRef.current = { kind: 'none' }
     activePointerIdRef.current = null
     previewRef.current = {}
     forceRender()
-    paint()
+    if (options?.paperBackground) resizeCanvas()
+    else paint()
     notifyChange()
     switchToPenIfCanvasEmpty()
-  }, [forceRender, notifyChange, paint, switchToPenIfCanvasEmpty])
+  }, [forceRender, notifyChange, paint, switchToPenIfCanvasEmpty, resizeCanvas, options?.paperBackground])
+
+  const undo = useCallback(() => stepHistory(historyRef.current, redoRef.current), [stepHistory])
+  const redo = useCallback(() => stepHistory(redoRef.current, historyRef.current), [stepHistory])
 
   const refreshSelectionBounds = useCallback(() => {
     if (selectedIdsRef.current.size === 0) {
@@ -1013,6 +1042,8 @@ export function useScratchPad(
     handlePointerLeave,
     undo,
     canUndo,
+    redo,
+    canRedo,
     clearAll,
     deleteSelected,
     clearSelection,

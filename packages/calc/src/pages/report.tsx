@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useAuth } from '@rosie/core'
 import { useCalcWallet } from '@rosie/rewards'
+import { blockById } from '../utils/calc-blocks'
+import { isWeakFormula } from '../utils/calc-scheduling'
 import { useCalcProblemState } from '../hooks/useCalcProblemState'
 import { useCalcMistakes } from '../hooks/useCalcMistakes'
 import { useCalcSettings } from '../hooks/useCalcSettings'
@@ -133,7 +135,7 @@ function Section1({
   const curIdx = breakthroughSource.tier ? TIER_ORDER.indexOf(breakthroughSource.tier) : 0
   const nextTier = TIER_ORDER[curIdx + 1] as Tier | undefined
   const nextTierLabel = nextTier ? TIER_LABEL[nextTier] : TIER_LABEL.auto
-  const bid = breakthroughSource.key.split(':')[1] ?? ''
+  const bid = breakthroughSource.targetId
 
   return (
     <div>
@@ -1681,7 +1683,7 @@ export default function CalcReportPage() {
   const weekStart = useMemo(() => thursdayWeekStart(new Date()), [])
 
   const weakStates = useMemo(
-    () => [...problemStates.values()].filter((s) => s.proficiency <= 2 && s.attemptCount >= 3),
+    () => [...problemStates.values()].filter(isWeakFormula),
     [problemStates],
   )
   const recentMastered = useMemo(() => {
@@ -1720,7 +1722,7 @@ export default function CalcReportPage() {
   const breakthroughSource = useMemo(
     () =>
       stats
-        .filter((s) => !s.insufficient && s.tier !== 'auto' && s.gapSec > 0)
+        .filter((s) => s.key.startsWith('block:') && blockById(s.targetId) && !s.insufficient && s.tier !== 'auto' && s.gapSec > 0)
         .sort((a, b) => a.gapSec - b.gapSec)[0] ?? null,
     [stats],
   )

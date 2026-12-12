@@ -57,7 +57,7 @@ export default function ChineseCharsPage() {
 
 function CharsLibrary({ context }: { context: ReturnType<typeof useChineseContext> }) {
   const router = useRouter()
-  const { bookSlug, lessons, lessonGroups, charByKey } = context
+  const { bookSlug, lessons, lessonGroups, charByKey, reviewHolds } = context
   const book = getChineseBook(bookSlug)
 
   const [initial] = useState(() => {
@@ -76,8 +76,8 @@ function CharsLibrary({ context }: { context: ReturnType<typeof useChineseContex
   const [teacherOnly, setTeacherOnly] = useState(false)
 
   const hasTeacherWords = useMemo(
-    () => getBookPinyinWriteWords(bookSlug).some((w) => w.source === 'teacher'),
-    [bookSlug],
+    () => getBookPinyinWriteWords(bookSlug, reviewHolds).some((w) => w.source === 'teacher'),
+    [bookSlug, reviewHolds],
   )
 
   const units = useMemo(() => getUnitOptions(book?.units ?? []), [book?.units])
@@ -318,6 +318,7 @@ function CharsLibrary({ context }: { context: ReturnType<typeof useChineseContex
                 </div>
               </div>
               <ChineseCharsCardsGrid
+                reviewHolds={reviewHolds}
                 cards={cards}
                 charByKey={charByKey}
                 flippedSet={flippedSet}

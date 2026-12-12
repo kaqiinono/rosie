@@ -4,19 +4,26 @@ import { useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useAuth } from '@rosie/core'
-import CalcAppHeader from '../components/CalcAppHeader'
+import { Check, LoadingOverlay, PageShell, Pencil, StickerCard, Trash2 } from '@rosie/ui'
+import { Badge, Button, Switch } from '@rosie/ui/themes'
 import { useCalcStrategies, type CalcStrategy } from '../hooks/useCalcSettings'
-import { blockById } from '../utils/calc-blocks'
+import { BLOCK_GROUPS, blockById } from '../utils/calc-blocks'
 import { skeletonMeta } from '../utils/calc-mixed'
 import { calcPlannedQuestionCount } from '../utils/calc-planned-question-count'
 
-function strategyLabels(strategy: CalcStrategy): string[] {
-  const blockLabels = strategy.settings.selectedBlocks.map(
-    (block) => blockById(block.id)?.label ?? block.id,
-  )
+function strategyLabels(strategy: CalcStrategy) {
+  const blockLabels = strategy.settings.selectedBlocks.map(({ id }) => {
+    const block = blockById(id)
+    const group = BLOCK_GROUPS.find((item) => item.group === block?.group)
+    return { id, group: group?.label, label: block?.label ?? id }
+  })
   const mixedLabels = strategy.settings.mixedOps
     .filter((mixed) => mixed.enabled)
-    .map((mixed) => mixed.label ?? skeletonMeta(mixed.skeleton).label)
+    .map((mixed) => ({
+      id: mixed.id,
+      group: '混合',
+      label: mixed.label ?? skeletonMeta(mixed.skeleton).label,
+    }))
   return [...blockLabels, ...mixedLabels]
 }
 
@@ -35,95 +42,69 @@ function StrategyCard({
   const questionCount = calcPlannedQuestionCount(strategy.settings)
 
   return (
-    <article
-      className="rounded-2xl p-4 transition-all hover:-translate-y-0.5"
-      style={{
-        background: strategy.isActive ? 'rgba(124,58,237,.22)' : '#17172e',
-        border: `1.5px solid ${strategy.isActive ? 'rgba(167,139,250,.62)' : 'rgba(255,255,255,.10)'}`,
-        boxShadow: strategy.isActive ? '0 3px 0 rgba(76,29,149,.3)' : 'none',
-      }}
-    >
+    <StickerCard as="article" elevation={strategy.isActive ? 'md' : 'sm'}>
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="truncate text-[17px] font-black text-violet-50">{strategy.name}</h2>
+            <h2 className="text-lg font-black break-words text-violet-950 [overflow-wrap:anywhere] sm:text-xl">
+              {strategy.name}
+            </h2>
             {strategy.isActive && (
-              <span className="rounded-full border border-emerald-300/35 bg-emerald-400/15 px-2 py-0.5 text-[10px] font-black text-emerald-300">
-                当前默认
-              </span>
+              <Badge color="green" radius="full" highContrast>
+                <Check size={14} aria-hidden /> 当前默认
+              </Badge>
             )}
           </div>
-          <p className="mt-1 text-[11px] font-semibold text-violet-200/75">
-            {strategy.settings.countMode === 'auto' ? '自适应分配' : '按占比分配'}
-          </p>
-        </div>
-        <div className="flex shrink-0 items-center gap-2.5">
-          <div
-            className="flex h-7 items-center gap-0.5 text-[10px] font-bold whitespace-nowrap text-violet-200/75"
-            aria-label={`题目总数 ${questionCount} 题`}
-          >
-            总题数
-            <strong className="ml-1 text-[15px] font-black text-amber-300 tabular-nums">
-              {questionCount}
-            </strong>
-            <span>题</span>
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-bold text-slate-600">
+            <span aria-label={`题目总数 ${questionCount} 题`}>
+              每次 <strong className="font-fredoka text-xl text-violet-700 tabular-nums">{questionCount}</strong> 题
+            </span>
+            <span>{strategy.settings.countMode === 'auto' ? '自适应分配' : '按占比分配'}</span>
           </div>
-          <span className="h-5 w-px bg-white/10" aria-hidden="true" />
-          <button
-            type="button"
-            role="switch"
-            aria-checked={strategy.isActive}
+        </div>
+        <label className="flex min-h-11 shrink-0 cursor-pointer items-center gap-2">
+          <span className="hidden text-sm font-semibold text-slate-600 sm:inline">启用</span>
+          <Switch
+            checked={strategy.isActive}
             aria-label={`${strategy.isActive ? '禁用' : '启用'}策略 ${strategy.name}`}
             disabled={busy}
-            onClick={onToggle}
-            className="relative h-7 w-12 shrink-0 rounded-full transition-all disabled:cursor-default"
-            style={{ background: strategy.isActive ? '#10b981' : 'rgba(255,255,255,.13)' }}
-          >
-            <span
-              className="shadow-sticker absolute top-1 h-5 w-5 rounded-full bg-white transition-all"
-              style={{ left: strategy.isActive ? 24 : 4 }}
-            />
-          </button>
-        </div>
+            onCheckedChange={onToggle}
+            color="green"
+            size="3"
+          />
+        </label>
       </div>
 
-      <div className="mt-3">
-        <div className="mb-2 text-[10px] font-black tracking-widest text-violet-200/70 uppercase">
-          运算标签 · {labels.length} 项
-        </div>
-        <div className="flex flex-wrap gap-1.5" aria-label="完整运算标签列表">
-          {labels.length > 0 ? (
-            labels.map((label, index) => (
-              <span
-                key={`${label}-${index}`}
-                className="rounded-lg border border-violet-300/15 bg-violet-300/10 px-2 py-1 text-[10px] font-bold text-violet-100/75"
-              >
-                {label}
-              </span>
-            ))
-          ) : (
-            <span className="text-[11px] text-violet-200/70">尚未选择运算</span>
+      <div className="mt-4">
+        <h3 className="mb-2 text-sm font-bold text-slate-700">运算题型 · {labels.length} 项</h3>
+        <ul className="flex flex-wrap gap-2" aria-label="完整运算标签列表">
+          {labels.length > 0 ? labels.map(({ id, group, label }) => (
+            <li key={id} className="min-w-0">
+              <Badge color={group === '混合' ? 'blue' : 'violet'} size="2" radius="large" highContrast>
+                <span className="whitespace-normal [overflow-wrap:anywhere]">
+                  {group && <span className="font-bold">{group} · </span>}
+                  {label}
+                </span>
+              </Badge>
+            </li>
+          )) : (
+            <li className="text-sm text-slate-600">尚未选择运算</li>
           )}
-        </div>
+        </ul>
       </div>
 
-      <div className="mt-4 flex gap-2 border-t border-white/[.07] pt-3">
-        <Link
-          href={`/setting/calc/${strategy.id}`}
-          className="flex min-h-10 flex-1 items-center justify-center rounded-xl border border-violet-300/20 bg-violet-300/10 text-xs font-black text-violet-200 transition-colors hover:bg-violet-300/15"
-        >
-          编辑策略
-        </Link>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={onDelete}
-          className="min-h-10 rounded-xl border border-red-300/15 bg-red-400/[.07] px-4 text-xs font-bold text-red-300/70 transition-colors hover:bg-red-400/15 disabled:opacity-40"
-        >
-          删除
-        </button>
+      <div className="border-kid-line mt-5 flex gap-3 border-t pt-4">
+        <Button asChild size="3" color="violet" radius="large" className="min-h-11 flex-1">
+          <Link href={`/setting/calc/${strategy.id}`}>
+            <Pencil size={17} aria-hidden /> 编辑策略
+          </Link>
+        </Button>
+        <Button type="button" size="3" color="red" variant="soft" radius="large"
+          disabled={busy} onClick={onDelete} className="min-h-11">
+          <Trash2 size={17} aria-hidden /> 删除
+        </Button>
       </div>
-    </article>
+    </StickerCard>
   )
 }
 
@@ -148,58 +129,58 @@ export default function CalcStrategyListPage() {
     }
   }
 
+  const activeStrategy = strategies.find((strategy) => strategy.isActive)
+
   return (
-    <>
-      <CalcAppHeader
-        appearance="settings"
-        title="口算策略"
-        backHref="/setting"
-        backLabel="设置"
-        rightExtra={
-          <Link
-            href="/setting/calc/new"
-            className="shadow-sticker rounded-xl bg-violet-600 px-3 py-2 text-xs font-black text-white transition-transform hover:-translate-y-0.5"
-          >
-            ＋ 新增策略
-          </Link>
-        }
-      />
-
-      <main className="relative mx-auto max-w-[720px] px-4 pt-6 pb-14">
-        <div className="mb-4 flex items-center gap-3 rounded-2xl border border-violet-300/30 bg-[#211b3f] px-3.5 py-3">
-          <Image src="/home-stickers/calculator.webp" alt="" width={52} height={52} unoptimized className="shrink-0" />
-          <p className="text-sm leading-relaxed text-violet-100">
-            今日计划使用已启用的口算策略。每个账户可启用一条策略。
-          </p>
-        </div>
-
+    <PageShell
+      title="口算策略"
+      width="narrow"
+      backHref="/setting"
+      backLabel="返回设置"
+      icon={<Image src="/home-stickers/calculator.webp" alt="" width={30} height={30} unoptimized />}
+      actions={
+        <Button asChild size="3" color="violet" className="min-h-11">
+          <Link href="/setting/calc/new">＋ 新增策略</Link>
+        </Button>
+      }
+    >
+      <div className="space-y-5">
         {(error || actionError) && (
-          <p
-            role="alert"
-            className="mb-4 rounded-xl border border-red-400/25 bg-red-400/10 px-3 py-2 text-xs font-bold text-red-300"
-          >
+          <StickerCard role="alert" tone="danger" elevation="flat" size="sm">
             {actionError || '策略加载失败，请刷新页面重试'}
-          </p>
+          </StickerCard>
         )}
 
         {isLoading ? (
-          <div className="py-16 text-center text-sm text-violet-200/75">正在加载策略…</div>
+          <div className="relative flex min-h-64 flex-col">
+            <LoadingOverlay visible placement="content" />
+          </div>
         ) : strategies.length === 0 ? (
-          <section className="rounded-3xl border border-dashed border-violet-300/25 bg-violet-400/[.06] px-6 py-14 text-center">
-            <Image src="/home-stickers/calculator.webp" alt="" width={60} height={60} className="mx-auto" unoptimized />
-            <h2 className="mt-4 text-lg font-black text-violet-50">还没有口算策略</h2>
-            <p className="mt-2 text-xs leading-5 text-violet-200/75">
-              创建第一条策略后，它会自动成为默认策略。
-            </p>
-            <Link
-              href="/setting/calc/new"
-              className="shadow-sticker mt-6 inline-flex min-h-11 items-center rounded-xl bg-violet-600 px-5 text-sm font-black text-white"
-            >
-              创建第一条策略
-            </Link>
-          </section>
+          !error && (
+            <StickerCard as="section" tone="violet" size="lg" className="text-center">
+              <Image src="/settings-art/rosie-tools.webp" alt="" width={140} height={120} className="mx-auto" unoptimized />
+              <h2 className="mt-4 text-xl font-black text-violet-950">还没有口算策略</h2>
+              <p className="mt-2 text-sm text-violet-900">第一条策略会自动设为默认，供今日计划使用。</p>
+              <Button asChild color="violet" size="3" className="mt-5">
+                <Link href="/setting/calc/new">创建第一条策略</Link>
+              </Button>
+            </StickerCard>
+          )
         ) : (
-          <div className="flex flex-col gap-3">
+          <>
+            <StickerCard as="header" tone="violet" size="none"
+              className="relative isolate flex min-h-32 items-center overflow-hidden px-4 py-4 sm:min-h-40 sm:px-7">
+              <span aria-hidden className="absolute -right-6 -bottom-24 -z-10 size-52 rounded-full bg-violet-100 sm:-bottom-44 sm:size-96" />
+              <div className="w-[66%]">
+                <h2 className="text-xl font-black text-violet-950 sm:text-2xl">今日计划</h2>
+                <p className="mt-1.5 text-sm font-semibold break-words text-violet-900 [overflow-wrap:anywhere] sm:text-base">
+                  {activeStrategy ? <>使用「{activeStrategy.name}」</> : '尚未启用口算策略'}
+                </p>
+                <p className="mt-1 text-[13px] text-violet-800 sm:text-sm">每个账户同一时间只能启用一条策略。</p>
+              </div>
+              <Image src="/settings-art/rosie-tools.webp" alt="" width={504} height={420}
+                priority unoptimized className="pointer-events-none absolute right-2 bottom-1 h-[94%] w-[32%] object-contain object-right-bottom sm:right-6" />
+            </StickerCard>
             {strategies.map((strategy) => (
               <StrategyCard
                 key={strategy.id}
@@ -216,9 +197,9 @@ export default function CalcStrategyListPage() {
                 }}
               />
             ))}
-          </div>
+          </>
         )}
-      </main>
-    </>
+      </div>
+    </PageShell>
   )
 }

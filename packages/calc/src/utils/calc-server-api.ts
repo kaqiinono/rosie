@@ -21,13 +21,17 @@ import {
   type PrepareCalcSessionResponse,
 } from './calc-server-read-contract'
 
-export async function getCalcRuntimeRevision(): Promise<number> {
+export async function getCalcRuntime() {
   const { data, error } = await supabase
     .from('calc_user_runtime')
-    .select('state_revision')
+    .select('state_revision,last_session_no')
     .maybeSingle()
   if (error) throw error
-  return typeof data?.state_revision === 'number' ? data.state_revision : 0
+  return { revision: data?.state_revision ?? 0, lastSessionNo: data?.last_session_no ?? 0 }
+}
+
+export async function getCalcRuntimeRevision(): Promise<number> {
+  return (await getCalcRuntime()).revision
 }
 
 export async function settleCalcSession(
@@ -115,9 +119,21 @@ export async function getCalcReportSummary(): Promise<CalcReportSummaryResponse>
         (recentAccuracy < 0.7 || block.reviewDueCount / block.universeSize > 0.15)
       return { ...block, stableCount, ready, recovery }
     })
+    // Legacy zero/one examples could count toward stable/due totals despite
+    // being outside the registered bitmap. Do not advance on that estimate.
+    const finiteBlocks = summary.blocks.map((block) => {
+      if (block.stableCount <= block.universeSize && block.reviewDueCount <= block.universeSize) return block
+      return {
+        ...block,
+        stableCount: Math.min(block.stableCount, block.universeSize),
+        reviewDueCount: Math.min(block.reviewDueCount, block.universeSize),
+        ready: false,
+        healthStatus: 'stale' as const,
+      }
+    })
     const response: CalcReportSummaryResponse = {
       ...summary,
-      blocks: [...summary.blocks, ...abilityBlocks],
+      blocks: [...finiteBlocks, ...abilityBlocks],
       detailSources: auxiliary.detailSources,
     }
     validateReportSummary(response)

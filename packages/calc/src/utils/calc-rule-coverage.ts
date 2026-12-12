@@ -23,6 +23,14 @@ export const CALC_RULE_DEFINITIONS = [
   { key: 'zero-div', label: '0除以非0数为0', target: 3 },
 ] as const
 
+// A separate practice set keeps these rules outside the v1 table denominators.
+export function ruleSignatures(): string[] {
+  return [6, 24, 305].flatMap((n) => [
+    `add(${n},0)`, `sub(${n},0)`, `sub(${n},${n})`, `mul(${n},0)`,
+    `mul(${n},1)`, `div(${n},1)`, `div(${n},${n})`, `div(0,${n})`,
+  ])
+}
+
 export function classifyRuleSignature(signature: string): string | null {
   try {
     const node = parseSignature(signature)

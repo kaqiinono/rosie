@@ -1,5 +1,6 @@
 import clsx from 'clsx'
 import { Badge } from '@rosie/ui/themes'
+import ProblemActionIcon from './ProblemActionIcon'
 
 type Props = {
   hasImage: boolean
@@ -25,7 +26,8 @@ export default function AnalysisGuideBadge({
 
   if (variant === 'metadata' && hasImage) {
     return (
-      <Badge size="1" variant="soft" color="blue" title="本题有详细图解解析" className={className}>
+      <Badge size={size === 'md' ? '2' : '1'} variant="soft" color="blue" title="本题有详细图解解析" className={className}>
+        {size === 'md' && <ProblemActionIcon name="diagram" />}
         有图解
       </Badge>
     )

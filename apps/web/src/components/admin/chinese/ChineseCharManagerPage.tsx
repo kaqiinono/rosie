@@ -119,8 +119,8 @@ function matchesCharBookFilter(char: ChineseCharProfile, bookSlug: BookFilter): 
 }
 
 export default function ChineseCharManagerPage({ user }: Props) {
-  const { chars, lessons, lessonChars, isLoading, error, refresh } = useChineseCharData(user)
-  const { updateCharEntry, updateLesson } = useChineseCharAdmin(user, refresh)
+  const { chars, lessons, lessonChars, isLoading, error, refresh } = useChineseCharData(user, true)
+  const { updateCharEntry, updateLesson } = useChineseCharAdmin(user, refresh, lessonChars)
 
   const [tab, setTab] = useState<Tab>('chars')
   const [search, setSearch] = useState('')
@@ -451,6 +451,7 @@ export default function ChineseCharManagerPage({ user }: Props) {
       {editChar && (
         <ChineseCharFormModal
           char={editChar}
+          placements={lessonChars.filter(row => row.charKey === editChar.charKey)}
           onCancel={() => setEditChar(null)}
           onSubmit={async (patch) => {
             await updateCharEntry(editChar.charKey, patch)

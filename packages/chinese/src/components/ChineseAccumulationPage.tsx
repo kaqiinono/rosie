@@ -6,10 +6,13 @@ import Link from 'next/link'
 import { getBookPoems, getBookAccumulation } from '../utils/chinese-book-content'
 import {
   ACCUMULATION_KIND_LABEL,
+  accumulationLessonKey,
+  availableAccumulationItems,
   buildAccumulationQuizItems,
 } from '../utils/chinese-accumulation-helpers'
 import AccumulationQuizRunner from './accumulation/AccumulationQuizRunner'
 import PoemList from './poems/PoemList'
+import PoemRecite from './poems/PoemRecite'
 import { getGardenLessonGroups } from '../utils/chinese-garden-helpers'
 import { chineseRoute } from '../utils/chinese-routes'
 import { useChineseContext } from '../context/ChineseContext'
@@ -19,22 +22,36 @@ import { StickerCard } from '@rosie/ui'
 
 export default function ChineseAccumulationPage() {
   const searchParams = useSearchParams()
+  const { bookSlug } = useChineseContext()
   const unitParam = searchParams.get('unit')
   const unitFilter = unitParam ? Number(unitParam) : undefined
-  const { addWrong, markWrongResolved, lessonGroups, bookSlug } = useChineseContext()
+  const target = searchParams.get('target') ?? searchParams.get('lesson')
+  return <AccumulationPractice key={`${bookSlug}-${unitParam}-${target}`} unitFilter={unitFilter} target={target} />
+}
+
+function AccumulationPractice({ unitFilter, target }: { unitFilter?: number; target: string | null }) {
+  const { addWrong, markWrongResolved, lessonGroups, bookSlug, reviewHolds, isCharDataLoading, charDataError } = useChineseContext()
   const accumulation = useMemo(() => getBookAccumulation(bookSlug), [bookSlug])
+  const visibleBlocks = useMemo(
+    () => accumulation.map((block) => ({ ...block, items: availableAccumulationItems(block, reviewHolds) }))
+      .filter((block) => block.items.length > 0),
+    [accumulation, reviewHolds],
+  )
   const gardenPoems = useMemo(
-    () => getBookPoems(bookSlug).filter((p) => p.source === 'garden'),
-    [bookSlug],
+    () => getBookPoems(bookSlug, reviewHolds).filter((p) => p.source === 'garden'),
+    [bookSlug, reviewHolds],
   )
   const gardenGroups = useMemo(() => getGardenLessonGroups(lessonGroups), [lessonGroups])
 
   const [activeUnit, setActiveUnit] = useState<number | 'all'>(unitFilter ?? 'all')
+  const [activeLesson, setActiveLesson] = useState(target)
   const [quizzing, setQuizzing] = useState(unitFilter !== undefined)
+  const poem = gardenPoems.find((entry) => entry.unit === activeUnit && entry.id === activeLesson)
 
   const items = useMemo(
-    () => buildAccumulationQuizItems(accumulation, activeUnit === 'all' ? undefined : activeUnit),
-    [activeUnit, accumulation],
+    () => buildAccumulationQuizItems(accumulation, activeUnit === 'all' ? undefined : activeUnit, reviewHolds)
+      .filter((item) => !activeLesson || activeLesson === accumulationLessonKey(item)),
+    [activeUnit, activeLesson, accumulation, reviewHolds],
   )
 
   const handleComplete = (results: { id: string; correct: boolean }[]) => {
@@ -45,7 +62,11 @@ export default function ChineseAccumulationPage() {
     setQuizzing(false)
   }
 
-  if (quizzing && items.length > 0) {
+  if (isCharDataLoading || charDataError) {
+    return <p className="p-4 text-center">{charDataError ? '暂时无法读取审核状态，请稍后重试。' : '正在读取积累内容…'}</p>
+  }
+
+  if (quizzing && (poem || items.length > 0 || activeLesson)) {
     return (
       <div className="mx-auto max-w-lg px-4 py-6">
         <Button
@@ -58,22 +79,24 @@ export default function ChineseAccumulationPage() {
         >
           ← 返回列表
         </Button>
-        <AccumulationQuizRunner items={items} onComplete={handleComplete} />
+        {poem ? <PoemRecite poem={poem} /> : items.length > 0 ? (
+          <AccumulationQuizRunner key={items.map((item) => item.id).join('/')} items={items} onComplete={handleComplete} />
+        ) : <p>这组内容暂时无法练习。</p>}
       </div>
     )
   }
 
   return (
     <ChinesePageShell width="wide">
-      <ChinesePageHeader title="日积月累" description="园地积累 · 词语 · 谚语 · 名言" />
+      <ChinesePageHeader title="日积月累" description="课后积累 · 语文园地 · 词语 · 谚语 · 名言" />
 
       <section className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,20rem),1fr))] gap-3 sm:gap-4">
-        {accumulation.map((block) => (
-          <StickerCard key={`${block.unit}-${block.kind}`} tone="mint" radius="md" elevation="sm">
+        {visibleBlocks.map((block) => (
+          <StickerCard key={`${accumulationLessonKey(block)}-${block.kind}`} tone="mint" radius="md" elevation="sm">
             <div className="flex h-full flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0 flex-1">
                 <p className="text-xs font-bold text-teal-700">
-                  第 {block.unit} 单元 · {ACCUMULATION_KIND_LABEL[block.kind]}
+                  第 {block.unit} 单元 · {block.lessonTitle ? `《${block.lessonTitle}》课后积累` : '语文园地'} · {ACCUMULATION_KIND_LABEL[block.kind]}
                 </p>
                 <ul className="mt-2 space-y-1">
                   {block.items.slice(0, 3).map((item) => (
@@ -91,6 +114,7 @@ export default function ChineseAccumulationPage() {
                 type="button"
                 onClick={() => {
                   setActiveUnit(block.unit)
+                  setActiveLesson(accumulationLessonKey(block))
                   setQuizzing(true)
                 }}
                 variant="solid"
@@ -121,7 +145,7 @@ export default function ChineseAccumulationPage() {
                 elevation="sm"
                 className="min-h-12 text-sm font-bold text-emerald-900 no-underline"
               >
-                <Link href={`/chinese/garden?lesson=${g.lessonKey}`}>
+                <Link href={`${chineseRoute(bookSlug, 'garden')}?lesson=${g.lessonKey}`}>
                   <span className="flex items-center justify-between gap-3">
                     <span>
                       第{g.unit}单元 · {g.lessonTitle}
@@ -144,6 +168,7 @@ export default function ChineseAccumulationPage() {
         type="button"
         onClick={() => {
           setActiveUnit('all')
+          setActiveLesson(null)
           setQuizzing(true)
         }}
         variant="outline"
@@ -151,7 +176,7 @@ export default function ChineseAccumulationPage() {
         size="3"
         className="mt-6 w-full"
       >
-        全部练习（{buildAccumulationQuizItems(accumulation).length} 题）
+        全部练习（{buildAccumulationQuizItems(accumulation, undefined, reviewHolds).length} 题）
       </Button>
     </ChinesePageShell>
   )

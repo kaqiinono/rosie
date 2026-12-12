@@ -29,6 +29,7 @@ import { getChineseBook } from '../utils/chinese-books'
 import type { ChineseWeeklyPlan, ChineseWeekDayProgress } from '../utils/chineseWeeklyPlan'
 
 interface ChineseContextValue {
+  reviewHolds: string[]
   bookSlug: ChineseBookSlug
   bookLabel: string
   charKeyForBook: (ch: string) => string
@@ -77,6 +78,7 @@ export function ChineseProvider({ children }: { children: React.ReactNode }) {
   } = useChineseWrong(user)
   const {
     chars,
+    holds,
     lessons,
     lessonGroups,
     isLoading: isCharDataLoading,
@@ -158,6 +160,7 @@ export function ChineseProvider({ children }: { children: React.ReactNode }) {
   return (
     <ChineseContext.Provider
       value={{
+        reviewHolds: holds[bookSlug] ?? NO_HOLDS,
         bookSlug,
         bookLabel: bookMeta?.label ?? bookSlug,
         charKeyForBook,
@@ -197,3 +200,5 @@ export function useChineseContext() {
   if (!ctx) throw new Error('useChineseContext must be used within ChineseProvider')
   return ctx
 }
+
+const NO_HOLDS: string[] = []

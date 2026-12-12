@@ -11,8 +11,8 @@ import {
   planProblemAnswerStatus,
   isPlanProblemDone,
 } from '@rosie/math-kit/utils/math-helpers'
-import { LearningIcon, StickerCard } from '@rosie/ui'
-import { Badge, Button } from '@rosie/ui/themes'
+import { Ellipsis, LearningIcon, StickerCard, Trash2 } from '@rosie/ui'
+import { Badge, Button, DropdownMenu, IconButton } from '@rosie/ui/themes'
 import FavoriteHeart from '@rosie/math-kit/components/shared/FavoriteHeart'
 import PracticeCountBadge from '@rosie/math-kit/components/shared/PracticeCountBadge'
 import PracticeViewDraftButton from '@rosie/math/components/shared/practice-queue/PracticeViewDraftButton'
@@ -1619,35 +1619,58 @@ export function AllPlansList({
             const dayCount = plan.days.length
             const daysOpen = openDays.has(id)
             return (
-              <StickerCard as="li" key={id} tone={isCurrent ? 'sky' : 'white'} elevation="sm">
-                <div className="flex flex-col gap-4 lg:flex-row lg:items-center">
-                  <div className="flex min-w-0 flex-1 items-start gap-3">
-                    <div className="shrink-0 pt-1">
-                      <LearningIcon name={plan.randomMode ? 'wordCards' : 'plan'} size={32} />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="mb-1.5 flex flex-wrap items-center gap-2">
-                        <Badge radius="full" color={plan.randomMode ? 'violet' : 'blue'}>
-                          {plan.randomMode ? '随机计划' : '常规计划'}
-                        </Badge>
-                        <Badge radius="full" color={isCurrent ? 'green' : 'gray'}>{status}</Badge>
-                      </div>
-                      <h3 className="text-text-primary break-words text-lg font-bold">{title}</h3>
-                      <p className="text-text-secondary mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm">
-                        {plan.randomMode ? (
-                          <span>{plan.randomMode === 'all' ? '每个讲次各出一题' : `每批轮换 ${plan.problemsPerDay} 讲`}</span>
-                        ) : (
-                          <>
-                            <span>{fmtPlanRange(plan.weekStart, endDate)}</span>
-                            <span>{dayCount} 天 · 共 {totalProblems} 题 · 每天约 {plan.problemsPerDay} 题</span>
-                          </>
-                        )}
-                      </p>
+              <StickerCard as="li" key={id} tone={isCurrent ? 'sky' : 'white'} size="sm" elevation="sm">
+                <div className="flex items-center gap-2.5">
+                  <LearningIcon name={plan.randomMode ? 'wordCards' : 'plan'} size={28} />
+                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+                    <h3 className="text-text-primary text-lg font-bold wrap-anywhere">{title}</h3>
+                    <div className="flex items-center gap-1.5">
+                      <Badge radius="full" color={plan.randomMode ? 'violet' : 'blue'}>
+                        {plan.randomMode ? '随机计划' : '常规计划'}
+                      </Badge>
+                      <Badge radius="full" color={isCurrent ? 'green' : 'gray'}>{status}</Badge>
                     </div>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2" role="group" aria-label={`${title}的操作`}>
+                  <DropdownMenu.Root>
+                    <DropdownMenu.Trigger>
+                      <IconButton
+                        type="button"
+                        variant="ghost"
+                        color={isCurrent ? 'blue' : 'gray'}
+                        size="2"
+                        className="relative m-1.5 box-border size-8 shrink-0 after:absolute after:-inset-1.5 after:rounded-full"
+                        aria-label={`${title}的更多操作`}
+                      >
+                        <Ellipsis size={20} aria-hidden="true" />
+                      </IconButton>
+                    </DropdownMenu.Trigger>
+                    <DropdownMenu.Content align="end">
+                      <DropdownMenu.Item color="red" onSelect={() => onDelete(id)}>
+                        <Trash2 size={16} aria-hidden="true" />
+                        删除
+                      </DropdownMenu.Item>
+                    </DropdownMenu.Content>
+                  </DropdownMenu.Root>
+                </div>
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-2 sm:pl-[38px]">
+                  <p className="text-text-secondary flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-sm">
+                    {plan.randomMode ? (
+                      <span>{plan.randomMode === 'all' ? '每个讲次各出一题' : `每批轮换 ${plan.problemsPerDay} 讲`}</span>
+                    ) : (
+                      <>
+                        <span>{fmtPlanRange(plan.weekStart, endDate)}</span>
+                        <span>{dayCount} 天 · 共 {totalProblems} 题 · 每天约 {plan.problemsPerDay} 题</span>
+                      </>
+                    )}
+                  </p>
+                  <div
+                    className="ml-auto flex flex-wrap items-center justify-end gap-2 [&>button]:min-h-11 [&>button]:min-w-16"
+                    role="group"
+                    aria-label={`${title}的操作`}
+                  >
                     <Button
                       type="button"
+                      size="2"
                       disabled={plan.days.length === 0}
                       onClick={() => toggleDayPreview(id)}
                       variant="soft"
@@ -1658,30 +1681,29 @@ export function AllPlansList({
                       {daysOpen ? '收起' : '预览'}
                     </Button>
                     {plan.randomMode && plan.randomStatus !== 'completed' && (
-                      <Button variant="soft" radius="full" color="orange" onClick={() => onActivate(id, plan.randomStatus !== 'active')}>
+                      <Button
+                        type="button"
+                        size="2"
+                        variant="soft"
+                        radius="full"
+                        color={isCurrent ? 'gray' : 'indigo'}
+                        onClick={() => onActivate(id, !isCurrent)}
+                      >
                         {plan.randomStatus === 'active' ? '暂停' : '启用'}
                       </Button>
                     )}
-                    {(!plan.randomMode || plan.batchIndex === -1) && (<Button
-                      type="button"
-                      onClick={() => onEdit(plan)}
-                      variant="soft"
-                      color="gray"
-                      radius="full"
-                    >
-                      编辑
-                    </Button>)}
-
-                    <Button
-                      type="button"
-                      onClick={() => onDelete(id)}
-                      variant="ghost"
-                      color="red"
-                      className="ml-auto lg:ml-2"
-                      radius="full"
-                    >
-                      删除
-                    </Button>
+                    {(!plan.randomMode || plan.batchIndex === -1) && (
+                      <Button
+                        type="button"
+                        size="2"
+                        onClick={() => onEdit(plan)}
+                        variant="soft"
+                        color="gray"
+                        radius="full"
+                      >
+                        编辑
+                      </Button>
+                    )}
                   </div>
                 </div>
                 {daysOpen && <PlanPreviewCalendar plan={plan} problemSets={problemSets} />}

@@ -73,6 +73,7 @@ export default function ChineseGardenQuizPage() {
           <p className="text-center text-sm text-text-secondary">本园地暂无认读字测验</p>
         ) : (
           <CharQuizRunner
+            key={resolvedKey}
             items={items}
             pinyinPool={pinyinPool}
             onComplete={(results) => {

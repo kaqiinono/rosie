@@ -4,6 +4,9 @@ import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { useChineseContext } from '../../context/ChineseContext'
 import type { ChineseBookSlug } from '../../utils/chinese-books'
+import { getBookPinyinWriteWords, isTextHeld } from '../../utils/chinese-book-content'
+import { passageReadingAt } from '../../utils/chinese-character-reading'
+import { lessonKey as fullLessonKey, localLessonKey } from '../../utils/chinese-helpers'
 import {
   annotatePassageParagraph,
   type CharMarkKind,
@@ -39,6 +42,7 @@ export type LessonPassageReaderProps = {
 
 export default function LessonPassageReader({
   lessonKey,
+  bookSlug,
   lessonTitle,
   unit,
   bookLessonNo,
@@ -51,28 +55,46 @@ export default function LessonPassageReader({
   headerStart,
   footer,
 }: LessonPassageReaderProps) {
-  const { getCharProfile, charKeyForBook } = useChineseContext()
-  const [selectedChar, setSelectedChar] = useState<string | null>(null)
+  const { getCharProfile, charKeyForBook, reviewHolds } = useChineseContext()
+  const [selectedCharIndex, setSelectedCharIndex] = useState(-1)
   const [cardFlipped, setCardFlipped] = useState(true)
   const recognizeSet = useMemo(() => new Set(recognize), [recognize])
   const writeSet = useMemo(() => new Set(write), [write])
-  const passageChars = useMemo(() => {
-    const seen = new Set<string>()
-    return [...paragraphs.join('')].filter((char) => {
-      if ((!recognizeSet.has(char) && !writeSet.has(char)) || seen.has(char)) return false
-      seen.add(char)
-      return true
+  const allowed = useCallback(
+    (phrase: string) => !isTextHeld(reviewHolds, lessonKey, phrase),
+    [reviewHolds, lessonKey],
+  )
+  const { passageChars, cardAt } = useMemo(() => {
+    const words = getBookPinyinWriteWords(bookSlug, reviewHolds).filter(w => w.lessonKey === localLessonKey(lessonKey))
+    const passageChars: ReturnType<typeof passageReadingAt>[] = []
+    const seen = new Map<string, number>()
+    const cardAt = paragraphs.map(text => {
+      const positions = new Map<number, number>()
+      for (let index = 0; index < text.length; index++) {
+        const char = text[index]
+        if (!recognizeSet.has(char) && !writeSet.has(char)) continue
+        const profile = getCharProfile(charKeyForBook(char))
+        const card = passageReadingAt(text, index, words, [
+          recognizePinyin[recognize.indexOf(char)], writePinyin[write.indexOf(char)],
+        ], profile ? [profile.pinyin, ...profile.pinyinAlt] : [], allowed)
+        // 同字异音或同字不同词都要保留各自的读音和朗读语境。
+        const key = `${char}::${card.pinyin}::${card.phrase}`
+        if (!seen.has(key)) {
+          seen.set(key, passageChars.length)
+          passageChars.push(card)
+        }
+        positions.set(index, seen.get(key)!)
+      }
+      return positions
     })
-  }, [paragraphs, recognizeSet, writeSet])
-  const selectedCharIndex = selectedChar ? passageChars.indexOf(selectedChar) : -1
-
+    return { passageChars, cardAt }
+  }, [
+    paragraphs, recognizeSet, writeSet, recognize, write, recognizePinyin, writePinyin,
+    bookSlug, lessonKey, getCharProfile, charKeyForBook, reviewHolds, allowed,
+  ])
+  const selected = passageChars[selectedCharIndex]
+  const selectedChar = selected?.char
   const selectedProfile = selectedChar ? getCharProfile(charKeyForBook(selectedChar)) : undefined
-  const selectedPinyin = selectedChar
-    ? recognizePinyin[recognize.indexOf(selectedChar)] ||
-      writePinyin[write.indexOf(selectedChar)] ||
-      selectedProfile?.pinyin ||
-      ''
-    : ''
 
   const speakAll = useCallback(() => {
     speakChinese(paragraphs.join('，'))
@@ -80,11 +102,11 @@ export default function LessonPassageReader({
 
   const selectCardAt = useCallback(
     (index: number) => {
-      const char = passageChars[index]
-      if (!char) return
-      setSelectedChar(char)
+      const card = passageChars[index]
+      if (!card) return
+      setSelectedCharIndex(index)
       setCardFlipped(true)
-      speakChinese(char)
+      if (card.phrase.length > 1) speakChinese(card.phrase)
     },
     [passageChars],
   )
@@ -98,6 +120,7 @@ export default function LessonPassageReader({
           <Button
             type="button"
             onClick={speakAll}
+            disabled={!paragraphs.every(allowed)}
             variant="outline"
             color="orange"
             size="1"
@@ -150,11 +173,7 @@ export default function LessonPassageReader({
                       <button // native-ok: 课文段落里的生字是行内嵌入文本的标注按钮，需要随文字流动并带标注底色
                         key={`${i}-${j}-${charIndex}`}
                         type="button"
-                        onClick={() => {
-                          setSelectedChar(char)
-                          setCardFlipped(true)
-                          speakChinese(char)
-                        }}
+                        onClick={() => selectCardAt(cardAt[i].get(seg.start + charIndex) ?? -1)}
                         className={clsx(
                           MARK_CLASS[seg.kind],
                           'mx-0.5 inline-flex min-h-[1.65em] min-w-[1.65em] cursor-pointer items-center justify-center rounded-lg px-1 align-middle font-extrabold transition hover:brightness-95 focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2',
@@ -190,13 +209,13 @@ export default function LessonPassageReader({
           role="dialog"
           aria-modal="true"
           aria-label={`生字「${selectedChar}」详情`}
-          onClick={() => setSelectedChar(null)}
+          onClick={() => setSelectedCharIndex(-1)}
         >
           <div className="w-full max-w-sm" onClick={(event) => event.stopPropagation()}>
             <div className="mb-2 flex justify-end">
               <IconButton
                 type="button"
-                onClick={() => setSelectedChar(null)}
+                onClick={() => setSelectedCharIndex(-1)}
                 aria-label="关闭生字卡片"
                 variant="outline"
                 color="gray"
@@ -208,7 +227,10 @@ export default function LessonPassageReader({
             <CharFlashCard
               data={{
                 char: selectedChar,
-                pinyin: selectedPinyin,
+                pinyin: selected.pinyin,
+                lessonKey: fullLessonKey(localLessonKey(lessonKey), bookSlug),
+                reviewHolds,
+                passagePhrase: selected.phrase,
                 unit: unit ?? 0,
                 bookLessonNo,
                 lessonTitle,

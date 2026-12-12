@@ -54,7 +54,7 @@ export default function ScratchPadCustomAnswerWidget({
 
   if (problem.figureNode) {
     return (
-      <div ref={exportHostRef} data-scratch-answer-export="">
+      <div ref={exportHostRef} data-scratch-answer-export="" inert={disabled}>
         {injectFigureGridCallbacks(problem.figureNode, {
           initialState,
           onStateChange: (state) => onStateChange(state),

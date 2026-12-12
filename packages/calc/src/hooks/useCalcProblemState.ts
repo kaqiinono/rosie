@@ -2,16 +2,9 @@
 
 import { useCallback, useMemo } from 'react'
 import type { User } from '@supabase/supabase-js'
-import { supabase } from '@rosie/core'
 import type { CalcLevel, CalcProblemState } from '@rosie/core'
 import { applyAttempt, defaultProblemState } from '../utils/calc-apply-attempt'
-import {
-  calcProblemStateStore,
-  levelToInt,
-  PROBLEM_STATE_SELECT_COLS,
-  problemStateToRow,
-  rowToProblemState,
-} from '../utils/calc-problem-state-store'
+import { calcProblemStateStore } from '../utils/calc-problem-state-store'
 import { applyMasterySideEffects } from '../utils/calc-mastery-sync'
 
 export { applyAttempt, calcProblemStateStore }
@@ -39,21 +32,8 @@ export function useCalcProblemState(
   const loadForLevels = useCallback(
     async (levels: CalcLevel[]) => {
       if (!userId || levels.length === 0) return
-      if (calcProblemStateStore.getSessionData(userId)) {
-        return
-      }
-      const intLevels = levels.map(levelToInt)
-      const { data } = await supabase
-        .from('calc_problem_state')
-        .select(PROBLEM_STATE_SELECT_COLS)
-        .eq('user_id', userId)
-        .in('level', intLevels)
-      const rows = (data ?? []) as Parameters<typeof rowToProblemState>[0][]
-      calcProblemStateStore.patchSessionData(userId, (prev) => {
-        const next = { ...prev }
-        for (const r of rows) next[r.signature] = rowToProblemState(r)
-        return next
-      })
+      // A partial level read must never mark the full user history as ready.
+      await calcProblemStateStore.ensureLoaded(userId)
     },
     [userId],
   )
@@ -99,4 +79,4 @@ export function useCalcProblemState(
 }
 
 // Re-export for callers that built rows manually
-export { problemStateToRow }
+export { problemStateToRow } from '../utils/calc-problem-state-store'

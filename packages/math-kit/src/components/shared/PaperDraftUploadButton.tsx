@@ -16,7 +16,7 @@ import { Button, IconButton } from '@rosie/ui/themes'
 type PaperDraftUploadButtonProps = {
   problem: Problem
   paperId?: string | null
-  variant?: 'compact' | 'labeled' | 'toolbar'
+  variant?: 'compact' | 'labeled' | 'toolbar' | 'plan'
   className?: string
   onUploaded?: () => void
   onFlash?: (message: string) => void
@@ -42,6 +42,7 @@ export default function PaperDraftUploadButton({
   const inputRef = useRef<HTMLInputElement>(null)
   const [uploading, setUploading] = useState(false)
   const [pending, setPending] = useState<PendingUpload | null>(null)
+  const planToolbar = variant === 'plan'
 
   if (!user) return null
 
@@ -123,13 +124,14 @@ export default function PaperDraftUploadButton({
           if (files.length > 0) setPending({ files })
         }}
       />
-      {variant === 'labeled' ? (
+      {variant === 'labeled' || planToolbar ? (
         <Button
           type="button"
-          size="1"
+          size={planToolbar ? '2' : '1'}
           radius="full"
-          variant="soft"
-          color="amber"
+          variant={planToolbar ? 'ghost' : 'soft'}
+          color={planToolbar ? 'gray' : 'amber'}
+          highContrast={planToolbar}
           className={className || undefined}
           disabled={uploading}
           aria-busy={uploading}
@@ -137,8 +139,14 @@ export default function PaperDraftUploadButton({
           aria-label="上传草稿"
           onClick={() => inputRef.current?.click()}
         >
-          <span className="text-sm leading-none">📷</span>
-          <span>{uploading ? '上传中…' : '纸质草稿'}</span>
+          {planToolbar ? (
+            <ProblemActionIcon name="upload" />
+          ) : (
+            <span className="text-sm leading-none">📷</span>
+          )}
+          <span className={planToolbar ? 'font-bold' : undefined}>
+            {uploading ? '上传中…' : planToolbar ? '上传草稿' : '纸质草稿'}
+          </span>
         </Button>
       ) : (
         <IconButton

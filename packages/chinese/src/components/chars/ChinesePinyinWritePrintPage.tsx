@@ -48,6 +48,7 @@ function PrintRows({ rows, prefix }: { rows: PinyinWritePrintSection['rows']; pr
         <div key={`${prefix}-${rowIndex}`} className="cn-print-row">
           {row.map((cell, cellIndex) => (
             <div key={`${prefix}-${rowIndex}-${cellIndex}`} className="cn-print-cell">
+              <span className="cn-print-pinyin">{cell.clue}</span>
               <span className="cn-print-pinyin">{cell.pinyin}</span>
               <span className="cn-print-box" aria-hidden="true" />
             </div>

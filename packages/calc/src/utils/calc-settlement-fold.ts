@@ -1,6 +1,5 @@
 import type { CalcProblemState, QuestionLogEntry } from '@rosie/core'
 import { applyAttempt, defaultProblemState } from './calc-apply-attempt'
-import { MASTERY_STREAK_K } from './calc-effective-limit'
 import { recordRemediationCorrect, recordRemediationWrong } from './calc-remediation'
 
 /** Fold the immutable answer log once; only the touched signatures are submitted. */
@@ -12,6 +11,7 @@ export function foldCalcSettlement(
   recordMistakes: boolean,
 ): CalcProblemState[] {
   const changed = new Map<string, CalcProblemState>()
+  const corrected = new Set<string>()
 
   for (const entry of log) {
     if (!entry.signature || entry.level === undefined || entry.finallyOk === undefined) {
@@ -21,14 +21,17 @@ export function foldCalcSettlement(
       changed.get(entry.signature) ??
       previous.get(entry.signature) ??
       defaultProblemState(entry.signature, entry.level)
-    const withinLimit = entry.ok && entry.finallyOk && entry.withinLimit === true
+    // A retry can fix the final answer, but cannot turn a missed first attempt
+    // into independent success. Repeated formulas only count as practice.
+    const firstCorrect = entry.ok && entry.finallyOk
+    const withinLimit = firstCorrect && entry.withinLimit === true
     let state = applyAttempt(
       prior,
       {
-        correct: entry.finallyOk,
-        timeMs: entry.finalMs ?? entry.ms,
+        correct: firstCorrect,
+        timeMs: entry.ms,
         withinLimit,
-        evidenceKind: entry.evidenceKind,
+        evidenceKind: changed.has(entry.signature) ? 'makeup' : entry.evidenceKind,
       },
       withinLimit,
       sessionNo,
@@ -42,22 +45,20 @@ export function foldCalcSettlement(
         sessionNo,
         userAnswer: entry.finalAnswer,
         answer: entry.answerJson,
+        display: entry.display,
         errorTag: entry.errorTag,
       })
-    } else if (entry.finallyOk && state.needsRemediation) {
+    } else if (!firstCorrect && state.needsRemediation) {
+      state = { ...state, remediationCorrectCount: 0 }
+    } else if (firstCorrect && state.needsRemediation && !corrected.has(entry.signature)) {
+      corrected.add(entry.signature)
       state = recordRemediationCorrect(state)
-      if (!state.needsRemediation) {
-        state = {
-          ...state,
-          status: 'mastered',
-          proficiency: Math.max(state.proficiency, 4),
-          consecutiveCorrect: Math.max(state.consecutiveCorrect, MASTERY_STREAK_K),
-        }
-      }
     }
 
-    if (entry.sourceBlockId) state.blockId = entry.sourceBlockId
-    if (entry.sourceMixedOpId) state.mixedOpId = entry.sourceMixedOpId
+    if (entry.sourceBlockId || entry.sourceMixedOpId) {
+      state.blockId = entry.sourceBlockId
+      state.mixedOpId = entry.sourceMixedOpId
+    }
     changed.set(entry.signature, state)
   }
 

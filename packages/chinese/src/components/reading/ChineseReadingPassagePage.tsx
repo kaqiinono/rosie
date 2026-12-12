@@ -4,7 +4,9 @@ import { useCallback, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { LoadingOverlay } from '@rosie/ui'
 import { useChineseContext } from '../../context/ChineseContext'
-import { findLessonRow, getLessonGroup } from '../../utils/chinese-helpers'
+import { findLessonRow, getLessonGroup, localLessonKey } from '../../utils/chinese-helpers'
+import { getBookPinyinWriteWords, isTextHeld } from '../../utils/chinese-book-content'
+import { readingContext } from '../../utils/chinese-character-reading'
 import { getLessonPassage } from '../../utils/chinese-lesson-passage-helpers'
 import { chineseRoute } from '../../utils/chinese-routes'
 import { getLessonDisplayInfo } from '../../utils/chinese-lesson-display'
@@ -29,6 +31,7 @@ export default function ChineseReadingPassagePage({ lessonKey }: Props) {
     isCharDataReady,
     bookSlug,
     charKeyForBook,
+    reviewHolds,
   } = useChineseContext()
 
   const [recallOpen, setRecallOpen] = useState(false)
@@ -50,26 +53,38 @@ export default function ChineseReadingPassagePage({ lessonKey }: Props) {
     return getLessonDisplayInfo(lessonRow, unitLessons)
   }, [lessonRow, lessons])
 
+  const lessonWords = useMemo(() =>
+    getBookPinyinWriteWords(bookSlug, reviewHolds).filter(w => w.lessonKey === localLessonKey(lessonKey)),
+    [bookSlug, lessonKey, reviewHolds],
+  )
+  const allowed = useCallback(
+    (word: string) => !isTextHeld(reviewHolds, lessonKey, word),
+    [reviewHolds, lessonKey],
+  )
+
   const recognizeChars: RecognizeRecallChar[] = useMemo(() => {
     if (!group) return []
-    return group.recognize.map((ch, i) => ({
-      char: ch,
-      charKey: charKeyForBook(ch),
-      pinyin: group.recognizePinyin[i] || getCharProfile(charKeyForBook(ch))?.pinyin || '',
-    }))
-  }, [group, getCharProfile, charKeyForBook])
+    return group.recognize.flatMap((char, i) => {
+      const charKey = charKeyForBook(char)
+      const pinyin = group.recognizePinyin[i]
+      const context = readingContext(char, pinyin, getCharProfile(charKey), lessonWords, allowed)
+      return pinyin ? [{ char, charKey, pinyin, ...context }] : []
+    })
+  }, [group, getCharProfile, charKeyForBook, lessonWords, allowed])
 
   const writeChars: WriteRecallChar[] = useMemo(() => {
     if (!group) return []
     return group.write.map((ch, i) => {
       const profile = getCharProfile(charKeyForBook(ch))
+      const pinyin = group.writePinyin[i] || ''
       return {
         char: ch,
         charKey: charKeyForBook(ch),
-        pinyin: group.writePinyin[i] || profile?.pinyin || '',
+        pinyin,
+        phrase: readingContext(ch, pinyin, profile, lessonWords, allowed).phrases[0],
       }
     })
-  }, [group, getCharProfile, charKeyForBook])
+  }, [group, getCharProfile, charKeyForBook, lessonWords, allowed])
 
   const pinyinPool = useMemo(
     () =>

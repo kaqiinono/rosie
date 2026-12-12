@@ -24,10 +24,13 @@ export function formatAnswer(a: CalcAnswer): string {
   }
 }
 
-/** True when NumberPad input is long enough and grades correct for int/decimal. */
+/** 小数按完整数值匹配，末尾的零可省略，刚输入小数点时继续等待。 */
 export function shouldAutoSubmitNumberPad(input: string, answer: CalcAnswer): boolean {
   if (answer.kind !== 'int' && answer.kind !== 'decimal') return false
   const s = input.trim()
+  if (answer.kind === 'decimal') {
+    return /^-?\d+(?:\.\d+)?$/.test(s) && Number(s) === Number(formatAnswer(answer))
+  }
   if (s.length < formatAnswer(answer).length) return false
   return checkAnswer(s, answer)
 }
@@ -82,6 +85,17 @@ function gcd(a: number, b: number): number {
     ;[x, y] = [y, x % y]
   }
   return x || 1
+}
+
+/** 同时接受原式和最简分子。如 12/24 的 1 也是 12 的开头，先允许继续输入。 */
+export function shouldAdvanceFractionNumerator(
+  input: string,
+  answer: Extract<CalcAnswer, { kind: 'fraction' }>,
+): boolean {
+  const original = String(answer.num)
+  if (input === original) return true
+  if (original.startsWith(input)) return false
+  return input === String(answer.num / gcd(answer.num, answer.den))
 }
 
 /** True when `input` ("a/b") is a valid non-zero fraction that is NOT in lowest terms. */

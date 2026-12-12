@@ -1,6 +1,8 @@
 'use client'
 
-import { calcSettingsStore } from '@rosie/calc'
+import {
+  calcSettingsStore, coverageUniverse, decodeSnapshotBits, finiteCoverageUniverses, type CurriculumSnapshotMap,
+} from '@rosie/calc'
 import { projectMediaUrl, supabase, type MathPlanProblem, type WeeklyPlan } from '@rosie/core'
 import { buildQuizOptions, getDailySessionWords, interleaveOrderedQuizSlots, wordEntriesStore } from '@rosie/english'
 import { planLessonMode, planWordKey } from '@rosie/english/utils/english-helpers'
@@ -10,10 +12,42 @@ import { SEA_POOL } from '@rosie/math/utils/sea-data'
 import { MATH_IMAGES_BUCKET } from '@rosie/math-kit/constants'
 import type { Snapshot } from '@/lib/time-tree/types'
 import type { TodayPlanCardModel } from '@/components/today/TodayPlanOverview'
-import type { OfflinePack, OfflineMathQuestion, OfflineEnglishRound, OfflineTreeTask } from './store'
+import type { OfflineCalcHistory, OfflinePack, OfflineMathQuestion, OfflineEnglishRound, OfflineTreeTask } from './store'
 
 const MAX_MEDIA_BYTES = 24 * 1024 * 1024
 const MAX_QUESTION_IMAGE_BYTES = 4 * 1024 * 1024
+
+async function prepareCalcHistory(owner: string, prior?: OfflineCalcHistory): Promise<OfflineCalcHistory> {
+  const signal = AbortSignal.timeout(8_000)
+  const [progress, sessions] = await Promise.all([
+    supabase.from('calc_block_progress')
+      .select('block_id,curriculum_version,universe_size,formula_covered_bits,updated_at')
+      .eq('user_id', owner).in('block_id', finiteCoverageUniverses().map(({ blockId }) => blockId))
+      .abortSignal(signal),
+    supabase.from('calc_sessions').select('finished_at,question_log').eq('user_id', owner)
+      .order('finished_at', { ascending: false }).limit(3).abortSignal(signal),
+  ])
+  const snapshots: CurriculumSnapshotMap = new Map()
+  for (const row of progress.data ?? []) {
+    const universe = coverageUniverse(row.block_id)
+    if (!universe || universe.version !== row.curriculum_version || universe.size !== row.universe_size) continue
+    snapshots.set(row.block_id, {
+      blockId: row.block_id, version: universe.version, universeSize: universe.size,
+      covered: decodeSnapshotBits(row.formula_covered_bits ?? '', universe.size),
+      withinTarget: new Set(), fluent: new Set(), mastered: new Set(), updatedAt: row.updated_at,
+    })
+  }
+  const recent = (sessions.data ?? []).map((row) => ({
+    time: Date.parse(row.finished_at),
+    signatures: (Array.isArray(row.question_log) ? row.question_log.slice(0, 250) : [])
+      .flatMap((q: { signature?: string }) =>
+        typeof q?.signature === 'string' && q.signature.length <= 256 ? [q.signature] : []),
+  }))
+  return {
+    snapshots: progress.error && prior ? prior.snapshots : snapshots,
+    recent: sessions.error && prior ? prior.recent : recent,
+  }
+}
 
 async function readImage(url: string, token: string): Promise<Blob> {
   const target = new URL(url, location.origin)
@@ -206,8 +240,9 @@ export async function prepareOfflinePack(owner: string, input: PrepareInput, pri
   const { data: { user }, error: authError } = await supabase.auth.getUser(session.access_token)
   if (authError || user?.id !== owner) throw new Error('登录服务暂时不可用，保留已下载的内容。')
   const sameDay = prior?.day === input.day ? prior : undefined
-  const [calc, english, math, tree] = await Promise.allSettled([
+  const [calc, calcHistory, english, math, tree] = await Promise.allSettled([
     calcSettingsStore.refreshInBackground(owner).then(() => calcSettingsStore.getSessionData(owner)),
+    prepareCalcHistory(owner, prior?.calcHistory),
     prepareEnglish(owner, input),
     prepareMath(input, session.access_token),
     prepareTree(session.access_token, input.day),
@@ -217,6 +252,7 @@ export async function prepareOfflinePack(owner: string, input: PrepareInput, pri
     savedAt: new Date().toISOString(),
     cards: input.cards.map((card) => ({ ...card, href: null })),
     calc: calc.status === 'fulfilled' ? calc.value : prior?.calc,
+    calcHistory: calcHistory.status === 'fulfilled' ? calcHistory.value : prior?.calcHistory,
     english: english.status === 'fulfilled' ? english.value : sameDay?.english,
     math: math.status === 'fulfilled' ? math.value : sameDay?.math,
     tree: tree.status === 'fulfilled' ? tree.value : sameDay?.tree,

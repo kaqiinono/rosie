@@ -40,7 +40,7 @@ export default function MistakeRow({ mistake }: Props) {
         className="font-fredoka text-[16px] font-extrabold tabular-nums"
         style={{ color: mistake.resolved ? 'rgba(245,243,255,0.6)' : '#f5f3ff' }}
       >
-        {display} ={' '}
+        {display}{display.includes('□') ? '，□ = ' : ' = '}
         <span style={{ color: mistake.resolved ? '#4ade80' : '#c4b5fd' }}>
           {formatAnswer(mistake.answer)}
         </span>
@@ -62,7 +62,7 @@ export default function MistakeRow({ mistake }: Props) {
           className="text-[10px] font-semibold whitespace-nowrap"
           style={{ color: mistake.resolved ? 'rgba(74,222,128,0.6)' : 'rgba(245,243,255,0.35)' }}
         >
-          {mistake.resolved ? '已掌握' : formatRelative(mistake.lastWrongAt)}
+          {mistake.resolved ? '已订正' : formatRelative(mistake.lastWrongAt)}
         </span>
       </div>
     </div>

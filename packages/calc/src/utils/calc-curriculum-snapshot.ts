@@ -1,6 +1,6 @@
 import { createUserSessionStore, supabase } from '@rosie/core'
 import type { CalcProblemState } from '@rosie/core'
-import { coverageUniverse } from './calc-coverage'
+import { finiteCoverageUniverses } from './calc-coverage'
 import { hasIndependentAttempt, hasWithinTargetAttempt } from './calc-evidence'
 import { learningStatusFromEvidence } from './calc-mastery'
 import { CALC_FEATURES } from './calc-features'
@@ -98,25 +98,26 @@ export const calcCurriculumSnapshotStore = createUserSessionStore<CurriculumSnap
 )
 
 export function snapshotMutationItems(states: CalcProblemState[]): SnapshotMutationItem[] {
-  return states.flatMap((state) => {
-    if (!state.blockId) return []
-    const universe = coverageUniverse(state.blockId)
-    const index = universe?.indexOf(state.signature) ?? null
-    if (!universe || index === null) return []
-    const learningStatus = learningStatusFromEvidence(state)
-    return [
-      {
+  const items: SnapshotMutationItem[] = []
+  for (const state of states) {
+    // Shared signatures update every matching table in the same transaction.
+    const status = learningStatusFromEvidence(state)
+    for (const universe of finiteCoverageUniverses()) {
+      const index = universe.indexOf(state.signature)
+      if (index === null) continue
+      items.push({
         block_id: universe.blockId,
         curriculum_version: universe.version,
         universe_size: universe.size,
         curriculum_index: index,
         covered: hasIndependentAttempt(state),
         within_target: hasWithinTargetAttempt(state),
-        fluent: learningStatus === 'fluent' || learningStatus === 'mastered',
-        mastered: learningStatus === 'mastered',
-      },
-    ]
-  })
+        fluent: status === 'fluent' || status === 'mastered',
+        mastered: status === 'mastered',
+      })
+    }
+  }
+  return items
 }
 
 /** Persist only formulas touched by this session; the RPC merges bits atomically. */

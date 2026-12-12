@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useId } from 'react'
+import NumberPadField from '@rosie/math-kit/components/shared/NumberPadField'
 import { StickerCard } from '@rosie/ui'
 import { Button } from '@rosie/ui/themes'
 
@@ -154,6 +155,8 @@ const KnownBox: React.FC<KnownBoxProps> = ({ x, y, w, h, line1, line2 }) => (
 interface SvgInputProps {
   cx: number
   cy: number
+  label: string
+  weekday?: boolean
   value: string
   onChange: (v: string) => void
   placeholder: string
@@ -165,29 +168,37 @@ const svgInputStyles: Record<SvgInputProps['variant'], React.CSSProperties> = {
   yellow: { background: '#fefce8', color: '#713f12' },
 }
 
-const SvgInput: React.FC<SvgInputProps> = ({ cx, cy, value, onChange, placeholder, variant }) => {
+const SvgInput: React.FC<SvgInputProps> = ({
+  cx, cy, label, weekday, value, onChange, placeholder, variant,
+}) => {
   const w = 56,
     h = 36
   return (
     <foreignObject x={cx - w / 2} y={cy - h / 2} width={w} height={h}>
-      {/* native-ok: 星期流程图格子里的填空输入框，填满格子并按对错换底色 */}
-      <input
+      <NumberPadField
+        mode="digits"
+        aria-label={label}
+        maxDigit={weekday ? 7 : undefined}
         value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        style={{
-          width: '100%',
-          height: '100%',
-          textAlign: 'center',
-          fontWeight: 700,
-          fontSize: 16,
-          borderRadius: 8,
-          border: 'none',
-          outline: 'none',
-          boxSizing: 'border-box',
-          ...svgInputStyles[variant],
-        }}
-      />
+        onValueChange={onChange}
+      >
+        {/* native-ok: 星期流程图格子里的填空输入框，填满格子并按对错换底色 */}
+        <input
+          placeholder={placeholder}
+          style={{
+            width: '100%',
+            height: '100%',
+            textAlign: 'center',
+            fontWeight: 700,
+            fontSize: 16,
+            borderRadius: 8,
+            border: 'none',
+            outline: 'none',
+            boxSizing: 'border-box',
+            ...svgInputStyles[variant],
+          }}
+        />
+      </NumberPadField>
     </foreignObject>
   )
 }
@@ -513,6 +524,7 @@ const Days: React.FC<WeekdayFlowChartProps> = ({
           <SvgInput
             cx={V.tdCX}
             cy={V.tdY}
+            label="经过的天数"
             value={total}
             onChange={setTotal}
             placeholder="?"
@@ -523,6 +535,7 @@ const Days: React.FC<WeekdayFlowChartProps> = ({
           <SvgInput
             cx={V.qCX}
             cy={V.dY}
+            label="整周数"
             value={q}
             onChange={setQ}
             placeholder="?"
@@ -533,6 +546,7 @@ const Days: React.FC<WeekdayFlowChartProps> = ({
           <SvgInput
             cx={V.rCX}
             cy={V.dY}
+            label="剩余天数"
             value={r}
             onChange={setR}
             placeholder="?"
@@ -543,6 +557,8 @@ const Days: React.FC<WeekdayFlowChartProps> = ({
           <SvgInput
             cx={mode === 'forward' ? V.epCX : V.spCX}
             cy={125}
+            label="星期几，1 至 7"
+            weekday
             value={unkWd}
             onChange={setUnkWd}
             placeholder="?"

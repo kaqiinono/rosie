@@ -2,7 +2,8 @@
 
 import React, { useState, useCallback, useMemo, memo } from 'react'
 import { StickerCard } from '@rosie/ui'
-import { Button, TextField } from '@rosie/ui/themes'
+import NumberPadField from '@rosie/math-kit/components/shared/NumberPadField'
+import { Button } from '@rosie/ui/themes'
 
 // ── Types ──────────────────────────────────────────────────────────────────
 export interface MonthlyWeekdayFlowChartProps {
@@ -69,18 +70,24 @@ interface SegAnswer {
 
 // ── Atom: number input ─────────────────────────────────────────────────────
 const Num: React.FC<{
+  label: string
   value: string
   onChange: (v: string) => void
   width?: number
   cls?: string
-}> = ({ value, onChange, width = 28, cls = '' }) => (
-  <input // native-ok: 星期流程图节点里的行内填空输入框，宽高由图形节点决定
+}> = ({ label, value, onChange, width = 28, cls = '' }) => (
+  <NumberPadField
+    mode="digits"
+    aria-label={label}
     value={value}
-    onChange={(e) => onChange(e.target.value)}
-    placeholder="?"
-    className={`rounded-md border-none text-center text-[12px] font-bold outline-none ${cls}`}
-    style={{ width, height: 22, fontFamily: FONT }}
-  />
+    onValueChange={onChange}
+  >
+    <input // native-ok: 星期流程图节点里的行内填空输入框，宽高由图形节点决定
+      placeholder="?"
+      className={`rounded-md border-none text-center text-[12px] font-bold outline-none ${cls}`}
+      style={{ width, height: 22, fontFamily: FONT }}
+    />
+  </NumberPadField>
 )
 
 // ── DateLabel ──────────────────────────────────────────────────────────────
@@ -120,6 +127,7 @@ const DaysPill = memo(
         style={{ height: PILL_H, fontFamily: FONT }}
       >
         <Num
+          label="天数"
           value={value}
           onChange={onChange}
           width={34}
@@ -184,9 +192,12 @@ const WdPill = memo(
           <>
             <span>{wdName}</span>
             {onChange && (
-              <TextField.Root
+              <NumberPadField
+                mode="digits"
+                aria-label="星期几，1 至 7"
+                maxDigit={7}
                 value={value}
-                onChange={(e) => onChange(e.target.value)}
+                onValueChange={onChange}
                 title="输入 1-7（1=周一…7=周日）"
                 size="2"
                 className="absolute inset-0 z-10 w-full"
@@ -197,14 +208,20 @@ const WdPill = memo(
           // Empty — show "周" + visible input
           <div className="flex items-center gap-0.5">
             <span>周</span>
-            {/* native-ok: 星期流程图节点里的行内填空输入框，宽高由图形节点决定 */}
-            <input
+            <NumberPadField
+              mode="digits"
+              aria-label="星期几，1 至 7"
+              maxDigit={7}
               value={value}
-              onChange={(e) => onChange?.(e.target.value)}
-              placeholder="?"
-              className={`w-6 border-none text-center text-xs font-bold outline-none ${inputCls}`}
-              style={{ fontFamily: FONT }}
-            />
+              onValueChange={(raw) => onChange?.(raw)}
+            >
+              {/* native-ok: 星期流程图节点里的行内填空输入框，宽高由图形节点决定 */}
+              <input
+                placeholder="?"
+                className={`w-6 border-none text-center text-xs font-bold outline-none ${inputCls}`}
+                style={{ fontFamily: FONT }}
+              />
+            </NumberPadField>
           </div>
         )}
       </div>
@@ -388,6 +405,7 @@ const Month: React.FC<MonthlyWeekdayFlowChartProps> = ({
                     >
                       <span>{mode === 'forward' ? '+' : '−'}</span>
                       <Num
+                        label="剩余天数"
                         value={answers[j].r}
                         onChange={(v) => patchAnswer(j, { r: v })}
                         width={24}
@@ -428,6 +446,7 @@ const Month: React.FC<MonthlyWeekdayFlowChartProps> = ({
                       style={{ color: '#fb7185', fontSize: 11, fontWeight: 700, fontFamily: FONT }}
                     >
                       <Num
+                        label="整周数"
                         value={answers[j].q}
                         onChange={(v) => patchAnswer(j, { q: v })}
                         width={22}
@@ -436,6 +455,7 @@ const Month: React.FC<MonthlyWeekdayFlowChartProps> = ({
                       <span>周</span>
                       <span style={{ color: '#94a3b8' }}>……</span>
                       <Num
+                        label="剩余天数"
                         value={answers[j].r}
                         onChange={(v) => patchAnswer(j, { r: v })}
                         width={22}

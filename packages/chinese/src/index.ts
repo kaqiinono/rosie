@@ -98,6 +98,8 @@ export {
   getBookPoems,
   getLessonPassageForBook,
   getBookPinyinWriteWords,
+  isTextHeld,
+  isCharHeld,
 } from './utils/chinese-book-content'
 export { default as ChinesePoemsPage } from './components/ChinesePoemsPage'
 export { ChinesePageHeader, ChinesePageShell } from './components/ChinesePageLayout'

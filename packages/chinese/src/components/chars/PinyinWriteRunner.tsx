@@ -3,14 +3,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import clsx from 'clsx'
 import type { PinyinWriteQuizItem } from '../../utils/chinese-pinyin-write-helpers'
+import { alignWordPinyin } from '../../utils/chinese-word-pinyin'
 import CharWriter from './CharWriter'
 import { Button } from '@rosie/ui/themes'
 import { StickerCard } from '@rosie/ui'
 
 function splitWordChars(word: string, pinyin: string): { char: string; pinyin: string }[] {
   const chars = [...word]
-  const syllables = pinyin.trim().split(/\s+/)
-  return chars.map((char, i) => ({ char, pinyin: syllables[i] ?? '' }))
+  const syllables = alignWordPinyin(word, pinyin)
+  return chars.map((char, i) => ({ char, pinyin: syllables?.[i] ?? '' }))
 }
 
 function writerSize(charCount: number): number {
@@ -124,7 +125,7 @@ function WriteItem({ item, onComplete }: PinyinWriteRunnerProps) {
                 !done && 'border-teal-200 bg-white',
               )}
             >
-              {seg.pinyin && <p className="mb-1 text-sm font-black text-teal-800">{seg.pinyin}</p>}
+              <p className="mb-1 min-h-5 text-sm font-black text-teal-800">{seg.pinyin}</p>
               {done ? (
                 <div className="flex flex-col items-center gap-1">
                   <span

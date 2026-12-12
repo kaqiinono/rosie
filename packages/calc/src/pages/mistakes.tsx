@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@rosie/core'
+import { clampSessionQuestionCount } from '../utils/calc-planned-question-count'
 import { useCalcSettings } from '../hooks/useCalcSettings'
 import { useCalcMistakes } from '../hooks/useCalcMistakes'
 import CalcAppHeader from '../components/CalcAppHeader'
@@ -30,12 +31,12 @@ export default function CalcMistakesPage() {
   }, [mistakes, unresolved, showResolved])
 
   const unresolvedCount = unresolved.length
+  const practiceCount = Math.min(unresolvedCount, clampSessionQuestionCount(settings.lastCount || 20))
   const resolvedCount = mistakes.filter((m) => m.resolved).length
 
   const startPractice = () => {
     if (unresolvedCount === 0) return
-    const count = Math.min(unresolvedCount, settings.lastCount)
-    router.push(`/calc/session?count=${count}&time=0&mode=mistakes`)
+    router.push(`/calc/session?count=${practiceCount}&time=0&mode=mistakes`)
   }
 
   return (
@@ -55,7 +56,7 @@ export default function CalcMistakesPage() {
             border: unresolvedCount > 0 ? 'none' : '1px solid rgba(255,255,255,0.08)',
           }}
         >
-          {unresolvedCount > 0 ? `📝 一键专项练（${unresolvedCount} 题）→` : '✨ 暂无错题需要练习'}
+          {unresolvedCount > 0 ? `📝 一键专项练（${practiceCount} 题）→` : '✨ 暂无错题需要练习'}
         </button>
 
         {isLoading && (
@@ -108,8 +109,8 @@ export default function CalcMistakesPage() {
             }}
           >
             {showResolved
-              ? `🙈 隐藏已掌握（${resolvedCount}）`
-              : `🦋 查看已掌握（${resolvedCount}）`}
+              ? `🙈 隐藏已订正（${resolvedCount}）`
+              : `🦋 查看已订正（${resolvedCount}）`}
           </button>
         )}
 

@@ -13,10 +13,13 @@ import { problemDisplayId } from '@rosie/math-kit/utils/problem-display-id'
 import { lessonModuleByKey } from '@rosie/math/utils/lesson-module-registry'
 import { SEA_LESSON_MAP } from '@rosie/math/utils/sea-data'
 import PracticeHelpPanel from './PracticeHelpPanel'
+import PlanPracticeSheet from './PlanPracticeSheet'
 import { Button } from '@rosie/ui/themes'
 
 type Props = {
   item: PracticeQueueItem
+  planPractice?: boolean
+  initialDontKnowUsed?: boolean
   onAnswerCorrect: () => void | Promise<void>
   onAnswerWrong: () => void
   onAdvance: () => void
@@ -26,6 +29,8 @@ type Props = {
 
 export default function PracticeProblemBody({
   item,
+  planPractice = false,
+  initialDontKnowUsed = false,
   onAnswerCorrect,
   onAnswerWrong,
   onAdvance,
@@ -35,7 +40,7 @@ export default function PracticeProblemBody({
   const { problem, section, lessonId, helpProblems = [] } = item
   const lessonModule = lessonModuleByKey(lessonId)
   const lesson = SEA_LESSON_MAP[lessonId]
-  const [dontKnowUsed, setDontKnowUsed] = useState(false)
+  const [dontKnowUsed, setDontKnowUsed] = useState(initialDontKnowUsed)
   const [correctUsed, setCorrectUsed] = useState(false)
 
   const followup = useMemo(
@@ -47,13 +52,14 @@ export default function PracticeProblemBody({
           else onAdvance()
         }}
         variant="solid"
-        color="blue"
-        size="2"
+        color={planPractice ? 'indigo' : 'blue'}
+        size={planPractice ? '3' : '2'}
+        className={planPractice ? 'min-h-12' : undefined}
       >
         {isLast ? '完成' : '下一题'}
       </Button>
     ),
-    [correctUsed, onAnswerCorrect, onAdvance, isLast],
+    [correctUsed, onAnswerCorrect, onAdvance, isLast, planPractice],
   )
 
   const runtime = useMemo(
@@ -102,6 +108,22 @@ export default function PracticeProblemBody({
 
   const Detail = lessonModule.ProblemDetail
   const Provider = lessonModule.Provider
+  const detail = (
+    <>
+      <Detail problem={problem} mode="inline" />
+      {problem.selfAssessment && <div className="mt-3 flex justify-end">{followup}</div>}
+    </>
+  )
+
+  if (planPractice) {
+    return (
+      <ProblemScratchProvider value={scratchContext}>
+        <PlanPracticeSheet item={item} runtime={runtime}>
+          <Provider>{detail}</Provider>
+        </PlanPracticeSheet>
+      </ProblemScratchProvider>
+    )
+  }
 
   return (
     <ProblemScratchProvider value={scratchContext}>
@@ -135,8 +157,7 @@ export default function PracticeProblemBody({
               <DifficultyStars level={problem.difficulty} size="sm" />
             </div>
             <PracticeHelpPanel helpProblems={helpProblems} lessonId={lessonId} />
-            <Detail problem={problem} mode="inline" />
-            {problem.selfAssessment && <div className="mt-3 flex justify-end">{followup}</div>}
+            {detail}
           </div>
         </Provider>
       </ProblemWorkspaceRuntimeProvider>

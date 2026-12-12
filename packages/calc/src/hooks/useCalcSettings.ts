@@ -22,6 +22,7 @@ export const DEFAULT_CALC_SETTINGS: CalcSettings = {
   soundEnabled: true,
   includeInverse: false,
   verticalForBigNumbers: true,
+  carryAssistEnabled: true,
   timedAnswerEnabled: false,
   immersiveMode: false,
   lastCount: 20,
@@ -44,6 +45,7 @@ interface RawRow {
   sound_enabled: boolean
   include_inverse: boolean | null
   vertical_for_big_numbers: boolean | null
+  carry_assist_enabled: boolean | null
   timed_answer_enabled: boolean | null
   immersive_mode: boolean | null
   last_count: number
@@ -64,7 +66,7 @@ export interface CalcStrategy {
 }
 
 const STRATEGY_COLUMNS =
-  'id,name,is_active,created_at,updated_at,count_mode,selected_blocks,mixed_ops,sound_enabled,last_count,session_counter,include_inverse,vertical_for_big_numbers,timed_answer_enabled,immersive_mode,timing_mode,bonus_sec,auto_submit_on_match,adaptive_expansion_enabled'
+  'id,name,is_active,created_at,updated_at,count_mode,selected_blocks,mixed_ops,sound_enabled,last_count,session_counter,include_inverse,vertical_for_big_numbers,carry_assist_enabled,timed_answer_enabled,immersive_mode,timing_mode,bonus_sec,auto_submit_on_match,adaptive_expansion_enabled'
 
 function toBlockSel(v: string | BlockSel): BlockSel {
   if (typeof v === 'string') return { id: v, count: 100, seconds: 0 }
@@ -106,6 +108,7 @@ export function normalizeCalcSettings(next: CalcSettings): CalcSettings {
     ...next,
     selectedBlocks,
     mixedOps,
+    carryAssistEnabled: next.carryAssistEnabled ?? true,
     timingMode: parseTimingMode(next.timingMode),
     bonusSec: clampBonusSec(next.bonusSec),
   }
@@ -119,6 +122,7 @@ function rowToSettings(row: RawRow): CalcSettings {
     soundEnabled: row.sound_enabled,
     includeInverse: row.include_inverse ?? false,
     verticalForBigNumbers: row.vertical_for_big_numbers ?? true,
+    carryAssistEnabled: row.carry_assist_enabled ?? true,
     timedAnswerEnabled: row.timed_answer_enabled ?? false,
     immersiveMode: row.immersive_mode ?? false,
     lastCount: row.last_count,
@@ -150,6 +154,7 @@ function settingsToRow(s: CalcSettings, userId: string) {
     sound_enabled: s.soundEnabled,
     include_inverse: s.includeInverse,
     vertical_for_big_numbers: s.verticalForBigNumbers,
+    carry_assist_enabled: s.carryAssistEnabled ?? true,
     timed_answer_enabled: s.timedAnswerEnabled,
     immersive_mode: s.immersiveMode,
     last_count: s.lastCount,

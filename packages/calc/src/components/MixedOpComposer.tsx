@@ -1,9 +1,12 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { SKELETONS, skeletonMeta, isMixedOpValid } from '../utils/calc-mixed'
-import { blocksByGroup, blockById, BLOCK_GROUPS } from '../utils/calc-blocks'
+import { useState } from 'react'
 import type { MixedOp, CalcSkeletonId } from '@rosie/core'
+import { AppDialog, LearningIcon } from '@rosie/ui'
+import { Badge, Button } from '@rosie/ui/themes'
+import { SKELETONS, skeletonMeta, isMixedOpValid } from '../utils/calc-mixed'
+import { blockById } from '../utils/calc-blocks'
+import BlockPicker from './BlockPicker'
 
 interface Props {
   /** 编辑已有；缺省=新增 */
@@ -18,44 +21,14 @@ const EXAMPLE: Record<CalcSkeletonId, string> = {
   asm: '3 + 4 × 2',
   asmd: '3 + 4 × 2 − 6 ÷ 3',
   as_m_paren: '(3 + 4) × 2',
-  md_paren: '8 ÷ (2 × 2)',
+  md_paren: '3 × (8 ÷ 2)',
   asmd_paren: '(2 + 4) × 3 ÷ 2',
-}
-
-const GROUP_ICONS: { add: string; sub: string; mul: string; div: string } = {
-  add: '➕',
-  sub: '➖',
-  mul: '✖️',
-  div: '➗',
-}
-
-/** needs ('add'|'sub'|'mul'|'div') → 要展示的积木分组（去重，保持 BLOCK_GROUPS 顺序） */
-function groupsForNeeds(
-  needs: ('add' | 'sub' | 'mul' | 'div')[],
-): ('add' | 'sub' | 'mul' | 'div')[] {
-  return BLOCK_GROUPS.map((g) => g.group).filter((g): g is 'add' | 'sub' | 'mul' | 'div' =>
-    needs.includes(g as 'add' | 'sub' | 'mul' | 'div'),
-  )
 }
 
 export default function MixedOpComposer({ initial, onSave, onClose }: Props) {
   const [skeleton, setSkeleton] = useState<CalcSkeletonId | null>(initial?.skeleton ?? null)
-  const [blockIds, setBlockIds] = useState<string[]>(initial?.blockIds ?? [])
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-    }
-    document.addEventListener('keydown', onKey)
-    document.body.style.overflow = 'hidden'
-    return () => {
-      document.removeEventListener('keydown', onKey)
-      document.body.style.overflow = ''
-    }
-  }, [onClose])
-
+  const [blockIds, setBlockIds] = useState<string[]>(() => initial?.blockIds.filter((id) => id !== 'div:rem') ?? [])
   const meta = skeleton ? skeletonMeta(skeleton) : null
-  const groups = meta ? groupsForNeeds(meta.needs) : []
 
   const valid =
     skeleton !== null &&
@@ -77,7 +50,11 @@ export default function MixedOpComposer({ initial, onSave, onClose }: Props) {
     onSave({
       id: initial?.id ?? crypto.randomUUID(),
       skeleton,
-      blockIds,
+      blockIds: blockIds.filter((id) => {
+        const block = blockById(id)
+        return block && block.group !== 'fraction' && block.group !== 'decimal' &&
+          skeletonMeta(skeleton).needs.includes(block.group)
+      }),
       enabled: initial?.enabled ?? true,
       label: buildLabel(),
       count: initial?.count ?? 20,
@@ -86,208 +63,71 @@ export default function MixedOpComposer({ initial, onSave, onClose }: Props) {
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4"
-      style={{ background: 'rgba(0,0,0,0.75)' }}
-      onClick={onClose}
-    >
-      <div
-        className="flex max-h-[88vh] w-full flex-col rounded-t-3xl sm:max-w-[480px] sm:rounded-3xl"
-        style={{
-          background: 'rgba(10,9,30,0.98)',
-          border: '1px solid rgba(139,92,246,0.25)',
-          boxShadow: '0 3px 0 rgba(139,92,246,.3), 0 3px 0 rgba(139,92,246,.3)',
-          animation: 'slide-up 0.3s cubic-bezier(.34,1.56,.64,1)',
-        }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Drag handle (mobile) */}
-        <div
-          className="mx-auto mt-3 mb-1 h-1 w-10 shrink-0 rounded-full sm:hidden"
-          style={{ background: 'rgba(255,255,255,0.15)' }}
-        />
-
-        {/* Header */}
-        <div className="flex shrink-0 items-center gap-2 px-5 pt-3 pb-2 sm:pt-5">
-          <span className="text-[18px]">🧩</span>
-          <div
-            className="font-fredoka text-[17px] leading-tight font-black"
-            style={{
-              background: '#c4b5fd',
-              WebkitBackgroundClip: 'text',
-              WebkitTextFillColor: 'transparent',
-            }}
-          >
-            {initial ? '编辑混合运算' : '新建混合运算'}
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="关闭"
-            className="ml-auto flex h-8 w-8 items-center justify-center rounded-full text-[16px] font-black transition-all active:scale-90"
-            style={{
-              background: 'rgba(255,255,255,0.06)',
-              color: 'rgba(245,243,255,0.5)',
-            }}
-          >
-            ×
-          </button>
-        </div>
-
-        {/* Body (scrollable) */}
-        <div className="flex-1 overflow-y-auto px-5 pb-2">
-          {/* Step 1: skeleton */}
-          <div className="mb-1.5 flex items-center gap-1.5">
-            <span
-              className="flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-black"
-              style={{ background: 'rgba(139,92,246,0.25)', color: '#c4b5fd' }}
-            >
-              1
-            </span>
-            <span
-              className="text-[10px] font-extrabold tracking-wider uppercase"
-              style={{ color: 'rgba(196,181,253,0.5)' }}
-            >
-              选一个骨架
-            </span>
-          </div>
-          <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {SKELETONS.map((s) => {
-              const on = skeleton === s.id
-              return (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => setSkeleton(s.id)}
-                  aria-pressed={on}
-                  className="rounded-xl px-3 py-2.5 text-left transition-all active:scale-95"
-                  style={{
-                    background: on ? 'rgba(139,92,246,0.22)' : 'rgba(255,255,255,0.04)',
-                    border: `1.5px solid ${on ? 'rgba(196,181,253,0.6)' : 'rgba(255,255,255,0.08)'}`,
-                    boxShadow: on ? '0 3px 0 rgba(139,92,246,.3)' : 'none',
-                  }}
-                >
-                  <div
-                    className="text-[12px] leading-tight font-extrabold"
-                    style={{ color: on ? '#e9d5ff' : 'rgba(245,243,255,0.6)' }}
-                  >
-                    {s.label}
-                  </div>
-                  <div
-                    className="font-fredoka mt-1 text-[14px] leading-none font-black tabular-nums"
-                    style={{ color: on ? '#fbbf24' : 'rgba(245,243,255,0.3)' }}
-                  >
-                    {EXAMPLE[s.id]}
-                  </div>
-                </button>
-              )
-            })}
-          </div>
-
-          {/* Step 2: blocks */}
-          {meta && (
-            <>
-              <div className="mb-1.5 flex items-center gap-1.5">
-                <span
-                  className="flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-black"
-                  style={{ background: 'rgba(139,92,246,0.25)', color: '#c4b5fd' }}
-                >
-                  2
-                </span>
-                <span
-                  className="text-[10px] font-extrabold tracking-wider uppercase"
-                  style={{ color: 'rgba(196,181,253,0.5)' }}
-                >
-                  挑选积木（每种至少一个）
-                </span>
-              </div>
-
-              <div className="space-y-3 pb-2">
-                {groups.map((group) => {
-                  const groupLabel = BLOCK_GROUPS.find((g) => g.group === group)?.label ?? group
-                  const blocks = blocksByGroup(group)
-                  return (
-                    <div key={group}>
-                      <div
-                        className="mb-1.5 flex items-center gap-1.5 text-[10px] font-extrabold tracking-wider uppercase"
-                        style={{ color: 'rgba(196,181,253,0.45)' }}
-                      >
-                        <span aria-hidden className="text-[12px] leading-none">
-                          {GROUP_ICONS[group]}
-                        </span>
-                        {groupLabel}
-                      </div>
-                      <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-4">
-                        {blocks.map((b) => {
-                          const on = blockIds.includes(b.id)
-                          return (
-                            <button
-                              key={b.id}
-                              type="button"
-                              onClick={() => toggleBlock(b.id)}
-                              aria-pressed={on}
-                              className="rounded-lg px-2.5 py-2.5 text-left text-[11px] leading-tight font-extrabold transition-all active:scale-95"
-                              style={{
-                                background: on ? 'rgba(139,92,246,0.18)' : 'rgba(255,255,255,0.04)',
-                                border: `1px solid ${on ? 'rgba(139,92,246,0.5)' : 'rgba(255,255,255,0.08)'}`,
-                                color: on ? '#c4b5fd' : 'rgba(245,243,255,0.5)',
-                              }}
-                            >
-                              {b.label}
-                            </button>
-                          )
-                        })}
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            </>
+    <AppDialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose()
+      }}
+      title={initial ? '编辑混合运算' : '新建混合运算'}
+      icon={<LearningIcon name="calculator" size={26} />}
+      size="form"
+      mobileFullscreen
+      footer={
+        <div className="space-y-3">
+          {meta && !valid && (
+            <p role="status" className="text-center text-sm font-medium text-amber-900">
+              {meta.needs.includes('add') && '加法和减法合计至少选一项。'}
+              {meta.needs.includes('mul') && (meta.needs.includes('div')
+                ? '乘法和除法各至少选一项。'
+                : '乘法至少选一项。')}
+            </p>
           )}
-        </div>
-
-        {/* Footer */}
-        <div className="shrink-0 px-5 pt-2 pb-5 sm:pb-5">
-          {!valid && skeleton && (
-            <div
-              className="mb-2 rounded-xl px-3 py-2 text-center text-[12px] font-extrabold"
-              style={{
-                background: 'rgba(251,191,36,0.1)',
-                border: '1px solid rgba(251,191,36,0.25)',
-                color: '#fbbf24',
-              }}
-            >
-              🤔 每个运算至少选一个积木
-            </div>
-          )}
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex-1 rounded-2xl py-3 text-[14px] font-extrabold transition-all active:scale-95"
-              style={{
-                background: 'rgba(255,255,255,0.05)',
-                border: '1px solid rgba(255,255,255,0.1)',
-                color: 'rgba(245,243,255,0.5)',
-              }}
-            >
+          <div className="flex gap-3">
+            <Button type="button" onClick={onClose} variant="soft" color="gray" size="4" className="flex-1">
               取消
-            </button>
-            <button
-              type="button"
-              onClick={handleSave}
-              disabled={!valid}
-              className="flex-[2] rounded-2xl py-3 text-[15px] font-black text-white transition-all disabled:cursor-not-allowed disabled:opacity-40"
-              style={{
-                background: valid ? '#8b5cf6' : 'rgba(255,255,255,0.06)',
-                boxShadow: valid ? '0 3px 0 rgba(139,92,246,0.35)' : 'none',
-              }}
-            >
-              {initial ? '保存修改' : '✨ 添加'}
-            </button>
+            </Button>
+            <Button type="button" onClick={handleSave} disabled={!valid} color="violet" size="4" className="flex-[2]">
+              {initial ? '保存修改' : '添加混合运算'}
+            </Button>
           </div>
         </div>
-      </div>
-    </div>
+      }
+    >
+      <section>
+        <h3 className="mb-3 flex items-center gap-2 text-base font-bold">
+          <Badge color="violet" radius="full" size="2">1</Badge>
+          选择运算组合
+        </h3>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {SKELETONS.map((item) => {
+            const on = skeleton === item.id
+            return (
+              <Button
+                key={item.id}
+                type="button"
+                onClick={() => setSkeleton(item.id)}
+                aria-pressed={on}
+                variant={on ? 'solid' : 'soft'}
+                color="violet"
+                radius="large"
+                className="h-auto min-h-16 min-w-0 flex-col gap-1 px-2 py-2 text-center whitespace-normal"
+              >
+                <span className="leading-snug text-balance">{item.label}</span>
+                <span className="font-fredoka text-sm tabular-nums">{EXAMPLE[item.id]}</span>
+              </Button>
+            )
+          })}
+        </div>
+      </section>
+      {meta && (
+        <section className="mt-6">
+          <h3 className="mb-3 flex items-center gap-2 text-base font-bold">
+            <Badge color="violet" radius="full" size="2">2</Badge>
+            选择题型
+          </h3>
+          <BlockPicker selected={blockIds} onToggle={toggleBlock} groups={meta.needs} />
+        </section>
+      )}
+    </AppDialog>
   )
 }

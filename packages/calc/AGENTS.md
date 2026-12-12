@@ -83,32 +83,35 @@ tsconfig aliases are honored at build time.
 
 ## Engine model
 
-Question generation is **composable**: `BLOCKS` + `SKELETONS`; `buildSession` allocates by
-weakness weight. Per-signature state in `calc_problem_state`:
+`buildSession` allocates one initial slot per enabled, valid source. In manual mode the
+legacy `count` fields are integer percentage weights totalling 100. In auto mode the selected
+blocks and mixed operations are weighted by performance and prerequisites. `lastCount` and
+the session override are targets. Fourteen sources can expand a ten-question target to fourteen.
 
-| Concept           | Mechanism                                                                                                                                                                                                                  |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Unseen prefer** | Finite 2–9 mul/div + `add:100-comp`: coverage slot from `enumerateFinite` − practiced                                                                                                                                      |
-| **Lagging**       | `effectiveLimitSec` / `resolveTargetSec` — cognitive target (explicit seconds honored only when `timedAnswerEnabled`); UI clock via `resolveClockSec` (relaxed soft `T_target`)                                            |
-| **Mastered**      | Within-limit streak `consecutiveCorrect >= 3`; excluded from daily pool; ~5% recall via SQL-truncated candidates (`fetchMasteredRecallCandidates` → `BuildCtx.recallCandidates`; no full mastered scan in `generateBlock`) |
-| **Cold start**    | Infinite blocks with `< 50` states: all `generateSingle` until pool grows                                                                                                                                                  |
-| **Sync**          | `applyMasterySideEffects`: dual `patchSessionData` same stack, then remote upsert                                                                                                                                          |
-| **Grandfather**   | On-load memory: old `prof≥4 && attempt≥3` → mastered; upsert on next settle                                                                                                                                                |
+- `calc-coverage.ts` defines the 16 ordered v1 finite universes for early add/sub, tables
+  2–9 and complements to 100. `calc-finite.ts` reads that registry. Keep signature order
+  stable for existing bitmaps. Independent coverage of the same signature applies across
+  overlapping tables, regardless of the latest source attribution.
+- `calc-scheduling.ts` selects new / weak / maintenance / due questions within each source.
+  Target percentages are 60/25/10/5 initially, 35/35/20/10 when stabilized and 10/30/30/30
+  after graduation. Randomized rounding and pool availability affect individual sessions.
+  Open-ended sources rank samples by missing and infrequent structure cells.
+- `calc-session-dedupe.ts` reserves actual carry-ins, matches overlapping finite pools and
+  retries open-ended collisions. The default path removes exhausted slots. Auto mode may
+  refill from selected sources. Manual mode never moves unused quota to a different source.
+  Exact signatures are unique in the base round. Commuted add/mul facts and ordinary
+  questions from the last three rounds have lower priority when alternatives exist.
+- With `includeInverse`, `buildSession` selects 30% of the final single-operation integer
+  questions (rounded, minimum one when eligible) before assigning vertical layouts.
+  Quotas are proportional by operation, with one per operation when possible. Hidden
+  sides alternate across groups before the final shuffle. Carry-ins keep their original form.
+- `calc-question-replay.ts` rebuilds forward questions including fractional, decimal and
+  remainder answers. Inverse mistakes preserve the hidden side in `last_answer_json`.
+  Logs retain signature, reason, occurrence, and intentional-repeat flag.
+- Coverage drills serve only missing formulas from one finite block, at most 20 per round.
+  Breakthrough drills prioritize gaps and can add reviews. `calc-rule-coverage.ts` keeps
+  24 examples of eight zero/one rules separate from the core denominators.
 
-**Coverage + adaptive scheduling:** `calc-coverage.ts` defines versioned core finite universes
-for early add/sub, 2–9 mul/div, and complements. Coverage membership is derived from `signature`
-(not the mutable source `blockId`) and reports covered / within-target / fluent / mastered /
-review-due plus family drill-down. `countMode='auto'` is adaptive within the parent-selected
-scope: prerequisite-not-ready selected blocks retain a 20% exploration weight; manual mode is
-percentage-based per-type authority. In manual mode each block/mixed op stores an integer percentage
-weight in its legacy-named `count` field; weights total 100%, allocate against `lastCount`, and every
-enabled source receives at least one question even when its calculated share is below one.
-The same one-question floor applies in auto mode: `lastCount` and a per-session override are target
-counts rather than hard ceilings, so 14 configured sources expand a target of 10 to 14 base questions.
-`buildSession` reserves carried mistakes, performs whole-session
-bounded dedupe, and tags every question with a `selectionReason`; logs persist the signature,
-reason, occurrence, and intentional-repeat flag. Child practice only surfaces friendly `新题` /
-`补练` badges; the growth report shows the detailed coverage and repeat audit.
 Session settlement atomically merges only touched finite indices. Reports combine compact history
 with same-row, versioned report facets on `calc_problem_state`. Revision-matched report RPCs return
 bounded formula bitmaps plus concept/rule/structure/progression aggregates; the coverage page never
@@ -140,11 +143,14 @@ is required before selected-scope expansion; it defaults off. `calc-features.ts`
 release switches: `NEXT_PUBLIC_CALC_COVERAGE_REPORT`, `NEXT_PUBLIC_CALC_SESSION_DEDUPE`,
 `NEXT_PUBLIC_CALC_MASTERY_V2`, and `NEXT_PUBLIC_CALC_ADAPTIVE_PROGRESSION` (`0`/`false` disables).
 
-Coverage evidence is centralized in `calc-evidence.ts`: formula, concept, rule, structure, speed,
-and progression coverage use independent attempts only; make-up never raises coverage or mastery,
-and recall participates only in durable mastery verification. A formula becomes fluent from the
-latest independent evidence across sessions; mastered additionally requires a successful recall on
-a later day. Finite-block progression always uses the versioned universe as its denominator rather
+Coverage evidence is centralized in `calc-evidence.ts`. Formula, concept, rule, structure, speed
+and progression use independent first attempts. Retries cannot repair first-answer accuracy.
+Repeated signatures within a session and make-up answers do not raise coverage or mastery.
+`calc-mastery.ts` requires at least three correct answers among the last four independent
+attempts across multiple sessions, with the latest two correct within target, for fluency.
+Fluent formulas become eligible for recall the next day. Successful on-time recall establishes
+mastery, with subsequent checks due after seven days. A failed or slow check starts recovery.
+Finite-block progression always uses the versioned universe as its denominator rather
 than mutable `problem_state.blockId` attribution. Presentation coefficients normalize system
 targets only; an explicit parent-configured seconds value is final.
 
@@ -157,11 +163,12 @@ only after the accordion is opened, then reuses the session cache while mounted.
 **Session prep (`mode=daily`):** `/calc/session` shows `SessionPrepScreen` before `buildSession`.
 Settings defaults (`timingMode`, `bonusSec`) preload from the selected named strategy; user can
 override them for the current session only.
-Session initialization displays six concrete loading stages and exposes retry after slow/failed
-loads. Bounded `prepare_calc_session` requests include both curriculum `blockIds` and configured
-`mixedOpIds` (plus blocks referenced by mixed operations), so mixed-only strategies must never
-fall back merely because `selectedBlocks` is empty. Compatibility full-state loading remains an
-emergency fallback for an unavailable RPC, not the normal mixed-strategy path.
+Session initialization displays six loading stages and allows retry after slow or failed loads.
+`calc-session-inputs.ts` loads selected finite signatures directly. Open-ended blocks and
+configured `mixedOpIds` use the bounded `prepare_calc_session` RPC and a separate recall query.
+Mixed-only strategies can request candidates with an empty `blockIds` list.
+Full-state loading remains a compatibility fallback. Before unified settlement, read the
+runtime revision and global session number, then reload the exact signatures in the answer log.
 Three modes in `calc-session-policy.ts`:
 
 | Mode      | Clock (`T_clock`)              | At 0                                                      | Star multiplier               |
@@ -171,31 +178,49 @@ Three modes in `calc-session-policy.ts`:
 | `bonus`   | `T_target + bonusSec`          | final wrong                                               | `max(1, 1.2 − 0.05×bonusSec)` |
 
 `withinLimit` always uses `T_target` (never inflated by bonus). `maxRetryCeiling(N) = max(3, floor(N×0.15))`;
-daily sessions use one shared remediation budget for carried mistakes plus same-session retries,
-with carried mistakes taking priority. Makeup is single-pass and is never re-enqueued.
+daily sessions use one shared remediation budget for carried mistakes plus same-session retries.
+Carry-ins take priority and follow the selected strategy, including shared finite formulas.
+Unresolved mistakes rotate by oldest update first. The global mistakes-only session draws
+exclusively from unresolved items across strategies. Makeup is single-pass and never re-enqueued.
 
-The mistakes UI is a compatibility-shaped projection derived exclusively from remediation fields in
-`calc_problem_state`; there is no separate mistake-state table. It uses
-`unresolvedMistakes(mistakes, states)` (reconcile hanging vs mastered). Session init
-awaits `calcMistakesStore.ensureLoaded` before reconcile/carry (no cold-visit race). Proficiency is
-settled ONLY by the finish fold (`applyAttempt`): a wrong answer at answer-time uses
-`pullBackFromMastered` (streak/status reset, no −2) so a single wrong costs −2, not −4; the −2 in
-`demoteFromMastered` applies only to cross-session reconcile repair. Tables:
+The mistakes UI projects remediation fields from `calc_problem_state`. Session init refreshes
+the mistake store before selecting carry-ins. Three consecutive first-try corrections clear
+an unresolved item, counting at most once per session. Clearing it does not grant mastery.
+The finish fold updates proficiency from independent and recall evidence and records final
+errors for both daily sessions and drills. Tables include
 `calc_settings` (named strategies; zero or one active per user), `calc_problem_state`, `calc_sessions`, `calc_block_progress`,
 `calc_curriculum_registry`, `calc_user_runtime`.
 
-**NumberPad / 竖式 auto-submit:** `settings.autoSubmitOnMatch` (default `true`, toggle in settings).
-`shouldAutoSubmitNumberPad` in `calc-answer.ts` gates int/decimal number-pad; vertical surfaces
+**Practice layout:** `CalcQuestionStage` and `calc-practice.css` size each problem and the
+shared `CalcKeypad` to the available space. Wide layouts keep the question on the left,
+narrow layouts put it above the keypad. Only the problem area can scroll when necessary.
+
+**Auto-submit:** `settings.autoSubmitOnMatch` (default `true`, toggle in settings).
+`shouldAutoSubmitNumberPad` in `calc-answer.ts` accepts complete decimal values with optional
+trailing zeros. Integer entry keeps its existing length check. Vertical surfaces
 (`VerticalCalc` / `MultiplicationVertical` / `DivisionVertical`) auto-submit when answer cells are
-complete and correct. Session passes the flag via `CalcQuestionStage`.
+complete and correct. `RemainderPad` advances to 余 when the typed 商 matches exactly,
+regardless of the setting. Both values must match for automatic submission. `FractionPad`
+advances on the original or reduced numerator, preserving multi-digit prefixes, and uses
+`checkAnswer` for equivalent fractions. `FractionPie` uses the same check on user selection
+changes only, so the initial empty chart never auto-submits.
+Session passes the flag via `CalcQuestionStage`.
+
+**Carry assistance:** `calc_settings.carry_assist_enabled` defaults to true. Each vertical
+problem starts with its strategy's setting. Its local toggle never persists. `incomingCarries`
+aligns marks with the receiving column. Nonzero carries and borrows take focus before the
+answer in that column. A new leading digit goes straight into the answer. Marks are ungraded.
 Multi-digit multiplication keeps separate optional carry marks for each partial product and the
 sum. The upper carry row follows the selected partial product. Editable vertical answer cells are
 at least 44 × 44 px with an 8 px corner radius. The calculation area scrolls independently of the
 keypad when vertical space is limited.
 
 **Block registry notes:** `mul:2d1d` was removed (replaced by split `mul:2d1d-nc` / `mul:2d1d-c` blocks).
-`calc-block-gens` holds per-block generators; `calc-settings-normalize` migrates legacy settings keys.
-P2 may evolve `sub:round` recall (not implemented yet).
+`calc-block-gens` indexes small constrained pools on demand. The general three-digit
+multiplication block calls `genMul3d1d(true, 1)` for any carry, while the public one-argument
+call keeps consecutive carries. Mixed operations require at least two operations and exact
+integer divisions. Decimal division keeps a fractional dividend to avoid remainder signatures.
+`calc-settings-normalize` migrates legacy settings keys.
 
 Design/plan: `docs/superpowers/specs/2026-07-09-calc-cognitive-metrics-design.md`,
 `docs/superpowers/plans/2026-07-09-calc-cognitive-metrics.md`,

@@ -616,14 +616,6 @@ export const PHRASES: PhraseEntry[] = [
     "grade": 2,
     "semester": "下",
     "unit": 6,
-    "lesson": 16,
-    "lessonKey": "u6-l16",
-    "phrase": "的人"
-  },
-  {
-    "grade": 2,
-    "semester": "下",
-    "unit": 6,
     "lesson": 17,
     "lessonKey": "u6-l17",
     "phrase": "平稳"

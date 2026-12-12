@@ -1,137 +1,138 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
+import type { CalcAnswer } from '@rosie/core'
+import { Button } from '@rosie/ui/themes'
+import { checkAnswer } from '../utils/calc-answer'
 
 interface Props {
+  equation?: ReactNode
   operands: [number, number]
   den: number
   op: '+' | '−'
-  onSubmit: (numerator: number) => void
+  answer: Extract<CalcAnswer, { kind: 'fraction' }>
+  autoSubmitOnMatch: boolean
+  onSubmit: (raw: string) => void
   disabled?: boolean
 }
 
-const PIE_SIZE = 76
-
-function slicePath(i: number, den: number, cx: number, cy: number, r: number): string {
+function slicePath(i: number, den: number): string {
   const a0 = (i / den) * 2 * Math.PI - Math.PI / 2
   const a1 = ((i + 1) / den) * 2 * Math.PI - Math.PI / 2
-  const x0 = cx + r * Math.cos(a0)
-  const y0 = cy + r * Math.sin(a0)
-  const x1 = cx + r * Math.cos(a1)
-  const y1 = cy + r * Math.sin(a1)
-  const large = 1 / den > 0.5 ? 1 : 0
-  return `M ${cx} ${cy} L ${x0} ${y0} A ${r} ${r} 0 ${large} 1 ${x1} ${y1} Z`
+  const x0 = 50 + 48 * Math.cos(a0)
+  const y0 = 50 + 48 * Math.sin(a0)
+  const x1 = 50 + 48 * Math.cos(a1)
+  const y1 = 50 + 48 * Math.sin(a1)
+  return `M 50 50 L ${x0} ${y0} A 48 48 0 0 1 ${x1} ${y1} Z`
 }
 
 function Pie({
   fillCount,
   den,
-  fillColor,
-  onSliceClick,
-  size = PIE_SIZE,
+  onChange,
+  disabled,
 }: {
   fillCount: number
   den: number
-  fillColor: string
-  onSliceClick?: (i: number) => void
-  size?: number
+  onChange?: (next: number) => void
+  disabled?: boolean
 }) {
-  const r = size / 2 - 2
-  const cx = size / 2
-  const cy = size / 2
-  const interactive = !!onSliceClick
+  const updateValue = disabled ? undefined : onChange
+  const fillColor = onChange ? '#b5a6ed' : '#93b5da'
 
   return (
-    <svg width={size} height={size} className="shrink-0">
+    <svg
+      viewBox="0 0 100 100"
+      className={onChange
+        ? 'size-[clamp(112px,23svh,200px)] shrink-0 touch-manipulation rounded-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-violet-300'
+        : 'size-[clamp(52px,11svh,88px)] shrink-0'}
+      aria-hidden={onChange ? undefined : true}
+      role={onChange ? 'slider' : undefined}
+      aria-label={onChange ? '选择分子' : undefined}
+      aria-valuemin={onChange ? 0 : undefined}
+      aria-valuemax={onChange ? den : undefined}
+      aria-valuenow={onChange ? fillCount : undefined}
+      aria-disabled={onChange ? disabled : undefined}
+      tabIndex={updateValue ? 0 : undefined}
+      onKeyDown={(event) => {
+        if (!updateValue) return
+        const { key } = event
+        if (key === 'ArrowUp' || key === 'ArrowRight') updateValue(Math.min(den, fillCount + 1))
+        else if (key === 'ArrowDown' || key === 'ArrowLeft') updateValue(Math.max(0, fillCount - 1))
+        else if (key === 'Home') updateValue(0)
+        else if (key === 'End') updateValue(den)
+        else return
+        event.preventDefault()
+      }}
+    >
       {Array.from({ length: den }, (_, i) => (
         <path
           key={i}
-          d={slicePath(i, den, cx, cy, r)}
-          fill={i < fillCount ? fillColor : 'rgba(255,255,255,0.05)'}
-          stroke="rgba(255,255,255,0.15)"
-          strokeWidth="1"
-          onClick={onSliceClick ? () => onSliceClick(i) : undefined}
-          style={interactive ? { cursor: 'pointer', transition: 'fill 0.15s ease' } : undefined}
+          d={slicePath(i, den)}
+          fill={i < fillCount ? fillColor : '#202939'}
+          stroke="#66728b"
+          strokeWidth="1.25"
+          className={updateValue ? 'cursor-pointer' : undefined}
+          onClick={updateValue ? () => updateValue(fillCount === i + 1 ? i : i + 1) : undefined}
         />
       ))}
-      <circle cx={cx} cy={cy} r={r} fill="none" stroke="rgba(255,255,255,0.2)" strokeWidth="1.5" />
+      <circle cx="50" cy="50" r="48" fill="none" stroke="#aeb7ca" strokeWidth="1.5" pointerEvents="none" />
     </svg>
   )
 }
 
-export default function FractionPie({ operands, den, op, onSubmit, disabled }: Props) {
+export default function FractionPie({
+  equation, operands, den, op, answer, autoSubmitOnMatch, onSubmit, disabled,
+}: Props) {
   const [filled, setFilled] = useState(0)
   const [submitted, setSubmitted] = useState(false)
-
+  const submitting = useRef(false)
   const locked = disabled || submitted
 
-  const tap = (i: number) => {
-    if (locked) return
-    setFilled((prev) => (prev === i + 1 ? i : i + 1))
+  const submit = (raw: string) => {
+    if (locked || submitting.current) return
+    submitting.current = true
+    setSubmitted(true)
+    onSubmit(raw)
   }
 
-  const submit = () => {
-    if (locked) return
-    setSubmitted(true)
-    onSubmit(filled)
+  const handleChange = (next: number) => {
+    if (locked || submitting.current) return
+    setFilled(next)
+    // 仅在孩子调整选区时判断，初始的空饼图不触发提交。
+    const raw = `${next}/${den}`
+    if (autoSubmitOnMatch && checkAnswer(raw, answer)) submit(raw)
   }
 
   return (
-    <div className="flex w-full flex-col items-center gap-4">
-      <div
-        className="flex w-full max-w-[320px] flex-wrap items-center justify-center gap-3 rounded-2xl px-4 py-5"
-        style={{
-          background: 'rgba(255,255,255,0.04)',
-          border: '1px solid rgba(255,255,255,0.08)',
-        }}
-      >
-        <Pie fillCount={operands[0]} den={den} fillColor="#fbbf24" />
-
-        <span className="font-fredoka text-[26px] font-black" style={{ color: '#c4b5fd' }}>
-          {op}
-        </span>
-
-        <Pie fillCount={operands[1]} den={den} fillColor="#fbbf24" />
-
-        <span className="font-fredoka text-[26px] font-black" style={{ color: '#c4b5fd' }}>
-          =
-        </span>
-
-        <div className="flex flex-col items-center gap-1.5">
-          <Pie fillCount={filled} den={den} fillColor="#a78bfa" onSliceClick={tap} size={120} />
-          <span
-            className="font-fredoka text-[15px] font-black tabular-nums"
-            style={{ color: filled > 0 ? '#c4b5fd' : 'rgba(196,181,253,0.45)' }}
-          >
-            {filled}/{den}
-          </span>
+    <div className="calc-workspace">
+      <div className="calc-problem flex flex-col items-center">
+        <div className="my-auto flex w-full shrink-0 flex-col items-center gap-[clamp(8px,2svh,20px)]">
+          {equation}
+          <div className="flex items-center justify-center gap-3">
+            <Pie fillCount={operands[0]} den={den} />
+            <span className="font-fredoka text-2xl font-bold text-[#aeb7ca]">{op}</span>
+            <Pie fillCount={operands[1]} den={den} />
+          </div>
         </div>
       </div>
-
-      <button
-        type="button"
-        onClick={submit}
-        disabled={locked}
-        className="font-fredoka h-14 w-full max-w-[320px] rounded-2xl text-[24px] font-black transition-all select-none active:scale-[0.97]"
-        style={
-          locked
-            ? {
-                background: 'rgba(16,185,129,0.15)',
-                color: 'rgba(16,185,129,0.35)',
-                border: '1px solid rgba(16,185,129,0.25)',
-                cursor: 'not-allowed',
-              }
-            : {
-                background: '#059669',
-                color: '#ffffff',
-                boxShadow: '0 3px 0 rgba(16,185,129,0.35)',
-                border: '1px solid rgba(16,185,129,0.25)',
-                cursor: 'pointer',
-              }
-        }
-      >
-        ✓
-      </button>
+      <div className="calc-pie-answer flex flex-col items-center justify-center gap-2">
+        <Pie fillCount={filled} den={den} onChange={handleChange} disabled={locked} />
+        <span className="font-fredoka text-xl leading-none font-bold text-[#f2f4fb] tabular-nums">
+          {filled}/{den}
+        </span>
+        <Button
+          type="button"
+          color="teal"
+          size="3"
+          radius="large"
+          onClick={() => submit(`${filled}/${den}`)}
+          disabled={locked}
+          className="min-h-11 w-full max-w-80"
+        >
+          确认答案
+        </Button>
+      </div>
     </div>
   )
 }

@@ -1,9 +1,11 @@
 import {
-  AstNode, CalcOp, makeQuestion, OP_SYMBOL, randInt, pickOne,
+  AstNode, CalcOp, makeQuestion, OP_SYMBOL, parseSignature, randInt, pickOne,
 } from './calc-ast'
 import type { CalcCategory, CalcQuestion } from '@rosie/core'
 import { decimalAnswer, fractionAnswer, remainderAnswer } from './calc-answer'
+import { coverageUniverse } from './calc-coverage'
 import {
+  addHasCarry,
   genAdd100Comp,
   genSubRound,
   genMul2d1d,
@@ -11,6 +13,8 @@ import {
   genZerosMul,
   genDiv2d1d,
   genZerosDiv,
+  pairSampler,
+  subHasBorrow,
 } from './calc-block-gens'
 
 export interface CalcBlock {
@@ -18,11 +22,10 @@ export interface CalcBlock {
   op: CalcOp
   label: string
   group: 'add' | 'sub' | 'mul' | 'div' | 'decimal' | 'fraction'
-  /** When true, buildSession never reconstructs this block's facts from a signature
-   *  (their answers don't round-trip through the integer AST, e.g. remainder). */
-  noResurface?: boolean
   generateSingle(): CalcQuestion
   sampleTerm(): { ast: AstNode; value: number }
+  /** Preserve a selected table when the skeleton only has room for one factor. */
+  sampleFactor?(): number
 }
 
 function addBlock(id: string, label: string, gen: () => [number, number]): CalcBlock {
@@ -32,7 +35,10 @@ function addBlock(id: string, label: string, gen: () => [number, number]): CalcB
       const [a, b] = gen()
       return makeQuestion({ op: 'add', left: a, right: b }, 0, 'addsub', 1)
     },
-    sampleTerm() { const [a] = gen(); return { ast: a, value: a } },
+    sampleTerm() {
+      const [a, b] = gen()
+      return { ast: { op: 'add', left: a, right: b }, value: a + b }
+    },
   }
 }
 function subBlock(id: string, label: string, gen: () => [number, number]): CalcBlock {
@@ -42,7 +48,10 @@ function subBlock(id: string, label: string, gen: () => [number, number]): CalcB
       const [a, b] = gen()
       return makeQuestion({ op: 'sub', left: a, right: b }, 0, 'addsub', 1)
     },
-    sampleTerm() { const [a] = gen(); return { ast: a, value: a } },
+    sampleTerm() {
+      const [a, b] = gen()
+      return { ast: { op: 'sub', left: a, right: b }, value: a - b }
+    },
   }
 }
 function mulBlock(id: string, label: string, gen: () => [number, number]): CalcBlock {
@@ -81,7 +90,6 @@ function remainderBlock(
     op: 'div',
     label,
     group: 'div',
-    noResurface: true,
     generateSingle(): CalcQuestion {
       const { dividend, divisor, quotient, remainder } = gen()
       return {
@@ -114,7 +122,6 @@ function decimalBlock(
     op: 'add',
     label,
     group: 'decimal',
-    noResurface: true,
     generateSingle(): CalcQuestion {
       const { left, right, op, value, places } = gen()
       const category: CalcCategory = op === 'add' || op === 'sub' ? 'addsub' : 'muldiv'
@@ -149,7 +156,6 @@ function fractionBlock(
     op: 'add',
     label,
     group: 'fraction',
-    noResurface: true,
     generateSingle(): CalcQuestion {
       const { left, right, op, value } = gen()
       const category: CalcCategory = op === 'add' || op === 'sub' ? 'addsub' : 'muldiv'
@@ -171,45 +177,47 @@ function fractionBlock(
   }
 }
 
+/** Direct drills and random fills share the same ordered facts as daily coverage. */
+function corePair(id: string): () => [number, number] {
+  return () => {
+    const universe = coverageUniverse(id)
+    if (!universe) throw new Error(`Missing calc universe: ${id}`)
+    const ast = parseSignature(universe.signatureAt(randInt(0, universe.size - 1)))
+    if (typeof ast === 'number' || typeof ast.left !== 'number' || typeof ast.right !== 'number') {
+      throw new Error(`Expected a number pair in ${id}`)
+    }
+    return [ast.left, ast.right]
+  }
+}
+
 const addGen = {
-  r10: (): [number, number] => { const a = randInt(0, 10); return [a, randInt(0, 10 - a)] },
-  r20a: (): [number, number] => { const a = randInt(10, 19); return [a, randInt(0, 9 - (a % 10))] },
-  r20b: (): [number, number] => { const a = randInt(2, 9); return [a, randInt(Math.max(2, 11 - a), 9)] },
-  r100a: (): [number, number] => {
-    const aT = randInt(1, 8) * 10, aO = randInt(0, 9)
-    const bT = randInt(0, 9 - aT / 10) * 10, bO = randInt(0, 9 - aO)
-    return [aT + aO, bT + bO]
-  },
-  r100b: (): [number, number] => {
-    let a: number, b: number, t = 0
-    do { a = randInt(10, 89); b = randInt(10, 99 - a); t++ } while ((a % 10) + (b % 10) < 10 && t < 6)
-    return [a, b]
-  },
+  r10: corePair('add:10'),
+  r20a: corePair('add:20a'),
+  r20b: corePair('add:20b'),
+  r100a: pairSampler([1, 99], [1, 99], (a, b) =>
+    Math.max(a, b) >= 10 && a + b < 100 && !addHasCarry(a, b)),
+  r100b: pairSampler([1, 99], [1, 99], (a, b) =>
+    Math.max(a, b) >= 10 && a + b <= 100 && addHasCarry(a, b)),
   r1000: (): [number, number] => { const a = randInt(100, 899); return [a, randInt(50, Math.min(999 - a, 500))] },
   r10000: (): [number, number] => { const a = randInt(1000, 8000); return [a, randInt(500, Math.min(9999 - a, 3000))] },
 }
 const subGen = {
-  r10: (): [number, number] => { const a = randInt(0, 10); return [a, randInt(0, a)] },
-  r20a: (): [number, number] => { const a = randInt(10, 20); return [a, randInt(0, a % 10)] },
-  // a capped at 18: a=19 (units 9) has no single-digit borrow subtrahend → randInt(10,9) degenerates to b=10.
-  r20b: (): [number, number] => { const a = randInt(11, 18); return [a, randInt((a % 10) + 1, 9)] },
-  r100a: (): [number, number] => {
-    const aT = randInt(2, 9) * 10, aO = randInt(0, 9)
-    const bT = randInt(0, aT / 10 - 1) * 10, bO = randInt(0, aO)
-    return [aT + aO, bT + bO]
-  },
-  r100b: (): [number, number] => {
-    let a: number, b: number, t = 0
-    do { a = randInt(21, 100); b = randInt(11, a - 1); t++ } while ((a % 10) >= (b % 10) && t < 6)
-    return [a, b]
-  },
+  r10: corePair('sub:10'),
+  r20a: corePair('sub:20a'),
+  r20b: corePair('sub:20b'),
+  r100a: pairSampler([20, 99], [1, 98], (a, b) => b < a && !subHasBorrow(a, b)),
+  r100b: pairSampler([20, 100], [1, 99], (a, b) => b < a && subHasBorrow(a, b)),
   r1000: (): [number, number] => { const a = randInt(100, 999); return [a, randInt(50, a - 1)] },
   r10000: (): [number, number] => { const a = randInt(1000, 9999); return [a, randInt(100, a - 1)] },
 }
-function mulKey(keys: readonly number[], otherMin: number, otherMax: number) {
-  return (): [number, number] => {
-    const k = pickOne(keys), o = randInt(otherMin, otherMax)
-    return Math.random() < 0.5 ? [k, o] : [o, k]
+function mulKeyBlock(id: string, label: string, keys: readonly number[], max: number): CalcBlock {
+  const sampleFactor = () => pickOne(keys)
+  return {
+    ...mulBlock(id, label, () => {
+      const k = sampleFactor(), o = randInt(2, max)
+      return Math.random() < 0.5 ? [k, o] : [o, k]
+    }),
+    sampleFactor,
   }
 }
 function mulBoth(min: number, max: number) {
@@ -221,6 +229,9 @@ function divKey(divisors: readonly number[], qMin: number, qMax: number) {
 function divRange(dMin: number, dMax: number, qMin: number, qMax: number) {
   return (): [number, number] => { const d = randInt(dMin, dMax), q = randInt(qMin, qMax); return [d * q, d] }
 }
+
+// Keep a fractional dividend so e.g. 5 ÷ 2 belongs only to remainder practice.
+const decimalDivision = pairSampler([11, 89], [2, 9], (q, d) => (q * d) % 10 !== 0)
 
 export const BLOCKS: CalcBlock[] = [
   addBlock('add:10', '10 以内', addGen.r10),
@@ -239,20 +250,20 @@ export const BLOCKS: CalcBlock[] = [
   subBlock('sub:round', '整百/整千减多位数', genSubRound),
   subBlock('sub:1000', '1000 以内', subGen.r1000),
   subBlock('sub:10000', '万以内', subGen.r10000),
-  mulBlock('mul:25', '×2、5', mulKey([2, 5], 2, 9)),
-  mulBlock('mul:34', '×3、4', mulKey([3, 4], 2, 9)),
-  mulBlock('mul:67', '×6、7', mulKey([6, 7], 2, 9)),
-  mulBlock('mul:89', '×8、9', mulKey([8, 9], 2, 9)),
+  mulKeyBlock('mul:25', '×2、5', [2, 5], 9),
+  mulKeyBlock('mul:34', '×3、4', [3, 4], 9),
+  mulKeyBlock('mul:67', '×6、7', [6, 7], 9),
+  mulKeyBlock('mul:89', '×8、9', [8, 9], 9),
   mulBlock('mul:29', '2-9 综合', mulBoth(2, 9)),
-  mulBlock('mul:1012', '×10-12', mulKey([10, 11, 12], 2, 12)),
-  mulBlock('mul:1319', '×13-19', mulKey([13, 14, 15, 16, 17, 18, 19], 2, 19)),
+  mulKeyBlock('mul:1012', '×10-12', [10, 11, 12], 12),
+  mulKeyBlock('mul:1319', '×13-19', [13, 14, 15, 16, 17, 18, 19], 19),
   mulBlock('mul:219', '2-19 综合', mulBoth(2, 19)),
   mulBlock('mul:2d1d-nc', '两位数×一位数（不进位）', () => genMul2d1d(false)),
   mulBlock('mul:2d1d-c', '两位数×一位数（进位）', () => genMul2d1d(true)),
   mulBlock('mul:3d1d-nc', '三位数×一位数（不进位）', () => genMul3d1d(false)),
-  mulBlock('mul:3d1d-c', '三位数×一位数（进位）', () => genMul3d1d(true)),
+  mulBlock('mul:3d1d-c', '三位数×一位数（进位）', () => genMul3d1d(true, 1)),
   mulBlock('mul:zeros', '整十/整百乘法', genZerosMul),
-  mulBlock('mul:2d', '两位数×两位数', mulBoth(11, 99)),
+  mulBlock('mul:2d', '两位数×两位数', mulBoth(10, 99)),
   divBlock('div:25', '÷2、5', divKey([2, 5], 2, 9)),
   divBlock('div:34', '÷3、4', divKey([3, 4], 2, 9)),
   divBlock('div:69', '÷6-9', divKey([6, 7, 8, 9], 2, 9)),
@@ -293,8 +304,7 @@ export const BLOCKS: CalcBlock[] = [
     return { left: a / 10, right: k, op: 'mul', value: (a * k) / 10, places: 1 }
   }),
   decimalBlock('dec:divInt', '小数÷整数', () => {
-    const q = randInt(1, 8) * 10 + randInt(1, 9)
-    const d = randInt(2, 9)
+    const [q, d] = decimalDivision()
     return { left: (q * d) / 10, right: d, op: 'div', value: q / 10, places: 1 }
   }),
   fractionBlock('frac:add-same', '同分母加减', () => {

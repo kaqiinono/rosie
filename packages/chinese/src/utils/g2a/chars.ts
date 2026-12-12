@@ -367,7 +367,7 @@ export const CHARS: CharEntry[] = [
   },
   {
     "char": "教",
-    "pinyin": "jiào",
+    "pinyin": "jiāo",
     "pinyinInitial": "J",
     "grade": 2,
     "semester": "上",
@@ -591,7 +591,6 @@ export const CHARS: CharEntry[] = [
     "radicalName": "",
     "structure": "",
     "phrases": [
-      "蝌蚪",
       "蝌蚪"
     ],
     "strokeCount": 0
@@ -612,7 +611,6 @@ export const CHARS: CharEntry[] = [
     "radicalName": "",
     "structure": "",
     "phrases": [
-      "蝌蚪",
       "蝌蚪"
     ],
     "strokeCount": 0
@@ -989,7 +987,7 @@ export const CHARS: CharEntry[] = [
   },
   {
     "char": "没",
-    "pinyin": "méi",
+    "pinyin": "mò",
     "pinyinInitial": "M",
     "grade": 2,
     "semester": "上",
@@ -2462,8 +2460,8 @@ export const CHARS: CharEntry[] = [
   },
   {
     "char": "行",
-    "pinyin": "xíng",
-    "pinyinInitial": "X",
+    "pinyin": "háng",
+    "pinyinInitial": "H",
     "grade": 2,
     "semester": "上",
     "unit": 2,
@@ -3646,7 +3644,7 @@ export const CHARS: CharEntry[] = [
   },
   {
     "char": "场",
-    "pinyin": "chǎng",
+    "pinyin": "cháng",
     "pinyinInitial": "C",
     "grade": 2,
     "semester": "上",
@@ -4006,8 +4004,8 @@ export const CHARS: CharEntry[] = [
   },
   {
     "char": "弹",
-    "pinyin": "dàn",
-    "pinyinInitial": "D",
+    "pinyin": "tán",
+    "pinyinInitial": "T",
     "grade": 2,
     "semester": "上",
     "unit": 3,
@@ -4542,8 +4540,8 @@ export const CHARS: CharEntry[] = [
   },
   {
     "char": "系",
-    "pinyin": "xì",
-    "pinyinInitial": "X",
+    "pinyin": "jì",
+    "pinyinInitial": "J",
     "grade": 2,
     "semester": "上",
     "unit": 3,
@@ -5370,7 +5368,7 @@ export const CHARS: CharEntry[] = [
   },
   {
     "char": "撒",
-    "pinyin": "sā",
+    "pinyin": "sǎ",
     "pinyinInitial": "S",
     "grade": 2,
     "semester": "上",
@@ -5391,7 +5389,7 @@ export const CHARS: CharEntry[] = [
   },
   {
     "char": "数",
-    "pinyin": "shù",
+    "pinyin": "shǔ",
     "pinyinInitial": "S",
     "grade": 2,
     "semester": "上",
@@ -6734,7 +6732,7 @@ export const CHARS: CharEntry[] = [
   },
   {
     "char": "都",
-    "pinyin": "dōu",
+    "pinyin": "dū",
     "pinyinInitial": "D",
     "grade": 2,
     "semester": "上",
@@ -7275,7 +7273,7 @@ export const CHARS: CharEntry[] = [
   },
   {
     "char": "分",
-    "pinyin": "fēn",
+    "pinyin": "fèn",
     "pinyinInitial": "F",
     "grade": 2,
     "semester": "上",
@@ -7392,7 +7390,7 @@ export const CHARS: CharEntry[] = [
   },
   {
     "char": "好",
-    "pinyin": "hǎo",
+    "pinyin": "hào",
     "pinyinInitial": "H",
     "grade": 2,
     "semester": "上",
@@ -7488,7 +7486,7 @@ export const CHARS: CharEntry[] = [
   },
   {
     "char": "干",
-    "pinyin": "gàn",
+    "pinyin": "gān",
     "pinyinInitial": "G",
     "grade": 2,
     "semester": "上",
@@ -8560,7 +8558,7 @@ export const CHARS: CharEntry[] = [
   },
   {
     "char": "当",
-    "pinyin": "dāng",
+    "pinyin": "dàng",
     "pinyinInitial": "D",
     "grade": 2,
     "semester": "上",
@@ -8671,8 +8669,8 @@ export const CHARS: CharEntry[] = [
   },
   {
     "char": "重",
-    "pinyin": "zhòng",
-    "pinyinInitial": "Z",
+    "pinyin": "chóng",
+    "pinyinInitial": "C",
     "grade": 2,
     "semester": "上",
     "unit": 5,
@@ -10015,7 +10013,7 @@ export const CHARS: CharEntry[] = [
   },
   {
     "char": "担",
-    "pinyin": "dān",
+    "pinyin": "dàn",
     "pinyinInitial": "D",
     "grade": 2,
     "semester": "上",
@@ -11325,7 +11323,7 @@ export const CHARS: CharEntry[] = [
   },
   {
     "char": "杆",
-    "pinyin": "gān",
+    "pinyin": "gǎn",
     "pinyinInitial": "G",
     "grade": 2,
     "semester": "上",
@@ -11346,7 +11344,7 @@ export const CHARS: CharEntry[] = [
   },
   {
     "char": "杠",
-    "pinyin": "gāng",
+    "pinyin": "gàng",
     "pinyinInitial": "G",
     "grade": 2,
     "semester": "上",
@@ -11685,7 +11683,7 @@ export const CHARS: CharEntry[] = [
   },
   {
     "char": "笼",
-    "pinyin": "lóng",
+    "pinyin": "lǒng",
     "pinyinInitial": "L",
     "grade": 2,
     "semester": "上",
@@ -13618,7 +13616,7 @@ export const CHARS: CharEntry[] = [
   },
   {
     "char": "扎",
-    "pinyin": "zhā",
+    "pinyin": "zā",
     "pinyinInitial": "Z",
     "grade": 2,
     "semester": "上",
@@ -14158,10 +14156,6 @@ export const CHARS: CharEntry[] = [
     "phrases": [
       {
         "text": "可爱",
-        "source": "teacher"
-      },
-      {
-        "text": "相亲",
         "source": "teacher"
       },
       {

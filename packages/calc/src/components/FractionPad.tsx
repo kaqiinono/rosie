@@ -1,8 +1,15 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
+import type { CalcAnswer } from '@rosie/core'
+import { Button } from '@rosie/ui/themes'
+import { checkAnswer, shouldAdvanceFractionNumerator } from '../utils/calc-answer'
+import CalcKeypad from './CalcKeypad'
 
 interface Props {
+  equation?: ReactNode
+  answer: Extract<CalcAnswer, { kind: 'fraction' }>
+  autoSubmitOnMatch: boolean
   /** Submits the combined answer as "numerator/denominator". */
   onSubmit: (combined: string) => void
   disabled?: boolean
@@ -10,136 +17,99 @@ interface Props {
 
 type Cell = 'num' | 'den'
 
-const DIGIT_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', 'Enter'] as const
-
 const MAX_LEN = 2
 
-export default function FractionPad({ onSubmit, disabled }: Props) {
+export default function FractionPad({ equation, answer, autoSubmitOnMatch, onSubmit, disabled }: Props) {
   const [numerator, setNumerator] = useState('')
   const [denominator, setDenominator] = useState('')
   const [active, setActive] = useState<Cell>('num')
   const [submitted, setSubmitted] = useState(false)
+  const denominatorRef = useRef<HTMLButtonElement>(null)
+  const submitting = useRef(false)
 
-  const canSubmit =
-    !submitted && !disabled && numerator.length > 0 && denominator.length > 0 && denominator !== '0'
+  const locked = disabled || submitted
+  const canSubmit = !locked && numerator.length > 0 && denominator.length > 0 && denominator !== '0'
   const activeValue = active === 'num' ? numerator : denominator
+  const setActiveValue = active === 'num' ? setNumerator : setDenominator
 
-  const setActiveValue = (next: string) => {
-    if (active === 'num') setNumerator(next)
-    else setDenominator(next)
+  const submit = (num: string, den: string) => {
+    if (locked || submitting.current || !num || !den || den === '0') return
+    submitting.current = true
+    setSubmitted(true)
+    onSubmit(`${num}/${den}`)
   }
 
-  const handleKey = (key: (typeof DIGIT_KEYS)[number]) => {
-    if (disabled || submitted) return
-    if (key === 'Enter') {
-      // Current cell done → jump to the next cell; on the last cell, submit.
-      if (active === 'num') {
-        setActive('den')
-        return
-      }
-      if (!canSubmit) return
-      setSubmitted(true)
-      onSubmit(`${numerator}/${denominator}`)
+  const focusDenominator = () => {
+    setActive('den')
+    denominatorRef.current?.focus({ preventScroll: true })
+  }
+
+  const enterDigit = (digit: number) => {
+    if (locked || submitting.current || activeValue.length >= MAX_LEN) return
+    const next = activeValue === '0' ? String(digit) : activeValue + digit
+    const num = active === 'num' ? next : numerator
+    const den = active === 'den' ? next : denominator
+    setActiveValue(next)
+
+    if (active === 'num' && shouldAdvanceFractionNumerator(num, answer)) focusDenominator()
+    if (autoSubmitOnMatch && checkAnswer(`${num}/${den}`, answer)) submit(num, den)
+  }
+
+  const advance = () => {
+    if (locked) return
+    if (active === 'num') {
+      focusDenominator()
       return
     }
-    if (key === '⌫') {
-      setActiveValue(activeValue.slice(0, -1))
-      return
-    }
-    if (activeValue.length >= MAX_LEN) return
-    setActiveValue(activeValue === '0' ? key : activeValue + key)
+    submit(numerator, denominator)
   }
 
   const renderCell = (which: Cell, value: string) => {
-    const on = active === which
+    const selected = active === which
+    const label = which === 'num' ? '分子' : '分母'
     return (
-      <button
+      <Button
+        ref={which === 'den' ? denominatorRef : undefined}
         type="button"
-        onClick={() => !disabled && !submitted && setActive(which)}
-        className="font-fredoka flex h-14 w-24 items-center justify-center rounded-2xl border-2 text-[28px] font-black tabular-nums transition-all select-none active:scale-[0.95] sm:h-16 sm:w-28"
-        style={{
-          borderColor: on ? 'rgba(139,92,246,0.6)' : 'rgba(255,255,255,0.1)',
-          background: on ? 'rgba(139,92,246,0.2)' : 'rgba(255,255,255,0.05)',
-          color: on ? '#c4b5fd' : '#f5f3ff',
-          boxShadow: on ? '0 3px 0 rgba(139,92,246,.3)' : 'none',
-        }}
+        variant="soft"
+        radius="large"
+        color={selected ? 'violet' : 'gray'}
+        data-soft-outline="none"
+        aria-label={`${label} ${value || '待输入'}`}
+        aria-pressed={selected}
+        disabled={locked}
+        onClick={() => setActive(which)}
+        className={`h-[clamp(44px,7svh,60px)] min-h-11 w-24 border-2 text-[#f2f4fb] ${selected
+          ? 'border-[#b5a6ed] bg-[#292744]'
+          : 'border-transparent bg-[#202939]'}`}
       >
-        {value || (on ? '·' : '')}
-      </button>
+        <span className="font-fredoka text-2xl font-bold tabular-nums">
+          {value || (selected ? '·' : '')}
+        </span>
+      </Button>
     )
   }
 
   return (
-    <div className="flex w-full flex-col items-center gap-4">
-      {/* Stacked numerator / denominator, separated by a fraction bar. */}
-      <div
-        className="flex w-full max-w-[320px] flex-col items-center gap-2.5 rounded-2xl px-4 py-4"
-        style={{
-          background: 'rgba(255,255,255,0.04)',
-          border: '1px solid rgba(255,255,255,0.08)',
-        }}
-      >
-        {renderCell('num', numerator)}
-        <div
-          className="h-[3px] w-24 rounded-full sm:w-28"
-          style={{ background: 'rgba(196,181,253,0.45)' }}
-        />
-        {renderCell('den', denominator)}
+    <div className="calc-workspace">
+      <div className="calc-problem flex flex-col items-center">
+        <div className="my-auto flex w-full shrink-0 flex-col items-center gap-[clamp(8px,2svh,20px)]">
+          {equation}
+          <div className="flex flex-col items-center gap-1.5">
+            {renderCell('num', numerator)}
+            <div className="h-0.5 w-28 rounded-full bg-[#aeb7ca]" />
+            {renderCell('den', denominator)}
+          </div>
+        </div>
       </div>
-
-      {/* Keypad — matches NumberPad/RemainderPad sizing/look. */}
-      <div className="grid w-full max-w-[320px] grid-cols-3 gap-2.5">
-        {DIGIT_KEYS.map((key) => {
-          const isAction = key === 'Enter'
-          const isDel = key === '⌫'
-          // The action key switches cells (分子 → 分母 = Enter) and only submits (✓) on the last cell.
-          const onLastCell = active === 'den'
-          const actionLabel = onLastCell ? '✓' : 'Enter'
-          const enterReady = !onLastCell || canSubmit
-          const inactive = disabled || submitted || (isAction && !enterReady)
-          return (
-            <button
-              key={key}
-              type="button"
-              onClick={() => handleKey(key)}
-              disabled={inactive}
-              className={`h-14 rounded-2xl font-black transition-all select-none active:scale-[0.93] ${isAction && !onLastCell ? 'text-[15px]' : 'text-[24px]'}`}
-              style={
-                isAction
-                  ? onLastCell
-                    ? {
-                        background: inactive ? 'rgba(16,185,129,0.15)' : '#059669',
-                        color: inactive ? 'rgba(16,185,129,0.35)' : '#ffffff',
-                        boxShadow: inactive ? 'none' : '0 3px 0 rgba(16,185,129,0.35)',
-                        border: '1px solid rgba(16,185,129,0.25)',
-                        cursor: inactive ? 'not-allowed' : 'pointer',
-                      }
-                    : {
-                        background: 'rgba(139,92,246,0.18)',
-                        color: '#c4b5fd',
-                        border: '1px solid rgba(139,92,246,0.4)',
-                        boxShadow: '0 3px 0 rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,0.06)',
-                        cursor: 'pointer',
-                      }
-                  : isDel
-                    ? {
-                        background: 'rgba(239,68,68,0.1)',
-                        color: disabled || submitted ? 'rgba(252,165,165,0.3)' : '#fca5a5',
-                        border: '1px solid rgba(239,68,68,0.2)',
-                      }
-                    : {
-                        background: 'rgba(255,255,255,0.05)',
-                        color: disabled || submitted ? 'rgba(245,243,255,0.25)' : '#f5f3ff',
-                        border: '1px solid rgba(255,255,255,0.1)',
-                        boxShadow: '0 3px 0 rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,0.06)',
-                      }
-              }
-            >
-              {isAction ? actionLabel : key}
-            </button>
-          )
-        })}
-      </div>
+      <CalcKeypad
+        onDigit={enterDigit}
+        onDelete={() => setActiveValue(activeValue.slice(0, -1))}
+        onAction={advance}
+        action={active === 'den' ? 'submit' : 'next'}
+        disabled={locked}
+        actionDisabled={active === 'den' && !canSubmit}
+      />
     </div>
   )
 }

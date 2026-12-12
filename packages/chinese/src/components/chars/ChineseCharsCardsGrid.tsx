@@ -7,6 +7,7 @@ import CharFlashCard, { type CharFlashCardData } from './CharFlashCard'
 interface ChineseCharsCardsGridProps {
   cards: CharCardItem[]
   charByKey: Map<string, ChineseCharProfile>
+  reviewHolds?: readonly string[]
   flippedSet: Set<number>
   onFlip: (index: number) => void
 }
@@ -14,10 +15,13 @@ interface ChineseCharsCardsGridProps {
 function toFlashData(
   card: CharCardItem,
   profile: ChineseCharProfile | undefined,
+  reviewHolds?: readonly string[],
 ): CharFlashCardData {
   return {
     char: card.char,
-    pinyin: card.pinyin || profile?.pinyin || '',
+    pinyin: card.pinyin,
+    lessonKey: card.lessonKey,
+    reviewHolds,
     unit: card.unit,
     unitLessonNo: card.unitLessonNo,
     bookLessonNo: card.bookLessonNo,
@@ -33,6 +37,7 @@ function toFlashData(
 export default function ChineseCharsCardsGrid({
   cards,
   charByKey,
+  reviewHolds,
   flippedSet,
   onFlip,
 }: ChineseCharsCardsGridProps) {
@@ -46,8 +51,8 @@ export default function ChineseCharsCardsGrid({
     <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-4">
       {cards.map((card, index) => (
         <CharFlashCard
-          key={`${card.lessonKey}::${card.charKey}`}
-          data={toFlashData(card, charByKey.get(card.charKey))}
+          key={`${card.lessonKey}::${card.charKey}::${card.pinyin}`}
+          data={toFlashData(card, charByKey.get(card.charKey), reviewHolds)}
           flipped={flippedSet.has(index)}
           onFlip={() => onFlip(index)}
           index={index}

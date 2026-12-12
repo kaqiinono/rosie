@@ -14,6 +14,8 @@ import urllib.request
 from collections import defaultdict
 from pathlib import Path
 
+from card_phrase_rules import valid_example
+
 PKG = Path(__file__).resolve().parents[1]
 REPO = PKG.parents[1]
 DICT_CACHE = REPO / "docs/chinese/makemeahanzi-dictionary.txt"
@@ -424,7 +426,7 @@ def generate_book(book_slug: str, hanzi_dir: Path, mm_dict: dict[str, dict]) -> 
     char_tiers: dict[str, set[str]] = defaultdict(set)
     char_phrases: dict[str, set[str]] = defaultdict(set)
     char_phrase_sources: dict[str, dict[str, str]] = defaultdict(dict)
-    lesson_recall: dict[str, set[str]] = defaultdict(set)
+    lesson_recall: dict[str, list[str]] = defaultdict(list)
 
     for g in lesson_groups:
         for track, chars_key, py_key in (
@@ -444,14 +446,20 @@ def generate_book(book_slug: str, hanzi_dir: Path, mm_dict: dict[str, dict]) -> 
 
     for p in phrases:
         phrase = p["phrase"]
-        lk = p["lessonKey"]
-        if len(phrase) == 2 and all(len(c) == 1 for c in phrase):
+        lk = db_lesson_key(p["lessonKey"], book_slug)
+        if len(phrase) < 2 or phrase in {"读轻声", "的人"}:
+            raise ValueError(f"{lk}: 请回看原页，词组残缺或混入旁注 {phrase!r}")
+        if len(phrase) == 2:
             for ch in phrase:
                 ck = f"{char_key_prefix}{ch}"
                 if ck in char_tiers or ck in char_pinyin:
                     char_phrases[ck].add(phrase)
-        else:
-            lesson_recall[lk].add(phrase)
+        # 二上第 4、7、19、24、41、46 页均为“读一读，记一记”。双字词同时保留在字卡和课后回顾。
+        is_recall = book_slug == "g2a" and p["lessonKey"] in {
+            "u1-l1", "u1-l2", "u2-l2", "u2-l4", "u4-l7", "u4-l9",
+        }
+        if (is_recall or len(phrase) > 2) and phrase not in lesson_recall[lk]:
+            lesson_recall[lk].append(phrase)
 
     all_char_keys = sorted(set(char_tiers.keys()) | set(char_pinyin.keys()))
     errors: list[str] = []
@@ -467,7 +475,8 @@ def generate_book(book_slug: str, hanzi_dir: Path, mm_dict: dict[str, dict]) -> 
             continue
         for phrase in entry.get("phrases", []):
             text, source = normalize_phrase(phrase)
-            if not text:
+            if not valid_example(entry["char"], text):
+                errors.append(f"{ck}: 请核对组词 {text!r}")
                 continue
             char_phrases[ck].add(text)
             if source:
@@ -526,7 +535,7 @@ def generate_book(book_slug: str, hanzi_dir: Path, mm_dict: dict[str, dict]) -> 
     for sort_i, g in enumerate(lesson_groups):
         lk = db_lesson_key(g["lessonKey"], book_slug)
         ut = unit_type_by_num.get(g["unit"])
-        recall = sorted(lesson_recall.get(lk, set()))
+        recall = lesson_recall.get(lk, [])
         lesson_rows.append(
             "  ("
             + ", ".join(

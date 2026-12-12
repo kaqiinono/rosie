@@ -2,11 +2,15 @@ import type { ChineseLessonRow } from '../types/chineseCharData'
 import type { CharCardItem } from './chinese-chars-session-helpers'
 import { buildLessonDisplayMap } from './chinese-lesson-display'
 import type { WordCardItem } from './chinese-pinyin-write-helpers'
+import { alignWordPinyin } from './chinese-word-pinyin'
+import { getLessonReadingWords, isCharHeld, isTextHeld } from './chinese-book-content'
+import { readingPhrases } from './chinese-character-reading'
 
 export type PinyinWritePrintKind = 'words' | 'chars' | 'all'
 
 export interface PinyinWritePrintCell {
   pinyin: string
+  clue?: string
 }
 
 /** 一个词语内的若干音节格 */
@@ -35,12 +39,6 @@ export interface PinyinWritePrintLessonBlock {
 
 const CHARS_PER_ROW = 10
 const WORD_SYLLABLES_PER_ROW = 8
-
-function splitPinyinSyllables(pinyin: string): string[] {
-  const trimmed = pinyin.trim()
-  if (!trimmed) return []
-  return trimmed.split(/\s+/).filter(Boolean)
-}
 
 function chunkArray<T>(items: T[], size: number): T[][] {
   if (items.length === 0) return []
@@ -110,8 +108,9 @@ export function buildWordPrintSections(
   const order: string[] = []
 
   for (const word of words) {
-    const cells = splitPinyinSyllables(word.pinyin).map((pinyin) => ({ pinyin }))
-    if (cells.length === 0) continue
+    if (isTextHeld(allLessons[0]?.reviewHolds, word.lessonKey, word.word)) continue
+    const cells = alignWordPinyin(word.word, word.pinyin)?.map((pinyin) => ({ pinyin }))
+    if (!cells) continue
     pushLessonWordGroups(byLesson, order, word.lessonKey, { cells })
   }
 
@@ -136,12 +135,16 @@ export function buildCharPrintSections(
   const order: string[] = []
 
   for (const card of cards) {
-    const syllables = splitPinyinSyllables(card.pinyin)
-    const cells =
-      syllables.length > 0
-        ? syllables.map((pinyin) => ({ pinyin }))
-        : [{ pinyin: card.pinyin || ' ' }]
-    pushLessonCells(byLesson, order, card.lessonKey, cells)
+    const holds = allLessons[0]?.reviewHolds
+    if (!card.pinyin || isCharHeld(holds, card.lessonKey, card.char)) continue
+    const word = readingPhrases(
+      card.char, card.pinyin, [], getLessonReadingWords(card.lessonKey, holds),
+      phrase => !isTextHeld(holds, card.lessonKey, phrase),
+    ).find(phrase => phrase.length <= 4)
+    pushLessonCells(byLesson, order, card.lessonKey, [{
+      pinyin: card.pinyin,
+      clue: word?.replace(card.char, '□') ?? (card.isRecognize ? '识字表' : '写字表'),
+    }])
   }
 
   return order.map((lessonKey) => {

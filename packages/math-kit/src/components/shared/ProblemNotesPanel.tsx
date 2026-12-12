@@ -2,8 +2,10 @@
 
 import { useCallback, useState } from 'react'
 import clsx from 'clsx'
+import { NotebookPen } from 'lucide-react'
 import type { Problem } from '@rosie/core'
 import { useAuth } from '@rosie/core'
+import { Button, Separator } from '@rosie/ui/themes'
 import { lessonIdFromProblemId, lessonSummaryProblemId } from '@rosie/math-kit/constants'
 import MathProblemNotesPanel from '@rosie/math-kit/admin/MathProblemNotesPanel'
 import LessonSummaryBody from '@rosie/math-kit/components/shared/LessonSummaryBody'
@@ -11,11 +13,14 @@ import { useMathProblemNotesAdmin } from '@rosie/math-kit/hooks/useMathProblemNo
 import { useProblemNotes } from '@rosie/math-kit/hooks/useProblemNotes'
 import { useLessonSummary } from '@rosie/math-kit/hooks/useLessonSummary'
 import { isRichBodyEmpty, sanitizeRichHtml } from '@rosie/math-kit/utils/sanitize-summary-html'
+import ProblemDraftActions from './ProblemDraftActions'
+import ProblemVideoReplay from './ProblemVideoReplay'
 
 type Props = {
   problemId: string
   /** Pass on problem detail pages to enable in-place note editing for logged-in users. */
   problem?: Problem
+  planPractice?: boolean
   className?: string
 }
 
@@ -197,7 +202,7 @@ function NotesPanelStyles() {
 }
 
 /** Notes below the answer area — read-only for viewers; editable when logged in on problem detail. */
-export default function ProblemNotesPanel({ problemId, problem, className }: Props) {
+export default function ProblemNotesPanel({ problemId, problem, planPractice, className }: Props) {
   const { user } = useAuth()
   const lessonId = lessonIdFromProblemId(problemId)
   const [open, setOpen] = useState(false)
@@ -219,21 +224,53 @@ export default function ProblemNotesPanel({ problemId, problem, className }: Pro
     window.setTimeout(() => setFlash(null), 2200)
   }, [])
 
+  const planProblem = planPractice ? problem : undefined
+  const panelClassName = clsx(!planProblem && 'ql-notes', className)
+  const controls = planProblem ? (
+    <div
+      role="group"
+      aria-label="题目操作"
+      className="border-kid-line flex flex-wrap items-center gap-x-2 gap-y-3 border-t-2 py-1.5 [&>button]:m-0 [&>button]:box-border [&>button]:min-h-11 [&>button]:flex-1 max-[450px]:[&>button]:flex-col"
+    >
+      <ProblemDraftActions problem={planProblem} variant="plan" />
+      <Separator orientation="vertical" />
+      <Button
+        type="button"
+        size="2"
+        variant="ghost"
+        color={open ? 'indigo' : 'gray'}
+        highContrast={!open}
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+      >
+        <NotebookPen size={18} strokeWidth={1.75} aria-hidden="true" />
+        <span className="font-bold">笔记</span>
+      </Button>
+      <div className="ml-1 empty:hidden [&>button]:min-h-11">
+        <ProblemVideoReplay problem={planProblem} />
+      </div>
+    </div>
+  ) : (
+    <button // native-ok: 使用本文件 styled-jsx 的自定义样式类（ql-*）
+      type="button"
+      onClick={() => setOpen((v) => !v)}
+      className="ql-notes-toggle"
+      aria-expanded={open}
+    >
+      <span>📝 笔记</span>
+      <span className="ql-notes-count">
+        {(canEdit && problem ? notesAdmin.getNotes(problem.id).length : notes.length) || '＋'}
+      </span>
+      <span className="ql-notes-chevron" aria-hidden="true">
+        {open ? '▲' : '▼'}
+      </span>
+    </button>
+  )
+
   if (canEdit && problem) {
     return (
-      <section className={clsx('ql-notes', className)}>
-        <button // native-ok: 使用本文件 styled-jsx 的自定义样式类（ql-*）
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          className="ql-notes-toggle"
-          aria-expanded={open}
-        >
-          <span>📝 笔记</span>
-          <span className="ql-notes-count">{notesAdmin.getNotes(problem.id).length || '＋'}</span>
-          <span className="ql-notes-chevron" aria-hidden="true">
-            {open ? '▲' : '▼'}
-          </span>
-        </button>
+      <section className={panelClassName}>
+        {controls}
         {flash && <div className="ql-notes-flash">{flash}</div>}
         {open && panelLoading && <div className="ql-notes-loading">正在加载本讲笔记…</div>}
         {open && notesAdmin.loadError && (
@@ -286,19 +323,8 @@ export default function ProblemNotesPanel({ problemId, problem, className }: Pro
   }
 
   return (
-    <section className={clsx('ql-notes', className)}>
-      <button // native-ok: 使用本文件 styled-jsx 的自定义样式类（ql-*）
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        className="ql-notes-toggle"
-        aria-expanded={open}
-      >
-        <span>📝 笔记</span>
-        <span className="ql-notes-count">{notes.length || '＋'}</span>
-        <span className="ql-notes-chevron" aria-hidden="true">
-          {open ? '▲' : '▼'}
-        </span>
-      </button>
+    <section className={panelClassName}>
+      {controls}
       {open && panelLoading && <div className="ql-notes-loading">正在加载本讲笔记…</div>}
       {open && !panelLoading && (
         <div className="ql-notes-body">

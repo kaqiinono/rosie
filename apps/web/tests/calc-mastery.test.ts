@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { CalcProblemState, QuestionAttempt } from '@rosie/core'
 import {
+  isRecallDue,
   learningStatusFromEvidence,
   nextMasteryTransition,
 } from '../../../packages/calc/src/utils/calc-mastery'
@@ -88,6 +89,20 @@ describe('makeup exclusion', () => {
 })
 
 describe('recall as mastery evidence', () => {
+  it('starts the recall interval after becoming fluent, not after first exposure', () => {
+    const fluent = state([ind(1, '2026-01-01'), ind(2, '2026-01-02'), ind(3, '2026-01-02')])
+    expect(isRecallDue(fluent, '2026-01-02')).toBe(false)
+    expect(isRecallDue(fluent, '2026-01-03')).toBe(true)
+    const early = ind(4, '2026-01-02', { evidenceKind: 'recall' })
+    expect(learningStatusFromEvidence(state([...fluent.recentResults, early]))).toBe('fluent')
+  })
+
+  it('does not count a repeated formula from an older log as another independent success', () => {
+    const s = state([ind(1, '2026-01-01'), ind(1, '2026-01-01'), ind(2, '2026-01-02')])
+    expect(learningStatusFromEvidence(s)).toBe('learning')
+    expect(isRecallDue(s, '2026-01-03')).toBe(false)
+  })
+
   it('recall counts toward mastery transitions', () => {
     const s = state([
       ind(1, '2026-01-01'),
@@ -96,6 +111,24 @@ describe('recall as mastery evidence', () => {
       ind(4, '2026-01-02', { evidenceKind: 'recall' }),
     ])
     expect(learningStatusFromEvidence(s)).toBe('mastered')
+    expect(isRecallDue(s, '2026-01-08')).toBe(false)
+    expect(isRecallDue(s, '2026-01-09')).toBe(true)
+  })
+
+  it('does not let an old successful recall mask a later regression or its makeup', () => {
+    const attempts = [
+      ind(1, '2026-01-01'), ind(2, '2026-01-01'), ind(3, '2026-01-01'),
+      ind(4, '2026-01-02', { evidenceKind: 'recall' }),
+      ind(5, '2026-01-09', { evidenceKind: 'recall', withinLimit: false }),
+      ind(5, '2026-01-09', { evidenceKind: 'makeup' }),
+      ind(6, '2026-01-10'),
+    ]
+    expect(learningStatusFromEvidence(state(attempts))).toBe('review-due')
+    expect(isRecallDue(state(attempts), '2026-01-11')).toBe(false)
+    attempts.push(ind(7, '2026-01-11'), ind(8, '2026-01-12'))
+    expect(learningStatusFromEvidence(state(attempts))).toBe('fluent')
+    attempts.push(ind(9, '2026-01-13', { evidenceKind: 'recall' }))
+    expect(learningStatusFromEvidence(state(attempts))).toBe('mastered')
   })
 })
 

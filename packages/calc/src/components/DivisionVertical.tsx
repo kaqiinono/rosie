@@ -1,14 +1,12 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import QuestionFeedbackHint from './QuestionFeedbackHint'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import CalcKeypad from './CalcKeypad'
 import {
   editableCellStyle,
   VERTICAL_ANSWER_CELL_CLASS,
-  VERTICAL_ANSWER_CELL_MIN,
-  VERTICAL_KEYPAD_LOCKED_CLASS,
+  verticalAnswerSize,
 } from './vertical-cell-style'
-import { type FeedbackKind } from './FeedbackOverlay'
 
 type DivisionVerticalProps = {
   dividend: number
@@ -16,14 +14,10 @@ type DivisionVerticalProps = {
   onSubmit: (result: { correct: boolean; quotient: number[]; remainder: number }) => void
   disabled?: boolean
   attempt?: number
-  feedback?: FeedbackKind
-  revealAnswer?: string | null
   immersive?: boolean
   /** Same as number-pad: when 商 is complete and correct, submit without tapping ✓. */
   autoSubmitOnMatch?: boolean
-  /** Fill parent height: grid centered above, keypad pinned to the bottom (full width). */
   fill?: boolean
-  modeSwitch?: ReactNode
 }
 
 interface Step {
@@ -72,8 +66,8 @@ type WorkRow =
   | { kind: 'digits'; cells: (string | null)[] }
   | { kind: 'line'; from: number; to: number }
 
-const BORDER = 'rgba(196,181,253,0.55)'
-const CELL_BASE = 'flex items-center justify-center font-black'
+const BORDER = '#8799b4'
+const CELL_BASE = 'flex shrink-0 items-center justify-center leading-none'
 
 function DivisionVertical({
   dividend,
@@ -81,12 +75,9 @@ function DivisionVertical({
   onSubmit,
   disabled = false,
   attempt = 0,
-  feedback = null,
-  revealAnswer = null,
   immersive = false,
   autoSubmitOnMatch = false,
   fill = false,
-  modeSwitch,
 }: DivisionVerticalProps) {
   const { digits, n, quotient, steps, remainder } = useMemo(
     () => longDivision(dividend, divisor),
@@ -106,13 +97,20 @@ function DivisionVertical({
 
   const activeCol = quotientCols[activeIdx]
 
-  const answerSize = fill ? `clamp(${VERTICAL_ANSWER_CELL_MIN}, 18cqh, 70px)` : '68px'
-  // Match the quotient columns, including the 4px gap between answer cells.
+  const cellFont = fill ? 'clamp(20px, min(12cqh, 9cqw), 38px)' : '36px'
+  // Budget 10px before the bracket, 10px inside it, and room for every divisor digit.
+  const lead = `calc(20px + ${cellFont} * 0.7 * ${String(divisor).length})`
+  const answerSize = fill ? verticalAnswerSize(n, lead, '23cqh') : '68px'
   const columnWidth = `calc(${answerSize} + 4px)`
-  const workSize = { width: columnWidth, height: fill ? 'clamp(38px, 18cqh, 70px)' : 68 }
-  const cellFont = fill ? 'clamp(23px, 10cqh, 40px)' : 36
   // Quotient height + row gap (8px) + bracket border and padding (6px).
   const divisorPad = `calc(${answerSize} + 14px)`
+  // Only the read-only rows shrink when showing the two lines of work per step.
+  const visibleSteps = locked && lastCorrect ? steps.length : 0
+  const workHeight = fill
+    ? `clamp(20px, (100cqh - ${divisorPad} - ${10 + visibleSteps * 4}px) / ${1 + visibleSteps * 2}, ${answerSize})`
+    : '68px'
+  const workFont = `min(${cellFont}, ${workHeight} * 0.8)`
+  const workSize = { width: columnWidth, height: workHeight, fontSize: workFont }
 
   // Plain handlers — React Compiler memoizes these; hand-tuned useCallback deps
   // here disagreed with its inference and forced it to skip the whole component.
@@ -200,213 +198,90 @@ function DivisionVertical({
   }, [steps, n])
 
   return (
-    <div className={fill ? 'flex h-full w-full flex-col' : 'flex w-full flex-col'}>
-      {/* Answer area — grows to fill, vertically centered above the keypad. In fill
-          mode it's a size container so the 竖式 below can scale to its height. */}
+    <div className={fill ? 'calc-workspace' : 'flex w-full flex-col gap-3'}>
       <div
-        className={
-          fill
-            ? 'flex min-h-0 flex-1 flex-col items-center justify-center-safe overflow-auto py-1'
-            : 'flex flex-col items-center overflow-x-auto'
-        }
+        className={fill ? 'calc-problem flex overflow-auto' : 'flex overflow-x-auto'}
         style={fill ? { containerType: 'size' } : undefined}
       >
-        {/* 厂字形 long division */}
-        <div className="flex max-w-full shrink-0 flex-wrap items-center justify-center-safe gap-2.5">
+        <div className="m-auto flex w-max shrink-0 items-start py-1 font-black text-[#f2f4fb] tabular-nums">
           <div
-            className={`shrink-0 rounded-2xl ${fill ? 'p-3' : 'p-4'}`}
-            style={{
-              background: 'rgba(255,255,255,0.04)',
-              border: '1px solid rgba(255,255,255,0.08)',
-            }}
+            className="flex items-center pr-2.5 leading-none text-[#c5d2e6]"
+            style={{ marginTop: divisorPad, height: workHeight, fontSize: workFont }}
           >
-            <div className="flex items-start">
-              {/* 除数 — pushed down to line up with the 被除数 row */}
-              <div className="flex flex-col">
-                <div style={{ height: divisorPad }} />
-                <div
-                  className="flex items-center pr-2.5 font-black"
-                  style={{ height: workSize.height, fontSize: cellFont, color: '#e9d5ff' }}
-                >
-                  {divisor}
-                </div>
+            {divisor}
+          </div>
+
+          <div>
+            {/* Quotient cell centers align with the wider work columns below. */}
+            <div className="mb-2 flex gap-1 pl-3">
+              {quotient.map((digit, col) => {
+                if (digit === null) return <div key={col} className="shrink-0" style={{ width: answerSize }} />
+                const idx = quotientCols.indexOf(col)
+                const isActive = !locked && idx === activeIdx
+                const val = userQuotient[col]
+                return (
+                  <button
+                    key={col}
+                    type="button"
+                    disabled={disabled || locked}
+                    aria-label={`商，从左第 ${idx + 1} 格${val !== null ? `，已输入 ${val}` : ''}`}
+                    aria-pressed={isActive}
+                    onClick={() => setActiveIdx(idx)}
+                    className={VERTICAL_ANSWER_CELL_CLASS}
+                    style={{
+                      width: answerSize,
+                      height: answerSize,
+                      fontSize: cellFont,
+                      ...editableCellStyle({ isActive, graded: graded && !immersive, val, correctVal: digit }),
+                    }}
+                  >
+                    {val}
+                  </button>
+                )
+              })}
+            </div>
+
+            <div className="rounded-tl-lg border-t-2 border-l-2 pt-1 pl-2" style={{ borderColor: BORDER }}>
+              <div className="flex">
+                {digits.map((digit, col) => (
+                  <div key={col} className={CELL_BASE} style={workSize}>{digit}</div>
+                ))}
               </div>
 
-              {/* 商 (top) + 厂 bracket over 被除数 + work */}
-              <div className="flex flex-col">
-                {/* 商 */}
-                <div className="mb-2 flex gap-1 pl-3">
-                  {Array.from({ length: n }, (_, c) => {
-                    if (quotient[c] === null) {
-                      return <div key={`q${c}`} className="shrink-0" style={{ width: answerSize }} />
-                    }
-                    const idx = quotientCols.indexOf(c)
-                    const isActive = !locked && idx === activeIdx
-                    const val = userQuotient[c]
-                    const correctVal = quotient[c] ?? 0
-                    const cellStyle = editableCellStyle({
-                      isActive,
-                      graded: graded && !immersive,
-                      val,
-                      correctVal,
-                    })
-                    return (
-                      <button
-                        key={`q${c}`}
-                        type="button"
-                        onClick={() => !disabled && !locked && setActiveIdx(idx)}
-                        className={`${VERTICAL_ANSWER_CELL_CLASS} transition-colors`}
-                        style={{
-                          width: answerSize,
-                          height: answerSize,
-                          fontSize: cellFont,
-                          ...cellStyle,
-                        }}
-                      >
-                        {val !== null ? val : ''}
-                      </button>
-                    )
-                  })}
-                </div>
-
-                {/* 厂 bracket: top line over 被除数 + left line; 被除数 and work sit inside */}
-                <div
-                  className="rounded-tl-lg border-t-2 border-l-2 pt-1 pl-2"
-                  style={{ borderColor: BORDER }}
-                >
-                  {/* 被除数 */}
-                  <div className="flex">
-                    {digits.map((d, c) => (
-                      <div
-                        key={`d${c}`}
-                        className={CELL_BASE}
-                        style={{ ...workSize, fontSize: cellFont, color: '#f5f3ff' }}
-                      >
-                        {d}
-                      </div>
+              {locked && lastCorrect && workRows.map((row, index) =>
+                row.kind === 'digits' ? (
+                  <div key={index} className="flex text-[#c5d2e6]">
+                    {row.cells.map((digit, col) => (
+                      <div key={col} className={CELL_BASE} style={workSize}>{digit}</div>
                     ))}
                   </div>
-
-                  {/* subtraction work — only after a correct answer */}
-                  {locked && lastCorrect && (
-                    <div className="flex flex-col">
-                      {workRows.map((row, ri) =>
-                        row.kind === 'digits' ? (
-                          <div key={`w${ri}`} className="flex">
-                            {row.cells.map((ch, c) => (
-                              <div
-                                key={c}
-                                className={CELL_BASE}
-                                style={{
-                                  ...workSize,
-                                  fontSize: cellFont,
-                                  color: 'rgba(196,181,253,0.85)',
-                                }}
-                              >
-                                {ch ?? ''}
-                              </div>
-                            ))}
-                          </div>
-                        ) : (
-                          <div key={`w${ri}`} className="flex">
-                            {Array.from({ length: n }, (_, c) => (
-                              <div
-                                key={c}
-                                className="h-1"
-                                style={
-                                  c >= row.from && c <= row.to
-                                    ? { width: columnWidth, borderTop: `2px solid ${BORDER}` }
-                                    : { width: columnWidth }
-                                }
-                              />
-                            ))}
-                          </div>
-                        ),
-                      )}
-                    </div>
-                  )}
-                </div>
-              </div>
+                ) : (
+                  <div key={index} className="flex">
+                    {digits.map((_, col) => (
+                      <div
+                        key={col}
+                        className="h-1 shrink-0"
+                        style={{
+                          width: columnWidth,
+                          borderTop: col >= row.from && col <= row.to ? `2px solid ${BORDER}` : undefined,
+                        }}
+                      />
+                    ))}
+                  </div>
+                ),
+              )}
             </div>
           </div>
-          {modeSwitch}
         </div>
       </div>
 
-      <QuestionFeedbackHint feedback={immersive ? null : feedback} revealAnswer={revealAnswer} />
-
-      {/* keypad — keep slot when locked so the layout does not jump */}
-      <div
-        className={`mx-auto grid w-full max-w-[320px] grid-cols-3 gap-2.5 ${fill ? 'shrink-0 pt-4' : 'mt-4'} ${locked ? VERTICAL_KEYPAD_LOCKED_CLASS : ''}`}
-      >
-        {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => (
-          <button
-            key={d}
-            type="button"
-            disabled={disabled}
-            onClick={() => handleDigit(d)}
-            className="h-14 rounded-2xl text-[24px] font-black transition-all select-none active:scale-[0.93]"
-            style={{
-              background: 'rgba(255,255,255,0.05)',
-              color: disabled ? 'rgba(245,243,255,0.25)' : '#f5f3ff',
-              border: '1px solid rgba(255,255,255,0.1)',
-              boxShadow: '0 3px 0 rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,0.06)',
-            }}
-          >
-            {d}
-          </button>
-        ))}
-        <button
-          type="button"
-          disabled={disabled}
-          onClick={handleDelete}
-          className="h-14 rounded-2xl text-[24px] font-black transition-all select-none active:scale-[0.93]"
-          style={{
-            background: 'rgba(239,68,68,0.1)',
-            color: disabled ? 'rgba(252,165,165,0.3)' : '#fca5a5',
-            border: '1px solid rgba(239,68,68,0.2)',
-          }}
-        >
-          ⌫
-        </button>
-        <button
-          type="button"
-          disabled={disabled}
-          onClick={() => handleDigit(0)}
-          className="h-14 rounded-2xl text-[24px] font-black transition-all select-none active:scale-[0.93]"
-          style={{
-            background: 'rgba(255,255,255,0.05)',
-            color: disabled ? 'rgba(245,243,255,0.25)' : '#f5f3ff',
-            border: '1px solid rgba(255,255,255,0.1)',
-            boxShadow: '0 3px 0 rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,0.06)',
-          }}
-        >
-          0
-        </button>
-        <button
-          type="button"
-          disabled={disabled}
-          onClick={handleAction}
-          className={`h-14 rounded-2xl font-black transition-all select-none active:scale-[0.93] ${!quotientComplete ? 'text-[15px]' : 'text-[24px]'}`}
-          style={
-            !quotientComplete
-              ? {
-                  background: 'rgba(139,92,246,0.18)',
-                  color: '#c4b5fd',
-                  border: '1px solid rgba(139,92,246,0.4)',
-                  boxShadow: '0 3px 0 rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,0.06)',
-                }
-              : {
-                  background: '#059669',
-                  color: '#ffffff',
-                  boxShadow: '0 3px 0 rgba(16,185,129,0.35)',
-                  border: '1px solid rgba(16,185,129,0.25)',
-                }
-          }
-        >
-          {!quotientComplete ? 'Enter' : '✓'}
-        </button>
-      </div>
+      <CalcKeypad
+        onDigit={handleDigit}
+        onDelete={handleDelete}
+        onAction={handleAction}
+        action={quotientComplete ? 'submit' : 'next'}
+        disabled={locked || disabled}
+      />
     </div>
   )
 }

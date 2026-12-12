@@ -3,7 +3,8 @@
 import React, { useState, useCallback, useMemo, memo } from 'react'
 import Month from '@rosie/math-content/components/lesson/g1/lesson36/WeekdayFlowChart/Month'
 import { StickerCard } from '@rosie/ui'
-import { Button, TextField } from '@rosie/ui/themes'
+import NumberPadField from '@rosie/math-kit/components/shared/NumberPadField'
+import { Button } from '@rosie/ui/themes'
 
 // ── Re-export Month component inline (跨月部分) ────────────────────────────
 // (Paste the MonthlyWeekdayFlowChartProps / Month component here if co-locating;
@@ -104,20 +105,26 @@ function isPureYearCrossing(startDate: string, endDate: string): boolean {
 // ── Sub-components ─────────────────────────────────────────────────────────
 
 const NumInput: React.FC<{
+  label: string
   value: string
   onChange: (v: string) => void
   width?: number
   placeholder?: string
   className?: string
   style?: React.CSSProperties
-}> = ({ value, onChange, width = 36, placeholder = '?', className = '', style }) => (
-  <input // native-ok: 星期流程图节点里的行内填空输入框，宽高由图形节点决定
+}> = ({ label, value, onChange, width = 36, placeholder = '?', className = '', style }) => (
+  <NumberPadField
+    mode="digits"
+    aria-label={label}
     value={value}
-    onChange={(e) => onChange(e.target.value)}
-    placeholder={placeholder}
-    className={`rounded-md border-none text-center font-bold outline-none ${className}`}
-    style={{ width, fontFamily: FONT, ...style }}
-  />
+    onValueChange={onChange}
+  >
+    <input // native-ok: 星期流程图节点里的行内填空输入框，宽高由图形节点决定
+      placeholder={placeholder}
+      className={`rounded-md border-none text-center font-bold outline-none ${className}`}
+      style={{ width, fontFamily: FONT, ...style }}
+    />
+  </NumberPadField>
 )
 
 // Blue date box (fixed label)
@@ -161,9 +168,12 @@ const WeekdayPill = memo(
           <>
             <span>{wdName}</span>
             {onChange && (
-              <TextField.Root
-                value={value}
-                onChange={(e) => onChange(e.target.value)}
+              <NumberPadField
+                mode="digits"
+                aria-label="星期几，1 至 7"
+                maxDigit={7}
+                value={value ?? ''}
+                onValueChange={onChange}
                 title="输入1-7（1=周一…7=周日）"
                 size="2"
                 className="absolute inset-0 z-10 w-full"
@@ -173,14 +183,20 @@ const WeekdayPill = memo(
         ) : (
           <div className="flex items-center gap-0.5">
             <span>周</span>
-            {/* native-ok: 星期流程图节点里的行内填空输入框，宽高由图形节点决定 */}
-            <input
+            <NumberPadField
+              mode="digits"
+              aria-label="星期几，1 至 7"
+              maxDigit={7}
               value={value ?? ''}
-              onChange={(e) => onChange?.(e.target.value)}
-              placeholder="?"
-              className="w-6 border-none bg-transparent text-center text-xs font-bold text-rose-500 outline-none placeholder:text-rose-200"
-              style={{ fontFamily: FONT }}
-            />
+              onValueChange={(raw) => onChange?.(raw)}
+            >
+              {/* native-ok: 星期流程图节点里的行内填空输入框，宽高由图形节点决定 */}
+              <input
+                placeholder="?"
+                className="w-6 border-none bg-transparent text-center text-xs font-bold text-rose-500 outline-none placeholder:text-rose-200"
+                style={{ fontFamily: FONT }}
+              />
+            </NumberPadField>
           </div>
         )}
       </div>
@@ -275,6 +291,7 @@ const ArrowSection = memo(
             style={{ height: 22, fontFamily: FONT }}
           >
             <NumInput
+              label="相隔天数"
               value={daysValue}
               onChange={onDaysChange}
               width={36}
@@ -309,6 +326,7 @@ const ArrowSection = memo(
           >
             <span>{sign}</span>
             <NumInput
+              label="星期偏移天数"
               value={plusValue}
               onChange={onPlusChange}
               width={28}
@@ -383,18 +401,24 @@ interface MSegAnswer {
 }
 
 const MNum: React.FC<{
+  label: string
   value: string
   onChange: (v: string) => void
   width?: number
   cls?: string
-}> = ({ value, onChange, width = 28, cls = '' }) => (
-  <input // native-ok: 星期流程图节点里的行内填空输入框，宽高由图形节点决定
+}> = ({ label, value, onChange, width = 28, cls = '' }) => (
+  <NumberPadField
+    mode="digits"
+    aria-label={label}
     value={value}
-    onChange={(e) => onChange(e.target.value)}
-    placeholder="?"
-    className={`rounded-md border-none text-center text-[12px] font-bold outline-none ${cls}`}
-    style={{ width, height: 22, fontFamily: FONT }}
-  />
+    onValueChange={onChange}
+  >
+    <input // native-ok: 星期流程图节点里的行内填空输入框，宽高由图形节点决定
+      placeholder="?"
+      className={`rounded-md border-none text-center text-[12px] font-bold outline-none ${cls}`}
+      style={{ width, height: 22, fontFamily: FONT }}
+    />
+  </NumberPadField>
 )
 
 const MDaysPill = memo(
@@ -420,6 +444,7 @@ const MDaysPill = memo(
         style={{ height: M_PILL_H, fontFamily: FONT }}
       >
         <MNum
+          label="天数"
           value={value}
           onChange={onChange}
           width={34}
@@ -479,9 +504,12 @@ const MWdPill = memo(
           <>
             {wdName}
             {onChange && (
-              <TextField.Root
+              <NumberPadField
+                mode="digits"
+                aria-label="星期几，1 至 7"
+                maxDigit={7}
                 value={value}
-                onChange={(e) => onChange(e.target.value)}
+                onValueChange={onChange}
                 title="输入 1-7（1=周一…7=周日）"
                 size="2"
                 className="absolute inset-0 z-10 w-full"
@@ -491,14 +519,20 @@ const MWdPill = memo(
         ) : (
           <div className="flex items-center gap-0.5">
             <span>周</span>
-            {/* native-ok: 星期流程图节点里的行内填空输入框，宽高由图形节点决定 */}
-            <input
+            <NumberPadField
+              mode="digits"
+              aria-label="星期几，1 至 7"
+              maxDigit={7}
               value={value}
-              onChange={(e) => onChange?.(e.target.value)}
-              placeholder="?"
-              className={`w-6 border-none text-center text-xs font-bold outline-none ${inputCls}`}
-              style={{ fontFamily: FONT }}
-            />
+              onValueChange={(raw) => onChange?.(raw)}
+            >
+              {/* native-ok: 星期流程图节点里的行内填空输入框，宽高由图形节点决定 */}
+              <input
+                placeholder="?"
+                className={`w-6 border-none text-center text-xs font-bold outline-none ${inputCls}`}
+                style={{ fontFamily: FONT }}
+              />
+            </NumberPadField>
           </div>
         )}
       </div>
@@ -590,7 +624,13 @@ const MGapConnector = memo(
           }}
         >
           <span>+</span>
-          <MNum value={answer.r} onChange={(v) => onAnswer({ r: v })} width={26} cls={roseNum} />
+          <MNum
+            label="剩余天数"
+            value={answer.r}
+            onChange={(v) => onAnswer({ r: v })}
+            width={26}
+            cls={roseNum}
+          />
         </div>
         <div
           className="absolute inset-x-0 flex items-center"
@@ -619,9 +659,21 @@ const MGapConnector = memo(
             fontFamily: FONT,
           }}
         >
-          <MNum value={answer.q} onChange={(v) => onAnswer({ q: v })} width={24} cls={roseNum} />
+          <MNum
+            label="整周数"
+            value={answer.q}
+            onChange={(v) => onAnswer({ q: v })}
+            width={24}
+            cls={roseNum}
+          />
           <span>周</span>
-          <MNum value={answer.r} onChange={(v) => onAnswer({ r: v })} width={24} cls={roseNum} />
+          <MNum
+            label="剩余天数"
+            value={answer.r}
+            onChange={(v) => onAnswer({ r: v })}
+            width={24}
+            cls={roseNum}
+          />
           <span>天</span>
         </div>
       </div>

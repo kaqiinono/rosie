@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from 'react'
 import type { Problem } from '@rosie/core'
-import { IconButton } from '@rosie/ui/themes'
+import { Button, IconButton, Separator } from '@rosie/ui/themes'
 import PaperDraftUploadButton from '@rosie/math-kit/components/shared/PaperDraftUploadButton'
 import { useProblemWorkspaceRuntime } from '@rosie/math-kit/components/shared/ProblemWorkspaceRuntime'
 import { useLessonScratchActions } from '@rosie/math-kit/components/shared/ScratchPad/LessonScratchActionsContext'
@@ -11,7 +11,7 @@ import ProblemActionIcon from './ProblemActionIcon'
 
 type Props = {
   problem: Problem
-  variant?: 'compact' | 'toolbar'
+  variant?: 'compact' | 'toolbar' | 'plan'
 }
 
 /** Shared actions for electronic and photographed paper drafts. */
@@ -27,7 +27,19 @@ export default function ProblemDraftActions({ problem, variant = 'compact' }: Pr
 
   return (
     <>
-      {runtime?.onOpenScratch ? (
+      {variant === 'plan' && runtime?.onOpenScratch ? (
+        <Button
+          type="button"
+          size="2"
+          variant="ghost"
+          color="gray"
+          highContrast
+          onClick={runtime.onOpenScratch}
+        >
+          <ProblemActionIcon name="pencil" />
+          <span className="font-bold">草稿纸</span>
+        </Button>
+      ) : runtime?.onOpenScratch ? (
         <IconButton
           type="button"
           size="2"
@@ -47,12 +59,13 @@ export default function ProblemDraftActions({ problem, variant = 'compact' }: Pr
       ) : (
         <ScratchPadTrigger
           problem={problem}
-          variant={variant}
+          variant={variant === 'plan' ? 'default' : variant}
           onSolve={scratchActions?.onSolve}
           onWrong={scratchActions?.onWrong}
           onResolved={scratchActions?.onResolved}
         />
       )}
+      {variant === 'plan' && <Separator orientation="vertical" />}
       <PaperDraftUploadButton
         problem={problem}
         variant={variant}

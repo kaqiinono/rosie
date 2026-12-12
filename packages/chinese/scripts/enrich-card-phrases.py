@@ -9,7 +9,10 @@ import json
 import re
 import urllib.request
 from collections import defaultdict
+from datetime import date
 from pathlib import Path
+
+from card_phrase_rules import NO_COMPOUND_REQUIRED, phrase_text, valid_example
 
 PKG = Path(__file__).resolve().parents[1]
 REPO = PKG.parents[1]
@@ -76,14 +79,13 @@ MANUAL_OVERRIDES: dict[str, list[str]] = {
     "g2b::叼": ["叼着", "叼走"],
     "g2b::吴": ["东吴", "吴国"],
     "g2b::甫": ["杜甫"],
-    "g2b::咦": ["咦"],
     "g2b::杜": ["杜鹃", "杜甫"],
     "g2b::鹃": ["杜鹃"],
     "g2b::啊": ["好啊", "是啊"],
     "g2b::芬": ["芬芳"],
     "g2b::艾": ["艾草", "艾叶"],
     "g2b::伯": ["伯伯", "大伯"],
-    "g2b::哩": ["哩"],
+    "g2b::哩": ["深得很哩"],
     "g2b::趴": ["趴下", "趴着"],
     "g2b::茵": ["绿茵", "草茵"],
     "g2b::桑": ["桑树", "桑叶"],
@@ -357,29 +359,42 @@ def write_chars(path: Path, rows: list[dict[str, object]]) -> None:
     path.write_text(f"{prefix}export const CHARS: CharEntry[] = {rendered}\n", encoding="utf-8")
 
 
-def apply_report(books: list[str]) -> int:
-    if not REPORT_PATH.exists():
-        raise SystemExit(f"missing reviewed report: {REPORT_PATH}")
-    report = json.loads(REPORT_PATH.read_text(encoding="utf-8"))
+def apply_report(books: list[str], report_path: Path) -> int:
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    changes = []
+    reviewed_count = 0
     for book in books:
-        book_report = report.get("books", {}).get(book)
-        if not isinstance(book_report, dict) or book_report.get("unresolved"):
-            raise SystemExit(f"report for {book} is missing or still has unresolved characters")
-        selections = book_report.get("selections", {})
+        reviews = report.get("books", {}).get(book, {}).get("humanReviews", {})
         path = PKG / "src" / "utils" / book / "chars.ts"
         rows = load_json_export(path, "CHARS")
-        applied = 0
-        for row in rows:
-            if row.get("phrases"):
-                continue
-            selected = selections.get(str(row["charKey"]), [])
-            words = [str(item["word"]) for item in selected if isinstance(item, dict)]
-            if not words or any(str(row["char"]) not in word for word in words):
-                continue
-            row["phrases"] = words
-            applied += 1
+        by_key = {row["charKey"]: row for row in rows}
+        changed = False
+        for key, review in reviews.items():
+            row = by_key.get(key)
+            if not row or key in NO_COMPOUND_REQUIRED:
+                raise SystemExit(f"{key}: 目标字不存在或应保留空组词")
+            if not all(isinstance(review.get(field), str) and review[field].strip() for field in ("reviewer", "date", "source")):
+                raise SystemExit(f"{key}: 缺少实际复核人、日期或书页依据")
+            date.fromisoformat(review["date"])
+            words = review.get("words", [])
+            if not isinstance(words, list) or not words or any(not isinstance(word, str) or not valid_example(row["char"], word) for word in words):
+                raise SystemExit(f"{key}: 核准组词缺失或不适用：{words!r}")
+            if len(set(words)) != len(words):
+                raise SystemExit(f"{key}: 核准组词重复")
+            reviewed_count += 1
+            if row["phrases"]:
+                if [phrase_text(item) for item in row["phrases"]] != words:
+                    raise SystemExit(f"{key}: 字卡已有其他组词，请先核对现有内容和老师标记")
+            else:
+                row["phrases"] = words
+                changed = True
+        if changed:
+            changes.append((path, rows))
+    if not reviewed_count:
+        raise SystemExit("报告没有本次册别的 humanReviews。按录入技能逐项完成原件核对后重试。")
+    for path, rows in changes:
         write_chars(path, rows)
-        print(f"[{book}] applied reviewed phrases to {applied} char profiles")
+        print(f"Applied reviewed examples to {path}")
     return 0
 
 
@@ -389,22 +404,26 @@ def sql_literal(value: str) -> str:
 
 def write_phrase_sql(books: list[str], destination: Path) -> int:
     updates: dict[str, set[str]] = defaultdict(set)
-    chars_by_book: dict[str, set[str]] = {}
+    sources: dict[str, dict[str, str]] = defaultdict(dict)
     for book in books:
         data_dir = PKG / "src" / "utils" / book
         rows = load_json_export(data_dir / "chars.ts", "CHARS")
         known_chars = {str(row["char"]) for row in rows}
-        chars_by_book[book] = known_chars
         for row in rows:
             char = str(row["char"])
+            key = row["charKey"]
+            updates.setdefault(key, set())
             for phrase in row.get("phrases", []):
-                word = str(phrase).strip()
-                if word:
-                    if char not in word:
-                        raise SystemExit(f"invalid phrase for {row['charKey']}: {word}")
-                    updates[str(row["charKey"])].add(word)
+                word = phrase_text(phrase)
+                if not valid_example(char, word):
+                    raise SystemExit(f"invalid phrase for {key}: {word}")
+                updates[key].add(word)
+                if isinstance(phrase, dict) and phrase.get("source"):
+                    sources[key][word] = phrase["source"]
         for phrase_row in load_json_export(data_dir / "phrases.ts", "PHRASES"):
             word = str(phrase_row["phrase"]).strip()
+            if len(word) < 2 or word in {"的人", "读轻声"}:
+                raise SystemExit(f"{book}/{phrase_row['lessonKey']}: 残缺词组或旁注 {word}")
             if len(word) != 2:
                 continue
             for char in word:
@@ -412,34 +431,48 @@ def write_phrase_sql(books: list[str], destination: Path) -> int:
                 if char in known_chars:
                     updates[char_key].add(word)
 
-    missing = sorted(key for key, phrases in updates.items() if not phrases)
+    missing = sorted(key for key, phrases in updates.items() if not phrases and key not in NO_COMPOUND_REQUIRED)
     if missing:
         raise SystemExit(f"missing phrases for {len(missing)} entries")
     values = []
     for char_key, phrases in sorted(updates.items()):
         book, char = char_key.split("::", 1)
-        grade = int(book[1])
+        grade = int(book[1:-1])
         semester = "上" if book.endswith("a") else "下"
         array = "ARRAY[" + ", ".join(sql_literal(word) for word in sorted(phrases)) + "]::text[]"
-        values.append(
-            f"    ({grade}, {sql_literal(semester)}, {sql_literal(char)}, {array})"
-        )
+        source_json = sql_literal(json.dumps(sources[char_key], ensure_ascii=False))
+        values.append(f"    ({grade}, {sql_literal(semester)}, {sql_literal(char)}, {array}, {source_json}::jsonb)")
     expected = {book: sum(1 for key in updates if key.startswith(f"{book}::")) for book in books}
-    book_checks = "\n".join(
-        f"    or (grade = {int(book[1])} and semester = {sql_literal('上' if book.endswith('a') else '下')})"
-        for book in books
-    ).removeprefix("    or ")
+    values_sql = ",\n".join(values)
     sql = f"""-- Generated by packages/chinese/scripts/enrich-card-phrases.py --write-sql.
 -- Phrase-only, idempotent update: all other character metadata is preserved.
 begin;
 
-with reviewed(grade, semester, char, phrases) as (
-  values
-{',\n'.join(values)}
-)
+create temporary table reviewed_phrases (grade integer, semester text, char text, phrases text[], sources jsonb) on commit drop;
+insert into reviewed_phrases values
+{values_sql};
+
+-- A newer online teacher annotation requires reconciliation before replacing that word.
+do $$
+begin
+  perform 1 from public.chinese_char_entries target
+    join reviewed_phrases reviewed using (grade, semester, char)
+    for update of target;
+  if exists (
+    select 1 from public.chinese_char_entries target
+    join reviewed_phrases reviewed using (grade, semester, char)
+    cross join lateral jsonb_each_text(target.phrase_sources) source
+    where source.value = 'teacher' and source.key = any(target.phrases)
+      and not (source.key = any(reviewed.phrases))
+  ) then raise exception 'Online teacher phrases differ from reviewed data'; end if;
+end $$;
+
 update public.chinese_char_entries as target
-set phrases = reviewed.phrases
-from reviewed
+set phrases = reviewed.phrases,
+    phrase_sources = (select coalesce(jsonb_object_agg(key, value), '{{}}'::jsonb)
+                      from jsonb_each(target.phrase_sources || reviewed.sources)
+                      where key = any(reviewed.phrases))
+from reviewed_phrases reviewed
 where target.grade = reviewed.grade
   and target.semester = reviewed.semester
   and target.char = reviewed.char;
@@ -452,16 +485,16 @@ declare
 begin
   select count(*) into matched_count
   from public.chinese_char_entries
-  where {book_checks};
+  join reviewed_phrases using (grade, semester, char);
   if matched_count <> expected_count then
     raise exception 'Chinese phrase sync count mismatch: expected %, found %', expected_count, matched_count;
   end if;
 
   select count(*) into invalid_count
-  from public.chinese_char_entries
-  where ({book_checks})
-    and (cardinality(phrases) = 0 or exists (
-      select 1 from unnest(phrases) phrase where strpos(phrase, char) = 0
+  from public.chinese_char_entries target
+  join reviewed_phrases using (grade, semester, char)
+  where ((cardinality(target.phrases) = 0 and not (grade = 2 and semester = '下' and char = '咦')) or exists (
+      select 1 from unnest(target.phrases) phrase where length(phrase) < 2 or strpos(phrase, char) = 0 or phrase in ('的人', '读轻声')
     ));
   if invalid_count <> 0 then
     raise exception 'Chinese phrase validation failed for % rows', invalid_count;
@@ -476,7 +509,11 @@ commit;
     return 0
 
 
-def enrich(books: list[str], apply: bool, ai_review: bool) -> int:
+def enrich(books: list[str], ai_review: bool) -> int:
+    if REPORT_PATH.exists():
+        existing = json.loads(REPORT_PATH.read_text(encoding="utf-8"))
+        if any(book.get("humanReviews") for book in existing.get("books", {}).values()):
+            raise SystemExit(f"{REPORT_PATH} 含有人工记录，请先另存后再生成候选。")
     fetch_sources()
     book_rows: dict[str, list[dict[str, object]]] = {}
     all_chars: set[str] = set()
@@ -487,11 +524,15 @@ def enrich(books: list[str], apply: bool, ai_review: bool) -> int:
         known_chars = {str(row["char"]) for row in rows}
         effective_phrases: dict[str, set[str]] = defaultdict(set)
         for row in rows:
-            effective_phrases[str(row["char"])].update(
-                str(phrase).strip() for phrase in row.get("phrases", []) if str(phrase).strip()
-            )
+            for item in row.get("phrases", []):
+                phrase = phrase_text(item)
+                if not valid_example(row["char"], phrase):
+                    raise SystemExit(f"{row['charKey']}: invalid card phrase {phrase!r}")
+                effective_phrases[row["char"]].add(phrase)
         for phrase_row in phrase_rows:
             phrase = str(phrase_row["phrase"]).strip()
+            if len(phrase) < 2 or phrase in {"的人", "读轻声"}:
+                raise SystemExit(f"{book}/{phrase_row['lessonKey']}: 残缺词组或旁注 {phrase}")
             if len(phrase) == 2:
                 for char in phrase:
                     if char in known_chars:
@@ -499,7 +540,7 @@ def enrich(books: list[str], apply: bool, ai_review: bool) -> int:
         book_rows[book] = rows
         for row in rows:
             row["_effectivePhrases"] = sorted(effective_phrases[str(row["char"])])
-            if not row["_effectivePhrases"]:
+            if not row["_effectivePhrases"] and row["charKey"] not in NO_COMPOUND_REQUIRED:
                 all_chars.add(str(row["char"]))
 
     candidates = build_candidates(all_chars)
@@ -508,6 +549,7 @@ def enrich(books: list[str], apply: bool, ai_review: bool) -> int:
         for rows in book_rows.values()
         for row in rows
         if not row.get("_effectivePhrases")
+        and row["charKey"] not in NO_COMPOUND_REQUIRED
         and str(row["charKey"]) not in MANUAL_OVERRIDES
         and candidates.get(str(row["char"]))
     ]
@@ -532,18 +574,15 @@ def enrich(books: list[str], apply: bool, ai_review: bool) -> int:
         selections: dict[str, list[dict[str, object]]] = {}
         for row in rows:
             effective = row.pop("_effectivePhrases", [])
-            if effective:
+            if effective or row["charKey"] in NO_COMPOUND_REQUIRED:
                 continue
             char_key = str(row["charKey"])
             manual = MANUAL_OVERRIDES.get(char_key)
             if manual:
-                row["phrases"] = manual
                 selections[char_key] = [
                     {
                         "word": word,
-                        "sources": ["textbook-context", "manual-review"],
-                        "educationLevel": 1,
-                        "textbookHit": True,
+                        "sources": ["editorial-suggestion"],
                     }
                     for word in manual
                 ]
@@ -560,7 +599,6 @@ def enrich(books: list[str], apply: bool, ai_review: bool) -> int:
             if not selected:
                 unresolved.append(char)
                 continue
-            row["phrases"] = [str(candidate["word"]) for candidate in selected]
             selections[str(row["charKey"])] = selected
             filled += 1
 
@@ -569,10 +607,9 @@ def enrich(books: list[str], apply: bool, ai_review: bool) -> int:
             "filled": filled,
             "unresolved": unresolved,
             "selections": selections,
+            "humanReviews": {},
         }
         print(f"[{book}] dual-source filled={filled} unresolved={len(unresolved)}")
-        if apply:
-            write_chars(PKG / "src" / "utils" / book / "chars.ts", rows)
 
     CACHE.mkdir(parents=True, exist_ok=True)
     REPORT_PATH.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -583,20 +620,21 @@ def enrich(books: list[str], apply: bool, ai_review: bool) -> int:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("books", nargs="*", choices=BOOKS, default=list(BOOKS))
-    parser.add_argument("--apply", action="store_true", help="write validated selections to chars.ts")
+    parser.add_argument("--apply", action="store_true", help="apply the humanReviews in the default report")
     parser.add_argument("--fetch-only", action="store_true")
     parser.add_argument("--ai-review", action="store_true")
-    parser.add_argument("--apply-report", action="store_true")
+    parser.add_argument("--apply-report", nargs="?", type=Path, const=REPORT_PATH, metavar="FILE",
+                        help="apply humanReviews from a separately checked report")
     parser.add_argument("--write-sql", type=Path, help="write a phrase-only idempotent SQL update")
     args = parser.parse_args()
-    fetch_sources()
     if args.fetch_only:
+        fetch_sources()
         return 0
-    if args.apply_report:
-        return apply_report(args.books)
+    if args.apply or args.apply_report:
+        return apply_report(args.books, args.apply_report or REPORT_PATH)
     if args.write_sql:
         return write_phrase_sql(args.books, args.write_sql)
-    return enrich(args.books, args.apply, args.ai_review)
+    return enrich(args.books, args.ai_review)
 
 
 if __name__ == "__main__":

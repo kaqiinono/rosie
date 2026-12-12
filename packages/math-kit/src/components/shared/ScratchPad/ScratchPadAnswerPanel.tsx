@@ -16,6 +16,9 @@ import ScratchPadCustomAnswerWidget from './ScratchPadCustomAnswerWidget'
 type ScratchPadAnswerPanelProps = {
   problem: Problem
   mode: 'practice' | 'quiz'
+  planPractice?: boolean
+  onDontKnow?: () => Promise<void>
+  onOpenDetails?: () => void
   initialAnswer?: unknown
   onAnswerDraftChange: (snapshot: unknown) => void
   onSubmitResult?: (correct: boolean, snapshot: unknown) => void | Promise<void>
@@ -30,6 +33,9 @@ type ScratchPadAnswerPanelProps = {
 export default function ScratchPadAnswerPanel({
   problem,
   mode,
+  planPractice = false,
+  onDontKnow,
+  onOpenDetails,
   initialAnswer,
   onAnswerDraftChange,
   onSubmitResult,
@@ -40,23 +46,28 @@ export default function ScratchPadAnswerPanel({
   const answerMode = getProblemAnswerMode(problem)
   const internalExportRef = useRef<HTMLDivElement>(null)
   const exportHostRef = exportHostRefProp ?? internalExportRef
-  const [answer, setAnswer] = useState('')
+  // The session owns this draft across collapse/reopen. Only user edits write it back.
+  const answer = typeof initialAnswer === 'string' || typeof initialAnswer === 'number'
+    ? String(initialAnswer)
+    : ''
   const [interactiveState, setInteractiveState] = useState<unknown>(undefined)
   const [interactiveTouched, setInteractiveTouched] = useState(false)
   const [feedback, setFeedback] = useState<AnswerCheckResult | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const submittingRef = useRef(false)
 
   useEffect(() => {
+    if (!isCustomAnswerWidget(problem)) return
     setFeedback(null)
-    if (isCustomAnswerWidget(problem)) {
-      setInteractiveState(initialAnswer)
-      setInteractiveTouched(initialAnswer != null && initialAnswer !== undefined)
-    } else if (typeof initialAnswer === 'string' || typeof initialAnswer === 'number') {
-      setAnswer(String(initialAnswer))
-    } else {
-      setAnswer('')
-    }
-  }, [problem.id, initialAnswer, problem])
+    setInteractiveState(initialAnswer)
+    setInteractiveTouched(initialAnswer != null)
+  }, [initialAnswer, problem])
+
+  const handleNumericChange = (next: string) => {
+    if (submittingRef.current) return
+    setFeedback(null)
+    onAnswerDraftChange(next)
+  }
 
   const recordInteractive = useCallback(
     (state: unknown) => {
@@ -69,25 +80,26 @@ export default function ScratchPadAnswerPanel({
 
   const runCheck = useCallback(
     async (input: unknown) => {
-      if (mode === 'quiz' || submitting) return
+      if (mode === 'quiz' || submittingRef.current) return
       const result = checkProblemAnswer(problem, input)
       if (!result.message && !result.ok) return
       if (!onSubmitResult) {
         setFeedback(result)
         return
       }
+      submittingRef.current = true
       setSubmitting(true)
-      setFeedback(null)
       try {
         await onSubmitResult(result.ok, input)
         setFeedback(result)
       } catch {
         setFeedback({ ok: false, message: '记录失败，请稍后重试' })
       } finally {
+        submittingRef.current = false
         setSubmitting(false)
       }
     },
-    [mode, problem, onSubmitResult, submitting],
+    [mode, problem, onSubmitResult],
   )
 
   const handleCheck = useCallback(() => {
@@ -102,14 +114,41 @@ export default function ScratchPadAnswerPanel({
     [recordInteractive, runCheck],
   )
 
-  useEffect(() => {
-    if (answerMode === 'numeric' || answerMode === 'readonly-puzzle-numeric') {
-      onAnswerDraftChange(answer)
+  const handleDontKnow = async () => {
+    if (!onDontKnow || submittingRef.current) return
+    submittingRef.current = true
+    setSubmitting(true)
+    try {
+      await onDontKnow()
+    } catch {
+      setFeedback({ ok: false, message: '记录失败，请稍后重试' })
+    } finally {
+      submittingRef.current = false
+      setSubmitting(false)
     }
-  }, [answer, answerMode, onAnswerDraftChange])
+  }
+
+  const dontKnow = planPractice && onDontKnow && !feedback?.ok ? (
+    <Button
+      type="button"
+      radius="full"
+      variant="soft"
+      color="indigo"
+      size={{ initial: '2', sm: '3', xl: '4' }}
+      className="min-h-12"
+      disabled={submitting}
+      onClick={handleDontKnow}
+    >
+      不会做
+    </Button>
+  ) : null
 
   if (answerMode === 'self-assessment') {
-    return null
+    return planPractice && onOpenDetails ? (
+      <Button type="button" className="mt-4 min-h-12" color="indigo" size="3" onClick={onOpenDetails}>
+        返回题目自评
+      </Button>
+    ) : null
   }
 
   if (answerMode === 'custom-widget') {
@@ -134,6 +173,7 @@ export default function ScratchPadAnswerPanel({
             padSlot={padSlot}
             onStateChange={recordInteractive}
             onSubmit={handleWidgetSubmit}
+            disabled={planPractice && submitting}
           />
         </div>
         {mode === 'practice' && !hasBuiltInCheck && (
@@ -151,6 +191,7 @@ export default function ScratchPadAnswerPanel({
             {submitting ? '记录中…' : '检查答案'}
           </Button>
         )}
+        {dontKnow && <div className="mt-2 grid">{dontKnow}</div>}
         {mode === 'quiz' && interactiveTouched && (
           <p className="mt-2 text-[11px] font-medium text-indigo-600">已记录作答，交卷后批阅</p>
         )}
@@ -163,45 +204,29 @@ export default function ScratchPadAnswerPanel({
     )
   }
 
-  if (answerMode === 'readonly-puzzle-numeric') {
-    const puzzle = problem.verticalPuzzle!
-    return (
-      <div className="border-kid-line mt-3 border-t pt-3">
-        {!problem.figureNode && (
-          <>
-            <div className="mb-2 text-[11px] font-bold tracking-wide text-slate-400 uppercase">
-              竖式
-            </div>
-            <VerticalDigitPuzzlePanel
-              spec={puzzle}
-              embedded
-              exportGridRef={exportHostRef}
-              onSubmit={() => {}}
-            />
-          </>
-        )}
-        <NumericAnswerPanel
-          problem={problem}
-          answer={answer}
-          onAnswerChange={setAnswer}
-          onCheck={mode === 'practice' ? handleCheck : () => {}}
-          feedback={mode === 'practice' ? feedback : null}
-          buttonClassName={buttonClassName}
-        />
-        {mode === 'quiz' && answer.trim() !== '' && (
-          <p className="mt-1 text-[11px] font-medium text-indigo-600">已记录作答，交卷后批阅</p>
-        )}
-      </div>
-    )
-  }
-
   return (
-    <div className="border-kid-line mt-3 border-t pt-3">
+    <div className={planPractice ? 'plan-scratch-answers' : 'border-kid-line mt-3 border-t pt-3'}>
+      {answerMode === 'readonly-puzzle-numeric' && problem.verticalPuzzle && !problem.figureNode && (
+        <>
+          <div className="mb-2 text-[11px] font-bold tracking-wide text-slate-400 uppercase">
+            竖式
+          </div>
+          <VerticalDigitPuzzlePanel
+            spec={problem.verticalPuzzle}
+            embedded
+            exportGridRef={exportHostRef}
+            onSubmit={() => {}}
+          />
+        </>
+      )}
       <NumericAnswerPanel
         problem={problem}
+        planScratch={planPractice}
+        locked={planPractice && submitting}
+        trailingActions={dontKnow}
         answer={answer}
-        onAnswerChange={setAnswer}
-        onCheck={mode === 'practice' ? handleCheck : () => {}}
+        onAnswerChange={handleNumericChange}
+        onCheck={mode === 'practice' ? handleCheck : undefined}
         feedback={mode === 'practice' ? feedback : null}
         buttonClassName={buttonClassName}
       />

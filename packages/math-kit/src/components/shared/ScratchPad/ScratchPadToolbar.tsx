@@ -19,6 +19,7 @@ import {
   SCRATCH_TRIANGLE_VARIANTS,
 } from './scratch-pad-types'
 import { Button, SegmentedControl } from '@rosie/ui/themes'
+import PlanScratchPadToolbar from './PlanScratchPadToolbar'
 
 type ToolDef = { id: ScratchTool; label: string; icon: string }
 
@@ -35,7 +36,8 @@ const TOOLS: ToolDef[] = [
   { id: 'eraser', label: '橡皮', icon: '⌫' },
 ]
 
-type ScratchPadToolbarProps = {
+export type ScratchPadToolbarProps = {
+  planPractice?: boolean
   tool: ScratchTool
   onToolChange: (tool: ScratchTool) => void
   colorId: ScratchColorId
@@ -54,6 +56,8 @@ type ScratchPadToolbarProps = {
   onEraserWidthChange: (w: ScratchEraserWidth) => void
   canUndo: boolean
   onUndo: () => void
+  canRedo?: boolean
+  onRedo?: () => void
   hasSelection?: boolean
   onClear: () => void
   onClose?: () => void
@@ -92,7 +96,12 @@ function ToolButton({
   )
 }
 
-export default function ScratchPadToolbar({
+export default function ScratchPadToolbar(props: ScratchPadToolbarProps) {
+  if (props.planPractice) return <PlanScratchPadToolbar {...props} />
+  return <StandardScratchPadToolbar {...props} />
+}
+
+function StandardScratchPadToolbar({
   tool,
   onToolChange,
   colorId,

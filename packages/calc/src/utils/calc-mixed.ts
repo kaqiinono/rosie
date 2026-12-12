@@ -1,6 +1,6 @@
 import type { CalcSkeletonId, MixedOp, CalcQuestion } from '@rosie/core'
-import { AstNode, evalAst, makeQuestion, pickOne, randInt } from './calc-ast'
-import { blockById, type CalcBlock } from './calc-blocks'
+import { type AstNode, arityOf, makeQuestion, parseSignature, pickOne, randInt } from './calc-ast'
+import { blockById, REMAINDER_BLOCK_IDS, type CalcBlock } from './calc-blocks'
 
 export interface SkeletonMeta {
   id: CalcSkeletonId
@@ -23,332 +23,175 @@ export const SKELETONS: SkeletonMeta[] = [
 export const skeletonMeta = (id: CalcSkeletonId): SkeletonMeta =>
   SKELETONS.find((s) => s.id === id)!
 
-// ---------------------------------------------------------------------------
-// Internal helpers
-// ---------------------------------------------------------------------------
-
 interface BlockBuckets {
   add: CalcBlock[]
   sub: CalcBlock[]
   mul: CalcBlock[]
   div: CalcBlock[]
-  /** [...add, ...sub] */
-  additive: CalcBlock[]
-  /** [...mul, ...div] */
-  multiplicative: CalcBlock[]
 }
 
 function bucketize(op: MixedOp): BlockBuckets {
-  const add: CalcBlock[] = []
-  const sub: CalcBlock[] = []
-  const mul: CalcBlock[] = []
-  const div: CalcBlock[] = []
-  for (const id of op.blockIds) {
-    const b = blockById(id)
-    if (!b) continue
-    if (b.group === 'add') add.push(b)
-    else if (b.group === 'sub') sub.push(b)
-    else if (b.group === 'mul') mul.push(b)
-    else if (b.group === 'div') div.push(b)
+  const buckets: BlockBuckets = { add: [], sub: [], mul: [], div: [] }
+  for (const id of new Set(op.blockIds)) {
+    const block = blockById(id)
+    if (!block || block.group === 'decimal' || block.group === 'fraction') continue
+    // Mixed operations require exact integer sub-results at every step.
+    if (REMAINDER_BLOCK_IDS.has(id)) continue
+    buckets[block.group].push(block)
   }
-  return { add, sub, mul, div, additive: [...add, ...sub], multiplicative: [...mul, ...div] }
+  return buckets
 }
 
-/** Magnitude of an additive operand drawn from an add/sub block. */
-function additiveOperand(blocks: CalcBlock[]): number {
-  if (blocks.length === 0) return randInt(1, 9)
-  return pickOne(blocks).sampleTerm().value
+function supports(meta: SkeletonMeta, b: BlockBuckets): boolean {
+  return meta.needs.every((group) =>
+    group === 'add' || group === 'sub' ? b.add.length + b.sub.length > 0 : b[group].length > 0,
+  )
 }
 
-/** A ×-term: value + AST from a mul block (falls back to a small product). */
-function mulTerm(mul: CalcBlock[]): { ast: AstNode; value: number } {
-  if (mul.length === 0) {
-    const a = randInt(2, 9)
-    const b = randInt(2, 9)
-    return { ast: { op: 'mul', left: a, right: b }, value: a * b }
+function term(blocks: CalcBlock[]) {
+  const block = pickOne(blocks)
+  const { ast, value } = block.sampleTerm()
+  if (typeof ast === 'number' || typeof ast.left !== 'number' || typeof ast.right !== 'number') {
+    throw new Error(`Invalid arithmetic pair for ${block.id}`)
   }
-  return pickOne(mul).sampleTerm()
+  return { ast, value, left: ast.left, right: ast.right }
 }
 
-/** A ÷-term: value + AST from a div block (already divisible). */
-function divTerm(div: CalcBlock[]): { ast: AstNode; value: number } {
-  if (div.length === 0) {
-    const q = randInt(2, 9)
-    const d = randInt(2, 9)
-    return { ast: { op: 'div', left: d * q, right: d }, value: q }
-  }
-  return pickOne(div).sampleTerm()
+function additiveTerm(b: BlockBuckets) {
+  return term([...b.add, ...b.sub])
 }
 
-/** A small factor for paren skeletons — prefer a mul block's factor, else 2–9. */
-function smallFactor(mul: CalcBlock[]): number {
-  if (mul.length > 0) {
-    // sampleTerm gives a product; take a divisor-free small factor instead.
-    const t = pickOne(mul).sampleTerm()
-    if (typeof t.ast !== 'number' && t.ast.op === 'mul' && typeof t.ast.left === 'number') {
-      const f = t.ast.left
-      if (f >= 2 && f <= 12) return f
+function factor(b: BlockBuckets): number {
+  const block = pickOne(b.mul)
+  if (block.sampleFactor) return block.sampleFactor()
+  const { left, right } = term([block])
+  if (block.id === 'mul:zeros' && right % 10 !== 0) return left
+  return right
+}
+
+/** Two additive signs in every question. Keep both signs when both are selected. */
+function buildAs(b: BlockBuckets): AstNode {
+  if (b.add.length && b.sub.length) {
+    const add = term(b.add)
+    const sub = term(b.sub)
+    if (add.value >= sub.right && Math.random() < 0.5) {
+      return { op: 'sub', left: add.ast, right: sub.right }
     }
+    return { op: 'add', left: sub.ast, right: add.right }
   }
-  return randInt(2, 9)
+  const first = additiveTerm(b)
+  const second = additiveTerm(b)
+  if (first.ast.op === 'add') return { op: 'add', left: first.ast, right: second.right }
+  // With subtraction only, draw from the remaining amount instead of flipping the sign.
+  const right = second.right <= first.value ? second.right : randInt(1, first.value)
+  return { op: 'sub', left: first.ast, right }
 }
 
-/** Validate: integer & non-negative answer, and every sub-result integer & ≥ 0. */
-function isClean(n: AstNode): boolean {
-  const v = evalAst(n)
-  if (!Number.isInteger(v) || v < 0) return false
-  if (typeof n === 'number') return true
-  return isClean(n.left) && isClean(n.right)
+/** Start with a selected exact quotient, then use a selected factor. */
+function buildMd(b: BlockBuckets): AstNode {
+  const division = term(b.div)
+  const k = factor(b)
+  const product: AstNode = { op: 'mul', left: division.ast, right: k }
+  if (Math.random() < 0.5) return product
+  const value = division.value * k
+  const divisor = term(b.div).right
+  if (value % divisor === 0) return { op: 'div', left: product, right: divisor }
+  const extraFactor = factor(b)
+  if (value * extraFactor <= 9999) return { op: 'mul', left: product, right: extraFactor }
+  return product
 }
 
-// ---------------------------------------------------------------------------
-// Per-skeleton builders. Each returns an AstNode or null (retry).
-// ---------------------------------------------------------------------------
+/** Compose a selected additive operand with a complete product or quotient. */
+function combine(b: BlockBuckets, other: ReturnType<typeof term>): AstNode {
+  const { ast, left } = additiveTerm(b)
+  if (ast.op === 'add') return { op: 'add', left, right: other.ast }
+  return left >= other.value
+    ? { op: 'sub', left, right: other.ast }
+    : { op: 'sub', left: other.ast, right: left }
+}
 
-// as: t1 ± t2 (± t3), same-level left-to-right, no negative intermediate.
-function buildAs(b: BlockBuckets): AstNode | null {
-  const terms = b.additive.length > 0 ? b.additive : []
-  const pick = (): { value: number; op: 'add' | 'sub' } => {
-    if (terms.length === 0) {
-      return { value: randInt(1, 9), op: Math.random() < 0.5 ? 'add' : 'sub' }
+function buildAsmd(b: BlockBuckets): AstNode {
+  const product = term(b.mul)
+  const quotient = term(b.div)
+  const [big, small] = product.value >= quotient.value ? [product, quotient] : [quotient, product]
+  if (!b.sub.length) {
+    const left = { op: 'add' as const, left: term(b.add).left, right: product.ast }
+    return { op: 'add', left, right: quotient.ast }
+  }
+  if (!b.add.length) {
+    const operand = term(b.sub).left
+    if (operand <= big.value - small.value) {
+      return { op: 'sub', left: { op: 'sub', left: big.ast, right: small.ast }, right: operand }
     }
-    const blk = pickOne(terms)
-    return { value: blk.sampleTerm().value, op: blk.op === 'sub' ? 'sub' : 'add' }
+    // When the sampled minuend is too small, construct it from the desired difference.
+    const sum = big.value + small.value
+    const start = operand >= sum ? operand : sum + operand
+    return { op: 'sub', left: { op: 'sub', left: start, right: big.ast }, right: small.ast }
   }
-  const count = randInt(2, 3) // 2 or 3 terms
-  let running = randInt(1, 12)
-  let ast: AstNode = running
-  for (let i = 1; i < count; i++) {
-    const t = pick()
-    const val = Math.max(1, t.value)
-    if (t.op === 'sub') {
-      if (running - val < 0) {
-        // flip to keep non-negative
-        ast = { op: 'add', left: ast, right: val }
-        running += val
-      } else {
-        ast = { op: 'sub', left: ast, right: val }
-        running -= val
-      }
-    } else {
-      ast = { op: 'add', left: ast, right: val }
-      running += val
-    }
-  }
-  return ast
+  const a = additiveTerm(b).left
+  const [plus, minus] = a + product.value >= quotient.value ? [product, quotient] : [quotient, product]
+  return { op: 'sub', left: { op: 'add', left: a, right: plus.ast }, right: minus.ast }
 }
 
-// md: same-level ×/÷ chain, e.g. 6 ÷ 2 × 3 — left-to-right integer running value.
-function buildMd(b: BlockBuckets): AstNode | null {
-  const mul = b.mul
-  const div = b.div
-  // Seed with a divisible base so a following ÷ can succeed.
-  const seedDiv = divTerm(div) // {a÷b, value q}
-  let running: number
-  let ast: AstNode
-  if (typeof seedDiv.ast !== 'number' && seedDiv.ast.op === 'div') {
-    ast = seedDiv.ast.left // start from the dividend (a number)
-    running = evalAst(seedDiv.ast.left)
-  } else {
-    ast = randInt(2, 9)
-    running = evalAst(ast)
-  }
-  const count = randInt(2, 3) // operators
-  for (let i = 0; i < count; i++) {
-    const useDiv = div.length > 0 && (mul.length === 0 || Math.random() < 0.5)
-    if (useDiv) {
-      // find a divisor of `running` from div blocks (try a few samples), else multiply
-      let applied = false
-      for (let t = 0; t < 6; t++) {
-        const dt = divTerm(div)
-        if (typeof dt.ast !== 'number' && dt.ast.op === 'div') {
-          const d = evalAst(dt.ast.right)
-          if (d >= 2 && running % d === 0) {
-            ast = { op: 'div', left: ast, right: d }
-            running = running / d
-            applied = true
-            break
-          }
-        }
-      }
-      if (!applied) {
-        const f = mulTerm(mul)
-        const factor = typeof f.ast !== 'number' && f.ast.op === 'mul'
-          ? evalAst(f.ast.right) : f.value
-        ast = { op: 'mul', left: ast, right: Math.max(2, factor) }
-        running *= Math.max(2, factor)
-      }
-    } else {
-      const f = mulTerm(mul)
-      const factor = typeof f.ast !== 'number' && f.ast.op === 'mul'
-        ? evalAst(f.ast.right) : Math.max(2, f.value)
-      ast = { op: 'mul', left: ast, right: Math.max(2, factor) }
-      running *= Math.max(2, factor)
-    }
-  }
-  return ast
-}
-
-// asm: a ± (b×c). If a − (b×c) < 0, put bigger first.
-function buildAsm(b: BlockBuckets): AstNode | null {
-  const prod = mulTerm(b.mul)
-  const a = additiveOperand(b.additive)
-  const useSub = b.sub.length > 0 && (b.add.length === 0 || Math.random() < 0.5)
-  if (useSub) {
-    // a − (b×c) or (b×c) − a, keep ≥ 0
-    if (a >= prod.value) {
-      return { op: 'sub', left: a, right: prod.ast }
-    }
-    return { op: 'sub', left: prod.ast, right: a }
-  }
-  return { op: 'add', left: a, right: prod.ast }
-}
-
-// asmd: a + (b×c) − (d÷e), keep total ≥ 0, integer. (3 operators)
-function buildAsmd(b: BlockBuckets): AstNode | null {
-  const prod = mulTerm(b.mul)
-  const quot = divTerm(b.div)
-  const a = additiveOperand(b.additive)
-  // base = a + prod, then subtract quot if it stays ≥ 0
-  const base = a + prod.value
-  if (base - quot.value < 0) return null
-  // (a + b×c) − (d÷e)
-  return {
-    op: 'sub',
-    left: { op: 'add', left: a, right: prod.ast },
-    right: quot.ast,
-  }
-}
-
-// as_m_paren: (a ± b) × c — inner additive group non-negative, × small factor.
-function buildAsMParen(b: BlockBuckets): AstNode | null {
-  const a = additiveOperand(b.additive)
-  const b2 = additiveOperand(b.additive)
-  const c = smallFactor(b.mul)
-  const useSub = b.sub.length > 0 && (b.add.length === 0 || Math.random() < 0.5)
-  let inner: AstNode
-  if (useSub) {
-    const hi = Math.max(a, b2)
-    const lo = Math.min(a, b2)
-    if (hi - lo < 0) return null
-    inner = { op: 'sub', left: hi, right: lo }
-  } else {
-    inner = { op: 'add', left: a, right: b2 }
-  }
-  // mul with additive (lower-prec) left child → renderAst parenthesizes it.
-  return { op: 'mul', left: inner, right: c }
-}
-
-// md_paren: a ÷ (b × c) — always uses the by-product form so the parens are
-// visibly rendered (÷ and × share precedence, so (a÷b)×c would render without
-// parens and be indistinguishable from plain `md`).
-function buildMdParen(b: BlockBuckets): AstNode | null {
-  // a ÷ (b × c) — choose b×c first, then a = (b×c) × q so it divides evenly.
-  const prod = mulTerm(b.mul)
-  const bc = prod.value
-  if (bc < 1) return null
-  const q = randInt(2, 9)
-  const a = bc * q
-  // div with mul (higher-prec) right child → renderAst parenthesizes it.
-  return { op: 'div', left: a, right: prod.ast }
-}
-
-// asmd_paren: (a ± b) × c ÷ d — inner additive group, ×, ÷ keeping integer ≥ 0.
-function buildAsmdParen(b: BlockBuckets): AstNode | null {
-  const a = additiveOperand(b.additive)
-  const b2 = additiveOperand(b.additive)
-  const useSub = b.sub.length > 0 && (b.add.length === 0 || Math.random() < 0.5)
-  let innerVal: number
-  let inner: AstNode
-  if (useSub) {
-    const hi = Math.max(a, b2)
-    const lo = Math.min(a, b2)
-    inner = { op: 'sub', left: hi, right: lo }
-    innerVal = hi - lo
-  } else {
-    inner = { op: 'add', left: a, right: b2 }
-    innerVal = a + b2
-  }
-  if (innerVal < 1) return null
-  const c = smallFactor(b.div.length > 0 ? b.div : b.mul) >= 2
-    ? smallFactor(b.mul)
-    : randInt(2, 9)
-  const product = innerVal * Math.max(2, c)
-  // choose a divisor d that divides `product`
-  const candidates: number[] = []
-  for (let d = 2; d <= 12; d++) if (product % d === 0) candidates.push(d)
-  if (candidates.length === 0) return null
-  const d = pickOne(candidates)
-  // ((a±b) × c) ÷ d — inner additive forced into parens by × ; ÷ is left child of itself.
-  return {
-    op: 'div',
-    left: { op: 'mul', left: inner, right: Math.max(2, c) },
-    right: d,
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Fallbacks (always clean, correct shape, parens where required)
-// ---------------------------------------------------------------------------
-
-function fallback(id: CalcSkeletonId): AstNode {
-  switch (id) {
-    case 'as':         return { op: 'add', left: 3, right: 4 }
-    case 'md':         return { op: 'mul', left: { op: 'div', left: 6, right: 2 }, right: 3 }
-    case 'asm':        return { op: 'add', left: 1, right: { op: 'mul', left: 2, right: 3 } }
-    case 'asmd':       return {
-      op: 'sub',
-      left: { op: 'add', left: 10, right: { op: 'mul', left: 2, right: 3 } },
-      right: { op: 'div', left: 8, right: 4 },
-    }
-    case 'as_m_paren': return { op: 'mul', left: { op: 'add', left: 2, right: 3 }, right: 4 }
-    case 'md_paren':   return { op: 'div', left: 12, right: { op: 'mul', left: 2, right: 3 } }
-    case 'asmd_paren': return {
+function buildAsmdParen(b: BlockBuckets): AstNode {
+  const inner = additiveTerm(b)
+  const k = factor(b)
+  const division = term(b.div)
+  if ((inner.value * k) % division.right === 0) {
+    return {
       op: 'div',
-      left: { op: 'mul', left: { op: 'add', left: 2, right: 4 }, right: 3 },
-      right: 2,
+      left: { op: 'mul', left: inner.ast, right: k },
+      right: division.right,
     }
   }
+  // Some table combinations cannot divide (a ± b) × k exactly.
+  // k × (a ± c ÷ d) retains the configured divisor and a depth of three.
+  return { op: 'mul', left: k, right: combine(b, division) }
 }
 
-const BUILDERS: Record<CalcSkeletonId, (b: BlockBuckets) => AstNode | null> = {
+const BUILDERS: Record<CalcSkeletonId, (b: BlockBuckets) => AstNode> = {
   as: buildAs,
   md: buildMd,
-  asm: buildAsm,
+  asm: (b) => combine(b, term(b.mul)),
   asmd: buildAsmd,
-  as_m_paren: buildAsMParen,
-  md_paren: buildMdParen,
+  as_m_paren: (b) => ({ op: 'mul', left: additiveTerm(b).ast, right: factor(b) }),
+  // k × (c ÷ d) also works for prime divisors, unlike c ÷ (a × b).
+  md_paren: (b) => ({ op: 'mul', left: factor(b), right: term(b.div).ast }),
   asmd_paren: buildAsmdParen,
 }
 
-// ---------------------------------------------------------------------------
-// Public API
-// ---------------------------------------------------------------------------
-
-/** 组装一道混合题。内部按 op.blockIds 取块,分加减/乘除两组,重试至非负整数,兜底保证总能返回。 */
 export function assembleMixed(op: MixedOp): CalcQuestion {
   const buckets = bucketize(op)
   const meta = skeletonMeta(op.skeleton)
-  const build = BUILDERS[op.skeleton]
-  let ast: AstNode | null = null
-  for (let i = 0; i < 12; i++) {
-    const candidate = build(buckets)
-    if (candidate && isClean(candidate)) {
-      ast = candidate
-      break
-    }
-  }
-  if (!ast) ast = fallback(op.skeleton)
-  return makeQuestion(ast, 'C', 'mixed', meta.coinBase)
+  if (!supports(meta, buckets)) throw new Error(`Incomplete mixed operation: ${op.id}`)
+  return makeQuestion(BUILDERS[op.skeleton](buckets), 'C', 'mixed', meta.coinBase)
 }
 
-/** 校验:骨架 needs 的每个维度至少一块(加减维度满足 add 或 sub 即可)。 */
 export function isMixedOpValid(op: MixedOp): boolean {
-  const buckets = bucketize(op)
-  const needs = skeletonMeta(op.skeleton).needs
-  const needsAdditive = needs.includes('add') || needs.includes('sub')
-  if (needsAdditive && buckets.additive.length === 0) return false
-  if (needs.includes('mul') && buckets.mul.length === 0) return false
-  if (needs.includes('div') && buckets.div.length === 0) return false
-  return true
+  const meta = skeletonMeta(op.skeleton)
+  return !!meta && supports(meta, bucketize(op))
+}
+
+/** Old mixed rows may contain a single-operation fallback, or a previous
+ * skeleton saved under the same id. Never replay those as the current mix. */
+export function matchesMixed(op: MixedOp, signature: string): boolean {
+  const ast = parseSignature(signature)
+  if (typeof ast === 'number' || arityOf(ast) < 2) return false
+  const allowed = bucketize(op)
+  const meta = skeletonMeta(op.skeleton)
+  const operations = new Set<string>()
+  function visit(node: AstNode): boolean {
+    if (typeof node === 'number') return Number.isInteger(node)
+    operations.add(node.op)
+    return meta.needs.includes(node.op) && allowed[node.op].length > 0 &&
+      visit(node.left) && visit(node.right)
+  }
+  if (!visit(ast)) return false
+  const additive = ast.op === 'add' || ast.op === 'sub'
+  if (additive !== (op.skeleton === 'as' || op.skeleton === 'asm' || op.skeleton === 'asmd')) return false
+  if (meta.needs.includes('add') && !operations.has('add') && !operations.has('sub')) return false
+  if (op.skeleton === 'md_paren' && typeof ast.right === 'number') return false
+  if (op.skeleton === 'asmd' && arityOf(ast) !== 4) return false
+  return (!meta.needs.includes('mul') || operations.has('mul')) &&
+    (!meta.needs.includes('div') || operations.has('div'))
 }

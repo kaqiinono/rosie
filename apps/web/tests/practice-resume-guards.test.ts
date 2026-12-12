@@ -9,6 +9,7 @@ import {
 import type { CalcQuestion, WeeklyPlanSessionStash } from '../../../packages/core/src/index'
 import {
   readCalcSessionSnapshot,
+  resumeCalcRound,
   settlementLogFromSnapshot,
   writeCalcSessionSnapshot,
   type CalcSessionSnapshot,
@@ -160,6 +161,7 @@ describe('calc snapshot — requires real progress', () => {
     )
     const snapshot = readCalcSessionSnapshot('daily', null)
     expect(snapshot).not.toBeNull()
+    expect(resumeCalcRound(snapshot!)).toMatchObject({ idx: 1, retry: false, completed: false })
     expect(settlementLogFromSnapshot(snapshot!)[0]).toMatchObject({
       level: 1,
       finalMs: 900,
@@ -167,7 +169,31 @@ describe('calc snapshot — requires real progress', () => {
     })
   })
 
-  it('drops an unfinished first attempt when resuming the current question', () => {
+  it('restores a pending retry without awarding a second independent first answer', () => {
+    const snapshot = calcSnap({
+      questionLog: [{
+        key: 'block:add:10', signature: 'add(1,2)', ms: 500, ok: false, level: 1,
+        evidenceKind: 'independent', presentationKey: 'standard', occurrenceInSession: 1,
+      }],
+    })
+    expect(resumeCalcRound(snapshot)).toMatchObject({
+      idx: 0, retry: true, completed: false, log: snapshot.questionLog,
+    })
+  })
+
+  it('drains queued corrections exactly once when paused on the last answer', () => {
+    const snapshot = calcSnap({ idx: 1 })
+    snapshot.questionLog = snapshot.questions.map((q) => ({
+      key: 'block:add:10', signature: q.signature, ms: 800, ok: false, finallyOk: false,
+    }))
+    expect(resumeCalcRound(snapshot).completed).toBe(true)
+    const makeup = { ...snapshot.questions[0], selectionReason: 'same-session-makeup' as const }
+    expect(resumeCalcRound({ ...snapshot, wrongQueue: [makeup] })).toMatchObject({
+      idx: 2, completed: false, questions: [...snapshot.questions, makeup], wrongQueue: [],
+    })
+  })
+
+  it('omits incomplete legacy evidence from the settlement log', () => {
     const snapshot = calcSnap({
       idx: 1,
       questionLog: [

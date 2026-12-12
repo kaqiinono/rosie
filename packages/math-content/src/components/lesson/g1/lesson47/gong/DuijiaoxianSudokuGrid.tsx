@@ -13,6 +13,7 @@ import {
   resolveSudokuBoxDimensions,
 } from './utils'
 import { ActionButton } from './shared'
+import { SudokuCellInput } from './SudokuCellInput'
 
 export function DuijiaoxianSudokuGrid({
   rows,
@@ -86,13 +87,12 @@ export function DuijiaoxianSudokuGrid({
                         {isGiven ? (
                           <span className="font-semibold">{givenGrid[r][c]}</span>
                         ) : (
-                          <input // native-ok: 数独格子里的单字填空输入框，填满 cell 且透明底
-                            type="text"
-                            maxLength={1}
+                          <SudokuCellInput
+                            row={r}
+                            col={c}
+                            maxDigit={rowCount}
                             value={values[r][c]}
-                            onChange={(e) => setCell(r, c, e.target.value)}
-                            className="h-full w-full border-none bg-transparent text-center font-medium outline-none"
-                            style={{ color: 'var(--gong-blue)' }}
+                            setCell={setCell}
                           />
                         )}
                       </td>

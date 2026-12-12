@@ -1,0 +1,96 @@
+/* The plan sheet supplies the single card around the registered lesson's own workspace. */
+.plan-practice-sheet .question-layout {
+  overflow: visible;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.plan-practice-sheet .ql-question,
+.plan-practice-sheet .ql-answer {
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
+
+.plan-practice-sheet .ql-question {
+  gap: 14px;
+}
+
+.plan-practice-sheet .ql-question-body {
+  overflow-x: auto;
+}
+
+/* Lesson details put the tag and optional difficulty immediately before the bordered
+   statement. The sheet already presents both, alongside the analysis-image badge.
+   Limit this rule to that group so figure labels and interactive content stay visible. */
+.plan-practice-sheet .ql-question-body :is(span.mb-2\.5, span[title^="难度 "]):has(~ .text-text-secondary.border-l-3) {
+  display: none;
+}
+
+.plan-practice-sheet .ql-question-body .text-text-secondary.border-l-3 {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-primary);
+  font-size: clamp(17px, 2.5vw, 20px);
+  line-height: 1.7;
+}
+
+.plan-practice-sheet .ql-answer {
+  margin: 16px 0 20px;
+}
+
+.plan-practice-sheet .ql-answer-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+
+.plan-practice-sheet .ql-answer-body > .text-xs:has(> strong) {
+  margin: 0;
+  border-radius: 14px;
+  background: var(--teal-2);
+  color: var(--teal-12);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.plan-practice-sheet .ql-solution {
+  background: transparent;
+  border: 0;
+}
+
+.plan-practice-sheet .ql-solution-inner {
+  padding: 0 0 16px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plan-practice-sheet .ql-solution {
+    transition: none;
+  }
+}
+
+.plan-example-solution > div {
+  border: 0;
+  border-top: 1px solid var(--amber-6);
+  border-radius: 0;
+  background: transparent;
+  padding: 14px 0 0;
+}
+
+.plan-example-solution > div > div:first-child {
+  color: var(--amber-12);
+  font-size: 16px;
+  margin-bottom: 8px;
+}
+
+.plan-example-solution > div > ul > li {
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.plan-example-solution > div > ul > li > span:first-child {
+  display: none;
+}

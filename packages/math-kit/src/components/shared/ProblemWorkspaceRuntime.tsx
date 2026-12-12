@@ -4,6 +4,9 @@ import { createContext, useContext } from 'react'
 import type { AnswerCheckResult } from '@rosie/core'
 
 export type ProblemWorkspaceRuntimeValue = {
+  /** The plan sheet owns the heading, metadata and embedded example controls. */
+  planPractice?: boolean
+  afterQuestion?: React.ReactNode
   /** Local answer feedback only; never write learning records or rewards. */
   preview?: boolean
   onCorrect: (answerSnapshot: unknown, result: AnswerCheckResult) => void | Promise<void>

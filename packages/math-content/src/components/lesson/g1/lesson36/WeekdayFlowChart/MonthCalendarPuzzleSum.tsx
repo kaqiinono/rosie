@@ -1,5 +1,6 @@
 import { useState, useCallback } from 'react'
 import { IconButton } from '@rosie/ui/themes'
+import NumberPadField from '@rosie/math-kit/components/shared/NumberPadField'
 
 // ─────────────────────────────────────────────────────────────
 // Constants
@@ -293,16 +294,21 @@ function WeekdayInput({
         transition: 'opacity 0.2s, transform 0.2s',
       }}
     >
-      {/* native-ok: 日历谜题单元格里的填空输入框，填满日历格并按对错换底色 */}
-      <input
-        type="text"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
+      <NumberPadField
+        mode="digits"
+        aria-label={`第 ${col + 1} 列星期，1 至 7`}
+        maxDigit={7}
         maxLength={3}
-        placeholder="周?"
-        className="weekday-input h-full w-full bg-transparent text-center text-sm font-bold outline-none"
-        style={{ color: 'white', caretColor: 'white' }}
-      />
+        value={value}
+        onValueChange={onChange}
+      >
+        {/* native-ok: 日历谜题单元格里的填空输入框，填满日历格并按对错换底色 */}
+        <input
+          placeholder="周?"
+          className="weekday-input h-full w-full bg-transparent text-center text-sm font-bold outline-none"
+          style={{ color: 'white', caretColor: 'white' }}
+        />
+      </NumberPadField>
     </div>
   )
 }
@@ -355,20 +361,24 @@ function CalendarCell({
       style={{ backgroundColor: bg[state], transition: 'background-color 0.2s' }}
     >
       {editable ? (
-        <input // native-ok: 日历谜题单元格里的填空输入框，填满日历格并按对错换底色
-          type="text"
-          inputMode="numeric"
-          value={displayValue}
-          onChange={(e) => onChange(e.target.value)}
+        <NumberPadField
+          mode="digits"
+          aria-label={`第 ${col + 1} 列日期`}
           maxLength={2}
-          placeholder="?"
-          className="h-full w-full rounded-lg bg-transparent text-center text-base font-bold placeholder-gray-300 outline-none"
-          style={{
-            color: textColor[state],
-            opacity: textOpacity[state],
-            caretColor: theme.badge,
-          }}
-        />
+          replaceOnOpen={state === 'derived'}
+          value={displayValue}
+          onValueChange={onChange}
+        >
+          <input // native-ok: 日历谜题单元格里的填空输入框，填满日历格并按对错换底色
+            placeholder="?"
+            className="h-full w-full rounded-lg bg-transparent text-center text-base font-bold placeholder-gray-300 outline-none"
+            style={{
+              color: textColor[state],
+              opacity: textOpacity[state],
+              caretColor: theme.badge,
+            }}
+          />
+        </NumberPadField>
       ) : (
         <span
           className="text-base font-bold"

@@ -10,11 +10,13 @@ import type {
   LessonCharGroup,
 } from '../types/chineseCharData'
 import type { CharTier } from '../utils/g1b/types'
+import { isCharHeld, isTextHeld } from '../utils/chinese-book-content'
 
-const CACHE_VER = 'chinese_char_data_v7'
+const CACHE_VER = 'chinese_char_data_v9'
 const FETCH_PAGE_SIZE = 1000
 
 export interface ChineseCharDataPayload {
+  holds: Record<string, string[]>
   chars: ChineseCharProfile[]
   lessons: ChineseLessonRow[]
   lessonChars: ChineseLessonCharRow[]
@@ -111,7 +113,7 @@ async function fetchAllRows<T>(
 }
 
 async function fetchChineseCharData(userId: string): Promise<ChineseCharDataPayload> {
-  const [charRows, lessonRows, lcRows] = await Promise.all([
+  const [charRows, lessonRows, lcRows, holds] = await Promise.all([
     fetchAllRows<Record<string, unknown>>(
       'chinese_char_entries',
       'char_key,char,grade,semester,pinyin,pinyin_alt,radical,radical_name,structure,stroke_count,phrases,tiers,phrase_sources',
@@ -125,11 +127,14 @@ async function fetchChineseCharData(userId: string): Promise<ChineseCharDataPayl
     fetchAllRows<Record<string, unknown>>(
       'chinese_lesson_chars',
       'lesson_key,char_key,track,sort_order,pinyin_in_lesson',
-      'lesson_key,sort_order',
+      'lesson_key,sort_order,track,char_key',
     ),
+    supabase.rpc('chinese_review_holds'),
   ])
 
+  if (holds.error) throw holds.error
   const payload: ChineseCharDataPayload = {
+    holds: holds.data ?? {},
     chars: charRows.map(fromCharRow),
     lessons: lessonRows.map(fromLessonRow),
     lessonChars: lcRows.map(fromLessonCharRow),
@@ -142,7 +147,7 @@ export const chineseCharDataStore = createUserSessionStore<ChineseCharDataPayloa
   'chinese_chars',
   {
     fetch: fetchChineseCharData,
-    empty: { chars: [], lessons: [], lessonChars: [] },
+    empty: { chars: [], lessons: [], lessonChars: [], holds: {} },
   },
 )
 
@@ -169,6 +174,7 @@ export function buildLessonGroups(
     if (!meta && rows.length === 0) continue
     groups.push({
       lessonKey,
+      reviewHolds: meta?.reviewHolds,
       unit: meta?.unit ?? 0,
       lesson: meta?.lesson ?? 0,
       lessonTitle: meta?.lessonTitle ?? lessonKey,
@@ -182,7 +188,16 @@ export function buildLessonGroups(
   return groups
 }
 
-export function useChineseCharData(user: User | null) {
+/** Only exclusion keys are cached. Reviewer and note stay in the admin API. */
+export function updateReviewHolds(userId: string, holds: Record<string, string[]>) {
+  const snapshot = chineseCharDataStore.getSnapshot(userId)
+  if (!snapshot.data.lessons.length || JSON.stringify(snapshot.data.holds) === JSON.stringify(holds)) return
+  const payload = { ...snapshot.data, holds }
+  writeCache(userId, payload)
+  chineseCharDataStore.replaceSessionData(userId, payload)
+}
+
+export function useChineseCharData(user: User | null, includeHeld = false) {
   const userId = user?.id ?? null
 
   useEffect(() => {
@@ -199,6 +214,21 @@ export function useChineseCharData(user: User | null) {
 
   const { data, isLoading, error } = chineseCharDataStore.useSessionData(user)
 
+  useEffect(() => {
+    if (!userId || includeHeld) return
+    let active = true
+    const sync = async () => {
+      const { data, error } = await supabase.rpc('chinese_review_holds')
+      if (active && !error && data) updateReviewHolds(userId, data)
+    }
+    if (chineseCharDataStore.getSnapshot(userId).status === 'ready') void sync()
+    window.addEventListener('focus', sync)
+    return () => {
+      active = false
+      window.removeEventListener('focus', sync)
+    }
+  }, [includeHeld, userId])
+
   const refresh = useCallback(async () => {
     if (!user) return
     await chineseCharDataStore.refreshInBackground(user.id)
@@ -206,10 +236,21 @@ export function useChineseCharData(user: User | null) {
 
   const charByKey = useMemo(() => new Map(data.chars.map((c) => [c.charKey, c])), [data.chars])
 
-  const lessonGroups = useMemo(
-    () => buildLessonGroups(data.lessons, data.lessonChars),
-    [data.lessons, data.lessonChars],
-  )
+  const { lessons, lessonChars, lessonGroups } = useMemo(() => {
+    const lessons = includeHeld ? data.lessons : data.lessons.map(row => {
+      const book = `g${row.grade}${row.semester === '上' ? 'a' : 'b'}`
+      const reviewHolds = data.holds[book]
+      if (!reviewHolds?.length) return row
+      return { ...row, reviewHolds, recallPhrases: row.recallPhrases.filter(
+        phrase => !isTextHeld(reviewHolds, row.lessonKey, phrase),
+      ) }
+    })
+    const byKey = new Map(lessons.map(row => [row.lessonKey, row.reviewHolds]))
+    const lessonChars = includeHeld ? data.lessonChars : data.lessonChars.filter(
+      row => !isCharHeld(byKey.get(row.lessonKey), row.lessonKey, row.char),
+    )
+    return { lessons, lessonChars, lessonGroups: buildLessonGroups(lessons, lessonChars) }
+  }, [data, includeHeld])
 
   const getCharProfile = useCallback(
     (charKeyValue: string) => charByKey.get(charKeyValue),
@@ -219,8 +260,9 @@ export function useChineseCharData(user: User | null) {
   return {
     chars: data.chars,
     charByKey,
-    lessons: data.lessons,
-    lessonChars: data.lessonChars,
+    lessons,
+    lessonChars,
+    holds: data.holds,
     lessonGroups,
     getCharProfile,
     isLoading,

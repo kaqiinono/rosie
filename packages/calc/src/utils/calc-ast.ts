@@ -108,6 +108,6 @@ export function makeQuestion(
   const display = `${renderAst(ast)} = ?`
   const signature = signatureOf(ast)
   const answer: CalcAnswer = { kind: 'int', value: evalAst(ast) }
-  const arity = arityOf(ast) as 1 | 2 | 3
+  const arity = arityOf(ast) as CalcQuestion['arity']
   return { display, signature, arity, level, answer, isChallenge, category, coinBase }
 }

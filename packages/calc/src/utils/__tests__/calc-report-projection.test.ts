@@ -6,10 +6,11 @@ import {
   reportConceptCoverage,
   reportRuleCoverage,
   reportReadScope,
+  reportSnapshotMap,
   reportStructureCoverage,
 } from '../calc-report-summary'
 import { coverageUniverse } from '../calc-coverage'
-import type { CalcReportSummaryResponse } from '../calc-server-read-contract'
+import type { CalcReportBlockSummary, CalcReportSummaryResponse } from '../calc-server-read-contract'
 
 function state(overrides: Partial<CalcProblemState> = {}): CalcProblemState {
   return {
@@ -58,6 +59,36 @@ function emptySummary(
     repeatAudit: { questions: 0, repeats: 0, intentional: 0, accidental: 0, consecutive: 0 },
     detailSources: [],
     ...overrides,
+  }
+}
+
+function bitmapBlock(blockId: string, signature: string): CalcReportBlockSummary {
+  const universe = coverageUniverse(blockId)!
+  const index = universe.indexOf(signature)!
+  const bytes = new Uint8Array(Math.ceil(universe.size / 8))
+  bytes[Math.floor(index / 8)] = 1 << (index % 8)
+  const bits = Array.from(bytes, (value) => value.toString(16).padStart(2, '0')).join('')
+  return {
+    blockId,
+    curriculumVersion: universe.version,
+    universeSize: universe.size,
+    coveredCount: 1,
+    withinTargetCount: 1,
+    fluentCount: 1,
+    masteredCount: 1,
+    reviewDueCount: 0,
+    recentIndependentCorrect: 1,
+    recentIndependentTotal: 1,
+    stableCount: 1,
+    tier: 'initial',
+    ready: false,
+    recovery: false,
+    appliedRevision: 3,
+    healthStatus: 'healthy',
+    coveredBits: bits,
+    withinTargetBits: bits,
+    fluentBits: bits,
+    masteredBits: bits,
   }
 }
 
@@ -125,6 +156,40 @@ describe('calc report projection', () => {
     expect(block.withinTarget).toBe(1)
     expect(block.reviewDue).toBe(1)
     expect(block.missingSignatures).not.toContain(universe.signatureAt(0))
+  })
+
+  it('shares historical exposure in both directions without copying mastery', () => {
+    const summary = emptySummary({
+      blocks: [bitmapBlock('mul:25', 'mul(2,3)'), bitmapBlock('mul:29', 'mul(3,2)')],
+    })
+    const snapshots = reportSnapshotMap(summary)
+    for (const id of ['mul:25', 'mul:34', 'mul:29']) {
+      const universe = coverageUniverse(id)!
+      const expected = new Set([universe.indexOf('mul(2,3)'), universe.indexOf('mul(3,2)')])
+      expect(snapshots.get(id)?.covered).toEqual(expected)
+      expect(snapshots.get(id)?.withinTarget).toEqual(expected)
+      expect(reportConceptCoverage(summary).get(id)).toMatchObject({
+        coveredConcepts: 1, withinTargetConcepts: 1,
+      })
+    }
+    expect(snapshots.get('mul:34')?.mastered.size).toBe(0)
+    expect(snapshots.get('mul:29')?.fluent.size).toBe(1)
+    const covered = reportBlockCoverage(summary).find((item) => item.blockId === 'mul:34')!
+    expect(covered.missingSignatures).not.toContain('mul(2,3)')
+    expect(covered.missingSignatures).not.toContain('mul(3,2)')
+  })
+
+  it('does not infer other division facts or merge indices from incompatible versions', () => {
+    const summary = emptySummary({
+      blocks: [
+        bitmapBlock('div:29', 'div(10,2)'),
+        { ...bitmapBlock('div:25', 'div(10,5)'), curriculumVersion: 'old' },
+      ],
+    })
+    const subset = reportBlockCoverage(summary).find((item) => item.blockId === 'div:25')!
+    expect(subset.covered).toBe(1)
+    expect(subset.missingSignatures).not.toContain('div(10,2)')
+    expect(subset.missingSignatures).toContain('div(10,5)')
   })
 
   it('hydrates concepts, structures and rules without problem-state rows', () => {

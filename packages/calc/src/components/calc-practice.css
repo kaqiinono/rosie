@@ -1,0 +1,180 @@
+/* 独立练习填满可见窗口，作业里的练习由抽屉的 contain: paint 限定范围。 */
+.calc-practice {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: max(4px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  background: #101521;
+  color: #f2f4fb;
+}
+
+.calc-session-bar,
+.calc-practice > .calc-stage {
+  width: min(100%, 1024px);
+}
+
+.calc-session-bar {
+  flex: none;
+  padding-bottom: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #c4cce0;
+}
+
+.calc-session-tools {
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
+  align-items: center;
+  min-height: 48px;
+  gap: 4px;
+}
+
+.calc-session-tools span {
+  display: inline-block;
+  overflow-wrap: anywhere;
+}
+
+.calc-stage {
+  container: calc-stage / size;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* 各题型复用同一组轨道，切题和输入时都不移动键盘。 */
+.calc-workspace {
+  display: grid;
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: clamp(8px, 2cqh, 20px);
+}
+
+.calc-problem {
+  container-type: size;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.calc-problem > .calc-expression {
+  margin: auto;
+}
+
+.calc-expression {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.25em;
+  max-width: 100%;
+  color: #f2f4fb;
+  font-size: clamp(23px, min(9cqw, 18cqh), 50px);
+  line-height: 1.24;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  word-spacing: 0.08em;
+  overflow-wrap: anywhere;
+  user-select: none;
+}
+
+.calc-expression[data-size='md'] {
+  font-size: clamp(20px, 7cqw, 34px);
+}
+
+.calc-answer-box {
+  display: inline-grid;
+  place-items: center;
+  min-width: 3.2em;
+  min-height: max(44px, 1.65em);
+  padding-inline: 0.18em;
+  border: 2px solid #978ec8;
+  border-radius: 14px;
+  background: #1d2334;
+  color: #b6bed6;
+  font-size: 0.9em;
+  letter-spacing: normal;
+}
+
+.calc-answer-box[data-filled='true'] {
+  color: #f2f4fb;
+  background: #292744;
+  border-color: #b5a6ed;
+}
+
+.calc-keypad {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(6px, 1.3cqh, 10px);
+  width: min(100%, 320px);
+  place-self: center;
+  touch-action: manipulation;
+}
+
+.calc-keypad button {
+  min-width: 0;
+  height: clamp(44px, 8.5cqh, 62px);
+  padding-inline: 2px;
+  user-select: none;
+}
+
+.calc-keypad-actions {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: inherit;
+}
+
+/* 按作答区而非屏幕宽度判断，兼顾横屏手机、分屏和作业抽屉。 */
+@container calc-stage (min-width: 608px) or ((min-width: 516px) and (max-height: 460px)) {
+  .calc-workspace {
+    grid-template-columns: minmax(0, 1fr) clamp(212px, 34cqw, 328px);
+    grid-template-rows: minmax(0, 1fr);
+    gap: clamp(12px, 4cqw, 48px);
+  }
+
+  .calc-keypad button {
+    height: clamp(44px, 12cqh, 72px);
+  }
+
+  .calc-keypad {
+    gap: clamp(6px, 1.8cqh, 12px);
+  }
+}
+
+/* 特别矮的窗口把删除、0、确认放到右列，为题干多留一行。 */
+@container calc-stage ((max-width: 515px) and (max-height: 475px)) or (max-height: 218px) {
+  .calc-keypad {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .calc-keypad-actions {
+    grid-area: 1 / 4 / 4 / 5;
+    grid-auto-flow: row;
+    grid-template-rows: repeat(3, 1fr);
+  }
+
+  .calc-keypad:has(.calc-keypad-actions > :nth-child(4)) {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .calc-keypad-actions:has(> :nth-child(4)) {
+    grid-column: 4 / 6;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .calc-keypad-actions:has(> :nth-child(4)) > :is(:first-child, :last-child) {
+    grid-column: 1 / -1;
+  }
+}

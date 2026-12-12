@@ -1,132 +1,212 @@
 #!/usr/bin/env python3
-"""Generate packages/chinese/src/utils/g2a/pinyin-write-words.ts from g2a-words.pdf answers."""
+"""二上扩词 PDF → 人工复核 CSV。只有 --publish 已签核.csv 会写入正式词库。"""
 
 from __future__ import annotations
 
+import argparse
+import csv
+import hashlib
+import json
 import re
 import subprocess
-import sys
+import unicodedata
+from datetime import date
 from pathlib import Path
-
-try:
-    from pypinyin import Style, pinyin
-except ImportError:
-    print("pip install pypinyin", file=sys.stderr)
-    sys.exit(1)
 
 ROOT = Path(__file__).resolve().parents[3]
 PDF = ROOT / "docs/tmp/chinese/g2a-words.pdf"
 OUT = Path(__file__).resolve().parents[1] / "src/utils/g2a/pinyin-write-words.ts"
-
-LESSON_NUM_MAP = {
-    1: ("u1-l1", "小蝌蚪找妈妈", 1),
-    2: ("u1-l2", "我是什么", 1),
-    3: ("u1-l3", "植物妈妈有办法", 1),
-    4: ("u3-l4", "彩虹", 3),
-    5: ("u3-l5", "去外婆家", 3),
-    6: ("u3-l6", "数星星的孩子", 3),
-    7: ("u3-l6", "数星星的孩子", 3),
-    8: ("u4-l7", "古诗二首", 4),
-    9: ("u4-l8", "黄山奇石", 4),
-    10: ("u4-l9", "日月潭", 4),
-    11: ("u4-l10", "葡萄沟", 4),
-    12: ("u5-l11", "坐井观天", 5),
-    13: ("u5-l12", "寒号鸟", 5),
-    14: ("u5-l13", "我要的是葫芦", 5),
-    15: ("u6-l14", "八角楼上", 6),
-    16: ("u6-l15", "朱德的扁担", 6),
-    17: ("u6-l16", "难忘的泼水节", 6),
-    18: ("u7-l18", "古诗二首", 7),
-    19: ("u7-l19", "雾在哪里", 7),
-    20: ("u7-l20", "雪孩子", 7),
-    21: ("u8-l21", "称赞", 8),
-    22: ("u8-l22", "纸船和风筝", 8),
-    23: ("u8-l23", "快乐的小河", 8),
-    24: ("u8-l23", "快乐的小河", 8),
-    25: ("u8-l23", "快乐的小河", 8),
-}
-LITERACY_MAP = {
-    1: ("u2-l1", "场景歌", 2),
-    2: ("u2-l2", "树之歌", 2),
-    3: ("u2-l3", "拍手歌", 2),
-    4: ("u2-l4", "田家四季歌", 2),
-}
+DRAFT = ROOT / "scripts/tmp/g2a-words-review.csv"
+RULES = Path(__file__).with_name("pinyin-word-readings.json")
 
 NOISE = re.compile(r"更多免费|微信|vivian|vｉｖｉａｎ", re.I)
-WORD_RE = re.compile(r"[\u4e00-\u9fff]{2,8}")
-WORD_PINYIN_OVERRIDES = {"肚子": "dù zi"}
+HAN = re.compile(r"[\u3400-\u9fff]+")
+SYLLABLE = re.compile(r"[a-zāáǎàēéěèīíǐìōóǒòūúǔùüǖǘǚǜ]+")
+SOURCE = ["PDF指纹", "教材指纹", "PDF页行词位", "原课号", "原词", "同页前置拼音行（未对齐）"]
+HINTS = ["原库课次和读音（仅参考）", "校对提示"]
+REVIEW = ["核定课次", "核定词", "核定拼音", "依据", "复核人", "复核日期", "结论"]
 
 
-def word_pinyin(word: str) -> str:
-    if word in WORD_PINYIN_OVERRIDES:
-        return WORD_PINYIN_OVERRIDES[word]
-    return " ".join(s[0] for s in pinyin(word, style=Style.TONE, heteronym=False))
-
-
-def extract_text() -> str:
-    result = subprocess.run(
-        ["pdftotext", str(PDF), "-"],
-        check=True,
-        capture_output=True,
-        text=True,
-    )
-    return result.stdout
-
-
-def parse_answers(text: str) -> list[tuple[str, str, int, str]]:
-    start = text.find("新人教版二年级上册生字扩词答案")
-    if start < 0:
-        raise SystemExit("answer section not found in PDF text")
-    current = None
-    seen: set[tuple[str, str]] = set()
-    results: list[tuple[str, str, int, str]] = []
-
-    for line in text[start:].splitlines():
-        line = line.strip()
-        if not line or NOISE.search(line) or line.startswith("新人教版"):
-            continue
-        lit = re.match(r"^识字\s*(\d+)", line)
-        if lit:
-            current = LITERACY_MAP.get(int(lit.group(1)))
-            continue
-        num = re.match(r"^(\d+)$", line)
-        if num:
-            current = LESSON_NUM_MAP.get(int(num.group(1)))
-            continue
-        if re.match(r"^[a-zāáǎàēéěèīíǐìōóǒòūúǔùüǖǘǚǜńňǹ\s]+$", line, re.I):
-            continue
-        if current is None:
-            continue
-        key, title, unit = current
-        for word in WORD_RE.findall(line):
-            dedupe = (key, word)
-            if dedupe in seen:
+def source_rows() -> list[dict[str, str]]:
+    # 课号只作为原卷定位。旧卷和新版教材的同号课不能直接对应。
+    if not PDF.is_file():
+        raise SystemExit(f"缺少原始练习卷 {PDF}，未生成或覆盖词表。请先补齐原卷。")
+    text = subprocess.run(["pdftotext", str(PDF), "-"], check=True, capture_output=True,
+                          encoding="utf-8").stdout
+    pdf_hash = hashlib.sha256(PDF.read_bytes()).hexdigest()
+    book = hashlib.sha256()
+    for name in ("lesson-chars.ts", "lesson-passages.ts"):
+        book.update(OUT.with_name(name).read_bytes())
+    book_hash = book.hexdigest()
+    rows = []
+    active = False
+    heading = ""
+    for page, block in enumerate(text.split("\f"), 1):
+        pinyin_lines = []
+        for line_num, raw in enumerate(block.splitlines(), 1):
+            line = unicodedata.normalize("NFC", raw.strip())
+            if "新人教版二年级上册生字扩词答案" in line:
+                active = True
                 continue
-            seen.add(dedupe)
-            results.append((key, title, unit, word))
-    return results
+            if not active or not line or NOISE.search(line) or line.startswith("新人教版"):
+                continue
+            if re.fullmatch(r"(?:识字\s*)?\d+", line):
+                heading = line
+                pinyin_lines = []
+                continue
+            if all(SYLLABLE.fullmatch(s.lower()) for s in line.split()):
+                pinyin_lines.append(line)
+                continue
+            for match in HAN.finditer(line):
+                location = f"p{page}-l{line_num}-c{match.start() + 1}"
+                rows.append(dict(zip(SOURCE, [pdf_hash, book_hash, location, heading,
+                                             match.group(), " | ".join(pinyin_lines)])))
+            pinyin_lines = []
+    if not rows:
+        raise SystemExit("未提取到二上扩词答案，请核对 PDF 版次、页码和文字层。")
+    return rows
 
 
-def main() -> None:
-    entries = parse_answers(extract_text())
+def existing_words(path: Path) -> dict[tuple[str, str], str]:
+    if path == OUT and not path.exists():
+        return {}
+    text = path.read_text(encoding="utf-8")
+    rows = re.findall(r'lessonKey: "([^"]+)"[^\n]*?word: "([^"]+)", pinyin: "([^"]+)"', text)
+    if not rows or len(rows) != text.count("lessonKey:"):
+        raise SystemExit(f"无法完整读取现有词库 {path}，请检查字段格式。")
+    return {(key, word): py for key, word, py in rows}
+
+
+def draft(path: Path, rows: list[dict[str, str]], rules: dict) -> None:
+    words = existing_words(OUT)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("x", encoding="utf-8-sig", newline="") as file:
+        writer = csv.DictWriter(file, fieldnames=SOURCE + HINTS + REVIEW)
+        writer.writeheader()
+        for row in rows:
+            original = row["原词"]
+            prior, notes = [], []
+            for (key, word), py in words.items():
+                scope = f"g2a/{key}"
+                if rules["corrections"].get(scope, {}).get(original, original) != word:
+                    continue
+                prior.append(f"{key} {word} {py}")
+                if word in rules["pending"].get(scope, {}):
+                    notes.append(rules["pending"][scope][word])
+                if word in rules["readings"].get(scope, {}):
+                    notes.append(f"{key} {word} {rules['readings'][scope][word]}")
+            writer.writerow({**row, HINTS[0]: " | ".join(prior), HINTS[1]: " | ".join(notes)})
+    print(f"{len(rows)} 个原卷字词待审，正式词库未改动：{path}")
+
+
+def aligned(word: str, py: str) -> bool:
+    if not HAN.fullmatch(word) or len(word) < 2:
+        return False
+    i = 0
+    for part in py.split(" "):
+        if not SYLLABLE.fullmatch(part) or not re.search("[aeiouüāáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ]", part):
+            return False
+        i += 1
+        if part.endswith("r") and not re.fullmatch("[eēéěè]r", part):
+            if word[i:i + 1] != "儿":
+                return False
+            i += 1
+    return i == len(word)
+
+
+def publish(path: Path, source: list[dict[str, str]], rules: dict) -> None:
+    with path.open(encoding="utf-8-sig", newline="") as file:
+        reader = csv.DictReader(file)
+        if reader.fieldnames != SOURCE + HINTS + REVIEW:
+            raise SystemExit("复核表表头不匹配。")
+        rows = list(reader)
+    by_location = {r["PDF页行词位"]: r for r in rows}
+    if len(by_location) != len(source) or len(rows) != len(source):
+        raise SystemExit("复核表有重复行或缺行，请按原卷逐条核对。")
+
+    raw = OUT.with_name("lesson-chars.ts").read_text(encoding="utf-8")
+    lessons = {row["lessonKey"]: row for row in json.loads(raw.split(" = ", 1)[1])}
+    teacher = existing_words(OUT.with_name("pinyin-write-words-teacher.ts"))
+    entries = {}
+    for original in source:
+        location = original["PDF页行词位"]
+        row = by_location.get(location)
+        if not row or any(row[k] != original[k] for k in SOURCE):
+            raise SystemExit(f"{location}：原卷或教材版本、定位、原文有变，请重新核对。")
+        key, word, py, basis, reviewer, when, status = (
+            unicodedata.normalize("NFC", (row[k] or "").strip()) for k in REVIEW
+        )
+        if status not in {"通过", "排除"} or not basis or not reviewer or not when:
+            raise SystemExit(f"{location}：需填写依据、复核人、复核日期和通过或排除结论。")
+        try:
+            date.fromisoformat(when)
+        except ValueError:
+            raise SystemExit(f"{location}：复核日期请用 YYYY-MM-DD。")
+        if status == "排除":
+            continue
+        if key not in lessons or not aligned(word, py):
+            raise SystemExit(f"{location}：请核定课次、词形和整词读音（{key} {word} {py}）。")
+        scope = f"g2a/{key}"
+        if word in rules["corrections"].get(scope, {}):
+            raise SystemExit(f"{location}：{word} 是已记录的误写，请重新核对原卷。")
+        for expected in [rules["readings"].get(scope, {}).get(word), teacher.get((key, word)),
+                         entries.get((key, word))]:
+            if expected and expected != py:
+                raise SystemExit(f"{location}：{key} {word} 的 {py} 与 {expected} 冲突，需复核。")
+        entries[key, word] = py
+
+    if not entries:
+        raise SystemExit("复核表没有通过的词，不覆盖原词库。")
+    # 文字层截断或漏掉某页时，不能把未提取出的旧词当成已获准删除。
+    originals = {row["原词"] for row in source}
+    for (key, word) in existing_words(OUT):
+        corrections = rules["corrections"].get(f"g2a/{key}", {})
+        if word not in originals and (key, word) not in entries and not any(
+            before in originals and after == word for before, after in corrections.items()
+        ):
+            raise SystemExit(f"旧词 {key}/{word} 不在原卷提取结果中，请核实缺页、漏词或换版。")
+    # 删除或改换归课必须同步更新校对依据，不能让再生成悄悄丢失已订正的词。
+    for table in (rules["readings"], rules["pending"]):
+        for scope, words in table.items():
+            book, key = scope.split("/")
+            if book == "g2a":
+                for word in words:
+                    if (key, word) not in entries and (key, word) not in teacher:
+                        raise SystemExit(f"缺少 {key}/{word}，请核实复核表和校对依据。")
     lines = [
         "// AUTO-GENERATED from docs/tmp/chinese/g2a-words.pdf answer section",
         "// 看拼音写词语 — 二年级上册",
-        "// Regenerate: python3 packages/chinese/scripts/generate-g2a-pinyin-write-words.py",
+        f"// PDF SHA-256: {source[0]['PDF指纹']}",
+        f"// Review CSV SHA-256: {hashlib.sha256(path.read_bytes()).hexdigest()}",
         "",
         "import type { PinyinWriteWordEntry } from '../g1b/pinyin-write-words'",
         "",
         "export const PINYIN_WRITE_WORDS: PinyinWriteWordEntry[] = [",
     ]
-    for key, title, unit, word in entries:
-        py = word_pinyin(word)
+    for (key, word), py in entries.items():
+        lesson = lessons[key]
+        title, unit = lesson["lessonTitle"], lesson["unit"]
+        hold = ", pendingReview: true" if word in rules["pending"].get(f"g2a/{key}", {}) else ""
         lines.append(
-            f'  {{ lessonKey: "{key}", lessonTitle: "{title}", unit: {unit}, word: "{word}", pinyin: "{py}" }},'
+            f'  {{ lessonKey: "{key}", lessonTitle: "{title}", unit: {unit}, word: "{word}", pinyin: "{py}"{hold} }},'
         )
-    lines.append("]")
-    lines.append(f"// Total: {len(entries)} words")
+    lines.extend(["]", f"// Total: {len(entries)} words"])
     OUT.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    print(f"Wrote {len(entries)} entries to {OUT}")
+    print(f"写入 {len(entries)} 个词，待核登记仍保留：{OUT}")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--draft", type=Path, default=DRAFT, help="另存新复核表，已有文件不覆盖")
+    mode.add_argument("--publish", type=Path, help="使用逐行签核的复核表生成正式词库")
+    args = parser.parse_args()
+    rules = json.loads(RULES.read_text(encoding="utf-8"))
+    rows = source_rows()
+    if args.publish:
+        publish(args.publish, rows, rules)
+    else:
+        draft(args.draft, rows, rules)
 
 
 if __name__ == "__main__":

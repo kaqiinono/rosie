@@ -39,7 +39,8 @@ export function buildPinyinWriteItems(
     allLessons.map((l) => [localLessonKey(l.lessonKey), l]),
   )
   const displayMap = buildLessonDisplayMap(allLessons)
-  const words = getBookPinyinWriteWords(bookSlug)
+  const holds = filtered[0]?.lesson.reviewHolds ?? filtered[0]?.group.reviewHolds ?? allLessons[0]?.reviewHolds
+  const words = getBookPinyinWriteWords(bookSlug, holds)
 
   return words
     .filter((w) => filteredLocalKeys.has(w.lessonKey))
@@ -85,11 +86,8 @@ export function buildPinyinWriteOptions(
   seed?: number,
 ): string[] {
   const distractors = shuffle(
-    pool.filter((p) => p.word !== item.word).map((p) => p.word),
+    [...new Set(pool.filter(p => p.word !== item.word && p.pinyin !== item.pinyin).map(p => p.word))],
     seed,
   ).slice(0, 3)
-  while (distractors.length < 3) {
-    distractors.push(item.word)
-  }
-  return shuffle([item.word, ...distractors.slice(0, 3)], (seed ?? 0) + 1)
+  return shuffle([item.word, ...distractors], (seed ?? 0) + 1)
 }

@@ -57,16 +57,11 @@ export default function ChineseCharQuizPage() {
             results.length > 0
               ? Math.round((results.filter((r) => r.correct).length / results.length) * 100)
               : 0
-          recordBatch(
-            results.map((r) => {
-              const item = items.find((i) => i.charKey === r.charKey)
-              return {
-                charKey: r.charKey,
-                track: item?.track ?? 'recognize',
-                correct: r.correct,
-              }
-            }),
+          // 同一个字的会认和会写可能考不同读音，拼音选择不计书写掌握度。
+          const recognized = results.flatMap((r, index) =>
+            items[index]?.track === 'recognize' ? [{ ...r, track: 'recognize' as const }] : [],
           )
+          if (recognized.length) recordBatch(recognized)
           const prev = weeklyPlan?.progress[today]
           const now = new Date().toISOString()
           void updateDayProgress(today, {

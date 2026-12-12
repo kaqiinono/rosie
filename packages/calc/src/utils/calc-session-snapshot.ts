@@ -84,8 +84,7 @@ export function ensureCalcSettlementIdentity(snap: CalcSessionSnapshot): CalcSes
 export function settlementLogFromSnapshot(snap: CalcSessionSnapshot): QuestionLogEntry[] {
   let settledIndex = 0
   return snap.questionLog.flatMap((entry, questionIndex) => {
-    // A paused first miss restarts the current question; its unfinished log
-    // must not become a phantom attempt in the eventual settlement.
+    // The pending first miss, if any, is restored separately as a retry.
     if (entry.finallyOk === undefined) return []
     const legacy = snap.attemptsLog?.[settledIndex++]
     const question = snap.questions[questionIndex]
@@ -105,6 +104,27 @@ export function settlementLogFromSnapshot(snap: CalcSessionSnapshot): QuestionLo
   })
 }
 
+/** A child may exit during the retry prompt or the final answer banner.
+ * Retain the first miss once and never ask for an already settled answer. */
+export function resumeCalcRound(snap: CalcSessionSnapshot) {
+  const log = settlementLogFromSnapshot(snap)
+  const pending = snap.questionLog.at(-1)
+  const retry = !!pending && pending.finallyOk === undefined && !pending.ok &&
+    pending.signature === snap.questions[snap.idx]?.signature && pending.level !== undefined &&
+    !!pending.evidenceKind && !!pending.presentationKey
+  const next = Math.max(snap.idx, log.length)
+  const drain = next === snap.questions.length && snap.wrongQueue.length > 0
+  const questions = drain ? [...snap.questions, ...snap.wrongQueue] : snap.questions
+  return {
+    questions,
+    log: retry ? [...log, pending] : log,
+    retry,
+    idx: Math.min(next, questions.length - 1),
+    completed: next >= questions.length,
+    wrongQueue: drain ? [] : snap.wrongQueue,
+  }
+}
+
 function drillKeyFromParams(
   drill: string | null,
   blockId: string | null,
@@ -113,7 +133,7 @@ function drillKeyFromParams(
   if (mode === 'mistakes') return 'mistakes'
   if (!drill) return null
   if (drill === 'weak-formulas') return 'weak-formulas'
-  if (drill === 'breakthrough' && blockId) return `breakthrough:${blockId}`
+  if ((drill === 'breakthrough' || drill === 'coverage') && blockId) return `${drill}:${blockId}`
   return drill
 }
 
@@ -142,7 +162,7 @@ function isValidCalcSnap(snap: unknown): snap is CalcSessionSnapshot {
     s.idx < s.questions.length &&
     // A task can resume at its first question without bypassing standalone prep.
     ((typeof s.drillKey === 'string' && s.drillKey.startsWith('task:')) || s.idx > 0 ||
-      s.questionLog.some((entry) => entry.finallyOk !== undefined) ||
+      s.questionLog.length > 0 ||
       (Array.isArray(s.attemptsLog) && s.attemptsLog.length > 0))
   )
 }

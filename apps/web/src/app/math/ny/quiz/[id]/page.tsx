@@ -52,6 +52,8 @@ import {
   isInteractiveProblem,
 } from '@rosie/math-kit/utils/check-problem-answer'
 import { getProblemAnswerMode } from '@rosie/math-kit/utils/problem-answer-mode'
+import { isCompleteNumber, isNumericAnswerComplete } from '@rosie/math-kit/utils/numeric-entry'
+import NumberPadField from '@rosie/math-kit/components/shared/NumberPadField'
 import VerticalDigitPuzzlePanel from '@rosie/math-kit/components/shared/VerticalDigitPuzzlePanel'
 import ScratchPadCustomAnswerWidget from '@rosie/math-kit/components/shared/ScratchPad/ScratchPadCustomAnswerWidget'
 import ScratchPadTrigger from '@rosie/math-kit/components/shared/ScratchPad/ScratchPadTrigger'
@@ -60,7 +62,7 @@ import QuizProblemSolution from '@rosie/math-kit/components/shared/QuizProblemSo
 import { submitPracticeAttempt } from '@rosie/math-kit/utils/submitPracticeAttempt'
 import { fetchAllScratchWorkingForPaper } from '@rosie/math-kit/utils/math-scratch-db'
 import { mathWrongStore } from '@rosie/math-kit/hooks/useMathWrong'
-import { Button, TextField } from '@rosie/ui/themes'
+import { Button } from '@rosie/ui/themes'
 
 // ── Problem lookup ─────────────────────────────────────────────────────────────
 
@@ -262,7 +264,7 @@ export default function QuizDetailPage({ params }: { params: Promise<{ id: strin
     if (isInteractiveProblem(problem)) {
       return interactiveTouched[problemId] === true
     }
-    return (answers[problemId] ?? '').trim() !== ''
+    return isNumericAnswerComplete(answers[problemId] ?? '', 1 + (problem.additionalQuestions?.length ?? 0))
   }
 
   function recordInteractiveState(problemId: string, state: unknown) {
@@ -291,14 +293,9 @@ export default function QuizDetailPage({ params }: { params: Promise<{ id: strin
         }
       } else {
         const raw = answers[item.problemId] ?? ''
-        if (raw.trim() !== '') {
-          const parsed = parseFloat(raw)
+        if (raw.split('|').some(part => part.trim())) {
           record = {
-            userAnswer: problem.additionalQuestions?.length
-              ? raw
-              : Number.isFinite(parsed)
-                ? parsed
-                : null,
+            userAnswer: isCompleteNumber(raw) ? Number(raw) : raw,
             correct: existing?.correct ?? null,
           }
         }
@@ -440,7 +437,9 @@ export default function QuizDetailPage({ params }: { params: Promise<{ id: strin
     paper?.problems.some((item) => {
       const entry = PROBLEM_MAP.get(item.problemId)
       if (!entry) return false
-      return isProblemAnswered(item.problemId, entry.problem)
+      return isInteractiveProblem(entry.problem)
+        ? interactiveTouched[item.problemId]
+        : (answers[item.problemId] ?? '').split('|').some(part => part.trim())
     }) ?? false
 
   const allAnswered =
@@ -764,7 +763,7 @@ export default function QuizDetailPage({ params }: { params: Promise<{ id: strin
                     }}
                   >
                     <p className="mb-3 text-sm text-slate-600">{customWidgetHint(problem)}</p>
-                    <div className={submitted ? 'pointer-events-none opacity-90' : undefined}>
+                    <div inert={submitted || saving || submitting} className={submitted ? 'opacity-90' : undefined}>
                       <ScratchPadCustomAnswerWidget
                         problem={problem}
                         initialState={interactiveStates[item.problemId]}
@@ -798,16 +797,15 @@ export default function QuizDetailPage({ params }: { params: Promise<{ id: strin
                   <div className="bg-kid-paper grid gap-3 rounded-xl p-3">
                     {[problem, ...problem.additionalQuestions].map((question, index, questions) => (
                       <label
-                        key={question.finalQ}
+                        key={index}
                         className="flex flex-wrap items-center gap-2 text-sm"
                       >
                         {question.finalQ}
-                        <TextField.Root
-                          type="number"
-                          disabled={submitted}
+                        <NumberPadField
+                          aria-label={question.finalQ || `第 ${index + 1} 空`}
+                          disabled={submitted || saving || submitting}
                           value={ans.split('|')[index] ?? ''}
-                          onChange={(event) => {
-                            const value = event.target.value
+                          onValueChange={(value) => {
                             setAnswers((prev) => ({
                               ...prev,
                               [item.problemId]: questions
@@ -819,8 +817,9 @@ export default function QuizDetailPage({ params }: { params: Promise<{ id: strin
                                 .join('|'),
                             }))
                           }}
-                          size="2"
-                          className="w-24"
+                          size="3"
+                          placeholder="点这里填写"
+                          className="min-h-11 w-36"
                         />
                         {question.finalUnit}
                         {submitted && (
@@ -847,20 +846,20 @@ export default function QuizDetailPage({ params }: { params: Promise<{ id: strin
                     {/* Input row */}
                     <div className="flex items-center gap-2">
                       <div className="relative max-w-[180px] flex-1">
-                        <TextField.Root
-                          type="number"
-                          size="2"
-                          disabled={submitted}
+                        <NumberPadField
+                          size="3"
+                          aria-label={problem.finalQ || `第 ${i + 1} 题答案`}
+                          disabled={submitted || saving || submitting}
                           value={ans}
                           color={submitted ? (isCorrect ? 'green' : 'red') : undefined}
-                          onChange={(e) =>
+                          onValueChange={(value) =>
                             setAnswers((prev) => ({
                               ...prev,
-                              [item.problemId]: e.target.value,
+                              [item.problemId]: value,
                             }))
                           }
                           placeholder="填写答案"
-                          className="w-full"
+                          className="min-h-11 w-full"
                         />
                       </div>
                       {problem.finalUnit && (

@@ -27,6 +27,7 @@ export default function ChineseCharCardsPage() {
     isCharDataReady,
     charKeyForBook,
     bookSlug,
+    reviewHolds,
   } = useChineseContext()
   const today = todayStr()
   const todayPlan = weeklyPlan?.days.find((d) => d.date === today)
@@ -104,6 +105,8 @@ export default function ChineseCharCardsPage() {
           data={{
             char: current.char,
             pinyin: current.pinyin,
+            lessonKey: current.lessonKey,
+            reviewHolds,
             unit: group?.unit ?? 0,
             unitLessonNo: display?.unitLessonNo,
             bookLessonNo: display?.bookLessonNo,

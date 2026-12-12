@@ -9,6 +9,7 @@ import { useAuth } from '@rosie/core'
 import { StickerCard } from '@rosie/ui'
 import { Badge, Button, TextArea, TextField } from '@rosie/ui/themes'
 import { QUIZ_PRINT_STYLE } from '@rosie/math-kit/components/shared/quiz-print-style'
+import NumberPadField from '@rosie/math-kit/components/shared/NumberPadField'
 import { ExtraPracticeRequestError, requestExtraPractice } from '@/lib/math-extra-practice/client'
 import { EXTRA_ANSWER_MAX_LENGTH, extraAnswerSlotCount, type ExtraAnswers, type ExtraPaper, type ExtraQuestionView } from '@/lib/math-extra-practice/model'
 import WorksheetFigure from '../../../worksheets/WorksheetFigure'
@@ -208,9 +209,17 @@ function AccountPaper({ userId, id }: { userId: string; id: string }) {
                 </div> : gridAnswer ? null : question.fields.length ? <div className="mt-3 flex flex-wrap gap-3">
                   {question.fields.map((field, index) => <label key={index} className="min-w-32 flex-1 space-y-1 text-sm">
                     <span>{field.label}</span>
-                    <TextField.Root className="w-full" size="3" maxLength={EXTRA_ANSWER_MAX_LENGTH} inputMode={field.kind === 'number' ? 'decimal' : 'text'}
-                      disabled={!!pending || loading || conflict} value={answers[index] ?? ''} aria-label={`第 ${section.seq} 讲 ${label} 题 ${field.label}`}
-                      onChange={event => updateAnswer(question, index, event.target.value)} />
+                    {field.kind === 'choice' ? (
+                      <TextField.Root className="w-full" size="3" maxLength={EXTRA_ANSWER_MAX_LENGTH}
+                        disabled={!!pending || loading || conflict} value={answers[index] ?? ''} aria-label={`第 ${section.seq} 讲 ${label} 题 ${field.label}`}
+                        onChange={event => updateAnswer(question, index, event.target.value)} />
+                    ) : (
+                      <NumberPadField className="min-h-11 w-full" size="3" maxLength={EXTRA_ANSWER_MAX_LENGTH}
+                        mode={field.kind === 'sequence' ? 'list' : field.kind}
+                        placeholder="点这里填写" disabled={!!pending || loading || conflict}
+                        value={answers[index] ?? ''} aria-label={`第 ${section.seq} 讲 ${label} 题 ${field.label}`}
+                        onValueChange={value => updateAnswer(question, index, value)} />
+                    )}
                   </label>)}
                 </div> : <label className="mt-3 block space-y-1 text-sm">
                   <span>可在纸上作答，或记录思路</span>

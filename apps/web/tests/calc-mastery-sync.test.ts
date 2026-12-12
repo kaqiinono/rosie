@@ -1,12 +1,15 @@
 import { describe, it, expect } from 'vitest'
 import type { CalcMistake, CalcProblemState } from '../../../packages/core/src/type'
 import {
+  applyMasterySideEffects,
   pullBackFromMastered,
   unresolvedMistakes,
   reconcileMistakesAndStates,
   foldAttempts,
 } from '../../../packages/calc/src/utils/calc-mastery-sync'
 import { applyAttempt, defaultProblemState } from '../../../packages/calc/src/utils/calc-apply-attempt'
+import { calcProblemStateStore } from '../../../packages/calc/src/utils/calc-problem-state-store'
+import { calcMistakesStore } from '../../../packages/calc/src/utils/calc-mistakes-store'
 
 const LEVEL = 20
 
@@ -85,11 +88,12 @@ describe('reconcileMistakesAndStates', () => {
 })
 
 describe('foldAttempts', () => {
-  it('does not reach mastered from 3 same-session corrects', () => {
+  it('credits one independent success for 3 same-session corrects', () => {
     const attempts = Array.from({ length: 3 }, () => ({ correct: true, timeMs: 2000, withinLimit: true }))
     const out = foldAttempts(state(), attempts, 1, '2026-07-09')
     expect(out.status).toBe('active')
-    expect(out.consecutiveCorrect).toBe(3)
+    expect(out.consecutiveCorrect).toBe(1)
+    expect(out.proficiency).toBe(1)
   })
 
   it('correct-but-slow marks lagging and costs -1', () => {
@@ -101,5 +105,26 @@ describe('foldAttempts', () => {
     )
     expect(out.status).toBe('lagging')
     expect(out.proficiency).toBe(2)
+  })
+})
+
+describe('partial settlement cache updates', () => {
+  it('does not turn a bounded set of touched formulas into a complete cached history', async () => {
+    const owner = 'calc-test-unloaded'
+    await applyMasterySideEffects(owner, { kind: 'main_path_states', states: [state()], sessionNo: 1 })
+    expect(calcProblemStateStore.getSnapshot(owner).status).toBe('idle')
+    expect(calcMistakesStore.getSnapshot(owner).status).toBe('idle')
+  })
+
+  it('patches already-loaded history without losing unrelated formulas', async () => {
+    const owner = 'calc-test-loaded'
+    const other = defaultProblemState('add(1,1)', LEVEL)
+    calcProblemStateStore.replaceSessionData(owner, { [other.signature]: other })
+    const touched = state({ proficiency: 3 })
+    await applyMasterySideEffects(owner, { kind: 'main_path_states', states: [touched], sessionNo: 1 })
+    expect(calcProblemStateStore.getSessionData(owner)).toEqual({
+      [other.signature]: other,
+      [touched.signature]: touched,
+    })
   })
 })

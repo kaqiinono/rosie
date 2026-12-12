@@ -42,6 +42,8 @@ export type ChinesePracticeSnapshot = {
   earnedMoons: number
   correctCounts: { total: number; correct: number }
   plan: PracticeSessionPlan
+  /** 记录存档时已暂停的内容，恢复时仅处理新增暂停。 */
+  reviewHolds?: string[]
   /** Roadmap plan id when launched with ?planId= */
   planId?: string | null
   /** Per-lesson per-phase answer tallies for plan settle */
@@ -57,6 +59,54 @@ type ChinesePracticeScopeArgs = {
   cardPreview: string
   /** 仅练老师词语表（看拼写字）；隔离快照，避免与普通练习混用 */
   teacherOnly?: boolean
+}
+
+/** 勘误后题数或顺序可能改变。沿用进度和奖励，只用旧题定位到新版题库。 */
+export function resumeChinesePositions(snap: ChinesePracticeSnapshot, plan: PracticeSessionPlan, reviewChanged = false) {
+  let activeItemRemoved = false
+  let activePhaseExhausted = false
+  function resume<T>(previous: T[], next: T[], index: number, identity: (item: T) => string, phase?: PracticePhase) {
+    if (previous?.[index] && next[index] && identity(previous[index]) === identity(next[index])) return index
+    const keys = new Map(next.map((item, i) => [identity(item), i] as const))
+    const active = reviewChanged && phase === snap.phase && !!previous?.[index]
+    if (active && !keys.has(identity(previous[index]))) activeItemRemoved = true
+    for (const old of previous?.slice(index) ?? []) {
+      const position = keys.get(identity(old))
+      if (position != null) return position
+    }
+    // 暂停的末题没有后继题时，不能重新判已经作答的上一题。
+    if (active) activePhaseExhausted = true
+    return Math.max(0, Math.min(next.length - 1, index))
+  }
+  const old = snap.plan
+  let passageLessonIdx = resume(old.readingLessons, plan.readingLessons, snap.passageLessonIdx, l => l.lessonKey)
+  const blanks = plan.readingLessons[passageLessonIdx]?.blankItems ?? []
+  let passageBlankIdx = resume(old.readingLessons?.[snap.passageLessonIdx]?.blankItems ?? [],
+    blanks, snap.passageBlankIdx, b => b.prompt, snap.passageStep === 'blank' ? 'passage' : undefined)
+  let passageStep: PassageStep = blanks.length ? snap.passageStep : 'read'
+  if (activePhaseExhausted && passageLessonIdx + 1 < plan.readingLessons.length) {
+    passageLessonIdx += 1
+    passageBlankIdx = 0
+    passageStep = 'read'
+    activePhaseExhausted = false
+  }
+  const positions = {
+    cardIdx: resume(old.cards, plan.cards, snap.cardIdx, c =>
+      [c.lessonKey, c.charKey, c.isRecognize ? 'recognize' : 'write'].join('|'), 'cards'),
+    charQIdx: resume(old.charQuestions, plan.charQuestions, snap.charQIdx, q =>
+      q.kind === 'phrase-char' ? [q.item.lessonKey, q.item.phrase].join('|')
+        : [q.lessonTitle, q.kind, q.charKey, q.kind === 'recognize' && q.readingSource === '写字表'].join('|'), 'chars'),
+    phraseIdx: resume(old.phraseItems, plan.phraseItems, snap.phraseIdx, p => [p.lessonKey, p.phrase].join('|'), 'phrases'),
+    accIdx: resume(old.accumulationItems, plan.accumulationItems, snap.accIdx, a => a.prompt, 'accumulation'),
+    blankIdx: resume(old.blankItems, plan.blankItems, snap.blankIdx, b => [b.lessonKey, b.prompt].join('|'), 'blank'),
+    passageLessonIdx,
+    passageBlankIdx,
+    passageStep,
+    pinyinWriteIdx: resume(old.pinyinWriteItems, plan.pinyinWriteItems, snap.pinyinWriteIdx,
+      w => [w.lessonKey, w.word].join('|'), 'pinyin-write'),
+  }
+  const poemIdx = reviewChanged ? resume(old.poems, plan.poems, snap.poemIdx, p => p.id, 'poems') : snap.poemIdx
+  return { ...positions, ...(reviewChanged ? { poemIdx, activeItemRemoved, activePhaseExhausted } : {}) }
 }
 
 /** Pre-|p= format — used only to migrate same-day mid-session restores. */

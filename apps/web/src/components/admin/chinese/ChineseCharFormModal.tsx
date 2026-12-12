@@ -1,12 +1,13 @@
 'use client'
 
 import { useState } from 'react'
-import type { ChineseCharProfile, CharEntryPatch } from '@rosie/chinese'
+import type { ChineseCharProfile, ChineseLessonCharRow, CharEntryPatch } from '@rosie/chinese'
 import { AppDialog, FormSelect } from '@rosie/ui'
-import { Button, TextField } from '@rosie/ui/themes'
+import { Button, Checkbox, TextField } from '@rosie/ui/themes'
 
 type Props = {
   char: ChineseCharProfile
+  placements: ChineseLessonCharRow[]
   onCancel: () => void
   onSubmit: (patch: CharEntryPatch) => Promise<void>
 }
@@ -16,12 +17,12 @@ const labelCls = 'mb-1 block text-[11px] font-extrabold tracking-wide text-text-
 
 function splitList(raw: string): string[] {
   return raw
-    .split(/[,，\n]/)
-    .map((s) => s.trim())
+    .split(/[,，、\s]+/)
+    .map((s) => s.normalize('NFC'))
     .filter(Boolean)
 }
 
-export default function ChineseCharFormModal({ char, onCancel, onSubmit }: Props) {
+export default function ChineseCharFormModal({ char, placements, onCancel, onSubmit }: Props) {
   const [pinyin, setPinyin] = useState(char.pinyin)
   const [pinyinAlt, setPinyinAlt] = useState(char.pinyinAlt.join(', '))
   const [radical, setRadical] = useState(char.radical)
@@ -32,6 +33,12 @@ export default function ChineseCharFormModal({ char, onCancel, onSubmit }: Props
   const [write, setWrite] = useState(char.tiers.includes('write'))
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [reviewed, setReviewed] = useState<string | null>(null)
+  const draft = JSON.stringify([pinyin, pinyinAlt, phrases, recognize, write])
+  const changed = draft !== JSON.stringify([
+    char.pinyin, char.pinyinAlt.join(', '), char.phrases.join(' '),
+    char.tiers.includes('recognize'), char.tiers.includes('write'),
+  ])
 
   const handleSubmit = async () => {
     if (!radical.trim() || !radicalName.trim() || !structure.trim()) {
@@ -45,7 +52,7 @@ export default function ChineseCharFormModal({ char, onCancel, onSubmit }: Props
     setError(null)
     try {
       await onSubmit({
-        pinyin: pinyin.trim(),
+        pinyin: pinyin.trim().normalize('NFC'),
         pinyinAlt: splitList(pinyinAlt),
         radical: radical.trim(),
         radicalName: radicalName.trim(),
@@ -80,6 +87,13 @@ export default function ChineseCharFormModal({ char, onCancel, onSubmit }: Props
         </p>
 
         <div className="mt-4 space-y-3">
+          {placements.length > 0 && (
+            <p className="text-sm text-text-secondary">
+              本册课内音　{placements.map(p =>
+                `${p.lessonKey.split('::').pop()} ${p.track === 'write' ? '写' : '认'} ${p.pinyinInLesson}`,
+              ).join(' · ')}
+            </p>
+          )}
           <label className="block">
             <span className={labelCls}>拼音</span>
             <TextField.Root size="2" value={pinyin} onChange={(e) => setPinyin(e.target.value)} />
@@ -139,6 +153,12 @@ export default function ChineseCharFormModal({ char, onCancel, onSubmit }: Props
               会写
             </label>
           </div>
+          {changed && (
+            <label className="flex items-start gap-2 text-sm text-text-primary">
+              <Checkbox checked={reviewed === draft} onCheckedChange={v => setReviewed(v === true ? draft : null)} />
+              已对照本册原页，逐一核对认写读音和组词中的实际读法
+            </label>
+          )}
         </div>
 
         {error && <p className="mt-3 text-sm text-rose-600">{error}</p>}
@@ -149,7 +169,7 @@ export default function ChineseCharFormModal({ char, onCancel, onSubmit }: Props
           </Button>
           <Button
             type="button"
-            disabled={saving}
+            disabled={saving || (changed && reviewed !== draft)}
             onClick={() => void handleSubmit()}
             variant="solid"
             color="amber"

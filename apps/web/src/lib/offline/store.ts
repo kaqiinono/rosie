@@ -1,6 +1,7 @@
 'use client'
 
 import type { CalcQuestion, CalcSettings, EnglishPlanQuestionFormat, MathPlanProblem, WordEntry } from '@rosie/core'
+import type { CurriculumSnapshotMap } from '@rosie/calc'
 import type { TodayPlanCardModel } from '@/components/today/TodayPlanOverview'
 
 export const OFFLINE_OWNER_KEY = 'rosie-offline-owner-v1'
@@ -42,11 +43,17 @@ export type OfflineTreeTask = {
   proof?: string
 }
 
+export type OfflineCalcHistory = {
+  snapshots: CurriculumSnapshotMap
+  recent: { time: number; signatures: string[] }[]
+}
+
 export type OfflinePack = {
   day: string
   savedAt: string
   cards: TodayPlanCardModel[]
   calc?: CalcSettings
+  calcHistory?: OfflineCalcHistory
   english?: OfflineEnglishRound
   math?: { planId: string; questions: OfflineMathQuestion[]; unavailable: number }
   tree?: { revision: number; tasks: OfflineTreeTask[] }
@@ -70,6 +77,7 @@ export type OfflineState = {
   pack?: OfflinePack
   queue: OfflineOperation[]
   calc?: CalcDraft
+  localCalcHistory?: OfflineCalcHistory
   english?: { roundId: string; answers: string[] }
   math?: { day: string; completed: string[] }
   tasks: Record<string, { startedAt: string; end?: string }>

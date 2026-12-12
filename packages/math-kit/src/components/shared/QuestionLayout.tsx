@@ -11,9 +11,12 @@ import React, {
   useState,
 } from 'react'
 import type { Problem } from '@rosie/core'
+import { ChevronDown } from 'lucide-react'
+import { Button } from '@rosie/ui/themes'
 import ProblemNotesPanel from '@rosie/math-kit/components/shared/ProblemNotesPanel'
 import AnalysisGuideBadgeForProblem from './AnalysisGuideBadgeForProblem'
 import ProblemCardActions, { useExternalProblemActions } from './ProblemCardActions'
+import { useProblemWorkspaceRuntime } from './ProblemWorkspaceRuntime'
 
 type SolutionToggleContextValue = {
   node: React.ReactNode
@@ -104,6 +107,8 @@ export default function QuestionLayout({
   answerActions,
 }: QuestionLayoutProps) {
   const externalActions = useExternalProblemActions()
+  const runtime = useProblemWorkspaceRuntime()
+  const planPractice = runtime?.planPractice === true
   const solutionAvailabilityOverride = useContext(SolutionAvailabilityOverrideContext)
   const effectiveSolutionAvailable = solutionAvailable || solutionAvailabilityOverride
   const [solutionOpen, setSolutionOpen] = useState(
@@ -195,7 +200,20 @@ export default function QuestionLayout({
     if (!toggleEnabled) return null
     return {
       claim,
-      node: (
+      node: planPractice ? (
+        <Button
+          type="button"
+          size={{ initial: '2', xs: '3' }}
+          color="indigo"
+          variant="soft"
+          className="min-h-11"
+          onClick={toggleSolution}
+          aria-expanded={solutionOpen}
+        >
+          {solutionOpen ? '收起题解' : '查看题解'}
+          <ChevronDown size={18} aria-hidden="true" className={solutionOpen ? 'rotate-180' : undefined} />
+        </Button>
+      ) : (
         <button // native-ok: 使用本文件 styled-jsx 的自定义样式类（ql-*）
           type="button"
           className={`ql-toggle-btn ${solutionOpen ? 'ql-toggle-btn--open' : ''}`}
@@ -209,7 +227,7 @@ export default function QuestionLayout({
         </button>
       ),
     }
-  }, [toggleEnabled, solutionOpen, claim, toggleSolution])
+  }, [toggleEnabled, solutionOpen, claim, toggleSolution, planPractice])
 
   const toggleButton = toggleCtx?.node ?? null
 
@@ -224,10 +242,11 @@ export default function QuestionLayout({
         >
           {/* ── Section 1: 题目 ── */}
           <section className="ql-question">
-            {problem && !externalActions && (
+            {problem && !externalActions && !planPractice && (
               <AnalysisGuideBadgeForProblem problem={problem} variant="metadata" />
             )}
             <div className="ql-question-body">{question}</div>
+            {runtime?.afterQuestion}
           </section>
 
           {/* ── Section 2: 答案（查看题解紧挨检查答案，由 NumericAnswerPanel 认领） ── */}
@@ -256,9 +275,11 @@ export default function QuestionLayout({
             </section>
           ) : null}
 
-          {problemId ? <ProblemNotesPanel problemId={problemId} problem={problem} /> : null}
+          {problemId ? (
+            <ProblemNotesPanel problemId={problemId} problem={problem} planPractice={planPractice} />
+          ) : null}
 
-          {problem && !externalActions && <ProblemCardActions problem={problem} />}
+          {problem && !externalActions && !planPractice && <ProblemCardActions problem={problem} />}
 
           <style>{`
         /* ─── 容器 ─── */

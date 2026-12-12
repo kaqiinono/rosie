@@ -1,9 +1,12 @@
-import { supabase, type CalcQuestion, type CalcSettings, type QuestionLogEntry } from '@rosie/core'
+import { refreshSessionStore, supabase, type CalcQuestion, type CalcSettings, type QuestionLogEntry } from '@rosie/core'
 import { checkAnswer } from './calc-answer'
 import { presentationKeyOf } from './calc-concept-key'
 import { coverageUniverse } from './calc-coverage'
+import { calcCurriculumSnapshotStore } from './calc-curriculum-snapshot'
+import { CALC_FEATURES } from './calc-features'
 import { coinReward } from './calc-helpers'
-import { PROBLEM_STATE_SELECT_COLS, rowToProblemState, type ProblemStateRow } from './calc-problem-state-store'
+import { applyMasterySideEffects } from './calc-mastery-sync'
+import { fetchProblemStatesBySignatures } from './calc-problem-state-store'
 import { settleCalcSession } from './calc-server-api'
 import { resolveTargetSec } from './calc-session-policy'
 import { CALC_SETTLEMENT_SCHEMA_VERSION } from './calc-settlement-contract'
@@ -23,10 +26,10 @@ export async function settleOfflineCalc(owner: string, result: OfflineCalcResult
   const { data: runtime, error: runtimeError } = await supabase.from('calc_user_runtime')
     .select('state_revision,last_session_no').eq('user_id', owner).maybeSingle()
   if (runtimeError) throw runtimeError
-  const signatures = [...new Set(result.questions.map((question) => question.signature))]
-  const { data, error } = await supabase.from('calc_problem_state').select(PROBLEM_STATE_SELECT_COLS)
-    .eq('user_id', owner).in('signature', signatures)
-  if (error) throw error
+  const previous = await fetchProblemStatesBySignatures(
+    owner,
+    result.questions.map((question) => question.signature),
+  )
 
   const lastIndex = new Map<string, number>()
   const occurrences = new Map<string, number>()
@@ -44,7 +47,7 @@ export async function settleOfflineCalc(owner: string, result: OfflineCalcResult
       coinsEarned += coinReward(question, streak)
       if (question.isChallenge) challengeCorrect++
     }
-    const previous = lastIndex.get(question.signature)
+    const previousIndex = lastIndex.get(question.signature)
     const occurrence = (occurrences.get(question.signature) ?? 0) + 1
     lastIndex.set(question.signature, index)
     occurrences.set(question.signature, occurrence)
@@ -53,7 +56,13 @@ export async function settleOfflineCalc(owner: string, result: OfflineCalcResult
       ? result.settings.selectedBlocks.find((item) => item.id === sourceId)?.seconds
       : result.settings.mixedOps.find((item) => item.id === sourceId)?.seconds
     const presentationKey = presentationKeyOf(question)
-    const targetSec = resolveTargetSec({ explicitSeconds, sourceId, presentationKey })
+    const targetSec = resolveTargetSec({
+      explicitSeconds: result.settings.timedAnswerEnabled ? explicitSeconds : undefined,
+      sourceId,
+      presentationKey,
+    })
+    const makeup = occurrence > 1 || question.selectionReason === 'carried-mistake' ||
+      question.selectionReason === 'same-session-makeup'
     const coverage = question.sourceBlockId ? coverageUniverse(question.sourceBlockId) : null
     const curriculumIndex = coverage?.indexOf(question.signature) ?? null
     return {
@@ -64,17 +73,18 @@ export async function settleOfflineCalc(owner: string, result: OfflineCalcResult
       firstAnswer: answer.value, finalAnswer: answer.value, answerJson: question.answer,
       targetSec: result.settings.timedAnswerEnabled ? targetSec : null,
       withinLimit: ok && answer.ms <= targetSec * 1_000,
-      presentationKey, occurrenceInSession: occurrence, intentionalRepeat: false,
-      previousDistance: previous === undefined ? null : index - previous - 1,
+      presentationKey, occurrenceInSession: occurrence,
+      intentionalRepeat: occurrence > 1 && question.selectionReason === 'same-session-makeup',
+      previousDistance: previousIndex === undefined ? null : index - previousIndex - 1,
       selectionReason: question.selectionReason, sourceBlockId: question.sourceBlockId,
-      sourceMixedOpId: question.sourceMixedOpId, evidenceKind: 'independent',
+      sourceMixedOpId: question.sourceMixedOpId,
+      evidenceKind: makeup ? 'makeup' : question.selectionReason === 'mastered-recall' ? 'recall' : 'independent',
       curriculumVersion: curriculumIndex !== null ? coverage?.version : undefined,
       curriculumIndex: curriculumIndex ?? undefined,
     }
   })
-  const previous = new Map((data as ProblemStateRow[]).map((row) => [row.signature, rowToProblemState(row)]))
   const problemStates = foldCalcSettlement(questionLog, previous, (runtime?.last_session_no ?? 0) + 1, result.day, true)
-  return settleCalcSession(owner, {
+  const saved = await settleCalcSession(owner, {
     idempotencyKey: result.id,
     expectedRevision: runtime?.state_revision ?? 0,
     clientSchemaVersion: CALC_SETTLEMENT_SCHEMA_VERSION,
@@ -87,4 +97,20 @@ export async function settleOfflineCalc(owner: string, result: OfflineCalcResult
     },
     problemStates,
   })
+
+  calcCurriculumSnapshotStore.invalidate(owner)
+  // Replay can return an earlier receipt. Never apply the local fold twice.
+  const refresh = ['calc_wallet', 'calc_sessions_today', 'calc_session_summaries']
+  if (!saved.idempotentReplay && CALC_FEATURES.unifiedSettlement) {
+    await applyMasterySideEffects(owner, {
+      kind: 'main_path_states',
+      states: problemStates.map((state) => ({ ...state, appliedRevision: saved.revision })),
+      sessionNo: saved.sessionNo,
+    })
+  } else {
+    refresh.push('calc_problem_states', 'calc_remediation_projection')
+  }
+  // A refresh failure must not block removal of a committed item from the queue.
+  for (const key of refresh) void refreshSessionStore(key, owner).catch(() => undefined)
+  return saved
 }

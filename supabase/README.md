@@ -20,6 +20,16 @@ or a current schema dump. Do not use production as a reset target.
 
 ## Forward migrations
 
+`20261212073905_add_calc_carry_assist.sql` 已应用至 `rosie-tokyo`。已核对迁移记录和 `calc_settings.carry_assist_enabled` 非空布尔列，默认值及既有策略均为开启。保留原有 RLS，登录用户可读写该列，匿名用户不可读。
+
+`20261212065621_chinese_unit_reviews.sql` 与 `20261212065734_restore_g2a_lesson_recall.sql` 已应用至 `rosie-tokyo`。已回读审核表的 RLS、服务端写权限、登录用户可读的暂停键函数和二上 6 课共 40 条课后积累。审核意见仅经管理员接口读取。未改动学生的答题记录。
+
+`20261212064422_correct_g1b_ji_character_structure.sql` 已应用至 `rosie-tokyo`。一下「己」字档已回读为独体、三画、认写两用。
+
+`20261212063615_correct_g2a_shi_snapshot_hints.sql` 已应用至 `rosie-tokyo`。按完整词境回读到「那里有许许多多的知□」和「见识」各一条旧题，现提示为 `shi` 和 `jiàn shi`。未改动答案、笔迹或批改状态。
+
+`20261212063251_correct_chinese_textbook_readings_and_phrases.sql` 已应用至 `rosie-tokyo`。回读确认三册 61 个课次读音、60 份字档读音、一下「己／已」的课次与认写分类、4 处字卡组词及二上《我是什么》的 4 组回顾词。课次认写总数仍为 2,064。保留历史学习记录。
+
 `20261212003325_correct_chinese_lesson_context_pinyin.sql` 已应用至 `rosie-tokyo`。更正一年级下册「当然」「北斗星」「高兴」和二年级下册「茄子」的课内读音。远端核对到 4 条字库和 8 条课内认读或会写记录已更新。
 
 `20261212002341_correct_g2a_du_pinyin_prompt.sql` 已应用至 `rosie-tokyo`。二上《植物妈妈有办法》以「肚子」为语境的专项题快照已更正为四声，核对到一条修正记录。

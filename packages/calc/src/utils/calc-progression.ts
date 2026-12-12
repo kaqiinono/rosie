@@ -114,7 +114,7 @@ export function evaluateBlockProgression(
   const recentSessionNos = [
     ...new Set(
       matching.flatMap((state) =>
-        state.recentResults.map((a) => a.sessionNo).filter((n): n is number => n !== undefined),
+        state.recentResults.filter(isIndependentEvidence).map((a) => a.sessionNo).filter((n): n is number => n !== undefined),
       ),
     ),
   ]
@@ -195,7 +195,10 @@ export function recoverySessionCount(blockId: string, sessions: CalcSession[]): 
     .sort((a, b) => (b.finishedAt || '').localeCompare(a.finishedAt || ''))
   let normal = 0
   for (const session of ordered) {
-    const entries = (session.questionLog ?? []).filter((e) => e.key === key)
+    const entries = (session.questionLog ?? []).filter(
+      (e) => e.key === key && (!e.evidenceKind || e.evidenceKind === 'independent'),
+    )
+    if (!entries.length) continue
     const correct = entries.filter((e) => e.ok).length
     const accuracy = entries.length > 0 ? correct / entries.length : 1
     if (accuracy < 0.7) return normal
@@ -208,10 +211,11 @@ export function progressionFactor(
   blockId: string,
   states: Map<string, CalcProblemState>,
   sessions?: CalcSession[],
+  summaries?: Map<string, BlockProgression>,
 ): number {
   const dependencies = BLOCK_DEPENDENCIES[blockId] ?? []
   if (dependencies.length === 0) return 1
-  const progress = dependencies.map((id) => evaluateBlockProgression(id, states))
+  const progress = dependencies.map((id) => summaries?.get(id) ?? evaluateBlockProgression(id, states))
   if (progress.some((item) => item.recovery)) return 0.1
   // 防抖：依赖题型刚恢复（连续正常场 < 2）进入冷却期，避免立刻满权重回补
   if (sessions && sessions.length > 0) {
@@ -227,12 +231,13 @@ export function progressionFactor(
 export function suggestedSuccessors(
   selected: Set<string>,
   states: Map<string, CalcProblemState>,
+  summaries?: Map<string, BlockProgression>,
 ): string[] {
   return Object.entries(BLOCK_DEPENDENCIES)
     .filter(
       ([blockId, dependencies]) =>
         !selected.has(blockId) &&
-        dependencies.every((id) => selected.has(id) && evaluateBlockProgression(id, states).ready),
+        dependencies.every((id) => selected.has(id) && (summaries?.get(id) ?? evaluateBlockProgression(id, states)).ready),
     )
     .map(([blockId]) => blockId)
 }

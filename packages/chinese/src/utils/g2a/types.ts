@@ -18,6 +18,8 @@ export interface ChineseLessonMeta {
   title: string
   kind?: LessonKind
   requiresRecite?: boolean
+  /** 背诵指定自然段时使用教材段号，从 1 开始。 */
+  reciteParagraphs?: number[]
   isPoem?: boolean
   subPoems?: string[]
 }
@@ -76,6 +78,9 @@ export interface AccumulationItem {
 
 export interface AccumulationUnit {
   unit: number
+  /** 课后积累填写册内课次键。未指定时归本单元语文园地。 */
+  lessonKey?: string
+  lessonTitle?: string
   kind: AccumulationKind
   items: AccumulationItem[]
 }

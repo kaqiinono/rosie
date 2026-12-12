@@ -1,11 +1,13 @@
 import type { CalcAnswer, CalcProblemState, ErrorTag } from '@rosie/core'
 import { MASTERY_STREAK_K } from './calc-effective-limit'
+import { mistakeAnswer } from './calc-inverse'
 
 export interface RemediationWrongEvidence {
   at: string
   sessionNo: number
   userAnswer?: string
   answer?: CalcAnswer
+  display?: string
   errorTag?: ErrorTag | null
 }
 
@@ -21,7 +23,7 @@ export function recordRemediationWrong(
     lastWrongSessionNo: evidence.sessionNo,
     lastErrorTag: evidence.errorTag ?? null,
     lastUserAnswer: evidence.userAnswer ?? null,
-    lastAnswerJson: evidence.answer ?? null,
+    lastAnswerJson: mistakeAnswer(evidence.answer, evidence.display),
     remediationCorrectCount: 0,
   }
 }

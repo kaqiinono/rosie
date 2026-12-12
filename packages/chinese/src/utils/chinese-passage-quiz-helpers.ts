@@ -1,8 +1,8 @@
 import type { ChineseCharProfile, ChineseLessonRow } from '../types/chineseCharData'
 import type { ChineseBookSlug } from './chinese-books'
-import { getBookPinyinWriteWords } from './chinese-book-content'
+import { getBookPinyinWriteWords, isTextHeld } from './chinese-book-content'
 import type { FilteredLesson } from './chinese-chars-session-helpers'
-import { hashSeed, shuffle } from './chinese-helpers'
+import { hashSeed, localLessonKey, shuffle } from './chinese-helpers'
 import { getLessonPassage } from './chinese-lesson-passage-helpers'
 import { buildLessonPhraseItems } from './chinese-phrase-helpers'
 import type { LessonCharGroup } from './g1b/types'
@@ -28,16 +28,14 @@ function buildCharOptions(answer: string, pool: string[], seed: number): string[
     pool.filter((c) => c !== answer),
     seed,
   ).slice(0, 3)
-  while (distractors.length < 3) distractors.push(answer)
-  return shuffle([answer, ...distractors.slice(0, 3)], seed + 1)
+  return shuffle([answer, ...distractors], seed + 1)
 }
 
 function buildWordOptions(answer: string, pool: string[], seed: number): string[] {
   const sameLen = pool.filter((w) => w !== answer && w.length === answer.length)
   const source = sameLen.length >= 3 ? sameLen : pool.filter((w) => w !== answer)
   const distractors = shuffle(source, seed).slice(0, 3)
-  while (distractors.length < 3) distractors.push(answer)
-  return shuffle([answer, ...distractors.slice(0, 3)], seed + 1)
+  return shuffle([answer, ...distractors], seed + 1)
 }
 
 function makeBlankDisplay(sentence: string, start: number, length: number): string {
@@ -60,8 +58,8 @@ function lessonWordPool(
     if (item.phrase.length >= 2) words.add(item.phrase)
   }
 
-  for (const entry of getBookPinyinWriteWords(bookSlug)) {
-    if (entry.lessonKey === lesson.lessonKey && entry.word.length >= 2) {
+  for (const entry of getBookPinyinWriteWords(bookSlug, lesson.reviewHolds ?? group.reviewHolds)) {
+    if (entry.lessonKey === localLessonKey(lesson.lessonKey) && entry.word.length >= 2) {
       words.add(entry.word)
     }
   }
@@ -117,6 +115,8 @@ export function buildPassageQuizItems(
 
     for (const para of passage.paragraphs) {
       for (const sentence of splitPassageSentences(para)) {
+        // 整词暂停后，这一句也不能退回逐字挖空。
+        if (isTextHeld(lesson.reviewHolds ?? group.reviewHolds, lesson.lessonKey, sentence)) continue
         const wordHit = wordPool.length > 0 ? findWordBlank(sentence, wordPool) : null
         const charHit = !wordHit && charPool.length > 0 ? findCharBlank(sentence, charSet) : null
         const hit = wordHit ?? charHit
@@ -131,6 +131,7 @@ export function buildPassageQuizItems(
             ? buildWordOptions(hit.answer, wordPool, seed)
             : buildCharOptions(hit.answer, charPool, seed)
 
+        if (options.length < 2) continue
         items.push({
           id,
           lessonKey: lesson.lessonKey,

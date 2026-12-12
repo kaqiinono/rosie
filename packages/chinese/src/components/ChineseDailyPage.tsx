@@ -120,7 +120,7 @@ export default function ChineseDailyPage() {
       const key = charKeyForBook(ch)
       out.push({
         char: ch,
-        pinyin: pinyin || getCharProfile(key)?.pinyin || '',
+        pinyin: pinyin || '',
         charKey: key,
         track,
         done: (masteryMap[masteryKey(key, track)]?.correct ?? 0) > 0,
@@ -129,7 +129,7 @@ export default function ChineseDailyPage() {
     group.recognize.forEach((ch, i) => push(ch, group.recognizePinyin[i] ?? '', 'recognize'))
     group.write.forEach((ch, i) => push(ch, group.writePinyin[i] ?? '', 'write'))
     return out
-  }, [focusGroup, getCharProfile, masteryMap, charKeyForBook])
+  }, [focusGroup, masteryMap, charKeyForBook])
 
   const preview = lessonChars[previewIdx] ?? lessonChars[0]
   const previewProfile = preview ? getCharProfile(preview.charKey) : undefined
@@ -300,6 +300,8 @@ export default function ChineseDailyPage() {
               data={{
                 char: preview.char,
                 pinyin: preview.pinyin,
+                lessonKey: focusGroup?.lessonKey,
+                reviewHolds: focusGroup?.reviewHolds,
                 unit: planLesson?.unit ?? currentNode?.unit ?? 0,
                 unitLessonNo: (planDisplay ?? display)?.unitLessonNo ?? undefined,
                 bookLessonNo: (planDisplay ?? display)?.bookLessonNo ?? undefined,

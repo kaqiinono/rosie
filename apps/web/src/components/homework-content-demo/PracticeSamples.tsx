@@ -2,6 +2,8 @@
 
 import { useId, useState } from 'react'
 import CalcQuestionStage from '@rosie/calc/components/CalcQuestionStage'
+import NumberPadField from '@rosie/math-kit/components/shared/NumberPadField'
+import { isCompleteNumber } from '@rosie/math-kit/utils/numeric-entry'
 import { DarkScope, HandwritingField, ProblemSolutionView, StickerCard, type HandwritingAnswer } from '@rosie/ui'
 import { Button, Flex, Text, TextField } from '@rosie/ui/themes'
 import { CALC } from './fixtures'
@@ -13,7 +15,9 @@ export function AnswerSample({ prompt, answer, unit = '' }: { prompt: string; an
   return <Flex direction="column" gap="2">
     <Text as="label" htmlFor={inputId}>{prompt}</Text>
     <Flex gap="2" align="center" wrap="wrap">
-      <TextField.Root id={inputId} value={value} onChange={event => { setValue(event.target.value); setFeedback('') }} placeholder="填写答案" />
+      {isCompleteNumber(answer)
+        ? <NumberPadField id={inputId} aria-label={prompt} value={value} onValueChange={next => { setValue(next); setFeedback('') }} placeholder="点这里填写" />
+        : <TextField.Root id={inputId} value={value} onChange={event => { setValue(event.target.value); setFeedback('') }} placeholder="填写答案" />}
       {unit && <Text>{unit}</Text>}
       <Button variant="soft" disabled={!value.trim()} onClick={() => setFeedback(value.trim().toLowerCase().replace(/[.!。]/g, '') === answer.toLowerCase().replace(/[.!。]/g, '') ? '答对了！' : '再想一想，可以修改答案。')}>检查</Button>
     </Flex>

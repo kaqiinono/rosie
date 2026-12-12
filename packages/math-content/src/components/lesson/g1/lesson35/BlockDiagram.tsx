@@ -2,7 +2,8 @@
 
 import { useState, useCallback } from 'react'
 import type { BlockScene } from '@rosie/core'
-import { Button, IconButton, TextField } from '@rosie/ui/themes'
+import NumberPadField from '@rosie/math-kit/components/shared/NumberPadField'
+import { Button, IconButton } from '@rosie/ui/themes'
 
 interface BlockDiagramProps {
   scene: BlockScene
@@ -298,14 +299,15 @@ function SpinRow({
       >
         －
       </IconButton>
-      <TextField.Root
-        type="number"
-        min="1"
+      <NumberPadField
+        mode="digits"
+        aria-label={label}
+        replaceOnOpen
         size="1"
         disabled={disabled}
         className="w-16"
         value={value}
-        onChange={(e) => onInput(e.target.value)}
+        onValueChange={onInput}
       />
       <IconButton
         type="button"

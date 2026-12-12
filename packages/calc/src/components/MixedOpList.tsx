@@ -1,9 +1,11 @@
 'use client'
 
 import { useState } from 'react'
-import MixedOpComposer from './MixedOpComposer'
-import { skeletonMeta, isMixedOpValid } from '../utils/calc-mixed'
 import type { MixedOp } from '@rosie/core'
+import { Pencil, StickerCard, Trash2 } from '@rosie/ui'
+import { Badge, Button, IconButton, Switch } from '@rosie/ui/themes'
+import { skeletonMeta, isMixedOpValid } from '../utils/calc-mixed'
+import MixedOpComposer from './MixedOpComposer'
 
 interface Props {
   mixedOps: MixedOp[]
@@ -28,117 +30,88 @@ export default function MixedOpList({ mixedOps, onChange }: Props) {
   }
 
   return (
-    <div className="space-y-2">
+    <div className="@container space-y-3">
       {mixedOps.length === 0 && (
-        <div
-          className="rounded-2xl px-4 py-5 text-center text-[12px] font-bold"
-          style={{
-            background: 'rgba(139,92,246,0.06)',
-            border: '1px dashed rgba(139,92,246,0.28)',
-            color: 'rgba(245,243,255,0.4)',
-          }}
-        >
-          还没有混合运算，点下面添加一个吧～
-        </div>
+        <p className="text-text-secondary text-sm">可将多种运算组合成一道题，例如 3 + 4 × 2。</p>
       )}
 
       {mixedOps.map((op) => {
-        const meta = skeletonMeta(op.skeleton)
-        const valid = isMixedOpValid(op)
-        const label = op.label || meta.label
+        const name = skeletonMeta(op.skeleton).label
+        const label = op.label || name
+        const prefix = `${name} · `
+        const details = label.startsWith(prefix) ? label.slice(prefix.length) : null
         return (
-          <div
+          <StickerCard
             key={op.id}
-            className="flex items-center gap-2 rounded-xl px-3 py-2.5"
-            style={{
-              background: op.enabled ? 'rgba(139,92,246,0.1)' : 'rgba(255,255,255,0.04)',
-              border: `1px solid ${op.enabled ? 'rgba(139,92,246,0.3)' : 'rgba(255,255,255,0.08)'}`,
-            }}
+            tone={op.enabled ? 'violet' : 'paper'}
+            variant="soft"
+            radius="md"
+            size="sm"
+            className="flex flex-col gap-2 @[26rem]:flex-row @[26rem]:items-center @[26rem]:gap-4"
           >
             <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span
-                  className="truncate text-[13px] font-extrabold"
-                  style={{ color: op.enabled ? '#c4b5fd' : 'rgba(245,243,255,0.6)' }}
-                >
-                  {label}
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-text-primary text-sm font-bold [overflow-wrap:anywhere]">
+                  {details ? name : label}
                 </span>
-                <span
-                  className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-extrabold"
-                  style={{
-                    background: 'rgba(255,255,255,0.06)',
-                    color: 'rgba(196,181,253,0.5)',
-                  }}
-                >
-                  {meta.label}
-                </span>
-                {!valid && (
-                  <span
-                    className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-extrabold"
-                    style={{
-                      background: 'rgba(251,191,36,0.12)',
-                      color: '#fbbf24',
-                      border: '1px solid rgba(251,191,36,0.3)',
-                    }}
-                  >
-                    ⚠️ 缺积木
-                  </span>
-                )}
+                {!details && label !== name && <Badge color="violet" radius="full">{name}</Badge>}
+                {!isMixedOpValid(op) && <Badge color="amber" radius="full" highContrast>题型不完整</Badge>}
               </div>
+              {details && (
+                <p className="text-text-secondary mt-1 text-[13px] leading-relaxed [overflow-wrap:anywhere]">
+                  {details}
+                </p>
+              )}
             </div>
 
-            {/* edit */}
-            <button
-              type="button"
-              onClick={() => setEditing(op)}
-              aria-label="编辑"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[14px] transition-all active:scale-90"
-              style={{ background: 'rgba(255,255,255,0.06)', color: 'rgba(196,181,253,0.7)' }}
-            >
-              ✏️
-            </button>
-
-            {/* delete */}
-            <button
-              type="button"
-              onClick={() => remove(op.id)}
-              aria-label="删除"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[14px] transition-all active:scale-90"
-              style={{ background: 'rgba(255,255,255,0.06)', color: 'rgba(248,113,113,0.7)' }}
-            >
-              🗑️
-            </button>
-
-            {/* enable toggle */}
-            <button
-              type="button"
-              onClick={() => toggleEnabled(op.id)}
-              aria-label={op.enabled ? '关闭' : '开启'}
-              aria-pressed={op.enabled}
-              className="relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors"
-              style={{ background: op.enabled ? '#7c3aed' : 'rgba(255,255,255,0.1)' }}
-            >
-              <span
-                className="inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform"
-                style={{ transform: op.enabled ? 'translateX(22px)' : 'translateX(4px)' }}
-              />
-            </button>
-          </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <label className="mr-auto flex min-h-11 cursor-pointer items-center gap-2 text-sm font-bold">
+                <Switch
+                  color="violet"
+                  checked={op.enabled}
+                  aria-label={`启用${label}`}
+                  onCheckedChange={() => toggleEnabled(op.id)}
+                />
+                {op.enabled ? '已启用' : '已停用'}
+              </label>
+              <IconButton
+                type="button"
+                variant="soft"
+                color="violet"
+                size="3"
+                className="min-h-11 min-w-11"
+                onClick={() => setEditing(op)}
+                aria-label={`编辑${label}`}
+              >
+                <Pencil size={17} aria-hidden />
+              </IconButton>
+              <IconButton
+                type="button"
+                variant="soft"
+                color="red"
+                size="3"
+                className="min-h-11 min-w-11"
+                onClick={() => remove(op.id)}
+                aria-label={`删除${label}`}
+              >
+                <Trash2 size={17} aria-hidden />
+              </IconButton>
+            </div>
+          </StickerCard>
         )
       })}
 
-      <button
+      <Button
         type="button"
         onClick={() => setEditing('new')}
-        className="w-full rounded-xl px-4 py-3 text-[13px] font-extrabold transition-all active:scale-[0.98]"
-        style={{
-          background: 'rgba(139,92,246,0.1)',
-          border: '1px dashed rgba(139,92,246,0.35)',
-          color: '#c4b5fd',
-        }}
+        variant="soft"
+        color="violet"
+        radius="large"
+        size="3"
+        className="min-h-11 w-full"
       >
-        ＋ 添加混合运算
-      </button>
+        <span aria-hidden>＋</span> 添加混合运算
+      </Button>
 
       {editing !== null && (
         <MixedOpComposer

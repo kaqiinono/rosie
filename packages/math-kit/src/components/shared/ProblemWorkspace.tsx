@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useState } from 'react'
+import { CircleHelp } from 'lucide-react'
 import type { Problem } from '@rosie/core'
 import { useAuth } from '@rosie/core'
 import QuestionLayout, {
@@ -92,9 +93,11 @@ export default function ProblemWorkspace({
           disabled={settling}
           onClick={() => void handleDontKnow()}
           variant="soft"
-          color="ruby"
-          size="2"
+          color={runtime?.planPractice ? 'gray' : 'ruby'}
+          size={runtime?.planPractice ? { initial: '2', xs: '3' } : '2'}
+          className={runtime?.planPractice ? 'min-h-12' : undefined}
         >
+          {runtime?.planPractice && !settling && <CircleHelp size={20} aria-hidden="true" />}
           {settling ? '记录中…' : '不会'}
         </Button>
       ) : usedDontKnow ? (

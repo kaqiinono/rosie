@@ -1,21 +1,36 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import { CircleCheck, Keyboard } from 'lucide-react'
+import clsx from 'clsx'
 import type { AnswerCheckResult, Problem } from '@rosie/core'
-import { Button, TextField } from '@rosie/ui/themes'
-import { useClaimSolutionToggle } from '@rosie/math-kit/components/shared/QuestionLayout'
+import { Badge, Button, TextField } from '@rosie/ui/themes'
+import { isCompleteNumber, isNumberDraft, isNumericAnswerComplete } from '../../utils/numeric-entry'
+import NumberPad from './NumberPad'
+import NumberPadField from './NumberPadField'
+import { useClaimAnswerActions, useClaimSolutionToggle } from './QuestionLayout'
+import { useProblemWorkspaceRuntime } from './ProblemWorkspaceRuntime'
 
 interface NumericAnswerPanelProps {
   problem: Problem
   answer: string
   onAnswerChange: (value: string) => void
-  onCheck: () => void
+  onCheck?: () => void
   feedback: AnswerCheckResult | null
   /** @deprecated 按钮外观由 Radix Button 统一提供，该参数不再生效，仅为兼容调用方保留。 */
   buttonClassName?: string
   /** Extra actions after 检查答案 (e.g. 不会); 查看题解 still comes from QuestionLayout. */
   trailingActions?: ReactNode
+  planScratch?: boolean
+  locked?: boolean
+}
+
+function repeatsQuestion(problem: Problem) {
+  const normalize = (text: string) =>
+    text.replace(/<\/?(?:p|br|strong|em|b|i|u|span)\b[^>]*>|&nbsp;|\s/gi, '').replace(/[？?。]+$/, '')
+  const prompt = normalize(problem.finalQ)
+  return prompt.length > 0 && normalize(problem.text).endsWith(prompt)
 }
 
 export default function NumericAnswerPanel({
@@ -25,8 +40,18 @@ export default function NumericAnswerPanel({
   onCheck,
   feedback,
   trailingActions,
+  planScratch = false,
+  locked = false,
 }: NumericAnswerPanelProps) {
+  const runtime = useProblemWorkspaceRuntime()
+  const planPractice = planScratch || runtime?.planPractice === true
+  const reviewing = planPractice && runtime?.dontKnowUsed
+  const fields = useRef<HTMLDivElement>(null)
   const contextToggle = useClaimSolutionToggle(true)
+  // Some lessons render this panel directly, without ProblemAnswerSection.
+  const fallbackActions = useClaimAnswerActions(planPractice && trailingActions == null)
+  const actions = trailingActions ?? (planPractice ? fallbackActions : null)
+  const [collapsedFor, setCollapsedFor] = useState<string | null>(null)
   const [pendingCheck, setPendingCheck] = useState<{
     problemId: string
     feedbackAtStart: AnswerCheckResult | null
@@ -34,89 +59,155 @@ export default function NumericAnswerPanel({
   const isCorrect = feedback?.ok === true
   const isChecking =
     pendingCheck?.problemId === problem.id && pendingCheck.feedbackAtStart === feedback
+  if (pendingCheck && !isChecking) setPendingCheck(null)
 
   const questions = [problem, ...(problem.additionalQuestions ?? [])]
+  const single = questions.length === 1
+  const showPad = single && !isCorrect && collapsedFor !== problem.id
+  const shortLabel = single && (!problem.finalQ || repeatsQuestion(problem))
   const values = answer.split('|')
-  const incomplete = questions.length > 1 && questions.some((_, index) => !values[index]?.trim())
+  const incomplete = !isNumericAnswerComplete(answer, questions.length)
 
   const handleCheck = () => {
-    if (isChecking || isCorrect || incomplete) return
-    // Empty input is rejected synchronously and should not enter a loading state.
-    if (answer.trim() !== '') {
-      setPendingCheck({ problemId: problem.id, feedbackAtStart: feedback })
+    if (!onCheck || isChecking || isCorrect || locked) return
+    if (incomplete) {
+      // The primary action guides the child to an unfinished field without recording a wrong answer.
+      if (planScratch) {
+        const missing = questions.findIndex((_, i) => !isCompleteNumber(values[i] ?? ''))
+        fields.current?.querySelectorAll('input')[missing]?.focus()
+      }
+      return
     }
+    setPendingCheck({ problemId: problem.id, feedbackAtStart: feedback })
     onCheck()
   }
 
   return (
-    <>
-      <div className="mb-3 flex items-center gap-2">
-        <div className="bg-border-light h-px flex-1" />
-        <div className="text-text-muted text-xs font-semibold whitespace-nowrap">✏️ 写出答案</div>
-        <div className="bg-border-light h-px flex-1" />
-      </div>
-      <div className="border-border-light mb-3 rounded-lg border border-dashed bg-[#f9fafb] p-3.5">
-        {questions.map((question, index) => (
-          <div key={question.finalQ} className="mb-3">
-            <div className="text-text-secondary text-[13px]">{question.finalQ}</div>
-
-            <div className="mt-2 flex max-w-40 items-center gap-2">
-              <TextField.Root
-                type="number"
-                size="3"
-                aria-label={question.finalQ || '答案'}
-                className="min-w-0 flex-1 text-center"
-                placeholder="？"
-                value={values[index] ?? ''}
-                disabled={isChecking || isCorrect}
-                onChange={(e) =>
-                  onAnswerChange(
-                    questions
-                      .map((_, i) => (i === index ? e.target.value : (values[i] ?? '')))
-                      .join('|'),
-                  )
+    <div className="@container min-w-0">
+      <div className={clsx('grid min-w-0 grid-cols-1 gap-3',
+        showPad && '@xl:grid-cols-[minmax(0,1fr)_16rem] @xl:gap-x-6')}>
+        <div ref={fields} className={clsx('grid min-w-0 self-end', planScratch ? 'gap-4' : 'gap-3')}>
+          {questions.map((question, index) => {
+            const fullLabel = shortLabel ? '答案' : question.finalQ
+            const label = planScratch ? (problem.answerLabels?.[index] || fullLabel || '答案') : fullLabel
+            const field = {
+              size: '3',
+              color: 'indigo',
+              radius: planScratch ? 'large' : undefined,
+              'aria-label': question.finalQ || '答案',
+              className: 'min-h-11 min-w-0 flex-1 text-center font-bold tabular-nums',
+              placeholder: planScratch ? '' : showPad ? '？' : '点这里填写',
+              value: values[index] ?? '',
+              disabled: locked || isChecking || isCorrect,
+              onKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => {
+                if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                  event.preventDefault()
+                  handleCheck()
                 }
-                onKeyDown={(e) => e.key === 'Enter' && handleCheck()}
-              />
-              {question.finalUnit ? (
-                <span className="text-text-secondary shrink-0 text-sm font-medium">
-                  {question.finalUnit}
+              },
+            } as const
+            return (
+              <div key={index} className={planScratch ? 'plan-scratch-row' : 'flex flex-wrap items-center justify-between gap-2'}>
+                {planScratch && (
+                  <Badge color="indigo" size="3" radius="full" className="min-h-8 min-w-8 justify-center">
+                    {index + 1}
+                  </Badge>
+                )}
+                <span className={planScratch
+                  ? label.length > 5 ? 'plan-scratch-long-label' : undefined
+                  : 'text-text-primary text-base font-bold'}>
+                  {label}
                 </span>
-              ) : null}
-            </div>
+                <div className="flex min-w-0 max-w-60 flex-[1_1_10rem] items-center gap-2">
+                  {single ? (
+                    <TextField.Root
+                      {...field}
+                      type="text"
+                      inputMode="none"
+                      autoComplete="off"
+                      onFocus={() => setCollapsedFor(null)}
+                      onClick={() => setCollapsedFor(null)}
+                      onChange={event => {
+                        if (isNumberDraft(event.currentTarget.value)) onAnswerChange(event.currentTarget.value)
+                      }}
+                    >
+                      {!showPad && !isCorrect && <TextField.Slot><Keyboard size={18} aria-hidden /></TextField.Slot>}
+                    </TextField.Root>
+                  ) : (
+                    <NumberPadField
+                      {...field}
+                      onValueChange={value => onAnswerChange(
+                        questions.map((_, i) => i === index ? value : (values[i] ?? '')).join('|'),
+                      )}
+                    />
+                  )}
+                  {question.finalUnit && (
+                    <span className={planScratch ? 'max-w-[45%]' : 'text-text-secondary shrink-0 font-medium'}>
+                      {question.finalUnit}
+                    </span>
+                  )}
+                </div>
+              </div>
+            )
+          })}
+        </div>
+        {showPad && (
+          <div className="w-full max-w-96 justify-self-center @xl:col-start-2 @xl:row-span-2 @xl:row-start-1">
+            <NumberPad
+              value={answer}
+              onValueChange={onAnswerChange}
+              disabled={isChecking || locked}
+              onClose={() => setCollapsedFor(problem.id)}
+            />
           </div>
-        ))}
-        <div>
-          <div className="grid min-w-0 grid-cols-2 gap-2 [&_.ql-toggle-btn]:h-11 [&_.ql-toggle-btn]:w-full [&_.ql-toggle-btn]:justify-center [&>button]:h-11 [&>button]:w-full [&>button]:justify-center">
+        )}
+        {onCheck && <div className={clsx('min-w-0 self-start', planScratch && 'pt-2')}>
+          <div
+            className={clsx(
+              'grid min-w-0 [&>button]:w-full [&>button]:justify-center [&>button:only-child]:col-span-2',
+              planPractice
+                ? 'gap-3 [&>button]:min-h-12'
+                : 'gap-2 [&_.ql-toggle-btn]:h-11 [&_.ql-toggle-btn]:w-full [&_.ql-toggle-btn]:justify-center [&>button]:h-11',
+              planPractice && !isCorrect && !reviewing
+                ? 'grid-cols-[minmax(0,2fr)_minmax(7rem,1fr)]'
+                : 'grid-cols-2',
+            )}
+          >
             {isCorrect ? (
               contextToggle
             ) : (
               <Button
                 type="button"
-                size="3"
+                size={planScratch ? { initial: '2', sm: '3', xl: '4' } : planPractice ? { initial: '2', xs: '3' } : '3'}
                 radius="full"
-                variant="solid"
+                variant={reviewing ? 'soft' : 'solid'}
+                color={reviewing ? 'gray' : 'indigo'}
                 loading={isChecking}
-                disabled={isChecking || incomplete}
+                disabled={locked || isChecking || (!planScratch && incomplete)}
                 aria-busy={isChecking}
                 onClick={handleCheck}
                 className={isChecking ? 'col-span-2' : undefined}
               >
+                {!isChecking && <CircleCheck size={20} aria-hidden="true" />}
                 {isChecking ? '检查中…' : '检查答案'}
               </Button>
             )}
-            {!isChecking ? trailingActions : null}
+            {!isChecking ? actions : null}
             {!isCorrect && !isChecking ? contextToggle : null}
           </div>
-        </div>
+        </div>}
         {feedback?.message && (
           <div
-            className={`mt-2 text-[13px] ${feedback.ok ? 'text-app-green-dark' : 'text-app-red'}`}
+            role="status"
+            className={clsx(
+              'col-span-full text-sm font-bold',
+              feedback.ok ? 'text-app-green-dark' : 'text-app-red',
+            )}
           >
             {feedback.message}
           </div>
         )}
       </div>
-    </>
+    </div>
   )
 }

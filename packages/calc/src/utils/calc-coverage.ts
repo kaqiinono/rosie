@@ -3,7 +3,7 @@ import { conceptKeyOf } from './calc-concept-key'
 import { hasIndependentAttempt, hasWithinTargetAttempt } from './calc-evidence'
 import { learningStatusFromEvidence } from './calc-mastery'
 import { parseSignature, signatureOf, type AstNode } from './calc-ast'
-import { enumerateFinite } from './calc-finite'
+import { enumerateComplementsTo100 } from './calc-block-gens'
 import type { CurriculumSnapshot, CurriculumSnapshotMap } from './calc-curriculum-snapshot'
 
 export type LearningStatus = 'unseen' | 'learning' | 'fluent' | 'mastered' | 'review-due'
@@ -187,11 +187,28 @@ function sub20BorrowPairs(): NumberPair[] {
   return out
 }
 
-function existingFinitePairs(blockId: string, op: 'add' | 'mul' | 'div'): NumberPair[] {
+const TABLE_DIGITS = [2, 3, 4, 5, 6, 7, 8, 9]
+
+// v1 bitmaps depend on the exact order. Keyed blocks interleave both orders
+// at the first encounter of a pair. The combined table is row-major.
+function mulPairs(keys?: number[]): NumberPair[] {
   const out: NumberPair[] = []
-  for (const signature of enumerateFinite(blockId)) {
-    const pair = parseNumberPair(signature, op)
-    if (pair) out.push(pair)
+  const completed = new Set<number>()
+  for (const k of keys ?? TABLE_DIGITS) {
+    for (const other of TABLE_DIGITS) {
+      if (keys && completed.has(other)) continue
+      out.push([k, other])
+      if (keys && k !== other) out.push([other, k])
+    }
+    completed.add(k)
+  }
+  return out
+}
+
+function divPairs(divisors = TABLE_DIGITS): NumberPair[] {
+  const out: NumberPair[] = []
+  for (const divisor of divisors) {
+    for (const quotient of TABLE_DIGITS) out.push([divisor * quotient, divisor])
   }
   return out
 }
@@ -203,35 +220,21 @@ const UNIVERSES: FiniteUniverse[] = [
   pairUniverse('sub:10', '10 以内', 'sub', 'sub', sub10Pairs(), subFamilies),
   pairUniverse('sub:20a', '20 以内不退位', 'sub', 'sub', sub20NoBorrowPairs(), subFamilies),
   pairUniverse('sub:20b', '20 以内退位', 'sub', 'sub', sub20BorrowPairs(), subFamilies),
-  pairUniverse('mul:25', '×2、5', 'mul', 'mul', existingFinitePairs('mul:25', 'mul'), mulFamilies),
-  pairUniverse('mul:34', '×3、4', 'mul', 'mul', existingFinitePairs('mul:34', 'mul'), mulFamilies),
-  pairUniverse('mul:67', '×6、7', 'mul', 'mul', existingFinitePairs('mul:67', 'mul'), mulFamilies),
-  pairUniverse('mul:89', '×8、9', 'mul', 'mul', existingFinitePairs('mul:89', 'mul'), mulFamilies),
-  pairUniverse(
-    'mul:29',
-    '2-9 综合',
-    'mul',
-    'mul',
-    existingFinitePairs('mul:29', 'mul'),
-    mulFamilies,
-  ),
-  pairUniverse('div:25', '÷2、5', 'div', 'div', existingFinitePairs('div:25', 'div'), divFamilies),
-  pairUniverse('div:34', '÷3、4', 'div', 'div', existingFinitePairs('div:34', 'div'), divFamilies),
-  pairUniverse('div:69', '÷6-9', 'div', 'div', existingFinitePairs('div:69', 'div'), divFamilies),
-  pairUniverse(
-    'div:29',
-    '÷2-9 综合',
-    'div',
-    'div',
-    existingFinitePairs('div:29', 'div'),
-    divFamilies,
-  ),
+  pairUniverse('mul:25', '×2、5', 'mul', 'mul', mulPairs([2, 5]), mulFamilies),
+  pairUniverse('mul:34', '×3、4', 'mul', 'mul', mulPairs([3, 4]), mulFamilies),
+  pairUniverse('mul:67', '×6、7', 'mul', 'mul', mulPairs([6, 7]), mulFamilies),
+  pairUniverse('mul:89', '×8、9', 'mul', 'mul', mulPairs([8, 9]), mulFamilies),
+  pairUniverse('mul:29', '2-9 综合', 'mul', 'mul', mulPairs(), mulFamilies),
+  pairUniverse('div:25', '÷2、5', 'div', 'div', divPairs([2, 5]), divFamilies),
+  pairUniverse('div:34', '÷3、4', 'div', 'div', divPairs([3, 4]), divFamilies),
+  pairUniverse('div:69', '÷6-9', 'div', 'div', divPairs([6, 7, 8, 9]), divFamilies),
+  pairUniverse('div:29', '÷2-9 综合', 'div', 'div', divPairs(), divFamilies),
   pairUniverse(
     'add:100-comp',
     '100 以内凑整',
     'add',
     'add',
-    existingFinitePairs('add:100-comp', 'add'),
+    enumerateComplementsTo100(),
     addFamilies,
   ),
 ]

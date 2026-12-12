@@ -2,10 +2,12 @@ import type { MixedOp } from '@rosie/core'
 import {
   calculateAllCoverage,
   calculateConceptCoverage,
+  coverageUniverse,
   finiteCoverageUniverses,
   type BlockCoverage,
   type ConceptCoverage,
 } from './calc-coverage'
+import { conceptKeyOf } from './calc-concept-key'
 import { decodeSnapshotBits, type CurriculumSnapshotMap } from './calc-curriculum-snapshot'
 import type { BlockProgression } from './calc-progression'
 import {
@@ -32,10 +34,15 @@ export function reportReadScope(tab: CalcReportTab) {
 
 export function reportSnapshotMap(summary: CalcReportSummaryResponse): CurriculumSnapshotMap {
   const snapshots: CurriculumSnapshotMap = new Map()
+  const covered = new Set<string>()
+  const withinTarget = new Set<string>()
   for (const block of summary.blocks) {
     if (!block.coveredBits || !block.withinTargetBits || !block.fluentBits || !block.masteredBits)
       continue
-    snapshots.set(block.blockId, {
+    const universe = coverageUniverse(block.blockId)
+    if (!universe || universe.version !== block.curriculumVersion || universe.size !== block.universeSize)
+      continue
+    const snapshot = {
       blockId: block.blockId,
       version: block.curriculumVersion,
       universeSize: block.universeSize,
@@ -44,7 +51,31 @@ export function reportSnapshotMap(summary: CalcReportSummaryResponse): Curriculu
       fluent: decodeSnapshotBits(block.fluentBits, block.universeSize),
       mastered: decodeSnapshotBits(block.masteredBits, block.universeSize),
       updatedAt: '',
-    })
+    }
+    snapshots.set(block.blockId, snapshot)
+    for (const index of snapshot.covered) covered.add(universe.signatureAt(index))
+    for (const index of snapshot.withinTarget) withinTarget.add(universe.signatureAt(index))
+  }
+
+  // Old sessions updated only the source table. Re-index durable facts into
+  // every matching table. Fluency and mastery may have regressed since then.
+  for (const universe of finiteCoverageUniverses()) {
+    const snapshot = snapshots.get(universe.blockId) ?? {
+      blockId: universe.blockId,
+      version: universe.version,
+      universeSize: universe.size,
+      covered: new Set<number>(),
+      withinTarget: new Set<number>(),
+      fluent: new Set<number>(),
+      mastered: new Set<number>(),
+      updatedAt: '',
+    }
+    for (let index = 0; index < universe.size; index++) {
+      const signature = universe.signatureAt(index)
+      if (covered.has(signature)) snapshot.covered.add(index)
+      if (withinTarget.has(signature)) snapshot.withinTarget.add(index)
+    }
+    if (snapshot.covered.size || snapshot.withinTarget.size) snapshots.set(universe.blockId, snapshot)
   }
   return snapshots
 }
@@ -62,17 +93,21 @@ export function reportConceptCoverage(
   summary: CalcReportSummaryResponse,
 ): Map<string, ConceptCoverage> {
   const rows = new Map(summary.concepts.map((item) => [item.blockId, item]))
+  const snapshots = reportSnapshotMap(summary)
   return new Map(
     finiteCoverageUniverses().map((universe) => {
       const total = calculateConceptCoverage(universe, new Map()).totalConcepts
       const row = rows.get(universe.blockId)
+      const snapshot = snapshots.get(universe.blockId)
+      const countConcepts = (indices: Set<number>) =>
+        new Set(Array.from(indices, (index) => conceptKeyOf(universe.signatureAt(index)))).size
       return [
         universe.blockId,
         {
           blockId: universe.blockId,
           totalConcepts: total,
-          coveredConcepts: row?.covered ?? 0,
-          withinTargetConcepts: row?.withinTarget ?? 0,
+          coveredConcepts: snapshot ? countConcepts(snapshot.covered) : row?.covered ?? 0,
+          withinTargetConcepts: snapshot ? countConcepts(snapshot.withinTarget) : row?.withinTarget ?? 0,
           fluentConcepts: row?.fluent ?? 0,
           masteredConcepts: row?.mastered ?? 0,
           reviewDueConcepts: row?.reviewDue ?? 0,

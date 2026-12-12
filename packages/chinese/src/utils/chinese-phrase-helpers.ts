@@ -2,6 +2,14 @@ import type { ChineseCharProfile } from '../types/chineseCharData'
 import type { ChineseLessonRow } from '../types/chineseCharData'
 import type { LessonCharGroup } from './g1b/types'
 import { charKey, hashSeed, shuffle } from './chinese-helpers'
+import { knownPhrases } from './chinese-character-reading'
+import { getBookPinyinWriteWords, isDisputedPhrase, isTextHeld } from './chinese-book-content'
+
+// 组词填空时，另一已知的完整词也能填入空格，不能把它当作干扰项。
+const knownCompounds = new Set([
+  ...knownPhrases(),
+  ...(['g1b', 'g2a', 'g2b'] as const).flatMap(slug => getBookPinyinWriteWords(slug).map(w => w.word)),
+])
 
 export type PhraseSource = 'compound' | 'recall'
 
@@ -32,7 +40,7 @@ function collectCompoundPhrases(
   for (const ch of pool) {
     const profile = charByKey.get(charKey(ch, bookSlug))
     for (const p of profile?.phrases ?? []) {
-      if (p.length === 2) phrases.add(p)
+      if (/^[\u3400-\u9fff]{2}$/.test(p) && p.includes(ch) && !isDisputedPhrase(p)) phrases.add(p)
     }
   }
   return [...phrases]
@@ -85,16 +93,18 @@ export function buildLessonPhraseItems(
 
   const items: PhraseQuizItem[] = []
   const seen = new Set<string>()
+  const held = (phrase: string) =>
+    isTextHeld(lesson.reviewHolds ?? group.reviewHolds, lesson.lessonKey, phrase)
 
   for (const phrase of collectCompoundPhrases(group, charByKey, bookSlug)) {
-    if (seen.has(phrase)) continue
+    if (seen.has(phrase) || held(phrase)) continue
     seen.add(phrase)
     const item = makeQuizItem(phrase, lesson.lessonKey, lesson.lessonTitle, 'compound', items.length)
     if (item) items.push(item)
   }
 
   for (const phrase of lesson.recallPhrases) {
-    if (seen.has(phrase)) continue
+    if (seen.has(phrase) || held(phrase)) continue
     seen.add(phrase)
     const item = makeQuizItem(phrase, lesson.lessonKey, lesson.lessonTitle, 'recall', items.length)
     if (item) items.push(item)
@@ -110,13 +120,10 @@ export function buildPhraseOptions(
 ): string[] {
   const baseSeed = seed ?? hashSeed(item.id, 0)
   const distractors = shuffle(
-    charPool.filter((c) => c !== item.answer),
+    [...new Set(charPool)].filter(c => c !== item.answer && !knownCompounds.has(item.display.replace('□', c))),
     baseSeed,
   ).slice(0, 3)
-  while (distractors.length < 3) {
-    distractors.push(item.answer)
-  }
-  return shuffle([item.answer, ...distractors.slice(0, 3)], baseSeed + 1)
+  return shuffle([item.answer, ...distractors], baseSeed + 1)
 }
 
 export function getLessonPhraseCharPool(group: LessonCharGroup): string[] {

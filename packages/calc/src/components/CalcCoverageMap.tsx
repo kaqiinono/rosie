@@ -691,7 +691,7 @@ export function CalcCoverageMap({
         {repeatAudit.questions > 0 && (
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <Stat
-              label="近30场重复"
+              label="近30场内同场重复"
               value={repeatAudit.repeats}
               total={repeatAudit.questions}
               color="#facc15"
@@ -725,10 +725,10 @@ export function CalcCoverageMap({
                   <BlockCard block={block} concept={conceptByBlock.get(block.blockId)} />
                   {block.covered < block.total && (
                     <Link
-                      href={`/calc/session?drill=breakthrough&blockId=${encodeURIComponent(block.blockId)}`}
+                      href={`/calc/session?drill=coverage&blockId=${encodeURIComponent(block.blockId)}`}
                       className="mt-1 inline-flex rounded-full bg-amber-400/10 px-3 py-1 text-[11px] text-amber-200"
                     >
-                      补齐该题型覆盖
+                      补齐未练算式（本轮 {Math.min(20, block.total - block.covered)} 题）
                     </Link>
                   )}
                 </div>
@@ -746,8 +746,11 @@ export function CalcCoverageMap({
         <div className="border-t border-white/10 pt-5">
           <h3 className="text-base font-extrabold text-slate-100">规则家族覆盖</h3>
           <p className="mt-1 text-xs text-slate-400">
-            0和1相关规则不进入核心算式分母，每条规则用3个不同数量级代表题验证。
+            0 和 1 的规则单独练习，每条规则练 3 道不同算式。
           </p>
+          <Link href="/calc/session?drill=rules" className="mt-2 inline-flex min-h-11 items-center text-sm font-bold text-amber-200">
+            练习 0 和 1 的规则
+          </Link>
           <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
             {ruleCoverage.map((rule) => (
               <div key={rule.key} className="rounded-xl bg-white/[0.035] p-3">

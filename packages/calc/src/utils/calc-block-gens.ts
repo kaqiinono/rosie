@@ -1,8 +1,6 @@
 // packages/calc/src/utils/calc-block-gens.ts
 import { randInt, pickOne } from './calc-ast'
 
-const RETRY = 48
-
 /** Ones-first digit list. */
 export function digitsOf(n: number): number[] {
   const d: number[] = []
@@ -16,7 +14,11 @@ export function digitsOf(n: number): number[] {
 }
 
 export function mulCarryMask(a: number, k: number): boolean[] {
-  return digitsOf(a).map((d) => d * k >= 10)
+  let carry = 0
+  return digitsOf(a).map((digit) => {
+    carry = Math.floor((digit * k + carry) / 10)
+    return carry > 0
+  })
 }
 
 export function hasAnyCarry(a: number, k: number): boolean {
@@ -81,12 +83,25 @@ export function enumerateComplementsTo100(): Array<[number, number]> {
   return out
 }
 
-function withFallback<T>(tryGen: () => T | null, fallback: T): T {
-  for (let i = 0; i < RETRY; i++) {
-    const v = tryGen()
-    if (v != null) return v
+/** Small constrained ranges are cheap to index once, including sparse no-carry blocks. */
+export function pairSampler(
+  left: [number, number],
+  right: [number, number],
+  accepts: (a: number, b: number) => boolean,
+): () => [number, number] {
+  let pool: [number, number][] | undefined
+  return () => {
+    if (!pool) {
+      pool = []
+      for (let a = left[0]; a <= left[1]; a++) {
+        for (let b = right[0]; b <= right[1]; b++) {
+          if (accepts(a, b)) pool.push([a, b])
+        }
+      }
+    }
+    const [a, b] = pickOne(pool)
+    return [a, b]
   }
-  return fallback
 }
 
 export function genAdd100Comp(): [number, number] {
@@ -94,100 +109,47 @@ export function genAdd100Comp(): [number, number] {
 }
 
 export function genSubRound(): [number, number] {
-  return withFallback(() => {
-    const a = pickOne([100, 1000] as const)
-    if (a === 100) {
-      const b = randInt(11, 99)
-      return [a, b]
-    }
-    const b = randInt(101, 999)
-    return [a, b]
-  }, [1000, 356])
+  return Math.random() < 0.5 ? [100, randInt(10, 99)] : [1000, randInt(100, 999)]
 }
+
+const mul2NoCarry = pairSampler([10, 99], [2, 9], (a, k) => !hasAnyCarry(a, k))
+const mul2Carry = pairSampler([10, 99], [2, 9], hasAnyCarry)
+const mul3NoCarry = pairSampler([100, 999], [2, 9], (a, k) => !hasAnyCarry(a, k))
+const mul3Carry = pairSampler([100, 999], [2, 9], hasAnyCarry)
+const mul3Consecutive = pairSampler([100, 999], [2, 9], (a, k) => hasConsecutiveCarries(a, k))
 
 export function genMul2d1d(carry: boolean): [number, number] {
-  return withFallback(() => {
-    const a = randInt(11, 99)
-    const k = randInt(2, 9)
-    if (hasAnyCarry(a, k) === carry) return [a, k]
-    return null
-  }, carry ? [38, 3] : [42, 2])
+  return carry ? mul2Carry() : mul2NoCarry()
 }
 
-export function genMul3d1d(carry: boolean): [number, number] {
-  return withFallback(() => {
-    const a = randInt(100, 999)
-    const k = randInt(2, 9)
-    if (!carry) {
-      if (!hasAnyCarry(a, k)) return [a, k]
-      return null
-    }
-    if (hasConsecutiveCarries(a, k, 2)) return [a, k]
-    return null
-  }, carry ? [144, 3] : [234, 2])
+/** Preserve the public consecutive-carry drill. The general carry block requests one or more. */
+export function genMul3d1d(carry: boolean, minRun: 1 | 2 = 2): [number, number] {
+  if (!carry) return mul3NoCarry()
+  return minRun === 1 ? mul3Carry() : mul3Consecutive()
 }
+
+function exactDivision(borrow: boolean) {
+  return pairSampler([20, 99], [2, 9], (a, d) =>
+    a % d === 0 && a / d >= 10 && needsDivMidRemainder(a, d) === borrow,
+  )
+}
+
+const divNoBorrow = exactDivision(false)
+const divBorrow = exactDivision(true)
 
 export function genDiv2d1d(borrow: boolean): [number, number] {
-  return withFallback(() => {
-    const divisor = randInt(2, 9)
-    const q = randInt(11, 99)
-    const dividend = divisor * q
-    if (dividend < 10 || dividend > 99) return null
-    if (needsDivMidRemainder(dividend, divisor) === borrow) return [dividend, divisor]
-    return null
-  }, borrow ? [72, 4] : [84, 4])
+  return borrow ? divBorrow() : divNoBorrow()
 }
 
-const ZEROS_MAX_MAG = 9999
+// At most two trailing zeros across both factors, so the product is at most 8100.
+const ZERO_POWERS = [[1, 0], [2, 0], [0, 1], [1, 1], [0, 2]] as const
 
 export function genZerosMul(): [number, number] {
-  return withFallback(() => {
-    const coreA = randInt(2, 9)
-    const coreB = randInt(2, 9)
-    // 整十/整百: total trailing-zero exponent ≤ 2, product ≤ 4 digits
-    const [zA, zB] = pickOne([
-      [1, 0],
-      [2, 0],
-      [0, 1],
-      [1, 1],
-      [0, 2],
-    ] as const)
-    const a = coreA * 10 ** zA
-    const b = coreB * 10 ** zB
-    if (a < 10 && b < 10) return null
-    if (a * b > ZEROS_MAX_MAG) return null
-    return Math.random() < 0.5 ? [a, b] : [b, a]
-  }, [40, 6])
+  const [zA, zB] = pickOne(ZERO_POWERS)
+  return [randInt(2, 9) * 10 ** zA, randInt(2, 9) * 10 ** zB]
 }
 
 export function genZerosDiv(): [number, number] {
-  return withFallback(() => {
-    // Patterns: (core*10^z) ÷ coreK, or (core*10^z) ÷ (k*10^w) with exact int
-    const kind = randInt(0, 2)
-    if (kind === 0) {
-      // 1200 ÷ 4
-      const core = randInt(2, 9)
-      const k = randInt(2, 9)
-      const z = pickOne([1, 2])
-      const dividend = core * k * 10 ** z
-      if (dividend > ZEROS_MAX_MAG) return null
-      return [dividend, k]
-    }
-    if (kind === 1) {
-      // 240 ÷ 60
-      const q = randInt(2, 9)
-      const core = randInt(2, 9)
-      const z = pickOne([1, 2])
-      const divisor = core * 10 ** z
-      const dividend = q * divisor
-      if (dividend > ZEROS_MAX_MAG) return null
-      return [dividend, divisor]
-    }
-    // 800 ÷ 20 — quotient and divisor both 整十
-    const q = randInt(2, 9) * 10
-    const divisor = randInt(2, 9) * 10
-    const dividend = q * divisor
-    if (dividend % 10 !== 0 || dividend > ZEROS_MAX_MAG) return null
-    return [dividend, divisor]
-  }, [240, 60])
+  const [quotient, divisor] = genZerosMul()
+  return [quotient * divisor, divisor]
 }

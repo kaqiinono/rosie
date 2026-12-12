@@ -104,8 +104,10 @@ function carryKeys(node: NumericNode): string[] {
   const keys = [addHasCarry(node.left, node.right) ? 'carry:yes' : 'carry:no']
   let left = node.left
   let right = node.right
+  let carry = 0
   for (const place of ['ones', 'tens', 'hundreds', 'thousands'] as const) {
-    if ((left % 10) + (right % 10) >= 10) keys.push(`carry-place:${place}`)
+    carry = Math.floor(((left % 10) + (right % 10) + carry) / 10)
+    if (carry) keys.push(`carry-place:${place}`)
     left = Math.floor(left / 10)
     right = Math.floor(right / 10)
   }

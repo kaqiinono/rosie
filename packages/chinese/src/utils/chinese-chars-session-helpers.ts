@@ -1,9 +1,12 @@
 import type { ChineseCharProfile, ChineseLessonRow } from '../types/chineseCharData'
 import type { LessonCharGroup, PoemEntry } from './g1b/types'
 import type { ChineseBookSlug } from './chinese-books'
-import { getBookAccumulation, getBookPoems } from './chinese-book-content'
+import { getBookAccumulation, getBookPinyinWriteWords, getBookPoems, isTextHeld } from './chinese-book-content'
+import { readingContext } from './chinese-character-reading'
 import type { ChineseUnitEntry } from './g1b/types'
 import {
+  accumulationLessonKey,
+  availableAccumulationItems,
   buildAccumulationQuizItems,
   type AccumulationQuizItem,
 } from './chinese-accumulation-helpers'
@@ -12,7 +15,7 @@ import {
   type PhraseQuizItem,
 } from './chinese-phrase-helpers'
 import { getLessonPassage } from './chinese-lesson-passage-helpers'
-import { charKey, lessonKeysMatch } from './chinese-helpers'
+import { charKey, lessonKeysMatch, localLessonKey } from './chinese-helpers'
 import { buildLessonDisplayMap, sortLessonsPedagogically } from './chinese-lesson-display'
 import {
   buildPassageQuizItems,
@@ -118,6 +121,9 @@ export type CharPracticeQuestion =
       char: string
       charKey: string
       pinyin: string
+      phrases: string[]
+      alternatives: string[]
+      readingSource: '识字表' | '写字表'
       lessonTitle: string
     }
   | {
@@ -193,7 +199,7 @@ function poemMatchesLesson(poem: PoemEntry, lesson: ChineseLessonRow): boolean {
 }
 
 function poemsForLessons(filtered: FilteredLesson[], bookSlug: ChineseBookSlug = 'g1b'): PoemEntry[] {
-  const poems = getBookPoems(bookSlug)
+  const poems = getBookPoems(bookSlug, filtered[0]?.lesson.reviewHolds)
   const seen = new Set<string>()
   const out: PoemEntry[] = []
   for (const poem of poems) {
@@ -206,12 +212,12 @@ function poemsForLessons(filtered: FilteredLesson[], bookSlug: ChineseBookSlug =
   return out
 }
 
-function accumulationLabelsForUnits(units: Set<number>, bookSlug: ChineseBookSlug = 'g1b'): string[] {
+function accumulationLabelsForLesson(lesson: ChineseLessonRow, bookSlug: ChineseBookSlug): string[] {
   const labels: string[] = []
   for (const block of getBookAccumulation(bookSlug)) {
-    if (units.size > 0 && !units.has(block.unit)) continue
-    for (const item of block.items) {
-      labels.push(item.text)
+    if (accumulationLessonKey(block) !== localLessonKey(lesson.lessonKey)) continue
+    for (const item of availableAccumulationItems(block, lesson.reviewHolds)) {
+      labels.push(item.answer ? `${item.text}——${item.answer}` : item.text)
     }
   }
   return labels
@@ -244,10 +250,7 @@ export function buildLessonContentBlocks(
       phrases: phraseItems.map((p) => p.phrase),
       pinyinWriteWords,
       poems,
-      accumulationLabels:
-        lesson.lessonKind === 'garden'
-          ? accumulationLabelsForUnits(new Set([lesson.unit]), bookSlug)
-          : [],
+      accumulationLabels: accumulationLabelsForLesson(lesson, bookSlug),
       hasPassage: Boolean(passage?.paragraphs.length),
     }
   })
@@ -259,23 +262,22 @@ export function buildCharCardItems(
   bookSlug = 'g1b',
 ): CharCardItem[] {
   const items: CharCardItem[] = []
-  const seen = new Set<string>()
+  const seen = new Map<string, CharCardItem>()
   const displayMap = buildLessonDisplayMap(allLessons)
 
   for (const { lesson, group } of filtered) {
     const display = displayMap.get(lesson.lessonKey)
     const push = (ch: string, pinyin: string, track: 'recognize' | 'write') => {
       const key = charKey(ch, bookSlug)
-      const dedupe = `${key}::${lesson.lessonKey}`
-      if (seen.has(dedupe)) return
-      seen.add(dedupe)
-      const existing = items.find((i) => i.charKey === key && i.lessonKey === lesson.lessonKey)
+      // 「乐」在同一课的认、写分别为 yuè、lè，不能按字直接合并。
+      const dedupe = `${key}::${lesson.lessonKey}::${pinyin}`
+      const existing = seen.get(dedupe)
       if (existing) {
         if (track === 'recognize') existing.isRecognize = true
         if (track === 'write') existing.isWrite = true
         return
       }
-      items.push({
+      const card = {
         char: ch,
         charKey: key,
         pinyin,
@@ -286,7 +288,9 @@ export function buildCharCardItems(
         bookLessonNo: display?.bookLessonNo ?? null,
         isRecognize: track === 'recognize',
         isWrite: track === 'write',
-      })
+      }
+      seen.set(dedupe, card)
+      items.push(card)
     }
 
     group.recognize.forEach((ch, i) => push(ch, group.recognizePinyin[i] ?? '', 'recognize'))
@@ -309,7 +313,7 @@ export function buildCharPracticeQuestions(
   charByKey: Map<string, ChineseCharProfile>,
   quizTypes: Set<CharQuizType>,
   allLessons: ChineseLessonRow[],
-  bookSlug = 'g1b',
+  bookSlug: ChineseBookSlug = 'g1b',
 ): CharPracticeQuestion[] {
   const questions: CharPracticeQuestion[] = []
   const cards = buildCharCardItems(filtered, allLessons, bookSlug)
@@ -317,21 +321,31 @@ export function buildCharPracticeQuestions(
     buildLessonPhraseItems(lesson, group, charByKey, bookSlug),
   )
 
+  const holds = filtered[0]?.lesson.reviewHolds ?? filtered[0]?.group.reviewHolds ?? allLessons[0]?.reviewHolds
+  const words = getBookPinyinWriteWords(bookSlug, holds)
   for (const card of cards) {
-    if (quizTypes.has('recognize') && (card.isRecognize || card.isWrite)) {
+    const key = localLessonKey(card.lessonKey)
+    const context = readingContext(
+      card.char, card.pinyin, charByKey.get(card.charKey), words.filter(w => w.lessonKey === key),
+      word => !isTextHeld(holds, key, word),
+    )
+    if (quizTypes.has('recognize') && card.pinyin) {
       questions.push({
         kind: 'recognize',
-        id: `${card.charKey}::recognize`,
+        id: `${card.lessonKey}::${card.charKey}::recognize::${card.pinyin}`,
         char: card.char,
         charKey: card.charKey,
         pinyin: card.pinyin,
+        phrases: context.phrases,
+        alternatives: context.alternatives,
+        readingSource: card.isRecognize ? '识字表' : '写字表',
         lessonTitle: card.lessonTitle,
       })
     }
     if (quizTypes.has('stroke') && card.isWrite) {
       questions.push({
         kind: 'stroke',
-        id: `${card.charKey}::stroke`,
+        id: `${card.lessonKey}::${card.charKey}::stroke`,
         char: card.char,
         charKey: card.charKey,
         lessonTitle: card.lessonTitle,
@@ -339,10 +353,10 @@ export function buildCharPracticeQuestions(
     }
     if (quizTypes.has('phrase')) {
       const phraseItem = buildPhraseCharQuestion(card.char, card.lessonKey, phraseItems)
-      if (phraseItem) {
+      if (phraseItem && !questions.some(q => q.kind === 'phrase-char' && q.item.id === phraseItem.id)) {
         questions.push({
           kind: 'phrase-char',
-          id: `${card.charKey}::phrase-char`,
+          id: `${card.lessonKey}::${card.charKey}::phrase-char`,
           item: phraseItem,
         })
       }
@@ -392,9 +406,11 @@ export function buildPracticeSessionPlan(
     buildLessonPhraseItems(lesson, group, charByKey, bookSlug),
   )
   const poems = poemsForLessons(filtered, bookSlug)
-  const units = new Set(filtered.map((f) => f.lesson.unit))
-  const accumulationItems = buildAccumulationQuizItems(getBookAccumulation(bookSlug)).filter((item) =>
-    units.has(item.unit),
+  const lessonKeys = new Set(filtered.map((f) => localLessonKey(f.lesson.lessonKey)))
+  const accumulationItems = buildAccumulationQuizItems(
+    getBookAccumulation(bookSlug), undefined, filtered[0]?.lesson.reviewHolds,
+  ).filter((item) =>
+    lessonKeys.has(accumulationLessonKey(item)),
   )
   const wantPassage = quizTypes.has('passage')
   const wantBlank = quizTypes.has('blank') && !wantPassage

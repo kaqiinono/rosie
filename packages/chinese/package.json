@@ -6,7 +6,8 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./special-bank": "./src/special/catalog.ts"
+    "./special-bank": "./src/special/catalog.ts",
+    "./unit-summary": "./src/utils/unit-summary.ts"
   },
   "scripts": {
     "lint": "eslint .",

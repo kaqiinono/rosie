@@ -1,0 +1,208 @@
+/* Scoped to the plan's embedded drawing workspace. */
+.plan-scratch {
+  --kid-line: var(--orange-7);
+  --kid-edge: var(--amber-9);
+  --gutter: clamp(10px, 1.5vw, 26px);
+  --question-padding: clamp(14px, 1.7vw, 30px);
+  padding: var(--gutter);
+  padding-bottom: max(var(--gutter), calc(env(safe-area-inset-bottom) + 8px));
+  gap: clamp(10px, 1.15vw, 22px);
+}
+
+.plan-scratch-question {
+  flex: 0 0 clamp(340px, 33vw, 600px);
+  container-type: inline-size;
+}
+
+.plan-scratch-heading {
+  padding: clamp(10px, 2vh, 24px) var(--question-padding) 8px;
+  font-size: clamp(21px, 6cqw, 34px);
+}
+
+.plan-scratch-apple {
+  width: clamp(40px, 12cqw, 64px);
+  aspect-ratio: 1;
+  transform: rotate(-9deg);
+}
+
+.plan-scratch-apple::before,
+.plan-scratch-pencil::before {
+  content: '';
+  position: absolute;
+  width: 38%;
+  aspect-ratio: 1;
+  top: 0;
+  left: -18%;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 20h5M7 8l4 4M19 3v5' fill='none' stroke='%23fac214' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E") center/contain no-repeat;
+}
+
+.plan-scratch-pencil::before {
+  left: 94%;
+  transform: rotate(128deg);
+}
+
+.plan-scratch-apple::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 52%;
+  width: 36%;
+  height: 23%;
+  background: var(--lime-9);
+  border: 2px solid currentColor;
+  border-radius: 100% 10%;
+}
+
+.plan-scratch-body {
+  padding: 4px var(--question-padding) var(--question-padding);
+}
+
+.plan-scratch-prompt {
+  font-size: clamp(17px, 4.65cqw, 25px);
+  font-weight: 700;
+  line-height: 1.58;
+  overflow-wrap: anywhere;
+}
+
+.plan-scratch-prompt mark {
+  color: inherit;
+  background: var(--yellow-5);
+  border-radius: 0.45em;
+  padding-inline: 0.08em;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.plan-scratch-answers {
+  margin-top: auto;
+  padding-top: clamp(14px, 2.4vh, 28px);
+}
+
+.plan-scratch-answers > :first-child {
+  padding-top: clamp(14px, 2.2vh, 24px);
+  border-top: 2px solid var(--kid-line);
+}
+
+.plan-scratch-row {
+  --kid-line: var(--indigo-9);
+  --kid-line-strong: var(--indigo-11);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 54%);
+  align-items: center;
+  gap: clamp(6px, 2.3cqw, 14px);
+  font-size: clamp(17px, 4.8cqw, 25px);
+  font-weight: bold;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.plan-scratch-row:has(.plan-scratch-long-label) {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.plan-scratch-row:has(.plan-scratch-long-label) > :last-child {
+  grid-column: 2;
+}
+
+.plan-scratch-paper {
+  container-type: inline-size;
+}
+
+.plan-scratch-paper-heading {
+  padding: clamp(8px, 1.5vh, 18px) clamp(10px, 2.4cqw, 30px) 6px;
+  --kid-line: var(--gray-8);
+}
+
+.plan-scratch-paper-title {
+  font-size: clamp(19px, 3cqw, 28px);
+}
+
+/* The pattern scrolls with the ink and is never part of the stored draft. */
+.plan-scratch [data-paper='dots'] canvas {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Ccircle cx='12' cy='12' r='1.25' fill='%23c9c0b4'/%3E%3C/svg%3E");
+}
+
+.plan-scratch [data-paper='grid'] canvas {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M.5 24V.5H24' fill='none' stroke='%23eee7da'/%3E%3C/svg%3E");
+}
+
+@container (max-width: 470px) {
+  .plan-scratch-paper-heading[data-collapsed='true'] .plan-scratch-paper-title {
+    display: none;
+  }
+
+  .plan-scratch-paper-title svg {
+    width: 23px;
+  }
+
+  .plan-scratch-clear-label {
+    display: none;
+  }
+}
+
+@container (max-width: 350px) {
+  .plan-scratch-paper-title .plan-scratch-pencil {
+    display: none;
+  }
+
+  .plan-scratch-paper-title {
+    font-size: 15px;
+  }
+}
+
+@media (max-width: 739px) {
+  .plan-scratch {
+    flex-direction: column;
+    gap: 12px;
+    --question-padding: 14px;
+  }
+
+  .plan-scratch-question {
+    flex: 0 1 52%;
+    max-height: 29rem;
+  }
+
+  .plan-scratch-heading {
+    padding-block: 6px;
+    font-size: 20px;
+  }
+
+  .plan-scratch-apple {
+    width: 36px;
+  }
+
+  .plan-scratch-prompt {
+    font-size: 17px;
+  }
+
+  .plan-scratch-row {
+    font-size: 17px;
+  }
+}
+
+@media (max-height: 550px) {
+  .plan-scratch {
+    --gutter: 8px;
+    --question-padding: 12px;
+  }
+
+  .plan-scratch-heading, .plan-scratch-paper-heading {
+    padding-block: 4px;
+    font-size: 18px;
+  }
+
+  .plan-scratch-tools {
+    bottom: 8px;
+  }
+}
+
+@media (min-width: 640px) and (max-width: 739px) and (orientation: landscape) {
+  .plan-scratch {
+    flex-direction: row;
+  }
+
+  .plan-scratch-question {
+    flex: 0 0 300px;
+    max-height: none;
+  }
+}

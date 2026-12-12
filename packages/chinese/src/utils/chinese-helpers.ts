@@ -3,6 +3,8 @@ import type { ChineseCharProfile, ChineseLessonRow } from '../types/chineseCharD
 import type { CharMasteryMap } from '../hooks/useCharMastery'
 import type { ChineseWeeklyPlanDay } from './chineseWeeklyPlan'
 import { ensureStageInit, isGraduated } from '@rosie/core'
+import { readingContext, knownReadings } from './chinese-character-reading'
+import { getLessonReadingWords, isTextHeld } from './chinese-book-content'
 
 export type CharTrack = 'recognize' | 'write'
 
@@ -154,6 +156,17 @@ export function getLessonPinyin(
   return idx >= 0 ? pinyins[idx] : undefined
 }
 
+/** 同一个字的其他合法读音不作为错误答案；小题库用不同的音补足。 */
+export function buildPinyinOptions(
+  item: { char: string; pinyin: string; alternatives?: string[] }, pool: string[], seed: number,
+): string[] {
+  const normalize = (py: string) => py.trim().normalize('NFC').toLowerCase()
+  const excluded = new Set([item.pinyin, ...knownReadings(item.char), ...(item.alternatives ?? [])].map(normalize))
+  const choices = new Set([...shuffle(pool, seed), 'mā', 'yú', 'niǎo', 'hǎi', 'tiān', 'shuǐ', 'huā'].map(normalize))
+  const distractors = [...choices].filter(p => p && !excluded.has(p)).slice(0, 3)
+  return shuffle([item.pinyin, ...distractors], seed + 1)
+}
+
 export function findCharProfile(
   charByKey: Map<string, ChineseCharProfile>,
   ch: string,
@@ -173,7 +186,10 @@ export interface DayQuizItem {
   pinyin: string
   charKey: string
   phrases: string[]
+  alternatives: string[]
+  canQuiz: boolean
   track: CharTrack
+  lessonKey: string
   lessonTitle: string
   isReview?: boolean
 }
@@ -210,26 +226,6 @@ export function getDueReviewCharKeys(
     .map((d) => d.charKey)
 }
 
-function resolvePinyin(
-  lessonGroups: LessonCharGroup[],
-  charByKey: Map<string, ChineseCharProfile>,
-  lessonKey: string,
-  key: string,
-  ch: string,
-  track: CharTrack,
-  isReview: boolean,
-): string {
-  if (!isReview) {
-    return (
-      getLessonPinyin(lessonGroups, lessonKey, ch, track) ??
-      charByKey.get(key)?.pinyin ??
-      findCharProfile(charByKey, ch)?.pinyin ??
-      ''
-    )
-  }
-  return charByKey.get(key)?.pinyin ?? findCharProfile(charByKey, ch)?.pinyin ?? ''
-}
-
 /** Build quiz items using lesson-context pinyin (教材语境读音). */
 export function buildDayQuizItems(
   lessonGroups: LessonCharGroup[],
@@ -242,7 +238,6 @@ export function buildDayQuizItems(
   bookSlug?: string,
 ): DayQuizItem[] {
   const group = getLessonGroup(lessonGroups, lessonKey, bookSlug)
-  const lessonTitle = group?.lessonTitle ?? lessonKey
   const items: DayQuizItem[] = []
   const seen = new Set<string>()
 
@@ -251,15 +246,24 @@ export function buildDayQuizItems(
     if (seen.has(dedupe)) return
     seen.add(dedupe)
     const ch = charFromKey(key)
-    const py = resolvePinyin(lessonGroups, charByKey, lessonKey, key, ch, track, isReview)
+    // 复习键只含认写轨道，取该轨道首次出现时的课次，不借用今天的课或全册主音。
+    const source = isReview ? lessonGroups.find(g => g[track].includes(ch)) : group
+    if (!source) return
+    const index = source[track].indexOf(ch)
+    const py = (track === 'recognize' ? source.recognizePinyin : source.writePinyin)[index]
+    if (!py) return
     const profile = charByKey.get(key) ?? findCharProfile(charByKey, ch)
     items.push({
       char: ch,
       pinyin: py,
       charKey: key,
-      phrases: profile?.phrases ?? [],
+      ...readingContext(
+        ch, py, profile, getLessonReadingWords(source.lessonKey, source.reviewHolds),
+        word => !isTextHeld(source.reviewHolds, source.lessonKey, word),
+      ),
       track,
-      lessonTitle,
+      lessonKey: source.lessonKey,
+      lessonTitle: source.lessonTitle,
       isReview,
     })
   }

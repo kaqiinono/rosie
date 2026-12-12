@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import type { ChineseLessonRow } from '@rosie/chinese'
 import { AppDialog } from '@rosie/ui'
-import { Button, TextArea } from '@rosie/ui/themes'
+import { Button, Checkbox, TextArea } from '@rosie/ui/themes'
 
 type Props = {
   lesson: ChineseLessonRow
@@ -15,6 +15,8 @@ const labelCls = 'mb-1 block text-[11px] font-extrabold tracking-wide text-text-
 
 export default function ChineseLessonRecallModal({ lesson, onCancel, onSubmit }: Props) {
   const [text, setText] = useState(lesson.recallPhrases.join('\n'))
+  const [reviewed, setReviewed] = useState<string | null>(null)
+  const changed = text !== lesson.recallPhrases.join('\n')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -51,6 +53,12 @@ export default function ChineseLessonRecallModal({ lesson, onCancel, onSubmit }:
           <span className={labelCls}>词语（每行一条）</span>
           <TextArea size="2" rows={8} value={text} onChange={(e) => setText(e.target.value)} />
         </label>
+        {changed && (
+          <label className="mt-3 flex items-start gap-2 text-sm text-text-primary">
+            <Checkbox checked={reviewed === text} onCheckedChange={v => setReviewed(v === true ? text : null)} />
+            已对照教材，逐条核对词句、分行和顺序，排除了旁注
+          </label>
+        )}
 
         {error && <p className="mt-3 text-sm text-rose-600">{error}</p>}
 
@@ -60,7 +68,7 @@ export default function ChineseLessonRecallModal({ lesson, onCancel, onSubmit }:
           </Button>
           <Button
             type="button"
-            disabled={saving}
+            disabled={saving || (changed && reviewed !== text)}
             onClick={() => void handleSubmit()}
             variant="solid"
             color="amber"

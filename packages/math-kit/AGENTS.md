@@ -17,9 +17,19 @@ integration). Outer shells keep route navigation or queue/session progress. Prac
 lifecycle through `ProblemWorkspaceRuntimeProvider` while rendering the registered lesson's real
 `ProblemDetail`; never reimplement lesson-specific figures or answer widgets in the queue layer.
 
+Numeric answers use `NumericAnswerPanel` for practice or `NumberPadField` for individual blanks
+in papers and diagrams. Both use `NumberPad` with `inputMode="none"` and support physical keyboards.
+Keep drafts as strings (including unfinished decimals and `|`-separated blanks). Only complete
+numbers can be submitted. Editable vertical puzzles already provide their own keypad.
+
 `ProblemSolutionPanel` is the math-data wrapper around `@rosie/ui`'s `ProblemSolutionView`.
 It resolves uploaded/static analysis images and enables trusted lesson-data HTML; keep the pure
 visual layer in UI so the AI package can reuse it without depending on math-kit.
+
+今日计划的沉浸练习通过 `ScratchPadSession` 的 `planPractice` 启用 `PlanScratchWorkspace`。
+它和普通草稿纸复用题干、作答组件与画布。收起题卡时保留作答状态和笔迹坐标，纸张底纹仅用于显示。
+数值题可在 `Problem.answerLabels` 按小问顺序提供填空短标签，完整题干、无障碍名称与判题继续使用原题数据。
+「不会做」和检查答案共用当次作答及草稿提交，提交成功后由练习队列接管题解。
 
 - `hooks/**` — `useMathPracticeStats/Wrong/RotatingReview/WeeklyLessonReview/WeeklyPlan`,
   `useProblemAnswer/Mastery/Notes`, `useMathFavorites`, image/notes hooks, `math-scratch-types`.

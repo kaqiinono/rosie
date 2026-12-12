@@ -2,7 +2,8 @@
 
 import { useState, useCallback } from 'react'
 import type { DualSceneConfig } from '@rosie/core'
-import { Button, IconButton, TextField } from '@rosie/ui/themes'
+import NumberPadField from '@rosie/math-kit/components/shared/NumberPadField'
+import { Button, IconButton } from '@rosie/ui/themes'
 
 interface DualBlockDiagramProps {
   config: DualSceneConfig
@@ -331,14 +332,15 @@ function DualSpinRow({
         >
           －
         </IconButton>
-        <TextField.Root
-          type="number"
-          min="1"
+        <NumberPadField
+          mode="digits"
+          aria-label={labelA}
+          replaceOnOpen
           size="1"
           disabled={disabled}
           className="w-16"
           value={valueA}
-          onChange={(e) => onInputA(e.target.value)}
+          onValueChange={onInputA}
         />
         <IconButton
           type="button"
@@ -368,14 +370,15 @@ function DualSpinRow({
         >
           －
         </IconButton>
-        <TextField.Root
-          type="number"
-          min="1"
+        <NumberPadField
+          mode="digits"
+          aria-label={labelB}
+          replaceOnOpen
           size="1"
           disabled={disabled}
           className="w-16"
           value={valueB}
-          onChange={(e) => onInputB(e.target.value)}
+          onValueChange={onInputB}
         />
         <IconButton
           type="button"

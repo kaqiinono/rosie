@@ -424,7 +424,7 @@ export function PracticeQueueProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!isActive) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') handleExit()
+      if (e.key === 'Escape' && !e.defaultPrevented) handleExit()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -487,6 +487,7 @@ export function PracticeQueueProvider({ children }: { children: ReactNode }) {
       {children}
       {isActive && user && (
         <MathPracticePortal
+          planPractice={source === 'plan'}
           items={items}
           currentIndex={currentIndex}
           phase={phase}

@@ -108,6 +108,8 @@ function ScratchPadInlineEditor({
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || (e.target instanceof HTMLElement &&
+        (e.target.isContentEditable || e.target.closest('input, textarea, select, [data-number-pad]')))) return
       if ((e.metaKey || e.ctrlKey) && e.key === 'c') {
         e.preventDefault()
         duplicateSelected()

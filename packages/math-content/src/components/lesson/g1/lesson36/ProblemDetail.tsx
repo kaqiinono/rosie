@@ -3,7 +3,7 @@
 import { sanitizeProblemText } from '@rosie/math-kit/utils/sanitize-problem-text'
 
 import { useState, useEffect } from 'react'
-import { TextField } from '@rosie/ui/themes'
+import NumberPadField from '@rosie/math-kit/components/shared/NumberPadField'
 import type { Problem } from '@rosie/core'
 import { TAG_STYLE } from '@rosie/math-content/utils/g1/lesson36-data'
 import { useG1Lesson36 } from './G1Lesson36Provider'
@@ -55,15 +55,15 @@ function buildFlowChart(
       <div className="flex flex-col gap-3">
         <div className="border-border-light flex items-center gap-2 rounded-lg border bg-[#f9fafb] px-3.5 py-2.5">
           <span className="text-text-secondary text-sm">这个月有几天？</span>
-          <TextField.Root
-            type="number"
-            min={28}
-            max={31}
+          <NumberPadField
+            mode="digits"
+            aria-label="这个月有几天？"
+            maxLength={2}
             size="1"
             className="w-20"
             placeholder="28~31"
             value={manualTotalDays}
-            onChange={(e) => setManualTotalDays(e.target.value)}
+            onValueChange={setManualTotalDays}
           />
           <span className="text-text-secondary text-sm">天</span>
         </div>

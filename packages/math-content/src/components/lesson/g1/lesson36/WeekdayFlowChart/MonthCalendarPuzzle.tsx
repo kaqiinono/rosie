@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect } from 'react'
 import { IconButton } from '@rosie/ui/themes'
+import NumberPadField from '@rosie/math-kit/components/shared/NumberPadField'
 
 // 让胶囊输入框的 placeholder 显示为白色半透明
 const weekdayInputStyle = `
@@ -327,16 +328,21 @@ function WeekdayInput({
         transform: autoFilled ? 'scale(0.95)' : 'scale(1)',
       }}
     >
-      {/* native-ok: 日历谜题单元格里的填空输入框，填满日历格并按对错换底色 */}
-      <input
-        type="text"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
+      <NumberPadField
+        mode="digits"
+        aria-label={`第 ${col + 1} 列星期，1 至 7`}
+        maxDigit={7}
         maxLength={3}
-        placeholder="周?"
-        className="weekday-input h-full w-full bg-transparent text-center text-sm font-bold transition-colors outline-none"
-        style={{ color: 'white', caretColor: 'white' }}
-      />
+        value={value}
+        onValueChange={onChange}
+      >
+        {/* native-ok: 日历谜题单元格里的填空输入框，填满日历格并按对错换底色 */}
+        <input
+          placeholder="周?"
+          className="weekday-input h-full w-full bg-transparent text-center text-sm font-bold transition-colors outline-none"
+          style={{ color: 'white', caretColor: 'white' }}
+        />
+      </NumberPadField>
     </div>
   )
 }
@@ -385,18 +391,21 @@ function CalendarCell({
       className={`shadow-sticker-sm flex h-12 w-14 items-center justify-center rounded-lg border-2 border-white/80 transition-all ${ring}`}
       style={{ backgroundColor: bg }}
     >
-      {/* native-ok: 日历谜题单元格里的填空输入框，填满日历格并按对错换底色 */}
-      <input
-        type="text"
-        inputMode="numeric"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        readOnly={autoFilled}
+      <NumberPadField
+        mode="digits"
+        aria-label={`第 ${col + 1} 列日期`}
         maxLength={2}
-        placeholder="?"
-        className="h-full w-full cursor-text rounded-lg bg-transparent text-center text-base font-bold text-gray-700 placeholder-gray-400/50 outline-none"
-        style={{ caretColor: COL_THEME[col].badge }}
-      />
+        readOnly={autoFilled}
+        value={value}
+        onValueChange={onChange}
+      >
+        {/* native-ok: 日历谜题单元格里的填空输入框，填满日历格并按对错换底色 */}
+        <input
+          placeholder="?"
+          className="h-full w-full cursor-text rounded-lg bg-transparent text-center text-base font-bold text-gray-700 placeholder-gray-400/50 outline-none"
+          style={{ caretColor: COL_THEME[col].badge }}
+        />
+      </NumberPadField>
     </div>
   )
 }

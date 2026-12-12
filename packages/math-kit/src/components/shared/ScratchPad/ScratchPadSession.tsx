@@ -36,6 +36,9 @@ type ScratchPadSessionProps = {
   blankCanvasOnLoad?: boolean
   disableEdgeNav?: boolean
   embedded?: boolean
+  planPractice?: boolean
+  closeRef?: React.RefObject<(() => void) | null>
+  onDontKnow?: () => void
   /** When true, toolbar shows「结束」instead of「完成」(caller owns onClose meaning). */
   closeEndsSession?: boolean
   onClose: () => void
@@ -80,6 +83,9 @@ function ScratchPadItem({
   blankCanvasOnLoad = false,
   disableEdgeNav = false,
   embedded = false,
+  planPractice = false,
+  closeRef,
+  onDontKnow,
   closeEndsSession = false,
   onClose,
   onSolve,
@@ -95,6 +101,13 @@ function ScratchPadItem({
   const [attemptRefresh, setAttemptRefresh] = useState(0)
   const [loadedAttempt, setLoadedAttempt] = useState<string | null>()
   const persistTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const submitting = useRef(false)
+  const mounted = useRef(false)
+
+  useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
   const objectsRef = useRef<ScratchObject[]>([])
   const activeAttemptIdRef = useRef<string | null>(attemptIdProp)
   const answerDraftRef = useRef<unknown>(null)
@@ -197,38 +210,30 @@ function ScratchPadItem({
     return attempt.id
   }, [userId, problemId, readOnly, itemSection, paperId, onAttemptId])
 
-  const persistProgress = useCallback(
-    (objs: ScratchObject[], answer: unknown) => {
-      if (!userId || !problemId || readOnly) return
-      if (persistTimer.current) clearTimeout(persistTimer.current)
-      persistTimer.current = setTimeout(() => {
-        void (async () => {
-          try {
-            const id = await ensureAttemptId()
-            if (!id) return
-            await updateAttemptProgress(id, objs, answer)
-          } catch {
-            // Canvas autosave must not block drawing.
-          }
-        })()
-      }, 500)
-    },
-    [userId, problemId, readOnly, ensureAttemptId],
-  )
+  const cancelPendingSave = useCallback(() => {
+    if (persistTimer.current !== null) clearTimeout(persistTimer.current)
+    persistTimer.current = null
+  }, [])
 
-  const flushCurrent = useCallback(() => {
-    if (persistTimer.current) {
-      clearTimeout(persistTimer.current)
-      persistTimer.current = null
-    }
-    if (!readOnly && activeAttemptIdRef.current) {
-      void updateAttemptProgress(
-        activeAttemptIdRef.current,
-        objectsRef.current,
-        answerDraftRef.current,
-      ).catch(() => {})
-    }
-  }, [readOnly])
+  const flushCurrent = useCallback((objects = objectsRef.current) => {
+    if (readOnly || (!activeAttemptIdRef.current && persistTimer.current === null)) return
+    cancelPendingSave()
+    const answer = answerDraftRef.current
+    void ensureAttemptId()
+      .then((id) => id ? updateAttemptProgress(id, objects, answer) : undefined)
+      .catch(() => {})
+  }, [readOnly, cancelPendingSave, ensureAttemptId])
+
+  const scheduleSave = useCallback(() => {
+    if (!userId || !problemId || readOnly) return
+    cancelPendingSave()
+    persistTimer.current = setTimeout(() => flushCurrent(), 500)
+  }, [userId, problemId, readOnly, cancelPendingSave, flushCurrent])
+
+  // The enclosing practice queue can also close the canvas via its own header.
+  useEffect(() => () => {
+    if (persistTimer.current !== null) flushCurrent()
+  }, [flushCurrent])
 
   const flushAndGo = useCallback(
     (nextIndex: number) => {
@@ -242,36 +247,51 @@ function ScratchPadItem({
     (next: ScratchObject[]) => {
       objectsRef.current = next
       setObjects(next)
-      persistProgress(next, answerDraftRef.current)
+      scheduleSave()
     },
-    [persistProgress],
+    [scheduleSave],
   )
 
   const handleAnswerDraftChange = useCallback(
     (snapshot: unknown) => {
       setAnswerDraft(snapshot)
       answerDraftRef.current = snapshot
-      persistProgress(objectsRef.current, snapshot)
+      scheduleSave()
     },
-    [persistProgress],
+    [scheduleSave],
   )
 
   const handleSubmitResult = useCallback(
-    async (correct: boolean, snapshot: unknown, canvasObjects?: ScratchObject[]) => {
-      if (!user || !problem || mode !== 'practice') return
+    async (correct: boolean | 'dont_know', snapshot: unknown, canvasObjects?: ScratchObject[]) => {
+      if (!user || !problem || mode !== 'practice' || submitting.current) return
+      submitting.current = true
+      // The submission includes the current draft. A delayed save could open a new attempt.
+      cancelPendingSave()
       const snapshotObjects = canvasObjects ?? objectsRef.current
-      const attemptId = activeAttemptIdRef.current ?? (await ensureAttemptId())
-      await submitPracticeAttempt({
-        userId: user.id,
-        problem,
-        section: itemSection,
-        result: correct ? 'correct' : 'wrong',
-        objects: snapshotObjects,
-        answerSnapshot: snapshot,
-        paperId,
-        attemptId,
-      })
+      try {
+        const attemptId = await ensureAttemptId()
+        await submitPracticeAttempt({
+          userId: user.id,
+          problem,
+          section: itemSection,
+          result: correct === 'dont_know' ? 'dont_know' : correct ? 'correct' : 'wrong',
+          objects: snapshotObjects,
+          answerSnapshot: snapshot,
+          paperId,
+          attemptId,
+        })
+      } catch (error) {
+        scheduleSave()
+        throw error
+      } finally {
+        submitting.current = false
+      }
       activeAttemptIdRef.current = null
+      if (planPractice && !mounted.current) return
+      if (correct === 'dont_know') {
+        onDontKnow?.()
+        return
+      }
       setAttemptRefresh((n) => n + 1)
       if (correct) {
         await onSolve?.(problem.id)
@@ -299,27 +319,24 @@ function ScratchPadItem({
       items.length,
       onSolve,
       onWrong,
+      onDontKnow,
+      planPractice,
       onResolved,
       onAnswerCorrect,
       queueControlled,
       flushAndGo,
       ensureAttemptId,
+      cancelPendingSave,
+      scheduleSave,
     ],
   )
 
   const handleClose = useCallback(
     (canvasObjects?: ScratchObject[]) => {
-      if (!readOnly && activeAttemptIdRef.current) {
-        const snapshotObjects = canvasObjects ?? objectsRef.current
-        void updateAttemptProgress(
-          activeAttemptIdRef.current,
-          snapshotObjects,
-          answerDraftRef.current,
-        ).catch(() => {})
-      }
+      flushCurrent(canvasObjects)
       onClose()
     },
-    [readOnly, onClose],
+    [flushCurrent, onClose],
   )
 
   if (!problem || items.length === 0) return null
@@ -355,6 +372,9 @@ function ScratchPadItem({
       attemptRefreshKey={attemptRefresh}
       answerDraft={answerDraft}
       embedded={embedded}
+      planPractice={planPractice}
+      closeRef={closeRef}
+      onDontKnow={onDontKnow ? (objects) => handleSubmitResult('dont_know', null, objects) : undefined}
       closeLabel={closeEndsSession ? '结束' : '完成'}
       onObjectsChange={handleObjectsChange}
       onAnswerDraftChange={handleAnswerDraftChange}

@@ -10,6 +10,7 @@ export interface WriteRecallChar {
   char: string
   charKey: string
   pinyin: string
+  phrase?: string
 }
 
 interface CharWriteRecallProps {
@@ -53,8 +54,9 @@ function WriteCard({
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1">
             <p className="text-sm font-black text-rose-800">{item.pinyin}</p>
-            <CharSpeakButton text={item.char} size="sm" />
+            {item.phrase && <CharSpeakButton text={item.phrase} size="sm" />}
           </div>
+          <p className="text-sm font-bold">{item.phrase ?? '写字表的单字读音'}</p>
           <p className="text-[11px] text-text-muted">
             {result === true
               ? '书写正确 ✓'

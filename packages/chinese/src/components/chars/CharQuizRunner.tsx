@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useMemo, useState } from 'react'
-import { hashSeed, shuffle } from '../../utils/chinese-helpers'
+import { buildPinyinOptions, hashSeed } from '../../utils/chinese-helpers'
 import { Button } from '@rosie/ui/themes'
 import { StickerCard } from '@rosie/ui'
 
@@ -10,6 +10,9 @@ export interface CharQuizItem {
   pinyin: string
   charKey: string
   phrases?: string[]
+  alternatives?: string[]
+  track?: 'recognize' | 'write'
+  lessonTitle?: string
 }
 
 interface CharQuizRunnerProps {
@@ -17,17 +20,6 @@ interface CharQuizRunnerProps {
   /** Pool of pinyin strings for distractors; defaults to all item pinyins. */
   pinyinPool?: string[]
   onComplete?: (results: { charKey: string; correct: boolean }[]) => void
-}
-
-function buildOptions(correct: string, pool: string[], seed: number): string[] {
-  const distractors = shuffle(
-    pool.filter((p) => p !== correct),
-    seed,
-  ).slice(0, 3)
-  while (distractors.length < 3) {
-    distractors.push(correct)
-  }
-  return shuffle([correct, ...distractors.slice(0, 3)], seed + 1)
 }
 
 export default function CharQuizRunner({ items, pinyinPool, onComplete }: CharQuizRunnerProps) {
@@ -40,7 +32,7 @@ export default function CharQuizRunner({ items, pinyinPool, onComplete }: CharQu
   const options = useMemo(() => {
     if (!current) return []
     const seed = hashSeed(current.charKey, 7)
-    return buildOptions(current.pinyin, pool, seed)
+    return buildPinyinOptions(current, pool, seed)
   }, [current, pool])
 
   const answered = selected !== null
@@ -91,7 +83,12 @@ export default function CharQuizRunner({ items, pinyinPool, onComplete }: CharQu
         <p className="text-xs font-semibold tracking-wide text-text-muted">
           第 {idx + 1} / {items.length} 题
         </p>
-        <p className="mt-3 text-sm text-text-secondary">选出正确的拼音</p>
+        <p className="mt-3 text-sm text-text-secondary">
+          {current.phrases?.length ? '选出这个字在词里的读音'
+            : current.track && current.lessonTitle
+              ? `《${current.lessonTitle}》· 选出${current.track === 'write' ? '写字表' : '识字表'}的单字读音`
+              : '选出正确的拼音'}
+        </p>
         <div className="mt-4 flex justify-center">
           <span className="cn-grid-cell cn-grid-cell-quiz">{current.char}</span>
         </div>

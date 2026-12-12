@@ -9,7 +9,7 @@ import ChineseDailyCard from './ChineseDailyCard'
 import ChineseMasteryStatsBar from './ChineseMasteryStatsBar'
 import { ChinesePageHeader, ChinesePageShell } from './ChinesePageLayout'
 import { LearningIcon, StickerCard, type LearningIconName } from '@rosie/ui'
-import { Badge } from '@rosie/ui/themes'
+import { Badge, Button } from '@rosie/ui/themes'
 
 function bookQuickLinks(bookSlug: ChineseBookSlug) {
   return [
@@ -120,7 +120,7 @@ export default function ChineseHomePage({ bookSlug: bookSlugProp }: ChineseHomeP
           </h2>
           <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] gap-3 sm:gap-4">
             {units.map((unit: ChineseUnitEntry) => (
-              <StickerCard key={unit.unit} asChild interactive radius="md" elevation="sm">
+              <StickerCard key={unit.unit} radius="md" elevation="sm">
                 <Link
                   href={chineseRoute(bookSlug, 'units', String(unit.unit))}
                   className="block min-h-32 no-underline focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2"
@@ -145,6 +145,11 @@ export default function ChineseHomePage({ bookSlug: bookSlugProp }: ChineseHomeP
                     )}
                   </ul>
                 </Link>
+                <Button asChild color="orange" variant="soft" className="mt-2 w-full">
+                  <Link href={chineseRoute(bookSlug, 'units', String(unit.unit)) + '?view=summary'}>
+                    单元总结
+                  </Link>
+                </Button>
               </StickerCard>
             ))}
           </div>

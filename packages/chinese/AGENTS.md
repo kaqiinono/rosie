@@ -16,8 +16,29 @@ workspace package.
 - **`ChineseContext`** — aggregates `useCharMastery`, `useChineseCharData`, `useChineseWeeklyPlan` (legacy).
 - **Roadmap plans (`hooks/useChineseRoadmapPlan.ts`, `components/plans/`)** — parent-managed study plans; `/today` prefers active plan over mastery roadmap.
 - **`utils/g1b/` · `utils/g2a/` · `utils/g2b/`** — per-book textbook TS (一下 / 二上 / 二下). 生字/组词数据（`chars.ts`/`phrases.ts`）是 **备份**，用于生成 SQL upsert（运行时字表读 Supabase）；单元/课文/古诗/日积月累/类型（`units.ts`/`lesson-passages.ts`/`poems.ts`/`accumulation.ts`/`types.ts`/`stats.json`）在**运行时**通过 barrel 消费。
-- **看拼写字词库（`pinyin-write-words.ts`）** — 运行时静态数据（不入 DB），由 `scripts/generate-*` 从教材答案页生成，勿手改。外部词语表（如老师提供的）放独立文件（如 `g2a/pinyin-write-words-teacher.ts`）并标 `source: 'teacher'`，在 `chinese-book-content.ts` 用 `mergePinyinWriteWords` 合并（同词以带标记条目覆盖，保证文档内全部词可按来源筛选且不重复出题）；筛选链：生字库页「老师词语」开关 → `?teacher=1` → 练习/打印/词语卡 `teacherOnly`（快照 scopeKey 含 `|tw=1` 隔离）。
+- **看拼写字词库（`pinyin-write-words.ts`）** 随应用发布。老师词表单列并标 `source: 'teacher'`。所有消费者通过 `getBookPinyinWriteWords` 取词。同课同词同音时保留老师来源，读音冲突、字音不对齐、与校对依据不符或待核时整组暂缓。生字库页「老师词语」开关 → `?teacher=1` → 练习/打印/词语卡 `teacherOnly`，快照 scopeKey 含 `|tw=1`。
 - **`utils/chinese-helpers.ts`** — `charKey`, lesson char lookups, shuffle; re-exports `getWeekStart`.
+
+## 教材内容和人工复核
+
+### 单元总结与审核
+
+二上各单元认写字位、听写差异、版次和家长操作步骤见[单元核对表](UNIT-SUMMARY.md)。
+
+- 三册学生目录由 `src/utils/student-unit-summary.ts` 按会认字、会写字、听写词语、易错字、词语积累、句式仿写、课文复习、园地与背诵归组，只显示有内容的模块。听写按同课同词合并，字卡沿用服务端核音的例词。其余组词并入默认折叠的拓展词语，搜索命中时展开。教材版次差异仅在家长审核中显示。学生分组不参与审核指纹计算。
+- 入口在每册首页和单元页，地址为 `/chinese/[bookSlug]/units/[unit]?view=summary`。课文原文留在原页。三册从未过滤的线上课次、认写字位、字档、课后词句及静态原始词库、诗文和积累汇总。二上另有连续印刷页 1–27 的背记清单、国家平台教材附录、园地和课后要求，见 `src/utils/g2a/summary-*.ts`。一下、二下仅汇总已有内容。没有对应清单时，不推断已覆盖全册纸本。
+- `src/utils/unit-summary.ts` 仅经服务端子路径 `@rosie/chinese/unit-summary` 引用。识字、写字按课次分开；同课同词可在多个栏目出现，共用一条审核。二上会写词依据平台教材第 116–118 页，清单和老师补充单列。清单听写原件没有注音，补录读音稿须经家长核定才展示。摘要签核不将补录词自动写入练习词库。
+- 进入“家长审核”需要管理员身份和本人家长 PIN。对照纸本，先核来源差异、缺项与待修订，再逐项核余下内容。可查清单印刷页、来源字音、课名或词语。审核按全体学生共用的教学内容生效。缺项在对应课次或栏目记录意见，先修订来源，再回到“内容变更”复核。字档可在 `/admin/chinese` 修改，课次和静态来源按下述录入流程修正。不要通过签认掩盖数据问题。
+- `/api/chinese/unit-summary` 在服务端重新取得原始内容并计算指纹。保存按原指纹与上次审核版本比较。审核意见、账号和时间只保存在服务端，审核入口只返回意见、时间和状态。家长审核票据仅在当前单元内存保留 30 分钟。原页、例词或读音改变后上次签认失效。显式“需修订”在重新签认前持续暂停，静态待核项须先解决原始冲突。迁移 `20261212065621_chinese_unit_reviews` 与 `20261212065734_restore_g2a_lesson_recall` 已应用。
+- `chinese_review_holds()` 仅提供按册分组的暂停键。字位用 `recognize|write:课次:字`，词语、组词、课后句和积累共用 `text:课次:完整词句`，诗用 `poem:作品ID`。普通练习随教学数据刷新，专项服务端按当前暂停键筛选题目。家长在其他设备改动后，请联网回到应用同步。已提交成绩和冻结作业保持原样。
+
+### 录入和维护
+
+1. 使用 [语文录入技能](../../.agents/skills/add-chinese-lesson/validation.md) 和[来源模板](../../.agents/skills/add-chinese-lesson/source-template.md)。按孩子使用的版本、课程、认写类别、原句和字位记录。教材和老师题纸缺失、读音或归课存疑时，保留原始资料及疑点，避免发布争议题。新增及变更逐条由实际复核者签认。曾出错或多解的条目请另一位成人或老师独立复核。原页或词义有变时重审。
+2. 课内认写读音的页码依据在 `scripts/lesson-reading-evidence.json`。课次词音、原题勘误和待核原因分别记入 `scripts/pinyin-word-readings.json` 的 `readings`、`corrections` 和 `pending`，待核词同时标 `pendingReview: true`。按词义核定后同步更新来源、登记和标记。勿将复核者姓名等私人信息写入客户端可读的 JSON。历史行指纹只用于识别沿用项，不算人审记录，不能用当前值重算以绕过校对。
+3. 二上扩词从仓库根目录用 `python3 packages/chinese/scripts/generate-g2a-pinyin-write-words.py` 生成原卷复核表，另存签核版后加 `--publish <已签核.csv>` 才写静态词表。老师表独立核对。组词补录只输出候选，填写报告内的 `humanReviews` 后用 `--apply-report`。后台编辑时对照展示的本册认写音和教材原页，逐一确认变更，来源及复核记录另存。后台修改字头无法代替课次和静态词表修订。
+4. `chinese-word-pinyin.ts` 按汉字格对齐儿化。课文点字按出现位置取词境读音。`chinese-phrase-readings.json` 按字和词记录可唯一回对的目标音，`chinese-character-reading.ts` 补充原句用例。新例词需核词义、目标字位置及词内音，避免跨词套用字头音。字卡例词与单字题只用能匹配当前读音的例子。同字认写异读保留两种课内音。
+5. 由用户手动触发 `verify-data` 核对课次、例词、老师词、合并词、待核隔离和已登记的教材依据。检查结果不代表人工审核通过。按原题在普通练习、专项、字卡、打印及课文点读检查最终显示、音频和判分。线上只定向勘误确切命中的旧题，不覆盖作答、成绩或掌握度。一下线上仍使用 `g1-下::字` 与无前缀课次键。
 
 ## 视觉约定（软糖贴纸）
 
@@ -148,7 +169,8 @@ Add `@source` for `packages/chinese/src` in `apps/web/src/app/globals.css` when 
 pnpm --filter @rosie/chinese typecheck
 pnpm --filter @rosie/chinese lint
 pnpm --filter @rosie/chinese audit-card-phrases
-pnpm --filter @rosie/chinese enrich-card-phrases -- --apply
+pnpm --filter @rosie/chinese enrich-card-phrases
+python3 packages/chinese/scripts/enrich-card-phrases.py g1b g2a g2b --apply-report <已人审.json>
 pnpm --filter @rosie/chinese verify-data
 pnpm --filter @rosie/chinese generate-sql
 ```

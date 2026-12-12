@@ -5,6 +5,9 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import subprocess
+import sys
+import unicodedata
 from pathlib import Path
 
 PKG = Path(__file__).resolve().parents[1]
@@ -35,6 +38,24 @@ def verify_book(book_slug: str) -> list[str]:
     units = load_json_export(data_dir / "units.ts", "UNITS")
     passages = load_json_export(data_dir / "lesson-passages.ts", "LESSON_PASSAGES")
     stats = json.loads(stats_path.read_text(encoding="utf-8")) if stats_path.exists() else {}
+    evidence = json.loads((PKG / "scripts/lesson-reading-evidence.json").read_text(encoding="utf-8"))
+    groups_by_key = {group["lessonKey"]: group for group in groups}
+    seen = set()
+    for row in evidence:
+        if row["book"] != book_slug:
+            continue
+        lesson, track, char = row["lesson"], row["track"], row["char"]
+        locator = f"{book_slug}/{lesson}/{track}/{char} (教材 {row['page']})"
+        key = (lesson, track, char)
+        if key in seen or not row["page"].strip() or track not in {"recognize", "write"}:
+            errors.append(f"{locator}: 重复或不完整的教材依据")
+            continue
+        seen.add(key)
+        group = groups_by_key.get(lesson, {})
+        readings = [pinyin for glyph, pinyin in zip(group.get(track, []), group.get(track + "Pinyin", []))
+                    if glyph == char]
+        if [unicodedata.normalize("NFC", value) for value in readings] != [row["pinyin"]]:
+            errors.append(f"{locator}: 认写字位标音 {readings!r}；教材为 {row['pinyin']!r}")
 
     all_r: list[str] = []
     all_w: list[str] = []
@@ -78,6 +99,10 @@ def verify_book(book_slug: str) -> list[str]:
 
     if book_slug == "g1b" and any(p.get("lessonKey") == "u3-l4" for p in phrases):
         errors.append("phrases wrongly on u3-l4")
+    for row in phrases:
+        phrase = row["phrase"].strip()
+        if len(phrase) < 2 or phrase in {"的人", "读轻声"}:
+            errors.append(f"[{book_slug}/{row['lessonKey']}] 残缺词组或旁注: {phrase!r}")
 
     expected_passage_keys = {
         f"u{unit['unit']}-l{lesson['lesson']}"
@@ -87,6 +112,31 @@ def verify_book(book_slug: str) -> list[str]:
     }
     passage_keys = [entry.get("lessonKey") for entry in passages]
     passage_by_key = {entry.get("lessonKey"): entry for entry in passages}
+    if book_slug == "g2a":
+        from curated_g2_passages import CURATED_G2_ACCUMULATION
+
+        blocks = load_json_export(data_dir / "accumulation.ts", "ACCUMULATION")
+        # 依原教材页区分课后积累和园地。单元相同不等于课次相同。
+        for unit, pages in [(2, "19、26"), (5, "65")]:
+            expected = [b for b in CURATED_G2_ACCUMULATION["g2a"] if b["unit"] == unit]
+            if [b for b in blocks if b["unit"] == unit] != expected:
+                errors.append(f"[g2a/U{unit}] 第 {pages} 页积累与生成源不一致，请复核课次和正文")
+        trees = [item["text"] for block in blocks if block.get("lessonKey") == "u2-l2"
+                 for item in block["items"]]
+        if len(trees) != 3 or trees != [p["phrase"] for p in phrases if p["lessonKey"] == "u2-l2"]:
+            errors.append("[g2a/u2-l2] 第 19 页树木谚语须在《树之歌》课后积累和回顾词中逐句一致")
+        for key, count in {"u1-l1": 12, "u1-l2": 4, "u2-l2": 3, "u2-l4": 7, "u4-l7": 8, "u4-l9": 6}.items():
+            if len({p["phrase"] for p in phrases if p["lessonKey"] == key}) != count:
+                errors.append(f"[g2a/{key}] 请复核“读一读，记一记”共 {count} 条")
+        lessons = {f"u{u['unit']}-l{l['lesson']}": l for u in units for l in u["lessons"]}
+        for key, scope in {"u2-l2": None, "u2-l4": None, "u4-l9": [2, 3, 4]}.items():
+            lesson = lessons.get(key, {})
+            if lesson.get("requiresRecite") is not True or lesson.get("reciteParagraphs") != scope:
+                errors.append(f"[g2a/{key}] 背诵范围与教材第 19、24、46 页要求不符")
+        paragraphs = passage_by_key.get("u4-l9", {}).get("paragraphs", [])
+        if len(paragraphs) != 5 or not all(p.startswith(prefix) for p, prefix in
+                                          zip(paragraphs[1:4], ("日月潭很深", "清晨", "中午"))):
+            errors.append("[g2a/u4-l9] 请复核《日月潭》第 2 至 4 自然段分段")
     duplicate_passage_keys = sorted(
         key for key in set(passage_keys) if passage_keys.count(key) > 1
     )
@@ -119,12 +169,19 @@ def verify_book(book_slug: str) -> list[str]:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("books", nargs="*", default=["g1b"])
+    parser.add_argument("books", nargs="*", default=["g1b", "g2a", "g2b"])
     args = parser.parse_args()
 
     all_errors: list[str] = []
     for book in args.books:
         all_errors.extend(verify_book(book))
+    scripts = PKG / "scripts"
+    for command in [
+        [sys.executable, str(scripts / "audit-card-phrases.py")],
+        ["node", str(scripts / "verify-pinyin-words.mjs")],
+    ]:
+        if subprocess.run([*command, *args.books]).returncode != 0:
+            all_errors.append(f"{Path(command[1]).name} 未通过")
 
     if all_errors:
         print("FAIL:")
@@ -132,10 +189,7 @@ def main() -> int:
             print(" -", e)
         return 1
 
-    print(
-        f"OK: 结构校验通过（{', '.join(args.books)}；"
-        "组词完整性请运行 audit-card-phrases）"
-    )
+    print(f"OK: {', '.join(args.books)} 结构、组词及已收录的拼音依据相符。")
     return 0
 
 

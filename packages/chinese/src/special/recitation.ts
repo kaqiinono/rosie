@@ -1,5 +1,5 @@
 import type { ChineseBookSlug } from '../utils/chinese-books'
-import { getBookAccumulation, getBookPoems } from '../utils/chinese-book-content'
+import { getBookAccumulation, getBookPoems, isTextHeld } from '../utils/chinese-book-content'
 import type { SpecialKind, SpecialQuestion } from './bank'
 
 // A poetic image, action, or contrasting half of a couplet makes a useful cue.
@@ -41,7 +41,7 @@ const evidencedTargets: Record<string, { terms: string[]; source: string }> = {
   'cun-ju': { terms: ['草长', '二月天', '春烟'], source: textbookExercise },
 }
 
-const gardenTargets: Record<string, string> = {
+const accumulationTargets: Record<string, string> = {
   '予人玫瑰，手有余香。': '玫瑰 余香',
   '平时肯帮人，急时有人帮。': '平时 急时',
   '与其锦上添花，不如雪中送炭。': '锦上添花 雪中送炭',
@@ -50,6 +50,9 @@ const gardenTargets: Record<string, string> = {
   '十年树木，百年树人。': '十年 树木 百年 树人 人',
   '树高百尺，叶落归根。': '百尺 叶落 归根',
   '树无根不长，人无志不立。': '根 志',
+  '黑发不知勤学早，白首方悔读书迟。': '黑发 勤学 白首 读书',
+  '一日读书一日功，一日不读十日空。': '读书 一日功 十日空',
+  '书山有路勤为径，学海无涯苦作舟。': '书山 有路 学海 无涯',
   '穷且益坚，不坠青云之志。': '益坚 青云',
   '与朋友交，言而有信。': '朋友 有信',
   '不以规矩，不能成方圆。': '规矩 方圆',
@@ -59,8 +62,8 @@ const gardenTargets: Record<string, string> = {
   '蚂蚁搬家蛇过道，大雨不久要来到。': '蚂蚁 搬家 过道 大雨',
   '读万卷书，行万里路。': '万卷书 万里路',
   '读书破万卷，下笔如有神。': '读书 万卷 下笔',
-  '轻诺必寡信。': '轻诺 寡信',
   '失信不立。': '失信 立',
+  '诚信者，天下之结也。': '诚信 天下',
   '小信成则大信立。': '小信 大信',
   '有志者事竟成。': '有志 事竟成',
   '志当存高远。': '高远',
@@ -70,20 +73,21 @@ interface Passage {
   id: string
   unit: number
   lesson?: number
+  lessonKey?: string
   title: string
   text: string
   targets: string[]
   evidence?: { terms: string[]; source: string }
 }
 
-function gardenPassages(book: ChineseBookSlug): Passage[] {
+function accumulationPassages(book: ChineseBookSlug): Passage[] {
   return getBookAccumulation(book).flatMap(block => block.items.map(item => {
     const text = item.answer ? item.text + '——' + item.answer : item.text
     const clauses = text.match(/[\u3400-\u9fff]+/g) ?? []
     const evidence = evidencedTargets[text] ?? (text.startsWith('一九二九不出手，')
       ? { terms: ['一九二九不出手'], source: sampleSheet }
       : undefined)
-    const targets = (gardenTargets[text] ?? '').split(' ').filter(Boolean)
+    const targets = (accumulationTargets[text] ?? '').split(' ').filter(Boolean)
     if (block.kind === 'idiom_4' && text.length === 4) {
       targets.push(text.slice(0, 2), text.slice(2))
     } else if (item.answer) {
@@ -91,26 +95,29 @@ function gardenPassages(book: ChineseBookSlug): Passage[] {
     } else if (clauses.length > 1) {
       targets.push(...clauses.filter(clause => clause.length <= 7))
     }
-    return { id: text, title: item.source ?? '日积月累', unit: block.unit, text, targets, evidence }
+    const title = block.lessonTitle ? `《${block.lessonTitle}》课后积累` : item.source ?? '日积月累'
+    return { id: text, title, unit: block.unit, lessonKey: block.lessonKey, text, targets, evidence }
   }))
 }
 
 export function recitationQuestions(
   book: ChineseBookSlug, units: ReadonlySet<number>, kind: Extract<SpecialKind, 'poem' | 'accumulation'>,
   learnedBy: ReadonlyMap<string, number>,
+  holds?: readonly string[],
 ): SpecialQuestion[] {
-  const poems = getBookPoems(book).filter(p => kind === 'poem' || p.source === 'garden')
+  const poems = getBookPoems(book, holds).filter(p => kind === 'poem' || p.source === 'garden')
   const passages: Passage[] = poems.map(p => ({
     id: p.id, unit: p.unit, lesson: p.source === 'lesson' ? p.lesson : undefined, title: p.title, text: p.lines.join(''),
     targets: (poemTargets[p.id] ?? '').split(' ').filter(Boolean), evidence: evidencedTargets[p.id],
   }))
-  if (kind === 'accumulation') passages.push(...gardenPassages(book))
+  if (kind === 'accumulation') passages.push(...accumulationPassages(book))
 
   const questions = new Map<string, SpecialQuestion>()
   for (const passage of passages) {
     if (!units.has(passage.unit)) continue
     const blanks = new Map<string, SpecialQuestion>()
-    const lessonKey = `u${passage.unit}-${passage.lesson ? `l${passage.lesson}` : 'garden'}`
+    const lessonKey = passage.lessonKey ?? `u${passage.unit}-${passage.lesson ? `l${passage.lesson}` : 'garden'}`
+    if (holds?.includes(`poem:${passage.id}`) || isTextHeld(holds, lessonKey, passage.text)) continue
     const learned = (ch: string) => (learnedBy.get(ch) ?? Infinity) <= passage.unit
     const add = (start: number, answer: string, source?: string) => {
       const before = passage.text.slice(0, start)

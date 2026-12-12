@@ -1,5 +1,6 @@
 import type { AccumulationKind, AccumulationUnit } from './g1b/types'
 import { hashSeed, shuffle } from './chinese-helpers'
+import { isTextHeld } from './chinese-book-content'
 
 export const ACCUMULATION_KIND_LABEL: Record<AccumulationKind, string> = {
   poem: '古诗',
@@ -12,10 +13,22 @@ export const ACCUMULATION_KIND_LABEL: Record<AccumulationKind, string> = {
 export interface AccumulationQuizItem {
   id: string
   unit: number
+  lessonKey?: string
   kind: AccumulationKind
   prompt: string
   answer: string
   options: string[]
+}
+
+export function accumulationLessonKey(item: { unit: number; lessonKey?: string }): string {
+  return item.lessonKey ?? `u${item.unit}-garden`
+}
+
+export function availableAccumulationItems(unit: AccumulationUnit, holds?: readonly string[]) {
+  const key = accumulationLessonKey(unit)
+  return unit.items.filter((item) =>
+    !isTextHeld(holds, key, item.answer ? `${item.text}——${item.answer}` : item.text),
+  )
 }
 
 function uniqueChars(text: string): string[] {
@@ -24,11 +37,10 @@ function uniqueChars(text: string): string[] {
 
 function buildOptions(answer: string, pool: string[], seed: number): string[] {
   const distractors = shuffle(
-    pool.filter((p) => p !== answer),
+    [...new Set(pool.filter((p) => p !== answer))],
     seed,
   ).slice(0, 3)
-  while (distractors.length < 3) distractors.push(answer)
-  return shuffle([answer, ...distractors.slice(0, 3)], seed + 1)
+  return shuffle([answer, ...distractors], seed + 1)
 }
 
 function blankOneChar(text: string, seed: number): { display: string; answer: string } | null {
@@ -42,11 +54,14 @@ function blankOneChar(text: string, seed: number): { display: string; answer: st
   return { display, answer: pick.c }
 }
 
-function buildFromUnit(unit: AccumulationUnit, allAnswers: string[]): AccumulationQuizItem[] {
+function buildFromUnit(unit: AccumulationUnit, allAnswers: string[], holds?: readonly string[]): AccumulationQuizItem[] {
   const items: AccumulationQuizItem[] = []
+  const available = availableAccumulationItems(unit, holds)
 
+  // 题号按教材原序生成。暂停某题时，后续错题记录仍指向原条目。
   unit.items.forEach((item, index) => {
-    const id = `u${unit.unit}::${unit.kind}::${index}`
+    if (!available.includes(item)) return
+    const id = `${unit.lessonKey ?? `u${unit.unit}`}::${unit.kind}::${index}`
     const seed = hashSeed(id, 3)
 
     if (unit.kind === 'xiehouyu' && item.answer) {
@@ -71,7 +86,7 @@ function buildFromUnit(unit: AccumulationUnit, allAnswers: string[]): Accumulati
         answer: item.source,
         options: buildOptions(
           item.source,
-          unit.items.map((x) => x.source).filter((s): s is string => !!s),
+          available.map((x) => x.source).filter((s): s is string => !!s),
           seed,
         ),
       })
@@ -80,7 +95,7 @@ function buildFromUnit(unit: AccumulationUnit, allAnswers: string[]): Accumulati
 
     const blank = blankOneChar(item.text, seed)
     if (!blank) return
-    const charPool = uniqueChars(unit.items.map((x) => x.text).join(''))
+    const charPool = uniqueChars(available.map((x) => x.text).join(''))
     items.push({
       id,
       unit: unit.unit,
@@ -91,19 +106,20 @@ function buildFromUnit(unit: AccumulationUnit, allAnswers: string[]): Accumulati
     })
   })
 
-  return items
+  return unit.lessonKey ? items.map((item) => ({ ...item, lessonKey: unit.lessonKey })) : items
 }
 
 export function buildAccumulationQuizItems(
   units: AccumulationUnit[],
   unitFilter?: number,
+  holds?: readonly string[],
 ): AccumulationQuizItem[] {
   const filtered = unitFilter !== undefined ? units.filter((u) => u.unit === unitFilter) : units
   const xiehouyuAnswers = units
     .filter((u) => u.kind === 'xiehouyu')
-    .flatMap((u) => u.items.map((i) => i.answer).filter((a): a is string => !!a))
+    .flatMap((u) => availableAccumulationItems(u, holds).map((i) => i.answer).filter((a): a is string => !!a))
 
   return filtered.flatMap((u) =>
-    buildFromUnit(u, u.kind === 'xiehouyu' ? xiehouyuAnswers : []),
+    buildFromUnit(u, u.kind === 'xiehouyu' ? xiehouyuAnswers : [], holds),
   )
 }

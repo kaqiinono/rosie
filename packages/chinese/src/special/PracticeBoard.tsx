@@ -5,6 +5,7 @@ import { ArrowIcon, BookOpen, Check, InlineHandwritingPad, StickerCard, type Han
 import { Badge, Button } from '@rosie/ui/themes'
 import CharWriter from '../components/chars/CharWriter'
 import type { WritingAid } from '../types/chineseCharData'
+import { alignWordPinyin } from '../utils/chinese-word-pinyin'
 import type { SpecialQuestion } from './bank'
 import { expectedStrokeCount, recognizeInk } from './recognizeInk'
 import type { SpecialAttempt, SpecialCell } from './types'
@@ -361,11 +362,9 @@ function QuestionBoard({ question, onSubmit, disabled, onDirtyChange, graded, on
   }
 
   function prompt() {
-    // 拼音逐字对齐：音节数与字数一致时每个字格上方标各自拼音，否则整词拼音放在首格上方
-    const syllables = question.hint?.split(/\s+/).filter(Boolean)
-    const perSlot = !!syllables && syllables.length === cells.length
+    const syllables = question.hint && alignWordPinyin(question.answer, question.hint)
     const slotPinyin = (i: number) =>
-      perSlot ? syllables![i] : i === 0 ? question.hint : undefined
+      syllables ? syllables[i] : i === 0 ? question.hint : undefined
     return <div className="space-y-2">
       <p className="text-text-muted flex items-center gap-1 text-xs font-bold">
         <BookOpen size={12} aria-hidden="true" />

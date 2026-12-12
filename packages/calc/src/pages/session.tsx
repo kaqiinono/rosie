@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useAuth } from '@rosie/core'
+import { DarkScope } from '@rosie/ui'
 import {
   calcSettingsStore,
   calcStrategiesStore,
@@ -18,26 +19,29 @@ import { foldCalcSettlement } from '../utils/calc-settlement-fold'
 import { calcMistakesStore } from '../utils/calc-mistakes-store'
 import {
   calcProblemStateStore,
-  fetchMasteredRecallCandidates,
+  fetchProblemStatesBySignatures,
 } from '../utils/calc-problem-state-store'
 import {
   calcCurriculumSnapshotStore,
   syncCurriculumSnapshots,
 } from '../utils/calc-curriculum-snapshot'
 import CalcAppHeader from '../components/CalcAppHeader'
-import CalcQuestionStage from '../components/CalcQuestionStage'
+import CalcQuestionStage, { AnswerModeButton } from '../components/CalcQuestionStage'
 import CalcSessionStatusBar from '../components/CalcSessionStatusBar'
 import { type FeedbackKind } from '../components/FeedbackOverlay'
-import ChallengeBanner from '../components/ChallengeBanner'
 import SessionSummary from '../components/SessionSummary'
 import DrillSummary from '../components/DrillSummary'
 import {
+  buildMistakeSession,
+  strategyMistakes,
   buildSession,
   buildDrillSession,
   coinReward,
   type DrillParams,
 } from '../utils/calc-helpers'
 import {
+  calcExpandedQuestionCount,
+  calcPreviewQuestionCount,
   calcPlannedQuestionCount,
   clampSessionQuestionCount,
 } from '../utils/calc-planned-question-count'
@@ -50,7 +54,7 @@ import {
   resolveTargetSec,
   tryEnqueueRetry,
 } from '../utils/calc-session-policy'
-import { tierOf, nextTierGap, suggestedTiers } from '../utils/calc-time-targets'
+import { tierOf, TIER_LABEL, suggestedTiers } from '../utils/calc-time-targets'
 import { effectiveLimitSec, sourceIdForLimit } from '../utils/calc-effective-limit'
 import { checkAnswer, formatAnswer, shouldAutoSubmitNumberPad } from '../utils/calc-answer'
 import { diagnose } from '../utils/calc-diagnose'
@@ -61,10 +65,9 @@ import { coverageUniverse } from '../utils/calc-coverage'
 import { skeletonMeta } from '../utils/calc-mixed'
 import { buildBySourceFromLog, buildNewWeakFromLog } from '../utils/calc-session-summary'
 import { CALC_FEATURES } from '../utils/calc-features'
-import { calcSessionSourceScope } from '../utils/calc-session-source-scope'
+import { loadSessionInputs } from '../utils/calc-session-inputs'
 import {
-  getCalcRuntimeRevision,
-  prepareCalcSession,
+  getCalcRuntime,
   settleCalcSession,
 } from '../utils/calc-server-api'
 import { CALC_SETTLEMENT_SCHEMA_VERSION } from '../utils/calc-settlement-contract'
@@ -91,7 +94,7 @@ import {
   writeCalcSessionSnapshot,
   wrapCalcEnvelope,
   type CalcSessionSnapshot,
-  settlementLogFromSnapshot,
+  resumeCalcRound,
 } from '../utils/calc-session-snapshot'
 
 interface SessionLoadProgress {
@@ -213,10 +216,8 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
     unresolved,
     addMistake,
     recordCorrect,
-    refresh: refreshMistakes,
   } = useCalcMistakes(user, { loadProblemState: !CALC_FEATURES.serverSelection })
   const problemState = useCalcProblemState(user, { autoLoad: !CALC_FEATURES.serverSelection })
-  const sourceScope = useMemo(() => calcSessionSourceScope(settings), [settings])
 
   const mode: CalcMode = useMemo(() => {
     const m = params.get('mode')
@@ -242,14 +243,14 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
 
   const drillParams = useMemo<DrillParams | null>(() => {
     const d = params.get('drill')
-    if (!d) return null
-    if (d === 'weak-formulas') return { type: 'weak-formulas' }
-    if (d === 'breakthrough') {
+    if (mode === 'mistakes') return null
+    if (d === 'weak-formulas' || d === 'rules') return { type: d }
+    if (d === 'breakthrough' || d === 'coverage') {
       const blockId = params.get('blockId')
-      if (blockId) return { type: 'breakthrough', blockId }
+      if (blockId) return { type: d, blockId }
     }
     return null
-  }, [params])
+  }, [mode, params])
 
   const drillRound = useMemo(() => {
     const r = params.get('round')
@@ -266,6 +267,7 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
     detail: '同步本次题量、题型和计时方式',
   })
   const [loadError, setLoadError] = useState<string | null>(null)
+  const [shortfall, setShortfall] = useState(false)
   const [loadSlow, setLoadSlow] = useState(false)
   useEffect(() => {
     if (!user) return
@@ -531,14 +533,11 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
   const [feedback, setFeedback] = useState<FeedbackKind>(null)
   const [revealAnswer, setRevealAnswer] = useState<string | null>(null)
 
-  const [showChallengeBanner, setShowChallengeBanner] = useState(false)
-
   const [coinsTotal, setCoinsTotal] = useState(0)
   const coinsTotalRef = useRef(0)
   const [streak, setStreak] = useState(0)
   const [maxStreak, setMaxStreak] = useState(0)
   const maxStreakRef = useRef(0)
-  const [lastResult, setLastResult] = useState<{ stars: number; bonus: number } | null>(null)
 
   // One record per question owns answer evidence, timing, and settlement input.
   const questionLogRef = useRef<QuestionLogEntry[]>([])
@@ -547,6 +546,7 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
   // React state is not a synchronous lock: two completion callbacks can run
   // before `done` re-renders. Keep settlement strictly single-flight.
   const finishingRef = useRef(false)
+  const resumeSettlementRef = useRef(false)
   const questionStartRef = useRef<number>(0)
   /** Which `idx` the countdown wall/ref are bound to. Prevents stale wall from
    *  the previous question from zeroing `remainingSec` on the advance render. */
@@ -599,7 +599,7 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
   const buildCurrentSnapshot = useCallback((): CalcSessionSnapshot | null => {
     if (done || !questions || questions.length === 0 || !startedAtIso) return null
     // Keep standalone prep available until the first answer. A task owns its frozen list.
-    if (!taskScope && idx === 0 && !questionLogRef.current.some((entry) => entry.finallyOk !== undefined)) {
+    if (!taskScope && idx === 0 && !questionLogRef.current.length) {
       return null
     }
     return {
@@ -739,6 +739,7 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
       sessionTimingModeRef.current = requestedTimingMode ?? settings.timingMode
       sessionBonusSecRef.current = requestedBonusSec ?? clampBonusSec(settings.bonusSec)
     }
+    let prepared = false
     const init = async () => {
       if (pendingSnap) {
         setLoadProgress({
@@ -746,19 +747,22 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
           label: '正在恢复练习现场',
           detail: '同步已答题目、错题和计时记录',
         })
-        await problemState.loadAll()
-        await calcMistakesStore.ensureLoaded(user.id)
+        const [loadedStates] = await Promise.all([
+          CALC_FEATURES.serverSelection
+            ? fetchProblemStatesBySignatures(user.id, pendingSnap.questions.map((q) => q.signature))
+            : problemState.loadAll(),
+          calcMistakesStore.ensureLoaded(user.id),
+        ])
         if (abandoned) return
-        const reconciledStates = calcProblemStateStore.getSessionData(user.id) ?? {}
-        const loadedStates = new Map<string, CalcProblemState>()
-        for (const [sig, st] of Object.entries(reconciledStates)) {
-          loadedStates.set(sig, st)
-        }
         loadedStatesRef.current = loadedStates
 
-        setQuestions(pendingSnap.questions)
-        setIdx(pendingSnap.idx)
-        wrongQueueRef.current = pendingSnap.wrongQueue
+        const restored = resumeCalcRound(pendingSnap)
+        prepared = true
+        setQuestions(restored.questions)
+        setIdx(restored.idx)
+        wrongQueueRef.current = restored.wrongQueue
+        setAttemptsForCurrent(restored.retry ? 1 : 0)
+        resumeSettlementRef.current = restored.completed
         plannedCountRef.current = pendingSnap.plannedCount
         setPlannedCount(pendingSnap.plannedCount)
         maxRetryRef.current = pendingSnap.maxRetry
@@ -767,7 +771,7 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
         setStreak(pendingSnap.streak)
         maxStreakRef.current = pendingSnap.maxStreak
         setMaxStreak(pendingSnap.maxStreak)
-        questionLogRef.current = settlementLogFromSnapshot(pendingSnap)
+        questionLogRef.current = restored.log
         settlementIdRef.current = pendingSnap.idempotencyKey ?? crypto.randomUUID()
         finishClockRef.current = null
         setStartedAtIso(pendingSnap.startedAtIso)
@@ -780,139 +784,62 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
         return
       }
 
-      // Server mode loads only bounded hot candidates; compatibility mode loads
-      // the full projection. Use the returned map directly because React state
-      // updates are asynchronous inside this closure.
-      // These inputs are independent. Start all network reads together so session
-      // preparation pays roughly one slow round-trip instead of a request waterfall.
-      const mistakesPromise = calcMistakesStore.ensureLoaded(user.id)
-      const snapshotsPromise = drillParams
-        ? Promise.resolve()
-        : calcCurriculumSnapshotStore.ensureLoaded(user.id)
-      const historyPromise = drillParams
-        ? Promise.resolve<CalcSession[]>([])
-        : loadCalcProgressionSessions(user.id)
-
-      let loadedStates: Map<string, CalcProblemState>
-      let preparedRecallCandidates: CalcProblemState[] | null = null
-      if (CALC_FEATURES.serverSelection) {
-        try {
-          const revision = await getCalcRuntimeRevision()
-          if (abandoned) return
-          const prepared = await prepareCalcSession({
-            blockIds: sourceScope.blockIds,
-            mixedOpIds: sourceScope.mixedOpIds,
-            mode,
-            count: Math.min(200, Math.max(1, sessionQuestionCount * 4)),
-            expectedRevision: revision,
-          })
-          if (abandoned) return
-          loadedStates = new Map(
-            prepared.candidates.map(({ state }) => [state.signature, state] as const),
-          )
-          preparedRecallCandidates = prepared.candidates
-            .filter(({ state }) => state.status === 'mastered')
-            .map(({ state }) => state)
-        } catch (error: unknown) {
-          console.warn(
-            '[calc session] server preparation unavailable; using compatibility load',
-            error,
-          )
-          setLoadProgress({
-            step: 3,
-            label: '正在使用兼容模式',
-            detail: '服务端候选暂不可用，改为读取完整学习记录',
-          })
-          loadedStates = await problemState.loadAll()
-          if (abandoned) return
-        }
-      } else {
-        loadedStates = await problemState.loadAll()
-        if (abandoned) return
-      }
-      // Mistakes MUST be in the store before reconcile / carry — the hook's
-      // `mistakes` state may still be empty on a cold visit to /calc/session.
-      await mistakesPromise
+      const [context, sessions] = await Promise.all([
+        loadSessionInputs(user.id, settings, mode, drillParams, sessionQuestionCount, problemState.loadAll),
+        mode === 'mistakes' || (drillParams && drillParams.type !== 'breakthrough')
+          ? Promise.resolve<CalcSession[]>([])
+          : loadCalcProgressionSessions(user.id),
+        !drillParams ? calcMistakesStore.refreshInBackground(user.id) : Promise.resolve(),
+      ])
       if (abandoned) return
-      // Reconcile hanging mistakes vs mastered (deadlock repair)
-      if (!CALC_FEATURES.serverSelection) {
-        await applyMasterySideEffects(user.id, { kind: 'reconcile' })
-      }
-      // Reconcile may have resolved/demoted rows — refresh the local snapshot.
-      const reconciledStates = calcProblemStateStore.getSessionData(user.id) ?? {}
-      for (const [sig, st] of Object.entries(reconciledStates)) {
-        loadedStates.set(sig, st)
-      }
-
-      loadedStatesRef.current = loadedStates
       setLoadProgress({
         step: 4,
         label: '正在合并学习记录',
         detail: '整理错题、熟练度和最近练习表现',
       })
+      if (!CALC_FEATURES.serverSelection) {
+        await applyMasterySideEffects(user.id, { kind: 'reconcile' })
+        if (abandoned) return
+        context.problemStates = new Map(Object.entries(calcProblemStateStore.getSessionData(user.id) ?? {}))
+      }
+      const states = context.problemStates
+      loadedStatesRef.current = states
+      historySessionsRef.current = sessions
+      context.sessions = sessions
+      context.today = todayStr()
+      setLoadProgress({ step: 5, label: '正在生成本次题目', detail: '按练习范围补齐缺口、去除重复题' })
 
+      let session: CalcQuestion[]
       if (drillParams) {
-        const session = buildDrillSession(
-          drillParams,
-          loadedStates,
-          20,
-          settings.verticalForBigNumbers,
+        session = buildDrillSession(
+          drillParams, states, drillParams.type === 'rules' ? 24 : 20,
+          settings.verticalForBigNumbers, context,
         )
-        if (session.length === 0) {
-          router.replace('/calc/report')
-          return
-        }
         if (drillParams.type === 'weak-formulas') {
           setDrillTargetSignatures(session.map((q) => q.signature))
         }
-        plannedCountRef.current = session.length
-        setPlannedCount(session.length)
-        setQuestions(session)
       } else {
-        // SQL-truncated recall candidates (LIMIT recall*3) for the ~5% slot.
-        const recallSlot = Math.max(1, Math.floor(0.05 * sessionQuestionCount))
-        const recallCandidates =
-          preparedRecallCandidates ??
-          (await fetchMasteredRecallCandidates(user.id, sourceScope.blockIds, recallSlot))
-        await snapshotsPromise
-        if (abandoned) return
-        const curriculumSnapshots = calcCurriculumSnapshotStore.getSessionData(user.id) ?? new Map()
-        // Carry the PREVIOUS session's still-unresolved mistakes as make-up questions.
-        // Previous session number == current sessionCounter (it bumps after finish).
-        // Read from the store snapshot (post-reconcile), not the hook's state.
-        const mistakesNow = calcMistakesStore.getSessionData(user.id) ?? []
-        const carried = unresolvedMistakes(mistakesNow, loadedStates).filter(
-          (m) => m.sessionNo === settings.sessionCounter,
-        )
-        // Lightweight recent history for adaptive recovery debounce.
-        const historySessions = await historyPromise
-        if (abandoned) return
-        historySessionsRef.current = historySessions
-        setLoadProgress({
-          step: 5,
-          label: '正在生成本次题目',
-          detail: `检查重复题并编排 ${sessionQuestionCount} 道口算`,
-        })
-        const session = buildSession(
-          settings,
-          {
-            problemStates: loadedStates,
-            recallCandidates,
-            sessions: historySessions,
-            curriculumSnapshots,
-          },
-          carried,
-          sessionQuestionCount,
-        )
-        setQuestions(session)
-        plannedCountRef.current = session.length
-        setPlannedCount(session.length)
-        const carriedCount = session.filter(
-          (question) => question.selectionReason === 'carried-mistake',
-        ).length
-        const baseCount = Math.max(0, session.length - carriedCount)
-        maxRetryRef.current = Math.max(0, maxRetryCeiling(baseCount) - carriedCount)
+        const mistakes = unresolvedMistakes(calcMistakesStore.getSessionData(user.id) ?? [], states)
+        session = mode === 'mistakes'
+          ? buildMistakeSession(mistakes, states, sessionQuestionCount, settings.verticalForBigNumbers)
+          : buildSession(settings, context, strategyMistakes(settings, mistakes), sessionQuestionCount)
       }
+      if (!session.length) {
+        if (onReturnToTask) onReturnToTask()
+        else if (mode === 'mistakes') router.replace('/calc/mistakes')
+        else if (!drillParams) router.replace('/setting/calc')
+        else router.replace(drillParams.type === 'coverage' ? '/calc/report?tab=coverage' : '/calc/report')
+        return
+      }
+      const carried = session.filter((q) => q.selectionReason === 'carried-mistake').length
+      const base = session.length - carried
+      setShortfall(drillParams?.type === 'breakthrough' ? base < 20 :
+        !drillParams && mode !== 'mistakes' && base < calcExpandedQuestionCount(settings, sessionQuestionCount))
+      prepared = true
+      plannedCountRef.current = session.length
+      setPlannedCount(session.length)
+      setQuestions(session)
+      maxRetryRef.current = mode === 'mistakes' ? 0 : Math.max(0, maxRetryCeiling(base) - carried)
       setStartedAtIso(new Date().toISOString())
       settlementIdRef.current = crypto.randomUUID()
       finishClockRef.current = null
@@ -939,6 +866,7 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
     })
     return () => {
       abandoned = true
+      if (!prepared) initRef.current = false
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
@@ -972,7 +900,7 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
     const snap = buildCurrentSnapshot()
     if (!snap) return
     writeCalcSessionSnapshot(snap)
-  }, [buildCurrentSnapshot])
+  }, [buildCurrentSnapshot, attemptsForCurrent, feedback])
 
   // Bind clock on idx/questions change when goNext hasn't already (init / resume).
   useEffect(() => {
@@ -988,15 +916,9 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
     return () => clearInterval(id)
   }, [done, questions])
 
-  // Pre-question challenge banner
+  // 挑战题只在进度旁标记，保留原来的音效设置。
   useEffect(() => {
-    if (!questions || idx >= questions.length) return
-    if (questions[idx].isChallenge) {
-      setShowChallengeBanner(true)
-      playSfx('challenge', settings.soundEnabled)
-      const t = setTimeout(() => setShowChallengeBanner(false), 1400)
-      return () => clearTimeout(t)
-    }
+    if (questions?.[idx]?.isChallenge) playSfx('challenge', settings.soundEnabled)
   }, [questions, idx, settings.soundEnabled])
 
   const currentSeconds =
@@ -1067,7 +989,6 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
     }, 1)
 
     // ── Record lightweight per-signature proficiency with source attribution ──
-    const nextSessionNo = settings.sessionCounter + 1
     const today = todayStr()
     // Per-source / weak / next-focus — same helpers as home history replay
     const bySource = buildBySourceFromLog(questionLogRef.current)
@@ -1126,40 +1047,37 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
     // Unified mode makes session, state, progress and reward one transaction.
     // Legacy mode remains intact as the emergency rollback path.
     try {
-      const nextStates = foldCalcSettlement(
-        log,
-        loadedStatesRef.current,
-        nextSessionNo,
-        today,
-        !drillParams,
-      )
-      if (CALC_FEATURES.unifiedSettlement && user) {
-        const expectedRevision = await getCalcRuntimeRevision()
-        await settleCalcSession(user.id, {
+      // Capture the revision before reading the exact signatures. A concurrent
+      // commit then conflicts instead of replacing another device's progress.
+      const runtime = CALC_FEATURES.unifiedSettlement && user ? await getCalcRuntime() : null
+      const nextSessionNo = (runtime?.lastSessionNo ?? settings.sessionCounter) + 1
+      const signatures = log.flatMap((entry) => entry.signature ? [entry.signature] : [])
+      const previous = runtime && user
+        ? await fetchProblemStatesBySignatures(user.id, signatures)
+        : loadedStatesRef.current
+      let nextStates = foldCalcSettlement(log, previous, nextSessionNo, today, true)
+      if (runtime && user) {
+        const saved = await settleCalcSession(user.id, {
           idempotencyKey: settlementIdRef.current || crypto.randomUUID(),
-          expectedRevision,
+          expectedRevision: runtime.revision,
           clientSchemaVersion: CALC_SETTLEMENT_SCHEMA_VERSION,
           session: sessionRecord,
           problemStates: nextStates,
         })
-      } else {
-        if (nextStates.length && user) {
-          await applyMasterySideEffects(user.id, {
-            kind: 'main_path_states',
-            states: nextStates,
-            sessionNo: nextSessionNo,
-          })
-          await syncCurriculumSnapshots(user.id, nextStates)
-        }
-        await wallet.recordSession(sessionRecord)
+        calcCurriculumSnapshotStore.invalidate(user.id)
+        nextStates = saved.idempotentReplay
+          ? [...(await fetchProblemStatesBySignatures(user.id, signatures)).values()]
+          : nextStates.map((state) => ({ ...state, appliedRevision: saved.revision }))
       }
-      if (CALC_FEATURES.unifiedSettlement && user && nextStates.length) {
+      if (nextStates.length && user) {
         await applyMasterySideEffects(user.id, {
           kind: 'main_path_states',
           states: nextStates,
           sessionNo: nextSessionNo,
         })
+        if (!runtime) await syncCurriculumSnapshots(user.id, nextStates)
       }
+      if (!runtime) await wallet.recordSession(sessionRecord)
       for (const state of nextStates) loadedStatesRef.current.set(state.signature, state)
     } catch (error: unknown) {
       console.error('[calc settlement] failed', error)
@@ -1176,16 +1094,13 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
     }
     // Only now — clearing before the row is persisted would leave a failed insert
     // with neither a session row nor a resumable snapshot.
-    const clearingPending = clearCalcPendingEverywhere(user?.id, mode, drillKey)
-    if (taskScope) {
-      await clearingPending
-      setSettlementSaved(true)
-    }
+    await clearCalcPendingEverywhere(user?.id, mode, drillKey)
+    setSettlementSaved(true)
     // Sync the global StarHud balance so the top-left chip updates immediately.
     void refreshStarHud()
 
-    // 2. Bump global session counter (skip in drill mode — drills must not pollute carry-over queue)
-    if (!drillParams) {
+    // Keep the legacy per-strategy counter separate from the server session number.
+    if (!drillParams && mode !== 'mistakes') {
       const nextSessionCounter = settings.sessionCounter + 1
       if (sessionStrategy && !sessionStrategy.isActive) {
         await saveStrategy(sessionStrategy.id, sessionStrategy.name, {
@@ -1212,8 +1127,14 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
     startedAtIso,
     user,
     drillKey,
-    taskScope,
   ])
+
+  // A pause during the final answer banner already has every answer.
+  useEffect(() => {
+    if (!questions || !resumeSettlementRef.current) return
+    resumeSettlementRef.current = false
+    void finishSession()
+  }, [questions, finishSession])
 
   // ── Submit answer ────────────────────────────────────────────────
   // Shared outcome bookkeeping for a settled question (correct, or final-wrong with
@@ -1236,7 +1157,6 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
         setFeedback(null)
         setInput('')
         setAttemptsForCurrent(0)
-        setLastResult(null)
         setRevealAnswer(null)
         if (!questions) return
         if (idx + 1 < questions.length) {
@@ -1261,8 +1181,6 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
         const speedBonus = isFirstTry && sec && sec > 0 && withinLimit ? 1 : 0
         const reward = (isFirstTry ? coinReward(q, streak) : 0) + speedBonus
         const isChallengeCorrect = q.isChallenge && isFirstTry
-        const bonus = isFirstTry ? (streak >= 10 ? 2 : streak >= 5 ? 1 : 0) : 0
-        if (isFirstTry && reward > 0) setLastResult({ stars: reward, bonus })
         playSfx(isChallengeCorrect ? 'streak' : 'correct', settings.soundEnabled)
         if (reward > 0) playSfx('coin', settings.soundEnabled)
         coinsTotalRef.current += reward
@@ -1289,21 +1207,19 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
       setStreak(0)
       // Legacy settlement still writes mistakes per question. Unified mode folds
       // this evidence with the final log so a failed session has no partial writes.
-      if (!drillParams && !CALC_FEATURES.unifiedSettlement) {
+      if (!CALC_FEATURES.unifiedSettlement) {
         void addMistake(q, settings.sessionCounter + 1, userAnswer, errorTag)
       }
-      const inMakeup = isInMakeupPhase(idx, plannedCountRef.current)
-      if (!q.isChallenge && mode !== 'mistakes') {
-        if (drillParams) {
-          wrongQueueRef.current.push({ ...q, selectionReason: 'same-session-makeup' })
-        } else if (!inMakeup) {
-          const { pool } = tryEnqueueRetry(
-            wrongQueueRef.current,
-            { ...q, selectionReason: 'same-session-makeup' },
-            maxRetryRef.current,
-          )
-          wrongQueueRef.current = pool
-        }
+      const inMakeup = isInMakeupPhase(idx, plannedCountRef.current) ||
+        q.selectionReason === 'carried-mistake' || q.selectionReason === 'same-session-makeup'
+      if (!q.isChallenge && mode !== 'mistakes' && !inMakeup &&
+          !wrongQueueRef.current.some((item) => item.signature === q.signature)) {
+        const { pool } = tryEnqueueRetry(
+          wrongQueueRef.current,
+          { ...q, selectionReason: 'same-session-makeup' },
+          maxRetryRef.current,
+        )
+        wrongQueueRef.current = pool
       }
       if (settings.immersiveMode) {
         goNext()
@@ -1316,7 +1232,6 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
       idx,
       streak,
       mode,
-      drillParams,
       settings.soundEnabled,
       settings.sessionCounter,
       settings.immersiveMode,
@@ -1394,7 +1309,7 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
       }
       // first miss → 竖式: wrong cells in place + inline hint; others: brief retry banner.
       // makeup is single-pass: no soft retry when idx >= plannedCount.
-      if (!isInMakeupPhase(idx, plannedCountRef.current) && attemptsForCurrent === 0) {
+      if (q.selectionReason !== 'carried-mistake' && !isInMakeupPhase(idx, plannedCountRef.current) && attemptsForCurrent === 0) {
         setStreak(0)
         playSfx('retry', settings.soundEnabled)
         setFeedback('retry')
@@ -1476,7 +1391,7 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
 
       // wrong: first miss → retry; second miss → settle as final wrong.
       // makeup is single-pass: no soft retry when idx >= plannedCount.
-      if (!isInMakeupPhase(idx, plannedCountRef.current) && attemptsForCurrent === 0) {
+      if (q.selectionReason !== 'carried-mistake' && !isInMakeupPhase(idx, plannedCountRef.current) && attemptsForCurrent === 0) {
         setFeedback('retry')
         setStreak(0)
         playSfx('retry', settings.soundEnabled)
@@ -1529,34 +1444,15 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
   // Compute breakthrough drill summary values from the just-completed session's log.
   // Must use questionLogRef.current — wallet.sessions[0] is stale at this point because
   // recordSession() is async and wallet hasn't re-fetched yet when DrillSummary renders.
-  const breakthroughLog = done && drillParams?.type === 'breakthrough' ? questionLogRef.current : []
+  const breakthroughLog = done && drillParams?.type === 'breakthrough' ? questionLogRef.current.slice(0, plannedCountRef.current) : []
   const btAvgSec =
     breakthroughLog.length > 0
       ? +(breakthroughLog.reduce((a, e) => a + e.ms, 0) / breakthroughLog.length / 1000).toFixed(1)
       : 0
-  const btTargetSec = (() => {
-    if (!drillParams?.blockId || breakthroughLog.length === 0) return 99
-    const tiers = suggestedTiers(drillParams.blockId)
-    const avgSecVal = breakthroughLog.reduce((a, e) => a + e.ms, 0) / breakthroughLog.length / 1000
-    const accuracy = breakthroughLog.filter((e) => e.ok).length / breakthroughLog.length
-    const currentTier = tierOf(avgSecVal, accuracy, tiers)
-    const gap = nextTierGap(avgSecVal, currentTier, tiers)
-    return +(avgSecVal - gap).toFixed(1)
-  })()
-  const btTierLabel = (() => {
-    if (!drillParams?.blockId || breakthroughLog.length === 0) return '进阶'
-    const tiers = suggestedTiers(drillParams.blockId)
-    const avgSecVal = breakthroughLog.reduce((a, e) => a + e.ms, 0) / breakthroughLog.length / 1000
-    const accuracy = breakthroughLog.filter((e) => e.ok).length / breakthroughLog.length
-    const currentTier = tierOf(avgSecVal, accuracy, tiers)
-    const nextT: Record<string, string> = {
-      entry: '进阶',
-      stable: '高级',
-      fluent: '超高级',
-      auto: '超高级',
-    }
-    return nextT[currentTier ?? 'entry'] ?? '进阶'
-  })()
+  const btAccuracy = breakthroughLog.filter((entry) => entry.ok).length / Math.max(1, breakthroughLog.length)
+  const btTier = drillParams?.blockId
+    ? tierOf(btAvgSec, btAccuracy, suggestedTiers(drillParams.blockId))
+    : null
 
   const visibleLoadProgress: SessionLoadProgress =
     settingsLoading || strategiesLoading
@@ -1589,13 +1485,15 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
   }
 
   if (needsPrep && !prepConfirmed) {
+    const previewCount = calcPreviewQuestionCount(settings, sessionQuestionCount)
     return (
       <>
         <CalcAppHeader title="准备练习" backHref="/calc" onBack={onReturnToTask} backLabel={onReturnToTask ? '返回任务' : '返回'} />
         <SessionPrepScreen
+          previewCount={previewCount}
           plannedEstimate={plannedEstimate}
           questionCount={sessionQuestionCount}
-          maxRetry={maxRetryCeiling(sessionQuestionCount)}
+          maxRetry={maxRetryCeiling(previewCount)}
           timingMode={prepTimingMode}
           bonusSec={prepBonusSec}
           onChangeMode={setPrepModeOverride}
@@ -1620,6 +1518,42 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
         />
       </>
     )
+  }
+
+  function resetRound() {
+    setPendingSnap(null)
+    setQuestions(null)
+    setIdx(0)
+    finishingRef.current = false
+    finishClockRef.current = null
+    wrongQueueRef.current = []
+    maxRetryRef.current = 0
+    plannedCountRef.current = 0
+    setPlannedCount(0)
+    setInput('')
+    setAttemptsForCurrent(0)
+    setFeedback(null)
+    setRevealAnswer(null)
+    questionLogRef.current = []
+    coinsTotalRef.current = 0
+    setCoinsTotal(0)
+    setStreak(0)
+    maxStreakRef.current = 0
+    setMaxStreak(0)
+    setStartedTsMs(0)
+    setStartedAtIso('')
+    setSettlementSaved(false)
+    setDone(false)
+    setFinalStats(null)
+    initRef.current = false
+    autoAdvancedIdxRef.current = -1
+    clockBoundIdxRef.current = -1
+    settleLockRef.current = false
+    setPrepConfirmed(false)
+    setPrepModeOverride(null)
+    setPrepBonusOverride(null)
+    setAnswerModeOverride(null)
+    setShortfall(false)
   }
 
   const currentQ = questions[idx]
@@ -1650,108 +1584,68 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
       ? String(idx)
       : `${idx}:${attemptsForCurrent}`
 
+  const switchMode = questionForStage.answerMode === 'vertical' ? 'pad' : 'vertical'
+  const tag = currentQ.isChallenge
+    ? '挑战题'
+    : currentQ.selectionReason === 'coverage'
+      ? '新题'
+      : currentQ.selectionReason === 'carried-mistake' || currentQ.selectionReason === 'same-session-makeup'
+        ? '补练'
+        : currentQ.selectionReason === 'mastered-recall' ? '复习' : undefined
+
   return (
     <>
-      <CalcAppHeader
-        title="练习中"
-        backLabel={onReturnToTask ? '收起练习' : '退出'}
-        onBack={handleSessionExit}
-        rightExtra={
-          !done ? (
-            <button
-              type="button"
-              onClick={() => void handleStash()}
-              className="shrink-0 rounded-full px-3 py-1.5 text-[12px] font-bold text-amber-300 transition-all hover:text-white"
-              style={{
-                background: 'rgba(245,158,11,0.15)',
-                border: '1px solid rgba(245,158,11,0.35)',
-              }}
-            >
-              💾 暂存
-            </button>
-          ) : undefined
-        }
-      />
-
-      {stashToast && (
-        <div
-          className="fixed top-16 left-1/2 z-40 -translate-x-1/2 rounded-[12px] border px-4 py-2.5 text-[13px] font-bold"
-          style={{
-            borderColor: 'rgba(74,222,128,0.45)',
-            background: 'rgba(74,222,128,0.1)',
-            color: '#86efac',
-          }}
-        >
-          ✓ {stashToast}
-        </div>
-      )}
-
-      <main
-        // Fill the viewport below the sticky CalcAppHeader (h-14 = 56px) so the
-        // CalcQuestionStage can center the equation and pin the keypad to the bottom.
-        // A *definite* height (not min-height) is required so the 竖式's
-        // `container-type: size` answer area resolves its cqh units instead of
-        // collapsing — otherwise the grid shrinks to its clamp-min and overlaps the keypad.
-        className="relative mx-auto flex w-full max-w-[640px] flex-col px-4 pt-3 pb-6"
-        style={{ height: 'calc(100svh - 56px)' }}
-      >
-        <CalcSessionStatusBar
-          showTimer={!isRelaxedClock}
-          remainingSec={remainingSec}
-          timerOvertime={timerOvertime}
-          idx={idx}
-          planned={planned}
-          total={questions.length}
-          streak={streak}
-          coinsTotal={coinsTotal}
-          lastResult={lastResult}
-        />
-
-        {(currentQ.selectionReason === 'coverage' ||
-          currentQ.selectionReason === 'carried-mistake' ||
-          currentQ.selectionReason === 'same-session-makeup') && (
-          <div className="pointer-events-none absolute top-16 left-1/2 z-10 -translate-x-1/2 rounded-full border border-cyan-300/20 bg-cyan-400/10 px-3 py-1 text-[11px] font-bold text-cyan-200">
-            {currentQ.selectionReason === 'coverage' ? '新题' : '补练'}
-          </div>
-        )}
-
-        <CalcQuestionStage
-          padKey={padKey}
-          question={questionForStage}
-          isChallenge={currentQ.isChallenge}
-          disabled={stageDisabled}
-          immersive={settings.immersiveMode}
-          autoSubmitOnMatch={settings.autoSubmitOnMatch}
-          className=""
-          input={input}
-          onInputChange={handleNumberPadInputChange}
-          onNumberSubmit={handleSubmit}
-          onFractionSubmit={handleFractionSubmit}
-          onRemainderSubmit={handleRemainderSubmit}
-          onVerticalSubmit={handleVerticalSubmit}
-          feedback={feedback}
-          revealAnswer={revealAnswer}
-          attempt={attemptsForCurrent}
-          onSwitchToVertical={
-            canSwitchAnswerMode
-              ? () => {
+      <DarkScope>
+        <main className="calc-practice" aria-label="口算练习">
+          <CalcSessionStatusBar
+            onExit={handleSessionExit}
+            exitLabel={onReturnToTask ? '收起' : '退出'}
+            onStash={done ? undefined : () => void handleStash()}
+            showTimer={!isRelaxedClock}
+            remainingSec={remainingSec}
+            timerOvertime={timerOvertime}
+            idx={idx}
+            planned={planned}
+            total={questions.length}
+            tag={tag}
+            feedback={settings.immersiveMode ? null : feedback}
+            revealAnswer={revealAnswer}
+            modeSwitch={canSwitchAnswerMode && (
+              <AnswerModeButton
+                mode={switchMode}
+                disabled={stageDisabled}
+                onClick={() => {
                   setInput('')
-                  setAnswerModeOverride({ idx, mode: 'vertical' })
-                }
-              : undefined
-          }
-          onSwitchToPad={
-            canSwitchAnswerMode
-              ? () => {
-                  setInput('')
-                  setAnswerModeOverride({ idx, mode: 'pad' })
-                }
-              : undefined
-          }
-        />
-      </main>
+                  setAnswerModeOverride({ idx, mode: switchMode })
+                }}
+              />
+            )}
+          />
 
-      {showChallengeBanner && <ChallengeBanner coins={currentQ.coinBase} />}
+          {(stashToast || (shortfall && idx === 0)) && (
+            <div role="status" className="absolute top-16 z-40 rounded-xl bg-[#233849] px-4 py-2 text-sm text-green-200">
+              {stashToast ?? `去重后，本轮共 ${planned} 题`}
+            </div>
+          )}
+
+          <CalcQuestionStage
+            padKey={padKey}
+            question={questionForStage}
+            disabled={stageDisabled}
+            immersive={settings.immersiveMode}
+            carryAssistEnabled={settings.carryAssistEnabled}
+            autoSubmitOnMatch={settings.autoSubmitOnMatch}
+            className=""
+            input={input}
+            onInputChange={handleNumberPadInputChange}
+            onNumberSubmit={handleSubmit}
+            onFractionSubmit={handleFractionSubmit}
+            onRemainderSubmit={handleRemainderSubmit}
+            onVerticalSubmit={handleVerticalSubmit}
+            attempt={attemptsForCurrent}
+          />
+        </main>
+      </DarkScope>
 
       {done &&
         finalStats &&
@@ -1769,68 +1663,55 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
               </button>
             </div>
           </div>
-        ) : onReturnToTask && !settlementSaved ? (
+        ) : !settlementSaved ? (
           <div role="status" className="fixed inset-0 z-50 grid place-items-center bg-slate-950 text-white">正在保存口算结果…</div>
         ) : drillParams ? (
-          <DrillSummary
-            {...(drillParams.type === 'weak-formulas'
-              ? {
-                  type: 'weak-formulas' as const,
-                  problemStates: loadedStatesRef.current,
-                  targetSignatures: drillTargetSignatures,
-                  round: drillRound,
-                  onContinue: () => {
-                    // Reset session state so the init useEffect re-runs for the next round.
-                    void clearCalcPendingEverywhere(user?.id, mode, drillKey)
-                    // Init reads this state, not storage — without it the next round
-                    // restores the round that just finished.
-                    setPendingSnap(null)
-                    initRef.current = false
-                    clockBoundIdxRef.current = -1
-                    setQuestions(null)
-                    setIdx(0)
-                    finishingRef.current = false
-                    finishClockRef.current = null
-                    setDone(false)
-                    const next = new URLSearchParams({
-                      drill: 'weak-formulas',
-                      round: String(drillRound + 1),
-                    })
-                    router.replace(`/calc/session?${next.toString()}`)
-                  },
-                  onExit: () => router.push('/calc/report'),
-                }
-              : {
-                  type: 'breakthrough' as const,
-                  blockLabel: drillParams.blockId
-                    ? (blockById(drillParams.blockId)?.label ?? '')
-                    : '',
-                  avgSec: btAvgSec,
-                  targetSec: btTargetSec,
-                  tierLabel: btTierLabel,
-                  onRetry: () => {
-                    if (drillParams.blockId) {
-                      // Reset session state so the init useEffect re-runs.
-                      // sessionKey bump is required here because URL doesn't change (same blockId),
-                      // so drillParams won't change and the useEffect won't re-fire without it.
-                      void clearCalcPendingEverywhere(user?.id, mode, drillKey)
-                      setPendingSnap(null)
-                      initRef.current = false
-                      clockBoundIdxRef.current = -1
-                      setQuestions(null)
-                      setIdx(0)
-                      finishingRef.current = false
-                      finishClockRef.current = null
-                      setDone(false)
-                      setSessionKey((k) => k + 1)
-                      router.replace(
-                        `/calc/session?drill=breakthrough&blockId=${drillParams.blockId}`,
-                      )
-                    }
-                  },
-                  onExit: () => router.push('/calc/report'),
-                })}
-          />
+          <div className="fixed inset-0 z-50 overflow-y-auto bg-white">
+            <DrillSummary
+              {...(drillParams.type === 'coverage' || drillParams.type === 'rules'
+                ? {
+                    type: 'coverage' as const,
+                    label: drillParams.type === 'rules' ? '特殊规则' : '补齐练习',
+                    count: plannedCount,
+                    onExit: () => router.push('/calc/report?tab=coverage'),
+                  }
+                : drillParams.type === 'weak-formulas'
+                ? {
+                    type: 'weak-formulas' as const,
+                    problemStates: loadedStatesRef.current,
+                    targetSignatures: drillTargetSignatures,
+                    round: drillRound,
+                    onContinue: () => {
+                      resetRound()
+                      const next = new URLSearchParams({
+                        drill: 'weak-formulas',
+                        round: String(drillRound + 1),
+                      })
+                      router.replace(`/calc/session?${next.toString()}`)
+                    },
+                    onExit: () => router.push('/calc/report'),
+                  }
+                : {
+                    type: 'breakthrough' as const,
+                    blockLabel: drillParams.blockId
+                      ? (blockById(drillParams.blockId)?.label ?? '')
+                      : '',
+                    avgSec: btAvgSec,
+                    accuracy: btAccuracy,
+                    tierLabel: btTier ? TIER_LABEL[btTier] : null,
+                    onRetry: () => {
+                      if (drillParams.blockId) {
+                        resetRound()
+                        setSessionKey((k) => k + 1)
+                        router.replace(
+                          `/calc/session?drill=breakthrough&blockId=${drillParams.blockId}`,
+                        )
+                      }
+                    },
+                    onExit: () => router.push('/calc/report'),
+                  })}
+            />
+          </div>
         ) : (
           <SessionSummary
             onReturnToTask={onReturnToTask}
@@ -1852,40 +1733,7 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
             reviewMilestone={null}
             nextSessionAssault={false}
             onAgain={() => {
-              void refreshMistakes()
-              void clearCalcPendingEverywhere(user?.id, mode, drillKey)
-              setPendingSnap(null)
-              setQuestions(null)
-              setIdx(0)
-              finishingRef.current = false
-              finishClockRef.current = null
-              wrongQueueRef.current = []
-              maxRetryRef.current = 0
-              plannedCountRef.current = 0
-              setPlannedCount(0)
-              setInput('')
-              setAttemptsForCurrent(0)
-              setFeedback(null)
-              setRevealAnswer(null)
-              setShowChallengeBanner(false)
-              questionLogRef.current = []
-              coinsTotalRef.current = 0
-              setCoinsTotal(0)
-              setStreak(0)
-              maxStreakRef.current = 0
-              setMaxStreak(0)
-              setLastResult(null)
-              setStartedTsMs(0)
-              setStartedAtIso('')
-              setDone(false)
-              setFinalStats(null)
-              initRef.current = false
-              autoAdvancedIdxRef.current = -1
-              clockBoundIdxRef.current = -1
-              settleLockRef.current = false
-              setPrepConfirmed(false)
-              setPrepModeOverride(null)
-              setPrepBonusOverride(null)
+              resetRound()
               setSessionKey((k) => k + 1)
             }}
           />

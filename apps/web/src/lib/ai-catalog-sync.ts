@@ -239,7 +239,10 @@ export async function syncChineseCatalog(onProgress?: CatalogProgressCallback): 
     // 日积月累
     const accumulation = getBookAccumulation(bookSlug)
     for (const unit of accumulation) {
-      const sourceRef = `chinese:accumulation:${bookSlug}:u${unit.unit}:${unit.kind}`
+      // 保留二上园地五的既有文档标识，重新同步时覆盖旧内容。
+      const sourceKind = bookSlug === 'g2a' && unit.unit === 5 && !unit.lessonKey ? 'quote' : unit.kind
+      const sourceRef = `chinese:accumulation:${bookSlug}:${unit.lessonKey ?? `u${unit.unit}`}:${sourceKind}`
+      const href = `/chinese/${bookSlug}/accumulation?unit=${unit.unit}&lesson=${unit.lessonKey ?? `u${unit.unit}-garden`}`
       const kindLabel =
         unit.kind === 'idiom_4'
           ? '成语'
@@ -252,7 +255,8 @@ export async function syncChineseCatalog(onProgress?: CatalogProgressCallback): 
                 : unit.kind === 'poem'
                   ? '古诗'
                   : unit.kind
-      const title = `${bookSlug.toUpperCase()} 第${unit.unit}单元·日积月累·${kindLabel}`
+      const scope = unit.lessonTitle ? `《${unit.lessonTitle}》课后积累` : '日积月累'
+      const title = `${bookSlug.toUpperCase()} 第${unit.unit}单元·${scope}·${kindLabel}`
       const lines = unit.items.map((item) => {
         const answer = item.answer ? `（${item.answer}）` : ''
         const source = item.source ? ` —— ${item.source}` : ''
@@ -273,7 +277,7 @@ export async function syncChineseCatalog(onProgress?: CatalogProgressCallback): 
             bookSlug,
             unit: unit.unit,
             kind: unit.kind,
-            href: `/chinese/${bookSlug}/accumulation`,
+            href,
           },
         },
         stats,
@@ -282,7 +286,7 @@ export async function syncChineseCatalog(onProgress?: CatalogProgressCallback): 
 
       manifest.push({
         sourceRef,
-        href: `/chinese/${bookSlug}/accumulation`,
+        href,
         title,
         subject: 'chinese',
       })
@@ -354,7 +358,9 @@ export async function syncChineseCatalog(onProgress?: CatalogProgressCallback): 
           `单元: ${unit.unit} ${unit.title}`,
           `课型: ${kind}`,
           `课题: ${lesson.title}`,
-          lesson.requiresRecite ? '要求背诵: 是' : '',
+          lesson.requiresRecite ? (lesson.reciteParagraphs
+            ? `要求背诵: 第${lesson.reciteParagraphs.join('、')}自然段`
+            : '要求背诵: 是') : '',
         ]
           .filter(Boolean)
           .join('\n')

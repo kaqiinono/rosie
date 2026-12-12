@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import type { ChineseLessonMeta, ChineseUnitEntry } from '../utils/g1b/types'
 import type { ChineseLessonRow, LessonCharGroup } from '../types/chineseCharData'
 import { getLessonGroup, findLessonRow } from '../utils/chinese-helpers'
@@ -9,6 +10,7 @@ import { getLessonPassage } from '../utils/chinese-lesson-passage-helpers'
 import { textbookLessonKey } from '../utils/chinese-lesson-display'
 import { useChineseContext } from '../context/ChineseContext'
 import LessonPassageView from './units/LessonPassageView'
+import UnitSummary from './units/UnitSummary'
 import { StickerCard } from '@rosie/ui'
 import { Badge, Button } from '@rosie/ui/themes'
 
@@ -42,7 +44,9 @@ function LessonCard({ unit, lesson, lessonGroups, lessons }: LessonCardProps) {
         <div>
           <h3 className="font-extrabold text-text-primary">{lesson.title}</h3>
           {lesson.requiresRecite && (
-            <span className="text-[10px] font-semibold text-violet-600">需背诵</span>
+            <span className="text-xs font-semibold text-violet-700">
+              需背诵{lesson.reciteParagraphs ? '第' + lesson.reciteParagraphs.join('、') + '自然段' : ''}
+            </span>
           )}
         </div>
         {!isHappyReading && (
@@ -144,7 +148,11 @@ type Props = {
 }
 
 export default function ChineseUnitPage({ unit, lessonGroups, lessons, isLoading }: Props) {
-  const { bookSlug } = useChineseContext()
+  const { bookSlug, user } = useChineseContext()
+  const view = useSearchParams().get('view')
+  if (view === 'summary') {
+    return <UnitSummary key={`${bookSlug}-${unit.unit}-${user?.id}`} unit={unit} />
+  }
   if (isLoading) {
     return <p className="p-6 text-center text-sm text-text-secondary">加载中…</p>
   }
@@ -152,6 +160,9 @@ export default function ChineseUnitPage({ unit, lessonGroups, lessons, isLoading
   return (
     <div className="mx-auto max-w-2xl px-4 py-6">
       <header>
+        <Button asChild color="orange" className="float-right">
+          <Link href={chineseRoute(bookSlug, 'units', String(unit.unit)) + '?view=summary'}>单元总结</Link>
+        </Button>
         <h1 className="text-xl font-extrabold text-text-primary">{unit.title}</h1>
         <p className="mt-1 text-sm text-text-secondary">
           {unit.unitType === 'literacy' ? '识字单元' : '阅读单元'} · {unit.lessons.length} 篇

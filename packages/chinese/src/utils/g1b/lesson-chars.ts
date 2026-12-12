@@ -524,7 +524,7 @@ export const LESSON_CHARS: LessonCharGroup[] = [
       "说",
       "让",
       "自",
-      "已"
+      "己"
     ],
     "writePinyin": [
       "zǒu",
@@ -532,7 +532,7 @@ export const LESSON_CHARS: LessonCharGroup[] = [
       "shuō",
       "ràng",
       "zì",
-      "yǐ"
+      "jǐ"
     ]
   },
   {
@@ -561,7 +561,7 @@ export const LESSON_CHARS: LessonCharGroup[] = [
       "hěn",
       "gū",
       "dān",
-      "zhǒng",
+      "zhòng",
       "měi",
       "dōu",
       "lín",
@@ -615,9 +615,9 @@ export const LESSON_CHARS: LessonCharGroup[] = [
       "tiào",
       "shéng",
       "dāng",
-      "huán",
-      "lè",
-      "de",
+      "hái",
+      "yuè",
+      "děi",
       "yǔ",
       "qiú",
       "jìn",
@@ -812,7 +812,7 @@ export const LESSON_CHARS: LessonCharGroup[] = [
       "fēn",
       "xiān",
       "ròu",
-      "le"
+      "liǎo"
     ],
     "write": [
       "节",
@@ -951,7 +951,7 @@ export const LESSON_CHARS: LessonCharGroup[] = [
       "nuǎn",
       "chén",
       "xì",
-      "cháo",
+      "zhāo",
       "xiá",
       "xī",
       "yáng",
@@ -1300,8 +1300,8 @@ export const LESSON_CHARS: LessonCharGroup[] = [
       "ne",
       "ma",
       "miàn",
-      "kōng",
-      "mèn",
+      "kòng",
+      "mēn",
       "ba",
       "xiāo",
       "xī"
@@ -1387,7 +1387,7 @@ export const LESSON_CHARS: LessonCharGroup[] = [
       "hé",
       "xiē",
       "cǐ",
-      "zǎi",
+      "zǐ",
       "jiǎn",
       "chá",
       "suǒ",
@@ -1434,7 +1434,7 @@ export const LESSON_CHARS: LessonCharGroup[] = [
     "recognizePinyin": [
       "zhōng",
       "chí",
-      "bèi",
+      "bēi",
       "dēng",
       "děng",
       "a",
@@ -1498,7 +1498,7 @@ export const LESSON_CHARS: LessonCharGroup[] = [
       "yīn",
       "shé",
       "lǐ",
-      "ya",
+      "yā",
       "wàng",
       "dì"
     ],
@@ -1753,7 +1753,7 @@ export const LESSON_CHARS: LessonCharGroup[] = [
       "jiè",
       "yǎo",
       "nán",
-      "nǎ",
+      "na",
       "pá",
       "nín",
       "bō",

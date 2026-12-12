@@ -107,6 +107,8 @@ export interface Problem {
   endWeekday?: 1 | 2 | 3 | 4 | 5 | 6 | 7
   totalDays?: 28 | 29 | 30 | 31
   finalQ: string
+  /** Optional short captions for fill-in fields, including any additional questions in order. */
+  answerLabels?: string[]
   finalUnit: string
   finalAns: number
   /** Open work is compared with the reference solution after working it out. */
@@ -528,7 +530,7 @@ export type CalcSelectionReason =
 export interface CalcQuestion {
   display: string // "3 + 5 × 2 = ?"
   signature: string // canonical: "add(3,mul(5,2))"
-  arity: 1 | 2 | 3
+  arity: 1 | 2 | 3 | 4
   level: CalcLevel
   answer: CalcAnswer
   isChallenge: boolean
@@ -582,6 +584,7 @@ export interface CalcSettings {
   soundEnabled: boolean
   includeInverse: boolean
   verticalForBigNumbers: boolean
+  carryAssistEnabled?: boolean // 竖式进位和退位辅助格，旧策略默认开启
   timedAnswerEnabled: boolean // 总开关：关闭时不限时、设置页不显示每题型限时
   immersiveMode: boolean // 沉浸：无答题反馈，提交后直接下一题（错题仍进补练）
   lastCount: number // 本次练习的全局总题量 (10/20/30/50/100)
@@ -625,7 +628,7 @@ export interface CalcProblemState {
   recentResults: QuestionAttempt[] // most-recent at the end, capped at 10
   status: CalcProblemStatus
   consecutiveWrong: number
-  /** Per-fact streak of within-limit correct answers (K=3 → mastered). */
+  /** Within-limit streak. Durable mastery additionally requires a later recall. */
   consecutiveCorrect: number
   /** Last attempt's withinLimit flag; null/undefined when unknown. */
   lastWithinLimit?: boolean | null
@@ -798,6 +801,10 @@ export interface CalcSession {
 export interface CalcMistake {
   id?: string
   signature: string
+  sourceBlockId?: string
+  sourceMixedOpId?: string
+  /** Last practice, used to rotate unresolved mistakes across sessions. */
+  updatedAt?: string
   display: string
   answer: CalcAnswer
   level: CalcLevel

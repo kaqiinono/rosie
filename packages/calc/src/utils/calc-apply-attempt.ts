@@ -4,6 +4,20 @@ import { CALC_FEATURES } from './calc-features'
 
 const RECENT_CAP = 10
 
+// Keep the last independent evidence available even after many repeated
+// corrections or weekly checks. The complete chronology lives in question_log.
+function recentWithAttempt(previous: QuestionAttempt[], attempt: QuestionAttempt): QuestionAttempt[] {
+  const recent = [...previous, attempt]
+  while (recent.length > RECENT_CAP) {
+    let discard = recent.findIndex((a) => a.evidenceKind === 'makeup')
+    if (discard < 0 && recent.filter((a) => a.evidenceKind === 'recall').length > 5) {
+      discard = recent.findIndex((a) => a.evidenceKind === 'recall')
+    }
+    recent.splice(Math.max(0, discard), 1)
+  }
+  return recent
+}
+
 export function applyAttempt(
   prev: CalcProblemState,
   attempt: QuestionAttempt,
@@ -13,17 +27,20 @@ export function applyAttempt(
   /** 作答时的展示模式；记录到证据上，限时放宽已在上游 withinLimit 中体现。 */
   presentationKey?: CalcPresentationKey,
 ): CalcProblemState {
+  const repeated = prev.recentResults.some((a) => a.sessionNo === sessionNo && a.date === today)
   const attemptWithLimit: QuestionAttempt = {
     ...attempt,
+    evidenceKind: repeated ? 'makeup' : attempt.evidenceKind,
     withinLimit,
     sessionNo,
     date: today,
     ...(presentationKey ? { presentationKey } : {}),
   }
-  const nextRecent = [...prev.recentResults, attemptWithLimit].slice(-RECENT_CAP)
+  const nextRecent = recentWithAttempt(prev.recentResults, attemptWithLimit)
   const nextAttemptCount = prev.attemptCount + 1
 
-  const transition = CALC_FEATURES.masteryV2
+  const makeup = attemptWithLimit.evidenceKind === 'makeup'
+  const transition = CALC_FEATURES.masteryV2 || makeup
     ? nextMasteryTransition(prev, nextRecent, attemptWithLimit)
     : {
         proficiency: attempt.correct
@@ -46,7 +63,7 @@ export function applyAttempt(
     status: transition.status,
     consecutiveWrong: transition.consecutiveWrong,
     consecutiveCorrect: transition.consecutiveCorrect,
-    lastWithinLimit: withinLimit,
+    lastWithinLimit: makeup ? prev.lastWithinLimit : withinLimit,
     updatedAt: new Date().toISOString(),
   }
 }

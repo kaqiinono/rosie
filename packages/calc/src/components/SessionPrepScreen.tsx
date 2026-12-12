@@ -7,6 +7,7 @@ import CustomCountInput, { COUNT_OPTIONS } from './CustomCountInput'
 import { MAX_SESSION_QUESTION_COUNT } from '../utils/calc-planned-question-count'
 
 type Props = {
+  previewCount: number
   plannedEstimate: number
   questionCount: number
   maxRetry: number
@@ -42,6 +43,7 @@ function starBonusLine(mode: CalcTimingMode, bonusSec: number): string {
 }
 
 export default function SessionPrepScreen({
+  previewCount,
   plannedEstimate,
   questionCount,
   maxRetry,
@@ -110,7 +112,7 @@ export default function SessionPrepScreen({
           />
         </div>
         <div className="text-[11px] font-semibold" style={{ color: 'rgba(196,181,253,0.55)' }}>
-          默认 {plannedEstimate} 题（来自口算配置）· 最多补练 {maxRetry} 题错题
+          {previewCount < questionCount ? `去重后预计练 ${previewCount} 题` : `默认 ${plannedEstimate} 题（来自口算配置）`} · 最多补练 {maxRetry} 题错题
         </div>
       </section>
 

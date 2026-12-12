@@ -133,6 +133,7 @@ const LESSON: Problem[] = [
     ],
     type: 'none',
     finalQ: '妈妈计划几天吃完？',
+    answerLabels: ['计划吃', '一共买了'],
     finalUnit: '天',
     finalAns: 7,
     additionalQuestions: [

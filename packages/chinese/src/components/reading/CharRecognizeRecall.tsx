@@ -3,13 +3,15 @@
 import { useMemo, useState } from 'react'
 import clsx from 'clsx'
 import { Button } from '@rosie/ui/themes'
-import { hashSeed, shuffle } from '../../utils/chinese-helpers'
+import { buildPinyinOptions, hashSeed } from '../../utils/chinese-helpers'
 import CharSpeakButton from '../chars/CharSpeakButton'
 
 export interface RecognizeRecallChar {
   char: string
   charKey: string
   pinyin: string
+  phrases: string[]
+  alternatives: string[]
 }
 
 interface CharRecognizeRecallProps {
@@ -19,20 +21,6 @@ interface CharRecognizeRecallProps {
   /** Session outcomes keyed by charKey (true = correct). */
   answered: Record<string, boolean>
   onAnswer: (charKey: string, correct: boolean) => void
-}
-
-function buildPinyinOptions(correct: string, pool: string[], seed: number): string[] {
-  const others = [...new Set(pool)].filter((p) => p && p !== correct)
-  const distractors = shuffle(others, seed).slice(0, 3)
-  // Pad defensively when a lesson has fewer than 4 distinct readings.
-  const PAD = ['de', 'le', 'shì', 'yī']
-  let i = 0
-  while (distractors.length < 3) {
-    const cand = PAD[i++ % PAD.length]
-    if (cand !== correct && !distractors.includes(cand)) distractors.push(cand)
-    if (i > 20) break
-  }
-  return shuffle([correct, ...distractors.slice(0, 3)], seed + 1)
 }
 
 function RecognizeCard({
@@ -50,8 +38,8 @@ function RecognizeCard({
 
   const options = useMemo(() => {
     const seed = hashSeed(item.charKey, 7)
-    return buildPinyinOptions(item.pinyin, pinyinPool, seed)
-  }, [item.charKey, item.pinyin, pinyinPool])
+    return buildPinyinOptions(item, pinyinPool, seed)
+  }, [item, pinyinPool])
 
   const locked = result !== undefined
 
@@ -74,8 +62,9 @@ function RecognizeCard({
     >
       <div className="flex items-center justify-center gap-1">
         <span className="cn-grid-cell-sm">{item.char}</span>
-        {locked && <CharSpeakButton text={item.char} size="sm" />}
+        {locked && item.phrases[0] && <CharSpeakButton text={item.phrases[0]} size="sm" />}
       </div>
+      <p className="text-center text-sm font-bold">{item.phrases[0] ?? '识字表的单字读音'}</p>
 
       {locked && (
         <p

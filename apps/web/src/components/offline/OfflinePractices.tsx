@@ -1,15 +1,18 @@
 'use client'
 
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { buildSession, checkAnswer, formatAnswer } from '@rosie/calc'
+import { calcPlannedQuestionCount, checkAnswer, formatAnswer } from '@rosie/calc'
 import SpellTiles from '@rosie/english/components/words/SpellTiles'
 import PlanExtraQuestionView from '@rosie/english/components/words/PlanExtraQuestionView'
 import { isAcceptedSpelling } from '@rosie/english/utils/english-helpers'
 import { planAssignmentId } from '@rosie/math-kit/utils/math-helpers'
 import { sanitizeProblemText } from '@rosie/math-kit/utils/sanitize-problem-text'
+import { isCompleteNumber } from '@rosie/math-kit/utils/numeric-entry'
+import NumberPadField from '@rosie/math-kit/components/shared/NumberPadField'
 import { DarkScope, StickerCard } from '@rosie/ui'
-import { Button, TextField } from '@rosie/ui/themes'
+import { Button } from '@rosie/ui/themes'
 import type { OfflineMathQuestion, OfflineState } from '@/lib/offline/store'
+import { buildOfflineCalcQuestions, offlineCalcHistory } from '@/lib/offline/calc'
 import { dayOf } from '@/lib/time-tree/types'
 
 type Update = (state: OfflineState) => OfflineState
@@ -50,13 +53,28 @@ export function CalcPractice({ state, change }: Props) {
   const draft = state.calc
   const settings = state.pack?.calc
   const question = draft?.questions[draft.answers.length]
+  const kind = question?.answer.kind
+  const complete = kind === 'fraction' ? /^-?\d+\s*\/\s*-?\d+$/.test(answer.trim())
+    : kind === 'remainder' ? /^-?\d+\s*(?:…|\.\.\.|\s)\s*-?\d+$/.test(answer.trim())
+    : isCompleteNumber(answer)
 
   useEffect(() => { started.current = performance.now() }, [draft?.id, draft?.answers.length])
+
+  function start(current: OfflineState): OfflineState {
+    if (current.calc) return current
+    const active = current.pack?.calc
+    if (!active) throw new Error('请联网更新口算策略。')
+    const questions = buildOfflineCalcQuestions(current, active)
+    if (!questions.length) throw new Error('这组没有可练的题目，请联网更新口算策略。')
+    return { ...current, calc: {
+      id: crypto.randomUUID(), startedAt: new Date().toISOString(), settings: active, questions, answers: [],
+    } }
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault()
     const value = answer.trim()
-    if (!draft || !question || !value) return
+    if (!draft || !question || !complete || saving) return
     const correct = checkAnswer(value, question.answer)
     const ms = Math.max(0, Math.round(performance.now() - started.current))
     const saved = await record((current) => {
@@ -65,8 +83,9 @@ export function CalcPractice({ state, change }: Props) {
       }
       const next = { ...draft, answers: [...draft.answers, { value, ms }] }
       if (next.answers.length < next.questions.length) return { ...current, calc: next }
-      return { ...current, calc: undefined,
-        queue: [...current.queue, { kind: 'calc', id: draft.id, finishedAt: new Date().toISOString(), draft: next }] }
+      const completed = { kind: 'calc' as const, id: draft.id, finishedAt: new Date().toISOString(), draft: next }
+      return { ...current, calc: undefined, queue: [...current.queue, completed],
+        localCalcHistory: offlineCalcHistory([current.localCalcHistory], [completed]) }
     }, correct ? '答对了！' : '正确答案是 ' + formatAnswer(question.answer) + '。')
     if (saved) setAnswer('')
   }
@@ -74,18 +93,15 @@ export function CalcPractice({ state, change }: Props) {
   return <StickerCard className="grid gap-3">
     <h2 className="text-lg font-bold">口算</h2>
     {draft && question ? <form className="grid gap-3" onSubmit={(event) => void submit(event)}>
+      {draft.answers.length === 0 && draft.questions.length < calcPlannedQuestionCount(draft.settings) &&
+        <p className="text-text-secondary text-sm">去掉重复题后，这组练 {draft.questions.length} 题。</p>}
       <p className="text-sm">{draft.answers.length + 1} / {draft.questions.length}</p>
       <p className="text-2xl font-bold">{question.display}</p>
-      <TextField.Root aria-label="口算答案" value={answer} onChange={(event) => setAnswer(event.target.value)}
-        placeholder="输入答案" autoComplete="off" />
-      <Button type="submit" disabled={saving || !answer.trim()}>提交答案</Button>
-    </form> : settings && <Button disabled={saving} onClick={() => void record((current) => ({
-      ...current,
-      calc: current.calc ?? {
-        id: crypto.randomUUID(), startedAt: new Date().toISOString(), settings,
-        questions: buildSession(settings, { problemStates: new Map() }), answers: [],
-      },
-    }), '')}>开始一组</Button>}
+      <NumberPadField key={draft.answers.length} aria-label="口算答案" value={answer} onValueChange={setAnswer}
+        mode={kind === 'fraction' || kind === 'remainder' ? kind : 'number'} disabled={saving}
+        size="3" className="min-h-11" placeholder="点这里填写" />
+      <Button type="submit" disabled={saving || !complete}>提交答案</Button>
+    </form> : settings && <Button disabled={saving} onClick={() => void record(start, '')}>开始一组</Button>}
     <Feedback text={feedback} />
   </StickerCard>
 }
@@ -162,10 +178,11 @@ function MathQuestion({ question, change, day, planId }: Omit<Props, 'state'> & 
   const [answers, setAnswers] = useState<string[]>([])
   const [analysis, setAnalysis] = useState(false)
   const { record, saving, feedback } = useRecording(change)
+  const complete = question.questions.every((_, index) => isCompleteNumber(answers[index] ?? ''))
 
   function submit(event: FormEvent) {
     event.preventDefault()
-    if (question.questions.some((_, index) => !answers[index]?.trim())) return
+    if (!complete || saving) return
     const correct = question.questions.every((part, index) => Number(answers[index]) === part.answer)
     const key = assignmentKey(question, day)
     void record((current) => {
@@ -189,13 +206,14 @@ function MathQuestion({ question, change, day, planId }: Omit<Props, 'state'> & 
     {question.images.map((blob, index) => <LocalImage key={index} blob={blob} alt="题目插图" />)}
     {question.questions.map((part, index) => <label className="grid gap-1" key={index}>
       {part.label || '第 ' + (index + 1) + ' 问'}
-      <TextField.Root value={answers[index] ?? ''} inputMode="decimal"
-        onChange={(event) => setAnswers((previous) => question.questions.map((_, position) =>
-          index === position ? event.target.value : previous[position] ?? ''))} />
+      <NumberPadField value={answers[index] ?? ''} size="3" className="min-h-11" placeholder="点这里填写"
+        disabled={saving} aria-label={part.label || `第 ${index + 1} 问`}
+        onValueChange={value => setAnswers(previous => question.questions.map((_, position) =>
+          index === position ? value : previous[position] ?? ''))} />
     </label>)}
     <Feedback text={feedback} />
     <div className="flex flex-wrap gap-2">
-      <Button type="submit" disabled={saving}>提交答案</Button>
+      <Button type="submit" disabled={saving || !complete}>提交答案</Button>
       {feedback && <Button type="button" variant="soft" onClick={() => setAnalysis((previous) => !previous)}>
         {analysis ? '收起题解' : '查看题解'}
       </Button>}

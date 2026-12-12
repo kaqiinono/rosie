@@ -1,75 +1,86 @@
 'use client'
 
-import { BLOCK_GROUPS, blocksByGroup, type CalcBlock } from '../utils/calc-blocks'
+import { Badge, Button } from '@rosie/ui/themes'
+import { BLOCK_GROUPS, blocksByGroup, REMAINDER_BLOCK_IDS, type CalcBlock } from '../utils/calc-blocks'
 
 interface Props {
   selected: string[]
   onToggle: (id: string) => void
-  onToggleGroup: (group: CalcBlock['group'], on: boolean) => void
+  onToggleGroup?: (group: CalcBlock['group'], on: boolean) => void
+  /** 混合运算只展示所选算式需要的运算组。 */
+  groups?: readonly CalcBlock['group'][]
 }
 
-const GROUP_ICONS: Record<CalcBlock['group'], string> = {
-  add: '➕',
-  sub: '➖',
-  mul: '✖️',
-  div: '➗',
-  decimal: '🔢',
-  fraction: '½',
-}
+const GROUP_MARKS = {
+  add: { symbol: '+', color: 'orange' },
+  sub: { symbol: '−', color: 'sky' },
+  mul: { symbol: '×', color: 'violet' },
+  div: { symbol: '÷', color: 'teal' },
+  decimal: { symbol: '0.1', color: 'pink' },
+  fraction: { symbol: '½', color: 'indigo' },
+} as const
 
-export default function BlockPicker({ selected, onToggle, onToggleGroup }: Props) {
-  const set = new Set(selected)
+export default function BlockPicker({ selected, onToggle, onToggleGroup, groups }: Props) {
+  const selectedIds = new Set(selected)
 
   return (
-    <div className="space-y-3">
+    <div className="@container space-y-4">
       {BLOCK_GROUPS.map(({ group, label }) => {
-        const blocks = blocksByGroup(group)
-        const allOn = blocks.length > 0 && blocks.every((b) => set.has(b.id))
+        if (groups && !groups.includes(group)) return null
+        const blocks = blocksByGroup(group).filter((block) => !groups || !REMAINDER_BLOCK_IDS.has(block.id))
+        const count = blocks.filter((block) => selectedIds.has(block.id)).length
+        const allOn = blocks.length > 0 && count === blocks.length
+        const mark = GROUP_MARKS[group]
         return (
-          <div key={group}>
-            <div className="mb-1.5 flex items-center justify-between">
-              <span
-                className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider"
-                style={{ color: 'rgba(196,181,253,0.45)' }}
-              >
-                <span aria-hidden className="text-[12px] leading-none">{GROUP_ICONS[group]}</span>
+          <section key={group} aria-label={label}>
+            <div className="mb-2 flex min-h-8 flex-wrap items-center gap-2">
+              <h4 className="text-text-primary flex items-center gap-2 text-base font-bold">
+                <Badge color={mark.color} radius="full" size="3" highContrast aria-hidden>
+                  {mark.symbol}
+                </Badge>
                 {label}
+              </h4>
+              <span className="text-text-secondary text-xs font-semibold tabular-nums">
+                已选 {count} / {blocks.length}
               </span>
-              <button
-                type="button"
-                onClick={() => onToggleGroup(group, !allOn)}
-                className="rounded-md px-2.5 py-1 text-[10px] font-extrabold transition-all active:scale-95"
-                style={{
-                  background: allOn ? 'rgba(255,255,255,0.04)' : 'rgba(139,92,246,0.15)',
-                  border: `1px solid ${allOn ? 'rgba(255,255,255,0.1)' : 'rgba(139,92,246,0.3)'}`,
-                  color: allOn ? 'rgba(245,243,255,0.55)' : '#c4b5fd',
-                }}
-              >
-                {allOn ? '取消' : '全选'}
-              </button>
+              {onToggleGroup && (
+                <Button
+                  type="button"
+                  color="violet"
+                  variant="ghost"
+                  size="2"
+                  className="ml-auto min-h-11"
+                  aria-label={`${allOn ? '取消全选' : '全选'}${label}`}
+                  onClick={() => onToggleGroup(group, !allOn)}
+                >
+                  {allOn ? '取消全选' : '全选'}
+                </Button>
+              )}
             </div>
-            <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-4">
-              {blocks.map((b) => {
-                const on = set.has(b.id)
+            <div className="grid grid-cols-2 gap-2 @[18.5rem]:grid-cols-3 @[28rem]:grid-cols-4 @[45rem]:grid-cols-6">
+              {blocks.map((block) => {
+                const on = selectedIds.has(block.id)
                 return (
-                  <button
-                    key={b.id}
+                  <Button
+                    key={block.id}
                     type="button"
-                    onClick={() => onToggle(b.id)}
+                    color="violet"
+                    variant={on ? 'solid' : 'soft'}
+                    data-soft-outline="none"
+                    radius="large"
+                    size="2"
+                    className="h-auto min-h-11 min-w-0 px-2 py-2"
                     aria-pressed={on}
-                    className="rounded-lg px-2.5 py-2.5 text-left text-[11px] font-extrabold leading-tight transition-all active:scale-95"
-                    style={{
-                      background: on ? 'rgba(139,92,246,0.18)' : 'rgba(255,255,255,0.04)',
-                      border: `1px solid ${on ? 'rgba(139,92,246,0.5)' : 'rgba(255,255,255,0.08)'}`,
-                      color: on ? '#c4b5fd' : 'rgba(245,243,255,0.5)',
-                    }}
+                    onClick={() => onToggle(block.id)}
                   >
-                    {b.label}
-                  </button>
+                    <span className="text-center leading-snug text-balance whitespace-normal">
+                      {block.label}
+                    </span>
+                  </Button>
                 )
               })}
             </div>
-          </div>
+          </section>
         )
       })}
     </div>

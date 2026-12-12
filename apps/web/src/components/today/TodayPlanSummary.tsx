@@ -293,6 +293,7 @@ export function useTodayPlanOverview(date?: string) {
     today,
     isActualToday,
     overviewCards,
+    subjectHasPlan,
     offlineReady: !Object.values(subjectLoading).some(Boolean),
     loadingDetails,
     englishPlan,
@@ -320,7 +321,8 @@ export function useTodayPlanOverview(date?: string) {
 }
 
 export default function TodayPlanSummary() {
-  const { today, overviewCards, offlineReady, englishPlan, mathProblems } = useTodayPlanOverview()
+  const { today, overviewCards, subjectHasPlan, offlineReady, englishPlan, mathProblems } = useTodayPlanOverview()
+  const homeCards = overviewCards.filter((card) => subjectHasPlan[card.key])
   const [resetToast, setResetToast] = useState<string | null>(null)
   const offline = useOfflinePreparation({
     day: today, cards: overviewCards, englishPlan,
@@ -361,7 +363,8 @@ export default function TodayPlanSummary() {
       </p>
     )}
     <TodayPlanOverviewCards
-      cards={overviewCards}
+      cards={homeCards}
+      className="grid grid-cols-2 gap-3 max-sm:[&>:last-child:nth-child(odd)]:col-span-full sm:grid-flow-col sm:auto-cols-fr sm:grid-cols-none"
       subjectIllustrations={homeIllustrations}
       linkable
       showProgressPercent

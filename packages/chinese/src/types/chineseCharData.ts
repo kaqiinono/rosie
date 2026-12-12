@@ -21,6 +21,7 @@ export interface ChineseCharProfile {
 }
 
 export interface ChineseLessonRow {
+  reviewHolds?: string[]
   lessonKey: string
   grade: number
   semester: '上' | '下'

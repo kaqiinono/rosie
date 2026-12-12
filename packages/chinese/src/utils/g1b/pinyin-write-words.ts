@@ -1,4 +1,4 @@
-// AUTO-GENERATED from docs/tmp/chinese/chinese-words.pdf answer section
+// 底稿取自 docs/tmp/chinese/chinese-words.pdf 答案页，课内校对与待核项见 scripts/pinyin-word-readings.json。
 // 看拼音写词语 — 一年级下册
 
 export interface PinyinWriteWordEntry {
@@ -7,6 +7,8 @@ export interface PinyinWriteWordEntry {
   unit: number
   word: string
   pinyin: string
+  /** 词义或归课存疑。保留源词供复核，所有练习入口跳过。 */
+  pendingReview?: true
   /** 词语来源：teacher = 老师提供的词语表；缺省为内置词库 */
   source?: 'teacher'
 }
@@ -63,7 +65,6 @@ export const PINYIN_WRITE_WORDS: PinyinWriteWordEntry[] = [
   { lessonKey: "u2-l3", lessonTitle: "我多想去看看", unit: 2, word: "东西南北", pinyin: "dōng xī nán běi" },
   { lessonKey: "u2-l3", lessonTitle: "我多想去看看", unit: 2, word: "广告", pinyin: "guǎng gào" },
   { lessonKey: "u2-l3", lessonTitle: "我多想去看看", unit: 2, word: "北京", pinyin: "běi jīng" },
-  { lessonKey: "u2-garden", lessonTitle: "语文园地二", unit: 2, word: "：", pinyin: "：" },
   { lessonKey: "u2-garden", lessonTitle: "语文园地二", unit: 2, word: "认字", pinyin: "rèn zì" },
   { lessonKey: "u2-garden", lessonTitle: "语文园地二", unit: 2, word: "认可", pinyin: "rèn kě" },
   { lessonKey: "u2-garden", lessonTitle: "语文园地二", unit: 2, word: "书写", pinyin: "shū xiě" },
@@ -86,14 +87,13 @@ export const PINYIN_WRITE_WORDS: PinyinWriteWordEntry[] = [
   { lessonKey: "u3-l6", lessonTitle: "怎么都快乐", unit: 3, word: "画本", pinyin: "huà běn" },
   { lessonKey: "u3-l6", lessonTitle: "怎么都快乐", unit: 3, word: "牛毛", pinyin: "niú máo" },
   { lessonKey: "u3-l6", lessonTitle: "怎么都快乐", unit: 3, word: "飞快", pinyin: "fēi kuài" },
-  { lessonKey: "u3-garden", lessonTitle: "语文园地三", unit: 3, word: "：", pinyin: "：" },
   { lessonKey: "u3-garden", lessonTitle: "语文园地三", unit: 3, word: "中止", pinyin: "zhōng zhǐ" },
   { lessonKey: "u3-garden", lessonTitle: "语文园地三", unit: 3, word: "公斤", pinyin: "gōng jīn" },
-  { lessonKey: "u3-garden", lessonTitle: "语文园地三", unit: 3, word: "寸土不让", pinyin: "cùn tǔ bù ràng" },
+  { lessonKey: "u3-garden", lessonTitle: "语文园地三", unit: 3, word: "寸土不让", pinyin: "cùn tǔ bú ràng" },
   { lessonKey: "u3-garden", lessonTitle: "语文园地三", unit: 3, word: "人丁", pinyin: "rén dīng" },
   { lessonKey: "u3-garden", lessonTitle: "语文园地三", unit: 3, word: "千万", pinyin: "qiān wàn" },
   { lessonKey: "u3-garden", lessonTitle: "语文园地三", unit: 3, word: "元日", pinyin: "yuán rì" },
-  { lessonKey: "u4-l7", lessonTitle: "静夜思", unit: 4, word: "心思", pinyin: "xīn sī" },
+  { lessonKey: "u4-l7", lessonTitle: "静夜思", unit: 4, word: "心思", pinyin: "xīn si" },
   { lessonKey: "u4-l7", lessonTitle: "静夜思", unit: 4, word: "木床", pinyin: "mù chuáng" },
   { lessonKey: "u4-l7", lessonTitle: "静夜思", unit: 4, word: "床头", pinyin: "chuáng tóu" },
   { lessonKey: "u4-l7", lessonTitle: "静夜思", unit: 4, word: "前后", pinyin: "qián hòu" },
@@ -105,7 +105,7 @@ export const PINYIN_WRITE_WORDS: PinyinWriteWordEntry[] = [
   { lessonKey: "u4-l8", lessonTitle: "夜色", unit: 4, word: "把手", pinyin: "bǎ shǒu" },
   { lessonKey: "u4-l8", lessonTitle: "夜色", unit: 4, word: "请讲", pinyin: "qǐng jiǎng" },
   { lessonKey: "u4-l8", lessonTitle: "夜色", unit: 4, word: "样子", pinyin: "yàng zi" },
-  { lessonKey: "u4-l8", lessonTitle: "夜色", unit: 4, word: "一样", pinyin: "yī yàng" },
+  { lessonKey: "u4-l8", lessonTitle: "夜色", unit: 4, word: "一样", pinyin: "yí yàng" },
   { lessonKey: "u4-l8", lessonTitle: "夜色", unit: 4, word: "好笑", pinyin: "hǎo xiào" },
   { lessonKey: "u4-l8", lessonTitle: "夜色", unit: 4, word: "再见", pinyin: "zài jiàn" },
   { lessonKey: "u4-l9", lessonTitle: "端午粽", unit: 4, word: "春节", pinyin: "chūn jié" },
@@ -118,8 +118,8 @@ export const PINYIN_WRITE_WORDS: PinyinWriteWordEntry[] = [
   { lessonKey: "u4-l9", lessonTitle: "端午粽", unit: 4, word: "吃力", pinyin: "chī lì" },
   { lessonKey: "u4-l9", lessonTitle: "端午粽", unit: 4, word: "牛肉", pinyin: "niú ròu" },
   { lessonKey: "u4-garden", lessonTitle: "语文园地四", unit: 4, word: "手册", pinyin: "shǒu cè" },
-  { lessonKey: "u4-garden", lessonTitle: "语文园地四", unit: 4, word: "一册书", pinyin: "yī cè shū" },
-  { lessonKey: "u4-garden", lessonTitle: "语文园地四", unit: 4, word: "一支笔", pinyin: "yī zhī bǐ" },
+  { lessonKey: "u4-garden", lessonTitle: "语文园地四", unit: 4, word: "一册书", pinyin: "yí cè shū" },
+  { lessonKey: "u4-garden", lessonTitle: "语文园地四", unit: 4, word: "一支笔", pinyin: "yì zhī bǐ" },
   { lessonKey: "u4-garden", lessonTitle: "语文园地四", unit: 4, word: "电动", pinyin: "diàn dòng" },
   { lessonKey: "u4-garden", lessonTitle: "语文园地四", unit: 4, word: "上衣", pinyin: "shàng yī" },
   { lessonKey: "u5-l5", lessonTitle: "动物儿歌", unit: 5, word: "人物", pinyin: "rén wù" },
@@ -143,8 +143,7 @@ export const PINYIN_WRITE_WORDS: PinyinWriteWordEntry[] = [
   { lessonKey: "u5-l8", lessonTitle: "人之初", unit: 5, word: "学习", pinyin: "xué xí" },
   { lessonKey: "u5-l8", lessonTitle: "人之初", unit: 5, word: "正义", pinyin: "zhèng yì" },
   { lessonKey: "u5-l8", lessonTitle: "人之初", unit: 5, word: "玉石", pinyin: "yù shí" },
-  { lessonKey: "u5-l8", lessonTitle: "人之初", unit: 5, word: "学生", pinyin: "xué shēng" },
-  { lessonKey: "u5-garden", lessonTitle: "语文园地五", unit: 5, word: "：", pinyin: "：" },
+  { lessonKey: "u5-l8", lessonTitle: "人之初", unit: 5, word: "学生", pinyin: "xué sheng" },
   { lessonKey: "u5-garden", lessonTitle: "语文园地五", unit: 5, word: "吃饱", pinyin: "chī bǎo" },
   { lessonKey: "u5-garden", lessonTitle: "语文园地五", unit: 5, word: "拥抱", pinyin: "yōng bào" },
   { lessonKey: "u6-l10", lessonTitle: "古诗二首", unit: 6, word: "首先", pinyin: "shǒu xiān" },
@@ -173,9 +172,8 @@ export const PINYIN_WRITE_WORDS: PinyinWriteWordEntry[] = [
   { lessonKey: "u6-l13", lessonTitle: "要下雨了", unit: 6, word: "方面", pinyin: "fāng miàn" },
   { lessonKey: "u6-l13", lessonTitle: "要下雨了", unit: 6, word: "问好", pinyin: "wèn hǎo" },
   { lessonKey: "u6-l13", lessonTitle: "要下雨了", unit: 6, word: "加入", pinyin: "jiā rù" },
-  { lessonKey: "u6-garden", lessonTitle: "语文园地六", unit: 6, word: "：", pinyin: "：" },
   { lessonKey: "u6-garden", lessonTitle: "语文园地六", unit: 6, word: "土豆", pinyin: "tǔ dòu" },
-  { lessonKey: "u6-garden", lessonTitle: "语文园地六", unit: 6, word: "斗篷", pinyin: "dǒu péng" },
+  { lessonKey: "u6-garden", lessonTitle: "语文园地六", unit: 6, word: "斗篷", pinyin: "dǒu péng", pendingReview: true },
   { lessonKey: "u6-garden", lessonTitle: "语文园地六", unit: 6, word: "红豆", pinyin: "hóng dòu" },
   { lessonKey: "u6-garden", lessonTitle: "语文园地六", unit: 6, word: "北斗", pinyin: "běi dǒu" },
   { lessonKey: "u7-l14", lessonTitle: "文具的家", unit: 7, word: "红笔", pinyin: "hóng bǐ" },
@@ -198,7 +196,7 @@ export const PINYIN_WRITE_WORDS: PinyinWriteWordEntry[] = [
   { lessonKey: "u7-l16", lessonTitle: "动物王国开大会", unit: 7, word: "竹林", pinyin: "zhú lín" },
   { lessonKey: "u7-l17", lessonTitle: "小猴子下山", unit: 7, word: "高兴", pinyin: "gāo xìng" },
   { lessonKey: "u7-l17", lessonTitle: "小猴子下山", unit: 7, word: "往后", pinyin: "wǎng hòu" },
-  { lessonKey: "u7-l17", lessonTitle: "小猴子下山", unit: 7, word: "瓜子", pinyin: "guā zi" },
+  { lessonKey: "u7-l17", lessonTitle: "小猴子下山", unit: 7, word: "瓜子", pinyin: "guā zi", pendingReview: true },
   { lessonKey: "u7-l17", lessonTitle: "小猴子下山", unit: 7, word: "放着", pinyin: "fàng zhe" },
   { lessonKey: "u7-l17", lessonTitle: "小猴子下山", unit: 7, word: "兔子", pinyin: "tù zi" },
   { lessonKey: "u7-l17", lessonTitle: "小猴子下山", unit: 7, word: "白兔", pinyin: "bái tù" },

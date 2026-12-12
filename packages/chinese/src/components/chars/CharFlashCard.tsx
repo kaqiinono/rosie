@@ -2,6 +2,8 @@
 
 import { useMemo, type ReactNode } from 'react'
 import CharSpeakButton from './CharSpeakButton'
+import { readingPhrases } from '../../utils/chinese-character-reading'
+import { getLessonReadingWords, isTextHeld } from '../../utils/chinese-book-content'
 
 export interface CharFlashCardData {
   char: string
@@ -12,10 +14,14 @@ export interface CharFlashCardData {
   /** 全册正课编号 */
   bookLessonNo?: number | null
   lessonTitle: string
+  lessonKey?: string
+  reviewHolds?: readonly string[]
   radical?: string
   radicalName?: string
   structure?: string
   phrases?: string[]
+  /** 课文点字选中的原词或分句。 */
+  passagePhrase?: string
   strokeCount?: number
   isReview?: boolean
 }
@@ -42,10 +48,25 @@ export default function CharFlashCard({ data, flipped, onFlip, index = 0 }: Char
     phrases = [],
     strokeCount,
     isReview,
+    lessonKey,
+    reviewHolds,
   } = data
 
-  const displayPhrases = useMemo(() => phrases.filter(Boolean).slice(0, 3), [phrases])
+  const passagePhrase = lessonKey && data.passagePhrase && isTextHeld(reviewHolds, lessonKey, data.passagePhrase)
+    ? undefined
+    : data.passagePhrase
+  const displayPhrases = useMemo(() => {
+    const words = lessonKey ? getLessonReadingWords(lessonKey, reviewHolds) : []
+    const matches = readingPhrases(
+      char, pinyin, phrases, words, word => !lessonKey || !isTextHeld(reviewHolds, lessonKey, word),
+    )
+    if (passagePhrase && passagePhrase.length > 1 && passagePhrase.length <= 8) {
+      matches.unshift(passagePhrase)
+    }
+    return [...new Set(matches)].slice(0, 3)
+  }, [char, pinyin, phrases, passagePhrase, lessonKey, reviewHolds])
   const delay = Math.min(index * 0.03, 0.25)
+  const speakText = passagePhrase || displayPhrases[0]
 
   const infoLabel = useMemo(() => {
     const parts = unit > 0 ? [`第${unit}单元`] : ['生字']
@@ -70,11 +91,13 @@ export default function CharFlashCard({ data, flipped, onFlip, index = 0 }: Char
   const charGlyph = (large = false) => (
     <div className={`relative flex items-center justify-center ${large ? 'h-full w-full' : ''}`}>
       <span className={large ? 'cn-grid-cell-flash' : 'cn-grid-cell-sm'}>{char}</span>
-      <CharSpeakButton
-        text={char}
-        size="sm"
-        className={large ? 'absolute right-0 bottom-0' : undefined}
-      />
+      {speakText && speakText.length > 1 && (
+        <CharSpeakButton
+          text={speakText}
+          size="sm"
+          className={large ? 'absolute right-0 bottom-0' : undefined}
+        />
+      )}
     </div>
   )
 
@@ -147,7 +170,7 @@ export default function CharFlashCard({ data, flipped, onFlip, index = 0 }: Char
       }}
     >
       <div className="flex shrink-0 flex-col items-center gap-0.5 px-1 pt-0.5 text-center">
-        <p className="text-xl leading-none font-black text-sky-900">{pinyin}</p>
+        <p className="text-xl leading-none font-black text-sky-900">{pinyin || '读音待核'}</p>
         {metaLine}
       </div>
 

@@ -13,6 +13,7 @@ export function getLessonPassage(
 export type CharMarkKind = 'plain' | 'recognize' | 'write' | 'both'
 
 export interface PassageSegment {
+  start: number
   text: string
   kind: CharMarkKind
 }
@@ -25,11 +26,13 @@ export function annotatePassageParagraph(
 ): PassageSegment[] {
   const segments: PassageSegment[] = []
   let buf = ''
+  let start = 0
   let kind: CharMarkKind = 'plain'
 
   const flush = () => {
     if (buf) {
-      segments.push({ text: buf, kind })
+      segments.push({ text: buf, kind, start })
+      start += buf.length
       buf = ''
       kind = 'plain'
     }

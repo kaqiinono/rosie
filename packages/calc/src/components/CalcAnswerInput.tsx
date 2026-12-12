@@ -21,7 +21,6 @@ import MultiplicationVertical from './MultiplicationVertical'
 import { fractionPieSpec } from '../utils/calc-helpers'
 import { parseSignature } from '../utils/calc-ast'
 import type { CalcQuestion } from '@rosie/core'
-import type { FeedbackKind } from './FeedbackOverlay'
 
 type Variant = 'full' | 'compact'
 
@@ -67,11 +66,7 @@ type Props = {
   disabled: boolean
   /** Visual scale: `full` for the session route, `compact` for the modal. */
   variant?: Variant
-  /**
-   * Stretch the 竖式 surface to fill its parent's height, pinning the keypad to
-   * the bottom (full width) and letting the grid use the space above. Requires
-   * the parent to be a flex column with a definite height.
-   */
+  /** 竖式按作答区的可用宽高排列。 */
   fill?: boolean
   /** Number-pad path (two-try, input-driven). */
   input: string
@@ -84,13 +79,12 @@ type Props = {
   /** Single-shot grade for self-checking 竖式 components (true = correct, plus the child's typed answer for diagnosis). */
   onVerticalSubmit: (correct: boolean, userAnswer: string) => void
   attempt?: number
-  feedback?: FeedbackKind
-  revealAnswer?: string | null
   immersive?: boolean
-  /** When true, 竖式 auto-submits once the answer cells are complete and correct. */
+  carryAssistEnabled?: boolean
+  /** 竖式、余数和分数题完整答对后可自动提交。 */
   autoSubmitOnMatch?: boolean
-  /** Optional answer-mode control rendered immediately beside the vertical grid. */
-  modeSwitch?: ReactNode
+  /** 分数和余数的题干与作答格放在同一区域。 */
+  equation?: ReactNode
 }
 
 export default function CalcAnswerInput({
@@ -105,29 +99,46 @@ export default function CalcAnswerInput({
   onRemainderSubmit,
   onVerticalSubmit,
   attempt = 0,
-  feedback = null,
-  revealAnswer = null,
   immersive = false,
+  carryAssistEnabled,
   autoSubmitOnMatch = false,
-  modeSwitch,
+  equation,
 }: Props) {
   if (question.answer.kind === 'fraction') {
     const spec = fractionPieSpec(question)
     return spec ? (
       <FractionPie
+        equation={equation}
         operands={spec.operands}
         den={spec.den}
         op={spec.op}
+        answer={question.answer}
+        autoSubmitOnMatch={autoSubmitOnMatch}
         disabled={disabled}
-        onSubmit={(n) => onFractionSubmit(`${n}/${spec.den}`)}
+        onSubmit={onFractionSubmit}
       />
     ) : (
-      <FractionPad disabled={disabled} onSubmit={onFractionSubmit} />
+      <FractionPad
+        equation={equation}
+        answer={question.answer}
+        autoSubmitOnMatch={autoSubmitOnMatch}
+        disabled={disabled}
+        onSubmit={onFractionSubmit}
+      />
     )
   }
 
   if (question.answer.kind === 'remainder') {
-    return <RemainderPad disabled={disabled} onSubmit={onRemainderSubmit} />
+    return (
+      <RemainderPad
+        equation={equation}
+        expectedQuotient={question.answer.quotient}
+        expectedRemainder={question.answer.remainder}
+        autoSubmitOnMatch={autoSubmitOnMatch}
+        disabled={disabled}
+        onSubmit={onRemainderSubmit}
+      />
+    )
   }
 
   if (question.answerMode === 'vertical') {
@@ -143,11 +154,8 @@ export default function CalcAnswerInput({
           disabled={disabled}
           attempt={attempt}
           fill={fill}
-          feedback={feedback}
-          revealAnswer={revealAnswer}
           immersive={immersive}
           autoSubmitOnMatch={autoSubmitOnMatch}
-          modeSwitch={modeSwitch}
           onSubmit={(r) => onVerticalSubmit(r.correct, r.quotient.join(''))}
         />
       )
@@ -160,14 +168,12 @@ export default function CalcAnswerInput({
         <MultiplicationVertical
           a={ast.left}
           b={ast.right}
+          carryAssistEnabled={carryAssistEnabled}
           disabled={disabled}
           attempt={attempt}
           fill={fill}
-          feedback={feedback}
-          revealAnswer={revealAnswer}
           immersive={immersive}
           autoSubmitOnMatch={autoSubmitOnMatch}
-          modeSwitch={modeSwitch}
           onSubmit={(r) => onVerticalSubmit(r.correct, r.userResult.join(''))}
         />
       )
@@ -178,14 +184,12 @@ export default function CalcAnswerInput({
         a={ast.left}
         b={ast.right}
         op={opSym}
+        carryAssistEnabled={carryAssistEnabled}
         disabled={disabled}
         attempt={attempt}
         fill={fill}
-        feedback={feedback}
-        revealAnswer={revealAnswer}
         immersive={immersive}
         autoSubmitOnMatch={autoSubmitOnMatch}
-        modeSwitch={modeSwitch}
         onSubmit={(r) => onVerticalSubmit(r.resultCorrect, r.userResult.join(''))}
       />
     )
@@ -219,6 +223,7 @@ export default function CalcAnswerInput({
           onSubmit={onNumberSubmit}
           disabled={disabled}
           allowDecimal={question.answer.kind === 'decimal'}
+          answerDigits={question.answer.kind === 'int' ? String(question.answer.value).length : undefined}
         />
       </div>
     </>

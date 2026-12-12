@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useCallback, useMemo, useRef } from 'react'
+import { useState, useCallback, useMemo, useRef, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@rosie/core'
 import { useMathWeeklyPlan } from '@rosie/math-kit/hooks/useMathWeeklyPlan'
@@ -38,9 +38,10 @@ interface Props {
   problemSets: Record<string, ProblemSet>
   random?: boolean
   editWeekStart?: string
+  renderPage?: (slots: { content: ReactNode; actions?: ReactNode; feedback?: ReactNode }) => ReactNode
 }
 
-export default function MathWeeklyPlanEditor({ problemSets, editWeekStart, random = false }: Props) {
+export default function MathWeeklyPlanEditor({ problemSets, editWeekStart, random = false, renderPage }: Props) {
   const router = useRouter()
   const { user } = useAuth()
   const { allPlans, priorProblemMap, defaultParams, savePlan, isLoading, error: loadError } =
@@ -285,17 +286,24 @@ export default function MathWeeklyPlanEditor({ problemSets, editWeekStart, rando
     setEditingPlanStart(sourcePlan.weekStart)
   }
 
-  // ── Loading overlay ──────────────────────────────────────────────────────────
-  if (isLoading) {
-    return (
-      <div className="relative flex min-h-[calc(100dvh-3.625rem)] items-center justify-center">
-        <LoadingOverlay visible placement="content" />
-      </div>
-    )
+  function renderStatus(content: ReactNode) {
+    return renderPage ? renderPage({ content }) : content
   }
 
-  if (loadError || (editWeekStart && !sourcePlan)) return <p role="alert">无法读取计划，请刷新后重试。</p>
-  if (sourcePlan?.randomMode && sourcePlan.batchIndex !== -1) return <p>此计划已开始，可在计划列表暂停或继续。</p>
+  if (isLoading) {
+    return renderStatus(
+      <div className="relative flex min-h-[calc(100dvh-3.625rem)] items-center justify-center">
+        <LoadingOverlay visible placement="content" />
+      </div>,
+    )
+  }
+  if (loadError || (editWeekStart && !sourcePlan)) {
+    return renderStatus(<p role="alert">无法读取计划，请刷新后重试。</p>)
+  }
+  if (sourcePlan?.randomMode && sourcePlan.batchIndex !== -1) {
+    return renderStatus(<p>此计划已开始，可在计划列表暂停或继续。</p>)
+  }
+
   const isEditing = !!editingPlanStart
   const canCreate =
     selectedLessonIds.length > 0 &&
@@ -303,7 +311,49 @@ export default function MathWeeklyPlanEditor({ problemSets, editWeekStart, rando
     previewTotal > 0 &&
     (isRandom ? Number.isSafeInteger(dailyCount) && dailyCount > 0 : planEndDateStr >= planStartDate)
 
-  return (
+  async function handleSave() {
+    if (!canCreate || saving) return
+    setSaving(true)
+    setSaveError('')
+    try {
+      await handleCreatePlan()
+    } catch (e) {
+      setSaveError(e instanceof Error ? e.message : '保存失败，请重试')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const actionSize = renderPage ? ({ initial: '1', xs: '3' } as const) : '3'
+  const actions = (
+    <>
+      <Button
+        type="button"
+        color="gray"
+        size={actionSize}
+        variant="soft"
+        className={renderPage ? 'min-h-11' : undefined}
+        onClick={() => router.push('/setting/plans/math')}
+      >
+        取消
+      </Button>
+      <Button
+        type="button"
+        loading={saving}
+        onClick={handleSave}
+        disabled={!canCreate || saving}
+        variant="solid"
+        color="orange"
+        size={actionSize}
+        radius="full"
+        className={renderPage ? 'min-h-11' : 'flex-1'}
+      >
+        {isEditing ? '保存修改' : '创建计划'}
+      </Button>
+    </>
+  )
+  const feedback = saveError && <p role="alert" className="text-sm font-bold text-red-700">{saveError}</p>
+  const content = (
     <div className="mx-auto max-w-130 px-4 py-8">
       <StickerCard as="section" aria-label="计划名称与时间" size="md" elevation="sm" className="mb-4">
         <div className="mb-3">
@@ -609,32 +659,12 @@ export default function MathWeeklyPlanEditor({ problemSets, editWeekStart, rando
       </StickerCard>
 
       {isRandom && <p className="mb-3 text-sm">在计划列表启用后开始出题。当天剩余题次日继续，整批完成后隔天进入下一批。</p>}
-      {saveError && <p role="alert">{saveError}</p>}
-      {/* CTA */}
-      <div className="mb-4 flex gap-2.5">
-        <Button type="button" color="gray" size="3" variant="soft" onClick={() => router.push('/setting/plans/math')}>
-          取消
-        </Button>
-        <Button
-          type="button"
-          loading={saving}
-          onClick={async () => {
-            setSaving(true)
-            setSaveError('')
-            try { await handleCreatePlan() }
-            catch (e) { setSaveError(e instanceof Error ? e.message : '保存失败，请重试') }
-            finally { setSaving(false) }
-          }}
-          disabled={!canCreate || saving}
-          variant="solid"
-          color="orange"
-          size="3"
-          radius="full"
-          className="flex-1"
-        >
-          {isEditing ? '保存修改' : '创建计划'}
-        </Button>
-      </div>
+      {!renderPage && (
+        <>
+          {feedback}
+          <div className="mb-4 flex gap-2.5">{actions}</div>
+        </>
+      )}
 
       {allPlanProblems.length > 0 && (
         <ProblemMasteryPanel
@@ -645,4 +675,5 @@ export default function MathWeeklyPlanEditor({ problemSets, editWeekStart, rando
       )}
     </div>
   )
+  return renderPage ? renderPage({ content, actions, feedback }) : content
 }

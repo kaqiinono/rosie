@@ -130,7 +130,6 @@ export function syncOfflineQueue(owner: string): Promise<string | undefined> {
           invalidateSessionStore('word_mastery')
         }
         if (item.kind === 'math') invalidateSessionStore('math_weekly_plans')
-        if (item.kind === 'calc') invalidateSessionStore('calc_sessions_today')
       } catch (reason) {
         blocked.add(item.kind)
         if (reason instanceof Error && item.kind !== 'calc') error = reason.message

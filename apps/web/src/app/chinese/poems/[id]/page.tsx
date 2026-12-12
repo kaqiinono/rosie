@@ -11,11 +11,14 @@ export default function ChinesePoemDetailPage({
   params: Promise<{ id: string }>
 }) {
   const { id } = use(params)
-  const { bookSlug } = useChineseContext()
+  const { bookSlug, reviewHolds, isCharDataLoading, charDataError } = useChineseContext()
   const poem = useMemo(
-    () => getBookPoems(bookSlug).find((p) => p.id === id),
-    [bookSlug, id],
+    () => getBookPoems(bookSlug, reviewHolds).find((p) => p.id === id),
+    [bookSlug, id, reviewHolds],
   )
+  if (isCharDataLoading || charDataError) {
+    return <p>{charDataError ? '暂时无法读取审核状态，请稍后重试。' : '正在读取古诗…'}</p>
+  }
 
   if (!poem) {
     return (

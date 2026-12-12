@@ -2,7 +2,7 @@ import 'server-only'
 import { createHash } from 'node:crypto'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import {
-  buildSpecialBank, readSpecialCatalog, specialKinds, specialLessonOptions, WRITING_AIDS, type ChineseBookSlug, type GradedCell,
+  buildSpecialBank, readSpecialCatalog, specialQuestionHeld, specialKinds, specialLessonOptions, WRITING_AIDS, type ChineseBookSlug, type GradedCell,
   type SpecialAttempt, type SpecialKind, type SpecialQuestion, type PracticeOrder, type SpecialStartResult,
   type SpecialNextPreview, type SpecialSubmitResult,
 } from '@rosie/chinese/special-bank'
@@ -54,7 +54,7 @@ function present(row: Stored): SpecialAttempt {
     cells: row.cells, created_at: row.created_at }
 }
 
-async function catalog(db: SupabaseClient, book: ChineseBookSlug) {
+async function cachedCatalog(db: SupabaseClient, book: ChineseBookSlug) {
   const cached = catalogs.get(book)
   if (cached && cached.until > Date.now()) return cached.promise
   const entry = { promise: readSpecialCatalog(db, book), until: Date.now() + 60_000 }
@@ -63,6 +63,20 @@ async function catalog(db: SupabaseClient, book: ChineseBookSlug) {
     if (catalogs.get(book) === entry) catalogs.delete(book)
     throw error
   }
+}
+
+async function reviewHolds(db: SupabaseClient, book: ChineseBookSlug) {
+  const { data, error } = await db.rpc('chinese_review_holds')
+  const holds: unknown = isRecord(data) ? data[book] ?? [] : null
+  if (error || !Array.isArray(holds) || holds.some(key => typeof key !== 'string')) {
+    throw new SpecialError('暂时无法读取审核状态，请稍后重试。', 503)
+  }
+  return holds as string[]
+}
+
+async function catalog(db: SupabaseClient, book: ChineseBookSlug) {
+  const [shared, holds] = await Promise.all([cachedCatalog(db, book), reviewHolds(db, book)])
+  return { ...shared, holds }
 }
 
 async function roundProgress(db: SupabaseClient, owner: string, book: ChineseBookSlug, candidates: SpecialQuestion[]) {
@@ -74,9 +88,9 @@ async function roundProgress(db: SupabaseClient, owner: string, book: ChineseBoo
   return { completed: data, total: candidates.length }
 }
 
-async function buildStoredBank(db: SupabaseClient, book: ChineseBookSlug, question: Stored['question']) {
+async function buildStoredBank(db: SupabaseClient, book: ChineseBookSlug, question: Stored['question'], holds: readonly string[]) {
   return buildSpecialBank(book, question.scopeUnits ?? [question.unit], question.scopeKinds ?? [question.kind],
-    await catalog(db, book), question.scopeOrder, question.scopeLessonKeys)
+    { ...await cachedCatalog(db, book), holds }, question.scopeOrder, question.scopeLessonKeys)
 }
 
 function parseLessonKeys(book: ChineseBookSlug, units: number[], input: unknown): string[] | undefined {
@@ -103,11 +117,18 @@ export async function readSpecialPlanProgress(db: SupabaseClient, owner: string)
   return Object.fromEntries(progress)
 }
 
-async function practiceResult(db: SupabaseClient, owner: string, row: Stored, candidates?: SpecialQuestion[]) {
+async function practiceResult(db: SupabaseClient, owner: string, row: Stored, candidates?: SpecialQuestion[], currentHolds?: readonly string[]) {
   const attempt = present(row)
+  const book = parseBook(row.book)
+  if (row.cells === null) {
+    currentHolds ??= await reviewHolds(db, book)
+    if (specialQuestionHeld(row.question, currentHolds)) {
+      throw new SpecialError('这道题正在核对，请重新进入练习。', 409)
+    }
+  }
   try {
-    const book = parseBook(row.book)
-    const bank = candidates ?? await buildStoredBank(db, book, row.question)
+    const holds = currentHolds ?? await reviewHolds(db, book)
+    const bank = candidates ?? await buildStoredBank(db, book, row.question, holds)
     attempt.progress = await roundProgress(db, owner, book, bank)
   } catch {
     // A counter outage must not turn a saved answer into a submission failure.
@@ -133,7 +154,8 @@ export async function startQuestion(db: SupabaseClient, owner: string, body: Rec
   if (existing.error) throw existing.error
   if (existing.data) return practiceResult(db, owner, existing.data)
   const lessonKeys = parseLessonKeys(book, units, body.lessonKeys)
-  const candidates = buildSpecialBank(book, units, kinds, await catalog(db, book), order, lessonKeys)
+  const source = await catalog(db, book)
+  const candidates = buildSpecialBank(book, units, kinds, source, order, lessonKeys)
   if (!candidates.length) return { attempt: null, empty: true, progress: { completed: 0, total: 0 } }
   const { data, error } = await db.rpc(
     body.resumePending === true && body.restart !== true ? 'resume_chinese_special_plan_practice' : 'start_chinese_special_practice', {
@@ -143,7 +165,15 @@ export async function startQuestion(db: SupabaseClient, owner: string, body: Rec
     })),
   })
   if (error) throw error
-  if (data) return practiceResult(db, owner, data as Stored, candidates)
+  if (data) {
+    const saved = data as Stored
+    // 同一字跨课共用题号，续练 RPC 可能找到提示已暂停的旧快照。
+    if (body.resumePending === true && saved.id !== id && saved.cells === null &&
+        specialQuestionHeld(saved.question, source.holds)) {
+      return startQuestion(db, owner, { ...body, resumePending: false })
+    }
+    return practiceResult(db, owner, saved, candidates, source.holds)
+  }
   return { attempt: null, exhausted: true, progress: await roundProgress(db, owner, book, candidates) }
 }
 
@@ -158,17 +188,19 @@ export async function readAttempt(db: SupabaseClient, owner: string, id: string)
   return practiceResult(db, owner, await readStored(db, owner, id))
 }
 
-type PreviewContext = { row: Stored; bank: SpecialQuestion[]; until: number }
+type PreviewContext = { row: Stored; bank: SpecialQuestion[]; holds: string[]; until: number }
 const previews = new Map<string, PreviewContext>()
 
 async function previewContext(db: SupabaseClient, owner: string, id: string) {
   const cacheKey = owner + '/' + id
-  const cached = previews.get(cacheKey)
-  if (cached && cached.until > Date.now()) return cached
-  const row = await readStored(db, owner, id)
+  const entry = previews.get(cacheKey)
+  const cached = entry && entry.until > Date.now() ? entry : undefined
+  const row = cached?.row ?? await readStored(db, owner, id)
   const book = parseBook(row.book)
-  const bank = await buildStoredBank(db, book, row.question)
-  const context = { row, bank, until: Date.now() + 60_000 }
+  const holds = await reviewHolds(db, book)
+  if (cached && cached.holds.length === holds.length && holds.every((key, index) => cached.holds[index] === key)) return cached
+  const bank = await buildStoredBank(db, book, row.question, holds)
+  const context = { row, bank, holds, until: Date.now() + 60_000 }
   // Cache only immutable question data. The commit always checks the live attempt and round.
   if (row.cells === null) {
     if (previews.size >= 32) previews.delete(previews.keys().next().value!)
@@ -193,13 +225,15 @@ export async function previewQuestion(db: SupabaseClient, owner: string, id: str
 }
 
 export async function readShelf(db: SupabaseClient, owner: string, book: string) {
-  const [history, pending] = await Promise.all([
+  const [history, pending, holds] = await Promise.all([
     db.from(HISTORY).select(COLUMNS).eq('user_id', owner).eq('book', book)
       .order('created_at', { ascending: false }).limit(15).returns<Stored[]>(),
     db.from(TABLE).select('id', { count: 'exact', head: true }).eq('user_id', owner).eq('book', book).eq('pending', true),
+    reviewHolds(db, parseBook(book)),
   ])
   if (history.error || pending.error) throw history.error ?? pending.error
-  return { recent: history.data.map(present), pendingCount: pending.count ?? 0 }
+  const recent = history.data.filter(row => row.cells !== null || !specialQuestionHeld(row.question, holds))
+  return { recent: recent.map(present), pendingCount: pending.count ?? 0 }
 }
 
 function coordinate(value: unknown): value is number {
@@ -294,7 +328,7 @@ export async function submitQuestion(db: SupabaseClient, owner: string, id: stri
   }
   if (typeof next.stamp === 'string' && (next.key === null || typeof next.key === 'string')) {
     try {
-      const { row, bank } = await previewContext(db, owner, id)
+      const { row, bank, holds } = await previewContext(db, owner, id)
       const current = present(row)
       const cells = row.cells ?? markCells(row.question, input)
       const candidate = bank.find(q => q.key === next.key)
@@ -318,7 +352,7 @@ export async function submitQuestion(db: SupabaseClient, owner: string, id: stri
         attempt: null, ...(bank.length ? { exhausted: true } : { empty: true }), progress: current.progress,
       } }
       const reserved = present(result.next_row)
-      if (reserved.cells !== null || result.next_row.in_round === false) {
+      if (reserved.cells !== null || result.next_row.in_round === false || specialQuestionHeld(reserved.question, holds)) {
         return recover({ ...row, cells: current.cells }, replacementId)
       }
       if (reserved.question.key === next.key && questionStamp(reserved.question) === next.stamp) {

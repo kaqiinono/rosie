@@ -5,7 +5,7 @@ import { useCallback, useRef, useState } from 'react'
 import { useAuth, type CalcTimingMode } from '@rosie/core'
 import { AppDialog, DarkScope, LoadingOverlay } from '@rosie/ui'
 import { useCalcSettings, useCalcStrategies } from '../hooks/useCalcSettings'
-import { calcPlannedQuestionCount, calcExpandedQuestionCount } from '../utils/calc-planned-question-count'
+import { calcPlannedQuestionCount, calcPreviewQuestionCount } from '../utils/calc-planned-question-count'
 import { playSfx } from './audio'
 import CalcStartPanel from './CalcStartPanel'
 
@@ -49,7 +49,7 @@ export default function EmbeddedCalcStartPanel({ beforeStart, disabled, taskId }
     <CalcStartPanel
       totalQuestions={total}
       currentSessionCount={selectedCount}
-      expandedSessionCount={calcExpandedQuestionCount(settings, selectedCount)}
+      expandedSessionCount={calcPreviewQuestionCount(settings, selectedCount)}
       currentTimingMode={selectedTiming}
       currentBonusSec={selectedBonus}
       setSessionCount={setCount}

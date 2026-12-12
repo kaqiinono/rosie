@@ -2,6 +2,7 @@
 
 import { useState, useCallback } from 'react'
 import type { Problem, RatioInput, OpInput, RatioColValue } from '@rosie/core'
+import NumberPadField from '@rosie/math-kit/components/shared/NumberPadField'
 
 interface RatioDiagramProps {
   problem: Problem
@@ -171,23 +172,28 @@ function RowCell({
   return (
     <foreignObject x={x + 2} y={y + 2} width={w - 4} height="40">
       <div className="flex h-full items-center justify-center gap-0.5">
-        {/* native-ok: 比例图里嵌在图形节点中的行内填空输入框，需透明底和下划线与图形融为一体 */}
-        <input
-          placeholder="?"
-          className="w-[46px] border-none bg-transparent text-center text-sm font-bold outline-none"
-          style={{
-            color,
-            borderBottom: '1.5px solid',
-            borderBottomColor:
-              inputClass(r.id, true) === 'correct'
-                ? '#22c55e'
-                : inputClass(r.id, true) === 'incorrect'
-                  ? '#ef4444'
-                  : '#9ca3af',
-          }}
+        <NumberPadField
+          mode="digits"
+          aria-label="倍比图数值"
           value={values[r.id] || ''}
-          onChange={(e) => onChange(r.id, e.target.value)}
-        />
+          onValueChange={(raw) => onChange(r.id, raw)}
+        >
+          {/* native-ok: 比例图里嵌在图形节点中的行内填空输入框，需透明底和下划线与图形融为一体 */}
+          <input
+            placeholder="?"
+            className="w-[46px] border-none bg-transparent text-center text-sm font-bold outline-none"
+            style={{
+              color,
+              borderBottom: '1.5px solid',
+              borderBottomColor:
+                inputClass(r.id, true) === 'correct'
+                  ? '#22c55e'
+                  : inputClass(r.id, true) === 'incorrect'
+                    ? '#ef4444'
+                    : '#9ca3af',
+            }}
+          />
+        </NumberPadField>
         {r.unit && <span style={{ fontSize: 12, fontWeight: 600, color }}>{r.unit}</span>}
       </div>
     </foreignObject>
@@ -229,22 +235,27 @@ function RcolCell({
   return (
     <foreignObject x={x + 2} y={y + 2} width={w - 4} height="40">
       <div className="flex h-full items-center justify-center gap-1">
-        {/* native-ok: 比例图里嵌在图形节点中的行内填空输入框，需透明底和下划线与图形融为一体 */}
-        <input
-          placeholder="?"
-          className="w-[58px] border-none bg-transparent text-center text-sm font-bold text-[#15803d] outline-none"
-          style={{
-            borderBottom: '1.5px solid',
-            borderBottomColor:
-              inputClass(r.id, true) === 'correct'
-                ? '#22c55e'
-                : inputClass(r.id, true) === 'incorrect'
-                  ? '#ef4444'
-                  : '#9ca3af',
-          }}
+        <NumberPadField
+          mode="digits"
+          aria-label="倍比图数值"
           value={values[r.id] || ''}
-          onChange={(e) => onChange(r.id, e.target.value)}
-        />
+          onValueChange={(raw) => onChange(r.id, raw)}
+        >
+          {/* native-ok: 比例图里嵌在图形节点中的行内填空输入框，需透明底和下划线与图形融为一体 */}
+          <input
+            placeholder="?"
+            className="w-[58px] border-none bg-transparent text-center text-sm font-bold text-[#15803d] outline-none"
+            style={{
+              borderBottom: '1.5px solid',
+              borderBottomColor:
+                inputClass(r.id, true) === 'correct'
+                  ? '#22c55e'
+                  : inputClass(r.id, true) === 'incorrect'
+                    ? '#ef4444'
+                    : '#9ca3af',
+            }}
+          />
+        </NumberPadField>
       </div>
     </foreignObject>
   )
@@ -272,22 +283,26 @@ function OpCircle({
       <circle cx={cx} cy={cy} r="14" fill={deep ? '#ede9fe' : '#f5f3ff'} />
       <foreignObject x={cx - 13} y={cy - 13} width="26" height="26">
         <div className="flex h-[26px] w-[26px] items-center justify-center">
-          {/* native-ok: 比例图里嵌在图形节点中的行内填空输入框，需透明底和下划线与图形融为一体 */}
-          <input
-            type="text"
-            placeholder="?"
-            className="w-6 border-none bg-transparent text-center text-[10px] outline-none"
+          <NumberPadField
+            mode="operation"
+            aria-label="倍比图乘除运算"
             value={values[o.id] || ''}
-            onChange={(e) => onChange(o.id, e.target.value)}
-            style={{
-              color:
-                inputClass(o.id, false) === 'correct'
-                  ? '#22c55e'
-                  : inputClass(o.id, false) === 'incorrect'
-                    ? '#ef4444'
-                    : undefined,
-            }}
-          />
+            onValueChange={(raw) => onChange(o.id, raw)}
+          >
+            {/* native-ok: 比例图里嵌在图形节点中的行内填空输入框，需透明底和下划线与图形融为一体 */}
+            <input
+              placeholder="?"
+              className="w-6 border-none bg-transparent text-center text-[10px] outline-none"
+              style={{
+                color:
+                  inputClass(o.id, false) === 'correct'
+                    ? '#22c55e'
+                    : inputClass(o.id, false) === 'incorrect'
+                      ? '#ef4444'
+                      : undefined,
+              }}
+            />
+          </NumberPadField>
         </div>
       </foreignObject>
     </g>
@@ -572,23 +587,28 @@ function Col3Cell({
   return (
     <foreignObject x={x + 2} y={y + 2} width={w - 4} height="40">
       <div className="flex h-full items-center justify-center gap-0.5">
-        {/* native-ok: 比例图里嵌在图形节点中的行内填空输入框，需透明底和下划线与图形融为一体 */}
-        <input
-          placeholder="?"
-          className="w-[38px] border-none bg-transparent text-center text-[13px] font-bold outline-none"
-          style={{
-            color,
-            borderBottom: '1.5px solid',
-            borderBottomColor:
-              inputClass(r.id, true) === 'correct'
-                ? '#22c55e'
-                : inputClass(r.id, true) === 'incorrect'
-                  ? '#ef4444'
-                  : '#9ca3af',
-          }}
+        <NumberPadField
+          mode="digits"
+          aria-label="倍比图数值"
           value={values[r.id] || ''}
-          onChange={(e) => onChange(r.id, e.target.value)}
-        />
+          onValueChange={(raw) => onChange(r.id, raw)}
+        >
+          {/* native-ok: 比例图里嵌在图形节点中的行内填空输入框，需透明底和下划线与图形融为一体 */}
+          <input
+            placeholder="?"
+            className="w-[38px] border-none bg-transparent text-center text-[13px] font-bold outline-none"
+            style={{
+              color,
+              borderBottom: '1.5px solid',
+              borderBottomColor:
+                inputClass(r.id, true) === 'correct'
+                  ? '#22c55e'
+                  : inputClass(r.id, true) === 'incorrect'
+                    ? '#ef4444'
+                    : '#9ca3af',
+            }}
+          />
+        </NumberPadField>
         {r.unit && <span style={{ fontSize: 11, fontWeight: 600, color }}>{r.unit}</span>}
       </div>
     </foreignObject>
@@ -798,22 +818,26 @@ function Ratio3ColSVG({ problem, values, onChange, inputClass }: SvgProps) {
             <circle cx={cx} cy={cy} r="14" fill={fill} />
             <foreignObject x={cx - 13} y={cy - 13} width="26" height="26">
               <div className="flex h-[26px] w-[26px] items-center justify-center">
-                {/* native-ok: 比例图里嵌在图形节点中的行内填空输入框，需透明底和下划线与图形融为一体 */}
-                <input
-                  type="text"
-                  placeholder="?"
-                  className="w-6 border-none bg-transparent text-center text-[9px] font-bold outline-none"
-                  style={{
-                    color:
-                      inputClass(o!.id, false) === 'correct'
-                        ? '#22c55e'
-                        : inputClass(o!.id, false) === 'incorrect'
-                          ? '#ef4444'
-                          : color,
-                  }}
+                <NumberPadField
+                  mode="operation"
+                  aria-label="倍比图乘除运算"
                   value={values[o!.id] || ''}
-                  onChange={(e) => onChange(o!.id, e.target.value)}
-                />
+                  onValueChange={(raw) => onChange(o!.id, raw)}
+                >
+                  {/* native-ok: 比例图里嵌在图形节点中的行内填空输入框，需透明底和下划线与图形融为一体 */}
+                  <input
+                    placeholder="?"
+                    className="w-6 border-none bg-transparent text-center text-[9px] font-bold outline-none"
+                    style={{
+                      color:
+                        inputClass(o!.id, false) === 'correct'
+                          ? '#22c55e'
+                          : inputClass(o!.id, false) === 'incorrect'
+                            ? '#ef4444'
+                            : color,
+                    }}
+                  />
+                </NumberPadField>
               </div>
             </foreignObject>
           </g>
@@ -830,22 +854,26 @@ function Ratio3ColSVG({ problem, values, onChange, inputClass }: SvgProps) {
             <circle cx={cx} cy={cy} r="14" fill={fill} />
             <foreignObject x={cx - 13} y={cy - 13} width="26" height="26">
               <div className="flex h-[26px] w-[26px] items-center justify-center">
-                {/* native-ok: 比例图里嵌在图形节点中的行内填空输入框，需透明底和下划线与图形融为一体 */}
-                <input
-                  type="text"
-                  placeholder="?"
-                  className="w-6 border-none bg-transparent text-center text-[9px] font-bold outline-none"
-                  style={{
-                    color:
-                      inputClass(o!.id, false) === 'correct'
-                        ? '#22c55e'
-                        : inputClass(o!.id, false) === 'incorrect'
-                          ? '#ef4444'
-                          : color,
-                  }}
+                <NumberPadField
+                  mode="operation"
+                  aria-label="倍比图乘除运算"
                   value={values[o!.id] || ''}
-                  onChange={(e) => onChange(o!.id, e.target.value)}
-                />
+                  onValueChange={(raw) => onChange(o!.id, raw)}
+                >
+                  {/* native-ok: 比例图里嵌在图形节点中的行内填空输入框，需透明底和下划线与图形融为一体 */}
+                  <input
+                    placeholder="?"
+                    className="w-6 border-none bg-transparent text-center text-[9px] font-bold outline-none"
+                    style={{
+                      color:
+                        inputClass(o!.id, false) === 'correct'
+                          ? '#22c55e'
+                          : inputClass(o!.id, false) === 'incorrect'
+                            ? '#ef4444'
+                            : color,
+                    }}
+                  />
+                </NumberPadField>
               </div>
             </foreignObject>
           </g>
@@ -864,43 +892,51 @@ function Ratio3ColSVG({ problem, values, onChange, inputClass }: SvgProps) {
               <circle cx={cxA} cy={cy} r="12" fill="#3b82f622" />
               <foreignObject x={cxA - 11} y={cy - 11} width="22" height="22">
                 <div className="flex h-[22px] w-[22px] items-center justify-center">
-                  {/* native-ok: 比例图里嵌在图形节点中的行内填空输入框，需透明底和下划线与图形融为一体 */}
-                  <input
-                    type="text"
-                    placeholder="?"
-                    className="w-5 border-none bg-transparent text-center text-[8px] font-bold text-[#1d4ed8] outline-none"
+                  <NumberPadField
+                    mode="operation"
+                    aria-label="倍比图乘除运算"
                     value={values[`${o.id}-a`] || ''}
-                    onChange={(e) => onChange(`${o.id}-a`, e.target.value)}
-                    style={{
-                      color:
-                        inputClass(`${o.id}-a`, false) === 'correct'
-                          ? '#22c55e'
-                          : inputClass(`${o.id}-a`, false) === 'incorrect'
-                            ? '#ef4444'
-                            : '#1d4ed8',
-                    }}
-                  />
+                    onValueChange={(raw) => onChange(`${o.id}-a`, raw)}
+                  >
+                    {/* native-ok: 比例图里嵌在图形节点中的行内填空输入框，需透明底和下划线与图形融为一体 */}
+                    <input
+                      placeholder="?"
+                      className="w-5 border-none bg-transparent text-center text-[8px] font-bold text-[#1d4ed8] outline-none"
+                      style={{
+                        color:
+                          inputClass(`${o.id}-a`, false) === 'correct'
+                            ? '#22c55e'
+                            : inputClass(`${o.id}-a`, false) === 'incorrect'
+                              ? '#ef4444'
+                              : '#1d4ed8',
+                      }}
+                    />
+                  </NumberPadField>
                 </div>
               </foreignObject>
               <circle cx={cxB} cy={cy} r="12" fill="#6366f122" />
               <foreignObject x={cxB - 11} y={cy - 11} width="22" height="22">
                 <div className="flex h-[22px] w-[22px] items-center justify-center">
-                  {/* native-ok: 比例图里嵌在图形节点中的行内填空输入框，需透明底和下划线与图形融为一体 */}
-                  <input
-                    type="text"
-                    placeholder="?"
-                    className="w-5 border-none bg-transparent text-center text-[8px] font-bold text-[#4338ca] outline-none"
+                  <NumberPadField
+                    mode="operation"
+                    aria-label="倍比图乘除运算"
                     value={values[`${o.id}-b`] || ''}
-                    onChange={(e) => onChange(`${o.id}-b`, e.target.value)}
-                    style={{
-                      color:
-                        inputClass(`${o.id}-b`, false) === 'correct'
-                          ? '#22c55e'
-                          : inputClass(`${o.id}-b`, false) === 'incorrect'
-                            ? '#ef4444'
-                            : '#4338ca',
-                    }}
-                  />
+                    onValueChange={(raw) => onChange(`${o.id}-b`, raw)}
+                  >
+                    {/* native-ok: 比例图里嵌在图形节点中的行内填空输入框，需透明底和下划线与图形融为一体 */}
+                    <input
+                      placeholder="?"
+                      className="w-5 border-none bg-transparent text-center text-[8px] font-bold text-[#4338ca] outline-none"
+                      style={{
+                        color:
+                          inputClass(`${o.id}-b`, false) === 'correct'
+                            ? '#22c55e'
+                            : inputClass(`${o.id}-b`, false) === 'incorrect'
+                              ? '#ef4444'
+                              : '#4338ca',
+                      }}
+                    />
+                  </NumberPadField>
                 </div>
               </foreignObject>
             </g>

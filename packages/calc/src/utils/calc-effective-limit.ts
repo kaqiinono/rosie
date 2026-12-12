@@ -2,7 +2,7 @@ import type { CalcQuestion } from '@rosie/core'
 import type { PresentationKey } from './calc-concept-key'
 import { resolveTargetSec } from './calc-session-policy'
 
-/** Consecutive within-limit corrects required to enter mastered. */
+/** Correct practice rounds required to resolve a mistake. Independent mastery is tracked separately. */
 export const MASTERY_STREAK_K = 3
 
 export type EffectiveLimitInput = {

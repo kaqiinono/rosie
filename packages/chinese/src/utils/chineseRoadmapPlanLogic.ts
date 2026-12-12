@@ -1,6 +1,7 @@
 import type { ChineseLessonRow, LessonCharGroup } from '../types/chineseCharData'
 import type { ChineseBookSlug } from './chinese-books'
-import { parseBookSlug } from './chinese-helpers'
+import { localLessonKey, parseBookSlug } from './chinese-helpers'
+import { accumulationLessonKey } from './chinese-accumulation-helpers'
 import { getLessonDisplayInfo, sortLessonsPedagogically } from './chinese-lesson-display'
 import { chineseRoute } from './chinese-routes'
 import type { RoadmapNode, RoadmapNodeState } from './chinese-roadmap'
@@ -110,7 +111,7 @@ type PracticePlanForPhases = {
   }[]
   phraseItems: { lessonKey: string }[]
   poems: { unit: number; source?: string; lesson?: number }[]
-  accumulationItems: { unit: number }[]
+  accumulationItems: { unit: number; lessonKey?: string }[]
   blankItems: { lessonKey: string }[]
   readingLessons: { lessonKey: string }[]
   pinyinWriteItems: { lessonKey: string }[]
@@ -153,8 +154,7 @@ export function presentPhasesForLesson(
   }
 
   if (
-    lessonKind === 'garden' &&
-    plan.accumulationItems.some((item) => item.unit === lessonMeta.unit)
+    plan.accumulationItems.some((item) => accumulationLessonKey(item) === localLessonKey(lessonKey))
   ) {
     phases.add('accumulation')
   }

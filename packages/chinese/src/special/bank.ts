@@ -1,7 +1,8 @@
 import type { ChineseCharProfile } from '../types/chineseCharData'
 import type { ChineseBookSlug } from '../utils/chinese-books'
-import { getBookLessonPassages, getBookPinyinWriteWords } from '../utils/chinese-book-content'
+import { getBookLessonPassages, getBookPinyinWriteWords, getBookPoems, isCharHeld, isTextHeld } from '../utils/chinese-book-content'
 import { localLessonKey } from '../utils/chinese-helpers'
+import { passageReadingAt, readingPhrases } from '../utils/chinese-character-reading'
 import type { LessonCharGroup } from '../utils/g1b/types'
 import { recitationQuestions } from './recitation'
 import { specialKinds, type PracticeOrder } from './types'
@@ -22,9 +23,23 @@ export interface SpecialQuestion {
 }
 
 export interface SpecialBankData {
+  holds?: readonly string[]
   lessonGroups: readonly Pick<LessonCharGroup, 'lessonKey' | 'unit' | 'lessonTitle' | 'write' | 'writePinyin'>[]
   chars: readonly Pick<ChineseCharProfile, 'char' | 'pinyin' | 'pinyinAlt' | 'phrases'>[]
   previouslyTaught?: readonly string[]
+}
+
+/** 待答快照也须按原题的课次和完整提示复核，不能只比对跨课复用的题号。 */
+export function specialQuestionHeld(question: SpecialQuestion, holds?: readonly string[]) {
+  if (!holds?.length) return false
+  const lesson = question.lessonKey
+  if (!lesson) return true
+  const text = question.before + question.answer + question.after
+  if (isTextHeld(holds, lesson, text)) return true
+  if (question.kind === 'poem' || question.kind === 'accumulation') {
+    return holds.some(key => key.startsWith('poem:') && question.key.includes(`:blank:${key.slice(5)}:`))
+  }
+  return [...text].some(char => isCharHeld(holds, lesson, char))
 }
 
 // Rosie starts with 一下. The earlier 写字表 is in 人教版 一年级上册 (2024), p.108.
@@ -35,6 +50,7 @@ function learnedUnits(data: SpecialBankData): Map<string, number> {
   for (const char of [...firstSemester, ...(data.previouslyTaught ?? [])]) learned.set(char, 0)
   for (const group of data.lessonGroups) {
     for (const char of group.write) {
+      if (isCharHeld(data.holds, group.lessonKey, char)) continue
       learned.set(char, Math.min(learned.get(char) ?? Infinity, group.unit))
     }
   }
@@ -59,28 +75,24 @@ function groupWords(words: WordModel[]): Map<string, WordModel[]> {
 
 function pinyinPrompt(
   char: string, words: WordModel[], profile: SpecialBankData['chars'][number] | undefined,
-  reading: string, clauses: string[],
+  reading: string, clauses: string[], allowed: (text: string) => boolean,
 ) {
-  const profileReading = profile && !profile.pinyinAlt.length ? profile.pinyin.trim().normalize('NFC') : undefined
-  const expected = reading?.trim().normalize('NFC') || profileReading
+  const expected = reading?.trim().normalize('NFC')
   if (!expected) return null
 
   // A repeated character would display the answer in the same word (e.g. 妹妹).
   const oneOccurrence = (text: string) => text.includes(char) && text.indexOf(char) === text.lastIndexOf(char)
   const candidates = words.filter(({ word }) => word.length > 1 && oneOccurrence(word))
-  const annotated = candidates.find(({ word, pinyin }) => {
-    const syllables = pinyin.trim().normalize('NFC').split(/\s+/)
-    return syllables.length === word.length &&
-      syllables[word.indexOf(char)].toLowerCase() === expected.toLowerCase()
-  })
-  // A conflicting annotated example must not re-enter as an unannotated phrase.
-  const fallback = !candidates.length && profileReading === expected
-    ? profile?.phrases.find(word => /^[\u3400-\u9fff]{2,6}$/.test(word) && oneOccurrence(word))
-    : undefined
-  const phrase = annotated?.word ?? fallback
+  // Never reuse a conflicting lesson word as an unannotated fallback. When the
+  // lesson has no candidates, only allow independently matched phrase readings.
+  const matches = readingPhrases(char, expected, profile?.phrases, candidates, allowed)
+  const phrase = candidates.length
+    ? candidates.find(({ word }) => matches.includes(word))?.word
+    : matches.find(word => profile?.phrases.includes(word) || clauses.some(clause => clause.includes(word)))
   if (!phrase) return null
   const text = clauses.find(clause =>
-    clause.length <= 36 && clause.includes(phrase) && oneOccurrence(clause),
+    clause.length <= 36 && clause.includes(phrase) && oneOccurrence(clause) &&
+    passageReadingAt(clause, clause.indexOf(char), words, [expected], [], allowed).pinyin === expected,
   ) ?? phrase
   const position = text.indexOf(char)
   return { before: text.slice(0, position), after: text.slice(position + 1), hint: expected }
@@ -114,19 +126,25 @@ function questionsForKind(
 ): SpecialQuestion[] {
   const selected = new Set(units)
   if (kind === 'accumulation' || kind === 'poem') {
-    const questions = recitationQuestions(book, selected, kind, learnedUnits(data))
+    const questions = recitationQuestions(book, selected, kind, learnedUnits(data), data.holds)
     return lessons ? questions.filter(question => question.lessonKey && lessons.has(question.lessonKey)) : questions
   }
 
-  const words = groupWords(getBookPinyinWriteWords(book))
+  const words = groupWords(getBookPinyinWriteWords(book, data.holds))
   const profiles = new Map(data.chars.map(profile => [profile.char, profile]))
-  const passages = new Map(getBookLessonPassages(book).map(p => [p.lessonKey, p.paragraphs]))
+  const heldPoemLessons = new Set(getBookPoems(book)
+    .filter(p => p.source === 'lesson' && data.holds?.includes('poem:' + p.id))
+    .map(p => `u${p.unit}-l${p.lesson}`))
+  const passages = new Map(getBookLessonPassages(book)
+    .filter(p => !heldPoemLessons.has(p.lessonKey))
+    .map(p => [p.lessonKey, p.paragraphs]))
   const questions = new Map<string, SpecialQuestion>()
   for (const group of data.lessonGroups) {
     if (!selected.has(group.unit)) continue
     const localKey = localLessonKey(group.lessonKey)
     if (lessons && !lessons.has(localKey)) continue
-    const lessonWords = words.get(localKey) ?? []
+    const allowed = (text: string) => !isTextHeld(data.holds, localKey, text)
+    const lessonWords = (words.get(localKey) ?? []).filter(({ word }) => allowed(word))
     const base = { kind, title: group.lessonTitle, unit: group.unit, lessonKey: localKey, before: '', after: '' }
     if (kind === 'word') {
       for (const { word, pinyin } of lessonWords) {
@@ -138,17 +156,18 @@ function questionsForKind(
     }
 
     const clauses = kind === 'pinyin'
-      ? (passages.get(localKey) ?? []).flatMap(p => p.split(/[，。；！？」：“”\s]+/))
+      ? (passages.get(localKey) ?? []).flatMap(p => p.split(/[，。；！？」：“”\s]+/)).filter(allowed)
       : []
     for (const [index, char] of group.write.entries()) {
+      if (isCharHeld(data.holds, localKey, char)) continue
       const key = [book, kind, char].join(':')
       if (questions.has(key)) continue
       if (kind === 'character') {
         const reading = group.writePinyin[index]
-        const prompt = pinyinPrompt(char, lessonWords, profiles.get(char), reading, [])
+        const prompt = pinyinPrompt(char, lessonWords, profiles.get(char), reading, [], allowed)
         questions.set(key, { ...base, key, answer: char, hint: reading, ...prompt })
       } else {
-        const prompt = pinyinPrompt(char, lessonWords, profiles.get(char), group.writePinyin[index], clauses)
+        const prompt = pinyinPrompt(char, lessonWords, profiles.get(char), group.writePinyin[index], clauses, allowed)
         if (prompt) questions.set(key, { ...base, ...prompt, key, answer: char })
       }
     }

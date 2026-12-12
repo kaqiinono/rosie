@@ -31,12 +31,12 @@ export const ACCUMULATION: AccumulationUnit[] = [
   {
     "items": [
       {
-        "source": "《老子》",
-        "text": "轻诺必寡信。"
-      },
-      {
         "source": "《左传》",
         "text": "失信不立。"
+      },
+      {
+        "source": "《管子》",
+        "text": "诚信者，天下之结也。"
       },
       {
         "source": "《韩非子》",

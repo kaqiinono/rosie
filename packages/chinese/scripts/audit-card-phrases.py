@@ -8,10 +8,9 @@ import re
 from collections import defaultdict
 from pathlib import Path
 
-PKG = Path(__file__).resolve().parents[1]
+from card_phrase_rules import NO_COMPOUND_REQUIRED, phrase_text, valid_example
 
-# 组词不含本字但经复核确认为教师材料（课课贴）原表印刷内容的例外（疑为「相亲相爱」拆印）
-PHRASE_EXCEPTIONS = {"相亲"}
+PKG = Path(__file__).resolve().parents[1]
 
 
 def load_json_export(path: Path, const_name: str):
@@ -34,23 +33,23 @@ def audit_book(book_slug: str) -> tuple[int, int, int, int, int, list[str]]:
         for char in group.get("recognize", []) + group.get("write", [])
     }
     generated_phrases: dict[str, set[str]] = defaultdict(set)
+    issues: list[str] = []
     for row in chars:
-        # phrases 条目可能是纯字符串或打标对象 {text, source}
-        generated_phrases[row["char"]].update(
-            text
-            for text in (
-                (phrase.get("text", "") if isinstance(phrase, dict) else str(phrase)).strip()
-                for phrase in row.get("phrases", [])
-            )
-            if text
-        )
+        char = row["char"]
+        for item in row.get("phrases", []):
+            phrase = phrase_text(item)
+            if not phrase:
+                issues.append(f"{book_slug}/{char} empty-card-phrase: {item!r}")
+                continue
+            if phrase in generated_phrases[char]:
+                issues.append(f"{book_slug}/{char} duplicate-card-phrase: {phrase}")
+            generated_phrases[char].add(phrase)
     for row in lesson_phrases:
         phrase = row["phrase"].strip()
         if len(phrase) == 2:
             for char in phrase:
                 if char in used_chars:
                     generated_phrases[char].add(phrase)
-    issues: list[str] = []
     card_count = 0
     missing_profile_count = 0
     missing_phrase_count = 0
@@ -71,10 +70,11 @@ def audit_book(book_slug: str) -> tuple[int, int, int, int, int, list[str]]:
                 missing_profiles.append(char)
                 continue
             phrases = sorted(generated_phrases[char])
-            if not phrases:
+            if not phrases and f"{book_slug}::{char}" not in NO_COMPOUND_REQUIRED:
                 missing_phrases.append(char)
-            elif any(char not in phrase and phrase not in PHRASE_EXCEPTIONS for phrase in phrases):
-                unrelated_phrases.append(char)
+            for phrase in phrases:
+                if not valid_example(char, phrase):
+                    unrelated_phrases.append(f"{char}→{phrase}")
 
         prefix = f"{book_slug}/{group['lessonKey']}《{group['lessonTitle']}》"
         if missing_profiles:
@@ -85,7 +85,7 @@ def audit_book(book_slug: str) -> tuple[int, int, int, int, int, list[str]]:
             issues.append(f"{prefix} missing-phrases: {' '.join(missing_phrases)}")
         if unrelated_phrases:
             unrelated_phrase_count += len(unrelated_phrases)
-            issues.append(f"{prefix} phrase-without-char: {' '.join(unrelated_phrases)}")
+            issues.append(f"{prefix} invalid-card-phrase: {' '.join(unrelated_phrases)}")
 
     return (
         len(groups),
@@ -126,7 +126,7 @@ def main() -> int:
             print(f" - {issue}")
         return 1
 
-    print("\nOK: all flash cards have character-specific phrases")
+    print("\nOK: card examples and coverage checked")
     return 0
 
 
