@@ -1,6 +1,7 @@
 import type { ChineseCharProfile } from '../types/chineseCharData'
 import type { ChineseBookSlug } from '../utils/chinese-books'
 import { getBookLessonPassages, getBookPinyinWriteWords } from '../utils/chinese-book-content'
+import { localLessonKey } from '../utils/chinese-helpers'
 import type { LessonCharGroup } from '../utils/g1b/types'
 import { recitationQuestions } from './recitation'
 import { specialKinds, type PracticeOrder } from './types'
@@ -86,17 +87,18 @@ function pinyinPrompt(
 
 export function buildSpecialBank(
   book: ChineseBookSlug, units: readonly number[], kinds: readonly SpecialKind[], data: SpecialBankData,
-  order: PracticeOrder = 'lesson',
+  order: PracticeOrder = 'lesson', lessonKeys?: readonly string[],
 ): SpecialQuestion[] {
   // A garden poem can supply the same blank through two selected kinds.
   const questions = new Map<string, SpecialQuestion>()
+  const lessons = lessonKeys === undefined ? undefined : new Set(lessonKeys)
   for (const kind of specialKinds.filter(value => kinds.includes(value))) {
-    for (const question of questionsForKind(book, units, kind, data)) {
+    for (const question of questionsForKind(book, units, kind, data, lessons)) {
       if (!questions.has(question.key)) questions.set(question.key, question)
     }
   }
   const lessonOrder = new Map(data.lessonGroups.map((group, index) =>
-    [group.lessonKey.split('::').pop()!, index] as const))
+    [localLessonKey(group.lessonKey), index] as const))
   const rank = (q: SpecialQuestion) => lessonOrder.get(q.lessonKey ?? '') ?? Number.MAX_SAFE_INTEGER
   return [...questions.values()].sort((a, b) => {
     const lesson = a.unit - b.unit || rank(a) - rank(b)
@@ -107,10 +109,12 @@ export function buildSpecialBank(
 
 function questionsForKind(
   book: ChineseBookSlug, units: readonly number[], kind: SpecialKind, data: SpecialBankData,
+  lessons?: ReadonlySet<string>,
 ): SpecialQuestion[] {
   const selected = new Set(units)
   if (kind === 'accumulation' || kind === 'poem') {
-    return recitationQuestions(book, selected, kind, learnedUnits(data))
+    const questions = recitationQuestions(book, selected, kind, learnedUnits(data))
+    return lessons ? questions.filter(question => question.lessonKey && lessons.has(question.lessonKey)) : questions
   }
 
   const words = groupWords(getBookPinyinWriteWords(book))
@@ -119,7 +123,8 @@ function questionsForKind(
   const questions = new Map<string, SpecialQuestion>()
   for (const group of data.lessonGroups) {
     if (!selected.has(group.unit)) continue
-    const localKey = group.lessonKey.split('::').pop()!
+    const localKey = localLessonKey(group.lessonKey)
+    if (lessons && !lessons.has(localKey)) continue
     const lessonWords = words.get(localKey) ?? []
     const base = { kind, title: group.lessonTitle, unit: group.unit, lessonKey: localKey, before: '', after: '' }
     if (kind === 'word') {

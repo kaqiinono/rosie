@@ -1,5 +1,11 @@
 import type { ChineseLessonRow } from '../types/chineseCharData'
-import type { LessonKind } from './g1b/types'
+import type { ChineseLessonMeta, LessonKind } from './g1b/types'
+
+export function textbookLessonKey(unit: number, lesson: ChineseLessonMeta): string {
+  if (lesson.kind === 'garden') return `u${unit}-garden`
+  if (lesson.kind === 'happy_reading') return `u${unit}-happy-reading`
+  return `u${unit}-l${lesson.lesson}`
+}
 
 const KIND_ORDER: Record<LessonKind, number> = {
   lesson: 0,

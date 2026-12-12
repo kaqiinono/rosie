@@ -5,7 +5,7 @@ import { AppDialog, FormSelect } from '@rosie/ui'
 import { Button, TextField } from '@rosie/ui/themes'
 import { CHINESE_BOOKS, getChineseBook } from '../utils/chinese-books'
 import { createChineseSpecialPlan } from './plans'
-import { defaultSpecialScope, specialOrderLabels, specialUnitLabel, type SpecialScope } from './selection'
+import { canPracticeSpecialScope, defaultSpecialScope, specialOrderLabels, specialScopeLabel, type SpecialScope } from './selection'
 import SpecialScopeFields from './SpecialScopeFields'
 import { specialKindLabels } from './types'
 
@@ -28,7 +28,7 @@ export default function SpecialPlanDialog({ owner, fixedScope, returnFocusRef, o
   const nameId = useId()
   const bookLabel = getChineseBook(scope.book)!.label
   const suggestedTitle = `${bookLabel}专项练习`
-  const canSave = scope.units.length > 0 && scope.kinds.length > 0
+  const canSave = canPracticeSpecialScope(scope)
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -63,8 +63,8 @@ export default function SpecialPlanDialog({ owner, fixedScope, returnFocusRef, o
         {fixedScope ? (
           <dl className="grid gap-2 text-sm text-text-secondary">
             <div>
-              <dt className="font-bold">教材与单元</dt>
-              <dd className="mt-1">{bookLabel} · {scope.units.map(specialUnitLabel).join('、')}</dd>
+              <dt className="font-bold">教材与范围</dt>
+              <dd className="mt-1">{bookLabel} · {specialScopeLabel(scope)}</dd>
             </div>
             <div>
               <dt className="font-bold">练习内容</dt>

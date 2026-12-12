@@ -1,7 +1,7 @@
 import { supabase } from '@rosie/core'
 import type { ChineseBookSlug } from '../utils/chinese-books'
-import type { SpecialKind } from './bank'
-import type { PracticeOrder, SpecialAttempt, SpecialCell, SpecialStartResult, SpecialNextPreview, SpecialSubmitResult } from './types'
+import type { SpecialScope } from './selection'
+import type { SpecialAttempt, SpecialCell, SpecialStartResult, SpecialNextPreview, SpecialSubmitResult } from './types'
 
 export { specialKindLabels } from './types'
 
@@ -32,8 +32,8 @@ export function loadOverview(owner: string, book: ChineseBookSlug, signal: Abort
   return request<SpecialOverview>(owner, '?book=' + book, undefined, signal)
 }
 
-export function startPractice(owner: string, book: ChineseBookSlug, kinds: SpecialKind[], units: number[], requestId: string, restart: boolean, order: PracticeOrder) {
-  return request<SpecialStartResult>(owner, '', { action: 'start', book, kinds, units, requestId, restart, order })
+export function startPractice(owner: string, scope: SpecialScope, requestId: string, restart: boolean) {
+  return request<SpecialStartResult>(owner, '', { action: 'start', ...scope, requestId, restart })
 }
 
 export function readAttempt(owner: string, id: string) {

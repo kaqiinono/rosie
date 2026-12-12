@@ -6,14 +6,15 @@ type SpecialPlanRow = Pick<SpecialScope, 'units' | 'kinds'> & {
   title: string
   book_slug: SpecialScope['book']
   practice_order: SpecialScope['order']
+  lesson_keys: string[] | null
 }
 
 export type ChineseSpecialPlan = SpecialScope & { id: string; title: string }
 
-const PLAN_SELECT = 'id, title, book_slug, units, kinds, practice_order'
+const PLAN_SELECT = 'id, title, book_slug, units, kinds, practice_order, lesson_keys'
 
-function toPlan({ book_slug, practice_order, ...fields }: SpecialPlanRow): ChineseSpecialPlan {
-  return { ...fields, book: book_slug, order: practice_order }
+function toPlan({ book_slug, practice_order, lesson_keys, ...fields }: SpecialPlanRow): ChineseSpecialPlan {
+  return { ...fields, book: book_slug, order: practice_order, lessonKeys: lesson_keys ?? undefined }
 }
 
 export const chineseSpecialPlansStore = createUserSessionStore<ChineseSpecialPlan[]>('chinese_special_plans', {
@@ -44,6 +45,7 @@ export async function createChineseSpecialPlan(owner: string, id: string, title:
     title,
     book_slug: scope.book,
     units: scope.units,
+    lesson_keys: scope.lessonKeys ?? null,
     kinds: scope.kinds,
     practice_order: scope.order,
   }, { onConflict: 'user_id,id', ignoreDuplicates: true })

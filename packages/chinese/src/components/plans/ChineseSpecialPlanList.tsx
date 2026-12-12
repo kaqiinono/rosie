@@ -7,7 +7,7 @@ import { StickerCard } from '@rosie/ui'
 import { Badge, Button, Spinner } from '@rosie/ui/themes'
 import { getChineseBook } from '../../utils/chinese-books'
 import { archiveChineseSpecialPlan, chineseSpecialPlansStore, type ChineseSpecialPlan } from '../../special/plans'
-import { specialOrderLabels, specialPracticeHref, specialUnitLabel } from '../../special/selection'
+import { specialOrderLabels, specialPracticeHref, specialScopeLabel } from '../../special/selection'
 import { specialKindLabels } from '../../special/types'
 
 export default function ChineseSpecialPlanList({ user }: { user: User }) {
@@ -46,7 +46,7 @@ export default function ChineseSpecialPlanList({ user }: { user: User }) {
           <div className="grid gap-2">
             <div><Badge color="orange" variant="soft">{getChineseBook(plan.book)?.label ?? plan.book}</Badge></div>
             <h3 className="text-lg font-black break-words text-text-primary">{plan.title}</h3>
-            <p className="text-sm text-text-secondary">{plan.units.map(specialUnitLabel).join('、')}</p>
+            <p className="text-sm text-text-secondary">{specialScopeLabel(plan)}</p>
             <p className="text-sm text-text-secondary">{plan.kinds.map(kind => specialKindLabels[kind]).join('、')} · {specialOrderLabels[plan.order]}</p>
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-orange-100 pt-3">

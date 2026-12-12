@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useImmersive } from '@rosie/core'
 import { AppDialog, StickerCard } from '@rosie/ui'
-import { Badge, Button } from '@rosie/ui/themes'
+import { Badge, Button, Switch } from '@rosie/ui/themes'
 import { useChineseContext } from '../context/ChineseContext'
 import { ChinesePageHeader, ChinesePageShell } from '../components/ChinesePageLayout'
 import { getChineseBook } from '../utils/chinese-books'
@@ -12,7 +12,7 @@ import { loadOverview, previewPractice, readAttempt, specialKindLabels, startPra
 import PracticeBoard from './PracticeBoard'
 import SpecialPlanDialog from './SpecialPlanDialog'
 import SpecialScopeFields from './SpecialScopeFields'
-import { readSpecialScope, type SpecialScope, type SpecialScopeParams } from './selection'
+import { canPracticeSpecialScope, readSpecialScope, specialQuestionLocation, type SpecialScope, type SpecialScopeParams } from './selection'
 import ParentReview from './ParentReview'
 import { resultSummary } from './SpecialResult'
 import { type SpecialAttempt, type SpecialCell, type SpecialStartResult, type SpecialNextPreview } from './types'
@@ -26,8 +26,16 @@ export default function ChineseSpecialPage({ params }: { params?: SpecialScopePa
 
 function PracticePage({ owner, initialScope }: { owner: string; initialScope: SpecialScope }) {
   const [scope, setScope] = useState(initialScope)
-  const { book, units, kinds, order } = scope
+  const { book } = scope
   const meta = getChineseBook(book)!
+  const autoAdvanceKey = `rosie:chinese:special:auto-advance:${owner}`
+  const [autoAdvance, setAutoAdvance] = useState(() => {
+    try {
+      return localStorage.getItem(autoAdvanceKey) !== 'off'
+    } catch {
+      return true
+    }
+  })
   const [planDialogOpen, setPlanDialogOpen] = useState(false)
   const [planSaved, setPlanSaved] = useState(false)
   const createPlanButton = useRef<HTMLButtonElement>(null)
@@ -36,7 +44,7 @@ function PracticePage({ owner, initialScope }: { owner: string; initialScope: Sp
   const [revision, setRevision] = useState(0)
   const [reviewing, setReviewing] = useState(false)
   const [attempt, setAttempt] = useState<SpecialAttempt | null>(null)
-  const [reviewDelay, setReviewDelay] = useState<'idle' | 'reading' | 'elapsed'>('idle')
+  const [reviewDelay, setReviewDelay] = useState<'idle' | 'reading' | 'paused' | 'elapsed'>('idle')
   const [dirty, setDirty] = useState(false)
   const [confirmLeave, setConfirmLeave] = useState(false)
   const [poolState, setPoolState] = useState<{ exhausted: boolean; progress?: SpecialAttempt['progress'] } | null>(null)
@@ -104,6 +112,15 @@ function PracticePage({ owner, initialScope }: { owner: string; initialScope: Sp
     setError('')
   }
 
+  function changeAutoAdvance(enabled: boolean) {
+    setAutoAdvance(enabled)
+    try {
+      localStorage.setItem(autoAdvanceKey, enabled ? 'on' : 'off')
+    } catch {
+      // Keep the current setting usable when browser storage is unavailable.
+    }
+  }
+
   const perform = useCallback(async (task: () => Promise<void>) => {
     if (busyRef.current) return
     busyRef.current = true
@@ -115,31 +132,33 @@ function PracticePage({ owner, initialScope }: { owner: string; initialScope: Sp
   }, [])
 
   const startRequest = useCallback((restart: boolean) => {
-    const scope = [book, kinds.join(','), units.join(','), order, restart].join('|')
-    if (pendingStart.current?.scope !== scope) pendingStart.current = { scope, id: crypto.randomUUID() }
+    const key = JSON.stringify([scope.book, scope.units, scope.kinds, scope.order, scope.lessonKeys, restart])
+    if (pendingStart.current?.scope !== key) pendingStart.current = { scope: key, id: crypto.randomUUID() }
     return pendingStart.current
-  }, [book, kinds, units, order])
+  }, [scope])
 
   const start = useCallback((restart = false) => {
     void perform(async () => {
       setReviewDelay('idle')
       const request = startRequest(restart)
-      const next = request.ready ?? await startPractice(owner, book, kinds, units, request.id, restart, order)
+      const next = request.ready ?? await startPractice(owner, scope, request.id, restart)
       pendingStart.current = null
       if (next.attempt) enter(next.attempt)
       else setPoolState({ exhausted: !!next.exhausted, progress: next.progress })
     })
-  }, [book, kinds, units, order, owner, enter, perform, startRequest])
+  }, [scope, owner, enter, perform, startRequest])
 
   useEffect(() => {
-    if (reviewDelay !== 'reading') return
-    const timer = window.setTimeout(() => setReviewDelay('elapsed'), 3000)
+    if (!autoAdvance || reviewDelay !== 'reading') return
+    const timer = window.setTimeout(() => {
+      setReviewDelay(current => current === 'reading' ? 'elapsed' : current)
+    }, 3000)
     return () => window.clearTimeout(timer)
-  }, [reviewDelay])
+  }, [autoAdvance, reviewDelay])
 
   useEffect(() => {
-    if (reviewDelay === 'elapsed' && attempt?.cells && !busy) start()
-  }, [reviewDelay, attempt, busy, start])
+    if (autoAdvance && reviewDelay === 'elapsed' && attempt?.cells && !busy) start()
+  }, [autoAdvance, reviewDelay, attempt, busy, start])
 
   function resume(id: string) {
     void perform(async () => {
@@ -149,6 +168,7 @@ function PracticePage({ owner, initialScope }: { owner: string; initialScope: Sp
         book,
         kinds: saved.kinds ?? [saved.question.kind],
         units: saved.units ?? [saved.question.unit],
+        lessonKeys: saved.lessonKeys,
         order: saved.order ?? 'lesson',
       })
       enter(saved)
@@ -159,7 +179,7 @@ function PracticePage({ owner, initialScope }: { owner: string; initialScope: Sp
     if (!attempt || busyRef.current) return
     busyRef.current = true
     setBusy(true)
-    setReviewDelay('reading')
+    setReviewDelay(autoAdvance ? 'reading' : 'paused')
     try {
       const currentId = attempt.id
       const request = startRequest(false)
@@ -188,7 +208,7 @@ function PracticePage({ owner, initialScope }: { owner: string; initialScope: Sp
     {poolState.exhausted && !attempt && <p className="font-bold">{progressLabel}</p>}
     <p>{poolState.exhausted
       ? progress && progress.completed === progress.total ? '本轮全部完成。' : '本轮已没有新题，尚未提交的题目不计入进度。'
-      : '所选单元没有这些题型的题目，请调整选择。'}</p>
+      : '所选范围没有这些题型的题目，请调整选择。'}</p>
     <div className="flex flex-wrap gap-2">
       {attempt && <Button variant="soft" onClick={goHome}>重选练习范围</Button>}
       {poolState.exhausted && <Button disabled={busy} onClick={() => start(true)}>重新开始一轮</Button>}
@@ -198,9 +218,23 @@ function PracticePage({ owner, initialScope }: { owner: string; initialScope: Sp
     if (writing && dirty) setConfirmLeave(true)
     else goHome()
   }}>返回专项</Button>
+  const reviewStatus = reviewDelay === 'reading' ? '3 秒后自动进入下一题'
+    : reviewDelay === 'paused' ? (writing ? '正在保存笔迹…' : autoAdvance ? '已暂停自动切题' : null)
+    : reviewDelay === 'elapsed' ? (writing ? '正在保存笔迹并准备下一题…' : '正在进入下一题…')
+    : null
+  const reviewFooter = poolMessage || (
+    <div className="flex flex-wrap items-center gap-2 border-t border-kid-line pt-3">
+      {reviewStatus && <p role="status" className="text-sm text-text-secondary">{reviewStatus}</p>}
+      <div className="ml-auto">
+        <Button size="3" color="orange" disabled={busy || writing} loading={busy} onClick={() => start()}>
+          下一题
+        </Button>
+      </div>
+    </div>
+  )
 
   return <ChinesePageShell width="standard">
-    <ChinesePageHeader eyebrow={attempt ? `${meta.label} · 第 ${attempt.question.unit} 单元` : meta.label}
+    <ChinesePageHeader eyebrow={attempt ? `${meta.label} · ${specialQuestionLocation(book, attempt.question)}` : meta.label}
       title={reviewing ? '家长批改' : attempt ? <span className="inline-flex flex-wrap items-center gap-2">
         {specialKindLabels[attempt.question.kind]}
         <Badge color="orange" variant="soft" radius="full" aria-live="polite">{progressLabel}</Badge>
@@ -221,16 +255,11 @@ function PracticePage({ owner, initialScope }: { owner: string; initialScope: Sp
           onSubmit={submit}
           disabled={busy}
           onDirtyChange={attempt.cells !== null ? undefined : setDirty}
+          onCompare={() => setReviewDelay(current =>
+            current === 'reading' || current === 'elapsed' ? 'paused' : current
+          )}
+          reviewFooter={reviewFooter}
         />
-        {(attempt.cells !== null || reviewDelay !== 'idle') && <>
-          {reviewDelay !== 'idle' && <p role="status" className="text-sm text-text-secondary">
-            {reviewDelay === 'reading' ? '3 秒后自动进入下一题' : writing ? '正在保存笔迹并准备下一题…' : '正在进入下一题…'}
-          </p>}
-          {poolMessage || <Button size="3" disabled={busy} loading={busy} onClick={() => {
-            if (reviewDelay === 'idle') start()
-            else setReviewDelay('elapsed')
-          }}>下一题</Button>}
-        </>}
       </section>
     ) : <div className="space-y-5">
       <StickerCard className="space-y-6">
@@ -238,11 +267,21 @@ function PracticePage({ owner, initialScope }: { owner: string; initialScope: Sp
           changeScope()
           setScope(next)
         }} />
+        <label className="flex min-h-11 items-center justify-between gap-3 border-t border-kid-line pt-3">
+          <span className="space-y-1">
+            <span className="block text-base font-extrabold" id="special-auto-advance-label">自动切题</span>
+            <span className="text-text-secondary block text-sm" id="special-auto-advance-description">
+              {autoAdvance ? '答案显示 3 秒且保存成功后自动进入下一题。' : '提交后停留在答案对照页，点「下一题」继续。'}
+            </span>
+          </span>
+          <Switch size="2" color="orange" checked={autoAdvance} onCheckedChange={changeAutoAdvance} disabled={busy}
+            aria-labelledby="special-auto-advance-label" aria-describedby="special-auto-advance-description" />
+        </label>
         {poolMessage}
         <div className="flex flex-wrap items-center gap-2">
-          {!poolMessage && <Button size="3" loading={busy} disabled={!units.length || !kinds.length || busy}
+          {!poolMessage && <Button size="3" loading={busy} disabled={!canPracticeSpecialScope(scope) || busy}
             onClick={() => start()}>开始练习</Button>}
-          <Button ref={createPlanButton} size="3" variant="soft" disabled={!units.length || !kinds.length || busy}
+          <Button ref={createPlanButton} size="3" variant="soft" disabled={!canPracticeSpecialScope(scope) || busy}
             onClick={() => { setPlanSaved(false); setPlanDialogOpen(true) }}>创建专项练习计划</Button>
         </div>
         {planSaved && <div className="flex flex-wrap items-center gap-2">
@@ -259,7 +298,7 @@ function PracticePage({ owner, initialScope }: { owner: string; initialScope: Sp
           {overview.recent.map(item => <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
             <div>
               <p className="font-bold">{specialKindLabels[item.question.kind]} · {item.question.title}</p>
-              <p className="text-sm text-text-secondary">第 {item.question.unit} 单元 · {resultSummary(item.cells)}</p>
+              <p className="text-sm text-text-secondary">{specialQuestionLocation(book, item.question)} · {resultSummary(item.cells)}</p>
             </div>
             <Button variant="soft" disabled={busy} onClick={() => resume(item.id)}>{item.cells ? '看结果' : '继续练习'}</Button>
           </li>)}

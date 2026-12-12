@@ -70,6 +70,7 @@ Each icon button is 32×32px, with accessible labels and titles; props are `tone
 Persistence remains the caller's responsibility.
 `InlineHandwritingPad fullWidth` fills its available width including the tool rail and scales
 the SVG proportionally, preserving stored ink coordinates. The default compact layout is unchanged.
+With `crossGuides`, pass a Themes `Button` with `size="4"` through `trailingAction` to add a primary action beside the writing tools. The caller owns the action and its disabled state.
 
 学习工具栏的装饰图标用 `LearningIcon` from `@rosie/ui`，按动作传 `name`（calculator / wordCards / plan / learn / focus / listen / readAloud / print / pause / crown / record / bookmark），默认 20px。按钮提供可见文字或无障碍名称。彩色 SVG 随应用存于 `apps/web/public/icons/plump`，来自 [Streamline](https://github.com/webalys-hq/streamline-vectors) 免费 Plump 图集，每份 SVG 保留 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 署名。暂停使用实心双竖条，皇冠使用金色填充的 Lucide Crown。
 

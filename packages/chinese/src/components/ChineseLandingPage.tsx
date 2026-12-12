@@ -1,7 +1,13 @@
+'use client'
+
+import { Suspense, useEffect } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
-import { PageAccountRow, StickerCard } from '@rosie/ui'
+import { useRouter, useSearchParams } from 'next/navigation'
+import { useAuth, useHydrated } from '@rosie/core'
+import { LoadingOverlay, PageAccountRow, StickerCard } from '@rosie/ui'
 import { Badge, Button } from '@rosie/ui/themes'
+import { readPreferredChineseBook, savePreferredChineseBook } from '../utils/chinese-book-preference'
 import { CHINESE_BOOKS, type ChineseBookSlug } from '../utils/chinese-books'
 import { chineseRoute } from '../utils/chinese-routes'
 import ChineseDailyCard from './ChineseDailyCard'
@@ -15,6 +21,34 @@ const bookCovers: Record<ChineseBookSlug, string> = {
 }
 
 export default function ChineseLandingPage() {
+  return (
+    <Suspense fallback={<ChineseEntryLoading />}>
+      <ChineseBookPicker />
+    </Suspense>
+  )
+}
+
+function ChineseEntryLoading() {
+  return (
+    <ChinesePageShell className="flex min-h-dvh flex-col">
+      <LoadingOverlay visible placement="content" />
+    </ChinesePageShell>
+  )
+}
+
+function ChineseBookPicker() {
+  const { user, loading } = useAuth()
+  const hydrated = useHydrated()
+  const router = useRouter()
+  const chooseBook = useSearchParams().get('choose') === '1'
+  const preferredBook = hydrated && user && !chooseBook ? readPreferredChineseBook(user.id) : null
+
+  useEffect(() => {
+    if (preferredBook) router.replace(chineseRoute(preferredBook))
+  }, [preferredBook, router])
+
+  if (!hydrated || loading || preferredBook) return <ChineseEntryLoading />
+
   return (
     <ChinesePageShell className="space-y-4 sm:space-y-5">
       <PageAccountRow
@@ -76,6 +110,10 @@ export default function ChineseLandingPage() {
             <StickerCard key={book.slug} asChild interactive size="sm" elevation="sm">
               <Link
                 href={chineseRoute(book.slug)}
+                replace
+                onClick={() => {
+                  if (user && book.isOpen) savePreferredChineseBook(user.id, book.slug)
+                }}
                 className="group relative isolate flex min-w-0 flex-col gap-3 overflow-hidden no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700"
               >
                 <span

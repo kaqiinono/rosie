@@ -1,13 +1,13 @@
 'use client'
 
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { Eraser, Keyboard, Undo2 } from 'lucide-react'
 import { StickerCard } from './StickerCard'
 import type { HandwritingStroke } from './HandwritingField'
 import { Flex, IconButton } from './themes'
 
 /** Original ink shared by previews and exams. A completed stroke commits without a confirmation popover. */
-export function InlineHandwritingPad({ label, strokes, onChange, readOnly, word = false, onDrawingChange, canvasSize, onKeyboardRequest, landscape = false, fullWidth = false, crossGuides = false, maxStrokes = 250 }: {
+export function InlineHandwritingPad({ label, strokes, onChange, readOnly, word = false, onDrawingChange, canvasSize, onKeyboardRequest, landscape = false, fullWidth = false, crossGuides = false, maxStrokes = 250, trailingAction }: {
   label: string; strokes: readonly HandwritingStroke[]; onChange: (strokes: readonly HandwritingStroke[]) => void
   readOnly: boolean; word?: boolean; onDrawingChange: (drawing: boolean) => void
   canvasSize?: { width: number; height: number }
@@ -16,12 +16,18 @@ export function InlineHandwritingPad({ label, strokes, onChange, readOnly, word 
   fullWidth?: boolean
   /** Square writing area with center guides and controls below the paper. */
   crossGuides?: boolean
+  /** Optional action at the end of the below-canvas toolbar in cross-guides mode. */
+  trailingAction?: ReactNode
   maxStrokes?: number
   /** Wider symbol pad; grows with its question row up to 96px. */
   landscape?: boolean
 }) {
   const width = canvasSize?.width ?? (word ? 600 : landscape ? 320 : 200)
   const height = canvasSize?.height ?? 200
+  const toolSize = crossGuides ? '4' : '1'
+  const iconSize = crossGuides ? 24 : 16
+  const toolVariant = crossGuides ? 'soft' : 'ghost'
+  const toolRadius = crossGuides ? 'full' : undefined
   const pointer = useRef<number | null>(null)
   const ink = useRef(strokes)
   const [draft, setDraft] = useState(strokes)
@@ -80,11 +86,26 @@ export function InlineHandwritingPad({ label, strokes, onChange, readOnly, word 
         </svg>
       </StickerCard>
     </div>
-    {!readOnly && <StickerCard size="none" elevation="flat" variant={crossGuides ? 'soft' : 'outlined'} radius="none" className={crossGuides ? 'shrink-0' : '-ml-0.5 shrink-0'}>
-      <Flex direction={crossGuides ? 'row' : 'column'} justify={crossGuides ? 'end' : 'between'} align="center" gap={crossGuides ? '4' : '0'} height="100%" p={crossGuides ? '2' : '1'} aria-label={`${label}书写操作`}>
-      <IconButton size={crossGuides ? '4' : '1'} variant={crossGuides ? 'soft' : 'ghost'} color="gray" title="撤销最后一笔" aria-label={`撤销${label}最后一笔`} disabled={drawing || !strokes.length} onClick={() => onChange(strokes.slice(0, -1))}><Undo2 size={crossGuides ? 24 : 16} strokeWidth={crossGuides ? 2 : 1.5} aria-hidden="true" /></IconButton>
-      <IconButton size={crossGuides ? '4' : '1'} variant={crossGuides ? 'soft' : 'ghost'} color="gray" title="清除本格" aria-label={`清除${label}`} disabled={drawing || !strokes.length} onClick={() => onChange([])}><Eraser size={crossGuides ? 24 : 16} strokeWidth={crossGuides ? 2 : 1.5} aria-hidden="true" /></IconButton>
-      {onKeyboardRequest && <IconButton size="1" variant="ghost" color="gray" title={strokes.length ? '清除笔迹后可切换键盘' : '键盘输入'} aria-label={`${label}切换键盘输入`} disabled={drawing || strokes.length > 0} onClick={onKeyboardRequest}><Keyboard size={16} strokeWidth={1.5} aria-hidden="true" /></IconButton>}
+    {!readOnly && <StickerCard size="none" elevation="flat" variant={crossGuides ? 'soft' : 'outlined'} tone={crossGuides ? 'paper' : 'white'} radius="none" className={crossGuides ? 'shrink-0' : '-ml-0.5 shrink-0'}>
+      <Flex role="group" aria-label={`${label}书写操作`} direction={crossGuides ? 'row' : 'column'}
+        justify={crossGuides ? 'end' : 'between'} align="center" gap={crossGuides ? '2' : '0'}
+        height="100%" p={crossGuides ? '0' : '1'} pt={crossGuides ? '2' : undefined}>
+        <IconButton size={toolSize} variant={toolVariant} radius={toolRadius} color="gray"
+          title="撤销最后一笔" aria-label={`撤销${label}最后一笔`} disabled={drawing || !strokes.length}
+          onClick={() => onChange(strokes.slice(0, -1))}>
+          <Undo2 size={iconSize} strokeWidth={crossGuides ? 2 : 1.5} aria-hidden="true" />
+        </IconButton>
+        <IconButton size={toolSize} variant={toolVariant} radius={toolRadius} color="gray"
+          title="清除本格" aria-label={`清除${label}`} disabled={drawing || !strokes.length}
+          onClick={() => onChange([])}>
+          <Eraser size={iconSize} strokeWidth={crossGuides ? 2 : 1.5} aria-hidden="true" />
+        </IconButton>
+        {onKeyboardRequest && <IconButton size="1" variant="ghost" color="gray"
+          title={strokes.length ? '清除笔迹后可切换键盘' : '键盘输入'} aria-label={`${label}切换键盘输入`}
+          disabled={drawing || strokes.length > 0} onClick={onKeyboardRequest}>
+          <Keyboard size={16} strokeWidth={1.5} aria-hidden="true" />
+        </IconButton>}
+        {crossGuides && trailingAction}
       </Flex>
     </StickerCard>}
   </Flex>

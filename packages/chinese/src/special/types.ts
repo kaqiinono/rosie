@@ -29,6 +29,7 @@ export type SpecialAttempt = {
   id: string
   book: string
   units?: number[]
+  lessonKeys?: string[]
   kinds?: SpecialKind[]
   order?: PracticeOrder
   question: SpecialQuestion
