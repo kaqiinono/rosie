@@ -1,3 +1,5 @@
+'use client'
+
 import { createUserSessionStore, refreshSessionStore, supabase } from '@rosie/core'
 import type { User } from '@supabase/supabase-js'
 import { loadSpecialPlanProgress } from './client'
