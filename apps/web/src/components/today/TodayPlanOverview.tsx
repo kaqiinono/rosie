@@ -20,7 +20,7 @@ export type TodayPlanCardModel = {
   label: string
   icon: string
   href: string | null
-  resumeHref?: string
+  resumeHref?: string | null
   done: number | string | null
   total: number | null
   subtitle: string
@@ -80,7 +80,7 @@ export type BuildTodayPlanCardsInput = {
     pct: number
     allDone: boolean
     href: string
-    resumeHref?: string
+    resumeHref?: string | null
   }
 }
 
@@ -324,7 +324,7 @@ export function TodayPlanOverviewCards({
           const illustration = subjectIllustrations?.[card.key]
           const sync = offlineActions ? 'none' : syncBySubject[card.key]
           const showActions = allowReset && sync !== 'none'
-          const resumeHref = card.resumeHref ?? card.href
+          const resumeHref = card.resumeHref === undefined ? card.href : card.resumeHref
           const style = {
             background: card.tone.idleBg,
             border: `1.5px solid ${card.tone.idleBorder}`,

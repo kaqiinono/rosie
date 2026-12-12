@@ -18,6 +18,8 @@ export type {
   ChineseRoadmapCatalog,
 } from './hooks/useChineseRoadmapProgress'
 export { useChineseBookLessons } from './hooks/useChineseBookLessons'
+export { useChineseSpecialPlans } from './special/plans'
+export { specialPracticeHref } from './special/selection'
 export {
   useChineseRoadmapPlan,
   chineseRoadmapPlansStore,

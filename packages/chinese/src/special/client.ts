@@ -32,8 +32,12 @@ export function loadOverview(owner: string, book: ChineseBookSlug, signal: Abort
   return request<SpecialOverview>(owner, '?book=' + book, undefined, signal)
 }
 
-export function startPractice(owner: string, scope: SpecialScope, requestId: string, restart: boolean) {
-  return request<SpecialStartResult>(owner, '', { action: 'start', ...scope, requestId, restart })
+export function loadSpecialPlanProgress(owner: string) {
+  return request<Record<string, { completed: number; total: number }>>(owner, '?planProgress=1')
+}
+
+export function startPractice(owner: string, scope: SpecialScope, requestId: string, restart: boolean, resumePending = false) {
+  return request<SpecialStartResult>(owner, '', { action: 'start', ...scope, requestId, restart, resumePending })
 }
 
 export function readAttempt(owner: string, id: string) {

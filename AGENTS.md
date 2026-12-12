@@ -566,6 +566,7 @@ Both math and English share a weekly plan system with the same Thursday-start we
   above the menu, with direct practice links. The header offers cloud backup of unfinished practice.
   Cards with local pending progress offer resume and clear actions. The chevron opens `/today` for plan
   details and the 「记录」 entry.
+- The Chinese cards open the account's enabled plan, which can be either a daily roadmap or a saved special plan. The database limits both plan types to one enabled plan per account. The plan list also links directly to practice for paused plans.
 
 ### PWA
 

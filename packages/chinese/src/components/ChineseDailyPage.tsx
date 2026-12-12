@@ -10,6 +10,9 @@ import { buildChineseRoadmap } from '../utils/chinese-roadmap'
 import { getLessonDisplayInfo } from '../utils/chinese-lesson-display'
 import { masteryKey } from '../utils/chinese-helpers'
 import { useChineseRoadmapPlan } from '../hooks/useChineseRoadmapPlan'
+import { useChineseSpecialPlans } from '../special/plans'
+import { specialPracticeHref, specialScopeLabel } from '../special/selection'
+import { specialKindLabels } from '../special/types'
 import { setActiveChineseBook } from '../hooks/useActiveChineseBook'
 import {
   buildChinesePlanPracticeHref,
@@ -21,7 +24,7 @@ import type { CharTrack } from '../utils/chinese-helpers'
 import { formatPlanQuizTypes } from './plans/chinese-roadmap-plan-shared'
 import { ChinesePageHeader, ChinesePageShell } from './ChinesePageLayout'
 import { Badge, Button } from '@rosie/ui/themes'
-import { StickerCard } from '@rosie/ui'
+import { LoadingOverlay, StickerCard } from '@rosie/ui'
 
 interface LessonChar {
   char: string
@@ -46,15 +49,16 @@ export default function ChineseDailyPage() {
     charKeyForBook,
   } = useChineseContext()
   const { activePlan, completedPlan, isLoading: plansLoading } = useChineseRoadmapPlan(user)
-  const planCompleted = !activePlan && !!completedPlan
+  const { activeSpecialPlan, isLoading: specialLoading } = useChineseSpecialPlans(user)
+  const planCompleted = !activeSpecialPlan && !activePlan && !!completedPlan
+  const focusBook = activeSpecialPlan?.book ?? activePlan?.bookSlug ?? completedPlan?.bookSlug
   const today = todayStr()
   const [flipped, setFlipped] = useState(false)
   const [previewIdx, setPreviewIdx] = useState(0)
 
   useEffect(() => {
-    if (activePlan) setActiveChineseBook(activePlan.bookSlug)
-    else if (completedPlan) setActiveChineseBook(completedPlan.bookSlug)
-  }, [activePlan, completedPlan])
+    if (focusBook) setActiveChineseBook(focusBook)
+  }, [focusBook])
 
   const orderedKeys = useMemo(
     () => orderedPlanLessonKeys(lessons, activePlan?.bookSlug ?? bookSlug),
@@ -141,8 +145,23 @@ export default function ChineseDailyPage() {
       ? `第${currentNode.unit}单元 · ${display?.label ?? currentNode.lessonTitle}`
       : ''
 
-  if (plansLoading || (isCharDataLoading && !isCharDataReady)) {
-    return <p className="p-6 text-center text-sm text-text-secondary">加载中…</p>
+  if (plansLoading || specialLoading || (!activeSpecialPlan && isCharDataLoading && !isCharDataReady)) {
+    return <ChinesePageShell><div className="relative min-h-64"><LoadingOverlay visible placement="content" /></div></ChinesePageShell>
+  }
+
+  if (activeSpecialPlan) {
+    return (
+      <ChinesePageShell>
+        <ChinesePageHeader title="今日语文" description={today} />
+        <StickerCard as="section" tone="peach" size="lg" className="space-y-3">
+          <Badge color="orange" variant="soft" radius="full">专项计划</Badge>
+          <h2 className="break-words text-xl font-black text-text-primary">{activeSpecialPlan.title}</h2>
+          <p className="text-sm text-text-secondary">{specialScopeLabel(activeSpecialPlan)}</p>
+          <p className="text-sm text-text-secondary">{activeSpecialPlan.kinds.map(kind => specialKindLabels[kind]).join(' · ')}</p>
+          <Button asChild color="orange" size="3"><Link href={specialPracticeHref(activeSpecialPlan, { start: true })}>练习</Link></Button>
+        </StickerCard>
+      </ChinesePageShell>
+    )
   }
 
   if (!isCharDataReady) {

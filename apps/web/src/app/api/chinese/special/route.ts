@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createAdminSupabase, lookupUserFromRequest } from '@/lib/api-auth'
 import {
-  gradeQuestion, isRecord, parseBook, parseId, previewQuestion, readAttempt, readReviews, readShelf,
+  gradeQuestion, isRecord, parseBook, parseId, previewQuestion, readAttempt, readReviews, readShelf, readSpecialPlanProgress,
   requireParent, SpecialError, startQuestion, submitQuestion,
 } from '@/lib/chinese-special-practice'
 
@@ -19,6 +19,7 @@ async function handle(request: Request) {
     const db = createAdminSupabase()
     if (request.method === 'GET') {
       const params = new URL(request.url).searchParams
+      if (params.has('planProgress')) return json(await readSpecialPlanProgress(db, user.id))
       if (params.has('previewAfter')) return json(await previewQuestion(db, user.id, parseId(params.get('previewAfter'))))
       if (params.has('id')) return json(await readAttempt(db, user.id, parseId(params.get('id'))))
       return json(await readShelf(db, user.id, parseBook(params.get('book'))))

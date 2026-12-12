@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useImmersive } from '@rosie/core'
-import { AppDialog, StickerCard } from '@rosie/ui'
+import { AppDialog, LoadingOverlay, StickerCard } from '@rosie/ui'
 import { Badge, Button, Switch } from '@rosie/ui/themes'
 import { useChineseContext } from '../context/ChineseContext'
 import { ChinesePageHeader, ChinesePageShell } from '../components/ChinesePageLayout'
@@ -11,6 +11,7 @@ import { getChineseBook } from '../utils/chinese-books'
 import { loadOverview, previewPractice, readAttempt, specialKindLabels, startPractice, submitPractice, type SpecialOverview } from './client'
 import PracticeBoard from './PracticeBoard'
 import SpecialPlanDialog from './SpecialPlanDialog'
+import { chineseSpecialPlanProgressStore } from './plans'
 import SpecialScopeFields from './SpecialScopeFields'
 import { canPracticeSpecialScope, readSpecialScope, specialQuestionLocation, type SpecialScope, type SpecialScopeParams } from './selection'
 import ParentReview from './ParentReview'
@@ -20,11 +21,12 @@ import { type SpecialAttempt, type SpecialCell, type SpecialStartResult, type Sp
 export default function ChineseSpecialPage({ params }: { params?: SpecialScopeParams }) {
   const { user, bookSlug } = useChineseContext()
   const scope = readSpecialScope(bookSlug, params)
-  return user ? <PracticePage key={JSON.stringify([user.id, scope])} owner={user.id} initialScope={scope} /> :
+  const autoStart = params?.start === '1' && canPracticeSpecialScope(scope)
+  return user ? <PracticePage key={JSON.stringify([user.id, scope, autoStart])} owner={user.id} initialScope={scope} autoStart={autoStart} /> :
     <ChinesePageShell><p role="status">正在读取账号…</p></ChinesePageShell>
 }
 
-function PracticePage({ owner, initialScope }: { owner: string; initialScope: SpecialScope }) {
+function PracticePage({ owner, initialScope, autoStart }: { owner: string; initialScope: SpecialScope; autoStart: boolean }) {
   const [scope, setScope] = useState(initialScope)
   const { book } = scope
   const meta = getChineseBook(book)!
@@ -49,6 +51,8 @@ function PracticePage({ owner, initialScope }: { owner: string; initialScope: Sp
   const [confirmLeave, setConfirmLeave] = useState(false)
   const [poolState, setPoolState] = useState<{ exhausted: boolean; progress?: SpecialAttempt['progress'] } | null>(null)
   const [busy, setBusy] = useState(false)
+  const [openingPlan, setOpeningPlan] = useState(autoStart)
+  const autoStartConsumed = useRef(false)
   const busyRef = useRef(false)
   const pendingStart = useRef<{ scope: string; id: string; afterId?: string; ready?: SpecialStartResult } | null>(null)
   const preview = useRef<{ afterId: string; value: SpecialNextPreview } | null>(null)
@@ -137,16 +141,23 @@ function PracticePage({ owner, initialScope }: { owner: string; initialScope: Sp
     return pendingStart.current
   }, [scope])
 
-  const start = useCallback((restart = false) => {
-    void perform(async () => {
+  const start = useCallback((restart = false, resumePending = false) => {
+    return perform(async () => {
       setReviewDelay('idle')
       const request = startRequest(restart)
-      const next = request.ready ?? await startPractice(owner, scope, request.id, restart)
+      const next = request.ready ?? await startPractice(owner, scope, request.id, restart, resumePending)
+      if (restart) chineseSpecialPlanProgressStore.invalidate(owner)
       pendingStart.current = null
       if (next.attempt) enter(next.attempt)
       else setPoolState({ exhausted: !!next.exhausted, progress: next.progress })
     })
   }, [scope, owner, enter, perform, startRequest])
+
+  useEffect(() => {
+    if (!autoStart || autoStartConsumed.current) return
+    autoStartConsumed.current = true
+    void start(false, true).finally(() => setOpeningPlan(false))
+  }, [autoStart, start])
 
   useEffect(() => {
     if (!autoAdvance || reviewDelay !== 'reading') return
@@ -157,7 +168,7 @@ function PracticePage({ owner, initialScope }: { owner: string; initialScope: Sp
   }, [autoAdvance, reviewDelay])
 
   useEffect(() => {
-    if (autoAdvance && reviewDelay === 'elapsed' && attempt?.cells && !busy) start()
+    if (autoAdvance && reviewDelay === 'elapsed' && attempt?.cells && !busy) void start()
   }, [autoAdvance, reviewDelay, attempt, busy, start])
 
   function resume(id: string) {
@@ -187,6 +198,7 @@ function PracticePage({ owner, initialScope }: { owner: string; initialScope: Sp
       const cells = await prepareCells()
       const prepared = preview.current?.afterId === currentId ? preview.current.value : undefined
       const saved = await submitPractice(owner, currentId, cells, request.id, prepared)
+      chineseSpecialPlanProgressStore.invalidate(owner)
       request.id = saved.nextRequestId ?? request.id
       request.ready = saved.confirmed && prepared?.question ? { attempt: {
         ...saved.attempt, ...saved.confirmed, question: prepared.question, cells: null,
@@ -200,6 +212,10 @@ function PracticePage({ owner, initialScope }: { owner: string; initialScope: Sp
       setReviewDelay('idle')
       throw cause
     } finally { busyRef.current = false; setBusy(false) }
+  }
+
+  if (openingPlan) {
+    return <ChinesePageShell><div className="relative min-h-64"><LoadingOverlay visible placement="content" /></div></ChinesePageShell>
   }
 
   const progress = poolState?.progress ?? attempt?.progress
@@ -226,7 +242,7 @@ function PracticePage({ owner, initialScope }: { owner: string; initialScope: Sp
     <div className="flex flex-wrap items-center gap-2 border-t border-kid-line pt-3">
       {reviewStatus && <p role="status" className="text-sm text-text-secondary">{reviewStatus}</p>}
       <div className="ml-auto">
-        <Button size="3" color="orange" disabled={busy || writing} loading={busy} onClick={() => start()}>
+        <Button size="3" color="orange" disabled={busy || writing} loading={busy} onClick={() => void start()}>
           下一题
         </Button>
       </div>
@@ -280,7 +296,7 @@ function PracticePage({ owner, initialScope }: { owner: string; initialScope: Sp
         {poolMessage}
         <div className="flex flex-wrap items-center gap-2">
           {!poolMessage && <Button size="3" loading={busy} disabled={!canPracticeSpecialScope(scope) || busy}
-            onClick={() => start()}>开始练习</Button>}
+            onClick={() => void start(false, autoStart)}>开始练习</Button>}
           <Button ref={createPlanButton} size="3" variant="soft" disabled={!canPracticeSpecialScope(scope) || busy}
             onClick={() => { setPlanSaved(false); setPlanDialogOpen(true) }}>创建专项练习计划</Button>
         </div>

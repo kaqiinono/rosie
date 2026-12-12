@@ -17,12 +17,13 @@ export function resolveChinesePlanCreateStatus(hasActive: boolean): 'active' | '
 export function buildChinesePlanPracticeHref(
   plan: Pick<ChineseRoadmapPlan, 'id' | 'quizTypes' | 'bookSlug'>,
   batchKeys: string[],
+  { review = false }: { review?: boolean } = {},
 ): string {
   const q = new URLSearchParams({
     lessons: batchKeys.join(','),
     types: plan.quizTypes.join(','),
-    planId: plan.id,
   })
+  if (!review) q.set('planId', plan.id)
   return `${chineseRoute(plan.bookSlug, 'chars/practice')}?${q.toString()}`
 }
 

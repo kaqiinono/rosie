@@ -28,6 +28,8 @@ import { useCalcTodaySessions } from '@rosie/calc'
 import {
   useChineseRoadmapProgress,
   useChineseRoadmapPlan,
+  useChineseSpecialPlans,
+  specialPracticeHref,
   chineseRoute,
   setActiveChineseBook,
   buildChinesePlanPracticeHref,
@@ -110,7 +112,7 @@ function PendingBanner({
   savedHint,
 }: {
   sync: TodayPlanSyncStatus
-  href: string
+  href: string | null
   savedHint?: string
 }) {
   if (sync === 'none') return null
@@ -125,12 +127,11 @@ function PendingBanner({
           <span className="ml-1 font-semibold text-amber-800/80">· {savedHint}</span>
         ) : null}
       </div>
-      <Link
-        href={href}
-        className="rounded-full bg-amber-600 px-3 py-1 text-[11px] font-bold text-white no-underline"
-      >
-        继续练习 →
-      </Link>
+      {href && (
+        <Link href={href} className="rounded-full bg-amber-600 px-3 py-1 text-[11px] font-bold text-white no-underline">
+          继续练习 →
+        </Link>
+      )}
     </div>
   )
 }
@@ -265,15 +266,17 @@ export default function TodayPracticeRecords() {
     runsByPlanId,
     isLoading: chinesePlanLoading,
   } = useChineseRoadmapPlan(user)
-  const chinesePlanCleared = !chineseActivePlan && !!chineseCompletedPlan
+  const { activeSpecialPlan, isLoading: chineseSpecialLoading } = useChineseSpecialPlans(user)
+  const chinesePlanCleared = !activeSpecialPlan && !chineseActivePlan && !!chineseCompletedPlan
   const chineseFocusPlan = chineseActivePlan ?? chineseCompletedPlan
 
   useEffect(() => {
-    if (chineseFocusPlan) {
+    if (activeSpecialPlan) setActiveChineseBook(activeSpecialPlan.book)
+    if (chineseFocusPlan && !activeSpecialPlan) {
       setActiveChineseBook(chineseFocusPlan.bookSlug)
       void loadRunsForPlan(chineseFocusPlan.id)
     }
-  }, [chineseFocusPlan, loadRunsForPlan])
+  }, [activeSpecialPlan, chineseFocusPlan, loadRunsForPlan])
 
   const chineseOrderedKeys = useMemo(
     () => orderedPlanLessonKeys(chinese.lessons, chineseActivePlan?.bookSlug ?? chinese.bookSlug),
@@ -308,7 +311,7 @@ export default function TodayPracticeRecords() {
       : null
   const chineseByTypeRows = chineseLatestRun ? formatPlanRunByType(chineseLatestRun.byType) : []
 
-  const chineseContinueHref = chinesePlanCleared
+  const chineseContinueHref = activeSpecialPlan ? specialPracticeHref(activeSpecialPlan, { start: true }) : chinesePlanCleared
     ? '/chinese/weekly'
     : chineseActivePlan && chineseBatchKeys.length > 0
       ? buildChinesePlanPracticeHref(chineseActivePlan, chineseBatchKeys)
@@ -320,7 +323,7 @@ export default function TodayPracticeRecords() {
     englishPlanLoading || masteryLoading || vocabLoading || (!englishPlan && adaptiveLoading)
   const mathLoading = mathPlanLoading || mathAttemptsLoading
   const chineseLoading =
-    chinesePlanLoading || (chinese.isCharDataLoading && !chinese.isCharDataReady)
+    chinesePlanLoading || chineseSpecialLoading || (!activeSpecialPlan && chinese.isCharDataLoading && !chinese.isCharDataReady)
 
   return (
     <div className="mx-auto flex max-w-[960px] flex-col gap-4 px-4 pb-16 sm:px-6 lg:grid lg:grid-cols-2 lg:items-start">
@@ -610,16 +613,16 @@ export default function TodayPracticeRecords() {
         icon="📘"
         title="语文"
         tone="#059669"
-        footer={
+        footer={!chineseLoading && (
           <Link
             href={chineseContinueHref}
             className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-1.5 text-[12px] font-bold text-emerald-800 no-underline transition-opacity hover:opacity-80"
           >
             去练习 →
           </Link>
-        }
+        )}
       >
-        <PendingBanner sync={syncBySubject.chinese} href={chineseContinueHref} />
+        <PendingBanner sync={syncBySubject.chinese} href={activeSpecialPlan || chineseLoading ? null : chineseContinueHref} />
         {chineseLoading ? (
           <LoadingLine />
         ) : (
@@ -704,7 +707,12 @@ export default function TodayPracticeRecords() {
               </p>
             ) : null}
 
-            {chinesePlanCleared ? (
+            {activeSpecialPlan ? (
+              <StickerCard variant="soft" tone="peach" size="sm">
+                <p className="text-sm font-bold text-orange-900">{activeSpecialPlan.title}</p>
+                <p className="mt-1 text-xs text-text-secondary">专项计划</p>
+              </StickerCard>
+            ) : chinesePlanCleared ? (
               <div className="rounded-xl border border-emerald-100 bg-white px-3 py-2.5">
                 <div className="text-[13px] font-bold text-emerald-900">计划通关</div>
                 <div className="mt-1 text-[11px] font-medium text-emerald-800/80">

@@ -32,6 +32,8 @@ workspace package.
 
 ### 单元专项练习
 
+日常路线图和专项计划共用每个账号唯一的启用位置。启用任一计划会在同一事务中暂停先前启用的计划；从列表手动练习不会切换启用状态。首页「今日计划」和语文「今日」跟随当前启用计划。专项计划直达按保存的教材、单元、课次、题型及顺序续练；同范围有未提交题时优先恢复该题。计划卡片的专项进度沿用练习页去重后的题库与本轮提交计数，日常进度显示路线图已通关关数和总关数。
+
 「创建专项练习计划」保存当前教材、单元、可选的课次、题型和练习顺序。「计划中心 → 语文计划」可直接创建日常路线图或另选范围创建专项计划。专项计划存于用户自己的 `chinese_special_plans`，打开时预选已保存的范围，沿用专项练习的题库、去重记录与批改流程。旧计划沿用整单元范围。归档只隐藏计划。
 
 每册的 `/chinese/[bookSlug]/special` 支持分别多选、全选或取消全选单元和题型。「指定课次」从已选单元中多选课文或语文园地。作答页显示题目所属的单元和课次，语文园地显示园地名称。在「练习内容」下方选择练习顺序。默认按课练习，每课按页面的题型顺序练习。按题型练习时，每个题型覆盖所选单元和课次后再换题型。两种顺序均遵循教材课次且共用去重记录。题目快照保存所选单元、可选的课次、题型和顺序，继续练习和预取下一题沿用该范围。旧记录缺少课次筛选时使用整单元，缺少顺序时按课练习。标题旁的进度按当前范围统计，分子是本轮已提交的题数，分母是去重后的题目总数。重新开始一轮只重置所选范围。
@@ -92,24 +94,24 @@ Requires `hanzi-writer-data` (devDependency) for stroke order.
 
 - Table `chinese_weekly_plans`; defaults: Thursday week start, 4 new recognize / 3 new write per day.
 - Days generated from `chinese_lessons.sort_order` via `lessonGroups` from `useChineseCharData`.
-- **Not the `/today` path anymore** — `/today` uses an active `chinese_roadmap_plans` row when present, otherwise falls back to mastery-based roadmap (`useChineseRoadmapProgress`).
+- **Legacy** — `/today` opens the enabled Chinese plan or uses the roadmap fallback (`useChineseRoadmapProgress`).
 
 ## Roadmap plans
 
 Parent creates/manages plans in admin; child executes from `/today` or `/chinese`.
 
 - **Hooks:** `useChineseRoadmapPlan` (CRUD, pause/activate, lesson runs, pointer advance) + `useChineseRoadmapProgress` (mastery roadmap fallback). Session stores: `chinese_roadmap_plans`, `chinese_roadmap_plan_runs`.
-- **One active plan per user** (DB unique index); creating/activating a second plan pauses the first. Book (`book_slug`) is locked after create; editor may change title, `lessons_per_batch` (K), `quiz_types`, and `current_lesson_key`.
+- **One active Chinese plan per user** across roadmap and special plans. The activation RPC switches both tables atomically, and both tables claim the same account key in `private.chinese_active_plan_claims`. Book (`book_slug`) is locked after create; the editor may change title, `lessons_per_batch` (K), `quiz_types`, and `current_lesson_key`.
 - **Quiz types (plan-level subset of 5):** `recognize`, `stroke`, `phrase`, `passage`, `pinyin-write`. Practice URL: `/chinese/chars/practice?lessons=…&types=…&planId=…` via `buildChinesePlanPracticeHref`.
 - **Batching:** K lessons per batch from `current_lesson_key`; no calendar dates. After a session, `advanceAfterSession` appends runs and moves the pointer.
 - **Garden / 园地:** when a lesson has poems or accumulation content, those phases are always required (`isLessonCompleteForPlan`) even if not in `quiz_types`; pointer cannot advance until done.
-- **Status:** `active` | `paused` | `completed` | `archived`. Paused or no plan → `/today` shows mastery roadmap progress instead.
+- **Status:** `active` | `paused` | `completed` | `archived`. With no enabled Chinese plan, `/today` uses the roadmap completion or mastery fallback.
 
 ### Manual QA checklist
 
 1. Run `packages/chinese/sql/chinese-roadmap-plans.sql` in Supabase SQL editor.
 2. `/admin/plans` → 语文计划 → create a g1b plan with a subset of quiz types; activate it.
-3. Confirm a second create is paused by default, or activating it pauses the first active plan.
+3. Enable a saved special plan and verify the roadmap pauses. Enable the roadmap again and verify the special plan pauses. Confirm direct practice and progress for both cards.
 4. Edit plan: book is not editable; change K, quiz types, and current lesson — save succeeds.
 5. `/today` → 语文 card opens practice with `planId` + selected types in the URL.
 6. Finish a normal (non-garden) lesson → a run row appears in plan editor; plan pointer advances.
