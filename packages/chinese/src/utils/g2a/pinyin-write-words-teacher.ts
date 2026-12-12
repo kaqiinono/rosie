@@ -38,7 +38,7 @@ export const PINYIN_WRITE_WORDS_TEACHER: PinyinWriteWordEntry[] = [
   { lessonKey: "u1-l3", lessonTitle: "植物妈妈有办法", unit: 1, word: "自己", pinyin: "zì jǐ", source: "teacher" },
   { lessonKey: "u1-l3", lessonTitle: "植物妈妈有办法", unit: 1, word: "知识", pinyin: "zhī shí", source: "teacher" },
   { lessonKey: "u1-l3", lessonTitle: "植物妈妈有办法", unit: 1, word: "胆子", pinyin: "dǎn zi", source: "teacher" },
-  { lessonKey: "u1-l3", lessonTitle: "植物妈妈有办法", unit: 1, word: "肚子", pinyin: "dǔ zi", source: "teacher" },
+  { lessonKey: "u1-l3", lessonTitle: "植物妈妈有办法", unit: 1, word: "肚子", pinyin: "dù zi", source: "teacher" },
   { lessonKey: "u2-l1", lessonTitle: "场景歌", unit: 2, word: "花园", pinyin: "huā yuán", source: "teacher" },
   { lessonKey: "u2-l1", lessonTitle: "场景歌", unit: 2, word: "红领巾", pinyin: "hóng lǐng jīn", source: "teacher" },
   { lessonKey: "u2-l1", lessonTitle: "场景歌", unit: 2, word: "欢笑", pinyin: "huān xiào", source: "teacher" },

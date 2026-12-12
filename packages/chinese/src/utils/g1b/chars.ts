@@ -3500,7 +3500,7 @@ export const CHARS: CharEntry[] = [
   },
   {
     "char": "当",
-    "pinyin": "dàng",
+    "pinyin": "dāng",
     "grade": 1,
     "semester": "下",
     "unit": 3,
@@ -6193,7 +6193,7 @@ export const CHARS: CharEntry[] = [
   },
   {
     "char": "斗",
-    "pinyin": "dòu",
+    "pinyin": "dǒu",
     "grade": 1,
     "semester": "下",
     "unit": 6,
@@ -8846,7 +8846,7 @@ export const CHARS: CharEntry[] = [
   },
   {
     "char": "兴",
-    "pinyin": "xīng",
+    "pinyin": "xìng",
     "grade": 1,
     "semester": "下",
     "unit": 7,

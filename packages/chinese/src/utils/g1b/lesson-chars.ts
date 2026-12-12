@@ -614,7 +614,7 @@ export const LESSON_CHARS: LessonCharGroup[] = [
       "dú",
       "tiào",
       "shéng",
-      "dàng",
+      "dāng",
       "huán",
       "lè",
       "de",
@@ -635,7 +635,7 @@ export const LESSON_CHARS: LessonCharGroup[] = [
     "writePinyin": [
       "kuài",
       "lè",
-      "dàng",
+      "dāng",
       "shū",
       "huà",
       "máo"
@@ -1104,7 +1104,7 @@ export const LESSON_CHARS: LessonCharGroup[] = [
       "yǐ",
       "qiān",
       "zhī",
-      "dòu"
+      "dǒu"
     ],
     "write": [
       "豆",
@@ -1112,7 +1112,7 @@ export const LESSON_CHARS: LessonCharGroup[] = [
     ],
     "writePinyin": [
       "dòu",
-      "dòu"
+      "dǒu"
     ]
   },
   {
@@ -1546,7 +1546,7 @@ export const LESSON_CHARS: LessonCharGroup[] = [
       "hóu",
       "kuài",
       "jiē",
-      "xīng",
+      "xìng",
       "bāi",
       "káng",
       "wǎng",
@@ -1568,7 +1568,7 @@ export const LESSON_CHARS: LessonCharGroup[] = [
     ],
     "writePinyin": [
       "gāo",
-      "xīng",
+      "xìng",
       "zhe",
       "wǎng",
       "guā",

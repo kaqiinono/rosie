@@ -4800,8 +4800,8 @@ export const CHARS: CharEntry[] = [
   },
   {
     "char": "茄",
-    "pinyin": "jiā",
-    "pinyinInitial": "J",
+    "pinyin": "qié",
+    "pinyinInitial": "Q",
     "grade": 2,
     "semester": "下",
     "unit": 3,

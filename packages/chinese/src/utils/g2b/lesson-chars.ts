@@ -760,7 +760,7 @@ export const LESSON_CHARS: LessonCharGroup[] = [
       "bō",
       "jiān",
       "fǔ",
-      "jiā",
+      "qié",
       "kǎo",
       "cōng",
       "dùn",
@@ -785,7 +785,7 @@ export const LESSON_CHARS: LessonCharGroup[] = [
     ],
     "writePinyin": [
       "shí",
-      "jiā",
+      "qié",
       "kǎo",
       "yā",
       "zhǔ",
