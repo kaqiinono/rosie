@@ -43,18 +43,34 @@ describe('三册语文的词境与题面', () => {
     expect(options).not.toContain('lè')
   })
 
+  it('二上拓展听写按新版课次归组，同一词只安排一次', () => {
+    const words = getBookPinyinWriteWords('g2a')
+    const extra = words.filter(w => w.source !== 'teacher')
+    const teacher = new Set(words.filter(w => w.source === 'teacher').map(w => w.word))
+    expect(extra).toHaveLength(140)
+    expect(new Set(extra.map(w => w.word)).size).toBe(extra.length)
+    expect(extra.some(w => teacher.has(w.word))).toBe(false)
+    expect(extra).toContainEqual(expect.objectContaining({ lessonKey: 'u4-l9', word: '就是', pinyin: 'jiù shì' }))
+    expect(extra).toContainEqual(expect.objectContaining({ lessonKey: 'u8-l22', word: '纸船', pinyin: 'zhǐ chuán' }))
+    expect(words.some(w => ['就学', '就座', '切菜', '一颗', '杆秤'].includes(w.word))).toBe(false)
+  })
+
   it('同一份词库供老师词卡、专项题与打印使用，待核条目暂缓出题', () => {
     const words = getBookPinyinWriteWords('g2a')
-    expect(words.filter(w => w.word === '肚子').map(w => w.pinyin)).toEqual(['dù zi', 'dù zi'])
-    expect(words).toContainEqual(expect.objectContaining({ word: '肚子', source: 'teacher', pinyin: 'dù zi' }))
-    expect(words).toContainEqual(expect.objectContaining({ word: '切菜', pinyin: 'qiē cài' }))
+    expect(words.filter(w => w.word === '肚子')).toEqual([
+      expect.objectContaining({ lessonKey: 'u1-l3', source: 'teacher', pinyin: 'dù zi' }),
+    ])
     expect(words.some(w => w.pendingReview)).toBe(false)
     expect(getBookPinyinWriteWords('g1b').some(w => w.word === '：')).toBe(false)
     const questions = buildSpecialBank('g2a', [1], ['word'], {
-      lessonGroups: [{ lessonKey: 'g2a::u1-l1', lessonTitle: '小蝌蚪找妈妈', unit: 1, write: [], writePinyin: [] }],
+      lessonGroups: [
+        { lessonKey: 'g2a::u1-l1', lessonTitle: '小蝌蚪找妈妈', unit: 1, write: [], writePinyin: [] },
+        { lessonKey: 'g2a::u1-l3', lessonTitle: '植物妈妈有办法', unit: 1, write: [], writePinyin: [] },
+      ],
       chars: [],
     })
-    expect(questions.find(q => q.answer === '肚子')?.hint).toBe('dù zi')
+    expect(questions.find(q => q.answer === '肚子')).toMatchObject({ lessonKey: 'u1-l3', hint: 'dù zi' })
+    expect(questions.find(q => q.answer === '肚皮')).toMatchObject({ lessonKey: 'u1-l3', hint: 'dù pí' })
     expect(questions.some(q => q.answer === '小肚')).toBe(false)
     const word = words.find(w => w.word === '哪儿')!
     const [section] = buildWordPrintSections([{ ...word, unitLessonNo: 1, bookLessonNo: 1 }], [])

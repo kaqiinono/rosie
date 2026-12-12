@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
+import Image from 'next/image'
 import Link from 'next/link'
 import { useAuth } from '@rosie/core'
 import { mathPlanAssignment, useMathWeeklyPlan } from '@rosie/math-kit/hooks/useMathWeeklyPlan'
@@ -8,6 +9,7 @@ import { useProblemMastery } from '@rosie/math-kit/hooks/useProblemMastery'
 import { useMathPracticeStats } from '@rosie/math-kit/hooks/useMathPracticeStats'
 import {
   getMathReviewProblemsForDay,
+  mathAssignmentsForDate,
   makeProblem,
   planEndDate,
   buildProblemIdMap,
@@ -19,7 +21,9 @@ import {
 import { useMathRotatingReview } from '@rosie/math-kit/hooks/useMathRotatingReview'
 import { useMathWeeklyLessonReview } from '@rosie/math-kit/hooks/useMathWeeklyLessonReview'
 import { useMathWrong } from '@rosie/math-kit/hooks/useMathWrong'
-import { Button } from '@rosie/ui/themes'
+import { BookOpen, LearningIcon, LoadingOverlay, Play, RotateCw, StickerCard, Target, Timer } from '@rosie/ui'
+import { Badge, Button, Progress } from '@rosie/ui/themes'
+import { mathLandingArt } from './mathLandingArt'
 import ProblemMasteryPanel from './ProblemMasteryPanel'
 import { todayStr, localDateStr } from '@rosie/core'
 import { compareLessonIds } from '@rosie/math-kit/utils/lesson-registry'
@@ -43,7 +47,6 @@ import {
   MATH_PLAN_PRACTICE_HREF,
 } from '@rosie/math/utils/math-plan-practice-entry'
 import {
-  MATH_PLAN_LESSONS,
   mathPlanDisplayName,
   fmtDate,
   fmtPlanRange,
@@ -138,15 +141,6 @@ export default function MathWeeklyPlanSession({ problemSets, autoStart = false }
     }
     return rv
   }, [weeklyPlan, allPriorKeys, masteryMap])
-
-  // Derived: all-done celebration flag
-  const justCompleted = useMemo(() => {
-    if (!weeklyPlan || !selectedDate) return false
-    const todayPlan = weeklyPlan.days.find((d) => d.date === selectedDate)
-    if (!todayPlan || todayPlan.problems.length === 0) return false
-    const prog = weeklyPlan.progress[selectedDate] ?? { doneKeys: [] }
-    return todayPlan.problems.every((p) => isPlanProblemDone(p, selectedDate, prog.doneKeys))
-  }, [weeklyPlan, selectedDate])
 
   const reconciling = useRef(new Set<string>())
 
@@ -624,614 +618,544 @@ export default function MathWeeklyPlanSession({ problemSets, autoStart = false }
     }
   }, [correctCount, beginPractice, allPlans])
 
-  // ── Loading overlay ──────────────────────────────────────────────────────────
-  if (isLoading) {
+  if (isLoading) return <LoadingOverlay visible placement="content" appearance="quiet" />
+
+  if (loadError) {
     return (
-      <div
-        className="fixed inset-0 z-40 flex flex-col items-center justify-center gap-4"
-        style={{ background: 'rgba(255,248,240,0.75)' }}
-      >
-        <div className="animate-bounce-slow text-5xl">⭐</div>
-        <div className="text-[14px] font-bold text-orange-400">正在加载中…</div>
+      <StickerCard tone="danger" role="alert" className="text-center">
+        <p className="font-bold text-red-800">无法读取数学计划，请刷新后重试。</p>
+      </StickerCard>
+    )
+  }
+
+  if (!weeklyPlan) {
+    const inactivePlans = allPlans.filter((plan) => !activePlans.includes(plan))
+    return (
+      <div className="space-y-5">
+        <StickerCard as="section" tone="sky" className="flex flex-col items-center gap-4 py-8">
+          <Image src={mathLandingArt.plan} alt="" width={92} height={92} unoptimized />
+          <div className="space-y-1.5 text-center">
+            <h2 className="text-xl font-bold text-indigo-950">
+              {allPlans.length === 0 ? '还没有数学计划' : '今天没有进行中的计划'}
+            </h2>
+            <p className="text-text-secondary text-sm">
+              {allPlans.length === 0 ? '和家长一起安排每天的练习吧。' : '可以查看已有计划，或调整练习日期。'}
+            </p>
+          </div>
+          <Button asChild size="4" color="indigo">
+            <Link href="/setting/plans/math">管理数学计划</Link>
+          </Button>
+        </StickerCard>
+
+        {inactivePlans.length > 0 && (
+          <StickerCard as="section">
+            <h2 className="text-text-primary mb-2 text-lg font-bold">已有计划</h2>
+            <ul className="divide-kid-line divide-y">
+              {inactivePlans.map((plan) => {
+                const end = planEndDate(plan)
+                const status = plan.randomMode
+                  ? plan.randomStatus === 'completed' ? '已完成' : '待启用'
+                  : today < plan.weekStart ? '未开始' : today > end ? '已过期' : '未启用'
+                return (
+                  <li key={plan.id ?? plan.weekStart} className="flex items-center gap-3 py-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-text-primary font-bold wrap-anywhere">{mathPlanDisplayName(plan)}</p>
+                      <div className="text-text-secondary mt-1 flex flex-wrap items-center gap-2 text-sm">
+                        <Badge color="gray" radius="full">{status}</Badge>
+                        {!plan.randomMode && fmtPlanRange(plan.weekStart, end)}
+                      </div>
+                    </div>
+                    <Button asChild size="3" variant="soft" color="indigo">
+                      <Link href="/setting/plans/math">管理</Link>
+                    </Button>
+                  </li>
+                )
+              })}
+            </ul>
+          </StickerCard>
+        )}
+        {allPlanProblems.length > 0 && (
+          <ProblemMasteryPanel
+            problems={allPlanProblems}
+            masteryMap={masteryMap}
+            problemSets={problemSets}
+          />
+        )}
       </div>
     )
   }
 
-  if (loadError) return <p role="alert">无法读取数学计划，请刷新后重试。</p>
-
-  // ── Empty-state View (no current-week plan) ─────────────────────────────────
-  if (!weeklyPlan) {
-    const today = todayStr()
-    const inactivePlans = allPlans.filter((p) => !activePlans.includes(p))
-
-    return (
-      <>
-        <div className="mx-auto w-full px-4 py-6 md:px-6">
-          <div
-            className="mb-5 rounded-2xl px-5 py-10 text-center"
-            style={{
-              background: 'rgba(255,248,240,0.65)',
-              border: '2px dashed rgba(251,146,60,.35)',
-            }}
-          >
-            <div className="mb-3 text-5xl">📅</div>
-            <div className="mb-2 text-[16px] font-extrabold text-orange-800">
-              {allPlans.length === 0 ? '当前还没有进行中的计划' : '今天没有进行中的计划'}
-            </div>
-            <div className="mb-5 text-[12px] text-gray-500">
-              {allPlans.length === 0
-                ? '请家长在管理后台创建数学计划，然后回来做题吧'
-                : inactivePlans.length > 0
-                  ? `共有 ${allPlans.length} 个计划，今天没有已启用的题单`
-                  : '请家长在管理后台检查计划日期'}
-            </div>
-            <Link
-              href="/setting/plans/math"
-              className="inline-block rounded-xl px-6 py-3 text-[14px] font-extrabold text-white no-underline transition-all hover:scale-105"
-              style={{
-                background: '#f97316',
-                boxShadow: '0 3px 0 rgba(249,115,22,.4)',
-              }}
-            >
-              {allPlans.length === 0 ? '前往计划管理' : '查看 / 调整计划'}
-            </Link>
-          </div>
-
-          {inactivePlans.length > 0 && (
-            <div
-              className="rounded-xl px-4 py-3"
-              style={{ background: 'rgba(255,255,255,.8)', border: '1.5px solid rgba(0,0,0,.06)' }}
-            >
-              <div className="mb-2 text-[11px] font-extrabold tracking-wide text-gray-400 uppercase">
-                已有计划
-              </div>
-              <ul className="space-y-2">
-                {inactivePlans.map((plan) => {
-                  const end = planEndDate(plan)
-                  const notStarted = today < plan.weekStart
-                  const expired = today > end
-                  return (
-                    <li
-                      key={plan.id ?? plan.weekStart}
-                      className="flex items-center justify-between gap-2 text-[12px] text-gray-600"
-                    >
-                      <span>
-                        {plan.randomMode ? mathPlanDisplayName(plan) : fmtPlanRange(plan.weekStart, end)}
-                        <span className="ml-1.5 text-[10px] font-bold text-gray-400">
-                          {plan.randomMode ? (plan.randomStatus === 'completed' ? '已完成' : '待启用') : notStarted ? '未开始' : expired ? '已过期' : '—'}
-                        </span>
-                      </span>
-                      <Link
-                        href="/setting/plans/math"
-                        className="shrink-0 text-[11px] font-bold text-orange-500 no-underline"
-                      >
-                        管理 →
-                      </Link>
-                    </li>
-                  )
-                })}
-              </ul>
-            </div>
-          )}
-        </div>
-
-        {allPlanProblems.length > 0 && (
-          <div className="mt-4">
-            <ProblemMasteryPanel
-              problems={allPlanProblems}
-              masteryMap={masteryMap}
-              problemSets={problemSets}
-            />
-          </div>
-        )}
-      </>
-    )
-  }
-
-  // ── Week View ───────────────────────────────────────────────────────────────
-  const planLessonIds = activePlanLessonIds
-  const lessonInfo =
-    MATH_PLAN_LESSONS.find((l) => l.id === weeklyPlan.lessonId) ?? MATH_PLAN_LESSONS[0]
-  const headerTitle = mathPlanDisplayName(weeklyPlan)
-  const headerEmoji = planLessonIds.length === 1 ? lessonInfo.emoji : '📚'
-  const dayPlan = selectedDate ? weeklyPlan.days.find((d) => d.date === selectedDate) : null
-  const dayProgress = weeklyPlan.progress[selectedDate ?? ''] ?? { doneKeys: [] }
-  const doneKeys = new Set(dayProgress.doneKeys)
-
-  const todayRequired = dayPlan?.problems ?? []
-  const todayDone = todayRequired.filter((p) =>
-    isPlanProblemDone(p, selectedDate ?? '', doneKeys),
-  ).length
-  const pct = todayRequired.length > 0 ? Math.round((todayDone / todayRequired.length) * 100) : 0
+  // The practice link always covers today across all active plans.
+  const assignments = mathAssignmentsForDate(activePlans, today)
+  const remaining = assignments.filter((item) => !item.done).length
+  const finishedToday = assignments.length > 0 && remaining === 0
+  const end = planEndDate(weeklyPlan)
+  const planTitle = mathPlanDisplayName(weeklyPlan)
+  const planMode = weeklyPlan.randomMode === 'rotation' ? '讲次轮换' : '每讲一题'
+  const dayPlan = weeklyPlan.days.find((day) => day.date === selectedDate)
+  const doneKeys = new Set(weeklyPlan.progress[selectedDate ?? '']?.doneKeys ?? [])
+  const selectedDone = dayPlan
+    ? dayPlan.problems.filter((p) => isPlanProblemDone(p, dayPlan.date, doneKeys)).length
+    : 0
+  const justCompleted = selectedDone > 0 && selectedDone === dayPlan?.problems.length
 
   return (
-    <>
-      <div className="mx-auto w-full px-4 py-6 md:px-6">
-        {activePlans.length > 1 && <div className="mb-3 flex flex-wrap gap-2" aria-label="选择数学计划">
-          {activePlans.map((plan) => <Button key={plan.id} variant={weeklyPlan.id === plan.id ? 'solid' : 'soft'}
-            onClick={() => setSelectedPlanId(plan.id)}>{mathPlanDisplayName(plan)}</Button>)}
-        </div>}
-        {/* Week header — merged with today's progress */}
-        <div
-          className="mb-5 rounded-2xl px-5 py-4"
-          style={{
-            background: `${lessonInfo.bg}`,
-            border: `2px solid ${lessonInfo.border}`,
-          }}
-        >
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <span className="shrink-0 text-3xl">{headerEmoji}</span>
-              <div className="min-w-0">
-                <div className="truncate text-[16px] font-extrabold text-gray-800">
-                  {headerTitle}
-                </div>
-                <div className="mt-0.5 text-[11px] font-medium text-gray-500">
-                  {weeklyPlan.randomMode ? (weeklyPlan.randomMode === 'rotation' ? '讲次轮换' : '每讲一题') : fmtPlanRange(weeklyPlan.weekStart, planEndDate(weeklyPlan))}
-                  <span className="mx-1 text-gray-300">·</span>
-                  每天约 {weeklyPlan.problemsPerDay} 题
-                  {weeklyPlan.originalPlanEnd &&
-                    planEndDate(weeklyPlan) > weeklyPlan.originalPlanEnd && (
-                      <>
-                        <span className="mx-1 text-gray-300">·</span>
-                        <span className="font-bold text-violet-600">
-                          已延期{' '}
-                          {calendarDayDiff(weeklyPlan.originalPlanEnd, planEndDate(weeklyPlan))} 天
-                        </span>
-                      </>
-                    )}
-                </div>
-              </div>
-            </div>
-            {!autoStart && activePlans.length > 0 && (
-              <Link
-                href={MATH_PLAN_PRACTICE_HREF}
-                className="shrink-0 rounded-full px-3.5 py-1.5 text-[12px] font-extrabold text-white no-underline transition-all hover:scale-105 sm:px-4 sm:text-[13px]"
-                style={{
-                  background: '#ea580c',
-                  boxShadow: '0 3px 0 rgba(234,88,12,.35)',
-                }}
-              >
-                执行计划
-              </Link>
-            )}
+    <div className="flex min-w-0 flex-col gap-5">
+      <StickerCard
+        as="section"
+        tone={finishedToday ? 'mint' : 'sky'}
+        size="none"
+        className="relative isolate flex min-h-36 items-center overflow-hidden px-4 py-4 sm:px-6 sm:py-5"
+      >
+        <span
+          aria-hidden
+          className={`pointer-events-none absolute -right-8 -bottom-16 -z-10 size-48 rounded-full sm:right-0 sm:size-60 ${finishedToday ? 'bg-green-100' : 'bg-sky-100'}`}
+        />
+        <div className="flex w-[63%] flex-col items-start gap-3 sm:w-[73%] sm:flex-row sm:items-center sm:justify-between sm:gap-5">
+          <div>
+            <p className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-bold text-indigo-800">
+              <time dateTime={today}>{fmtDate(today)} · {dayLabel(today)}</time>
+              {activePlans.length > 1 && <Badge color="indigo" radius="full">{activePlans.length} 个计划</Badge>}
+            </p>
+            <h2 className="text-xl leading-tight font-bold text-indigo-950 sm:text-2xl md:text-3xl">
+              {finishedToday
+                ? '今天的必做题完成啦！'
+                : remaining > 0
+                  ? (
+                    <>
+                      今天{remaining < assignments.length ? '还剩' : '有'}{' '}
+                      <span className="text-indigo-700">{remaining}</span> 道必做题
+                    </>
+                  )
+                  : '今天没有必做题'}
+            </h2>
           </div>
-          {/* Inline progress — selected day with required problems (week map only) */}
-          {dayPlan && todayRequired.length > 0 && mapMode === 'week' && (
-            <div className="mt-3 border-t border-white/40 pt-3">
-              {justCompleted ? (
-                <div className="flex items-center justify-center gap-3 py-1">
-                  <span className="animate-star-pop inline-block text-2xl">🎉</span>
-                  <div>
-                    <div className="text-[15px] font-extrabold text-green-600">
-                      {selectedDate === today ? '今天全部完成啦！' : '这天全部完成啦！'}
-                    </div>
-                    <div className="text-[12px] font-medium text-green-500">
-                      {weeklyPlan.randomStatus === 'completed' ? '整个随机计划都完成啦！' : selectedDate === today ? '你真棒！明天继续加油 ⭐' : '你真棒！继续加油 ⭐'}
-                    </div>
-                  </div>
-                  <span
-                    className="animate-star-pop inline-block text-2xl"
-                    style={{ animationDelay: '.15s' }}
-                  >
-                    ⭐
-                  </span>
-                </div>
-              ) : (
-                <>
-                  <div className="mb-1.5 flex items-center justify-between">
-                    <div className="text-[12px] font-extrabold text-gray-500">
-                      {selectedDate === today ? '今日进度' : '当日进度'}
-                    </div>
-                    <div
-                      className="text-[13px] font-extrabold"
-                      style={{ color: pct === 100 ? '#16a34a' : '#f97316' }}
-                    >
-                      {todayDone}/{todayRequired.length} 题
-                    </div>
-                  </div>
-                  <div
-                    className="relative h-4 w-full overflow-hidden rounded-full"
-                    style={{ background: 'rgba(0,0,0,.06)' }}
-                  >
-                    <div
-                      className="absolute inset-y-0 left-0 rounded-full transition-all duration-700"
-                      style={{
-                        width: `${pct}%`,
-                        background: '#f97316',
-                        boxShadow: pct > 0 ? '0 3px 0 rgba(249,115,22,.5)' : 'none',
-                      }}
-                    />
-                    {/* Star runner */}
-                    {pct > 5 && pct < 100 && (
-                      <div
-                        className="absolute top-1/2 -translate-y-1/2 text-[12px] transition-all duration-700"
-                        style={{ left: `calc(${pct}% - 10px)` }}
-                      >
-                        ⭐
-                      </div>
-                    )}
-                  </div>
-                  {pct > 0 && pct < 100 && (
-                    <div className="mt-1.5 text-[11px] font-medium text-orange-400">
-                      再做 {todayRequired.length - todayDone} 题就完成啦！
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
+          {!autoStart && remaining > 0 && (
+            <Button asChild color="indigo" size="4" radius="full">
+              <Link href={MATH_PLAN_PRACTICE_HREF}>
+                <Play aria-hidden size={18} fill="currentColor" />
+                {remaining < assignments.length ? '继续今日练习' : '开始今日练习'}
+              </Link>
+            </Button>
           )}
         </div>
+        <Image
+          src={mathLandingArt.mascot}
+          alt=""
+          width={504}
+          height={420}
+          priority
+          unoptimized
+          className="pointer-events-none absolute right-0 bottom-0 h-[96%] w-[37%] object-contain object-right-bottom sm:right-5 sm:w-1/4"
+        />
+      </StickerCard>
 
-        {/* Plan map: week (Mon–Sun) / month calendar */}
-        <MathPlanMap
-          plan={weeklyPlan}
-          problemSets={problemSets}
-          selectedDate={selectedDate}
-          onSelectDate={setSelectedDate}
-          today={today}
-          mode={mapMode}
-          onModeChange={setMapMode}
-          onPracticeProblem={weeklyPlan.randomMode && selectedDate !== today ? undefined : (prob, dayProblems) => {
-            beginPractice(dayProblems, prob.problemId, '每日一练', true, true)
-          }}
-          headerExtra={
-            selectedDate !== today && weeklyPlan.days.some((d) => d.date === today) ? (
+      {activePlans.length > 1 && (
+        <div role="group" aria-label="选择数学计划" className="flex flex-wrap gap-2">
+          {activePlans.map((plan) => (
+            <Button
+              key={plan.id ?? plan.weekStart}
+              color="indigo"
+              size="3"
+              variant={weeklyPlan.id === plan.id ? 'solid' : 'soft'}
+              aria-pressed={weeklyPlan.id === plan.id}
+              onClick={() => setSelectedPlanId(plan.id)}
+              className="h-auto min-h-11 max-w-full py-2"
+            >
+              <span className="text-left wrap-anywhere whitespace-normal">{mathPlanDisplayName(plan)}</span>
+            </Button>
+          ))}
+        </div>
+      )}
+
+      <MathPlanMap
+        plan={weeklyPlan}
+        problemSets={problemSets}
+        selectedDate={selectedDate}
+        onSelectDate={setSelectedDate}
+        today={today}
+        mode={mapMode}
+        onModeChange={setMapMode}
+        onPracticeProblem={weeklyPlan.randomMode && selectedDate !== today ? undefined : (prob, dayProblems) => {
+          beginPractice(dayProblems, prob.problemId, '每日一练', true, true)
+        }}
+        heading={
+          <div className="flex items-start gap-2.5">
+            <Image src={mathLandingArt.plan} alt="" width={40} height={40} unoptimized className="shrink-0" />
+            <div className="min-w-0">
+              <h2 className="text-lg leading-tight font-bold text-indigo-950 sm:text-xl">{planTitle}</h2>
+              <div className="text-text-secondary mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                {weeklyPlan.randomMode
+                  ? planTitle !== planMode && <span>{planMode}</span>
+                  : <span>{fmtPlanRange(weeklyPlan.weekStart, end)}</span>}
+                <span>每天约 {weeklyPlan.problemsPerDay} 题</span>
+                {weeklyPlan.originalPlanEnd && end > weeklyPlan.originalPlanEnd && (
+                  <Badge color="violet" radius="full">
+                    已延期 {calendarDayDiff(weeklyPlan.originalPlanEnd, end)} 天
+                  </Badge>
+                )}
+              </div>
+            </div>
+          </div>
+        }
+        headerExtra={
+          selectedDate !== today && weeklyPlan.days.some((day) => day.date === today) ? (
+            <Button type="button" onClick={() => setSelectedDate(today)} variant="soft" color="indigo" size="2">
+              回到今天
+            </Button>
+          ) : undefined
+        }
+      />
+
+      {dayPlan && (
+        <CollapsibleSection
+          icon={<Target aria-hidden size={21} className="text-indigo-700" />}
+          label={`${fmtDate(dayPlan.date)} ${dayLabel(dayPlan.date)} · 必做题`}
+          count={dayPlan.problems.length}
+          doneCount={dayPlan.problems.length ? selectedDone : undefined}
+          headerRight={dayPlan.problems.length > 0 && (
+            justCompleted ? (
+              <span role="status" className="flex items-center gap-1.5 text-sm font-bold text-green-800">
+                <LearningIcon name="crown" size={22} />
+                {weeklyPlan.randomStatus === 'completed' ? '整个随机计划都完成啦！' : '全部完成啦！'}
+              </span>
+            ) : (
+              <Progress
+                size="3"
+                color="indigo"
+                className="w-full sm:w-44"
+                aria-label={`${fmtDate(dayPlan.date)} 必做题进度`}
+                value={Math.round((selectedDone / dayPlan.problems.length) * 100)}
+              />
+            )
+          )}
+        >
+          {dayPlan.problems.length > 0 ? (
+            <div className="space-y-2.5">
+              {dayPlan.problems.map((prob) => (
+                <ProblemCard
+                  key={planAssignmentId(prob, dayPlan.date)}
+                  prob={prob}
+                  done={isPlanProblemDone(prob, dayPlan.date, doneKeys)}
+                  isWrong={wrongIds.has(prob.problemId)}
+                  deferredSource={(weeklyPlan.deferredBatches ?? []).some((batch) =>
+                    batch.sourceAssignmentIds.includes(planAssignmentId(prob, dayPlan.date)),
+                  )}
+                  overdueDate={
+                    !weeklyPlan.randomMode && dayPlan.date < today &&
+                    !isPlanProblemDone(prob, dayPlan.date, doneKeys)
+                      ? dayPlan.date
+                      : undefined
+                  }
+                  problemSets={problemSets}
+                  hasDraft={draftProblemIds.has(prob.problemId)}
+                  onPractice={
+                    (weeklyPlan.randomMode && dayPlan.date !== today) ||
+                    isPlanProblemDone(prob, dayPlan.date, doneKeys) ||
+                    (weeklyPlan.deferredBatches ?? []).some((batch) =>
+                      batch.sourceAssignmentIds.includes(planAssignmentId(prob, dayPlan.date)),
+                    )
+                      ? undefined
+                      : () =>
+                          beginPractice(
+                            dayPlan.problems,
+                            prob.problemId,
+                            '每日一练',
+                            true,
+                            true,
+                          )
+                  }
+                />
+              ))}
+            </div>
+          ) : (
+            <EmptyDay />
+          )}
+        </CollapsibleSection>
+      )}
+
+      {/* Plan-scoped overdue make-up — independent of selected day / calendar mode */}
+      {overdueUndoneItems.length > 0 && (
+        <CollapsibleSection
+          icon={<Timer aria-hidden size={20} className="text-red-700" />}
+          label="待补做"
+          count={overdueUndoneItems.length}
+          color="red"
+          defaultExpanded={false}
+          headerRight={
+            <div className="grid grid-cols-2 gap-2">
               <Button
                 type="button"
-                onClick={() => setSelectedDate(today)}
+                onClick={() => {
+                  const first = overduePool[0]
+                  if (first) beginPractice(overduePool, first.problemId, '待补做', true, true)
+                }}
+                variant="solid"
+                color="red"
+                size="3"
+                radius="full"
+                className="min-h-11 min-w-0"
+              >
+                一键补做
+              </Button>
+              <Button
+                type="button"
+                disabled={isPostponing}
+                loading={isPostponing}
+                onClick={async () => {
+                  const dates = new Set(
+                    overdueUndoneItems.map((item) => `${item.planStart}::${item.date}`),
+                  )
+                  const preview = allPlans.flatMap((plan) => {
+                    const batchDates = new Set(
+                      overdueUndoneItems
+                        .filter((item) => item.planStart === (plan.id ?? plan.weekStart))
+                        .map((item) => item.date),
+                    )
+                    if (batchDates.size === 0) return []
+                    const currentEnd = planEndDate(plan)
+                    const start = addPlanDays(currentEnd < today ? today : currentEnd, 1)
+                    const nextEnd = addPlanDays(start, batchDates.size - 1)
+                    const originalEnd = plan.originalPlanEnd ?? currentEnd
+                    return [
+                      `${mathPlanDisplayName(plan)}：延期至 ${fmtDate(nextEnd)}（累计 ${calendarDayDiff(originalEnd, nextEnd)} 天）`,
+                    ]
+                  })
+                  if (
+                    !window.confirm(
+                      `将 ${overdueUndoneItems.length} 道欠题按 ${dates.size} 个任务日追加到各计划末尾，现有题单不会重排。\n\n${preview.join('\n')}\n\n确认延期吗？`,
+                    )
+                  )
+                    return
+                  setIsPostponing(true)
+                  try {
+                    await postponeAllOverdue()
+                  } finally {
+                    setIsPostponing(false)
+                  }
+                }}
                 variant="soft"
-                color="orange"
-                size="1"
+                color="violet"
+                size="3"
+                radius="full"
+                className="min-h-11 min-w-0"
+              >
+                {isPostponing ? '延期中' : '一键延期'}
+              </Button>
+            </div>
+          }
+        >
+          <p className="text-text-secondary mb-3 px-1 text-sm">
+            补做完成后，进度仍记在原来的日期。
+          </p>
+          <div className="space-y-2.5">
+            {overduePageItems.map(({ planStart, date, problem }) => (
+              <ProblemCard
+                key={`${planStart}::${date}::${problem.key}`}
+                prob={problem}
+                done={false}
+                isWrong={wrongIds.has(problem.problemId)}
+                overdueDate={date}
+                problemSets={problemSets}
+                hasDraft={draftProblemIds.has(problem.problemId)}
+                onPractice={() =>
+                  beginPractice(overduePool, problem.problemId, '待补做', true, true)
+                }
+              />
+            ))}
+          </div>
+          {overdueTotalPages > 1 && (
+            <div className="flex items-center justify-center gap-3 pt-1">
+              <Button
+                type="button"
+                disabled={overduePage === 0}
+                onClick={() => setOverduePage((p) => Math.max(0, p - 1))}
+                variant="soft"
+                color="red"
+                size="3"
                 radius="full"
               >
-                📍 跳到今天
+                ← 上一页
               </Button>
-            ) : undefined
-          }
-        />
-
-        {/* Plan-scoped overdue make-up — independent of selected day / calendar mode */}
-        {overdueUndoneItems.length > 0 && (
-          <div className="mb-5">
-            <CollapsibleSection
-              icon="⏰"
-              label="待补做"
-              count={overdueUndoneItems.length}
-              accent="#ef4444"
-              defaultExpanded={false}
-              headerRight={
-                <div className="grid w-40 grid-cols-2 gap-1.5 sm:w-44">
-                  <Button
-                    type="button"
-                    onClick={() => {
-                      const first = overduePool[0]
-                      if (first) beginPractice(overduePool, first.problemId, '待补做', true, true)
-                    }}
-                    variant="solid"
-                    color="red"
-                    size="1"
-                    radius="full"
-                    className="min-w-0"
-                  >
-                    一键补做
-                  </Button>
-                  <Button
-                    type="button"
-                    disabled={isPostponing}
-                    loading={isPostponing}
-                    onClick={async () => {
-                      const dates = new Set(
-                        overdueUndoneItems.map((item) => `${item.planStart}::${item.date}`),
-                      )
-                      const preview = allPlans.flatMap((plan) => {
-                        const batchDates = new Set(
-                          overdueUndoneItems
-                            .filter((item) => item.planStart === (plan.id ?? plan.weekStart))
-                            .map((item) => item.date),
-                        )
-                        if (batchDates.size === 0) return []
-                        const currentEnd = planEndDate(plan)
-                        const start = addPlanDays(currentEnd < today ? today : currentEnd, 1)
-                        const nextEnd = addPlanDays(start, batchDates.size - 1)
-                        const originalEnd = plan.originalPlanEnd ?? currentEnd
-                        return [
-                          `${mathPlanDisplayName(plan)}：延期至 ${fmtDate(nextEnd)}（累计 ${calendarDayDiff(originalEnd, nextEnd)} 天）`,
-                        ]
-                      })
-                      if (
-                        !window.confirm(
-                          `将 ${overdueUndoneItems.length} 道欠题按 ${dates.size} 个任务日追加到各计划末尾，现有题单不会重排。\n\n${preview.join('\n')}\n\n确认延期吗？`,
-                        )
-                      )
-                        return
-                      setIsPostponing(true)
-                      try {
-                        await postponeAllOverdue()
-                      } finally {
-                        setIsPostponing(false)
-                      }
-                    }}
-                    variant="solid"
-                    color="violet"
-                    size="1"
-                    radius="full"
-                    className="min-w-0"
-                  >
-                    {isPostponing ? '延期中' : '一键延期'}
-                  </Button>
-                </div>
-              }
-            >
-              <p className="mb-2.5 px-1 text-[12px] font-medium text-gray-500">
-                过去日期尚未完成的必做题；做完后进度仍记回原来的那天。
-              </p>
-              <div className="space-y-2.5">
-                {overduePageItems.map(({ planStart, date, problem }) => (
-                  <ProblemCard
-                    key={`${planStart}::${date}::${problem.key}`}
-                    prob={problem}
-                    done={false}
-                    isWrong={wrongIds.has(problem.problemId)}
-                    overdueDate={date}
-                    problemSets={problemSets}
-                    hasDraft={draftProblemIds.has(problem.problemId)}
-                    onPractice={() =>
-                      beginPractice(overduePool, problem.problemId, '待补做', true, true)
-                    }
-                  />
-                ))}
-              </div>
-              {overdueTotalPages > 1 && (
-                <div className="flex items-center justify-center gap-3 pt-1">
-                  <Button
-                    type="button"
-                    disabled={overduePage === 0}
-                    onClick={() => setOverduePage((p) => Math.max(0, p - 1))}
-                    variant="soft"
-                    color="red"
-                    size="1"
-                    radius="full"
-                  >
-                    ← 上一页
-                  </Button>
-                  <span className="text-[12px] font-bold text-gray-400">
-                    {overduePage + 1} / {overdueTotalPages}
-                  </span>
-                  <Button
-                    type="button"
-                    disabled={overduePage >= overdueTotalPages - 1}
-                    onClick={() => setOverduePage((p) => Math.min(overdueTotalPages - 1, p + 1))}
-                    variant="soft"
-                    color="red"
-                    size="1"
-                    radius="full"
-                  >
-                    下一页 →
-                  </Button>
-                </div>
-              )}
-            </CollapsibleSection>
-          </div>
-        )}
-
-        {/* Day detail — 必做题 list shared by week & month */}
-        {dayPlan && (
-          <div className="space-y-5">
-            {/* Day section header */}
-            <div className="flex items-center gap-2.5">
-              <span className="text-[12px] font-extrabold tracking-widest text-gray-400 uppercase">
-                {dayLabel(selectedDate!)} · {fmtDate(selectedDate!)}
+              <span className="text-text-secondary text-sm font-bold tabular-nums">
+                {overduePage + 1} / {overdueTotalPages}
               </span>
-              <div className="h-px flex-1 bg-black/6" />
+              <Button
+                type="button"
+                disabled={overduePage >= overdueTotalPages - 1}
+                onClick={() => setOverduePage((p) => Math.min(overdueTotalPages - 1, p + 1))}
+                variant="soft"
+                color="red"
+                size="3"
+                radius="full"
+              >
+                下一页 →
+              </Button>
             </div>
+          )}
+        </CollapsibleSection>
+      )}
 
-            {/* Required problems */}
-            <CollapsibleSection icon="🎯" label="必做题" count={dayPlan.problems.length}>
-              {dayPlan.problems.length > 0 ? (
-                <div className="space-y-2.5">
-                  {dayPlan.problems.map((prob) => (
-                    <ProblemCard
-                      key={planAssignmentId(prob, selectedDate!)}
-                      prob={prob}
-                      done={isPlanProblemDone(prob, selectedDate!, doneKeys)}
-                      isWrong={wrongIds.has(prob.problemId)}
-                      deferredSource={(weeklyPlan.deferredBatches ?? []).some((batch) =>
-                        batch.sourceAssignmentIds.includes(planAssignmentId(prob, selectedDate!)),
-                      )}
-                      overdueDate={
-                        selectedDate &&
-                        !weeklyPlan.randomMode && selectedDate < today &&
-                        !isPlanProblemDone(prob, selectedDate, doneKeys)
-                          ? selectedDate
-                          : undefined
-                      }
-                      problemSets={problemSets}
-                      hasDraft={draftProblemIds.has(prob.problemId)}
-                      onPractice={
-                        (weeklyPlan.randomMode && selectedDate !== today) ||
-                        isPlanProblemDone(prob, selectedDate!, doneKeys) ||
-                        (weeklyPlan.deferredBatches ?? []).some((batch) =>
-                          batch.sourceAssignmentIds.includes(planAssignmentId(prob, selectedDate!)),
-                        )
-                          ? undefined
-                          : () =>
-                              beginPractice(
-                                dayPlan.problems,
-                                prob.problemId,
-                                '每日一练',
-                                true,
-                                true,
-                              )
-                      }
-                    />
-                  ))}
-                </div>
-              ) : (
-                <EmptyDay />
-              )}
-            </CollapsibleSection>
+      {dayPlan && (
+        <>
+          {/* Wrong-answer reinforcement */}
+          {(() => {
+            if (weeklyPlan.randomMode) return null
+            const extraWrong = wrongByDay[dayPlan.date] ?? []
+            const wrongInRequired = dayPlan.problems.filter((p) =>
+              wrongIds.has(p.problemId),
+            ).length
+            if (extraWrong.length === 0 && wrongInRequired === 0) return null
+            return (
+              <CollapsibleSection
+                icon={<BookOpen aria-hidden size={20} className="text-red-700" />}
+                label="错题巩固"
+                count={extraWrong.length + wrongInRequired}
+                color="red"
+              >
+                {extraWrong.length > 0 ? (
+                  <div className="space-y-2.5">
+                    {extraWrong.map((prob) => (
+                      <ProblemCard
+                        key={prob.key}
+                        prob={prob}
+                        done={!wrongIds.has(prob.problemId)}
+                        isWrong
+                        problemSets={problemSets}
+                        hasDraft={draftProblemIds.has(prob.problemId)}
+                        onPractice={
+                          wrongIds.has(prob.problemId)
+                            ? () => beginPractice(extraWrong, prob.problemId, '错题巩固')
+                            : undefined
+                        }
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-text-secondary px-1 text-sm leading-relaxed">
+                    有 {wrongInRequired} 道错题已列入这天的必做题。
+                  </p>
+                )}
+              </CollapsibleSection>
+            )
+          })()}
 
-            {/* Wrong-answer reinforcement */}
-            {(() => {
-              if (weeklyPlan.randomMode) return null
-              const extraWrong = wrongByDay[selectedDate!] ?? []
-              const wrongInRequired = dayPlan.problems.filter((p) =>
-                wrongIds.has(p.problemId),
-              ).length
-              if (extraWrong.length === 0 && wrongInRequired === 0) return null
-              return (
+          {/* Review problems */}
+          {showingReviewPlan && weeklyPlan?.lessonId === '1-36'
+            ? rotatingReviews.length > 0 && (
                 <CollapsibleSection
-                  icon="📕"
-                  label="错题巩固"
-                  count={extraWrong.length + wrongInRequired}
-                  accent="#ef4444"
+                  icon={<RotateCw aria-hidden size={20} className="text-amber-800" />}
+                  label="知识点复习"
+                  count={rotatingReviews.length}
+                  color="amber"
+                  defaultExpanded={false}
                 >
-                  {extraWrong.length > 0 ? (
-                    <div className="space-y-2.5">
-                      {extraWrong.map((prob) => (
-                        <ProblemCard
-                          key={prob.key}
-                          prob={prob}
-                          done={!wrongIds.has(prob.problemId)}
-                          isWrong
-                          problemSets={problemSets}
-                          hasDraft={draftProblemIds.has(prob.problemId)}
-                          onPractice={
-                            wrongIds.has(prob.problemId)
-                              ? () => beginPractice(extraWrong, prob.problemId, '错题巩固')
-                              : undefined
-                          }
-                        />
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="px-1 text-[12px] leading-relaxed font-medium text-gray-500">
-                      今日 {wrongInRequired} 道错题已在必做题中，请优先完成标注「错题」的题目。
-                    </p>
-                  )}
+                  <div className="space-y-2.5">
+                    {rotatingReviews.map((prob) => (
+                      <ProblemCard
+                        key={prob.key}
+                        prob={prob}
+                        done={isCompletedToday(prob.key)}
+                        isReview
+                        problemSets={problemSets}
+                        hasDraft={draftProblemIds.has(prob.problemId)}
+                        onPractice={
+                          isCompletedToday(prob.key)
+                            ? undefined
+                            : () => beginPractice(rotatingReviews, prob.problemId, '知识点复习')
+                        }
+                      />
+                    ))}
+                  </div>
                 </CollapsibleSection>
               )
-            })()}
-
-            {/* Review problems */}
-            {showingReviewPlan && weeklyPlan?.lessonId === '1-36'
-              ? rotatingReviews.length > 0 && (
-                  <CollapsibleSection
-                    icon="🔄"
-                    label="知识点复习"
-                    count={rotatingReviews.length}
-                    accent="#f59e0b"
-                  >
-                    <div className="space-y-2.5">
-                      {rotatingReviews.map((prob) => (
+            : (reviewKeys[dayPlan.date]?.length ?? 0) > 0 && (
+                <CollapsibleSection
+                  icon={<RotateCw aria-hidden size={20} className="text-amber-800" />}
+                  label="旧讲复习"
+                  count={reviewKeys[dayPlan.date].length}
+                  color="amber"
+                  defaultExpanded={false}
+                >
+                  <div className="space-y-2.5">
+                    {reviewKeys[dayPlan.date].map((key) => {
+                      const found = allProblemMap[key]
+                      if (!found) return null
+                      const reviewPool = reviewKeys[dayPlan.date]
+                        .map((k) => allProblemMap[k])
+                        .filter((p): p is MathPlanProblem => p != null)
+                      return (
                         <ProblemCard
-                          key={prob.key}
-                          prob={prob}
-                          done={isCompletedToday(prob.key)}
+                          key={key}
+                          prob={found}
+                          done={doneKeys.has(key)}
                           isReview
                           problemSets={problemSets}
-                          hasDraft={draftProblemIds.has(prob.problemId)}
+                          hasDraft={draftProblemIds.has(found.problemId)}
                           onPractice={
-                            isCompletedToday(prob.key)
+                            doneKeys.has(key)
                               ? undefined
-                              : () => beginPractice(rotatingReviews, prob.problemId, '知识点复习')
+                              : () => beginPractice(reviewPool, found.problemId, '旧讲复习')
                           }
                         />
-                      ))}
-                    </div>
-                  </CollapsibleSection>
-                )
-              : (reviewKeys[selectedDate!]?.length ?? 0) > 0 && (
-                  <CollapsibleSection
-                    icon="🔄"
-                    label="旧讲复习"
-                    count={reviewKeys[selectedDate!].length}
-                    accent="#f59e0b"
-                  >
-                    <div className="space-y-2.5">
-                      {reviewKeys[selectedDate!].map((key) => {
-                        const found = allProblemMap[key]
-                        if (!found) return null
-                        const reviewPool = reviewKeys[selectedDate!]
-                          .map((k) => allProblemMap[k])
-                          .filter((p): p is MathPlanProblem => p != null)
-                        return (
-                          <ProblemCard
-                            key={key}
-                            prob={found}
-                            done={doneKeys.has(key)}
-                            isReview
-                            problemSets={problemSets}
-                            hasDraft={draftProblemIds.has(found.problemId)}
-                            onPractice={
-                              doneKeys.has(key)
-                                ? undefined
-                                : () => beginPractice(reviewPool, found.problemId, '旧讲复习')
-                            }
-                          />
-                        )
-                      })}
-                    </div>
-                  </CollapsibleSection>
-                )}
+                      )
+                    })}
+                  </div>
+                </CollapsibleSection>
+              )}
 
-            {/* Weekly lesson review */}
-            {showingReviewPlan && weeklyLessonProblem && !weeklyLessonIsSkipped && (
-              <WeeklyLessonSection
-                problem={weeklyLessonProblem}
-                lessonId={weeklyLessonId!}
-                reviewCount={weeklyLessonReviewCounts[weeklyLessonProblem.key] ?? 0}
-                coveredCount={
-                  (priorLessonProbs[weeklyLessonId!] ?? []).filter(
-                    (p) => (weeklyLessonReviewCounts[p.key] ?? 0) > 0,
-                  ).length
-                }
-                totalCount={(priorLessonProbs[weeklyLessonId!] ?? []).length}
-                isDone={weeklyLessonIsDone}
-                onSkip={markWeeklyLessonSkipped}
-                problemSets={problemSets}
-                hasDraft={draftProblemIds.has(weeklyLessonProblem.problemId)}
-                onPractice={
-                  weeklyLessonIsDone
-                    ? undefined
-                    : () =>
-                        beginPractice(
-                          [weeklyLessonProblem],
-                          weeklyLessonProblem.problemId,
-                          '本周旧讲',
-                        )
-                }
-              />
-            )}
-
-            {/* Optional problems */}
-            {dayPlan.optionalProblems.length > 0 && (
-              <OptionalSection
-                problems={dayPlan.optionalProblems}
-                doneKeys={doneKeys}
-                date={selectedDate!}
-                problemSets={problemSets}
-                draftProblemIds={draftProblemIds}
-                onPractice={(prob) =>
-                  beginPractice(dayPlan.optionalProblems, prob.problemId, '选做题')
-                }
-              />
-            )}
-          </div>
-        )}
-
-        {/* Mastery panel — same width as plan content above */}
-        {allPlanProblems.length > 0 && (
-          <div className="mt-6">
-            <ProblemMasteryPanel
-              problems={allPlanProblems}
-              masteryMap={masteryMap}
+          {/* Weekly lesson review */}
+          {showingReviewPlan && weeklyLessonProblem && !weeklyLessonIsSkipped && (
+            <WeeklyLessonSection
+              problem={weeklyLessonProblem}
+              lessonId={weeklyLessonId!}
+              reviewCount={weeklyLessonReviewCounts[weeklyLessonProblem.key] ?? 0}
+              coveredCount={
+                (priorLessonProbs[weeklyLessonId!] ?? []).filter(
+                  (p) => (weeklyLessonReviewCounts[p.key] ?? 0) > 0,
+                ).length
+              }
+              totalCount={(priorLessonProbs[weeklyLessonId!] ?? []).length}
+              isDone={weeklyLessonIsDone}
+              onSkip={markWeeklyLessonSkipped}
               problemSets={problemSets}
+              hasDraft={draftProblemIds.has(weeklyLessonProblem.problemId)}
+              onPractice={
+                weeklyLessonIsDone
+                  ? undefined
+                  : () =>
+                      beginPractice(
+                        [weeklyLessonProblem],
+                        weeklyLessonProblem.problemId,
+                        '本周旧讲',
+                      )
+              }
             />
-          </div>
-        )}
-      </div>
-    </>
+          )}
+
+          {/* Optional problems */}
+          {dayPlan.optionalProblems.length > 0 && (
+            <OptionalSection
+              problems={dayPlan.optionalProblems}
+              doneKeys={doneKeys}
+              date={dayPlan.date}
+              problemSets={problemSets}
+              draftProblemIds={draftProblemIds}
+              onPractice={(prob) =>
+                beginPractice(dayPlan.optionalProblems, prob.problemId, '选做题')
+              }
+            />
+          )}
+        </>
+      )}
+
+      {allPlanProblems.length > 0 && (
+        <ProblemMasteryPanel
+          problems={allPlanProblems}
+          masteryMap={masteryMap}
+          problemSets={problemSets}
+        />
+      )}
+    </div>
   )
 }

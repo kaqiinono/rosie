@@ -45,7 +45,7 @@ export function CompletedPrompt({ attempt }: { attempt: SpecialAttempt }) {
   const q = attempt.question
   return <p className="whitespace-pre-line text-lg leading-loose">
     <span className="block text-sm font-bold text-text-secondary">正确答案</span>
-    {q.before}<strong className="text-amber-800 underline decoration-2 underline-offset-4">{q.answer}</strong>{q.after}
+    {q.before}<strong className="text-amber-800 underline decoration-2 underline-offset-4">{q.answerText ?? q.answer}</strong>{q.after}
   </p>
 }
 

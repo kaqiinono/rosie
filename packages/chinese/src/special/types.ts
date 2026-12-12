@@ -5,8 +5,8 @@ export const specialKindLabels: Record<SpecialKind, string> = {
   pinyin: '看拼音写字',
   character: '会写字书写',
   word: '会写词书写',
-  accumulation: '日积月累挖空',
-  poem: '古诗词挖空',
+  accumulation: '日积月累默写',
+  poem: '古诗词默写',
 }
 export const specialKinds = Object.keys(specialKindLabels) as SpecialKind[]
 export type PracticeOrder = 'lesson' | 'kind'
@@ -25,6 +25,11 @@ export type GradedCell = SpecialCell & {
   manual?: boolean
 }
 
+type QuestionCount = { completed: number; total: number }
+export type SpecialProgress = QuestionCount & {
+  byKind?: Partial<Record<SpecialKind, QuestionCount>>
+}
+
 export type SpecialAttempt = {
   id: string
   book: string
@@ -33,7 +38,7 @@ export type SpecialAttempt = {
   kinds?: SpecialKind[]
   order?: PracticeOrder
   question: SpecialQuestion
-  progress?: { completed: number; total: number }
+  progress?: SpecialProgress
   cells: GradedCell[] | null
   created_at: string
 }

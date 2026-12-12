@@ -1,13 +1,13 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowIcon, BookOpen, Check, InlineHandwritingPad, StickerCard, type HandwritingStroke } from '@rosie/ui'
+import { BookOpen, Check, InlineHandwritingPad, StickerCard, type HandwritingStroke } from '@rosie/ui'
 import { Badge, Button } from '@rosie/ui/themes'
 import CharWriter from '../components/chars/CharWriter'
 import type { WritingAid } from '../types/chineseCharData'
-import { alignWordPinyin } from '../utils/chinese-word-pinyin'
+import Dictation from './Dictation'
 import type { SpecialQuestion } from './bank'
-import { expectedStrokeCount, recognizeInk } from './recognizeInk'
+import { preloadInkDictionary, recognizeInk } from './recognizeInk'
 import type { SpecialAttempt, SpecialCell } from './types'
 
 type Ink = SpecialCell['strokes']
@@ -129,11 +129,12 @@ function AnswerReview({ question, cells, onCompare, footer }: {
         </div>
 
         {showOverlay && <p className="text-text-secondary text-center text-xs" role="status">浅橙是范字，深色是你的笔迹</p>}
-        {(question.before || question.after || question.hint) && (
+        {(question.before || question.after || question.hint || question.idiom) && (
           <p className="text-text-secondary max-h-20 overflow-y-auto text-sm leading-relaxed whitespace-pre-line">
+            {question.idiom && <span className="block">{question.idiom.pinyin} · {question.idiom.meaning}</span>}
             {question.hint && <span className="mr-2 font-semibold">{question.hint}</span>}
             {(question.before || question.after) && <>
-              {question.before}<strong className="font-black text-orange-800">{question.answer}</strong>{question.after}
+              {question.before}<strong className="font-black text-orange-800">{question.answerText ?? question.answer}</strong>{question.after}
             </>}
           </p>
         )}
@@ -193,8 +194,6 @@ function QuestionBoard({ question, onSubmit, disabled, onDirtyChange, graded, on
   const [cells, setCells] = useState<SpecialCell[]>(() => chars.map(() =>
     question.kind === 'character' ? { ...emptyCell(), writingAids: [] } : emptyCell()))
   const currentCells = useRef(cells)
-  const finished = useRef(chars.map(() => false))
-  const [active, setActive] = useState(0)
   const [drawing, setDrawing] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const submitLock = useRef(false)
@@ -207,10 +206,6 @@ function QuestionBoard({ question, onSubmit, disabled, onDirtyChange, graded, on
   // judges right/wrong: the moment 写好了 is tapped we show the correct answer
   // locally (no server round-trip) and submit in the background.
   const review = submitting || !!graded
-  const version = useRef(0)
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  const slotButtons = useRef<(HTMLButtonElement | null)[]>([])
-  const promptScroller = useRef<HTMLDivElement>(null)
   const notifyDirty = useRef(onDirtyChange)
   notifyDirty.current = onDirtyChange
   // Keep one persistent board across questions: instead of remounting or swapping
@@ -222,8 +217,6 @@ function QuestionBoard({ question, onSubmit, disabled, onDirtyChange, graded, on
       question.kind === 'character' ? { ...emptyCell(), writingAids: [] } : emptyCell())
     currentCells.current = freshCells
     setCells(freshCells)
-    finished.current = [...question.answer].map(() => false)
-    setActive(0)
     setDrawing(false)
     setDemo(false)
     setOutline(false)
@@ -232,37 +225,15 @@ function QuestionBoard({ question, onSubmit, disabled, onDirtyChange, graded, on
     setError('')
     setSubmitting(false)
     submitLock.current = false
-    version.current++
-    clearTimeout(timer.current)
-    notifyDirty.current?.(false)
   }
 
-  // In review the writing surface is read-only.
-  const busy = !!disabled || submitting
-  const locked = busy || !!review
-  const isPinyin = question.kind === 'pinyin'
+  const locked = !!disabled || review
+  const dictation = question.kind === 'word' || question.kind === 'poem' || question.kind === 'accumulation'
   const guided = question.kind === 'character' && !freeFallback
-  const cell = cells[active]
-  const targetChar = chars[active]
-  const lastBlank = finished.current.every((done, index) => done || index === active)
-  const cancel = useCallback(() => {
-    version.current++
-    clearTimeout(timer.current)
-  }, [])
-  useEffect(() => cancel, [cancel])
-  useEffect(() => { if (locked) cancel() }, [locked, cancel])
+  const cell = cells[0]
   useEffect(() => {
-    const slot = slotButtons.current[active]
-    const viewport = promptScroller.current
-    if (!slot || !viewport) return
-    slot.focus({ preventScroll: true })
-    const field = slot.getBoundingClientRect(), region = viewport.getBoundingClientRect()
-    if (field.top < region.top) viewport.scrollTop += field.top - region.top
-    else if (field.bottom > region.bottom) viewport.scrollTop += field.bottom - region.bottom
-  }, [active])
-  useEffect(() => {
-    if (!guided) void expectedStrokeCount(targetChar)
-  }, [guided, targetChar])
+    if (!guided && !review) preloadInkDictionary()
+  }, [guided, review])
 
   function store(index: number, value: SpecialCell) {
     const next = [...currentCells.current]
@@ -280,65 +251,26 @@ function QuestionBoard({ question, onSubmit, disabled, onDirtyChange, graded, on
     }
   }
 
-  function select(index: number) {
-    cancel()
-    setNotice('')
-    setDrawing(false)
-    setDemo(false)
-    setActive(index)
-  }
-
-  function finish(index: number, value: SpecialCell) {
-    cancel()
-    store(index, value)
-    finished.current[index] = true
-    for (let offset = 1; offset < chars.length; offset++) {
-      const next = (index + offset) % chars.length
-      if (!finished.current[next]) { select(next); return }
-    }
-    setNotice('')
-  }
-
-  async function read(index: number, ink: Ink, ticket: number) {
-    const [recognized, expectedCount] = await Promise.all([
-      recognizeInk(ink), expectedStrokeCount(chars[index]),
-    ])
-    if (ticket !== version.current) return
-    // The target's length only prevents jumping on a partial glyph. The recognizer never sees the answer.
-    if (!recognized || (expectedCount && ink.length < expectedCount)) return
-    const value = { strokes: ink, recognized }
-    if (isPinyin) store(index, value)
-    else finish(index, value)
-  }
-
-  function changeInk(strokes: readonly HandwritingStroke[]) {
-    cancel()
-    setNotice('')
-    const prior = currentCells.current[active]
+  function changeInk(index: number, strokes: readonly HandwritingStroke[]) {
     const ink = strokes.map(stroke => compactStroke(stroke, 192))
-    store(active, { strokes: ink, recognized: null })
-    finished.current[active] = false
-    if (strokes.length <= prior.strokes.length) return
-    const ticket = version.current
-    // Give a child extra thinking time after the first strokes of a more complex character.
-    timer.current = setTimeout(() => { void read(active, ink, ticket) }, ink.length <= 2 ? 2200 : 1350)
+    store(index, { strokes: ink, recognized: null })
   }
 
-  function manualNext() {
-    const value = currentCells.current[active]
-    if (value.strokes.length) finish(active, value)
+  function drawingChanged(value: boolean) {
+    setDrawing(value)
+    if (value) notifyDirty.current?.(true)
   }
 
   const onUnavailable = useCallback(() => {
-    cancel()
     setDemo(false)
     setFreeFallback(true)
     setNotice('笔顺数据暂不可用，可以在田字格中自由书写。')
-  }, [cancel])
+  }, [])
+
+  const ready = cells.every(item => item.guided || item.strokes.length > 0)
 
   async function submit() {
-    if (locked || submitLock.current) return
-    cancel()
+    if (locked || drawing || !ready || submitLock.current) return
     submitLock.current = true
     setSubmitting(true)
     setError('')
@@ -361,79 +293,44 @@ function QuestionBoard({ question, onSubmit, disabled, onDirtyChange, graded, on
     }
   }
 
-  function prompt() {
-    const syllables = question.hint && alignWordPinyin(question.answer, question.hint)
-    const slotPinyin = (i: number) =>
-      syllables ? syllables[i] : i === 0 ? question.hint : undefined
-    return <div className="space-y-2">
-      <p className="text-text-muted flex items-center gap-1 text-xs font-bold">
-        <BookOpen size={12} aria-hidden="true" />
-        {question.title}
-      </p>
-      <div ref={promptScroller}
-        className="max-h-48 overflow-y-auto pt-6 pb-1.5 text-2xl leading-loose font-bold whitespace-pre-line md:max-h-96"
-        aria-label="题目与作答字格">
-        {question.before}
-        {cells.map((item, i) => {
-          const filled = item.strokes.length > 0 || !!item.guided
-          const isActive = active === i
-          return (
-            <span key={i} className="relative mx-0.5 inline-flex align-middle">
-              {slotPinyin(i) && (
-                <span
-                  aria-hidden="true"
-                  className={`absolute bottom-full left-1/2 mb-1 -translate-x-1/2 text-sm leading-none font-bold whitespace-nowrap select-none ${isActive ? 'text-orange-700' : 'text-text-secondary'}`}
-                >
-                  {slotPinyin(i)}
-                </span>
-              )}
-              <Button type="button"
-                ref={element => { slotButtons.current[i] = element }}
-                disabled={locked || drawing} aria-pressed={isActive}
-                aria-label={`第 ${i + 1} 个字，${filled ? '已写，可修改' : '未写'}`}
-                variant="outline" color="gray"
-                className={`!mx-0 !inline-flex !size-11 !rounded-lg !border-2 !p-0 align-middle !shadow-none focus:!shadow-none ${
-                  filled
-                    ? '!border-solid !border-orange-300 !bg-white'
-                    : isActive
-                      ? '!border-dashed !border-orange-400 !bg-orange-50'
-                      : '!border-dashed !border-kid-line !bg-white'
-                }`}
-                onClick={() => select(i)}>
-                {item.strokes.length ? <SpecialInk strokes={item.strokes} /> : item.guided ? item.recognized : null}
-              </Button>
-            </span>
-          )
-        })}
-        {question.after}
-      </div>
-    </div>
-  }
-
   if (review) {
     return <AnswerReview key={question.key} question={question} cells={graded?.cells ?? cells}
       onCompare={onCompare} footer={reviewFooter} />
   }
 
-  const advanceButton = (
+  const submitButton = (
     <Button type="button" color="orange" radius="full" size={guided ? '2' : '4'} loading={submitting}
-      disabled={locked || drawing || (!cell.strokes.length && !cell.guided)}
-      onClick={lastBlank ? () => void submit() : manualNext}>
-      {!guided && <span aria-hidden="true">{lastBlank ? <Check size={24} /> : <ArrowIcon size={24} />}</span>}
-      {lastBlank ? '写好了' : '下一格'}
+      disabled={locked || drawing || !ready} onClick={() => void submit()}>
+      {!guided && <Check size={24} aria-hidden="true" />}写好了
     </Button>
   )
 
-  // One page, no dialog, no view switch: a single centered column — question on top,
-  // writing pad below — that flips into the in-place answer review after submitting.
+  if (dictation) {
+    return <div className="flex w-full flex-col items-center gap-3">
+      <Dictation key={question.key} question={question} cells={cells} locked={locked}
+        onInk={changeInk} onDrawingChange={drawingChanged} />
+      {error && <p role="alert">{error}</p>}
+      {submitButton}
+    </div>
+  }
+
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col items-center gap-3">
-      <StickerCard variant="soft" tone="peach" size="sm" radius="md" className="w-full">
-        {prompt()}
+      <StickerCard variant="soft" tone="peach" size="sm" radius="md" className="w-full space-y-2">
+        <p className="text-text-muted flex items-center gap-1 text-xs font-bold">
+          <BookOpen size={12} aria-hidden="true" />
+          {question.title}
+        </p>
+        <div className="max-h-48 overflow-y-auto pt-6 pb-1.5 text-2xl leading-loose font-bold whitespace-pre-line md:max-h-96">
+          {question.before}
+          <span className="relative mx-0.5 inline-flex size-11 items-center justify-center rounded-lg border-2 border-dashed border-orange-400 bg-orange-50 align-middle">
+            {question.hint && <span className="absolute bottom-full mb-1 text-sm leading-none whitespace-nowrap text-orange-700">{question.hint}</span>}
+            {cell.strokes.length ? <SpecialInk strokes={cell.strokes} /> : cell.guided ? cell.recognized : null}
+          </span>
+          {question.after}
+        </div>
       </StickerCard>
-      <Badge aria-live="polite" variant="soft" color="orange" radius="full">
-        第 {active + 1} 个字，共 {chars.length} 个字
-      </Badge>
+      <Badge variant="soft" color="orange" radius="full">第 1 个字，共 1 个字</Badge>
       {guided && <div className="flex flex-wrap justify-center gap-2">
         <Button aria-pressed={demo} variant={demo ? 'solid' : 'soft'} color="orange" onClick={() => setDemo(true)}>看笔顺</Button>
         <Button aria-pressed={!demo && outline} variant={!demo && outline ? 'solid' : 'soft'} color="orange" onClick={() => { setDemo(false); setOutline(true) }}>跟着写</Button>
@@ -443,32 +340,28 @@ function QuestionBoard({ question, onSubmit, disabled, onDirtyChange, graded, on
         ? <div className="mx-auto aspect-square w-full max-w-[340px]">
             {cell.guided && !demo
               ? <SpecialInk strokes={cell.strokes} />
-              : <GuidedPad key={`${active}-${outline}-${demo}`} char={chars[active]} cell={cell} outline={outline} demo={demo}
-                  onUnavailable={onUnavailable} onAidShown={aid => recordAid(active, aid)}
+              : <GuidedPad key={`${question.key}-${outline}-${demo}`} char={chars[0]} cell={cell} outline={outline} demo={demo}
+                  onUnavailable={onUnavailable} onAidShown={aid => recordAid(0, aid)}
                   onStroke={(index, points, mistakes) => {
-                    const ink = currentCells.current[active].strokes.slice(0, index)
+                    const ink = currentCells.current[0].strokes.slice(0, index)
                     ink.push(compactStroke(points, 192))
-                    store(active, { strokes: ink, recognized: null, mistakes })
+                    store(0, { strokes: ink, recognized: null, mistakes })
                   }}
-                  onComplete={mistakes => finish(active, { ...currentCells.current[active], guided: true, recognized: chars[active], mistakes })} />}
+                  onComplete={mistakes => store(0, { ...currentCells.current[0], guided: true, recognized: chars[0], mistakes })} />}
           </div>
         : <div className="mx-auto w-full max-w-[420px]">
-            <InlineHandwritingPad key={active} label={`第 ${active + 1} 个字`} fullWidth crossGuides trailingAction={advanceButton}
-              readOnly={locked} canvasSize={canvasSize} maxStrokes={64} strokes={cell.strokes} onChange={changeInk}
-              onDrawingChange={value => {
-                setDrawing(value)
-                if (value) { cancel(); setNotice(''); notifyDirty.current?.(true) }
-              }} />
+            <InlineHandwritingPad key={question.key} label="第 1 个字" fullWidth crossGuides trailingAction={submitButton}
+              readOnly={locked} canvasSize={canvasSize} maxStrokes={64} strokes={cell.strokes}
+              onChange={strokes => changeInk(0, strokes)} onDrawingChange={drawingChanged} />
           </div>}
       {notice && <p role="status" className="text-sm text-text-secondary">{notice}</p>}
       {error && <p role="alert">{error}</p>}
       {guided && cell.guided && <div className="flex flex-wrap justify-center gap-2">
         <Button variant="soft" onClick={() => {
-          finished.current[active] = false
-          store(active, emptyCell())
+          store(0, emptyCell())
           setDemo(false)
         }}>重新写这个字</Button>
-        {advanceButton}
+        {submitButton}
       </div>}
     </div>
   )

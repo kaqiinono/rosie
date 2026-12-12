@@ -20,6 +20,8 @@ or a current schema dump. Do not use production as a reset target.
 
 ## Forward migrations
 
+`20261212105358_chinese_special_kind_progress.sql` 已应用至 `rosie-tokyo`。已核对迁移版本、仅服务端可执行的计数和预取提交函数。两组现有账号与教材的本轮已交题位置及数量均与原始作答记录相符。迁移保留原总数和历史记录。
+
 `20261212073905_add_calc_carry_assist.sql` 已应用至 `rosie-tokyo`。已核对迁移记录和 `calc_settings.carry_assist_enabled` 非空布尔列，默认值及既有策略均为开启。保留原有 RLS，登录用户可读写该列，匿名用户不可读。
 
 `20261212065621_chinese_unit_reviews.sql` 与 `20261212065734_restore_g2a_lesson_recall.sql` 已应用至 `rosie-tokyo`。已回读审核表的 RLS、服务端写权限、登录用户可读的暂停键函数和二上 6 课共 40 条课后积累。审核意见仅经管理员接口读取。未改动学生的答题记录。

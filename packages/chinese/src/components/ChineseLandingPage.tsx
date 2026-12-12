@@ -11,7 +11,7 @@ import { readPreferredChineseBook, savePreferredChineseBook } from '../utils/chi
 import { CHINESE_BOOKS, type ChineseBookSlug } from '../utils/chinese-books'
 import { chineseRoute } from '../utils/chinese-routes'
 import ChineseDailyCard from './ChineseDailyCard'
-import { ChinesePageShell } from './ChinesePageLayout'
+import { ChineseHomeHero, ChineseHomeSectionTitle, ChinesePageShell } from './ChinesePageLayout'
 
 const ART = '/chinese-adventure'
 const bookCovers: Record<ChineseBookSlug, string> = {
@@ -61,50 +61,16 @@ function ChineseBookPicker() {
         </Button>
       </PageAccountRow>
 
-      <StickerCard
-        as="header"
-        tone="peach"
-        size="none"
-        elevation="lg"
-        className="relative isolate flex min-h-[158px] items-center overflow-hidden px-4 py-4 sm:min-h-[205px] sm:px-8 md:px-10"
-      >
-        <span
-          aria-hidden
-          className="pointer-events-none absolute -right-16 -bottom-27 -z-10 size-68 rounded-full bg-orange-100 sm:-right-11 sm:-bottom-38 sm:size-99"
-        />
-        <span
-          aria-hidden
-          className="pointer-events-none absolute right-[16%] -bottom-24 -z-10 size-36 rounded-full bg-amber-100 sm:right-[19%] sm:-bottom-28 sm:size-53"
-        />
-        <div className="relative w-[56%] sm:w-[65%]">
-          <h1 className="text-text-primary text-[clamp(26px,6.5vw,45px)] leading-[1.15] font-black tracking-tight">
-            语文学习
-          </h1>
-          <p className="text-text-secondary mt-2 max-w-[22em] text-[13px] leading-relaxed font-semibold sm:mt-3 sm:text-base">
-            跟着 Rosie 认生字、练书写、读课文、背古诗。
-          </p>
-        </div>
-        <Image
-          src={`${ART}/rosie-writing.webp`}
-          alt=""
-          width={504}
-          height={420}
-          priority
-          unoptimized
-          className="pointer-events-none absolute right-1 bottom-0.5 h-[94%] w-[45%] object-contain object-right-bottom sm:right-5 md:right-8"
-        />
-      </StickerCard>
+      <ChineseHomeHero title="语文学习">
+        <p className="text-text-secondary max-w-[22em] text-[13px] leading-relaxed font-semibold sm:text-base">
+          跟着 Rosie 认生字、练书写、读课文、背古诗。
+        </p>
+      </ChineseHomeHero>
 
       <ChineseDailyCard illustration={`${ART}/today.webp`} />
 
       <section aria-labelledby="chinese-books-title">
-        <h2
-          id="chinese-books-title"
-          className="text-text-primary mb-2.5 flex items-center gap-2 text-base font-black sm:text-lg"
-        >
-          <span aria-hidden className="h-4 w-1 shrink-0 rounded-full bg-orange-500" />
-          选择教材
-        </h2>
+        <ChineseHomeSectionTitle id="chinese-books-title">选择教材</ChineseHomeSectionTitle>
         <div className="grid gap-3 md:grid-cols-3">
           {CHINESE_BOOKS.map((book) => (
             <StickerCard key={book.slug} asChild interactive size="sm" elevation="sm">

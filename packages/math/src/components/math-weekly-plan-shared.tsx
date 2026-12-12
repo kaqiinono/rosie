@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState, type CSSProperties } from 'react'
+import { Fragment, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useAuth } from '@rosie/core'
 import { useMathPracticeStats } from '@rosie/math-kit/hooks/useMathPracticeStats'
@@ -11,10 +11,9 @@ import {
   planProblemAnswerStatus,
   isPlanProblemDone,
 } from '@rosie/math-kit/utils/math-helpers'
-import { Ellipsis, LearningIcon, StickerCard, Trash2 } from '@rosie/ui'
+import { Check, ChevronDown, Ellipsis, LearningIcon, Star, StickerCard, Trash2 } from '@rosie/ui'
 import { Badge, Button, DropdownMenu, IconButton } from '@rosie/ui/themes'
 import FavoriteHeart from '@rosie/math-kit/components/shared/FavoriteHeart'
-import PracticeCountBadge from '@rosie/math-kit/components/shared/PracticeCountBadge'
 import PracticeViewDraftButton from '@rosie/math/components/shared/practice-queue/PracticeViewDraftButton'
 import { resolveMathPlanProblem } from '@rosie/math/utils/practice-queue-from-plan'
 import { todayStr } from '@rosie/core'
@@ -591,6 +590,8 @@ export type PlanPreviewCalendarProps = {
   /** Controlled selection (learner map). When omitted with no onSelectDate, uses internal state. */
   selectedDate?: string | null
   onSelectDate?: (date: string | null) => void
+  /** Reuse the learner's week cells without changing the management preview. */
+  renderDayCell?: (date: string) => ReactNode
   /** Admin preview embeds a read-only problem list; learner map sets false. Default true. */
   showDayDetail?: boolean
   /** Learner: start practice for an unfinished problem on the selected day. */
@@ -655,6 +656,7 @@ export function PlanPreviewCalendar({
   problemSets,
   selectedDate: controlledSelected,
   onSelectDate,
+  renderDayCell,
   showDayDetail = true,
   onPracticeProblem,
 }: PlanPreviewCalendarProps) {
@@ -677,7 +679,8 @@ export function PlanPreviewCalendar({
     else setInternalSelected(next)
   }
 
-  const monthsKey = months.join(',')
+  const learner = Boolean(renderDayCell)
+  const monthsKey = months.join(',') + (learner ? `:${controlledSelected?.slice(0, 7) ?? ''}` : '')
   const [syncedMonthsKey, setSyncedMonthsKey] = useState('')
   if (syncedMonthsKey !== monthsKey) {
     setSyncedMonthsKey(monthsKey)
@@ -695,7 +698,8 @@ export function PlanPreviewCalendar({
     return map
   }, [plan.days])
 
-  /** Only plan days in this month; pad leading/trailing nulls to keep 日–六 columns aligned. */
+  // Match the learner's Monday-first week view. The admin preview starts on Sunday.
+  const weekdays = learner ? [...CN_DAYS.slice(1), CN_DAYS[0]!] : WEEKDAY_LABELS
   const cells = useMemo(() => {
     const prefix = `${year}-${String(month).padStart(2, '0')}-`
     const planDates = plan.days
@@ -706,17 +710,24 @@ export function PlanPreviewCalendar({
     if (planDates.length === 0) return list
 
     const first = planDates[0]!
-    const leadPad = new Date(`${first}T00:00:00`).getDay()
+    const weekday = new Date(`${first}T00:00:00`).getDay()
+    const leadPad = learner ? (weekday + 6) % 7 : weekday
     for (let i = 0; i < leadPad; i++) list.push({ date: null, dayNum: null })
 
+    // Keep sparse learner schedules under their actual weekdays.
+    const firstDay = Number(first.slice(8, 10))
     for (const date of planDates) {
-      list.push({ date, dayNum: Number(date.slice(8, 10)) })
+      const dayNum = Number(date.slice(8, 10))
+      if (learner) {
+        while (list.length < leadPad + dayNum - firstDay) list.push({ date: null, dayNum: null })
+      }
+      list.push({ date, dayNum })
     }
 
     const trailNeeded = (7 - (list.length % 7)) % 7
     for (let i = 0; i < trailNeeded; i++) list.push({ date: null, dayNum: null })
     return list
-  }, [year, month, plan.days])
+  }, [year, month, plan.days, learner])
 
   const selectedProblems = selectedDate ? (dayMap.get(selectedDate) ?? []) : []
 
@@ -733,8 +744,8 @@ export function PlanPreviewCalendar({
 
   return (
     <div
-      className="mt-3 rounded-xl px-3 py-3 md:px-4 md:py-4"
-      style={{ background: 'rgba(255,255,255,.7)', border: '1px solid rgba(0,0,0,.06)' }}
+      className={learner ? undefined : 'mt-3 rounded-xl px-3 py-3 md:px-4 md:py-4'}
+      style={learner ? undefined : { background: 'rgba(255,255,255,.7)', border: '1px solid rgba(0,0,0,.06)' }}
     >
       <div className="mb-3 flex items-center justify-between gap-2">
         <Button
@@ -742,14 +753,14 @@ export function PlanPreviewCalendar({
           disabled={!canPrev}
           onClick={() => shiftMonth(-1)}
           variant="soft"
-          color="gray"
-          size="1"
+          color={learner ? 'indigo' : 'gray'}
+          size={learner ? '3' : '1'}
           radius="full"
           aria-label="上个月"
         >
           ‹
         </Button>
-        <span className="text-[13px] font-extrabold text-gray-700">
+        <span className={learner ? 'text-base font-bold text-indigo-950' : 'text-[13px] font-extrabold text-gray-700'}>
           {year}年{month}月
         </span>
         <Button
@@ -757,28 +768,34 @@ export function PlanPreviewCalendar({
           disabled={!canNext}
           onClick={() => shiftMonth(1)}
           variant="soft"
-          color="gray"
-          size="1"
+          color={learner ? 'indigo' : 'gray'}
+          size={learner ? '3' : '1'}
           radius="full"
           aria-label="下个月"
         >
           ›
         </Button>
       </div>
-      <div className="mb-1.5 grid grid-cols-7 gap-1.5">
-        {WEEKDAY_LABELS.map((w) => (
-          <div key={w} className="py-1 text-center text-[11px] font-bold text-gray-400">
+      <div className={learner
+        ? 'text-text-secondary mb-2 grid grid-cols-7 gap-0.5 text-center text-xs font-bold sm:gap-2 sm:text-sm'
+        : 'mb-1.5 grid grid-cols-7 gap-1.5'}
+      >
+        {weekdays.map((w) => (
+          <div key={w} className={learner ? undefined : 'py-1 text-center text-[11px] font-bold text-gray-400'}>
             {w}
           </div>
         ))}
       </div>
       {cells.length === 0 ? (
-        <div className="py-6 text-center text-[12px] font-bold text-gray-400">本月无计划日</div>
+        <div className="text-text-secondary py-6 text-center text-sm font-bold">本月无计划日</div>
       ) : (
-        <div className="grid grid-cols-7 gap-1.5">
+        <div className={learner ? 'grid grid-cols-7 gap-x-0.5 gap-y-1.5 sm:gap-2' : 'grid grid-cols-7 gap-1.5'}>
           {cells.map((cell, i) => {
             if (!cell.date) {
               return <div key={`e-${i}`} className="min-h-2" />
+            }
+            if (renderDayCell) {
+              return <Fragment key={cell.date}>{renderDayCell(cell.date)}</Fragment>
             }
             const problems = dayMap.get(cell.date) ?? []
             const compactChips = uniqueDayTypeChips(problems, problemSets, { compact: true })
@@ -1080,68 +1097,134 @@ export function CollapsibleSection({
   icon,
   label,
   count,
-  accent = '#6b7280',
+  doneCount,
+  doneLabel = '已做',
+  color = 'indigo',
   defaultExpanded = true,
   headerRight,
   children,
 }: {
-  icon: string
+  icon: ReactNode
   label: string
   count: number
-  accent?: string
+  doneCount?: number
+  doneLabel?: string
+  color?: 'indigo' | 'red' | 'amber' | 'violet'
   defaultExpanded?: boolean
-  /** Extra element next to the toggle (sibling, not nested), e.g. action buttons. */
-  headerRight?: React.ReactNode
-  children: React.ReactNode
+  headerRight?: ReactNode
+  children: ReactNode
 }) {
   const [expanded, setExpanded] = useState(defaultExpanded)
   return (
-    <div>
-      {/* Toggle is its own control; headerRight stays a sibling so nested buttons are illegal HTML. */}
-      <div className="flex w-full items-center gap-2 rounded-lg py-1">
-        <button // native-ok: 整块可点击容器（内含多行内容），Radix Button 是 inline-flex 居中，不适用
+    <StickerCard as="section" elevation="sm" size="none" className="min-w-0 px-3 py-2 sm:px-4">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        {/* native-ok: 整行折叠开关含标题、进度徽章和箭头，右侧的操作按钮独立。 */}
+        <button
           type="button"
-          onClick={() => setExpanded((e) => !e)}
+          onClick={() => setExpanded((open) => !open)}
           aria-expanded={expanded}
-          className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-lg text-left transition-all hover:bg-black/3"
+          className="text-text-primary flex min-h-11 min-w-0 flex-1 basis-full cursor-pointer items-center gap-2 rounded-xl text-left hover:text-indigo-700 focus-visible:outline-2 focus-visible:outline-indigo-700 sm:basis-60"
         >
-          <span className="text-base">{icon}</span>
-          <span
-            className="text-[12px] font-extrabold tracking-wider uppercase"
-            style={{ color: accent }}
+          <span aria-hidden className="shrink-0">{icon}</span>
+          <span className="text-base leading-snug font-bold sm:text-lg">{label}</span>
+          <Badge
+            color={doneCount === count ? 'green' : color}
+            variant="soft"
+            radius="full"
+            size="2"
+            className="shrink-0 tabular-nums"
           >
-            {label}
-          </span>
-          <span
-            className="rounded-full px-2 py-0.5 text-[10px] font-extrabold"
-            style={{ background: `${accent}15`, color: accent }}
-          >
-            {count} 题
-          </span>
-          <div className="h-px flex-1" style={{ background: `${accent}20` }} />
-          <span
-            className="shrink-0 text-[10px] font-bold transition-transform duration-200"
-            style={{ color: accent, transform: expanded ? 'rotate(180deg)' : 'none' }}
-          >
-            ▾
-          </span>
+            {doneCount != null ? `${doneLabel} ${doneCount}/${count}` : `${count} 题`}
+          </Badge>
+          <ChevronDown
+            aria-hidden
+            size={18}
+            className={`text-text-secondary ml-auto shrink-0 transition-transform duration-200 motion-reduce:transition-none ${expanded ? 'rotate-180' : ''}`}
+          />
         </button>
-        {headerRight != null && <div className="shrink-0">{headerRight}</div>}
+        {headerRight && <div className="w-full pb-2 sm:w-auto sm:pb-0">{headerRight}</div>}
       </div>
-      {expanded && <div className="mt-3">{children}</div>}
-    </div>
+      {expanded && <div className="mt-1 mb-1.5">{children}</div>}
+    </StickerCard>
   )
 }
 
 export function EmptyDay() {
   return (
-    <div
-      className="flex flex-col items-center gap-2 rounded-[14px] py-6 text-center"
-      style={{ background: 'rgba(0,0,0,.03)', border: '1.5px dashed rgba(0,0,0,.08)' }}
+    <StickerCard variant="soft" tone="paper" radius="md" className="flex items-center justify-center gap-2">
+      <Star aria-hidden className="fill-amber-300 text-amber-700" size={20} />
+      <p className="text-text-secondary text-sm font-bold">这天没有必做题。</p>
+    </StickerCard>
+  )
+}
+
+function PlanProblemRow({
+  problem,
+  done,
+  problemSets,
+  hasDraft,
+  onPractice,
+  secondaryAction,
+  isWrong,
+  children,
+}: {
+  problem: MathPlanProblem
+  done: boolean
+  problemSets?: Record<string, ProblemSet>
+  hasDraft?: boolean
+  onPractice?: () => void
+  secondaryAction?: ReactNode
+  isWrong?: boolean
+  children: ReactNode
+}) {
+  const draftProblem = problemSets ? resolveMathPlanProblem(problem, problemSets) : undefined
+  const lesson = MATH_PLAN_LESSONS.find((entry) => entry.id === problem.lessonId)
+  const section = MATH_PLAN_SECTIONS.find((entry) => entry.key === problem.section)
+  const tag = problem.tagLabel || draftProblem?.tagLabel
+  const topic = tag && !problem.title.includes(tag) && tag !== lesson?.short ? tag : null
+
+  return (
+    <StickerCard
+      as="article"
+      tone={done ? 'success' : isWrong ? 'danger' : problem.isDeferred ? 'violet' : 'paper'}
+      variant="soft"
+      radius="md"
+      size="sm"
+      className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 sm:px-4"
     >
-      <span className="text-2xl">😴</span>
-      <div className="text-[12px] font-medium text-gray-400">今天没有安排，好好休息！</div>
-    </div>
+      <div className="col-span-2 min-w-0 wrap-anywhere sm:col-span-1">
+        <h3 className="text-text-primary text-base leading-snug font-bold">{problem.title}</h3>
+        <p className="text-text-secondary mt-1 text-sm leading-snug">
+          {lessonDisplayLabel(problem.lessonId, true)}
+          {lesson?.short && ` · ${lesson.short}`}
+          {section && ` · ${section.label}`}
+          {topic && ` · ${topic}`}
+        </p>
+      </div>
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:col-start-1 sm:row-start-2">
+        {children}
+      </div>
+      <div className="flex items-center gap-2 sm:col-start-2 sm:row-span-2 sm:row-start-1">
+        {secondaryAction}
+        {done ? (
+          <PracticeViewDraftButton
+            problem={draftProblem ?? undefined}
+            problemId={problem.problemId}
+            section={problem.section}
+            hasDraft={hasDraft}
+            className="min-h-11"
+          />
+        ) : onPractice ? (
+          <Button type="button" onClick={onPractice} color="indigo" size="3" className="min-h-11">
+            做题
+          </Button>
+        ) : (
+          <Button asChild color="indigo" size="3" className="min-h-11">
+            <Link href={problemDetailHref(problem.lessonId, problem.section, problem.index)}>做题</Link>
+          </Button>
+        )}
+      </div>
+    </StickerCard>
   )
 }
 
@@ -1174,158 +1257,39 @@ export function ProblemCard({
   const { user } = useAuth()
   const { practiceCount } = useMathPracticeStats(user)
   const problemPracticeCount = practiceCount[prob.problemId] ?? 0
-  const sc = SECTION_COLOR[prob.section] ?? SECTION_COLOR.lesson
-  const draftProblem = problemSets ? resolveMathPlanProblem(prob, problemSets) : undefined
-  const answerLabel = isWrong ? '答题·错题' : problemPracticeCount > 0 ? '答题·已练' : '答题·未练'
-  const execLabel = done
-    ? prob.isDeferred
-      ? '执行·延期完成'
-      : '执行·已完成'
-    : deferredSource
-      ? '执行·过期已延期'
-      : overdueDate
-        ? '执行·过期未做'
-        : prob.isDeferred
-          ? '执行·延期任务'
-          : '执行·未做'
+  const deferred = prob.isDeferred && prob.deferredFromDate
+    ? `延期自 ${fmtDate(prob.deferredFromDate)}`
+    : '延期任务'
 
   return (
-    <div
-      className="group flex items-center gap-3 rounded-[14px] px-4 py-3 transition-all duration-300"
-      style={{
-        background: done
-          ? 'rgba(220,252,231,.6)'
-          : prob.isDeferred
-            ? 'rgba(245,243,255,.88)'
-            : isWrong
-              ? 'rgba(254,226,226,.5)'
-              : 'rgba(255,255,255,.85)',
-        border: `1.5px solid ${done ? '#86efac' : prob.isDeferred ? 'rgba(124,58,237,.38)' : isWrong ? 'rgba(239,68,68,.35)' : overdueDate ? 'rgba(239,68,68,.28)' : 'rgba(0,0,0,.07)'}`,
-        boxShadow: done ? 'none' : '0 3px 0 rgba(0,0,0,.3)',
-      }}
+    <PlanProblemRow
+      problem={prob}
+      done={done}
+      problemSets={problemSets}
+      hasDraft={hasDraft}
+      onPractice={onPractice}
+      isWrong={isWrong}
+      secondaryAction={<FavoriteHeart problemId={prob.problemId} variant="toolbar" />}
     >
-      {/* Done / wrong indicator — display only; completion comes from practice sync */}
-      <div
-        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
-        style={{
-          background: done ? '#22c55e' : isWrong ? '#ef4444' : 'rgba(0,0,0,.05)',
-          border: done || isWrong ? 'none' : '2px solid rgba(0,0,0,.1)',
-          boxShadow: done
-            ? '0 3px 0 rgba(34,197,94,.4)'
-            : isWrong
-              ? '0 3px 0 rgba(239,68,68,.4)'
-              : 'none',
-        }}
-        aria-hidden
-      >
-        {done && <span className="text-[14px] font-extrabold text-white">✓</span>}
-        {!done && isWrong && <span className="text-[14px] font-extrabold text-white">✗</span>}
-      </div>
-
-      {/* Section badge */}
-      <div
-        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-sm text-[14px]"
-        style={{ background: sc.bg, border: `1px solid ${sc.border}` }}
-      >
-        {SECTION_EMOJI[prob.section] ?? '📋'}
-      </div>
-
-      {/* Title */}
-      <div className="min-w-0 flex-1">
-        <div
-          className={`text-[13px] leading-snug font-bold ${done ? 'text-green-600 line-through opacity-70' : 'text-gray-800'}`}
-        >
-          {prob.title}
-        </div>
-        <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
-          <span className="text-[10px] font-medium" style={{ color: sc.text }}>
-            {lessonDisplayLabel(prob.lessonId, true)}
-          </span>
-          {overdueDate && (
-            <span
-              className="rounded-full px-1.5 py-px text-[9px] font-extrabold"
-              style={{ background: 'rgba(239,68,68,.12)', color: '#dc2626' }}
-            >
-              {fmtDate(overdueDate)} 欠
-            </span>
-          )}
-          {prob.isDeferred && (
-            <span
-              className="rounded-full px-1.5 py-px text-[9px] font-extrabold"
-              style={{ background: 'rgba(124,58,237,.12)', color: '#6d28d9' }}
-            >
-              延期自 {fmtDate(prob.deferredFromDate ?? '')}
-            </span>
-          )}
-          {isReview && (
-            <span
-              className="rounded-full px-1.5 py-px text-[9px] font-extrabold"
-              style={{ background: 'rgba(245,158,11,.12)', color: '#b45309' }}
-            >
-              复习
-            </span>
-          )}
-          <span
-            className="rounded-full px-1.5 py-px text-[9px] font-extrabold"
-            style={{
-              background: done ? 'rgba(34,197,94,.12)' : 'rgba(249,115,22,.12)',
-              color: done ? '#15803d' : '#c2410c',
-            }}
-          >
-            {execLabel}
-          </span>
-          <span
-            className="rounded-full px-1.5 py-px text-[9px] font-extrabold"
-            style={{
-              background: isWrong
-                ? 'rgba(239,68,68,.12)'
-                : problemPracticeCount > 0
-                  ? 'rgba(59,130,246,.12)'
-                  : 'rgba(0,0,0,.05)',
-              color: isWrong ? '#dc2626' : problemPracticeCount > 0 ? '#1d4ed8' : '#6b7280',
-            }}
-          >
-            {answerLabel}
-          </span>
-          <PracticeCountBadge count={problemPracticeCount} />
-        </div>
-      </div>
-
-      {/* Do button */}
-      {!done && onPractice && (
-        <Button
-          type="button"
-          onClick={onPractice}
-          variant="solid"
-          color="orange"
-          size="2"
-          radius="full"
-          className="shrink-0"
-        >
-          做题 ✨
-        </Button>
+      {done ? (
+        <Badge color="green" radius="full">
+          <Check aria-hidden size={14} />{prob.isDeferred ? '延期完成' : '已完成'}
+        </Badge>
+      ) : deferredSource ? (
+        <Badge color="violet" radius="full">已延期</Badge>
+      ) : overdueDate ? (
+        <Badge color="red" radius="full">{fmtDate(overdueDate)} 待补做</Badge>
+      ) : (
+        <Badge color="indigo" radius="full">待做</Badge>
       )}
-      {!done && !onPractice && (
-        <Link
-          href={problemDetailHref(prob.lessonId, prob.section, prob.index)}
-          className="hover:shadow-sticker-sm flex shrink-0 items-center gap-1 rounded-md px-3 py-2 text-[12px] font-extrabold text-white no-underline transition-all duration-200 hover:scale-105"
-          style={{ background: '#f97316' }}
-        >
-          做题 ✨
-        </Link>
+      {prob.isDeferred && <Badge color="violet" radius="full">{deferred}</Badge>}
+      {isWrong && <Badge color="red" radius="full">错题</Badge>}
+      {isReview && <Badge color="amber" radius="full">复习</Badge>}
+      {problemPracticeCount > 0 && (
+        <span className="text-text-secondary text-xs font-medium">练过 {problemPracticeCount} 次</span>
       )}
-      {done && (
-        <PracticeViewDraftButton
-          problem={draftProblem ?? undefined}
-          problemId={prob.problemId}
-          section={prob.section}
-          hasDraft={hasDraft}
-          className="shrink-0"
-        />
-      )}
-      {done && <span className="animate-star-pop inline-block shrink-0 text-[20px]">⭐</span>}
-      <FavoriteHeart problemId={prob.problemId} size="sm" />
-    </div>
+      {!done && !problemPracticeCount && <span className="text-text-secondary text-xs">未练过</span>}
+    </PlanProblemRow>
   )
 }
 
@@ -1352,137 +1316,31 @@ export function WeeklyLessonSection({
   problemSets?: Record<string, ProblemSet>
   hasDraft?: boolean
 }) {
-  const sc = SECTION_COLOR[problem.section] ?? SECTION_COLOR.lesson
-
   return (
-    <div>
-      <div className="mb-3 flex items-center gap-2">
-        <span className="text-base">📅</span>
-        <span
-          className="text-[12px] font-extrabold tracking-wider uppercase"
-          style={{ color: '#7c3aed' }}
-        >
-          本周旧讲
-        </span>
-        <span className="text-[11px] font-bold text-purple-500">
-          {lessonDisplayLabel(lessonId, true)}
-        </span>
-        <span
-          className="rounded-full px-2 py-0.5 text-[10px] font-extrabold"
-          style={{ background: 'rgba(124,58,237,.1)', color: '#7c3aed' }}
-        >
-          已覆盖 {coveredCount}/{totalCount} 题
-        </span>
-        <div className="h-px flex-1" style={{ background: 'rgba(124,58,237,.15)' }} />
-      </div>
-
-      <div
-        className="flex items-center gap-3 rounded-[14px] px-4 py-3 transition-all duration-300"
-        style={{
-          background: isDone ? 'rgba(220,252,231,.6)' : 'rgba(255,255,255,.85)',
-          border: `1.5px solid ${isDone ? '#86efac' : 'rgba(124,58,237,.2)'}`,
-          boxShadow: isDone ? 'none' : '0 3px 0 rgba(124,58,237,.3)',
-        }}
-      >
-        {/* Done indicator */}
-        <div
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
-          style={{
-            background: isDone ? '#22c55e' : 'rgba(0,0,0,.05)',
-            border: isDone ? 'none' : '2px solid rgba(0,0,0,.1)',
-            boxShadow: isDone ? '0 3px 0 rgba(34,197,94,.4)' : 'none',
-          }}
-        >
-          {isDone && <span className="text-[14px] font-extrabold text-white">✓</span>}
-        </div>
-
-        {/* Section badge */}
-        <div
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-sm text-[14px]"
-          style={{ background: sc.bg, border: `1px solid ${sc.border}` }}
-        >
-          {SECTION_EMOJI[problem.section] ?? '📋'}
-        </div>
-
-        {/* Title */}
-        <div className="min-w-0 flex-1">
-          <div
-            className={`text-[13px] leading-snug font-bold ${isDone ? 'text-green-600 line-through opacity-70' : 'text-gray-800'}`}
-          >
-            {problem.title}
-          </div>
-          <div className="mt-0.5 flex items-center gap-1.5">
-            <span className="text-[10px] font-medium" style={{ color: sc.text }}>
-              {lessonDisplayLabel(problem.lessonId, true)}
-            </span>
-            <span
-              className="rounded-full px-1.5 py-px text-[9px] font-extrabold"
-              style={{ background: 'rgba(124,58,237,.1)', color: '#7c3aed' }}
-            >
-              旧讲
-            </span>
-            {reviewCount > 0 && (
-              <span
-                className="rounded-full px-1.5 py-px text-[9px] font-extrabold"
-                style={{ background: 'rgba(0,0,0,.06)', color: '#9ca3af' }}
-              >
-                ×{reviewCount}
-              </span>
-            )}
-          </div>
-        </div>
-
-        {/* Actions */}
-        {isDone ? (
-          <div className="flex shrink-0 items-center gap-2">
-            <PracticeViewDraftButton
-              problem={
-                problemSets
-                  ? (resolveMathPlanProblem(problem, problemSets) ?? undefined)
-                  : undefined
-              }
-              problemId={problem.problemId}
-              section={problem.section}
-              hasDraft={hasDraft}
-            />
-            <span className="animate-star-pop inline-block text-[20px]">⭐</span>
-          </div>
-        ) : (
-          <div className="flex shrink-0 items-center gap-2">
-            {onPractice ? (
-              <Button
-                type="button"
-                onClick={onPractice}
-                variant="solid"
-                color="violet"
-                size="2"
-                radius="full"
-              >
-                做题 ✨
-              </Button>
-            ) : (
-              <Link
-                href={problemDetailHref(problem.lessonId, problem.section, problem.index)}
-                className="hover:shadow-sticker-sm flex items-center gap-1 rounded-md px-3 py-2 text-[12px] font-extrabold text-white no-underline transition-all duration-200 hover:scale-105"
-                style={{ background: '#7c3aed' }}
-              >
-                做题 ✨
-              </Link>
-            )}
-            <Button
-              type="button"
-              onClick={onSkip}
-              variant="soft"
-              color="gray"
-              size="1"
-              radius="full"
-            >
-              跳过
-            </Button>
-          </div>
+    <CollapsibleSection
+      icon={<LearningIcon name="focus" size={22} />}
+      label={`本周旧讲 · ${lessonDisplayLabel(lessonId, true)}`}
+      count={totalCount}
+      doneCount={coveredCount}
+      doneLabel="已覆盖"
+      color="violet"
+    >
+      <PlanProblemRow
+        problem={problem}
+        done={isDone}
+        problemSets={problemSets}
+        hasDraft={hasDraft}
+        onPractice={onPractice}
+        secondaryAction={!isDone && (
+          <Button type="button" onClick={onSkip} color="gray" variant="soft" size="3" className="min-h-11">
+            跳过
+          </Button>
         )}
-      </div>
-    </div>
+      >
+        <Badge color={isDone ? 'green' : 'violet'} radius="full">{isDone ? '已完成' : '旧讲复习'}</Badge>
+        {reviewCount > 0 && <span className="text-text-secondary text-xs">已复习 {reviewCount} 次</span>}
+      </PlanProblemRow>
+    </CollapsibleSection>
   )
 }
 
@@ -1501,53 +1359,34 @@ export function OptionalSection({
   problemSets?: Record<string, ProblemSet>
   draftProblemIds?: Set<string>
 }) {
-  const [expanded, setExpanded] = useState(false)
   const doneCount = problems.filter((p) => isPlanProblemDone(p, date, doneKeys)).length
 
   return (
-    <div>
-      {/* native-ok: 整行可点击的折叠头，含图标 / 标题 / 徽章 / 箭头多块内容，Radix Button 会居中挤压 */}
-      <button
-        type="button"
-        onClick={() => setExpanded((e) => !e)}
-        className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2.5 text-left transition-all hover:bg-black/3"
-        style={{ border: '1.5px dashed rgba(0,0,0,.1)' }}
-      >
-        <span className="text-base">🌟</span>
-        <span className="text-[12px] font-extrabold tracking-wider text-gray-400 uppercase">
-          选做题 · {problems.length} 题
-        </span>
-        {doneCount > 0 && (
-          <span className="rounded-full bg-yellow-100 px-2 py-0.5 text-[10px] font-extrabold text-yellow-700">
-            已做 {doneCount}
-          </span>
-        )}
-        <span
-          className="ml-auto text-[12px] text-gray-300 transition-transform"
-          style={{ transform: expanded ? 'rotate(180deg)' : 'none' }}
-        >
-          ▾
-        </span>
-      </button>
-      {expanded && (
-        <div className="mt-2.5 space-y-2.5">
-          {problems.map((prob) => (
-            <ProblemCard
-              key={prob.key}
-              prob={prob}
-              done={isPlanProblemDone(prob, date, doneKeys)}
-              problemSets={problemSets}
-              hasDraft={draftProblemIds?.has(prob.problemId) ?? false}
-              onPractice={
-                isPlanProblemDone(prob, date, doneKeys) || !onPractice
-                  ? undefined
-                  : () => onPractice(prob)
-              }
-            />
-          ))}
-        </div>
-      )}
-    </div>
+    <CollapsibleSection
+      icon={<Star aria-hidden size={21} className="fill-amber-300 text-amber-800" />}
+      label="选做题"
+      count={problems.length}
+      doneCount={doneCount}
+      color="amber"
+      defaultExpanded={false}
+    >
+      <div className="space-y-2.5">
+        {problems.map((prob) => (
+          <ProblemCard
+            key={prob.key}
+            prob={prob}
+            done={isPlanProblemDone(prob, date, doneKeys)}
+            problemSets={problemSets}
+            hasDraft={draftProblemIds?.has(prob.problemId) ?? false}
+            onPractice={
+              isPlanProblemDone(prob, date, doneKeys) || !onPractice
+                ? undefined
+                : () => onPractice(prob)
+            }
+          />
+        ))}
+      </div>
+    </CollapsibleSection>
   )
 }
 

@@ -18,6 +18,10 @@ import ParentReview from './ParentReview'
 import { resultSummary } from './SpecialResult'
 import { type SpecialAttempt, type SpecialCell, type SpecialStartResult, type SpecialNextPreview } from './types'
 
+const progressNames = {
+  pinyin: '看拼音写字', character: '会写字', word: '会写词', accumulation: '日积月累', poem: '古诗词',
+}
+
 export default function ChineseSpecialPage({ params }: { params?: SpecialScopeParams }) {
   const { user, bookSlug } = useChineseContext()
   const scope = readSpecialScope(bookSlug, params)
@@ -220,8 +224,20 @@ function PracticePage({ owner, initialScope, autoStart }: { owner: string; initi
 
   const progress = poolState?.progress ?? attempt?.progress
   const progressLabel = progress ? `本轮已练习 ${progress.completed} / ${progress.total} 题` : '本轮进度暂不可用'
+  const counts = progress?.byKind
+  const breakdown = counts && <span role="group" className="flex flex-wrap items-center gap-1.5" aria-label="各题型已练习题数和总题数">
+    {scope.kinds.map(kind => {
+      const current = kind === attempt?.question.kind
+      const count = counts[kind]
+      return <Badge key={kind} color={current ? 'orange' : 'gray'} variant={current ? 'solid' : 'soft'}
+        radius="full" size="2" aria-current={current ? 'true' : undefined}>
+        {progressNames[kind]} <span className="tabular-nums">{count?.completed ?? 0} / {count?.total ?? 0}</span>
+      </Badge>
+    })}
+  </span>
   const poolMessage = poolState && <StickerCard role="status" variant="soft" tone="warning" className="space-y-3">
     {poolState.exhausted && !attempt && <p className="font-bold">{progressLabel}</p>}
+    {!attempt && breakdown}
     <p>{poolState.exhausted
       ? progress && progress.completed === progress.total ? '本轮全部完成。' : '本轮已没有新题，尚未提交的题目不计入进度。'
       : '所选范围没有这些题型的题目，请调整选择。'}</p>
@@ -250,7 +266,11 @@ function PracticePage({ owner, initialScope, autoStart }: { owner: string; initi
   )
 
   return <ChinesePageShell width="standard">
-    <ChinesePageHeader eyebrow={attempt ? `${meta.label} · ${specialQuestionLocation(book, attempt.question)}` : meta.label}
+    <ChinesePageHeader eyebrow={attempt ? <>
+      {meta.label} · {specialQuestionLocation(book, attempt.question)}
+      {scope.units.length > 1 && <span> · 本轮第 {scope.units.join('、')} 单元</span>}
+    </> : meta.label}
+      description={attempt && breakdown}
       title={reviewing ? '家长批改' : attempt ? <span className="inline-flex flex-wrap items-center gap-2">
         {specialKindLabels[attempt.question.kind]}
         <Badge color="orange" variant="soft" radius="full" aria-live="polite">{progressLabel}</Badge>

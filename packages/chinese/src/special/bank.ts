@@ -5,7 +5,7 @@ import { localLessonKey } from '../utils/chinese-helpers'
 import { passageReadingAt, readingPhrases } from '../utils/chinese-character-reading'
 import type { LessonCharGroup } from '../utils/g1b/types'
 import { recitationQuestions } from './recitation'
-import { specialKinds, type PracticeOrder } from './types'
+import { specialKinds, type PracticeOrder, type SpecialProgress } from './types'
 
 export type SpecialKind = 'pinyin' | 'character' | 'word' | 'accumulation' | 'poem'
 
@@ -18,7 +18,12 @@ export interface SpecialQuestion {
   before: string
   after: string
   answer: string
+  /** Original text when the blank also contains punctuation or spaces. */
+  answerText?: string
   hint?: string
+  idiom?: { meaning: string; pinyin: string; showInitial?: boolean }
+  /** Zero-based positions outside the writing syllabus for this unit. */
+  unlearned?: number[]
   source?: string
 }
 
@@ -29,12 +34,24 @@ export interface SpecialBankData {
   previouslyTaught?: readonly string[]
 }
 
+/** A shared garden blank counts only under the kind that won deduplication in this scope. */
+export function specialProgress(bank: readonly SpecialQuestion[], completedIndexes: readonly number[]): SpecialProgress {
+  const completed = new Set(completedIndexes)
+  const byKind: NonNullable<SpecialProgress['byKind']> = {}
+  bank.forEach(({ kind }, index) => {
+    const count = byKind[kind] ??= { completed: 0, total: 0 }
+    count.total++
+    if (completed.has(index)) count.completed++
+  })
+  return { completed: completed.size, total: bank.length, byKind }
+}
+
 /** 待答快照也须按原题的课次和完整提示复核，不能只比对跨课复用的题号。 */
 export function specialQuestionHeld(question: SpecialQuestion, holds?: readonly string[]) {
   if (!holds?.length) return false
   const lesson = question.lessonKey
   if (!lesson) return true
-  const text = question.before + question.answer + question.after
+  const text = question.before + (question.answerText ?? question.answer) + question.after
   if (isTextHeld(holds, lesson, text)) return true
   if (question.kind === 'poem' || question.kind === 'accumulation') {
     return holds.some(key => key.startsWith('poem:') && question.key.includes(`:blank:${key.slice(5)}:`))

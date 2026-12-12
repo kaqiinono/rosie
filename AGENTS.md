@@ -316,7 +316,9 @@ Story pages and server features import the full corpus from `@rosie/english/util
 
 ### Subject modules — read the package AGENTS.md, not here
 
-语文各册的「专项练习」支持单元多选、五类字词与诗文书写、设备端识别和家长 PIN 批改。题库、去重和作答存储见 `packages/chinese/AGENTS.md`。
+语文模块各年级、各册统一以最新版统编语文教材为准。新增、导入、修订和筛选教学内容时均不得沿用旧版教材的内容或课次编排。版本核对规则见 [语文模块指南](packages/chinese/AGENTS.md#教材版本)。
+
+语文各册的「专项练习」支持单元多选、分题型进度、词语和诗文多格默写、设备端识别和家长 PIN 批改。题库、去重和作答存储见 `packages/chinese/AGENTS.md`。
 
 Each subject module is its own package with an authoritative in-package `AGENTS.md`. To work on a
 module, **read that package's AGENTS.md** (scoped, up to date) instead of relying on this file:

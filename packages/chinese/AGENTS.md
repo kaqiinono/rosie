@@ -21,6 +21,12 @@ workspace package.
 
 ## 教材内容和人工复核
 
+### 教材版本
+
+- 所有年级、所有册次统一采用最新版统编语文教材。每次新增、导入、修订或筛选内容，先通过人民教育出版社或国家中小学智慧教育平台确认对应册次的最新版本，记录版次及页码。不得用旧版教材补缺或按旧课号套用内容。
+- 按新版目录、课名、正文和附录核对课文、古诗、园地、积累、认写字、组词和听写词。课名相同也要核对认写要求。版本或归课存疑的内容留待复核，暂不出题。
+- 老师词表和拓展材料单列来源，按新版课次核对。拓展听写优先选择孩子能理解、日常会用，且用字在前册或截至本课的写字表中已学的词。仅要求会认的字不自动纳入听写。
+
 ### 单元总结与审核
 
 二上各单元认写字位、听写差异、版次和家长操作步骤见[单元核对表](UNIT-SUMMARY.md)。
@@ -34,7 +40,7 @@ workspace package.
 
 ### 录入和维护
 
-1. 使用 [语文录入技能](../../.agents/skills/add-chinese-lesson/validation.md) 和[来源模板](../../.agents/skills/add-chinese-lesson/source-template.md)。按孩子使用的版本、课程、认写类别、原句和字位记录。教材和老师题纸缺失、读音或归课存疑时，保留原始资料及疑点，避免发布争议题。新增及变更逐条由实际复核者签认。曾出错或多解的条目请另一位成人或老师独立复核。原页或词义有变时重审。
+1. 使用 [语文录入技能](../../.agents/skills/add-chinese-lesson/validation.md) 和[来源模板](../../.agents/skills/add-chinese-lesson/source-template.md)。按最新版统编教材的册次、课次、认写类别、原句和字位记录。教材和老师题纸缺失、读音或归课存疑时，保留原始资料及疑点，避免发布争议题。新增及变更逐条由实际复核者签认。曾出错或多解的条目请另一位成人或老师独立复核。原页或词义有变时重审。
 2. 课内认写读音的页码依据在 `scripts/lesson-reading-evidence.json`。课次词音、原题勘误和待核原因分别记入 `scripts/pinyin-word-readings.json` 的 `readings`、`corrections` 和 `pending`，待核词同时标 `pendingReview: true`。按词义核定后同步更新来源、登记和标记。勿将复核者姓名等私人信息写入客户端可读的 JSON。历史行指纹只用于识别沿用项，不算人审记录，不能用当前值重算以绕过校对。
 3. 二上扩词从仓库根目录用 `python3 packages/chinese/scripts/generate-g2a-pinyin-write-words.py` 生成原卷复核表，另存签核版后加 `--publish <已签核.csv>` 才写静态词表。老师表独立核对。组词补录只输出候选，填写报告内的 `humanReviews` 后用 `--apply-report`。后台编辑时对照展示的本册认写音和教材原页，逐一确认变更，来源及复核记录另存。后台修改字头无法代替课次和静态词表修订。
 4. `chinese-word-pinyin.ts` 按汉字格对齐儿化。课文点字按出现位置取词境读音。`chinese-phrase-readings.json` 按字和词记录可唯一回对的目标音，`chinese-character-reading.ts` 补充原句用例。新例词需核词义、目标字位置及词内音，避免跨词套用字头音。字卡例词与单字题只用能匹配当前读音的例子。同字认写异读保留两种课内音。
@@ -59,9 +65,19 @@ workspace package.
 
 每册的 `/chinese/[bookSlug]/special` 支持分别多选、全选或取消全选单元和题型。「指定课次」从已选单元中多选课文或语文园地。作答页显示题目所属的单元和课次，语文园地显示园地名称。在「练习内容」下方选择练习顺序。默认按课练习，每课按页面的题型顺序练习。按题型练习时，每个题型覆盖所选单元和课次后再换题型。两种顺序均遵循教材课次且共用去重记录。题目快照保存所选单元、可选的课次、题型和顺序，继续练习和预取下一题沿用该范围。旧记录缺少课次筛选时使用整单元，缺少顺序时按课练习。标题旁的进度按当前范围统计，分子是本轮已提交的题数，分母是去重后的题目总数。重新开始一轮只重置所选范围。
 
-服务端从本册课次、会写字和词语表生成题目。二下使用教材附录的 240 个词，专项、打印和词语卡共用。古诗和积累素材在 `src/special/recitation.ts` 标记可挖的词句，结合前册和截至该单元的会写字筛选，公开题例只标在对应空位。服务端按原文和具体位置预留空位，跨设备、单元和题型组合去重，耗尽后由用户显式开始新一轮。
+标题下同时列出所选题型的已练题数和总题数，突出当前题型。一词或一句计一题。迁移 `20261212105358_chinese_special_kind_progress` 已应用至 `rosie-tokyo`。服务端根据本轮已交题目在当前去重题库中的位置汇总各题型。园地诗同时选中日积月累和古诗词时只计入日积月累，单选古诗词时沿用同一题的进度。
 
-书写时多格共用一个大田字格。笔顺题复用 `CharWriter`；自由默写通过 `recognizeInk.ts` 在设备上用笔画轨迹匹配汉字，保留原始作答笔迹用于复核。字形模板和许可证位于 `apps/web/public/chinese-handwriting/`。更新模板时运行 `python3 packages/chinese/scripts/generate-handwriting-templates.py`。自动判分采用保守的距离和候选差距阈值，识别不确定时允许孩子前进并提交待批。
+服务端从本册课次、会写字和词语表生成题目。二下使用教材附录的 240 个词，专项、打印和词语卡共用。`src/special/recitation.ts` 按原诗的一行、谚语或对联的半句、歇后语的答句出题。独立名言提供句意，四字成语按释义整词默写，可提示首字拼音、完整拼音或听读，易混成语默认提示首字拼音。未学写的字可单独查看范字。`answerText` 保留片段内部的标点与空格，`answer` 仅包含要写的汉字。服务端按原文和具体位置跨设备、单元和题型去重，只有与原题空位相同的题标注出处。历史题保留原快照。
+
+本次默写范围依据国家中小学智慧教育平台统编语文 **2022 课标修订版**（2026-11-01 目录快照，电子版权页未标印次）。下表为教材印刷页码，释义和提示由练习提供。
+
+| 教材 | 古诗（含园地） | 其他积累 |
+| --- | --- | --- |
+| [一下](https://basic.smartedu.cn/tchMaterial/detail?contentType=assets_document&contentId=b87e153f-a64c-451a-aa6c-6ed9ac7d6821&catalogType=tchMaterial&subCatalog=dzjc) | 12、23、35、39、61–62、110 | 45（成语及注音）、57、75、94 |
+| [二上](https://basic.smartedu.cn/tchMaterial/detail?contentType=assets_document&contentId=2ce8f153-7bff-4c97-b6db-9aac414fea19&catalogType=tchMaterial&subCatalog=dzjc) | 12、37、39–40、81–82、93 | 19、26、51、65、79、105 |
+| [二下](https://basic.smartedu.cn/tchMaterial/detail?contentType=assets_document&contentId=0f93b83e-b3c2-4a5d-8acd-ea460ab962d4&catalogType=tchMaterial&subCatalog=dzjc) | 1–2、12、69–70、98、111 | 25、38、52、67、80 |
+
+词语和诗文同时显示各字的田字格，窄屏每行两格。每格可单独撤销和清空，全部写完后一次提交。笔顺题复用 `CharWriter`。自由默写在提交时通过 `recognizeInk.ts` 在设备上逐格匹配最终笔迹，保留原始作答笔迹用于复核。字形模板和许可证位于 `apps/web/public/chinese-handwriting/`。更新模板时运行 `python3 packages/chinese/scripts/generate-handwriting-templates.py`。自动判分采用保守的距离和候选差距阈值，识别不确定时提交待批。
 
 `/api/chinese/special` 按登录用户读写题目快照、笔迹和逐格结果。写入与批改带并发保护；家长用当前账号 PIN 批改待定字格。迁移 `20261210035622_chinese_special_practice` 已应用至 `rosie-tokyo`。数据库将预留函数、书写记录和历史视图限制给服务端。
 

@@ -2,7 +2,7 @@ import type { SpecialCell } from './types'
 
 type Ink = SpecialCell['strokes']
 type Glyph = { char: string; shape: Uint8Array }
-type Dictionary = { groups: Map<number, Glyph[]>; counts: Map<string, number> }
+type Dictionary = Map<number, Glyph[]>
 
 const SAMPLES = 6
 const STRIDE = SAMPLES * 2
@@ -15,16 +15,14 @@ function loadDictionary() {
       if (!response.ok) throw new Error('字形数据暂不可用')
       const data = await response.json() as { entries: Record<string, string> }
       const groups = new Map<number, Glyph[]>()
-      const counts = new Map<string, number>()
       for (const [char, encoded] of Object.entries(data.entries)) {
         const shape = Uint8Array.from(atob(encoded), value => value.charCodeAt(0))
         const count = shape.length / STRIDE
         let group = groups.get(count)
         if (!group) groups.set(count, group = [])
         group.push({ char, shape })
-        counts.set(char, count)
       }
-      return { groups, counts }
+      return groups
     })().catch(error => {
       dictionary = undefined
       throw error
@@ -33,12 +31,9 @@ function loadDictionary() {
   return dictionary
 }
 
-export async function expectedStrokeCount(char: string) {
-  try {
-    return (await loadDictionary()).counts.get(char)
-  } catch {
-    return undefined
-  }
+export function preloadInkDictionary() {
+  // An unavailable dictionary is retried at submit, with parent review as fallback.
+  void loadDictionary().catch(() => undefined)
 }
 
 /** Interpolate equally spaced points, then scale the whole character without changing its proportions. */
@@ -106,7 +101,7 @@ export async function recognizeInk(ink: Ink): Promise<string | null> {
   const input = normalize(ink)
   if (!input) return null
   try {
-    const candidates = (await loadDictionary()).groups.get(ink.length) ?? []
+    const candidates = (await loadDictionary()).get(ink.length) ?? []
     let first = Infinity, second = Infinity, result: string | null = null
     for (const { char, shape } of candidates) {
       const cost = glyphCost(input, shape)

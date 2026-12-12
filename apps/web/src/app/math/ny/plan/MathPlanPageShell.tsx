@@ -1,6 +1,6 @@
 'use client'
 
-import Link from 'next/link'
+import { LearningIcon, PageShell } from '@rosie/ui'
 import MathWeeklyPlanSession from '@rosie/math/components/MathWeeklyPlanSession'
 import { MATH_PLAN_PROBLEM_SETS } from '@/lib/math-plan-problem-sets'
 
@@ -11,93 +11,14 @@ type MathPlanPageShellProps = {
 
 export default function MathPlanPageShell({ autoStart = false }: MathPlanPageShellProps) {
   return (
-    <div
-      className="min-h-screen text-[15px]"
-      style={{
-        background: '#fff8f0',
-        fontFamily: '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif',
-      }}
+    <PageShell
+      title={<span className="text-indigo-950">数学每日一练</span>}
+      icon={<LearningIcon name="calculator" size={26} />}
+      backHref="/math"
+      backLabel="返回数学首页"
+      fillContent
     >
-      <div className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div
-          className="animate-bounce-slow absolute top-[8%] left-[5%] text-4xl opacity-20"
-          style={{ animationDelay: '0s' }}
-        >
-          ⭐
-        </div>
-        <div
-          className="animate-bounce-slow absolute top-[15%] right-[8%] text-3xl opacity-15"
-          style={{ animationDelay: '-1.5s' }}
-        >
-          🌟
-        </div>
-        <div
-          className="animate-bounce-slow absolute top-[45%] left-[3%] text-2xl opacity-10"
-          style={{ animationDelay: '-0.8s' }}
-        >
-          ✨
-        </div>
-        <div
-          className="animate-bounce-slow absolute top-[60%] right-[5%] text-3xl opacity-12"
-          style={{ animationDelay: '-2s' }}
-        >
-          💫
-        </div>
-        <div
-          className="animate-bounce-slow absolute top-[80%] left-[10%] text-2xl opacity-10"
-          style={{ animationDelay: '-1.2s' }}
-        >
-          🌈
-        </div>
-        <div
-          className="animate-bounce-slow absolute right-[12%] bottom-[10%] text-3xl opacity-15"
-          style={{ animationDelay: '-3s' }}
-        >
-          🎯
-        </div>
-      </div>
-
-      <div
-        className="sticky top-0 z-30"
-        style={{
-          background: 'rgb(255,248,240)',
-          borderBottom: '2px solid rgba(251,146,60,.2)',
-          boxShadow: '0 3px 0 rgba(251,146,60,.3)',
-        }}
-      >
-        <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4 md:px-6">
-          <Link
-            href="/math"
-            className="flex h-9 w-9 items-center justify-center rounded-full no-underline transition-all hover:scale-105 sm:h-auto sm:w-auto sm:gap-1.5 sm:px-3 sm:py-2"
-            style={{
-              background: 'rgba(251,146,60,.12)',
-              border: '1.5px solid rgba(251,146,60,.3)',
-              color: '#c2410c',
-            }}
-          >
-            <span className="text-[14px] leading-none font-bold">←</span>
-            <span className="hidden text-[12px] font-bold sm:inline">返回</span>
-          </Link>
-
-          <div className="flex flex-1 items-center gap-2">
-            <span className="animate-wiggle inline-block text-2xl">⭐</span>
-            <span
-              className="text-[18px] font-extrabold"
-              style={{
-                background: '#f59e0b',
-                WebkitBackgroundClip: 'text',
-                WebkitTextFillColor: 'transparent',
-              }}
-            >
-              数学每日一练
-            </span>
-          </div>
-        </div>
-      </div>
-
-      <div className="relative mx-auto w-full max-w-6xl">
-        <MathWeeklyPlanSession problemSets={MATH_PLAN_PROBLEM_SETS} autoStart={autoStart} />
-      </div>
-    </div>
+      <MathWeeklyPlanSession problemSets={MATH_PLAN_PROBLEM_SETS} autoStart={autoStart} />
+    </PageShell>
   )
 }

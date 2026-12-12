@@ -1,7 +1,9 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { SegmentedControl } from '@rosie/ui/themes'
+import clsx from 'clsx'
+import { LearningIcon, StickerCard } from '@rosie/ui'
+import { Badge, SegmentedControl } from '@rosie/ui/themes'
 import type { MathWeeklyPlan, MathPlanProblem, ProblemSet } from '@rosie/core'
 import {
   PlanPreviewCalendar,
@@ -23,55 +25,24 @@ type Props = {
   mode?: MapMode
   onModeChange?: (mode: MapMode) => void
   onPracticeProblem?: (prob: MathPlanProblem, dayProblems: MathPlanProblem[]) => void
+  heading?: React.ReactNode
   /** Extra element rendered in the header row, next to the 周/月 tabs (e.g. "跳到今天" shortcut). */
   headerExtra?: React.ReactNode
 }
 
-const WEEK_HEADER = ['一', '二', '三', '四', '五', '六', '日']
-
-function WeekDayChipStack({
-  chips,
-  className,
-  isComplete,
-  textClr,
-  total,
-  max = 4,
-}: {
-  chips: string[]
-  className?: string
-  isComplete: boolean
-  textClr: string
-  total: number
-  max?: number
-}) {
-  const shown = chips.slice(0, max)
-  const extra = chips.length - shown.length
+function WeekDayChips({ chips }: { chips: string[] }) {
+  if (!chips.length) return null
   return (
-    <div className={className}>
-      {shown.map((chip) => (
-        <div
-          key={chip}
-          className="rounded px-0.5 py-0.5 text-[8px] leading-snug font-bold break-words md:text-[9px]"
-          style={{
-            background: isComplete ? 'rgba(255,255,255,.75)' : 'rgba(255,255,255,.85)',
-            color: isComplete ? '#166534' : '#7c2d12',
-          }}
-          title={chip}
-        >
-          {chip}
-        </div>
+    <span className="mt-1 hidden w-full flex-col items-center gap-1 px-1 md:flex">
+      {chips.slice(0, 2).map((chip) => (
+        <Badge key={chip} color="gray" variant="soft" radius="full" className="max-w-full">
+          <span title={chip} className="truncate">
+            {chip}
+          </span>
+        </Badge>
       ))}
-      {extra > 0 && (
-        <div className="text-[8px] font-bold" style={{ color: textClr }}>
-          +{extra}
-        </div>
-      )}
-      {total > 0 && shown.length === 0 && (
-        <div className="text-[9px] font-medium" style={{ color: textClr }}>
-          {total} 题
-        </div>
-      )}
-    </div>
+      {chips.length > 2 && <span className="text-xs">+{chips.length - 2}</span>}
+    </span>
   )
 }
 
@@ -84,6 +55,7 @@ export default function MathPlanMap({
   mode: controlledMode,
   onModeChange,
   onPracticeProblem,
+  heading,
   headerExtra,
 }: Props) {
   const [internalMode, setInternalMode] = useState<MapMode>('week')
@@ -93,23 +65,131 @@ export default function MathPlanMap({
     if (controlledMode == null) setInternalMode(next)
   }
   const weekDates = useMemo(() => mondayWeekDates(today), [today])
-  const dayByDate = useMemo(() => {
-    const map = new Map(plan.days.map((d) => [d.date, d]))
-    return map
-  }, [plan.days])
+  const weekLabel = `本周 · ${fmtDate(weekDates[0]!)} – ${fmtDate(weekDates[6]!)}`
+  const dayByDate = useMemo(
+    () => new Map(plan.days.map((d) => [d.date, d])),
+    [plan.days],
+  )
+  const deferredSourceIds = useMemo(
+    () => new Set((plan.deferredBatches ?? []).flatMap((batch) => batch.sourceAssignmentIds)),
+    [plan.deferredBatches],
+  )
+
+  function renderDayCell(date: string) {
+    const day = dayByDate.get(date)
+    const problems = day?.problems ?? []
+    const total = problems.length
+    const doneKeys = plan.progress[date]?.doneKeys ?? []
+    const done = problems.filter((problem) => isPlanProblemDone(problem, date, doneKeys)).length
+    const isToday = date === today
+    const isSelected = date === selectedDate && Boolean(day)
+    const isComplete = total > 0 && done === total
+    const isDeferred = problems.some((problem) => problem.isDeferred)
+    const isSource = problems.some((problem) =>
+      deferredSourceIds.has(problem.assignmentId ?? `${date}::${problem.key}`),
+    )
+    const isOverdue = date < today && !plan.randomMode && !isSource && total > done
+
+    let status = '待做'
+    let color = 'text-text-secondary'
+    if (!day || !total) {
+      status = day ? '休息' : '无计划'
+    } else if (isComplete) {
+      status = '已完成'
+      color = 'text-green-800'
+    } else if (isSource) {
+      status = '已延期'
+      color = 'text-violet-800'
+    } else if (isOverdue) {
+      status = '待补做'
+      color = 'text-red-700'
+    } else if (date < today && plan.randomMode) {
+      status = '续做'
+      color = 'text-indigo-800'
+    } else if (isDeferred) {
+      status = '延期题'
+      color = 'text-violet-800'
+    } else if (done > 0) {
+      status = '进行中'
+    }
+
+    const label = [
+      fmtDate(date),
+      dayLabel(date),
+      isToday && '今天',
+      total > 0 && `完成 ${done} / ${total} 题`,
+      isComplete && isDeferred ? '延期完成' : status,
+    ].filter(Boolean).join('，')
+
+    return (
+      // native-ok: 周月历共用的日期格，日期、完成数、状态和讲次分行显示。
+      <button
+        key={date}
+        type="button"
+        disabled={!day}
+        aria-current={isToday ? 'date' : undefined}
+        aria-pressed={isSelected}
+        aria-label={label}
+        title={label}
+        onClick={() => onSelectDate(date)}
+        className={clsx(
+          'flex min-w-0 flex-col items-center rounded-xl border-2 text-center text-xs font-bold tabular-nums sm:rounded-2xl',
+          'ease-spring transition duration-200 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700 enabled:cursor-pointer motion-safe:enabled:hover:-translate-y-0.5 motion-safe:enabled:active:translate-y-0.5 motion-reduce:transition-none',
+          mode === 'week' ? 'gap-1 py-2 sm:py-3' : 'gap-0.5 py-1',
+          !day
+            ? 'border-transparent bg-slate-50 text-text-secondary'
+            : isSelected
+              ? 'border-indigo-600 bg-indigo-50 text-indigo-950 shadow-[0_3px_0_var(--color-indigo-700)]'
+              : isComplete
+                ? 'border-green-200 bg-green-50 text-green-900'
+                : isToday
+                  ? 'border-amber-400 bg-amber-50 text-amber-950'
+                  : 'border-kid-line bg-kid-paper text-text-primary enabled:hover:border-kid-line-strong',
+        )}
+      >
+        <span
+          className={clsx(
+            'grid place-items-center rounded-full font-extrabold',
+            mode === 'week' ? 'size-7 text-lg sm:size-9 sm:text-xl' : 'size-6 text-base sm:size-7',
+            isToday ? 'bg-amber-300 text-amber-950' : isSelected && 'bg-indigo-600 text-white',
+          )}
+        >
+          {Number(date.slice(-2))}
+        </span>
+        <span className="max-w-full leading-4 tracking-tight wrap-anywhere sm:text-sm">
+          {total > 0 ? `${done}/${total}` : '—'}
+        </span>
+        {day && <span className={clsx('leading-4 tracking-tight', color)}>{status}</span>}
+        {mode === 'week' && total > 0 && (
+          <WeekDayChips chips={uniqueDayTypeChips(problems, problemSets)} />
+        )}
+      </button>
+    )
+  }
 
   return (
-    <div className="mb-5">
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-[11px] font-extrabold tracking-widest text-orange-400 uppercase">
-          <span>🗺️</span> 计划地图
+    <StickerCard as="section" size="none" className="min-w-0 px-2 py-4 sm:p-5">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-1.5 sm:px-0">
+        <div className="min-w-0 flex-1 basis-full wrap-anywhere sm:basis-48">
+          {heading ?? (
+            <h2 className="flex items-center gap-2 text-base font-bold text-text-primary">
+              <LearningIcon name="plan" size={24} />
+              计划地图
+            </h2>
+          )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="ml-auto flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
+          {mode === 'week' && (
+            <span className="text-text-secondary mr-auto text-xs font-bold tabular-nums sm:mr-1 sm:text-sm">
+              {weekLabel}
+            </span>
+          )}
           {headerExtra}
           <SegmentedControl.Root
+            aria-label="计划视图"
             value={mode}
             onValueChange={(v) => setMode(v as MapMode)}
-            size="1"
+            size="3"
             radius="full"
           >
             <SegmentedControl.Item value="week">周</SegmentedControl.Item>
@@ -119,159 +199,16 @@ export default function MathPlanMap({
       </div>
 
       {mode === 'week' ? (
-        <div>
-          <div className="mb-2 text-center text-[11px] font-bold text-gray-400">
-            本周 · {fmtDate(weekDates[0]!)} – {fmtDate(weekDates[6]!)}
-          </div>
-          <div className="mb-1.5 grid grid-cols-7 gap-1.5">
-            {WEEK_HEADER.map((w) => (
-              <div key={w} className="py-0.5 text-center text-[10px] font-bold text-gray-400">
-                {w}
-              </div>
+        <>
+          <div className="mb-2 grid grid-cols-7 gap-0.5 text-center text-xs font-bold text-text-secondary sm:gap-2 sm:text-sm">
+            {weekDates.map((date) => (
+              <span key={date} className={date === today ? 'text-amber-800' : undefined}>
+                {dayLabel(date)}
+              </span>
             ))}
           </div>
-          <div className="grid grid-cols-7 gap-1.5">
-            {weekDates.map((date) => {
-              const day = dayByDate.get(date)
-              const problems = day?.problems ?? []
-              const total = problems.length
-              const hasPlan = Boolean(day)
-              const prog = plan.progress[date] ?? { doneKeys: [] }
-              const done = hasPlan
-                ? problems.filter((problem) => isPlanProblemDone(problem, date, prog.doneKeys))
-                    .length
-                : 0
-              const isToday = date === today
-              const isPast = date < today
-              const isSelected = date === selectedDate
-              const isComplete = hasPlan && total > 0 && done >= total
-              const isDeferredDay = problems.some((problem) => problem.isDeferred)
-              const deferredSourceIds = new Set(
-                (plan.deferredBatches ?? []).flatMap((batch) => batch.sourceAssignmentIds),
-              )
-              const isDeferredSourceDay = problems.some((problem) =>
-                deferredSourceIds.has(problem.assignmentId ?? `${date}::${problem.key}`),
-              )
-              const compactChips = hasPlan
-                ? uniqueDayTypeChips(problems, problemSets, { compact: true })
-                : []
-              const fullChips = hasPlan ? uniqueDayTypeChips(problems, problemSets) : []
-
-              let bg = 'rgba(255,255,255,.7)'
-              let border = 'rgba(0,0,0,.08)'
-              let textClr = '#9ca3af'
-              let shadow = 'none'
-
-              if (!hasPlan) {
-                bg = 'rgba(0,0,0,.03)'
-                border = 'rgba(0,0,0,.04)'
-                textClr = '#d1d5db'
-              } else if (isComplete) {
-                bg = '#86efac'
-                border = '#22c55e'
-                textClr = '#166534'
-                shadow = '0 3px 0 rgba(34,197,94,.3)'
-              } else if (isToday) {
-                bg = '#fed7aa'
-                border = '#f97316'
-                textClr = '#92400e'
-                shadow = '0 3px 0 rgba(249,115,22,.3)'
-              } else if (isPast && !plan.randomMode && total > 0 && done < total) {
-                bg = 'rgba(254,202,202,.5)'
-                border = 'rgba(239,68,68,.3)'
-                textClr = '#ef4444'
-              } else if (isDeferredDay) {
-                bg = 'rgba(221,214,254,.65)'
-                border = 'rgba(124,58,237,.42)'
-                textClr = '#6d28d9'
-              } else if (hasPlan) {
-                bg = 'rgba(251,146,60,.1)'
-                border = 'rgba(251,146,60,.22)'
-                textClr = '#c2410c'
-              }
-              if (isSelected && hasPlan) {
-                border = isComplete ? '#16a34a' : '#ea580c'
-                shadow = `0 4px 16px ${isComplete ? 'rgba(34,197,94,.4)' : isToday ? 'rgba(249,115,22,.4)' : 'rgba(0,0,0,.12)'}`
-              }
-
-              return (
-                // native-ok: 周历日格，多块内容（日期 + 进度 + 讲次标签栈）按完成状态着色
-                <button
-                  key={date}
-                  type="button"
-                  disabled={!hasPlan}
-                  onClick={() => {
-                    if (hasPlan) onSelectDate(date)
-                  }}
-                  className="flex min-h-24 flex-col rounded-[14px] px-1 py-1.5 text-left transition-all duration-200 enabled:cursor-pointer disabled:cursor-default md:min-h-28 md:px-1.5 md:py-2"
-                  style={{
-                    background: bg,
-                    border: `2px solid ${border}`,
-                    boxShadow: shadow,
-                    transform: isSelected && hasPlan ? 'scale(1.03)' : undefined,
-                    opacity: hasPlan ? 1 : 0.7,
-                  }}
-                  title={hasPlan ? dayLabel(date) : '本日无计划'}
-                >
-                  <div className="flex items-baseline justify-between gap-0.5">
-                    <span
-                      className="text-[10px] font-bold md:text-[11px]"
-                      style={{ color: textClr }}
-                    >
-                      {dayLabel(date)}
-                      <span className="ml-0.5 font-extrabold">{fmtDate(date).split('/')[1]}</span>
-                    </span>
-                    {hasPlan && total > 0 && (
-                      <span className="shrink-0 text-[9px] font-bold" style={{ color: textClr }}>
-                        {isComplete ? '⭐' : `${done}/${total}`}
-                      </span>
-                    )}
-                  </div>
-                  {hasPlan ? (
-                    <>
-                      <div className="mt-0.5 text-[8px] font-extrabold" style={{ color: textClr }}>
-                        {isComplete
-                          ? isDeferredDay
-                            ? '延期完成'
-                            : '已完成'
-                          : isDeferredSourceDay
-                            ? '过期·已延期'
-                            : isPast
-                              ? (plan.randomMode ? '余题续做' : '已过期')
-                              : isDeferredDay
-                                ? '延期任务'
-                                : '未执行'}
-                      </div>
-                      {/* Mobile: 讲次短名 only, e.g. 7数字谜 */}
-                      <WeekDayChipStack
-                        chips={compactChips}
-                        className="mt-1 flex min-h-0 flex-1 flex-col gap-0.5 md:hidden"
-                        isComplete={isComplete}
-                        textClr={textClr}
-                        total={total}
-                      />
-                      {/* Desktop: include specific tagLabel */}
-                      <WeekDayChipStack
-                        chips={fullChips}
-                        className="mt-1 hidden min-h-0 flex-1 flex-col gap-0.5 md:flex"
-                        isComplete={isComplete}
-                        textClr={textClr}
-                        total={total}
-                      />
-                    </>
-                  ) : (
-                    <div
-                      className="mt-2 text-center text-[10px] font-bold"
-                      style={{ color: textClr }}
-                    >
-                      —
-                    </div>
-                  )}
-                </button>
-              )
-            })}
-          </div>
-        </div>
+          <div className="grid grid-cols-7 gap-0.5 sm:gap-2">{weekDates.map(renderDayCell)}</div>
+        </>
       ) : (
         <PlanPreviewCalendar
           plan={plan}
@@ -282,8 +219,9 @@ export default function MathPlanMap({
           }}
           showDayDetail={false}
           onPracticeProblem={onPracticeProblem}
+          renderDayCell={renderDayCell}
         />
       )}
-    </div>
+    </StickerCard>
   )
 }

@@ -2,7 +2,7 @@ import 'server-only'
 import { createHash } from 'node:crypto'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import {
-  buildSpecialBank, readSpecialCatalog, specialQuestionHeld, specialKinds, specialLessonOptions, WRITING_AIDS, type ChineseBookSlug, type GradedCell,
+  buildSpecialBank, readSpecialCatalog, specialProgress, specialQuestionHeld, specialKinds, specialLessonOptions, WRITING_AIDS, type ChineseBookSlug, type GradedCell,
   type SpecialAttempt, type SpecialKind, type SpecialQuestion, type PracticeOrder, type SpecialStartResult,
   type SpecialNextPreview, type SpecialSubmitResult,
 } from '@rosie/chinese/special-bank'
@@ -79,13 +79,22 @@ async function catalog(db: SupabaseClient, book: ChineseBookSlug) {
   return { ...shared, holds }
 }
 
-async function roundProgress(db: SupabaseClient, owner: string, book: ChineseBookSlug, candidates: SpecialQuestion[]) {
+async function planProgress(db: SupabaseClient, owner: string, book: ChineseBookSlug, candidates: SpecialQuestion[]) {
   if (!candidates.length) return { completed: 0, total: 0 }
   const { data, error } = await db.rpc('chinese_special_completed_count', {
     p_user: owner, p_book: book, p_keys: candidates.map(question => question.key),
   })
   if (error || typeof data !== 'number') throw error ?? new Error('题数读取失败')
   return { completed: data, total: candidates.length }
+}
+
+async function roundProgress(db: SupabaseClient, owner: string, book: ChineseBookSlug, bank: SpecialQuestion[]) {
+  if (!bank.length) return specialProgress(bank, [])
+  const { data, error } = await db.rpc('chinese_special_completed_indexes', {
+    p_user: owner, p_book: book, p_keys: bank.map(question => question.key),
+  })
+  if (error || !Array.isArray(data)) throw error ?? new Error('题数读取失败')
+  return specialProgress(bank, data)
 }
 
 async function buildStoredBank(db: SupabaseClient, book: ChineseBookSlug, question: Stored['question'], holds: readonly string[]) {
@@ -112,7 +121,7 @@ export async function readSpecialPlanProgress(db: SupabaseClient, owner: string)
   const progress = await Promise.all((data ?? []).map(async plan => {
     const book = parseBook(plan.book_slug)
     const bank = buildSpecialBank(book, plan.units, plan.kinds, await catalog(db, book), plan.practice_order, plan.lesson_keys ?? undefined)
-    return [plan.id, await roundProgress(db, owner, book, bank)] as const
+    return [plan.id, await planProgress(db, owner, book, bank)] as const
   }))
   return Object.fromEntries(progress)
 }
@@ -156,7 +165,7 @@ export async function startQuestion(db: SupabaseClient, owner: string, body: Rec
   const lessonKeys = parseLessonKeys(book, units, body.lessonKeys)
   const source = await catalog(db, book)
   const candidates = buildSpecialBank(book, units, kinds, source, order, lessonKeys)
-  if (!candidates.length) return { attempt: null, empty: true, progress: { completed: 0, total: 0 } }
+  if (!candidates.length) return { attempt: null, empty: true, progress: specialProgress(candidates, []) }
   const { data, error } = await db.rpc(
     body.resumePending === true && body.restart !== true ? 'resume_chinese_special_plan_practice' : 'start_chinese_special_practice', {
     p_user: owner, p_id: id, p_book: book, p_restart: body.restart === true,
@@ -210,8 +219,11 @@ async function previewContext(db: SupabaseClient, owner: string, id: string) {
 }
 
 function questionStamp(question: SpecialQuestion | null) {
-  return createHash('sha256').update(question
-    ? JSON.stringify(question, Object.keys(question).sort()) : 'null').digest('base64url')
+  // JSONB can reorder keys at any depth, including the idiom hints.
+  const stable = JSON.stringify(question, (_, value: unknown) => isRecord(value)
+    ? Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]]))
+    : value)
+  return createHash('sha256').update(stable).digest('base64url')
 }
 
 export async function previewQuestion(db: SupabaseClient, owner: string, id: string): Promise<SpecialNextPreview> {
@@ -341,9 +353,14 @@ export async function submitQuestion(db: SupabaseClient, owner: string, id: stri
       })
       if (error || !data) throw error ?? new Error('未收到保存结果')
       previews.delete(owner + '/' + id)
-      const result = data as { prior_cells: GradedCell[] | null; next_row: Stored | null; retry: boolean; completed: number }
+      const result = data as {
+        prior_cells: GradedCell[] | null; next_row: Stored | null; retry: boolean
+        completed: number; completed_indexes?: number[]
+      }
       current.cells = result.prior_cells ?? cells
-      current.progress = { completed: result.completed, total: bank.length }
+      current.progress = Array.isArray(result.completed_indexes)
+        ? specialProgress(bank, result.completed_indexes)
+        : { completed: result.completed, total: bank.length }
       if (result.retry) {
         // The preview was taken on another device. Fetch its replacement without resubmitting ink.
         return recover({ ...row, cells: current.cells })

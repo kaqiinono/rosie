@@ -120,7 +120,8 @@ export default function ChineseDailyCard({ illustration }: { illustration?: stri
 
   let action = lessonDone ? '继续' : '去学习'
   if (isLoading) action = '…'
-  else if (completed) action = '通关'
+  else if (completed) action = illustration ? '去复习' : '通关'
+  else if (illustration) action = activeSpecialPlan || activePlan || done > 0 ? '继续学习' : '开始学习'
   else if (activePlan || activeSpecialPlan) action = '去练习'
 
   return (
@@ -147,20 +148,26 @@ export default function ChineseDailyCard({ illustration }: { illustration?: stri
       >
         <div className="px-4 py-4">
           {illustration ? (
-            <div className="mb-2 flex min-w-0 items-center gap-3">
+            <div className="mb-2 flex min-w-0 items-center gap-2 sm:gap-3">
               <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-orange-50">
                 <Image src={illustration} alt="" width={38} height={38} unoptimized />
               </span>
               <span className="min-w-0 grow">
-                <span className="text-text-primary block text-base leading-tight font-black">
+                <span className="text-text-primary block text-base leading-tight font-black sm:text-lg">
                   今日任务
                 </span>
-                <span className="text-text-secondary mt-0.5 block text-xs leading-snug font-semibold wrap-anywhere">
+                <span className="text-text-secondary mt-0.5 block text-sm leading-snug font-semibold wrap-anywhere">
                   {planLabel}
                 </span>
               </span>
               {!isLoading && (
-                <Badge color={completed ? 'green' : 'orange'} radius="full" variant="soft">
+                <Badge
+                  color={completed ? 'green' : 'orange'}
+                  radius="full"
+                  variant="solid"
+                  size="3"
+                  className="shrink-0"
+                >
                   {action} <span aria-hidden>›</span>
                 </Badge>
               )}
@@ -195,21 +202,28 @@ export default function ChineseDailyCard({ illustration }: { illustration?: stri
             <p className="text-xs font-semibold text-orange-800">专项计划 · {specialScopeLabel(activeSpecialPlan)}</p>
           ) : planCompleted ? (
             <p className="text-xs font-medium text-orange-800">
-              {completedPlan?.title ? `「${completedPlan.title}」已通关` : '计划已通关'}
+              {!illustration && completedPlan?.title ? `「${completedPlan.title}」已通关` : '计划已通关'}
               ，可到路线图复习任意一课 ✨
             </p>
           ) : activePlan ? (
             <>
-              <p className="text-[11px] font-semibold text-orange-700">
-                {planLesson
-                  ? `第${planLesson.unit}单元 · ${planDisplay?.label ?? planLesson.lessonTitle}`
-                  : '当前计划'}
+              <DailyLessonTitle
+                illustrated={!!illustration}
+                unit={planLesson?.unit}
+                label={planDisplay?.label}
+                title={planLesson?.lessonTitle ?? activePlan.currentLessonKey}
+              />
+              <p
+                className={
+                  illustration
+                    ? 'mt-1 text-xs font-medium text-orange-800'
+                    : 'mt-1 truncate text-[11px] font-medium text-orange-700'
+                }
+              >
+                {quizSummary}
+                {illustration && batchKeys.length > 1 && ` · 本批 ${batchKeys.length} 关`}
               </p>
-              <p className="text-text-primary mt-0.5 truncate text-sm font-extrabold">
-                {planLesson?.lessonTitle ?? activePlan.currentLessonKey}
-              </p>
-              <p className="mt-1 truncate text-[11px] font-medium text-orange-700">{quizSummary}</p>
-              {batchKeys.length > 1 && (
+              {!illustration && batchKeys.length > 1 && (
                 <p className="mt-1 text-[10px] font-semibold text-orange-600">
                   本批 {batchKeys.length} 关
                 </p>
@@ -221,12 +235,12 @@ export default function ChineseDailyCard({ illustration }: { illustration?: stri
             </p>
           ) : currentNode ? (
             <>
-              <p className="text-[11px] font-semibold text-orange-700">
-                第{currentNode.unit}单元 · {display?.label ?? currentNode.lessonTitle}
-              </p>
-              <p className="text-text-primary mt-0.5 truncate text-sm font-extrabold">
-                {currentNode.lessonTitle}
-              </p>
+              <DailyLessonTitle
+                illustrated={!!illustration}
+                unit={currentNode.unit}
+                label={display?.label}
+                title={currentNode.lessonTitle}
+              />
 
               {total > 0 && (
                 <div className="mt-3 flex items-center gap-2">
@@ -277,11 +291,34 @@ export default function ChineseDailyCard({ illustration }: { illustration?: stri
             </>
           ) : (
             <p className="text-xs font-medium text-orange-800">
-              {illustration ? '本册学习进度暂不可用，可以先选教材学习。' : '字库加载中，请稍候…'}
+              {illustration ? '本册学习进度暂不可用。' : '字库加载中，请稍候…'}
             </p>
           )}
         </div>
       </Link>
     </StickerCard>
+  )
+}
+
+function DailyLessonTitle({
+  illustrated,
+  unit,
+  label,
+  title,
+}: {
+  illustrated: boolean
+  unit?: number
+  label?: string
+  title: string
+}) {
+  const heading = unit ? `第${unit}单元 · ${label ?? title}` : '当前计划'
+  if (illustrated) {
+    return <p className="text-sm font-bold text-orange-900">{heading}</p>
+  }
+  return (
+    <>
+      <p className="text-[11px] font-semibold text-orange-700">{heading}</p>
+      <p className="text-text-primary mt-0.5 truncate text-sm font-extrabold">{title}</p>
+    </>
   )
 }
