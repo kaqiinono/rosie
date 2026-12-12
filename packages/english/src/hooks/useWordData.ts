@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { createUserSessionStore, invalidateSessionStore, supabase } from '@rosie/core'
 import type { WordEntry } from '@rosie/core'
@@ -337,9 +337,10 @@ function fromRow(row: Record<string, unknown>): WordEntry {
   }
 }
 
+const EMPTY_WORDS: WordEntry[] = []
 export const wordEntriesStore = createUserSessionStore<WordEntry[]>('word_entries', {
   fetch: fetchWordEntries,
-  empty: [],
+  empty: EMPTY_WORDS,
 })
 
 async function reloadWordEntries(userId: string): Promise<void> {
@@ -368,47 +369,35 @@ export function useWordData(user: User | null, opts?: { stage: string | null }) 
     isStageScoped ? null : user,
   )
 
-  const [stageVocab, setStageVocab] = useState<WordEntry[]>([])
-  const [stageLoading, setStageLoading] = useState(true)
-  const [stageError, setStageError] = useState<unknown | null>(null)
-  const [stageReadyKey, setStageReadyKey] = useState<string | null>(null)
+  // A new account or textbook immediately exposes only its own cached words.
+  // Even when returning to the same stage, wait for this request before marking it ready.
+  const stageRequest = useMemo(() => userId && scopeStage
+    ? { userId, stage: scopeStage, cached: readCachedStageVocab(userId, scopeStage) }
+    : null, [userId, scopeStage])
+  const [stageResult, setStageResult] = useState<{
+    request: NonNullable<typeof stageRequest>
+    words?: WordEntry[]
+    error?: unknown
+  } | null>(null)
 
   useEffect(() => {
-    if (!userId || !isStageScoped) return
-    if (!scopeStage) {
-      setStageVocab([])
-      setStageLoading(true)
-      return
-    }
-    const key = stageKey(scopeStage)
+    if (!stageRequest) return
     let cancelled = false
-    setStageLoading(true)
-    setStageError(null)
-    // Cache-first hydrate, then always re-request so the cache stays fresh.
-    const cached = readCachedStageVocab(userId, key)
-    if (cached) {
-      setStageVocab(cached)
-      setStageLoading(false)
-    } else {
-      setStageVocab([])
-    }
-    void fetchStageVocab(userId, key)
+    void fetchStageVocab(stageRequest.userId, stageRequest.stage)
       .then((words) => {
-        if (cancelled) return
-        setStageVocab(words)
-        setStageReadyKey(`${userId}:${key}`)
-        setStageLoading(false)
+        if (!cancelled) setStageResult({ request: stageRequest, words })
       })
       .catch((error: unknown) => {
-        if (!cancelled) { setStageError(error); setStageLoading(false) }
+        if (!cancelled) setStageResult({ request: stageRequest, error })
       })
     return () => {
       cancelled = true
     }
-  }, [userId, isStageScoped, scopeStage])
+  }, [stageRequest])
 
-  const vocab = isStageScoped ? stageVocab : fullVocab
-  const isLoading = isStageScoped ? !scopeStage || stageLoading : fullLoading
+  const current = stageResult?.request === stageRequest ? stageResult : null
+  const vocab = isStageScoped ? current?.words ?? stageRequest?.cached ?? EMPTY_WORDS : fullVocab
+  const isLoading = isStageScoped ? !current && !stageRequest?.cached : fullLoading
 
   const upsertByStage = useCallback(
     async (words: WordEntry[]) => {
@@ -417,14 +406,14 @@ export function useWordData(user: User | null, opts?: { stage: string | null }) 
       clearCacheForStages(user.id, stages.map(stageKey))
       await upsertWordRows(user.id, words)
       invalidateSessionStore('word_entries')
-      if (scopeStage) {
-        const fresh = await fetchStageVocab(user.id, stageKey(scopeStage))
-        setStageVocab(fresh)
+      if (stageRequest) {
+        const fresh = await fetchStageVocab(user.id, stageRequest.stage)
+        setStageResult((prev) => prev?.request === stageRequest ? { request: stageRequest, words: fresh } : prev)
       } else {
         await reloadWordEntries(user.id)
       }
     },
-    [user, scopeStage],
+    [user, stageRequest],
   )
 
   const addWords = useCallback(
@@ -525,7 +514,7 @@ export function useWordData(user: User | null, opts?: { stage: string | null }) 
     [user],
   )
 
-  const error = isStageScoped ? stageError : fullError
-  const ready = !!user && !isLoading && !error && (!isStageScoped || stageReadyKey === `${userId}:${stageKey(scopeStage ?? undefined)}`)
+  const error = isStageScoped ? current?.error ?? null : fullError
+  const ready = !!user && !isLoading && !error && (!isStageScoped || !!current?.words)
   return { vocab, upsertByStage, addWords, updateWord, deleteWord, deleteStage, renameStage, isLoading, ready, error }
 }

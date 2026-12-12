@@ -145,7 +145,7 @@ export default function PlayerDock({
         const element = audioRef.current
         if (!element || !progressDuration) return
         const target = progressStart + Math.min(progressDuration, Math.max(0, Number(event.currentTarget.value)))
-        element.currentTime = target
+        seekMedia(element, target)
         setPosition(target)
       }}
       className={clsx('flex-1 cursor-pointer accent-orange-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-950 disabled:cursor-wait',
@@ -288,7 +288,7 @@ export default function PlayerDock({
             {playLoading ? <span aria-hidden="true" className="size-4 rounded-full border-2 border-current border-r-transparent motion-safe:animate-spin" /> : live ? 'Ⅱ' : '▶'}
           </button>
           {/* native-ok: player cannot depend on ui */}
-          <input type="range" aria-label="播放进度" className="min-w-0 flex-1 accent-amber-700" min={0} max={duration || 1} step={0.1} value={Math.min(position, duration || 1)} disabled={!duration} onChange={event => { if (audioRef.current) audioRef.current.currentTime = Number(event.target.value) }} />
+          <input type="range" aria-label="播放进度" className="min-w-0 flex-1 accent-amber-700" min={0} max={duration || 1} step={0.1} value={Math.min(position, duration || 1)} disabled={!duration} onChange={event => { if (audioRef.current) seekMedia(audioRef.current, Number(event.target.value)) }} />
           <span className="text-xs tabular-nums">{formatPlaybackTime(position)} / {formatPlaybackTime(duration)}</span>
         </div>
       </section>}
@@ -492,6 +492,10 @@ export default function PlayerDock({
       )}
     </>
   )
+}
+
+function seekMedia(element: HTMLMediaElement, target: number) {
+  element.currentTime = target
 }
 
 function formatPlaybackTime(value: number): string {

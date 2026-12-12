@@ -147,11 +147,24 @@ describe('presentPhasesForLesson', () => {
       accumulationItems: [{ unit: 1 }],
     }
     expect(
-      presentPhasesForLesson('g1b-l01', 'lesson', plan, { unit: 1, lesson: 1 }).sort(),
+      presentPhasesForLesson('u1-l1', 'lesson', plan, { unit: 1, lesson: 1 }).sort(),
     ).toEqual(['poems'])
     expect(
-      presentPhasesForLesson('g1b-g01', 'garden', plan, { unit: 1, lesson: 0 }).sort(),
+      presentPhasesForLesson('u1-garden', 'garden', plan, { unit: 1, lesson: 0 }).sort(),
     ).toEqual(['accumulation', 'poems'].sort())
+  })
+
+  it('keeps lesson-specific accumulation separate from the garden in the same unit', () => {
+    const plan = {
+      ...emptyPlanContent,
+      accumulationItems: [{ unit: 2, lessonKey: 'u2-l2' }],
+    }
+    expect(
+      presentPhasesForLesson('g2a::u2-l2', 'lesson', plan, { unit: 2, lesson: 2 }),
+    ).toEqual(['accumulation'])
+    expect(
+      presentPhasesForLesson('g2a::u2-garden', 'garden', plan, { unit: 2, lesson: 0 }),
+    ).toEqual([])
   })
 })
 

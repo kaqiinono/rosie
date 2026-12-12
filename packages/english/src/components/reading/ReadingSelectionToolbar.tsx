@@ -31,8 +31,9 @@ export function selectedProse(range: Range) {
   return content.textContent ?? ''
 }
 
-function readSelection(root: HTMLDivElement | null, language: Props['language'], lookupEnabled: boolean,
+function readSelection(rootRef: Props['root'], language: Props['language'], lookupEnabled: boolean,
   sentenceForRange: Props['sentenceForRange'] | undefined, maxTermLength: number): SelectedTerm | null {
+  const root = rootRef.current
   const selection = window.getSelection()
   if (!root || !selection?.rangeCount || selection.isCollapsed) return null
   const range = selection.getRangeAt(0)
@@ -87,7 +88,7 @@ export default function ReadingSelectionToolbar({ root, language, sentenceForRan
   const saveStatus = saveState && saveState.key === selectionKey ? saveState.status : null
 
   const updateSelection = useCallback(() => {
-    const next = readSelection(root.current, language, lookupEnabled, canAdd ? sentenceForRange : undefined, maxTermLength)
+    const next = readSelection(root, language, lookupEnabled, canAdd ? sentenceForRange : undefined, maxTermLength)
     if (!next && selectionActions.current?.contains(document.activeElement)) return
     setSelection((current) => {
       if (next?.term === current?.term && next?.sourceKey === current?.sourceKey

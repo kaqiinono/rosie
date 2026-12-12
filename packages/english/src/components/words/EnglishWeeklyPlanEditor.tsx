@@ -407,7 +407,6 @@ export default function EnglishWeeklyPlanEditor({ vocab, editPlanId, createDaily
       ),
     )
     // Reset create-form state when vocab/stages become ready (external load).
-    /* eslint-disable react-hooks/set-state-in-effect -- hydrate form from cache after plans finish loading */
     if (createDailyPlan) {
       const cachedStage = loadCachedStages()[0]
       const stage = cachedStage && allStages.includes(cachedStage) ? cachedStage : latest
@@ -432,7 +431,6 @@ export default function EnglishWeeklyPlanEditor({ vocab, editPlanId, createDaily
     setEditingPlanStart(null)
     setEditArrangeBaselineKey(null)
     setStep('params')
-    /* eslint-enable react-hooks/set-state-in-effect */
     if (!createDailyPlan) applySuggestedDateRange(todayStr())
     setInitializedForm(formKey)
   }, [isLoading, loadError, vocabReady, editPlanId, initializedForm, formKey, orderedLessonsFull, wordsByLesson, allStages, applySuggestedDateRange, createDailyPlan])
@@ -440,7 +438,6 @@ export default function EnglishWeeklyPlanEditor({ vocab, editPlanId, createDaily
   useEffect(() => {
     if (!editPlanId || isLoading || loadError || !vocabReady || initializedForm === formKey) return
     const plan = allPlans.find((p) => p.id === editPlanId)
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- open editor once plan id + plans are ready
     if (plan) {
       openEditPlan(plan)
       setInitializedForm(formKey)

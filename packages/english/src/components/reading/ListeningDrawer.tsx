@@ -107,9 +107,7 @@ export default function ListeningDrawer({
         reportLoading(false)
       }
     }
-    const play = () => {
-      void el.play().then(() => { if (active) reportLoading(false) }, fail)
-    }
+    const play = () => { void el.play().catch(fail) }
     const finish = () => {
       if (finished || !active) return
       finished = true
@@ -130,14 +128,19 @@ export default function ListeningDrawer({
       else timer = window.setTimeout(scheduleEnd, Math.max(10, remaining * 1000))
     }
     const seekStart = () => { el.currentTime = start }
+    const waiting = () => { if (!finished && !el.paused && !el.error) reportLoading(true) }
+    const playing = () => {
+      reportLoading(false)
+      scheduleEnd()
+    }
     el.addEventListener('loadedmetadata', seekStart)
-    el.addEventListener('playing', scheduleEnd)
+    el.addEventListener('waiting', waiting)
+    el.addEventListener('playing', playing)
     el.addEventListener('seeked', scheduleEnd)
     el.addEventListener('timeupdate', scheduleEnd)
     el.addEventListener('pause', clearTimer)
     el.addEventListener('ended', finish)
     el.addEventListener('error', fail)
-    reportLoading(true)
     if (el.error) el.load()
     if (restart || el.ended || el.currentTime < start || el.currentTime >= end) seekStart()
     play()
@@ -145,7 +148,8 @@ export default function ListeningDrawer({
       active = false
       clearTimer()
       el.removeEventListener('loadedmetadata', seekStart)
-      el.removeEventListener('playing', scheduleEnd)
+      el.removeEventListener('waiting', waiting)
+      el.removeEventListener('playing', playing)
       el.removeEventListener('seeked', scheduleEnd)
       el.removeEventListener('timeupdate', scheduleEnd)
       el.removeEventListener('pause', clearTimer)

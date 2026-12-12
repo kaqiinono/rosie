@@ -9,7 +9,6 @@ import {
   collectOverduePlanProblems,
   ensureMathPlanAssignmentIds,
   normalizeMathPlanProgress,
-  isPlanProblemDone,
   planEndDate,
 } from '@rosie/math-kit/utils/math-helpers'
 

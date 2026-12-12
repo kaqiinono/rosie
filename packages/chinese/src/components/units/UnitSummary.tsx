@@ -111,7 +111,7 @@ function SummaryDirectory({ entries }: { entries: { name: string; count: number;
                   <Button color="orange" variant="soft" size="2">更多 <DropdownMenu.TriggerIcon /></Button>
                 </DropdownMenu.Trigger>
                 {overflow.length > 0 && (
-                  <DropdownMenu.Content align="end" size="3">
+                  <DropdownMenu.Content align="end" size="2">
                     {overflow.map(({ name, count, href }) => (
                       <DropdownMenu.Item asChild key={name}>
                         <a href={href}>{name}<Badge className="ml-auto" color={color(name)}>{count}</Badge></a>

@@ -75,7 +75,7 @@ export function useUnitSummary(unit: number) {
         action: 'save', ticket: data.ticket, key: item.key, hash: item.hash,
         version: item.review?.version ?? null, decision, note,
       })
-      setData(prev => prev?.ticket === data.ticket
+      setData(prev => prev && prev.ticket === data.ticket
         ? { ...prev, items: prev.items.map(row => row.key === item.key ? { ...row, review } : row) }
         : prev)
       const holds = chineseCharDataStore.getSnapshot(owner).data.holds
