@@ -4,8 +4,9 @@ import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { useChineseContext } from '../../context/ChineseContext'
 import type { ChineseBookSlug } from '../../utils/chinese-books'
-import { getBookPinyinWriteWords, isTextHeld } from '../../utils/chinese-book-content'
+import { getBookPinyinWriteWords, isTextHeld, passageReviewHolds } from '../../utils/chinese-book-content'
 import { passageReadingAt } from '../../utils/chinese-character-reading'
+import { chiLeReading } from '../../utils/g2a/poems'
 import { lessonKey as fullLessonKey, localLessonKey } from '../../utils/chinese-helpers'
 import {
   annotatePassageParagraph,
@@ -60,12 +61,13 @@ export default function LessonPassageReader({
   const [cardFlipped, setCardFlipped] = useState(true)
   const recognizeSet = useMemo(() => new Set(recognize), [recognize])
   const writeSet = useMemo(() => new Set(write), [write])
+  const passageHolds = useMemo(() => passageReviewHolds(bookSlug, lessonKey, reviewHolds), [bookSlug, lessonKey, reviewHolds])
   const allowed = useCallback(
-    (phrase: string) => !isTextHeld(reviewHolds, lessonKey, phrase),
-    [reviewHolds, lessonKey],
+    (phrase: string) => !isTextHeld(passageHolds, lessonKey, phrase),
+    [passageHolds, lessonKey],
   )
   const { passageChars, cardAt } = useMemo(() => {
-    const words = getBookPinyinWriteWords(bookSlug, reviewHolds).filter(w => w.lessonKey === localLessonKey(lessonKey))
+    const words = getBookPinyinWriteWords(bookSlug, reviewHolds, 'reading').filter(w => w.lessonKey === localLessonKey(lessonKey))
     const passageChars: ReturnType<typeof passageReadingAt>[] = []
     const seen = new Map<string, number>()
     const cardAt = paragraphs.map(text => {
@@ -186,6 +188,11 @@ export default function LessonPassageReader({
                     ))
                   ),
                 )}
+                {bookSlug === 'g2a' && para === chiLeReading.phrase + '。' && (
+                  <span className="mt-1 block text-sm tracking-normal text-text-secondary">
+                    “{chiLeReading.char}”读 {chiLeReading.pinyin}，同“{chiLeReading.modern}”，表示显现。
+                  </span>
+                )}
               </p>
             )
           })}
@@ -229,7 +236,7 @@ export default function LessonPassageReader({
                 char: selectedChar,
                 pinyin: selected.pinyin,
                 lessonKey: fullLessonKey(localLessonKey(lessonKey), bookSlug),
-                reviewHolds,
+                reviewHolds: passageHolds,
                 passagePhrase: selected.phrase,
                 unit: unit ?? 0,
                 bookLessonNo,

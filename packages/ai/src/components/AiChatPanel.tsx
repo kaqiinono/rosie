@@ -1,7 +1,10 @@
 'use client'
 
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import Image from 'next/image'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { STORAGE_KEYS, supabase } from '@rosie/core'
+import { ArrowIcon, StickerCard } from '@rosie/ui'
+import { Badge, Button, TextArea } from '@rosie/ui/themes'
 import type {
   AgentBlock,
   AgentAction,
@@ -13,9 +16,8 @@ import type { TeachingSessionAction } from '../server/teaching-session-store'
 import AiMessageRenderer from './agent/AiMessageRenderer'
 import RosieAssistantAvatar from './RosieAssistantAvatar'
 import AiVoiceInput from './AiVoiceInput'
+import AiQuestionShortcuts from './AiQuestionShortcuts'
 import '../ai-chat.css'
-import { StickerCard } from '@rosie/ui'
-import { Badge, Button, TextField } from '@rosie/ui/themes'
 
 type ChatMessage = {
   id: string
@@ -27,10 +29,79 @@ type ChatMessage = {
 }
 
 const EXAMPLE_PROMPTS = [
-  { subject: '英语', prompt: 'apple 是什么意思？', color: 'green' },
-  { subject: '语文', prompt: '小蝌蚪找妈妈讲什么？', color: 'amber' },
-  { subject: '数学', prompt: '打字员那道题怎么做？', color: 'indigo' },
+  {
+    subject: '英语',
+    prompt: 'apple 是什么意思？',
+    color: 'green',
+    tone: 'mint',
+    image: '/english-adventure/words.webp',
+  },
+  {
+    subject: '语文',
+    prompt: '小蝌蚪找妈妈讲什么？',
+    color: 'orange',
+    tone: 'peach',
+    image: '/home-stickers/calligraphy.webp',
+  },
+  {
+    subject: '数学',
+    prompt: '让我做一道凑整法的题',
+    color: 'indigo',
+    tone: 'violet',
+    image: '/home-stickers/math.webp',
+  },
 ] as const
+
+function ChatWelcome({
+  compact,
+  disabled,
+  onAsk,
+}: {
+  compact: boolean
+  disabled: boolean
+  onAsk: (prompt: string) => void
+}) {
+  return (
+    <div className="my-auto flex w-full flex-col items-center py-2 text-center">
+      <RosieAssistantAvatar className={compact ? 'h-20 w-32' : 'h-28 w-44 sm:h-40 sm:w-60'} />
+      <h2 className={`mt-3 font-black text-slate-900 ${compact ? 'text-xl' : 'text-2xl sm:text-4xl'}`}>
+        今天想问我什么？
+      </h2>
+      <p className="mt-2 text-sm font-medium text-slate-600 sm:text-base">
+        点一张卡片，或点麦克风说出你的问题。
+      </p>
+      <div className={`mt-6 grid w-full gap-3 ${compact ? '' : 'sm:mt-9 sm:grid-cols-3 sm:gap-4'}`}>
+        {EXAMPLE_PROMPTS.map(({ subject, prompt, color, tone, image }) => (
+          <StickerCard key={subject} asChild interactive={!disabled} tone={tone} size="sm">
+            <button // native-ok: 学科插画和多行问题组成整张卡片
+              type="button"
+              aria-label={prompt}
+              disabled={disabled}
+              onClick={() => onAsk(prompt)}
+              className={`relative flex w-full items-center gap-3 text-left disabled:opacity-60 ${compact ? '' : 'sm:flex-col sm:items-start sm:gap-4 sm:p-5'}`}
+            >
+              <Image
+                src={image}
+                width={64}
+                height={64}
+                unoptimized
+                alt=""
+                className={`size-12 shrink-0 object-contain ${compact ? '' : 'sm:size-16'}`}
+              />
+              <span className="flex min-w-0 flex-1 flex-col items-start gap-1.5">
+                <Badge color={color} radius="full" size="2">{subject}</Badge>
+                <span className="text-base leading-snug font-bold text-slate-900">{prompt}</span>
+              </span>
+              <span aria-hidden className={`text-slate-600 ${compact ? '' : 'sm:absolute sm:top-6 sm:right-5'}`}>
+                <ArrowIcon size={20} />
+              </span>
+            </button>
+          </StickerCard>
+        ))}
+      </div>
+    </div>
+  )
+}
 
 const MATH_PROBLEM_PROMPTS = [
   '帮我复习这个讲次的重点内容',
@@ -58,6 +129,7 @@ async function getAccessToken(): Promise<string> {
 type AiChatPanelProps = {
   mode?: 'page' | 'overlay'
   context?: ChatContext
+  initialQuestion?: string
   renderMathProblem?: (problemId: string, renderRemainingActions?: () => ReactNode) => ReactNode
   renderWordCard?: (block: Extract<AgentBlock, { type: 'word_card' }>) => ReactNode
   renderCharCard?: (block: Extract<AgentBlock, { type: 'char_card' }>) => ReactNode
@@ -70,6 +142,7 @@ type AiChatPanelProps = {
 export default function AiChatPanel({
   mode = 'page',
   context,
+  initialQuestion,
   renderMathProblem,
   renderWordCard,
   renderCharCard,
@@ -83,16 +156,33 @@ export default function AiChatPanel({
   const [conversationId, setConversationId] = useState<string | undefined>()
   const [loading, setLoading] = useState(false)
   const [actionLoading, setActionLoading] = useState(false)
+  const [voiceBusy, setVoiceBusy] = useState(false)
+  const busy = loading || actionLoading || voiceBusy
+  const scroller = useRef<HTMLDivElement>(null)
+  const following = useRef(true)
   const [error, setError] = useState<string | null>(null)
   const [teachingSession, setTeachingSession] = useState<TeachingSessionState | null>(null)
+  const studyRef = context?.chineseStudyRef
+  const started = useRef(false)
+
+  useLayoutEffect(() => {
+    const list = scroller.current
+    const latest = list?.lastElementChild
+    if (!following.current || !list || !latest || !messages.length) return
+    // 长课文和练习卡从开头读起。孩子往上翻时不抢回滚动位置。
+    const top = latest.getBoundingClientRect().top - list.getBoundingClientRect().top
+    list.scrollTop += Math.max(0, top - 12)
+  }, [messages])
 
   useEffect(() => {
+    if (studyRef) return
     const storedConversationId = sessionStorage.getItem(STORAGE_KEYS.AI_CONVERSATION_ID)
     const storedTeachingSessionId = sessionStorage.getItem(STORAGE_KEYS.AI_TEACHING_SESSION_ID)
     if (storedConversationId) setConversationId(storedConversationId)
     if (!storedTeachingSessionId) return
 
     let cancelled = false
+    setActionLoading(true)
     void (async () => {
       try {
         const token = await getAccessToken()
@@ -104,27 +194,30 @@ export default function AiChatPanel({
         if (!res.ok || !payload.session) throw new Error('restore_failed')
         if (!cancelled) setTeachingSession(payload.session)
       } catch {
-        sessionStorage.removeItem(STORAGE_KEYS.AI_TEACHING_SESSION_ID)
+        if (!cancelled) sessionStorage.removeItem(STORAGE_KEYS.AI_TEACHING_SESSION_ID)
+      } finally {
+        if (!cancelled) setActionLoading(false)
       }
     })()
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [studyRef])
 
   useEffect(() => {
-    if (conversationId) {
+    if (!studyRef && conversationId) {
       sessionStorage.setItem(STORAGE_KEYS.AI_CONVERSATION_ID, conversationId)
     }
-  }, [conversationId])
+  }, [conversationId, studyRef])
 
   useEffect(() => {
-    if (teachingSession?.status === 'active') {
+    if (studyRef || !teachingSession) return
+    if (teachingSession.status === 'active') {
       sessionStorage.setItem(STORAGE_KEYS.AI_TEACHING_SESSION_ID, teachingSession.id)
     } else {
       sessionStorage.removeItem(STORAGE_KEYS.AI_TEACHING_SESSION_ID)
     }
-  }, [teachingSession])
+  }, [teachingSession, studyRef])
 
   const sendMessage = useCallback(
     async (
@@ -133,10 +226,16 @@ export default function AiChatPanel({
     ) => {
       const message = raw.trim()
       if (!message || loading) return
+      if (message.length > 2000) {
+        setError('问题有点长，分成两次发给我吧。')
+        setInput(message)
+        return
+      }
 
       setError(null)
       setLoading(true)
       setInput('')
+      following.current = true
 
       const userMsg: ChatMessage = {
         id: crypto.randomUUID(),
@@ -154,20 +253,6 @@ export default function AiChatPanel({
 
       try {
         const token = await getAccessToken()
-
-        // DEBUG: trace what context is sent
-        console.log(
-          '[AiChatPanel] sending context:',
-          JSON.stringify({
-            subject: context?.subject,
-            lessonId: context?.lessonId,
-            lessonPage: context?.lessonPage,
-            hasLessonNotes: Array.isArray(context?.lessonNotes),
-            lessonNotesLen: Array.isArray(context?.lessonNotes) ? context.lessonNotes.length : 0,
-            hasSimilarProblem: !!context?.similarProblem,
-            activeContent: context?.activeContent,
-          }),
-        )
 
         const res = await fetch('/api/ai/chat', {
           method: 'POST',
@@ -233,6 +318,7 @@ export default function AiChatPanel({
           }
         }
 
+        if (!envelope && !assistantText.trim()) throw new Error('empty_response')
         setMessages((prev) =>
           prev.map((m) =>
             m.id === assistantId
@@ -247,14 +333,23 @@ export default function AiChatPanel({
           ),
         )
       } catch (err) {
-        setError(err instanceof Error ? err.message : '发送失败')
-        setMessages((prev) => prev.filter((m) => m.id !== assistantId))
+        setError(
+          err instanceof Error && err.message === '请先登录' ? err.message : '这次没能回答，请再发一次。',
+        )
+        setInput(message)
+        setMessages((prev) => prev.filter((m) => m.id !== assistantId && m.id !== userMsg.id))
       } finally {
         setLoading(false)
       }
     },
     [context, conversationId, loading, teachingSession?.id, teachingSession?.status],
   )
+
+  useEffect(() => {
+    if (!studyRef || !initialQuestion || started.current) return
+    started.current = true
+    void sendMessage(initialQuestion)
+  }, [studyRef, initialQuestion, sendMessage])
 
   const advanceTeaching = async (
     action: TeachingSessionAction,
@@ -316,14 +411,17 @@ export default function AiChatPanel({
   }
 
   return (
-    <div
-      className={`flex flex-col px-3 sm:px-5 ${
-        mode === 'overlay'
-          ? 'h-full min-h-0'
-          : 'min-h-[calc(100vh-132px)] sm:min-h-[720px] lg:min-h-[760px]'
-      }`}
-    >
-      <div className="flex-1 space-y-5 overflow-y-auto px-1 py-5 sm:px-2 sm:py-6">
+    <div className="flex h-full min-h-0 flex-col px-2 sm:px-3">
+      <div
+        ref={scroller}
+        role="region"
+        aria-label="对话记录"
+        onScroll={(event) => {
+          const list = event.currentTarget
+          following.current = list.scrollHeight - list.scrollTop - list.clientHeight < 48
+        }}
+        className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-1 py-4 sm:px-3 sm:py-6 [&>*]:shrink-0"
+      >
         {context?.subject === 'math' && (context.activeContent?.problemId || context.lessonPage) ? (
           <StickerCard
             as="section"
@@ -335,7 +433,7 @@ export default function AiChatPanel({
           >
             <p
               id={context.activeContent?.title ? undefined : 'ai-math-context-title'}
-              className="text-[11px] font-black tracking-wider text-sky-700 uppercase"
+              className="text-xs font-bold text-sky-800"
             >
               {context.activeContent?.problemId ? '已识别当前题目' : '已识别当前讲次'}
             </p>
@@ -354,7 +452,7 @@ export default function AiChatPanel({
                 <Button
                   key={prompt}
                   type="button"
-                  disabled={loading}
+                  disabled={busy}
                   onClick={() => void sendMessage(prompt)}
                   variant="outline"
                   color="indigo"
@@ -366,12 +464,12 @@ export default function AiChatPanel({
               {context.activeContent?.problemId && context.activeContent.hasAttempted ? (
                 <Button
                   type="button"
-                  disabled={loading}
+                  disabled={busy}
                   onClick={() => void sendMessage(COMPLETED_MATH_PROMPT)}
                   variant="soft"
                   color="jade"
                   size="3"
-                  className="sm:col-span-2"
+                  className={mode === 'page' ? 'sm:col-span-2' : undefined}
                 >
                   {COMPLETED_MATH_PROMPT}
                 </Button>
@@ -380,67 +478,8 @@ export default function AiChatPanel({
           </StickerCard>
         ) : null}
 
-        {messages.length === 0 && !context?.activeContent?.problemId && !context?.lessonPage ? (
-          <div
-            className={`mx-auto flex w-full max-w-2xl flex-col items-center text-center ${
-              mode === 'overlay' ? 'py-2' : 'py-3 sm:py-8'
-            }`}
-          >
-            <div className="relative size-24">
-              <span
-                aria-hidden
-                className="absolute top-1/2 left-1/2 size-16 -translate-x-1/2 -translate-y-[38%] rounded-full bg-rose-100 shadow-sticker"
-              />
-              <RosieAssistantAvatar className="relative size-full" />
-            </div>
-            <h3 className="mt-3 text-xl font-black tracking-tight text-slate-900 sm:text-2xl">
-              嗨，很高兴和你一起学习！
-            </h3>
-            <p className="mt-2 max-w-md text-sm leading-6 text-slate-500">
-              你可以直接说出不会的地方，也可以从下面选一个问题开始。
-            </p>
-            <div
-              className={`mt-5 grid w-full gap-2.5 ${
-                mode === 'overlay' ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-3'
-              }`}
-            >
-              {EXAMPLE_PROMPTS.map((item) => (
-                <StickerCard
-                  key={item.prompt}
-                  asChild
-                  interactive
-                  tone="white"
-                  size="sm"
-                  elevation="sm"
-                  radius="md"
-                  className="h-full min-w-0"
-                >
-                  <button // native-ok: 多行问题卡，Radix Button 是 inline-flex 居中，放不下学科和整句问题
-                    type="button"
-                    aria-label={item.prompt}
-                    onClick={() => void sendMessage(item.prompt)}
-                    className={
-                      mode === 'overlay'
-                        ? 'flex w-full items-center gap-3 text-left'
-                        : 'flex h-full w-full flex-col items-start gap-2 text-left'
-                    }
-                  >
-                    <Badge variant="soft" radius="full" color={item.color}>
-                      {item.subject}
-                    </Badge>
-                    <span className="min-w-0 text-sm leading-5 font-bold text-slate-800">
-                      {item.prompt}
-                    </span>
-                  </button>
-                </StickerCard>
-              ))}
-            </div>
-            <div className="mt-6 flex flex-wrap justify-center gap-x-5 gap-y-2 text-[11px] font-semibold text-slate-400">
-              <span>✓ 根据学习进度回答</span>
-              <span>✓ 不会直接泄露答案</span>
-              <span>✓ 支持语音提问</span>
-            </div>
-          </div>
+        {messages.length === 0 && !studyRef && !context?.activeContent?.problemId && !context?.lessonPage ? (
+          <ChatWelcome compact={mode === 'overlay'} disabled={busy || !!input.trim()} onAsk={sendMessage} />
         ) : null}
 
         {messages.map((msg) => (
@@ -463,13 +502,13 @@ export default function AiChatPanel({
       </div>
 
       {error ? (
-        <StickerCard tone="danger" size="sm" elevation="flat" radius="md" className="mx-2 mb-3">
+        <StickerCard role="alert" tone="danger" size="sm" elevation="flat" radius="md" className="mx-1 mt-2">
           <p className="text-sm font-medium text-red-800">{error}</p>
         </StickerCard>
       ) : null}
 
       {teachingSession ? (
-        <StickerCard tone="info" size="sm" elevation="flat" radius="md" className="mx-2 mb-3">
+        <StickerCard tone="info" size="sm" elevation="flat" radius="md" className="mx-1 mt-2 max-h-[28dvh] shrink-0 overflow-y-auto sm:mx-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm font-semibold text-sky-900">
               当前阶段：{STAGE_LABELS[teachingSession.teachingStage]}
@@ -482,7 +521,7 @@ export default function AiChatPanel({
             <div className="mt-2 flex flex-wrap gap-2">
               <Button
                 type="button"
-                disabled={actionLoading || loading}
+                disabled={busy}
                 onClick={async () => {
                   const session = await advanceTeaching({ type: 'request_hint' })
                   if (session) await sendMessage('请给我一个提示', session.id)
@@ -495,7 +534,7 @@ export default function AiChatPanel({
               </Button>
               <Button
                 type="button"
-                disabled={actionLoading || loading}
+                disabled={busy}
                 onClick={async () => {
                   const session = await advanceTeaching({ type: 'mark_correct' })
                   if (session) await sendMessage('我会了，请给我一道类似的小题', session.id)
@@ -508,7 +547,7 @@ export default function AiChatPanel({
               </Button>
               <Button
                 type="button"
-                disabled={actionLoading || loading}
+                disabled={busy}
                 onClick={() => void verifyTeaching()}
                 variant="solid"
                 color="jade"
@@ -518,7 +557,7 @@ export default function AiChatPanel({
               </Button>
               <Button
                 type="button"
-                disabled={actionLoading || loading}
+                disabled={busy}
                 onClick={() => void advanceTeaching({ type: 'abandon' })}
                 variant="outline"
                 color="gray"
@@ -540,57 +579,72 @@ export default function AiChatPanel({
         </StickerCard>
       ) : null}
 
-      <div className="border-kid-line sticky bottom-0 mt-auto border-t bg-white px-1 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-2">
-        <form
-          className="flex items-center gap-2"
-          onSubmit={(e) => {
-            e.preventDefault()
-            void sendMessage(input)
-          }}
-        >
-          <AiVoiceInput
-            compact
-            disabled={loading}
-            onTranscribed={(text) => {
-              setInput(text)
-              void sendMessage(text)
+      <div className="shrink-0 px-1 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-3">
+        {(mode === 'page' || studyRef) && teachingSession?.status !== 'active' && !input.trim() ? (
+          <AiQuestionShortcuts
+            blocks={messages.at(-1)?.blocks ?? []}
+            scoped={!!studyRef}
+            disabled={busy}
+            onAsk={sendMessage}
+          />
+        ) : null}
+        <StickerCard size="sm" elevation="md">
+          <form
+            className="flex items-center gap-2 sm:gap-3"
+            onSubmit={(event) => {
+              event.preventDefault()
+              if (!busy) void sendMessage(input)
             }}
-          />
-          <TextField.Root
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder="输入问题，或按住麦克风…"
-            disabled={loading}
-            size="2"
-            className="min-w-0 flex-1"
-          />
-          <Button
-            type="submit"
-            disabled={loading || !input.trim()}
-            variant="solid"
-            color="violet"
-            size="2"
           >
-            发送
-          </Button>
-          {teachingSession?.status === 'active' ? (
-            <Button
-              type="button"
-              disabled={loading || actionLoading || !input.trim()}
-              onClick={async () => {
-                const answer = input.trim()
-                if (!answer) return
-                const session = await advanceTeaching({ type: 'record_attempt', answer })
-                if (session) await sendMessage(answer, session.id)
+            <AiVoiceInput
+              compact
+              disabled={loading || actionLoading}
+              onBusyChange={setVoiceBusy}
+              onTranscribed={(text) => {
+                if (input.trim()) setInput(`${input} ${text}`)
+                else void sendMessage(text)
               }}
-              variant="solid"
-              color="jade"
-              size="2"
-            >
-              提交作答
+            />
+            <TextArea
+              aria-label="提问或作答"
+              value={input}
+              onChange={(event) => setInput(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
+                event.preventDefault()
+                event.currentTarget.form?.requestSubmit()
+              }}
+              placeholder="写下问题…"
+              enterKeyHint="send"
+              maxLength={2000}
+              disabled={busy}
+              rows={1}
+              size="3"
+              className="ai-chat-input min-w-0 flex-1"
+            />
+            <Button type="submit" disabled={busy || !input.trim()} color="ruby" size="4">
+              发送
             </Button>
+          </form>
+          {teachingSession?.status === 'active' ? (
+            <div className="mt-3 flex justify-end">
+              <Button
+                type="button"
+                disabled={busy || !input.trim()}
+                onClick={async () => {
+                  const answer = input.trim()
+                  if (!answer) return
+                  const session = await advanceTeaching({ type: 'record_attempt', answer })
+                  if (session) await sendMessage(answer, session.id)
+                }}
+                color="jade"
+                size="3"
+              >
+                提交作答
+              </Button>
+            </div>
           ) : null}
-        </form>
+        </StickerCard>
       </div>
     </div>
   )

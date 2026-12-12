@@ -2,7 +2,7 @@
 
 import { useMemo } from 'react'
 import type { User } from '@supabase/supabase-js'
-import { getWeekStart, todayStr } from '@rosie/core'
+import { getWeekStart, useTodayStr } from '@rosie/core'
 import { calcSessionSummariesStore, type CalcSessionSummaryRow } from './useCalcDaily'
 import { todayProgressFromSummaries } from '../utils/calc-today-from-summaries'
 
@@ -14,11 +14,11 @@ export function useCalcPracticeStats(user: User | null) {
   const { data: dailyData, isLoading } = calcSessionSummariesStore.useSessionData(user)
   const sessions = dailyData.sessions
 
+  const today = useTodayStr()
   const stats = useMemo(() => {
-    const now = new Date()
-    const weekStart = getWeekStart(now)
-    const monthPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
-    const yearPrefix = `${now.getFullYear()}`
+    const weekStart = getWeekStart(today)
+    const monthPrefix = today.slice(0, 7)
+    const yearPrefix = today.slice(0, 4)
 
     const days = new Set<string>()
     let total = 0
@@ -35,7 +35,7 @@ export function useCalcPracticeStats(user: User | null) {
       if (row.date.startsWith(yearPrefix)) yearTotal += count
     }
 
-    const { todayProblems, todayCorrect } = todayProgressFromSummaries(sessions, todayStr())
+    const { todayProblems, todayCorrect } = todayProgressFromSummaries(sessions, today)
 
     return {
       totalProblems: total,
@@ -46,7 +46,7 @@ export function useCalcPracticeStats(user: User | null) {
       todayProblems,
       todayCorrect,
     }
-  }, [sessions])
+  }, [sessions, today])
 
   return { ...stats, isLoading }
 }

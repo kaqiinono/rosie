@@ -11,15 +11,17 @@ type SpecialPlanRow = Pick<SpecialScope, 'units' | 'kinds'> & {
   book_slug: SpecialScope['book']
   practice_order: SpecialScope['order']
   lesson_keys: string[] | null
+  skip_practiced: boolean
   is_active: boolean
 }
 
 export type ChineseSpecialPlan = SpecialScope & { id: string; title: string; isActive: boolean }
 
-const PLAN_SELECT = 'id, title, book_slug, units, kinds, practice_order, lesson_keys, is_active'
+const PLAN_SELECT = 'id, title, book_slug, units, kinds, practice_order, lesson_keys, skip_practiced, is_active'
 
-function toPlan({ book_slug, practice_order, lesson_keys, is_active, ...fields }: SpecialPlanRow): ChineseSpecialPlan {
-  return { ...fields, book: book_slug, order: practice_order, lessonKeys: lesson_keys ?? undefined, isActive: is_active }
+function toPlan({ book_slug, practice_order, lesson_keys, skip_practiced, is_active, ...fields }: SpecialPlanRow): ChineseSpecialPlan {
+  return { ...fields, book: book_slug, order: practice_order, lessonKeys: lesson_keys ?? undefined,
+    skipPracticed: skip_practiced, isActive: is_active }
 }
 
 export const chineseSpecialPlansStore = createUserSessionStore<ChineseSpecialPlan[]>('chinese_special_plans', {
@@ -61,6 +63,7 @@ export async function createChineseSpecialPlan(owner: string, id: string, title:
     book_slug: scope.book,
     units: scope.units,
     lesson_keys: scope.lessonKeys ?? null,
+    skip_practiced: scope.skipPracticed !== false,
     kinds: scope.kinds,
     practice_order: scope.order,
   }, { onConflict: 'user_id,id', ignoreDuplicates: true })

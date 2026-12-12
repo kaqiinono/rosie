@@ -2,7 +2,7 @@
 
 import { useCallback } from 'react'
 import type { User } from '@supabase/supabase-js'
-import { createUserSessionStore, supabase } from '@rosie/core'
+import { createUserSessionStore, migrateLegacyPlanPending, supabase } from '@rosie/core'
 import type { ChineseBookSlug } from '../utils/chinese-books'
 import {
   mapPlanRowToModel,
@@ -29,12 +29,6 @@ export type CreateChineseRoadmapPlanInput = {
   activateNow?: boolean
 }
 
-export type AdvanceAfterSessionInput = {
-  completedLessonKeysInBatch: string[]
-  nextCurrentLessonKey: string
-  bookFinished: boolean
-}
-
 type CreateChineseRoadmapPlanResult = {
   ok: true
   planId: string
@@ -45,7 +39,7 @@ const PLAN_SELECT =
   'id, user_id, title, book_slug, start_lesson_key, current_lesson_key, lessons_per_batch, quiz_types, status, completed_lesson_keys, created_at, updated_at, archived_at'
 
 const RUN_SELECT =
-  'id, plan_id, user_id, lesson_key, started_at, finished_at, completed, total, correct, accuracy, by_type, quiz_types'
+  'id, plan_id, user_id, lesson_key, started_at, finished_at, completed, total, correct, accuracy, by_type, quiz_types, duration_seconds, source, finished_phases, lesson_title'
 
 const RUN_FETCH_PAGE_SIZE = 1000
 
@@ -64,17 +58,6 @@ function clampLessonsPerBatch(value: number | undefined): number {
   return Math.min(10, Math.max(1, n))
 }
 
-function mergeCompletedKeys(existing: string[], added: string[]): string[] {
-  const out = [...existing]
-  const seen = new Set(existing)
-  for (const key of added) {
-    if (seen.has(key)) continue
-    seen.add(key)
-    out.push(key)
-  }
-  return out
-}
-
 async function loadAllPlansFromCloud(userId: string): Promise<ChineseRoadmapPlan[]> {
   // Must throw on failure: swallowing it here makes an unreachable network /
   // missing column look like "this plan doesn't exist" to every consumer.
@@ -89,6 +72,7 @@ async function loadAllPlansFromCloud(userId: string): Promise<ChineseRoadmapPlan
     console.error('[chinese_roadmap_plan] load plans failed', error)
     throw error
   }
+  migrateLegacyPlanPending(userId, 'chinese', (data ?? []).map(row => row.id))
   return ((data ?? []) as ChineseRoadmapPlanRow[]).map(mapPlanRowToModel)
 }
 
@@ -142,25 +126,31 @@ async function loadRunsForPlanFromCloud(
 ): Promise<ChineseRoadmapPlanLessonRun[]> {
   const all: ChineseRoadmapPlanLessonRun[] = []
   let from = 0
+  let total: number | null = null
 
   while (true) {
-    const { data, error } = await supabase
+    const { data, error, count } = await supabase
       .from('chinese_roadmap_plan_lesson_runs')
-      .select(RUN_SELECT)
+      .select(RUN_SELECT, from ? {} : { count: 'exact' })
       .eq('user_id', userId)
       .eq('plan_id', planId)
       .order('finished_at', { ascending: false })
+      .order('id')
       .range(from, from + RUN_FETCH_PAGE_SIZE - 1)
 
     if (error) {
       console.error('[chinese_roadmap_plan] loadRuns failed', error)
       throw error
     }
-    if (!data || data.length === 0) break
+    total ??= count ?? null
+    if (!data?.length) {
+      if (total !== null && from < total) throw new Error('课次记录未读完，请重试。')
+      break
+    }
 
     all.push(...(data as ChineseRoadmapPlanLessonRunRow[]).map(mapRunRowToModel))
-    if (data.length < RUN_FETCH_PAGE_SIZE) break
-    from += RUN_FETCH_PAGE_SIZE
+    from += data.length
+    if (total === null ? data.length < RUN_FETCH_PAGE_SIZE : from >= total) break
   }
 
   return all
@@ -341,37 +331,6 @@ export function useChineseRoadmapPlan(user: User | null) {
     [user],
   )
 
-  const advanceAfterSession = useCallback(
-    async (planId: string, input: AdvanceAfterSessionInput): Promise<void> => {
-      if (!user) return
-
-      const plan = await loadPlanFromCloud(user.id, planId)
-      if (!plan || plan.status === 'archived' || plan.status === 'completed') return
-
-      const { data, error } = await supabase.from('chinese_roadmap_plans')
-        .update({
-          completed_lesson_keys: mergeCompletedKeys(plan.completedLessonKeys, input.completedLessonKeysInBatch),
-          current_lesson_key: input.nextCurrentLessonKey,
-          updated_at: new Date().toISOString(),
-          ...(input.bookFinished ? { status: 'completed' } : {}),
-        })
-        .eq('id', planId)
-        .eq('user_id', user.id)
-        .is('archived_at', null)
-        .in('status', ['active', 'paused'])
-        .select(PLAN_SELECT)
-        .maybeSingle()
-      if (error) throw error
-      if (!data) return
-
-      const savedPlan = mapPlanRowToModel(data as ChineseRoadmapPlanRow)
-      chineseRoadmapPlansStore.patchSessionData(user.id, (prev) =>
-        prev.map((item) => (item.id === savedPlan.id ? savedPlan : item)),
-      )
-    },
-    [user],
-  )
-
   return {
     plans,
     activePlan,
@@ -384,7 +343,6 @@ export function useChineseRoadmapPlan(user: User | null) {
     activatePlan,
     archivePlan,
     appendLessonRuns,
-    advanceAfterSession,
     loadRunsForPlan,
     runsByPlanId,
   }

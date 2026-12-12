@@ -93,3 +93,8 @@ export interface ExamAttemptListItem {
   status: 'ready' | 'active' | 'pending_review' | 'completed'
   updatedAt: string
 }
+
+export type UnlistedExamAttempt = Pick<ExamAttemptListItem, 'id' | 'title' | 'mode' | 'updatedAt'> & {
+  revision: number
+  transfer: boolean
+}

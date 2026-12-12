@@ -2,7 +2,7 @@
 
 import { useMemo, type ReactNode } from 'react'
 import CharSpeakButton from './CharSpeakButton'
-import { readingPhrases } from '../../utils/chinese-character-reading'
+import { primaryReadingExamples, readingPhrases } from '../../utils/chinese-character-reading'
 import { getLessonReadingWords, isTextHeld } from '../../utils/chinese-book-content'
 
 export interface CharFlashCardData {
@@ -20,6 +20,8 @@ export interface CharFlashCardData {
   radicalName?: string
   structure?: string
   phrases?: string[]
+  /** 服务端已经按本课核音并排除暂停词，不再补例词。 */
+  providedPhrasesOnly?: boolean
   /** 课文点字选中的原词或分句。 */
   passagePhrase?: string
   strokeCount?: number
@@ -56,15 +58,16 @@ export default function CharFlashCard({ data, flipped, onFlip, index = 0 }: Char
     ? undefined
     : data.passagePhrase
   const displayPhrases = useMemo(() => {
+    if (data.providedPhrasesOnly) return phrases.slice(0, 3)
     const words = lessonKey ? getLessonReadingWords(lessonKey, reviewHolds) : []
-    const matches = readingPhrases(
+    const matches = primaryReadingExamples(readingPhrases(
       char, pinyin, phrases, words, word => !lessonKey || !isTextHeld(reviewHolds, lessonKey, word),
-    )
+    ), words)
     if (passagePhrase && passagePhrase.length > 1 && passagePhrase.length <= 8) {
       matches.unshift(passagePhrase)
     }
     return [...new Set(matches)].slice(0, 3)
-  }, [char, pinyin, phrases, passagePhrase, lessonKey, reviewHolds])
+  }, [char, pinyin, phrases, passagePhrase, lessonKey, reviewHolds, data.providedPhrasesOnly])
   const delay = Math.min(index * 0.03, 0.25)
   const speakText = passagePhrase || displayPhrases[0]
 

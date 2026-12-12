@@ -1,21 +1,19 @@
 import 'server-only'
 
 import { createHash } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
 import { listeningClipsFor, readingSegments } from '@rosie/english/utils/listening-clips'
 import { findPassageByKey, readingPassages } from '@rosie/english/utils/reading-data'
-import { storySeries } from '@rosie/english/utils/story-data'
 import { storyNarrationTracks } from '@rosie/english/utils/story-narration-tracks'
 import { readStoryCues } from '@rosie/english/utils/story-timing'
-import { findStorySeries, findStoryVolume, splitStorySentences } from '@rosie/english/utils/story-types'
+import { splitStorySentences } from '@rosie/english/utils/story-types'
 import type { AlignmentChoice, AlignmentTarget, AlignmentTrack, AudioMark, AudioMarks } from './audio-alignment-contract'
 import { createAdminSupabase } from './api-auth'
+import { getStoryBook, getStoryCatalog, getStoryChapter, getStoryTiming, getStoryVolume } from './story-library'
 
 type Track = AlignmentTrack & {
   targets: AlignmentTarget[]
   canSkip: boolean
-  legacyPath?: string
+  story?: { seriesSlug: string; volumeSlug: string; version: string; file: string }
   expectedFilename?: string
   initial?: AudioMarks
 }
@@ -23,42 +21,55 @@ type Binding = { slot: string; file_id: string; path: string }
 type StoredTrack = { slot: string; source_signature: string; marks: AudioMarks }
 type BoundTrack = Binding & { source_signature: string | null; marks: AudioMarks | null }
 
-async function readTimingAsset(path: string) {
-  try {
-    return await readFile(join(process.cwd(), 'public', path), 'utf8')
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
-    throw error
-  }
-}
-
 async function storyTracks(key: string): Promise<Track[]> {
   const [prefix, seriesSlug, volumeSlug, ...rest] = key.split(':')
   if (prefix !== 'story' || !seriesSlug || !volumeSlug || rest.length) return []
-  const series = findStorySeries(storySeries, seriesSlug)
-  const volume = series?.language === 'en' ? findStoryVolume(series, volumeSlug) : undefined
-  if (!volume) return []
-  const base = `story-timings/${seriesSlug}/${volumeSlug}`
-  const tracks = storyNarrationTracks(volume, volume.chapters)
+  const book = await getStoryBook(seriesSlug, volumeSlug)
+  if (!book || book.series.language !== 'en') return []
+  return storyNarrationTracks(book.volume, book.volume.chapters)
     .filter(track => track.file !== 'title' && track.file !== 'credits')
-  const indexText = tracks.some(track => track.file.startsWith('part-')) ? await readTimingAsset(base + '/track-index.json') : null
-  const index: { chapters?: Record<string, { file: string }[]> } | null = indexText ? JSON.parse(indexText) : null
-  return tracks.map(track => {
-    const mapped = volume.chapters.filter(chapter => index?.chapters?.[chapter.key]?.some(range => range.file === track.file))
-    const chapters = track.slot.startsWith('chapter:')
-      ? volume.chapters.filter(chapter => chapter.key === track.file)
-      : mapped.length ? mapped : volume.chapters
-    return {
+    .map(track => ({
       slot: track.slot,
       label: track.label,
       expectedFilename: track.filename,
       canSkip: true,
-      legacyPath: `${base}/${track.file}.vtt`,
-      targets: chapters.flatMap(chapter => splitStorySentences(chapter).flat().map(({ id, text }) =>
-        ({ id, text, group: chapter.title }),
-      )),
+      story: { seriesSlug, volumeSlug, version: book.version, file: track.file },
+      targets: [],
+    }))
+}
+
+// Listing tracks and serving an untouched VTT need only the book directory.
+export async function resolveAlignmentTargets(track: Track): Promise<Track> {
+  if (!track.story) return track
+  const { seriesSlug, volumeSlug, version, file } = track.story
+  let chapters
+  if (track.slot.startsWith('chapter:')) {
+    const chapter = await getStoryChapter(seriesSlug, volumeSlug, file, version)
+    if (!chapter) throw Error('story_chapter_unavailable')
+    chapters = [chapter]
+  } else {
+    const volume = await getStoryVolume(seriesSlug, volumeSlug, version)
+    if (!volume) throw Error('story_volume_unavailable')
+    chapters = volume.chapters
+    if (file.startsWith('part-')) {
+      const raw = await getStoryTiming(seriesSlug, volumeSlug, 'track-index.json', version)
+      const index: { chapters?: Record<string, { file: string }[]> } | null = raw ? JSON.parse(raw) : null
+      const mapped = chapters.filter(chapter => index?.chapters?.[chapter.key]?.some(range => range.file === file))
+      if (mapped.length) chapters = mapped
     }
-  })
+  }
+  return {
+    ...track,
+    targets: chapters.flatMap(chapter => splitStorySentences(chapter).flat().map(({ id, text }) =>
+      ({ id, text, group: chapter.title }),
+    )),
+  }
+}
+
+export async function storyAlignmentAsset(track: Track, suffix: '.vtt' | '.candidates.json') {
+  if (!track.story) return null
+  const { seriesSlug, volumeSlug, file, version } = track.story
+  return getStoryTiming(seriesSlug, volumeSlug, file + suffix, version)
 }
 
 function textbookTracks(key: string): Track[] {
@@ -89,13 +100,13 @@ function textbookTracks(key: string): Track[] {
 const adapters: {
   id: string
   label: string
-  choices: () => Pick<AlignmentChoice, 'key' | 'label'>[]
+  choices: () => Promise<Pick<AlignmentChoice, 'key' | 'label'>[]>
   tracks: (key: string) => Track[] | Promise<Track[]>
 }[] = [
   {
     id: 'story',
     label: '故事',
-    choices: () => storySeries.filter(series => series.language === 'en').flatMap(series =>
+    choices: async () => (await getStoryCatalog()).filter(series => series.language === 'en').flatMap(series =>
       series.volumes.map(volume => ({
         key: `story:${series.slug}:${volume.slug}`,
         label: `${series.title} · ${volume.title}`,
@@ -106,7 +117,7 @@ const adapters: {
   {
     id: 'reading',
     label: '教材阅读',
-    choices: () => readingPassages.map(passage => ({
+    choices: async () => readingPassages.map(passage => ({
       key: passage.key,
       label: `${passage.stage} ${passage.unit} ${passage.lesson} · ${passage.title}`,
     })),
@@ -114,10 +125,11 @@ const adapters: {
   },
 ]
 
-export function alignmentChoices(): AlignmentChoice[] {
-  return adapters.flatMap(adapter => adapter.choices().map(choice =>
-    ({ ...choice, module: adapter.id, moduleLabel: adapter.label }),
+export async function alignmentChoices(): Promise<AlignmentChoice[]> {
+  const groups = await Promise.all(adapters.map(async adapter =>
+    (await adapter.choices()).map(choice => ({ ...choice, module: adapter.id, moduleLabel: adapter.label })),
   ))
+  return groups.flat()
 }
 
 export async function alignmentTracks(key: string): Promise<Track[]> {
@@ -163,9 +175,9 @@ export function alignmentSignature(track: Track, binding: Binding) {
 }
 
 export async function initialAlignment(track: Track, binding: Binding) {
-  if (!track.legacyPath) return track.initial ?? {}
+  if (!track.story) return track.initial ?? {}
   if (track.expectedFilename && !binding.path.endsWith('/' + track.expectedFilename)) return {}
-  const raw = await readTimingAsset(track.legacyPath)
+  const raw = await storyAlignmentAsset(track, '.vtt')
   if (!raw) return {}
   const legacy = readStoryCues(raw)
   return Object.fromEntries(track.targets.flatMap(({ id }) => {
@@ -175,8 +187,8 @@ export async function initialAlignment(track: Track, binding: Binding) {
 }
 
 export async function alignmentCandidates(track: Track, binding: Binding): Promise<AlignmentTarget[]> {
-  if (!track.legacyPath || (track.expectedFilename && !binding.path.endsWith('/' + track.expectedFilename))) return track.targets
-  const raw = await readTimingAsset(track.legacyPath.replace(/\.vtt$/, '.candidates.json'))
+  if (!track.story || (track.expectedFilename && !binding.path.endsWith('/' + track.expectedFilename))) return track.targets
+  const raw = await storyAlignmentAsset(track, '.candidates.json')
   if (!raw) return track.targets
   const candidates: Record<string, number> = JSON.parse(raw)
   return track.targets.map(target => {

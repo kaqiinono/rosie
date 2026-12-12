@@ -67,18 +67,25 @@ export type CalcDraft = {
   answers: { value: string; ms: number }[]
 }
 
+type OfflineEnglishAnswers = {
+  answers: string[]
+  /** One timestamp per downloaded question ID. Older answers have no timestamp. */
+  answeredAtByQuestion?: Record<string, string>
+}
+
 export type OfflineOperation =
   | { kind: 'calc'; id: string; finishedAt: string; draft: CalcDraft }
-  | { kind: 'math'; id: string; day: string; planId: string; questionId: string; section: string; assignment?: MathPlanProblem; answer: string; correct: boolean }
-  | { kind: 'english'; id: string; day: string; round: OfflineEnglishRound; answers: string[]; finishedAt?: string }
+  | { kind: 'math'; id: string; day: string; planId: string; questionId: string; section: string; assignment?: MathPlanProblem; answer: string; correct: boolean; answeredAt?: string }
+  | ({ kind: 'english'; id: string; day: string; round: OfflineEnglishRound; finishedAt?: string } & OfflineEnglishAnswers)
   | { kind: 'tree'; id: string; stepId: string; day: string; revision: number; start: string; end: string; proof: string }
 
 export type OfflineState = {
   pack?: OfflinePack
   queue: OfflineOperation[]
+  conflicts?: Record<string, string>
   calc?: CalcDraft
   localCalcHistory?: OfflineCalcHistory
-  english?: { roundId: string; answers: string[] }
+  english?: { roundId: string } & OfflineEnglishAnswers
   math?: { day: string; completed: string[] }
   tasks: Record<string, { startedAt: string; end?: string }>
 }

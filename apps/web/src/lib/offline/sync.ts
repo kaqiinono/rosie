@@ -1,7 +1,7 @@
 'use client'
 
 import { settleOfflineCalc } from '@rosie/calc'
-import { invalidateSessionStore, supabase, type EnglishPlanAttempt, type VocabularyEvidence } from '@rosie/core'
+import { refreshSessionStore, supabase, type EnglishPlanAttempt, type VocabularyEvidence } from '@rosie/core'
 import { isAcceptedSpelling, wordKey } from '@rosie/english/utils/english-helpers'
 import { configuredQuestionStage } from '@rosie/english/utils/configuredEnglishPlan'
 import { englishPlanToday } from '@rosie/english/utils/englishPlanDate'
@@ -11,6 +11,7 @@ import { lessonIdFromProblemId } from '@rosie/math-kit/constants'
 import { planAssignmentId } from '@rosie/math-kit/utils/math-helpers'
 import { dayOf } from '@/lib/time-tree/types'
 import { getOfflineOwner, readOfflineState, updateOfflineState, type OfflineOperation } from './store'
+import { OfflineConflict, operationGroup, relatedStores } from './syncPolicy'
 
 async function settle(owner: string, accessToken: string, item: OfflineOperation) {
   switch (item.kind) {
@@ -24,9 +25,10 @@ async function settle(owner: string, accessToken: string, item: OfflineOperation
         p_lesson: lessonIdFromProblemId(item.questionId), p_section: item.section,
         p_answer: item.answer, p_correct: item.correct, p_plan: item.planId,
         p_day: item.day, p_assignment: assignment ? planAssignmentId(assignment, item.day) : null,
+        p_answered_at: item.answeredAt ?? null,
       })
       if (error) {
-        if (error.code === 'PT409') throw new Error('一道数学题的计划已变化，请联网核对。')
+        if (error.code === 'PT409') throw new OfflineConflict('一道数学题的计划已变化，请联网核对。')
         throw error
       }
       break
@@ -34,31 +36,40 @@ async function settle(owner: string, accessToken: string, item: OfflineOperation
     case 'english': {
       const attempts: VocabularyEvidence[] = []
       const planAttempts: EnglishPlanAttempt[] = []
-      const finishedAt = item.finishedAt ?? `${item.day}T04:00:00.000Z`
-      const practisedDay = englishPlanToday(new Date(finishedAt))
       let correctCount = 0
       for (const [index, question] of item.round.questions.entries()) {
         const value = item.answers[index]
+        const answeredAt = item.answeredAtByQuestion?.[question.id]
         const correct = question.type === 'C' ? isAcceptedSpelling(value, question.word) : value === question.answer
         if (correct) correctCount++
         if (item.round.configured) {
           const task = configuredQuestionStage(question)
+          // Old configured plans still require a sortable time. Keep that fallback out of evidence.
+          const at = answeredAt ?? item.finishedAt ?? `${item.day}T04:00:00.000Z`
           planAttempts.push({ id: question.id, key: question.key ?? wordKey(question.word), wordEntryId: question.word.id, task, correct,
-            independent: true, day: practisedDay, at: finishedAt })
+            independent: true, day: englishPlanToday(new Date(at)), at })
           if (task === 'cloze' || task === 'E') continue
         }
         const skill = question.type === 'C' ? 'spelling' : question.type === 'D' || question.type === 'F' ? 'usage' : 'meaning'
         const targetId = skill === 'spelling' ? question.word.spellingGroupId : question.word.practiceSenseId
         if (question.word.id && targetId) attempts.push({
           id: question.id, wordEntryId: question.word.id, targetId, skill, correct, independent: true,
+          // The old operation hash includes the exact attempts JSON.
+          ...(answeredAt ? { answeredAt } : {}),
         })
       }
       const score = Math.round(correctCount / item.round.questions.length * 100)
       if (item.round.configured) {
         const { data, error } = await supabase.from('weekly_plans').select('plan_data')
-          .eq('id', item.round.planId).eq('user_id', owner).single()
+          .eq('id', item.round.planId).eq('user_id', owner).maybeSingle()
         if (error) throw error
-        validateConfiguredPlanAttempts(parsePlanDataFromSupabase(data.plan_data), item.day, planAttempts)
+        if (!data) throw new OfflineConflict('找不到这份英语计划，请联网核对。')
+        const parsed = parsePlanDataFromSupabase(data.plan_data)
+        try {
+          validateConfiguredPlanAttempts(parsed, item.day, planAttempts)
+        } catch {
+          throw new OfflineConflict('英语计划已变化，请联网核对。')
+        }
       }
       // Reuse stable IDs from the downloaded round so a partial sync can be retried.
       const attemptsPerRequest = 500
@@ -70,7 +81,7 @@ async function settle(owner: string, accessToken: string, item: OfflineOperation
           p_score: score, p_attempts: batch,
         })
         if (error) {
-          if (error.code === 'PT409') throw new Error('英语周计划已变化，请联网核对。')
+          if (error.code === 'PT409') throw new OfflineConflict('英语周计划已变化，请联网核对。')
           throw error
         }
       }
@@ -89,9 +100,9 @@ async function settle(owner: string, accessToken: string, item: OfflineOperation
       })
       if (!response.ok) {
         const body = await response.json().catch(() => null)
+        if (response.status === 409) throw new OfflineConflict('生命树任务已变化，请联网核对。')
         throw new Error(typeof body?.error === 'string' ? body.error : '生命树暂时无法结算。')
       }
-      invalidateSessionStore('time_tree')
       break
     }
   }
@@ -99,9 +110,9 @@ async function settle(owner: string, accessToken: string, item: OfflineOperation
 
 const running = new Map<string, Promise<string | undefined>>()
 
-export function syncOfflineQueue(owner: string): Promise<string | undefined> {
+export function syncOfflineQueue(owner: string, retryConflicts = false): Promise<string | undefined> {
   const existing = running.get(owner)
-  if (existing) return existing
+  if (existing) return retryConflicts ? existing.then(() => syncOfflineQueue(owner, true)) : existing
   const flush = async () => {
     if (getOfflineOwner() !== owner || !navigator.onLine) return
     const state = await readOfflineState(owner)
@@ -109,14 +120,24 @@ export function syncOfflineQueue(owner: string): Promise<string | undefined> {
     const { data } = await supabase.auth.getSession()
     if (data.session?.user.id !== owner) return '登录原账号后可同步本机记录。'
     let error: string | undefined
-    const blocked = new Set<OfflineOperation['kind']>()
+    const blocked = new Set<string>()
+    const refresh = new Set<string>()
     for (const item of state.queue) {
       if (getOfflineOwner() !== owner) return
-      if (blocked.has(item.kind)) continue
+      const group = operationGroup(item)
+      if (blocked.has(group)) continue
+      const conflict = state.conflicts?.[item.id]
+      if (conflict && !retryConflicts) {
+        blocked.add(group)
+        error ??= conflict
+        continue
+      }
       try {
         await settle(owner, data.session.access_token, item)
+        for (const store of relatedStores[item.kind]) refresh.add(store)
         await updateOfflineState(owner, (current) => ({
           ...current,
+          conflicts: Object.fromEntries(Object.entries(current.conflicts ?? {}).filter(([id]) => id !== item.id)),
           queue: current.queue.filter((operation) => operation.id !== item.id),
           tasks: item.kind === 'tree'
             ? Object.fromEntries(Object.entries(current.tasks).filter(([id]) => id !== item.stepId))
@@ -125,17 +146,21 @@ export function syncOfflineQueue(owner: string): Promise<string | undefined> {
             tree: { ...current.pack.tree, tasks: current.pack.tree.tasks.map((task) =>
               task.id === item.stepId ? { ...task, completed: true } : task) } } : current.pack,
         }))
-        if (item.kind === 'english') {
-          invalidateSessionStore('weekly_plans')
-          invalidateSessionStore('word_mastery')
-        }
-        if (item.kind === 'math') invalidateSessionStore('math_weekly_plans')
       } catch (reason) {
-        blocked.add(item.kind)
+        blocked.add(group)
+        if (reason instanceof OfflineConflict) {
+          const message = reason.message + '记录已保留，可手动同步重试。'
+          await updateOfflineState(owner, current => ({
+            ...current, conflicts: { ...current.conflicts, [item.id]: message },
+          }))
+          error = message
+          continue
+        }
         if (reason instanceof Error && item.kind !== 'calc') error = reason.message
         else error ??= '有记录暂未同步，已保留在本机。'
       }
     }
+    await Promise.allSettled(Array.from(refresh, key => refreshSessionStore(key, owner)))
     return error
   }
   const operation = Promise.resolve(navigator.locks

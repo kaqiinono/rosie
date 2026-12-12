@@ -104,7 +104,7 @@ export const PINYIN_WRITE_WORDS: PinyinWriteWordEntry[] = [
   { lessonKey: "u6-l16", lessonTitle: "难忘的泼水节", unit: 6, word: "口令", pinyin: "kǒu lìng" },
   { lessonKey: "u6-l16", lessonTitle: "难忘的泼水节", unit: 6, word: "农民", pinyin: "nóng mín" },
   { lessonKey: "u6-l16", lessonTitle: "难忘的泼水节", unit: 6, word: "难道", pinyin: "nán dào" },
-  { lessonKey: "u6-l16", lessonTitle: "难忘的泼水节", unit: 6, word: "道理", pinyin: "dào lǐ" },
+  { lessonKey: "u6-l16", lessonTitle: "难忘的泼水节", unit: 6, word: "道理", pinyin: "dào li" },
   { lessonKey: "u6-l17", lessonTitle: "刘胡兰", unit: 6, word: "农村", pinyin: "nóng cūn" },
   { lessonKey: "u6-l17", lessonTitle: "刘胡兰", unit: 6, word: "理由", pinyin: "lǐ yóu" },
   { lessonKey: "u6-l17", lessonTitle: "刘胡兰", unit: 6, word: "自由", pinyin: "zì yóu" },
@@ -146,7 +146,6 @@ export const PINYIN_WRITE_WORDS: PinyinWriteWordEntry[] = [
   { lessonKey: "u8-l23", lessonTitle: "快乐的小河", unit: 8, word: "友爱", pinyin: "yǒu ài" },
 
   // 原卷记录保留原始课次，待核原因见 scripts/pinyin-word-readings.json。
-  { lessonKey: "u1-l1", lessonTitle: "小蝌蚪找妈妈", unit: 1, word: "小肚", pinyin: "xiǎo dù", pendingReview: true },
   { lessonKey: "u2-l1", lessonTitle: "场景歌", unit: 2, word: "记号", pinyin: "jì hào", pendingReview: true },
   { lessonKey: "u2-l3", lessonTitle: "拍手歌", unit: 2, word: "猫爪", pinyin: "māo zhǎo", pendingReview: true },
   { lessonKey: "u3-l4", lessonTitle: "彩虹", unit: 3, word: "杆秤", pinyin: "gǎn chèng", pendingReview: true },

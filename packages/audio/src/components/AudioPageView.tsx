@@ -9,6 +9,7 @@ import { usePlaylistPlayer } from '@rosie/player'
 import { PlayerDock } from '@rosie/player'
 import CollectionPills from './CollectionPills'
 import { trackKey, type AudioCollection, type AudioCollectionKind } from '@rosie/player'
+import { DarkScope } from '@rosie/ui'
 import { Button, IconButton } from '@rosie/ui/themes'
 
 const KIND_ICON: Record<AudioCollectionKind, string> = {
@@ -60,6 +61,7 @@ export default function AudioPageView({ user }: Props) {
         </Link>
       </header>
 
+      {col.loadFailed && <p role="alert">暂时无法读取收藏夹。 <Button onClick={col.reloadPlaylists}>重试</Button></p>}
       {/* 收藏夹切换：自动换行的紧凑标签，无横向滚动 */}
       <div className="mb-3 flex flex-wrap gap-2">
         {col.collections.map((c) => {
@@ -96,6 +98,7 @@ export default function AudioPageView({ user }: Props) {
               onClick={() => player.play(selected.tracks)}
               variant="solid"
               color="amber"
+              highContrast
               size="2"
             >
               ▶ 播放全部
@@ -220,8 +223,10 @@ export default function AudioPageView({ user }: Props) {
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-screen bg-[#100b08]">
-      <div className="mx-auto max-w-lg px-4 pt-6 pb-28">{children}</div>
-    </div>
+    <DarkScope>
+      <div className="min-h-screen bg-[#100b08]">
+        <div className="mx-auto max-w-lg px-4 pt-6 pb-28">{children}</div>
+      </div>
+    </DarkScope>
   )
 }

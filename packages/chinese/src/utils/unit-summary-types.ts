@@ -26,7 +26,7 @@ export interface SummaryItem {
 
 export interface ReviewRecord {
   version: string
-  decision: 'approved' | 'revise'
+  decision: 'approved' | 'revise' | 'archived'
   note: string
   reviewedAt: string
   changed: boolean
@@ -35,12 +35,20 @@ export interface ReviewRecord {
 export interface SummaryRow extends SummaryItem {
   hash: string
   review?: ReviewRecord
+  unit?: number
+  /** 仅原始听写词可由管理员移出听写。 */
+  canArchive?: boolean
+  /** 仅供家长查看已移出听写的原始资料及历史意见。 */
+  archived?: true
+  /** 仅返回给审核管理员，不计入内容指纹或人工审核记录。 */
+  check?: { kind: 'matched' | 'reading' | 'source'; detail: string }
 }
+
+export type BookReviewRow = SummaryRow & { unit: number }
 
 export interface SummaryResponse {
   items: SummaryRow[]
   canReview: boolean
   held: number
   checklistWords?: number
-  ticket?: string
 }

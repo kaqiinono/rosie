@@ -117,17 +117,21 @@ export function EnglishPractice({ state, change, owner }: Props & { owner: strin
   async function submit(value: string) {
     const cleaned = value.trim()
     if (!round || !question || !day || !cleaned) return
+    const answeredAt = new Date().toISOString()
     const correct = question.type === 'C' ? isAcceptedSpelling(cleaned, question.word) : cleaned === question.answer
     await record((current) => {
-      if (current.pack?.english?.id !== round.id ||
-        (current.english?.roundId === round.id && current.english.answers.length !== answers.length)) {
+      const draft = current.english?.roundId === round.id ? current.english : undefined
+      if (current.pack?.english?.id !== round.id || (draft?.answers.length ?? 0) !== answers.length) {
         throw new Error('练习进度已更新。')
       }
-      const next = [...answers, cleaned]
-      const english = { roundId: round.id, answers: next }
+      const next = [...(draft?.answers ?? []), cleaned]
+      const answeredAtByQuestion = { ...draft?.answeredAtByQuestion, [question.id]: answeredAt }
+      const english = { roundId: round.id, answers: next, answeredAtByQuestion }
       if (next.length < round.questions.length) return { ...current, english }
       return { ...current, english,
-        queue: [...current.queue, { kind: 'english', id: round.id, day, round, answers: next, finishedAt: new Date().toISOString() }] }
+        queue: [...current.queue, {
+          kind: 'english', id: round.id, day, round, answers: next, answeredAtByQuestion, finishedAt: answeredAt,
+        }] }
     }, correct ? '答对了！' : '正确答案是 ' + question.answer + '。')
   }
 
@@ -183,6 +187,7 @@ function MathQuestion({ question, change, day, planId }: Omit<Props, 'state'> & 
   function submit(event: FormEvent) {
     event.preventDefault()
     if (!complete || saving) return
+    const answeredAt = new Date().toISOString()
     const correct = question.questions.every((part, index) => Number(answers[index]) === part.answer)
     const key = assignmentKey(question, day)
     void record((current) => {
@@ -194,7 +199,7 @@ function MathQuestion({ question, change, day, planId }: Omit<Props, 'state'> & 
         queue: [...current.queue, {
           kind: 'math', id: crypto.randomUUID(), day, planId,
           questionId: question.id, assignment: question.assignment, section: question.section,
-          answer: answers.join('|'), correct,
+          answer: answers.join('|'), correct, answeredAt,
         }],
       }
     }, correct ? '答对了，已保存在本机。' : '再想一想，这次答题已保存。')

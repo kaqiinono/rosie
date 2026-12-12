@@ -1,3 +1,4 @@
+import { businessDate, shiftCalendarDay } from './constant'
 import type { WordMasteryInfo } from './type'
 
 // --- Ebbinghaus spaced repetition intervals ---
@@ -22,9 +23,7 @@ export function hashOffset(key: string, mod = 3): number {
 }
 
 function addDays(dateStr: string, days: number): string {
-  const d = new Date(dateStr)
-  d.setDate(d.getDate() + days)
-  return d.toISOString().slice(0, 10)
+  return shiftCalendarDay(businessDate(dateStr), days)
 }
 
 export function ensureStageInit(info: WordMasteryInfo, today: string): WordMasteryInfo {

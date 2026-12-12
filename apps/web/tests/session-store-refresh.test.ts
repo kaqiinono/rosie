@@ -1,7 +1,35 @@
 import { describe, it, expect, vi } from 'vitest'
+import { act, renderHook, waitFor } from '@testing-library/react'
+import type { User } from '@supabase/supabase-js'
 import { createUserSessionStore, refreshSessionStore } from '@rosie/core'
 
 describe('createUserSessionStore.refreshInBackground', () => {
+  it('reloads an invalidated mounted subscription once and stops after an error', async () => {
+    const fetch = vi.fn(async () => ['initial']).mockRejectedValueOnce(new Error('unavailable'))
+    const store = createUserSessionStore<string[]>('mounted', { empty: [], fetch })
+    const view = renderHook(() => store.useSessionData({ id: 'child' } as User))
+    await waitFor(() => expect(view.result.current.error).toBeInstanceOf(Error))
+    expect(fetch).toHaveBeenCalledTimes(1)
+    act(() => store.invalidate('child'))
+    await waitFor(() => expect(view.result.current.data).toEqual(['initial']))
+    expect(fetch).toHaveBeenCalledTimes(2)
+    view.unmount()
+  })
+
+  it.each(['patch', 'replace'])('keeps a newer %s when a background request finishes late', async (action) => {
+    let finish!: (value: string[]) => void
+    const store = createUserSessionStore<string[]>('race_' + action, {
+      empty: [], fetch: () => new Promise(resolve => { finish = resolve }),
+    })
+    store.replaceSessionData('child', ['old'])
+    const refresh = store.refreshInBackground('child')
+    if (action === 'patch') store.patchSessionData('child', () => ['saved'])
+    else store.replaceSessionData('child', ['saved'])
+    finish(['stale'])
+    await refresh
+    expect(store.getSessionData('child')).toEqual(['saved'])
+  })
+
   it('refreshes after a mutation even when the derived store is still initially loading', async () => {
     let finishInitial!: (value: string[]) => void
     const key = 'test_mutation_loading_' + Math.random()

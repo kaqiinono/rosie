@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useRef, useEffect } from 'react'
 import type { User } from '@supabase/supabase-js'
-import { createUserSessionStore, patchWeeklyPlanCloudProgress, supabase } from '@rosie/core'
+import { createUserSessionStore, useTodayStr, migrateLegacyPlanPending, patchWeeklyPlanCloudProgress, supabase } from '@rosie/core'
 import { getWeekStart } from '../utils/english-helpers'
 import { decodeWeeklyPlanProgress, encodeWeeklyPlanProgress } from '../utils/weeklyPlanProgress'
 import { parsePlanDataFromSupabase, serializePlanDataForSupabase } from '../utils/weeklyPlanPayload'
@@ -42,6 +42,7 @@ async function loadAllPlansFromCloud(userId: string): Promise<WeeklyPlan[]> {
   const { data, error } = await supabase.from('weekly_plans').select(planColumns)
     .eq('user_id', userId).order('week_start', { ascending: false })
   if (error) throw error
+  migrateLegacyPlanPending(userId, 'english_weekly', (data ?? []).map(row => row.id))
   return (data ?? []).map(planFromRow)
 }
 
@@ -66,9 +67,8 @@ export function useWeeklyPlan(user: User | null) {
     } : SYSTEM_DEFAULTS
   }, [allPlans])
 
-  const currentWeekStart = useMemo(() => {
-    return getWeekStart(undefined, defaultParams.weekStartDay)
-  }, [defaultParams.weekStartDay])
+  const today = useTodayStr()
+  const currentWeekStart = getWeekStart(today, defaultParams.weekStartDay)
 
   const weeklyPlan = useMemo(() => {
     return allPlans.find((p) => p.planKind !== 'daily' && p.weekStart === currentWeekStart) ?? null
@@ -120,7 +120,7 @@ export function useWeeklyPlan(user: User | null) {
   const savePlan = useCallback(
     async (plan: WeeklyPlan, saveProgress = false): Promise<WeeklyPlan> => {
       if (!user) throw new Error('请先登录')
-      if (plan.id && plan.practice && saveProgress) {
+      if (plan.id && saveProgress) {
         const saved = await patchWeeklyPlanCloudProgress(user.id, plan.id, progress => ({
           ...progress, ...encodeWeeklyPlanProgress({}, plan.weekCompletion),
         }))
@@ -166,7 +166,7 @@ export function useWeeklyPlan(user: User | null) {
         throw new Error('计划进度刚刚更新，请重试。')
       }
       const write = plan.id
-        ? table.update(saveProgress ? { progress_data: planProgressData(plan), updated_at: timestamp } : fields)
+        ? table.update(fields)
             .eq('id', plan.id).eq('user_id', user.id)
         : table.insert({
             ...fields,
@@ -189,25 +189,12 @@ export function useWeeklyPlan(user: User | null) {
     async (date: string, progress: WeekDayProgress) => {
       const current = weeklyPlanRef.current
       if (!current?.id || !user) return
-      if (current.practice) {
-        const saved = await patchWeeklyPlanCloudProgress(user.id, current.id, raw => {
-          const previous = decodeWeeklyPlanProgress(raw).progress[date]
-          return { ...raw, [date]: { ...previous, quizDone: previous?.quizDone ?? false, readingDone: progress.readingDone } }
-        }).catch(() => null)
-        if (!saved) return
-        const updated = { ...current, ...decodeWeeklyPlanProgress(saved) }
-        weeklyPlanRef.current = updated
-        englishWeeklyPlansPatch(user.id, plans => plans.map(plan => plan.id === updated.id ? updated : plan))
-        return
-      }
-      const updated: WeeklyPlan = {
-        ...current,
-        progress: { ...current.progress, [date]: progress },
-      }
-      const { error } = await supabase.from('weekly_plans')
-        .update({ progress_data: planProgressData(updated), updated_at: new Date().toISOString() })
-        .eq('user_id', user.id).eq('id', current.id)
-      if (error) return
+      const saved = await patchWeeklyPlanCloudProgress(user.id, current.id, raw => {
+        const previous = decodeWeeklyPlanProgress(raw).progress[date]
+        return { ...raw, [date]: { ...previous, quizDone: previous?.quizDone ?? false, readingDone: progress.readingDone } }
+      }).catch(() => null)
+      if (!saved) return
+      const updated = { ...current, ...decodeWeeklyPlanProgress(saved) }
       weeklyPlanRef.current = updated
       englishWeeklyPlansPatch(user.id, plans => plans.map(plan => plan.id === updated.id ? updated : plan))
     },

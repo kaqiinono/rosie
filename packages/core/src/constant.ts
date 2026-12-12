@@ -77,24 +77,7 @@ export const SOURCE_LABELS: Record<string, string> = {
   supplement: '📒 补充题',
 }
 
-/** Local (not UTC) YYYY-MM-DD for a date. `toISOString().slice(0,10)` is off by a day west of UTC. */
-export function localDateStr(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-}
-
-/** Returns today's date as YYYY-MM-DD. Used across math/english weekly planners. */
-export function todayStr(): string {
-  return localDateStr(new Date())
-}
-
-// Shared Thursday-start (startDay=4) week convention used by both the math and
-// English weekly-plan systems. Returns the local YYYY-MM-DD of the week's start.
-export function getWeekStart(date?: Date, startDay = 4): string {
-  const d = date ? new Date(date) : new Date()
-  const daysBack = (d.getDay() - startDay + 7) % 7
-  d.setDate(d.getDate() - daysBack)
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
+export * from './calendar'
 
 export const PRICES = [5, 8, 10, 12, 15, 20, 25, 30, 50]
 export const SMALL_NUMS = [2, 3, 4, 5, 6, 7, 8, 9]

@@ -33,11 +33,11 @@ export function loadOverview(owner: string, book: ChineseBookSlug, signal: Abort
 }
 
 export function loadSpecialPlanProgress(owner: string) {
-  return request<Record<string, { completed: number; total: number }>>(owner, '?planProgress=1')
+  return request<Record<string, { completed: number; total: number; lastSubmittedAt?: string | null }>>(owner, '?planProgress=1')
 }
 
-export function startPractice(owner: string, scope: SpecialScope, requestId: string, restart: boolean, resumePending = false) {
-  return request<SpecialStartResult>(owner, '', { action: 'start', ...scope, requestId, restart, resumePending })
+export function startPractice(owner: string, scope: SpecialScope, requestId: string, restart: boolean, resumePending = false, afterId?: string) {
+  return request<SpecialStartResult>(owner, '', { action: 'start', ...scope, requestId, restart, resumePending, afterId })
 }
 
 export function readAttempt(owner: string, id: string) {

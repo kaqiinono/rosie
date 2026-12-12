@@ -58,7 +58,7 @@ function lessonWordPool(
     if (item.phrase.length >= 2) words.add(item.phrase)
   }
 
-  for (const entry of getBookPinyinWriteWords(bookSlug, lesson.reviewHolds ?? group.reviewHolds)) {
+  for (const entry of getBookPinyinWriteWords(bookSlug, lesson.reviewHolds ?? group.reviewHolds, 'reading')) {
     if (entry.lessonKey === localLessonKey(lesson.lessonKey) && entry.word.length >= 2) {
       words.add(entry.word)
     }

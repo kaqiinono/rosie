@@ -1,3 +1,4 @@
+import { shiftCalendarDay } from '@rosie/core'
 import type { LessonCharGroup } from './g1b/types'
 import { charKey, getWeekStart } from '../utils/chinese-helpers'
 
@@ -37,12 +38,6 @@ export const CHINESE_PLAN_DEFAULTS: {
   newWritePerDay: 3,
 }
 
-function addDays(isoDate: string, offset: number): string {
-  const d = new Date(isoDate + 'T12:00:00')
-  d.setDate(d.getDate() + offset)
-  return d.toISOString().slice(0, 10)
-}
-
 export function buildChineseWeeklyPlan(
   lessonGroups: LessonCharGroup[],
   lessonKey: string,
@@ -67,7 +62,7 @@ export function buildChineseWeeklyPlan(
   let activeLessonKey = lessonGroups[lessonIdx]?.lessonKey ?? lessonKey
 
   for (let d = 0; d < 7; d++) {
-    const date = addDays(start, d)
+    const date = shiftCalendarDay(start, d)
     const newRecognizeKeys = recognizeQueue.splice(0, newRecognizePerDay)
     const newWriteKeys = writeQueue.splice(0, newWritePerDay)
 

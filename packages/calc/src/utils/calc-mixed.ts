@@ -1,6 +1,10 @@
 import type { CalcSkeletonId, MixedOp, CalcQuestion } from '@rosie/core'
 import { type AstNode, arityOf, makeQuestion, parseSignature, pickOne, randInt } from './calc-ast'
 import { blockById, REMAINDER_BLOCK_IDS, type CalcBlock } from './calc-blocks'
+import {
+  buildReorderedProduct, buildReorderedSum, isReorderSkeleton, REORDER_LIMITS, reorderTerms,
+  type ReorderSkeleton,
+} from './calc-reorder'
 
 export interface SkeletonMeta {
   id: CalcSkeletonId
@@ -13,6 +17,8 @@ export interface SkeletonMeta {
 export const SKELETONS: SkeletonMeta[] = [
   { id: 'as',         label: '加减混合',         needs: ['add', 'sub'],              paren: false, coinBase: 2 },
   { id: 'md',         label: '乘除混合',         needs: ['mul', 'div'],              paren: false, coinBase: 2 },
+  { id: 'as_reorder', label: '加减巧算',         needs: [],                          paren: false, coinBase: 2 },
+  { id: 'md_reorder', label: '乘除巧算',         needs: [],                          paren: false, coinBase: 2 },
   { id: 'asm',        label: '加减与乘法',       needs: ['add', 'sub', 'mul'],       paren: false, coinBase: 3 },
   { id: 'asmd',       label: '加减乘除全混合',   needs: ['add', 'sub', 'mul', 'div'], paren: false, coinBase: 3 },
   { id: 'as_m_paren', label: '加减与乘法·带括号', needs: ['add', 'sub', 'mul'],       paren: true,  coinBase: 4 },
@@ -149,7 +155,7 @@ function buildAsmdParen(b: BlockBuckets): AstNode {
   return { op: 'mul', left: k, right: combine(b, division) }
 }
 
-const BUILDERS: Record<CalcSkeletonId, (b: BlockBuckets) => AstNode> = {
+const BUILDERS: Record<Exclude<CalcSkeletonId, ReorderSkeleton>, (b: BlockBuckets) => AstNode> = {
   as: buildAs,
   md: buildMd,
   asm: (b) => combine(b, term(b.mul)),
@@ -160,14 +166,22 @@ const BUILDERS: Record<CalcSkeletonId, (b: BlockBuckets) => AstNode> = {
   asmd_paren: buildAsmdParen,
 }
 
-export function assembleMixed(op: MixedOp): CalcQuestion {
-  const buckets = bucketize(op)
+export function assembleMixed(op: MixedOp, used?: ReadonlySet<string>): CalcQuestion {
   const meta = skeletonMeta(op.skeleton)
+  if (isReorderSkeleton(op.skeleton)) {
+    const ast = op.skeleton === 'as_reorder'
+      ? buildReorderedSum(op.reorderLimit ?? 100, used)
+      : buildReorderedProduct(used)
+    return makeQuestion(ast, 'C', 'mixed', meta.coinBase)
+  }
+  const buckets = bucketize(op)
   if (!supports(meta, buckets)) throw new Error(`Incomplete mixed operation: ${op.id}`)
   return makeQuestion(BUILDERS[op.skeleton](buckets), 'C', 'mixed', meta.coinBase)
 }
 
 export function isMixedOpValid(op: MixedOp): boolean {
+  if (op.skeleton === 'as_reorder') return REORDER_LIMITS.includes(op.reorderLimit ?? 100)
+  if (op.skeleton === 'md_reorder') return true
   const meta = skeletonMeta(op.skeleton)
   return !!meta && supports(meta, bucketize(op))
 }
@@ -177,6 +191,10 @@ export function isMixedOpValid(op: MixedOp): boolean {
 export function matchesMixed(op: MixedOp, signature: string): boolean {
   const ast = parseSignature(signature)
   if (typeof ast === 'number' || arityOf(ast) < 2) return false
+  if (isReorderSkeleton(op.skeleton)) {
+    return reorderTerms(ast, op.reorderLimit ?? 100)?.kind === op.skeleton
+  }
+  if (reorderTerms(ast)) return false
   const allowed = bucketize(op)
   const meta = skeletonMeta(op.skeleton)
   const operations = new Set<string>()

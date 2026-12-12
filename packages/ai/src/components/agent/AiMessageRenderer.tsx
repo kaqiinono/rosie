@@ -1,6 +1,8 @@
 'use client'
 
 import { migrateProjectMediaUrl } from '@rosie/core/project-media-url'
+import { StickerCard } from '@rosie/ui'
+import { Badge } from '@rosie/ui/themes'
 import type { ReactNode } from 'react'
 import type { AgentAction, AgentBlock } from '../../types'
 import RosieAssistantAvatar from '../RosieAssistantAvatar'
@@ -23,20 +25,20 @@ function LessonNotesCards({ notes }: { notes: Array<{ title: string | null; body
     <div className="space-y-2">
       <div className="flex items-center gap-1.5 text-sm font-bold text-violet-900">
         📝 本讲笔记
-        <span className="rounded-full bg-violet-100 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700">
+        <Badge radius="full" color="violet">
           {notes.length} 条
-        </span>
+        </Badge>
       </div>
       {notes.map((note, i) => (
-        <div key={i} className="rounded-xl border border-violet-100 bg-[#faf9ff] p-3">
+        <StickerCard key={i} tone="violet" variant="soft" radius="md" size="sm">
           {note.title ? (
-            <div className="mb-1 text-[12px] font-bold text-violet-800">{note.title}</div>
+            <div className="mb-1 text-sm font-bold text-violet-800">{note.title}</div>
           ) : null}
           <div
-            className="text-[12px] leading-relaxed text-slate-700 [&_img]:max-w-full [&_img]:rounded-lg [&_ol]:my-0.5 [&_ol]:list-decimal [&_ol]:pl-4 [&_p]:my-0.5 [&_p:last-child]:mb-0 [&_strong]:font-bold [&_strong]:text-slate-900 [&_ul]:my-0.5 [&_ul]:list-disc [&_ul]:pl-4"
+            className="text-sm leading-relaxed text-slate-700 [&_img]:max-w-full [&_img]:rounded-lg [&_ol]:my-0.5 [&_ol]:list-decimal [&_ol]:pl-4 [&_p]:my-0.5 [&_p:last-child]:mb-0 [&_strong]:font-bold [&_strong]:text-slate-900 [&_ul]:my-0.5 [&_ul]:list-disc [&_ul]:pl-4"
             dangerouslySetInnerHTML={{ __html: sanitizeNoteHtml(note.bodyHtml) }}
           />
-        </div>
+        </StickerCard>
       ))}
     </div>
   )
@@ -79,6 +81,48 @@ function PassageBlock({ block }: { block: Extract<AgentBlock, { type: 'passage_e
         ))}
       </div>
     </div>
+  )
+}
+
+const BOOK_LABELS: Record<string, string> = {
+  g1b: '一年级下册',
+  g2a: '二年级上册',
+  g2b: '二年级下册',
+}
+
+function LiteratureBlock({ block }: { block: Extract<AgentBlock, { type: 'chinese_literature' }> }) {
+  const poem = block.kind === 'poem'
+  const book = BOOK_LABELS[block.bookSlug]
+  return (
+    <StickerCard as="section" tone="peach" variant="soft" radius="md" size="sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Badge color={poem ? 'violet' : 'teal'} radius="full">
+          {poem ? '古诗原文' : '日积月累原文'}
+        </Badge>
+        <span className="text-text-secondary text-xs font-bold">
+          {book && `${book} · `}第 {block.unit} 单元
+        </span>
+      </div>
+      <div className="text-text-primary mx-auto max-w-prose py-2 text-center [overflow-wrap:anywhere]">
+        {block.title !== block.lines[0] && (
+          <h3 className="text-lg font-bold">{block.title}</h3>
+        )}
+        {block.attribution && <p className="text-text-secondary mt-1 text-sm">{block.attribution}</p>}
+        <div className="mt-3 space-y-1 text-lg leading-8">
+          {block.lines.map((line, index) => (
+            <p key={index} className="whitespace-pre-wrap">
+              {block.title === '歇后语' && index === 1 ? '——' : null}
+              {block.focusLine === index + 1 ? (
+                <mark className="rounded-md bg-orange-200 px-1 py-0.5 font-bold text-orange-950">
+                  <span className="sr-only">第 {index + 1} 句</span>
+                  {line}
+                </mark>
+              ) : line}
+            </p>
+          ))}
+        </div>
+      </div>
+    </StickerCard>
   )
 }
 
@@ -136,17 +180,14 @@ function MathSolutionBlock({ block }: { block: Extract<AgentBlock, { type: 'math
 
 function TypingIndicator() {
   return (
-    <div className="flex items-center gap-2 py-1">
-      <span className="text-xs font-medium text-slate-400">正在思考</span>
-      <span className="flex items-end gap-[3px]">
+    <div role="status" className="flex items-center gap-2 py-1">
+      <span className="text-sm font-bold text-slate-600">不不正在想</span>
+      <span aria-hidden className="flex items-end gap-1">
         {[0, 1, 2].map((i) => (
           <span
             key={i}
-            className="size-[5px] rounded-full bg-slate-400"
-            style={{
-              animation: 'ai-typing-bounce 1.4s ease-in-out infinite',
-              animationDelay: `${i * 0.16}s`,
-            }}
+            className="ai-typing-dot size-1.5 rounded-full bg-rose-500"
+            style={{ animationDelay: `${i * 0.16}s` }}
           />
         ))}
       </span>
@@ -157,8 +198,8 @@ function TypingIndicator() {
 function StreamingCursor() {
   return (
     <span
-      className="ml-0.5 inline-block h-4 w-[2px] translate-y-[2px] rounded-full bg-violet-400"
-      style={{ animation: 'ai-cursor-blink 1s step-end infinite' }}
+      aria-hidden
+      className="ai-streaming-cursor ml-0.5 inline-block h-4 w-[2px] translate-y-[2px] rounded-full bg-rose-500"
     />
   )
 }
@@ -192,118 +233,144 @@ export default function AiMessageRenderer({
   renderLearningStatus,
   renderTodayTasks,
 }: AiMessageRendererProps) {
-  const isUser = role === 'user'
-  // 短句不撑开气泡。单词卡、生字卡、题目这些块是 w-full，父级若按文字收缩，卡片会窄成一条。
-  const wide = !isUser && blocks.some((block) => block.type !== 'text')
-
-  return (
-    <div className={`flex w-full items-end gap-2.5 ${isUser ? 'justify-end' : 'justify-start'}`}>
-      {!isUser ? (
-        <RosieAssistantAvatar className="shadow-sticker-sm size-8 rounded-xl ring-1 ring-rose-100" />
-      ) : null}
-      <div
-        className={`${
-          wide ? 'min-w-0 flex-1 px-2.5 py-3' : 'max-w-[88%] px-4 py-3 sm:max-w-[82%]'
-        } ${
-          isUser
-            ? 'shadow-sticker-sm rounded-[20px_20px_6px_20px] bg-violet-600 text-white'
-            : 'shadow-sticker-sm ring-kid-line rounded-[20px_20px_20px_6px] bg-white text-slate-800 ring-1'
-        }`}
-      >
-        {isUser ? (
-          <p className="text-sm leading-relaxed">{text}</p>
-        ) : (
-          <div className="space-y-3">
-            {streaming && !text && blocks.length === 0 ? (
-              <TypingIndicator />
-            ) : blocks.length > 0 ? (
-              blocks.map((block, index) => {
-                if (block.type === 'word_card')
-                  return (
-                    <div key={index}>{renderWordCard?.(block) ?? <WordCard block={block} />}</div>
-                  )
-                if (block.type === 'char_card')
-                  return (
-                    <div key={index}>{renderCharCard?.(block) ?? <CharCard block={block} />}</div>
-                  )
-                if (block.type === 'passage_excerpt')
-                  return (
-                    <div key={index}>
-                      {renderPassage?.(block) ?? <PassageBlock block={block} />}
-                    </div>
-                  )
-                if (block.type === 'math_solution')
-                  return <MathSolutionBlock key={index} block={block} />
-                if (block.type === 'math_problem') {
-                  return (
-                    <div key={index} className="min-w-0 overflow-hidden rounded-2xl">
-                      {renderMathProblem ? (
-                        renderMathProblem(block.problemId)
-                      ) : (
-                        <div className="rounded-2xl bg-indigo-50 p-4 text-sm font-semibold text-indigo-800 ring-1 ring-indigo-100">
-                          《{block.title}》可在学习页面的浮层中直接作答。
-                        </div>
-                      )}
-                    </div>
-                  )
-                }
-                if (block.type === 'poem_recite') {
-                  return (
-                    <div key={index} className="min-w-0 overflow-hidden rounded-2xl">
-                      {renderPoemRecite?.(block) ?? (
-                        <div className="rounded-2xl bg-violet-50 p-4 text-sm font-semibold text-violet-800 ring-1 ring-violet-100">
-                          《{block.title}》背诵练习可在学习页面的浮层中完成。
-                        </div>
-                      )}
-                    </div>
-                  )
-                }
-                if (block.type === 'learning_status') {
-                  return (
-                    <div key={index}>
-                      {renderLearningStatus?.(block) ?? (
-                        <div className="rounded-2xl bg-sky-50 p-4 text-sm font-semibold text-sky-800 ring-1 ring-sky-100">
-                          学习状态可在学习页面的浮层中查看。
-                        </div>
-                      )}
-                    </div>
-                  )
-                }
-                if (block.type === 'today_tasks') {
-                  return (
-                    <div key={index}>
-                      {renderTodayTasks?.(block) ?? (
-                        <div className="rounded-2xl bg-amber-50 p-4 text-sm font-semibold text-amber-800 ring-1 ring-amber-100">
-                          今日任务可在学习页面的浮层中查看。
-                        </div>
-                      )}
-                    </div>
-                  )
-                }
-                if (block.type === 'lesson_notes') {
-                  return <LessonNotesCards key={index} notes={block.notes} />
-                }
-                if (block.type === 'text') {
-                  return (
-                    <p key={index} className="text-sm leading-relaxed">
-                      {block.content}
-                    </p>
-                  )
-                }
-                return null
-              })
-            ) : (
-              <p className="text-sm leading-relaxed">
-                {text}
-                {streaming ? <StreamingCursor /> : null}
-              </p>
-            )}
-            {!isUser ? (
-              <AgentActionBar actions={actions} renderMathProblem={renderMathProblem} />
-            ) : null}
-          </div>
-        )}
+  if (role === 'user') {
+    return (
+      <div className="flex justify-end">
+        <p className="max-w-[88%] rounded-[22px_22px_6px_22px] bg-rose-700 px-4 py-3 text-base leading-7 whitespace-pre-wrap text-white [overflow-wrap:anywhere] sm:max-w-[76%]">
+          {text}
+        </p>
       </div>
+    )
+  }
+
+  // 窄屏上的学科练习占满一行，不让头像挤压题目和作答区。
+  const wide = blocks.some((block) => block.type !== 'text')
+  const characters = blocks.filter((block) => block.type === 'char_card')
+  const literature = blocks.some((block) => block.type === 'chinese_literature')
+  const explanation = literature
+    ? blocks.filter((block) => block.type === 'text').map((block) => block.content).join('\n') || text
+    : ''
+  const practice = renderMathProblem && blocks.find((block) => block.type === 'math_problem')
+  const availableActions = practice
+    ? actions.filter((action) => action.type !== 'open_problem' || action.problemId !== practice.problemId)
+    : actions
+  return (
+    <div className="flex w-full items-start gap-2 sm:gap-3">
+      <RosieAssistantAvatar className={`h-10 w-12 sm:h-12 sm:w-16 ${wide ? 'hidden sm:block' : ''}`} />
+      <StickerCard
+        size="sm"
+        elevation="sm"
+        radius="md"
+        className={`min-w-0 space-y-3 ${wide ? 'flex-1' : 'sm:max-w-[78%]'}`}
+        aria-busy={streaming}
+      >
+        {explanation && (
+          <section className="space-y-1.5 px-1">
+            <h3 className="text-sm font-bold text-orange-800">不不讲解</h3>
+            <p className="text-text-primary text-base leading-7 whitespace-pre-wrap [overflow-wrap:anywhere]">
+              {explanation}
+              {streaming ? <StreamingCursor /> : null}
+            </p>
+          </section>
+        )}
+        {streaming && !text && blocks.length === 0 ? (
+          <TypingIndicator />
+        ) : blocks.length > 0 ? (
+          blocks.map((block, index) => {
+            if (block.type === 'word_card')
+              return (
+                <div key={index}>{renderWordCard?.(block) ?? <WordCard block={block} />}</div>
+              )
+            if (block.type === 'char_card') {
+              if (block !== characters[0]) return null
+              return (
+                <div key={index} className="@container">
+                  <div className={characters.length === 2 ? 'grid gap-3 @2xl:grid-cols-2' : 'space-y-3'}>
+                    {characters.map((card) => (
+                      <div key={card.sourceRef} className="min-w-0">
+                        {renderCharCard?.(card) ?? <CharCard block={card} />}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )
+            }
+            if (block.type === 'passage_excerpt')
+              return (
+                <div key={index}>
+                  {renderPassage?.(block) ?? <PassageBlock block={block} />}
+                </div>
+              )
+            if (block.type === 'chinese_literature')
+              return <LiteratureBlock key={index} block={block} />
+            if (block.type === 'math_solution')
+              return <MathSolutionBlock key={index} block={block} />
+            if (block.type === 'math_problem') {
+              return (
+                <div key={index} className="min-w-0 overflow-hidden rounded-2xl">
+                  {renderMathProblem ? (
+                    renderMathProblem(block.problemId)
+                  ) : (
+                    <div className="rounded-2xl bg-indigo-50 p-4 text-sm font-semibold text-indigo-800 ring-1 ring-indigo-100">
+                      《{block.title}》可在学习页面的浮层中直接作答。
+                    </div>
+                  )}
+                </div>
+              )
+            }
+            if (block.type === 'poem_recite') {
+              return (
+                <div key={index} className="min-w-0 overflow-hidden rounded-2xl">
+                  {renderPoemRecite?.(block) ?? (
+                    <div className="rounded-2xl bg-violet-50 p-4 text-sm font-semibold text-violet-800 ring-1 ring-violet-100">
+                      《{block.title}》背诵练习可在学习页面的浮层中完成。
+                    </div>
+                  )}
+                </div>
+              )
+            }
+            if (block.type === 'learning_status') {
+              return (
+                <div key={index}>
+                  {renderLearningStatus?.(block) ?? (
+                    <div className="rounded-2xl bg-sky-50 p-4 text-sm font-semibold text-sky-800 ring-1 ring-sky-100">
+                      学习状态可在学习页面的浮层中查看。
+                    </div>
+                  )}
+                </div>
+              )
+            }
+            if (block.type === 'today_tasks') {
+              return (
+                <div key={index}>
+                  {renderTodayTasks?.(block) ?? (
+                    <div className="rounded-2xl bg-amber-50 p-4 text-sm font-semibold text-amber-800 ring-1 ring-amber-100">
+                      今日任务可在学习页面的浮层中查看。
+                    </div>
+                  )}
+                </div>
+              )
+            }
+            if (block.type === 'lesson_notes') {
+              return <LessonNotesCards key={index} notes={block.notes} />
+            }
+            if (block.type === 'text' && !literature) {
+              return (
+                <p key={index} className="text-base leading-7 whitespace-pre-wrap text-slate-900 [overflow-wrap:anywhere]">
+                  {block.content}
+                </p>
+              )
+            }
+            return null
+          })
+        ) : (
+          <p className="text-base leading-7 whitespace-pre-wrap text-slate-900 [overflow-wrap:anywhere]">
+            {text}
+            {streaming ? <StreamingCursor /> : null}
+          </p>
+        )}
+        <AgentActionBar actions={availableActions} renderMathProblem={renderMathProblem} />
+      </StickerCard>
     </div>
   )
 }

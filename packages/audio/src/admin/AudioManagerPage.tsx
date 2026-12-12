@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { LearningIcon, PageShell, StickerCard } from '@rosie/ui'
-import { Badge } from '@rosie/ui/themes'
+import { Badge, Button } from '@rosie/ui/themes'
 import type { User } from '@supabase/supabase-js'
 import { useAudioCollections } from '../hooks/useAudioCollections'
 import { usePlaylistPlayer } from '@rosie/player'
@@ -26,14 +26,15 @@ function resolvePlaylistId(c: AudioCollection, favoriteId: string | null): strin
 
 export default function AudioManagerPage({ user }: { user: User | null }) {
   const [selectedId, setSelectedId] = useState('favorites')
-  const [flash, setFlash] = useState<string | null>(null)
+  const [flash, setFlash] = useState<{ msg: string; failed: boolean } | null>(null)
 
   const col = useAudioCollections(user)
   const player = usePlaylistPlayer()
 
-  function showFlash(msg: string) {
-    setFlash(msg)
-    window.setTimeout(() => setFlash(null), 1800)
+  function showFlash(msg: string, failed = false) {
+    const notice = { msg, failed }
+    setFlash(notice)
+    window.setTimeout(() => setFlash(current => current === notice ? null : current), 2500)
   }
 
   const selected = col.collections.find((c) => c.id === selectedId) ?? null
@@ -80,12 +81,13 @@ export default function AudioManagerPage({ user }: { user: User | null }) {
       width="default"
       headerFeedback={
         flash && (
-          <Badge color="green" variant="soft" role="status">
-            {flash}
+          <Badge color={flash.failed ? 'red' : 'green'} variant="soft" role="status">
+            {flash.msg}
           </Badge>
         )
       }
     >
+      {col.loadFailed && <p role="alert">暂时无法读取收藏夹。 <Button onClick={col.reloadPlaylists}>重试</Button></p>}
       <div className="flex flex-col items-start gap-4 pb-12 md:flex-row">
         <StickerCard size="sm" elevation="sm" className="w-full shrink-0 md:w-auto">
           <PlaylistSidebar
@@ -93,18 +95,26 @@ export default function AudioManagerPage({ user }: { user: User | null }) {
             selectedId={selectedId}
             onSelect={setSelectedId}
             onCreate={async (name) => {
-              await col.createPlaylist(name)
+              const created = await col.createPlaylist(name)
+              if (!created) {
+                showFlash('创建失败，请重试', true)
+                return false
+              }
               showFlash(`已创建「${name}」`)
+              return true
             }}
             onRename={async (c, name) => {
               const plId = resolvePlaylistId(c, col.favoriteId)
-              if (plId) await col.renamePlaylist(plId, name)
+              if (!plId || !(await col.renamePlaylist(plId, name))) showFlash('改名失败，请重试', true)
             }}
             onDelete={async (c) => {
               const plId = resolvePlaylistId(c, col.favoriteId)
               if (!plId) return
               if (!window.confirm(`确定删除收藏夹「${c.name}」？`)) return
-              await col.deletePlaylist(plId)
+              if (!(await col.deletePlaylist(plId))) {
+                showFlash('删除失败，请重试', true)
+                return
+              }
               if (selectedId === c.id) setSelectedId('favorites')
             }}
             onPlay={(c) => {
@@ -137,7 +147,17 @@ export default function AudioManagerPage({ user }: { user: User | null }) {
                 showFlash(`已加入播放列表（${selected.tracks.length}）`)
               }}
               getItem={itemInSelected}
-              onRemove={(item) => void col.removeItem(item)}
+              destinations={col.collections.filter(c =>
+                c.acceptsItems && c.id !== selected.id && resolvePlaylistId(c, col.favoriteId))}
+              onAdd={async (track, destination) => {
+                const id = resolvePlaylistId(destination, col.favoriteId)
+                if (!id || !track.source) return
+                const saved = await col.addItem(id, track.source)
+                showFlash(saved ? `已收藏到「${destination.name}」` : '收藏失败，请重试', !saved)
+              }}
+              onRemove={async (item) => {
+                if (!(await col.removeItem(item))) showFlash('移除失败，请重试', true)
+              }}
             />
           ) : null}
         </StickerCard>

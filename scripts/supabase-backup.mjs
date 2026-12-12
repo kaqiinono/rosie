@@ -3,25 +3,27 @@ import { execFile } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { parseEnv, promisify } from 'node:util'
 import { getBackupBaiduAccount } from './lib/baidu-backup-account.mjs'
 import {
-  ensureProjectDirectory, listProjectDirectoryPage, putProjectObject, removeProjectObject, sha256,
+  backupRecipient, latestBackup, parseBackupName, requireAgeHeader, verifyManifest, verifyReceipt,
+} from './lib/supabase-backup-archive.mjs'
+import {
+  downloadProjectObject, ensureProjectDirectory, listProjectDirectoryPage, putProjectObject, removeProjectObject, sha256,
 } from '../apps/web/src/lib/baidu-project-transfer.mjs'
 
 const project = 'ypiapdlbtwbvtpnwlvbx'
 const destination = '/airosie/backup/supabase'
 const root = resolve(import.meta.dirname, '..')
-const localEnv = await readFile(resolve(root, 'apps/web/.env.local'), 'utf8').catch(error => {
+const command = process.argv[2] ?? 'backup'
+const localEnv = command === 'verify' ? '' : await readFile(resolve(root, 'apps/web/.env.local'), 'utf8').catch(error => {
   if (error.code !== 'ENOENT') throw Error('backup_local_configuration_unreadable')
   return ''
 })
 const env = { ...parseEnv(localEnv), ...process.env }
 env.NEXT_PUBLIC_SUPABASE_URL ??= `https://${project}.supabase.co`
-const command = process.argv[2] ?? 'backup'
-const archivePattern = /^rosie-supabase-(\d{8}T\d{9}Z)-[a-f0-9]{8}\.tar\.gz(\.sha256)?$/
 const run = promisify(execFile)
 
 async function retry(task) {
@@ -93,7 +95,31 @@ const dumps = [
   ['vault-data.sql', 'pg_dump', ['--data-only', '--schema', 'vault']],
 ]
 
-async function createArchive(directory, archiveName, createdAt) {
+async function describeParts(directory) {
+  const parts = []
+  for (const [name] of dumps) {
+    const bytes = await readFile(join(directory, name))
+    parts.push({ name, bytes: bytes.length, sha256: sha256(bytes) })
+  }
+  return parts
+}
+
+async function runAge(args) {
+  try {
+    await run('age', args, { timeout: 5 * 60_000, env: { PATH: process.env.PATH } })
+  } catch (error) {
+    if (error.code === 'ENOENT') throw Error('backup_age_missing')
+    throw Error(args[0] === '-d' ? 'backup_age_decryption_failed' : 'backup_age_encryption_failed')
+  }
+}
+
+async function createArchive(directory, archiveName, createdAt, recipient) {
+  if (recipient) {
+    // Exercise the same binary and recipient before exporting any private data.
+    await runAge(['-r', recipient, '-o', join(directory, 'probe.age'), '/dev/null'])
+  } else {
+    console.warn('Backup encryption is disabled. Configure SUPABASE_BACKUP_AGE_RECIPIENT.')
+  }
   const config = await archiveConfiguration()
   const dockerEnv = Object.keys(config).flatMap(name => ['--env', name])
   const identity = `${process.getuid()}:${process.getgid()}`
@@ -124,25 +150,22 @@ async function createArchive(directory, archiveName, createdAt) {
   const manifest = {
     project, createdAt, archiveName, format: 'rosie-supabase-logical-v1',
     sourceCommit: env.GITHUB_SHA ?? null,
-    files: [],
-  }
-  for (const name of parts) {
-    const bytes = await readFile(join(directory, name))
-    manifest.files.push({ name, bytes: bytes.length, sha256: sha256(bytes) })
+    files: await describeParts(directory),
   }
   await writeFile(join(directory, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n')
   const archive = join(directory, archiveName)
   await run('tar', ['-czf', archive, '-C', directory, ...parts, 'manifest.json'])
-  return readFile(archive)
+  if (!recipient) return readFile(archive)
+  await runAge(['-r', recipient, '-o', archive + '.age', archive])
+  const encrypted = await readFile(archive + '.age')
+  requireAgeHeader(encrypted)
+  return encrypted
 }
 
 function parseBackup(entry) {
   const name = entry.path?.slice(destination.length + 1)
-  const match = entry.isdir === 0 && entry.path === `${destination}/${name}` && archivePattern.exec(name)
-  if (!match) return null
-  const stamp = match[1]
-  const time = Date.parse(`${stamp.slice(0,4)}-${stamp.slice(4,6)}-${stamp.slice(6,8)}T${stamp.slice(9,11)}:${stamp.slice(11,13)}:${stamp.slice(13,15)}.${stamp.slice(15,18)}Z`)
-  return Number.isFinite(time) ? { path: entry.path, time, marker: !!match[2] } : null
+  const file = entry.isdir === 0 && entry.path === `${destination}/${name}` && parseBackupName(name)
+  return file ? { path: entry.path, ...file } : null
 }
 
 async function listBackups(token) {
@@ -155,11 +178,13 @@ async function listBackups(token) {
 }
 
 async function backup() {
+  const recipient = backupRecipient(env)
   const createdAt = new Date().toISOString()
-  const name = `rosie-supabase-${createdAt.replace(/[-:.]/g, '')}-${randomBytes(4).toString('hex')}.tar.gz`
+  const archiveName = `rosie-supabase-${createdAt.replace(/[-:.]/g, '')}-${randomBytes(4).toString('hex')}.tar.gz`
+  const name = recipient ? archiveName + '.age' : archiveName
   const directory = await mkdtemp(join(tmpdir(), 'rosie-supabase-backup-'))
   try {
-    const bytes = await createArchive(directory, name, createdAt)
+    const bytes = await createArchive(directory, archiveName, createdAt, recipient)
     const account = await baiduStep('authorize', () => getBackupBaiduAccount(env))
     const { token } = account
     const target = `${destination}/${name}`
@@ -187,22 +212,62 @@ async function backup() {
 }
 
 async function check() {
+  const recipient = backupRecipient(env)
   const { token } = await baiduStep('authorize', () => getBackupBaiduAccount(env))
   const backups = await baiduStep('list', () => listBackups(token))
-  const files = new Set(backups.filter(entry => !entry.marker).map(entry => entry.path))
-  const stamps = backups.filter(entry => entry.marker && files.has(entry.path.slice(0, -'.sha256'.length)))
-    .map(entry => entry.time)
-  const latest = Math.max(-Infinity, ...stamps.filter(stamp => stamp <= Date.now()))
-  if (Date.now() - latest > 30 * 60 * 60_000) throw Error('backup_no_verified_copy_in_30_hours')
-  console.log(`Latest verified backup: ${new Date(latest).toISOString()}`)
+  const latest = latestBackup(backups, !!recipient)
+  const download = path => baiduStep('download', async () => {
+    const response = await downloadProjectObject(token, path)
+    if (!response) throw Error('baidu_backup_missing')
+    return Buffer.from(await response.arrayBuffer())
+  })
+  const marker = await download(latest.path + '.sha256')
+  verifyReceipt(basename(latest.path), await download(latest.path), marker.toString('utf8'))
+  console.log(`Latest verified backup: ${new Date(latest.time).toISOString()} (${latest.encrypted ? 'age' : 'unencrypted'})`)
+}
+
+// Offline only. No account, database connection or writes to the source directory.
+async function verify(path, identity) {
+  if (!path) throw Error('usage_verify_archive_and_optional_identity_file')
+  const name = basename(path)
+  const file = parseBackupName(name)
+  if (!file || file.marker) throw Error('backup_invalid_archive')
+  if (file.encrypted !== !!identity) throw Error('backup_identity_required_for_age_only')
+  const bytes = await readFile(path)
+  verifyReceipt(name, bytes, await readFile(path + '.sha256', 'utf8'))
+  const directory = await mkdtemp(join(tmpdir(), 'rosie-supabase-verify-'))
+  try {
+    const input = join(directory, name)
+    const archive = input.replace(/\.age$/, '')
+    await writeFile(input, bytes)
+    if (identity) await runAge(['-d', '-i', resolve(identity), '-o', archive, input])
+    // Allow only the expected, flat set of regular files before unpacking.
+    const expected = new Set([...dumps.map(([part]) => part), 'manifest.json'])
+    const names = (await run('tar', ['-tzf', archive])).stdout.trimEnd().split('\n')
+    const details = (await run('tar', ['-tvzf', archive])).stdout.trimEnd().split('\n')
+    if (names.length !== expected.size || names.some(part => !expected.delete(part)) ||
+        details.length !== names.length || details.some(line => !line.startsWith('-'))) {
+      throw Error('backup_unexpected_archive_members')
+    }
+    await run('tar', ['-xzf', archive, '-C', directory, ...names])
+    const manifest = JSON.parse(await readFile(join(directory, 'manifest.json'), 'utf8'))
+    verifyManifest(name, manifest, await describeParts(directory))
+    console.log(`Verified ${dumps.length} SQL files for project ${manifest.project} at ${manifest.createdAt}`)
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
 }
 
 process.umask(0o077)
 try {
-  if (env.NEXT_PUBLIC_SUPABASE_URL !== `https://${project}.supabase.co`) throw Error('unexpected_supabase_project')
-  if (command === 'backup' && process.argv.length <= 3) await backup()
-  else if (command === 'check' && process.argv.length === 3) await check()
-  else throw Error('usage_node_scripts_supabase-backup_mjs_backup_or_check')
+  if (command === 'verify' && process.argv.length <= 5) {
+    await verify(process.argv[3], process.argv[4])
+  } else {
+    if (env.NEXT_PUBLIC_SUPABASE_URL !== `https://${project}.supabase.co`) throw Error('unexpected_supabase_project')
+    if (command === 'backup' && process.argv.length <= 3) await backup()
+    else if (command === 'check' && process.argv.length === 3) await check()
+    else throw Error('usage_node_scripts_supabase-backup_mjs_backup_check_or_verify')
+  }
 } catch (error) {
   const message = error instanceof Error ? error.message : ''
   console.error(/^[a-zA-Z0-9_-]+$/.test(message) ? message : 'backup_unavailable')

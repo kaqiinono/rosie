@@ -14,19 +14,20 @@ import { todayStr } from '@rosie/core'
 export function useStarEarning(user: User | null) {
   const earnStars = useCallback(
     async (source: 'english' | 'math' | 'calc', amount: number): Promise<boolean> => {
-      if (!user || amount <= 0) return false
-      const { error } = await supabase.from('star_sessions').insert({
-        user_id: user.id,
-        date: todayStr(),
-        source,
-        coins_earned: amount,
-      })
-      if (error) {
-        // Surface so RLS / constraint violations don't get silently swallowed.
+      if (!user || !Number.isSafeInteger(amount) || amount <= 0) return false
+      try {
+        const { error } = await supabase.from('star_sessions').insert({
+          user_id: user.id,
+          date: todayStr(),
+          source,
+          coins_earned: amount,
+        })
+        if (error) throw error
+        return true
+      } catch (error) {
         console.error('[star_sessions] insert failed', { source, amount, error })
         return false
       }
-      return true
     },
     [user],
   )

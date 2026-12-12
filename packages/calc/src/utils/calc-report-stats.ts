@@ -1,4 +1,5 @@
 // src/utils/calc-report-stats.ts
+import { getWeekStart, shiftCalendarDay, todayStr } from '@rosie/core/calendar'
 import type { CalcSession, CalcProblemState } from '@rosie/core'
 import { blockById } from './calc-blocks'
 import { skeletonMeta } from './calc-mixed'
@@ -29,28 +30,6 @@ export interface OpGroupStat {
   deltaSec: number | null
   blocks: SourceStat[]
   insufficient: boolean // true when ALL blocks are insufficient
-}
-
-function padTwo(n: number) {
-  return String(n).padStart(2, '0')
-}
-
-/** Returns ISO date string (YYYY-MM-DD) of the Thursday that starts the week containing `date`. Uses local time. */
-function thursdayWeekStart(date: Date): string {
-  const d = new Date(date)
-  // days back to Thursday: (day - 4 + 7) % 7
-  // Sun=0→6, Mon=1→5, Tue=2→4, Wed=3→3, Thu=4→0, Fri=5→1, Sat=6→2
-  const backToThu = (d.getDay() - 4 + 7) % 7
-  d.setDate(d.getDate() - backToThu)
-  return `${d.getFullYear()}-${padTwo(d.getMonth() + 1)}-${padTwo(d.getDate())}`
-}
-
-function isoMonth(date: Date): string {
-  return `${date.getFullYear()}-${padTwo(date.getMonth() + 1)}`
-}
-
-function isoDay(date: Date): string {
-  return `${date.getFullYear()}-${padTwo(date.getMonth() + 1)}-${padTwo(date.getDate())}`
 }
 
 const WINDOW = 20
@@ -214,7 +193,7 @@ export function sessionVerdict(sessions: CalcSession[]): SessionVerdict {
  * Returns the most recent 12 weeks, 30 days, and 12 months.
  * Periods with no sessions get avgSec: null.
  */
-export function weeklyAggregates(sessions: CalcSession[]): PeriodData {
+export function weeklyAggregates(sessions: CalcSession[], today = todayStr()): PeriodData {
   type Acc = { msSum: number; count: number; days: Set<string> }
 
   const byWeek = new Map<string, Acc>()
@@ -223,10 +202,9 @@ export function weeklyAggregates(sessions: CalcSession[]): PeriodData {
 
   for (const s of sessions) {
     if (!s.date) continue
-    const d = new Date(s.date + 'T00:00:00')
-    const wKey = thursdayWeekStart(d)
-    const dKey = isoDay(d)
-    const mKey = isoMonth(d)
+    const wKey = getWeekStart(s.date)
+    const dKey = s.date
+    const mKey = s.date.slice(0, 7)
 
     const logs = s.questionLog ?? []
     const ms = logs.reduce((a, e) => a + e.ms, 0)
@@ -244,18 +222,16 @@ export function weeklyAggregates(sessions: CalcSession[]): PeriodData {
     add(byMonth, mKey)
   }
 
-  const today = new Date()
+  const weekStart = getWeekStart(today)
 
   // 12 weeks back (Thu-start)
   const weeks: PeriodPoint[] = []
   for (let i = 11; i >= 0; i--) {
-    const d = new Date(today)
-    d.setDate(d.getDate() - i * 7)
-    const key = thursdayWeekStart(d)
+    const key = shiftCalendarDay(weekStart, -i * 7)
     const acc = byWeek.get(key)
-    const dt = new Date(key + 'T00:00:00')
+    const [, month, day] = key.split('-').map(Number)
     weeks.push({
-      label: `${dt.getMonth() + 1}/W${Math.ceil(dt.getDate() / 7)}`,
+      label: `${month}/W${Math.ceil(day / 7)}`,
       avgSec: acc && acc.count > 0 ? +(acc.msSum / acc.count / 1000).toFixed(1) : null,
       totalCount: acc?.count ?? 0,
       daysActive: acc?.days.size ?? 0,
@@ -265,12 +241,11 @@ export function weeklyAggregates(sessions: CalcSession[]): PeriodData {
   // 30 days back
   const days: PeriodPoint[] = []
   for (let i = 29; i >= 0; i--) {
-    const d = new Date(today)
-    d.setDate(d.getDate() - i)
-    const key = isoDay(d)
+    const key = shiftCalendarDay(today, -i)
+    const [, month, day] = key.split('-').map(Number)
     const acc = byDay.get(key)
     days.push({
-      label: `${d.getMonth() + 1}/${d.getDate()}`,
+      label: `${month}/${day}`,
       avgSec: acc && acc.count > 0 ? +(acc.msSum / acc.count / 1000).toFixed(1) : null,
       totalCount: acc?.count ?? 0,
       daysActive: acc ? 1 : 0,
@@ -279,12 +254,13 @@ export function weeklyAggregates(sessions: CalcSession[]): PeriodData {
 
   // 12 months back
   const months: PeriodPoint[] = []
+  const [year, month] = today.split('-').map(Number)
   for (let i = 11; i >= 0; i--) {
-    const d = new Date(today.getFullYear(), today.getMonth() - i, 1)
-    const key = isoMonth(d)
+    const d = new Date(Date.UTC(year, month - 1 - i, 1))
+    const key = d.toISOString().slice(0, 7)
     const acc = byMonth.get(key)
     months.push({
-      label: `${d.getMonth() + 1}月`,
+      label: `${d.getUTCMonth() + 1}月`,
       avgSec: acc && acc.count > 0 ? +(acc.msSum / acc.count / 1000).toFixed(1) : null,
       totalCount: acc?.count ?? 0,
       daysActive: acc?.days.size ?? 0,

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import type { MathPlanProblem, ProblemMasteryMap, ProblemSet, WordMasteryInfo } from '@rosie/core'
-import { useAuth, ensureStageInit, isGraduated, MASTERY_ICON, getMasteryLevel } from '@rosie/core'
+import { useTodayStr, useAuth, ensureStageInit, isGraduated, MASTERY_ICON, getMasteryLevel } from '@rosie/core'
 import { useMathPracticeStats } from '@rosie/math-kit/hooks/useMathPracticeStats'
 import { useMathWrong } from '@rosie/math-kit/hooks/useMathWrong'
 import type { MathPracticeAttemptRow } from '@rosie/math-kit/hooks/math-scratch-types'
@@ -98,7 +98,7 @@ export default function ProblemMasteryPanel({ problems, masteryMap, problemSets 
   const [attemptsByProblem, setAttemptsByProblem] = useState<
     Record<string, MathPracticeAttemptRow[]>
   >({})
-  const today = new Date().toISOString().slice(0, 10)
+  const today = useTodayStr()
 
   const rows = useMemo(() => {
     return problems

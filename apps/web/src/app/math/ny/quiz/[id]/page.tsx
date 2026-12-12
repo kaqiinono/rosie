@@ -419,12 +419,12 @@ export default function QuizDetailPage({ params }: { params: Promise<{ id: strin
       const correctN = paper.problems.filter((item) => newResults[item.problemId]).length
       const allCorrect = correctN > 0 && correctN === paper.problems.length
       const bonus = allCorrect ? Math.round(correctN * 0.2) : 0
-      setStarBreakdown({ base: correctN, bonus })
       if (correctN > 0) {
-        void awardStars('blue', correctN, {
+        const confirmed = await awardStars('blue', correctN, {
           bonus,
           bonusLabel: bonus > 0 ? `全对加成 +20% (+${bonus}⭐)` : undefined,
         })
+        if (confirmed) setStarBreakdown({ base: correctN, bonus })
       }
     } catch {
       setSaveMessage('提交失败，请稍后重试；已成功记录的题目不会重复计数')

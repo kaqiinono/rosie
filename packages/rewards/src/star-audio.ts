@@ -56,7 +56,7 @@ export function playStarEarn(color: StarColor, amount: number, bonus: number = 0
   if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
   const c = getCtx()
   if (!c) return
-  if (c.state === 'suspended') { try { void c.resume() } catch { /* noop */ } }
+  if (c.state === 'suspended') { try { void c.resume().catch(() => undefined) } catch { /* noop */ } }
 
   const root = COLOR_ROOT[color]
   glide(c, root, root * 1.5, 110, 'sine', 0.14, 0)

@@ -1,11 +1,6 @@
 import { notFound } from 'next/navigation'
-import {
-  findStoryChapter,
-  findStorySeries,
-  findStoryVolume,
-  StoryChapterView,
-} from '@rosie/english'
-import { storySeries } from '@rosie/english/utils/story-data'
+import { StoryChapterView } from '@rosie/english'
+import { getStoryBook, getStoryChapter } from '@/lib/story-library'
 
 export default async function StoryChapterPage({
   params,
@@ -13,11 +8,10 @@ export default async function StoryChapterPage({
   params: Promise<{ seriesSlug: string; volumeSlug: string; chapterKey: string }>
 }) {
   const { seriesSlug, volumeSlug, chapterKey } = await params
-  const series = findStorySeries(storySeries, seriesSlug)
-  if (!series) notFound()
-  const volume = findStoryVolume(series, volumeSlug)
-  if (!volume) notFound()
-  const chapter = findStoryChapter(volume, chapterKey)
+  const book = await getStoryBook(seriesSlug, volumeSlug)
+  if (!book) notFound()
+  const { series, volume, version } = book
+  const chapter = await getStoryChapter(seriesSlug, volumeSlug, chapterKey, version)
   if (!chapter) notFound()
-  return <StoryChapterView series={series} volume={volume} chapter={chapter} />
+  return <StoryChapterView series={series} volume={volume} chapter={chapter} version={version} />
 }

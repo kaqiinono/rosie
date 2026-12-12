@@ -1,13 +1,22 @@
 import type { ChineseCharProfile } from '../types/chineseCharData'
 import type { ChineseBookSlug } from '../utils/chinese-books'
-import { getBookLessonPassages, getBookPinyinWriteWords, getBookPoems, isCharHeld, isTextHeld } from '../utils/chinese-book-content'
+import { getBookLessonPassages, getBookPinyinWriteWords, getBookPoems, isCharHeld, isDictationHeld, isTextHeld } from '../utils/chinese-book-content'
 import { localLessonKey } from '../utils/chinese-helpers'
 import { passageReadingAt, readingPhrases } from '../utils/chinese-character-reading'
 import type { LessonCharGroup } from '../utils/g1b/types'
 import { recitationQuestions } from './recitation'
-import { specialKinds, type PracticeOrder, type SpecialProgress } from './types'
+import { specialKinds, specialKindsForBook, type PracticeOrder, type RecitationTarget, type SpecialProgress } from './types'
 
-export type SpecialKind = 'pinyin' | 'character' | 'word' | 'accumulation' | 'poem'
+export type SpecialKind = 'pinyin' | 'character' | 'word' | 'extension' | 'accumulation' | 'poem'
+
+// 二上教材词和老师词取并集。旧题号保持不变，拆分后仍能匹配已交题目。
+const g2aWords = getBookPinyinWriteWords('g2a')
+const requiredWords = new Set(g2aWords.filter(w => w.source).map(w => w.word))
+const extensionWords = new Set(g2aWords.filter(w => !w.source && !requiredWords.has(w.word)).map(w => w.word))
+
+export function specialWordKind(book: string, word: string) {
+  return book === 'g2a' && extensionWords.has(word) ? 'extension' : 'word'
+}
 
 export interface SpecialQuestion {
   key: string
@@ -52,11 +61,11 @@ export function specialQuestionHeld(question: SpecialQuestion, holds?: readonly 
   const lesson = question.lessonKey
   if (!lesson) return true
   const text = question.before + (question.answerText ?? question.answer) + question.after
-  if (isTextHeld(holds, lesson, text)) return true
   if (question.kind === 'poem' || question.kind === 'accumulation') {
-    return holds.some(key => key.startsWith('poem:') && question.key.includes(`:blank:${key.slice(5)}:`))
+    return isTextHeld(holds, lesson, text) ||
+      holds.some(key => key.startsWith('poem:') && question.key.includes(`:blank:${key.slice(5)}:`))
   }
-  return [...text].some(char => isCharHeld(holds, lesson, char))
+  return isDictationHeld(holds, lesson, text) || [...text].some(char => isCharHeld(holds, lesson, char))
 }
 
 // Rosie starts with 一下. The earlier 写字表 is in 人教版 一年级上册 (2024), p.108.
@@ -117,13 +126,14 @@ function pinyinPrompt(
 
 export function buildSpecialBank(
   book: ChineseBookSlug, units: readonly number[], kinds: readonly SpecialKind[], data: SpecialBankData,
-  order: PracticeOrder = 'lesson', lessonKeys?: readonly string[],
+  order: PracticeOrder = 'lesson', lessonKeys?: readonly string[], recitation?: RecitationTarget,
 ): SpecialQuestion[] {
   // A garden poem can supply the same blank through two selected kinds.
   const questions = new Map<string, SpecialQuestion>()
   const lessons = lessonKeys === undefined ? undefined : new Set(lessonKeys)
-  for (const kind of specialKinds.filter(value => kinds.includes(value))) {
-    for (const question of questionsForKind(book, units, kind, data, lessons)) {
+  for (const kind of specialKindsForBook(book).filter(value => kinds.includes(value))) {
+    if (recitation && kind !== ('poemId' in recitation ? 'poem' : 'accumulation')) continue
+    for (const question of questionsForKind(book, units, kind, data, lessons, recitation)) {
       if (!questions.has(question.key)) questions.set(question.key, question)
     }
   }
@@ -139,11 +149,11 @@ export function buildSpecialBank(
 
 function questionsForKind(
   book: ChineseBookSlug, units: readonly number[], kind: SpecialKind, data: SpecialBankData,
-  lessons?: ReadonlySet<string>,
+  lessons?: ReadonlySet<string>, recitation?: RecitationTarget,
 ): SpecialQuestion[] {
   const selected = new Set(units)
   if (kind === 'accumulation' || kind === 'poem') {
-    const questions = recitationQuestions(book, selected, kind, learnedUnits(data), data.holds)
+    const questions = recitationQuestions(book, selected, kind, learnedUnits(data), data.holds, recitation)
     return lessons ? questions.filter(question => question.lessonKey && lessons.has(question.lessonKey)) : questions
   }
 
@@ -160,13 +170,14 @@ function questionsForKind(
     if (!selected.has(group.unit)) continue
     const localKey = localLessonKey(group.lessonKey)
     if (lessons && !lessons.has(localKey)) continue
-    const allowed = (text: string) => !isTextHeld(data.holds, localKey, text)
+    const allowed = (text: string) => !isDictationHeld(data.holds, localKey, text)
     const lessonWords = (words.get(localKey) ?? []).filter(({ word }) => allowed(word))
     const base = { kind, title: group.lessonTitle, unit: group.unit, lessonKey: localKey, before: '', after: '' }
-    if (kind === 'word') {
+    if (kind === 'word' || kind === 'extension') {
       for (const { word, pinyin } of lessonWords) {
+        if (specialWordKind(book, word) !== kind) continue
         if (!/^[\u3400-\u9fff]{2,8}$/.test(word)) continue
-        const key = [book, kind, word].join(':')
+        const key = [book, 'word', word].join(':')
         if (!questions.has(key)) questions.set(key, { ...base, key, answer: word, hint: pinyin })
       }
       continue

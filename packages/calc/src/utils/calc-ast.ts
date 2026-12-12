@@ -22,6 +22,14 @@ export type AstNode = number | { op: CalcOp; left: AstNode; right: AstNode }
 
 export function evalAst(n: AstNode): number {
   if (typeof n === 'number') return n
+  // Keep an exact integer result for a ÷ b × c, including replay. Evaluating
+  // 29 ÷ 7 before multiplying by 14 would produce 58.00000000000001.
+  if (n.op === 'mul' && typeof n.left !== 'number' && n.left.op === 'div' &&
+      typeof n.left.left === 'number' && typeof n.left.right === 'number' &&
+      typeof n.right === 'number') {
+    const product = n.left.left * n.right
+    if (Number.isSafeInteger(product) && product % n.left.right === 0) return product / n.left.right
+  }
   const l = evalAst(n.left)
   const r = evalAst(n.right)
   switch (n.op) {

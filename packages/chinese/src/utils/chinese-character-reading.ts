@@ -1,6 +1,7 @@
 import dictionary from './chinese-phrase-readings.json'
 import { alignWordPinyin } from './chinese-word-pinyin'
 import { isDisputedPhrase } from './chinese-book-content'
+import { chiLeReading } from './g2a/poems'
 
 // 2026-12-12 字卡整词核对表。只收《现代汉语规范词典》能唯一回对的目标字音，
 // 排除目标字重复或词义待核的组词。仅用于同词同字匹配，不能按字头推断新词。
@@ -103,11 +104,17 @@ export function knownPhrases(): string[] {
   return [cardReadings, examples].flatMap(source => Object.values(source).flatMap(words => Object.keys(words)))
 }
 
+/** 字卡优先展示短词。课内词保留，只有长例句能辨音时也保留原句。 */
+export function primaryReadingExamples(phrases: string[], words: readonly Word[]) {
+  const primary = phrases.filter(phrase => phrase.length <= 3 || words.some(w => w.word === phrase))
+  return primary.length ? primary : phrases
+}
+
 export function readingContext(
   char: string, pinyin: string, profile?: ReadingProfile, words: readonly Word[] = [],
   allow?: (word: string) => boolean,
 ) {
-  const phrases = readingPhrases(char, pinyin, profile?.phrases, words, allow)
+  const phrases = primaryReadingExamples(readingPhrases(char, pinyin, profile?.phrases, words, allow), words)
   const readings = new Set([
     ...knownReadings(char), profile?.pinyin, ...(profile?.pinyinAlt ?? []),
     ...words.flatMap(({ word, pinyin: text }) => {
@@ -160,6 +167,9 @@ export function passageReadingAt(
     text.slice(index).split(/[，。！？；：“”\s]/)[0]
   // 暂停的词可能已从整词表移除。不可再由字典、字头音或分句朗读补回。
   if (allow && !allow(clause)) return { char, phrase: '', pinyin: '' }
+  if (char === chiLeReading.char && clause === chiLeReading.phrase) {
+    return { char, phrase: clause, pinyin: chiLeReading.pinyin }
+  }
   const matches: { phrase: string; pinyin: string }[] = []
   function addMatches(phrase: string, slots: string[]) {
     for (let offset = 0; offset < phrase.length; offset++) {

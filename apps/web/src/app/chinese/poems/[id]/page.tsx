@@ -37,7 +37,7 @@ export default function ChinesePoemDetailPage({
         <Link href={`/chinese/${bookSlug}/poems`}>← 古诗列表</Link>
       </Button>
       <div className="mt-4">
-        <PoemRecite poem={poem} />
+        <PoemRecite book={bookSlug} poem={poem} />
       </div>
     </div>
   )

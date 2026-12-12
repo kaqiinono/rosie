@@ -159,9 +159,9 @@ export default function TheaterSubtitleTimeline({ cues, positionRequest, playbac
   }
 
   return (
-    <div className="relative min-w-0">
+    <div className="group/timeline relative min-w-0 lg:min-h-32 lg:flex-1">
       <ul ref={listRef} tabIndex={0} aria-label="全片字幕时间线"
-        className={`relative max-h-[32rem] min-w-0 overflow-y-auto overscroll-contain px-0.5 [overflow-anchor:none]
+        className={`relative max-h-[32rem] min-w-0 overflow-y-auto overscroll-contain px-0.5 [overflow-anchor:none] lg:h-full lg:max-h-none
           ${hasTimeline ? 'pr-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden' : ''}`}
         onScroll={event => handleScroll(event.currentTarget)}>
         {cues.slice(start, end).map((cue, offset) => children(cue, cues[start + offset - 1]))}
@@ -169,8 +169,8 @@ export default function TheaterSubtitleTimeline({ cues, positionRequest, playbac
       {hasTimeline && <div className="absolute inset-y-1 right-0 z-10 w-5">
         <Slider ref={sliderRef} size="1" color="gray" orientation="vertical" inverted
           className={`h-full! w-full! [--slider-track-size:2px]! transition-opacity
-            motion-reduce:transition-none hover:opacity-100 has-[:focus-visible]:opacity-100
-            ${timeVisible ? 'opacity-100' : 'opacity-50'}`}
+            motion-reduce:transition-none group-hover/timeline:opacity-100 has-[:focus-visible]:opacity-100
+            ${timeVisible ? 'opacity-100' : 'opacity-50 lg:opacity-0'}`}
           min={0} max={lastIndex} value={[sliderIndex]}
           onPointerDown={() => { dragging.current = true; revealTime() }}
           onPointerUp={stopPreview} onPointerCancel={stopPreview}

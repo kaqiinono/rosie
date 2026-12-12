@@ -2,12 +2,15 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { WordEntry, WeeklyPlan } from '@rosie/core'
+import { todayStr, practicePendingLocalKey } from '@rosie/core'
 
 // ── External-system mocks ────────────────────────────────────────────────────
 vi.mock('@rosie/core', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@rosie/core')>()
   return {
     ...actual,
+    patchWeeklyPlanCloudProgress: vi.fn(async (_user, _plan, patch) => patch({})),
+    patchWeeklyPendingSession: vi.fn(async () => ({})),
     useAuth: () => ({ user: mockUser }),
     useImmersive: () => ({ isImmersive: false, setIsImmersive: mockSetIsImmersive }),
     supabase: {
@@ -173,7 +176,11 @@ function makePlan(): WeeklyPlan {
   }
 }
 
-const STORAGE_KEY = `weekly_session_plan-1`
+const STORAGE_KEY = practicePendingLocalKey(mockUser.id, 'english_weekly', 'plan-1')
+function seedQuizSnapshot(index: number, version = 3) {
+  const stash = { ...makeQuizSnapshot(index), version }
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, date: todayStr(), savedAt: stash.savedAt, stash }))
+}
 const onBack = vi.fn()
 
 beforeEach(() => {
@@ -215,7 +222,7 @@ function makeQuizSnapshot(curQ: number) {
 
 describe('WeeklyPlanSession — session restore on accidental exit', () => {
   it('restores to the exact quiz question that was in progress', () => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(makeQuizSnapshot(1)))
+    seedQuizSnapshot(1)
 
     render(<WeeklyPlanSession initialPlan={makePlan()} vocab={vocab} onBack={onBack} />)
 
@@ -227,10 +234,7 @@ describe('WeeklyPlanSession — session restore on accidental exit', () => {
   })
 
   it('discards snapshots with a mismatched version', () => {
-    localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify({ ...makeQuizSnapshot(2), version: 999 }),
-    )
+    seedQuizSnapshot(2, 999)
 
     render(<WeeklyPlanSession initialPlan={makePlan()} vocab={vocab} onBack={onBack} />)
     // Falls back to week-view (no quiz, no study, no done — that's the default)
@@ -239,12 +243,12 @@ describe('WeeklyPlanSession — session restore on accidental exit', () => {
   })
 
   it('persists the active quiz to localStorage so reload picks up where you left off', () => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(makeQuizSnapshot(1)))
+    seedQuizSnapshot(1)
 
     render(<WeeklyPlanSession initialPlan={makePlan()} vocab={vocab} onBack={onBack} />)
 
     // After mount, the persistence effect re-writes the snapshot. Validate shape.
-    const persisted = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}')
+    const persisted = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}').stash
     expect(persisted.version).toBe(3)
     expect(persisted.phase).toBe('quiz')
     expect(persisted.selectedDate).toBe(SELECTED_DATE)
@@ -256,7 +260,7 @@ describe('WeeklyPlanSession — session restore on accidental exit', () => {
 describe('WeeklyPlanSession — 回到记忆 restarts the quiz', () => {
   it('clears quizQs/curQ/score and returns to study word 0', async () => {
     const user = userEvent.setup()
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(makeQuizSnapshot(2)))
+    seedQuizSnapshot(2)
 
     render(<WeeklyPlanSession initialPlan={makePlan()} vocab={vocab} onBack={onBack} />)
     expect(screen.getByTestId('quiz-card')).toBeInTheDocument()
@@ -268,7 +272,7 @@ describe('WeeklyPlanSession — 回到记忆 restarts the quiz', () => {
     expect(screen.getByTestId('study-idx')).toHaveTextContent('0')
     expect(screen.getByTestId('study-word')).toHaveTextContent('alpha')
 
-    const persisted = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}')
+    const persisted = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}').stash
     expect(persisted.phase).toBe('study')
     expect(persisted.studyIdx).toBe(0)
     expect(persisted.quizQs).toEqual([])
@@ -280,7 +284,7 @@ describe('WeeklyPlanSession — 回到记忆 restarts the quiz', () => {
 
   it('after 回到记忆, a fresh mount (simulated reload) does NOT resume the prior quiz', async () => {
     const user = userEvent.setup()
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(makeQuizSnapshot(2)))
+    seedQuizSnapshot(2)
 
     const { unmount } = render(
       <WeeklyPlanSession initialPlan={makePlan()} vocab={vocab} onBack={onBack} />,
@@ -296,7 +300,7 @@ describe('WeeklyPlanSession — 回到记忆 restarts the quiz', () => {
 
   it('生成全新题目 — starting the quiz after 回到记忆 builds a brand-new question list', async () => {
     const user = userEvent.setup()
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(makeQuizSnapshot(2)))
+    seedQuizSnapshot(2)
 
     render(<WeeklyPlanSession initialPlan={makePlan()} vocab={vocab} onBack={onBack} />)
     await user.click(screen.getByRole('button', { name: /回到记忆/ }))
@@ -306,7 +310,7 @@ describe('WeeklyPlanSession — 回到记忆 restarts the quiz', () => {
     expect(screen.getByTestId('quiz-card')).toBeInTheDocument()
     expect(screen.getByTestId('quiz-idx')).toHaveTextContent('0')
 
-    const persisted = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}')
+    const persisted = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}').stash
     expect(persisted.phase).toBe('quiz')
     expect(persisted.curQ).toBe(0)
     expect(persisted.quizResults).toEqual([])

@@ -15,7 +15,7 @@ import {
   type PhraseQuizItem,
 } from './chinese-phrase-helpers'
 import { getLessonPassage } from './chinese-lesson-passage-helpers'
-import { charKey, lessonKeysMatch, localLessonKey } from './chinese-helpers'
+import { charKey, lessonKeysMatch, localLessonKey, type CharTrack } from './chinese-helpers'
 import { buildLessonDisplayMap, sortLessonsPedagogically } from './chinese-lesson-display'
 import {
   buildPassageQuizItems,
@@ -82,6 +82,9 @@ export interface FilteredLesson {
   lesson: ChineseLessonRow
   group: LessonCharGroup
 }
+
+/** 单练限定本课的一张字表，可进一步点选其中几个字。 */
+export type CharPracticeFocus = { track: CharTrack; chars?: string }
 
 export interface CharCardItem {
   char: string
@@ -314,22 +317,22 @@ export function buildCharPracticeQuestions(
   quizTypes: Set<CharQuizType>,
   allLessons: ChineseLessonRow[],
   bookSlug: ChineseBookSlug = 'g1b',
+  cards = buildCharCardItems(filtered, allLessons, bookSlug),
 ): CharPracticeQuestion[] {
   const questions: CharPracticeQuestion[] = []
-  const cards = buildCharCardItems(filtered, allLessons, bookSlug)
-  const phraseItems = filtered.flatMap(({ lesson, group }) =>
+  const phraseItems = quizTypes.has('phrase') ? filtered.flatMap(({ lesson, group }) =>
     buildLessonPhraseItems(lesson, group, charByKey, bookSlug),
-  )
+  ) : []
 
   const holds = filtered[0]?.lesson.reviewHolds ?? filtered[0]?.group.reviewHolds ?? allLessons[0]?.reviewHolds
-  const words = getBookPinyinWriteWords(bookSlug, holds)
+  const words = getBookPinyinWriteWords(bookSlug, holds, 'reading')
   for (const card of cards) {
-    const key = localLessonKey(card.lessonKey)
-    const context = readingContext(
-      card.char, card.pinyin, charByKey.get(card.charKey), words.filter(w => w.lessonKey === key),
-      word => !isTextHeld(holds, key, word),
-    )
     if (quizTypes.has('recognize') && card.pinyin) {
+      const key = localLessonKey(card.lessonKey)
+      const context = readingContext(
+        card.char, card.pinyin, charByKey.get(card.charKey), words.filter(w => w.lessonKey === key),
+        word => !isTextHeld(holds, key, word),
+      )
       questions.push({
         kind: 'recognize',
         id: `${card.lessonKey}::${card.charKey}::recognize::${card.pinyin}`,
@@ -399,9 +402,24 @@ export function buildPracticeSessionPlan(
   allLessons: ChineseLessonRow[],
   bookSlug: ChineseBookSlug = 'g1b',
   teacherOnly = false,
+  focus?: CharPracticeFocus,
 ): PracticeSessionPlan {
   const cards = buildCharCardItems(filtered, allLessons, bookSlug)
-  const charQuestions = buildCharPracticeQuestions(filtered, charByKey, quizTypes, allLessons, bookSlug)
+  if (focus) {
+    const recognize = focus.track === 'recognize'
+    const selected = cards.filter(card =>
+      (recognize ? card.isRecognize : card.isWrite) &&
+      (focus.chars === undefined || focus.chars.includes(card.char)),
+    )
+    const charQuestions = buildCharPracticeQuestions(
+      filtered, charByKey, new Set<CharQuizType>([recognize ? 'recognize' : 'stroke']), allLessons, bookSlug, selected,
+    )
+    return {
+      cards: selected, charQuestions, possibleMoons: charQuestions.length * MOON_REWARDS.char,
+      phraseItems: [], poems: [], accumulationItems: [], blankItems: [], readingLessons: [], pinyinWriteItems: [],
+    }
+  }
+  const charQuestions = buildCharPracticeQuestions(filtered, charByKey, quizTypes, allLessons, bookSlug, cards)
   const phraseItems = filtered.flatMap(({ lesson, group }) =>
     buildLessonPhraseItems(lesson, group, charByKey, bookSlug),
   )

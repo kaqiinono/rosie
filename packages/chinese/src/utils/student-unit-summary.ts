@@ -101,7 +101,7 @@ export function studentSummary(items: SummaryRow[], unit: ChineseUnitEntry, book
   const words = items.filter(row => dictation.some(name => isIn(row, name)))
     .sort((a, b) => (a.dictationOrder ?? Number.MAX_SAFE_INTEGER) - (b.dictationOrder ?? Number.MAX_SAFE_INTEGER))
     .map(row => ({
-      ...row, tag: row.section === '会写词' ? (book === 'g1b' ? '课内' : '教材') : '补充',
+      ...row, tag: row.section === '会写词' ? (book === 'g1b' ? '拓展' : '教材') : '补充',
     }))
 
   // 同课同词在接口中共用一条记录，alsoIn 只表示来源。保留课次和已经核音的字卡例词。

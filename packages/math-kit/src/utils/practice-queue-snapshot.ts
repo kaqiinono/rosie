@@ -118,24 +118,24 @@ function isSnapForToday(snap: MathPracticeSnapshot, today = todayStr()): boolean
 }
 
 /** Move `active-queue` into `queue:<inferred source>` then delete legacy (idempotent). */
-export function migrateLegacyMathActiveQueue(): void {
+export function migrateLegacyMathActiveQueue(userId: string | null | undefined): void {
   if (typeof window === 'undefined') return
 
-  const env = readLocalPending<unknown>(MATH_PENDING_KIND, MATH_PENDING_LEGACY_SCOPE)
+  const env = readLocalPending<unknown>(userId, MATH_PENDING_KIND, MATH_PENDING_LEGACY_SCOPE)
   if (!env) return
   if (!isValidSnap(env.stash)) {
-    clearLocalPending(MATH_PENDING_KIND, MATH_PENDING_LEGACY_SCOPE)
+    clearLocalPending(userId, MATH_PENDING_KIND, MATH_PENDING_LEGACY_SCOPE)
     return
   }
 
   const snap = normalizeSnap(env.stash, 'lesson')
   const scope = mathPendingScope(snap.source)
   // Do not clobber a newer scoped stash.
-  const existing = readLocalPending<unknown>(MATH_PENDING_KIND, scope, todayStr())
+  const existing = readLocalPending<unknown>(userId, MATH_PENDING_KIND, scope, todayStr())
   if (!existing) {
-    writeLocalPending(MATH_PENDING_KIND, scope, wrapMathEnvelope(snap))
+    writeLocalPending(userId, MATH_PENDING_KIND, scope, { ...env, stash: snap })
   }
-  clearLocalPending(MATH_PENDING_KIND, MATH_PENDING_LEGACY_SCOPE)
+  clearLocalPending(userId, MATH_PENDING_KIND, MATH_PENDING_LEGACY_SCOPE)
 }
 
 export function wrapMathEnvelope(
@@ -149,26 +149,27 @@ export function wrapMathEnvelope(
   }
 }
 
-export function writeMathPracticeSnapshot(snap: MathPracticeSnapshot): void {
-  migrateLegacyMathActiveQueue()
+export function writeMathPracticeSnapshot(userId: string | null | undefined, snap: MathPracticeSnapshot): void {
+  migrateLegacyMathActiveQueue(userId)
   const normalized = normalizeSnap(snap, snap.source)
   writeLocalPending(
+    userId,
     MATH_PENDING_KIND,
     mathPendingScope(normalized.source),
     wrapMathEnvelope(normalized),
   )
 }
 
-export function clearMathPracticeSnapshot(source: MathPracticeSource): void {
-  migrateLegacyMathActiveQueue()
-  clearLocalPending(MATH_PENDING_KIND, mathPendingScope(source))
+export function clearMathPracticeSnapshot(userId: string | null | undefined, source: MathPracticeSource): void {
+  migrateLegacyMathActiveQueue(userId)
+  clearLocalPending(userId, MATH_PENDING_KIND, mathPendingScope(source))
 }
 
 export async function clearMathPendingEverywhere(
   userId: string | null | undefined,
   source: MathPracticeSource,
 ): Promise<void> {
-  migrateLegacyMathActiveQueue()
+  migrateLegacyMathActiveQueue(userId)
   await clearPendingEverywhere(userId, MATH_PENDING_KIND, mathPendingScope(source))
   // Drop leftover legacy slot if still present (e.g. cloud-only).
   if (source === 'plan') {
@@ -177,18 +178,19 @@ export async function clearMathPendingEverywhere(
 }
 
 export function readMathPracticeSnapshot(
+  userId: string | null | undefined,
   source: MathPracticeSource,
   today = todayStr(),
 ): MathPracticeSnapshot | null {
-  migrateLegacyMathActiveQueue()
-  const env = readLocalPending<unknown>(MATH_PENDING_KIND, mathPendingScope(source), today)
+  migrateLegacyMathActiveQueue(userId)
+  const env = readLocalPending<unknown>(userId, MATH_PENDING_KIND, mathPendingScope(source), today)
   if (!env || !isValidSnap(env.stash)) {
-    if (env) clearMathPracticeSnapshot(source)
+    if (env) clearMathPracticeSnapshot(userId, source)
     return null
   }
   const snap = normalizeSnap(env.stash, source)
   if (snap.source !== source || !isSnapForToday(snap, today)) {
-    clearMathPracticeSnapshot(source)
+    clearMathPracticeSnapshot(userId, source)
     return null
   }
   return snap
@@ -198,7 +200,7 @@ export async function resolveMathPracticeSnapshot(
   userId: string | null | undefined,
   source: MathPracticeSource,
 ): Promise<MathPracticeSnapshot | null> {
-  migrateLegacyMathActiveQueue()
+  migrateLegacyMathActiveQueue(userId)
   const scope = mathPendingScope(source)
   const today = todayStr()
   const env = await resolvePending<unknown>(userId, MATH_PENDING_KIND, scope)
@@ -217,7 +219,7 @@ export async function resolveMathPracticeSnapshot(
             ...legacy,
             stash: snap,
           }
-          mirrorResolvedPending(MATH_PENDING_KIND, scope, mirrored)
+          writeLocalPending(userId, MATH_PENDING_KIND, scope, mirrored)
           void clearPendingEverywhere(userId, MATH_PENDING_KIND, MATH_PENDING_LEGACY_SCOPE)
           return snap
         }
@@ -235,7 +237,7 @@ export async function resolveMathPracticeSnapshot(
     ...(env as PracticePendingEnvelope<MathPracticeSnapshot>),
     stash: snap,
   }
-  mirrorResolvedPending(MATH_PENDING_KIND, scope, mirrored)
+  mirrorResolvedPending(userId, MATH_PENDING_KIND, scope, mirrored)
   return snap
 }
 

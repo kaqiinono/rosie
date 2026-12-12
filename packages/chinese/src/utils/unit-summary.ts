@@ -1,8 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { ChineseBookSlug } from './chinese-books'
-import { getBookPinyinWriteWords, isDisputedPhrase } from './chinese-book-content'
-import { textbookLessonKey } from './chinese-lesson-display'
-import { readingPhrases } from './chinese-character-reading'
+import { excludedDictation, getBookPinyinWriteWords, isDisputedPhrase } from './chinese-book-content'
+import { poemAttribution, textbookLessonKey } from './chinese-lesson-display'
+import { primaryReadingExamples, readingContext, readingPhrases } from './chinese-character-reading'
+import { alignWordPinyin } from './chinese-word-pinyin'
 import evidence from '../../scripts/lesson-reading-evidence.json'
 import wordReview from '../../scripts/pinyin-word-readings.json'
 import { firstUnits } from './g2a/summary-first'
@@ -12,7 +13,7 @@ import { lessonGoals } from './g2a/summary-lesson-goals'
 import * as g1b from './g1b'
 import * as g2a from './g2a'
 import * as g2b from './g2b'
-import type { SummaryItem, SummaryPage } from './unit-summary-types'
+import type { SummaryItem, SummaryPage, SummaryRow } from './unit-summary-types'
 import type { PinyinWriteWordEntry } from './g1b/pinyin-write-words'
 import type { AccumulationUnit, ChineseUnitEntry } from './g1b/types'
 
@@ -31,6 +32,7 @@ const local = (key: string) => key.split('::').pop()!
 const textKey = (lesson: string, word: string) => `text:${lesson}:${word}`
 const clean = (value: string) => value.replace(/[^\u3400-\u9fff]/g, '')
 const pending: Record<string, Record<string, string>> = wordReview.pending
+const readings: Record<string, Record<string, string>> = wordReview.readings
 
 function includeIn(row: SummaryItem, section: string) {
   if (row.section === section || row.alsoIn?.includes(section)) return
@@ -39,16 +41,14 @@ function includeIn(row: SummaryItem, section: string) {
 
 // 新增听写项原卷没有注音。按独立词读音给出待核稿，审核前只在家长端展示注音。
 const additional: Record<string, [string, string]> = {
-  身子: ['u1-l1', 'shēn zi'], 长大: ['u1-l3', 'zhǎng dà'], 更加: ['u6-l14', 'gèng jiā'],
-  当作: ['u5-l12', 'dàng zuò'], 前面: ['u5-l12', 'qián miàn'], 面对面: ['u5-l12', 'miàn duì miàn'],
-  出去: ['u5-l12', 'chū qù'], 过冬: ['u5-l12', 'guò dōng'], 知道: ['u5-l12', 'zhī dào'],
-  明天: ['u5-l12', 'míng tiān'], 出来: ['u5-l12', 'chū lái'],
+  长大: ['u1-l3', 'zhǎng dà'], 更加: ['u6-l14', 'gèng jiā'],
 }
 
 type Lesson = { lesson_key: string; lesson_title: string; recall_phrases: string[] | null }
 type Placement = { lesson_key: string; char_key: string; track: 'recognize' | 'write'; pinyin_in_lesson: string }
 type Profile = {
   char_key: string; char: string; phrases: string[] | null; phrase_sources: Record<string, string> | null
+  pinyin: string; pinyin_alt: string[] | null
   radical: string; structure: string; stroke_count: number
 }
 
@@ -64,12 +64,14 @@ export async function readUnitSummary(db: SupabaseClient, book: ChineseBookSlug,
   const positions = await db.from('chinese_lesson_chars').select('lesson_key,char_key,track,pinyin_in_lesson')
     .in('lesson_key', ls.data.map(l => l.lesson_key)).order('sort_order').order('char_key').returns<Placement[]>()
   if (positions.error || !positions.data.length) throw new Error('课次字表读取失败')
-  const profiles = await db.from('chinese_char_entries').select('char_key,char,phrases,phrase_sources,radical,structure,stroke_count')
+  const profiles = await db.from('chinese_char_entries').select('char_key,char,pinyin,pinyin_alt,phrases,phrase_sources,radical,structure,stroke_count')
     .in('char_key', [...new Set(positions.data.map(c => c.char_key))]).returns<Profile[]>()
   if (profiles.error) throw profiles.error
 
   const pages = book === 'g2a' ? checklist[unit] ?? [] : []
   const rows = new Map<string, SummaryItem>()
+  // 校验结果独立于原始条目，调整筛选规则不会让已有签认失效。
+  const checks = new Map<string, NonNullable<SummaryRow['check']>>()
   const byKey = new Map(profiles.data.map(p => [p.char_key, p]))
   const titles = new Map(meta.lessons.map(l => [textbookLessonKey(unit, l), l.title]))
   const lessons = new Map(ls.data.map(l => [local(l.lesson_key), l]))
@@ -97,17 +99,30 @@ export async function readUnitSummary(db: SupabaseClient, book: ChineseBookSlug,
     }
   }
   const dictationWords = new Set(dictation?.items)
+  // 原清单保留页码、总数和词序。已排除的补充词只在家长端回看原审核意见。
+  const archived: SummaryItem[] = []
+  for (const [lesson, title] of titles) {
+    for (const [word, entry] of Object.entries(excludedDictation[book + '/' + lesson] ?? {})) {
+      const index = dictation?.items.indexOf(word) ?? -1
+      archived.push({
+        key: textKey(lesson, word), section: '听写留档', lesson: title, label: word, sources: [entry.source],
+        ...(index >= 0 ? { alsoIn: ['清单听写'], dictationOrder: index + 1 } : {}),
+      })
+    }
+  }
   const isPrimary = (word: string, key: string) => primary.get(word) === key
   const wordSource = (key: string) => platform(unit <= 2 || key === 'u3-l4' ? 116 : unit >= 7 || key === 'u6-l17' ? 118 : 117)
   // Use the independent inventory first, so that a missing word cannot disappear in a merge.
   for (const word of new Set([...primary.keys(), ...dictationWords])) {
     const k = primary.get(word) ?? additional[word]?.[0] ?? teacher.find(w => w.word === word)?.lessonKey
+    if (!k && archived.some(row => row.label === word)) continue
     const key = textKey(k ?? 'u' + unit, word)
     const listed = k && isPrimary(word, k)
     const hasTeacher = teacher.some(w => w.word === word && w.lessonKey === k)
     const printed = dictation && dictationWords.has(word)
     const extra = additional[word]?.[0] === k ? additional[word] : undefined
     const match = matches.get(key)
+    if (!match && extra) checks.set(key, { kind: 'reading', detail: '清单没有注音，请核对补录读音。确认后仅在总结中显示。' })
     const sources = [
       ...(listed && k ? [wordSource(k)] : []),
       ...(printed && dictation ? [sheetName(dictation.page) + ' · 词语听写（原页无注音）'] : []),
@@ -125,14 +140,25 @@ export async function readUnitSummary(db: SupabaseClient, book: ChineseBookSlug,
   for (const w of raw) {
     const key = textKey(w.lessonKey, w.word)
     const match = matches.get(key)
-    const source = w.source === 'teacher' ? '老师词表' : book === 'g2a' ? '拓展词库' : book === 'g2b' ? '教材词语表' : '课内词库'
+    if (match && titles.has(w.lessonKey)) {
+      if (titles.get(w.lessonKey) !== w.lessonTitle) {
+        checks.set(key, { kind: 'source', detail: '词表归在《' + w.lessonTitle + '》，请核对目录中的课名。' })
+      } else if (!checks.has(key) && readings[book + '/' + w.lessonKey]?.[w.word] === match.pinyin) {
+        checks.set(key, { kind: 'matched', detail: '与本课登记的整词读音一致。' })
+      }
+    }
+    const source = w.source === 'teacher' ? '老师词表' : w.source === 'textbook' || book === 'g2b' ? '教材词语表' : '拓展词库'
     add({ key, label: w.word, lesson: titles.get(w.lessonKey) ?? w.lessonTitle,
       pinyin: match?.pinyin ?? w.pinyin, sources: [source + ' · ' + w.pinyin],
-      section: book !== 'g2a' ? '会写词' : w.source === 'teacher' ? '老师补充词' : '拓展词语',
+      section: book !== 'g2a' || w.source === 'textbook' ? '会写词' : w.source === 'teacher' ? '老师补充词' : '拓展词语',
       difference: book === 'g2a' && w.source === 'teacher' && !rows.has(key) ? '国家平台与清单听写均未列此词' : undefined,
       blocked: !match ? pending[book + '/' + w.lessonKey]?.[w.word] ?? '拼音不对齐或来源有冲突，暂停出题' :
         !titles.has(w.lessonKey) ? '找不到对应课次' : undefined })
   }
+
+  // 此时只收录教材、清单和原始词库中的听写项（含待核项）。后续合并的组词、课后句等不单独开放归档。
+  const dictationKeys = new Set(rows.keys())
+  for (const row of archived) dictationKeys.delete(row.key)
 
   const matchedChars = new Set<string>()
   const sheetChars = pages.filter(p => p.section === '会认字' || p.section === '会写字')
@@ -149,6 +175,7 @@ export async function readUnitSummary(db: SupabaseClient, book: ChineseBookSlug,
       add({ key: 'lesson:' + lk, label: title, section: '课次核对', sources: ['课程目录', '线上教学库'],
         blocked: '课次或字表不完整，需回查教材' })
     } else if (lesson && lesson.lesson_title !== title) {
+      checks.set('lesson:' + lk, { kind: 'source', detail: '目录与线上课名不一致。' })
       add({ key: 'lesson:' + lk, label: title, section: '课次核对',
         sources: ['课程目录 · ' + title, '线上教学库 · ' + lesson.lesson_title],
         difference: '同一课次标题不同，请核对本册目录和课文归属' })
@@ -177,8 +204,8 @@ export async function readUnitSummary(db: SupabaseClient, book: ChineseBookSlug,
         if (p) sources.push('线上课内音 · ' + (p.pinyin_in_lesson || '缺音'))
         if (base) sources.push('本册' + (track === 'recognize' ? '识字表' : '写字表') + ' · ' + base)
         if (official?.includes(char)) sources.push(track === 'recognize' ? '国家平台识字表 第108–112页' : '国家平台写字表 第113–115页')
-        else if (table) diffs.push('国家平台本课未列，本册保留')
-        if (otherEdition) diffs.push('国家平台另列，未加入本册题库')
+        else if (table) diffs.push('国家平台本课未列，需核对课次')
+        if (otherEdition) diffs.push('国家平台已列，教学库缺少此字位')
         if (pages.length && !from.length && !multi.length && !otherEdition) diffs.push('清单相应栏目未列')
         for (const c of from) {
           matchedChars.add(c.id)
@@ -193,6 +220,23 @@ export async function readUnitSummary(db: SupabaseClient, book: ChineseBookSlug,
         const blocked = otherEdition ? (!sound ? '需核对教材原音' : undefined) : !p || !profile || !p.pinyin_in_lesson ? '线上缺字、缺档或缺音' :
           proof && proof.pinyin !== sound ? '课内音与教材核音记录不同，需查明后修订' :
           base && base !== sound ? '课内音与本册原始记录不同，需查明后修订' : undefined
+        if (!blocked) {
+          const platformSound = book === 'g2a' ? platformReadings[charId] : undefined
+          const unresolved = from.find(c => c.sound && c.sound !== sound && c.phrase.split('、').some(phrase =>
+            !readingPhrases(char, c.sound, [phrase], lessonWords).includes(phrase)))
+          if (otherEdition || idx < 0 || (official !== undefined && !official.includes(char))) {
+            checks.set(charId, { kind: 'source', detail: '请核对这节课的认写要求，字表与教学库的字位不一致。' })
+          } else if (!alignWordPinyin(char, sound) || (platformSound && platformSound !== sound)) {
+            checks.set(charId, { kind: 'reading', detail: '请对照教材原页核实课内注音。' })
+          } else if (unresolved) {
+            checks.set(charId, { kind: 'reading', detail: '请核对「' + unresolved.phrase + '」中「' + char + '」的读音。' })
+          } else if (!proof && !platformSound && !from.some(c => c.sound === sound) && !examples.length &&
+            !readingContext(char, sound, profile && { pinyin: profile.pinyin, pinyinAlt: profile.pinyin_alt ?? [], phrases }, lessonWords).canQuiz) {
+            checks.set(charId, { kind: 'reading', detail: '这个字有多种读音，现有例词不足以确定本课用音。' })
+          } else if (base === sound) {
+            checks.set(charId, { kind: 'matched', detail: '课次、认写类别和课内音与本册字表一致。' })
+          }
+        }
         if (charId === 'recognize:u8-l23:冲') examples.push('冲着瀑布喊道')
         for (const c of from) {
           for (const phrase of c.phrase.split('、')) {
@@ -208,7 +252,7 @@ export async function readUnitSummary(db: SupabaseClient, book: ChineseBookSlug,
         }
         add({ key: charId, section: otherEdition ? '教材版次补充' : section,
           label: char, pinyin: sound, lesson: title, sources, blocked,
-          detail: otherEdition ? section : shape, examples,
+          detail: otherEdition ? section : shape, examples: primaryReadingExamples(examples, lessonWords),
           difference: diffs.join('。') || undefined })
         for (const phrase of phrases) {
           if (!phrase) continue
@@ -226,6 +270,7 @@ export async function readUnitSummary(db: SupabaseClient, book: ChineseBookSlug,
     const backup = data.PHRASES.filter(r => local(r.lessonKey) === lk).map(r => r.phrase)
     for (const phrase of new Set([...recall, ...backup])) {
       const key = textKey(lk, phrase)
+      if (!recall.includes(phrase)) checks.set(key, { kind: 'source', detail: '请核对线上课后积累是否漏录。' })
       add({ key, label: phrase, section: '读一读，记一记', lesson: title,
         sources: [...(recall.includes(phrase) ? ['线上课后积累'] : []),
           ...(backup.includes(phrase) ? [book === 'g2a' && recallPages[lk] ? platform(recallPages[lk]) : '本册课后词句'] : [])],
@@ -244,11 +289,11 @@ export async function readUnitSummary(db: SupabaseClient, book: ChineseBookSlug,
     }
   }
   for (const c of sheetChars.filter(c => !matchedChars.has(c.id))) {
-    add({ key: 'sheet:' + c.id, label: c.char, section: '清单补充字', pinyin: c.sound, detail: c.section + ' · ' + c.phrase,
-      sources: [sheetName(c.page)], difference: '当前单元相应字表未列，须核对归课', candidate: true })
+    add({ key: 'sheet:' + c.id, label: c.char, section: '教材版次补充', pinyin: c.sound, detail: c.section + ' · ' + c.phrase,
+      sources: [sheetName(c.page)], difference: '新版相应字表未列，仅供对照清单', candidate: true })
   }
   for (const poem of data.POEMS.filter(p => p.unit === unit)) {
-    const author = poem.author === '北朝民歌' ? poem.author : [poem.dynasty, poem.author].filter(Boolean).join(' · ')
+    const author = poemAttribution(poem)
     const poemPage = poem.source === 'garden' ? gardenPages[unit] : unit === 4 ? 41 : 83
     add({ key: 'poem:' + poem.id, section: poem.source === 'garden' ? '日积月累 · 古诗词' : '古诗词',
       label: '《' + poem.title + '》', detail: [author + (poem.requiresRecite ? ' · 需背诵' : ''), ...poem.lines].join('\n'),
@@ -314,7 +359,7 @@ export async function readUnitSummary(db: SupabaseClient, book: ChineseBookSlug,
     detail: '如有遗漏，在这里记录页码、栏目和缺少的内容。已有条目有误，请在该条上单独标记需修订。',
     sources: scopes, blocked: missing ? '清单页码、听写数量、教材词数或课后要求不全' : undefined,
   }
-  return { items, inventory, checklistWords: dictation?.items.length }
+  return { items, inventory, checks, dictationKeys, archived: archived.filter(row => !rows.has(row.key)), checklistWords: dictation?.items.length }
 }
 
 function mergeSheet(rows: Map<string, SummaryItem>, pages: SummaryPage[], unit: number) {

@@ -146,6 +146,10 @@ export type ConfiguredPlanQuestion = EnglishPlanQuestionFormat & {
   revealedHalf?: number
 }
 
+export function planAnswerCorrect(answer: { finalCorrect: boolean; usedRetry: boolean }, configured: boolean) {
+  return answer.finalCorrect && (!configured || !answer.usedRetry)
+}
+
 export function configuredQuestionStage(question: { type: EnglishPlanQuizType; revealedHalf?: number }) {
   return question.type === 'C' && question.revealedHalf ? 'cloze' as const : question.type
 }

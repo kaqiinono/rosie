@@ -1,4 +1,56 @@
-# 中文故事导入
+# 故事屋发布与恢复
+
+## 生成部署副本
+
+中英文书籍和逐句时间轴使用同一套流程。在仓库根目录执行以下命令。
+
+```bash
+node scripts/tools/stories/pack-library.mjs
+```
+
+脚本从 `packages/english/src/utils/story-data.ts` 读取校对后的书稿，并收集
+`apps/web/public/story-timings/<系列>/<册>/` 下的时间轴。保留这些本地编辑源。
+将 `apps/web/story-library/catalog.json` 与变动的 `<系列>/<册>.json.gz` 一起提交和部署。
+目录只包含书目、章节标题及摘要、拼音可用标记、音轨信息和版本。
+正文、拼音、词表、插图引用与原始时间轴按册压缩。图片和朗读音频沿用已有网盘路径与绑定。
+PDF、EPUB 和个人学习数据不随书包备份。
+
+单章随页面提供正文，整本阅读从书签章开始按需读取。服务端按册解压并复用缓存，
+浏览器按账号保存章节。版本由压缩文件的 SHA-256 决定。更换书包后重新打开书籍即可使用新版本。
+新书和修订需要重新部署，单独上传网盘不会改变线上阅读内容。
+
+## 备份至共享百度网盘
+
+使用已授权的共享账号及 `apps/web/.env.local` 中的服务端配置。目标项目必须与 `--project` 相符。
+
+```bash
+node --use-env-proxy --env-file-if-exists=apps/web/.env.proxy.local --env-file=apps/web/.env.local \
+  scripts/tools/stories/backup-library.mjs --project ypiapdlbtwbvtpnwlvbx
+```
+
+目标目录为 `/airosie/project/reading/stories/_backups/`。默认并发 5，支持 `--concurrency 1` 至
+`--concurrency 8`。脚本按内容哈希命名，重跑会复用已经上传的对象并重新校验。
+先逐册回读校验，再上传 `catalog-<哈希>.json.gz` 快照，最后将文件 ID、版本及目录写入
+Supabase 的 `story_series`、`story_volumes`。失败时修复授权或网络后重跑同一命令。
+备份不覆盖旧文件，不删除历史版本。保留命令输出中的快照路径。
+
+2026-12-13 首份快照为 `catalog-4c92885bbb9384dfcaadca3520c1405992d4c62712b6c78b61d8d54165766227.json.gz`。
+共 27 个系列、112 册、3,243 章和 870 份时间轴相关文件，册文件和快照均已回读核对 SHA-256。
+
+## 恢复部署副本
+
+从网盘下载指定快照及其引用的 `<系列>/<册>-<版本>.json.gz`，保持快照和系列目录同级。
+执行下列命令会替换仓库内对应的部署副本。先保留需要的本地改动。
+
+```bash
+node scripts/tools/stories/pack-library.mjs --restore "/path/to/catalog-<哈希>.json.gz"
+```
+
+恢复会核对快照哈希、每册哈希、书籍和章节目录，再写入部署副本。
+恢复过程不需要 Supabase 索引。它不会回写 TS、原稿 JSON 或时间轴编辑源。
+再次从编辑源打包前，确认编辑源与恢复版本一致。
+
+## 中文故事导入
 
 中文书籍沿用 `StorySeries` → `StoryVolume` → `StoryChapter`。校对好的分册数据放在 `packages/english/src/utils/story-chinese-volumes`，由 `story-chinese-classics.ts` 登记。每册 JSON 包含书名、作者、简介和章节。章节概要与正文分开保存。
 

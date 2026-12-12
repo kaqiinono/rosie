@@ -2,16 +2,16 @@
 
 import { useEffect } from 'react'
 import { createUserSessionStore } from '@rosie/core'
+import type { UnlistedExamAttempt } from '../types/attempts'
 import type { ExamCatalogEntry, ExamPracticePage } from '../types/catalog'
-import type { ExamAttemptListItem } from '../types/attempts'
 import { examRequest } from './examApi'
-
-export const attemptListStore = createUserSessionStore<{ items: ExamAttemptListItem[] }>('exam-attempts', {
-  empty: { items: [] }, fetch: userId => examRequest(userId, '/api/exams/attempts'),
-})
 
 export const examCatalogStore = createUserSessionStore<{ items: ExamCatalogEntry[]; hasMore: boolean }>('exams-catalog', {
   empty: { items: [], hasMore: false }, fetch: userId => examRequest(userId, '/api/exams/catalog?pageSize=100'),
+})
+
+export const unlistedAttemptStore = createUserSessionStore<{ items: UnlistedExamAttempt[] }>('exams-unlisted-attempts', {
+  empty: { items: [] }, fetch: userId => examRequest(userId, '/api/exams/attempts?scope=unlisted'),
 })
 
 const stores = new Map<string, ReturnType<typeof createUserSessionStore<ExamPracticePage>>>()
@@ -26,6 +26,13 @@ export function practiceCatalogStore(query: string) {
     stores.set(query, store)
   }
   return store
+}
+
+// Re-read progress on return, without fetching every filter after each autosave.
+export function invalidateExamCatalogs(userId: string) {
+  examCatalogStore.invalidate(userId)
+  unlistedAttemptStore.invalidate(userId)
+  for (const store of stores.values()) store.invalidate(userId)
 }
 
 export function useRefreshExamCatalog(userId: string | undefined, store: { refreshInBackground: (userId: string) => Promise<void> }) {

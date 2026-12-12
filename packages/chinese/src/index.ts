@@ -18,7 +18,7 @@ export type {
   ChineseRoadmapCatalog,
 } from './hooks/useChineseRoadmapProgress'
 export { useChineseBookLessons } from './hooks/useChineseBookLessons'
-export { useChineseSpecialPlans } from './special/plans'
+export { useChineseSpecialPlans, chineseSpecialPlanProgressStore } from './special/plans'
 export { specialPracticeHref } from './special/selection'
 export {
   useChineseRoadmapPlan,
@@ -27,7 +27,6 @@ export {
 } from './hooks/useChineseRoadmapPlan'
 export type {
   CreateChineseRoadmapPlanInput,
-  AdvanceAfterSessionInput,
 } from './hooks/useChineseRoadmapPlan'
 export { useChineseCharAdmin } from './hooks/useChineseCharAdmin'
 export type { CharEntryPatch, LessonPatch } from './hooks/useChineseCharAdmin'
@@ -116,7 +115,7 @@ export { default as CharWriter } from './components/chars/CharWriter'
 export type { CharWriterProps } from './components/chars/CharWriter'
 export { default as CharQuizRunner } from './components/chars/CharQuizRunner'
 export type { CharQuizItem } from './components/chars/CharQuizRunner'
-export { default as PoemList } from './components/poems/PoemList'
+export { default as PoemList, type ChineseStudyTarget } from './components/poems/PoemList'
 export { default as PoemRecite } from './components/poems/PoemRecite'
 export { default as PhraseQuizRunner } from './components/phrases/PhraseQuizRunner'
 export { default as AccumulationQuizRunner } from './components/accumulation/AccumulationQuizRunner'

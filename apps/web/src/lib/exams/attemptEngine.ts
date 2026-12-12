@@ -86,7 +86,7 @@ export function parseExamAnswer(value: unknown, question: Question, group: Quest
 }
 
 function normalized(value: string): string { return value.trim().toLowerCase() }
-function empty(answer: ExamAnswer | undefined): boolean {
+export function isExamAnswerEmpty(answer: ExamAnswer | undefined): boolean {
   if (!answer) return true
   switch (answer.type) {
     case 'single_choice': return !answer.optionId
@@ -104,7 +104,7 @@ export function scoreExamQuestion(question: Question, answer: ExamAnswer | undef
   if (question.scoring.kind === 'manual') return { questionId: question.id, outcome: 'pending', points: null, maxPoints: null }
   if (answer?.type === 'gap_fill' && Object.keys(answer.ink ?? {}).length) return { questionId: question.id, outcome: 'pending', points: null, maxPoints: null }
   const maxPoints = question.scoring.maxPoints
-  if (empty(answer)) return { questionId: question.id, outcome: 'unanswered', points: 0, maxPoints }
+  if (isExamAnswerEmpty(answer)) return { questionId: question.id, outcome: 'unanswered', points: 0, maxPoints }
   if (!solution || solution.answerType !== question.answerType || !answer) return fail('exam_content_unavailable', 503)
   let correct = false
   if (answer.type === 'single_choice' && solution.answerType === 'single_choice') correct = answer.optionId === solution.correctOptionId

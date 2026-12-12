@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { useAuth, todayStr } from '@rosie/core'
+import { useAuth, businessDate, useTodayStr } from '@rosie/core'
 import { useWeeklyPlan, useAdaptiveWordPlan, weeklyPlanForDate } from '@rosie/english'
 import { useMathWeeklyPlan } from '@rosie/math-kit/hooks/useMathWeeklyPlan'
 import { mathAssignmentsForDate } from '@rosie/math-kit/utils/math-helpers'
@@ -45,7 +45,7 @@ type PlanCalendarProps = {
  */
 export default function PlanCalendar({ selectedDate, onSelectDate }: PlanCalendarProps) {
   const { user } = useAuth()
-  const today = todayStr()
+  const today = useTodayStr()
 
   const { allPlans: englishPlans } = useWeeklyPlan(user)
   const { plans: adaptivePlans } = useAdaptiveWordPlan(user)
@@ -81,7 +81,7 @@ export default function PlanCalendar({ selectedDate, onSelectDate }: PlanCalenda
   const chineseRunDates = useMemo(() => {
     const set = new Set<string>()
     for (const runs of Object.values(runsByPlanId)) {
-      for (const run of runs) set.add(run.finishedAt.slice(0, 10))
+      for (const run of runs) set.add(businessDate(run.finishedAt))
     }
     return set
   }, [runsByPlanId])
@@ -96,7 +96,7 @@ export default function PlanCalendar({ selectedDate, onSelectDate }: PlanCalenda
     for (const plan of mathPlans) for (const d of plan.days) set.add(monthOf(d.date))
     for (const s of calcSessions) set.add(monthOf(s.date))
     for (const date of chineseRunDates) set.add(monthOf(date))
-    if (chineseActivePlan) set.add(monthOf(chineseActivePlan.createdAt.slice(0, 10)))
+    if (chineseActivePlan) set.add(monthOf(businessDate(chineseActivePlan.createdAt)))
     return [...set].sort()
   }, [today, englishPlans, mathPlans, calcSessions, chineseRunDates, chineseActivePlan])
 
@@ -107,9 +107,9 @@ export default function PlanCalendar({ selectedDate, onSelectDate }: PlanCalenda
 
   useEffect(() => {
     setMonthIdx(Math.max(0, months.indexOf(monthOf(selectedDate))))
-    // Only re-sync when the month list itself changes.
+    // Re-sync when the selected day crosses into an already visible month.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [months.join(',')])
+  }, [months.join(','), selectedDate])
 
   const marksForDate = (date: string): DayMark[] => {
     const marks: DayMark[] = []
@@ -153,7 +153,7 @@ export default function PlanCalendar({ selectedDate, onSelectDate }: PlanCalenda
     } else if (
       chineseActivePlan &&
       date <= today &&
-      date >= chineseActivePlan.createdAt.slice(0, 10)
+      date >= businessDate(chineseActivePlan.createdAt)
     ) {
       marks.push({ key: 'chinese', state: 'todo', future: false })
     }
@@ -164,8 +164,8 @@ export default function PlanCalendar({ selectedDate, onSelectDate }: PlanCalenda
   // ── Grid cells for the visible month (day 1 + leading pad) ──
   const [year, month] = viewMonth.split('-').map(Number) as [number, number]
   const cells = useMemo(() => {
-    const daysInMonth = new Date(year, month, 0).getDate()
-    const leadPad = new Date(year, month - 1, 1).getDay()
+    const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate()
+    const leadPad = new Date(Date.UTC(year, month - 1, 1)).getUTCDay()
     const list: Array<{ date: string; dayNum: number } | null> = []
     for (let i = 0; i < leadPad; i++) list.push(null)
     for (let d = 1; d <= daysInMonth; d++) {

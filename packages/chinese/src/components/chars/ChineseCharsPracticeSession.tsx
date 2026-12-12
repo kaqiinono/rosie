@@ -2,17 +2,17 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { todayStr, useAuth, useImmersive, usePracticePendingLifecycle } from '@rosie/core'
+import { supabase, todayStr, writeLocalPending, useAuth, useImmersive, usePracticePendingLifecycle } from '@rosie/core'
 import { useStarHud, StarProgressBar, ColoredStar } from '@rosie/rewards'
 import { CandyButton, CANDY_PRESETS, type CandyButtonConfig, StickerCard } from '@rosie/ui'
 import { useChineseContext } from '../../context/ChineseContext'
-import { useChineseRoadmapPlan } from '../../hooks/useChineseRoadmapPlan'
+import { chineseRoadmapPlansStore, useChineseRoadmapPlan } from '../../hooks/useChineseRoadmapPlan'
 import {
   MOON_REWARDS,
   buildPracticeSessionPlan,
   filterLessons,
   parseQuizTypesParam,
-  type CharCardItem,
+  type CharPracticeFocus,
   type CharPracticeQuestion,
   type PassageStep,
   type PracticePhase,
@@ -23,12 +23,11 @@ import {
   findLessonRow,
   getLessonGroup,
   hashSeed,
-  parseBookSlug,
   buildPinyinOptions,
   localLessonKey,
 } from '../../utils/chinese-helpers'
 import { getLessonPassage } from '../../utils/chinese-lesson-passage-helpers'
-import { getLessonDisplayInfo, sortLessonsPedagogically } from '../../utils/chinese-lesson-display'
+import { getLessonDisplayInfo } from '../../utils/chinese-lesson-display'
 import {
   CHINESE_PENDING_KIND,
   CHINESE_PRACTICE_SNAPSHOT_VERSION,
@@ -38,24 +37,21 @@ import {
   resolveChinesePracticeSnapshot,
   resumeChinesePositions,
   wrapChineseEnvelope,
-  writeChinesePracticeSnapshot,
+  type ChinesePracticeSnapshot,
   type LessonTypeStats,
 } from '../../utils/chinese-practice-session-snapshot'
-import {
-  computeAdvanceAfterBatch,
-  isLessonCompleteForPlan,
-  poemMatchesLessonMeta,
-  summarizeLessonPhases,
-} from '../../utils/chineseRoadmapPlanLogic'
+import { poemMatchesLessonMeta } from '../../utils/chineseRoadmapPlanLogic'
+import { buildChineseSettlement, lessonKeyForCharQuestion, phaseForCharQuestion } from '../../utils/chinesePracticeSettlement'
 import type { PoemEntry } from '../../utils/g1b/types'
 import CharFlashCard from './CharFlashCard'
 import CharWriter from './CharWriter'
 import PinyinWriteRunner from './PinyinWriteRunner'
 import QuizBlankSentence from './QuizBlankSentence'
 import PoemRecite from '../poems/PoemRecite'
+import AccumulationQuizRunner from '../accumulation/AccumulationQuizRunner'
 import LessonPassageReader from '../reading/LessonPassageReader'
 import PassageRecorder from '../reading/PassageRecorder'
-import { ACCUMULATION_KIND_LABEL, accumulationLessonKey } from '../../utils/chinese-accumulation-helpers'
+import { accumulationLessonKey } from '../../utils/chinese-accumulation-helpers'
 import { chineseRoute } from '../../utils/chinese-routes'
 import { Button } from '@rosie/ui/themes'
 
@@ -88,35 +84,6 @@ function parseUnits(raw: string | null): Set<number> {
 function parseLessons(raw: string | null): Set<string> {
   if (!raw) return new Set()
   return new Set(raw.split(',').filter(Boolean))
-}
-
-function lessonKeyForCharQuestion(q: CharPracticeQuestion, cards: CharCardItem[]): string | null {
-  if (q.kind === 'phrase-char') return q.item.lessonKey
-  const card =
-    cards.find((c) => c.charKey === q.charKey && c.lessonTitle === q.lessonTitle) ??
-    cards.find((c) => c.charKey === q.charKey)
-  return card?.lessonKey ?? null
-}
-
-function phaseForCharQuestion(q: CharPracticeQuestion): string {
-  if (q.kind === 'phrase-char') return 'phrase'
-  return q.kind
-}
-
-function enrichPlanForPhases(plan: PracticeSessionPlan) {
-  return {
-    charQuestions: plan.charQuestions.map((q) => ({
-      lessonKey: lessonKeyForCharQuestion(q, plan.cards) ?? '',
-      kind: q.kind,
-      quizType: phaseForCharQuestion(q),
-    })),
-    phraseItems: plan.phraseItems,
-    poems: plan.poems,
-    accumulationItems: plan.accumulationItems,
-    blankItems: plan.blankItems,
-    readingLessons: plan.readingLessons,
-    pinyinWriteItems: plan.pinyinWriteItems,
-  }
 }
 
 function lessonKeyForPoem(
@@ -212,7 +179,7 @@ export default function ChineseCharsPracticeSession() {
   const searchParams = useSearchParams()
   const { user } = useAuth()
   const { setIsImmersive } = useImmersive()
-  const { awardStars } = useStarHud()
+  const { refresh: refreshStars } = useStarHud()
   const {
     lessons,
     lessonGroups,
@@ -223,14 +190,25 @@ export default function ChineseCharsPracticeSession() {
     bookSlug,
     reviewHolds,
   } = useChineseContext()
-  const { plans, appendLessonRuns, advanceAfterSession } = useChineseRoadmapPlan(user)
+  const { plans, isLoading: loadingPlans, loadRunsForPlan } = useChineseRoadmapPlan(user)
 
   const unitsParam = searchParams.get('units')
   const lessonsParam = searchParams.get('lessons')
-  const typesParam = searchParams.get('types')
-  const planId = searchParams.get('planId')
-  const cardPreviewEnabled = searchParams.get('cardPreview') !== '0'
-  const teacherOnly = searchParams.get('teacher') === '1'
+  const track = searchParams.get('track')
+  const chars = searchParams.get('chars')
+  const focus = useMemo<CharPracticeFocus | undefined>(() => {
+    if (track !== 'recognize' && track !== 'write') return undefined
+    if (chars === null) return { track }
+    return { track, chars: /^\p{Script=Han}{1,64}$/u.test(chars) ? chars : '' }
+  }, [track, chars])
+  const typesParam = focus ? (focus.track === 'write' ? 'stroke' : 'recognize') : searchParams.get('types')
+  // A single group is extra practice, even if a plan is active for the lesson.
+  const planId = focus ? null : searchParams.get('planId')
+  const cardPreviewEnabled = !focus && searchParams.get('cardPreview') !== '0'
+  const teacherOnly = !focus && searchParams.get('teacher') === '1'
+  const returnHref = chineseRoute(bookSlug, focus ? 'daily' : 'chars')
+  const returnLabel = focus ? '返回今日语文' : '返回生字库'
+  const charPhaseLabel = focus ? (focus.track === 'write' ? '会写字 · 按笔顺写' : '会认字 · 选读音') : PHASE_LABEL.chars
 
   const selUnits = useMemo(() => parseUnits(unitsParam), [unitsParam])
   const selLessons = useMemo(() => parseLessons(lessonsParam), [lessonsParam])
@@ -245,30 +223,32 @@ export default function ChineseCharsPracticeSession() {
         cardPreview: cardPreviewEnabled ? '1' : '0',
         teacherOnly,
         planId,
+        focus,
       }),
-    [bookSlug, selUnits, selLessons, typesParam, cardPreviewEnabled, teacherOnly, planId],
+    [bookSlug, selUnits, selLessons, typesParam, cardPreviewEnabled, teacherOnly, planId, focus],
   )
   const legacyScopeKey = useMemo(
     () =>
-      chinesePracticeLegacyScopeKey({
+      focus ? undefined : chinesePracticeLegacyScopeKey({
         bookSlug,
         units: [...selUnits].sort((a, b) => a - b).join(','),
         lessons: [...selLessons].join(','),
         types: typesParam ?? '',
         cardPreview: cardPreviewEnabled ? '1' : '0',
       }),
-    [bookSlug, selUnits, selLessons, typesParam, cardPreviewEnabled],
+    [bookSlug, selUnits, selLessons, typesParam, cardPreviewEnabled, focus],
   )
 
   const filtered = useMemo(
     () =>
-      isCharDataReady ? filterLessons(lessons, lessonGroups, selUnits, selLessons, bookSlug) : [],
-    [isCharDataReady, lessons, lessonGroups, selUnits, selLessons, bookSlug],
+      isCharDataReady && (!focus || selLessons.size === 1)
+        ? filterLessons(lessons, lessonGroups, selUnits, selLessons, bookSlug) : [],
+    [isCharDataReady, lessons, lessonGroups, selUnits, selLessons, bookSlug, focus],
   )
 
   const builtPlan = useMemo(
-    () => buildPracticeSessionPlan(filtered, charByKey, quizTypes, lessons, bookSlug, teacherOnly),
-    [filtered, charByKey, quizTypes, lessons, bookSlug, teacherOnly],
+    () => buildPracticeSessionPlan(filtered, charByKey, quizTypes, lessons, bookSlug, teacherOnly, focus),
+    [filtered, charByKey, quizTypes, lessons, bookSlug, teacherOnly, focus],
   )
 
   // Frozen at hydrate from builtPlan. Mid-exit restore keeps this plan (not snap.plan):
@@ -277,7 +257,9 @@ export default function ChineseCharsPracticeSession() {
   const appliedReview = useRef({ scopeKey, reviewHolds })
   const hydrateDoneRef = useRef(false)
   const planSettleDoneRef = useRef(false)
-  const rewardSettleDoneRef = useRef(false)
+  const finalRevision = useRef<string | undefined>(undefined)
+  const finishedAtRef = useRef<string | undefined>(undefined)
+  const [settlement, setSettlement] = useState<'waiting' | 'saved' | 'failed'>('waiting')
   const sessionStartedAtRef = useRef<string>(new Date().toISOString())
 
   const [phase, setPhase] = useState<PracticePhase>(() => (cardPreviewEnabled ? 'cards' : 'chars'))
@@ -300,7 +282,7 @@ export default function ChineseCharsPracticeSession() {
   } | null>(null)
   const [strokeWrongMistakes, setStrokeWrongMistakes] = useState<number | null>(null)
   const [earnedMoons, setEarnedMoons] = useState(0)
-  const [correctCounts, setCorrectCounts] = useState({ total: 0, correct: 0 })
+  const [correctCounts, setCorrectCounts] = useState<ChinesePracticeSnapshot['correctCounts']>({ total: 0, correct: 0 })
   const [byLessonStats, setByLessonStats] = useState<Record<string, LessonTypeStats>>({})
   const [isStashing, setIsStashing] = useState(false)
   const [stashToast, setStashToast] = useState<string | null>(null)
@@ -309,17 +291,16 @@ export default function ChineseCharsPracticeSession() {
   useEffect(() => {
     hydrateDoneRef.current = false
     planSettleDoneRef.current = false
-    rewardSettleDoneRef.current = false
+    finishedAtRef.current = undefined
+    finalRevision.current = undefined
+    setSettlement('waiting')
     setPlan(null)
-  }, [scopeKey, bookSlug])
+  }, [scopeKey, bookSlug, user?.id])
 
   useEffect(() => {
     if (!isCharDataReady || hydrateDoneRef.current) return
-    hydrateDoneRef.current = true
-
     let cancelled = false
-    // Show a plan immediately so a slow pending restore cannot block the session.
-    setPlan(builtPlan)
+    // Do not persist an empty practice over the draft while its read is pending.
     setPhase(cardPreviewEnabled ? 'cards' : 'chars')
     setCardIdx(0)
     setCharQIdx(0)
@@ -338,7 +319,6 @@ export default function ChineseCharsPracticeSession() {
     setByLessonStats({})
     sessionStartedAtRef.current = new Date().toISOString()
     planSettleDoneRef.current = false
-    rewardSettleDoneRef.current = false
 
     void (async () => {
       const snap = await resolveChinesePracticeSnapshot(
@@ -349,7 +329,10 @@ export default function ChineseCharsPracticeSession() {
         planId,
       )
       if (cancelled) return
-      if (!snap || snap.phase === 'done') return
+      hydrateDoneRef.current = true
+      setPlan(builtPlan)
+      if (!snap) return
+      finishedAtRef.current = snap.settlementFinishedAt
       // Progress only — keep builtPlan so choices are not restored from a poisoned snap.plan
       // (pre-hashSeed seeds overflowed to 0 and pinned every correct answer at D).
       const positions = resumeChinesePositions(
@@ -389,8 +372,8 @@ export default function ChineseCharsPracticeSession() {
     planId,
   ])
 
-  const getEnvelope = useCallback(() => {
-    if (!plan || phase === 'done') return null
+  const getEnvelope = useCallback((includeFinished = false) => {
+    if (!plan || (phase === 'done' && !includeFinished)) return null
     return wrapChineseEnvelope({
       version: CHINESE_PRACTICE_SNAPSHOT_VERSION,
       date: todayStr(),
@@ -413,6 +396,7 @@ export default function ChineseCharsPracticeSession() {
       reviewHolds,
       planId,
       byLessonStats,
+      settlementFinishedAt: finishedAtRef.current,
       sessionStartedAt: sessionStartedAtRef.current,
     })
   }, [
@@ -456,62 +440,25 @@ export default function ChineseCharsPracticeSession() {
     return () => setIsImmersive(false)
   }, [setIsImmersive])
 
-  // Persist mid-session progress (same browser tab / refresh).
+  // A lost response can be retried after navigation, using the original start and finish.
   useEffect(() => {
-    if (!plan || phase === 'done') return
-    writeChinesePracticeSnapshot({
-      version: CHINESE_PRACTICE_SNAPSHOT_VERSION,
-      date: todayStr(),
-      bookSlug,
-      scopeKey,
-      phase,
-      cardIdx,
-      charQIdx,
-      phraseIdx,
-      poemIdx,
-      accIdx,
-      blankIdx,
-      passageLessonIdx,
-      passageStep,
-      passageBlankIdx,
-      pinyinWriteIdx,
-      earnedMoons,
-      correctCounts,
-      plan,
-      reviewHolds,
-      planId,
-      byLessonStats,
-      sessionStartedAt: sessionStartedAtRef.current,
-    })
-  }, [
-    plan,
-    phase,
-    bookSlug,
-    scopeKey,
-    cardIdx,
-    charQIdx,
-    phraseIdx,
-    poemIdx,
-    accIdx,
-    blankIdx,
-    passageLessonIdx,
-    passageStep,
-    passageBlankIdx,
-    pinyinWriteIdx,
-    earnedMoons,
-    correctCounts,
-    reviewHolds,
-    planId,
-    byLessonStats,
-    user?.id,
-  ])
+    if (!plan || !hydrateDoneRef.current || settlement === 'saved') return
+    if (phase === 'done') {
+      if (finalRevision.current) return
+      finishedAtRef.current ??= new Date().toISOString()
+    }
+    const envelope = getEnvelope(true)
+    if (!envelope) return
+    if (phase === 'done') finalRevision.current = envelope.savedAt
+    writeLocalPending(user?.id, CHINESE_PENDING_KIND, scopeKey, envelope)
+  }, [plan, phase, getEnvelope, user?.id, scopeKey, settlement])
 
   const exitPractice = useCallback(() => {
     setIsImmersive(false)
     void flushCloudNow().then(() => {
-      router.push(chineseRoute(bookSlug, 'chars'))
+      router.push(returnHref)
     })
-  }, [router, setIsImmersive, flushCloudNow, bookSlug])
+  }, [router, setIsImmersive, flushCloudNow, returnHref])
 
   const stashAndExit = useCallback(async () => {
     setIsStashing(true)
@@ -522,15 +469,18 @@ export default function ChineseCharsPracticeSession() {
       )
       setIsImmersive(false)
       window.setTimeout(() => {
-        router.push(chineseRoute(bookSlug, 'chars'))
+        router.push(returnHref)
       }, 900)
     } finally {
       setIsStashing(false)
     }
-  }, [flushCloudNow, router, setIsImmersive, bookSlug])
+  }, [flushCloudNow, router, setIsImmersive, returnHref])
 
   const recordLessonAnswer = useCallback(
-    (lessonKey: string | null, phaseName: string, correct: boolean) => {
+    (lessonKey: string | null, phaseName: string, result: boolean | 'practice') => {
+      if (result === 'practice') {
+        setCorrectCounts(prev => ({ ...prev, practice: (prev.practice ?? 0) + 1 }))
+      }
       if (!lessonKey) return
       setByLessonStats((prev) => {
         const lesson = prev[lessonKey] ?? {}
@@ -539,10 +489,9 @@ export default function ChineseCharsPracticeSession() {
           ...prev,
           [lessonKey]: {
             ...lesson,
-            [phaseName]: {
-              total: cur.total + 1,
-              correct: cur.correct + (correct ? 1 : 0),
-            },
+            [phaseName]: result === 'practice'
+              ? { ...cur, practice: (cur.practice ?? 0) + 1 }
+              : { ...cur, total: cur.total + 1, correct: cur.correct + (result ? 1 : 0) },
           },
         }
       })
@@ -552,6 +501,7 @@ export default function ChineseCharsPracticeSession() {
 
   const awardMoon = useCallback((amount: number, correct: boolean) => {
     setCorrectCounts((prev) => ({
+      ...prev,
       total: prev.total + 1,
       correct: prev.correct + (correct ? 1 : 0),
     }))
@@ -560,121 +510,41 @@ export default function ChineseCharsPracticeSession() {
     }
   }, [])
 
-  // Rewards stay in the local practice snapshot while answering. Persist the
-  // whole session in one request only after every phase is complete.
   useEffect(() => {
-    if (phase !== 'done' || !plan || rewardSettleDoneRef.current) return
-    rewardSettleDoneRef.current = true
+    if (!user || phase !== 'done' || !plan || !hydrateDoneRef.current || planSettleDoneRef.current ||
+        settlement !== 'waiting' || (planId && loadingPlans)) return
+    const roadmap = plans.find(p => p.id === planId)
+    if (planId && !roadmap) {
+      setSettlement('failed')
+      return
+    }
 
-    void (async () => {
-      try {
-        if (earnedMoons > 0) {
-          await awardStars('red', earnedMoons, { silent: true })
-        }
-        await clearChinesePendingEverywhere(user?.id, scopeKey)
-      } catch (err) {
-        console.error('[chinese_practice] reward settle failed', err)
-        rewardSettleDoneRef.current = false
-      }
-    })()
-  }, [awardStars, earnedMoons, phase, plan, scopeKey, user?.id])
-
-  // Plan settle: write lesson runs + advance pointer once when reaching done.
-  useEffect(() => {
-    if (phase !== 'done' || !plan || !planId || planSettleDoneRef.current) return
-
-    const roadmapPlan = plans.find((p) => p.id === planId)
-    if (!roadmapPlan) return // wait until plans store is ready
-
-    planSettleDoneRef.current = true
-
-    const parsed = parseBookSlug(bookSlug)
-    const bookLessons = parsed
-      ? lessons.filter((l) => l.grade === parsed.grade && l.semester === parsed.semester)
-      : lessons
-    const orderedKeys = sortLessonsPedagogically(bookLessons)
-      .filter((l) => l.lessonKind !== 'happy_reading')
-      .map((l) => l.lessonKey)
-
-    const phasePlan = enrichPlanForPhases(plan)
-    const finishedAt = new Date().toISOString()
     const startedAt = sessionStartedAtRef.current
-    const durationSeconds = Math.round(
-      (new Date(finishedAt).getTime() - new Date(startedAt).getTime()) / 1000,
-    )
-    const sessionLessons = filtered.map((f) => f.lesson)
-    const completedInBatch: string[] = []
-
-    const runs = sessionLessons.map((lesson) => {
-      const { presentPhases, finishedPhases } = summarizeLessonPhases({
-        lessonKey: lesson.lessonKey,
-        lessonKind: lesson.lessonKind,
-        plan: phasePlan,
-        lessonMeta: { unit: lesson.unit, lesson: lesson.lesson },
-        sessionReachedDone: true,
-      })
-      const completed = isLessonCompleteForPlan({
-        lessonKind: lesson.lessonKind,
-        planQuizTypes: roadmapPlan.quizTypes,
-        presentPhases,
-        finishedPhases,
-      })
-      if (completed) completedInBatch.push(lesson.lessonKey)
-
-      const byType = byLessonStats[lesson.lessonKey] ?? {}
-      let total = 0
-      let correct = 0
-      for (const row of Object.values(byType)) {
-        total += row.total
-        correct += row.correct
-      }
-      return {
-        lessonKey: lesson.lessonKey,
-        startedAt,
-        finishedAt,
-        completed,
-        total,
-        correct,
-        accuracy: total > 0 ? Math.round((correct / total) * 10000) / 10000 : null,
-        byType,
-        quizTypes: presentPhases,
-        durationSeconds,
-        source: 'plan' as const,
-        finishedPhases,
-        lessonTitle: lesson.lessonTitle ?? '',
-      }
-    })
-
-    const { nextCurrentLessonKey, bookFinished } = computeAdvanceAfterBatch({
-      orderedKeys,
-      completedLessonKeys: roadmapPlan.completedLessonKeys,
-      newlyCompletedKeys: completedInBatch,
-    })
-
+    const revision = finalRevision.current
+    planSettleDoneRef.current = true
     void (async () => {
-      try {
-        await appendLessonRuns(planId, runs)
-        await advanceAfterSession(planId, {
-          completedLessonKeysInBatch: completedInBatch,
-          nextCurrentLessonKey,
-          bookFinished,
-        })
-      } catch (err) {
-        console.error('[chinese_roadmap_plan] settle failed', err)
-        planSettleDoneRef.current = false
-      }
-    })()
+      const { orderedKeys, runs } = buildChineseSettlement(bookSlug, lessons, filtered, plan, roadmap, byLessonStats)
+      const { error } = await supabase.rpc('settle_chinese_practice', {
+        p_owner: user.id, p_plan: planId || null, p_book: bookSlug, p_scope: scopeKey,
+        p_started_at: startedAt, p_finished_at: finishedAtRef.current,
+        p_stars: earnedMoons, p_ordered: orderedKeys, p_runs: runs,
+      })
+      if (error) throw error
+      if (sessionStartedAtRef.current !== startedAt) return
+      setSettlement('saved')
+      void clearChinesePendingEverywhere(user.id, scopeKey, revision)
+      // A cache error after commit must never replay the award.
+      void Promise.allSettled([
+        refreshStars(),
+        ...(planId ? [chineseRoadmapPlansStore.refreshInBackground(user.id), loadRunsForPlan(planId)] : []),
+      ])
+    })().catch(err => {
+      console.error('[chinese_practice] settlement failed', err)
+      if (sessionStartedAtRef.current === startedAt) setSettlement('failed')
+    })
   }, [
-    phase,
-    plan,
-    planId,
-    plans,
-    bookSlug,
-    lessons,
-    filtered,
-    byLessonStats,
-    appendLessonRuns,
-    advanceAfterSession,
+    phase, plan, planId, plans, loadingPlans, user, settlement, scopeKey, bookSlug, lessons,
+    filtered, byLessonStats, earnedMoons, refreshStars, loadRunsForPlan,
   ])
 
   const goNextPhase = useCallback(
@@ -764,7 +634,6 @@ export default function ChineseCharsPracticeSession() {
   const currentCharQ = activeCharQuestions[charQIdx] as CharPracticeQuestion | undefined
   const currentPhrase = plan?.phraseItems[phraseIdx]
   const currentPoem = plan?.poems[poemIdx]
-  const currentAcc = plan?.accumulationItems[accIdx]
   const currentBlank = plan?.blankItems[blankIdx]
   const currentReading = plan?.readingLessons[passageLessonIdx]
   const currentPassageBlank = currentReading?.blankItems[passageBlankIdx]
@@ -890,17 +759,6 @@ export default function ChineseCharsPracticeSession() {
     }
   }, [clearQuestionFeedback, currentReading, finishReadingLesson, passageBlankIdx, plan])
 
-  const advanceAccQuestion = useCallback(() => {
-    if (!plan) return
-    clearQuestionFeedback()
-    if (accIdx + 1 >= plan.accumulationItems.length) {
-      goNextPhase('accumulation')
-      setAccIdx(0)
-    } else {
-      setAccIdx((i) => i + 1)
-    }
-  }, [accIdx, clearQuestionFeedback, goNextPhase, plan])
-
   const handleChoiceAnswer = useCallback(
     (
       correct: boolean,
@@ -921,13 +779,13 @@ export default function ChineseCharsPracticeSession() {
   )
 
   const handleCharAnswer = useCallback(
-    (correct: boolean, q: CharPracticeQuestion, wrong?: { selected: string; correct: string }) => {
+    (correct: boolean, q: CharPracticeQuestion, wrong?: { selected: string; correct: string }, answeredAt?: string) => {
       // 写字表的拼音选择题只记本次答题成绩。它不能证明已经会写，
       // 也不能覆盖同课识字表中另一种读音的掌握情况。
       if (q.kind === 'recognize' && q.readingSource === '识字表') {
-        recordBatch([{ charKey: q.charKey, track: 'recognize', correct }])
+        recordBatch([{ charKey: q.charKey, track: 'recognize', correct, answeredAt: new Date().toISOString() }])
       } else if (q.kind === 'stroke') {
-        recordBatch([{ charKey: q.charKey, track: 'write', correct }])
+        recordBatch([{ charKey: q.charKey, track: 'write', correct, answeredAt }])
       }
       if (!correct && !isCharRetryRound) {
         setCharRetryIds((previous) => (previous.includes(q.id) ? previous : [...previous, q.id]))
@@ -949,11 +807,12 @@ export default function ChineseCharsPracticeSession() {
     [advanceCharQuestion, awardMoon, isCharRetryRound, plan, recordBatch, recordLessonAnswer],
   )
 
+  if (isCharDataReady && !plan) return <p role="status">正在恢复练习…</p>
   if (!isCharDataReady || !plan) {
     return <p className="p-6 text-center text-sm text-amber-900">字库未就绪</p>
   }
 
-  if (filtered.length === 0) {
+  if (filtered.length === 0 || (focus && plan.charQuestions.length === 0)) {
     return (
       <div className="mx-auto max-w-md p-6 text-center">
         <p className="text-sm text-text-secondary">没有可练习的内容，请返回重新筛选。</p>
@@ -965,7 +824,7 @@ export default function ChineseCharsPracticeSession() {
           size="2"
           className="mt-4"
         >
-          返回生字库
+          {returnLabel}
         </Button>
       </div>
     )
@@ -973,7 +832,9 @@ export default function ChineseCharsPracticeSession() {
 
   return (
     <div className="cn-immersive-bg fixed inset-0 z-30 overflow-y-auto">
-      <div className="mx-auto flex min-h-full max-w-2xl flex-col px-4 py-4">
+      <div className={`mx-auto flex min-h-full flex-col px-4 py-4 ${
+        phase === 'poems' || phase === 'accumulation' ? 'max-w-5xl' : 'max-w-2xl'
+      }`}>
         {stashToast && (
           <StickerCard
             role="status"
@@ -1003,7 +864,7 @@ export default function ChineseCharsPracticeSession() {
             </Button>
           )}
           <span className="text-sm font-extrabold text-text-primary">
-            {phase === 'chars' && isCharRetryRound ? '错题补练' : PHASE_LABEL[phase]}
+            {phase === 'chars' ? (isCharRetryRound ? '错题补练' : charPhaseLabel) : PHASE_LABEL[phase]}
           </span>
           <div className="ml-auto flex items-center gap-1 text-xs font-bold text-rose-700">
             <ColoredStar color="red" size={16} />
@@ -1169,16 +1030,24 @@ export default function ChineseCharsPracticeSession() {
                 </p>
                 {strokeWrongMistakes === null ? (
                   <CharWriter
+                    key={currentCharQ.id}
                     char={currentCharQ.char}
                     mode="quiz"
-                    onQuizComplete={({ totalMistakes }) => {
+                    showOutline={false}
+                    showModes
+                    onQuizComplete={({ totalMistakes, assisted, answeredAt }) => {
+                      if (assisted) {
+                        recordLessonAnswer(lessonKeyForCharQuestion(currentCharQ, plan.cards), 'stroke', 'practice')
+                        advanceCharQuestion()
+                        return
+                      }
                       if (totalMistakes === 0) {
-                        void handleCharAnswer(true, currentCharQ)
+                        void handleCharAnswer(true, currentCharQ, undefined, answeredAt)
                       } else {
                         void (async () => {
                           if (currentCharQ.kind === 'stroke') {
                             recordBatch([
-                              { charKey: currentCharQ.charKey, track: 'write', correct: false },
+                              { charKey: currentCharQ.charKey, track: 'write', correct: false, answeredAt },
                             ])
                           }
                           recordLessonAnswer(
@@ -1298,18 +1167,19 @@ export default function ChineseCharsPracticeSession() {
               古诗词 {poemIdx + 1} / {plan.poems.length}
             </p>
             <PoemRecite
+              book={bookSlug}
               poem={currentPoem}
-              onComplete={async (score) => {
-                const correct = score >= 60
+              onComplete={(score) => {
+                const result = score === null ? 'practice' : score >= 60
                 recordLessonAnswer(
                   lessonKeyForPoem(
                     currentPoem,
                     filtered.map((f) => f.lesson),
                   ),
                   'poems',
-                  correct,
+                  result,
                 )
-                await awardMoon(MOON_REWARDS.poem, correct)
+                if (result !== 'practice') awardMoon(MOON_REWARDS.poem, result)
                 if (poemIdx + 1 >= plan.poems.length) {
                   goNextPhase('poems')
                   setPoemIdx(0)
@@ -1321,54 +1191,25 @@ export default function ChineseCharsPracticeSession() {
           </div>
         )}
 
-        {phase === 'accumulation' && currentAcc && (
-          <div className="flex flex-1 flex-col gap-4">
-            <p className="text-center text-xs font-semibold text-text-secondary">
-              {currentAcc.lessonKey ? '课后积累' : '日积月累'} {accIdx + 1} / {plan.accumulationItems.length} ·{' '}
-              {ACCUMULATION_KIND_LABEL[currentAcc.kind]}
-            </p>
-            <p className="text-center text-2xl font-bold">{currentAcc.prompt}</p>
-            <div className="grid grid-cols-2 gap-3">
-              {currentAcc.options.map((opt) => {
-                const locked = wrongFeedback !== null
-                const isCorrect = opt === currentAcc.answer
-                const isChosen = wrongFeedback?.selected === opt
-                return (
-                  <Button
-                    key={opt}
-                    type="button"
-                    aria-disabled={locked}
-                    onClick={() => {
-                      if (locked) return
-                      const sourceKey =
-                        filtered.find(
-                          (f) => localLessonKey(f.lesson.lessonKey) === accumulationLessonKey(currentAcc),
-                        )?.lesson.lessonKey ?? null
-                      void handleChoiceAnswer(
-                        opt === currentAcc.answer,
-                        MOON_REWARDS.accumulation,
-                        advanceAccQuestion,
-                        opt === currentAcc.answer
-                          ? undefined
-                          : { selected: opt, correct: currentAcc.answer },
-                        { lessonKey: sourceKey, phaseName: 'accumulation' },
-                      )
-                    }}
-                    variant={!locked ? 'outline' : isCorrect || isChosen ? 'solid' : 'soft'}
-                    color={!locked ? 'jade' : isCorrect ? 'jade' : isChosen ? 'red' : 'gray'}
-                    size="3"
-                    radius="full"
-                    className="w-full"
-                  >
-                    {opt}
-                  </Button>
-                )
-              })}
-            </div>
-            {wrongFeedback && (
-              <WrongAnswerPanel correct={wrongFeedback.correct} onNext={advanceAccQuestion} />
-            )}
-          </div>
+        {phase === 'accumulation' && (
+          <AccumulationQuizRunner
+            book={bookSlug}
+            items={plan.accumulationItems}
+            index={accIdx}
+            onIndexChange={setAccIdx}
+            onAnswer={(item, correct) => {
+              const sourceKey = filtered.find(
+                (f) => localLessonKey(f.lesson.lessonKey) === accumulationLessonKey(item),
+              )?.lesson.lessonKey ?? null
+              recordLessonAnswer(sourceKey, 'accumulation', correct ?? 'practice')
+              if (correct !== null) awardMoon(MOON_REWARDS.accumulation, correct)
+              clearQuestionFeedback()
+            }}
+            onComplete={() => {
+              setAccIdx(0)
+              goNextPhase('accumulation')
+            }}
+          />
         )}
 
         {phase === 'passage' && currentReading && passageStep === 'read' && currentReadingMeta && (
@@ -1532,9 +1373,9 @@ export default function ChineseCharsPracticeSession() {
             <PinyinWriteRunner
               key={currentPinyinWrite.id}
               item={currentPinyinWrite}
-              onComplete={async (correct) => {
-                recordLessonAnswer(currentPinyinWrite.lessonKey, 'pinyin-write', correct)
-                await awardMoon(MOON_REWARDS.pinyinWrite, correct)
+              onComplete={async (result) => {
+                recordLessonAnswer(currentPinyinWrite.lessonKey, 'pinyin-write', result)
+                if (result !== 'practice') await awardMoon(MOON_REWARDS.pinyinWrite, result)
                 if (pinyinWriteIdx + 1 >= plan.pinyinWriteItems.length) {
                   goNextPhase('pinyin-write')
                   setPinyinWriteIdx(0)
@@ -1557,8 +1398,20 @@ export default function ChineseCharsPracticeSession() {
             </div>
             <h2 className="text-xl font-extrabold text-text-primary">练习完成！</h2>
             <p className="mt-2 text-sm text-text-secondary">
-              正确 {correctCounts.correct} / {correctCounts.total} 题 · 获得 {earnedMoons} 个红月亮
+              {correctCounts.total > 0 && <>正确 {correctCounts.correct} / {correctCounts.total} 题 · </>}
+              {settlement === 'saved' ? `获得 ${earnedMoons} 个红月亮` :
+                settlement === 'failed' ? '结算未成功，进度已保留' : '正在保存练习…'}
             </p>
+            {settlement === 'failed' && (
+              <Button type="button" onClick={() => {
+                planSettleDoneRef.current = false
+                if (user && planId) chineseRoadmapPlansStore.invalidate(user.id)
+                setSettlement('waiting')
+              }}>重新结算</Button>
+            )}
+            {!!correctCounts.practice && <p className="mt-1 text-sm text-text-secondary">
+              另有 {correctCounts.practice} 题仅练写或待批，不计分
+            </p>}
             <Button
               type="button"
               onClick={exitPractice}
@@ -1567,7 +1420,7 @@ export default function ChineseCharsPracticeSession() {
               size="2"
               className="mt-6"
             >
-              返回生字库
+              {returnLabel}
             </Button>
           </StickerCard>
         )}

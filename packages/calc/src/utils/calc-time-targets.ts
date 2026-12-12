@@ -97,6 +97,8 @@ export const TIME_TARGETS: Record<string, TimeTarget> = {
   // 混合骨架
   as: { entry: [15, 18], stable: [12, 15], fluent: [10, 12], auto: [8, 8] },
   md: { entry: [15, 18], stable: [12, 15], fluent: [10, 12], auto: [8, 8] },
+  as_reorder: { entry: [15, 18], stable: [12, 15], fluent: [10, 12], auto: [8, 8] },
+  md_reorder: { entry: [15, 18], stable: [12, 15], fluent: [10, 12], auto: [8, 8] },
   asm: { entry: [20, 25], stable: [15, 18], fluent: [12, 15], auto: [10, 10] },
   asmd: { entry: [30, 35], stable: [22, 26], fluent: [15, 18], auto: [12, 15] },
   as_m_paren: { entry: [30, 35], stable: [22, 26], fluent: [17, 23], auto: [15, 18] },

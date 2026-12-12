@@ -3,6 +3,7 @@ import { parseSignature, type AstNode } from './calc-ast'
 import { addHasCarry, subHasBorrow } from './calc-block-gens'
 import { BLOCKS } from './calc-blocks'
 import { SKELETONS } from './calc-mixed'
+import { isReorderSkeleton, reorderTerms, type ReorderSkeleton } from './calc-reorder'
 import { learningStatusOf, type LearningStatus } from './calc-coverage'
 import { hasIndependentAttempt } from './calc-evidence'
 
@@ -471,6 +472,44 @@ function astDepth(node: AstNode): number {
   return 1 + Math.max(astDepth(node.left), astDepth(node.right))
 }
 
+const REORDER_CELLS: Record<ReorderSkeleton, StructureCell[]> = {
+  as_reorder: [
+    { key: 'addend:larger', label: '末项大于减数' },
+    { key: 'addend:smaller', label: '末项小于减数' },
+    { key: 'carry:yes', label: '先加时进位' },
+    { key: 'carry:no', label: '先加时不进位' },
+  ],
+  md_reorder: [
+    { key: 'dividend:smaller', label: '被除数小于除数' },
+    { key: 'dividend:larger', label: '被除数大于除数' },
+    { key: 'factor:multiple', label: '末项是除数的倍数' },
+    { key: 'factor:combined', label: '相乘后才能整除' },
+  ],
+}
+
+/** Settlement only has the signature. Local scheduling also knows the configured range. */
+export function mixedCellKeys(signature: string, op?: MixedOp): string[] {
+  try {
+    const ast = parseSignature(signature)
+    if (typeof ast === 'number') return []
+    const terms = reorderTerms(ast, op?.skeleton === 'as_reorder' ? op.reorderLimit ?? 100 : undefined)
+    if (terms) {
+      const { kind, a, b, c } = terms
+      if (op && op.skeleton !== kind) return []
+      return kind === 'as_reorder'
+        ? [c > b ? 'addend:larger' : 'addend:smaller', addHasCarry(a, c) ? 'carry:yes' : 'carry:no']
+        : [a < b ? 'dividend:smaller' : 'dividend:larger', c % b === 0 ? 'factor:multiple' : 'factor:combined']
+    }
+    if (op && isReorderSkeleton(op.skeleton)) return []
+    return [
+      ast.op === 'add' || ast.op === 'sub' ? 'root:addsub' : 'root:muldiv',
+      astDepth(ast) >= 3 ? 'depth:3' : 'depth:2',
+    ]
+  } catch {
+    return []
+  }
+}
+
 export function mixedStructureModels(ops: MixedOp[]): StructureModel[] {
   return ops
     .filter((op) => op.enabled)
@@ -491,7 +530,7 @@ export function mixedStructureModels(ops: MixedOp[]): StructureModel[] {
         label: op.label ?? skeleton?.label ?? op.skeleton,
         group: 'mixed',
         version: 'v1',
-        cells: [
+        cells: isReorderSkeleton(op.skeleton) ? REORDER_CELLS[op.skeleton] : [
           rootKey === 'root:addsub'
             ? { key: 'root:addsub', label: '根运算为加减' }
             : { key: 'root:muldiv', label: '根运算为乘除' },
@@ -500,18 +539,7 @@ export function mixedStructureModels(ops: MixedOp[]): StructureModel[] {
             label: key === 'depth:3' ? '三层及以上' : '一至两层运算',
           })),
         ],
-        classify(signature: string) {
-          try {
-            const ast = parseSignature(signature)
-            if (typeof ast === 'number') return []
-            return [
-              ast.op === 'add' || ast.op === 'sub' ? 'root:addsub' : 'root:muldiv',
-              astDepth(ast) >= 3 ? 'depth:3' : 'depth:2',
-            ]
-          } catch {
-            return []
-          }
-        },
+        classify: (signature: string) => mixedCellKeys(signature, op),
       }
     })
 }

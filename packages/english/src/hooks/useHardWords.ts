@@ -41,7 +41,9 @@ async function readFilmRows(userId: string): Promise<FilmRow[]> {
       signal: AbortSignal.timeout(10_000),
     })
     if (!response.ok) throw Error('无法读取影片名称')
-    return await response.json() as FilmRow[]
+    const rows: FilmRow[] = await response.json()
+    if (!Array.isArray(rows)) throw Error('无法读取影片名称')
+    return rows
   } catch {
     return readPages<FilmRow>('theater_study_items', 'film_id,item_key,position_ms,cue_text,detail',
       ['film_id', 'item_key'], userId, true)
@@ -68,37 +70,50 @@ async function readStoryDirectory(userId: string): Promise<StoryChapterDirectory
     signal: AbortSignal.timeout(15_000),
   })
   if (!response.ok) throw Error('无法读取故事章节目录')
-  return response.json()
+  const directory: StoryChapterDirectory = await response.json()
+  if (!Array.isArray(directory) || !directory.length || !directory.every(series => Array.isArray(series?.volumes)
+    && series.volumes.every(volume => Array.isArray(volume?.chapters)))) {
+    throw Error('无法读取故事章节目录')
+  }
+  return directory
 }
 
-async function loadSavedWords(userId: string): Promise<SavedWord[]> {
-  const [films, stories, readings] = await Promise.all([
-    readFilmRows(userId),
-    readPages<StoryRow>('story_sentence_difficult_words',
-      'series_slug,volume_slug,chapter_key,sentence_index,sentence_text,sentence_fingerprint,term',
-      ['series_slug', 'volume_slug', 'chapter_key', 'sentence_index', 'sentence_fingerprint', 'term_key'], userId),
-    readPages<ReadingRow>('english_reading_hard_words', 'passage_key,passage_title,sentence_text,sentence_fingerprint,term',
-      ['passage_key', 'sentence_fingerprint', 'term_key'], userId),
-  ])
+const filmStore = createUserSessionStore<FilmRow[]>('english_saved_hard_words:film', {
+  fetch: readFilmRows, empty: [],
+})
+const storyStore = createUserSessionStore<StoryRow[]>('english_saved_hard_words:story', {
+  fetch: userId => readPages<StoryRow>('story_sentence_difficult_words',
+    'series_slug,volume_slug,chapter_key,sentence_index,sentence_text,sentence_fingerprint,term',
+    ['series_slug', 'volume_slug', 'chapter_key', 'sentence_index', 'sentence_fingerprint', 'term_key'], userId),
+  empty: [],
+})
+const readingStore = createUserSessionStore<ReadingRow[]>('english_saved_hard_words:reading', {
+  fetch: userId => readPages<ReadingRow>('english_reading_hard_words', 'passage_key,passage_title,sentence_text,sentence_fingerprint,term',
+    ['passage_key', 'sentence_fingerprint', 'term_key'], userId),
+  empty: [],
+})
+const directoryStore = createUserSessionStore<StoryChapterDirectory | null>('english_saved_hard_words:directory', {
+  fetch: readStoryDirectory, empty: null,
+})
+
+function collectWords(films: FilmRow[], stories: StoryRow[], readings: ReadingRow[], directory: StoryChapterDirectory | null) {
   const words = films.map(filmWord)
 
-  if (stories.length) {
-    const directory = await readStoryDirectory(userId)
-    for (const row of stories) {
-      const series = directory.find(series => series.slug === row.series_slug)
-      if (!series) continue
-      const volume = series.volumes.find(volume => volume.slug === row.volume_slug)
-      const chapter = volume?.chapters.find(chapter => chapter.key === row.chapter_key)
-      const path = [row.series_slug, row.volume_slug, row.chapter_key].map(encodeURIComponent).join('/')
-      words.push({
-        term: row.term,
-        source: {
-          id: 'story:' + [path, row.sentence_index, row.sentence_fingerprint].join(':'),
-          kind: 'story', title: [volume?.title ?? row.volume_slug, chapter?.title ?? row.chapter_key].join(' · '),
-          sentence: row.sentence_text, href: '/stories/' + path,
-        },
-      })
-    }
+  for (const row of stories) {
+    const series = directory?.find(series => series.slug === row.series_slug)
+    // Missing title metadata must not hide saved words, even with a partial directory.
+    if (!series && row.series_slug.startsWith('zh-')) continue
+    const volume = series?.volumes.find(volume => volume.slug === row.volume_slug)
+    const chapter = volume?.chapters.find(chapter => chapter?.key === row.chapter_key)
+    const path = [row.series_slug, row.volume_slug, row.chapter_key].map(encodeURIComponent).join('/')
+    words.push({
+      term: row.term,
+      source: {
+        id: 'story:' + [path, row.sentence_index, row.sentence_fingerprint].join(':'),
+        kind: 'story', title: [volume?.title ?? row.volume_slug, chapter?.title ?? row.chapter_key].join(' · '),
+        sentence: row.sentence_text, href: '/stories/' + path,
+      },
+    })
   }
 
   for (const row of readings) {
@@ -114,13 +129,11 @@ async function loadSavedWords(userId: string): Promise<SavedWord[]> {
   return words
 }
 
-const savedWordsStore = createUserSessionStore<SavedWord[]>('english_saved_hard_words', {
-  fetch: loadSavedWords, empty: [],
-})
-
 export function refreshSavedHardWords(userId: string) {
-  savedWordsStore.invalidate(userId)
-  void savedWordsStore.ensureLoaded(userId).catch(() => undefined)
+  for (const store of [filmStore, storyStore, readingStore]) {
+    store.invalidate(userId)
+    void store.ensureLoaded(userId).catch(() => undefined)
+  }
 }
 
 export async function saveReadingHardWord(userId: string, passage: ReadingPassage, term: string, sentence: string) {
@@ -134,10 +147,14 @@ export async function saveReadingHardWord(userId: string, passage: ReadingPassag
 export function useHardWords(enabled = true) {
   const { user } = useAuth()
   const owner = enabled ? user : null
-  const { data, isLoading, error } = savedWordsStore.useSessionData(owner)
+  const films = filmStore.useSessionData(owner)
+  const stories = storyStore.useSessionData(owner)
+  const readings = readingStore.useSessionData(owner)
+  const directory = directoryStore.useSessionData(stories.data.length ? owner : null)
   const { rows } = useEnglishWrong(owner)
   const savedWords = useMemo(() => {
     const terms = new Map<string, { term: string; sources: HardWordSource[] }>()
+    const data = collectWords(films.data, stories.data, readings.data, directory.data)
     for (const { term, source } of data) {
       const key = hardWordKey(term)
       if (!key) continue
@@ -149,10 +166,21 @@ export function useHardWords(enabled = true) {
       }
     }
     return terms
-  }, [data])
+  }, [films.data, stories.data, readings.data, directory.data])
   const match = useMemo(() => createHardWordMatcher([
     ...savedWords.keys(), ...rows.map(({ wordKey }) => wordKey.split('::').at(-1) ?? ''),
   ]), [rows, savedWords])
 
-  return { savedWords, match, isLoading, error, retry: () => { if (owner) refreshSavedHardWords(owner.id) } }
+  const isLoading = films.isLoading || stories.isLoading || readings.isLoading
+  const error = films.error || stories.error || readings.error
+  const failures = [
+    { label: '电影收藏', error: films.error, store: filmStore },
+    { label: '故事收藏', error: stories.error, store: storyStore },
+    { label: '课文收藏', error: readings.error, store: readingStore },
+    { label: '故事章节标题', error: directory.error, store: directoryStore },
+  ].filter(source => source.error).map(({ label, store }) => ({
+    label,
+    retry: () => { if (owner) void store.ensureLoaded(owner.id).catch(() => undefined) },
+  }))
+  return { savedWords, match, isLoading, error, failures }
 }

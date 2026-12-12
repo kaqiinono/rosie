@@ -383,6 +383,50 @@ a.rt-Button[aria-current='page'] {
   overflow-wrap: anywhere;
 }
 
+@media (width < 40rem) {
+  .rosie-AnswerChoiceGroup[data-mobile-letters] .rosie-AnswerChoiceOption {
+    position: relative;
+    align-items: flex-start;
+    gap: var(--space-2);
+    padding: var(--space-2) 0;
+    font-size: var(--font-size-3);
+    --line-height: var(--line-height-3);
+    --letter-spacing: var(--letter-spacing-3);
+  }
+
+  /* Keep the actual radio over the letter for touch and keyboard navigation. */
+  .rosie-AnswerChoiceGroup[data-mobile-letters] .rt-BaseRadioRoot {
+    position: absolute;
+    width: 28px;
+    height: 28px;
+    opacity: 0;
+  }
+
+  .rosie-AnswerChoiceGroup[data-mobile-letters] .rosie-AnswerChoiceLetter {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 28px;
+    height: 28px;
+    border-radius: 50%;
+    background-color: var(--gray-3);
+  }
+
+  .rosie-AnswerChoiceGroup[data-mobile-letters] .rosie-AnswerChoiceLabel {
+    padding-top: calc((28px - var(--line-height-3)) / 2);
+  }
+
+  .rosie-AnswerChoiceGroup[data-mobile-letters] .rt-BaseRadioRoot[data-state='checked'] ~ .rosie-AnswerChoiceLetter {
+    background-color: var(--amber-9);
+    color: var(--amber-12);
+  }
+
+  .rosie-AnswerChoiceGroup[data-mobile-letters] .rt-BaseRadioRoot:focus-visible ~ .rosie-AnswerChoiceLetter {
+    outline: 2px solid var(--accent-11);
+    outline-offset: 2px;
+  }
+}
+
 /* ---------- 浮层层级 ---------- */
 
 /* Select / Popover / DropdownMenu 的弹出层要盖过手写的 fixed z-[100] 全屏编辑器（Radix 的 popper 外层会沿用内容的 z-index）。 */
@@ -431,6 +475,27 @@ a.rt-Button[aria-current='page'] {
 }
 .rosie-AnswerChoiceGroup[data-layout='images'] .rosie-AnswerChoiceLabel {
   flex: 1;
+}
+.rosie-AnswerChoiceGroup[data-listening-pictures] {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.rosie-AnswerChoiceGroup[data-listening-pictures] .rt-BaseRadioRoot {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+.rosie-AnswerChoiceGroup[data-listening-pictures] .rt-BaseRadioRoot:focus-visible ~ .rt-Badge {
+  outline: 2px solid var(--accent-11);
+  outline-offset: 2px;
+}
+.rosie-AnswerChoiceGroup[data-listening-pictures] .rt-IconButton {
+  margin: 0;
+  width: 44px;
+  height: 44px;
 }
 .rosie-AnswerChoiceGroup[data-layout='grid'] {
   display: grid;

@@ -2,39 +2,55 @@
 
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
+import Image from 'next/image'
 import Link from 'next/link'
 import { getBookPoems, getBookAccumulation } from '../utils/chinese-book-content'
+import { getChineseBook } from '../utils/chinese-books'
 import {
   ACCUMULATION_KIND_LABEL,
+  accumulationItemId,
   accumulationLessonKey,
   availableAccumulationItems,
   buildAccumulationQuizItems,
 } from '../utils/chinese-accumulation-helpers'
 import AccumulationQuizRunner from './accumulation/AccumulationQuizRunner'
-import PoemList from './poems/PoemList'
+import PoemList, { StudyHelpHint, StudyText, type StudyHelpProps } from './poems/PoemList'
 import PoemRecite from './poems/PoemRecite'
 import { getGardenLessonGroups } from '../utils/chinese-garden-helpers'
 import { chineseRoute } from '../utils/chinese-routes'
 import { useChineseContext } from '../context/ChineseContext'
-import { ChinesePageHeader, ChinesePageShell } from './ChinesePageLayout'
-import { Button } from '@rosie/ui/themes'
-import { StickerCard } from '@rosie/ui'
+import { ChineseHomeSectionTitle, ChinesePageShell } from './ChinesePageLayout'
+import { Badge, Button } from '@rosie/ui/themes'
+import { ArrowIcon, StickerCard } from '@rosie/ui'
 
-export default function ChineseAccumulationPage() {
+const kindStickers = {
+  idiom_4: '/english-adventure/library.webp',
+  xiehouyu: '/home-stickers/lightning.webp',
+  proverb: '/english-adventure/reading.webp',
+  quote: '/math-adventure/notes.webp',
+  poem: '/home-stickers/calligraphy.webp',
+}
+
+export default function ChineseAccumulationPage({ onExplain }: StudyHelpProps) {
   const searchParams = useSearchParams()
   const { bookSlug } = useChineseContext()
   const unitParam = searchParams.get('unit')
   const unitFilter = unitParam ? Number(unitParam) : undefined
   const target = searchParams.get('target') ?? searchParams.get('lesson')
-  return <AccumulationPractice key={`${bookSlug}-${unitParam}-${target}`} unitFilter={unitFilter} target={target} />
+  return <AccumulationPractice key={`${bookSlug}-${unitParam}-${target}`} unitFilter={unitFilter} target={target} onExplain={onExplain} />
 }
 
-function AccumulationPractice({ unitFilter, target }: { unitFilter?: number; target: string | null }) {
+function AccumulationPractice({ unitFilter, target, onExplain }: StudyHelpProps & { unitFilter?: number; target: string | null }) {
   const { addWrong, markWrongResolved, lessonGroups, bookSlug, reviewHolds, isCharDataLoading, charDataError } = useChineseContext()
   const accumulation = useMemo(() => getBookAccumulation(bookSlug), [bookSlug])
   const visibleBlocks = useMemo(
-    () => accumulation.map((block) => ({ ...block, items: availableAccumulationItems(block, reviewHolds) }))
-      .filter((block) => block.items.length > 0),
+    () => accumulation.map(block => {
+      const available = new Set(availableAccumulationItems(block, reviewHolds))
+      const items = block.items.flatMap((item, index) => available.has(item)
+        ? [{ ...item, id: accumulationItemId(block, index) }]
+        : [])
+      return { ...block, items }
+    }).filter(block => block.items.length > 0),
     [accumulation, reviewHolds],
   )
   const gardenPoems = useMemo(
@@ -46,6 +62,7 @@ function AccumulationPractice({ unitFilter, target }: { unitFilter?: number; tar
   const [activeUnit, setActiveUnit] = useState<number | 'all'>(unitFilter ?? 'all')
   const [activeLesson, setActiveLesson] = useState(target)
   const [quizzing, setQuizzing] = useState(unitFilter !== undefined)
+  const [itemIndex, setItemIndex] = useState(0)
   const poem = gardenPoems.find((entry) => entry.unit === activeUnit && entry.id === activeLesson)
 
   const items = useMemo(
@@ -54,11 +71,8 @@ function AccumulationPractice({ unitFilter, target }: { unitFilter?: number; tar
     [activeUnit, activeLesson, accumulation, reviewHolds],
   )
 
-  const handleComplete = (results: { id: string; correct: boolean }[]) => {
-    for (const r of results) {
-      if (r.correct) void markWrongResolved(r.id, 'accumulation')
-      else void addWrong(r.id, 'accumulation', 'accumulation')
-    }
+  const returnToList = () => {
+    setItemIndex(0)
     setQuizzing(false)
   }
 
@@ -66,92 +80,121 @@ function AccumulationPractice({ unitFilter, target }: { unitFilter?: number; tar
     return <p className="p-4 text-center">{charDataError ? '暂时无法读取审核状态，请稍后重试。' : '正在读取积累内容…'}</p>
   }
 
-  if (quizzing && (poem || items.length > 0 || activeLesson)) {
+  if (quizzing) {
     return (
-      <div className="mx-auto max-w-lg px-4 py-6">
+      <ChinesePageShell className="max-md:py-3">
         <Button
           type="button"
-          onClick={() => setQuizzing(false)}
-          variant="ghost"
+          onClick={returnToList}
+          variant="soft"
           color="teal"
-          size="1"
-          className="mb-4"
+          size="3"
+          className="mb-4 min-h-11"
         >
-          ← 返回列表
+          <ArrowIcon className="rotate-180" size={16} /> 返回列表
         </Button>
-        {poem ? <PoemRecite poem={poem} /> : items.length > 0 ? (
-          <AccumulationQuizRunner key={items.map((item) => item.id).join('/')} items={items} onComplete={handleComplete} />
-        ) : <p>这组内容暂时无法练习。</p>}
-      </div>
+        {poem ? <PoemRecite book={bookSlug} poem={poem} onComplete={returnToList} /> : (
+          <AccumulationQuizRunner
+            book={bookSlug}
+            items={items}
+            index={itemIndex}
+            onIndexChange={setItemIndex}
+            onAnswer={({ id }, correct) => {
+              if (correct === null) return
+              if (correct) void markWrongResolved(id, 'accumulation')
+              else void addWrong(id, 'accumulation', 'accumulation')
+            }}
+            onComplete={returnToList}
+          />
+        )}
+      </ChinesePageShell>
     )
   }
 
   return (
-    <ChinesePageShell width="wide">
-      <ChinesePageHeader title="日积月累" description="课后积累 · 语文园地 · 词语 · 谚语 · 名言" />
+    <ChinesePageShell width="wide" className="space-y-6 sm:space-y-8">
+      <h1 className="sr-only">{getChineseBook(bookSlug)?.label}日积月累</h1>
+      {!visibleBlocks.length && !gardenGroups.length && !gardenPoems.length && (
+        <StickerCard role="status">本册暂时没有可练习的内容。</StickerCard>
+      )}
 
-      <section className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,20rem),1fr))] gap-3 sm:gap-4">
-        {visibleBlocks.map((block) => (
-          <StickerCard key={`${accumulationLessonKey(block)}-${block.kind}`} tone="mint" radius="md" elevation="sm">
-            <div className="flex h-full flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-              <div className="min-w-0 flex-1">
-                <p className="text-xs font-bold text-teal-700">
-                  第 {block.unit} 单元 · {block.lessonTitle ? `《${block.lessonTitle}》课后积累` : '语文园地'} · {ACCUMULATION_KIND_LABEL[block.kind]}
-                </p>
-                <ul className="mt-2 space-y-1">
-                  {block.items.slice(0, 3).map((item) => (
-                    <li key={item.text} className="text-sm text-text-primary">
-                      {item.text}
-                      {item.answer ? ` — ${item.answer}` : ''}
+      {visibleBlocks.length > 0 && (
+        <section aria-labelledby="accumulation-phrases">
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+            <ChineseHomeSectionTitle id="accumulation-phrases">
+              词句积累 <Badge color="teal" radius="full">{visibleBlocks.length} 组</Badge>
+            </ChineseHomeSectionTitle>
+            <Button type="button" color="orange" size="3" className="min-h-11" onClick={() => {
+              setActiveUnit('all')
+              setActiveLesson(null)
+              setQuizzing(true)
+            }}>
+              全部默写 · {visibleBlocks.reduce((sum, block) => sum + block.items.length, 0)} 条
+            </Button>
+            {onExplain && <div className="w-full"><StudyHelpHint subject="词句" /></div>}
+          </div>
+          <div className="grid gap-4 min-[560px]:grid-cols-2 lg:grid-cols-3 lg:gap-5">
+            {visibleBlocks.map(block => (
+              <StickerCard as="article" key={`${accumulationLessonKey(block)}-${block.kind}`}
+                className="flex min-w-0 flex-col gap-3">
+                <header className="flex items-center justify-between gap-2">
+                  <h3 className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-bold text-text-secondary">
+                    <Badge color="teal" radius="full" size="2">第 {block.unit} 单元</Badge>
+                    <span>{block.lessonTitle ? `《${block.lessonTitle}》课后` : '语文园地'}</span>
+                  </h3>
+                  <Image src={block.lessonTitle ? '/home-stickers/life-tree.webp' : kindStickers[block.kind]}
+                    alt="" width={48} height={48} unoptimized className="size-11 shrink-0 object-contain sm:size-12" />
+                </header>
+                <ul className={block.kind === 'idiom_4' ? 'grid grid-cols-2 gap-2' : 'divide-y divide-kid-line'}>
+                  {block.items.map(item => (
+                    <li key={item.id} className="min-w-0">
+                      <StudyText onExplain={onExplain} target={{
+                        bookSlug,
+                        kind: 'accumulation',
+                        id: item.id,
+                        title: item.text.length > 16 ? item.text.slice(0, 16) + '…' : item.text,
+                      }}>
+                        <span className={`block w-full min-w-0 text-base leading-relaxed font-medium whitespace-normal text-text-primary lg:text-lg ${block.kind === 'idiom_4' ? 'text-center' : 'text-left'}`}>
+                          {item.text}{item.answer && <span className="text-teal-800">——{item.answer}</span>}
+                        </span>
+                      </StudyText>
                     </li>
                   ))}
-                  {block.items.length > 3 && (
-                    <li className="text-xs text-text-muted">…共 {block.items.length} 条</li>
-                  )}
                 </ul>
-              </div>
-              <Button
-                type="button"
-                onClick={() => {
-                  setActiveUnit(block.unit)
-                  setActiveLesson(accumulationLessonKey(block))
-                  setQuizzing(true)
-                }}
-                variant="solid"
-                color="teal"
-                size="3"
-                className="shrink-0"
-              >
-                练习
-              </Button>
-            </div>
-          </StickerCard>
-        ))}
-      </section>
+                <footer className="mt-auto flex items-center justify-between gap-2 border-t border-dashed border-kid-line pt-3">
+                  <span className="text-sm font-bold text-text-secondary">
+                    {ACCUMULATION_KIND_LABEL[block.kind]} · {block.items.length} 条
+                  </span>
+                  <Button type="button" color="orange" size="3" variant="soft" className="min-h-11"
+                    aria-label={`默写第 ${block.unit} 单元${block.lessonTitle ?? '语文园地'}${ACCUMULATION_KIND_LABEL[block.kind]}`}
+                    onClick={() => {
+                      setActiveUnit(block.unit)
+                      setActiveLesson(accumulationLessonKey(block))
+                      setQuizzing(true)
+                    }}>
+                    默写 <ArrowIcon size={16} />
+                  </Button>
+                </footer>
+              </StickerCard>
+            ))}
+          </div>
+        </section>
+      )}
 
       {gardenGroups.length > 0 && (
-        <section className="mt-8">
-          <h2 className="text-text-secondary mb-3 text-sm font-bold tracking-wide">
-            识字加油站
-          </h2>
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] gap-3 sm:gap-4">
-            {gardenGroups.map((g) => (
-              <StickerCard
-                asChild
-                interactive
-                key={g.lessonKey}
-                tone="mint"
-                radius="md"
-                elevation="sm"
-                className="min-h-12 text-sm font-bold text-emerald-900 no-underline"
-              >
-                <Link href={`${chineseRoute(bookSlug, 'garden')}?lesson=${g.lessonKey}`}>
-                  <span className="flex items-center justify-between gap-3">
-                    <span>
-                      第{g.unit}单元 · {g.lessonTitle}
-                    </span>
-                    <span className="text-xs text-emerald-600">{g.recognize.length} 字 →</span>
-                  </span>
+        <section aria-labelledby="accumulation-garden">
+          <ChineseHomeSectionTitle id="accumulation-garden">
+            识字加油站 <Badge color="sky" highContrast radius="full">{gardenGroups.length} 组</Badge>
+          </ChineseHomeSectionTitle>
+          <div className="grid gap-3 min-[560px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {gardenGroups.map(g => (
+              <StickerCard asChild interactive key={g.lessonKey} size="sm" radius="md" elevation="sm">
+                <Link href={`${chineseRoute(bookSlug, 'garden')}?lesson=${g.lessonKey}`}
+                  className="flex items-center gap-2 no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700">
+                  <Badge color="sky" highContrast radius="full" className="shrink-0">第 {g.unit} 单元</Badge>
+                  <span className="font-bold text-text-primary">{g.lessonTitle}</span>
+                  <span className="ml-auto shrink-0 text-sm font-bold text-sky-800">{g.recognize.length} 字</span>
+                  <ArrowIcon size={16} className="shrink-0 text-sky-800" />
                 </Link>
               </StickerCard>
             ))}
@@ -159,25 +202,15 @@ function AccumulationPractice({ unitFilter, target }: { unitFilter?: number; tar
         </section>
       )}
 
-      <section className="mt-8">
-        <h2 className="text-text-secondary mb-3 text-sm font-bold tracking-wide">园地古诗</h2>
-        <PoemList poems={gardenPoems} basePath={chineseRoute(bookSlug, 'poems')} />
-      </section>
-
-      <Button
-        type="button"
-        onClick={() => {
-          setActiveUnit('all')
-          setActiveLesson(null)
-          setQuizzing(true)
-        }}
-        variant="outline"
-        color="teal"
-        size="3"
-        className="mt-6 w-full"
-      >
-        全部练习（{buildAccumulationQuizItems(accumulation, undefined, reviewHolds).length} 题）
-      </Button>
+      {gardenPoems.length > 0 && (
+        <section aria-labelledby="accumulation-poems">
+          <ChineseHomeSectionTitle id="accumulation-poems">
+            园地古诗 <Badge color="violet" radius="full">{gardenPoems.length} 首</Badge>
+          </ChineseHomeSectionTitle>
+          {onExplain && !visibleBlocks.length && <StudyHelpHint subject="诗句" />}
+          <PoemList poems={gardenPoems} bookSlug={bookSlug} basePath={chineseRoute(bookSlug, 'poems')} onExplain={onExplain} />
+        </section>
+      )}
     </ChinesePageShell>
   )
 }

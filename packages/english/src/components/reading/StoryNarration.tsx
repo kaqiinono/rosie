@@ -4,7 +4,7 @@ import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, 
 import { createPortal } from 'react-dom'
 import { usePlaylistPlayer } from '@rosie/player'
 import { LearningIcon, ListMusic } from '@rosie/ui'
-import { useAuth, useBaiduMediaError } from '@rosie/core'
+import { supabase, useAuth, useBaiduMediaError } from '@rosie/core'
 import { Button, IconButton, Select } from '@rosie/ui/themes'
 import { useBaiduReadingAudio } from '../../hooks/useBaiduReadingAudio'
 import { audioAlignmentUrl, lessonAudioUrl } from '../../utils/reading-audio-types'
@@ -13,6 +13,19 @@ import { storyNarrationTracks } from '../../utils/story-narration-tracks'
 import ReadingPlaybackToolbar from './ReadingPlaybackToolbar'
 
 const toolbarButtonSize = 'min-h-9 min-w-9 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11'
+const timingApi = '/api/stories/timing?'
+
+async function fetchStoryTiming(url: string, signal: AbortSignal) {
+  const { data: { session } } = await supabase.auth.getSession()
+  if (!session) throw new Error('story_timing_requires_session')
+  const response = await fetch(url, {
+    headers: { Authorization: 'Bearer ' + session.access_token },
+    cache: 'no-store',
+    signal,
+  })
+  if (!response.ok) throw new Error('story_timing_unavailable')
+  return response
+}
 
 type NarrationActions = {
   onEnterListening?: () => void
@@ -72,25 +85,42 @@ function NarrationTrack({ src, timeline, label, startTime, endTime, errorHost, p
     if (!media || !activeTrack || listeningOpen) return
     const track = document.createElement('track')
     track.kind = 'metadata'
-    track.src = timeline
+    const controller = new AbortController()
+    let objectUrl: string | undefined
+    // The audio cookie only covers /api/baidu/audio. Native tracks cannot send a bearer header.
+    if (timeline.startsWith(timingApi)) {
+      void fetchStoryTiming(timeline, controller.signal).then(response => response.blob()).then(blob => {
+        if (controller.signal.aborted) return
+        objectUrl = URL.createObjectURL(blob)
+        track.src = objectUrl
+      }).catch(() => {
+        if (!controller.signal.aborted) setNoTiming(true)
+      })
+    } else {
+      track.src = timeline
+    }
     const cues = track.track
     let active: HTMLElement | null = null
+    let activeId: string | null = null
     const sync = () => {
       if (media.paused || media.ended) return
-      const cue = cues?.activeCues?.[0]
-      const candidate = cue ? document.getElementById(cue.id) : null
+      const id = cues.activeCues?.[0]?.id || null
+      // A seek can land in a chapter the reader has not rendered yet.
+      if (id !== activeId) {
+        activeId = id
+        onActiveSentenceChange(id)
+      }
+      const candidate = id ? document.getElementById(id) : null
       const next = candidate?.hasAttribute('data-story-sentence') ? candidate : null
       if (next === active) return
       active?.removeAttribute('data-story-speaking')
       active = next
-      if (active) {
-        onActiveSentenceChange(active.id)
-        active.setAttribute('data-story-speaking', '')
-      }
+      active?.setAttribute('data-story-speaking', '')
     }
     function clearHighlight() {
       active?.removeAttribute('data-story-speaking')
       active = null
+      activeId = null
       onActiveSentenceChange(null)
     }
     track.onload = () => {
@@ -102,12 +132,15 @@ function NarrationTrack({ src, timeline, label, startTime, endTime, errorHost, p
     timingTrack.current = track
     cues.mode = 'hidden'
     cues.addEventListener('cuechange', sync)
+    media.addEventListener('timeupdate', sync)
     media.addEventListener('play', sync)
     media.addEventListener('pause', clearHighlight)
     media.addEventListener('ended', clearHighlight)
     sync()
     return () => {
+      controller.abort()
       cues.removeEventListener('cuechange', sync)
+      media.removeEventListener('timeupdate', sync)
       media.removeEventListener('play', sync)
       media.removeEventListener('pause', clearHighlight)
       media.removeEventListener('ended', clearHighlight)
@@ -115,6 +148,7 @@ function NarrationTrack({ src, timeline, label, startTime, endTime, errorHost, p
       track.onload = null
       track.onerror = null
       track.remove()
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
       clearHighlight()
     }
   }, [activeTrack, audioRef, listeningOpen, onActiveSentenceChange, timeline])
@@ -203,22 +237,21 @@ export function useStoryNarration({ series, volume, chapters, full }: {
   const { user } = useAuth()
   const { hasAudio, error, isLoading } = useBaiduReadingAudio(user)
   const key = `story:${series}:${volume.slug}`
-  const base = `/story-timings/${series}/${volume.slug}`
+  const base = timingApi + new URLSearchParams({ series, volume: volume.slug })
   const chapter = !full && chapters.length === 1 ? chapters[0] : undefined
   const [index, setIndex] = useState<{ base: string; chapters: Record<string, TrackRange[]> } | null>(null)
   const needsIndex = Boolean(chapter && !chapter.fullNarrationRange && volume.originalAudioFiles?.some(
     filename => filename === `${volume.slug}.mp3` || filename.startsWith('part-'),
   ))
   useEffect(() => {
-    if (!needsIndex) return
+    if (!needsIndex || !user?.id) return
     const controller = new AbortController()
-    void fetch(`${base}/track-index.json`, { signal: controller.signal }).then(async response => {
-      if (!response.ok) return
+    void fetchStoryTiming(`${base}&file=track-index.json`, controller.signal).then(async response => {
       const body = await response.json()
       if (body?.chapters && !controller.signal.aborted) setIndex({ base, chapters: body.chapters })
     }).catch(() => {})
     return () => controller.abort()
-  }, [base, needsIndex])
+  }, [base, needsIndex, user?.id])
   const choices = useMemo(() => {
     const ranges = chapter && index?.base === base ? index.chapters[chapter.key] : undefined
     const tracks = storyNarrationTracks(volume, chapters)
@@ -242,7 +275,7 @@ export function useStoryNarration({ series, volume, chapters, full }: {
         startTime: boundedRange ? boundedRange.startMs / 1000 : 0,
         endTime: boundedRange ? boundedRange.endMs / 1000 : Infinity,
         timeline: item.file === 'title' || item.file === 'credits'
-          ? `${base}/${item.file}.vtt` : audioAlignmentUrl(key, item.slot),
+          ? `${base}&file=${item.file}.vtt` : audioAlignmentUrl(key, item.slot),
       }]
     })
   }, [base, chapter, chapters, hasAudio, index, key, volume])

@@ -1,18 +1,10 @@
 'use client'
 
-import { useEffect, useMemo } from 'react'
-import { useAuth, todayStr } from '@rosie/core'
-import { useWeeklyPlan, useAdaptiveTodayProgress } from '@rosie/english'
-import { useMathWeeklyPlan } from '@rosie/math-kit/hooks/useMathWeeklyPlan'
-import { mathAssignmentsForDate } from '@rosie/math-kit/utils/math-helpers'
-import { useCalcDaily } from '@rosie/calc'
-import {
-  useChineseRoadmapProgress,
-  useChineseRoadmapPlan,
-  setActiveChineseBook,
-  formatPlanRunByType,
-  planRunTypeLabel,
-} from '@rosie/chinese'
+import { formatPlanRunByType, planRunTypeLabel } from '@rosie/chinese'
+import { LoadingOverlay, StickerCard } from '@rosie/ui'
+import { summarizeToday } from '@/lib/home-study-progress'
+import { useTodayPlanOverview } from './TodayPlanSummary'
+import { dateLabel as formatDateLabel } from './useTodayLabel'
 
 function formatDuration(sec: number | null | undefined): string {
   if (sec == null || sec < 0) return '—'
@@ -45,97 +37,29 @@ function StatRow({ label, value, color }: { label: string; value: string; color?
 }
 
 export default function TodayReport() {
-  const { user } = useAuth()
-  const today = todayStr()
-
-  // ── English ──
-  const { weeklyPlan: englishPlan } = useWeeklyPlan(user)
-  const { activePlan: activeAdaptive, summary: adaptiveToday } = useAdaptiveTodayProgress(user)
-  const englishToday = englishPlan?.days.find((d) => d.date === today)
-  const englishProgress = englishPlan?.progress[today]
-  const newWordKeys = englishToday?.newWordKeys ?? []
-  const englishDone = !!englishProgress?.quizDone
-
-  // ── Math ──
-  const { allPlans: mathPlans } = useMathWeeklyPlan(user)
-  const mathProblems = mathAssignmentsForDate(mathPlans, today)
-  const mathDoneCount = mathProblems.filter((p) => p.done).length
-
-  // ── Calc ──
-  const calcDaily = useCalcDaily(user)
-
-  // ── Chinese ──
-  useChineseRoadmapProgress(user)
   const {
-    activePlan: chineseActivePlan,
-    completedPlan: chineseCompletedPlan,
-    loadRunsForPlan,
-    runsByPlanId,
-  } = useChineseRoadmapPlan(user)
-  const chineseFocusPlan = chineseActivePlan ?? chineseCompletedPlan
+    today, offlineReady, overviewCards, englishPlan, englishProgress, overviewAdaptive, configured,
+    mathProblems, mathDoneCount, mathAllDone, calcDaily, calcAllDone, chineseDone,
+    chineseTodayRuns, activeSpecialPlan, specialProgress, specialPracticed, reportLoadFailed,
+  } = useTodayPlanOverview()
+  const dateLabel = formatDateLabel(today)
+  if (!offlineReady) return <LoadingOverlay visible placement="content" />
 
-  useEffect(() => {
-    if (chineseFocusPlan) {
-      setActiveChineseBook(chineseFocusPlan.bookSlug)
-      void loadRunsForPlan(chineseFocusPlan.id)
-    }
-  }, [chineseFocusPlan, loadRunsForPlan])
-
-  const chineseTodayRuns = useMemo(() => {
-    if (!chineseFocusPlan) return []
-    const runs = runsByPlanId[chineseFocusPlan.id] ?? []
-    return runs.filter((r) => r.finishedAt.startsWith(today))
-  }, [chineseFocusPlan, runsByPlanId, today])
-
-  // ── Aggregated stats ──
-  const totalDuration = useMemo(() => {
-    let sec = 0
-    for (const run of chineseTodayRuns) {
-      if (run.durationSeconds != null) sec += run.durationSeconds
-    }
-    // Math attempts don't have duration, calc has session-level data
-    // English doesn't track duration yet
-    return sec
-  }, [chineseTodayRuns])
-
-  const subjectsPracticed = useMemo(() => {
-    const list: string[] = []
-    if (chineseTodayRuns.length > 0) list.push('语文')
-    if (englishDone || (activeAdaptive && (adaptiveToday?.done ?? 0) > 0)) list.push('英语')
-    if (mathDoneCount > 0) list.push('数学')
-    if (calcDaily.todayDone > 0) list.push('口算')
-    return list
-  }, [
-    chineseTodayRuns,
-    englishDone,
-    activeAdaptive,
-    adaptiveToday,
-    mathDoneCount,
-    calcDaily.todayDone,
+  const english = overviewCards.find(card => card.key === 'english')!
+  const englishPracticed = Number(english.done) > 0 || (!overviewAdaptive && (
+    !!english.allDone || !!englishProgress?.readingDone || !!englishProgress?.wordAttempts?.length ||
+    (!configured && (!!englishProgress?.previewDone || !!englishProgress?.consolidateDone)) ||
+    (englishPlan?.pendingSession?.selectedDate === today && englishPlan.pendingSession.quizResults.length > 0)
+  ))
+  const chinesePracticed = !reportLoadFailed && (specialPracticed || chineseTodayRuns.length > 0)
+  const totalDuration = chineseTodayRuns.reduce((sec, run) => sec + (run.durationSeconds ?? 0), 0)
+  const summary = summarizeToday([
+    { practiced: chinesePracticed, done: chineseDone },
+    { practiced: englishPracticed, done: !!english.allDone },
+    { practiced: mathDoneCount > 0, done: mathAllDone },
+    { practiced: calcDaily.todayDone > 0, done: calcAllDone },
   ])
-
-  // ── Date label ──
-  const dateLabel = useMemo(() => {
-    const d = new Date()
-    const months = [
-      '1月',
-      '2月',
-      '3月',
-      '4月',
-      '5月',
-      '6月',
-      '7月',
-      '8月',
-      '9月',
-      '10月',
-      '11月',
-      '12月',
-    ]
-    const days = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
-    return `${months[d.getMonth()]}${d.getDate()}日 ${days[d.getDay()]}`
-  }, [])
-
-  const hasAnyPractice = subjectsPracticed.length > 0
+  const hasAnyPractice = summary.practiced > 0
 
   return (
     <div className="mx-auto max-w-[960px] px-4 py-6 sm:px-6">
@@ -147,14 +71,14 @@ export default function TodayReport() {
         <div className="mt-1 text-[18px] font-extrabold text-slate-900">{dateLabel}</div>
         <div className="mt-3 flex flex-wrap gap-2">
           <span className="shadow-sticker-sm rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-slate-600">
-            练习科目 {subjectsPracticed.length}/4
+            已练科目 {summary.practiced}/4
           </span>
           {totalDuration > 0 && (
             <span className="shadow-sticker-sm rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-slate-600">
-              总时长 {formatDuration(totalDuration)}
+              语文计划用时 {formatDuration(totalDuration)}
             </span>
           )}
-          {subjectsPracticed.length === 4 && (
+          {summary.allDone && (
             <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-bold text-emerald-700">
               全部完成
             </span>
@@ -162,16 +86,30 @@ export default function TodayReport() {
         </div>
       </div>
 
-      {!hasAnyPractice && (
+      {reportLoadFailed && (
+        <StickerCard tone="warning" role="status">语文进度暂时无法读取。</StickerCard>
+      )}
+      {!hasAnyPractice && !reportLoadFailed && (
         <div className="border-kid-line rounded-2xl border-2 bg-white p-8 text-center">
           <div className="text-3xl">📝</div>
-          <p className="mt-2 text-[14px] font-bold text-slate-600">今天还没有练习记录</p>
-          <p className="mt-1 text-[12px] text-slate-400">完成练习后这里会显示详细报告</p>
+          <p className="mt-2 text-[14px] font-bold text-slate-600">今日计划还没有练习记录</p>
+          <p className="mt-1 text-[12px] text-slate-400">开始练习后这里会显示详细报告</p>
         </div>
       )}
 
       <div className="grid gap-5 lg:grid-cols-2">
         {/* ── 语文 ── */}
+        {activeSpecialPlan && specialProgress && !reportLoadFailed && (
+          <StickerCard>
+            <SubjectHeader icon="📘" title="语文专项" color="#c2410c" />
+            <div className="mt-3 flex flex-col gap-1.5">
+              <p className="text-text-primary text-sm font-bold">{activeSpecialPlan.title}</p>
+              <StatRow label="本轮已练" value={`${specialProgress.completed}/${specialProgress.total} 题`} />
+              <StatRow label="今日提交" value={specialPracticed ? '已练习' : '暂无记录'} />
+              <StatRow label="本轮状态" value={chineseDone ? '已完成' : '未完成'} />
+            </div>
+          </StickerCard>
+        )}
         {chineseTodayRuns.length > 0 && (
           <div className="rounded-2xl border border-emerald-200/60 bg-white p-4">
             <SubjectHeader icon="📘" title="语文" color="#059669" />
@@ -197,7 +135,7 @@ export default function TodayReport() {
                       <StatRow
                         label="正确率"
                         value={
-                          run.accuracy != null
+                          run.total === 0 ? '本次练习不计分' : run.accuracy != null
                             ? `${Math.round(run.accuracy * 100)}%`
                             : `${run.correct}/${run.total}`
                         }
@@ -220,8 +158,7 @@ export default function TodayReport() {
                             >
                               <span className="font-medium text-emerald-800">{row.label}</span>
                               <span className="font-semibold text-emerald-700 tabular-nums">
-                                {row.correct}/{row.total}
-                                {row.accuracyPct != null ? ` (${row.accuracyPct}%)` : ''}
+                                {row.resultLabel}
                               </span>
                             </div>
                           ))}
@@ -248,31 +185,22 @@ export default function TodayReport() {
         )}
 
         {/* ── 英语 ── */}
-        {(englishDone || (activeAdaptive && (adaptiveToday?.done ?? 0) > 0)) && (
+        {englishPracticed && (
           <div className="rounded-2xl border border-teal-200/60 bg-white p-4">
             <SubjectHeader icon="📖" title="英语" color="#0d9488" />
             <div className="mt-3 flex flex-col gap-1.5">
-              {activeAdaptive ? (
-                <>
-                  <StatRow
-                    label="今日单词"
-                    value={`${adaptiveToday?.done ?? 0}/${adaptiveToday?.total ?? activeAdaptive.newWordsPerDay}`}
-                    color="#0d9488"
-                  />
-                  {adaptiveToday?.allDone && (
-                    <StatRow label="状态" value="已完成" color="#059669" />
-                  )}
-                </>
-              ) : (
-                <>
-                  <StatRow label="今日新词" value={`${newWordKeys.length} 个`} color="#0d9488" />
-                  <StatRow
-                    label="测验"
-                    value={englishDone ? '已完成' : '未完成'}
-                    color={englishDone ? '#059669' : '#94a3b8'}
-                  />
-                </>
+              <StatRow label="计划" value={overviewAdaptive ? '自适应' : englishPlan?.planKind === 'daily' ? '日计划' : '多日计划'} />
+              {configured ? <>
+                {configured.requiredToday > 0 && (
+                  <StatRow label="今日必记" value={`${configured.requiredPractised}/${configured.requiredToday}`} />
+                )}
+                {configured.previewToday > 0 && (
+                  <StatRow label="今日预习" value={`${configured.previewPractised}/${configured.previewToday}`} />
+                )}
+              </> : (
+                <StatRow label="今日单词" value={`${english.done ?? 0}/${english.total ?? 0}`} color="#0d9488" />
               )}
+              <StatRow label="状态" value={english.allDone ? '已完成' : '已练习'} color={english.allDone ? '#059669' : '#0d9488'} />
             </div>
           </div>
         )}
@@ -287,7 +215,7 @@ export default function TodayReport() {
                 value={`${mathDoneCount}/${mathProblems.length}`}
                 color="#c2410c"
               />
-              {mathDoneCount >= mathProblems.length && mathProblems.length > 0 && (
+              {mathAllDone && (
                 <StatRow label="状态" value="全部完成" color="#059669" />
               )}
             </div>

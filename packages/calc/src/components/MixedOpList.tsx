@@ -24,8 +24,11 @@ export default function MixedOpList({ mixedOps, onChange }: Props) {
   }
 
   const handleSave = (op: MixedOp) => {
-    const exists = mixedOps.some((m) => m.id === op.id)
-    onChange(exists ? mixedOps.map((m) => (m.id === op.id ? op : m)) : [...mixedOps, op])
+    if (editing && editing !== 'new') {
+      onChange(mixedOps.map((m) => (m.id === editing.id ? op : m)))
+    } else {
+      onChange([...mixedOps, op])
+    }
     setEditing(null)
   }
 

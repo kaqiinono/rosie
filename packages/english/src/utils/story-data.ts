@@ -7,7 +7,8 @@ import { chineseStorySeries } from './story-chinese-classics'
 import { tagorePoems } from './story-tagore-poems'
 import { kanekoPoems } from './story-kaneko-poems'
 import type { GlossaryWord } from './reading-data'
-import { standaloneChineseStoryVolume, type StorySeries } from './story-types'
+import type { StorySeries } from './story-types'
+import { storyCatalog } from './story-catalog'
 
 const STORY_GLOSSARY: GlossaryWord[] = [
   {
@@ -370,58 +371,6 @@ const standaloneStorySeries: StorySeries[] = [
 
 export const storySeries: StorySeries[] = [...standaloneStorySeries, ...warriorsSeries]
 
-export type StoryShelfEntry = Omit<StorySeries, 'volumes'> & {
-  count: number
-  unit: '本' | '辑' | '季' | '卷'
-}
-
-function toStoryShelfEntry({ volumes, ...series }: StorySeries): StoryShelfEntry {
-  return {
-    ...series,
-    count: volumes.filter((volume) => volume.kind !== 'guide').length,
-    unit: volumes.some((volume) => volume.poemTitles) ? '卷'
-      : series.language === 'zh' || series.seasonNumber ? '本' : '辑',
-  }
-}
-
-const warriorsSeasonEntries = warriorsSeries.map(toStoryShelfEntry)
-
-export const warriorsCollection = {
-  entry: {
-    slug: 'warriors',
-    title: 'Warriors',
-    language: 'en',
-    author: 'Erin Hunter',
-    description: 'Explore the lives of the warrior cats and their Clans.',
-    count: warriorsSeasonEntries.length,
-    unit: '季',
-  } satisfies StoryShelfEntry,
-  seasons: warriorsSeasonEntries,
-}
-
-export const storyShelfEntries = [
-  ...standaloneStorySeries.map(toStoryShelfEntry),
-  warriorsCollection.entry,
-]
-
-export type StoryBookSearchEntry = Pick<StorySeries, 'language' | 'author'> & {
-  href: string
-  title: string
-  description: string
-  seriesSlug: string
-  seriesTitle: string
-}
-
-export const storyBookSearchEntries: StoryBookSearchEntry[] = storySeries
-  .filter((series) => !standaloneChineseStoryVolume(series))
-  .flatMap((series) => series.volumes.map((volume) => ({
-    href: `/stories/${series.slug}/${volume.slug}`,
-    title: volume.title,
-    description: volume.description,
-    author: series.author,
-    language: series.language,
-    seriesSlug: series.slug,
-    seriesTitle: series.title,
-  })))
-
+export const { storyShelfEntries, storyBookSearchEntries, warriorsCollection } = storyCatalog(storySeries)
+export type { StoryBookSearchEntry, StoryShelfEntry } from './story-catalog'
 export { STORY_STAGE } from './story-types'

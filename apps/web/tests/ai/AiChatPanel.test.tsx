@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { Theme } from '@rosie/ui/themes'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@rosie/core', () => ({
@@ -61,7 +62,7 @@ describe('AiChatPanel teaching flow', () => {
       }),
     )
 
-    render(<AiChatPanel />)
+    render(<AiChatPanel />, { wrapper: Theme })
 
     expect(await screen.findByText('当前阶段：逐步提示')).toBeInTheDocument()
     expect(screen.getByText('已尝试 1 次 · 提示 2/3')).toBeInTheDocument()
@@ -142,8 +143,8 @@ describe('AiChatPanel teaching flow', () => {
         },
       ]),
     )
-    render(<AiChatPanel />)
-    fireEvent.click(screen.getByRole('button', { name: '打字员那道题怎么做？' }))
+    render(<AiChatPanel />, { wrapper: Theme })
+    fireEvent.click(screen.getByRole('button', { name: '让我做一道凑整法的题' }))
 
     expect(await screen.findByText('我们一步一步想。')).toBeInTheDocument()
     await waitFor(() => expect(sessionStorage.getItem('ai-conversation-id-v1')).toBe('00000000-0000-4000-8000-000000000001'))

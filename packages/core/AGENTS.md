@@ -16,6 +16,20 @@ shared types (`type.ts` — `Problem`/`WordEntry`/`Calc*`/voucher & mastery type
 ui/rewards/player. Only put something here if it's genuinely shared across modules. A type used
 by exactly one module belongs in that module's package, not here.
 
+## Learning dates
+
+Use `todayStr()` and `businessDate(instant)` for the Asia/Shanghai learning day.
+`getWeekStart(day, startDay)` defaults to Thursday. Keep plain YYYY-MM-DD plan dates
+as calendar values. Use `shiftCalendarDay`, `calendarDayDiff` and inclusive
+`calendarDayCount` for UTC arithmetic. `localDateStr` preserves device-local fields
+only for synthetic cells created by a local calendar. Pure engines can import these
+functions from `@rosie/core/calendar` without loading Supabase or React.
+
+Use `businessDayRange(day)` with inclusive start and exclusive end for timestamp
+queries. Client views use `useTodayStr()` to follow midnight and wake events.
+For per-day Supabase data, `createTodaySessionStore` keeps the original invalidation
+key and renews the current user's cache when its requested business day changes.
+
 ## User data fetching (session store)
 
 Default for any user-scoped Supabase read that pages remount often: `createUserSessionStore` in the
@@ -27,6 +41,8 @@ this unless explicitly requested.
 When choosing among stable scoped stores (for example, by lesson), `useSessionData` subscriptions,
 snapshot callbacks and initial-load effects follow both the user ID and the selected store's
 functions. Reuse each store instance; do not create a new store on every render.
+Mounted subscribers reload an invalidated slot. Local writes supersede older in-flight
+reads. Patching during the initial load requires a fresh read for the remaining rows.
 Agent rule: `.cursor/rules/session-store-data-fetch.mdc`. Design:
 `docs/superpowers/specs/2026-07-30-session-store-evolution-design.md`.
 
@@ -54,3 +70,14 @@ Legacy static entries may omit it. Features requiring durable word references mu
 ID rather than invent one from a spelling string or reuse a different stage's entry.
 
 Project media URLs preserve legacy object keys. Browser writes go through the web project-media API.
+
+## Practice drafts
+
+All local draft operations take an explicit authenticated user ID. Signed-out views see no
+drafts. Signing out keeps account-owned drafts and clears shared study selections.
+A successful server plan-list read may migrate only legacy drafts whose plan IDs all belong
+to the reader. Unowned drafts are ignored. English weekly drafts share the local envelope
+and update only the weekly plan's session metadata using the current plan revision.
+Cloud uploads retain the answer's saved time and rejected uploads remain unsynced.
+Completed drafts with `awaitingSettlement` survive midnight. Pass the acknowledged
+`savedAt` when clearing so an older response cannot erase a newer local revision.

@@ -15,6 +15,17 @@ export interface AiTeachingMetricRow {
 
 export interface AiQualityMetrics {
   assistantResponses: number
+  chat: {
+    prepared: number
+    cacheHits: number
+    modelCalls: number
+    successfulCalls: number
+    fallbackResponses: number
+    failures: Record<string, number>
+    inputTokens: number
+    outputTokens: number
+    callsWithTokenCounts: number
+  }
   knowledgeHitRate: number
   noSourceRate: number
   teachingSessions: number
@@ -34,9 +45,39 @@ export function aggregateAiQualityMetrics(
   sessions: AiTeachingMetricRow[],
 ): AiQualityMetrics {
   const assistant = conversations.filter((row) => row.role === 'assistant')
-  const knowledgeHits = assistant.filter(
-    (row) => Array.isArray(row.sources) && row.sources.length > 0,
-  ).length
+  let knowledgeHits = 0
+  const chat: AiQualityMetrics['chat'] = {
+    prepared: 0, cacheHits: 0, modelCalls: 0, successfulCalls: 0, fallbackResponses: 0,
+    failures: {}, inputTokens: 0, outputTokens: 0, callsWithTokenCounts: 0,
+  }
+  for (const { sources } of assistant) {
+    if (!Array.isArray(sources)) continue
+    if (sources.some((s) => isRecord(s) && typeof s.sourceRef === 'string')) knowledgeHits++
+    const usage = sources.at(-1)?.chatUsage
+    if (!isRecord(usage)) continue
+    if (usage.mode === 'prepared') chat.prepared++
+    if (usage.mode === 'cache') chat.cacheHits++
+    if (usage.mode === 'glm') {
+      chat.modelCalls++
+      chat.successfulCalls++
+    }
+    if (usage.mode === 'fallback') {
+      chat.fallbackResponses++
+      const reason = usage.failure
+      if (typeof reason === 'string' &&
+        ['unconfigured', 'daily_limit', 'quota', 'rate_limit', 'timeout', 'unavailable'].includes(reason)) {
+        chat.failures[reason] = (chat.failures[reason] ?? 0) + 1
+        if (reason !== 'daily_limit' && reason !== 'unconfigured') chat.modelCalls++
+      }
+    }
+    if (typeof usage.inputTokens === 'number' && typeof usage.outputTokens === 'number' &&
+      Number.isSafeInteger(usage.inputTokens) && usage.inputTokens >= 0 &&
+      Number.isSafeInteger(usage.outputTokens) && usage.outputTokens >= 0) {
+      chat.inputTokens += usage.inputTokens
+      chat.outputTokens += usage.outputTokens
+      chat.callsWithTokenCounts++
+    }
+  }
   const bySubject: AiQualityMetrics['bySubject'] = {
     english: { sessions: 0, completed: 0, verified: 0 },
     math: { sessions: 0, completed: 0, verified: 0 },
@@ -64,6 +105,7 @@ export function aggregateAiQualityMetrics(
   const sessionCount = sessions.length
   return {
     assistantResponses: responseCount,
+    chat,
     knowledgeHitRate: responseCount ? knowledgeHits / responseCount : 0,
     noSourceRate: responseCount ? (responseCount - knowledgeHits) / responseCount : 0,
     teachingSessions: sessionCount,

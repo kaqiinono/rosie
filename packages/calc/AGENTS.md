@@ -24,6 +24,11 @@ primitives below. You should not need to read other subject modules (math, engli
 Calc must never depend on another subject-module package, and `core`/`rewards` must never
 depend on calc.
 
+口算日历和报告以北京时间划分自然日，一周从周四开始。出题引擎和报告统计用
+`@rosie/core/calendar`，显式传入的练习日保持原值。今日场次和按日汇总缓存使用
+`createTodaySessionStore`，跨日或休眠恢复后重新读取。场次与汇总按稳定顺序分页，
+汇总保留历史日期，供计划日历选择。
+
 ## Layout
 
 ```
@@ -62,7 +67,9 @@ settlement/report/details RPCs on 2026-08-31 and bounded `prepare_calc_session` 
 Unified settlement has passed authenticated Preview smoke tests. Unified settlement, block progress,
 server selection, and server report default on as of 2026-09-01; their environment variables are
 optional emergency overrides only. Do not drop legacy tables merely because the RPCs exist—the
-production observation gate still applies.
+production observation gate still applies. The emergency compatibility path uses
+`record_calc_session_reward` to save the session and its reward together. Its primary key
+is the original draft UUID, so retrying a lost response cannot duplicate the reward.
 
 Imports within this package are **relative** (`../utils/calc-helpers`, `./NumberPad`). Do not
 introduce a path alias — Next compiles this package via `transpilePackages` and only the app's
@@ -96,6 +103,16 @@ the session override are targets. Fourteen sources can expand a ten-question tar
   Target percentages are 60/25/10/5 initially, 35/35/20/10 when stabilized and 10/30/30/30
   after graduation. Randomized rounding and pool availability affect individual sessions.
   Open-ended sources rank samples by missing and infrequent structure cells.
+- `as_reorder` (加减巧算) and `md_reorder` (乘除巧算) are independent mixed sources with
+  empty `blockIds`. Add them in 口算策略 → 混合运算. Each enabled source gets the usual
+  one-question floor, percentage or automatic allocation, and its own timing. Editing
+  the reorder skill or range assigns a new mixed ID to separate report and review scopes.
+  `calc-reorder.ts` constructs a − b + c with a < b ≤ a + c and `reorderLimit` bounding
+  a + c (20, 100 by default, or 1000). For a ÷ b × c, b does not divide a but divides
+  a × c. The dividend is 1–50, the divisor 2–9, the multiplier 2–9 or twice the divisor,
+  and the answer 1–100. Both exclude b = c. Keep the displayed order in signatures and
+  evaluate the integer product before division. Collisions search unused questions of
+  the same type. Scheduling and reports share the regrouping patterns in `mixedCellKeys`.
 - `calc-session-dedupe.ts` reserves actual carry-ins, matches overlapping finite pools and
   retries open-ended collisions. The default path removes exhausted slots. Auto mode may
   refill from selected sources. Manual mode never moves unused quota to a different source.

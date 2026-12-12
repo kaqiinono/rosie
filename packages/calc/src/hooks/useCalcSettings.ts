@@ -7,6 +7,7 @@ import type { BlockSel, CalcSettings, CalcTimingMode, MixedOp } from '@rosie/cor
 import { clampBonusSec } from '../utils/calc-session-policy'
 import { normalizeMixedOps, normalizeSelectedBlocks } from '../utils/calc-settings-normalize'
 import { allocatePercentages } from '../utils/calc-helpers'
+import { isReorderSkeleton } from '../utils/calc-reorder'
 
 const TIMING_MODES: CalcTimingMode[] = ['relaxed', 'strict', 'bonus']
 
@@ -77,7 +78,8 @@ function toMixedOp(v: Partial<MixedOp>): MixedOp {
   return {
     id: v.id ?? crypto.randomUUID(),
     skeleton: v.skeleton!,
-    blockIds: v.blockIds ?? [],
+    blockIds: v.skeleton && isReorderSkeleton(v.skeleton) ? [] : v.blockIds ?? [],
+    ...(v.skeleton === 'as_reorder' ? { reorderLimit: v.reorderLimit ?? 100 } : {}),
     enabled: v.enabled ?? true,
     label: v.label,
     count: v.count ?? 20,

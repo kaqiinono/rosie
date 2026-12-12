@@ -2,8 +2,10 @@
 
 import { useEffect, useState } from 'react'
 import { supabase } from '@rosie/core'
-import type { ReviewRecord, SummaryResponse, SummaryRow } from '../utils/unit-summary-types'
 import { useChineseContext } from '../context/ChineseContext'
+import { getChineseBook } from '../utils/chinese-books'
+import { reviewKey } from '../utils/unit-review'
+import type { BookReviewRow, ReviewRecord, SummaryResponse } from '../utils/unit-summary-types'
 import { chineseCharDataStore, updateReviewHolds } from './useChineseCharData'
 
 async function request<T>(owner: string, url: string, body?: object, signal?: AbortSignal): Promise<T> {
@@ -24,64 +26,72 @@ const message = (e: unknown) => e instanceof Error ? e.message : '暂时无法�
 export function useUnitSummary(unit: number) {
   const { bookSlug, user } = useChineseContext()
   const owner = user?.id
-  const url = '/api/chinese/unit-summary?book=' + bookSlug + '&unit=' + unit
+  const url = '/api/chinese/unit-summary?book=' + bookSlug
   const [data, setData] = useState<SummaryResponse>()
+  const [reviewing, setReviewing] = useState(false)
+  const [rows, setRows] = useState<BookReviewRow[]>()
   const [reload, setReload] = useState(0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  function close() {
+  function load(review: boolean) {
     setData(undefined)
+    setRows(undefined)
     setError('')
+    setReviewing(review)
     setReload(n => n + 1)
   }
 
   useEffect(() => {
     if (!owner) return
     const controller = new AbortController()
-    request<SummaryResponse>(owner, url, undefined, controller.signal).then(result => {
-      if (!controller.signal.aborted) setData(result)
-    }).catch(e => {
-      if (!controller.signal.aborted) setError(message(e))
+    const { signal } = controller
+    async function read(userId: string) {
+      if (!reviewing) {
+        const result = await request<SummaryResponse>(userId, url + '&unit=' + unit, undefined, signal)
+        if (!signal.aborted) setData(result)
+        return
+      }
+      // 每次只传一单元，全部取齐后再允许全选，避免漏审加载失败的单元。
+      const units = getChineseBook(bookSlug)?.units
+      if (!units?.length) throw new Error('暂时无法读取本册单元。')
+      const parts = await Promise.all(units.map(async ({ unit: unitNumber }) => {
+        const result = await request<SummaryResponse>(userId, url + '&unit=' + unitNumber, { action: 'open' }, signal)
+        return result.items.map(row => ({ ...row, unit: unitNumber }))
+      }))
+      if (!signal.aborted) setRows(parts.flat())
+    }
+    read(owner).catch(e => {
+      if (!signal.aborted) setError(message(e))
+      controller.abort()
     })
     return () => controller.abort()
-  }, [owner, reload, url])
+  }, [owner, reload, reviewing, bookSlug, url, unit])
 
-  useEffect(() => {
-    if (!data?.ticket) return
-    const timer = window.setTimeout(close, Math.max(0, Number(data.ticket.split('.')[0]) - Date.now()))
-    return () => window.clearTimeout(timer)
-  }, [data?.ticket])
-
-  async function open(pin: string) {
-    if (!owner || busy) return
+  async function save(selected: BookReviewRow[], decision: ReviewRecord['decision'], note = '') {
+    if (!owner || !rows || !selected.length || busy) return false
     setBusy(true)
     setError('')
     try {
-      setData(await request<SummaryResponse>(owner, url, { action: 'open', pin }))
-    } catch (e) {
-      setError(message(e))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function save(item: SummaryRow, decision: ReviewRecord['decision'], note: string) {
-    if (!owner || !data?.ticket || busy) return false
-    setBusy(true)
-    setError('')
-    try {
-      const { review } = await request<{ review: ReviewRecord }>(owner, url, {
-        action: 'save', ticket: data.ticket, key: item.key, hash: item.hash,
-        version: item.review?.version ?? null, decision, note,
-      })
-      setData(prev => prev && prev.ticket === data.ticket
-        ? { ...prev, items: prev.items.map(row => row.key === item.key ? { ...row, review } : row) }
-        : prev)
+      const items = selected.map(({ unit, key, hash, review }) => ({ unit, key, hash, version: review?.version ?? null }))
+      const { review } = await request<{ review: ReviewRecord }>(owner, url, { action: 'save', items, decision, note })
+      const keys = new Set(selected.map(reviewKey))
+      setRows(rows.map(row => {
+        if (!keys.has(reviewKey(row))) return row
+        const previousNote = decision === 'archived' && !review.note && row.review?.note
+        return { ...row, review: previousNote ? { ...review, note: previousNote } : review }
+      }))
       const holds = chineseCharDataStore.getSnapshot(owner).data.holds
       const next = new Set(holds[bookSlug])
-      if (decision === 'revise') next.add(item.key)
-      else next.delete(item.key)
+      for (const { key } of selected) {
+        if (decision === 'revise') next.add(key)
+        else next.delete(key)
+        if (key.startsWith('text:')) {
+          const archiveKey = 'dictation:' + key.slice(5)
+          if (decision === 'archived') next.add(archiveKey)
+          else next.delete(archiveKey)
+        }
+      }
       updateReviewHolds(owner, { ...holds, [bookSlug]: [...next] })
       return true
     } catch (e) {
@@ -91,5 +101,6 @@ export function useUnitSummary(unit: number) {
       setBusy(false)
     }
   }
-  return { data, busy, error, close, open, save }
+
+  return { data, rows, reviewing, busy, error, clearError: () => setError(''), load, save }
 }

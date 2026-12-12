@@ -13,10 +13,9 @@ import {
 } from '../../utils/english-helpers'
 import MasteryStatusPanel from './MasteryStatusPanel'
 import OldReviewSession from './OldReviewSession'
-import { todayStr, useAuth } from '@rosie/core'
+import { businessDate, useAuth, useTodayStr } from '@rosie/core'
 import { useWordsContext } from '../../WordsContext'
 import { useWeeklyPlan } from '../../hooks/useWeeklyPlan'
-import { englishPlanToday } from '../../utils/englishPlanDate'
 import { useAdaptiveWordPlan } from '../../hooks/useAdaptiveWordPlan'
 import { buildDailyTask, type AdaptiveDailyTask } from '../../utils/adaptivePlanScheduler'
 import {
@@ -162,6 +161,7 @@ function cardShellClass(kind: PlanCardKind, isCurrent: boolean): string {
 export default function EnglishWeeklyPlanSession({ vocab, stage }: Props) {
   const router = useRouter()
   const { user } = useAuth()
+  const today = useTodayStr()
   const { masteryMap } = useWordsContext()
   const { allPlans, weeklyPlan, isLoading: weeklyLoading } = useWeeklyPlan(user)
   const {
@@ -210,7 +210,6 @@ export default function EnglishWeeklyPlanSession({ vocab, stage }: Props) {
 
   /** Prefer this week's multi-day plan; otherwise the active adaptive plan. */
   const currentActiveKey = useMemo(() => {
-    const today = englishPlanToday()
     const daily = visibleWeeklyPlans.find(plan => plan.planKind === 'daily' && plan.weekStart === today)
     if (daily) return `weekly:${daily.id ?? daily.weekStart}`
     if (visibleWeeklyPlan && isWeeklyIncomplete(visibleWeeklyPlan)) {
@@ -221,7 +220,7 @@ export default function EnglishWeeklyPlanSession({ vocab, stage }: Props) {
       return `weekly:${visibleWeeklyPlan.id ?? visibleWeeklyPlan.weekStart}`
     }
     return null
-  }, [visibleWeeklyPlans, visibleWeeklyPlan, activeAdaptive])
+  }, [visibleWeeklyPlans, visibleWeeklyPlan, activeAdaptive, today])
 
   const unifiedCards = useMemo(() => {
     const cards: UnifiedPlanCard[] = []
@@ -239,7 +238,7 @@ export default function EnglishWeeklyPlanSession({ vocab, stage }: Props) {
       cards.push({
         key: `adaptive:${plan.id}`,
         kind: 'adaptive',
-        sortDate: plan.createdAt.slice(0, 10),
+        sortDate: businessDate(plan.createdAt),
         adaptive: plan,
       })
     }
@@ -250,7 +249,6 @@ export default function EnglishWeeklyPlanSession({ vocab, stage }: Props) {
   }, [visibleWeeklyPlans, visibleAdaptivePlans])
 
   const currentAndNextWeekPlans = useMemo(() => {
-    const today = todayStr()
     const sorted = visibleWeeklyPlans.filter(plan => plan.planKind !== 'daily')
       .sort((a, b) => a.weekStart.localeCompare(b.weekStart))
     let currentIdx = -1
@@ -264,7 +262,7 @@ export default function EnglishWeeklyPlanSession({ vocab, stage }: Props) {
     if (currentIdx >= 0) result.push(sorted[currentIdx])
     if (currentIdx + 1 < sorted.length) result.push(sorted[currentIdx + 1])
     return result
-  }, [visibleWeeklyPlans])
+  }, [visibleWeeklyPlans, today])
 
   const oldReviewWords = useMemo(
     () => getOldReviewWords(vocab, masteryMap, currentAndNextWeekPlans),
@@ -281,7 +279,6 @@ export default function EnglishWeeklyPlanSession({ vocab, stage }: Props) {
   useEffect(() => {
     if (activeAdaptiveIds.length === 0) return
     let cancelled = false
-    const today = todayStr()
     const activePlans = visibleAdaptivePlans.filter((p) => p.status === 'active')
 
     void loadProgressForPlans(activeAdaptiveIds)
@@ -309,7 +306,7 @@ export default function EnglishWeeklyPlanSession({ vocab, stage }: Props) {
     return () => {
       cancelled = true
     }
-  }, [activeAdaptiveIds, loadProgressForPlans, visibleAdaptivePlans])
+  }, [activeAdaptiveIds, loadProgressForPlans, visibleAdaptivePlans, today])
 
   if (showOldReview) {
     return (
@@ -532,6 +529,7 @@ function AdaptivePlanCard({
       : []
   const showStudy = capsules.length > 0
 
+  const today = useTodayStr()
   const effectiveCalendarRows = calendarRows ?? rows ?? null
   const calendarSimulation = useMemo(() => {
     if (!effectiveCalendarRows) return null
@@ -540,11 +538,11 @@ function AdaptivePlanCard({
       plan,
       wordKeys: activeRows.map((row) => row.wordKey),
       initialRows: activeRows,
-      startDate: todayStr(),
+      startDate: today,
       maxDays: 500,
       allCorrect: true,
     })
-  }, [effectiveCalendarRows, plan])
+  }, [effectiveCalendarRows, plan, today])
 
   const loadDetailRows = () => {
     if (calendarRows || rows || calendarLoading) return
@@ -691,10 +689,10 @@ function AdaptivePlanCard({
           masteryMap={masteryMap}
           userId={userId}
           trajectoryDays={calendarSimulation?.days ?? []}
-          rangeStart={plan.createdAt.slice(0, 10)}
+          rangeStart={businessDate(plan.createdAt)}
           rangeEnd={
             calendarSimulation?.days.at(-1)?.date ??
-            (plan.status === 'completed' ? plan.updatedAt.slice(0, 10) : todayStr())
+            (plan.status === 'completed' ? businessDate(plan.updatedAt) : today)
           }
           onClose={() => setCalendarOpen(false)}
         />

@@ -57,6 +57,12 @@ Each card keeps its label and image together; its minimum readable width follows
 Visibility takes priority over keeping three options in one row. The selected unit uses the
 accent card tone. `onOptionPreview` separates the image action from the radio label;
 `options[].imageMaxWidth` still caps the image itself. Existing list/grid defaults remain.
+
+For three listening choices, `AnswerChoiceGroup layout="images" listeningPictures`
+keeps A/B/C in one row on phones and desktops. The picture and letter select the
+same radio. A separate expand button invokes `onOptionPreview`. Omit the flag in
+the expanded view to retain the standard image layout.
+
 `AppDialog presentation="fullscreen"` fills the viewport; optional `footer` stays outside the
 scrolling body for persistent actions. Media owners must retain one media element and pass
 transport controls only, rather than mounting a second player in the footer.
@@ -78,7 +84,7 @@ With `crossGuides`, pass a Themes `Button` with `size="4"` through `trailingActi
 | --- | --- | --- |
 | 表单日期选择 | `DatePicker` from `@rosie/ui` | `label` 提供无障碍名称，`value`/`onValueChange` 使用 `YYYY-MM-DD`，空值为 `''`。可用 `min` 限制最早日期，`clearable` 开启清空，`placeholder` 自定义空值文案。由共享控件维护中文月历、键盘导航和浮层焦点。 |
 | 单选答案及独立判题反馈 | `AnswerChoiceGroup` from `@rosie/ui` | 受控 `options={[{id,label}]}`、`value`、`onValueChange`；`id`为唯一非空的题内可读标识（A/B/C），空`value`代表未选。`label`提供组的无障碍名称，`optionLang`声明选项正文语言，`disabled`禁用选择，`readOnly`用于提交后复盘且保留可读外观。`feedback={{status,correctOptionId,message}}`仅展示外部结果；调用方在提交后同时设置`readOnly`，组件不提交、不判分、不切题、不请求数据。选项用Radix RadioGroup soft与Text标签组成整行44px触控目标，反馈区预留空间。禁止业务覆盖外观或复制选项控件。 |
-| 页面级请求加载 | `LoadingOverlay` from `@rosie/ui` | 传入 `visible` 和 `placement="content"` 展示 Rosie 转圈。页面使用纵向弹性布局，加载容器占满剩余视口高度，组件在其中水平、垂直居中。 |
+| 页面级请求加载 | `LoadingOverlay` from `@rosie/ui` | 传入 `visible` 和 `placement="content"` 展示 Rosie 跃起转一圈和「加载中」彩点。转身使用 `rosie-fun-spin-3d.webp` 的 48 帧预渲染动画（8 列 × 6 行），起落和脚下椭圆投影共用 1.8 秒周期。开启减少动态效果时，角色保持正面，彩点静止。页面使用纵向弹性布局，加载容器占满剩余视口高度，组件在其中水平、垂直居中。 |
 | 局部刷新及提交 | `Spinner`、`Button` from `@rosie/ui/themes` | 在受影响区域显示 `Spinner` 和状态文案。提交按钮使用 `loading` 属性，并在提交期间禁用重复操作。 |
 | 业务弹窗 | `import { AppDialog } from '@rosie/ui'` | `size` 可选 `standard`（默认）、`form`（长表单）、`preview`（媒体预览）；`contentLayout="fill"` 让正文撑满剩余高度、由内部区块滚动，默认 `scroll` 为正文整体滚动；`chrome="none"` 时由内容自带头部，标题仅作无障碍用途；`description` 提供副标题。弹窗外壳、标题排版、关闭按钮和焦点行为由共享组件维护。业务侧提供标题文字、可选图标、触发元素和内容。 |
 | 内容选区右侧编辑 | `RegionEditButton` from `@rosie/ui` | 父元素需 `relative`；`tone="text|image|question"`、`label`、`disabled`、`onClick`。按钮位于边框内部靠右，以 ResizeObserver 读取父选区实际边框盒高度，边长取该高度与 32px 的较小值，始终为正方形，不占布局空间。 |
@@ -118,11 +124,17 @@ Tailwind `slate-*` 在 globals.css 的 `@theme` 中被重映射为暖灰。业�
 `PageShell` 可传 `onBack` 替代默认链接返回，用于表单离开前处理尚未保存的修改。
 组件以 Themes Button 渲染返回动作；调用方使用 AppDialog 决定继续编辑或离开，不拦截共享链接事件。
 
-### 考试页的安静加载与浮层
+### 加载动画与浮层
 
-`LoadingOverlay` 新增 `appearance="quiet"`，保留 Rosie 转圈 sprite 与加载文字，关闭撒花、角色位移和模糊投影；`placement="content"` 的父区域应为占剩余视口的 flex 容器。默认外观兼容原调用。全局 reduced-motion 规则置于加载动画声明之后。共享 Select/Popover/Menu/Dialog 保留暖色描边与平底边，移除柔和投影及 Dialog 背景模糊；既有无模糊 inset 描边未改。
+默认全屏加载每次随机选择 3D 转圈或左右蹦跳。蹦跳使用 `rosie-fun-scurry-3d.webp`（8 列 × 9 行），3 秒后回到中间，用前三帧原地眨眼。全屏浮层挂到 `document.body`，同时只显示首个实例。全屏等待期间隐藏内容区的加载提示并保留占位。同一父容器内只显示首个内容区提示，不同区域各自独立。
+
+`LoadingOverlay` 的 `appearance="quiet"` 保留 Rosie 转圈与加载文字，无彩点、角色位移和模糊投影。加载动效仅在 `prefers-reduced-motion: no-preference` 时启用。共享 Select/Popover/Menu/Dialog 保留暖色描边与平底边，移除柔和投影及 Dialog 背景模糊；既有无模糊 inset 描边未改。
 
 `AnswerChoiceGroup` 的题型预览扩展：`options[].content?: ReactNode` 接收无交互的题图内容，仍属于同一选项点击区域；`options[].disabled` 控制已占用词项；`layout="grid"` 用于图片或短词选项，默认 `list`；`reserveFeedbackSpace={false}` 用于多题组合，默认保留原反馈占位。调用方不得在 content 内嵌按钮、链接或输入控件。
+
+密集阅读题可同时设置 `compact` 和 `reserveFeedbackSpace={false}`。选项保留至少 44px 的点击高度，选择状态通过圆点和读屏提示呈现。传入的判题反馈仍然可见。
+
+`AnswerChoiceGroup` 的 `mobileLetters` 仅在宽度小于 40rem 的文字列表中生效。选项字母代替可见圆点，选中时显示黄色底。沿用同一个 Radix 单选控件、整行点击区域与键盘焦点。
 
 `MatchingBoard` from `@rosie/ui` 是两次点选连线的共享入口：`items={[{id,label,position?}]}`、`options={[{id,label}]}`、`value: Record<itemId,optionId>`、`onValueChange`，`allowReuse` 默认 false，`readOnly` 锁定答案但可查看连线。可选 `illustration={src,width,height,alt}` 配合百分比 position 将编号放到题图上。只显示当前或最近一次连线，完成后跳到下一个未填项；清除释放词项。组件不判分、不保存数据。无位置关系的一题多个回应使用 Themes Checkbox 多选，不强行连线。
 
@@ -164,6 +176,7 @@ their existing layout. Approved exam attempts, submitted review, admin previews 
 InlineHandwritingPad docks a three-icon vertical toolbar against the canvas right edge. `onKeyboardRequest` enables its keyboard action (disabled until ink is cleared); demos and formal gaps both provide it. StickerCard `radius="left" | "right"` supports joined panels with square adjoining edges.
 
 For square character practice, combine `fullWidth`, a square `canvasSize` and `crossGuides` to show center guides with the controls below the canvas. A caller may set a lower `maxStrokes` bound for its answer storage.
+With `crossGuides`, `compactTools` reserves a centered row for `trailingAction` and shows undo and clear only when the pad has editable ink. The supplied action stays visible when the pad is read-only, so the caller controls its disabled state.
 
 ### 练习抽屉
 

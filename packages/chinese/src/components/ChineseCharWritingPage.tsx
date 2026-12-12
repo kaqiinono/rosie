@@ -12,8 +12,7 @@ import {
   useChineseContext,
 } from '@rosie/chinese'
 import { Button } from '@rosie/ui/themes'
-
-type WriterMode = 'quiz' | 'animate'
+import type { WritingSummary } from './chars/CharWriter'
 
 export default function ChineseCharWritingPage() {
   const searchParams = useSearchParams()
@@ -67,33 +66,28 @@ export default function ChineseCharWritingPage() {
   ])
 
   const [idx, setIdx] = useState(0)
-  const [mode, setMode] = useState<WriterMode>('quiz')
-  const [modeKey, setModeKey] = useState(0)
-  const [lastMistakes, setLastMistakes] = useState<number | null>(null)
+  const [retry, setRetry] = useState(0)
+  const [lastResult, setLastResult] = useState<WritingSummary | null>(null)
 
   const current = items[idx]
   const profile = current ? getCharProfile(current.charKey) : undefined
 
   const handleQuizComplete = useCallback(
-    (summary: { totalMistakes: number }) => {
+    (summary: WritingSummary) => {
       if (!current) return
-      setLastMistakes(summary.totalMistakes)
+      setLastResult(summary)
+      if (summary.assisted) return
       recordBatch([
         {
           charKey: current.charKey,
           track: 'write',
           correct: summary.totalMistakes <= 2,
+          answeredAt: summary.answeredAt,
         },
       ])
     },
     [current, recordBatch],
   )
-
-  const switchMode = (next: WriterMode) => {
-    setMode(next)
-    setModeKey((k) => k + 1)
-    setLastMistakes(null)
-  }
 
   if (!isCharDataReady) {
     return (
@@ -138,40 +132,24 @@ export default function ChineseCharWritingPage() {
         )}
       </header>
 
-      <div className="mt-4" key={`${current.charKey}-${modeKey}`}>
-        <CharWriter
-          char={current.char}
-          mode={mode}
-          onQuizComplete={mode === 'quiz' ? handleQuizComplete : undefined}
-        />
+      <div className="mx-auto mt-4 w-full max-w-[340px]">
+        <CharWriter key={`${idx}-${current.charKey}-${retry}`} char={current.char}
+          mode={current.isReview || retry > 0 ? 'quiz' : 'animate'} showOutline={!current.isReview && !retry}
+          edgeToEdge showModes onQuizComplete={handleQuizComplete} />
       </div>
 
-      {lastMistakes !== null && mode === 'quiz' && (
-        <p className="mt-3 text-center text-sm text-emerald-700">
-          完成！错 {lastMistakes} 笔{lastMistakes <= 2 ? ' · 很棒 🎉' : ' · 再练一次会更好'}
-        </p>
+      {lastResult && (
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+          <p className="text-sm text-emerald-700">
+            {lastResult.assisted ? '练写完成！这次不计入独立掌握。'
+              : lastResult.totalMistakes ? `完成！有 ${lastResult.totalMistakes} 次重试` : '完成！每一笔都一次写对了'}
+          </p>
+          <Button type="button" variant="soft" color="orange" onClick={() => {
+            setLastResult(null)
+            setRetry(value => value + 1)
+          }}>独立再写一次</Button>
+        </div>
       )}
-
-      <div className="mt-4 flex justify-center gap-2">
-        <Button
-          type="button"
-          onClick={() => switchMode('animate')}
-          variant={mode === 'animate' ? 'solid' : 'outline'}
-          color={mode === 'animate' ? 'amber' : 'gray'}
-          size="1"
-        >
-          看笔顺
-        </Button>
-        <Button
-          type="button"
-          onClick={() => switchMode('quiz')}
-          variant={mode === 'quiz' ? 'solid' : 'outline'}
-          color={mode === 'quiz' ? 'sky' : 'gray'}
-          size="1"
-        >
-          书写练习
-        </Button>
-      </div>
 
       <div className="mt-6 flex justify-center gap-3">
         <Button
@@ -179,8 +157,8 @@ export default function ChineseCharWritingPage() {
           disabled={idx === 0}
           onClick={() => {
             setIdx((i) => i - 1)
-            setLastMistakes(null)
-            setModeKey((k) => k + 1)
+            setLastResult(null)
+            setRetry(0)
           }}
           variant="outline"
           color="gray"
@@ -193,8 +171,8 @@ export default function ChineseCharWritingPage() {
           disabled={idx >= items.length - 1}
           onClick={() => {
             setIdx((i) => i + 1)
-            setLastMistakes(null)
-            setModeKey((k) => k + 1)
+            setLastResult(null)
+            setRetry(0)
           }}
           variant="solid"
           color="amber"
@@ -203,10 +181,6 @@ export default function ChineseCharWritingPage() {
           下一字
         </Button>
       </div>
-
-      <p className="mt-6 text-center text-[11px] text-text-muted">
-        在格子里按笔顺描红；连错 3 次会高亮提示下一笔。
-      </p>
     </div>
   )
 }

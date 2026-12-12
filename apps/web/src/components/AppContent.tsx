@@ -35,7 +35,7 @@ export default function AppContent({ children }: { children: ReactNode }) {
 
   if (pathname === '/offline') return children
 
-  return <AuthGuard>
+  return <AuthGuard key={pathname === '/auth' ? undefined : user?.id}>
     <StarHudProvider>
       <TopRightBar />
       <TimeTreeLauncher>

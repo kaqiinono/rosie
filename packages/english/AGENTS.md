@@ -163,7 +163,8 @@ primitive with a normalized initial region and inline preview. No direct exams/E
   a lookup that tries the chapter glossary before 萌典 for Chinese or Free Dictionary API for English.
   See [Chinese story imports](../../scripts/tools/stories/README.md) for the source-edition workflows.
   The Warriors card opens `/stories/warriors`, which lists seasons in order and uses the existing season URLs.
-  Register collections in utils/story-data.ts as series → volume → chapter. Readers remember
+  Register collections in utils/story-data.ts as series → volume → chapter, then regenerate
+  the deployment copy with `node scripts/tools/stories/pack-library.mjs`. Readers remember
   source selections per account on this device (initially empty). Only the load button fetches
   selected stages. The independent CEFR mode reads only verified senses for the selected exact
   levels from the shared vocabulary catalog; it does not infer levels from stage memberships or
@@ -211,6 +212,11 @@ primitive with a normalized initial region and inline preview. No direct exams/E
   unsupported）；讲解/练习/原文三 tab + mastery 进度。详见下方 Grammar 小节。
 - **`WordsContext`** — aggregates vocab (`useWordData`), mastery (`useWordMastery`), and filter
   state; all English routes consume it via `useWordsContext()`.
+- **计划日期与暂存** — 单日任务、多日排期和复习以北京时间为准。使用
+  `weeklyPlanForDate` 选择指定日期优先的单日任务。周计划本地暂存同时绑定用户与计划 ID，
+  云端只更新 `progress_data.__rosie_session`，冲突重试保留其他进度。自适应练习按轮次续做。
+  `WeeklyPlanSession` 管理选中日期、练习、暂存恢复与结算。`WeeklyPlanDayGrid` 按排期累计去重后的必记词和预习词，
+  再次点选同一天时返回空选择。`WeeklyPlanActions` 根据当天进度与计划类型显示练习入口，只回传所选子任务。
 - **`utils/`** — `english-helpers` (`wordKey`/`shuffle`/`hilite`/`parseWordRows`; re-exports
   `getWeekStart` from `@rosie/core`), `english-data*`, `phonics`, `reading-data`
   (`readingPassages`/`buildWordMatchRegex`/`resolveMatchedWord`/`findPassage`/`parseFocusLessonKey`),
@@ -273,6 +279,10 @@ routes, lessons and immutable exam snapshots. Active catalog reads use `vocabula
 Use the vocabulary write RPCs for admin edits/imports and archive a course position to unlist
 it. Verified spelling, dictation and sense evidence uses owner-scoped shared skill progress.
 Unknown legacy aggregate evidence stays available through its original course key.
+Record `answeredAt` at quiz submission or recall. Preserve the same instant in
+`WordPracticeResult`, vocabulary receipts, practice snapshots and adaptive outcomes.
+The vocabulary queue uses `queuedAt` only for ordering. Retrying a missing timestamp
+must leave it absent. See [offline answer timing](../../apps/web/src/lib/offline/README.md).
 See [the migration and import guide](SHARED-VOCABULARY.md).
 
 The reading assessment at `/superpowers` keeps V1 fixed-bank attempts in
@@ -443,7 +453,17 @@ never depend on English.
 ## Public API & convention
 
 The public entry `@rosie/english` exports named components and learning utilities.
-Story routes and server features that use the corpus import `@rosie/english/utils/story-data` directly.
+The server boundary for stories is `apps/web/src/lib/story-library.ts`.
+The deployed directory and compressed volumes live in `apps/web/story-library`.
+Only authoring scripts and local corpus tests should import `utils/story-data.ts`.
+The client receives the current chapter with its page. Whole-book reading starts at the
+bookmark and loads chapters near the viewport via authenticated `/api/stories/chapter`.
+IndexedDB entries use the user, series, volume, chapter and book version. The server checks
+the compressed SHA-256 and shares in-flight reads by version. Keep the chapter keys,
+sentence splits, audio slots and bookmark text stable across editions.
+The service-only `story_series` and `story_volumes` tables index verified Baidu backups.
+Reading text and bundled timing files is independent of the backup account.
+See [packaging and recovery](../../scripts/tools/stories/README.md).
 When saved words refer to stories, the client reads English volume and chapter titles from the
 authenticated `/api/stories/chapter-directory` endpoint.
 
@@ -500,7 +520,7 @@ unmounts the reader and stops its audio without discarding the entry editor.
 ### Story narration
 
 The admin toolbox at `/admin/tools/audio-alignment` edits bound Story and textbook tracks.
-Story readers consume live WebVTT and use the packaged timeline for unmanaged tracks.
+Story readers consume live WebVTT and use the selected edition's timeline for unmanaged tracks.
 Textbook reading uses the same marks for narration highlights and for single-read intervals
 on separately bound listening clips. The web app owns the catalog adapters. A mark is
 applied to its bound file and exact sentence segmentation. Saving updates the current
@@ -571,7 +591,10 @@ English dictionary fallback for available fields.
 
 The English difficult-word notebook at `/english/words/hard` combines existing
 film and English Story marks with textbook passage marks in
-`english_reading_hard_words`. It groups matching written forms and keeps each
+`english_reading_hard_words`. Each source loads and retries independently per account.
+The notebook can show saved words before the chapter directory arrives. While titles
+are unavailable it uses the saved volume and chapter keys and excludes Chinese
+series by their `zh-` prefix. It groups matching written forms and keeps each
 saved sentence and source. The theater endpoint resolves movie titles only for
 the signed-in user's word records. Its source links open the movie at the saved
 subtitle time. Textbook passage popups can save the current word and sentence.
@@ -581,6 +604,35 @@ when the sentence spans multiple listening clips.
 Story and textbook prose, the listening sentence panel and interactive film
 captions highlight saved terms and practice wrong words and open word details
 on click. The practice wrong-word tab still follows the selected textbook.
+
+The notebook builds groups of at most five from due saved terms, unresolved
+current-textbook mistakes and unseen terms. Search and source filters can also
+start a group or a single-word review. Saved terms use their own sentence for
+cloze questions, with spelling for short words after two successful scheduled
+reviews and an audio prompt if no usable context is available. Each first-pass
+answer updates the signed-in user's `english_hard_word_reviews` by normalized
+term through `review_english_hard_word`. The first answer per Beijing day
+determines the schedule. Independent success at a due review advances the gap
+through 1, 3, 7, 14 and 30 days. Errors and hints restart at one day.
+Textbook questions use the original entry and `WordsContext.recordBatch`
+for unaided first attempts only. Missed and assisted terms get one additional
+unscored pass. The current question order is local to the open dialog.
+
+Notebook cards show pronunciation, IPA and both definitions directly. 查看原句
+expands the saved contexts and source links. Visible cards, personal English
+Story marks, hard-word details and post-answer feedback share
+`useHardWordDefinition`. It loads the owner's `english_hard_word_definitions`
+in pages, coalesces lookups by normalized term and saves successful dictionary
+results independently of review progress. Textbook fields take precedence.
+Partial results can be retried on the card. Generated meanings are marked as AI
+and describe the term generally, without inferring a sense from the saved sentence.
+After cache and catalog misses, the story dictionary route sends only the term
+to Zhipu `glm-4.7-flash` when `ZHIPU_API_KEY` is set. With another provider
+configured, Zhipu gets up to 3.5 seconds of the 7-second server budget. Errors,
+timeouts or missing IPA or bilingual meanings fall through to the existing
+word enrichment provider (normally Qwen). The client retains its 8-second
+timeout and Free Dictionary fallback.
+
 From the repo root, run
 `python3 scripts/align-story-audio.py` to process Charlie's numbered recordings from
 `~/rosie/Charlie and the Chocolate Factory` in chapter order. The leading number maps to
@@ -589,7 +641,7 @@ the catalog chapter number; unnumbered files are ignored. Override the folder wi
 Use `--full "/path/to/book.mp3"` for a separately recorded
 whole book. Other English books use `--series SLUG --book SLUG`. Requires workspace Node/jiti,
 Python 3, ffmpeg, whisper-cli and a local English ggml model (override with `--model PATH`).
-Use the same recording as the Baidu binding. Deploy the generated
-`apps/web/public/story-timings/<series>/<book>/*.vtt` with the site. Transcripts and uncertain
+Use the same recording as the Baidu binding. Repack the generated
+`apps/web/public/story-timings/<series>/<book>/*.vtt` into the deployment copy. Transcripts and uncertain
 sentence reports stay under `output/story-alignment`. Gaps remain unhighlighted.
 Regenerate after changing the recording or text; unchanged completed tracks are skipped.

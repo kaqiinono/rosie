@@ -6,7 +6,7 @@ const jiti = createJiti(import.meta.url, { fsCache: false })
 const { alignWordPinyin } = await jiti.import('../src/utils/chinese-word-pinyin.ts')
 const { readingPhrases } = await jiti.import('../src/utils/chinese-character-reading.ts')
 const { getBookPinyinWriteWords } = await jiti.import('../src/utils/chinese-book-content.ts')
-const { corrections, readings, pending } = JSON.parse(await readFile(new URL('./pinyin-word-readings.json', import.meta.url), 'utf8'))
+const { corrections, readings, pending, excludedDictation } = JSON.parse(await readFile(new URL('./pinyin-word-readings.json', import.meta.url), 'utf8'))
 const targets = JSON.parse(await readFile(new URL('../src/utils/chinese-phrase-readings.json', import.meta.url), 'utf8'))
 const errors = []
 const normalize = value => value.trim().normalize('NFC').toLowerCase().split(/\s+/).join(' ')
@@ -18,6 +18,11 @@ async function checkUnitSources(data) {
   const { appendix, garden, platformReadings } = await jiti.import('../src/utils/g2a/summary-textbook.ts')
   const { lessonGoals } = await jiti.import('../src/utils/g2a/summary-lesson-goals.ts')
   const sheets = { ...firstUnits, ...lastUnits }
+  // 背记清单保留原页差异，教学字位仍须逐课匹配附录。
+  const sheetOnly = new Set(['1/write/办', '1/write/更', '2/write/虽', '3/recognize/撒'])
+  const active = new Set(getBookPinyinWriteWords('g2a')
+    .filter(w => w.source === 'teacher' || w.source === 'textbook')
+    .map(w => `${w.lessonKey}/${w.word}`))
   const starts = [1, 4, 7, 10, 15, 18, 22, 25, 28]
   const counts = [36, 24, 31, 30, 30, 35, 25, 28]
   const supplements = { 1: ['身子', '长大'], 6: ['更加'] }
@@ -30,6 +35,16 @@ async function checkUnitSources(data) {
     }
     if (blocks.some(b => b.page < starts[u - 1] || b.page >= starts[u] || !b.items.length)) errors.push(label + ' 有跨单元或空白栏目')
     const groups = data.LESSON_CHARS.filter(g => g.unit === u)
+    const lessons = Object.entries(appendix).filter(([key]) => key.startsWith(`u${u}-`))
+    for (const [key, [recognize, write, words]] of lessons) {
+      const matches = groups.filter(g => g.lessonKey === key)
+      if (matches.length !== 1 || matches[0].recognize.join('') !== recognize || matches[0].write.join('') !== write) {
+        errors.push(`${label} ${key} 认写字位或顺序与教材附录不符`)
+      }
+      for (const word of words?.split(' ') ?? []) {
+        if (!active.has(`${key}/${word}`)) errors.push(`${label} ${key} 缺少教材词 ${word}`)
+      }
+    }
     if (!garden[u]?.length) errors.push(label + ' 缺少语文园地')
     for (const g of groups) {
       if (!appendix[g.lessonKey] || (g.lesson > 0 && !lessonGoals[g.lessonKey]?.[1]?.length)) {
@@ -40,15 +55,15 @@ async function checkUnitSources(data) {
       const track = block.section === '会认字' ? 'recognize' : 'write'
       for (const entry of block.items) {
         const [char, sound, phrase] = entry.split('|')
-        if (char.length !== 1 || !phrase?.includes(char) || !groups.some(g => g[track].includes(char)) ||
+        if (char.length !== 1 || !phrase?.includes(char) ||
+            (!groups.some(g => g[track].includes(char)) && !sheetOnly.has(`${u}/${track}/${char}`)) ||
             (track === 'recognize' && !alignWordPinyin(char, sound))) {
           errors.push(label + ' 清单第' + block.page + '页请核对加点字 ' + entry)
         }
       }
     }
     const printed = blocks.filter(b => b.section === '词语听写').flatMap(b => b.items)
-    const platform = Object.entries(appendix).filter(([k]) => k.startsWith('u' + u + '-'))
-      .flatMap(([, row]) => row[2]?.split(' ') ?? [])
+    const platform = lessons.flatMap(([, row]) => row[2]?.split(' ') ?? [])
     const teacher = data.PINYIN_WRITE_WORDS_TEACHER.filter(w => w.unit === u).map(w => w.word)
     const sorted = words => [...words].sort().join('/')
     if (printed.length !== counts[u - 1] || new Set(printed).size !== printed.length ||
@@ -119,6 +134,7 @@ for (const book of process.argv.slice(2)) {
         errors.push(`${label} 词形或字音不能对齐：${pinyin}`)
       }
       const scope = `${book}/${lessonKey}`
+      if (excludedDictation[scope]?.[word]) errors.push(`${label} 已移出听写，请勿重新录入`)
       if (corrections[scope]?.[word]) errors.push(`${label} 仍有旧词形，应为 ${corrections[scope][word]}`)
       const expected = readings[scope]?.[word]
       if (!expected && !row.pendingReview && !isLegacyReading(source, scope, word, pinyin)) {

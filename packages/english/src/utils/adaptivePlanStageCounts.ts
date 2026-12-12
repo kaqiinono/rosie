@@ -42,7 +42,7 @@ function resolveFocusStage(
 
 export function computeAdaptivePlanStageCounts(
   rows: AdaptivePlanWordProgress[],
-  _today = new Date().toISOString().slice(0, 10),
+  _today?: string,
 ): AdaptivePlanStageCounts {
   const activeRows = rows.filter((row) => row.archivedAt == null)
   const byBox = emptyBoxRecord()

@@ -231,7 +231,7 @@ export default function ChineseReadingRecordingsPage() {
   return (
     <ChinesePageShell
       width="wide"
-      className="[padding-inline:0.75rem] pt-5 pb-24 sm:[padding-inline:1.5rem] sm:pt-7 lg:[padding-inline:2rem]"
+      className="cn-recordings pt-5 pb-24 sm:pt-7"
     >
       <div className="mb-5 flex items-start sm:mb-6">
         <PageBreadcrumb variant="inline" />

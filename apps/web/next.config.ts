@@ -22,9 +22,15 @@ const nextConfig: NextConfig = {
   devIndicators: false,
 
   transpilePackages: getRosiePackages(),
+
+  // Files are read by slug at runtime. Keep them outside the public static directory.
   outputFileTracingIncludes: {
-    '/api/admin/audio-alignment': ['./public/story-timings/**/*'],
-    '/api/baidu/audio/alignment': ['./public/story-timings/**/track-index.json'],
+    '/stories/**': ['./story-library/**/*.json.gz'],
+    '/api/stories/chapter': ['./story-library/**/*.json.gz'],
+    '/api/stories/timing': ['./story-library/**/*.json.gz'],
+    '/api/admin/audio-alignment': ['./story-library/**/*.json.gz'],
+    '/api/baidu/audio/alignment': ['./story-library/**/*.json.gz'],
+    '/api/ai/knowledge/sync-catalog': ['./story-library/**/*.json.gz'],
   },
 
   redirects: async () => [

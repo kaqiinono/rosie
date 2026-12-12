@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import type { WordEntry, WordMasteryInfo, WordMasteryMap } from '@rosie/core'
 import { wordKey } from '../../utils/english-helpers'
-import { ensureStageInit, isGraduated, MASTERY_ICON, getWordMasteryLevel } from '@rosie/core'
+import { useTodayStr, ensureStageInit, isGraduated, MASTERY_ICON, getWordMasteryLevel } from '@rosie/core'
 import { Button } from '@rosie/ui/themes'
 
 const DEFAULT_PAGE_SIZE = 20
@@ -59,7 +59,7 @@ export default function MasteryStatusPanel({
 }: MasteryStatusPanelProps) {
   const [open, setOpen] = useState(layout === 'alwaysOpen')
   const [page, setPage] = useState(1)
-  const today = new Date().toISOString().slice(0, 10)
+  const today = useTodayStr()
 
   const rows: PanelRow[] = useMemo(() => {
     if (orderedWordsInScope !== undefined) {

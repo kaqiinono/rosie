@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { refreshSessionStore } from '@rosie/core'
 import type { ExamAnswer, ExamAttemptReview, ExamAttemptView } from '../types/attempts'
 import { examRequest, ExamRequestError, examErrorMessage } from './examApi'
-import { attemptListStore } from './learningCatalog'
+import { invalidateExamCatalogs } from './learningCatalog'
 
 type Action = 'save' | 'submit' | 'start-section' | 'help' | 'interrupt' | 'resume'
 type Pending = { action: Action; body: string }
@@ -40,6 +40,7 @@ export function useExamAttempt(userId: string, id: string) {
   const [savedLabel, setSavedLabel] = useState('')
   const current = useRef<ExamAttemptView | null>(null)
   const localAnswers = useRef<Record<string, ExamAnswer>>({})
+  const lastEditedQuestion = useRef<string | null>(null)
   const pendingCommand = useRef<Pending | null>(null)
   const inFlight = useRef(false)
   const blocked = useRef(false)
@@ -86,6 +87,7 @@ export function useExamAttempt(userId: string, id: string) {
       }
       current.current = data; setView(data)
       if (discard) {
+        lastEditedQuestion.current = null
         localAnswers.current = data.state.answers; setAnswers(data.state.answers)
         localAnnotations.current = data.state.annotations ?? {}; setAnnotations(localAnnotations.current)
         pendingCommand.current = null; setPending(null); setHelp(null)
@@ -103,8 +105,8 @@ export function useExamAttempt(userId: string, id: string) {
   useEffect(() => {
     mounted.current = true
     void reload()
-    return () => { mounted.current = false }
-  }, [reload])
+    return () => { mounted.current = false; invalidateExamCatalogs(userId) }
+  }, [reload, userId])
 
   const execute = useCallback(async (command: Pending): Promise<boolean> => {
     if (inFlight.current) return false
@@ -129,7 +131,6 @@ export function useExamAttempt(userId: string, id: string) {
       pendingCommand.current = null; setPending(null); blocked.current = false
       setSavedLabel(same(localAnswers.current, data.state.answers) && (!data.annotationPersistence || same(localAnnotations.current, data.state.annotations ?? {})) ? '已保存' : '仍有新输入待保存')
       if (command.action !== 'save') {
-        void attemptListStore.refreshInBackground(userId).catch(() => undefined)
         for (const days of [14, 28]) void refreshSessionStore(`exams-reports:${days}`, userId).catch(() => undefined)
       }
       return true
@@ -158,6 +159,15 @@ export function useExamAttempt(userId: string, id: string) {
     if (action === 'save' || action === 'submit') {
       command.answers = scoped
       const groups = data.groups.filter(group => group.sectionId === data.state.currentSectionId)
+      // Part 1 shows several real groups on one page. Explicit navigation always wins.
+      const edited = lastEditedQuestion.current
+      if (action === 'save' && command.groupId === undefined && edited && scoped[edited]
+        && data.state.mode === 'mock' && data.state.currentSectionId === 'reading_writing') {
+        const active = groups.find(group => group.id === data.state.currentGroupId)
+        const target = groups.find(group => group.partNumber === active?.partNumber
+          && group.questions.some(question => question.id === edited))
+        if (target && target.id !== active?.id) command.groupId = target.id
+      }
       const scopeBlocks = new Set(groups.flatMap(group => [...group.instructions, ...group.questions.flatMap(q => [...q.prompt]), ...data.materials.filter(material => group.materialIds.includes(material.id)).flatMap(material => [...material.blocks])].filter(block => block.sentences?.length).map(block => `${group.id}/${block.id}`)))
       if (data.annotationPersistence) command.annotations = Object.fromEntries(Object.entries(changes(localAnnotations.current, data.state.annotations ?? {})).filter(([id]) => scopeBlocks.has(id)))
     }
@@ -182,6 +192,7 @@ export function useExamAttempt(userId: string, id: string) {
   }, [active, send])
 
   const changeAnswer = (questionId: string, answer: ExamAnswer) => {
+    lastEditedQuestion.current = questionId
     localAnswers.current = { ...localAnswers.current, [questionId]: answer }
     setAnswers(localAnswers.current)
     setSavedLabel('尚未保存')

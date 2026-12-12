@@ -3,6 +3,9 @@
   "framework": "nextjs",
   "buildCommand": "next build",
   "installCommand": "pnpm install",
+  "functions": {
+    "src/app/api/theater/*/video/route.ts": { "supportsCancellation": true }
+  },
   "headers": [
     {
       "source": "/sw.js",

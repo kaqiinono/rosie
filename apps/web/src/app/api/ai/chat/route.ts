@@ -6,9 +6,21 @@ import {
 } from '@/lib/api-auth'
 import { findManifestByHref, findManifestByProblemId, runChatStream, stripHtml } from '@rosie/ai'
 import type { ChatContext, LessonNote, SimilarProblem } from '@rosie/ai'
+import { isDistributedRateLimited, isLocallyRateLimited } from '@/lib/rate-limit'
 import { SEA_POOL } from '@rosie/math/utils/sea-data'
 
 export const runtime = 'nodejs'
+
+async function reserveModelCall(userId: string) {
+  const limit = Number(process.env.AI_CHAT_DAILY_LIMIT ?? 100)
+  const maxRequests = Number.isInteger(limit) && limit >= 0 && limit <= 10_000 ? limit : 100
+  if (!maxRequests) return false
+  const policy = { maxRequests, windowMs: 86_400_000 }
+  const pathname = '/api/ai/chat/glm-daily'
+  const identity = `${pathname}:${userId}`
+  const limited = await isDistributedRateLimited({ identity, pathname, policy })
+  return !(limited ?? isLocallyRateLimited(identity, policy))
+}
 
 export async function POST(req: Request) {
   const user = await getUserFromRequest(req)
@@ -125,9 +137,17 @@ export async function POST(req: Request) {
           }
         : undefined
 
+  const chineseStudyRef = rawContext?.chineseStudyRef
+  if (chineseStudyRef !== undefined && (
+    subject !== 'chinese' || activeContent || typeof chineseStudyRef !== 'string' ||
+    chineseStudyRef.length > 180 || !/^chinese:(poem|accumulation):(g1b|g2a|g2b):\S+$/.test(chineseStudyRef)
+  )) {
+    return Response.json({ error: 'bad_request' }, { status: 400 })
+  }
   const context: ChatContext | undefined = rawContext
     ? {
         subject,
+        chineseStudyRef,
         lessonId,
         grade: typeof rawContext.grade === 'number' ? rawContext.grade : undefined,
         activeContent,
@@ -261,6 +281,11 @@ export async function POST(req: Request) {
           context,
           lessonNotes,
           similarProblem,
+          reserveModelCall: () => reserveModelCall(user.id),
+          resolveChineseStudy: async (request) => {
+            const { resolveChineseStudy } = await import('@/lib/ai-chinese-study')
+            return resolveChineseStudy(supabase, request)
+          },
         })) {
           controller.enqueue(encoder.encode(chunk))
         }

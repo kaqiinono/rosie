@@ -2,14 +2,16 @@ import { getChineseBook, type ChineseBookSlug } from '../utils/chinese-books'
 import { localLessonKey } from '../utils/chinese-helpers'
 import { parseBookLessonNumber, textbookLessonKey } from '../utils/chinese-lesson-display'
 import type { SpecialKind, SpecialQuestion } from './bank'
-import { specialKinds, type PracticeOrder } from './types'
+import { specialKindsForBook, type PracticeOrder, type RecitationTarget } from './types'
 
 export type SpecialScope = {
   book: ChineseBookSlug
   units: number[]
   lessonKeys?: string[]
+  recitation?: RecitationTarget
   kinds: SpecialKind[]
   order: PracticeOrder
+  skipPracticed?: boolean
 }
 
 export type SpecialScopeParams = {
@@ -17,33 +19,36 @@ export type SpecialScopeParams = {
   lessonKeys?: string | string[]
   kinds?: string | string[]
   order?: string | string[]
+  skipPracticed?: string | string[]
   start?: string | string[]
 }
 
 export function defaultSpecialScope(book: ChineseBookSlug): SpecialScope {
-  return { book, units: [getChineseBook(book)!.units[0].unit], kinds: ['pinyin'], order: 'lesson' }
+  return { book, units: [getChineseBook(book)!.units[0].unit], kinds: ['pinyin'], order: 'lesson', skipPracticed: true }
 }
 
 export function readSpecialScope(book: ChineseBookSlug, params?: SpecialScopeParams): SpecialScope {
+  const skipPracticed = params?.skipPracticed !== '0'
   if (typeof params?.units !== 'string' || typeof params.kinds !== 'string') {
-    return defaultSpecialScope(book)
+    return { ...defaultSpecialScope(book), skipPracticed }
   }
 
   const unitValues = new Set(params.units.split(','))
   const kindValues = new Set(params.kinds.split(','))
   const units = getChineseBook(book)!.units.map(unit => unit.unit).filter(unit => unitValues.has(String(unit)))
-  const kinds = specialKinds.filter(kind => kindValues.has(kind))
-  if (!units.length || !kinds.length) return defaultSpecialScope(book)
+  const kinds = specialKindsForBook(book).filter(kind => kindValues.has(kind))
+  if (!units.length || !kinds.length) return { ...defaultSpecialScope(book), skipPracticed }
 
   const requestedLessons = typeof params.lessonKeys === 'string' ? params.lessonKeys.split(',') : []
   const lessonKeys = params.lessonKeys === undefined ? undefined : specialLessonOptions(book, units)
     .map(lesson => lesson.value).filter(key => requestedLessons.includes(key))
-  return { book, units, kinds, lessonKeys, order: params.order === 'kind' ? 'kind' : 'lesson' }
+  return { book, units, kinds, lessonKeys, order: params.order === 'kind' ? 'kind' : 'lesson', skipPracticed }
 }
 
-export function specialPracticeHref({ book, units, lessonKeys, kinds, order }: SpecialScope, { start = false } = {}) {
+export function specialPracticeHref({ book, units, lessonKeys, kinds, order, skipPracticed }: SpecialScope, { start = false } = {}) {
   const query = new URLSearchParams({ units: units.join(','), kinds: kinds.join(','), order })
   if (lessonKeys !== undefined) query.set('lessonKeys', lessonKeys.join(','))
+  if (skipPracticed === false) query.set('skipPracticed', '0')
   if (start) query.set('start', '1')
   return `/chinese/${book}/special?${query}`
 }
@@ -63,8 +68,9 @@ export function specialLessonOptions(book: ChineseBookSlug, units: readonly numb
   )
 }
 
-export function canPracticeSpecialScope({ units, kinds, lessonKeys }: SpecialScope) {
-  return units.length > 0 && kinds.length > 0 && lessonKeys?.length !== 0
+export function canPracticeSpecialScope({ book, units, kinds, lessonKeys }: SpecialScope) {
+  const available = specialKindsForBook(book)
+  return units.length > 0 && kinds.length > 0 && kinds.every(kind => available.includes(kind)) && lessonKeys?.length !== 0
 }
 
 export function specialScopeLabel({ book, units, lessonKeys }: SpecialScope) {
@@ -86,4 +92,8 @@ export function specialQuestionLocation(book: ChineseBookSlug, question: Special
 export const specialOrderLabels: Record<PracticeOrder, string> = {
   lesson: '按课练习',
   kind: '按题型练习',
+}
+
+export function specialOrderLabel({ order, skipPracticed }: SpecialScope) {
+  return `${specialOrderLabels[order]} · ${skipPracticed === false ? '包含已练' : '跳过已练'}`
 }

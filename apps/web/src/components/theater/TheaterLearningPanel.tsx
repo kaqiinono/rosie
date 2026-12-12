@@ -6,7 +6,7 @@ import { WordPopup } from '@rosie/english'
 import HardWordDetails from '@rosie/english/components/words/HardWordDetails'
 import { refreshSavedHardWords, useHardWords } from '@rosie/english/hooks/useHardWords'
 import { hardWordHighlight, hardWordKey } from '@rosie/english/utils/hard-words'
-import { Star, StickerCard } from '@rosie/ui'
+import { BookOpen, Star, StickerCard } from '@rosie/ui'
 import { Button, Flex, IconButton, Spinner, Text } from '@rosie/ui/themes'
 import { theaterTime } from '@/lib/theater/subtitle-timeline'
 import type { TheaterCue, TheaterStudyItem } from '@/lib/theater/types'
@@ -191,13 +191,14 @@ export function useTheaterLearning({ userId, filmId, onPause, onReview }: Props)
     const favorite = favorites.get(cue.startMs)?.find(item => matchesTheaterStudyCue(item, cue))
     return (
       <IconButton type="button" size="1" variant={favorite ? 'soft' : 'ghost'}
+        color={favorite ? 'amber' : 'gray'} data-soft-outline="none"
         aria-label={'收藏 ' + theaterTime(cue.startMs) + ' 的台词'} aria-pressed={Boolean(favorite)}
         title={favorite ? '取消收藏' : '收藏此句'} disabled={pending !== null || items === null}
         onClick={() => {
           onPause()
           storeItem(favorite ?? cueItem(cue, 'favorite'), Boolean(favorite))
         }}>
-        <Star size={15} fill={favorite ? 'currentColor' : 'none'} aria-hidden="true" />
+        <Star size={18} fill={favorite ? 'currentColor' : 'none'} aria-hidden="true" />
       </IconButton>
     )
   }
@@ -226,6 +227,7 @@ export function useTheaterLearning({ userId, filmId, onPause, onReview }: Props)
       </Text>
     )
     const context = surface === 'current' && !highlighted
+    const activeLine = surface === 'current' && highlighted
     const selectedWordIndex = lookupTarget?.cue.id === cue.id && lookupTarget.surface === surface &&
       (lookup || pending === 'lookup') ? lookupTarget.wordIndex : -1
     const renderWord = (text: string, index: number, hard: boolean) => (
@@ -254,17 +256,18 @@ export function useTheaterLearning({ userId, filmId, onPause, onReview }: Props)
     }
     if (cursor < english.length) parts.push(...renderPlain(english.slice(cursor), cursor))
     return <>
-      {cue.en && <Text as="div" size={surface === 'list' ? '3' : highlighted ? '5' : '2'}
-        weight={highlighted ? 'bold' : context ? 'regular' : 'medium'}
-        className={surface === 'list' ? 'leading-[1.35] text-[var(--gray-12)]!'
-          : context ? 'leading-[1.4] text-text-secondary' : 'leading-[1.4] text-text-primary'}>
+      {cue.en && <Text as="div" lang="en"
+        size={activeLine ? { initial: '5', sm: '6' } : context ? '2' : '3'}
+        weight={highlighted ? 'bold' : 'regular'}
+        className={context ? 'leading-relaxed text-text-secondary' : 'leading-snug text-text-primary'}>
         {parts}
       </Text>}
       {cue.zh && (surface === 'list' || !cue.en || showTranslation) &&
-        <Text as="div" size={highlighted ? (cue.en ? '3' : '5') : '2'}
-          color={surface === 'list' || cue.en || context ? 'gray' : undefined}
+        <Text as="div" lang="zh"
+          size={activeLine ? (cue.en ? '3' : '5') : cue.en || context ? '2' : '3'}
+          color={cue.en || context ? 'gray' : undefined}
           weight={highlighted && !cue.en ? 'bold' : undefined}
-          className={surface === 'list' ? 'leading-tight' : undefined}>{cue.zh}</Text>}
+          className="leading-relaxed">{cue.zh}</Text>}
     </>
   }
   const cueDetails = (cue: TheaterCue, surface: CueSurface = 'list') =>
@@ -298,8 +301,11 @@ export function useTheaterLearning({ userId, filmId, onPause, onReview }: Props)
       </Flex>
     )
   const recordsButton = (
-    <Button type="button" size="1" variant="soft" aria-expanded={recordsOpen} aria-controls={recordsId}
-      onClick={() => setRecordsOpen(open => !open)}>本片学习记录</Button>
+    <Button type="button" variant={recordsOpen ? 'solid' : 'soft'} data-soft-outline="none"
+      className="min-h-11 grow" aria-expanded={recordsOpen} aria-controls={recordsId}
+      onClick={() => setRecordsOpen(open => !open)}>
+      <BookOpen size={17} aria-hidden="true" /> 本片学习记录
+    </Button>
   )
   const records = (
     <div id={recordsId} hidden={!recordsOpen}>

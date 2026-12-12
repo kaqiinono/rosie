@@ -204,16 +204,26 @@ AI_EMBED_API_KEY=
 AI_EMBED_BASE_URL=   # 业务空间 compatible-mode/v1
 AI_EMBED_MODEL=      # optional embedding model（如 text-embedding-v4）
 AI_EMBED_DIMENSIONS=1536
-AI_CHAT_MODEL=       # /ai 对话 + /admin/words 填词（默认 qwen-plus）
+AI_CHAT_MODEL=       # 填词服务的备用模型配置（默认 qwen-plus）
 AI_STT_MODEL=        # optional, defaults to whisper-1
+ZHIPU_API_KEY=       # 智谱标准 API Key，仅服务端用于不不对话、难词本和故事屋英文查词
+AI_CHAT_DAILY_LIMIT=100  # 每个账号每天的实时对话请求上限，0 关闭实时生成
 ```
 
-`AI_CHAT_API_KEY` / `AI_CHAT_BASE_URL` 可单独覆盖 chat；未设则回退到 `AI_EMBED_*`。  
-填词可单独覆盖：`AI_WORD_ENRICH_MODEL` / `AI_WORD_ENRICH_API_KEY` / `AI_WORD_ENRICH_BASE_URL`。
+`/api/ai/chat` 实时对话固定用智谱 `glm-4.7-flash`，不自动切换模型。语文基础讲解随项目保存。
+管理后台的「AI 用量」展示近 7 天对话统计。缓存、限额与失败处理见 `packages/ai/AGENTS.md`。
+填词可单独设置 `AI_WORD_ENRICH_MODEL` / `AI_WORD_ENRICH_API_KEY` / `AI_WORD_ENRICH_BASE_URL`。
+填词未设置专用密钥和地址时依次使用 `AI_CHAT_*` 和 `AI_EMBED_*`。
 
-If `AI_EMBED_API_KEY` is unset, `/api/word-enrich` returns 503 and the client auto-fill falls back to the free dictionary API (dictionaryapi.dev).
+For authenticated English card lookups (`/api/word-enrich?purpose=story-dictionary`),
+set `ZHIPU_API_KEY` in `apps/web/.env.local` and separately in the deployment environment.
+The route tries `glm-4.7-flash` first, then the configured word enrichment provider
+(default `qwen-plus`, potentially billable). Missing keys skip the corresponding provider.
+Admin auto-fill only uses the configured word enrichment provider. If no provider is
+configured, the route returns 503. Clients fall back to dictionaryapi.dev for English
+definitions and pronunciation when AI lookup is unavailable.
 
-`SUPABASE_SERVICE_ROLE_KEY` is also required for `/api/ai/knowledge/ingest` and catalog sync CLI (`pnpm ai:sync-catalog`). Without `AI_EMBED_API_KEY`, ingest / STT / chat return 503.
+`SUPABASE_SERVICE_ROLE_KEY` is also required for `/api/ai/knowledge/ingest` and catalog sync CLI (`pnpm ai:sync-catalog`). Embeddings and STT retain their own credentials and billing. The Chinese textbook explanation path does not require an embedding.
 
 Optional (enables Pexels auto-fill for word images, `/api/word-image`, used by the word-library「自动配图」flow):
 
@@ -285,6 +295,8 @@ Global admin sub-pages include:
   An optional same-directory MP3, M4A or AAC track can be selected on creation or edited on an existing film.
   The player keeps internal audio as the automatic default and uses the external track when it can determine
   that the current video source lacks usable audio. Manual selection is available on films with a bound track.
+  `TheaterPlayer` owns playback and source changes. `TheaterCaptionTracks` manages WebVTT tracks
+  and their object URLs. `TheaterPlaybackSettings` presents caption, playback rate and audio controls.
   Migration `20261125105801_theater_external_audio.sql` is applied to `rosie-tokyo`.
   Rebinding a film validates its selected sources and saves them on the existing film as a draft.
   Moving a film out of the catalog archives its row and releases the video binding while retaining
@@ -312,13 +324,19 @@ enabled; that enabled row is the default used by normal口算 and direct entry f
 - `/admin/plans` — plan hub (math, English, Chinese roadmap plans)
 
 The home 故事屋 card opens `/stories`, the shared Chinese and English story shelf. Legacy English reading story links redirect there.
-Story pages and server features import the full corpus from `@rosie/english/utils/story-data`. Saved-word clients request chapter titles on demand.
+Story pages, saved-word titles, audio alignment, sync and the AI catalog use
+`apps/web/src/lib/story-library.ts`. The deployed catalog and per-volume gzip files
+live under `apps/web/story-library/`. Baidu stores versioned backups. The two service-only
+Supabase tables index verified copies. Repack edited books and timings before deployment.
+See [story packaging and recovery](scripts/tools/stories/README.md).
 
 ### Subject modules — read the package AGENTS.md, not here
 
 语文模块各年级、各册统一以最新版统编语文教材为准。新增、导入、修订和筛选教学内容时均不得沿用旧版教材的内容或课次编排。版本核对规则见 [语文模块指南](packages/chinese/AGENTS.md#教材版本)。
 
 语文各册的「专项练习」支持单元多选、分题型进度、词语和诗文多格默写、设备端识别和家长 PIN 批改。题库、去重和作答存储见 `packages/chinese/AGENTS.md`。
+
+语文「单元总结」中的「整册审核」由管理员直接进入，无需家长 PIN。可跨单元批量通过或移出听写。审核版本、归档范围和学生端过滤见 `packages/chinese/AGENTS.md`。
 
 Each subject module is its own package with an authoritative in-package `AGENTS.md`. To work on a
 module, **read that package's AGENTS.md** (scoped, up to date) instead of relying on this file:
@@ -347,6 +365,8 @@ bound homework keeps its plan ID and date. See `packages/english/AGENTS.md`.
 Configured plans keep all required words on each scheduled day and allocate preview words
 once by the confirmed lesson quotas. The saved assignment is shared by the plan, homework,
 and offline practice. Question mode and word-level progress live in the existing plan JSON.
+`WeeklyPlanSession` owns practice state and persistence. `WeeklyPlanDayGrid` shows the day
+selection and cumulative word counts, and `WeeklyPlanActions` presents the practice options.
 
 English course positions, including 厚海, retain their IDs and link to shared headwords,
 verified senses, usage and spelling groups. The admin and vocabulary import entry points use
@@ -372,8 +392,9 @@ See `docs/exams-image-workbench.md` for configuration, applied migrations and ma
 
 `@rosie/exams` owns versioned KET content, complete-group practice, mock attempts,
 submitted-scope review, parent/admin assessment, independent vocabulary review and reports.
-The web app owns every route and server adapter. `/exams/ket` links to practice, ongoing
-attempts and `/exams/reports`; `/admin/exams` manages exam content and publication, and
+The web app owns every route and server adapter. `/exams/ket` resumes mock exams on each
+paper card. `/exams/ket/practice` shows saved progress and resumes each complete group.
+`/exams/reports` shows learning reports. `/admin/exams` manages exam content and publication, and
 `/admin/exams/attempts` requires an explicit target user. First publication checks required
 questions, answers and media. Published content edits switch the student catalog atomically.
 The `/admin/sync` exam panel saves the authorized Baidu listening directory on selection.
@@ -394,6 +415,8 @@ Vocabulary links use canonical `word_entries.id` plus validated snapshots. An ap
 bridge joins exams and English; exams never imports English. Exam word-review batches and
 new-material application evidence do not write mastery, Boss, plans or rewards. Reports
 separate first independent/new-material evidence from help, repeated work and interruptions.
+The service-only `read_exam_report_context` RPC aggregates historical attempt and exposure
+data for the requested owner and returns eligible manual reviews in one report-window query.
 
 The seven local exam migrations, source bundles, importer and runtime source are written;
 the user subsequently authorized and completed the seven hosted migrations through this task.
@@ -546,6 +569,12 @@ Prefer `patchSessionData` on mutation; after localStorage hydrate use `refreshIn
 unless explicitly requested. See `.cursor/rules/session-store-data-fetch.mdc` and
 `packages/core/AGENTS.md`.
 
+Mastery writes use `createMasteryPersistence` with owner-scoped version checks.
+English vocabulary evidence retries from local storage and IndexedDB using the original answer IDs.
+Pending practice is account-scoped. Keep unacknowledged work on sign-out and clear only the submitted revision.
+Learning days follow Asia/Shanghai via `@rosie/core/calendar`. Use `useTodayStr` for mounted views.
+Math and AI share assignment identity and completion rules via `@rosie/core/plan-assignments`.
+
 `localStorage` is used only for UI preferences, filter/selection state, and a little transient
 session state — never for persistent user data (exception: optional optimistic hydrate for large
 catalogs like vocab, reconciled via `refreshInBackground`). These keys live in `STORAGE_KEYS`
@@ -597,8 +626,15 @@ The offline queue settles ordinary calc, English weekly plan and supported numer
 exercises. Chinese is a progress snapshot. Life Tree's downloaded task proofs allow
 ordinary timed, unbound tasks to preserve their original Beijing date and receive base
 sunlight/water. Practice-bound and flower-collection tasks remain viewable. Math and
-English replay require migration `20261124070850_offline_learning_settlement`, applied to
-`rosie-tokyo`.
+English replay use `20261124070850_offline_learning_settlement` and
+`20261212190934_practice_answer_times`, both applied to `rosie-tokyo`.
+Keep [per-answer timestamps](apps/web/src/lib/offline/README.md) intact across retries.
+Teaching verification compares the original answer time with the teaching session start.
+
+Offline plan conflicts retain the affected operation for manual sync. Independent plans and dates
+continue syncing. The hosted [practice and reporting migrations](supabase/README.md#forward-migrations)
+protect draft versions, separate offline math answers from open work, settle Chinese sessions once,
+and record correct-answer evidence and special practice submission times.
 
 ### Path Aliases
 

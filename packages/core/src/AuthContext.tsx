@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { isAuthError, type User } from '@supabase/supabase-js'
 import { supabase } from './supabase'
+import { STORAGE_KEYS } from './constant'
 
 interface AuthContextType {
   user: User | null
@@ -108,7 +109,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = async () => {
     window.dispatchEvent(new Event(AUTH_DEVICE_SIGN_OUT))
     try {
-      localStorage.clear()
+      // Only reset unscoped selections. User-owned drafts stay available on
+      // the next sign-in, and Supabase needs its session to complete signOut.
+      for (const key of [
+        STORAGE_KEYS.ENGLISH_SEL_STAGE, STORAGE_KEYS.ENGLISH_SEL_UNITS, STORAGE_KEYS.ENGLISH_SEL_LESSONS,
+        STORAGE_KEYS.WEEKLY_PLAN_LAST_LESSONS, STORAGE_KEYS.WEEKLY_PLAN_LAST_STAGES, STORAGE_KEYS.ADMIN_MATH_LESSON_FILTER,
+      ]) localStorage.removeItem(key)
+      for (const key of Object.keys(localStorage)) {
+        if (key.startsWith(`${STORAGE_KEYS.CHINESE_CHARS_FILTER}:`)) localStorage.removeItem(key)
+      }
+      sessionStorage.removeItem(STORAGE_KEYS.AI_CONVERSATION_ID)
+      sessionStorage.removeItem(STORAGE_KEYS.AI_TEACHING_SESSION_ID)
+      sessionStorage.removeItem(STORAGE_KEYS.RESCUE_QUEUE)
     } catch {
       /* ignore */
     }

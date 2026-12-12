@@ -15,6 +15,9 @@ import { ExamMaterialBlocks, examMediaUrl } from './ExamMaterialBlocks'
 import { ExamQuestionFields } from './ExamQuestionFields'
 import { ExamAuthoringRegion } from './ExamAuthoringRegion'
 import { ExamReadingMaterial } from './ExamReadingMaterial'
+import { ExamReadingColumns } from './ExamReadingColumns'
+import { ExamShortMessage } from './ExamShortMessage'
+import type { ReadingLayout } from './examAttemptParts'
 import { ExamAlignedQuestion, exampleAnswerIsVisible } from './ExamAlignedQuestion'
 import { ExamGapAnswer } from './ExamGapAnswer'
 import { ExamClassificationActivity } from './ExamClassificationActivity'
@@ -22,6 +25,8 @@ import { visibleExamPrompt } from './examPromptPresentation'
 
 export type ExamGroupRendererProps = {
   audio?: ExamAudioOptions
+  readingLayout?: ReadingLayout
+  mockListening?: boolean
   group: QuestionGroup; materials: readonly Material[]; attemptId: string
   answers: Readonly<Record<string, ExamAnswer>>; onAnswer: (id: string, answer: ExamAnswer) => void
   disabled?: boolean; solutions?: readonly Solution[]; results?: Readonly<Record<string, ExamQuestionResult>>
@@ -43,7 +48,7 @@ export type ExamGroupRendererProps = {
   renderSpeaking?: (question: Question) => ReactNode
 }
 
-function MatchActivity({ activity, group, answers, onAnswer, disabled, attemptId, adminRevisionId, renderImage, imageDisplayWidth, showExample }: Pick<ExamGroupRendererProps, 'group' | 'answers' | 'onAnswer' | 'disabled' | 'attemptId' | 'adminRevisionId' | 'renderImage'> & { activity: ExamActivity; imageDisplayWidth?: number; showExample: (question: Question) => boolean }) {
+function MatchActivity({ activity, group, answers, onAnswer, disabled, attemptId, adminRevisionId, renderImage, imageDisplayWidth, showExample, mockListening }: Pick<ExamGroupRendererProps, 'group' | 'answers' | 'onAnswer' | 'disabled' | 'attemptId' | 'adminRevisionId' | 'renderImage' | 'mockListening'> & { activity: ExamActivity; imageDisplayWidth?: number; showExample: (question: Question) => boolean }) {
   const [imageFailed, setImageFailed] = useState(false)
   const [imageSize, setImageSize] = useState<{ width: number; height: number } | null>(null)
   const imageFocus = useExamImageFocus()
@@ -68,7 +73,7 @@ function MatchActivity({ activity, group, answers, onAnswer, disabled, attemptId
   const reserved = new Set(questions.filter(q => q.scoring.kind === 'example').map(q => q.exampleText))
   const options = pool.options.filter(o => pool.allowReuse || !reserved.has(o.label))
   const imageUrl = activity.imageSlotId ? examMediaUrl(attemptId, activity.imageSlotId, 'student', adminRevisionId) : null
-  return <Flex direction="column" gap="3">
+  const board = <Flex direction="column" gap="3">
     {questions.filter(q => q.scoring.kind === 'example' && showExample(q)).map(q => {
       const prompt = q.prompt.length ? q.prompt : q.answerType === 'matching' ? q.items.flatMap(item => [...item.prompt]) : []
       return <Flex key={q.id} direction="column" gap="2">
@@ -97,14 +102,16 @@ function MatchActivity({ activity, group, answers, onAnswer, disabled, attemptId
         changed.forEach((answer, id) => onAnswer(id, answer))
       }} /></ExamAuthoringRegion>
   </Flex>
+  return mockListening ? <StickerCard as="section" variant="soft" size="sm">{board}</StickerCard> : board
 }
 
 /** One group composition for attempts, review and authoring. No solutions are inferred. */
-export function ExamGroupRenderer({ audio, group, materials, attemptId, answers, onAnswer, disabled = false, studentPresentation = false, authoring = false, handwritingEnabled = false, onHandwritingEditing, solutions, results, annotations, onAnnotation, adminRevisionId, renderImage, renderOptionImage, renderMaterial, renderQuestion, renderQuestionTools, questionToolsForHiddenOnly = false, renderSpeaking }: ExamGroupRendererProps) {
+export function ExamGroupRenderer({ audio, group, materials, attemptId, answers, onAnswer, disabled = false, studentPresentation = false, authoring = false, handwritingEnabled = false, onHandwritingEditing, solutions, results, annotations, onAnnotation, adminRevisionId, renderImage, renderOptionImage, renderMaterial, renderQuestion, renderQuestionTools, questionToolsForHiddenOnly = false, renderSpeaking, readingLayout, mockListening = false }: ExamGroupRendererProps) {
   const [localMarks, setLocalMarks] = useState<Record<string, string[]>>({})
   const [writingChoice, setWritingChoice] = useState('')
   const [candidate, setCandidate] = useState<'A' | 'B'>('A')
   const scopedMaterials = materials.filter(m => group.materialIds.includes(m.id))
+  const softMaterial = mockListening || readingLayout?.kind === 'passage'
   const showWritingChoice = Boolean(group.writingChoice && adminRevisionId && !authoring)
   const showCandidateChoice = !authoring && scopedMaterials.some(material => material.speakingCandidate)
   const gapQuestion = group.questions.find(q => q.answerType === 'gap_fill' && q.classification.questionTypeId === 'gapped_text')
@@ -124,9 +131,11 @@ export function ExamGroupRenderer({ audio, group, materials, attemptId, answers,
     <Flex direction="column" gap="8">{activities.map(activity => <ExamActivityFrame key={`${group.id}:${activity.id}`} activity={activity} group={group} materials={scopedMaterials}>{activity.choicePresentation ? <ExamClassificationActivity activity={activity}
       group={group} materials={scopedMaterials} answers={answers} onAnswer={onAnswer} disabled={disabled}
       handwritingEnabled={handwritingEnabled} onHandwritingEditing={onHandwritingEditing}
-      solutions={solutions} results={results} renderMaterial={renderMaterial} renderQuestion={renderQuestion} renderQuestionTools={questionToolsForHiddenOnly ? undefined : renderQuestionTools} {...media} /> : <Flex key={activity.id} direction="column" gap="4">
+      solutions={solutions} results={results} renderMaterial={renderMaterial} renderQuestion={renderQuestion} renderQuestionTools={questionToolsForHiddenOnly ? undefined : renderQuestionTools} {...media} /> : <Flex key={activity.id} direction="column" gap={mockListening ? '3' : readingLayout ? '2' : '4'}>
       {activity.title && !group.instructions.some(block => activity.instructionIds.includes(block.id) && block.kind === 'text' && block.presentation?.role === 'instruction') && <ExamAuthoringRegion target={{ kind: 'activity', groupId: group.id, activityId: activity.id, field: 'title' }}><Heading as="h3" size="5">{activity.title}</Heading></ExamAuthoringRegion>}
-      <ExamMaterialBlocks blocks={group.instructions.filter(b => activity.instructionIds.includes(b.id))} {...media} />
+      {!(readingLayout?.kind === 'message' && readingLayout.hideRepeatedInstruction) &&
+        <ExamMaterialBlocks blocks={group.instructions.filter(b => activity.instructionIds.includes(b.id) && !(mockListening && b.kind === 'audio'))}
+          presentation={mockListening ? 'listening' : undefined} {...media} />}
       {showWritingChoice && <Flex gap="2" wrap="wrap" role="group" aria-label="选择一道写作题">
         {group.questions.filter(question => activity.questionIds.includes(question.id)).map(question =>
           <Button key={question.id} size="2" variant={writingChoice === question.id ? 'solid' : 'soft'}
@@ -139,13 +148,23 @@ export function ExamGroupRenderer({ audio, group, materials, attemptId, answers,
         <SegmentedControl.Item value="A">Candidate A</SegmentedControl.Item>
         <SegmentedControl.Item value="B">Candidate B</SegmentedControl.Item>
       </SegmentedControl.Root></Flex>}
-      <Grid columns={{ initial: '1', lg: activity.layout === 'handwriting' && activity.materialIds.length > 0 ? '2' : '1' }} gap="4" align="start">
+      <ExamReadingColumns layout={readingLayout} material={
+      <Grid columns={{ initial: '1', lg: activity.layout === 'handwriting' && activity.materialIds.length > 0 ? '2' : '1' }} gap="4" align="start" className={mockListening ? 'empty:hidden' : undefined}>
       {activity.materialIds.length > 0 && <Flex direction="column" gap="3">
       {scopedMaterials.filter(material => activity.materialIds.includes(material.id)
         && (!showCandidateChoice || !material.speakingCandidate || material.speakingCandidate === candidate)).map(material => {
-        const content = <Flex direction="column" gap="3">{!material.blocks.some(block => block.kind === 'text' && block.presentation?.role === 'heading' && block.text === material.title) && <ExamAuthoringRegion target={{ kind: 'material', groupId: group.id, materialId: material.id }}><Text weight="bold">{material.title}</Text></ExamAuthoringRegion>}<ExamReadingMaterial material={material} {...media} /></Flex>
+        if (readingLayout?.kind === 'message') return <ExamShortMessage key={material.id} material={material} {...media} />
+        const hasHeading = material.blocks.some(block => (block.kind === 'text' && block.presentation?.role === 'heading' && block.text === material.title)
+          || (mockListening && block.kind === 'table' && block.headers.includes(material.title)))
+        const content = <Flex direction="column" gap={mockListening ? '2' : '3'}>
+          {!hasHeading && <ExamAuthoringRegion target={{ kind: 'material', groupId: group.id, materialId: material.id }}>
+            {readingLayout?.kind === 'passage' ? <Heading as="h3" size="5" lang="en">{material.title}</Heading> : <Text weight="bold">{material.title}</Text>}
+          </ExamAuthoringRegion>}
+          <ExamReadingMaterial material={material} presentation={mockListening ? 'listening' : undefined} {...media} />
+        </Flex>
         return renderMaterial ? <div key={material.id}>{renderMaterial(material, content)}</div>
-          : <StickerCard key={material.id} tone="paper" elevation="flat">{content}</StickerCard>
+          : <StickerCard key={material.id} tone={softMaterial ? 'white' : 'paper'} variant={softMaterial ? 'soft' : undefined}
+            size={mockListening ? 'sm' : 'md'} elevation="flat">{content}</StickerCard>
       })}
       </Flex>}
       {activity.layout === 'handwriting' && <Flex direction="column" gap="3">
@@ -177,12 +196,13 @@ export function ExamGroupRenderer({ audio, group, materials, attemptId, answers,
           })}
         </Grid>
       </Flex>}
-      </Grid>
+      </Grid>}>
       {sentencePool && gapQuestion && activity.questionIds.includes(gapQuestion.id) && <ExamAuthoringRegion target={{ kind: 'pool', groupId: group.id, poolId: sentencePool.id }}><Flex asChild direction="column" gap="2" lang="en">
         <ol className="m-0 list-none p-0" aria-label="Sentences A–H">{sentencePool.options.map(option =>
           <li key={option.id}><Text size="3"><Text weight="bold">{option.id}</Text> {option.label}</Text></li>)}</ol>
       </Flex></ExamAuthoringRegion>}
-      {(activity.layout === 'matching' || activity.layout === 'image_labels') && <MatchActivity key={`${group.id}:${activity.id}`} activity={activity} showExample={boardOwnsExample} imageDisplayWidth={activity.imageDisplayWidth ?? scopedMaterials.flatMap(material => material.blocks).find((block): block is Extract<MaterialBlock, { kind: 'image' }> => block.kind === 'image' && block.mediaSlotId === activity.imageSlotId)?.displayWidth} group={group} answers={answers} onAnswer={onAnswer} disabled={disabled} attemptId={attemptId} adminRevisionId={adminRevisionId} renderImage={renderImage} />}
+      {(activity.layout === 'matching' || activity.layout === 'image_labels') && <MatchActivity key={`${group.id}:${activity.id}`} activity={activity} showExample={boardOwnsExample}
+        mockListening={mockListening} imageDisplayWidth={activity.imageDisplayWidth ?? scopedMaterials.flatMap(material => material.blocks).find((block): block is Extract<MaterialBlock, { kind: 'image' }> => block.kind === 'image' && block.mediaSlotId === activity.imageSlotId)?.displayWidth} group={group} answers={answers} onAnswer={onAnswer} disabled={disabled} attemptId={attemptId} adminRevisionId={adminRevisionId} renderImage={renderImage} />}
       {group.questions.filter(q => activity.questionIds.includes(q.id)).map(question => {
         if (activity.layout === 'handwriting') return null
         const solution = solutions?.find(s => s.questionId === question.id)
@@ -199,6 +219,7 @@ export function ExamGroupRenderer({ audio, group, materials, attemptId, answers,
           </div>
         }
         const fields = <ExamQuestionFields question={question} group={group} {...media} renderOptionImage={renderOptionImage}
+          compactChoices={!!readingLayout || mockListening}
           sharedInstructions={group.instructions.filter(block => activity.instructionIds.includes(block.id))}
           answer={answers[question.id]} onChange={answer => onAnswer(question.id, answer)} disabled={disabled || question.scoring.kind === 'example'}
           hideControls={isBoard || (showWritingChoice && writingChoice !== question.id)}
@@ -206,6 +227,7 @@ export function ExamGroupRenderer({ audio, group, materials, attemptId, answers,
         return <div key={question.id}>{renderQuestion ? renderQuestion(question, fields, { compact: false })
           : <StickerCard variant="soft" tone={question.scoring.kind === 'example' ? 'accent' : 'white'} size="sm" elevation="flat" radius="md">{fields}</StickerCard>}</div>
       })}
+      </ExamReadingColumns>
     </Flex>}</ExamActivityFrame>)}</Flex>
   </ExamRenderContext.Provider></ExamAudioScope>
 }

@@ -25,8 +25,11 @@ import {
   LessonPassageReader,
   PassageRecorder,
   PoemRecite,
+  getChineseBook,
   getBookPoems,
   getBookLessonPassages,
+  getLessonGroup,
+  lessonKey as bookLessonKey,
   isChineseBookSlug,
   poemMatchesLessonMeta,
   masteryKey,
@@ -415,6 +418,7 @@ function EmbeddedCharCard({
   const [flipped, setFlipped] = useState(false)
   const [mode, setMode] = useState<'card' | 'animate' | 'quiz'>('card')
   const [writingResult, setWritingResult] = useState<string | null>(null)
+  const [writingRound, setWritingRound] = useState(0)
   const charKeyValue = block.sourceRef.startsWith('chinese_char_entries:')
     ? block.sourceRef.slice('chinese_char_entries:'.length)
     : null
@@ -429,6 +433,9 @@ function EmbeddedCharCard({
             pinyin: block.pinyin,
             unit: block.unit ?? 0,
             lessonTitle: block.lessonTitle ?? 'AI 生字卡',
+            lessonKey: block.lessonKey,
+            passagePhrase: block.phrase,
+            providedPhrasesOnly: Boolean(block.bookSlug && block.lessonKey),
             phrases: block.phrases,
             radical: block.radical,
             radicalName: block.radicalName,
@@ -444,19 +451,27 @@ function EmbeddedCharCard({
             {mode === 'animate' ? '笔顺演示' : '请按正确笔顺写一遍'}
           </p>
           <CharWriter
-            key={mode}
+            key={`${mode}-${writingRound}`}
             char={block.char}
             mode={mode}
+            showOutline={false}
             size={190}
-            onQuizComplete={({ totalMistakes }) => {
+            onQuizComplete={({ totalMistakes, assisted }) => {
               setWritingResult(
-                totalMistakes === 0 ? '书写正确！' : `完成啦，提示了 ${totalMistakes} 次`,
+                assisted ? '辅助练写完成，再试试独立写。'
+                  : totalMistakes === 0 ? '书写正确！' : `完成啦，提示了 ${totalMistakes} 次`,
               )
-              if (totalMistakes === 0) onPracticeComplete?.()
+              if (!assisted && totalMistakes === 0) onPracticeComplete?.()
             }}
           />
           {writingResult ? (
-            <p className="mt-2 text-sm font-bold text-emerald-700">{writingResult}</p>
+            <div className="mt-2 space-y-2">
+              <p className="text-sm font-bold text-emerald-700">{writingResult}</p>
+              <Button type="button" variant="soft" color="orange" onClick={() => {
+                setWritingResult(null)
+                setWritingRound(value => value + 1)
+              }}>独立再写一次</Button>
+            </div>
           ) : null}
         </div>
       )}
@@ -492,16 +507,16 @@ function EmbeddedCharCard({
 
 function EmbeddedPoemRecite({ block }: { block: PoemReciteBlock }) {
   const { user } = useAuth()
-  const [round, setRound] = useState(0)
-  const [score, setScore] = useState<number | null>(null)
-  const [startedAt, setStartedAt] = useState(() => new Date().toISOString())
-  const { lessons } = useChineseCharData(user)
+  const [startedAt, setStartedAt] = useState<string | null>(null)
+  const [finished, setFinished] = useState(false)
+  const { lessons, holds } = useChineseCharData(user)
   const { activePlan, appendLessonRuns } = useChineseRoadmapPlan(user)
-  const poem = isChineseBookSlug(block.bookSlug)
-    ? getBookPoems(block.bookSlug).find((item) => item.id === block.poemId)
+  const book = isChineseBookSlug(block.bookSlug) ? getChineseBook(block.bookSlug) : null
+  const poem = book
+    ? getBookPoems(book.slug, holds[book.slug]).find((item) => item.id === block.poemId)
     : undefined
 
-  if (!poem) {
+  if (!book || !poem) {
     return (
       <div className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-800 ring-1 ring-amber-100">
         暂时无法加载《{block.title}》的背诵内容，请尝试说出完整诗名。
@@ -509,51 +524,45 @@ function EmbeddedPoemRecite({ block }: { block: PoemReciteBlock }) {
     )
   }
   const matchingLesson = lessons.find((lesson) =>
+    lesson.grade === book.grade && lesson.semester === book.semester &&
     poemMatchesLessonMeta(poem, lesson.lessonKind, {
       unit: lesson.unit,
       lesson: lesson.lesson,
     }),
   )
 
-  const recordScore = async (nextScore: number) => {
-    setScore(nextScore)
-    if (!activePlan || activePlan.bookSlug !== block.bookSlug || !matchingLesson) return
-    const correct = nextScore >= 60 ? 1 : 0
+  const recordScore = async (nextScore: number | null) => {
+    setStartedAt(null)
+    setFinished(true)
+    if (!startedAt || !activePlan || activePlan.bookSlug !== book.slug || !matchingLesson) return
+    const correct = nextScore !== null && nextScore >= 60 ? 1 : 0
+    const total = nextScore === null ? 0 : 1
     await appendLessonRuns(activePlan.id, [
       {
         lessonKey: matchingLesson.lessonKey,
         startedAt,
         finishedAt: new Date().toISOString(),
         completed: true,
-        total: 1,
+        total,
         correct,
-        accuracy: nextScore,
-        byType: { poems: { total: 1, correct } },
+        accuracy: nextScore === null ? null : nextScore / 100,
+        byType: { poems: total ? { total, correct } : { total, correct, practice: 1 } },
         quizTypes: ['poems'],
+        source: 'review',
+        lessonTitle: matchingLesson.lessonTitle ?? '',
+        finishedPhases: ['poems'],
+        durationSeconds: Math.max(0, Math.round((Date.now() - Date.parse(startedAt)) / 1000)),
       },
     ])
   }
 
-  return (
-    <div className="rounded-2xl bg-violet-50/70 p-3 ring-1 ring-violet-100">
-      <PoemRecite key={round} poem={poem} onComplete={(nextScore) => void recordScore(nextScore)} />
-      {score !== null ? (
-        <Button
-          type="button"
-          onClick={() => {
-            setScore(null)
-            setRound((value) => value + 1)
-            setStartedAt(new Date().toISOString())
-          }}
-          variant="solid"
-          color="violet"
-          size="2"
-          className="mx-auto mt-3"
-        >
-          再背一次
-        </Button>
-      ) : null}
-    </div>
+  // Opening chat history must not create unfinished practice records.
+  return startedAt ? (
+    <PoemRecite book={book.slug} poem={poem} onComplete={score => void recordScore(score)} />
+  ) : (
+    <Button type="button" color="violet" size="3" onClick={() => setStartedAt(new Date().toISOString())}>
+      {finished ? '再练一次' : '逐行默写'}《{poem.title}》
+    </Button>
   )
 }
 
@@ -622,8 +631,6 @@ function EmbeddedEnglishPassage({ block }: { block: PassageBlock }) {
 function EmbeddedChinesePassage({ block, active }: { block: PassageBlock; active: boolean }) {
   const { user } = useAuth()
   const { lessonGroups } = useChineseCharData(user)
-  const group = lessonGroups.find((item) => item.lessonKey === block.lessonKey)
-
   if (!block.bookSlug || !isChineseBookSlug(block.bookSlug) || !block.lessonKey) {
     return (
       <div className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-800 ring-1 ring-amber-100">
@@ -631,9 +638,21 @@ function EmbeddedChinesePassage({ block, active }: { block: PassageBlock; active
       </div>
     )
   }
+  const group = getLessonGroup(lessonGroups, bookLessonKey(block.lessonKey, block.bookSlug), block.bookSlug)
   const passage = getBookLessonPassages(block.bookSlug).find(
     (item) => item.lessonKey === block.lessonKey,
   )
+  if (block.paragraphNumber) {
+    const paragraph = passage?.paragraphs[block.paragraphNumber - 1]
+    return (
+      <blockquote className="space-y-2 border-l-4 border-orange-300 pl-3">
+        <p className="text-sm font-bold text-orange-800">
+          《{block.title}》第 {block.paragraphNumber} 自然段
+        </p>
+        <p className="text-base leading-7 text-slate-900">{paragraph ?? block.paragraphs[0]}</p>
+      </blockquote>
+    )
+  }
 
   return (
     <div className="max-h-[62vh] overflow-y-auto rounded-2xl bg-amber-50/50 p-2 ring-1 ring-amber-100">

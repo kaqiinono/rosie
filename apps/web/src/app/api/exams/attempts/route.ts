@@ -1,6 +1,7 @@
 import { createAdminSupabase } from '@/lib/api-auth'
 import { authorizeExamRequest, ExamApiError, examFailure, examJson, readExamJsonBody } from '@/lib/exams/http'
 import { createExamAttempt, listExamAttempts, projectExamAttempt } from '@/lib/exams/attempts'
+import { listUnlistedAttempts } from '@/lib/exams/unlistedAttempts'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -8,7 +9,8 @@ export const dynamic = 'force-dynamic'
 export async function GET(request: Request) {
   try {
     const user = await authorizeExamRequest(request)
-    return examJson({ items: await listExamAttempts(createAdminSupabase(), user.id) })
+    const list = new URL(request.url).searchParams.get('scope') === 'unlisted' ? listUnlistedAttempts : listExamAttempts
+    return examJson({ items: await list(createAdminSupabase(), user.id) })
   } catch (error) { return examFailure(error) }
 }
 

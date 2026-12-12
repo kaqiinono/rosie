@@ -1,6 +1,6 @@
 import { notFound, redirect } from 'next/navigation'
-import { findStorySeries, findStoryVolume, standaloneChineseStoryVolume, storyVolumeContents, StoryVolumeView } from '@rosie/english'
-import { storySeries } from '@rosie/english/utils/story-data'
+import { standaloneChineseStoryVolume, storyVolumeContents, StoryVolumeView } from '@rosie/english'
+import { getStoryBook } from '@/lib/story-library'
 
 export default async function StoryVolumePage({
   params,
@@ -8,13 +8,12 @@ export default async function StoryVolumePage({
   params: Promise<{ seriesSlug: string; volumeSlug: string }>
 }) {
   const { seriesSlug, volumeSlug } = await params
-  const series = findStorySeries(storySeries, seriesSlug)
-  if (!series) notFound()
-  const volume = findStoryVolume(series, volumeSlug)
-  if (!volume) notFound()
+  const book = await getStoryBook(seriesSlug, volumeSlug)
+  if (!book) notFound()
+  const { series, volume, hasPinyin } = book
   if (standaloneChineseStoryVolume(series)) redirect(`/stories/${series.slug}`)
   return <StoryVolumeView
     series={{ slug: series.slug, title: series.title, language: series.language, author: series.author, seasonNumber: series.seasonNumber }}
-    volume={storyVolumeContents(volume)}
+    volume={{ ...storyVolumeContents(volume), hasPinyin }}
   />
 }

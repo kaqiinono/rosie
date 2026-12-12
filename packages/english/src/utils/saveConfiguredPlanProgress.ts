@@ -16,7 +16,7 @@ export function validateConfiguredPlanAttempts(
 
 export async function saveConfiguredPlanProgress(
   userId: string, planId: string, date: string, attempts: EnglishPlanAttempt[], score: number,
-  clearPending = false,
+  clearPending = false, clearThrough = new Date().toISOString(),
 ) {
   const saved = await patchWeeklyPlanCloudProgress(userId, planId, (current, rawPlan) => {
     const parsed = parsePlanDataFromSupabase(rawPlan)
@@ -25,7 +25,9 @@ export async function saveConfiguredPlanProgress(
     const { progress, pendingSession } = decodeWeeklyPlanProgress(current)
     const day = mergeConfiguredPlanDay({ ...parsed, progress }, date, attempts, score)
     const next: Record<string, unknown> = { ...current, [date]: day }
-    if (clearPending && pendingSession?.selectedDate === date) delete next[WEEKLY_PLAN_SESSION_META_KEY]
+    if (clearPending && pendingSession?.selectedDate === date && Date.parse(pendingSession.savedAt) <= Date.parse(clearThrough)) {
+      delete next[WEEKLY_PLAN_SESSION_META_KEY]
+    }
     return next
   })
   if (!saved) throw new Error('找不到这份英语计划。')

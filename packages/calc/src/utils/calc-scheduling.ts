@@ -7,6 +7,7 @@ import { coverageUniverse } from './calc-coverage'
 import { enumerateFinite, shuffleInPlace } from './calc-finite'
 import { isRecallDue } from './calc-mastery'
 import { assembleMixed, matchesMixed } from './calc-mixed'
+import { isReorderSkeleton } from './calc-reorder'
 import { replayQuestion } from './calc-question-replay'
 import { mixedStructureModels, structureCoverageModels } from './calc-structure-coverage'
 import type { MixingStage } from './calc-progression'
@@ -98,11 +99,18 @@ function structureSampler(source: Source, history: CalcProblemState[], context: 
     ? structureCoverageModels().find((item) => item.id === source.block.id)
     : mixedStructureModels([source.op])[0]
   const hits = new Map<string, number>()
+  // Within a reorder skill, favour new examples of a pattern the learner
+  // struggles with. The weak pool separately repeats the exact mistakes.
+  const weakHits = source.kind === 'mixed' && isReorderSkeleton(source.op.skeleton)
+    ? new Map<string, number>() : null
   if (model) {
     for (const key of context.structureCells?.get(model.id) ?? []) hits.set(key, 1)
     for (const state of history) {
       if (!context.covered.has(state.signature)) continue
-      for (const key of model.classify(state.signature)) hits.set(key, (hits.get(key) ?? 0) + 1)
+      for (const key of model.classify(state.signature)) {
+        hits.set(key, (hits.get(key) ?? 0) + 1)
+        if (weakHits && isWeakFormula(state)) weakHits.set(key, (weakHits.get(key) ?? 0) + 1)
+      }
     }
   }
   return (used: Set<string>) => {
@@ -112,13 +120,13 @@ function structureSampler(source: Source, history: CalcProblemState[], context: 
     for (let i = 0; i < 12; i++) {
       const q = source.kind === 'block'
         ? { ...source.block.generateSingle(), sourceBlockId: source.block.id }
-        : { ...assembleMixed(source.op), sourceMixedOpId: source.op.id }
+        : { ...assembleMixed(source.op, used), sourceMixedOpId: source.op.id }
       const keys = model?.classify(q.signature) ?? []
       let score = -(used.has(q.signature) ? 10000 : 0) -
         (context.covered.has(q.signature) ? 1000 : 0) - cooldown(q.signature, context) * 10
       for (const key of keys) {
         const n = hits.get(key) ?? 0
-        score += n ? 1 / n : 50
+        score += n ? (1 + (weakHits?.get(key) ?? 0)) / n : 50
       }
       if (score > bestScore) {
         best = q

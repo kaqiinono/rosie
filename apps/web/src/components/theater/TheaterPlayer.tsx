@@ -9,6 +9,8 @@ import {
   type ReactNode,
   type SyntheticEvent,
 } from 'react'
+import { resumeSeconds } from './playbackPosition'
+import { watchVideoStall } from './watchVideoStall'
 import type Hls from 'hls.js'
 import { supabase, useAuth } from '@rosie/core'
 import { usePlaylistPlayer } from '@rosie/player'
@@ -19,25 +21,30 @@ import {
   Ellipsis,
   Eye,
   EyeOff,
+  List,
   LoadingOverlay,
   PageBreadcrumb,
   PanelRightClose,
   PanelRightOpen,
+  Pause,
   Pencil,
+  Play,
   RotateCw,
   Scissors,
+  Search,
+  Star,
   StickerCard,
+  Target,
   Trash2,
   Volume2,
 } from '@rosie/ui'
-import { Button, DropdownMenu, Flex, Heading, IconButton, Text, TextField } from '@rosie/ui/themes'
+import { Badge, Button, DropdownMenu, Flex, Heading, IconButton, Spinner, Text, TextField } from '@rosie/ui/themes'
 import { requestTheater } from '@/lib/theater/client'
 import {
   activeTheaterCue,
   canApplyTheaterCueAction,
   cueIndexAtOrBefore,
   mergeTheaterTracks,
-  subtitleTimestamp,
   theaterTime,
 } from '@/lib/theater/subtitle-timeline'
 import {
@@ -57,22 +64,15 @@ import {
 } from './TheaterLearningPanel'
 import TheaterSubtitleEditor, { type SubtitleListEditing } from './TheaterSubtitleEditor'
 import TheaterSubtitleTimeline, { type SubtitlePositionRequest } from './TheaterSubtitleTimeline'
+import TheaterCaptionTracks, { buildCaptionVtt, captionLabels, type CaptionMode } from './TheaterCaptionTracks'
+import TheaterPlaybackSettings, { type AudioMode } from './TheaterPlaybackSettings'
 import { useTheaterProgress } from './useTheaterProgress'
 import { useTheaterExternalAudio } from './useTheaterExternalAudio'
 import styles from './TheaterPlayer.module.css'
 
-type CaptionMode = 'both' | 'en' | 'zh' | 'off'
 type Loop = { startMs: number; endMs: number; cueId?: string }
 type OpenFilm = TheaterSubtitles & { film: TheaterPlaybackFilm }
 type PlaybackSource = 'original' | 'hls' | 'copy'
-const audioModes = [
-  { value: 'auto', label: '自动（内置优先）' },
-  { value: 'internal', label: '内置音轨' },
-  { value: 'external', label: '外部音轨' },
-] as const
-type AudioMode = (typeof audioModes)[number]['value']
-const captionLabels = { both: '双语', en: '英文', zh: '中文', off: '关闭' }
-const captionModes = ['both', 'en', 'zh'] as const
 const subtitleActions = [
   { action: 'edit', label: '编辑台词', Icon: Pencil },
   { action: 'split', label: '拆成两句', Icon: Scissors },
@@ -80,96 +80,26 @@ const subtitleActions = [
   { action: 'next', label: '与下一句合并', Icon: ArrowDownToLine },
   { action: 'remove', label: '删除此句', Icon: Trash2 },
 ] as const
-const playbackRates = ['0.5', '0.75', '0.8', '1', '1.25', '1.5', '2']
 const dialogueWindowSize = 5
 
 function CueActionStrip({
   label,
-  cells,
   children,
 }: {
   label: string
-  cells: number
   children: ReactNode
 }) {
   return (
-    <div
-      role="group"
-      aria-label={label}
-      className={styles.cueActionStrip}
-      style={{
-        gridTemplateColumns: `repeat(${cells}, minmax(0, 1fr))`,
-        width: `${cells * 2 + (cells - 1) * 0.25}rem`,
-      }}
-    >
+    <div role="group" aria-label={label} className={styles.cueActionStrip}>
       {children}
     </div>
   )
-}
-
-function vttLine(text: string) {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/\n{2,}/g, '\n')
 }
 
 function continuesSubtitle(cue: TheaterCue, previous: TheaterCue | undefined) {
   if (!previous?.en || !cue.en) return false
   const gap = cue.startMs - previous.endMs
   return gap >= -250 && gap <= 1000 && /[,，;；:：—-]$/.test(previous.en.trimEnd())
-}
-
-function buildCaptionVtt(cues: TheaterCue[], showBoth: boolean) {
-  const captions: Partial<Record<(typeof captionModes)[number], string>> = {}
-  for (const mode of captionModes) {
-    if (mode === 'both' && !showBoth) continue
-    const lines = cues.flatMap((cue) => {
-      const text = mode === 'both' ? [cue.en, cue.zh].filter(Boolean).join('\n') : cue[mode]
-      return text
-        ? [
-            subtitleTimestamp(cue.startMs) +
-              ' --> ' +
-              subtitleTimestamp(cue.endMs) +
-              '\n' +
-              vttLine(text),
-          ]
-        : []
-    })
-    if (lines.length) captions[mode] = 'WEBVTT\n\n' + lines.join('\n\n')
-  }
-  return captions
-}
-
-function CaptionTrack({
-  vtt,
-  mode,
-  active,
-  onLoad,
-}: {
-  vtt: string
-  mode: (typeof captionModes)[number]
-  active: boolean
-  onLoad: () => void
-}) {
-  const track = useRef<HTMLTrackElement>(null)
-  useEffect(() => {
-    if (!track.current) return
-    const url = URL.createObjectURL(new Blob([vtt], { type: 'text/vtt' }))
-    track.current.src = url
-    return () => URL.revokeObjectURL(url)
-  }, [vtt])
-  return (
-    <track
-      ref={track}
-      kind="subtitles"
-      srcLang={mode === 'en' ? 'en' : 'zh'}
-      label={captionLabels[mode]}
-      default={active}
-      onLoad={onLoad}
-    />
-  )
 }
 
 export default function TheaterPlayer({
@@ -238,9 +168,13 @@ function TheaterLoader({
   }, [attempt, filmId, userId])
 
   return (
-    <main className="mx-auto flex min-h-[100dvh] w-full max-w-[1200px] flex-col gap-4 px-4 pt-4 pb-8 sm:px-6">
-      <PageBreadcrumb variant="inline" />
-      <h1 className="sr-only">{resource?.film.title ?? '电影剧场'}</h1>
+    <main className={styles.cinema}>
+      {!resource && (
+        <>
+          <PageBreadcrumb variant="inline" />
+          <h1 className="sr-only">电影剧场</h1>
+        </>
+      )}
       {!resource && !error && (
         <div className="relative flex min-h-48 flex-1 flex-col">
           <LoadingOverlay visible placement="content" />
@@ -315,6 +249,9 @@ function FilmWorkspace({
   const [markA, setMarkA] = useState<number | null>(null)
   const [query, setQuery] = useState('')
   const [listOpen, setListOpen] = useState(true)
+  const workspaceRef = useRef<HTMLDivElement>(null)
+  const screenRef = useRef<HTMLDivElement>(null)
+  const dialogueList = useRef<HTMLUListElement>(null)
   const [subtitlePosition, setSubtitlePosition] = useState<SubtitlePositionRequest | null>(
     initialPositionMs === undefined ? null : { positionMs: initialPositionMs },
   )
@@ -377,12 +314,45 @@ function FilmWorkspace({
   const showTranslation = dialogueCue?.id === translationCueId
   const dialogueLooping = Boolean(dialogueCue && loop?.cueId === dialogueCue.id)
   const repeatCue = dialogueCue
-  const captionOptions = [
-    ...captionModes.filter((mode) =>
-      mode === 'both' ? film.languages.length === 2 : film.languages.includes(mode),
-    ),
-    'off' as const,
-  ]
+
+  // 视频行高度由网格分配，只用它和片源比例计算所需宽度。
+  useEffect(() => {
+    const workspace = workspaceRef.current
+    const screen = screenRef.current
+    const video = audioRef.current
+    if (!workspace || !screen || !video || reading || !listOpen) return
+
+    let frame = 0
+    const fitVideo = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => {
+        if (!video.videoWidth || !video.videoHeight) return
+        const width = Math.ceil(screen.clientHeight * video.videoWidth / video.videoHeight)
+        workspace.style.setProperty('--video-width', width + 'px')
+      })
+    }
+    const observer = new ResizeObserver(fitVideo)
+    observer.observe(screen)
+    video.addEventListener('loadedmetadata', fitVideo)
+    video.addEventListener('resize', fitVideo)
+    return () => {
+      observer.disconnect()
+      video.removeEventListener('loadedmetadata', fitVideo)
+      video.removeEventListener('resize', fitVideo)
+      cancelAnimationFrame(frame)
+      workspace.style.removeProperty('--video-width')
+    }
+  }, [audioRef, listOpen, reading, source])
+
+  // 只移动台词区，切句时保持视频和页面的位置不变。
+  useEffect(() => {
+    const list = dialogueList.current
+    if (!list || list.scrollHeight <= list.clientHeight) return
+    const active = list.querySelector<HTMLElement>(':scope > [aria-current="true"]')
+    if (active) {
+      list.scrollTop = active.offsetTop - Math.max(0, (list.clientHeight - active.offsetHeight) / 2)
+    }
+  }, [dialogueCue?.id, listOpen])
 
   const setPlaybackLoop = useCallback((value: Loop | null) => {
     loopRef.current = value
@@ -457,8 +427,24 @@ function FilmWorkspace({
 
   const flush = useCallback(() => {
     const video = audioRef.current
-    if (video && hasPlayback.current && !video.seeking && !video.error) void save(positionMs(video))
+    if (!video || !hasPlayback.current || video.seeking || video.error) return
+    if (video.ended && loopRef.current) return
+    void save(video.ended ? 0 : positionMs(video))
   }, [audioRef, save])
+
+  useEffect(() => {
+    const video = audioRef.current
+    if (!video || reading || videoError || source === 'hls') return
+    return watchVideoStall(video, () => {
+      if (video.currentTime > 0) flush()
+      failPlaybackSource()
+      // load() resets the clock. Don't persist its synthetic pause at zero.
+      hasPlayback.current = false
+      notifyPause()
+      video.removeAttribute('src')
+      video.load()
+    })
+  }, [audioRef, failPlaybackSource, flush, notifyPause, reading, source, videoError])
 
   useEffect(() => {
     function onVisibility() {
@@ -480,10 +466,7 @@ function FilmWorkspace({
     if (openingPosition === undefined && (!resume || restored.current === resume)) return
     initialPosition.current = undefined
     restored.current = resume
-    const position = Math.min(
-      (openingPosition ?? resume?.position_ms ?? 0) / 1000,
-      Math.max(0, video.duration - 0.1),
-    )
+    const position = resumeSeconds(resume?.position_ms ?? 0, video.duration, openingPosition)
     if (openingPosition !== undefined || position || hasPlayback.current)
       video.currentTime = position
     setTime(Math.round(position * 1000))
@@ -647,7 +630,7 @@ function FilmWorkspace({
   }
 
   const videoDuration = audioRef.current?.duration
-  const editorDuration =
+  const durationMs =
     typeof videoDuration === 'number' && Number.isFinite(videoDuration)
       ? Math.floor(videoDuration * 1000)
       : null
@@ -661,6 +644,8 @@ function FilmWorkspace({
     return (
       <>
         <TextField.Root
+          size="3"
+          radius="full"
           placeholder="搜索中英文字幕"
           aria-label="搜索中英文字幕"
           value={query}
@@ -668,7 +653,9 @@ function FilmWorkspace({
             setQuery(event.target.value)
             setSubtitlePosition(null)
           }}
-        />
+        >
+          <TextField.Slot><Search size={18} aria-hidden="true" /></TextField.Slot>
+        </TextField.Root>
         {filtered.length ? (
           <TheaterSubtitleTimeline
             key={queryText}
@@ -689,25 +676,24 @@ function FilmWorkspace({
                 <li
                   key={cue.id}
                   aria-current={highlighted ? 'true' : undefined}
-                  className={`min-w-0 border-t px-1.5 pb-1 first:border-t-transparent ${
-                    continuation ? 'border-t-transparent pt-0.5' : 'border-kid-line pt-1'
-                  } ${highlighted ? 'rounded-lg bg-[var(--accent-3)]' : ''}`}
+                  className={styles.subtitle}
+                  data-continuation={continuation || undefined}
                 >
-                  <Flex direction="row" gap="1" align="center" wrap="nowrap" className="mb-0.5">
+                  <div className={styles.subtitleTools}>
                     <Button
                       type="button"
-                      size="1"
+                      size={editing ? '1' : '2'}
                       variant="soft"
-                      radius="medium"
-                      color={highlighted ? undefined : 'gray'}
+                      color={highlighted ? 'amber' : 'gray'}
                       data-soft-outline="none"
-                      className="m-0! h-6! min-w-12 shrink-0 px-1.5! py-0! tabular-nums"
+                      className="min-h-11 w-16 max-w-full min-w-0 rounded-sm px-0! whitespace-nowrap tabular-nums @[18rem]:w-24"
                       aria-label={'跳到 ' + stamp + '，' + (cue.en ?? cue.zh)}
                       onClick={() => chooseCue(cue)}
                     >
+                      {highlighted && <Volume2 size={16} className="hidden @[18rem]:block" aria-hidden="true" />}
                       {stamp.padStart(5, '0')}
                     </Button>
-                    <CueActionStrip label={stamp + ' 的字幕操作'} cells={editing ? 3 : 2}>
+                    <CueActionStrip label={stamp + ' 的字幕操作'}>
                       <span>
                         <IconButton
                           type="button"
@@ -721,7 +707,7 @@ function FilmWorkspace({
                           disabled={reading || videoError}
                           onClick={() => (looping ? setPlaybackLoop(null) : loopCue(cue))}
                         >
-                          <RotateCw size={15} aria-hidden="true" />
+                          <RotateCw size={18} aria-hidden="true" />
                         </IconButton>
                       </span>
                       <span>{favoriteButton(cue)}</span>
@@ -734,12 +720,13 @@ function FilmWorkspace({
                                 size="1"
                                 variant="ghost"
                                 color="gray"
+                                className="rounded-sm"
                                 data-soft-outline="none"
                                 title="更多操作"
                                 aria-label={stamp + ' · 更多操作'}
                                 disabled={editing.locked}
                               >
-                                <Ellipsis size={15} aria-hidden="true" />
+                                <Ellipsis size={18} aria-hidden="true" />
                               </IconButton>
                             </DropdownMenu.Trigger>
                             <DropdownMenu.Content size="1" align="end">
@@ -769,8 +756,10 @@ function FilmWorkspace({
                         </span>
                       )}
                     </CueActionStrip>
-                  </Flex>
-                  <div className="min-w-0 wrap-break-word whitespace-pre-wrap">{cueText(cue)}</div>
+                  </div>
+                  <div className="mt-1 min-w-0 space-y-1 wrap-break-word whitespace-pre-wrap">
+                    {cueText(cue, { highlighted })}
+                  </div>
                   {cueDetails(cue)}
                 </li>
               )
@@ -786,136 +775,127 @@ function FilmWorkspace({
   }
 
   return (
-    <Flex direction="column" gap="4" className="min-w-0">
-      {!listOpen && (
-        <Flex justify="end">
+    <Flex direction="column" gap="3" className="min-w-0 lg:min-h-0 lg:flex-1 lg:gap-2">
+      <header className={styles.navigation}>
+        <PageBreadcrumb variant="inline" />
+        <h1 className={styles.title} title={film.title}>
+          <Star size={17} fill="var(--cinema-gold)" aria-hidden="true" />
+          <span className="truncate">{film.title}</span>
+        </h1>
+        {!reading && isBuffering && !videoError && (
+          <span role="status" className="flex items-center gap-1">
+            <Spinner size="2" />
+            <span className="sr-only text-sm sm:not-sr-only">正在缓冲…</span>
+          </span>
+        )}
+        {!listOpen && (
           <Button
             type="button"
-            size="1"
             variant="soft"
             color="gray"
-            data-soft-outline="none"
+            className="min-h-11 min-w-11 shrink-0"
             aria-expanded={false}
+            aria-label="展开字幕列表"
             title="展开字幕列表"
             onClick={() => setListOpen(true)}
           >
-            <PanelRightOpen size={15} aria-hidden="true" /> 字幕列表
+            <PanelRightOpen size={18} aria-hidden="true" />
+            <span className="hidden sm:inline">字幕列表</span>
           </Button>
-        </Flex>
-      )}
-      <div
-        className={`grid min-w-0 items-start gap-4 lg:grid-rows-[auto_minmax(0,1fr)] ${
-          listOpen
-            ? 'lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]'
-            : 'lg:grid-cols-[minmax(0,1fr)]'
-        }`}
-      >
+        )}
+      </header>
+      <div ref={workspaceRef} className={styles.workspace} data-list-open={listOpen}>
         <StickerCard
           as="section"
           aria-label="影片播放器"
-          size="sm"
-          className="min-w-0 lg:col-start-1 lg:row-start-1"
+          size="none"
+          className="min-w-0 lg:col-start-1 lg:row-start-1 lg:flex lg:min-h-0 lg:flex-col lg:self-stretch lg:overflow-y-auto"
         >
-          <Flex direction="column" gap="3">
-            <div className="relative aspect-video overflow-hidden rounded-xl bg-black">
-              {!reading && (
-                <video
-                  key={source}
-                  ref={audioRef}
-                  src={
-                    source === 'hls'
-                      ? undefined
-                      : mediaRoot + '/video' + (source === 'copy' ? '?copy=1' : '')
-                  }
-                  controls
-                  playsInline
-                  preload="metadata"
-                  aria-label={film.title}
-                  className="h-full w-full"
-                  onPlay={play}
-                  onPause={pause}
-                  onWaiting={() => setIsBuffering(true)}
-                  onPlaying={(event) => {
-                    setIsBuffering(false)
-                    inspectInternalAudio(event.currentTarget)
-                  }}
-                  onLoadedData={(event) => inspectInternalAudio(event.currentTarget)}
-                  onTimeUpdate={(event) => tick(event.currentTarget)}
-                  onLoadedMetadata={(event) => {
-                    setIsBuffering(false)
-                    inspectInternalAudio(event.currentTarget)
-                    event.currentTarget.playbackRate = Number(rate)
-                    const previousPosition = switchPosition.current
-                    if (
-                      previousPosition !== null &&
-                      Number.isFinite(event.currentTarget.duration)
-                    ) {
-                      switchPosition.current = null
-                      restored.current = resume
-                      event.currentTarget.currentTime = Math.min(
-                        previousPosition,
-                        Math.max(0, event.currentTarget.duration - 0.1),
-                      )
-                    } else applyResume()
-                    applyCaptions()
-                  }}
-                  onSeeking={(event) => {
-                    const position = positionMs(event.currentTarget)
-                    const activeLoop = loopRef.current
-                    if (
-                      activeLoop &&
-                      (position < activeLoop.startMs - 100 || position > activeLoop.endMs + 250)
+          <div ref={screenRef} className={styles.screen}>
+            {reading ? (
+              <div className="bg-kid-paper flex aspect-video w-full">
+                <LoadingOverlay visible placement="content" />
+              </div>
+            ) : (
+              <video
+                key={source}
+                ref={audioRef}
+                src={
+                  source === 'hls'
+                    ? undefined
+                    : mediaRoot + '/video' + (source === 'copy' ? '?copy=1' : '')
+                }
+                controls
+                playsInline
+                preload="metadata"
+                aria-label={film.title}
+                className={styles.video}
+                onPlay={play}
+                onPause={pause}
+                onWaiting={() => setIsBuffering(true)}
+                onPlaying={(event) => {
+                  setIsBuffering(false)
+                  inspectInternalAudio(event.currentTarget)
+                }}
+                onLoadedData={(event) => inspectInternalAudio(event.currentTarget)}
+                onTimeUpdate={(event) => tick(event.currentTarget)}
+                onLoadedMetadata={(event) => {
+                  setIsBuffering(false)
+                  inspectInternalAudio(event.currentTarget)
+                  event.currentTarget.playbackRate = Number(rate)
+                  const previousPosition = switchPosition.current
+                  if (
+                    previousPosition !== null &&
+                    Number.isFinite(event.currentTarget.duration)
+                  ) {
+                    switchPosition.current = null
+                    restored.current = resume
+                    event.currentTarget.currentTime = Math.min(
+                      previousPosition,
+                      Math.max(0, event.currentTarget.duration - 0.1),
                     )
-                      setPlaybackLoop(null)
-                  }}
-                  onSeeked={(event) => {
-                    setTime(positionMs(event.currentTarget))
-                    setSeekRevision((revision) => revision + 1)
-                    flush()
-                  }}
-                  onEnded={(event) => {
-                    const activeLoop = loopRef.current
-                    if (activeLoop) {
-                      const video = event.currentTarget
-                      video.currentTime = activeLoop.startMs / 1000
-                      void video.play().catch(() => setLoopError('点击视频播放键继续复读。'))
-                    } else pause()
-                  }}
-                  onError={failPlaybackSource}
-                >
-                  {captionModes.map((mode) => {
-                    const vtt = captions[mode]
-                    return (
-                      vtt && (
-                        <CaptionTrack
-                          key={mode}
-                          vtt={vtt}
-                          mode={mode}
-                          active={caption === mode}
-                          onLoad={applyCaptions}
-                        />
-                      )
-                    )
-                  })}
-                </video>
-              )}
-              {external.active && (
-                <audio
-                  key={'external:' + source}
-                  ref={external.externalRef}
-                  src={mediaRoot + '/audio'}
-                  preload="metadata"
-                  onError={external.onError}
-                  onVolumeChange={(event) => external.onVolumeChange(event.currentTarget)}
-                />
-              )}
-              {reading && <LoadingOverlay visible placement="content" />}
-            </div>
-            {isBuffering && (
-              <Text role="status" size="2" color="gray">
-                正在缓冲…
-              </Text>
+                  } else applyResume()
+                  applyCaptions()
+                }}
+                onSeeking={(event) => {
+                  const position = positionMs(event.currentTarget)
+                  const activeLoop = loopRef.current
+                  if (
+                    activeLoop &&
+                    (position < activeLoop.startMs - 100 || position > activeLoop.endMs + 250)
+                  )
+                    setPlaybackLoop(null)
+                }}
+                onSeeked={(event) => {
+                  setTime(positionMs(event.currentTarget))
+                  setSeekRevision((revision) => revision + 1)
+                  flush()
+                }}
+                onEnded={(event) => {
+                  const activeLoop = loopRef.current
+                  if (activeLoop) {
+                    const video = event.currentTarget
+                    video.currentTime = activeLoop.startMs / 1000
+                    void video.play().catch(() => setLoopError('点击视频播放键继续复读。'))
+                  } else pause()
+                }}
+                onError={failPlaybackSource}
+              >
+                <TheaterCaptionTracks captions={captions} caption={caption} onLoad={applyCaptions} />
+              </video>
             )}
+            {external.active && (
+              <audio
+                key={'external:' + source}
+                ref={external.externalRef}
+                src={mediaRoot + '/audio'}
+                preload="metadata"
+                onError={external.onError}
+                onVolumeChange={(event) => external.onVolumeChange(event.currentTarget)}
+              />
+            )}
+          </div>
+          <Flex direction="column" gap="3" className="p-3 empty:hidden">
             {external.active && external.blocked && (
               <Button size="1" variant="soft" className="self-start" onClick={external.retry}>
                 播放外部音轨
@@ -965,246 +945,33 @@ function FilmWorkspace({
                 )}
               </Flex>
             )}
-            <StickerCard
-              as="section"
-              aria-label="当前台词"
-              variant="soft"
-              tone="paper"
-              radius="md"
-              size="md"
-              className="min-w-0"
-            >
-              <Flex direction="row" gap="2" align="center" justify="between" wrap="nowrap">
-                <Flex gap="2" align="center" className="shrink-0 whitespace-nowrap">
-                  <Volume2
-                    size={17}
-                    aria-hidden="true"
-                    className={
-                      playing && !isBuffering && current?.id === dialogueCue?.id && dialogueCue
-                        ? 'text-[var(--accent-11)]'
-                        : 'text-text-muted'
-                    }
-                  />
-                  <Heading as="h2" size="2">
-                    当前台词
-                  </Heading>
-                </Flex>
-                {dialogueCue && (
-                  <CueActionStrip label="当前台词操作" cells={4}>
-                    <span>
-                      {!dialogueNotice && dialogueCue.en && dialogueCue.zh && (
-                        <IconButton
-                          type="button"
-                          size="1"
-                          color="gray"
-                          variant={showTranslation ? 'soft' : 'ghost'}
-                          aria-pressed={showTranslation}
-                          data-soft-outline="none"
-                          title={showTranslation ? '隐藏译文' : '显示译文'}
-                          aria-label="显示当前句译文"
-                          onClick={() =>
-                            setTranslationCueId(showTranslation ? null : dialogueCue.id)
-                          }
-                        >
-                          {showTranslation ? (
-                            <EyeOff size={15} aria-hidden="true" />
-                          ) : (
-                            <Eye size={15} aria-hidden="true" />
-                          )}
-                        </IconButton>
-                      )}
-                    </span>
-                    <span>
-                      {!dialogueNotice && (
-                        <IconButton
-                          type="button"
-                          size="1"
-                          variant={dialogueLooping ? 'soft' : 'ghost'}
-                          color={dialogueLooping ? undefined : 'gray'}
-                          title="单句复读"
-                          data-soft-outline="none"
-                          aria-label="复读当前台词"
-                          aria-pressed={dialogueLooping}
-                          disabled={reading || videoError}
-                          onClick={() =>
-                            dialogueLooping ? setPlaybackLoop(null) : loopCue(dialogueCue)
-                          }
-                        >
-                          <RotateCw size={15} aria-hidden="true" />
-                        </IconButton>
-                      )}
-                    </span>
-                    <span>
-                      <Button
-                        type="button"
-                        size="1"
-                        variant="ghost"
-                        color="gray"
-                        title="切换倍速"
-                        className="text-xs! leading-none! font-bold tabular-nums"
-                        aria-label={`当前 ${rate} 倍，切换到 ${rate === '0.8' ? '1' : '0.8'} 倍`}
-                        onClick={() => changeRate(rate === '0.8' ? '1' : '0.8')}
-                      >
-                        {rate === '1' ? '1.0' : rate}×
-                      </Button>
-                    </span>
-                    <span>{favoriteButton(dialogueCue)}</span>
-                  </CueActionStrip>
-                )}
-              </Flex>
-              {dialogueCue ? (
-                <ul className="mt-2 grid min-w-0 gap-1">
-                  {dialogueCues.map((cue) => {
-                    const isCurrent = cue.id === dialogueCue.id
-                    const highlighted = highlightedCueId === cue.id
-                    const stamp = theaterTime(cue.startMs)
-                    const details = cueDetails(cue, 'current')
-                    return (
-                      <li
-                        key={cue.id}
-                        aria-current={isCurrent ? 'true' : undefined}
-                        className={`min-w-0 border-l-4 px-2 py-0.5 ${
-                          highlighted
-                            ? 'rounded-r-lg border-l-[var(--accent-9)] bg-[var(--accent-3)]'
-                            : 'text-text-secondary border-transparent'
-                        }`}
-                      >
-                        <Flex direction="row" align="start" gap="2">
-                          <Button
-                            type="button"
-                            size="1"
-                            variant="soft"
-                            radius="medium"
-                            color={highlighted ? undefined : 'gray'}
-                            style={{ width: '3.625rem', flex: 'none' }}
-                            className={`h-6! px-1! whitespace-nowrap tabular-nums ${highlighted ? 'mt-1' : ''}`}
-                            aria-label={`跳到 ${stamp} 的台词`}
-                            disabled={reading || videoError}
-                            onClick={() => chooseCue(cue)}
-                          >
-                            {stamp}
-                          </Button>
-                          <div className="min-w-0 flex-1 space-y-1 py-0.5 wrap-break-word whitespace-pre-wrap">
-                            {cueText(cue, {
-                              surface: 'current',
-                              highlighted,
-                              showTranslation: highlighted && showTranslation,
-                            })}
-                          </div>
-                        </Flex>
-                        {details}
-                      </li>
-                    )
-                  })}
-                </ul>
-              ) : (
-                <Text as="div" size="2" color="gray" className="mt-2">
-                  当前播放位置暂无台词。
-                </Text>
-              )}
-            </StickerCard>
           </Flex>
         </StickerCard>
-
-        {listOpen && (
-          <StickerCard
-            as="section"
-            aria-label="字幕列表"
-            size="sm"
-            className="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1"
-          >
-            <Flex direction="column" gap="2">
-              <Flex gap="2" align="center" justify="between" wrap="wrap">
-                <Heading as="h2" size="4">
-                  字幕列表
-                </Heading>
-                <Flex gap="2" align="center" wrap="wrap">
-                  {cues.length > 0 && (
-                    <Button
-                      type="button"
-                      size="1"
-                      variant="soft"
-                      color="gray"
-                      onClick={() => locateSubtitle((current ?? dialogueCue)?.startMs ?? time)}
-                    >
-                      定位播放位置
-                    </Button>
-                  )}
-                  {recordsButton}
-                  <Button
-                    type="button"
-                    size="1"
-                    variant="soft"
-                    color="gray"
-                    data-soft-outline="none"
-                    aria-expanded={true}
-                    title="收起字幕列表"
-                    onClick={() => {
-                      pausePreview()
-                      setEditingCue(null)
-                      setListOpen(false)
-                    }}
-                  >
-                    <PanelRightClose size={15} aria-hidden="true" /> 收起字幕
-                  </Button>
-                </Flex>
-              </Flex>
-              {feedback}
-              {records}
-              {canEdit && editor ? (
-                <TheaterSubtitleEditor
-                  filmId={film.id}
-                  userId={userId}
-                  tracks={tracks}
-                  selection={editingCue}
-                  editor={editor}
-                  openInsert={() => openSubtitleEditor('insert')}
-                  playback={{
-                    time,
-                    duration: editorDuration,
-                    position: () => (audioRef.current ? positionMs(audioRef.current) : time),
-                    preview: previewSubtitle,
-                    pause: pausePreview,
-                    seek,
-                  }}
-                  closeEditor={() => {
-                    pausePreview()
-                    setEditingCue(null)
-                  }}
-                  onTracksChange={(subtitles) => {
-                    if (loopRef.current?.cueId) setPlaybackLoop(null)
-                    onTracksChange(subtitles)
-                  }}
-                  renderList={renderSubtitleList}
-                />
-              ) : (
-                renderSubtitleList()
-              )}
-            </Flex>
-          </StickerCard>
-        )}
 
         <StickerCard
           as="section"
           aria-label="播放工具"
-          size="sm"
-          className="sticky bottom-[env(safe-area-inset-bottom)] z-10 min-w-0 lg:static lg:col-start-1 lg:row-start-2"
+          size="none"
+          className="@container sticky bottom-[calc(env(safe-area-inset-bottom)+0.5rem)] z-20 order-last min-w-0 p-2 lg:static lg:order-none lg:col-start-1 lg:row-start-2 lg:py-1.5"
         >
-          <Flex gap="2" align="center" className="overflow-x-auto p-1 [&>*]:shrink-0">
+          <div className={styles.controls}>
             <IconButton
               type="button"
               size="2"
               variant="soft"
+              color="gray"
+              data-soft-outline="none"
               aria-label="上一句"
               title="上一句"
               disabled={!cues.length || reading || videoError}
               onClick={() => navigateCue(-1)}
             >
-              <ChevronDown size={16} aria-hidden="true" className="rotate-90" />
+              <ChevronDown size={21} aria-hidden="true" className="rotate-90" />
             </IconButton>
             <Button
               type="button"
               size="2"
+              aria-label={playing ? '暂停' : '播放'}
               disabled={reading || videoError}
               onClick={() => {
                 const video = audioRef.current
@@ -1215,23 +982,32 @@ function FilmWorkspace({
                 else video.pause()
               }}
             >
-              {playing ? '暂停' : '播放'}
+              {playing ? (
+                <Pause size={19} fill="currentColor" aria-hidden="true" />
+              ) : (
+                <Play size={19} fill="currentColor" aria-hidden="true" />
+              )}
+              <span className={styles.wide}>{playing ? '暂停' : '播放'}</span>
             </Button>
             <IconButton
               type="button"
               size="2"
               variant="soft"
+              color="gray"
+              data-soft-outline="none"
               aria-label="下一句"
               title="下一句"
               disabled={atOrBefore >= cues.length - 1 || reading || videoError}
               onClick={() => navigateCue(1)}
             >
-              <ChevronDown size={16} aria-hidden="true" className="-rotate-90" />
+              <ChevronDown size={21} aria-hidden="true" className="-rotate-90" />
             </IconButton>
             <Button
               type="button"
               size="2"
               variant={loop?.cueId ? 'solid' : 'soft'}
+              data-soft-outline="none"
+              aria-label="单句复读"
               aria-pressed={Boolean(loop?.cueId)}
               disabled={!repeatCue || reading || videoError}
               onClick={() => {
@@ -1239,7 +1015,10 @@ function FilmWorkspace({
                 else if (repeatCue) loopCue(repeatCue)
               }}
             >
-              单句复读
+              <RotateCw size={17} aria-hidden="true" className={styles.wide} />
+              <span>
+                <span className={styles.wide}>单句</span>复读
+              </span>
             </Button>
             <DropdownMenu.Root>
               <DropdownMenu.Trigger>
@@ -1247,6 +1026,8 @@ function FilmWorkspace({
                   type="button"
                   size="2"
                   variant={markA === null ? 'soft' : 'solid'}
+                  color={markA === null ? 'gray' : 'amber'}
+                  data-soft-outline="none"
                   aria-label="AB 复读"
                 >
                   AB
@@ -1283,82 +1064,259 @@ function FilmWorkspace({
                 )}
               </DropdownMenu.Content>
             </DropdownMenu.Root>
-            <DropdownMenu.Root>
-              <DropdownMenu.Trigger>
-                <Button type="button" size="2" variant="soft" aria-label="播放设置">
-                  设置
-                </Button>
-              </DropdownMenu.Trigger>
-              <DropdownMenu.Content size="1" align="end">
-                <DropdownMenu.Sub>
-                  <DropdownMenu.SubTrigger>
-                    画面字幕 · {captionLabels[caption]}
-                  </DropdownMenu.SubTrigger>
-                  <DropdownMenu.SubContent>
-                    <DropdownMenu.RadioGroup
-                      value={caption}
-                      onValueChange={(value) => setCaption(value as CaptionMode)}
-                    >
-                      {captionOptions.map((value) => (
-                        <DropdownMenu.RadioItem key={value} value={value}>
-                          {captionLabels[value]}
-                        </DropdownMenu.RadioItem>
-                      ))}
-                    </DropdownMenu.RadioGroup>
-                  </DropdownMenu.SubContent>
-                </DropdownMenu.Sub>
-                <DropdownMenu.Sub>
-                  <DropdownMenu.SubTrigger>倍速 · {rate} 倍</DropdownMenu.SubTrigger>
-                  <DropdownMenu.SubContent>
-                    <DropdownMenu.RadioGroup value={rate} onValueChange={changeRate}>
-                      {playbackRates.map((value) => (
-                        <DropdownMenu.RadioItem key={value} value={value}>
-                          {value} 倍
-                        </DropdownMenu.RadioItem>
-                      ))}
-                    </DropdownMenu.RadioGroup>
-                  </DropdownMenu.SubContent>
-                </DropdownMenu.Sub>
-                {film.hasExternalAudio && (
-                  <DropdownMenu.Sub>
-                    <DropdownMenu.SubTrigger>音轨</DropdownMenu.SubTrigger>
-                    <DropdownMenu.SubContent>
-                      <DropdownMenu.RadioGroup
-                        value={audioMode}
-                        onValueChange={(value) => {
-                          setAudioMode(value as AudioMode)
-                          external.retry()
-                        }}
-                      >
-                        {audioModes.map((mode) => (
-                          <DropdownMenu.RadioItem key={mode.value} value={mode.value}>
-                            {mode.label}
-                          </DropdownMenu.RadioItem>
-                        ))}
-                      </DropdownMenu.RadioGroup>
-                    </DropdownMenu.SubContent>
-                  </DropdownMenu.Sub>
-                )}
-                {external.active && (
-                  <DropdownMenu.Item onSelect={external.toggleMute}>
-                    {external.muted ? '取消外部音轨静音' : '静音外部音轨'}
-                  </DropdownMenu.Item>
-                )}
-              </DropdownMenu.Content>
-            </DropdownMenu.Root>
-          </Flex>
+            <TheaterPlaybackSettings
+              languages={film.languages}
+              caption={caption}
+              onCaptionChange={setCaption}
+              rate={rate}
+              onRateChange={changeRate}
+              hasExternalAudio={film.hasExternalAudio}
+              audioMode={audioMode}
+              onAudioModeChange={(value) => {
+                setAudioMode(value)
+                external.retry()
+              }}
+              externalMuted={external.active ? external.muted : null}
+              onToggleExternalMute={external.toggleMute}
+            />
+          </div>
           {markA !== null && (
-            <Text as="div" size="1" color="gray" className="px-1 tabular-nums">
+            <Text as="div" size="1" color="gray" className="mt-2 px-1 tabular-nums">
               A {theaterTime(markA)}
               {loop && !loop.cueId ? ' · B ' + theaterTime(loop.endMs) + ' · AB 复读' : ''}
             </Text>
           )}
           {loopError && (
-            <Text as="div" role="alert" size="2" color="red" className="px-1">
+            <Text as="div" role="alert" size="2" color="red" className="mt-2 px-1">
               {loopError}
             </Text>
           )}
         </StickerCard>
+
+        <StickerCard
+          as="section"
+          aria-label="当前台词"
+          size="sm"
+          className={styles.dialoguePanel}
+        >
+          <Flex
+            gap="1"
+            align="center"
+            justify="between"
+            wrap="wrap"
+            className="shrink-0 lg:flex-col lg:flex-nowrap lg:justify-center"
+          >
+            <Flex gap="2" align="center" className={listOpen ? 'lg:sr-only' : 'shrink-0 whitespace-nowrap'}>
+              <Volume2
+                size={20}
+                aria-hidden="true"
+                className={
+                  playing && !isBuffering && current?.id === dialogueCue?.id && dialogueCue
+                    ? styles.live
+                    : 'text-text-muted'
+                }
+              />
+              <Heading as="h2" size="4">
+                当前台词
+              </Heading>
+            </Flex>
+            {dialogueCue && (
+              <CueActionStrip label="当前台词操作">
+                <span>
+                  {!dialogueNotice && dialogueCue.en && dialogueCue.zh && (
+                    <IconButton
+                      type="button"
+                      size="1"
+                      color="gray"
+                      variant={showTranslation ? 'soft' : 'ghost'}
+                      aria-pressed={showTranslation}
+                      data-soft-outline="none"
+                      title={showTranslation ? '隐藏译文' : '显示译文'}
+                      aria-label="显示当前句译文"
+                      onClick={() =>
+                        setTranslationCueId(showTranslation ? null : dialogueCue.id)
+                      }
+                    >
+                      {showTranslation ? (
+                        <EyeOff size={18} aria-hidden="true" />
+                      ) : (
+                        <Eye size={18} aria-hidden="true" />
+                      )}
+                    </IconButton>
+                  )}
+                </span>
+                <span>
+                  {!dialogueNotice && (
+                    <IconButton
+                      type="button"
+                      size="1"
+                      variant={dialogueLooping ? 'soft' : 'ghost'}
+                      color={dialogueLooping ? undefined : 'gray'}
+                      title="单句复读"
+                      data-soft-outline="none"
+                      aria-label="复读当前台词"
+                      aria-pressed={dialogueLooping}
+                      disabled={reading || videoError}
+                      onClick={() =>
+                        dialogueLooping ? setPlaybackLoop(null) : loopCue(dialogueCue)
+                      }
+                    >
+                      <RotateCw size={18} aria-hidden="true" />
+                    </IconButton>
+                  )}
+                </span>
+                <span>
+                  <Button
+                    type="button"
+                    size="1"
+                    variant="ghost"
+                    color="gray"
+                    title="切换倍速"
+                    className="font-bold tabular-nums"
+                    aria-label={`当前 ${rate} 倍，切换到 ${rate === '0.8' ? '1' : '0.8'} 倍`}
+                    onClick={() => changeRate(rate === '0.8' ? '1' : '0.8')}
+                  >
+                    {rate === '1' ? '1.0' : rate}×
+                  </Button>
+                </span>
+                <span>{favoriteButton(dialogueCue)}</span>
+              </CueActionStrip>
+            )}
+          </Flex>
+          {dialogueCue ? (
+            <ul
+              ref={dialogueList}
+              className="relative mt-1 grid min-w-0 content-start gap-1 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:[scrollbar-width:thin]"
+            >
+              {dialogueCues.map((cue) => {
+                const isCurrent = cue.id === dialogueCue.id
+                const highlighted = highlightedCueId === cue.id
+                const stamp = theaterTime(cue.startMs)
+                const details = cueDetails(cue, 'current')
+                return (
+                  <li
+                    key={cue.id}
+                    aria-current={isCurrent ? 'true' : undefined}
+                    className={listOpen && !isCurrent ? `${styles.dialogue} lg:hidden` : styles.dialogue}
+                    data-highlighted={highlighted || undefined}
+                  >
+                    <Flex align="start" gap="2">
+                      <Button
+                        type="button"
+                        size="1"
+                        variant={highlighted ? 'soft' : 'ghost'}
+                        color={highlighted ? 'amber' : 'gray'}
+                        data-soft-outline="none"
+                        className="m-0! min-h-11 w-16 shrink-0 tabular-nums"
+                        aria-label={`跳到 ${stamp} 的台词`}
+                        disabled={reading || videoError}
+                        onClick={() => chooseCue(cue)}
+                      >
+                        {stamp.padStart(5, '0')}
+                      </Button>
+                      <div className="min-w-0 flex-1 self-center space-y-1 py-1 wrap-break-word whitespace-pre-wrap">
+                        {cueText(cue, {
+                          surface: 'current',
+                          highlighted,
+                          showTranslation: highlighted && showTranslation,
+                        })}
+                      </div>
+                    </Flex>
+                    {details}
+                  </li>
+                )
+              })}
+            </ul>
+          ) : (
+            <Text as="div" size="2" color="gray" className="mt-2">
+              当前播放位置暂无台词。
+            </Text>
+          )}
+        </StickerCard>
+
+        {listOpen && (
+          <StickerCard
+            as="section"
+            aria-label="字幕列表"
+            size="sm"
+            className="@container min-w-0 lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:min-h-0 lg:self-stretch lg:overflow-y-auto lg:overscroll-contain lg:[scrollbar-width:thin]"
+          >
+            <Flex direction="column" gap="3" className="lg:h-full lg:gap-2 lg:[&>*]:shrink-0">
+              <Flex gap="2" align="center" justify="between">
+                <Flex gap="2" align="center" wrap="wrap">
+                  <List className={styles.live} size={20} aria-hidden="true" />
+                  <Heading as="h2" size="4">字幕列表</Heading>
+                  <Badge radius="full" color="amber">{filtered.length} 句</Badge>
+                </Flex>
+                <IconButton
+                  type="button"
+                  size="3"
+                  variant="soft"
+                  color="gray"
+                  data-soft-outline="none"
+                  className="min-h-11 min-w-11"
+                  aria-expanded={true}
+                  aria-label="收起字幕列表"
+                  title="收起字幕列表"
+                  onClick={() => {
+                    pausePreview()
+                    setEditingCue(null)
+                    setListOpen(false)
+                  }}
+                >
+                  <PanelRightClose size={19} aria-hidden="true" />
+                </IconButton>
+              </Flex>
+              <Flex gap="2" wrap="wrap">
+                {cues.length > 0 && (
+                  <Button
+                    type="button"
+                    variant="soft"
+                    color="gray"
+                    data-soft-outline="none"
+                    className="min-h-11 grow"
+                    onClick={() => locateSubtitle((current ?? dialogueCue)?.startMs ?? time)}
+                  >
+                    <Target size={17} aria-hidden="true" />
+                    <span>定位<span className="sr-only @[18rem]:not-sr-only">播放位置</span></span>
+                  </Button>
+                )}
+                {recordsButton}
+              </Flex>
+              {feedback}
+              {records}
+              {canEdit && editor ? (
+                <TheaterSubtitleEditor
+                  filmId={film.id}
+                  userId={userId}
+                  tracks={tracks}
+                  selection={editingCue}
+                  editor={editor}
+                  openInsert={() => openSubtitleEditor('insert')}
+                  playback={{
+                    time,
+                    duration: durationMs,
+                    position: () => (audioRef.current ? positionMs(audioRef.current) : time),
+                    preview: previewSubtitle,
+                    pause: pausePreview,
+                    seek,
+                  }}
+                  closeEditor={() => {
+                    pausePreview()
+                    setEditingCue(null)
+                  }}
+                  onTracksChange={(subtitles) => {
+                    if (loopRef.current?.cueId) setPlaybackLoop(null)
+                    onTracksChange(subtitles)
+                  }}
+                  renderList={renderSubtitleList}
+                />
+              ) : (
+                renderSubtitleList()
+              )}
+            </Flex>
+          </StickerCard>
+        )}
       </div>
     </Flex>
   )

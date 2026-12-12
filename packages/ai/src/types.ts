@@ -4,6 +4,7 @@ export interface AgentSource {
   sourceRef: string
   title: string
   snippet?: string
+  focusLine?: number
   subject?: AiSubject
 }
 
@@ -32,6 +33,9 @@ export type AgentBlock =
       char: string
       pinyin: string
       phrases: string[]
+      phrase?: string
+      bookSlug?: string
+      lessonKey?: string
       unit?: number
       lessonTitle?: string
       radical?: string
@@ -51,6 +55,7 @@ export type AgentBlock =
       unit?: string
       lesson?: string
       paragraphs: string[]
+      paragraphNumber?: number
     }
   | {
       type: 'math_solution'
@@ -67,6 +72,19 @@ export type AgentBlock =
       sourceRef: string
       problemId: string
       title: string
+    }
+  | {
+      type: 'chinese_literature'
+      kind: 'poem' | 'accumulation'
+      sourceRef: string
+      title: string
+      attribution?: string
+      lines: string[]
+      focusLine?: number
+      prepared?: boolean
+      hint?: string
+      bookSlug: string
+      unit: number
     }
   | {
       type: 'poem_recite'
@@ -100,6 +118,8 @@ export interface AgentResponse {
 
 export interface ChatContext {
   subject?: AiSubject
+  /** Fixed textbook item in the Chinese explanation dialog. The server resolves the original. */
+  chineseStudyRef?: string
   lessonId?: string
   grade?: number
   /** True when the user is on a lesson overview page (not a specific problem). */

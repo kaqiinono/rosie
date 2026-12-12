@@ -3,8 +3,8 @@ import path from 'node:path'
 import { upsertKnowledgeDocument, stripHtml, updateKnowledgeSyncState } from '@rosie/ai'
 import type { LinkManifestEntry } from '@rosie/ai'
 import { readingPassages } from '@rosie/english/utils/reading-data'
-import { storySeries } from '@rosie/english/utils/story-data'
-import { hasSeparateStoryChapterNumber } from '@rosie/english/utils/story-types'
+import { hasSeparateStoryChapterNumber, type StorySeries } from '@rosie/english/utils/story-types'
+import { getStoryCatalog, getStoryVolume } from './story-library'
 import {
   getBookLessonPassages,
   getBookPoems,
@@ -12,6 +12,7 @@ import {
   getBookPinyinWriteWords,
 } from '../../../../packages/chinese/src/utils/chinese-book-content'
 import type { ChineseBookSlug } from '../../../../packages/chinese/src/utils/chinese-books'
+import { poemAttribution } from '../../../../packages/chinese/src/utils/chinese-lesson-display'
 import { UNITS as G1B_UNITS } from '../../../../packages/chinese/src/utils/g1b/units'
 import { UNITS as G2A_UNITS } from '../../../../packages/chinese/src/utils/g2a/units'
 import { UNITS as G2B_UNITS } from '../../../../packages/chinese/src/utils/g2b/units'
@@ -94,21 +95,38 @@ async function ingestOne(
 
 type CatalogProgressCallback = (completed: number, total: number) => Promise<void>
 
-function chaptersForLanguage(language: 'en' | 'zh') {
-  return storySeries.filter((series) => series.language === language).flatMap((series) =>
-    series.volumes.flatMap((volume) => volume.chapters.map((chapter) => ({ series, volume, chapter }))),
+function booksForLanguage(catalog: StorySeries[], language: 'en' | 'zh') {
+  return catalog.filter(series => series.language === language).flatMap(series =>
+    series.volumes.filter(volume => volume.chapters.length).map(volume => ({ series, volume })),
   )
 }
 
+type StoryBooks = ReturnType<typeof booksForLanguage>
+
+function chapterCount(books: StoryBooks) {
+  return books.reduce((count, { volume }) => count + volume.chapters.length, 0)
+}
+
+async function* storyChapters(books: StoryBooks) {
+  for (const { series, volume: entry } of books) {
+    const volume = await getStoryVolume(series.slug, entry.slug)
+    if (!volume || volume.chapters.length !== entry.chapters.length ||
+        volume.chapters.some((chapter, index) => chapter.key !== entry.chapters[index].key)) {
+      throw Error(`story_directory_changed:${series.slug}:${entry.slug}`)
+    }
+    for (const chapter of volume.chapters) yield { series, volume, chapter }
+  }
+}
+
 async function ingestStoryChapters(
-  language: 'en' | 'zh',
+  books: StoryBooks,
   stats: { documents: number; chunks: number; skipped: number },
   manifest: LinkManifestEntry[],
   total: number,
   onProgress?: CatalogProgressCallback,
 ) {
-  const subject = language === 'zh' ? 'chinese' : 'english'
-  for (const { series, volume, chapter } of chaptersForLanguage(language)) {
+  for await (const { series, volume, chapter } of storyChapters(books)) {
+    const subject = series.language === 'zh' ? 'chinese' : 'english'
     const sourceRef = `${subject}:story:${series.slug}:${volume.slug}:${chapter.key}`
     const href = `/stories/${series.slug}/${volume.slug}/${chapter.key}`
     const sectionTitle = hasSeparateStoryChapterNumber(chapter)
@@ -141,8 +159,8 @@ async function ingestStoryChapters(
   }
 }
 
-function chineseCatalogTotal(): number {
-  let total = chaptersForLanguage('zh').length
+function chineseCatalogTotal(stories: StoryBooks): number {
+  let total = chapterCount(stories)
   for (const bookSlug of BOOK_SLUGS) {
     total += getBookLessonPassages(bookSlug).length
     total += getBookPoems(bookSlug).length
@@ -153,13 +171,15 @@ function chineseCatalogTotal(): number {
   return total
 }
 
-export async function syncChineseCatalog(onProgress?: CatalogProgressCallback): Promise<{
+export async function syncChineseCatalog(onProgress?: CatalogProgressCallback, catalog?: StorySeries[]): Promise<{
   result: CatalogSyncResult
   manifest: LinkManifestEntry[]
 }> {
   const stats = { documents: 0, chunks: 0, skipped: 0 }
   const manifest: LinkManifestEntry[] = []
-  const total = chineseCatalogTotal()
+  const stories = booksForLanguage(catalog ?? await getStoryCatalog(), 'zh')
+  const total = chineseCatalogTotal(stories)
+  await onProgress?.(0, total)
 
   for (const bookSlug of BOOK_SLUGS) {
     const titleMap = buildLessonTitleMap(UNITS_BY_BOOK[bookSlug])
@@ -203,7 +223,7 @@ export async function syncChineseCatalog(onProgress?: CatalogProgressCallback): 
       const sourceRef = `chinese:poem:${bookSlug}:${poem.id}`
       const content = [
         `${poem.title}`,
-        poem.author ? `${poem.dynasty}·${poem.author}` : '',
+        poem.author ? poemAttribution(poem, '·') : '',
         ...poem.lines,
       ]
         .filter(Boolean)
@@ -400,7 +420,7 @@ export async function syncChineseCatalog(onProgress?: CatalogProgressCallback): 
     }
   }
 
-  await ingestStoryChapters('zh', stats, manifest, total, onProgress)
+  await ingestStoryChapters(stories, stats, manifest, total, onProgress)
 
   return {
     result: {
@@ -412,14 +432,16 @@ export async function syncChineseCatalog(onProgress?: CatalogProgressCallback): 
   }
 }
 
-export async function syncEnglishCatalog(onProgress?: CatalogProgressCallback): Promise<{
+export async function syncEnglishCatalog(onProgress?: CatalogProgressCallback, catalog?: StorySeries[]): Promise<{
   result: CatalogSyncResult
   manifest: LinkManifestEntry[]
 }> {
   const stats = { documents: 0, chunks: 0, skipped: 0 }
   const manifest: LinkManifestEntry[] = []
 
-  const total = readingPassages.length + chaptersForLanguage('en').length
+  const stories = booksForLanguage(catalog ?? await getStoryCatalog(), 'en')
+  const total = readingPassages.length + chapterCount(stories)
+  await onProgress?.(0, total)
   for (const passage of readingPassages) {
     const sourceRef = `english:reading:${passage.stage}:${passage.unit}:${passage.lesson}`
     const href = `/english/words/reading/${passage.key}`
@@ -454,7 +476,7 @@ export async function syncEnglishCatalog(onProgress?: CatalogProgressCallback): 
     })
   }
 
-  await ingestStoryChapters('en', stats, manifest, total, onProgress)
+  await ingestStoryChapters(stories, stats, manifest, total, onProgress)
 
   return {
     result: {
@@ -574,6 +596,7 @@ export async function runCatalogSync(
   const errors: Array<{ subject: CatalogSubject; message: string }> = []
   const manifest: LinkManifestEntry[] = []
   const succeededSubjects: CatalogSubject[] = []
+  let catalog: StorySeries[] | undefined
   let mathMeta: CatalogSyncSummary['math']
 
   async function reportProgress(
@@ -614,18 +637,12 @@ export async function runCatalogSync(
         metadata: { subject, sourceType: 'catalog_sync' },
       })
       if (subject === 'chinese') {
-        const total = chineseCatalogTotal()
-        await updateKnowledgeSyncState({
-          sourceKey,
-          status: 'running',
-          cursorPosition: 0,
-          totalRecords: total,
-          metadata: { subject, sourceType: 'catalog_sync' },
-        })
+        catalog ??= await getStoryCatalog()
         const { result, manifest: chineseManifest } = await syncChineseCatalog(
           async (completed, progressTotal) => {
             await reportProgress(sourceKey, subject, completed, progressTotal)
           },
+          catalog,
         )
         results.push(result)
         manifest.push(...chineseManifest)
@@ -640,18 +657,12 @@ export async function runCatalogSync(
           metadata: { subject, sourceType: 'catalog_sync' },
         })
       } else if (subject === 'english') {
-        const total = readingPassages.length + chaptersForLanguage('en').length
-        await updateKnowledgeSyncState({
-          sourceKey,
-          status: 'running',
-          cursorPosition: 0,
-          totalRecords: total,
-          metadata: { subject, sourceType: 'catalog_sync' },
-        })
+        catalog ??= await getStoryCatalog()
         const { result, manifest: englishManifest } = await syncEnglishCatalog(
           async (completed, progressTotal) => {
             await reportProgress(sourceKey, subject, completed, progressTotal)
           },
+          catalog,
         )
         results.push(result)
         manifest.push(...englishManifest)

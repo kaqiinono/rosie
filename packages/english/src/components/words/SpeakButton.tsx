@@ -2,7 +2,7 @@
 
 import { useRef, useEffect } from 'react'
 import { useAuth, type WordEntry } from '@rosie/core'
-import { LearningIcon } from '@rosie/ui'
+import { LearningIcon, Volume2 } from '@rosie/ui'
 import { useAudioSlots } from '../../hooks/useBaiduReadingAudio'
 import { buildPassageKey } from '../../utils/reading-data'
 import { lessonAudioUrl } from '../../utils/reading-audio-types'
@@ -15,6 +15,7 @@ interface SpeakButtonProps {
   beforeSpeak?: () => void
   /** Radix IconButton size, defaults to '2' */
   size?: '1' | '2' | '3'
+  prominent?: boolean
   label?: string
   /** 仅用于布局（外边距、shrink 等），不覆盖外观 */
   className?: string
@@ -22,7 +23,7 @@ interface SpeakButtonProps {
 
 let currentAudio: HTMLAudioElement | null = null
 
-export default function SpeakButton({ word, entry, beforeSpeak, size = '2', label = `朗读 ${word}`, className }: SpeakButtonProps) {
+export default function SpeakButton({ word, entry, beforeSpeak, size = '2', prominent = false, label = `朗读 ${word}`, className }: SpeakButtonProps) {
   const { user } = useAuth()
   const { data: slots, isLoading } = useAudioSlots(entry?.stage ? user : null)
   const key = entry?.stage ? buildPassageKey(entry.stage, entry.unit, entry.lesson) : ''
@@ -39,9 +40,9 @@ export default function SpeakButton({ word, entry, beforeSpeak, size = '2', labe
   return (
     <IconButton
       type="button"
-      variant="ghost"
-      color="gray"
-      size={size}
+      variant={prominent ? 'soft' : 'ghost'}
+      color={prominent ? 'sky' : 'gray'}
+      size={prominent ? '4' : size}
       radius="full"
       disabled={isLoading}
       aria-busy={isLoading}
@@ -65,7 +66,8 @@ export default function SpeakButton({ word, entry, beforeSpeak, size = '2', labe
       }}
       className={className}
     >
-      <LearningIcon name="readAloud" size={size === '1' ? 14 : size === '3' ? 20 : 16} />
+      {prominent ? <Volume2 size={24} aria-hidden /> :
+        <LearningIcon name="readAloud" size={size === '1' ? 14 : size === '3' ? 20 : 16} />}
     </IconButton>
   )
 }

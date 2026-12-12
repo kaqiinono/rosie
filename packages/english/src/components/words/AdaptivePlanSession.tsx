@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { QuizQuestion, WordEntry } from '@rosie/core'
 import { todayStr, useAuth, useImmersive, usePracticePendingLifecycle } from '@rosie/core'
 import { StarProgressBar, useStarHud } from '@rosie/rewards'
+import { createRoundStars } from '../../utils/roundStars'
 import { useAdaptiveWordPlan } from '../../hooks/useAdaptiveWordPlan'
 import { fetchStageVocab, readCachedStageVocab } from '../../hooks/useWordData'
 import { useWeeklyPlan } from '../../hooks/useWeeklyPlan'
@@ -320,7 +321,7 @@ export default function AdaptivePlanSession({
   const [doneMessage, setDoneMessage] = useState('已保存自适应计划进度。')
   const [roundSummary, setRoundSummary] = useState<RoundSummary | null>(null)
   const [selectedTodayWord, setSelectedTodayWord] = useState<WordEntry | null>(null)
-  const starsAwardedThisRoundRef = useRef(0)
+  const starsAwardedThisRoundRef = useRef(createRoundStars())
   const roundActivateKeysRef = useRef<string[]>([])
   const roundReviewKeysRef = useRef<string[]>([])
 
@@ -487,7 +488,7 @@ export default function AdaptivePlanSession({
     setDoneTitle('本轮完成')
     setDoneMessage('已保存自适应计划进度。')
     setRoundSummary(null)
-    starsAwardedThisRoundRef.current = snap.starsAwarded
+    starsAwardedThisRoundRef.current = createRoundStars(snap.starsAwarded)
     roundActivateKeysRef.current = snap.roundActivateKeys
     roundReviewKeysRef.current = snap.roundReviewKeys
     reviewOutcomesRef.current = snap.reviewOutcomes
@@ -527,7 +528,7 @@ export default function AdaptivePlanSession({
       studyIdx,
       activationApplied,
       newStudyDone,
-      starsAwarded: starsAwardedThisRoundRef.current,
+      starsAwarded: starsAwardedThisRoundRef.current.total,
       roundActivateKeys:
         roundActivateKeysRef.current.length > 0 ? roundActivateKeysRef.current : activateKeys,
       roundReviewKeys: roundReviewKeysRef.current,
@@ -615,7 +616,7 @@ export default function AdaptivePlanSession({
       finalPassWrongKeysRef.current = new Set()
       bossPassWrongKeysRef.current = new Set()
       bossSinkWrongKeysRef.current = new Set()
-      starsAwardedThisRoundRef.current = 0
+      starsAwardedThisRoundRef.current = createRoundStars()
       sessionStartedRef.current = true
       setIsImmersive(true)
       setPhase('study')
@@ -752,7 +753,7 @@ export default function AdaptivePlanSession({
         setDoneTitle('本轮完成')
         setDoneMessage('已保存自适应计划进度。')
         setRoundSummary(null)
-        starsAwardedThisRoundRef.current = 0
+        starsAwardedThisRoundRef.current = createRoundStars()
         roundActivateKeysRef.current = []
         roundReviewKeysRef.current = []
         reviewOutcomesRef.current = []
@@ -818,7 +819,7 @@ export default function AdaptivePlanSession({
     }
     if (phase === 'hub') return
     const snap = buildCurrentAdaptiveSnapshot()
-    if (snap) writeAdaptiveSessionSnapshot(snap)
+    if (snap) writeAdaptiveSessionSnapshot(user?.id, snap)
   }, [buildCurrentAdaptiveSnapshot, phase, plan, settleFailed, user?.id])
 
   const buildSlots = useCallback(
@@ -1019,7 +1020,7 @@ export default function AdaptivePlanSession({
       bossPassWrongKeysRef.current = new Set()
       bossSinkWrongKeysRef.current = new Set()
       sessionStartedRef.current = false
-      starsAwardedThisRoundRef.current = 0
+      starsAwardedThisRoundRef.current = createRoundStars()
       return { modePlan, dailyTask }
     },
     [today],
@@ -1060,7 +1061,7 @@ export default function AdaptivePlanSession({
 
       const noteIfMore = '本批主线已保存，可以立即开始下一批。'
       const noteIfDone = '本批主线已完成，计划内暂时没有更多待推进词。'
-      const starsEarned = starsAwardedThisRoundRef.current
+      const starsEarned = await starsAwardedThisRoundRef.current.settled()
       const activateSnapshot = [...roundActivateKeysRef.current]
       const reviewSnapshot = [...roundReviewKeysRef.current]
 
@@ -1155,7 +1156,7 @@ export default function AdaptivePlanSession({
     } catch (err) {
       console.error('[adaptive_word_plan] settle failed', err)
       const snapshot = buildCurrentAdaptiveSnapshot()
-      if (snapshot) writeAdaptiveSessionSnapshot(snapshot)
+      if (snapshot) writeAdaptiveSessionSnapshot(user?.id, snapshot)
       setSettleFailed('normal')
       setSettleError(describeSettleError(err))
       setRoundSummary(null)
@@ -1233,7 +1234,7 @@ export default function AdaptivePlanSession({
         const before = rows.find((row) => row.wordKey === key)
         return before != null && isUnfinishedSameDayActivation(before, today)
       })
-      const starsEarned = starsAwardedThisRoundRef.current
+      const starsEarned = await starsAwardedThisRoundRef.current.settled()
 
       const loggedOutcomes: AdaptiveLoggedOutcome[] = [
         ...firstPassResults.map((outcome) => ({
@@ -1337,7 +1338,7 @@ export default function AdaptivePlanSession({
     } catch (err) {
       console.error('[adaptive_word_plan] boss settle failed', err)
       const snapshot = buildCurrentAdaptiveSnapshot()
-      if (snapshot) writeAdaptiveSessionSnapshot(snapshot)
+      if (snapshot) writeAdaptiveSessionSnapshot(user?.id, snapshot)
       setSettleFailed('boss')
       setSettleError(describeSettleError(err))
       setRoundSummary(null)
@@ -1447,7 +1448,7 @@ export default function AdaptivePlanSession({
     logSessionIdRef.current = newLogSessionId()
     logStartedAtRef.current = new Date().toISOString()
     sessionStartedRef.current = true
-    starsAwardedThisRoundRef.current = 0
+    starsAwardedThisRoundRef.current = createRoundStars()
     roundActivateKeysRef.current = activateKeys
     roundReviewKeysRef.current = task.mode === 'boss' ? task.bossKeys : dayReviewKeys
     setRoundSummary(null)
@@ -1617,6 +1618,7 @@ export default function AdaptivePlanSession({
         usedRetry: info.usedRetry,
         usedHelp,
         usedHelpCount,
+        answeredAt: info.answeredAt,
         evidence: vocabularyEvidence(q, info, usedHelp),
       }
 
@@ -1637,8 +1639,7 @@ export default function AdaptivePlanSession({
       if (info.finalCorrect) {
         const reward = adaptiveQuestionReward(q.type, { ...info, usedHelp })
         setScore((prev) => prev + 1)
-        starsAwardedThisRoundRef.current += reward
-        void awardStars('red', reward, { soundOnly: true })
+        starsAwardedThisRoundRef.current.track(reward, awardStars('red', reward, { soundOnly: true }))
       }
     },
     [awardStars, currentQuestion, helpClicks, phase],

@@ -1,5 +1,5 @@
 import type { WordMasteryInfo } from '@rosie/core'
-import { ensureStageInit, isGraduated } from '@rosie/core'
+import { todayStr, ensureStageInit, isGraduated } from '@rosie/core'
 import type { CharMasteryMap } from '../hooks/useCharMastery'
 import type { LessonCharGroup } from './g1b/types'
 import type { CharTrack } from './chinese-helpers'
@@ -50,7 +50,7 @@ export function computeChineseMasteryStats(
   masteryMap: CharMasteryMap,
   lessonGroups: LessonCharGroup[] = [],
 ): ChineseMasteryStats {
-  const today = new Date().toISOString().slice(0, 10)
+  const today = todayStr()
   let recognizePracticed = 0
   let writePracticed = 0
   let recognizeGraduated = 0

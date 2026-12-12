@@ -49,7 +49,7 @@ export function KetPracticePage({ wordReviewBatchId, revisionId }: { wordReviewB
   }
   return <PageShell title="KET 专项练习" tone="paper" width="narrow" showAccount><Flex direction="column" gap="5">
     <StickerCard as="section"><Flex direction="column" gap="4">
-      <Text as="p">先选试卷，再挑科目、Part 或考点。练习不限时，每次开始一个完整题组，逐组提交后查看解答。</Text>
+      <Text as="p">练习不限时，答案会自动保存。回到原题组就能接着做，提交后可查看解答。</Text>
       {wordReviewBatchId && <Text as="p" size="2">本页只显示与这次补练词有关、尚未见过材料的训练题组。</Text>}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {FIELDS.map(field => {
@@ -81,9 +81,13 @@ export function KetPracticePage({ wordReviewBatchId, revisionId }: { wordReviewB
         <Text size="3" weight="medium">{group.sectionLabel} · {group.partLabel}</Text>
         <Flex gap="2" wrap="wrap"><Badge variant="soft" radius="full">{group.seen ? '已见材料' : '未见材料'}</Badge><Badge variant="soft" radius="full">{group.role === 'training' ? '教学训练' : '真题题组'}</Badge>
           {group.questionTypeLabels.map((label, index) => <Badge key={group.questionTypes[index]} variant="soft" radius="full">{label}</Badge>)}</Flex>
-        <Text as="p">本组共 {group.questionCount} 题，其中 {group.matchedQuestionCount} 题符合当前条件。开始后会保留整组题目和共享材料。</Text>
+        <Flex gap="2" align="center" wrap="wrap">
+          {group.progress?.status === 'submitted' && <Badge variant="soft" radius="full" color="green">已提交</Badge>}
+          <Text weight="medium">已答 {group.progress?.answeredCount ?? 0}/{group.questionCount}</Text>
+          {group.matchedQuestionCount < group.questionCount && <Text size="2" color="gray">其中 {group.matchedQuestionCount} 题符合筛选条件，练习时显示整组。</Text>}
+        </Flex>
         {group.knowledgePoints.length > 0 && <Text size="2" color="gray">考点：{group.knowledgePoints.join(' · ')}</Text>}
-        <StartExamButton revisionId={group.revisionId} groupId={group.groupId} mode="practice" wordReviewBatchId={wordReviewBatchId} />
+        <StartExamButton revisionId={group.revisionId} groupId={group.groupId} mode="practice" progress={group.progress} wordReviewBatchId={wordReviewBatchId} />
       </Flex></StickerCard>)}
     </div>
     <Flex justify="between" align="center"><Button size="3" variant="soft" disabled={page === 1 || isLoading || refreshing} onClick={() => setPage(value => value - 1)}>上一页</Button><Text size="2">第 {page} 页</Text>

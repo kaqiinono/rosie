@@ -27,6 +27,32 @@ type VocabularyRow = {
 
 const cache = new Map<string, StoryDictionaryEntry | null>()
 const cardCache = new Map<string, StoryCardDefinition>()
+const recentEnrichments: number[] = []
+
+// Match the web app's ten requests per minute. Dictionary and catalog hits
+// never need to wait behind the AI queue.
+async function waitForEnrichment(signal: AbortSignal) {
+  while (true) {
+    checkCancelled(signal)
+    const now = Date.now()
+    while (recentEnrichments.length && now - recentEnrichments[0] >= 60_500) recentEnrichments.shift()
+    if (recentEnrichments.length < 10) {
+      recentEnrichments.push(now)
+      return
+    }
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        signal.removeEventListener('abort', cancel)
+        resolve()
+      }, recentEnrichments[0] + 60_500 - now)
+      function cancel() {
+        clearTimeout(timer)
+        reject(signal.reason)
+      }
+      signal.addEventListener('abort', cancel, { once: true })
+    })
+  }
+}
 
 function checkCancelled(signal: AbortSignal) {
   if (signal.aborted) throw signal.reason ?? new DOMException('Lookup cancelled', 'AbortError')
@@ -110,23 +136,27 @@ async function catalogCard(term: string, signal: AbortSignal): Promise<StoryCard
   return { ipa: row.ipa?.trim(), partOfSpeech, meaningEn: row.shared_explanation?.trim(), meaningCn: meaning?.slice(partOfSpeech?.length ?? 0).trim() }
 }
 
-export async function lookupStoryCardWord(language: StoryLookupLanguage, term: string, signal: AbortSignal): Promise<StoryCardDefinition | null> {
+export async function lookupStoryCardWord(
+  language: StoryLookupLanguage, term: string, signal: AbortSignal, ownerId?: string,
+): Promise<StoryCardDefinition | null> {
   if (language === 'zh') {
     const definition = (await lookupStoryWord(language, term, signal))?.definitions[0]
     return definition ? { ipa: definition.pronunciation, partOfSpeech: definition.partOfSpeech, meaningCn: definition.text } : null
   }
   if (!/^[a-z]+(?:[' -][a-z]+)*$/i.test(term)) return null
   const cached = cardCache.get(term)
-  if (cached) return cached
+  if (cached?.ipa && cached.meaningCn && cached.meaningEn) return cached
 
   const catalog = await withAbortTimeout(signal, 2500, (requestSignal) => catalogCard(term, requestSignal)).catch(() => null)
   checkCancelled(signal)
-  if (catalog?.ipa && catalog.partOfSpeech && catalog.meaningCn && catalog.meaningEn) return rememberCard(term, catalog)
+  if (catalog?.ipa && catalog.meaningCn && catalog.meaningEn) return rememberCard(term, catalog)
 
   try {
+    if (term.length <= 48) await waitForEnrichment(signal)
     const { data } = await supabase.auth.getSession()
+    if (ownerId && data.session?.user.id !== ownerId) return null
     const token = data.session?.access_token
-    if (token) {
+    if (token && term.length <= 48) {
       const definition = await withAbortTimeout(signal, 8000, async (requestSignal) => {
         const response = await fetch('/api/word-enrich?purpose=story-dictionary', {
           method: 'POST', signal: requestSignal,
@@ -138,11 +168,18 @@ export async function lookupStoryCardWord(language: StoryLookupLanguage, term: s
       if (definition) {
         const { ipa, partOfSpeech, explanation, chineseDef } = definition
         if (typeof explanation === 'string' && explanation.trim() && typeof chineseDef === 'string' && chineseDef.trim()) {
-          return rememberCard(term, {
-            ipa: typeof ipa === 'string' ? ipa : undefined,
-            partOfSpeech: typeof partOfSpeech === 'string' ? partOfSpeech : undefined,
-            meaningEn: explanation, meaningCn: chineseDef, generated: true,
-          })
+          const result = {
+            ipa: catalog?.ipa || (typeof ipa === 'string' ? ipa.trim() : undefined),
+            partOfSpeech: catalog?.partOfSpeech || (typeof partOfSpeech === 'string' ? partOfSpeech.trim() : undefined),
+            meaningEn: catalog?.meaningEn || explanation.trim(),
+            meaningCn: catalog?.meaningCn || chineseDef.trim(),
+            generated: !catalog?.meaningEn || !catalog.meaningCn,
+          }
+          if (!result.ipa) {
+            const fallback = await lookupStoryWord(language, term.toLowerCase(), signal).catch(() => null)
+            result.ipa = fallback?.pronunciation
+          }
+          return rememberCard(term, result)
         }
       }
     }

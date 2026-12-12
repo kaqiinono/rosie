@@ -5,7 +5,7 @@ import { AppDialog, FormSelect } from '@rosie/ui'
 import { Button, TextField } from '@rosie/ui/themes'
 import { CHINESE_BOOKS, getChineseBook } from '../utils/chinese-books'
 import { createChineseSpecialPlan } from './plans'
-import { canPracticeSpecialScope, defaultSpecialScope, specialOrderLabels, specialScopeLabel, type SpecialScope } from './selection'
+import { canPracticeSpecialScope, defaultSpecialScope, specialOrderLabel, specialScopeLabel, type SpecialScope } from './selection'
 import SpecialScopeFields from './SpecialScopeFields'
 import { specialKindLabels } from './types'
 
@@ -71,8 +71,8 @@ export default function SpecialPlanDialog({ owner, fixedScope, returnFocusRef, o
               <dd className="mt-1">{scope.kinds.map(kind => specialKindLabels[kind]).join('、')}</dd>
             </div>
             <div>
-              <dt className="font-bold">练习顺序</dt>
-              <dd className="mt-1">{specialOrderLabels[scope.order]}</dd>
+              <dt className="font-bold">练习方式</dt>
+              <dd className="mt-1">{specialOrderLabel(scope)}</dd>
             </div>
           </dl>
         ) : (

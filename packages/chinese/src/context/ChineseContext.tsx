@@ -195,8 +195,12 @@ export function ChineseProvider({ children }: { children: React.ReactNode }) {
   )
 }
 
+export function useOptionalChineseContext() {
+  return useContext(ChineseContext)
+}
+
 export function useChineseContext() {
-  const ctx = useContext(ChineseContext)
+  const ctx = useOptionalChineseContext()
   if (!ctx) throw new Error('useChineseContext must be used within ChineseProvider')
   return ctx
 }

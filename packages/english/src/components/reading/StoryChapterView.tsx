@@ -9,10 +9,12 @@ export default function StoryChapterView({
   series,
   volume,
   chapter,
+  version,
 }: {
   series: StorySeries
   volume: StoryVolume
   chapter: StoryChapter
+  version: string
 }) {
   const index = volume.chapters.findIndex((entry) => entry.key === chapter.key)
   const previous = volume.chapters[index - 1]
@@ -28,7 +30,7 @@ export default function StoryChapterView({
       <StoryReader
         language={series.language}
         seriesSlug={series.slug} volume={{ slug: volume.slug, title: volume.title, kind: volume.kind, originalAudioFiles: volume.originalAudioFiles }}
-        chapters={[chapter]} viewMode="chapter"
+        directory={[chapter]} version={version} viewMode="chapter"
         chapterShortcuts={{
           previous: previous && (
             <Button asChild variant="soft" color="amber" size="2" className="min-h-11 whitespace-nowrap">
@@ -40,7 +42,7 @@ export default function StoryChapterView({
           ),
           next: next && (
             <Button asChild variant="soft" color="amber" size="2" className="min-h-11 whitespace-nowrap">
-              <Link href={`${base}/${next.key}`} title={next.title}
+              <Link prefetch={true} href={`${base}/${next.key}`} title={next.title}
                 aria-label={`${guide ? '下一节' : '下一章'} ${next.title}`}>
                 {guide ? '下一节' : '下一章'} <span aria-hidden="true">→</span>
               </Link>
@@ -75,7 +77,7 @@ export default function StoryChapterView({
             )}
             {next ? (
               <Button key="next" asChild variant="solid" color="amber" size="2">
-                <Link href={`${base}/${next.key}`}>
+                <Link prefetch={true} href={`${base}/${next.key}`}>
                   {next.title} →
                 </Link>
               </Button>

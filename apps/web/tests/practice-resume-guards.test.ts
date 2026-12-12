@@ -39,32 +39,32 @@ beforeEach(() => {
 
 describe('english weekly stash — same-day guard', () => {
   it('resumes a stash saved today', () => {
-    writeLocalSessionSnapshot(PLAN_ID, stash(new Date().toISOString()))
-    expect(loadLocalSessionSnapshot(PLAN_ID)).not.toBeNull()
+    writeLocalSessionSnapshot('user-1', PLAN_ID, stash(new Date().toISOString()))
+    expect(loadLocalSessionSnapshot('user-1', PLAN_ID)).not.toBeNull()
   })
 
   it('drops (and deletes) a stash saved on an earlier day', () => {
     // localStorage has no tab-lifetime TTL, so without this guard a Thursday
     // session would resume days later and complete Thursday's day.
     localStorage.setItem(
-      weeklySessionStorageKey(PLAN_ID),
-      JSON.stringify(stash('2020-01-01T10:00:00.000Z')),
+      weeklySessionStorageKey('user-1', PLAN_ID),
+      JSON.stringify({ version: 1, date: '2020-01-01', savedAt: '2020-01-01T10:00:00.000Z', stash: stash('2020-01-01T10:00:00.000Z') }),
     )
 
-    expect(loadLocalSessionSnapshot(PLAN_ID)).toBeNull()
-    expect(localStorage.getItem(weeklySessionStorageKey(PLAN_ID))).toBeNull()
+    expect(loadLocalSessionSnapshot('user-1', PLAN_ID)).toBeNull()
+    expect(localStorage.getItem(weeklySessionStorageKey('user-1', PLAN_ID))).toBeNull()
   })
 
   it('ignores a stale cloud stash when picking the best snapshot', () => {
-    expect(pickBestPendingSnapshot(PLAN_ID, stash('2020-01-01T10:00:00.000Z'))).toBeNull()
+    expect(pickBestPendingSnapshot('user-1', PLAN_ID, stash('2020-01-01T10:00:00.000Z'))).toBeNull()
   })
 
   it('still prefers the newer of two same-day snapshots', () => {
     const older = new Date(Date.now() - 60_000).toISOString()
     const newer = new Date().toISOString()
-    writeLocalSessionSnapshot(PLAN_ID, stash(older))
+    writeLocalSessionSnapshot('user-1', PLAN_ID, stash(older))
 
-    expect(pickBestPendingSnapshot(PLAN_ID, stash(newer))?.savedAt).toBe(newer)
+    expect(pickBestPendingSnapshot('user-1', PLAN_ID, stash(newer))?.savedAt).toBe(newer)
   })
 })
 
@@ -109,9 +109,9 @@ function calcSnap(overrides: Partial<CalcSessionSnapshot> = {}): CalcSessionSnap
 
 describe('calc snapshot — requires real progress', () => {
   it('adds one stable idempotency key to resumable pending state', () => {
-    writeCalcSessionSnapshot(calcSnap({ idx: 1 }))
-    const first = readCalcSessionSnapshot('daily', null)?.idempotencyKey
-    const second = readCalcSessionSnapshot('daily', null)?.idempotencyKey
+    writeCalcSessionSnapshot('user-1', calcSnap({ idx: 1 }))
+    const first = readCalcSessionSnapshot('user-1', 'daily', null)?.idempotencyKey
+    const second = readCalcSessionSnapshot('user-1', 'daily', null)?.idempotencyKey
     expect(first).toMatch(/^[0-9a-f-]{36}$/)
     expect(second).toBe(first)
   })
@@ -119,17 +119,18 @@ describe('calc snapshot — requires real progress', () => {
   it('does not treat a zero-progress peek as resumable', () => {
     // Otherwise merely opening 口算 and backing out skips the prep screen and
     // replays that frozen question list for the rest of the day.
-    writeCalcSessionSnapshot(calcSnap())
-    expect(readCalcSessionSnapshot('daily', null)).toBeNull()
+    writeCalcSessionSnapshot('user-1', calcSnap())
+    expect(readCalcSessionSnapshot('user-1', 'daily', null)).toBeNull()
   })
 
   it('resumes once the child has advanced past the first question', () => {
-    writeCalcSessionSnapshot(calcSnap({ idx: 1 }))
-    expect(readCalcSessionSnapshot('daily', null)?.idx).toBe(1)
+    writeCalcSessionSnapshot('user-1', calcSnap({ idx: 1 }))
+    expect(readCalcSessionSnapshot('user-1', 'daily', null)?.idx).toBe(1)
   })
 
   it('resumes when the first question was answered but not yet advanced', () => {
     writeCalcSessionSnapshot(
+      'user-1',
       calcSnap({
         attemptsLog: [
           {
@@ -159,7 +160,7 @@ describe('calc snapshot — requires real progress', () => {
         ],
       }),
     )
-    const snapshot = readCalcSessionSnapshot('daily', null)
+    const snapshot = readCalcSessionSnapshot('user-1', 'daily', null)
     expect(snapshot).not.toBeNull()
     expect(resumeCalcRound(snapshot!)).toMatchObject({ idx: 1, retry: false, completed: false })
     expect(settlementLogFromSnapshot(snapshot!)[0]).toMatchObject({

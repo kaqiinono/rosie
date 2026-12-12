@@ -5,7 +5,7 @@ import { ArrowIcon, LearningIcon, PageAccountRow, Search, StickerCard } from '@r
 import { Badge, Button, TextField } from '@rosie/ui/themes'
 import Link from 'next/link'
 import { useState } from 'react'
-import type { StoryBookSearchEntry, StoryShelfEntry } from '../../utils/story-data'
+import type { StoryBookSearchEntry, StoryShelfEntry } from '../../utils/story-catalog'
 
 const seriesIcons: Partial<Record<string, string>> = {
   'magic-tree-house': '🏡',

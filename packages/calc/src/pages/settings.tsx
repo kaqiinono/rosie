@@ -258,7 +258,7 @@ export default function CalcSettingsPage() {
       return
     }
     if (!configuredSources.length || enabledMixed.some((op) => !isMixedOpValid(op))) {
-      setSaveError('请至少选择一种有效题型。混合运算中的除法需要选择整除题型。')
+      setSaveError('请至少选择一种有效题型。普通混合运算中的除法需要选择整除题型。')
       return
     }
     if (settings.countMode === 'manual' && configuredPercentageTotal !== 100) {

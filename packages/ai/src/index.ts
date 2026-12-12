@@ -31,6 +31,7 @@ export {
   fallbackAgentResponse,
 } from './agent/agent-response.schema'
 export { classifyIntent } from './agent/classify-intent'
+export type { ChineseStudyRequest } from './agent/orchestrator'
 export {
   findDefaultEnglishPassageSourceRef,
   resolveContextualIntentMessage,
@@ -91,6 +92,7 @@ export type {
 } from './server/student-profile'
 export {
   resolveActionsForSourceRefs,
+  getLinkManifest,
   resolveActionsForHits,
   isAllowedHref,
   findManifestByHref,

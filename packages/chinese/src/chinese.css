@@ -1,6 +1,6 @@
 /* @rosie/chinese — module-private styles (田字格 etc.) */
 /* 视觉规范：纯色 + 2px 暖描边 + 平底边阴影（docs/visual-guidelines.md）。
-   卡片一律用 StickerCard；这里的类只服务田字格、字卡翻转、朗读小按钮等私有场景。 */
+   卡片一律用 StickerCard；这里的类只服务语文模块。 */
 
 :root {
   --cn-ink: var(--color-text-primary);
@@ -8,6 +8,58 @@
   --cn-grid-line: rgba(180, 83, 9, 0.32);
   --cn-grid-diagonal: rgba(180, 83, 9, 0.18);
   --cn-grid-border: rgba(180, 83, 9, 0.4);
+}
+
+/* 同一页可切换学习模式，导航内行跟随实际渲染的页面容器。 */
+.cn-nav-row,
+[data-cn-width] {
+  width: 100%;
+  margin-inline: auto;
+  padding-inline: 1rem;
+}
+
+[data-cn-width="standard"],
+.cn-nav:has(~ [data-cn-width="standard"]) .cn-nav-row {
+  max-width: var(--container-5xl, 64rem);
+}
+
+[data-cn-width="wide"],
+.cn-nav:has(~ [data-cn-width="wide"]) .cn-nav-row {
+  max-width: 1280px;
+}
+
+[data-cn-width="focused"],
+.cn-nav:has(~ [data-cn-width="focused"], ~ .max-w-2xl) .cn-nav-row {
+  max-width: var(--container-2xl, 42rem);
+}
+
+.cn-recordings,
+.cn-nav:has(~ .cn-recordings) .cn-nav-row {
+  padding-inline: 0.75rem;
+}
+
+@media (width >= 40rem) {
+  [data-cn-width],
+  .cn-nav:has(~ [data-cn-width]) .cn-nav-row {
+    padding-inline: 1.5rem;
+  }
+}
+
+@media (width >= 64rem) {
+  [data-cn-width],
+  .cn-nav:has(~ [data-cn-width]) .cn-nav-row {
+    padding-inline: 2rem;
+  }
+}
+
+/* 尚未使用 ChinesePageShell 的练习页保留原有窄栏。 */
+.cn-nav:has(~ .max-w-lg) .cn-nav-row {
+  max-width: var(--container-lg, 32rem);
+}
+
+.cn-nav:has(~ .max-w-md) .cn-nav-row {
+  max-width: var(--container-md, 28rem);
+  padding-inline: 1.5rem;
 }
 
 .cn-filter-bar {
@@ -108,6 +160,18 @@
   background-position: center, center, center, center;
   border: 2px solid var(--cn-grid-border);
   border-radius: 0.5rem;
+}
+
+.cn-special-writing .cn-writing-grid {
+  --kid-line: var(--orange-7);
+  --cn-grid-line: var(--orange-6);
+}
+
+@media (width < 48rem) {
+  /* 给题目、模式切换和写完后的对照工具留出空间，书写时保持字格尺寸稳定。 */
+  .cn-special-writing .cn-writing-grid {
+    max-width: min(100%, max(16rem, 100svh - 26rem));
+  }
 }
 
 /* 拼音选择题的主生字：保持田字格比例，并在手机与平板上都足够醒目。 */

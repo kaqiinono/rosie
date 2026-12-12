@@ -1,4 +1,6 @@
-// 二年级上册语文教材数据（草稿）
+import { PINYIN_WRITE_WORDS as practiceWords } from './pinyin-write-words'
+import { TEXTBOOK_WORDS } from './pinyin-write-words-textbook'
+
 export * from './types'
 export { UNITS } from './units'
 export { CHARS } from './chars'
@@ -9,5 +11,5 @@ export { ACCUMULATION } from './accumulation'
 export { LESSON_PASSAGES } from './lesson-passages'
 export { RADICALS } from './radicals'
 export { STROKE_RULES } from './stroke-rules'
-export { PINYIN_WRITE_WORDS } from './pinyin-write-words'
+export const PINYIN_WRITE_WORDS = [...TEXTBOOK_WORDS, ...practiceWords]
 export { PINYIN_WRITE_WORDS_TEACHER } from './pinyin-write-words-teacher'

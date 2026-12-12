@@ -1,5 +1,5 @@
 import type { WordEntry, WordMasteryMap, WeeklyPlanDay, WeeklyPlan, QuizType, QuizQuestion } from '@rosie/core'
-import { getWordMasteryLevel, ensureStageInit, isGraduated, CONSOLIDATE_PASS_STAGE } from '@rosie/core'
+import { calendarDayCount, shiftCalendarDay, todayStr, getWordMasteryLevel, ensureStageInit, isGraduated, CONSOLIDATE_PASS_STAGE } from '@rosie/core'
 import { parseWordFormsCell } from './word-forms'
 
 /**
@@ -652,10 +652,6 @@ export function prioritizeReviews(
   return sorted.slice(0, maxSlots)
 }
 
-function toLocalDateStr(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
-
 export const ALL_CN_DAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
 
 export function fmtDate(dateStr: string): string {
@@ -664,9 +660,7 @@ export function fmtDate(dateStr: string): string {
 }
 
 export function fmtWeekRange(weekStart: string, startDay: number): string {
-  const [y, m, day] = weekStart.split('-').map(Number)
-  const end = new Date(y, m - 1, day + 6)
-  const endStr = `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, '0')}-${String(end.getDate()).padStart(2, '0')}`
+  const endStr = shiftCalendarDay(weekStart, 6)
   return `${fmtDate(weekStart)} ${ALL_CN_DAYS[startDay]} – ${fmtDate(endStr)} ${ALL_CN_DAYS[(startDay + 6) % 7]}`
 }
 
@@ -695,8 +689,6 @@ export function buildWeeklyPlan(
   quotasPerDay?: number[],
   planEnd?: string,
 ): { days: WeeklyPlanDay[]; unassigned: string[] } {
-  const [year, month, day] = weekStart.split('-').map(Number)
-
   const groups = lessonGroups && lessonGroups.length > 0 ? lessonGroups : [lessonWords]
   const perDay = newPerDay ?? 3
 
@@ -725,29 +717,16 @@ export function buildWeeklyPlan(
 
   const pointers = groups.map(() => 0)
 
-  let numDays = 7
-  if (planEnd && planEnd >= weekStart) {
-    const [ey, em, ed] = planEnd.split('-').map(Number)
-    const startDt = new Date(year, month - 1, day)
-    const endDt = new Date(ey, em - 1, ed)
-    numDays = 0
-    const cur = new Date(startDt)
-    while (cur <= endDt) {
-      numDays += 1
-      cur.setDate(cur.getDate() + 1)
-    }
-    if (numDays <= 0) numDays = 7
-  }
+  const numDays = (planEnd && calendarDayCount(weekStart, planEnd)) || 7
 
   const days = Array.from({ length: numDays }, (_, i) => {
-    const d = new Date(year, month - 1, day + i)
     const keys: string[] = []
     for (let g = 0; g < groups.length; g++) {
       const slice = groups[g].slice(pointers[g], pointers[g] + quotas[g])
       slice.forEach(w => keys.push(wordKey(w)))
       pointers[g] += quotas[g]
     }
-    return { date: toLocalDateStr(d), newWordKeys: keys }
+    return { date: shiftCalendarDay(weekStart, i), newWordKeys: keys }
   })
 
   // Collect words that didn't fit in the plan window
@@ -770,24 +749,10 @@ export function buildAutoAssignedPlan(
   weekStart: string,
   planEnd: string,
 ): { days: WeeklyPlanDay[]; unassigned: string[] } {
-  const [year, month, day] = weekStart.split('-').map(Number)
-
-  let numDays = 7
-  if (planEnd && planEnd >= weekStart) {
-    const [ey, em, ed] = planEnd.split('-').map(Number)
-    const startDt = new Date(year, month - 1, day)
-    const endDt = new Date(ey, em - 1, ed)
-    numDays = 0
-    const cur = new Date(startDt)
-    while (cur <= endDt) {
-      numDays += 1
-      cur.setDate(cur.getDate() + 1)
-    }
-    if (numDays <= 0) numDays = 7
-  }
+  const numDays = (planEnd && calendarDayCount(weekStart, planEnd)) || 7
 
   const days: WeeklyPlanDay[] = Array.from({ length: numDays }, (_, i) => ({
-    date: toLocalDateStr(new Date(year, month - 1, day + i)),
+    date: shiftCalendarDay(weekStart, i),
     newWordKeys: [],
   }))
 
@@ -829,27 +794,13 @@ export function buildDailyFullWordPlan(
   planEnd: string,
   extraKeys: string[] = [],
 ): WeeklyPlanDay[] {
-  const [year, month, day] = weekStart.split('-').map(Number)
-
-  let numDays = 7
-  if (planEnd && planEnd >= weekStart) {
-    const [ey, em, ed] = planEnd.split('-').map(Number)
-    const startDt = new Date(year, month - 1, day)
-    const endDt = new Date(ey, em - 1, ed)
-    numDays = 0
-    const cur = new Date(startDt)
-    while (cur <= endDt) {
-      numDays += 1
-      cur.setDate(cur.getDate() + 1)
-    }
-    if (numDays <= 0) numDays = 7
-  }
+  const numDays = (planEnd && calendarDayCount(weekStart, planEnd)) || 7
 
   const baseKeys = lessonGroups.flat().map(w => wordKey(w))
   const allKeys = [...new Set([...baseKeys, ...extraKeys])]
 
   return Array.from({ length: numDays }, (_, i) => ({
-    date: toLocalDateStr(new Date(year, month - 1, day + i)),
+    date: shiftCalendarDay(weekStart, i),
     newWordKeys: [...allKeys],
   }))
 }
@@ -868,7 +819,7 @@ export function getOldReviewWords(
   masteryMap: WordMasteryMap,
   excludeWeekPlans: WeeklyPlan[] = [],
 ): WordEntry[] {
-  const today = new Date().toISOString().slice(0, 10)
+  const today = todayStr()
   const excludeKeys = new Set<string>()
   for (const plan of excludeWeekPlans) {
     for (const day of plan.days) for (const k of day.newWordKeys) excludeKeys.add(k)

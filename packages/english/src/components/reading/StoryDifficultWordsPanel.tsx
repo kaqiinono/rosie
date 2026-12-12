@@ -5,6 +5,7 @@ import { withAbortTimeout } from '@rosie/core'
 import { StickerCard, Trash2 } from '@rosie/ui'
 import { Button, Badge, IconButton } from '@rosie/ui/themes'
 import type { StorySentenceAnchor } from '../../hooks/useStoryDifficultWords'
+import { useHardWordDefinition } from '../../hooks/useHardWordDefinition'
 import { buildGlossaryRegex, resolveGlossaryMatch, type GlossaryWord } from '../../utils/reading-data'
 import { lookupStoryCardWord, type StoryCardDefinition } from '../../utils/story-dictionary'
 import type { StorySentence } from '../../utils/story-types'
@@ -74,6 +75,8 @@ function WordCard({ entry, language, current, onLocate, onRemove }: {
   const { term, savedTerm, glossary } = entry
   const personal = Boolean(savedTerm)
   const card = useRef<HTMLLIElement>(null)
+  const [visibleTerm, setVisibleTerm] = useState<string>()
+  const english = useHardWordDefinition(term, personal && language === 'en' && visibleTerm === term)
   const [lookup, setLookup] = useState<StoryCardDefinition | null>()
   const [removal, setRemoval] = useState<'idle' | 'pending' | 'error'>('idle')
   useEffect(() => {
@@ -82,6 +85,10 @@ function WordCard({ entry, language, current, onLocate, onRemove }: {
     const observer = new IntersectionObserver(([visible]) => {
       if (!visible?.isIntersecting) return
       observer.disconnect()
+      if (language === 'en') {
+        setVisibleTerm(term)
+        return
+      }
       void withAbortTimeout(controller.signal, 14_000, (signal) => lookupStoryCardWord(language, term, signal))
         .then((definition) => { if (!controller.signal.aborted) setLookup(definition) },
           () => { if (!controller.signal.aborted) setLookup(null) })
@@ -98,7 +105,8 @@ function WordCard({ entry, language, current, onLocate, onRemove }: {
   }
 
   const lang = language === 'zh' ? 'zh-CN' : 'en'
-  const detail = personal ? lookup : undefined
+  const detail = !personal ? undefined : language === 'zh' ? lookup
+    : english.definition ?? (english.error ? null : undefined)
   const pronunciation = [glossary?.ipa || detail?.ipa, detail?.partOfSpeech].filter(Boolean).join(' · ')
   const meaningCn = glossary?.meaningCn || detail?.meaningCn
   const meaningEn = glossary?.meaningEn || detail?.meaningEn

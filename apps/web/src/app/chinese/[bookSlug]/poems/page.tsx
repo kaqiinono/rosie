@@ -1,5 +1,14 @@
+'use client'
+
 import { ChinesePoemsPage } from '@rosie/chinese'
+import { useChineseStudyHelp } from '@/components/ChineseStudyHelp'
 
 export default function ChineseBookPoemsRoute() {
-  return <ChinesePoemsPage />
+  const { onExplain, dialog } = useChineseStudyHelp()
+  return (
+    <>
+      <ChinesePoemsPage onExplain={onExplain} />
+      {dialog}
+    </>
+  )
 }

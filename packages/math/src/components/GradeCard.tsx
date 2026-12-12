@@ -50,6 +50,10 @@ const gradeThemes: Record<number, GradeTheme> = {
   },
 }
 
+export function gradeCardTheme(grade: number) {
+  return gradeThemes[grade] ?? starterTheme
+}
+
 export default function GradeCard({
   grade,
   label,
@@ -59,7 +63,7 @@ export default function GradeCard({
   practicedProblems,
   isLoading = false,
 }: GradeCardProps) {
-  const theme = gradeThemes[grade] ?? starterTheme
+  const theme = gradeCardTheme(grade)
   const progress =
     totalProblems > 0
       ? Math.round((practicedProblems / totalProblems) * 100)

@@ -119,7 +119,7 @@ export default function HomeworkContentRenderer({ example, active, mediaEpoch }:
     case 'char': return <Character />
     case 'strokes': return <Strokes />
     case 'words': return <ChineseWords />
-    case 'poem': return <PoemRecite poem={POEM} />
+    case 'poem': return <PoemRecite book="g1b" poem={POEM} preview />
     case 'accumulation': return <Flex direction="column" gap="4"><Heading size="4">读一读，记一记</Heading><Text size="5">一年之计在于春，一日之计在于晨。</Text><Text color="gray">谚语</Text><Speak text="一年之计在于春，一日之计在于晨。" lang="zh-CN" /><AnswerSample prompt="一年之计在于____" answer="春" /><AnswerSample prompt="一日之计在于____" answer="晨" /></Flex>
     case 'chinese-reading': case 'reading': case 'sentence': case 'dictation': case 'story': return <Reading kind={kind} />
     case 'word': case 'word-choice': case 'spelling': return <WordSample kind={kind} />

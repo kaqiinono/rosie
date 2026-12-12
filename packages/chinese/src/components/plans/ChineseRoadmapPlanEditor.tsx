@@ -545,7 +545,7 @@ export default function ChineseRoadmapPlanEditor({ editPlanId }: Props) {
                         )}
                       </div>
                       <div className="mt-1 text-[12px] font-bold text-text-secondary">
-                        正确率 {accuracyLabel(run)}
+                        {run.total > 0 ? `正确率 ${accuracyLabel(run)}` : '本次练习不计分'}
                       </div>
                       {(() => {
                         const byTypeRows = formatPlanRunByType(run.byType)
@@ -564,10 +564,7 @@ export default function ChineseRoadmapPlanEditor({ editPlanId }: Props) {
                                 className="flex items-center justify-between gap-2 text-[11px] text-text-secondary"
                               >
                                 <span>{row.label}</span>
-                                <span className="tabular-nums">
-                                  {row.correct}/{row.total}
-                                  {row.accuracyPct != null ? ` · ${row.accuracyPct}%` : ''}
-                                </span>
+                                <span className="tabular-nums">{row.resultLabel}</span>
                               </li>
                             ))}
                           </ul>

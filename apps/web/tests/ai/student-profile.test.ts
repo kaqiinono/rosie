@@ -48,7 +48,7 @@ const profile: StudentProfile = {
         currentLessonKey: 'g2a-u1-l2',
         lessonsPerBatch: 2,
         completedLessons: 3,
-        latestAccuracy: 88,
+        latestAccuracy: 0.88,
       },
       plan: null,
       mastery: { tracked: 8, due: 1, hard: 0, hardKeys: [] },

@@ -11,7 +11,7 @@ import { getLessonPassage } from '../../utils/chinese-lesson-passage-helpers'
 import { chineseRoute } from '../../utils/chinese-routes'
 import { getLessonDisplayInfo } from '../../utils/chinese-lesson-display'
 import CharRecognizeRecall, { type RecognizeRecallChar } from './CharRecognizeRecall'
-import CharWriteRecall, { type WriteRecallChar } from './CharWriteRecall'
+import CharWriteRecall, { type WriteRecallChar, type WriteRecallResult } from './CharWriteRecall'
 import LessonPassageReader from './LessonPassageReader'
 import PassageRecorder from './PassageRecorder'
 import { Button } from '@rosie/ui/themes'
@@ -36,7 +36,7 @@ export default function ChineseReadingPassagePage({ lessonKey }: Props) {
 
   const [recallOpen, setRecallOpen] = useState(false)
   const [recognizeAnswers, setRecognizeAnswers] = useState<Record<string, boolean>>({})
-  const [writeAnswers, setWriteAnswers] = useState<Record<string, boolean>>({})
+  const [writeAnswers, setWriteAnswers] = useState<Record<string, WriteRecallResult>>({})
 
   const passage = getLessonPassage(lessonKey, bookSlug)
   const group = useMemo(
@@ -54,7 +54,7 @@ export default function ChineseReadingPassagePage({ lessonKey }: Props) {
   }, [lessonRow, lessons])
 
   const lessonWords = useMemo(() =>
-    getBookPinyinWriteWords(bookSlug, reviewHolds).filter(w => w.lessonKey === localLessonKey(lessonKey)),
+    getBookPinyinWriteWords(bookSlug, reviewHolds, 'reading').filter(w => w.lessonKey === localLessonKey(lessonKey)),
     [bookSlug, lessonKey, reviewHolds],
   )
   const allowed = useCallback(
@@ -97,15 +97,15 @@ export default function ChineseReadingPassagePage({ lessonKey }: Props) {
   const handleRecognizeAnswer = useCallback(
     (charKeyValue: string, correct: boolean) => {
       setRecognizeAnswers((prev) => ({ ...prev, [charKeyValue]: correct }))
-      recordBatch([{ charKey: charKeyValue, track: 'recognize', correct }])
+      recordBatch([{ charKey: charKeyValue, track: 'recognize', correct, answeredAt: new Date().toISOString() }])
     },
     [recordBatch],
   )
 
   const handleWriteAnswer = useCallback(
-    (charKeyValue: string, correct: boolean) => {
-      setWriteAnswers((prev) => ({ ...prev, [charKeyValue]: correct }))
-      recordBatch([{ charKey: charKeyValue, track: 'write', correct }])
+    (charKeyValue: string, result: WriteRecallResult, answeredAt?: string) => {
+      setWriteAnswers((prev) => ({ ...prev, [charKeyValue]: result }))
+      if (result !== 'practice') recordBatch([{ charKey: charKeyValue, track: 'write', correct: result, answeredAt }])
     },
     [recordBatch],
   )

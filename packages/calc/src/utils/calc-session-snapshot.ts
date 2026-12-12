@@ -179,44 +179,50 @@ export function wrapCalcEnvelope(
   }
 }
 
-export function writeCalcSessionSnapshot(snap: CalcSessionSnapshot): void {
+export function writeCalcSessionSnapshot(userId: string | null | undefined, snap: CalcSessionSnapshot): void {
   const scope = calcPendingScopeKey(snap.mode, snap.drillKey)
-  writeLocalPending(CALC_PENDING_KIND, scope, wrapCalcEnvelope(snap))
+  writeLocalPending(userId, CALC_PENDING_KIND, scope, wrapCalcEnvelope(snap))
 }
 
-export function clearCalcSessionSnapshot(mode: CalcMode, drillKey: string | null): void {
-  clearLocalPending(CALC_PENDING_KIND, calcPendingScopeKey(mode, drillKey))
+export function clearCalcSessionSnapshot(userId: string | null | undefined, mode: CalcMode, drillKey: string | null): void {
+  clearLocalPending(userId, CALC_PENDING_KIND, calcPendingScopeKey(mode, drillKey))
 }
 
 export async function clearCalcPendingEverywhere(
   userId: string | null | undefined,
   mode: CalcMode,
   drillKey: string | null,
+  sessionId?: string,
 ): Promise<void> {
-  await clearPendingEverywhere(userId, CALC_PENDING_KIND, calcPendingScopeKey(mode, drillKey))
+  const scope = calcPendingScopeKey(mode, drillKey)
+  const local = readLocalPending<CalcSessionSnapshot>(userId, CALC_PENDING_KIND, scope, todayStr(), true)
+  if (sessionId && local?.stash.idempotencyKey && local.stash.idempotencyKey !== sessionId) return
+  await clearPendingEverywhere(userId, CALC_PENDING_KIND, scope, local?.savedAt)
 }
 
 /** Local-only read (sync). Prefer resolveCalcSessionSnapshot when user is known. */
 export function readCalcSessionSnapshot(
+  userId: string | null | undefined,
   mode: CalcMode,
   drillKey: string | null,
   today = todayStr(),
 ): CalcSessionSnapshot | null {
   const env = readLocalPending<CalcSessionSnapshot>(
+    userId,
     CALC_PENDING_KIND,
     calcPendingScopeKey(mode, drillKey),
     today,
   )
   if (!env || !isValidCalcSnap(env.stash)) {
-    if (env) clearCalcSessionSnapshot(mode, drillKey)
+    if (env) clearCalcSessionSnapshot(userId, mode, drillKey)
     return null
   }
   if (env.stash.mode !== mode || (env.stash.drillKey ?? null) !== (drillKey ?? null)) {
-    clearCalcSessionSnapshot(mode, drillKey)
+    clearCalcSessionSnapshot(userId, mode, drillKey)
     return null
   }
   const identified = ensureCalcSettlementIdentity(env.stash)
-  if (identified !== env.stash) writeCalcSessionSnapshot(identified)
+  if (identified !== env.stash) writeCalcSessionSnapshot(userId, identified)
   return identified
 }
 
@@ -235,6 +241,6 @@ export async function resolveCalcSessionSnapshot(
   // Mirror winning snapshot to local for fast next open.
   const identified = ensureCalcSettlementIdentity(env.stash)
   const identifiedEnv = { ...env, stash: identified }
-  mirrorResolvedPending(CALC_PENDING_KIND, calcPendingScopeKey(mode, drillKey), identifiedEnv)
+  mirrorResolvedPending(userId, CALC_PENDING_KIND, calcPendingScopeKey(mode, drillKey), identifiedEnv)
   return identified
 }

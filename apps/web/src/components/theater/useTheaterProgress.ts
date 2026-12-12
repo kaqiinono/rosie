@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { shouldSavePosition } from './playbackPosition'
 import { supabase } from '@rosie/core'
 
 interface Progress {
@@ -60,7 +61,7 @@ export function useTheaterProgress(userId: string, filmId: string) {
       while (current.pending !== null && !controller.signal.aborted) {
         const next = current.pending
         current.pending = null
-        if (Math.abs(next - current.savedMs) < 500) continue
+        if (!shouldSavePosition(next, current.savedMs)) continue
         const { data: session } = await supabase.auth.getSession()
         if (controller.signal.aborted || session.session?.user.id !== userId) return
         const { data, error } = await supabase.rpc('save_theater_progress', {

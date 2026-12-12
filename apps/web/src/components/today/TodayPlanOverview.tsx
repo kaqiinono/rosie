@@ -267,8 +267,8 @@ export function TodayPlanOverviewCards({
   const [confirmSubject, setConfirmSubject] = useState<TodayPlanSubjectKey | null>(null)
 
   const refreshSync = useCallback(() => {
-    setSyncBySubject(getTodayPlanSyncStatus())
-  }, [])
+    setSyncBySubject(getTodayPlanSyncStatus(user?.id))
+  }, [user?.id])
 
   useEffect(() => {
     refreshSync()

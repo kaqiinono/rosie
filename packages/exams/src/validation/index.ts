@@ -3,6 +3,7 @@ import { validateDraftReferences } from './references'
 import { validateDraftShape, validateJsonBounds } from './schema'
 
 export type { ExamDraftInput, ValidationIssue, ValidationResult } from './contracts'
+export { isExamAnswerComplete } from './answerProgress'
 export { describeExamDraftReadiness } from './readiness'
 export { isExamInk } from './handwriting'
 export { examVocabularyText } from './vocabularyText'

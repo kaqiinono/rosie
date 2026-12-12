@@ -233,7 +233,7 @@ export default function ReadingPassageDetail({ passageKey: key, scrollContainerR
   /** Two reading modes per design 2C. Defaults to 专注模式 (distraction-free reading). */
   const [readingMode, setReadingMode] = useState<'focus' | 'learn'>('focus')
   const [lessonFocus, setLessonFocus] = useState(false)
-  const [largeText, setLargeText] = useState(false)
+  const [largeText, setLargeText] = useState(true)
   const [preReadingOpen, setPreReadingOpen] = useState(false)
   const [glossaryOpen, setGlossaryOpen] = useState(false)
 

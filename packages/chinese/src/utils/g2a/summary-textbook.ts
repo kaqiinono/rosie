@@ -38,7 +38,7 @@ export const appendix: Record<string, [string, string, string?]> = {
   'u8-garden': ['狼猩鹤蛇鸽蚕蚯蚓骆驼狮', '狼蛇'],
 }
 
-// 平台版另列，保留孩子原册的认写要求，不能只靠增删字数来决定切换版次。
+// 新版新增字位，独立记录课内音以便和线上教学库交叉核对。
 export const platformReadings: Record<string, string> = {
   'recognize:u1-l3:为': 'wéi', 'recognize:u2-garden:永': 'yǒng', 'recognize:u8-l23:冲': 'chòng',
   'write:u1-l3:果': 'guǒ', 'write:u2-l4:年': 'nián', 'write:u3-l5:玩': 'wán',

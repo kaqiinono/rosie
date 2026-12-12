@@ -14,13 +14,14 @@ import type { ExamOption, MaterialBlock } from '../types/content'
 import { useExamImageFocus } from './ExamImageFocusContext'
 import { ExamTitleAudioContext } from './ExamInlineAudio'
 import { visibleExamPrompt } from './examPromptPresentation'
-import { exampleAnswerIsVisible } from './ExamAlignedQuestion'
+import { ExamAlignedQuestion, exampleAnswerIsVisible } from './ExamAlignedQuestion'
 
 type Props = {
   question: Question; group: QuestionGroup; attemptId: string; answer?: ExamAnswer; disabled?: boolean
   onChange: (answer: ExamAnswer) => void; result?: ExamQuestionResult; solution?: Solution
   speaking?: ReactNode
   hideControls?: boolean
+  compactChoices?: boolean
   /** Instructions already displayed above this activity; never changes the stored prompt. */
   sharedInstructions?: readonly MaterialBlock[]
   renderOptionImage?: (option: ExamOption) => ReactNode
@@ -28,7 +29,7 @@ type Props = {
   renderImage?: (slotId: string, alt: string, aspectRatio?: number, displayWidth?: number) => ReactNode
 }
 
-export function ExamQuestionFields({ question, group, attemptId, answer, disabled = false, onChange, result, solution, speaking, adminRevisionId, renderImage, renderOptionImage, hideControls = false, sharedInstructions = [] }: Props) {
+export function ExamQuestionFields({ question, group, attemptId, answer, disabled = false, onChange, result, solution, speaking, adminRevisionId, renderImage, renderOptionImage, hideControls = false, compactChoices = false, sharedInstructions = [] }: Props) {
   const context = useContext(ExamRenderContext)
   const titleAudio = useContext(ExamTitleAudioContext)
   const imageFocus = useExamImageFocus()
@@ -38,15 +39,25 @@ export function ExamQuestionFields({ question, group, attemptId, answer, disable
   const sourcePrompt = question.prompt.length || question.answerType !== 'matching'
     ? question.prompt : question.items.flatMap(item => [...item.prompt])
   const prompt = visibleExamPrompt(sourcePrompt, sharedInstructions).filter(block => !(block.kind === 'audio' && titleAudio.includes(block.mediaSlotId)))
-  return <Flex direction="column" gap="4">
-    {prompt.length > 0 && <ExamMaterialBlocks blocks={prompt} attemptId={attemptId} adminRevisionId={adminRevisionId} renderImage={renderImage} />}
+  const listening = compactChoices && group.sectionId === 'listening'
+  const pictures = listening && question.answerType === 'single_choice' && question.options.length === 3
+    && question.options.every(option => option.imageSlotId)
+  // Several options may reference different regions of one source image.
+  const imageTarget = (id: string, slotId?: string) => pictures ? `${question.id}/${id}` : slotId
+  const boldPrompt = listening || (compactChoices && question.classification.questionTypeId === 'short_messages')
+  const promptContent = prompt.length > 0 && <ExamMaterialBlocks blocks={prompt} attemptId={attemptId} adminRevisionId={adminRevisionId}
+    renderImage={renderImage} presentation={boldPrompt ? 'choicePrompt' : undefined} />
+  return <Flex direction="column" gap={compactChoices ? '1' : '4'}>
+    {listening ? <ExamAlignedQuestion number={question.scoring.kind === 'example' ? 'Example' : question.location.questionNumber}
+      prompt={promptContent} response={null} /> : promptContent}
     {question.scoring.kind === 'example' ? (!exampleAnswerIsVisible(question, sourcePrompt) && <Text>{question.exampleText ?? '例题答案见原题材料'}</Text>) : <>
     {!hideControls && !inlined() && question.answerType === 'single_choice' && <ExamAuthoringRegion target={{ kind: 'options', groupId: group.id, questionId: question.id }}><AnswerChoiceGroup
-      label={`第 ${question.location.questionNumber} 题选项`} optionLang="en"
+      label={`第 ${question.location.questionNumber} 题选项`} optionLang="en" compact={compactChoices} mobileLetters={compactChoices}
+      listeningPictures={pictures && !imageFocus.expanded}
       layout={question.options.some(option => option.imageSlotId) ? 'images' : 'list'} reserveFeedbackSpace={false}
-      onOptionPreview={imageFocus.open ? (id, event) => imageFocus.open?.(event, question.options.find(option => option.id === id)?.imageSlotId) : undefined}
+      onOptionPreview={imageFocus.open ? (id, event) => imageFocus.open?.(event, imageTarget(id, question.options.find(option => option.id === id)?.imageSlotId)) : undefined}
       options={question.options.map(option => ({ id: option.id, label: option.label, imageMaxWidth: imageFocus.expanded ? undefined : option.displayWidth, content: option.imageSlotId
-        ? <div data-exam-image-slot={option.imageSlotId}>{renderOptionImage ? renderOptionImage(option) : <ExamOptionImage src={examMediaUrl(attemptId, option.imageSlotId, 'student', adminRevisionId)} alt={option.label} region={option.imageRegion} displayWidth={option.displayWidth} />}</div> : undefined }))}
+        ? <div data-exam-image-slot={imageTarget(option.id, option.imageSlotId)}>{renderOptionImage ? renderOptionImage(option) : <ExamOptionImage src={examMediaUrl(attemptId, option.imageSlotId, 'student', adminRevisionId)} alt={option.label} region={option.imageRegion} displayWidth={option.displayWidth} />}</div> : undefined }))}
       value={answer?.type === 'single_choice' ? answer.optionId : ''} onValueChange={optionId => onChange({ type: 'single_choice', optionId })}
       readOnly={disabled} feedback={solution?.answerType === 'single_choice' && result && ['correct', 'incorrect', 'unanswered'].includes(result.outcome)
         ? { status: result.outcome === 'correct' ? 'correct' : 'incorrect', correctOptionId: solution.correctOptionId, message: result.outcome === 'correct' ? '答对了' : '查看依据，再想一想' } : undefined} /></ExamAuthoringRegion>}

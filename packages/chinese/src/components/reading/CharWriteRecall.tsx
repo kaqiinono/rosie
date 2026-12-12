@@ -13,11 +13,12 @@ export interface WriteRecallChar {
   phrase?: string
 }
 
+export type WriteRecallResult = boolean | 'practice'
+
 interface CharWriteRecallProps {
   chars: WriteRecallChar[]
-  /** Session outcomes keyed by charKey (true = wrote with no mistakes). */
-  answered: Record<string, boolean>
-  onAnswer: (charKey: string, correct: boolean) => void
+  answered: Record<string, WriteRecallResult>
+  onAnswer: (charKey: string, result: WriteRecallResult, answeredAt?: string) => void
 }
 
 function WriteCard({
@@ -26,15 +27,11 @@ function WriteCard({
   onAnswer,
 }: {
   item: WriteRecallChar
-  result: boolean | undefined
-  onAnswer: (charKey: string, correct: boolean) => void
+  result: WriteRecallResult | undefined
+  onAnswer: CharWriteRecallProps['onAnswer']
 }) {
   const [active, setActive] = useState(false)
   const [attempt, setAttempt] = useState(0)
-
-  const handleComplete = ({ totalMistakes }: { totalMistakes: number }) => {
-    onAnswer(item.charKey, totalMistakes === 0)
-  }
 
   return (
     <div
@@ -58,11 +55,10 @@ function WriteCard({
           </div>
           <p className="text-sm font-bold">{item.phrase ?? '写字表的单字读音'}</p>
           <p className="text-[11px] text-text-muted">
-            {result === true
-              ? '书写正确 ✓'
-              : result === false
-                ? '有笔误，可再写一次'
-                : '按笔顺默写这个字'}
+            {result === 'practice' ? '辅助练习完成，不计分'
+              : result === true ? '书写正确 ✓'
+              : result === false ? '有笔误，可再写一次'
+              : '按笔顺默写这个字'}
           </p>
         </div>
         {!active && (
@@ -89,9 +85,11 @@ function WriteCard({
             key={`${item.charKey}-${attempt}`}
             char={item.char}
             mode="quiz"
+            showOutline={false}
+            showModes
             size={190}
-            onQuizComplete={(summary) => {
-              handleComplete(summary)
+            onQuizComplete={({ totalMistakes, assisted, answeredAt }) => {
+              onAnswer(item.charKey, assisted ? 'practice' : totalMistakes === 0, answeredAt)
               setActive(false)
             }}
           />
@@ -114,6 +112,7 @@ export default function CharWriteRecall({ chars, answered, onAnswer }: CharWrite
   if (chars.length === 0) return null
 
   const done = chars.filter((c) => answered[c.charKey] !== undefined).length
+  const independent = chars.filter((c) => typeof answered[c.charKey] === 'boolean').length
   const correct = chars.filter((c) => answered[c.charKey] === true).length
 
   return (
@@ -125,7 +124,7 @@ export default function CharWriteRecall({ chars, answered, onAnswer }: CharWrite
         </h3>
         <span className="text-[11px] font-bold text-rose-600">
           已写 {done}/{chars.length}
-          {done === chars.length && ` · 对 ${correct} 🎉`}
+          {done === chars.length && independent > 0 && ` · 独立写对 ${correct}/${independent}`}
         </span>
       </div>
       <p className="mb-2.5 text-[11px] text-text-muted">按笔顺默写会写字，检验能不能写出来</p>

@@ -17,7 +17,7 @@ export const EXAMPLES: Example[] = [
   example('语文', 'strokes', '笔顺与书写', '原有笔顺演示与描写；仅本页反馈。'),
   example('语文', 'words', '词语与看拼写词', '词语卡、拼音与手写输入。'),
   example('语文', 'chinese-reading', '课文与朗读背诵', '自拟短文，支持朗读、隐藏正文与回忆填写。'),
-  { ...example('语文', 'poem', '古诗与背诵', '复用古诗挖空背诵组件。'), detailHref: '/chinese/g1b/poems/jing-ye-si' },
+  { ...example('语文', 'poem', '古诗与背诵', '逐行手写默诗，写完对照范字。'), detailHref: '/chinese/g1b/poems/jing-ye-si' },
   example('语文', 'accumulation', '日积月累', '名句、出处与填空练习。'),
   example('英语', 'word', '单词卡', '复用翻卡：音标、释义、例句与发音。'),
   example('英语', 'word-choice', '识词', '图片与选项，使用共享选择题控件。'),

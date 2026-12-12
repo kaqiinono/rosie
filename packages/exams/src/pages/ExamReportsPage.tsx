@@ -55,7 +55,7 @@ function ReportBody({ report }: { report: ExamLearningReport }) {
       {!report.recommendations.length && <Text as="p">暂时没有需要继续的任务或有足够依据的建议。可以从专项练习选择已发布题组。</Text>}
       {report.recommendations.map(item => <Flex key={item.id} direction="column" gap="2">
         <Text weight="bold">{item.title}</Text><Text as="p" size="2">{item.reason}</Text>
-        {item.practice && <StartExamButton mode="practice" revisionId={item.practice.revisionId} groupId={item.practice.groupId} wordReviewBatchId={item.practice.wordReviewBatchId} />}
+        {item.practice && <StartExamButton mode="practice" {...item.practice} />}
         {item.href && <Button size="3" variant="soft" asChild><Link href={item.href}>{item.kind === 'continue' ? '继续学习' : item.kind === 'words' ? '打开词汇补练' : '查看复盘'}</Link></Button>}
         {!!item.evidenceQuestionIds.length && <Disclosure title="建议依据"><Text size="2" className="break-all">{item.evidenceQuestionIds.join('、')}</Text></Disclosure>}
       </Flex>)}

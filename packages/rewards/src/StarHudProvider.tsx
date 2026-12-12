@@ -30,10 +30,11 @@ interface StarHudContextValue {
   yellowBalance: number
   redBalance: number
   blueBalance: number
-  /** Stars earned in this browser session, per color. Resets only on full reload. */
+  balanceUnavailable: boolean
+  /** Confirmed earnings for the signed-in user since page load. */
   session: SessionTotals
   bursts: BurstEvent[]
-  awardStars: (color: StarColor, amount: number, opts?: AwardOptions) => Promise<void>
+  awardStars: (color: StarColor, amount: number, opts?: AwardOptions) => Promise<boolean>
   consumeBurst: (id: number) => void
   /** Optional callback to re-pull totals after writes (e.g. used by /vouchers). */
   refresh: () => Promise<void>
@@ -61,16 +62,27 @@ export function StarHudProvider({ children }: { children: ReactNode }) {
   const { earnStars } = useStarEarning(user)
   const [session, setSession] = useState<SessionTotals>({ yellow: 0, red: 0, blue: 0 })
   const [bursts, setBursts] = useState<BurstEvent[]>([])
-  // Optimistic local-only balance deltas — let UI reflect immediately even before wallet.refresh completes.
-  const [optimistic, setOptimistic] = useState<SessionTotals>({ yellow: 0, red: 0, blue: 0 })
+  const [awardError, setAwardError] = useState(0)
+  const owner = user?.id
+  const ownerRef = useRef(owner)
+  const [sessionOwner, setSessionOwner] = useState(owner)
+  if (sessionOwner !== owner) {
+    setSessionOwner(owner)
+    setSession({ yellow: 0, red: 0, blue: 0 })
+    setBursts([])
+    setAwardError(0)
+  }
+  ownerRef.current = owner
   const pendingRefreshRef = useRef<number | null>(null)
   // Refs so awardStars reads latest values without them in its dep array — prevents cascading
-  // re-renders on every star award (session/optimistic change on each award, which would
+  // re-renders on every star award (session changes on each award, which would
   // otherwise invalidate awardStars and all consumers that close over it).
   const sessionRef = useRef(session)
   sessionRef.current = session
-  const optimisticRef = useRef(optimistic)
-  optimisticRef.current = optimistic
+  // Include confirmed awards that have not reached the debounced balance read.
+  const pendingBalance = useRef<SessionTotals>({ yellow: 0, red: 0, blue: 0 })
+  const balanceRef = useRef(wallet)
+  balanceRef.current = wallet
   const walletRefreshRef = useRef(wallet.refresh)
   walletRefreshRef.current = wallet.refresh
 
@@ -79,7 +91,7 @@ export function StarHudProvider({ children }: { children: ReactNode }) {
       window.clearTimeout(pendingRefreshRef.current)
     }
     pendingRefreshRef.current = window.setTimeout(() => {
-      void walletRefreshRef.current()
+      void walletRefreshRef.current().catch(error => console.error('[wallet] refresh failed', error))
       pendingRefreshRef.current = null
     }, 600)
   }, [])
@@ -89,19 +101,25 @@ export function StarHudProvider({ children }: { children: ReactNode }) {
       const bonus = Math.max(0, Math.floor(opts?.bonus ?? 0))
       const safeAmount = Math.max(0, Math.floor(amount))
       const total = safeAmount + bonus
-      if (total <= 0) return
+      if (!owner || ownerRef.current !== owner || !Number.isSafeInteger(total) || total <= 0) return false
+      const saved = await earnStars(COLOR_TO_SOURCE[color], total).catch(() => false)
+      if (ownerRef.current !== owner) return false
+      if (!saved) {
+        scheduleRefresh()
+        setAwardError(n => n + 1)
+        return false
+      }
 
-      // Optimistic UI update
-      setSession(prev => ({ ...prev, [color]: prev[color] + total }))
-      setOptimistic(prev => ({ ...prev, [color]: prev[color] + total }))
-
-      // Burst event (visible immediately)
+      const totals = { ...sessionRef.current, [color]: sessionRef.current[color] + total }
+      sessionRef.current = totals
+      setSession(totals)
+      pendingBalance.current[color] += total
+      scheduleRefresh()
+      const current = balanceRef.current
       const nextTotalBalance =
-        (color === 'yellow' ? wallet.yellowBalance
-          : color === 'red' ? wallet.redBalance
-            : wallet.blueBalance) +
-        optimisticRef.current[color] +
-        total
+        (color === 'yellow' ? current.yellowBalance
+          : color === 'red' ? current.redBalance
+            : current.blueBalance) + pendingBalance.current[color]
       if (!opts?.silent) {
         if (!opts?.soundOnly) {
           const ev: BurstEvent = {
@@ -110,41 +128,39 @@ export function StarHudProvider({ children }: { children: ReactNode }) {
             amount: safeAmount,
             bonus: bonus > 0 ? bonus : undefined,
             bonusLabel: opts?.bonusLabel,
-            sessionTotal: sessionRef.current[color] + total,
+            sessionTotal: totals[color],
             total: nextTotalBalance,
             origin: opts?.origin,
           }
           setBursts(prev => [...prev, ev])
         }
-        playStarEarn(color, total, bonus)
+        try { playStarEarn(color, total, bonus) } catch { /* Sound is optional. */ }
       }
-
-      // Persist
-      await earnStars(COLOR_TO_SOURCE[color], total)
-      scheduleRefresh()
+      return true
     },
-    [earnStars, scheduleRefresh, wallet.yellowBalance, wallet.redBalance, wallet.blueBalance],
+    [earnStars, scheduleRefresh, owner],
   )
 
   const consumeBurst = useCallback((id: number) => {
     setBursts(prev => prev.filter(b => b.id !== id))
   }, [])
 
-  // Once wallet refresh catches up, drain optimistic delta back to zero.
-  // Only depends on wallet balances — listing optimistic.* would cause the effect to
-  // fire on the optimistic bump itself and immediately reset it before refresh lands.
   useEffect(() => {
-    if (!user) return
-    setOptimistic(prev =>
-      prev.yellow === 0 && prev.red === 0 && prev.blue === 0
-        ? prev
-        : { yellow: 0, red: 0, blue: 0 },
-    )
-  }, [user, wallet.yellowBalance, wallet.redBalance, wallet.blueBalance])
+    pendingBalance.current = { yellow: 0, red: 0, blue: 0 }
+  }, [owner, wallet.yellowBalance, wallet.redBalance, wallet.blueBalance])
+
+  useEffect(() => () => {
+    if (pendingRefreshRef.current !== null) window.clearTimeout(pendingRefreshRef.current)
+  }, [owner])
+
+  useEffect(() => {
+    if (!awardError) return
+    const timer = window.setTimeout(() => setAwardError(0), 4500)
+    return () => window.clearTimeout(timer)
+  }, [awardError])
 
   const value = useMemo<StarHudContextValue>(() => ({
-    // Always expose pure DB values — optimistic is kept internally for burst
-    // animation calculations only and must not distort the displayed balance.
+    balanceUnavailable: Boolean(wallet.error),
     yellowBalance: wallet.yellowBalance,
     redBalance: wallet.redBalance,
     blueBalance: wallet.blueBalance,
@@ -153,7 +169,16 @@ export function StarHudProvider({ children }: { children: ReactNode }) {
     awardStars,
     consumeBurst,
     refresh: wallet.refresh,
-  }), [wallet.yellowBalance, wallet.redBalance, wallet.blueBalance, wallet.refresh, session, bursts, awardStars, consumeBurst])
+  }), [wallet.error, wallet.yellowBalance, wallet.redBalance, wallet.blueBalance, wallet.refresh, session, bursts, awardStars, consumeBurst])
 
-  return <StarHudCtx.Provider value={value}>{children}</StarHudCtx.Provider>
+  return (
+    <StarHudCtx.Provider value={value}>
+      {children}
+      {awardError > 0 && (
+        <p role="status" className="pointer-events-none fixed inset-x-4 bottom-6 z-[200] mx-auto w-fit rounded-full bg-amber-100 px-4 py-2 text-sm font-bold text-amber-950">
+          星星到账暂时无法确认，请稍后查看余额。
+        </p>
+      )}
+    </StarHudCtx.Provider>
+  )
 }

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { useAuth } from '@rosie/core'
+import { businessDate, getWeekStart, shiftCalendarDay, useAuth, useTodayStr } from '@rosie/core'
 import { useCalcWallet } from '@rosie/rewards'
 import { blockById } from '../utils/calc-blocks'
 import { isWeakFormula } from '../utils/calc-scheduling'
@@ -28,7 +28,6 @@ import { getCalcReportSummary } from '../utils/calc-server-api'
 import type { CalcReportSummaryResponse } from '../utils/calc-server-read-contract'
 import { reportReadScope } from '../utils/calc-report-summary'
 import type { CalcProblemState, CalcSession, ErrorTag } from '@rosie/core'
-import { todayStr } from '@rosie/core'
 
 // ── CSS animations ─────────────────────────────────────────────────────────────
 
@@ -85,18 +84,6 @@ const SH: React.CSSProperties = {
   textTransform: 'uppercase',
   color: 'rgba(196,181,253,0.38)',
   marginBottom: 8,
-}
-
-// ── helpers ────────────────────────────────────────────────────────────────────
-
-function padTwo(n: number) {
-  return String(n).padStart(2, '0')
-}
-
-function thursdayWeekStart(date: Date): string {
-  const d = new Date(date)
-  d.setDate(d.getDate() - ((d.getDay() - 4 + 7) % 7))
-  return `${d.getFullYear()}-${padTwo(d.getMonth() + 1)}-${padTwo(d.getDate())}`
 }
 
 // ── Section 1 · 推荐练习 ───────────────────────────────────────────────────────
@@ -426,13 +413,9 @@ function aggDay(sessions: CalcSession[], dateStr: string) {
   }
 }
 
-function aggWeek(sessions: CalcSession[], from: Date) {
-  const to = new Date(from)
-  to.setDate(to.getDate() + 7)
-  const ws = sessions.filter((s) => {
-    const d = new Date(s.date + 'T00:00:00')
-    return d >= from && d < to
-  })
+function aggWeek(sessions: CalcSession[], from: string) {
+  const to = shiftCalendarDay(from, 7)
+  const ws = sessions.filter((s) => s.date >= from && s.date < to)
   const logs = ws.flatMap((s) => s.questionLog ?? [])
   if (!logs.length) return null
   const ms = logs.reduce((a, e) => a + e.ms, 0)
@@ -455,27 +438,18 @@ function Section2({
   periodData: PeriodData
   weekStart: string
 }) {
-  const today = todayStr()
-  const yesterday = new Date()
-  yesterday.setDate(yesterday.getDate() - 1)
-  const yStr = `${yesterday.getFullYear()}-${padTwo(yesterday.getMonth() + 1)}-${padTwo(yesterday.getDate())}`
+  const today = useTodayStr()
+  const yStr = shiftCalendarDay(today, -1)
 
   const todayData = useMemo(() => aggDay(sessions, today), [sessions, today])
   const yestData = useMemo(() => aggDay(sessions, yStr), [sessions, yStr])
-  const weekStartDate = useMemo(() => new Date(weekStart + 'T00:00:00'), [weekStart])
-  const prevWeekStart = useMemo(() => {
-    const d = new Date(weekStart + 'T00:00:00')
-    d.setDate(d.getDate() - 7)
-    return d
-  }, [weekStart])
-  const curWeek = useMemo(() => aggWeek(sessions, weekStartDate), [sessions, weekStartDate])
+  const prevWeekStart = shiftCalendarDay(weekStart, -7)
+  const curWeek = useMemo(() => aggWeek(sessions, weekStart), [sessions, weekStart])
   const prevWeek = useMemo(() => aggWeek(sessions, prevWeekStart), [sessions, prevWeekStart])
   const dotDays = useMemo(
     () =>
       Array.from({ length: 7 }, (_, i) => {
-        const d = new Date(weekStart + 'T00:00:00')
-        d.setDate(d.getDate() + i)
-        const ds = `${d.getFullYear()}-${padTwo(d.getMonth() + 1)}-${padTwo(d.getDate())}`
+        const ds = shiftCalendarDay(weekStart, i)
         return { ds, practiced: sessions.some((s) => s.date === ds), future: ds > today }
       }),
     [weekStart, sessions, today],
@@ -1678,29 +1652,28 @@ export default function CalcReportPage() {
     () => sourceStats(wallet.sessions, mixedLabels, mixedSkeletons),
     [wallet.sessions, mixedLabels, mixedSkeletons],
   )
-  const periodData = useMemo(() => weeklyAggregates(wallet.sessions), [wallet.sessions])
+  const today = useTodayStr()
+  const periodData = useMemo(() => weeklyAggregates(wallet.sessions, today), [wallet.sessions, today])
   const groupStats = useMemo(() => opGroupStats(stats), [stats])
-  const weekStart = useMemo(() => thursdayWeekStart(new Date()), [])
+  const weekStart = getWeekStart(today)
 
   const weakStates = useMemo(
     () => [...problemStates.values()].filter(isWeakFormula),
     [problemStates],
   )
   const recentMastered = useMemo(() => {
-    const cutoff = new Date()
-    cutoff.setDate(cutoff.getDate() - 7)
+    const cutoff = shiftCalendarDay(today, -6)
     return [...problemStates.values()].filter(
-      (s) => s.status === 'mastered' && s.updatedAt && new Date(s.updatedAt) >= cutoff,
+      (s) => s.status === 'mastered' && s.updatedAt && businessDate(s.updatedAt) >= cutoff,
     )
-  }, [problemStates])
+  }, [problemStates, today])
 
   const mistakeStats = useMemo(() => {
-    const weekCutoff = new Date(weekStart + 'T00:00:00')
     const resolved = mistakes.filter(
-      (r) => r.resolved && new Date(r.lastWrongAt) >= weekCutoff,
+      (r) => r.resolved && businessDate(r.lastWrongAt) >= weekStart,
     ).length
     const added = mistakes.filter(
-      (r) => !r.resolved && new Date(r.lastWrongAt) >= weekCutoff,
+      (r) => !r.resolved && businessDate(r.lastWrongAt) >= weekStart,
     ).length
     const tagCounts = new Map<string, number>()
     for (const r of mistakes) {

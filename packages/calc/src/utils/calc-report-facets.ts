@@ -1,10 +1,9 @@
 import type { CalcProblemState } from '@rosie/core'
-import { parseSignature, type AstNode } from './calc-ast'
 import { conceptKeyOf } from './calc-concept-key'
 import { coverageUniverse, learningStatusOf } from './calc-coverage'
 import { hasIndependentAttempt, hasWithinTargetAttempt } from './calc-evidence'
 import { classifyRuleSignature } from './calc-rule-coverage'
-import { structureCoverageModels } from './calc-structure-coverage'
+import { mixedCellKeys, structureCoverageModels } from './calc-structure-coverage'
 import { statePerformanceTier } from './calc-progression'
 
 export const CALC_REPORT_FACETS_VERSION = 1
@@ -19,24 +18,6 @@ export interface CalcReportFacets {
   conceptKey: string | null
   structures: CalcReportStructureFacet[]
   ruleKey: string | null
-}
-
-function astDepth(node: AstNode): number {
-  if (typeof node === 'number') return 0
-  return 1 + Math.max(astDepth(node.left), astDepth(node.right))
-}
-
-function mixedCellKeys(signature: string): string[] {
-  try {
-    const ast = parseSignature(signature)
-    if (typeof ast === 'number') return []
-    return [
-      ast.op === 'add' || ast.op === 'sub' ? 'root:addsub' : 'root:muldiv',
-      astDepth(ast) >= 3 ? 'depth:3' : 'depth:2',
-    ]
-  } catch {
-    return []
-  }
 }
 
 /** Stable classification stored with each problem state for bounded report aggregation. */

@@ -1,5 +1,14 @@
+'use client'
+
 import { ChineseAccumulationPage } from '@rosie/chinese'
+import { useChineseStudyHelp } from '@/components/ChineseStudyHelp'
 
 export default function ChineseBookAccumulationRoute() {
-  return <ChineseAccumulationPage />
+  const { onExplain, dialog } = useChineseStudyHelp()
+  return (
+    <>
+      <ChineseAccumulationPage onExplain={onExplain} />
+      {dialog}
+    </>
+  )
 }

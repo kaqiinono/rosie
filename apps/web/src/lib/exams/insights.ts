@@ -5,6 +5,10 @@ import type { ExamAttemptState, ExamContentRevision, ExamContentSet, ExamReportE
 export interface ReportAttemptRow {
   id: string; content_revision_id: string; state: ExamAttemptState; created_at: string; updated_at: string
 }
+export type ReportAttempt = Pick<ReportAttemptRow, 'id' | 'content_revision_id' | 'updated_at'> & {
+  state: Pick<ExamAttemptState, 'mode' | 'groupIds' | 'sections' | 'results' | 'helpQuestionIds' | 'priorExposureFamilies' | 'groupActiveMs'>
+}
+
 export interface ReportRevisionRow { id: string; set_snapshot: ExamContentSet; content: ExamContentRevision }
 export interface ReportExposureRow { attempt_id: string; family_id: string; seen_before: boolean; first_exposed_at: string }
 
@@ -29,8 +33,8 @@ export function withinReport(time: string, window: ExamReportWindow): boolean {
   return Number.isFinite(value) && value >= Date.parse(window.from) && value <= Date.parse(window.until)
 }
 
-export function collectExamEvidence(attempts: readonly ReportAttemptRow[], revisions: ReadonlyMap<string, ReportRevisionRow>,
-  exposures: readonly ReportExposureRow[], window: ExamReportWindow): ExamReportEvidence[] {
+export function collectExamEvidence(attempts: readonly ReportAttempt[], revisions: ReadonlyMap<string, ReportRevisionRow>,
+  exposures: readonly ReportExposureRow[], window: ExamReportWindow, priorQuestions?: ReadonlySet<string>): ExamReportEvidence[] {
   const exposureMap = new Map(exposures.map(row => [`${row.attempt_id}:${row.family_id}`, row]))
   const evidence: ExamReportEvidence[] = []
   for (const attempt of attempts) {
@@ -65,7 +69,7 @@ export function collectExamEvidence(attempts: readonly ReportAttemptRow[], revis
     }
   }
   evidence.sort((a, b) => Date.parse(a.submittedAt) - Date.parse(b.submittedAt) || a.attemptId.localeCompare(b.attemptId) || a.questionId.localeCompare(b.questionId))
-  const firstQuestions = new Set<string>()
+  const firstQuestions = new Set(priorQuestions)
   for (const item of evidence) {
     // Lifetime first submission matters even when it was helped or outside this window.
     if (firstQuestions.has(item.questionId)) item.exclusions.push('repeated_question')

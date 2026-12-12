@@ -1,4 +1,5 @@
 import 'server-only'
+import { fetchStreamingMedia } from './fetch-streaming-media'
 import { isPrivateProjectPath } from './baidu-project-transfer.mjs'
 import { exactBaiduId, parseBaiduJson } from './baidu-identity'
 import { getBaiduAccountContext, getBaiduAccessToken } from './baidu-token'
@@ -223,15 +224,9 @@ export async function fetchBaiduFileById(
   let download = safeDownloadUrl(info.dlink)
   const headers = new Headers({ 'User-Agent': 'pan.baidu.com', 'Accept-Encoding': 'identity' })
   if (range) headers.set('Range', range)
-  const downloadSignal = AbortSignal.any([signal, AbortSignal.timeout(downloadTimeoutMs)])
   for (let redirect = 0; redirect < 5; redirect += 1) {
     download.searchParams.set('access_token', token)
-    const response = await fetch(download, {
-      headers,
-      cache: 'no-store',
-      redirect: 'manual',
-      signal: downloadSignal,
-    })
+    const response = await fetchStreamingMedia(download, headers, signal, downloadTimeoutMs)
     if ([301, 302, 303, 307, 308].includes(response.status)) {
       const location = response.headers.get('location')
       await response.body?.cancel()

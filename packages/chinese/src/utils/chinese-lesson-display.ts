@@ -1,5 +1,11 @@
 import type { ChineseLessonRow } from '../types/chineseCharData'
-import type { ChineseLessonMeta, LessonKind } from './g1b/types'
+import type { ChineseLessonMeta, LessonKind, PoemEntry } from './g1b/types'
+
+/** 《敕勒歌》等民歌的教材署名已包含朝代。 */
+export function poemAttribution({ dynasty, author }: Pick<PoemEntry, 'dynasty' | 'author'>, separator = ' · '): string {
+  if (author === dynasty + '民歌') return author
+  return [dynasty, author].filter(Boolean).join(separator)
+}
 
 export function textbookLessonKey(unit: number, lesson: ChineseLessonMeta): string {
   if (lesson.kind === 'garden') return `u${unit}-garden`

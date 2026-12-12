@@ -43,6 +43,9 @@ export interface ChineseRoadmapPlan {
   archivedAt: string | null
 }
 
+/** Only assessed answers enter total. Older runs have no separate practice count. */
+export type ChineseAnswerCounts = { total: number; correct: number; practice?: number }
+
 export interface ChineseRoadmapPlanLessonRun {
   id: string
   planId: string
@@ -54,7 +57,7 @@ export interface ChineseRoadmapPlanLessonRun {
   total: number
   correct: number
   accuracy: number | null
-  byType: Record<string, { total: number; correct: number }>
+  byType: Record<string, ChineseAnswerCounts>
   quizTypes: string[]
   durationSeconds: number | null
   source: ChinesePlanRunSource

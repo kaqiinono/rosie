@@ -1,5 +1,10 @@
 import type { ExamContentSet } from './content'
 
+export interface ExamProgress {
+  attemptId: string
+  status: 'ready' | 'active' | 'submitted'
+}
+
 export interface ExamCatalogEntry {
   contentSetId: string
   revisionId: string
@@ -8,6 +13,7 @@ export interface ExamCatalogEntry {
   source: { id: string; title: string }
   kind: ExamContentSet['kind']
   purpose: ExamContentSet['purpose']
+  progress?: ExamProgress
 }
 
 export interface ExamPracticeGroup {
@@ -18,6 +24,7 @@ export interface ExamPracticeGroup {
   partNumber: number
   role: 'exam' | 'training'
   questionCount: number
+  progress?: ExamProgress & { answeredCount: number }
   matchedQuestionCount: number
   seen: boolean
   domains: string[]

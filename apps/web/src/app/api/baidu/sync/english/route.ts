@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server'
 import { lessonAudioMime } from '@rosie/english/utils/reading-audio-types'
-import { storySeries } from '@rosie/english/utils/story-data'
 import { storyNarrationTracks } from '@rosie/english/utils/story-narration-tracks'
 import { readingPassages } from '@rosie/english/utils/reading-data'
 import { listeningClipsFor } from '@rosie/english/utils/listening-clips'
@@ -10,18 +9,15 @@ import { getBaiduAccountContext } from '@/lib/baidu-token'
 import { readBaiduDirectoryPage } from '@/lib/baidu-directory-page'
 import { exactBaiduId } from '@/lib/baidu-identity'
 import { directoryPrefix, type LessonAudioDirectory, type LessonAudioEditor, type LessonAudioPick } from '@/lib/english-audio-types'
+import { getStoryBook, getStoryCatalog } from '@/lib/story-library'
 
-const storyBooks = storySeries.filter(series => series.language === 'en').flatMap(series =>
-  series.volumes.map(volume => ({
-    key: `story:${series.slug}:${volume.slug}`,
-    stage: 'Story',
-    unit: series.slug,
-    unitTitle: series.title,
-    lesson: String(volume.number),
-    title: volume.title,
-    slots: storyNarrationTracks(volume, volume.chapters),
-  })),
-)
+async function storySlots(key: string | null) {
+  const [prefix, series, volume, ...rest] = key?.split(':') ?? []
+  if (prefix !== 'story' || !series || !volume || rest.length) return null
+  const book = await getStoryBook(series, volume)
+  if (!book || book.series.language !== 'en') return null
+  return storyNarrationTracks(book.volume, book.volume.chapters)
+}
 
 type PublishedFile = LessonAudioPick & { slot: string }
 type PublishedLesson = { revision: string; directory_id: string | null; main_path: string | null; english_audio_bindings: PublishedFile[] }
@@ -42,14 +38,24 @@ async function manage(request: Request) {
     const query = new URL(request.url).searchParams
     const key = query.get('lesson')
     if (!key && request.method === 'GET') {
+      const stories = await getStoryCatalog()
       return respond([
         ...readingPassages.map(({ key, stage, unit, lesson, title }) => ({ key, stage, unit, lesson, title })),
-        ...storyBooks.map(({ key, stage, unit, unitTitle, lesson, title }) => ({ key, stage, unit, unitTitle, lesson, title })),
+        ...stories.filter(series => series.language === 'en').flatMap(series =>
+          series.volumes.map(volume => ({
+            key: `story:${series.slug}:${volume.slug}`,
+            stage: 'Story',
+            unit: series.slug,
+            unitTitle: series.title,
+            lesson: String(volume.number),
+            title: volume.title,
+          })),
+        ),
       ])
     }
     const passage = readingPassages.find(p => p.key === key)
-    const book = storyBooks.find(row => row.key === key)
-    if (!passage && !book) return fail('课程不存在。', 404)
+    const narration = await storySlots(key)
+    if (!passage && !narration) return fail('课程不存在。', 404)
     const account = await getBaiduAccountContext()
     if (account.generation !== query.get('generation')) return fail('网盘账号已变更，请重新进入英语标签。', 409)
     const db = createAdminSupabase()
@@ -59,7 +65,7 @@ async function manage(request: Request) {
         .eq('account_id', account.accountId).eq('lesson_key', key ?? '').returns<PublishedLesson[]>().maybeSingle(),
     ])
     if (words.error || lesson.error) return fail('读取本课资源失败，请检查数据库迁移及连接。', 503)
-    const slots: LessonAudioEditor['slots'] = book ? [...book.slots] : [
+    const slots: LessonAudioEditor['slots'] = narration ? [...narration] : [
       { slot: 'words', label: '全部单词音频' }, { slot: 'narration', label: '课文完整音频' }, { slot: 'recitation', label: '背诵音频' },
       ...words.data.map(({ word }) => ({ slot: 'word:' + word.trim().toLowerCase(), label: word })),
       ...(passage ? listeningClipsFor(passage) : []).map(clip => ({ slot: 'clip:' + clip.target, label: clip.english })),
@@ -68,7 +74,7 @@ async function manage(request: Request) {
     const knownSlots = new Set(slots.map(s => s.slot))
     for (const row of previous) {
       if (!knownSlots.has(row.slot)) slots.push({
-        slot: row.slot, label: '已移除的条目 · ' + row.slot, unbindOnly: !!book || row.slot.startsWith('clip:'),
+        slot: row.slot, label: '已移除的条目 · ' + row.slot, unbindOnly: !!narration || row.slot.startsWith('clip:'),
       })
     }
     const revision = lesson.data?.revision ?? null

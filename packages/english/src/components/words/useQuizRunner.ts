@@ -10,6 +10,7 @@ export interface QuizCommitInfo {
   finalCorrect: boolean
   usedRetry: boolean
   usedContextHint?: boolean
+  answeredAt?: string
 }
 
 export function vocabularyEvidence(
@@ -23,6 +24,7 @@ export function vocabularyEvidence(
   if (!word.id || !target) return
   return {
     id: crypto.randomUUID(),
+    answeredAt: result.answeredAt,
     wordEntryId: word.id,
     targetId: target,
     skill: type === 'C' ? 'spelling' : type === 'D' || type === 'F' ? 'usage' : 'meaning',
@@ -114,7 +116,7 @@ export function useQuizRunner({
   const finish = useCallback((finalCorrect: boolean, usedRetry: boolean) => {
     setAttempt('done')
     setWasCorrect(finalCorrect)
-    onCommitRef.current({ finalCorrect, usedRetry, usedContextHint })
+    onCommitRef.current({ finalCorrect, usedRetry, usedContextHint, answeredAt: new Date().toISOString() })
   }, [usedContextHint])
 
   const handleMCAnswer = useCallback(

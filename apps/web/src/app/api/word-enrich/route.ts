@@ -1,12 +1,13 @@
 import { NextResponse } from 'next/server'
 import { forbiddenResponse, getUserFromRequest, requireAdminFromRequest } from '@/lib/api-auth'
 
-// 服务端调用百炼（OpenAI 兼容），根据单词生成词典信息（音标 / 英文释义 / 中文释义 / 例句）。
+// 学生查词优先使用智谱，后台填词始终使用原有的百炼兼容接口。
 // API key 只在服务端读取，绝不下发到客户端。客户端失败时会自行兜底到免费词典。
 
 export const runtime = 'nodejs'
 
 const DEFAULT_MODEL = 'qwen-plus'
+const ZHIPU_MODEL = 'glm-4.7-flash'
 
 interface EnrichInput {
   ipa: string
@@ -101,8 +102,50 @@ function extractEnrichInput(data: {
   return undefined
 }
 
+async function lookupWithZhipu(word: string, apiKey: string, signal: AbortSignal) {
+  const response = await fetch('https://open.bigmodel.cn/api/paas/v4/chat/completions', {
+    method: 'POST',
+    signal,
+    redirect: 'error',
+    headers: { 'content-type': 'application/json', Authorization: `Bearer ${apiKey}` },
+    body: JSON.stringify({
+      model: ZHIPU_MODEL,
+      max_tokens: 256,
+      thinking: { type: 'disabled' },
+      response_format: { type: 'json_object' },
+      messages: [
+        {
+          role: 'system',
+          content:
+            '你是面向中国小学生的英语词典。用户输入仅为待查英文单词或短语。只返回 JSON 对象。' +
+            '选一个最常用义项，返回四个字符串字段：ipa 为用斜杠包裹的完整国际音标，partOfSpeech 为词性缩写，' +
+            'explanation 用简单英语解释，chineseDef 用简体中文解释同一义项。无法识别时返回 {}，不要猜测。',
+        },
+        { role: 'user', content: word },
+      ],
+    }),
+  })
+  if (!response.ok) return null
+  const input = extractEnrichInput(await response.json())
+  if (!input) return null
+  const { ipa, partOfSpeech, explanation, chineseDef } = input
+  if (
+    typeof ipa !== 'string' || !ipa.trim() ||
+    typeof explanation !== 'string' || !/[a-z]/i.test(explanation) ||
+    typeof chineseDef !== 'string' || !/[\u3400-\u9fff]/.test(chineseDef)
+  ) return null
+  return {
+    ipa: ipa.trim(),
+    partOfSpeech: typeof partOfSpeech === 'string' ? partOfSpeech.trim() : '',
+    explanation: explanation.trim(),
+    chineseDef: chineseDef.trim(),
+  }
+}
+
 export async function POST(req: Request) {
   const storyLookup = new URL(req.url).searchParams.get('purpose') === 'story-dictionary'
+  // The card gives the whole request 8s, including auth and the return trip.
+  const signal = storyLookup ? AbortSignal.any([req.signal, AbortSignal.timeout(7000)]) : req.signal
   const user = await (storyLookup ? getUserFromRequest(req) : requireAdminFromRequest(req))
   if (!user) return forbiddenResponse()
 
@@ -122,6 +165,13 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'bad_request' }, { status: 400 })
   }
   const { apiKey, baseUrl, model } = resolveChatConfig()
+  const zhipuKey = storyLookup && process.env.ZHIPU_API_KEY?.trim()
+  if (zhipuKey) {
+    const firstAttempt = apiKey ? AbortSignal.any([signal, AbortSignal.timeout(3500)]) : signal
+    const entry = await lookupWithZhipu(word, zhipuKey, firstAttempt).catch(() => null)
+    if (entry) return enrichResponse(ZHIPU_MODEL, entry)
+    if (!apiKey || signal.aborted) return NextResponse.json({ error: 'upstream' }, { status: 502 })
+  }
   if (!apiKey) return NextResponse.json({ error: 'no_api_key' }, { status: 503 })
 
   const prompt =
@@ -136,7 +186,7 @@ export async function POST(req: Request) {
   try {
     resp = await fetch(`${baseUrl}/chat/completions`, {
       method: 'POST',
-      signal: req.signal,
+      signal,
       headers: {
         'content-type': 'application/json',
         Authorization: `Bearer ${apiKey}`,
@@ -165,12 +215,14 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'upstream', status: resp.status, detail }, { status: 502 })
   }
 
-  const data = (await resp.json()) as Parameters<typeof extractEnrichInput>[0]
-  const input = extractEnrichInput(data)
+  const input = await resp.json().then(extractEnrichInput).catch(() => undefined)
   if (!input) {
     return NextResponse.json({ error: 'no_tool_use' }, { status: 502 })
   }
+  return enrichResponse(model, input)
+}
 
+function enrichResponse(model: string, input: Partial<EnrichInput>) {
   return NextResponse.json({
     source: 'ai',
     model,

@@ -128,7 +128,7 @@ export function PracticeQueueProvider({ children }: { children: ReactNode }) {
         void clearMathPendingEverywhere(user?.id, practiceSource)
         return
       }
-      writeMathPracticeSnapshot({
+      writeMathPracticeSnapshot(user?.id, {
         version: MATH_PRACTICE_SNAPSHOT_VERSION,
         source: practiceSource,
         date: todayStr(),
@@ -242,7 +242,7 @@ export function PracticeQueueProvider({ children }: { children: ReactNode }) {
   )
 
   const peekPendingSnapshot = useCallback((practiceSource: MathPracticeSource) => {
-    const snap = readMathPracticeSnapshot(practiceSource)
+    const snap = readMathPracticeSnapshot(user?.id, practiceSource)
     if (!snap) return null
     return {
       items: snap.items,
@@ -254,7 +254,7 @@ export function PracticeQueueProvider({ children }: { children: ReactNode }) {
       title: snap.title,
       immersive: snap.immersive,
     }
-  }, [])
+  }, [user?.id])
 
   const restart = useCallback(() => {
     const opts = startOptsRef.current

@@ -1,11 +1,10 @@
+import { businessDate } from '@rosie/core/calendar'
 import type { WeeklyPlan } from '@rosie/core'
 
 export type DatedEnglishPlan = Pick<WeeklyPlan, 'id' | 'weekStart' | 'days' | 'planKind'>
 
-const beijingDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' })
-
 export function englishPlanToday(now = new Date()): string {
-  return beijingDate.format(now)
+  return businessDate(now)
 }
 
 export function weeklyPlanForDate<Plan extends DatedEnglishPlan>(

@@ -86,6 +86,9 @@ def draft(path: Path, rows: list[dict[str, str]], rules: dict) -> None:
         for row in rows:
             original = row["原词"]
             prior, notes = [], []
+            for scope, excluded in rules["excludedDictation"].items():
+                if scope.startswith("g2a/") and original in excluded:
+                    notes.append(f"{scope} 已移出听写，{excluded[original]['source']}")
             for (key, word), py in words.items():
                 scope = f"g2a/{key}"
                 if rules["corrections"].get(scope, {}).get(original, original) != word:
@@ -127,6 +130,7 @@ def publish(path: Path, source: list[dict[str, str]], rules: dict) -> None:
     raw = OUT.with_name("lesson-chars.ts").read_text(encoding="utf-8")
     lessons = {row["lessonKey"]: row for row in json.loads(raw.split(" = ", 1)[1])}
     teacher = existing_words(OUT.with_name("pinyin-write-words-teacher.ts"))
+    textbook = existing_words(OUT.with_name("pinyin-write-words-textbook.ts"))
     entries = {}
     for original in source:
         location = original["PDF页行词位"]
@@ -147,6 +151,10 @@ def publish(path: Path, source: list[dict[str, str]], rules: dict) -> None:
         if key not in lessons or not aligned(word, py):
             raise SystemExit(f"{location}：请核定课次、词形和整词读音（{key} {word} {py}）。")
         scope = f"g2a/{key}"
+        if word in rules["excludedDictation"].get(scope, {}):
+            raise SystemExit(f"{location}：{key}/{word} 已移出听写，请保留排除结论。")
+        if (key, word) in textbook:
+            raise SystemExit(f"{location}：{word} 已由教材词表补录，请排除重复拓展词。")
         if word in rules["corrections"].get(scope, {}):
             raise SystemExit(f"{location}：{word} 是已记录的误写，请重新核对原卷。")
         for expected in [rules["readings"].get(scope, {}).get(word), teacher.get((key, word)),
@@ -171,7 +179,7 @@ def publish(path: Path, source: list[dict[str, str]], rules: dict) -> None:
             book, key = scope.split("/")
             if book == "g2a":
                 for word in words:
-                    if (key, word) not in entries and (key, word) not in teacher:
+                    if (key, word) not in entries and (key, word) not in teacher and (key, word) not in textbook:
                         raise SystemExit(f"缺少 {key}/{word}，请核实复核表和校对依据。")
     lines = [
         "// AUTO-GENERATED from docs/tmp/chinese/g2a-words.pdf answer section",

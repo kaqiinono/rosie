@@ -136,7 +136,7 @@ export const UNITS: ChineseUnitEntry[] = [
       {
         "lesson": 6,
         "title": "古对今",
-        "requiresRecite": false
+        "requiresRecite": true
       },
       {
         "lesson": 7,

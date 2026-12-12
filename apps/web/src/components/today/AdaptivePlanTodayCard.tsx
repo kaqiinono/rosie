@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useEffect, useMemo, useState } from 'react'
 import type { User } from '@supabase/supabase-js'
-import { todayStr } from '@rosie/core'
+import { useTodayStr } from '@rosie/core'
 import { buildDailyTask, useAdaptiveWordPlan, type AdaptivePlanWordProgress } from '@rosie/english'
 import { useAdaptiveDailyHistory } from './useAdaptiveDailyHistory'
 
@@ -24,8 +24,9 @@ export default function AdaptivePlanTodayCard({ user, date }: AdaptivePlanTodayC
   const { plans, isLoading: plansLoading, loadProgress } = useAdaptiveWordPlan(user)
   const activePlan = useMemo(() => plans.find((plan) => plan.status === 'active') ?? null, [plans])
 
-  const targetDate = date ?? todayStr()
-  const isTargetToday = targetDate === todayStr()
+  const today = useTodayStr()
+  const targetDate = date ?? today
+  const isTargetToday = targetDate === today
 
   // Historical view reads adaptive_daily_progress rows (per-date goals/done).
   const { history: dailyHistory, isLoading: historyLoading } = useAdaptiveDailyHistory(
@@ -59,7 +60,6 @@ export default function AdaptivePlanTodayCard({ user, date }: AdaptivePlanTodayC
 
   if (plansLoading || !activePlan) return null
 
-  const today = todayStr()
   const stats = progressRows ? progressStats(progressRows) : null
   const dailyTask =
     progressRows && activePlan ? buildDailyTask(activePlan, progressRows, today) : null

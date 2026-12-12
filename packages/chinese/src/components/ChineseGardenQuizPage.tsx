@@ -82,6 +82,7 @@ export default function ChineseGardenQuizPage() {
                   charKey: r.charKey,
                   track: 'recognize' as const,
                   correct: r.correct,
+                  answeredAt: r.answeredAt,
                 })),
               )
             }}

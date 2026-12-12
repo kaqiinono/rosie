@@ -1,6 +1,29 @@
 import { projectMediaUrl } from '@rosie/core/project-media-url'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { KnowledgeSearchHit, AgentBlock } from '../../types'
+import type { KnowledgeSearchHit, AgentBlock, LinkManifestEntry } from '../../types'
+
+/** A named textbook passage has a stable catalog ID. Its title may never occur in its body. */
+export async function lookupCatalogPassage(
+  supabase: SupabaseClient,
+  entry: LinkManifestEntry,
+): Promise<KnowledgeSearchHit[]> {
+  const { data, error } = await supabase
+    .from('knowledge_chunks')
+    .select('id, document_id, subject, content, metadata, knowledge_documents!inner(source_ref)')
+    .eq('knowledge_documents.source_ref', entry.sourceRef)
+    .eq('knowledge_documents.source_type', 'catalog_sync')
+    .order('chunk_index')
+    .limit(6)
+  if (error) throw error
+  return (data ?? []).map((row) => ({
+    chunkId: row.id,
+    documentId: row.document_id,
+    subject: row.subject,
+    content: row.content,
+    metadata: { ...row.metadata, sourceRef: entry.sourceRef, title: entry.title },
+    similarity: 1,
+  }))
+}
 
 export function resolveMathProblemId(hit: KnowledgeSearchHit): string {
   const sourceRef =

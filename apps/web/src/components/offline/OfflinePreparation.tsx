@@ -75,7 +75,7 @@ export function useOfflinePreparation(input: PrepareInput, ready: boolean) {
         if (!cancelled && data.session?.user.id === owner) {
           setOfflineOwner(owner)
           const { syncOfflineQueue } = await import('@/lib/offline/sync')
-          const message = await syncOfflineQueue(owner)
+          const message = await syncOfflineQueue(owner, true)
           if (!cancelled && message) setError(message)
         }
       }

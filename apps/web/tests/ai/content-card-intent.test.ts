@@ -74,12 +74,66 @@ describe('AI embedded content-card intent', () => {
     })
   })
 
+  it.each([
+    'What does apple mean?',
+    'What does the word “Apple” mean in Chinese?',
+    'What’s the meaning of apple?',
+    'apple 是什么意思？',
+  ])('looks up the requested word in %s', (message) => {
+    expect(classifyIntent(message)).toMatchObject({
+      intent: 'word_lookup',
+      subject: 'english',
+      entities: { word: 'apple' },
+    })
+  })
+
+  it.each([
+    'What does look up mean?',
+    'ice cream 是什么意思？',
+    'What does this mean?',
+    'What is your name?',
+  ])('keeps the whole question for search in %s', (message) => {
+    expect(classifyIntent(message)).toEqual({
+      intent: 'general_qa',
+      subject: 'english',
+      entities: {},
+    })
+  })
+
   it('recognizes a Chinese character-card request without treating it as a passage', () => {
     expect(classifyIntent('展示汉字水的字卡')).toMatchObject({
       intent: 'char_lookup',
       subject: 'chinese',
       entities: { char: '水' },
     })
+  })
+
+  it.each(['明的笔顺是什么？', '明有几画？', '明怎么组词？', '明的部首是什么？'])(
+    'recognizes a natural character question: %s',
+    (message) => {
+      expect(classifyIntent(message)).toMatchObject({
+        intent: 'char_lookup', subject: 'chinese', entities: { char: '明' },
+      })
+    },
+  )
+
+  it('distinguishes character comparison, contextual pronunciation and passage questions', () => {
+    expect(classifyIntent('晴和睛怎么分？').entities).toMatchObject({ char: '晴', compareChar: '睛' })
+    expect(classifyIntent('音乐里的乐怎么读？').entities).toMatchObject({ char: '乐', phrase: '音乐' })
+    expect(classifyIntent('《小蝌蚪找妈妈》第二自然段讲了什么？').intent).toBe('passage_lookup')
+    expect(classifyIntent('让我做一道凑整法的题').intent).toBe('math_practice')
+  })
+
+  it('uses the immediate topic for a follow-up and drops it after a subject switch', () => {
+    const word = { role: 'user' as const, content: 'What does apple mean?' }
+    const math = { role: 'user' as const, content: '让我做一道凑整法的题' }
+    expect(classifyIntent(resolveContextualIntentMessage('用它造句', [word])).entities.word).toBe('apple')
+    expect(resolveContextualIntentMessage('用它造句', [word, math])).toBe('用它造句')
+    const reply = resolveContextualIntentMessage('音乐', [
+      { role: 'user', content: '乐怎么读？' },
+      { role: 'assistant', content: '你想问哪个词里的“乐”？' },
+    ])
+    expect(classifyIntent(reply).entities).toMatchObject({ char: '乐', phrase: '音乐' })
   })
 
   it('recognizes a math problem request as an in-chat practice session', () => {

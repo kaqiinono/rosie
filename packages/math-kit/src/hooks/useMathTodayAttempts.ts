@@ -2,7 +2,7 @@
 
 import { useMemo } from 'react'
 import type { User } from '@supabase/supabase-js'
-import { createUserSessionStore, localDateStr, supabase, todayStr } from '@rosie/core'
+import { businessDate, businessDayRange, createTodaySessionStore, supabase, useTodayStr } from '@rosie/core'
 import type { MathPracticeAttemptRow } from '@rosie/math-kit/hooks/math-scratch-types'
 
 type AttemptDbRow = {
@@ -44,46 +44,40 @@ function rowToAttempt(r: AttemptDbRow): MathPracticeAttemptRow {
   }
 }
 
-function todayRangeIso(today = todayStr()): { start: string; end: string } {
-  // Local calendar day → ISO bounds (timestamptz compare).
-  const start = new Date(`${today}T00:00:00`).toISOString()
-  const end = new Date(`${today}T23:59:59.999`).toISOString()
-  return { start, end }
-}
-
-async function fetchMathTodayAttempts(userId: string): Promise<MathPracticeAttemptRow[]> {
-  const { start, end } = todayRangeIso()
-  const { data, error } = await supabase
-    .from('math_practice_attempts')
-    .select(
-      'id,user_id,problem_id,lesson_id,section,paper_id,status,correct,draft_id,objects,answer_snapshot,attempted_at,record_origin',
-    )
-    .eq('user_id', userId)
-    .eq('status', 'completed')
-    .eq('record_origin', 'native')
-    .gte('attempted_at', start)
-    .lte('attempted_at', end)
-    .order('attempted_at', { ascending: false })
-  if (error) {
-    console.error('[math_practice_attempts_today] fetch failed', error)
-    return []
+async function fetchMathTodayAttempts(userId: string, today: string): Promise<MathPracticeAttemptRow[]> {
+  const { start, end } = businessDayRange(today)
+  const rows: AttemptDbRow[] = []
+  for (let offset = 0; ; offset += 500) {
+    const { data, error } = await supabase
+      .from('math_practice_attempts')
+      .select(
+        'id,user_id,problem_id,lesson_id,section,paper_id,status,correct,draft_id,objects,answer_snapshot,attempted_at,record_origin',
+      )
+      .eq('user_id', userId)
+      .eq('status', 'completed')
+      .eq('record_origin', 'native')
+      .gte('attempted_at', start)
+      .lt('attempted_at', end)
+      .order('attempted_at', { ascending: false })
+      .order('id')
+      .range(offset, offset + 499)
+    if (error) throw error
+    rows.push(...((data ?? []) as AttemptDbRow[]))
+    if (!data || data.length < 500) break
   }
-  return ((data ?? []) as AttemptDbRow[]).map(rowToAttempt)
+  return rows.map(rowToAttempt)
 }
 
-export const mathTodayAttemptsStore = createUserSessionStore<MathPracticeAttemptRow[]>(
+export const mathTodayAttemptsStore = createTodaySessionStore<MathPracticeAttemptRow[]>(
   'math_practice_attempts_today',
-  {
-    fetch: fetchMathTodayAttempts,
-    empty: [],
-  },
+  [], fetchMathTodayAttempts,
 )
 
 export function useMathTodayAttempts(user: User | null) {
   const { data: attempts, isLoading } = mathTodayAttemptsStore.useSessionData(user)
-  const today = todayStr()
+  const today = useTodayStr()
   const todayAttempts = useMemo(
-    () => attempts.filter((a) => localDateStr(new Date(a.attemptedAt)) === today),
+    () => attempts.filter((a) => businessDate(a.attemptedAt) === today),
     [attempts, today],
   )
   return { attempts: todayAttempts, isLoading }

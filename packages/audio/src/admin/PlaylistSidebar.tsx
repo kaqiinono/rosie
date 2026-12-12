@@ -8,7 +8,7 @@ type Props = {
   collections: AudioCollection[]
   selectedId: string
   onSelect: (id: string) => void
-  onCreate: (name: string) => Promise<void>
+  onCreate: (name: string) => Promise<boolean>
   onRename: (collection: AudioCollection, name: string) => Promise<void>
   onDelete: (collection: AudioCollection) => Promise<void>
   onPlay: (collection: AudioCollection) => void
@@ -41,7 +41,7 @@ export default function PlaylistSidebar({
       setCreating(false)
       return
     }
-    await onCreate(creatingName.trim())
+    if (!(await onCreate(creatingName.trim()))) return
     setCreatingName('')
     setCreating(false)
   }
@@ -61,7 +61,7 @@ export default function PlaylistSidebar({
           onChange={(e) => setCreatingName(e.target.value)}
           onBlur={() => void handleCreate()}
           onKeyDown={(e) => {
-            if (e.key === 'Enter') void handleCreate()
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing) e.currentTarget.blur()
             if (e.key === 'Escape') {
               setCreating(false)
               setCreatingName('')
@@ -119,11 +119,8 @@ export default function PlaylistSidebar({
                       if (renameVal.trim()) await onRename(c, renameVal.trim())
                       setRenamingId(null)
                     }}
-                    onKeyDown={async (e) => {
-                      if (e.key === 'Enter') {
-                        if (renameVal.trim()) await onRename(c, renameVal.trim())
-                        setRenamingId(null)
-                      }
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && !e.nativeEvent.isComposing) e.currentTarget.blur()
                       if (e.key === 'Escape') setRenamingId(null)
                     }}
                     onClick={(e) => e.stopPropagation()}

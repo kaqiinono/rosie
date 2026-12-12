@@ -3,7 +3,7 @@ import type { CharCardItem } from './chinese-chars-session-helpers'
 import { buildLessonDisplayMap } from './chinese-lesson-display'
 import type { WordCardItem } from './chinese-pinyin-write-helpers'
 import { alignWordPinyin } from './chinese-word-pinyin'
-import { getLessonReadingWords, isCharHeld, isTextHeld } from './chinese-book-content'
+import { getLessonReadingWords, isCharHeld, isDictationHeld } from './chinese-book-content'
 import { readingPhrases } from './chinese-character-reading'
 
 export type PinyinWritePrintKind = 'words' | 'chars' | 'all'
@@ -108,7 +108,7 @@ export function buildWordPrintSections(
   const order: string[] = []
 
   for (const word of words) {
-    if (isTextHeld(allLessons[0]?.reviewHolds, word.lessonKey, word.word)) continue
+    if (isDictationHeld(allLessons[0]?.reviewHolds, word.lessonKey, word.word)) continue
     const cells = alignWordPinyin(word.word, word.pinyin)?.map((pinyin) => ({ pinyin }))
     if (!cells) continue
     pushLessonWordGroups(byLesson, order, word.lessonKey, { cells })
@@ -139,7 +139,7 @@ export function buildCharPrintSections(
     if (!card.pinyin || isCharHeld(holds, card.lessonKey, card.char)) continue
     const word = readingPhrases(
       card.char, card.pinyin, [], getLessonReadingWords(card.lessonKey, holds),
-      phrase => !isTextHeld(holds, card.lessonKey, phrase),
+      phrase => !isDictationHeld(holds, card.lessonKey, phrase),
     ).find(phrase => phrase.length <= 4)
     pushLessonCells(byLesson, order, card.lessonKey, [{
       pinyin: card.pinyin,

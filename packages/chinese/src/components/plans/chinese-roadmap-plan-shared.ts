@@ -1,4 +1,4 @@
-import type { ChinesePlanQuizType, ChineseRoadmapPlanStatus } from '../../utils/chineseRoadmapPlanTypes'
+import type { ChineseAnswerCounts, ChinesePlanQuizType, ChineseRoadmapPlanStatus } from '../../utils/chineseRoadmapPlanTypes'
 
 export const PLAN_QUIZ_TYPE_LABELS: Record<ChinesePlanQuizType, string> = {
   recognize: '认字',
@@ -23,6 +23,7 @@ export function planRunTypeLabel(type: string): string {
 export type PlanRunByTypeRow = {
   key: string
   label: string
+  resultLabel: string
   correct: number
   total: number
   /** 0–100 integer when total > 0 */
@@ -31,18 +32,25 @@ export type PlanRunByTypeRow = {
 
 /** Ordered breakdown rows for admin run history / Today records. */
 export function formatPlanRunByType(
-  byType: Record<string, { total: number; correct: number }> | null | undefined,
+  byType: Record<string, ChineseAnswerCounts> | null | undefined,
 ): PlanRunByTypeRow[] {
   if (!byType) return []
   return Object.entries(byType).map(([key, stats]) => {
     const total = stats?.total ?? 0
     const correct = stats?.correct ?? 0
+    const practice = stats?.practice ?? 0
+    const accuracyPct = total > 0 ? Math.round((correct / total) * 100) : null
+    const resultLabel = [
+      accuracyPct !== null && `${correct}/${total} · ${accuracyPct}%`,
+      practice > 0 && `辅助练写 ${practice} 题（不计分）`,
+    ].filter(Boolean).join(' · ')
     return {
       key,
       label: planRunTypeLabel(key),
       correct,
       total,
-      accuracyPct: total > 0 ? Math.round((correct / total) * 100) : null,
+      accuracyPct,
+      resultLabel: resultLabel || '未计分',
     }
   })
 }

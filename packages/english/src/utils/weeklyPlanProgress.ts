@@ -4,7 +4,7 @@ import type {
   EnglishWeeklyReport,
   WeeklyPlanSessionStash,
 } from '@rosie/core'
-import { clearLocalPending, localDateStr, todayStr, writeLocalPending } from '@rosie/core'
+import { clearLocalPending, businessDate, practicePendingLocalKey, readLocalPending, todayStr, writeLocalPending } from '@rosie/core'
 
 /** Embedded in `weekly_plans.progress_data` JSON; never a valid YYYY-MM-DD date. */
 export const WEEKLY_PLAN_STORAGE_META_KEY = '__rosie_wk' as const
@@ -41,8 +41,8 @@ export function isValidSessionStash(x: unknown): x is WeeklyPlanSessionStash {
   )
 }
 
-export function weeklySessionStorageKey(planId: string): string {
-  return `weekly_session_${planId}`
+export function weeklySessionStorageKey(userId: string, planId: string): string {
+  return practicePendingLocalKey(userId, 'english_weekly', planId)
 }
 
 /**
@@ -53,61 +53,50 @@ export function weeklySessionStorageKey(planId: string): string {
 function isStashFromToday(stash: WeeklyPlanSessionStash, today = todayStr()): boolean {
   const saved = new Date(stash.savedAt)
   if (Number.isNaN(saved.getTime())) return false
-  return localDateStr(saved) === today
+  return businessDate(saved) === today
 }
 
-export function loadLocalSessionSnapshot(planId: string | undefined, allowEarlier = false): WeeklyPlanSessionStash | null {
-  if (!planId || typeof window === 'undefined') return null
-  try {
-    const raw = localStorage.getItem(weeklySessionStorageKey(planId))
-    if (!raw) return null
-    const snap = JSON.parse(raw) as unknown
-    if (!isValidSessionStash(snap)) return null
-    if (!allowEarlier && !isStashFromToday(snap)) {
-      clearLocalSessionSnapshot(planId)
-      return null
-    }
-    return snap
-  } catch {
+export function loadLocalSessionSnapshot(
+  userId: string | null | undefined, planId: string | undefined, allowEarlier = false,
+): WeeklyPlanSessionStash | null {
+  if (!userId || !planId) return null
+  const env = readLocalPending<WeeklyPlanSessionStash>(userId, 'english_weekly', planId, todayStr(), allowEarlier)
+  if (!env || !isValidSessionStash(env.stash)) return null
+  if (!allowEarlier && !isStashFromToday(env.stash)) {
+    clearLocalPending(userId, 'english_weekly', planId, env.savedAt)
     return null
   }
+  return env.stash
 }
 
-/**
- * Writes the legacy stash key and the shared practice-pending envelope together.
- * They must stay in lockstep: the homepage sync badge reads the envelope and skips
- * the legacy key, so writing only the legacy key would report stale progress as
- * "already backed up".
- */
-export function writeLocalSessionSnapshot(planId: string, stash: WeeklyPlanSessionStash): void {
-  if (!planId || typeof window === 'undefined') return
-  try {
-    localStorage.setItem(weeklySessionStorageKey(planId), JSON.stringify(stash))
-  } catch {
-    /* quota / private mode */
-  }
-  // Clears syncedAt, so the badge flips back to unsynced for this new revision.
-  writeLocalPending('english_weekly', planId, {
+/** Resume and the homepage backup now share a single account-owned copy. */
+export function writeLocalSessionSnapshot(
+  userId: string | null | undefined, planId: string, stash: WeeklyPlanSessionStash,
+): void {
+  if (!userId || !planId) return
+  writeLocalPending(userId, 'english_weekly', planId, {
     version: 1,
     savedAt: stash.savedAt,
-    date: todayStr(),
+    date: businessDate(new Date(stash.savedAt)),
     stash,
   })
 }
 
-export function clearLocalSessionSnapshot(planId: string | undefined): void {
-  if (!planId || typeof window === 'undefined') return
-  // Also removes the legacy stash key and the synced marker.
-  clearLocalPending('english_weekly', planId)
+export function clearLocalSessionSnapshot(
+  userId: string | null | undefined, planId: string | undefined, expectedSavedAt?: string,
+): void {
+  if (planId) clearLocalPending(userId, 'english_weekly', planId, expectedSavedAt)
 }
 
 export function pickBestPendingSnapshot(
+  userId: string | null | undefined,
   planId: string | undefined,
   cloud?: WeeklyPlanSessionStash | null,
   dailyAssignment?: string,
   allowEarlier = false,
 ): WeeklyPlanSessionStash | null {
-  const cached = loadLocalSessionSnapshot(planId, allowEarlier)
+  if (!userId) return null
+  const cached = loadLocalSessionSnapshot(userId, planId, allowEarlier)
   const local = cached && (!dailyAssignment || cached.dailyAssignment === dailyAssignment) ? cached : null
   const cloudValid =
     cloud && isValidSessionStash(cloud) && (allowEarlier || isStashFromToday(cloud)) &&
@@ -115,7 +104,7 @@ export function pickBestPendingSnapshot(
   if (!local && !cloudValid) return null
   if (!local) return cloudValid
   if (!cloudValid) return local
-  return cloudValid.savedAt > local.savedAt ? cloudValid : local
+  return Date.parse(cloudValid.savedAt) > Date.parse(local.savedAt) ? cloudValid : local
 }
 
 export function decodeWeeklyPlanProgress(

@@ -10,7 +10,7 @@ import { Button, DropdownMenu } from '@rosie/ui/themes'
 import { useBookCatalog } from '../../hooks/useChineseRoadmapProgress'
 import { chineseRoadmapPlansStore, useChineseRoadmapPlan } from '../../hooks/useChineseRoadmapPlan'
 import { chineseSpecialPlanProgressStore, chineseSpecialPlansStore, archiveChineseSpecialPlan, useChineseSpecialPlans } from '../../special/plans'
-import { specialOrderLabels, specialPracticeHref, specialScopeLabel } from '../../special/selection'
+import { specialOrderLabel, specialPracticeHref, specialScopeLabel } from '../../special/selection'
 import SpecialPlanDialog from '../../special/SpecialPlanDialog'
 import { specialKindLabels } from '../../special/types'
 import { localLessonKey } from '../../utils/chinese-helpers'
@@ -184,7 +184,7 @@ export default function ChineseRoadmapPlanManage() {
                   {...actionsFor('special', plan.id, plan.title, plan.isActive)} practiceHref={specialPracticeHref(plan, { start: true })}
                   progressLoading={progress.isLoading} progress={result ? { ...result, unit: '题' } : null}>
                   <p className="font-bold text-text-primary">{specialScopeLabel(plan)}</p>
-                  <p>{plan.kinds.map(kind => specialKindLabels[kind]).join(' · ')} · {specialOrderLabels[plan.order]}</p>
+                  <p>{plan.kinds.map(kind => specialKindLabels[kind]).join(' · ')} · {specialOrderLabel(plan)}</p>
                 </ChinesePlanCard>
               )
             })}

@@ -2,7 +2,7 @@ import { lessonAudioUrl } from '@rosie/english/utils/reading-audio-types'
 import { requireAdminFromRequest } from '@/lib/api-auth'
 import {
   alignmentCandidates, alignmentChoices, alignmentSignature, alignmentTracks, boundAlignment,
-  initialAlignment, parseAudioMark, storedAlignment,
+  initialAlignment, parseAudioMark, resolveAlignmentTargets, storedAlignment,
 } from '@/lib/audio-alignment'
 
 const headers = { 'Cache-Control': 'private, no-store' }
@@ -15,7 +15,7 @@ async function manage(request: Request) {
     const { searchParams } = new URL(request.url)
     const key = searchParams.get('key')
     const slot = searchParams.get('slot')
-    if (!key && request.method === 'GET') return reply(alignmentChoices())
+    if (!key && request.method === 'GET') return reply(await alignmentChoices())
     if (!key || key.length > 180) return fail('请选择内容。', 400)
 
     const tracks = await alignmentTracks(key)
@@ -26,8 +26,9 @@ async function manage(request: Request) {
       return reply(tracks.filter(track => bound.bindings.some(item => item.slot === track.slot))
         .map(({ slot, label }) => ({ slot, label })))
     }
-    const track = tracks.find(item => item.slot === slot)
-    if (!track || !binding || !bound.accountId) return fail('请先在同步管理绑定此音轨。', 404)
+    const selected = tracks.find(item => item.slot === slot)
+    if (!selected || !binding || !bound.accountId) return fail('请先在同步管理绑定此音轨。', 404)
+    const track = await resolveAlignmentTargets(selected)
     const signature = alignmentSignature(track, binding)
     const saved = (await storedAlignment(key, bound)).find(item => item.slot === track.slot)
     const sourceChanged = Boolean(saved && saved.source_signature !== signature)

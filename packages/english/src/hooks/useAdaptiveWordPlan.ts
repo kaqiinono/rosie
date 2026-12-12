@@ -2,7 +2,7 @@
 
 import { useCallback } from 'react'
 import type { User } from '@supabase/supabase-js'
-import { createUserSessionStore, supabase, type WordMasteryMap } from '@rosie/core'
+import { createUserSessionStore, migrateLegacyPlanPending, supabase, type WordMasteryMap } from '@rosie/core'
 import { allWordsMastered, mapWordToPlanInit } from '../utils/adaptivePlanInit'
 import {
   ADAPTIVE_PLAN_DEFAULTS,
@@ -95,6 +95,7 @@ async function loadAllPlansFromCloud(userId: string): Promise<AdaptiveWordPlan[]
     console.error('[adaptive_word_plan] load plans failed', error)
     throw error
   }
+  migrateLegacyPlanPending(userId, 'english_adaptive', (data ?? []).map(row => row.id))
   return ((data ?? []) as AdaptiveWordPlanRow[]).map(mapPlanRowToModel)
 }
 

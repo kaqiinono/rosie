@@ -119,6 +119,7 @@
 
   --animate-wave: wave 2.5s ease-in-out infinite;
   --animate-bounce-slow: bounce-slow 2s ease-in-out infinite;
+  --animate-loading-dot: loading-dot 1.2s ease-in-out infinite;
   --animate-orb-float: orb-float 18s ease-in-out infinite alternate;
   --animate-fly-in: fly-in 0.45s cubic-bezier(.34,1.56,.64,1) both;
   --animate-pop-in: pop-in 0.3s cubic-bezier(.34,1.56,.64,1);
@@ -174,81 +175,118 @@
   50%, 100% { transform: rotate(0deg) }
 }
 
-/* ── LoadingOverlay：方案三「左右蹦蹦」── */
+/* 同一容器只展示首个加载提示，全屏等待时保留底下各内容区的占位。 */
+body > .rosieload-screen ~ .rosieload-screen,
+.rosieload-content ~ .rosieload-content {
+  display: none;
+}
+
+body:has(> .rosieload-screen) .rosieload-content {
+  visibility: hidden;
+}
+
+/* 两套 3D 序列均按每行 8 帧播放，第一格也是减少动态效果时的正面静帧。 */
+.rosieload-turn,
+.rosieload-quiet {
+  --figure-duration: 1.8s;
+  --figure-rows: 6;
+}
+
+.rosieload-scurry,
+.rosieload-calm {
+  --figure-duration: 3s;
+  --figure-rows: 9;
+  --step-duration: calc(var(--figure-duration) / 4);
+}
+
+.rosieload-sprite {
+  background-image: url('../../public/brand/rosie-fun-spin-3d.webp');
+  background-position: 0 0;
+  background-repeat: no-repeat;
+  background-size: 800% calc(100% * var(--figure-rows));
+}
+
+.rosieload-scurry .rosieload-sprite,
+.rosieload-calm .rosieload-sprite {
+  background-image: url('../../public/brand/rosie-fun-scurry-3d.webp');
+}
+
+@keyframes rosieload-columns {
+  from { background-position-x: 0% }
+  to { background-position-x: 100% }
+}
+
+@keyframes rosieload-rows {
+  from { background-position-y: 0% }
+  to { background-position-y: 100% }
+}
+
+/* 转圈从第 0 帧开始计，起跳 6、最高点 22、落地 38。 */
+@keyframes rosieload-hop {
+  0%, 12.5%, 79.167%, 100% {
+    transform: translateY(0);
+    animation-timing-function: cubic-bezier(.33, .67, .67, 1);
+  }
+  45.833% {
+    transform: translateY(-15%);
+    animation-timing-function: cubic-bezier(.33, 0, .67, .33);
+  }
+}
+
+@keyframes rosieload-hop-shadow {
+  0%, 12.5%, 79.167%, 100% { transform: scale(1); opacity: 1 }
+  45.833% { transform: scale(.62, .72); opacity: .48 }
+}
+
+/* 四次小跳，脚接触地面时停止水平移动，在两端转身。 */
 @keyframes rosieload-scurry {
-  0%, 100% { transform: translateX(-64px) }
-  50% { transform: translateX(64px) }
+  0%, 3.125%, 46.875%, 53.125%, 96.875%, 100% { transform: translateX(0) }
+  21.875%, 28.125% { transform: translateX(38%) }
+  71.875%, 78.125% { transform: translateX(-38%) }
 }
 
 @keyframes rosieload-bounce {
-  0%, 25%, 50%, 75%, 100% { transform: translateY(0) }
-  12.5%, 37.5%, 62.5%, 87.5% { transform: translateY(-16px) }
+  0%, 12.5%, 87.5%, 100% {
+    transform: translateY(0);
+    animation-timing-function: cubic-bezier(.33, .67, .67, 1);
+  }
+  50% {
+    transform: translateY(-13%);
+    animation-timing-function: cubic-bezier(.33, 0, .67, .33);
+  }
 }
 
-@keyframes rosieload-show-right {
-  0%, 49% { opacity: 1 }
-  50%, 100% { opacity: 0 }
+@keyframes rosieload-bounce-shadow {
+  0%, 12.5%, 87.5%, 100% { transform: scale(1); opacity: 1 }
+  50% { transform: scale(.7, .76); opacity: .55 }
 }
 
-@keyframes rosieload-show-left {
-  0%, 49% { opacity: 0 }
-  50%, 100% { opacity: 1 }
-}
-
-@keyframes rosieload-shadow {
-  0%, 25%, 50%, 75%, 100% { transform: scaleX(1); opacity: 0.3 }
-  12.5%, 37.5%, 62.5%, 87.5% { transform: scaleX(0.55); opacity: 0.15 }
-}
-
-/* 慢等待安抚态：周期性眨眼 */
+/* 原地眨眼复用蹦跳图的前三帧。 */
 @keyframes rosieload-blink {
-  0%, 88%, 100% { opacity: 0 }
-  90%, 96% { opacity: 1 }
+  0%, 96%, 100% { background-position-x: 0% }
+  88%, 94% { background-position-x: calc(100% / 7) }
+  90% { background-position-x: calc(200% / 7) }
 }
 
-.rosieload-scurry { animation: rosieload-scurry 2.4s ease-in-out infinite }
-.rosieload-bounce { animation: rosieload-bounce 2.4s ease-in-out infinite }
-.rosieload-face-right { animation: rosieload-show-right 2.4s linear infinite }
-.rosieload-face-left { animation: rosieload-show-left 2.4s linear infinite }
-.rosieload-shadow { animation: rosieload-shadow 2.4s ease-in-out infinite }
-.rosieload-blink { animation: rosieload-blink 2.6s linear infinite }
+@media (prefers-reduced-motion: no-preference) {
+  .rosieload-sprite {
+    animation:
+      rosieload-columns calc(var(--figure-duration) / var(--figure-rows)) steps(8, jump-none) infinite,
+      rosieload-rows var(--figure-duration) steps(var(--figure-rows), jump-none) infinite;
+  }
 
-/* ── LoadingOverlay：方案五「圆球身体转圈」（sprite 8 帧） ── */
-@keyframes rosieload-turn-frames {
-  from { background-position: 0 0 }
-  to { background-position: 100% 0 }
+  .rosieload-turn .rosieload-hop { animation: rosieload-hop var(--figure-duration) infinite }
+  .rosieload-turn .rosieload-hop-shadow { animation: rosieload-hop-shadow var(--figure-duration) ease-in-out infinite }
+
+  .rosieload-scurry { animation: rosieload-scurry var(--figure-duration) linear }
+  .rosieload-scurry .rosieload-hop { animation: rosieload-bounce var(--step-duration) 4 }
+  .rosieload-scurry .rosieload-hop-shadow { animation: rosieload-bounce-shadow var(--step-duration) ease-in-out 4 }
+  .rosieload-calm .rosieload-sprite { animation: rosieload-blink 2.6s step-end infinite }
 }
 
-@keyframes rosieload-turn-body {
-  0%, 100% { transform: translateY(0) rotate(-2deg) scale(1) }
-  22% { transform: translateY(-8px) rotate(2deg) scale(1.025) }
-  50% { transform: translateY(-2px) rotate(-1deg) scale(0.98) }
-  76% { transform: translateY(-10px) rotate(2deg) scale(1.025) }
-}
-
-@keyframes rosieload-turn-shadow {
-  0%, 50%, 100% { transform: scaleX(1); opacity: 0.25 }
-  22%, 76% { transform: scaleX(0.62); opacity: 0.13 }
-}
-
-.rosieload-turn-body { animation: rosieload-turn-body 1.75s cubic-bezier(.45, 0, .35, 1) infinite }
-.rosieload-turn-shadow { animation: rosieload-turn-shadow 1.75s ease-in-out infinite }
-.rosieload-round-turn-sprite {
-  background-image: url('../../public/brand/rosie-fun-spin-round-v1.png');
-  background-position: 0 0;
-  background-repeat: no-repeat;
-  background-size: 800% 100%;
-  animation: rosieload-turn-frames 1.75s steps(7, end) infinite;
-}
-
-/* LoadingOverlay 背景撒花：纯色小花 / 星星 / 圆点缓慢飘动 + 轻微旋转，延迟与时长由行内变量控制 */
-@keyframes rosieload-confetti {
-  0%, 100% { transform: translateY(0) rotate(0deg) scale(1) }
-  50% { transform: translateY(-14px) rotate(24deg) scale(1.15) }
-}
-
-.rosieload-confetti {
-  animation: rosieload-confetti var(--confetti-dur, 3.6s) ease-in-out var(--confetti-delay, 0s) infinite;
+@keyframes loading-dot {
+  0%, 40%, 100% { transform: translateY(0) }
+  20% { transform: translateY(-4px) }
 }
 
 @keyframes bounce-slow {
@@ -397,25 +435,4 @@ a:any-link:where(:not(.line-through)) {
 @keyframes burst-bar-shimmer {
   0% { transform: translateX(-100%) }
   100% { transform: translateX(280%) }
-}
-
-
-/* Keep loading reduced-motion overrides after all loading animation declarations. */
-@media (prefers-reduced-motion: reduce) {
-  .rosieload-scurry,
-  .rosieload-bounce,
-  .rosieload-face-right,
-  .rosieload-face-left,
-  .rosieload-shadow,
-  .rosieload-blink,
-  .rosieload-turn-body,
-  .rosieload-turn-shadow,
-  .rosieload-round-turn-sprite,
-  .rosieload-confetti {
-    animation: none;
-  }
-
-  .rosieload-face-left {
-    opacity: 0;
-  }
 }

@@ -102,6 +102,13 @@ function useStoreSubscription<T>(
     if (userId) void ensureLoaded(userId).catch(() => undefined)
   }, [userId, ensureLoaded])
 
+  // An already-mounted consumer also needs a new read after invalidation.
+  // Rejections stay visible until the next mount or explicit retry.
+  const invalidated = snapshot.status === 'idle' && snapshot.version > 0
+  useEffect(() => {
+    if (userId && invalidated) void ensureLoaded(userId).catch(() => undefined)
+  }, [userId, ensureLoaded, invalidated])
+
   const isLoading =
     userId !== null &&
     (snapshot.status === 'loading' || snapshot.status === 'idle')
@@ -246,6 +253,13 @@ export function createUserSessionStore<T>(
     const key = toUserKey(userId)
     const slot = getOrCreateSlot(key)
     slot.data = patch(slot.data)
+    // A read started before this mutation cannot replace it. A partial patch
+    // during initial load still needs a fresh read for the rest of the rows.
+    slot.inflight = null
+    if (slot.status === 'loading') {
+      void ensureLoaded(userId).catch(() => undefined)
+      return
+    }
     if (slot.status === 'idle') slot.status = 'ready'
     bump(slot, key)
   }
@@ -254,6 +268,7 @@ export function createUserSessionStore<T>(
     const key = toUserKey(userId)
     const slot = getOrCreateSlot(key)
     slot.data = data
+    slot.inflight = null
     slot.status = 'ready'
     slot.error = null
     bump(slot, key)

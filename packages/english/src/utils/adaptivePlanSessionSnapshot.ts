@@ -85,12 +85,12 @@ export function wrapAdaptiveEnvelope(
   }
 }
 
-export function writeAdaptiveSessionSnapshot(snap: AdaptiveSessionSnapshot): void {
-  writeLocalPending(ADAPTIVE_PENDING_KIND, snap.planId, wrapAdaptiveEnvelope(snap))
+export function writeAdaptiveSessionSnapshot(userId: string | null | undefined, snap: AdaptiveSessionSnapshot): void {
+  writeLocalPending(userId, ADAPTIVE_PENDING_KIND, snap.planId, wrapAdaptiveEnvelope(snap))
 }
 
-export function clearAdaptiveSessionSnapshot(planId: string): void {
-  clearLocalPending(ADAPTIVE_PENDING_KIND, planId)
+export function clearAdaptiveSessionSnapshot(userId: string | null | undefined, planId: string): void {
+  clearLocalPending(userId, ADAPTIVE_PENDING_KIND, planId)
 }
 
 export async function clearAdaptivePendingEverywhere(
@@ -101,11 +101,12 @@ export async function clearAdaptivePendingEverywhere(
 }
 
 export function readAdaptiveSessionSnapshot(
+  userId: string | null | undefined,
   planId: string,
 ): AdaptiveSessionSnapshot | null {
-  const env = readLocalPending<AdaptiveSessionSnapshot>(ADAPTIVE_PENDING_KIND, planId)
+  const env = readLocalPending<AdaptiveSessionSnapshot>(userId, ADAPTIVE_PENDING_KIND, planId)
   if (!env || !isValidSnap(env.stash) || env.stash.planId !== planId) {
-    if (env) clearAdaptiveSessionSnapshot(planId)
+    if (env) clearAdaptiveSessionSnapshot(userId, planId)
     return null
   }
   return env.stash
@@ -119,6 +120,6 @@ export async function resolveAdaptiveSessionSnapshot(
   if (!env || !isValidSnap(env.stash) || env.stash.planId !== planId) {
     return null
   }
-  mirrorResolvedPending(ADAPTIVE_PENDING_KIND, planId, env)
+  mirrorResolvedPending(userId, ADAPTIVE_PENDING_KIND, planId, env)
   return env.stash
 }

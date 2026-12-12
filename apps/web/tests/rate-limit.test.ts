@@ -3,6 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clientIpFromHeaders, getRateLimitPolicy, isLocallyRateLimited } from '@/lib/rate-limit'
 
 describe('API rate limiting', () => {
+  it('allows sequential and seek ranges only on theater video streams', () => {
+    const film = '/api/theater/01234567-89ab-cdef-0123-456789abcdef'
+    expect(getRateLimitPolicy(film + '/video')).toEqual({ maxRequests: 90, windowMs: 60_000 })
+    expect(getRateLimitPolicy(film + '/subtitles').maxRequests).toBe(20)
+    expect(getRateLimitPolicy('/api/theater/session').maxRequests).toBe(20)
+  })
+
   it('uses stricter limits for sensitive and costly endpoints', () => {
     expect(getRateLimitPolicy('/api/forgot-password').maxRequests).toBe(3)
     expect(getRateLimitPolicy('/api/word-enrich').maxRequests).toBe(10)

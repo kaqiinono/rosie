@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import clsx from 'clsx'
 import type { AudioCollection, AudioPlaylistItem, PlayerTrack } from '@rosie/player'
-import { Button, IconButton } from '@rosie/ui/themes'
+import { Button, DropdownMenu, IconButton } from '@rosie/ui/themes'
 
 type Props = {
   collection: AudioCollection
@@ -14,6 +14,8 @@ type Props = {
   onEnqueueAll: () => void
   /** 解析某曲目在本收藏夹里的 item（虚拟收藏夹返回 null，不可移除）。 */
   getItem: (track: PlayerTrack) => AudioPlaylistItem | null
+  destinations: AudioCollection[]
+  onAdd: (track: PlayerTrack, destination: AudioCollection) => void
   onRemove: (item: AudioPlaylistItem) => void
 }
 
@@ -24,6 +26,8 @@ export default function CollectionView({
   onPlayAll,
   onEnqueueAll,
   getItem,
+  destinations,
+  onAdd,
   onRemove,
 }: Props) {
   const empty = collection.tracks.length === 0
@@ -116,6 +120,22 @@ export default function CollectionView({
               >
                 ▶
               </IconButton>
+              {track.source && destinations.length > 0 && (
+                <DropdownMenu.Root>
+                  <DropdownMenu.Trigger>
+                    <Button type="button" size="1" variant="soft" color="amber" aria-label={`收藏《${track.label}》到`}>
+                      收藏到
+                    </Button>
+                  </DropdownMenu.Trigger>
+                  <DropdownMenu.Content>
+                    {destinations.map(destination => (
+                      <DropdownMenu.Item key={destination.id} onSelect={() => onAdd(track, destination)}>
+                        {destination.name}
+                      </DropdownMenu.Item>
+                    ))}
+                  </DropdownMenu.Content>
+                </DropdownMenu.Root>
+              )}
               {item && (
                 <IconButton
                   type="button"

@@ -57,6 +57,7 @@ registerRoute(
     url.pathname === '/api/math/extra-practice' ||
     url.pathname === '/api/exams' || url.pathname.startsWith('/api/exams/') ||
     url.pathname === '/api/theater' || url.pathname.startsWith('/api/theater/') ||
+    url.pathname.startsWith('/api/stories/') ||
     url.pathname === '/api/admin/exams' || url.pathname.startsWith('/api/admin/exams/') ||
     url.pathname === '/api/admin/audio-alignment' || url.pathname === '/api/baidu/audio/alignment' ||
     url.pathname.startsWith('/api/project-media/chinese-reading-recordings/') ||

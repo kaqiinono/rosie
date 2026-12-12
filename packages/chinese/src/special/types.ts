@@ -1,19 +1,27 @@
 import type { SpecialKind, SpecialQuestion } from './bank'
 import type { WritingAid } from '../types/chineseCharData'
+import type { ChineseBookSlug } from '../utils/chinese-books'
 
 export const specialKindLabels: Record<SpecialKind, string> = {
   pinyin: '看拼音写字',
   character: '会写字书写',
   word: '会写词书写',
+  extension: '拓展词书写',
   accumulation: '日积月累默写',
   poem: '古诗词默写',
 }
 export const specialKinds = Object.keys(specialKindLabels) as SpecialKind[]
+export function specialKindsForBook(book: ChineseBookSlug) {
+  return book === 'g2a' ? specialKinds : specialKinds.filter(kind => kind !== 'extension')
+}
 export type PracticeOrder = 'lesson' | 'kind'
+export type RecitationTarget = { poemId: string } | { accumulationId: string }
 
 export type SpecialCell = {
   strokes: { x: number; y: number }[][]
   recognized: string | null
+  /** Explicit choice on an unlearned character, never inferred from an empty pad. */
+  skipped?: boolean
   guided?: boolean
   mistakes?: number
   /** Absent on older submissions; an empty list means no assistance was shown. */
@@ -21,8 +29,22 @@ export type SpecialCell = {
 }
 
 export type GradedCell = SpecialCell & {
-  outcome: 'correct' | 'incorrect' | 'pending' | 'unanswered'
+  outcome: 'correct' | 'incorrect' | 'pending' | 'unanswered' | 'practice' | 'assisted' | 'skipped'
   manual?: boolean
+}
+
+export function isOptionalWriting(question: SpecialQuestion, index: number) {
+  return (question.kind === 'poem' || question.kind === 'accumulation') &&
+    question.unlearned?.includes(index) === true
+}
+
+/** Only independently assessed cells go through recognition or parent review. */
+export function practiceOutcome(
+  question: SpecialQuestion, index: number, aids?: readonly WritingAid[],
+): 'assisted' | 'practice' | undefined {
+  const optional = isOptionalWriting(question, index)
+  if ((optional || question.kind === 'character') && aids?.length) return 'assisted'
+  if (optional) return 'practice'
 }
 
 type QuestionCount = { completed: number; total: number }
@@ -35,7 +57,9 @@ export type SpecialAttempt = {
   book: string
   units?: number[]
   lessonKeys?: string[]
+  recitation?: RecitationTarget
   kinds?: SpecialKind[]
+  skipPracticed?: boolean
   order?: PracticeOrder
   question: SpecialQuestion
   progress?: SpecialProgress

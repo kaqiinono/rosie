@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { CalcProblemState, MixedOp, QuestionAttempt } from '@rosie/core'
 import { blockById } from '../calc-blocks'
+import { reportFacetsOf } from '../calc-report-facets'
 import {
   calculateAllStructureCoverage,
   calculateStructureCoverage,
@@ -31,7 +32,7 @@ function masteredEvidence(): QuestionAttempt[] {
 
 function state(
   signature: string,
-  blockId: string,
+  blockId: string | undefined,
   recentResults: QuestionAttempt[],
   overrides: Partial<CalcProblemState> = {},
 ): CalcProblemState {
@@ -115,6 +116,38 @@ describe('结构模型分类完备性', () => {
     expect(mulDiv.classify('mul(6,div(8,2))')).toEqual(['root:muldiv', 'depth:2'])
     expect(mulDiv.classify('div(mul(3,4),2)')).toEqual(['root:muldiv', 'depth:2'])
     expect(mulDiv.classify('42')).toEqual([])
+  })
+
+  it('巧算题的本地覆盖和结算报告按同一组结构分类', () => {
+    const [as, md] = mixedStructureModels([
+      mixedOp('sum', 'as_reorder'),
+      mixedOp('product', 'md_reorder'),
+    ])
+    const cases = [
+      [as, 'add(sub(2,20),36)', ['addend:larger', 'carry:no']],
+      [as, 'add(sub(8,15),7)', ['addend:smaller', 'carry:yes']],
+      [md, 'mul(div(2,4),8)', ['dividend:smaller', 'factor:multiple']],
+      [md, 'mul(div(15,6),4)', ['dividend:larger', 'factor:combined']],
+    ] as const
+    for (const [model, signature, cellKeys] of cases) {
+      const entry = state(signature, undefined, masteredEvidence(), { mixedOpId: model.id.slice(6) })
+      expect(model.classify(signature)).toEqual(cellKeys)
+      expect(reportFacetsOf(entry).structures).toEqual([{ modelId: model.id, cellKeys }])
+      expect(calculateStructureCoverage(model, [entry]).mastered).toBe(2)
+    }
+  })
+
+  it('普通混合题、算式不成立或超出范围时不计入巧算覆盖', () => {
+    const [as, md] = mixedStructureModels([
+      { ...mixedOp('sum', 'as_reorder'), reorderLimit: 20 },
+      mixedOp('product', 'md_reorder'),
+    ])
+    expect(as.classify('add(sub(10,2),5)')).toEqual([])
+    expect(as.classify('add(sub(2,20),36)')).toEqual([])
+    expect(as.classify('add(sub(2,12),5)')).toEqual([])
+    expect(md.classify('mul(div(8,4),3)')).toEqual([])
+    expect(md.classify('mul(div(3,4),5)')).toEqual([])
+    expect(md.classify('add(sub(2,5),6)')).toEqual([])
   })
 })
 

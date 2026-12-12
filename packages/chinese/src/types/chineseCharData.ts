@@ -1,6 +1,6 @@
 import type { CharTier, LessonCharGroup, LessonKind, UnitType } from '../utils/g1b/types'
 
-export const WRITING_AIDS = ['outline', 'demo', 'strokeHint'] as const
+export const WRITING_AIDS = ['outline', 'demo', 'strokeHint', 'trace'] as const
 export type WritingAid = (typeof WRITING_AIDS)[number]
 
 export interface ChineseCharProfile {

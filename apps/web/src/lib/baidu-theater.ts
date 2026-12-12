@@ -13,6 +13,7 @@ import {
 import { findProjectFile, isPrivateProjectPath } from './baidu-project-transfer.mjs'
 import { getBaiduAccountContext } from './baidu-token'
 import { readMatroskaAudioCodecs, readMp4AudioCodecs } from './theater/audio-metadata'
+import { readVideoRange } from './theater/video-range'
 import { maxSubtitleBytes, parseTheaterSubtitles } from './theater/subtitle-timeline'
 import {
   theaterSubtitleLanguages,
@@ -824,8 +825,10 @@ export async function streamTheaterFilm(filmId: string, range: string | null, si
   const fingerprint = film.file_fingerprints[playbackCopy ? 'playback' : 'video']
   const format = name ? theaterVideoFormat(name) : undefined
   if (!id || !name || !fingerprint || !format || format === 'rmvb') return null
-  const upstream = await fetchBaiduFileById(id, film.directory_path, range, signal, 'video', account.accessToken,
-    prefixFor(film.directory_path) + name, fingerprint, 'published', 120_000, theaterVideoExtension)
+  const upstream = await readVideoRange(range, fingerprint.size, segment => fetchBaiduFileById(
+    id, film.directory_path, segment, signal, 'video', account.accessToken,
+    prefixFor(film.directory_path) + name, fingerprint, 'published', 120_000, theaterVideoExtension,
+  ))
   return upstream ? { upstream, contentType: theaterVideoMime[format] } : null
 }
 

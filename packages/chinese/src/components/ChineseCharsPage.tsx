@@ -29,8 +29,32 @@ import ChineseWordsCardsGrid from './chars/ChineseWordsCardsGrid'
 import { buildWordCardItems } from '../utils/chinese-pinyin-write-helpers'
 import { setActiveChineseBook } from '../hooks/useActiveChineseBook'
 import { chineseRoute } from '../utils/chinese-routes'
-import { ChinesePageHeader, ChinesePageShell } from './ChinesePageLayout'
-import { Button } from '@rosie/ui/themes'
+import { ChinesePageShell, ChineseSectionHero } from './ChinesePageLayout'
+import { Badge, Button } from '@rosie/ui/themes'
+
+function CardListHeader({ title, count, flipped, onPrint, onFlip }: {
+  title: '生字卡片' | '词语卡片'
+  count: number
+  flipped: boolean
+  onPrint: () => void
+  onFlip: () => void
+}) {
+  return (
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+      <h2 className="flex items-center gap-2 text-lg font-extrabold text-text-primary">
+        {title} <Badge radius="full" color={title === '生字卡片' ? 'orange' : 'teal'}>{count} 张</Badge>
+      </h2>
+      <div className="flex items-center gap-2">
+        <Button type="button" onClick={onPrint} variant="surface" color="gray" size="3" className="min-h-11">
+          打印
+        </Button>
+        <Button type="button" onClick={onFlip} variant="soft" color="orange" size="3" className="min-h-11">
+          {flipped ? '全部正面' : '全部翻面'}
+        </Button>
+      </div>
+    </div>
+  )
+}
 
 export default function ChineseCharsPage() {
   const context = useChineseContext()
@@ -247,18 +271,13 @@ function CharsLibrary({ context }: { context: ReturnType<typeof useChineseContex
   const canPrint = cards.length > 0 || wordCards.length > 0
 
   return (
-    <>
-      <ChinesePageShell width="wide" className="pb-4 sm:pb-5">
-        <ChinesePageHeader
-          title="生字库"
-          description={
-            cardPreviewEnabled
-              ? '选择单元和课文，浏览学习内容后开始练习'
-              : '选择单元和课文，开始练习后将直接进入测验'
-          }
-          className="mb-0 sm:mb-0"
-        />
-      </ChinesePageShell>
+    <ChinesePageShell width="wide" className="space-y-5">
+      <ChineseSectionHero
+        section="chars"
+        bookLabel={book?.label}
+        title="生字库"
+        description={cardPreviewEnabled ? '选好课文，先翻字卡再练习。' : '选好课文，直接开始测验。'}
+      />
 
       <ChineseCharsFilterBar
         units={units}
@@ -283,7 +302,10 @@ function CharsLibrary({ context }: { context: ReturnType<typeof useChineseContex
         canPrint={canPrint}
       />
 
-      <ChinesePageShell width="wide" className="py-5 sm:py-6">
+      <div className="space-y-6">
+        {selDisplayType === 'cards' && !cardPreviewEnabled && (
+          <p className="text-text-secondary text-sm">打开「卡片预览」就能在这里翻看字卡和词卡。</p>
+        )}
         {(selDisplayType === 'library' || selDisplayType === 'all') && (
           <ChineseCharsContentPreview blocks={contentBlocks} />
         )}
@@ -291,32 +313,9 @@ function CharsLibrary({ context }: { context: ReturnType<typeof useChineseContex
         {(selDisplayType === 'cards' || selDisplayType === 'all') &&
           cardPreviewEnabled &&
           cards.length > 0 && (
-            <section className="mt-6">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-text-secondary text-sm font-extrabold tracking-wide">
-                  生字卡片
-                </h2>
-                <div className="flex items-center gap-2">
-                  <Button
-                    type="button"
-                    onClick={() => openPrint('chars')}
-                    variant="outline"
-                    color="gray"
-                    size="3"
-                  >
-                    打印
-                  </Button>
-                  <Button
-                    type="button"
-                    onClick={toggleAllFlipped}
-                    variant="outline"
-                    color="gray"
-                    size="3"
-                  >
-                    {allFlipped ? '全部正面' : '全部翻面'}
-                  </Button>
-                </div>
-              </div>
+            <section>
+              <CardListHeader title="生字卡片" count={cards.length} flipped={allFlipped}
+                onPrint={() => openPrint('chars')} onFlip={toggleAllFlipped} />
               <ChineseCharsCardsGrid
                 reviewHolds={reviewHolds}
                 cards={cards}
@@ -330,32 +329,9 @@ function CharsLibrary({ context }: { context: ReturnType<typeof useChineseContex
         {(selDisplayType === 'cards' || selDisplayType === 'all') &&
           cardPreviewEnabled &&
           wordCards.length > 0 && (
-            <section className="mt-6">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-text-secondary text-sm font-extrabold tracking-wide">
-                  词语卡片
-                </h2>
-                <div className="flex items-center gap-2">
-                  <Button
-                    type="button"
-                    onClick={() => openPrint('words')}
-                    variant="outline"
-                    color="gray"
-                    size="3"
-                  >
-                    打印
-                  </Button>
-                  <Button
-                    type="button"
-                    onClick={toggleAllWordsFlipped}
-                    variant="outline"
-                    color="gray"
-                    size="3"
-                  >
-                    {allWordsFlipped ? '全部正面' : '全部翻面'}
-                  </Button>
-                </div>
-              </div>
+            <section>
+              <CardListHeader title="词语卡片" count={wordCards.length} flipped={allWordsFlipped}
+                onPrint={() => openPrint('words')} onFlip={toggleAllWordsFlipped} />
               <ChineseWordsCardsGrid
                 words={wordCards}
                 flippedSet={wordFlippedSet}
@@ -363,7 +339,7 @@ function CharsLibrary({ context }: { context: ReturnType<typeof useChineseContex
               />
             </section>
           )}
-      </ChinesePageShell>
-    </>
+      </div>
+    </ChinesePageShell>
   )
 }

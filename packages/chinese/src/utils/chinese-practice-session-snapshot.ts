@@ -2,10 +2,12 @@
  * Chinese chars practice pending via @rosie/core practicePending.
  */
 import type {
+  CharPracticeFocus,
   PassageStep,
   PracticePhase,
   PracticeSessionPlan,
 } from './chinese-chars-session-helpers'
+import type { ChineseAnswerCounts } from './chineseRoadmapPlanTypes'
 import {
   clearLocalPending,
   clearPendingEverywhere,
@@ -21,7 +23,7 @@ import { todayStr } from '@rosie/core'
 export const CHINESE_PRACTICE_SNAPSHOT_VERSION = 5
 export const CHINESE_PENDING_KIND = 'chinese' as const
 
-export type LessonTypeStats = Record<string, { total: number; correct: number }>
+export type LessonTypeStats = Record<string, ChineseAnswerCounts>
 
 export type ChinesePracticeSnapshot = {
   version: number
@@ -40,7 +42,7 @@ export type ChinesePracticeSnapshot = {
   passageBlankIdx: number
   pinyinWriteIdx: number
   earnedMoons: number
-  correctCounts: { total: number; correct: number }
+  correctCounts: ChineseAnswerCounts
   plan: PracticeSessionPlan
   /** 记录存档时已暂停的内容，恢复时仅处理新增暂停。 */
   reviewHolds?: string[]
@@ -49,6 +51,7 @@ export type ChinesePracticeSnapshot = {
   /** Per-lesson per-phase answer tallies for plan settle */
   byLessonStats?: Record<string, LessonTypeStats>
   sessionStartedAt?: string
+  settlementFinishedAt?: string
 }
 
 type ChinesePracticeScopeArgs = {
@@ -97,7 +100,7 @@ export function resumeChinesePositions(snap: ChinesePracticeSnapshot, plan: Prac
       q.kind === 'phrase-char' ? [q.item.lessonKey, q.item.phrase].join('|')
         : [q.lessonTitle, q.kind, q.charKey, q.kind === 'recognize' && q.readingSource === '写字表'].join('|'), 'chars'),
     phraseIdx: resume(old.phraseItems, plan.phraseItems, snap.phraseIdx, p => [p.lessonKey, p.phrase].join('|'), 'phrases'),
-    accIdx: resume(old.accumulationItems, plan.accumulationItems, snap.accIdx, a => a.prompt, 'accumulation'),
+    accIdx: resume(old.accumulationItems, plan.accumulationItems, snap.accIdx, a => a.id, 'accumulation'),
     blankIdx: resume(old.blankItems, plan.blankItems, snap.blankIdx, b => [b.lessonKey, b.prompt].join('|'), 'blank'),
     passageLessonIdx,
     passageBlankIdx,
@@ -119,11 +122,12 @@ export function chinesePracticeLegacyScopeKey(args: ChinesePracticeScopeArgs): s
  * (`/chinese/.../chars` → practice) that may share the same lessons/types.
  */
 export function chinesePracticeScopeKey(
-  args: ChinesePracticeScopeArgs & { planId?: string | null },
+  args: ChinesePracticeScopeArgs & { planId?: string | null; focus?: CharPracticeFocus },
 ): string {
   const planSeg = args.planId && args.planId.length > 0 ? args.planId : 'free'
   const teacherSeg = args.teacherOnly ? '|tw=1' : ''
-  return `${chinesePracticeLegacyScopeKey(args)}|p=${planSeg}${teacherSeg}`
+  const focusSeg = args.focus ? `|track=${args.focus.track}|chars=${args.focus.chars ?? '*'}` : ''
+  return `${chinesePracticeLegacyScopeKey(args)}|p=${planSeg}${teacherSeg}${focusSeg}`
 }
 
 function isValidSnap(snap: unknown): snap is ChinesePracticeSnapshot {
@@ -133,7 +137,7 @@ function isValidSnap(snap: unknown): snap is ChinesePracticeSnapshot {
     s.version === CHINESE_PRACTICE_SNAPSHOT_VERSION &&
     !!s.plan &&
     Array.isArray(s.plan.charQuestions) &&
-    s.phase !== 'done'
+    (s.phase !== 'done' || (!!s.sessionStartedAt && !!s.settlementFinishedAt))
   )
 }
 
@@ -145,32 +149,35 @@ export function wrapChineseEnvelope(
     savedAt: new Date().toISOString(),
     date: todayStr(),
     stash: { ...snap, date: todayStr() },
+    ...(snap.phase === 'done' && snap.settlementFinishedAt ? { awaitingSettlement: true } : {}),
   }
 }
 
-export function writeChinesePracticeSnapshot(snap: ChinesePracticeSnapshot): void {
-  writeLocalPending(CHINESE_PENDING_KIND, snap.scopeKey, wrapChineseEnvelope(snap))
+export function writeChinesePracticeSnapshot(userId: string | null | undefined, snap: ChinesePracticeSnapshot): void {
+  writeLocalPending(userId, CHINESE_PENDING_KIND, snap.scopeKey, wrapChineseEnvelope(snap))
 }
 
-export function clearChinesePracticeSnapshot(scopeKey: string): void {
-  clearLocalPending(CHINESE_PENDING_KIND, scopeKey)
+export function clearChinesePracticeSnapshot(userId: string | null | undefined, scopeKey: string): void {
+  clearLocalPending(userId, CHINESE_PENDING_KIND, scopeKey)
 }
 
 export async function clearChinesePendingEverywhere(
   userId: string | null | undefined,
   scopeKey: string,
+  expectedSavedAt?: string,
 ): Promise<void> {
-  await clearPendingEverywhere(userId, CHINESE_PENDING_KIND, scopeKey)
+  await clearPendingEverywhere(userId, CHINESE_PENDING_KIND, scopeKey, expectedSavedAt)
 }
 
 export function readChinesePracticeSnapshot(
+  userId: string | null | undefined,
   bookSlug: string,
   scopeKey: string,
   today = todayStr(),
 ): ChinesePracticeSnapshot | null {
-  const env = readLocalPending<ChinesePracticeSnapshot>(CHINESE_PENDING_KIND, scopeKey, today)
+  const env = readLocalPending<ChinesePracticeSnapshot>(userId, CHINESE_PENDING_KIND, scopeKey, today)
   if (!env || !isValidSnap(env.stash) || env.stash.bookSlug !== bookSlug) {
-    if (env) clearChinesePracticeSnapshot(scopeKey)
+    if (env) clearChinesePracticeSnapshot(userId, scopeKey)
     return null
   }
   return env.stash
@@ -185,7 +192,7 @@ export async function resolveChinesePracticeSnapshot(
 ): Promise<ChinesePracticeSnapshot | null> {
   const env = await resolvePending<ChinesePracticeSnapshot>(userId, CHINESE_PENDING_KIND, scopeKey)
   if (env && isValidSnap(env.stash) && env.stash.bookSlug === bookSlug) {
-    mirrorResolvedPending(CHINESE_PENDING_KIND, scopeKey, env)
+    mirrorResolvedPending(userId, CHINESE_PENDING_KIND, scopeKey, env)
     return env.stash
   }
 
@@ -210,7 +217,7 @@ export async function resolveChinesePracticeSnapshot(
         scopeKey,
         planId: wantPlan,
       }
-      writeChinesePracticeSnapshot(migrated)
+      writeLocalPending(userId, CHINESE_PENDING_KIND, scopeKey, { ...legacyEnv, stash: migrated })
       await clearChinesePendingEverywhere(userId, legacyScopeKey)
       return migrated
     }

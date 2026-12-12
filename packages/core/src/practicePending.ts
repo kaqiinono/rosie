@@ -8,7 +8,7 @@
 import { patchWeeklyPlanCloudProgress } from './weeklyPlanCloudProgress'
 import { useCallback, useEffect, useRef } from 'react'
 import { supabase } from './supabase'
-import { localDateStr, todayStr } from './constant'
+import { businessDate, todayStr } from './constant'
 
 export type PracticePendingKind =
   | 'calc'
@@ -29,11 +29,13 @@ export type PracticePendingEnvelope<T = unknown> = {
    * Cleared on every new local write so fresh progress shows as unsynced.
    */
   syncedAt?: string
+  /** A finished attempt awaiting a server receipt must survive a date rollover. */
+  awaitingSettlement?: boolean
 }
 
 /** Adaptive plans advance by completed rounds, so unfinished work never expires at midnight. */
-function pendingPersistsAcrossDays(kind: PracticePendingKind): boolean {
-  return kind === 'english_adaptive'
+function pendingPersistsAcrossDays(kind: PracticePendingKind, envelope: PracticePendingEnvelope): boolean {
+  return kind === 'english_adaptive' || envelope.awaitingSettlement === true
 }
 
 export function isPendingUnsynced(env: PracticePendingEnvelope): boolean {
@@ -92,49 +94,109 @@ function bumpSubjectSync(
   if (map[subject] !== 'unsynced') map[subject] = 'synced'
 }
 
-const LOCAL_PENDING_PREFIX = 'practice-pending:'
-/** Legacy English-weekly stash key, written directly by `weeklyPlanProgress`. */
-const WEEKLY_SESSION_PREFIX = 'weekly_session_'
-const WEEKLY_SYNCED_PREFIX = 'weekly_session_synced_'
-/** Must match english `WEEKLY_PLAN_SESSION_META_KEY` — embedded in weekly_plans.progress_data. */
+type PracticeOwner = string | null | undefined
+const LOCAL_PENDING_PREFIX = 'practice-pending:v2:'
 const WEEKLY_SESSION_META_KEY = '__rosie_session'
 
-export function practicePendingLocalKey(kind: PracticePendingKind, scopeKey: string): string {
-  return `${LOCAL_PENDING_PREFIX}${kind}:${scopeKey}`
+function ownerPrefix(userId: string): string {
+  return `${LOCAL_PENDING_PREFIX}${encodeURIComponent(userId)}:`
 }
 
-function weeklySyncedMarkerKey(planId: string): string {
-  return `${WEEKLY_SYNCED_PREFIX}${planId}`
+export function practicePendingLocalKey(userId: string, kind: PracticePendingKind, scopeKey: string): string {
+  return `${ownerPrefix(userId)}${kind}:${scopeKey}`
 }
 
-/** Local write always clears syncedAt — new progress needs another cloud push. */
-export function writeLocalPending<T>(
-  kind: PracticePendingKind,
-  scopeKey: string,
-  envelope: PracticePendingEnvelope<T>,
-): void {
-  if (typeof window === 'undefined' || !scopeKey) return
+function parseEnvelope<T>(raw: string | null): PracticePendingEnvelope<T> | null {
+  if (!raw) return null
   try {
-    const { syncedAt: _ignored, ...rest } = envelope
-    localStorage.setItem(practicePendingLocalKey(kind, scopeKey), JSON.stringify(rest))
-    notifyPracticePendingChanged()
+    const env = JSON.parse(raw) as PracticePendingEnvelope<T>
+    return env && typeof env.version === 'number' && typeof env.savedAt === 'string' &&
+      Number.isFinite(Date.parse(env.savedAt)) && typeof env.date === 'string' && env.stash != null ? env : null
   } catch {
-    /* quota / private mode */
+    return null
   }
 }
 
-export function markLocalPendingSynced(
-  kind: PracticePendingKind,
-  scopeKey: string,
-  savedAt: string,
-): void {
-  if (typeof window === 'undefined' || !scopeKey) return
+function storeEnvelope<T>(
+  userId: string, kind: PracticePendingKind, scopeKey: string, envelope: PracticePendingEnvelope<T>,
+): boolean {
   try {
-    const key = practicePendingLocalKey(kind, scopeKey)
-    const raw = localStorage.getItem(key)
-    if (!raw) return
-    const env = JSON.parse(raw) as PracticePendingEnvelope
-    if (!env || env.savedAt !== savedAt) return
+    const key = practicePendingLocalKey(userId, kind, scopeKey)
+    const existing = parseEnvelope(localStorage.getItem(key))
+    if (existing && Date.parse(existing.savedAt) > Date.parse(envelope.savedAt)) return false
+    localStorage.setItem(key, JSON.stringify(envelope))
+    notifyPracticePendingChanged()
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** Never infer ownership of a legacy draft from the account that happened to sign in.
+ * Call only after loading that account's plan IDs from the server. */
+export function migrateLegacyPlanPending(
+  userId: string, kind: Exclude<PracticePendingKind, 'calc'>, planIds: readonly string[],
+): void {
+  if (!userId || !planIds.length || typeof window === 'undefined') return
+  const plans = new Set(planIds)
+  const prefix = `practice-pending:${kind}:`
+  try {
+    for (const key of Object.keys(localStorage)) {
+      const weekly = kind === 'english_weekly' && key.startsWith('weekly_session_') && !key.startsWith('weekly_session_synced_')
+      if (!weekly && !key.startsWith(prefix)) continue
+      const scope = key.slice(weekly ? 'weekly_session_'.length : prefix.length)
+      if (!scope) continue
+      const raw = localStorage.getItem(key)
+      let envelope: PracticePendingEnvelope | null
+      if (weekly) {
+        if (!raw || !plans.has(scope)) continue
+        let stash: { savedAt?: string }
+        try { stash = JSON.parse(raw) } catch { continue }
+        const savedAt = stash?.savedAt
+        if (!savedAt || !Number.isFinite(Date.parse(savedAt))) continue
+        const syncedAt = localStorage.getItem(`weekly_session_synced_${scope}`) === savedAt ? savedAt : undefined
+        envelope = { version: 1, savedAt, date: businessDate(new Date(savedAt)), stash, syncedAt }
+      } else {
+        envelope = parseEnvelope(raw)
+      }
+      if (!envelope) continue
+      const stash = envelope.stash as { planId?: string; items?: { planAssignment?: { planStart?: string } }[] }
+      if (kind === 'math') {
+        if (!isMathTodayPlanScope(scope) || !Array.isArray(stash.items) || !stash.items.length ||
+          !stash.items.every(item => plans.has(item?.planAssignment?.planStart ?? ''))) continue
+      } else if (kind === 'chinese') {
+        if (!stash.planId || !plans.has(stash.planId) || !scope.split('|').includes(`p=${stash.planId}`)) continue
+      } else if (!plans.has(scope) || (kind === 'english_adaptive' && stash.planId !== scope)) continue
+
+      const current = parseEnvelope(localStorage.getItem(practicePendingLocalKey(userId, kind, scope)))
+      if ((!current || Date.parse(current.savedAt) < Date.parse(envelope.savedAt)) &&
+        !storeEnvelope(userId, kind, scope, envelope)) continue
+      if (localStorage.getItem(key) === raw) {
+        localStorage.removeItem(key)
+        if (weekly) localStorage.removeItem(`weekly_session_synced_${scope}`)
+      }
+    }
+  } catch {
+    // Leave legacy keys untouched if storage is unavailable.
+  }
+}
+
+export function writeLocalPending<T>(
+  userId: PracticeOwner, kind: PracticePendingKind, scopeKey: string, envelope: PracticePendingEnvelope<T>,
+): void {
+  if (!userId || !scopeKey || typeof window === 'undefined') return
+  const { syncedAt: _ignored, ...rest } = envelope
+  storeEnvelope(userId, kind, scopeKey, rest)
+}
+
+export function markLocalPendingSynced(
+  userId: PracticeOwner, kind: PracticePendingKind, scopeKey: string, savedAt: string,
+): void {
+  if (!userId || !scopeKey || typeof window === 'undefined') return
+  try {
+    const key = practicePendingLocalKey(userId, kind, scopeKey)
+    const env = parseEnvelope(localStorage.getItem(key))
+    if (env?.savedAt !== savedAt) return
     localStorage.setItem(key, JSON.stringify({ ...env, syncedAt: savedAt }))
     notifyPracticePendingChanged()
   } catch {
@@ -142,67 +204,31 @@ export function markLocalPendingSynced(
   }
 }
 
-function markWeeklyLocalSynced(planId: string, savedAt: string): void {
-  if (typeof window === 'undefined' || !planId) return
+export function readLocalPending<T>(
+  userId: PracticeOwner, kind: PracticePendingKind, scopeKey: string, today = todayStr(), allowEarlier = false,
+): PracticePendingEnvelope<T> | null {
+  if (!userId || !scopeKey || typeof window === 'undefined') return null
   try {
-    localStorage.setItem(weeklySyncedMarkerKey(planId), savedAt)
-    notifyPracticePendingChanged()
+    const key = practicePendingLocalKey(userId, kind, scopeKey)
+    const raw = localStorage.getItem(key)
+    if (!raw) return null
+    const env = parseEnvelope<T>(raw)
+    if (env && (allowEarlier || pendingPersistsAcrossDays(kind, env) || env.date === today)) return env
+    if (localStorage.getItem(key) === raw) clearLocalPending(userId, kind, scopeKey)
   } catch {
     /* noop */
   }
+  return null
 }
 
-function isWeeklyLocalUnsynced(planId: string, savedAt: string): boolean {
-  if (typeof window === 'undefined') return true
+export function clearLocalPending(
+  userId: PracticeOwner, kind: PracticePendingKind, scopeKey: string, expectedSavedAt?: string,
+): void {
+  if (!userId || !scopeKey || typeof window === 'undefined') return
   try {
-    return localStorage.getItem(weeklySyncedMarkerKey(planId)) !== savedAt
-  } catch {
-    return true
-  }
-}
-
-export function readLocalPending<T>(
-  kind: PracticePendingKind,
-  scopeKey: string,
-  today = todayStr(),
-): PracticePendingEnvelope<T> | null {
-  if (typeof window === 'undefined' || !scopeKey) return null
-  let raw: string | null = null
-  try {
-    raw = localStorage.getItem(practicePendingLocalKey(kind, scopeKey))
-  } catch {
-    return null
-  }
-  if (!raw) return null
-  try {
-    const env = JSON.parse(raw) as PracticePendingEnvelope<T>
-    if (
-      !env ||
-      typeof env.savedAt !== 'string' ||
-      typeof env.version !== 'number' ||
-      (!pendingPersistsAcrossDays(kind) && env.date !== today) ||
-      env.stash == null
-    ) {
-      clearLocalPending(kind, scopeKey)
-      return null
-    }
-    return env
-  } catch {
-    clearLocalPending(kind, scopeKey)
-    return null
-  }
-}
-
-export function clearLocalPending(kind: PracticePendingKind, scopeKey: string): void {
-  if (typeof window === 'undefined' || !scopeKey) return
-  try {
-    localStorage.removeItem(practicePendingLocalKey(kind, scopeKey))
-    if (kind === 'english_weekly') {
-      // English weekly also keeps the legacy `weekly_session_<planId>` stash; leaving
-      // it behind would resurrect a finished session as pending.
-      localStorage.removeItem(`${WEEKLY_SESSION_PREFIX}${scopeKey}`)
-      localStorage.removeItem(weeklySyncedMarkerKey(scopeKey))
-    }
+    const key = practicePendingLocalKey(userId, kind, scopeKey)
+    if (expectedSavedAt && parseEnvelope(localStorage.getItem(key))?.savedAt !== expectedSavedAt) return
+    localStorage.removeItem(key)
     notifyPracticePendingChanged()
   } catch {
     /* noop */
@@ -215,7 +241,7 @@ export async function upsertCloudPending<T>(
   scopeKey: string,
   envelope: PracticePendingEnvelope<T>,
 ): Promise<void> {
-  if (!scopeKey) return
+  if (!userId || !scopeKey) throw new Error('请先登录。')
   const { error } = await supabase.from('practice_pending_sessions').upsert(
     {
       user_id: userId,
@@ -249,13 +275,10 @@ export async function fetchCloudPending<T>(
     !env ||
     typeof env.savedAt !== 'string' ||
     typeof env.version !== 'number' ||
-    (!pendingPersistsAcrossDays(kind) && env.date !== today) ||
+    (!pendingPersistsAcrossDays(kind, env) && env.date !== today) ||
     env.stash == null
   ) {
-    // Stale or corrupt cloud row — drop so it cannot resurrect after local expiry.
-    if (data) {
-      void clearCloudPending(userId, kind, scopeKey)
-    }
+    // A read must never delete a newer draft that arrived while the request was in flight.
     return null
   }
   // Anything read back from the table is by definition already uploaded.
@@ -266,14 +289,16 @@ export async function clearCloudPending(
   userId: string,
   kind: PracticePendingKind,
   scopeKey: string,
+  through: string,
 ): Promise<void> {
-  if (!scopeKey) return
+  if (!userId || !scopeKey) return
   const { error } = await supabase
     .from('practice_pending_sessions')
     .delete()
     .eq('user_id', userId)
     .eq('kind', kind)
     .eq('scope_key', scopeKey)
+    .lte('saved_at', through)
   if (error) throw error
 }
 
@@ -284,7 +309,7 @@ export function pickBestPending<T>(
   if (!local && !cloud) return null
   if (!local) return cloud
   if (!cloud) return local
-  return cloud.savedAt > local.savedAt ? cloud : local
+  return Date.parse(cloud.savedAt) > Date.parse(local.savedAt) ? cloud : local
 }
 
 export async function resolvePending<T>(
@@ -292,11 +317,13 @@ export async function resolvePending<T>(
   kind: PracticePendingKind,
   scopeKey: string,
 ): Promise<PracticePendingEnvelope<T> | null> {
-  const local = readLocalPending<T>(kind, scopeKey)
-  if (!userId) return local
+  if (!userId) return null
+  const local = readLocalPending<T>(userId, kind, scopeKey)
   try {
     const cloud = await fetchCloudPending<T>(userId, kind, scopeKey)
-    return pickBestPending(local, cloud)
+    const current = readLocalPending<T>(userId, kind, scopeKey)
+    if (current?.savedAt !== local?.savedAt) return current
+    return pickBestPending(current, cloud)
   } catch {
     return local
   }
@@ -310,30 +337,23 @@ export async function resolvePending<T>(
  * make the homepage badge cry wolf and re-upload identical data.
  */
 export function mirrorResolvedPending<T>(
-  kind: PracticePendingKind,
-  scopeKey: string,
-  envelope: PracticePendingEnvelope<T>,
+  userId: PracticeOwner, kind: PracticePendingKind, scopeKey: string, envelope: PracticePendingEnvelope<T>,
 ): void {
-  if (typeof window === 'undefined' || !scopeKey) return
-  const wasSynced = !isPendingUnsynced(envelope)
-  writeLocalPending(kind, scopeKey, envelope)
-  if (!wasSynced) return
-  markLocalPendingSynced(kind, scopeKey, envelope.savedAt)
-  if (kind === 'english_weekly') markWeeklyLocalSynced(scopeKey, envelope.savedAt)
+  if (!userId || !scopeKey || typeof window === 'undefined') return
+  storeEnvelope(userId, kind, scopeKey, envelope)
 }
 
 export async function clearPendingEverywhere(
-  userId: string | null | undefined,
-  kind: PracticePendingKind,
-  scopeKey: string,
+  userId: PracticeOwner, kind: PracticePendingKind, scopeKey: string, expectedSavedAt?: string,
 ): Promise<void> {
-  clearLocalPending(kind, scopeKey)
-  if (userId) {
-    try {
-      await clearCloudPending(userId, kind, scopeKey)
-    } catch {
-      /* ignore */
-    }
+  if (!userId) return
+  const local = readLocalPending(userId, kind, scopeKey, todayStr(), true)
+  const through = expectedSavedAt ?? local?.savedAt ?? new Date().toISOString()
+  clearLocalPending(userId, kind, scopeKey, through)
+  try {
+    await clearCloudPending(userId, kind, scopeKey, through)
+  } catch {
+    /* A finished session should still close on a network failure. */
   }
 }
 
@@ -344,362 +364,126 @@ export type SyncLocalPendingResult = {
   kinds: PracticePendingKind[]
 }
 
-function parsePendingKey(key: string): { kind: PracticePendingKind; scopeKey: string } | null {
-  if (!key.startsWith(LOCAL_PENDING_PREFIX)) return null
-  const rest = key.slice(LOCAL_PENDING_PREFIX.length)
-  const colon = rest.indexOf(':')
-  if (colon <= 0) return null
-  const kind = rest.slice(0, colon) as PracticePendingKind
-  const scopeKey = rest.slice(colon + 1)
-  if (!scopeKey) return null
-  if (
-    kind !== 'calc' &&
-    kind !== 'chinese' &&
-    kind !== 'math' &&
-    kind !== 'english_adaptive' &&
-    kind !== 'english_weekly'
-  ) {
-    return null
-  }
-  return { kind, scopeKey }
-}
+type PendingRef = { kind: PracticePendingKind; scopeKey: string; envelope: PracticePendingEnvelope }
 
-function isActiveEnvelope(
-  raw: unknown,
-  today: string,
-  kind: PracticePendingKind,
-): PracticePendingEnvelope | null {
-  if (!raw || typeof raw !== 'object') return null
-  const env = raw as PracticePendingEnvelope
-  if (
-    typeof env.savedAt !== 'string' ||
-    typeof env.version !== 'number' ||
-    (!pendingPersistsAcrossDays(kind) && env.date !== today) ||
-    env.stash == null
-  ) {
-    return null
-  }
-  return env
-}
-
-function savedAtIsToday(savedAt: string, today: string): boolean {
-  const t = new Date(savedAt)
-  if (Number.isNaN(t.getTime())) return false
-  // savedAt is a UTC ISO string; compare in local time so evening sessions west
-  // of UTC aren't mistaken for tomorrow's.
-  return localDateStr(t) === today
-}
-
-async function syncWeeklyPendingToCloud(
-  userId: string,
-  planId: string,
-  stash: unknown,
-): Promise<void> {
-  const saved = await patchWeeklyPlanCloudProgress(userId, planId, progress => ({
-    ...progress, [WEEKLY_SESSION_META_KEY]: stash,
-  }))
-  if (!saved) throw new Error('weekly plan not found')
-}
-
-export type LocalPendingCounts = {
-  /** Same-day local pending sessions (synced or not). */
-  total: number
-  /** Local revisions not yet successfully uploaded. */
-  unsynced: number
-}
-
-/** How many active local pending sessions exist (adaptive snapshots may predate today). */
-export function countLocalPendingSessions(today = todayStr()): LocalPendingCounts {
-  if (typeof window === 'undefined') return { total: 0, unsynced: 0 }
-  let total = 0
-  let unsynced = 0
-  const seenWeekly = new Set<string>()
+function activePending(userId: PracticeOwner, today: string): PendingRef[] {
+  if (!userId || typeof window === 'undefined') return []
+  const prefix = ownerPrefix(userId)
+  const entries: PendingRef[] = []
   try {
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i)
-      if (!key) continue
-      if (key.startsWith(LOCAL_PENDING_PREFIX)) {
-        const parsed = parsePendingKey(key)
-        if (!parsed) continue
-        try {
-          const env = isActiveEnvelope(
-            JSON.parse(localStorage.getItem(key) ?? ''),
-            today,
-            parsed.kind,
-          )
-          if (!env) continue
-          total += 1
-          if (isPendingUnsynced(env)) unsynced += 1
-          if (parsed.kind === 'english_weekly') seenWeekly.add(parsed.scopeKey)
-        } catch {
-          /* skip */
-        }
-      }
-    }
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i)
-      if (!key?.startsWith(WEEKLY_SESSION_PREFIX)) continue
-      if (key.startsWith(WEEKLY_SYNCED_PREFIX)) continue
-      const planId = key.slice(WEEKLY_SESSION_PREFIX.length)
-      if (!planId || seenWeekly.has(planId)) continue
-      try {
-        const stash = JSON.parse(localStorage.getItem(key) ?? '') as { savedAt?: string }
-        if (stash && typeof stash.savedAt === 'string' && savedAtIsToday(stash.savedAt, today)) {
-          total += 1
-          if (isWeeklyLocalUnsynced(planId, stash.savedAt)) unsynced += 1
-        }
-      } catch {
-        /* skip */
-      }
+    for (const key of Object.keys(localStorage)) {
+      if (!key.startsWith(prefix)) continue
+      const split = key.indexOf(':', prefix.length)
+      if (split < 0 || split === key.length - 1) continue
+      const kind = key.slice(prefix.length, split) as PracticePendingKind
+      if (!kindToSubject(kind)) continue
+      const envelope = parseEnvelope(localStorage.getItem(key))
+      if (!envelope || (!pendingPersistsAcrossDays(kind, envelope) && envelope.date !== today)) continue
+      entries.push({ kind, scopeKey: key.slice(split + 1), envelope })
     }
   } catch {
-    return { total, unsynced }
+    /* Storage can be unavailable in private mode. */
   }
-  return { total, unsynced }
+  return entries
 }
 
-/**
- * Per today-plan card: whether this subject has local mid-session progress,
- * and whether that revision is already uploaded.
- * English aggregates weekly + adaptive (any unsynced → unsynced).
- */
+export type LocalPendingCounts = { total: number; unsynced: number }
+
+export function countLocalPendingSessions(userId: PracticeOwner, today = todayStr()): LocalPendingCounts {
+  const entries = activePending(userId, today)
+  return { total: entries.length, unsynced: entries.filter(item => isPendingUnsynced(item.envelope)).length }
+}
+
+function todayPlanEntries(userId: PracticeOwner, today: string) {
+  return activePending(userId, today).filter(({ kind, scopeKey }) =>
+    !(kind === 'chinese' && isChineseFreePracticeScope(scopeKey)) &&
+    !(kind === 'math' && !isMathTodayPlanScope(scopeKey)))
+}
+
 export function getTodayPlanSyncStatus(
-  today = todayStr(),
+  userId: PracticeOwner, today = todayStr(),
 ): Record<TodayPlanSubjectKey, TodayPlanSyncStatus> {
   const map = emptySubjectSync()
-  if (typeof window === 'undefined') return map
-  const seenWeekly = new Set<string>()
-  try {
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i)
-      if (!key?.startsWith(LOCAL_PENDING_PREFIX)) continue
-      const parsed = parsePendingKey(key)
-      if (!parsed) continue
-      const subject = kindToSubject(parsed.kind)
-      if (!subject) continue
-      if (parsed.kind === 'chinese' && isChineseFreePracticeScope(parsed.scopeKey)) continue
-      if (parsed.kind === 'math' && !isMathTodayPlanScope(parsed.scopeKey)) continue
-      try {
-        const env = isActiveEnvelope(
-          JSON.parse(localStorage.getItem(key) ?? ''),
-          today,
-          parsed.kind,
-        )
-        if (!env) continue
-        bumpSubjectSync(map, subject, isPendingUnsynced(env))
-        if (parsed.kind === 'english_weekly') seenWeekly.add(parsed.scopeKey)
-      } catch {
-        /* skip */
-      }
-    }
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i)
-      if (!key?.startsWith(WEEKLY_SESSION_PREFIX)) continue
-      if (key.startsWith(WEEKLY_SYNCED_PREFIX)) continue
-      const planId = key.slice(WEEKLY_SESSION_PREFIX.length)
-      if (!planId || seenWeekly.has(planId)) continue
-      try {
-        const stash = JSON.parse(localStorage.getItem(key) ?? '') as { savedAt?: string }
-        if (stash && typeof stash.savedAt === 'string' && savedAtIsToday(stash.savedAt, today)) {
-          bumpSubjectSync(map, 'english', isWeeklyLocalUnsynced(planId, stash.savedAt))
-        }
-      } catch {
-        /* skip */
-      }
-    }
-  } catch {
-    return map
+  for (const { kind, envelope } of todayPlanEntries(userId, today)) {
+    const subject = kindToSubject(kind)
+    if (subject) bumpSubjectSync(map, subject, isPendingUnsynced(envelope))
   }
   return map
 }
 
-type PendingRef = { kind: PracticePendingKind; scopeKey: string }
-
-function subjectMatchesKind(subject: TodayPlanSubjectKey, kind: PracticePendingKind): boolean {
-  const mapped = kindToSubject(kind)
-  return mapped === subject
-}
-
-/** Active pending refs that light the today-plan card for `subject`. */
 export function listTodayPendingForSubject(
-  subject: TodayPlanSubjectKey,
-  today = todayStr(),
+  userId: PracticeOwner, subject: TodayPlanSubjectKey, today = todayStr(),
 ): PendingRef[] {
-  const out: PendingRef[] = []
-  const seenWeekly = new Set<string>()
-  if (typeof window === 'undefined') return out
-  try {
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i)
-      if (!key?.startsWith(LOCAL_PENDING_PREFIX)) continue
-      const parsed = parsePendingKey(key)
-      if (!parsed || !subjectMatchesKind(subject, parsed.kind)) continue
-      if (parsed.kind === 'chinese' && isChineseFreePracticeScope(parsed.scopeKey)) continue
-      if (parsed.kind === 'math' && !isMathTodayPlanScope(parsed.scopeKey)) continue
-      try {
-        const env = isActiveEnvelope(
-          JSON.parse(localStorage.getItem(key) ?? ''),
-          today,
-          parsed.kind,
-        )
-        if (!env) continue
-        out.push(parsed)
-        if (parsed.kind === 'english_weekly') seenWeekly.add(parsed.scopeKey)
-      } catch {
-        /* skip */
-      }
-    }
-    if (subject === 'english') {
-      for (let i = 0; i < localStorage.length; i++) {
-        const key = localStorage.key(i)
-        if (!key?.startsWith(WEEKLY_SESSION_PREFIX)) continue
-        if (key.startsWith(WEEKLY_SYNCED_PREFIX)) continue
-        const planId = key.slice(WEEKLY_SESSION_PREFIX.length)
-        if (!planId || seenWeekly.has(planId)) continue
-        try {
-          const stash = JSON.parse(localStorage.getItem(key) ?? '') as { savedAt?: string }
-          if (stash && typeof stash.savedAt === 'string' && savedAtIsToday(stash.savedAt, today)) {
-            out.push({ kind: 'english_weekly', scopeKey: planId })
-          }
-        } catch {
-          /* skip */
-        }
-      }
-    }
-  } catch {
-    return out
-  }
-  return out
+  return todayPlanEntries(userId, today).filter(item => kindToSubject(item.kind) === subject)
 }
 
-async function clearWeeklyCloudSession(userId: string, planId: string): Promise<void> {
-  await patchWeeklyPlanCloudProgress(userId, planId, current => {
-    if (!(WEEKLY_SESSION_META_KEY in current)) return null
-    const next = { ...current }
+/** Backups and explicit stashes both update only the session field. The compare
+ * runs again inside every optimistic retry, after reading the latest row. */
+export async function patchWeeklyPendingSession(
+  userId: string, planId: string, stash: unknown | null, through: string,
+): Promise<Record<string, unknown>> {
+  const incoming = Date.parse(through)
+  if (!Number.isFinite(incoming)) throw new Error('无效的备份时间。')
+  const saved = await patchWeeklyPlanCloudProgress(userId, planId, progress => {
+    const current = progress[WEEKLY_SESSION_META_KEY] as { savedAt?: string } | undefined
+    if (current?.savedAt && Date.parse(current.savedAt) > incoming) {
+      throw new Error('另一台设备已有更新的练习进度。')
+    }
+    if (stash) return { ...progress, [WEEKLY_SESSION_META_KEY]: stash }
+    if (!current) return null
+    const next = { ...progress }
     delete next[WEEKLY_SESSION_META_KEY]
     return next
   })
+  if (!saved) throw new Error('找不到这份英语计划。')
+  return saved
 }
 
-/**
- * Discard same-day mid-session pending for one today-plan subject (local + cloud).
- * Does not touch completed daily progress.
- */
 export async function clearTodayPlanSubjectPending(
-  userId: string | null | undefined,
-  subject: TodayPlanSubjectKey,
-  today = todayStr(),
+  userId: PracticeOwner, subject: TodayPlanSubjectKey, today = todayStr(),
 ): Promise<{ cleared: number; failed: number }> {
-  const refs = listTodayPendingForSubject(subject, today)
   let cleared = 0
   let failed = 0
-  for (const { kind, scopeKey } of refs) {
-    if (userId) {
-      try {
-        if (kind === 'english_weekly') {
-          await clearWeeklyCloudSession(userId, scopeKey)
-        } else {
-          await clearCloudPending(userId, kind, scopeKey)
-        }
-      } catch {
-        failed += 1
+  if (!userId) return { cleared, failed }
+  for (const { kind, scopeKey, envelope } of listTodayPendingForSubject(userId, subject, today)) {
+    try {
+      if (kind === 'english_weekly') {
+        await patchWeeklyPendingSession(userId, scopeKey, null, envelope.savedAt)
+      } else {
+        await clearCloudPending(userId, kind, scopeKey, envelope.savedAt)
       }
+      clearLocalPending(userId, kind, scopeKey, envelope.savedAt)
+      cleared += 1
+    } catch {
+      // Retain the local copy so the user can retry a failed reset.
+      failed += 1
     }
-    clearLocalPending(kind, scopeKey)
-    cleared += 1
   }
   return { cleared, failed }
 }
 
-/**
- * Push unsynced active localStorage pending sessions to Supabase.
- * - calc / chinese / math / english_adaptive → practice_pending_sessions
- * - english_weekly → weekly_plans.progress_data.__rosie_session
- * Already-synced revisions are skipped.
- */
-export async function syncAllLocalPendingToCloud(
-  userId: string,
-): Promise<SyncLocalPendingResult> {
-  const today = todayStr()
+export async function syncAllLocalPendingToCloud(userId: string): Promise<SyncLocalPendingResult> {
   let synced = 0
   let failed = 0
-  const kindSet = new Set<PracticePendingKind>()
-  const syncedWeekly = new Set<string>()
-
-  if (typeof window === 'undefined') {
-    return { synced: 0, failed: 0, kinds: [] }
-  }
-
-  const pendingKeys: string[] = []
-  const weeklyKeys: string[] = []
-  try {
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i)
-      if (!key) continue
-      if (key.startsWith(LOCAL_PENDING_PREFIX)) pendingKeys.push(key)
-      else if (key.startsWith(WEEKLY_SESSION_PREFIX) && !key.startsWith(WEEKLY_SYNCED_PREFIX)) {
-        weeklyKeys.push(key)
-      }
-    }
-  } catch {
-    return { synced: 0, failed: 0, kinds: [] }
-  }
-
-  for (const key of pendingKeys) {
-    const parsed = parsePendingKey(key)
-    if (!parsed) continue
-    let env: PracticePendingEnvelope | null = null
+  const kinds = new Set<PracticePendingKind>()
+  for (const { kind, scopeKey, envelope } of activePending(userId, todayStr())) {
+    if (!isPendingUnsynced(envelope)) continue
+    const current = readLocalPending(userId, kind, scopeKey)
+    if (current?.savedAt !== envelope.savedAt || !isPendingUnsynced(current)) continue
     try {
-      env = isActiveEnvelope(JSON.parse(localStorage.getItem(key) ?? ''), today, parsed.kind)
-    } catch {
-      failed += 1
-      continue
-    }
-    if (!env || !isPendingUnsynced(env)) continue
-
-    try {
-      if (parsed.kind === 'english_weekly') {
-        await syncWeeklyPendingToCloud(userId, parsed.scopeKey, env.stash)
-        syncedWeekly.add(parsed.scopeKey)
-        markWeeklyLocalSynced(parsed.scopeKey, env.savedAt)
+      if (kind === 'english_weekly') {
+        await patchWeeklyPendingSession(userId, scopeKey, envelope.stash, envelope.savedAt)
       } else {
-        await upsertCloudPending(userId, parsed.kind, parsed.scopeKey, env)
+        await upsertCloudPending(userId, kind, scopeKey, envelope)
       }
-      markLocalPendingSynced(parsed.kind, parsed.scopeKey, env.savedAt)
+      markLocalPendingSynced(userId, kind, scopeKey, envelope.savedAt)
       synced += 1
-      kindSet.add(parsed.kind)
+      kinds.add(kind)
     } catch {
       failed += 1
     }
   }
-
-  for (const key of weeklyKeys) {
-    const planId = key.slice(WEEKLY_SESSION_PREFIX.length)
-    if (!planId || syncedWeekly.has(planId)) continue
-    let stash: { savedAt?: string } | null = null
-    try {
-      stash = JSON.parse(localStorage.getItem(key) ?? '') as { savedAt?: string }
-    } catch {
-      failed += 1
-      continue
-    }
-    if (!stash || typeof stash.savedAt !== 'string' || !savedAtIsToday(stash.savedAt, today)) {
-      continue
-    }
-    if (!isWeeklyLocalUnsynced(planId, stash.savedAt)) continue
-    try {
-      await syncWeeklyPendingToCloud(userId, planId, stash)
-      markWeeklyLocalSynced(planId, stash.savedAt)
-      // Mirror envelope mark if present
-      markLocalPendingSynced('english_weekly', planId, stash.savedAt)
-      synced += 1
-      kindSet.add('english_weekly')
-    } catch {
-      failed += 1
-    }
-  }
-
-  return { synced, failed, kinds: [...kindSet] }
+  return { synced, failed, kinds: [...kinds] }
 }
 
 /** Local write + optional immediate cloud upsert. */
@@ -710,10 +494,14 @@ export async function persistPending<T>(opts: {
   envelope: PracticePendingEnvelope<T>
   syncCloud?: boolean
 }): Promise<void> {
-  writeLocalPending(opts.kind, opts.scopeKey, opts.envelope)
+  writeLocalPending(opts.userId, opts.kind, opts.scopeKey, opts.envelope)
   if (opts.syncCloud && opts.userId) {
-    await upsertCloudPending(opts.userId, opts.kind, opts.scopeKey, opts.envelope)
-    markLocalPendingSynced(opts.kind, opts.scopeKey, opts.envelope.savedAt)
+    if (opts.kind === 'english_weekly') {
+      await patchWeeklyPendingSession(opts.userId, opts.scopeKey, opts.envelope.stash, opts.envelope.savedAt)
+    } else {
+      await upsertCloudPending(opts.userId, opts.kind, opts.scopeKey, opts.envelope)
+    }
+    markLocalPendingSynced(opts.userId, opts.kind, opts.scopeKey, opts.envelope.savedAt)
   }
 }
 
@@ -760,18 +548,21 @@ export function usePracticePendingLifecycle<T>(opts: LifecycleOpts<T>): {
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const persistLocalNow = useCallback(() => {
-    if (!enabled || !scopeKey) return
+    if (!enabled || !scopeKey || !userId) return null
+    // Answer changes already persist a revision. Changing tabs must not give
+    // an older answer sheet a new timestamp and overwrite a newer device.
+    const local = readLocalPending<T>(userId, kind, scopeKey)
+    if (local) return local
     const env = getEnvelopeRef.current()
-    if (!env) return
-    writeLocalPending(kind, scopeKey, env)
-  }, [enabled, kind, scopeKey])
+    if (env) writeLocalPending(userId, kind, scopeKey, env)
+    return env
+  }, [enabled, userId, kind, scopeKey])
 
   const flushCloudNow = useCallback(async (): Promise<boolean> => {
     if (!enabled || !scopeKey) return true
-    const env = getEnvelopeRef.current()
-    if (!env) return true
-    writeLocalPending(kind, scopeKey, env)
     if (!userId) return false
+    const env = persistLocalNow()
+    if (!env || !isPendingUnsynced(env)) return true
     try {
       if (cloudUpsert) {
         await cloudUpsert(env)
@@ -779,15 +570,11 @@ export function usePracticePendingLifecycle<T>(opts: LifecycleOpts<T>): {
         await upsertCloudPending(userId, kind, scopeKey, env)
       }
     } catch {
-      // Progress is already safe in localStorage; the homepage「备份进度」button retries.
       return false
     }
-    markLocalPendingSynced(kind, scopeKey, env.savedAt)
-    if (kind === 'english_weekly') {
-      markWeeklyLocalSynced(scopeKey, env.savedAt)
-    }
+    markLocalPendingSynced(userId, kind, scopeKey, env.savedAt)
     return true
-  }, [enabled, scopeKey, userId, kind, cloudUpsert])
+  }, [enabled, scopeKey, userId, kind, cloudUpsert, persistLocalNow])
 
   const scheduleBackgroundCloud = useCallback(() => {
     persistLocalNow()
@@ -808,7 +595,6 @@ export function usePracticePendingLifecycle<T>(opts: LifecycleOpts<T>): {
     // A debounced timer would never fire on unload — write locally, then try the
     // cloud immediately and let the browser deliver it if it can.
     const onPageHide = () => {
-      persistLocalNow()
       if (timerRef.current) {
         clearTimeout(timerRef.current)
         timerRef.current = null

@@ -1,3 +1,4 @@
+import { todayStr } from '@rosie/core/calendar'
 import { BLOCKS, blockById, VERTICAL_BLOCK_IDS } from './calc-blocks'
 import { addHasCarry, hasAnyCarry, subHasBorrow } from './calc-block-gens'
 import { parseSignature } from './calc-ast'
@@ -36,12 +37,10 @@ import type {
 
 export { allocatePercentages }
 
-/** Online and offline entry points supply the learner's local calendar day.
+/** Online and offline entry points supply the Shanghai business day.
  * Keep the standalone selection engine independent of the app and auth client. */
 function practiceDay(ctx: Pick<BuildCtx, 'today'>): string {
-  if (ctx.today) return ctx.today
-  const now = new Date()
-  return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
+  return ctx.today ?? todayStr()
 }
 
 /** Coin reward including streak bonus. coinBase already accounts for ×2 on challenge questions. */

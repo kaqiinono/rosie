@@ -1,16 +1,30 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import Image from 'next/image'
 import Link from 'next/link'
-import { OrbBackground, PageBreadcrumb } from '@rosie/ui'
+import { businessDate, shiftCalendarDay, useTodayStr } from '@rosie/core'
+import {
+  ArrowIcon,
+  BookOpen,
+  Check,
+  LearningIcon,
+  LoadingOverlay,
+  PageShell,
+  Pencil,
+  StickerCard,
+} from '@rosie/ui'
+import { Badge, Button, Progress, SegmentedControl } from '@rosie/ui/themes'
+import { homeIllustrations as art } from '@/components/home/homeIllustrations'
 import {
   filterMistakes,
   MODULE_LABEL,
   useUnifiedMistakes,
+  type MistakeModule,
   type MistakeModuleFilter,
   type MistakeStatusFilter,
+  type UnifiedMistakeItem,
 } from '@/hooks/useUnifiedMistakes'
-import { Button } from '@rosie/ui/themes'
 
 const STATUS_TABS: { key: MistakeStatusFilter; label: string }[] = [
   { key: 'unresolved', label: '未改正' },
@@ -18,60 +32,26 @@ const STATUS_TABS: { key: MistakeStatusFilter; label: string }[] = [
   { key: 'all', label: '全部' },
 ]
 
-const MODULE_TABS: { key: MistakeModuleFilter; label: string }[] = [
-  { key: 'all', label: '全部模块' },
-  { key: 'math', label: '数学' },
-  { key: 'calc', label: '口算' },
-  { key: 'english', label: '英语' },
-]
+const MODULES: MistakeModule[] = ['math', 'calc', 'english', 'chinese']
 
-const MODULE_STYLE: Record<string, { bg: string; text: string; border: string }> = {
-  math: { bg: 'rgba(59,130,246,.1)', text: '#1d4ed8', border: 'rgba(59,130,246,.25)' },
-  calc: { bg: 'rgba(139,92,246,.1)', text: '#6d28d9', border: 'rgba(139,92,246,.25)' },
-  english: { bg: 'rgba(233,69,96,.1)', text: '#be123c', border: 'rgba(233,69,96,.25)' },
-}
+const MODULE_STYLE = {
+  math: { tone: 'sky', color: 'indigo', ink: 'text-indigo-950', accent: 'text-indigo-800' },
+  calc: { tone: 'violet', color: 'violet', ink: 'text-violet-950', accent: 'text-violet-800' },
+  english: { tone: 'mint', color: 'jade', ink: 'text-emerald-950', accent: 'text-emerald-800' },
+  chinese: { tone: 'peach', color: 'orange', ink: 'text-orange-950', accent: 'text-orange-800' },
+} as const
 
-function formatWhen(iso: string): string {
-  if (!iso) return ''
-  const t = new Date(iso).getTime()
-  if (!Number.isFinite(t)) return ''
-  const diff = (Date.now() - t) / 1000
-  if (diff < 86400) return '今天'
-  if (diff < 86400 * 2) return '昨天'
-  const d = new Date(iso)
-  return `${d.getMonth() + 1}/${d.getDate()}`
-}
-
-function FilterChip({
-  active,
-  label,
-  count,
-  onClick,
-}: {
-  active: boolean
-  label: string
-  count?: number
-  onClick: () => void
-}) {
-  return (
-    <Button
-      type="button"
-      onClick={onClick}
-      variant={active ? 'solid' : 'soft'}
-      color={active ? 'ruby' : 'gray'}
-      radius="full"
-      size="1"
-    >
-      {label}
-      {count != null && count > 0 && (
-        <span className={active ? 'text-white/90' : 'text-rose-500'}>{count}</span>
-      )}
-    </Button>
-  )
+function formatWhen(iso: string, today: string): string {
+  const day = businessDate(iso)
+  if (!day) return ''
+  if (day === today) return '今天'
+  if (day === shiftCalendarDay(today, -1)) return '昨天'
+  return `${Number(day.slice(5, 7))}/${Number(day.slice(8))}`
 }
 
 export default function UnifiedMistakesPage() {
   const { items, isLoading, counts } = useUnifiedMistakes()
+  const today = useTodayStr()
   const [statusFilter, setStatusFilter] = useState<MistakeStatusFilter>('unresolved')
   const [moduleFilter, setModuleFilter] = useState<MistakeModuleFilter>('all')
 
@@ -80,228 +60,258 @@ export default function UnifiedMistakesPage() {
     [items, statusFilter, moduleFilter],
   )
 
-  const grouped = useMemo(() => {
-    const math = filtered.filter((i) => i.module === 'math')
-    const calc = filtered.filter((i) => i.module === 'calc')
-    const english = filtered.filter((i) => i.module === 'english')
-    return { math, calc, english }
-  }, [filtered])
-
   return (
-    <>
-      <OrbBackground variant="home" />
-
-      {/* 面包屑 inline 与内容左缘对齐（fixed 变体宽屏时会落在容器外留白里） */}
-      <div className="relative z-1 mx-auto min-h-screen max-w-[1120px] px-4 pt-5 pb-12">
-        <PageBreadcrumb variant="inline" showAccount />
-        {/* Header */}
-        <div
-          className="mb-5 rounded-[18px] px-5 py-4"
-          style={{
-            background: '#fee2e2',
-            border: '2px solid rgba(244,63,94,.2)',
-            boxShadow: '0 3px 0 rgba(244,63,94,.3)',
-          }}
-        >
-          <div className="flex items-center gap-2">
-            <span className="text-2xl">📕</span>
-            <h1 className="text-[18px] font-extrabold text-rose-900">错题本</h1>
-            {counts.unresolved > 0 && (
-              <span className="rounded-full bg-rose-500 px-2 py-0.5 text-[11px] font-bold text-white">
-                {counts.unresolved} 待练
-              </span>
-            )}
-          </div>
-          <p className="mt-1.5 text-[13px] leading-relaxed text-rose-800/80">
-            汇总数学、口算、英语错题 · 点击进入对应练习 · 答对后自动标记为已改正
-          </p>
-        </div>
-
-        {/* Status filter */}
-        <div className="mb-3 flex flex-wrap gap-2">
-          {STATUS_TABS.map((tab) => (
-            <FilterChip
-              key={tab.key}
-              active={statusFilter === tab.key}
-              label={tab.label}
-              count={
-                tab.key === 'unresolved'
-                  ? counts.unresolved
-                  : tab.key === 'resolved'
-                    ? counts.resolved
-                    : counts.total
-              }
-              onClick={() => setStatusFilter(tab.key)}
+    <PageShell title="错题本" icon={<LearningIcon name="focus" size={26} />} showAccount fillContent>
+      {isLoading ? (
+        <LoadingOverlay visible placement="content" />
+      ) : (
+        <div className="space-y-6 pb-8">
+          <StickerCard
+            as="section"
+            tone="warning"
+            className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-3 md:grid-cols-[auto_1fr_32%]"
+          >
+            <Image
+              src={art.mistakes}
+              alt=""
+              width={104}
+              height={104}
+              unoptimized
+              className="size-18 object-contain sm:size-24"
             />
-          ))}
-        </div>
-
-        {/* Module filter */}
-        <div className="mb-5 flex flex-wrap gap-2">
-          {MODULE_TABS.map((tab) => (
-            <FilterChip
-              key={tab.key}
-              active={moduleFilter === tab.key}
-              label={tab.label}
-              onClick={() => setModuleFilter(tab.key)}
-            />
-          ))}
-        </div>
-
-        {isLoading && <div className="py-16 text-center text-[13px] text-gray-400">加载中…</div>}
-
-        {!isLoading && filtered.length === 0 && (
-          <div className="flex flex-col items-center gap-3 rounded-[16px] border-2 border-dashed border-rose-200 bg-white py-16 text-center">
-            <div className="text-5xl">{statusFilter === 'unresolved' ? '🎉' : '📭'}</div>
-            <div className="text-[15px] font-bold text-gray-700">
-              {statusFilter === 'unresolved'
-                ? '没有待改正的错题'
-                : statusFilter === 'resolved'
-                  ? '还没有已改正的记录'
-                  : '错题本是空的'}
+            <div>
+              <h2 className="text-xl leading-tight font-black text-amber-950 sm:text-2xl">
+                {counts.unresolved > 0 ? (
+                  <>
+                    还有 <span className="text-3xl text-orange-700 sm:text-4xl">{counts.unresolved}</span> 题待练
+                  </>
+                ) : counts.total > 0 ? '错题都改正啦！' : '我的错题本'}
+              </h2>
+              <p className="mt-1.5 text-sm leading-relaxed font-medium text-amber-900">
+                {counts.unresolved > 0
+                  ? '点开一道题，答对后会自动移到「已改正」。'
+                  : counts.total > 0
+                    ? '每一道题都练对了，真棒！'
+                    : '数学、口算、英语和语文的错题都会收在这里。'}
+              </p>
             </div>
-            <p className="max-w-[280px] text-[12px] leading-relaxed text-gray-500">
-              {statusFilter === 'unresolved'
-                ? '数学、口算、英语中答错的题目会自动收录到这里'
-                : '完成练习并答对后，错题会移入「已改正」'}
-            </p>
-            {statusFilter !== 'unresolved' && (
-              <Button
-                type="button"
-                onClick={() => setStatusFilter('unresolved')}
-                variant="solid"
-                color="ruby"
-                size="1"
-                className="mt-1"
-              >
-                查看未改正
-              </Button>
+            {counts.total > 0 && (
+              <div className="col-span-full space-y-2 md:col-span-1">
+                <div className="flex items-center justify-between text-sm font-bold text-amber-950">
+                  <span className="flex items-center gap-1.5 text-green-800">
+                    <Check aria-hidden size={18} strokeWidth={3} />
+                    已改正
+                  </span>
+                  <span className="tabular-nums">{counts.resolved} / {counts.total} 题</span>
+                </div>
+                <Progress
+                  aria-label="错题改正进度"
+                  aria-valuetext={`共 ${counts.total} 题，已改正 ${counts.resolved} 题`}
+                  value={counts.resolved}
+                  max={counts.total}
+                  color="grass"
+                  size="3"
+                  radius="full"
+                />
+              </div>
             )}
-          </div>
-        )}
+          </StickerCard>
 
-        {!isLoading && filtered.length > 0 && (
-          <div className="space-y-6">
-            {(moduleFilter === 'all' || moduleFilter === 'math') && grouped.math.length > 0 && (
-              <MistakeSection module="math" items={grouped.math} />
-            )}
-            {(moduleFilter === 'all' || moduleFilter === 'calc') && grouped.calc.length > 0 && (
-              <MistakeSection module="calc" items={grouped.calc} />
-            )}
-            {(moduleFilter === 'all' || moduleFilter === 'english') &&
-              grouped.english.length > 0 && (
-                <MistakeSection module="english" items={grouped.english} />
-              )}
-          </div>
-        )}
+          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+            <div role="group" aria-label="按改正状态筛选" className="flex flex-wrap gap-2">
+              {STATUS_TABS.map(({ key, label }) => {
+                const active = key === statusFilter
+                return (
+                  <Button
+                    key={key}
+                    type="button"
+                    aria-pressed={active}
+                    color={active ? 'amber' : 'gray'}
+                    variant={active ? 'solid' : 'surface'}
+                    radius="full"
+                    className="min-h-11 grow md:grow-0"
+                    onClick={() => setStatusFilter(key)}
+                  >
+                    {label}
+                    <span className="tabular-nums">{key === 'all' ? counts.total : counts[key]}</span>
+                  </Button>
+                )
+              })}
+            </div>
 
-        {!isLoading &&
-          counts.unresolved > 0 &&
-          statusFilter === 'unresolved' &&
-          moduleFilter !== 'math' && (
-            <div className="mt-6">
-              <Link
-                href="/calc/session?mode=mistakes&count=3&time=0"
-                className="block w-full rounded-2xl py-3.5 text-center text-[14px] font-extrabold text-white no-underline transition-all hover:-translate-y-0.5"
-                style={{
-                  background: '#d97706',
-                  boxShadow: '0 3px 0 rgba(249,115,22,.3)',
-                }}
-              >
-                📝 口算错题专项练（
-                {counts.calc > 0
-                  ? `${grouped.calc.filter((i) => i.status === 'unresolved').length} 题`
-                  : '前往'}
-                ）
-              </Link>
+            <SegmentedControl.Root
+              aria-label="按学科筛选"
+              value={moduleFilter}
+              onValueChange={(value) => setModuleFilter(value as MistakeModuleFilter)}
+              size="2"
+              radius="full"
+            >
+              <SegmentedControl.Item value="all">全部</SegmentedControl.Item>
+              {MODULES.map((module) => (
+                <SegmentedControl.Item key={module} value={module}>
+                  {MODULE_LABEL[module]}
+                </SegmentedControl.Item>
+              ))}
+            </SegmentedControl.Root>
+          </div>
+
+          {filtered.length === 0 ? (
+            <MistakesEmpty
+              status={statusFilter}
+              module={moduleFilter}
+              onShowAllModules={() => setModuleFilter('all')}
+              onShowUnresolved={() => setStatusFilter('unresolved')}
+            />
+          ) : (
+            <div className="space-y-8">
+              {MODULES.map((module) => {
+                const rows = filtered.filter((item) => item.module === module)
+                return rows.length > 0 && (
+                  <MistakeSection
+                    key={module}
+                    module={module}
+                    today={today}
+                    items={rows}
+                    showPractice={module === 'calc' && statusFilter === 'unresolved'}
+                  />
+                )
+              })}
             </div>
           )}
-      </div>
-    </>
+        </div>
+      )}
+    </PageShell>
   )
 }
 
 function MistakeSection({
   module,
+  today,
   items,
+  showPractice,
 }: {
-  module: 'math' | 'calc' | 'english'
-  items: ReturnType<typeof filterMistakes>
+  module: MistakeModule
+  today: string
+  items: UnifiedMistakeItem[]
+  showPractice: boolean
 }) {
-  const style = MODULE_STYLE[module]
+  const theme = MODULE_STYLE[module]
   return (
-    <section>
-      <div className="mb-2.5 flex items-center gap-2">
-        <span
-          className="rounded-full px-2.5 py-0.5 text-[11px] font-extrabold"
-          style={{ background: style.bg, color: style.text, border: `1px solid ${style.border}` }}
-        >
+    <section aria-labelledby={`mistakes-${module}`}>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <Image src={art[module]} alt="" width={44} height={44} unoptimized className="size-11 object-contain" />
+        <h2 id={`mistakes-${module}`} className={`text-xl font-black ${theme.ink}`}>
           {MODULE_LABEL[module]}
-        </span>
-        <span className="text-[11px] font-medium text-gray-400">{items.length} 题</span>
+        </h2>
+        <Badge color={theme.color} radius="full" size="2">{items.length} 题</Badge>
+        {showPractice && (
+          <Button asChild color="violet" variant="soft" radius="full" className="ml-auto min-h-11">
+            <Link href="/calc/session?mode=mistakes&count=3&time=0">
+              <LearningIcon name="calculator" />
+              口算专项练
+            </Link>
+          </Button>
+        )}
       </div>
-      <div className="space-y-2">
+      <div className="grid gap-4 md:grid-cols-2">
         {items.map((item) => (
-          <MistakeRow key={item.id} item={item} />
+          <MistakeCard key={item.id} item={item} today={today} />
         ))}
       </div>
     </section>
   )
 }
 
-function MistakeRow({ item }: { item: ReturnType<typeof filterMistakes>[number] }) {
-  const isResolved = item.status === 'resolved'
-  const style = MODULE_STYLE[item.module]
-  const when = isResolved
-    ? item.resolvedAt
-      ? formatWhen(item.resolvedAt)
-      : '已改正'
-    : formatWhen(item.lastWrongAt)
-
-  return (
-    <div
-      className="flex items-center gap-3 rounded-[14px] bg-white px-4 py-3 transition-shadow"
-      style={{
-        border: `1.5px solid ${isResolved ? 'rgba(34,197,94,.25)' : 'rgba(244,63,94,.2)'}`,
-        boxShadow: '0 3px 0 rgba(0,0,0,.3)',
-        opacity: isResolved ? 0.75 : 1,
-      }}
-    >
-      <div className="min-w-0 flex-1">
-        <div
-          className={`text-[13px] leading-snug font-bold ${isResolved ? 'text-green-700 line-through' : 'text-gray-800'}`}
+function MistakeCard({ item, today }: { item: UnifiedMistakeItem; today: string }) {
+  const theme = MODULE_STYLE[item.module]
+  const resolved = item.status === 'resolved'
+  const when = formatWhen(resolved ? item.resolvedAt ?? '' : item.lastWrongAt, today)
+  const content = (
+    <>
+      <div className="flex-1 px-4 py-3.5 sm:px-5">
+        <h3
+          className={`font-black wrap-anywhere ${theme.ink} ${item.module === 'math' ? 'text-lg' : 'text-2xl'}`}
         >
           {item.title}
-        </div>
-        <div className="mt-1 flex flex-wrap items-center gap-1.5">
-          <span
-            className="rounded-full px-2 py-px text-[10px] font-semibold"
-            style={{ background: style.bg, color: style.text }}
-          >
-            {item.subtitle}
-          </span>
-          <span
-            className={`rounded-full px-2 py-px text-[10px] font-bold ${
-              isResolved ? 'bg-green-100 text-green-700' : 'bg-rose-100 text-rose-700'
-            }`}
-          >
-            {isResolved ? '已改正' : '未改正'}
-          </span>
-          {when && <span className="text-[10px] text-gray-400">{when}</span>}
-        </div>
+        </h3>
+        <p className={`mt-1.5 flex items-start gap-1.5 text-sm leading-relaxed wrap-anywhere ${theme.accent}`}>
+          <BookOpen aria-hidden size={16} className="mt-1 shrink-0" />
+          {item.subtitle}
+        </p>
       </div>
+      <div className="flex items-center gap-2.5 bg-white px-4 py-3 sm:px-5">
+        {resolved ? (
+          <Badge radius="full" color="green" size="2">
+            <Check aria-hidden size={15} strokeWidth={3} />
+            已改正
+          </Badge>
+        ) : (
+          <Badge radius="full" color="amber" size="2">
+            <Pencil aria-hidden size={14} />
+            未改正
+          </Badge>
+        )}
+        {when && <span className="text-text-secondary text-xs font-semibold">{when}</span>}
+        {!resolved && (
+          <span className={`ml-auto flex items-center gap-1 text-sm font-bold ${theme.accent}`}>
+            去练习
+            <span aria-hidden className="motion-safe:ease-spring motion-safe:transition-transform motion-safe:group-hover:translate-x-1">
+              <ArrowIcon size={18} />
+            </span>
+          </span>
+        )}
+      </div>
+    </>
+  )
 
-      {!isResolved ? (
-        <Link
-          href={item.href}
-          className="shrink-0 rounded-full px-3.5 py-2 text-[12px] font-extrabold text-white no-underline transition-all hover:scale-105"
-          style={{ background: '#f97316' }}
-        >
-          去练 ✨
+  return (
+    <StickerCard
+      as="article"
+      asChild={!resolved}
+      interactive={!resolved}
+      tone={theme.tone}
+      size="none"
+      elevation={resolved ? 'sm' : 'md'}
+      className="group flex min-w-0 flex-col overflow-hidden"
+    >
+      {resolved ? content : (
+        <Link href={item.href} className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-700">
+          {content}
         </Link>
-      ) : (
-        <span className="shrink-0 text-[18px]">✅</span>
       )}
-    </div>
+    </StickerCard>
+  )
+}
+
+function MistakesEmpty({
+  status,
+  module,
+  onShowAllModules,
+  onShowUnresolved,
+}: {
+  status: MistakeStatusFilter
+  module: MistakeModuleFilter
+  onShowAllModules: () => void
+  onShowUnresolved: () => void
+}) {
+  const subject = module === 'all' ? '' : MODULE_LABEL[module]
+  return (
+    <StickerCard as="section" variant="dashed" elevation="flat" className="text-center">
+      <div className="flex flex-col items-center gap-3 py-6">
+        <Image src={status === 'unresolved' ? art.mascot : art.mistakes} alt="" width={96} height={96} unoptimized />
+        <h2 className="text-text-primary text-lg font-bold">
+          {status === 'unresolved'
+            ? `${subject}没有待改正的错题`
+            : status === 'resolved'
+              ? `${subject}还没有已改正的记录`
+              : `${subject}错题本是空的`}
+        </h2>
+        {module !== 'all' ? (
+          <Button onClick={onShowAllModules} variant="soft" className="min-h-11">查看全部学科</Button>
+        ) : status !== 'unresolved' && (
+          <Button onClick={onShowUnresolved} variant="soft" className="min-h-11">查看未改正</Button>
+        )}
+      </div>
+    </StickerCard>
   )
 }

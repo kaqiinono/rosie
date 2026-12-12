@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import {
   useAuth,
+  useTodayStr,
   countLocalPendingSessions,
   syncAllLocalPendingToCloud,
   PRACTICE_PENDING_CHANGED_EVENT,
@@ -13,16 +14,17 @@ export default function TodayProgressBackup({ renderHeader }: {
   renderHeader?: (backupButton: ReactNode) => ReactNode
 }) {
   const { user } = useAuth()
+  const today = useTodayStr()
   const [unsyncedCount, setUnsyncedCount] = useState(0)
   const [totalPending, setTotalPending] = useState(0)
   const [syncing, setSyncing] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
 
   const refreshCount = useCallback(() => {
-    const { total, unsynced } = countLocalPendingSessions()
+    const { total, unsynced } = countLocalPendingSessions(user?.id, today)
     setTotalPending(total)
     setUnsyncedCount(unsynced)
-  }, [])
+  }, [user?.id, today])
 
   useEffect(() => {
     refreshCount()
@@ -47,7 +49,7 @@ export default function TodayProgressBackup({ renderHeader }: {
 
   const handleSync = useCallback(async () => {
     if (!user || syncing) return
-    const { total, unsynced } = countLocalPendingSessions()
+    const { total, unsynced } = countLocalPendingSessions(user?.id, today)
     setTotalPending(total)
     setUnsyncedCount(unsynced)
     if (total === 0) {
@@ -76,7 +78,7 @@ export default function TodayProgressBackup({ renderHeader }: {
     } finally {
       setSyncing(false)
     }
-  }, [user, syncing, refreshCount])
+  }, [user, syncing, refreshCount, today])
 
   const allSynced = totalPending > 0 && unsyncedCount === 0
   const label = syncing ? '备份中…' : allSynced ? '进度已备份' : '备份进度'

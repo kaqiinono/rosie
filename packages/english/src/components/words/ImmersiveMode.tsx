@@ -173,6 +173,7 @@ export default function ImmersiveMode({
       quizResultBuffer.current.push({
         entry: currentQ.word,
         correct: info.finalCorrect,
+        answeredAt: info.answeredAt,
         evidence: vocabularyEvidence(currentQ, info, (helpClicks[wordKey(currentQ.word)] ?? 0) > 0),
       })
     },

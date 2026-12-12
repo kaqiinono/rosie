@@ -8,7 +8,6 @@ import type { ExamAttemptView } from '../types/attempts'
 import type { ExamHandwritingDecision } from '../types/assessment'
 import { examErrorMessage, examRequest, ExamRequestError } from '../client/examApi'
 import { handwritingAssessmentStore } from '../client/handwriting'
-import { attemptListStore } from '../client/learningCatalog'
 import { ExamGapAnswer } from './ExamGapAnswer'
 
 const choices: { id: ExamHandwritingDecision; label: string }[] = [
@@ -79,7 +78,6 @@ export function ExamHandwritingGradingPanel({ attemptId, view, onSaved, ownerId 
       onSaved()
       void refreshRecords()
       if (!ownerId) {
-        void attemptListStore.refreshInBackground(user.id).catch(() => undefined)
         for (const days of [14, 28]) void refreshSessionStore(`exams-reports:${days}`, user.id).catch(() => undefined)
       }
     } catch (failure) {

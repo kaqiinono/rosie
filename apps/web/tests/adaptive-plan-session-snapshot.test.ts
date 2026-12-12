@@ -11,7 +11,7 @@ import { practicePendingLocalKey, todayStr } from '../../../packages/core/src/in
 
 const PLAN_ID = 'plan-1'
 const TODAY = todayStr()
-const STORAGE_KEY = practicePendingLocalKey(ADAPTIVE_PENDING_KIND, PLAN_ID)
+const STORAGE_KEY = practicePendingLocalKey('user-1', ADAPTIVE_PENDING_KIND, PLAN_ID)
 
 function snapshot(overrides: Partial<AdaptiveSessionSnapshot> = {}): AdaptiveSessionSnapshot {
   return {
@@ -47,8 +47,8 @@ beforeEach(() => {
 
 describe('adaptive plan session snapshot', () => {
   it('round-trips write → read', () => {
-    writeAdaptiveSessionSnapshot(snapshot())
-    const restored = readAdaptiveSessionSnapshot(PLAN_ID)
+    writeAdaptiveSessionSnapshot('user-1', snapshot())
+    const restored = readAdaptiveSessionSnapshot('user-1', PLAN_ID)
     expect(restored).not.toBeNull()
     expect(restored!.phase).toBe('review')
     expect(restored!.roundActivateKeys).toEqual(['U1::L1::dog'])
@@ -56,37 +56,38 @@ describe('adaptive plan session snapshot', () => {
   })
 
   it('restores unfinished snapshots across calendar days', () => {
-    writeAdaptiveSessionSnapshot(snapshot({ date: '2026-07-09' }))
-    const restored = readAdaptiveSessionSnapshot(PLAN_ID)
+    writeAdaptiveSessionSnapshot('user-1', snapshot({ date: '2026-07-09' }))
+    const restored = readAdaptiveSessionSnapshot('user-1', PLAN_ID)
     expect(restored?.date).toBe('2026-07-09')
     expect(localStorage.getItem(STORAGE_KEY)).not.toBeNull()
   })
 
   it('discards version mismatches', () => {
-    writeAdaptiveSessionSnapshot(snapshot({ version: 999 }))
-    expect(readAdaptiveSessionSnapshot(PLAN_ID)).toBeNull()
+    writeAdaptiveSessionSnapshot('user-1', snapshot({ version: 999 }))
+    expect(readAdaptiveSessionSnapshot('user-1', PLAN_ID)).toBeNull()
   })
 
   it('discards invalid phases and corrupt JSON', () => {
     writeAdaptiveSessionSnapshot(
+      'user-1',
       snapshot({ phase: 'done' as unknown as AdaptiveSessionSnapshot['phase'] }),
     )
-    expect(readAdaptiveSessionSnapshot(PLAN_ID)).toBeNull()
+    expect(readAdaptiveSessionSnapshot('user-1', PLAN_ID)).toBeNull()
 
     localStorage.setItem(STORAGE_KEY, '{not json')
-    expect(readAdaptiveSessionSnapshot(PLAN_ID)).toBeNull()
+    expect(readAdaptiveSessionSnapshot('user-1', PLAN_ID)).toBeNull()
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
   })
 
   it('returns null for missing snapshots and clears cleanly', () => {
-    expect(readAdaptiveSessionSnapshot(PLAN_ID)).toBeNull()
-    writeAdaptiveSessionSnapshot(snapshot())
-    clearAdaptiveSessionSnapshot(PLAN_ID)
-    expect(readAdaptiveSessionSnapshot(PLAN_ID)).toBeNull()
+    expect(readAdaptiveSessionSnapshot('user-1', PLAN_ID)).toBeNull()
+    writeAdaptiveSessionSnapshot('user-1', snapshot())
+    clearAdaptiveSessionSnapshot('user-1', PLAN_ID)
+    expect(readAdaptiveSessionSnapshot('user-1', PLAN_ID)).toBeNull()
   })
 
   it('does not resurrect a snapshot for a different plan', () => {
-    writeAdaptiveSessionSnapshot(snapshot())
-    expect(readAdaptiveSessionSnapshot('plan-2')).toBeNull()
+    writeAdaptiveSessionSnapshot('user-1', snapshot())
+    expect(readAdaptiveSessionSnapshot('user-1', 'plan-2')).toBeNull()
   })
 })

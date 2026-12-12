@@ -12,6 +12,13 @@ admin/vouchers/today/math/english — it is NOT calc-specific (despite some `use
 
 **Tables:** `calc_sessions`, voucher/wallet tables. Barrel: `import { … } from '@rosie/rewards'`.
 
+`awardStars` resolves to a boolean. Session totals, sounds, bursts and round summaries
+count only confirmed writes. A failed or ambiguous insert shows a notice and refreshes
+the wallet. Do not repeat an ambiguous insert automatically. Wallet fallback reads page
+through the entire ledger and use each non-free voucher's saved price, matching
+`star_wallet_balances`. Failed reads leave spending unavailable on `/vouchers`.
+`markUsed` accepts only an unused owner voucher and requires its returned timestamp.
+
 Personal draw pools are shared by `/draw`, `/setting/draw-pools` and the life tree.
 The web layer composes the React wheel under `apps/web/src/components/draw-wheel/` in the
 formal workshop, life-tree blind box and in-memory `/dev-preview/draw`. Each caller supplies

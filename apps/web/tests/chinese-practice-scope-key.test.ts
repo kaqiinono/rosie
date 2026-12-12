@@ -46,6 +46,21 @@ describe('chinesePracticeScopeKey', () => {
     expect(legacy).toBe('g2a|u=|l=u1-l1|t=recognize|c=1')
     expect(legacy).not.toContain('|p=')
   })
+
+  it('会认字、会写字和不同选字范围各自续练，普通练习沿用原存档', () => {
+    const base = { bookSlug: 'g2a', units: '', lessons: 'g2a::u1-l1', types: 'recognize,stroke', cardPreview: '0' }
+    const ordinary = chinesePracticeScopeKey(base)
+    expect(ordinary).toBe('g2a|u=|l=g2a::u1-l1|t=recognize,stroke|c=0|p=free')
+    const keys = [
+      ordinary,
+      chinesePracticeScopeKey({ ...base, focus: { track: 'recognize' } }),
+      chinesePracticeScopeKey({ ...base, focus: { track: 'write' } }),
+      chinesePracticeScopeKey({ ...base, focus: { track: 'write', chars: '哪那' } }),
+      chinesePracticeScopeKey({ ...base, focus: { track: 'write', chars: '两条' } }),
+      chinesePracticeScopeKey({ ...base, planId: 'plan-abc' }),
+    ]
+    expect(new Set(keys).size).toBe(keys.length)
+  })
 })
 
 describe('getTodayPlanSyncStatus — chinese free vs plan', () => {
@@ -62,8 +77,8 @@ describe('getTodayPlanSyncStatus — chinese free vs plan', () => {
       cardPreview: '1',
       planId: null,
     })
-    writeLocalPending('chinese', freeKey, envelope({ n: 1 }))
-    expect(getTodayPlanSyncStatus().chinese).toBe('none')
+    writeLocalPending('user-1', 'chinese', freeKey, envelope({ n: 1 }))
+    expect(getTodayPlanSyncStatus('user-1').chinese).toBe('none')
   })
 
   it('still lights the today chinese card for roadmap plan pending', () => {
@@ -75,7 +90,7 @@ describe('getTodayPlanSyncStatus — chinese free vs plan', () => {
       cardPreview: '1',
       planId: 'plan-abc',
     })
-    writeLocalPending('chinese', planKey, envelope({ n: 1 }))
-    expect(getTodayPlanSyncStatus().chinese).toBe('unsynced')
+    writeLocalPending('user-1', 'chinese', planKey, envelope({ n: 1 }))
+    expect(getTodayPlanSyncStatus('user-1').chinese).toBe('unsynced')
   })
 })

@@ -200,7 +200,7 @@ export function dedupeSessionQuestions(
       let replacement: CalcQuestion | undefined
       let bestScore = Infinity
       for (let attempt = 0; attempt < 12 && bestScore > 0; attempt++) {
-        const candidate = block ? block.generateSingle() : mixed ? assembleMixed(mixed) : null
+        const candidate = block ? block.generateSingle() : mixed ? assembleMixed(mixed, reserved) : null
         if (!candidate) break
         if (reserved.has(candidate.signature)) continue
         const score = penalty(candidate.signature)

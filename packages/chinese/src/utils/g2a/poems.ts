@@ -3,6 +3,9 @@
 
 import type { PoemEntry } from './types'
 
+/** 第 82 页注释①。「见」不在本课认写表中，只在这句诗中按「现」读。 */
+export const chiLeReading = { phrase: '风吹草低见牛羊', char: '见', pinyin: 'xiàn', modern: '现' } as const
+
 export const POEMS: PoemEntry[] = [
   {
     "id": "mei-hua",
@@ -86,7 +89,7 @@ export const POEMS: PoemEntry[] = [
     "id": "chi-le-ge",
     "title": "敕勒歌",
     "author": "北朝民歌",
-    "dynasty": "北",
+    "dynasty": "北朝",
     "source": "lesson",
     "unit": 7,
     "lesson": 18,

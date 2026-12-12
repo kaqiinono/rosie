@@ -3,7 +3,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { useEffect, useMemo, useState } from 'react'
-import { todayStr, useAuth } from '@rosie/core'
+import { businessDate, useTodayStr, useAuth } from '@rosie/core'
 import { useWeeklyPlan } from '@rosie/english/hooks/useWeeklyPlan'
 import { useAdaptiveTodayProgress } from '@rosie/english/hooks/useAdaptiveTodayProgress'
 import { weeklyPlanForDate } from '@rosie/english/utils/englishPlanDate'
@@ -15,6 +15,7 @@ import {
   useChineseRoadmapProgress,
   useChineseRoadmapPlan,
   useChineseSpecialPlans,
+  chineseSpecialPlanProgressStore,
   specialPracticeHref,
   chineseRoute,
   setActiveChineseBook,
@@ -30,6 +31,7 @@ import { ChevronDown, RotateCw } from '@rosie/ui'
 import { Button, IconButton } from '@rosie/ui/themes'
 import { useOfflinePreparation } from '@/components/offline/OfflinePreparation'
 import { homeIllustrations } from '@/components/home/homeIllustrations'
+import { completedChineseBatch } from '@/lib/home-study-progress'
 
 export function useTodayPlanOverview(date?: string) {
   const { user } = useAuth()
@@ -42,8 +44,9 @@ export function useTodayPlanOverview(date?: string) {
   const { allPlans: mathPlans, isLoading: mathLoading } = useMathWeeklyPlan(user)
   // `today` may be a historical date picked on the plan-calendar page; calc
   // stats are per-date, but live coins / adaptive summary are today-only.
-  const today = date ?? todayStr()
-  const isActualToday = today === todayStr()
+  const businessToday = useTodayStr()
+  const today = date ?? businessToday
+  const isActualToday = today === businessToday
   const englishPlan = weeklyPlanForDate(englishPlans, today) ?? null
   const calcDaily = useCalcDaily(user, today)
   const { history: adaptiveHistory, isLoading: adaptiveHistoryLoading } = useAdaptiveDailyHistory(
@@ -63,13 +66,24 @@ export function useTodayPlanOverview(date?: string) {
     isLoading: chinesePlanLoading,
   } = useChineseRoadmapPlan(user)
   const { activeSpecialPlan, isLoading: chineseSpecialLoading } = useChineseSpecialPlans(isActualToday ? user : null)
+  const special = chineseSpecialPlanProgressStore.useSessionData(activeSpecialPlan ? user : null)
+  const specialProgress = activeSpecialPlan ? special.data[activeSpecialPlan.id] : undefined
+  const specialDone = !!specialProgress && specialProgress.total > 0 && specialProgress.completed >= specialProgress.total
+  const specialPracticed = !!specialProgress?.lastSubmittedAt && businessDate(specialProgress.lastSubmittedAt) === today
   const chinesePlanCleared = !activeSpecialPlan && !chineseActivePlan && !!chineseCompletedPlan
 
-  const chineseFocusPlan = chineseActivePlan ?? chineseCompletedPlan
+  const chineseFocusPlan = activeSpecialPlan ? null : chineseActivePlan ?? chineseCompletedPlan
   const chineseFocusBook = activeSpecialPlan?.book ?? chineseFocusPlan?.bookSlug
+  const [failedRuns, setFailedRuns] = useState<string | null>(null)
   useEffect(() => {
-    if (chineseFocusPlan && !activeSpecialPlan) void loadRunsForPlan(chineseFocusPlan.id)
-  }, [activeSpecialPlan, chineseFocusPlan, loadRunsForPlan])
+    if (!chineseFocusPlan) return
+    let active = true
+    void loadRunsForPlan(chineseFocusPlan.id).then(
+      () => { if (active) setFailedRuns(null) },
+      () => { if (active) setFailedRuns(chineseFocusPlan.id) },
+    )
+    return () => { active = false }
+  }, [chineseFocusPlan, loadRunsForPlan])
 
   useEffect(() => {
     if (chineseFocusBook) setActiveChineseBook(chineseFocusBook)
@@ -107,14 +121,21 @@ export function useTodayPlanOverview(date?: string) {
   }, [chineseActivePlan, chinese.lessons])
 
   const chineseRuns = chineseFocusPlan ? runsByPlanId[chineseFocusPlan.id] : undefined
-  const chineseTodayRun = chineseRuns?.find((run) => run.finishedAt.startsWith(today)) ?? null
+  const chineseTodayRuns = useMemo(() => chineseRuns?.filter(run => businessDate(run.finishedAt) === today) ?? [],
+    [chineseRuns, today])
+  const chineseTodayRun = chineseTodayRuns[0] ?? null
   const chineseHasTodayRun = chineseTodayRun !== null
+  const batchDone = completedChineseBatch(chineseTodayRuns)
+  const runLoadFailed = !!chineseFocusPlan && failedRuns === chineseFocusPlan.id
+  const reportLoadFailed = runLoadFailed || !!special.error
 
-  const chineseDone = !activeSpecialPlan && (chineseActivePlan
-    ? chineseHasTodayRun
-    : chinesePlanCleared || chinese.allDone || chinese.lessonDone)
-  const chinesePct = activeSpecialPlan ? 0 : chineseActivePlan
-    ? chineseHasTodayRun
+  const chineseDone = activeSpecialPlan ? specialDone : chineseActivePlan
+    ? batchDone
+    : chinesePlanCleared || chinese.allDone || chinese.lessonDone
+  const chinesePct = activeSpecialPlan
+    ? (specialProgress?.total ? Math.round(100 * specialProgress.completed / specialProgress.total) : 0)
+    : chineseActivePlan
+    ? batchDone
       ? 100
       : 0
     : chinesePlanCleared
@@ -130,7 +151,7 @@ export function useTodayPlanOverview(date?: string) {
     : undefined
   const chineseHref = activeSpecialPlan ? specialPracticeHref(activeSpecialPlan, { start: true }) : chinesePlanCleared
     ? '/chinese/weekly'
-    : chineseActivePlan && chineseHasTodayRun
+    : chineseActivePlan && batchDone
       ? '/chinese/weekly'
       : chinesePracticeHref
         ? chinesePracticeHref
@@ -141,11 +162,13 @@ export function useTodayPlanOverview(date?: string) {
   const chineseRunLesson = chineseTodayRun
     ? (chinese.lessons.find((l) => l.lessonKey === chineseTodayRun.lessonKey) ?? null)
     : null
-  const chineseSubtitle = activeSpecialPlan ? activeSpecialPlan.title : chinesePlanCleared
+  const chineseSubtitle = activeSpecialPlan
+    ? special.error ? '专项进度暂时无法读取' : activeSpecialPlan.title
+    : chinesePlanCleared
     ? '计划通关 🎉'
     : chineseActivePlan
       ? chineseHasTodayRun
-        ? `${chineseRunLesson?.lessonTitle ?? chineseTodayRun!.lessonKey} 已完成`
+        ? `${chineseRunLesson?.lessonTitle ?? chineseTodayRun!.lessonKey} · ${batchDone ? '今日已完成' : '已练习'}`
         : `${chinesePlanLesson?.lessonTitle ?? chineseActivePlan.currentLessonKey} · ${formatPlanQuizTypes(chineseActivePlan.quizTypes)}`
       : chinese.allDone
         ? '本册通关 🎉'
@@ -158,7 +181,9 @@ export function useTodayPlanOverview(date?: string) {
     calc: calcDaily.isLoading,
     english: englishLoading || (!preferEnglishAssignment && isActualToday && adaptiveLoading) || loadingHistory,
     math: mathLoading,
-    chinese: chinesePlanLoading || chineseSpecialLoading || (!activeSpecialPlan && chinese.isCharDataLoading && !chinese.isCharDataReady),
+    chinese: chinesePlanLoading || chineseSpecialLoading || special.isLoading ||
+      (!!chineseFocusPlan && !chineseRuns && !runLoadFailed) ||
+      (!activeSpecialPlan && chinese.isCharDataLoading && !chinese.isCharDataReady),
   }
 
   const hasMath = mathProblems.length > 0
@@ -242,15 +267,15 @@ export function useTodayPlanOverview(date?: string) {
     },
     chinese: {
       done:
-        activeSpecialPlan ? null : chinesePlanCleared || (!chineseActivePlan && chinese.allDone)
+        activeSpecialPlan ? specialProgress?.completed ?? null : chinesePlanCleared || (!chineseActivePlan && chinese.allDone)
           ? '✓'
           : chineseActivePlan
-            ? chineseHasTodayRun
+            ? batchDone
               ? '✓'
               : ''
             : chinese.done,
       total:
-        activeSpecialPlan || chinesePlanCleared || (!chineseActivePlan && chinese.allDone)
+        activeSpecialPlan ? specialProgress?.total ?? null : chinesePlanCleared || (!chineseActivePlan && chinese.allDone)
           ? null
           : chineseActivePlan
             ? null
@@ -299,16 +324,25 @@ export function useTodayPlanOverview(date?: string) {
     englishPlan,
     englishProgress,
     englishDone,
+    overviewAdaptive,
+    configured,
     newWordKeys,
     hasWeeklyEnglish,
     hasEnglish,
     mathProblems,
+    mathDoneCount,
     mathAllDone,
     hasMath,
     chineseHref,
     chineseFocusBook,
     chineseLoading: subjectLoading.chinese,
     chineseTodayRun,
+    chineseTodayRuns,
+    activeSpecialPlan,
+    specialProgress,
+    specialPracticed,
+    chineseDone,
+    reportLoadFailed,
     chineseHasTodayRun,
     chineseRunLesson,
     chineseFocusPlan,

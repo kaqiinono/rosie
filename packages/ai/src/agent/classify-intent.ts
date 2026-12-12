@@ -1,9 +1,11 @@
 import type { AiSubject, ChatContext } from '../types'
+import { parseChineseCharacters } from './chinese-character-intent'
 
 export type AgentIntent =
   | 'word_lookup'
   | 'char_lookup'
   | 'poem_recite'
+  | 'literature_explain'
   | 'learning_status'
   | 'today_tasks'
   | 'passage_lookup'
@@ -19,19 +21,19 @@ export interface ClassifiedIntent {
   entities: {
     word?: string
     char?: string
+    compareChar?: string
+    phrase?: string
     passageTitle?: string
     problemHint?: string
   }
 }
 
-const ENGLISH_WORD_RE = /\b([a-zA-Z]{2,})\b/
-const ENGLISH_WORD_HINTS = ['单词', '词卡', '英文卡片']
-const PASSAGE_HINTS = ['课文', '讲什么', '主要内容', '阅读', '故事']
+const ENGLISH_WORD_HINTS = ['单词', '词卡', '英文卡片', '意思', '含义', '怎么读', '怎么拼', '掌握']
+const PASSAGE_HINTS = ['课文', '讲什么', '讲了什么', '主要内容', '阅读', '故事']
 const MATH_HINTS = ['题', '怎么做', '解题', '应用题', '算', '数学']
 const MATH_PRACTICE_HINTS = ['展示', '让我做', '我要做', '练习这道', '打开这道', '出示']
 const MATH_SIMILAR_HINTS = ['相似题', '类似题', '相似例题', '类似例题', '同类题']
-const CHAR_CARD_HINTS = ['生字卡', '汉字卡', '文字卡', '字卡', '展示这个字']
-const POEM_RECITE_HINTS = ['背诵', '背古诗', '古诗填空', '考我古诗']
+const POEM_RECITE_HINTS = ['背诵', '背古诗', '古诗填空', '考我古诗', '背一首', '背《', '考我背']
 const STATUS_HINTS = ['掌握度', '掌握情况', '错题统计', '错题情况', '学习情况', '学习概况']
 const TODAY_TASK_HINTS = ['今日任务', '今天学什么', '今天的计划', '今天要学', '今日计划']
 // Keep this taxonomy aligned with the registered grammar TOC. Multi-word English
@@ -191,16 +193,34 @@ function subjectFromMessage(message: string, fallback?: AiSubject): AiSubject | 
   return fallback
 }
 
-function extractRequestedChar(message: string): string | undefined {
-  return (
-    message.match(/(?:生字|汉字|文字|字卡)[“”"']?([\u4e00-\u9fff])/)?.[1] ??
-    message.match(/[“”"']([\u4e00-\u9fff])[“”"']/)?.[1]
-  )
+function wordQuery(message: string, context?: ChatContext): string | undefined {
+  const query = message
+    .toLowerCase()
+    .replace(/[‘’]/g, "'")
+    .replace(/\s+/g, ' ')
+    .replace(/[?？!.。]+$/, '')
+    .trim()
+  const target =
+    query.match(/^what (?:do|does) (.+?) mean(?: in chinese)?$/)?.[1] ??
+    query.match(/^(?:what(?:'s| is) )?(?:the )?meaning of (.+)$/)?.[1] ??
+    query.match(/^what(?:'s| is) (?:an? )?(.+)$/)?.[1] ??
+    query.match(/^(.+) meaning$/)?.[1]
+  if (target) {
+    return /^(?:it|this|that|these|those|you|they|he|she)$/.test(target)
+      ? query
+      : target.replace(/^the word /, '')
+  }
+  if (context?.subject === 'english' || ENGLISH_WORD_HINTS.some((hint) => query.includes(hint))) {
+    return query
+  }
 }
 
 export function classifyIntent(message: string, context?: ChatContext): ClassifiedIntent {
   const trimmed = message.trim()
-  const lower = trimmed.toLowerCase()
+
+  if (context?.chineseStudyRef) {
+    return { intent: 'literature_explain', subject: 'chinese', entities: {} }
+  }
 
   if (isGrammarContext(context) || hasGrammarHint(trimmed)) {
     return {
@@ -210,15 +230,13 @@ export function classifyIntent(message: string, context?: ChatContext): Classifi
     }
   }
 
+  const isPassage = PASSAGE_HINTS.some((hint) => trimmed.includes(hint)) ||
+    /《[^》]+》|第[零一二两三四五六七八九十百\d]+(?:自然)?段/.test(trimmed)
+  // Keep phrases intact for knowledge search instead of opening a card for their first word.
+  const words = isPassage ? null : wordQuery(trimmed, context)?.match(/\b[a-z]+(?:['-][a-z]+)*\b/g)
+  const word = words?.length === 1 ? words[0] : undefined
   if (trimmed.includes('掌握')) {
-    const wordMatch = trimmed.match(ENGLISH_WORD_RE)
-    if (wordMatch?.[1]) {
-      return {
-        intent: 'word_lookup',
-        subject: 'english',
-        entities: { word: wordMatch[1].toLowerCase() },
-      }
-    }
+    if (word) return { intent: 'word_lookup', subject: 'english', entities: { word } }
     const charMatch = trimmed.match(/([\u4e00-\u9fff])字.{0,8}掌握/)
     if (charMatch?.[1]) {
       return {
@@ -245,16 +263,20 @@ export function classifyIntent(message: string, context?: ChatContext): Classifi
     }
   }
 
-  const requestedChar = extractRequestedChar(trimmed)
-  if (requestedChar && CHAR_CARD_HINTS.some((hint) => trimmed.includes(hint))) {
+  const requested = parseChineseCharacters(trimmed)
+  if (requested) {
     return {
       intent: 'char_lookup',
       subject: 'chinese',
-      entities: { char: requestedChar },
+      entities: {
+        char: requested.chars[0],
+        compareChar: requested.chars[1],
+        phrase: requested.phrase,
+      },
     }
   }
 
-  if (POEM_RECITE_HINTS.some((hint) => trimmed.includes(hint))) {
+  if (POEM_RECITE_HINTS.some((hint) => trimmed.includes(hint)) || /^(?:我想|我要|帮我|教我)?背[一-龥]{2,10}[。！!？?]?$/.test(trimmed)) {
     return {
       intent: 'poem_recite',
       subject: 'chinese',
@@ -262,27 +284,17 @@ export function classifyIntent(message: string, context?: ChatContext): Classifi
     }
   }
 
-  if (
-    !PASSAGE_HINTS.some((hint) => trimmed.includes(hint)) &&
-    (context?.subject === 'english' ||
-      /\b(what|mean)\b/i.test(trimmed) ||
-      trimmed.includes('什么意思') ||
-      ENGLISH_WORD_HINTS.some((hint) => trimmed.includes(hint)))
-  ) {
-    const wordMatch = trimmed.match(ENGLISH_WORD_RE)
-    if (wordMatch?.[1]) {
-      return {
-        intent: 'word_lookup',
-        subject: 'english',
-        entities: { word: wordMatch[1].toLowerCase() },
-      }
-    }
+  if (word) return { intent: 'word_lookup', subject: 'english', entities: { word } }
+
+  if (context?.subject !== 'math' && context?.subject !== 'english' &&
+      /日积月累|课后积累|古诗|文言文|古文|诗句|诗人|这首诗|谚语|名言|歇后语|成语|俗语/.test(trimmed)) {
+    return { intent: 'literature_explain', subject: 'chinese', entities: {} }
   }
 
-  if (context?.subject === 'chinese' || PASSAGE_HINTS.some((h) => trimmed.includes(h))) {
+  if (context?.subject === 'chinese' || (isPassage && context?.subject !== 'math')) {
     return {
       intent: 'passage_lookup',
-      subject: context?.subject ?? (/英语|英文|English/i.test(trimmed) ? 'english' : 'chinese'),
+      subject: context?.subject ?? (/英语|英文|English|《[a-z]/i.test(trimmed) ? 'english' : 'chinese'),
       entities: { passageTitle: trimmed },
     }
   }
@@ -304,20 +316,9 @@ export function classifyIntent(message: string, context?: ChatContext): Classifi
     }
   }
 
-  if (ENGLISH_WORD_RE.test(trimmed) && (lower.includes('mean') || trimmed.includes('意思'))) {
-    const wordMatch = trimmed.match(ENGLISH_WORD_RE)
-    if (wordMatch?.[1]) {
-      return {
-        intent: 'word_lookup',
-        subject: 'english',
-        entities: { word: wordMatch[1].toLowerCase() },
-      }
-    }
-  }
-
   return {
     intent: 'general_qa',
-    subject: context?.subject ?? subjectFromMessage(trimmed),
+    subject: context?.subject ?? subjectFromMessage(trimmed, words?.length ? 'english' : undefined),
     entities: {},
   }
 }

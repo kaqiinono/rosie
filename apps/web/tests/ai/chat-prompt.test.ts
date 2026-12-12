@@ -4,6 +4,7 @@ import {
   buildSafeMathContext,
 } from '../../../../packages/ai/src/server/prompts'
 import { normalizeConversationHistory } from '../../../../packages/ai/src/server/conversation-history'
+import { canDisplayDirectly } from '../../../../packages/ai/src/server/chat'
 import type { AgentResponse, TeachingSessionState } from '@rosie/ai'
 
 const mathBlock = {
@@ -32,6 +33,23 @@ function session(overrides: Partial<TeachingSessionState> = {}): TeachingSession
 }
 
 describe('AI chat prompt safety', () => {
+  it('explains a passage on request and does not feed the card caption to the model', () => {
+    const text = '点下方按钮读全文。'
+    const response: AgentResponse = {
+      text,
+      blocks: [
+        { type: 'text', content: text },
+        { type: 'passage_excerpt', sourceRef: 'chinese:passage:test', title: '课文', paragraphs: ['原文片段'] },
+      ],
+      actions: [],
+    }
+    expect(canDisplayDirectly('我想读课文', response)).toBe(true)
+    expect(canDisplayDirectly('这篇课文讲了什么？', response)).toBe(false)
+    const prompt = buildChatUserPrompt('为什么？', response)
+    expect(prompt).toContain('原文片段')
+    expect(prompt).not.toContain(text)
+  })
+
   it('keeps full math solutions out of early streamed prompts', () => {
     const prompt = buildSafeMathContext(mathBlock, session())
     expect(prompt).toContain('最终答案已隔离')

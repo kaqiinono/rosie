@@ -1,0 +1,46 @@
+import { act, renderHook } from '@testing-library/react'
+import { afterEach, expect, it, vi } from 'vitest'
+import { useQuizRunner, vocabularyEvidence } from '@rosie/english/components/words/useQuizRunner'
+import { settleAdaptivePracticeRound } from '@rosie/english/utils/adaptivePlanPracticeLog'
+
+const rpc = vi.hoisted(() => vi.fn())
+vi.mock('@rosie/core', async original => ({
+  ...await original<typeof import('@rosie/core')>(), supabase: { rpc },
+}))
+
+afterEach(() => { vi.useRealTimers() })
+
+it('stamps a response at the quiz commit and retains that instant in a later adaptive settlement', async () => {
+  const answeredAt = '2026-12-12T15:59:00.100Z'
+  const finishedAt = '2026-12-13T00:10:00.000Z'
+  const word = { id: 'entry', practiceSenseId: 'sense', word: 'cat', unit: 'U', lesson: 'L', explanation: '猫' }
+  const question = { word, type: 'A' as const }
+  vi.useFakeTimers().setSystemTime(new Date(answeredAt))
+  const onCommit = vi.fn()
+  const quiz = renderHook(() => useQuizRunner({ question, onCommit, onAdvance: vi.fn() }))
+  act(() => quiz.result.current.handleMCAnswer('cat'))
+  quiz.unmount()
+  vi.setSystemTime(new Date(finishedAt))
+  const info = onCommit.mock.calls[0][0]
+  expect(info.answeredAt).toBe(answeredAt)
+  const evidence = vocabularyEvidence(question, info, false)
+  expect(evidence?.answeredAt).toBe(answeredAt)
+
+  const row = {
+    wordKey: 'U::L::cat', planId: 'plan', userId: 'child', status: 'LEARNING' as const,
+    boxIndex: 1, targetBox: null, streakWrong: 0, nextReviewDate: null, introducedOn: null,
+  }
+  const outcome = { wordKey: row.wordKey, phase: 'step1_review' as const, quizType: 'A' as const, correct: true }
+  rpc.mockResolvedValueOnce({ data: {}, error: null })
+  await settleAdaptivePracticeRound({
+    sessionId: 'round', userId: row.userId, planId: row.planId, practiceDate: '2026-12-13',
+    mode: 'normal', startedAt: '2026-12-12T15:50:00.000Z', finishedAt, newWordCount: 0,
+    reviewWordCount: 1, starsEarned: 1, beforeRows: [row], afterRows: [row],
+    progressUpdates: [], masteryPatches: [], newGoal: 0, reviewGoal: 1, allDone: true,
+    outcomes: [{ ...outcome, evidence }, { ...outcome, answeredAt }, outcome],
+  })
+  const logs = rpc.mock.calls[0][1].p_word_logs[0].outcomes
+  expect(logs[0].answeredAt).toBe(answeredAt)
+  expect(logs[1].answeredAt).toBe(answeredAt)
+  expect(logs[2].answeredAt).toBeUndefined()
+})

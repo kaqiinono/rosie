@@ -6,7 +6,7 @@ import { Button, TextField } from '@rosie/ui/themes'
 import type { ChineseBookSlug } from '../utils/chinese-books'
 import { readAttempt, readReviews, saveReview, specialKindLabels } from './client'
 import { SpecialInk } from './PracticeBoard'
-import { CellResult, CompletedPrompt } from './SpecialResult'
+import { CellResult, CompletedPrompt, outcomeLabels } from './SpecialResult'
 import type { SpecialAttempt } from './types'
 
 const pageSize = 15
@@ -122,7 +122,7 @@ export default function ParentReview({ owner, book, onUpdated }: Props) {
         {cells.map((item, i) => <Button key={i} disabled={busy} variant={index === i ? 'solid' : 'soft'}
           aria-pressed={index === i} onClick={() => setIndex(i)}>
           第 {i + 1} 格 · {selected[i] !== undefined ? selected[i] ? '拟判正确' : '拟判有误' :
-            item.outcome === 'pending' ? '待批' : item.outcome === 'correct' ? '正确' : item.outcome === 'unanswered' ? '未答' : '有误'}
+            item.outcome === 'pending' ? '待批' : outcomeLabels[item.outcome]}
         </Button>)}
       </div>
       {cell && <div className="flex flex-wrap items-center gap-5">
@@ -132,7 +132,7 @@ export default function ParentReview({ owner, book, onUpdated }: Props) {
         </StickerCard>
         <div className="space-y-3">
           <p className="text-lg font-bold">第 {index + 1} 格 · 参考字「{Array.from(attempt.question.answer)[index]}」</p>
-          <CellResult cell={cell} showWritingMode={attempt.question.kind === 'character'} />
+          <CellResult cell={cell} question={attempt.question} index={index} />
           {cell.outcome === 'pending' && <div className="flex gap-2">
             <Button size="3" color="green" aria-pressed={selected[index] === true} variant={selected[index] === true ? 'solid' : 'soft'} disabled={busy} onClick={() => mark(true)}>正确</Button>
             <Button size="3" color="red" aria-pressed={selected[index] === false} variant={selected[index] === false ? 'solid' : 'soft'} disabled={busy} onClick={() => mark(false)}>有误</Button>

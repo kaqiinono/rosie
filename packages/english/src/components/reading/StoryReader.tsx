@@ -8,6 +8,7 @@ import { STORY_CEFR_LEVELS, useStoryCefrWords } from '../../hooks/useStoryCefrWo
 import { useStoryWordSources } from '../../hooks/useStoryWordSources'
 import { useStageIndex } from '../../hooks/useWordData'
 import { useStoryReadingProgress } from '../../hooks/useStoryReadingProgress'
+import { useStoryChapters } from '../../hooks/useStoryChapters'
 import { useStorySentencePreview } from '../../hooks/useStorySentencePreview'
 import { useStoryDifficultWords } from '../../hooks/useStoryDifficultWords'
 import type { ReadingPassage } from '../../utils/reading-data'
@@ -24,14 +25,15 @@ import StoryDifficultWordsPanel from './StoryDifficultWordsPanel'
 import StoryRecorder from './StoryRecorder'
 import StoryWordLookup from './StoryWordLookup'
 import StoryPinyinSwitch, { useStoryPinyinPreference } from './StoryPinyinSwitch'
-import { Button, Checkbox, IconButton, Popover, SegmentedControl, Switch } from '@rosie/ui/themes'
-import { Check, ChevronDown, Eye, LearningIcon, Pencil, StickerCard } from '@rosie/ui'
+import { Button, Checkbox, IconButton, Popover, SegmentedControl, Spinner, Switch } from '@rosie/ui/themes'
+import { Check, ChevronDown, Eye, LearningIcon, LoadingOverlay, Pencil, StickerCard } from '@rosie/ui'
 
 type Props = {
   seriesSlug: string
   language: 'en' | 'zh'
   volume: Pick<StoryVolume, 'slug' | 'title' | 'kind' | 'originalAudioFiles'>
-  chapters: StoryChapter[]
+  directory: StoryChapter[]
+  version: string
   viewMode: 'chapter' | 'volume'
   navigation?: ReactNode
   footer?: ReactNode
@@ -131,15 +133,52 @@ function wordsInChapter(chapter: StoryChapter, byForm: Map<string, WordEntry[]>,
 
 export default function StoryReader(props: Props) {
   const { user } = useAuth()
-  const readerKey = `${user?.id ?? 'guest'}:${props.seriesSlug}:${props.volume.slug}:${props.viewMode}:${props.chapters[0]?.key ?? ''}`
-  return <AccountStoryReader key={readerKey} {...props} />
+  if (!user) return <LoadingOverlay visible placement="content" />
+  const readerKey = [user.id, props.seriesSlug, props.volume.slug, props.version, props.viewMode, props.directory[0]?.key].join(':')
+  return <StorySession key={readerKey} {...props} owner={user.id} />
 }
 
-function AccountStoryReader({ seriesSlug, language, volume, chapters, viewMode, navigation, footer, chapterShortcuts }: Props) {
+type Pages = ReturnType<typeof useStoryChapters>
+
+function ChapterError({ pages, chapterKey }: { pages: Pages; chapterKey: string }) {
+  const changed = pages.errors.get(chapterKey) === 'changed'
+  return (
+    <div role="alert" className="flex flex-wrap items-center justify-center gap-3 font-bold text-text-primary">
+      {changed ? '这本书有更新，请重新打开。' : '章节加载失败，请稍后重试。'}
+      <Button variant="soft" onClick={() => changed ? window.location.reload() : pages.retry(chapterKey)}>
+        {changed ? '重新打开' : '重试'}
+      </Button>
+    </div>
+  )
+}
+
+function StorySession(props: Props & { owner: string }) {
   const { user } = useAuth()
+  const { owner, seriesSlug, volume, version, directory, viewMode } = props
+  const reading = useStoryReadingProgress(user, volume.slug)
+  const full = viewMode === 'volume'
+  const first = full && reading.isLoading ? undefined
+    : directory.find(chapter => chapter.key === reading.progress?.chapterKey)?.key ?? directory[0]?.key
+  const pages = useStoryChapters({ owner, series: seriesSlug, volume: volume.slug, version, directory, first, full })
+  if (first && pages.errors.has(first)) {
+    return <div className="flex flex-1 flex-col items-center justify-center gap-5">
+      <ChapterError pages={pages} chapterKey={first} />
+      {props.navigation}
+    </div>
+  }
+  if (!pages.ready) return <LoadingOverlay visible placement="content" appearance="quiet" />
+  return <AccountStoryReader {...props} pages={pages} reading={reading} />
+}
+
+function AccountStoryReader({ seriesSlug, language, volume, directory, viewMode, navigation, footer, chapterShortcuts,
+  pages, reading }: Props & { pages: Pages; reading: ReturnType<typeof useStoryReadingProgress> }) {
+  const { user } = useAuth()
+  const { chapters, passageRef, load: loadChapter } = pages
   const vocabularyUser = language === 'en' ? user : null
   const sectionUnit = volume.kind === 'guide' ? '节' : '章'
-  const narration = useStoryNarration({ series: seriesSlug, volume, chapters, full: viewMode === 'volume' })
+  // Keep the complete track list stable when a new section of a book arrives.
+  const narration = useStoryNarration({ series: seriesSlug, volume, chapters: viewMode === 'volume' ? directory : chapters,
+    full: viewMode === 'volume' })
   const [listeningAnchor, setListeningAnchor] = useState<string | null>(null)
   const [continuousReading, setContinuousReading] = useState(false)
   const listeningOpen = listeningAnchor !== null
@@ -168,16 +207,15 @@ function AccountStoryReader({ seriesSlug, language, volume, chapters, viewMode, 
   const cefrFilterLabel = cefrLevels.length > 1 ? `CEFR · ${cefrLevels.length} 级`
     : cefrLevels.length === 1 ? `CEFR ${cefrLevels[0]}` : '等级'
   const vocab = language === 'zh' ? emptyVocabulary : byLevel ? cefrWords : sourceWords
-  const { progress, saveProgress } = useStoryReadingProgress(user, volume.slug)
+  const { progress, saveProgress } = reading
   const [readingMode, setReadingMode] = useState<'focus' | 'learn'>('focus')
   const condensedToolbar = compactToolbar || (language === 'en' && readingMode === 'focus')
-  const [largeText, setLargeText] = useState(false)
+  const [largeText, setLargeText] = useState(language === 'en')
   const [pinyinEnabled, setPinyinEnabled] = useStoryPinyinPreference()
   const pinyinAvailable = language === 'zh' && chapters.some(hasStoryPinyin)
   const showPinyin = pinyinAvailable && pinyinEnabled
-  const [annotatedChapters, setAnnotatedChapters] = useState<ReadonlySet<string>>(() => new Set())
+  const [annotatedChapters, setAnnotatedChapters] = useState<ReadonlySet<string>>(() => new Set([chapters[0].key]))
   const readerRef = useRef<HTMLDivElement>(null)
-  const passageRef = useRef<HTMLDivElement>(null)
   const pinyinAnchor = useRef<{ element: HTMLElement; top: number } | null>(null)
   const [recordChapter, setRecordChapter] = useState<StoryChapter | null>(null)
   const [recordBusy, setRecordBusy] = useState(false)
@@ -201,7 +239,7 @@ function AccountStoryReader({ seriesSlug, language, volume, chapters, viewMode, 
     if (!anchor) return
     pinyinAnchor.current = null
     passageRef.current?.scrollBy({ top: anchor.element.getBoundingClientRect().top - anchor.top, behavior: 'instant' })
-  }, [showPinyin])
+  }, [passageRef, showPinyin])
 
   useEffect(() => {
     const passage = passageRef.current
@@ -214,7 +252,7 @@ function AccountStoryReader({ seriesSlug, language, volume, chapters, viewMode, 
     }, { root: passage, rootMargin: '320px 0px' })
     passage.querySelectorAll('[data-story-chapter-section]').forEach((section) => observer.observe(section))
     return () => observer.disconnect()
-  }, [showPinyin, chapters])
+  }, [showPinyin, chapters, passageRef])
 
   const glossaries = useMemo(() => new Map(chapters.map(({ key, glossary }) => [key, glossary])), [chapters])
 
@@ -230,20 +268,27 @@ function AccountStoryReader({ seriesSlug, language, volume, chapters, viewMode, 
     }
     return { matcher: buildEntryMatchRegex(vocab), byForm }
   }, [vocab])
-  const prepared = useMemo(
-    () =>
-      chapters.map((chapter) => ({
-        chapter,
-        passage: storyPassage(volume, chapter, matcher),
-        sentences: splitStorySentences(chapter),
-        chapterWords: wordsInChapter(chapter, byForm, matcher),
-      })),
-    [chapters, volume, byForm, matcher],
-  )
+  const prepare = useMemo(() => {
+    const build = (chapter: StoryChapter) => ({
+      chapter,
+      passage: storyPassage(volume, chapter, matcher),
+      sentences: splitStorySentences(chapter),
+      chapterWords: wordsInChapter(chapter, byForm, matcher),
+    })
+    // Loading a neighbouring chapter should not re-tokenize the whole book.
+    const cache = new WeakMap<StoryChapter, ReturnType<typeof build>>()
+    return (chapter: StoryChapter) => {
+      const entry = cache.get(chapter) ?? build(chapter)
+      cache.set(chapter, entry)
+      return entry
+    }
+  }, [volume, byForm, matcher])
+  const prepared = useMemo(() => chapters.map(prepare), [chapters, prepare])
   const sentenceById = useMemo(() => new Map(prepared.flatMap(({ chapter, sentences }) =>
     sentences.flatMap((group, paragraphIndex) => group.map(({ id, index, text }) =>
       [id, { chapterKey: chapter.key, index, text, paragraphIndex }] as const)),
   )), [prepared])
+  const preparedByKey = useMemo(() => new Map(prepared.map(entry => [entry.chapter.key, entry])), [prepared])
   const glossaryChapter = prepared.find(({ chapter }) => chapter.key === glossaryChapterKey)
   const glossarySentenceIds = useMemo(() => {
     const ids = new Map<string, string>()
@@ -281,16 +326,31 @@ function AccountStoryReader({ seriesSlug, language, volume, chapters, viewMode, 
     const listeningClips: { id: string; text: string; chapterKey: string; order: number }[] = []
     const orderById = new Map<string, number>()
     if (listeningOpen && cues?.size) {
-      for (const { chapter, sentences } of prepared) {
-        for (const { id, text } of sentences.flat()) {
+      // Keep all timed sentences selectable before their chapters have loaded.
+      // Selecting one brings its chapter into the viewport and resolves its text.
+      const pending = new Map<string, { id: string; index: number }[]>()
+      if (prepared.length < directory.length) {
+        for (const id of cues.keys()) {
+          const match = /^(.+)-s(\d+)$/.exec(id)
+          if (!match || preparedByKey.has(match[1])) continue
+          const list = pending.get(match[1]) ?? []
+          list.push({ id, index: Number(match[2]) })
+          pending.set(match[1], list)
+        }
+      }
+      for (const { key, title } of directory) {
+        const sentences = preparedByKey.get(key)?.sentences.flat()
+          ?? pending.get(key)?.sort((a, b) => a.index - b.index).map(({ id, index }) => ({ id, text: `${title} · 第 ${index} 句` }))
+          ?? []
+        for (const { id, text } of sentences) {
           const order = orderById.size
           orderById.set(id, order)
-          if (cues.has(id)) listeningClips.push({ id, text, chapterKey: chapter.key, order })
+          if (cues.has(id)) listeningClips.push({ id, text, chapterKey: key, order })
         }
       }
     }
     return { listeningClips, orderById }
-  }, [listeningOpen, prepared, preview.cues])
+  }, [directory, listeningOpen, prepared.length, preparedByKey, preview.cues])
   const listeningOrder = listeningAnchor ? (orderById.get(listeningAnchor) ?? 0) : 0
   const nextListeningIndex = listeningClips.findIndex(({ order }) => order >= listeningOrder)
   const listeningIndex = nextListeningIndex < 0 ? Math.max(0, listeningClips.length - 1) : nextListeningIndex
@@ -365,7 +425,7 @@ function AccountStoryReader({ seriesSlug, language, volume, chapters, viewMode, 
       observer.disconnect()
       passage.removeEventListener('scroll', schedule)
     }
-  }, [chapters, difficultWordsOpen, followingActiveSentence])
+  }, [chapters, difficultWordsOpen, followingActiveSentence, passageRef])
 
   function closeDifficultWords() {
     setWordPanelState('closed')
@@ -472,24 +532,35 @@ function AccountStoryReader({ seriesSlug, language, volume, chapters, viewMode, 
     if (!passage || !progress || restoredRef.current) return
     if (!chapters.some((chapter) => chapter.key === progress.chapterKey)) return
     restoredRef.current = true
+    const section = document.getElementById(progress.chapterKey)
+    if (!section || !passage.contains(section)) return
     const expectedId = `${progress.chapterKey}-s${String(progress.startSentenceIndex).padStart(3, '0')}`
     const byId = document.getElementById(expectedId)
-    const byText = [...passage.querySelectorAll<HTMLElement>('[data-story-sentence]')].find(
-      (element) => element.dataset.sentenceText === progress.startSentenceText,
-    )
-    const target = byId?.dataset.sentenceText === progress.startSentenceText ? byId : byText
-    if (!target || !passage.contains(target)) return
+    const target = byId && byId.dataset.sentenceText === progress.startSentenceText ? byId
+      : [...section.querySelectorAll<HTMLElement>('[data-story-sentence]')].find(
+        element => element.dataset.sentenceText === progress.startSentenceText,
+      ) ?? section
     bookmarkRestoreFrame.current = requestAnimationFrame(() => {
       const { top } = storyHighlightViewport(passage)
       passage.scrollBy({ top: target.getBoundingClientRect().top - top, behavior: 'instant' })
       target.classList.add('reading-flash')
       window.setTimeout(() => target.classList.remove('reading-flash'), 2000)
     })
-  }, [chapters, progress])
+  }, [chapters, passageRef, progress])
 
   const followedSentenceId = locatedWord?.sentenceId ?? (listeningOpen ? listeningSentenceId : narratedSentenceId)
+  const followingLoaded = Boolean(followedSentenceId && sentenceById.has(followedSentenceId))
   useLayoutEffect(() => {
     const passage = passageRef.current
+    if (passage && followedSentenceId && !followingLoaded) {
+      const key = followedSentenceId.replace(/-s\d+$/, '')
+      const placeholder = document.getElementById(key)
+      if (placeholder?.hasAttribute('data-story-placeholder') && passage.contains(placeholder)) {
+        loadChapter(key)
+        placeholder.scrollIntoView({ block: 'center' })
+      }
+      return
+    }
     const target = followedSentenceId && document.getElementById(followedSentenceId)
     if (!passage || !target || !passage.contains(target)) return
 
@@ -510,12 +581,14 @@ function AccountStoryReader({ seriesSlug, language, volume, chapters, viewMode, 
     const observer = new ResizeObserver(() => follow(false))
     observer.observe(passage)
     return () => observer.disconnect()
-  }, [followedSentenceId, largeText, locatedWord, showPinyin])
+  }, [followedSentenceId, followingLoaded, largeText, loadChapter, locatedWord, passageRef, showPinyin])
 
   const markPosition = useCallback(async () => {
     const passage = passageRef.current
     if (!passage) return
     const current = focusedSentenceId && document.getElementById(focusedSentenceId)
+    // A seek can select the next chapter's cue before its text arrives.
+    if (focusedSentenceId && !current) return
     const visible = current ? [current] : visibleSentences(passage)
     const first = visible[0]
     const last = visible.at(-1)
@@ -534,7 +607,7 @@ function AccountStoryReader({ seriesSlug, language, volume, chapters, viewMode, 
     })
     setBookmarkState(result.error ? 'error' : 'saved')
     if (!result.error) window.setTimeout(() => setBookmarkState('idle'), 1800)
-  }, [focusedSentenceId, saveProgress, viewMode])
+  }, [focusedSentenceId, passageRef, saveProgress, viewMode])
 
   const hasGlossary = chapters.some((chapter) => chapter.glossary.length > 0)
 
@@ -556,7 +629,7 @@ function AccountStoryReader({ seriesSlug, language, volume, chapters, viewMode, 
       nearestChapter ??
       prepared[0]
     )
-  }, [prepared, focusedChapterKey])
+  }, [prepared, focusedChapterKey, passageRef])
 
   const wordPanel = difficultWordsOpen ? (
     <StoryDifficultWordsPanel chapterKey={wordChapterKey} activeSentenceIndex={wordSentence?.index}
@@ -592,7 +665,8 @@ function AccountStoryReader({ seriesSlug, language, volume, chapters, viewMode, 
   )
   const bookmarkButton = (
     <Button type="button" title="标记从这里离开" onClick={() => void markPosition()}
-      disabled={bookmarkState === 'saving'} variant="soft" highContrast color="amber" size="2" data-soft-outline="none"
+      disabled={bookmarkState === 'saving' || Boolean(focusedSentenceId && !sentenceById.has(focusedSentenceId))}
+      variant="soft" highContrast color="amber" size="2" data-soft-outline="none"
       className={condensedToolbar ? 'justify-start font-bold' : 'font-bold'}>
       {bookmarkState === 'saving' ? '保存中…' : (
         <>
@@ -825,37 +899,49 @@ function AccountStoryReader({ seriesSlug, language, volume, chapters, viewMode, 
           }}
           className="story-reader-passage min-h-0 min-w-0 space-y-4 overflow-y-auto overscroll-contain px-0.5">
           {!wordsSideBySide && !inlineWordsPlacement && wordPanel}
-          {prepared.map(({ chapter, passage, sentences, chapterWords }) => (
-            <StickerCard
-              as="section"
-              size="none"
-              elevation="sm"
-              radius="md"
-              className="overflow-hidden"
-              key={chapter.key}
-              id={chapter.key}
-              data-story-chapter-section
-            >
-              <StoryPassageView
-                passage={passage}
-                lessonWords={chapterWords}
-                masteryMap={emptyMasteryMap}
-                storyChapter={chapter}
-                storyLanguage={language}
-                showStoryPinyin={showPinyin && (chapters.length === 1 || annotatedChapters.has(chapter.key))}
-                storySectionUnit={sectionUnit}
-                sentenceGroups={sentences}
-                mode={readingMode}
-                cefrLabels={byLevel ? cefrLabels : undefined}
-                listeningTarget={chapter.key === previewChapterKey ? preview.activeId ?? undefined : undefined}
-                renderClipButton={listeningOpen ? renderListeningClipButton : undefined}
-                storyReadingSentenceId={chapter.key === focusedChapterKey ? focusedSentenceId : undefined}
-                storyWordLocation={locatedWord && chapter.key === wordSentence?.chapterKey ? locatedWord : undefined}
-                storyParagraphInsert={chapter.key === inlineWordsPlacement?.chapterKey ? inlineWordsInsert : undefined}
-                largeText={largeText}
-              />
-            </StickerCard>
-          ))}
+          {directory.map(({ key, title }) => {
+            const entry = preparedByKey.get(key)
+            if (!entry) return (
+              <div key={key} id={key} data-story-placeholder className="flex min-h-[75dvh] flex-col items-center justify-center gap-3">
+                <strong>{title}</strong>
+                {pages.errors.has(key)
+                  ? <ChapterError pages={pages} chapterKey={key} />
+                  : <Spinner size="3" aria-label="正在加载章节" />}
+              </div>
+            )
+            const { chapter, passage, sentences, chapterWords } = entry
+            return (
+              <StickerCard
+                as="section"
+                size="none"
+                elevation="sm"
+                radius="md"
+                className="overflow-hidden"
+                key={chapter.key}
+                id={chapter.key}
+                data-story-chapter-section
+              >
+                <StoryPassageView
+                  passage={passage}
+                  lessonWords={chapterWords}
+                  masteryMap={emptyMasteryMap}
+                  storyChapter={chapter}
+                  storyLanguage={language}
+                  showStoryPinyin={showPinyin && (chapters.length === 1 || annotatedChapters.has(chapter.key))}
+                  storySectionUnit={sectionUnit}
+                  sentenceGroups={sentences}
+                  mode={readingMode}
+                  cefrLabels={byLevel ? cefrLabels : undefined}
+                  listeningTarget={chapter.key === previewChapterKey ? preview.activeId ?? undefined : undefined}
+                  renderClipButton={listeningOpen ? renderListeningClipButton : undefined}
+                  storyReadingSentenceId={chapter.key === focusedChapterKey ? focusedSentenceId : undefined}
+                  storyWordLocation={locatedWord && chapter.key === wordSentence?.chapterKey ? locatedWord : undefined}
+                  storyParagraphInsert={chapter.key === inlineWordsPlacement?.chapterKey ? inlineWordsInsert : undefined}
+                  largeText={largeText}
+                />
+              </StickerCard>
+            )
+          })}
           {footer && <div key="footer">{footer}</div>}
         </div>
       </div>

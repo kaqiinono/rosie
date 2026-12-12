@@ -25,7 +25,7 @@ import { BookOpen, LearningIcon, LoadingOverlay, Play, RotateCw, StickerCard, Ta
 import { Badge, Button, Progress } from '@rosie/ui/themes'
 import { mathLandingArt } from './mathLandingArt'
 import ProblemMasteryPanel from './ProblemMasteryPanel'
-import { todayStr, localDateStr } from '@rosie/core'
+import { todayStr, businessDate } from '@rosie/core'
 import { compareLessonIds } from '@rosie/math-kit/utils/lesson-registry'
 import type { MathPlanProblem, ProblemSet } from '@rosie/core'
 import { useStartPracticeQueue } from '@rosie/math-kit/components/shared/practice-queue/useStartPracticeQueue'
@@ -162,7 +162,7 @@ export default function MathWeeklyPlanSession({ problemSets, autoStart = false }
         ) {
           // Skip: reconcile only when the correct attempt happened on this day.
           const correctAt = lastCorrectAt[prob.problemId]
-          if (!correctAt || localDateStr(new Date(correctAt)) !== day.date) continue
+          if (!correctAt || businessDate(new Date(correctAt)) !== day.date) continue
           if (prob.isDeferred || allPlans.some((other) => other.id !== weeklyPlan.id &&
             other.days.find((d) => d.date === day.date)?.problems.some((p) => p.problemId === prob.problemId))) continue
           const assignment = planAssignmentId(prob, day.date)
@@ -282,7 +282,7 @@ export default function MathWeeklyPlanSession({ problemSets, autoStart = false }
       return true
     }
 
-    const local = readMathPracticeSnapshot('plan')
+    const local = readMathPracticeSnapshot(userId, 'plan')
 
     if (!userId) {
       // The portal needs auth. Wait for it if there's something to resume.

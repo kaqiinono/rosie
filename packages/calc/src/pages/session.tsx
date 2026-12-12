@@ -73,7 +73,7 @@ import {
 import { CALC_SETTLEMENT_SCHEMA_VERSION } from '../utils/calc-settlement-contract'
 import { playSfx } from '../components/audio'
 import { launchConfetti } from '@rosie/core'
-import { todayStr } from '@rosie/core'
+import { businessDate, todayStr } from '@rosie/core'
 import { usePracticePendingLifecycle } from '@rosie/core'
 import SessionPrepScreen from '../components/SessionPrepScreen'
 import type {
@@ -899,8 +899,8 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
   useEffect(() => {
     const snap = buildCurrentSnapshot()
     if (!snap) return
-    writeCalcSessionSnapshot(snap)
-  }, [buildCurrentSnapshot, attemptsForCurrent, feedback])
+    writeCalcSessionSnapshot(user?.id, snap)
+  }, [buildCurrentSnapshot, attemptsForCurrent, feedback, user?.id])
 
   // Bind clock on idx/questions change when goNext hasn't already (init / resume).
   useEffect(() => {
@@ -989,7 +989,8 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
     }, 1)
 
     // ── Record lightweight per-signature proficiency with source attribution ──
-    const today = todayStr()
+    const today = businessDate(finishClockRef.current.finishedAt)
+    settlementIdRef.current ||= crypto.randomUUID()
     // Per-source / weak / next-focus — same helpers as home history replay
     const bySource = buildBySourceFromLog(questionLogRef.current)
     const newWeak = buildNewWeakFromLog(questionLogRef.current)
@@ -1028,7 +1029,7 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
 
     const finishedAt = finishClockRef.current.finishedAt
     const sessionRecord = {
-      date: todayStr(),
+      date: today,
       startedAt: startedAtIso,
       finishedAt,
       count: log.length,
@@ -1058,7 +1059,7 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
       let nextStates = foldCalcSettlement(log, previous, nextSessionNo, today, true)
       if (runtime && user) {
         const saved = await settleCalcSession(user.id, {
-          idempotencyKey: settlementIdRef.current || crypto.randomUUID(),
+          idempotencyKey: settlementIdRef.current,
           expectedRevision: runtime.revision,
           clientSchemaVersion: CALC_SETTLEMENT_SCHEMA_VERSION,
           session: sessionRecord,
@@ -1077,7 +1078,7 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
         })
         if (!runtime) await syncCurriculumSnapshots(user.id, nextStates)
       }
-      if (!runtime) await wallet.recordSession(sessionRecord)
+      if (!runtime) await wallet.recordSession(sessionRecord, settlementIdRef.current)
       for (const state of nextStates) loadedStatesRef.current.set(state.signature, state)
     } catch (error: unknown) {
       console.error('[calc settlement] failed', error)
@@ -1094,7 +1095,7 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
     }
     // Only now — clearing before the row is persisted would leave a failed insert
     // with neither a session row nor a resumable snapshot.
-    await clearCalcPendingEverywhere(user?.id, mode, drillKey)
+    await clearCalcPendingEverywhere(user?.id, mode, drillKey, settlementIdRef.current)
     setSettlementSaved(true)
     // Sync the global StarHud balance so the top-left chip updates immediately.
     void refreshStarHud()

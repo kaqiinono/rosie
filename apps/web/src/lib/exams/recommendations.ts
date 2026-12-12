@@ -4,11 +4,12 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { ExamRecommendation, ExamReportEvidence, ExamSkillInsight, QuestionGroup } from '@rosie/exams'
 import { validateExamDraft } from '@rosie/exams/validation'
 import { readExamMediaBinding, requireExamMediaInSnapshot, withSharedExamMedia } from './media'
-import type { ReportAttemptRow, ReportRevisionRow } from './insights'
+import type { ReportRevisionRow } from './insights'
 
 export interface ReportWordBatch { id: string; status: 'collecting' | 'active' | 'completed'; updated_at: string; completed_at: string | null }
 export interface RecommendationInput {
-  attempts: readonly ReportAttemptRow[]
+  recentUnfinished: readonly string[]
+  lastPractice: (revisionId: string, groupId: string) => string
   batches: readonly ReportWordBatch[]
   published: readonly ReportRevisionRow[]
   seenFamilies: ReadonlySet<string>
@@ -74,11 +75,10 @@ export async function buildExamRecommendations(db: SupabaseClient, input: Recomm
   const probeDeadline = Date.now() + 8000
   const probeSignal = AbortSignal.timeout(8000)
   const add = (item: ExamRecommendation) => { if (result.length < 3) result.push(item) }
-  for (const attempt of [...input.attempts].filter(item => Object.values(item.state.sections).some(section => section.status !== 'submitted'))
-    .sort((a, b) => b.updated_at.localeCompare(a.updated_at) || a.id.localeCompare(b.id))) {
+  for (const attemptId of input.recentUnfinished) {
     if (result.length === 3) break
-    add({ id: `continue:${attempt.id}`, kind: 'continue', title: '继续未完成的学习', reason: '先完成已开始的会话；原有计时和材料接触记录会保留。',
-      href: `/exams/attempts/${attempt.id}`, practice: null, evidenceQuestionIds: [], batchIds: [] })
+    add({ id: `continue:${attemptId}`, kind: 'continue', title: '继续未完成的学习', reason: '先完成已开始的会话；原有计时和材料接触记录会保留。',
+      href: `/exams/attempts/${attemptId}`, practice: null, evidenceQuestionIds: [], batchIds: [] })
   }
   for (const batch of [...input.batches].filter(item => item.status !== 'completed')
     .sort((a, b) => Number(b.status === 'active') - Number(a.status === 'active') || a.updated_at.localeCompare(b.updated_at) || a.id.localeCompare(b.id))) {
@@ -92,7 +92,7 @@ export async function buildExamRecommendations(db: SupabaseClient, input: Recomm
     const candidates = input.published.filter(revision => revision.set_snapshot.purpose === 'training').flatMap(revision => revision.content.groups.map(group => {
       const families = revision.content.materials.filter(item => group.materialIds.includes(item.id)).map(item => item.familyId)
       const matches = group.questions.filter(question => insight.kind === 'skill' ? question.classification.primarySkillId === insight.id : question.classification.knowledgePointIds.includes(insight.id)).length
-      const practiced = input.attempts.filter(attempt => attempt.content_revision_id === revision.id && attempt.state.groupIds.includes(group.id)).map(attempt => attempt.updated_at).sort().at(-1) ?? ''
+      const practiced = input.lastPractice(revision.id, group.id)
       return { revision, group, matches, seen: !families.length || families.some(id => input.seenFamilies.has(id)), practiced }
     })).filter(item => item.matches > 0 && !chosenGroups.has(`${item.revision.id}:${item.group.id}`))
       .sort((a, b) => b.matches - a.matches || Number(a.seen) - Number(b.seen) || a.practiced.localeCompare(b.practiced)

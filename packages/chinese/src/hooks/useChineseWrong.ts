@@ -52,7 +52,7 @@ export const chineseWrongStore = createUserSessionStore<ChineseWrongRow[]>('chin
 })
 
 export function useChineseWrong(user: User | null) {
-  const { data: rows } = chineseWrongStore.useSessionData(user)
+  const { data: rows, isLoading } = chineseWrongStore.useSessionData(user)
 
   const unresolved = useMemo(() => rows.filter((r) => !r.resolved), [rows])
 
@@ -138,5 +138,5 @@ export function useChineseWrong(user: User | null) {
     [user],
   )
 
-  return { rows, unresolved, addWrong, markResolved, removeWrong, refetch: load }
+  return { rows, unresolved, isLoading, addWrong, markResolved, removeWrong, refetch: load }
 }

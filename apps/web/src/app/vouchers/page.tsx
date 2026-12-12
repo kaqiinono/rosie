@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { PageAccountRow, PageBreadcrumb } from '@rosie/ui'
+import { Button } from '@rosie/ui/themes'
 import { supabase, todayStr, useAuth, voucherSolidClass } from '@rosie/core'
 import { useCalcWallet } from '@rosie/rewards'
 import { useCalcVouchers } from '@rosie/rewards'
@@ -31,10 +32,13 @@ const COLOR_TO_SOURCE: Record<StarColor, 'calc' | 'english' | 'math'> = {
 export default function VouchersPage() {
   const { user } = useAuth()
   const wallet = useCalcWallet(user)
-  const { vouchers, redeem, markUsed, isLoading } = useCalcVouchers(user)
+  const { vouchers, redeem, markUsed, refresh: refreshVouchers, isLoading, error: voucherError } = useCalcVouchers(user)
   const catalog = useVoucherCatalog(user)
   const [redeeming, setRedeeming] = useState<VoucherCategory | null>(null)
   const [spendNotice, setSpendNotice] = useState<string | null>(null)
+  const [marking, setMarking] = useState<string | null>(null)
+  const [markFailed, setMarkFailed] = useState(false)
+  const walletReady = !wallet.isLoading && !wallet.error
 
   // Catalog shown in shop: active (non-archived) templates, sorted by total price
   const shopTemplates = useMemo(
@@ -52,6 +56,7 @@ export default function VouchersPage() {
   }, [vouchers])
 
   const canAffordTemplate = (t: VoucherTemplate): boolean =>
+    walletReady &&
     wallet.yellowBalance >= t.priceYellow &&
     wallet.redBalance >= t.priceRed &&
     wallet.blueBalance >= t.priceBlue
@@ -92,7 +97,6 @@ export default function VouchersPage() {
       const v = await redeem(t)
       if (v) {
         await wallet.spendVoucher(t.category)
-        await wallet.refresh()
         playSfx('redeem', true)
         launchConfetti(40)
       } else {
@@ -104,7 +108,7 @@ export default function VouchersPage() {
   }
 
   const handleSpendStars = async (color: StarColor, amount: number) => {
-    if (!user || amount <= 0) return
+    if (!user || !walletReady || amount <= 0) return
     setSpendNotice(null)
     const balance = balancesByColor[color]
     const shapeLabel = STAR_COLOR_HEX[color].shapeLabel
@@ -112,19 +116,33 @@ export default function VouchersPage() {
       setSpendNotice(`余额不足，当前只有 ${balance} 颗${shapeLabel}`)
       return
     }
-    const { error } = await supabase.from('star_sessions').insert({
-      user_id: user.id,
-      date: todayStr(),
-      source: COLOR_TO_SOURCE[color],
-      coins_earned: -amount,
-    })
-    if (error) {
+    try {
+      const { error } = await supabase.from('star_sessions').insert({
+        user_id: user.id,
+        date: todayStr(),
+        source: COLOR_TO_SOURCE[color],
+        coins_earned: -amount,
+      })
+      if (error) throw error
+    } catch (error) {
       console.error('[star_sessions] vouchers spend failed', { color, amount, error })
-      setSpendNotice('消费失败，请重试')
+      setSpendNotice('暂时无法确认消费结果，请先核对余额。')
+      await wallet.refresh()
       return
     }
     await wallet.refresh()
     setSpendNotice(`已消费 ${amount} 颗${shapeLabel}`)
+  }
+
+  const handleMarkUsed = async (id: string) => {
+    if (marking || !window.confirm('确定标记为已使用？')) return
+    setMarking(id)
+    setMarkFailed(false)
+    try {
+      setMarkFailed(!(await markUsed(id)))
+    } finally {
+      setMarking(null)
+    }
   }
 
   return (
@@ -166,6 +184,13 @@ export default function VouchersPage() {
       </header>
 
       <main className="mx-auto max-w-[640px] space-y-5 px-3 pt-5 pb-16 sm:space-y-6 sm:px-4 sm:pt-6">
+        {Boolean(wallet.error) ? (
+          <div role="alert" className="flex items-center justify-between gap-3 text-sm font-bold">
+            暂时无法核对星星余额，消费和兑换已暂停。
+            <Button onClick={() => void wallet.refresh()}>重新读取</Button>
+          </div>
+        ) : (
+          <>
         {/* ── Star balance hero ── */}
         <section
           className="relative overflow-hidden rounded-3xl p-4 sm:p-6"
@@ -326,6 +351,7 @@ export default function VouchersPage() {
 
         <StarAdjustmentPanel
           balances={balancesByColor}
+          disabled={!walletReady}
           showAdd={false}
           title="消费星星"
           helperText="手工扣除当前账户的星星余额"
@@ -538,6 +564,19 @@ export default function VouchersPage() {
           </div>
         </section>
 
+          </>
+        )}
+
+        {(Boolean(voucherError) || markFailed) && (
+          <div role="alert" className="flex items-center justify-between gap-3 text-sm font-bold">
+            {voucherError ? '奖券读取失败，请重新读取。' : '未能确认这张奖券的使用状态，请先核对最新记录。'}
+            <Button onClick={() => {
+              setMarkFailed(false)
+              void refreshVouchers()
+            }}>重新读取</Button>
+          </div>
+        )}
+
         {/* ── Loading ── */}
         {isLoading && (
           <div className="py-12 text-center">
@@ -554,7 +593,7 @@ export default function VouchersPage() {
         )}
 
         {/* ── Empty state ── */}
-        {!isLoading && vouchers.length === 0 && (
+        {!voucherError && !isLoading && vouchers.length === 0 && (
           <div className="py-10 text-center">
             <div className="mb-3 text-[36px] opacity-70">🎫</div>
             <div className="text-[15px] font-extrabold" style={{ color: '#334155' }}>
@@ -590,11 +629,7 @@ export default function VouchersPage() {
                   key={v.id}
                   voucher={v}
                   template={catalog.getById(v.category)}
-                  onMarkUsed={() => {
-                    if (window.confirm('确定标记为已使用？')) {
-                      void markUsed(v.id)
-                    }
-                  }}
+                  onMarkUsed={marking === v.id || voucherError ? undefined : () => void handleMarkUsed(v.id)}
                 />
               ))}
             </div>

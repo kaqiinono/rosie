@@ -1,4 +1,22 @@
-/* AI chat module – typing indicator & streaming cursor animations */
+/* Keep the composer compact, leaving the rest of the viewport for messages. */
+.ai-chat-input.rt-TextAreaRoot {
+  min-height: 48px;
+}
+
+.ai-chat-input textarea {
+  field-sizing: content;
+  max-height: min(8rem, 24dvh);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ai-typing-dot {
+    animation: ai-typing-bounce 1.4s ease-in-out infinite;
+  }
+
+  .ai-streaming-cursor {
+    animation: ai-cursor-blink 1s step-end infinite;
+  }
+}
 
 @keyframes ai-typing-bounce {
   0%, 80%, 100% {

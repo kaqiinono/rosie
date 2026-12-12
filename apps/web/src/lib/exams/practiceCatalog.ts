@@ -2,11 +2,13 @@ import 'server-only'
 
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { KET_SCHOOLS_2020_TEMPLATE } from '@rosie/exams'
+import { isExamAnswerComplete } from '@rosie/exams/validation'
 import type { ExamContentRevision, ExamContentSet, ExamPracticeGroup, ExamPracticeOptions, ExamPracticePage,
   ExamTemplate, Question, VocabularyLink } from '@rosie/exams'
 import { ExamApiError, examIdentifier } from './http'
 import { followSupersededExamRevision } from './repository'
 import { attemptStorageError } from './attempts'
+import { readExamRounds } from './attemptProgress'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const DOMAINS: Record<string, string> = { reading: '阅读', listening: '听力', writing: '写作', speaking: '口语', grammar: '语法', vocabulary: '词汇' }
@@ -106,7 +108,7 @@ export async function listPracticeGroups(db: SupabaseClient, userId: string, req
     revisions: new Map(), sections: new Map(), parts: new Map(), domains: new Map(),
     questionTypes: new Map(), knowledgePoints: new Map(), words: new Map(),
   }
-  const groups: ExamPracticeGroup[] = []
+  const groups: Candidate[] = []
   // Facets follow the UI hierarchy; a field never filters away its own alternatives.
   // Multiple question filters must match the same actual question.
   for (const candidate of candidates) {
@@ -132,14 +134,27 @@ export async function listPracticeGroups(db: SupabaseClient, userId: string, req
       const questionIds = new Set(visibleLinks.filter(link => link.wordEntryId.toLowerCase() === filters.wordEntryId).flatMap(link => [...link.questionIds]))
       questions = questions.filter(question => questionIds.has(question.id))
     }
-    if (questions.length) groups.push({ ...item, matchedQuestionCount: questions.length })
+    if (questions.length) {
+      item.matchedQuestionCount = questions.length
+      groups.push(candidate)
+    }
   }
   const options = Object.fromEntries(Object.entries(maps).map(([key, map]) => [key,
     [...map.entries()].sort((a, b) => key === 'parts' ? Number(a[0]) - Number(b[0]) : a[1].localeCompare(b[1], 'zh-CN') || a[0].localeCompare(b[0], 'en'))
       .slice(0, OPTION_LIMIT).map(([value, label]) => ({ value, label }))])) as unknown as ExamPracticeOptions
-  groups.sort((a, b) => Number(a.seen) - Number(b.seen) || a.title.localeCompare(b.title, 'zh-CN')
+  groups.sort(({ item: a }, { item: b }) => Number(a.seen) - Number(b.seen) || a.title.localeCompare(b.title, 'zh-CN')
     || a.sectionId.localeCompare(b.sectionId, 'en') || a.partNumber - b.partNumber || a.groupId.localeCompare(b.groupId, 'en'))
   const offset = (page - 1) * 25
-  return { items: groups.slice(offset, offset + 25), page, pageSize: 25, hasMore: groups.length > offset + 25,
+  const visible = groups.slice(offset, offset + 25)
+  const round = batchId ? null : await readExamRounds(db, userId, 'practice', visible.map(candidate => candidate.item))
+  const items = visible.map(({ item, questions }) => {
+    // Short messages can be distinct one-question groups in the same Part.
+    if (questions.length === 1) item.partLabel += ` · 第 ${questions[0].location.questionNumber} 题`
+    const current = round?.(item)
+    if (current) item.progress = { ...current.progress,
+      answeredCount: questions.filter(question => isExamAnswerComplete(question, current.answers[question.id])).length }
+    return item
+  })
+  return { items, page, pageSize: 25, hasMore: groups.length > offset + 25,
     catalogLimited: (revisions.data?.length ?? 0) > 100, optionsLimited: Object.values(maps).some(map => map.size > OPTION_LIMIT), options }
 }

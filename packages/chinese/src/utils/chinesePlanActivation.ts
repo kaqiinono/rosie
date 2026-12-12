@@ -6,6 +6,7 @@ export async function refreshChinesePlanLists(owner: string) {
   await Promise.allSettled([
     refreshSessionStore('chinese_roadmap_plans', owner),
     refreshSessionStore('chinese_special_plans', owner),
+    refreshSessionStore('chinese_special_plan_progress', owner),
   ])
 }
 

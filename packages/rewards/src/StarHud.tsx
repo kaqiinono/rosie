@@ -58,7 +58,7 @@ function useBalanceBump(balance: number) {
 }
 
 export default function StarHud() {
-  const { yellowBalance, redBalance, blueBalance } = useStarHud()
+  const { yellowBalance, redBalance, blueBalance, balanceUnavailable } = useStarHud()
   const router = useRouter()
   const pathname = usePathname()
   const bumpY = useBalanceBump(yellowBalance)
@@ -86,7 +86,7 @@ export default function StarHud() {
         boxShadow: '0 3px 0 rgba(251,191,36,.3), inset 0 1px 0 rgba(255,255,255,0.7)',
       }}
     >
-      {ORDER.map((c) => (
+      {balanceUnavailable ? <span className="text-xs font-bold">余额暂不可用</span> : ORDER.map((c) => (
         <Chip key={c} color={c} value={values[c]} bumped={bumps[c]} />
       ))}
       <span

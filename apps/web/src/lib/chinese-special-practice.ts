@@ -2,7 +2,9 @@ import 'server-only'
 import { createHash } from 'node:crypto'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import {
-  buildSpecialBank, readSpecialCatalog, specialProgress, specialQuestionHeld, specialKinds, specialLessonOptions, WRITING_AIDS, type ChineseBookSlug, type GradedCell,
+  isOptionalWriting, practiceOutcome,
+  buildSpecialBank, readSpecialCatalog, specialProgress, specialQuestionHeld, specialKindsForBook, specialWordKind,
+  hasRecitationTarget, specialLessonOptions, WRITING_AIDS, type ChineseBookSlug, type GradedCell, type RecitationTarget,
   type SpecialAttempt, type SpecialKind, type SpecialQuestion, type PracticeOrder, type SpecialStartResult,
   type SpecialNextPreview, type SpecialSubmitResult,
 } from '@rosie/chinese/special-bank'
@@ -36,21 +38,62 @@ export function parseId(value: unknown) {
   return value
 }
 
-type Stored = Omit<SpecialAttempt, 'units' | 'lessonKeys' | 'kinds' | 'order' | 'question' | 'progress'> & {
-  question: SpecialQuestion & {
-    scopeUnits?: number[]
-    scopeLessonKeys?: string[]
-    scopeKinds?: SpecialKind[]
-    scopeOrder?: PracticeOrder
-  }
+type StoredScope = {
+  scopeUnits?: number[]
+  scopeLessonKeys?: string[]
+  scopeRecitation?: RecitationTarget
+  scopeKinds?: SpecialKind[]
+  scopeOrder?: PracticeOrder
+  scopeSkipPracticed?: boolean
+  scopeGroup?: string
+  scopePass?: string
+}
+
+type Stored = Pick<SpecialAttempt, 'id' | 'book' | 'cells' | 'created_at'> & {
+  question: SpecialQuestion & StoredScope
   revision?: number
   in_round?: boolean
 }
 
-function present(row: Stored): SpecialAttempt {
-  const { scopeUnits, scopeLessonKeys, scopeKinds, scopeOrder, ...question } = row.question
+type AdvanceResult = {
+  prior_cells: GradedCell[] | null
+  next_row: Stored | null
+  completed_indexes: number[]
+  retry: boolean
+}
+
+function snapshotScope(book: string, units: number[], kinds: SpecialKind[], order: PracticeOrder,
+  lessonKeys: string[] | undefined, skipPracticed = true, recitation?: RecitationTarget, pass?: string): StoredScope {
+  const scope: StoredScope = { scopeUnits: units, scopeKinds: kinds, scopeOrder: order,
+    scopeLessonKeys: lessonKeys, scopeSkipPracticed: skipPracticed, scopeRecitation: recitation }
+  if (!skipPracticed) {
+    // Keep existing plans' group hashes unchanged, including the absent lesson list.
+    const group: unknown[] = [book, units, lessonKeys, kinds, order]
+    if (recitation) group.push(recitation)
+    scope.scopeGroup = createHash('sha256').update(JSON.stringify(group)).digest('hex')
+    scope.scopePass = pass
+  }
+  return scope
+}
+
+function storedKinds(book: string, question: Stored['question']) {
+  const kinds = question.scopeKinds ?? [question.kind]
+  // Before the split, a saved 二上 word attempt covered both word lists.
+  if (book === 'g2a' && question.scopeSkipPracticed === undefined && kinds.includes('word')) {
+    return specialKindsForBook(book).filter(kind => kind === 'extension' || kinds.includes(kind))
+  }
+  return kinds
+}
+
+function present(row: Stored): SpecialAttempt & Required<Pick<SpecialAttempt, 'units' | 'kinds' | 'order' | 'skipPracticed'>> {
+  const { scopeUnits, scopeLessonKeys, scopeRecitation, scopeKinds: _kinds, scopeOrder, scopeSkipPracticed,
+    scopeGroup: _group, scopePass: _pass, ...question } = row.question
+  if (scopeSkipPracticed === undefined && question.kind === 'word') {
+    question.kind = specialWordKind(row.book, question.answer)
+  }
   return { id: row.id, book: row.book, question, units: scopeUnits ?? [question.unit],
-    lessonKeys: scopeLessonKeys, kinds: scopeKinds ?? [question.kind], order: scopeOrder ?? 'lesson',
+    lessonKeys: scopeLessonKeys, recitation: scopeRecitation, kinds: storedKinds(row.book, row.question), order: scopeOrder ?? 'lesson',
+    skipPracticed: scopeSkipPracticed !== false,
     cells: row.cells, created_at: row.created_at }
 }
 
@@ -88,18 +131,35 @@ async function planProgress(db: SupabaseClient, owner: string, book: ChineseBook
   return { completed: data, total: candidates.length }
 }
 
-async function roundProgress(db: SupabaseClient, owner: string, book: ChineseBookSlug, bank: SpecialQuestion[]) {
-  if (!bank.length) return specialProgress(bank, [])
-  const { data, error } = await db.rpc('chinese_special_completed_indexes', {
-    p_user: owner, p_book: book, p_keys: bank.map(question => question.key),
+async function completedIndexes(db: SupabaseClient, owner: string, book: string, bank: SpecialQuestion[], pass?: string) {
+  if (!bank.length) return []
+  const { data, error } = await db.rpc('chinese_special_scope_indexes', {
+    p_user: owner, p_book: book, p_keys: bank.map(question => question.key), p_pass: pass ?? null,
   })
   if (error || !Array.isArray(data)) throw error ?? new Error('题数读取失败')
-  return specialProgress(bank, data)
+  return data as number[]
 }
 
 async function buildStoredBank(db: SupabaseClient, book: ChineseBookSlug, question: Stored['question'], holds: readonly string[]) {
-  return buildSpecialBank(book, question.scopeUnits ?? [question.unit], question.scopeKinds ?? [question.kind],
-    { ...await cachedCatalog(db, book), holds }, question.scopeOrder, question.scopeLessonKeys)
+  return buildSpecialBank(book, question.scopeUnits ?? [question.unit], storedKinds(book, question),
+    { ...await cachedCatalog(db, book), holds }, question.scopeOrder, question.scopeLessonKeys, question.scopeRecitation)
+}
+
+function parseRecitation(body: Record<string, unknown>, kinds: SpecialKind[], units: number[]): RecitationTarget | undefined {
+  const target = body.recitation
+  if (target === undefined) return undefined
+  if (isRecord(target) && Object.keys(target).length === 1 && units.length === 1 && kinds.length === 1 &&
+      body.lessonKeys === undefined && body.order !== 'kind' && body.skipPracticed === false) {
+    if (kinds[0] === 'poem' && typeof target.poemId === 'string') return { poemId: target.poemId }
+    if (kinds[0] === 'accumulation' && typeof target.accumulationId === 'string') return { accumulationId: target.accumulationId }
+  }
+  throw new SpecialError('请选择一首古诗或一条积累。')
+}
+
+function requireMatchingRecitation(scope: StoredScope, saved: Stored) {
+  if ((scope.scopeRecitation || saved.question.scopeRecitation) && scope.scopeGroup !== saved.question.scopeGroup) {
+    throw new SpecialError('练习范围已改变，请重新开始。', 409)
+  }
 }
 
 function parseLessonKeys(book: ChineseBookSlug, units: number[], input: unknown): string[] | undefined {
@@ -111,9 +171,19 @@ function parseLessonKeys(book: ChineseBookSlug, units: number[], input: unknown)
   return lessons
 }
 
+// Keep historic answers in round totals without inferring a submission date from a reservation.
+async function lastPlanSubmission(db: SupabaseClient, owner: string, book: ChineseBookSlug,
+  bank: SpecialQuestion[], pass?: string) {
+  const { data, error } = await db.rpc('chinese_special_latest_submission', {
+    p_user: owner, p_book: book, p_keys: bank.map(question => question.key), p_pass: pass ?? null,
+  })
+  if (error) throw error
+  return typeof data === 'string' ? data : null
+}
+
 export async function readSpecialPlanProgress(db: SupabaseClient, owner: string) {
   const { data, error } = await db.from('chinese_special_plans')
-    .select('id, book_slug, units, lesson_keys, kinds, practice_order')
+    .select('id, book_slug, units, lesson_keys, kinds, practice_order, skip_practiced, is_active')
     .eq('user_id', owner)
     .is('archived_at', null)
   if (error) throw error
@@ -121,24 +191,41 @@ export async function readSpecialPlanProgress(db: SupabaseClient, owner: string)
   const progress = await Promise.all((data ?? []).map(async plan => {
     const book = parseBook(plan.book_slug)
     const bank = buildSpecialBank(book, plan.units, plan.kinds, await catalog(db, book), plan.practice_order, plan.lesson_keys ?? undefined)
-    return [plan.id, await planProgress(db, owner, book, bank)] as const
+    let currentPass: string | undefined
+    let progress: { completed: number; total: number }
+    if (plan.skip_practiced === false) {
+      const scope = snapshotScope(book, plan.units, plan.kinds, plan.practice_order, plan.lesson_keys ?? undefined, false)
+      const { data: pass, error } = await db.rpc('chinese_special_latest_pass', {
+        p_user: owner, p_book: book, p_group: scope.scopeGroup,
+      })
+      if (error) throw error
+      const completed = pass ? (await completedIndexes(db, owner, book, bank, pass)).length : 0
+      currentPass = pass ?? undefined
+      progress = { completed, total: bank.length }
+    } else {
+      progress = await planProgress(db, owner, book, bank)
+    }
+    const lastSubmittedAt = plan.is_active && progress.completed > 0
+      ? await lastPlanSubmission(db, owner, book, bank, currentPass) : null
+    return [plan.id, { ...progress, lastSubmittedAt }] as const
   }))
   return Object.fromEntries(progress)
 }
 
-async function practiceResult(db: SupabaseClient, owner: string, row: Stored, candidates?: SpecialQuestion[], currentHolds?: readonly string[]) {
+async function practiceResult(db: SupabaseClient, owner: string, row: Stored) {
   const attempt = present(row)
   const book = parseBook(row.book)
+  let currentHolds: string[] | undefined
   if (row.cells === null) {
-    currentHolds ??= await reviewHolds(db, book)
+    currentHolds = await reviewHolds(db, book)
     if (specialQuestionHeld(row.question, currentHolds)) {
       throw new SpecialError('这道题正在核对，请重新进入练习。', 409)
     }
   }
   try {
     const holds = currentHolds ?? await reviewHolds(db, book)
-    const bank = candidates ?? await buildStoredBank(db, book, row.question, holds)
-    attempt.progress = await roundProgress(db, owner, book, bank)
+    const bank = await buildStoredBank(db, book, row.question, holds)
+    attempt.progress = specialProgress(bank, await completedIndexes(db, owner, book, bank, row.question.scopePass))
   } catch {
     // A counter outage must not turn a saved answer into a submission failure.
     console.warn('[chinese-special] round progress unavailable')
@@ -151,39 +238,51 @@ export async function startQuestion(db: SupabaseClient, owner: string, body: Rec
   const id = parseId(body.requestId)
   const order = body.order === undefined ? 'lesson' : body.order
   if (order !== 'lesson' && order !== 'kind') throw new SpecialError('请选择有效的练习顺序。')
+  if (body.skipPracticed !== undefined && typeof body.skipPracticed !== 'boolean') throw new SpecialError('跳过已练设置无效。')
+  const skipPracticed = body.skipPracticed !== false
+  const available = specialKindsForBook(book)
   const requested = body.kinds === undefined ? [body.kind] : body.kinds
-  if (!Array.isArray(requested) || !requested.length || requested.length > specialKinds.length) throw new SpecialError('请选择练习类型。')
-  const kinds = specialKinds.filter(kind => requested.includes(kind))
+  if (!Array.isArray(requested) || !requested.length || requested.length > available.length) throw new SpecialError('请选择练习类型。')
+  const kinds = available.filter(kind => requested.includes(kind))
   if (kinds.length !== requested.length) throw new SpecialError('练习类型无效或重复。')
   if (!Array.isArray(body.units) || !body.units.length || body.units.length > 8 ||
     !body.units.every(unit => Number.isInteger(unit) && unit >= 1 && unit <= 8)) throw new SpecialError('请选择练习单元。')
   const units = [...new Set<number>(body.units)].sort((a, b) => a - b)
+  const recitation = parseRecitation(body, kinds, units)
   // A retry must recover the reserved question even after a curriculum edit.
   const existing = await db.from(TABLE).select(COLUMNS).eq('user_id', owner).eq('id', id).maybeSingle<Stored>()
   if (existing.error) throw existing.error
-  if (existing.data) return practiceResult(db, owner, existing.data)
-  const lessonKeys = parseLessonKeys(book, units, body.lessonKeys)
-  const source = await catalog(db, book)
-  const candidates = buildSpecialBank(book, units, kinds, source, order, lessonKeys)
-  if (!candidates.length) return { attempt: null, empty: true, progress: specialProgress(candidates, []) }
-  const { data, error } = await db.rpc(
-    body.resumePending === true && body.restart !== true ? 'resume_chinese_special_plan_practice' : 'start_chinese_special_practice', {
-    p_user: owner, p_id: id, p_book: book, p_restart: body.restart === true,
-    p_candidates: candidates.map(question => ({
-      ...question, scopeUnits: units, scopeKinds: kinds, scopeOrder: order, scopeLessonKeys: lessonKeys,
-    })),
-  })
-  if (error) throw error
-  if (data) {
-    const saved = data as Stored
-    // 同一字跨课共用题号，续练 RPC 可能找到提示已暂停的旧快照。
-    if (body.resumePending === true && saved.id !== id && saved.cells === null &&
-        specialQuestionHeld(saved.question, source.holds)) {
-      return startQuestion(db, owner, { ...body, resumePending: false })
-    }
-    return practiceResult(db, owner, saved, candidates, source.holds)
+  if (existing.data && existing.data.book !== book) throw new SpecialError('练习教材不一致。')
+  const lessonKeys = existing.data ? existing.data.question.scopeLessonKeys : parseLessonKeys(book, units, body.lessonKeys)
+  const scope = snapshotScope(book, units, kinds, order, lessonKeys, skipPracticed, recitation)
+  if (existing.data) {
+    requireMatchingRecitation(scope, existing.data)
+    return practiceResult(db, owner, existing.data)
   }
-  return { attempt: null, exhausted: true, progress: await roundProgress(db, owner, book, candidates) }
+  if (recitation && !hasRecitationTarget(book, units[0], recitation)) {
+    throw new SpecialError('古诗或积累不在所选教材和单元中。')
+  }
+  if (!skipPracticed && body.restart !== true && body.afterId !== undefined) {
+    const previous = await readStored(db, owner, parseId(body.afterId))
+    if (previous.book !== book || !previous.cells || !previous.question.scopePass ||
+        previous.question.scopeGroup !== scope.scopeGroup) throw new SpecialError('练习范围已改变，请重新开始。')
+    scope.scopePass = previous.question.scopePass
+  }
+  const source = await catalog(db, book)
+  const candidates = buildSpecialBank(book, units, kinds, source, order, lessonKeys, recitation)
+  if (!candidates.length) return { attempt: null, empty: true, progress: specialProgress(candidates, []) }
+  const { data, error } = await db.rpc('advance_chinese_special_practice', {
+    p_user: owner, p_id: id, p_book: book, p_scope: scope, p_keys: candidates.map(q => q.key),
+    p_candidates: candidates, p_restart: body.restart === true, p_resume: body.resumePending === true,
+    p_submit_id: null, p_cells: null,
+  })
+  if (error || !data || data.retry) throw error ?? new Error('未收到练习题目')
+  const { next_row: saved, completed_indexes } = data as AdvanceResult
+  const progress = specialProgress(candidates, completed_indexes)
+  if (!saved) return { attempt: null, exhausted: true, progress }
+  requireMatchingRecitation(scope, saved)
+  if (!saved.cells && specialQuestionHeld(saved.question, source.holds)) throw new SpecialError('这道题正在核对，请重新进入练习。', 409)
+  return { attempt: { ...present(saved), progress } }
 }
 
 async function readStored(db: SupabaseClient, owner: string, id: string) {
@@ -228,11 +327,8 @@ function questionStamp(question: SpecialQuestion | null) {
 
 export async function previewQuestion(db: SupabaseClient, owner: string, id: string): Promise<SpecialNextPreview> {
   const { row, bank } = await previewContext(db, owner, id)
-  const { data, error } = await db.rpc('peek_chinese_special_key', {
-    p_user: owner, p_book: row.book, p_keys: bank.map(q => q.key),
-  })
-  if (error) throw error
-  const question = bank.find(q => q.key === data) ?? null
+  const done = new Set(await completedIndexes(db, owner, row.book, bank, row.question.scopePass))
+  const question = bank.find((q, index) => q.key !== row.question.key && !done.has(index)) ?? null
   return { question, stamp: questionStamp(question) }
 }
 
@@ -282,10 +378,21 @@ function markCells(question: SpecialQuestion, input: unknown): GradedCell[] {
     if (guided && (!Number.isSafeInteger(cell.mistakes) || Number(cell.mistakes) < 0 || recognized !== expected[index])) {
       throw new SpecialError('笔顺练习的完成记录无效。')
     }
-    const writing = question.kind === 'character' && cell.writingAids !== undefined
-      ? { writingAids: readWritingAids(cell.writingAids) } : {}
-    if (!guided && !strokes.length) return { strokes, recognized: null, outcome: 'unanswered', ...writing }
-    const outcome = recognized === null ? 'pending' : recognized === expected[index] ? 'correct' : 'incorrect'
+    // Only the reserved question determines which cells can be skipped.
+    const optional = isOptionalWriting(question, index)
+    const aids = (question.kind === 'character' || optional) && cell.writingAids !== undefined
+      ? readWritingAids(cell.writingAids) : undefined
+    const writing = aids ? { writingAids: aids } : {}
+    if (cell.skipped !== undefined && typeof cell.skipped !== 'boolean') throw new SpecialError('跳过记录无效。')
+    if (cell.skipped) {
+      if (!optional || strokes.length || recognized !== null || cell.guided) {
+        throw new SpecialError('只能跳过尚未学写的空格。')
+      }
+      return { strokes, recognized: null, skipped: true, outcome: 'skipped', ...writing }
+    }
+    if (!strokes.length) throw new SpecialError(optional ? '请练写或选择跳过。' : '请写完必写字。')
+    const outcome = practiceOutcome(question, index, aids) ??
+      (recognized === null ? 'pending' : recognized === expected[index] ? 'correct' : 'incorrect')
     return { strokes, recognized, outcome, ...writing, ...(guided && { guided, mistakes: Number(cell.mistakes) }) }
   })
 }
@@ -294,10 +401,12 @@ async function saveAnswer(db: SupabaseClient, owner: string, id: string, input: 
   const current = await readStored(db, owner, id)
   if (current.cells !== null) return current
   const cells = markCells(current.question, input)
-  const { data, error } = await db.from(TABLE).update({ cells, revision: 1 })
-    .eq('user_id', owner).eq('id', id).is('cells', null).select('id').maybeSingle()
-  if (error) throw error
-  return data ? { ...current, cells } : readStored(db, owner, id)
+  const { data, error } = await db.rpc('advance_chinese_special_practice', {
+    p_user: owner, p_id: null, p_book: current.book, p_submit_id: id, p_cells: cells,
+    p_scope: {}, p_keys: [], p_candidates: [], p_restart: false, p_resume: false,
+  })
+  if (error || !data) throw error ?? new Error('未收到保存结果')
+  return { ...current, cells: data.prior_cells ?? cells }
 }
 
 async function followingQuestion(db: SupabaseClient, owner: string, row: Stored, nextRequestId: unknown): Promise<SpecialSubmitResult> {
@@ -307,6 +416,7 @@ async function followingQuestion(db: SupabaseClient, owner: string, row: Stored,
     if (requestId === row.id) throw new SpecialError('下一题编号重复。')
     const next = await startQuestion(db, owner, {
       requestId, book: row.book, units: attempt.units, lessonKeys: attempt.lessonKeys, kinds: attempt.kinds, order: attempt.order,
+      recitation: attempt.recitation, skipPracticed: attempt.skipPracticed, afterId: attempt.skipPracticed ? undefined : row.id,
     })
     // Both questions use the saved scope. Reserving a question does not count as completing it.
     attempt.progress = next.attempt?.progress ?? next.progress
@@ -344,23 +454,17 @@ export async function submitQuestion(db: SupabaseClient, owner: string, id: stri
       const current = present(row)
       const cells = row.cells ?? markCells(row.question, input)
       const candidate = bank.find(q => q.key === next.key)
-      const { data, error } = await db.rpc('submit_chinese_special_preview', {
-        p_user: owner, p_id: id, p_cells: cells, p_next_id: nextRequestId, p_keys: bank.map(q => q.key),
-        p_candidate: candidate ? {
-          ...candidate, scopeUnits: current.units, scopeLessonKeys: current.lessonKeys,
-          scopeKinds: current.kinds, scopeOrder: current.order,
-        } : null,
+      const { data, error } = await db.rpc('advance_chinese_special_practice', {
+        p_user: owner, p_id: nextRequestId, p_book: row.book, p_submit_id: id, p_cells: cells,
+        p_scope: snapshotScope(row.book, current.units, current.kinds, current.order, current.lessonKeys,
+          current.skipPracticed, current.recitation, row.question.scopePass),
+        p_keys: bank.map(q => q.key), p_candidates: candidate ? [candidate] : [], p_restart: false, p_resume: false,
       })
       if (error || !data) throw error ?? new Error('未收到保存结果')
       previews.delete(owner + '/' + id)
-      const result = data as {
-        prior_cells: GradedCell[] | null; next_row: Stored | null; retry: boolean
-        completed: number; completed_indexes?: number[]
-      }
+      const result = data as AdvanceResult
       current.cells = result.prior_cells ?? cells
-      current.progress = Array.isArray(result.completed_indexes)
-        ? specialProgress(bank, result.completed_indexes)
-        : { completed: result.completed, total: bank.length }
+      current.progress = specialProgress(bank, result.completed_indexes)
       if (result.retry) {
         // The preview was taken on another device. Fetch its replacement without resubmitting ink.
         return recover({ ...row, cells: current.cells })
@@ -368,14 +472,16 @@ export async function submitQuestion(db: SupabaseClient, owner: string, id: stri
       if (!result.next_row) return { attempt: current, nextRequestId, next: {
         attempt: null, ...(bank.length ? { exhausted: true } : { empty: true }), progress: current.progress,
       } }
+      requireMatchingRecitation(row.question, result.next_row)
       const reserved = present(result.next_row)
-      if (reserved.cells !== null || result.next_row.in_round === false || specialQuestionHeld(reserved.question, holds)) {
+      if (reserved.cells !== null || (result.next_row.in_round === false && reserved.skipPracticed) ||
+          specialQuestionHeld(reserved.question, holds)) {
         return recover({ ...row, cells: current.cells }, replacementId)
       }
       if (reserved.question.key === next.key && questionStamp(reserved.question) === next.stamp) {
-        return { attempt: current, nextRequestId, confirmed: { id: reserved.id, created_at: reserved.created_at } }
+        return { attempt: current, nextRequestId: reserved.id, confirmed: { id: reserved.id, created_at: reserved.created_at } }
       }
-      return { attempt: current, nextRequestId, next: { attempt: { ...reserved, progress: current.progress } } }
+      return { attempt: current, nextRequestId: reserved.id, next: { attempt: { ...reserved, progress: current.progress } } }
     } catch (cause) {
       if (cause instanceof SpecialError) throw cause
       // A missing preview service or ambiguous commit can use the same idempotent save and reservation.

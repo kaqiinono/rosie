@@ -1,3 +1,5 @@
+import type { ExamProgress } from './catalog'
+
 export interface ExamReportWindow {
   days: 14 | 28
   timeZone: 'Asia/Shanghai'
@@ -83,7 +85,7 @@ export type ExamRecommendation = {
   title: string
   reason: string
   href: string | null
-  practice: { revisionId: string; groupId: string; wordReviewBatchId?: string } | null
+  practice: { revisionId: string; groupId: string; wordReviewBatchId?: string; progress?: ExamProgress } | null
   evidenceQuestionIds: string[]
   batchIds: string[]
 }

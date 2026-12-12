@@ -10,30 +10,14 @@ import type {
   PerLessonRotationState,
   MathWeeklyLessonReviewState,
 } from '@rosie/core'
-import { ensureStageInit, isGraduated, todayStr } from '@rosie/core'
+import { planAssignmentId, isPlanProblemDone } from '@rosie/core/plan-assignments'
+import { calendarDayCount, ensureStageInit, isGraduated, shiftCalendarDay, todayStr } from '@rosie/core'
 
 export function problemKey(lessonId: string, problemId: string): string {
   return `${lessonId}::${problemId}`
 }
 
-export function planAssignmentId(problem: MathPlanProblem, date: string): string {
-  return problem.assignmentId ?? `${date}::${problem.key}`
-}
-
-export function isPlanProblemDone(
-  problem: MathPlanProblem,
-  date: string,
-  doneKeys: ReadonlySet<string> | string[],
-): boolean {
-  const done = doneKeys instanceof Set ? doneKeys : new Set(doneKeys)
-  // Assignment-aware plans must never fall back to the old problem-only key:
-  // the same problem can be scheduled on several dates. Legacy plans without
-  // assignmentId keep the old lookup until they are normalized on load.
-  return (
-    done.has(planAssignmentId(problem, date)) ||
-    (problem.assignmentId == null && done.has(problem.key))
-  )
-}
+export { planAssignmentId, isPlanProblemDone }
 
 export function mathAssignmentsForDate(plans: MathWeeklyPlan[], date: string) {
   const today = todayStr()
@@ -84,10 +68,6 @@ export function normalizeMathPlanProgress(
     })
     return [date, { ...dayProgress, doneKeys: [...new Set(doneKeys)] }]
   }))
-}
-
-function toLocalDateStr(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
 export function makeProblem(
@@ -154,16 +134,7 @@ function getSectionProblems(ps: ProblemSet, section: string): Problem[] {
 }
 
 function enumerateDates(startDate: string, endDate: string): string[] {
-  const [y, m, d] = startDate.split('-').map(Number)
-  const [ey, em, ed] = endDate.split('-').map(Number)
-  const cur = new Date(y, m - 1, d)
-  const end = new Date(ey, em - 1, ed)
-  const dates: string[] = []
-  while (cur <= end) {
-    dates.push(toLocalDateStr(cur))
-    cur.setDate(cur.getDate() + 1)
-  }
-  return dates
+  return Array.from({ length: calendarDayCount(startDate, endDate) }, (_, i) => shiftCalendarDay(startDate, i))
 }
 
 type PoolItem = {
@@ -470,9 +441,7 @@ export function buildMathFlexiblePlan(
 export function planEndDate(plan: { planEnd?: string; weekStart: string; days: MathWeeklyPlanDay[] }): string {
   if (plan.planEnd) return plan.planEnd
   if (plan.days.length > 0) return plan.days[plan.days.length - 1]!.date
-  const [y, m, d] = plan.weekStart.split('-').map(Number)
-  const end = new Date(y, m - 1, d + 6)
-  return toLocalDateStr(end)
+  return shiftCalendarDay(plan.weekStart, 6)
 }
 
 export type OverduePlanProblem = {
@@ -534,9 +503,7 @@ export function planProblemAnswerStatus(
 }
 
 export function addPlanDays(dateStr: string, offset: number): string {
-  const [y, m, d] = dateStr.split('-').map(Number)
-  const dt = new Date(y, m - 1, d + offset)
-  return toLocalDateStr(dt)
+  return shiftCalendarDay(dateStr, offset)
 }
 
 export function enumeratePlanDates(startDate: string, endDate: string): string[] {
@@ -612,11 +579,9 @@ export function buildMathWeeklyPlan(
   const optional: MathPlanProblem[] = allWorkbookProbs.slice(6)
 
   // Distribute required problems across 7 days at problemsPerDay per day
-  const [year, month, day] = weekStart.split('-').map(Number)
   const days: MathWeeklyPlanDay[] = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(year, month - 1, day + i)
     return {
-      date: toLocalDateStr(d),
+      date: shiftCalendarDay(weekStart, i),
       problems: [],
       optionalProblems: [],
     }

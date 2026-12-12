@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { projectMediaUrl, supabase } from '@rosie/core'
 import { useReadingPassageMedia } from '@rosie/english'
@@ -46,36 +46,32 @@ export type CollectionMembership = {
 export function useAudioCollections(user: User | null) {
   const reading = useReadingPassageMedia(user)
   const playlists = useAudioPlaylists(user)
-  const [favoriteId, setFavoriteId] = useState<string | null>(null)
-  const creatingFavoriteRef = useRef(false)
+  const favoriteId = playlists.playlists.find(p => p.isFavorite)?.id ?? null
+  const [favoriteAttemptOwner, setFavoriteAttemptOwner] = useState<string | null>(null)
+  const reload = playlists.reload
+  const owner = user?.id
 
-  const userPlaylists = playlists.playlists
-  const reloadPlaylists = playlists.reload
-
-  // 找/建 favorites 歌单（新用户可能一个歌单都没有，故不在 length===0 时提前返回；
-  // 唯一索引 audio_playlists_one_favorite_per_user + creatingFavoriteRef 保证只建一条）
+  // Only create the default after a successful read for this account.
   useEffect(() => {
-    if (!user) return
-    const existing = userPlaylists.find((p) => p.isFavorite)
-    if (existing) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setFavoriteId(existing.id)
-      creatingFavoriteRef.current = false
-      return
-    }
-    // 没有 favorites 行：只尝试创建一次（唯一索引兜底并发）
-    if (creatingFavoriteRef.current) return
-    creatingFavoriteRef.current = true
+    if (!owner || playlists.isLoading || playlists.loadError || favoriteId || favoriteAttemptOwner === owner) return
+    let active = true
     void (async () => {
-      const { data } = await supabase
-        .from('audio_playlists')
-        .insert({ user_id: user.id, name: FAVORITES_NAME, is_favorite: true, sort_order: -1 })
-        .select()
-        .single()
-      await reloadPlaylists()
-      if (data) setFavoriteId((data as { id: string }).id)
-    })()
-  }, [user, userPlaylists, reloadPlaylists])
+      const { error } = await supabase.from('audio_playlists')
+        .insert({ user_id: owner, name: FAVORITES_NAME, is_favorite: true, sort_order: -1 })
+      if (error && error.code !== '23505') throw error
+      if (active) {
+        // A successful reload without a visible favorite must not loop on insert.
+        setFavoriteAttemptOwner(owner)
+        await reload()
+      }
+    })().catch(() => { if (active) setFavoriteAttemptOwner(owner) })
+    return () => { active = false }
+  }, [owner, playlists.isLoading, playlists.loadError, favoriteId, favoriteAttemptOwner, reload])
+
+  const reloadPlaylists = useCallback(async () => {
+    setFavoriteAttemptOwner(null)
+    await reload().catch(() => undefined)
+  }, [reload])
 
   // reading 虚拟收藏夹
   const readingTracks = useMemo<PlayerTrack[]>(() => {
@@ -172,11 +168,12 @@ export function useAudioCollections(user: User | null) {
     [playlists.playlists, playlists.itemsByPlaylist],
   )
 
-  const isLoading = reading.isLoading
+  const isLoading = reading.isLoading || playlists.isLoading
 
   return {
     collections,
     isLoading,
+    loadFailed: !!playlists.loadError || (!playlists.isLoading && !!owner && owner === favoriteAttemptOwner && !favoriteId),
     favoriteId,
     favoriteKeySet,
     toggleFavorite,
@@ -186,6 +183,6 @@ export function useAudioCollections(user: User | null) {
     deletePlaylist: playlists.deletePlaylist,
     addItem: playlists.addItem,
     removeItem: playlists.removeItem,
-    reloadPlaylists: playlists.reload,
+    reloadPlaylists,
   }
 }

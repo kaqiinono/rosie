@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation'
-import { findStorySeries, findStoryVolume, StoryFullVolumeView } from '@rosie/english'
-import { storySeries } from '@rosie/english/utils/story-data'
+import { StoryFullVolumeView } from '@rosie/english'
+import { getStoryBook } from '@/lib/story-library'
 
 export default async function StoryFullPage({
   params,
@@ -8,9 +8,7 @@ export default async function StoryFullPage({
   params: Promise<{ seriesSlug: string; volumeSlug: string }>
 }) {
   const { seriesSlug, volumeSlug } = await params
-  const series = findStorySeries(storySeries, seriesSlug)
-  if (!series) notFound()
-  const volume = findStoryVolume(series, volumeSlug)
-  if (!volume || volume.poemTitles) notFound()
-  return <StoryFullVolumeView series={series} volume={volume} />
+  const book = await getStoryBook(seriesSlug, volumeSlug)
+  if (!book || book.volume.poemTitles || !book.volume.chapters.length) notFound()
+  return <StoryFullVolumeView series={book.series} volume={book.volume} version={book.version} />
 }

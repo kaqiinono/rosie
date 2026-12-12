@@ -18,6 +18,10 @@ package. Read here first; reach into `@rosie/core` / `@rosie/english` /
 
 Tables: `audio_playlists` (+`is_favorite`), `audio_playlist_items`.
 
+Read both tables by owner and stable page order. The manager's 收藏到 action saves the
+track in the selected personal playlist. 加入队列 changes only the current player queue.
+Create the default favorites row only after a successful account read.
+
 ## Dependencies
 
 - **`@rosie/core`** — Supabase client, `useAuth`, shared types/constants.

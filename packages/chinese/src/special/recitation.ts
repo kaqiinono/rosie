@@ -1,6 +1,8 @@
 import type { ChineseBookSlug } from '../utils/chinese-books'
 import { getBookAccumulation, getBookPoems, isTextHeld } from '../utils/chinese-book-content'
+import { accumulationItemId } from '../utils/chinese-accumulation-helpers'
 import type { SpecialKind, SpecialQuestion } from './bank'
+import type { RecitationTarget } from './types'
 
 // 只给原题中完全相同的空位标注出处，不能将原来的局部挖空出处沿用到整行。
 const sampleSheet = 'https://zy.21cnjy.com/27286821'
@@ -36,6 +38,7 @@ const quoteHints: Record<string, string> = {
 
 interface Passage {
   id: string
+  accumulationId?: string
   unit: number
   lessonKey?: string
   title: string
@@ -43,6 +46,13 @@ interface Passage {
   targets: string[]
   hint?: string
   idiom?: SpecialQuestion['idiom']
+}
+
+/** 校验原教材范围。暂停中的条目仍然有效，组题时再按当前暂停键排除。 */
+export function hasRecitationTarget(book: ChineseBookSlug, unit: number, target: RecitationTarget) {
+  if ('poemId' in target) return getBookPoems(book).some(p => p.unit === unit && p.id === target.poemId)
+  return getBookAccumulation(book).some(block => block.unit === unit &&
+    block.items.some((_, index) => accumulationItemId(block, index) === target.accumulationId))
 }
 
 function accumulationTargets(text: string): string[] {
@@ -54,8 +64,8 @@ function accumulationTargets(text: string): string[] {
   return text.match(/[\u3400-\u9fff]+/g) ?? []
 }
 
-function accumulationPassages(book: ChineseBookSlug): Passage[] {
-  return getBookAccumulation(book).flatMap(block => block.items.map(item => {
+export function accumulationPassages(book: ChineseBookSlug): Passage[] {
+  return getBookAccumulation(book).flatMap(block => block.items.map((item, index) => {
     const text = item.answer ? item.text + '——' + item.answer : item.text
     const idiom = block.kind === 'idiom_4' ? idioms[text] : undefined
     const title = block.lessonTitle ? `《${block.lessonTitle}》课后积累`
@@ -66,7 +76,8 @@ function accumulationPassages(book: ChineseBookSlug): Passage[] {
         : book === 'g2b' && block.unit === 5 ? '《弟子规》'
         : '日积月累')
     const targets = item.answer ? [item.answer] : accumulationTargets(text)
-    return { id: text, title, unit: block.unit, lessonKey: block.lessonKey, text, targets, idiom, hint: quoteHints[text] }
+    return { id: text, accumulationId: accumulationItemId(block, index),
+      title, unit: block.unit, lessonKey: block.lessonKey, text, targets, idiom, hint: quoteHints[text] }
   }))
 }
 
@@ -74,6 +85,7 @@ export function recitationQuestions(
   book: ChineseBookSlug, units: ReadonlySet<number>, kind: Extract<SpecialKind, 'poem' | 'accumulation'>,
   learnedBy: ReadonlyMap<string, number>,
   holds?: readonly string[],
+  recitation?: RecitationTarget,
 ): SpecialQuestion[] {
   const poems = getBookPoems(book, holds).filter(p => kind === 'poem' || p.source === 'garden')
   const passages: Passage[] = poems.map(p => ({
@@ -83,7 +95,9 @@ export function recitationQuestions(
   if (kind === 'accumulation') passages.push(...accumulationPassages(book))
 
   const questions = new Map<string, SpecialQuestion>()
-  for (const { id, unit, lessonKey = `u${unit}-garden`, title, text, targets, hint, idiom } of passages) {
+  for (const { id, accumulationId, unit, lessonKey = `u${unit}-garden`, title, text, targets, hint, idiom } of passages) {
+    // 只收窄来源。题号继续按原文位置生成，和常规专项共用同一题。
+    if (recitation && ('poemId' in recitation ? id !== recitation.poemId : accumulationId !== recitation.accumulationId)) continue
     if (!units.has(unit) || isTextHeld(holds, lessonKey, text)) continue
     const evidence = evidencedTargets[id]
     let offset = 0

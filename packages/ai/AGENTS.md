@@ -39,7 +39,7 @@ src/
 catalog/DB → upsertKnowledgeDocument → knowledge_documents/chunks
 三科学习表 → loadStudentProfile（只读聚合）→ chat system/user prompt
 用户语音/文字 → STT(可选) → runAgentOrchestrator → AgentResponse
-  → streamAnthropicTokens 润色 → SSE envelope → AiMessageRenderer
+  → 直接返回卡片或 streamChatTokens 讲解 → SSE envelope → AiMessageRenderer
 显式教学 action → /api/ai/teaching-sessions → ai_teaching_sessions
 带 teachingSessionId 的聊天 → 只读教学状态并约束回答，不自动推进状态
 原学科练习记录 → verifyTeachingSessionEvidence → 完成教学会话
@@ -49,6 +49,33 @@ catalog/DB → upsertKnowledgeDocument → knowledge_documents/chunks
 **Session store 规则**：`ai_conversations` 持久化在 Supabase；每次连续提问只读取当前用户、当前
 `session_id` 最近 8 条消息，并在 prompt 中逐条截断。页面内消息列表用 `useState`，不单独建
 Zustand cache。`sessionStorage` 仅保存 conversation/session ID，用于同一标签页刷新恢复，不保存作答正文。
+
+**对话与语文辅助**：`/ai` 的语文小帮手和追问按钮复用普通聊天入口。上一轮助手的
+来源只用于定位课文、诗文、积累或单词，不能直接作为新回答的依据。应用层通过聊天路由注入
+`apps/web/src/lib/ai-chinese-study.ts`，按教材目录确认册次和课名，再按自然段数组取原文。
+段落追问只传目标段落，全文朗读和解释走不同分支。背诵按诗名匹配并检查教材暂停键。
+`ai-chinese-characters.ts` 用认写字位、课内音、词境和暂停键生成一到两张字卡。
+问法有歧义时先澄清。字卡、背诵入口、学习状态、今日任务和明确的练习请求直接展示，
+需要讲解时才加载学习画像和调用模型。聊天不写学科成绩，显式开始的原生练习沿用学科规则。
+
+**古诗文与日积月累**：应用层的 `ai-chinese-literature.ts` 从语文模块读取诗文、教材原序的
+积累条目和已有释义。`ai-chinese-explanation.ts` 按题名、原句、册次和单元定位，展示原文或
+候选项之前调用 `chinese_review_holds`。不带标题的原句未命中时才继续普通检索。
+讲解只带当前条目和同一来源的对话，不查询三科学习画像。`sources` 保存条目引用和从 1 开始的
+`focusLine`。逐句追问重新读取教材，超出范围时澄清。教学限制阶段隐藏原句和释义。
+语文页弹窗只传 `context.chineseStudyRef`，服务端按目录解析，不接受客户端提交的教材正文。
+弹窗不读写主聊天的会话 ID，明确要求背诵时在主聊天中沿用练习卡。
+
+`ai-chinese-prepared.ts` 按原文匹配随项目保存的讲解。大意、逐句解释、关键词和记法不请求模型。
+开放式追问使用智谱国内标准 API 的 `glm-4.7-flash`，禁用深度思考，无其他对话模型后备。
+未配置、限流、额度不足或 25 秒超时会保留预存讲解或原卡片，教学限制优先。
+
+**缓存与统计**：只在重新解析教材与权限后复用相同用户、来源和提示词的成功回答，保留 7 天。
+带教学会话的请求不读写回答缓存。服务端在 `ai_conversations.sources` 末尾追加 `chatUsage`
+元数据，展示和来源命中率均跳过该项。预存、缓存和直接展示不占实时额度。
+每天的模型请求数沿用 `check_api_rate_limit`，按用户、UTC 自然日计，分布式限流不可用时按服务实例
+在本地计 24 小时。管理员点「AI 用量」读取最近 7 天已保存的回复统计，最多 10000 条，
+仅汇总模型上报的 token，不包含向量检索、语音识别、查词自动填充或账户余额。
 
 **教学状态机**：同一 `conversationId` + 学科复用一条活动的 `ai_teaching_sessions`，阶段依次围绕
 `understand → attempt → hint/check → transfer → summary` 推进。提示最多三级；理解、尝试、提示、
@@ -61,10 +88,16 @@ Zustand cache。`sessionStorage` 仅保存 conversation/session ID，用于同�
 只标记 `self_reported`，验证通过才标记 `verified`，界面和指标不得将二者混为同一种掌握证据。
 
 **学生画像规则**：画像只读取当前登录用户的英语、数学、语文计划、掌握度和错题聚合。
-英语优先读取 `adaptive_word_plans` + `adaptive_plan_word_progress`，没有活动自适应计划时回退
-`weekly_plans`；语文优先读取 `chinese_roadmap_plans` + 最近一次 lesson run，没有活动路线图时
-回退 `chinese_weekly_plans`；数学读取当前权威的多日计划（底层历史表名仍为
-`math_weekly_plans`，`plan_data` 是日期数组，日期范围元数据位于 `progress_data.__planMeta`）。
+英语优先当日日计划和有练习配置的多日计划，再用自适应计划和旧周计划。语文优先读取
+`chinese_roadmap_plans` 和最近课次，没有活动路线图时回退 `chinese_weekly_plans`。
+数学合并当日有效的 `math_weekly_plans`，按排期 ID 区分同题的不同次练习，排除已顺延的原任务。
+`student_profile_counts` 在登录用户权限下汇总掌握度、错题和自适应进度。
+教学验证要求 `answered_at` 晚于教学开始。英语和生字读取 `learning_correct_evidence`，
+共享词汇要求独立答对，旧词库和汉字要求正确数增加且有新增的正确作答明细。
+旧词键在多个阶段重名时无法锁定课程词条，只接受词条 ID 对应的证据。
+数学只认 `math_practice_attempts` 中原生、已完成且答对的记录。
+离线补传保留逐题作答时间，缺失、无效或晚于接收时刻的时间不能用于验证。
+语文课次须在教学开始后启动并有正确作答。
 画像用于调整回答难度与提示方式；
 不把内部统计、标签或数据库字段直接告诉学生。聊天阶段不得自动
 修改 mastery、wrong 或 plan 数据。教学过程状态使用 `ai_teaching_sessions`；普通聊天不推进
@@ -101,6 +134,7 @@ pnpm ai:sync-all --batch=200 --concurrency=8
 | `math_solution`   | 数学题解（步骤、最终答案、可选题解图） |
 | `math_problem`    | 数学题目引用（由应用层嵌入现有作答组件） |
 | `poem_recite`     | 古诗稳定引用（由应用层嵌入填空背诵组件） |
+| `chinese_literature` | 教材诗文或积累原句、出处、追问的句子序号和释义提示，讲解用单独的文字块 |
 | `learning_status` | 三科或单科的掌握度/错题/概况视图请求     |
 | `today_tasks`     | 三科或单科的今日任务与计划进度请求       |
 
@@ -138,9 +172,9 @@ app 层共享一套 embedded renderers 给浮层和完整 `/ai` 页面。英语�
 
 | 变量                                     | 用途                               |
 | ---------------------------------------- | ---------------------------------- |
-| `AI_EMBED_API_KEY` / `AI_EMBED_BASE_URL` | embedding + STT + chat（Qoter 等） |
-| `AI_CHAT_MODEL`                          | chat 模型（默认 `gpt-4o-mini`）    |
-| `AI_CHAT_API_KEY` / `AI_CHAT_BASE_URL`   | 可选，单独覆盖 chat endpoint       |
+| `AI_EMBED_API_KEY` / `AI_EMBED_BASE_URL` | embedding 和 STT，独立计费 |
+| `ZHIPU_API_KEY` | 服务端实时对话，开发环境与部署环境分别配置 |
+| `AI_CHAT_DAILY_LIMIT` | 每个用户每日实时请求数，默认 100，范围 0–10000，0 关闭实时请求 |
 | `AI_STT_BASE_URL`                        | 可选，单独覆盖 STT endpoint        |
 | `AI_STT_MODEL`                           | 默认 `whisper-1`；百炼用 `qwen3-asr-flash` |
 | `SUPABASE_SERVICE_ROLE_KEY`              | ingest / sync API                  |

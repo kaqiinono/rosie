@@ -211,12 +211,16 @@ export interface DailyRecord {
 export interface ReviewRecord {
   date: string // "YYYY-MM-DD"
   correct: boolean
+  /** Original answer time, when captured. Never inferred from the save time. */
+  answeredAt?: string
   /** Where the review came from. Absent on legacy rows = treat as 'flashcard'. */
   source?: 'flashcard' | 'recall'
 }
 
 export type VocabularyEvidence = {
   id: string
+  /** Captured on answer. Absent in pre-upgrade receipts and drafts. */
+  answeredAt?: string
   wordEntryId: string
   targetId: string
   skill: 'meaning' | 'usage' | 'spelling' | 'dictation'
@@ -227,6 +231,7 @@ export type VocabularyEvidence = {
 export type WordPracticeResult = {
   entry: WordEntry
   correct: boolean
+  answeredAt?: string
   evidence?: VocabularyEvidence
 }
 
@@ -344,7 +349,7 @@ export interface WeeklyPlanSessionStash {
     rescueRole?: string
   })[]
   curQ: number
-  quizResults: { key: string; correct: boolean; evidence?: VocabularyEvidence; planAttempt?: EnglishPlanAttempt }[]
+  quizResults: { key: string; correct: boolean; answeredAt?: string; evidence?: VocabularyEvidence; planAttempt?: EnglishPlanAttempt }[]
 }
 
 export type DailyPlanLessonMode = 'consolidate' | 'preview' | 'both'
@@ -550,6 +555,8 @@ export interface CalcQuestion {
 export type CalcSkeletonId =
   | 'as' // 加减混合
   | 'md' // 乘除混合
+  | 'as_reorder' // 加减巧算，第一步不够减
+  | 'md_reorder' // 乘除巧算，第一步不能整除
   | 'asm' // 加减与乘法
   | 'asmd' // 加减乘除全混合
   | 'as_m_paren' // 加减与乘法·带括号
@@ -560,6 +567,7 @@ export interface MixedOp {
   id: string // uuid
   skeleton: CalcSkeletonId
   blockIds: string[] // 选中的积木块 ID
+  reorderLimit?: 20 | 100 | 1000 // 加减巧算中两个正项的和的上限，默认 100
   enabled: boolean
   label?: string
   count: number // 精准模式下的本次练习占比权重（百分比）

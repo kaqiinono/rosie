@@ -3,25 +3,43 @@
 import { useState } from 'react'
 import { BookOpen, StickerCard, Volume2, type HandwritingStroke } from '@rosie/ui'
 import { Button } from '@rosie/ui/themes'
+import PoemPrompt from '../components/poems/PoemPrompt'
+import type { WritingAid } from '../types/chineseCharData'
 import { alignWordPinyin } from '../utils/chinese-word-pinyin'
+import type { PoemEntry } from '../utils/g1b/types'
 import { speakChinese } from '../utils/speak-chinese'
 import type { SpecialQuestion } from './bank'
 import MultiWritingPads from './MultiWritingPads'
-import type { SpecialCell } from './types'
+import { isOptionalWriting, type SpecialCell } from './types'
 
 type Props = {
   question: SpecialQuestion
+  poem?: PoemEntry
   cells: readonly SpecialCell[]
   locked: boolean
   onInk: (index: number, strokes: readonly HandwritingStroke[]) => void
+  onSkipChange: (index: number, skipped: boolean) => void
   onDrawingChange: (drawing: boolean) => void
+  onAidShown: (index: number, aid: WritingAid) => void
 }
 
-export default function Dictation({ question, cells, locked, onInk, onDrawingChange }: Props) {
+export default function Dictation({ question, poem, cells, locked, onInk, onSkipChange, onDrawingChange, onAidShown }: Props) {
   const { idiom, answer, before, after, hint, kind } = question
   const [hintLevel, setHintLevel] = useState(idiom?.showInitial ? 1 : 0)
   const [speechError, setSpeechError] = useState(false)
-  const pinyin = idiom?.pinyin ?? (kind === 'word' ? hint : undefined)
+  const isWord = kind === 'word' || kind === 'extension'
+  const isPoem = kind === 'poem'
+  const unlearned = question.unlearned?.filter(index => isOptionalWriting(question, index))
+  const writtenCount = cells.filter(cell => cell.strokes.length > 0).length
+  const skippedCount = cells.filter((cell, index) =>
+    unlearned?.includes(index) && cell.skipped && !cell.strokes.length).length
+  const progress = <span className="tabular-nums" role="status">
+    已写 {writtenCount} / {cells.length} 字
+    {(isPoem ? skippedCount > 0 : !!unlearned?.length) && <> · 已跳过 {skippedCount} 字</>}
+  </span>
+  const poemLine = poem && isPoem ? poem.lines.findIndex((line, index) =>
+    poem.lines.slice(0, index).join('') === before && line.startsWith(question.answerText ?? answer)) : -1
+  const pinyin = idiom?.pinyin ?? (isWord ? hint : undefined)
   const sounds = pinyin ? alignWordPinyin(answer, pinyin) : null
   const syllables = idiom
     ? sounds?.map((sound, index) => hintLevel === 2 || (hintLevel === 1 && index === 0) ? sound : '')
@@ -36,13 +54,14 @@ export default function Dictation({ question, cells, locked, onInk, onDrawingCha
   }
 
   return <>
+    {poem && poemLine >= 0 ? <PoemPrompt poem={poem} currentLine={poemLine} progress={progress} /> :
     <StickerCard variant="soft" tone="peach" size="sm" radius="md" className="w-full max-w-3xl space-y-2">
-      <div className="flex items-center justify-between gap-2 text-sm font-bold text-text-secondary">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-bold text-text-secondary">
         <span className="flex items-center gap-1">
           <BookOpen size={15} aria-hidden="true" />
           {question.title}
         </span>
-        <span className="shrink-0 tabular-nums">已写 {cells.filter(item => item.strokes.length).length} / {cells.length} 字</span>
+        {progress}
       </div>
       {idiom ? <>
         <p className="text-center text-xl leading-relaxed font-bold">{idiom.meaning}</p>
@@ -56,7 +75,7 @@ export default function Dictation({ question, cells, locked, onInk, onDrawingCha
           </Button>
         </div>
         {speechError && <p role="status" className="text-center text-sm">当前设备无法朗读，可以点拼音提示。</p>}
-      </> : kind === 'word' ? (
+      </> : isWord ? (
         hint && !sounds && <p className="text-center text-lg font-bold">{hint}</p>
       ) : <>
         {hint && <p className="text-center text-base font-bold">{hint}</p>}
@@ -67,8 +86,13 @@ export default function Dictation({ question, cells, locked, onInk, onDrawingCha
           <span className="sr-only">请补写 {cells.length} 个字</span>{after}
         </p>
       </>}
-    </StickerCard>
-    <MultiWritingPads cells={cells} syllables={syllables} answer={answer} unlearned={question.unlearned}
-      locked={locked} onInk={onInk} onDrawingChange={onDrawingChange} />
+    </StickerCard>}
+    {!isPoem && !!unlearned?.length && (
+      <p className="text-center text-sm font-semibold text-orange-800">
+        还没学写的字可以点「学写这个字」跟着写，也可以跳过。这些字不计入正确率。
+      </p>
+    )}
+    <MultiWritingPads cells={cells} syllables={syllables} answer={answer} unlearned={unlearned} compact={isPoem}
+      locked={locked} onInk={onInk} onSkipChange={onSkipChange} onDrawingChange={onDrawingChange} onAidShown={onAidShown} />
   </>
 }

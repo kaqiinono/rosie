@@ -3,12 +3,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { allMathProblemStats } from '@rosie/math/utils/grade-stats'
-import { G1B_RECOGNIZE_TOTAL } from '@rosie/chinese'
+import { homeRecognitionStats } from '@/lib/home-study-progress'
 import { useMathPracticeStats } from '@rosie/math-kit/hooks/useMathPracticeStats'
 import { useMathWrong } from '@rosie/math-kit/hooks/useMathWrong'
 import { useWordMastery } from '@rosie/english'
 import { useEnglishWrong } from '@rosie/english'
-import { useCharMastery } from '@rosie/chinese'
+import { useCharMastery, useChineseCharData, useChineseWrong } from '@rosie/chinese'
 import { useCalcMistakes } from '@rosie/calc'
 import { useCalcPracticeStats } from '@rosie/calc'
 
@@ -47,6 +47,7 @@ export function useHomeStats(user: User | null) {
   const { practiceCount, isLoading: mathLoading } = useMathPracticeStats(user)
   const { masteryMap, isLoading: wmLoading } = useWordMastery(user)
   const { masteryMap: chineseMastery, isLoading: cmLoading } = useCharMastery(user)
+  const { lessonChars, isLoading: charsLoading } = useChineseCharData(user)
   const { totalProblems, practiceDays, isLoading: calcLoading } = useCalcPracticeStats(user)
 
   const [mistakesEnabled, setMistakesEnabled] = useState(false)
@@ -61,7 +62,7 @@ export function useHomeStats(user: User | null) {
     const run = () => {
       if (!cancelled) setMistakesEnabled(true)
     }
-    // Wrong-book trio is lower priority than practiced/total counts.
+    // Wrong-book counts are lower priority than practiced/total counts.
     if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
       const id = window.requestIdleCallback(run, { timeout: 2500 })
       return () => {
@@ -82,10 +83,12 @@ export function useHomeStats(user: User | null) {
     loadProblemState: false,
   })
   const { rows: englishWrong, isLoading: ewLoading } = useEnglishWrong(mistakeUser)
+  const { unresolved: chineseWrong, isLoading: cwLoading } = useChineseWrong(mistakeUser)
+  const mistakesLoading = !!user && (!mistakesEnabled || mwLoading || cmistLoading || ewLoading || cwLoading)
 
   const isLoading =
     user !== null &&
-    (mathLoading || wmLoading || cmLoading || calcLoading)
+    (mathLoading || wmLoading || cmLoading || charsLoading || calcLoading)
 
   const stats = useMemo((): HomeStats => {
     if (!user) return EMPTY_STATS
@@ -98,27 +101,19 @@ export function useHomeStats(user: User | null) {
       if (attempts > 0 || row.lastSeen) englishPracticed++
     }
 
-    let chineseRecognized = 0
-    for (const [key, row] of Object.entries(chineseMastery)) {
-      if (!key.endsWith('::recognize')) continue
-      const attempts = (row.correct ?? 0) + (row.incorrect ?? 0)
-      if (attempts > 0 || row.lastSeen) chineseRecognized++
-    }
-
     return {
       mathPracticed,
       mathTotal,
       englishPracticed,
-      chineseRecognized,
-      chineseRecognizeTotal: G1B_RECOGNIZE_TOTAL,
+      ...homeRecognitionStats(lessonChars, chineseMastery),
       calcTotal: totalProblems,
       calcPracticeDays: practiceDays,
       mistakesUnresolved:
-        !mistakesEnabled || mwLoading || cmistLoading || ewLoading
+        mistakesLoading
           ? 0
           : countUnresolved(mathWrong) +
             countUnresolved(calcMistakes) +
-            countUnresolved(englishWrong),
+            countUnresolved(englishWrong) + chineseWrong.length,
     }
   }, [
     user,
@@ -127,14 +122,13 @@ export function useHomeStats(user: User | null) {
     chineseMastery,
     totalProblems,
     practiceDays,
-    mistakesEnabled,
-    mwLoading,
-    cmistLoading,
-    ewLoading,
+    lessonChars,
+    mistakesLoading,
+    chineseWrong,
     mathWrong,
     calcMistakes,
     englishWrong,
   ])
 
-  return { stats, isLoading }
+  return { stats, isLoading, mistakesLoading }
 }

@@ -10,14 +10,27 @@ import {
   buildMathSolutionFromHit,
   buildPassageBlockFromHit,
   buildPoemReciteBlockFromHit,
+  lookupCatalogPassage,
 } from '../server/tools/lookup-passage'
 import {
   getLinkManifest,
   resolveActionsForHits,
+  resolveActionsForSourceRefs,
   resolveProblemAction,
 } from '../server/tools/resolve-links'
 import type { LessonNote, SimilarProblem } from '../types'
 import type { ChatHistoryMessage } from '../server/conversation-history'
+
+export type ChineseStudyRequest = {
+  intent: 'char_lookup' | 'passage_lookup' | 'poem_recite' | 'literature_explain'
+  message: string
+  chars: string[]
+  phrase?: string
+  sourceRef?: string
+  previousLine?: number
+  scoped?: boolean
+  probe?: boolean
+}
 
 export interface OrchestratorInput {
   message: string
@@ -25,10 +38,17 @@ export interface OrchestratorInput {
   lessonNotes?: LessonNote[]
   similarProblem?: SimilarProblem
   history?: ChatHistoryMessage[]
+  resolveChineseStudy?: (request: ChineseStudyRequest) => Promise<AgentResponse | null>
 }
 
 const CONTEXTUAL_FOLLOW_UP_RE =
   /^(?:随便|都行|都可以|你选|你选吧|选一篇|来一篇|换一篇|再来一篇|下一篇|可以|好的|好呀)[。！!？?~～]*$/
+const WORD_FOLLOW_UP_RE =
+  /^(?:请|帮我|再)?(?:用它|用这个词|这个词|它)?(?:造(?:一个|个)?短?句子?|怎么读|怎么拼|怎么用|举个例子)[？?。！!]*$/
+const PASSAGE_FOLLOW_UP_RE =
+  /^(?:为什么|然后呢|后来呢|接着呢|这[篇段句话]|文中|它们|他们|最后一段|再讲讲|我没听懂|换个说法)|第[零一二两三四五六七八九十百\d]+(?:自然)?段/
+const LITERATURE_FOLLOW_UP_RE =
+  /第[零一二两三四五六七八九十百\d]+句|[上下前后末首]一?句|最后一句|这[首句条段里]|诗[中里人]|[哪每逐]句|感情|心情|画面|重点词|关键[字词]|前半|后半|整首|全文|举.*例|没听懂|再简单|换个说法|怎么用|怎么记|怎么背|^为什么|^再讲|^谁写|^作者|^.{0,9}(?:什么意思|的意思|怎么理解|指什么|怎么解释|是什么含义)/
 const GENERIC_ENGLISH_PASSAGE_RE =
   /(?:一篇|随便|都行|都可以|你选|选一篇|来一篇|换一篇|再来一篇|下一篇).*(?:英文|英语|课文)|(?:英文|英语).*(?:一篇|课文)/
 
@@ -37,6 +57,19 @@ function englishPassageEntries(): LinkManifestEntry[] {
     (entry) =>
       entry.subject === 'english' && entry.sourceRef.startsWith('english:reading:'),
   )
+}
+
+function namedPassage(message: string, subject?: ChatContext['subject']) {
+  const query = message.toLowerCase()
+  return getLinkManifest()
+    .filter((entry) => {
+      if (entry.subject !== subject || !/^(?:chinese:passage|english:reading):/.test(entry.sourceRef)) {
+        return false
+      }
+      const title = entry.title.trim().toLowerCase()
+      return query.includes(`《${title}》`) || (title.length >= 3 && query.includes(title))
+    })
+    .sort((a, b) => b.title.length - a.title.length)[0]
 }
 
 export function findDefaultEnglishPassageSourceRef(): string | undefined {
@@ -66,18 +99,46 @@ export function resolveContextualIntentMessage(
   history: ChatHistoryMessage[] = [],
 ): string {
   const trimmed = message.trim()
+  const previous = [...history].reverse().find((item) => item.role === 'user')
+  const previousIntent = previous && classifyIntent(previous.content)
+  const latest = history.at(-1)
+  const clarification = latest?.role === 'assistant' ? latest.content : ''
+  const choice = trimmed.match(/^(?:我选|我想听|讲讲)?第?([一二三四1-4])(?:个|条|首|句)?[吧。！？!?]*$/)
+  if (choice && clarification.startsWith('你想听哪一条？')) {
+    const number = Number(choice[1]) || '零一二三四'.indexOf(choice[1])
+    const option = clarification.split('\n')[number]
+    if (option?.startsWith(number + '. ')) return '讲讲' + option.slice(3)
+  }
+  const char = previousIntent?.entities.char
+  if (char && !previousIntent?.entities.compareChar) {
+    if (/^(?:它|这个字)?(?:怎么读|怎么写|怎么组词|笔顺|部首|偏旁|组词|拼音|几画)呢?[？?。！!]*$/.test(trimmed)) {
+      return char + trimmed.replace(/^(?:它|这个字)/, '').replace(/呢?[？?。！!]*$/, '')
+    }
+    // “乐怎么读？” → “音乐”。只接收含目标字的短词，不猜测任意句子的词义。
+    if (/哪个词|哪个“|课文原句/.test(clarification) &&
+        /^[\u4e00-\u9fff]{2,4}$/.test(trimmed) && trimmed.includes(char)) {
+      return trimmed + '里的' + char + '怎么读'
+    }
+  }
+  if (previousIntent?.intent === 'poem_recite' && /^[\u4e00-\u9fff]{2,8}$/.test(trimmed) &&
+      clarification.includes('哪首')) {
+    return '背诵《' + trimmed + '》'
+  }
+  if (previous && clarification.includes('哪篇课文') && /^《?[\u4e00-\u9fff]{1,14}》?$/.test(trimmed)) {
+    return '《' + trimmed.replace(/[《》]/g, '') + '》' + previous.content.replace(/《[^》]+》/g, '')
+  }
+  // 只接续最近一次明确的查词请求，换话题后不沿用更早的单词。
+  if (WORD_FOLLOW_UP_RE.test(trimmed)) {
+    const word = latest?.word ?? previousIntent?.entities.word
+    if (word) return `单词 ${word}，${trimmed}`
+  }
   if (!CONTEXTUAL_FOLLOW_UP_RE.test(trimmed)) return trimmed
 
-  const previousUserMessage = [...history]
-    .reverse()
-    .find(
-      (item) => item.role === 'user' && classifyIntent(item.content).intent === 'passage_lookup',
-    )
-    ?.content.trim()
-  if (!previousUserMessage) return trimmed
+  const previousUserMessage = [...history].reverse().find((item) =>
+    item.role === 'user' && !CONTEXTUAL_FOLLOW_UP_RE.test(item.content.trim()),
+  )?.content.trim()
+  if (!previousUserMessage || classifyIntent(previousUserMessage).intent !== 'passage_lookup') return trimmed
 
-  const previousIntent = classifyIntent(previousUserMessage)
-  if (previousIntent.intent !== 'passage_lookup') return trimmed
   return `${previousUserMessage}；${trimmed}，请选一篇课文`
 }
 
@@ -85,8 +146,41 @@ export async function runAgentOrchestrator(
   supabase: SupabaseClient,
   input: OrchestratorInput,
 ): Promise<AgentResponse> {
-  const intentMessage = resolveContextualIntentMessage(input.message, input.history)
-  const classified = classifyIntent(intentMessage, input.context)
+  const intentMessage = input.context?.activeContent || input.context?.chineseStudyRef
+    ? input.message
+    : resolveContextualIntentMessage(input.message, input.history)
+  const latest = input.history?.at(-1)
+  const passageRef = latest?.role === 'assistant' && latest.sourceRef?.startsWith('chinese:passage:') &&
+    PASSAGE_FOLLOW_UP_RE.test(input.message.trim()) && !input.context?.subject
+    ? latest.sourceRef
+    : undefined
+  const classified = classifyIntent(intentMessage, passageRef ? { subject: 'chinese' } : input.context)
+  const { intent, subject, entities } = classified
+  const scopedRef = input.context?.chineseStudyRef
+  const previousRef = latest?.role === 'assistant' ? latest.sourceRef : undefined
+  const followUp = previousRef && /^chinese:(?:poem|accumulation):/.test(previousRef) &&
+    !input.context?.activeContent && (LITERATURE_FOLLOW_UP_RE.test(intentMessage) || intent === 'poem_recite')
+    ? previousRef : undefined
+  // 未带书名号的诗句和积累原句先在应用层做本地匹配。未命中才走通用检索。
+  const probe = intent === 'general_qa' && !subject && !input.context?.activeContent &&
+    (!!followUp || /[\u3400-\u9fff]{2}/.test(intentMessage))
+  const studyIntent = subject === 'chinese' &&
+    (intent === 'char_lookup' || intent === 'passage_lookup' || intent === 'poem_recite' || intent === 'literature_explain')
+    ? intent : probe ? 'literature_explain' : undefined
+  if (input.resolveChineseStudy && studyIntent) {
+    const sourceRef = scopedRef ?? input.context?.activeContent?.sourceRef ?? passageRef ?? followUp
+    const response = await input.resolveChineseStudy({
+      intent: studyIntent,
+      message: intentMessage,
+      chars: [entities.char, entities.compareChar].filter((char): char is string => !!char),
+      phrase: entities.phrase,
+      sourceRef,
+      ...(scopedRef ? { scoped: true } : {}),
+      ...(sourceRef && sourceRef === previousRef ? { previousLine: latest?.focusLine } : {}),
+      ...(probe ? { probe: true } : {}),
+    })
+    if (response) return parseAgentResponse(response)
+  }
   const blocks: AgentResponse['blocks'] = []
   let hits: KnowledgeSearchHit[] = []
   let searchUnavailable = false
@@ -102,6 +196,33 @@ export async function runAgentOrchestrator(
 
   if (classified.intent === 'today_tasks') {
     blocks.push({ type: 'today_tasks', subject: classified.subject })
+  }
+
+  // 词典和学习状态有明确来源，不用相似搜索附加其他课程。
+  if (classified.intent === 'word_lookup' && classified.entities.word) {
+    const { block } = await lookupWord(supabase, classified.entities.word)
+    if (block) blocks.push(block)
+  }
+  if (classified.intent === 'char_lookup' && classified.entities.char) {
+    const { block } = await lookupChar(supabase, classified.entities.char)
+    if (block) blocks.push(block)
+  }
+  if (blocks.length) {
+    const card = blocks[0]
+    const source = card.type === 'word_card' || card.type === 'char_card'
+      ? {
+          sourceRef: card.sourceRef,
+          subject: classified.subject,
+          title: card.type === 'word_card' ? card.word : card.char,
+        }
+      : undefined
+    const text = buildSummaryText(input.message, blocks, [])
+    return parseAgentResponse({
+      text,
+      blocks: [{ type: 'text', content: text }, card],
+      actions: source ? resolveActionsForSourceRefs([source.sourceRef]) : [],
+      sources: source ? [source] : [],
+    })
   }
 
   // ── Lesson review: return notes directly when user asks to review ──
@@ -144,17 +265,21 @@ export async function runAgentOrchestrator(
   }
 
   try {
-    if (
-      classified.intent === 'passage_lookup' &&
-      classified.subject === 'english' &&
-      GENERIC_ENGLISH_PASSAGE_RE.test(intentMessage)
-    ) {
-      const passageEntry = selectEnglishPassageEntry(input.message, input.history)
-      if (passageEntry) {
+    const passageEntry = classified.intent === 'passage_lookup' && !input.context?.activeContent
+      ? namedPassage(intentMessage, classified.subject) ??
+        (classified.subject === 'english' && GENERIC_ENGLISH_PASSAGE_RE.test(intentMessage)
+          ? selectEnglishPassageEntry(input.message, input.history)
+          : undefined)
+      : undefined
+    if (passageEntry) {
+      try {
+        hits = await lookupCatalogPassage(supabase, passageEntry)
+      } catch {
+        // 旧环境无法联合查询时，仍只检索选中的课文。
         hits = await searchKnowledge(supabase, {
           query: passageEntry.title,
-          subject: 'english',
-          matchCount: 2,
+          subject: passageEntry.subject,
+          matchCount: 6,
           metadata: { sourceRef: passageEntry.sourceRef },
         })
       }
@@ -198,23 +323,13 @@ export async function runAgentOrchestrator(
     hits = []
   }
 
-  if (classified.intent === 'word_lookup' && classified.entities.word) {
-    const { block } = await lookupWord(supabase, classified.entities.word)
-    if (block) {
-      blocks.push(block)
-    }
-  }
-
-  if (classified.intent === 'char_lookup' && classified.entities.char) {
-    const { block } = await lookupChar(supabase, classified.entities.char)
-    if (block) blocks.push(block)
-  }
-
   if (classified.intent === 'passage_lookup') {
     const passageHit =
       hits.find((hit) => {
         if (classified.subject && hit.subject !== classified.subject) return false
-        if (classified.subject !== 'english') return true
+        if (classified.subject === 'chinese') {
+          return String(hit.metadata.sourceRef).startsWith('chinese:passage:')
+        }
         return (
           typeof hit.metadata.passageKey === 'string' ||
           (typeof hit.metadata.sourceRef === 'string' &&
@@ -222,7 +337,14 @@ export async function runAgentOrchestrator(
         )
       }) ?? hits.find((hit) => hit.subject === classified.subject)
     if (passageHit) {
-      const block = buildPassageBlockFromHit(passageHit)
+      hits = hits.filter((hit) => hit.documentId === passageHit.documentId)
+      const block = buildPassageBlockFromHit({
+        ...passageHit,
+        content: hits.slice(0, 6)
+          .sort((a, b) => Number(a.metadata.chunkIndex) - Number(b.metadata.chunkIndex))
+          .map((hit) => hit.content)
+          .join('\n'),
+      })
       if (block) {
         blocks.push(block)
       }
@@ -245,10 +367,16 @@ export async function runAgentOrchestrator(
   }
 
   if (classified.intent === 'math_practice') {
-    const mathHit = hits.find((h) => h.subject === 'math') ?? hits[0]
+    const mathHit = hits.find((h) => h.subject === 'math')
     if (mathHit) {
       const block = buildMathProblemBlockFromHit(mathHit)
-      if (block) blocks.push(block)
+      if (block) {
+        hits = [mathHit]
+        blocks.push(block)
+      }
+    }
+    if (!blocks.length && !searchUnavailable) {
+      return fallbackAgentResponse('我还没找到这道练习。能告诉我是哪一讲，或者写出题目吗？')
     }
   }
 
@@ -333,10 +461,10 @@ export async function runAgentOrchestrator(
   if (blocks.length === 0) {
     return fallbackAgentResponse(
       searchUnavailable
-        ? '知识检索暂时不可用，请让爸爸妈妈检查 AI 配置。'
+        ? '暂时查不到学习资料，等一会儿再问我吧。'
         : hits.length > 0
         ? summaryText
-        : '我在知识库里还没找到相关内容。换个问法试试，或让爸爸妈妈帮忙导入资料。',
+        : '我还没找到相关内容。可以把要问的词、课名或题目写给我吗？',
     )
   }
 

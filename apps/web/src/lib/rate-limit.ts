@@ -19,12 +19,16 @@ let distributedFailureVersion = 0
 
 export function getRateLimitPolicy(pathname: string): RateLimitPolicy {
   // A seek can issue several byte-range requests; keep an explicit bounded allowance.
+  if (/^\/api\/theater\/[\da-f-]{36}\/video$/i.test(pathname)) return { maxRequests: 90, windowMs: 60_000 }
   if (pathname.startsWith('/api/baidu/audio/')) return { maxRequests: 120, windowMs: 60_000 }
   if (pathname.startsWith('/api/project-media/')) return { maxRequests: 90, windowMs: 60_000 }
+  // Short poems can enter the whole-book viewport several at a time.
+  if (pathname === '/api/stories/chapter') return { maxRequests: 120, windowMs: 60_000 }
   if (pathname === '/api/word-enrich') return { maxRequests: 10, windowMs: 60_000 }
   if (pathname === '/api/forgot-password') return { maxRequests: 3, windowMs: 60_000 }
   if (pathname === '/api/rewards/parent-action') return { maxRequests: 8, windowMs: 60_000 }
-  if (pathname === '/api/chinese/special') return { maxRequests: 90, windowMs: 60_000 }
+  // Whole-book review loads each unit separately and saves subsequent decisions in batches.
+  if (pathname === '/api/chinese/special' || pathname === '/api/chinese/unit-summary') return { maxRequests: 90, windowMs: 60_000 }
   if (pathname === '/api/ai/chat') return { maxRequests: 20, windowMs: 60_000 }
   if (pathname === '/api/ai/transcribe') return { maxRequests: 15, windowMs: 60_000 }
   if (pathname.startsWith('/api/ai/knowledge')) {

@@ -6,6 +6,8 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
+    "./plan-assignments": "./src/planAssignments.ts",
+    "./calendar": "./src/calendar.ts",
     "./project-media-url": "./src/projectMediaUrl.ts"
   },
   "scripts": {

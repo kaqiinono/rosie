@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   ALL_CHAR_QUIZ_TYPES,
+  MOON_REWARDS,
   buildPracticeSessionPlan,
   buildReadingLessons,
   normalizeQuizTypes,
@@ -10,6 +11,7 @@ import {
   type FilteredLesson,
   type LessonCharGroup,
 } from '@rosie/chinese'
+import { LESSON_CHARS as G2A_LESSONS } from '../../../packages/chinese/src/utils/g2a/lesson-chars'
 
 const lessonRow: ChineseLessonRow = {
   lessonKey: 'u1-l1',
@@ -83,6 +85,67 @@ describe('buildReadingLessons', () => {
     const lessons = buildReadingLessons(filteredWithPassage, charByKey, 'g1b')
     expect(lessons.map((l) => l.lessonKey)).toEqual(['u1-l1'])
     expect(lessons[0]?.blankItems.length).toBeGreaterThan(0)
+  })
+})
+
+describe('今日语文单独练字', () => {
+  function lesson(key: string, recallPhrases: string[] = []): FilteredLesson {
+    const source = G2A_LESSONS.find(item => item.lessonKey === key)!
+    const group = { ...source, lessonKey: `g2a::${key}` }
+    return {
+      group,
+      lesson: { ...group, grade: 2, semester: '上', sortOrder: group.lesson, recallPhrases },
+    }
+  }
+
+  const first = lesson('u1-l1', ['脑袋'])
+  function practice(focus?: { track: 'recognize' | 'write'; chars?: string }, scope = [first]) {
+    return buildPracticeSessionPlan(
+      scope, new Map(), parseQuizTypesParam(null), scope.map(item => item.lesson), 'g2a', false, focus,
+    )
+  }
+
+  it('《小蝌蚪找妈妈》只练识字表的 16 个读音或写字表的 8 个笔顺', () => {
+    const reading = practice({ track: 'recognize' })
+    expect(reading.cards.map(card => card.char)).toEqual(first.group.recognize)
+    expect(reading.charQuestions).toHaveLength(16)
+    expect(reading.charQuestions.every(q => q.kind === 'recognize' && q.readingSource === '识字表')).toBe(true)
+    expect(reading.possibleMoons).toBe(16 * MOON_REWARDS.char)
+
+    const writing = practice({ track: 'write' })
+    expect(writing.cards.map(card => card.char)).toEqual([...'两条哪宽那短孩成'])
+    expect(writing.charQuestions).toHaveLength(8)
+    expect(writing.charQuestions.every(q => q.kind === 'stroke')).toBe(true)
+    expect(writing.possibleMoons).toBe(8 * MOON_REWARDS.char)
+  })
+
+  it('指定生字时仅保留本组的字，选中的字全在另一组时不回退到全课', () => {
+    const chars = '蝌蚪哪那'
+    const reading = practice({ track: 'recognize', chars })
+    const writing = practice({ track: 'write', chars })
+    expect(reading.charQuestions).toMatchObject([{ char: '蝌' }, { char: '蚪' }])
+    expect(writing.charQuestions).toMatchObject([{ char: '哪' }, { char: '那' }])
+    expect(writing.cards.map(card => card.char)).toEqual(['哪', '那'])
+    expect(practice({ track: 'write', chars: '蝌蚪' })).toMatchObject({
+      cards: [], charQuestions: [], possibleMoons: 0,
+    })
+  })
+
+  it('单练不附带词语、诗文和积累，普通混合练习仍保留原有题型', () => {
+    const scope = [first, lesson('u1-garden'), lesson('u2-l2')]
+    for (const track of ['recognize', 'write'] as const) {
+      expect(practice({ track }, scope)).toMatchObject({
+        phraseItems: [], poems: [], accumulationItems: [], blankItems: [], readingLessons: [], pinyinWriteItems: [],
+      })
+    }
+    const mixed = practice(undefined, scope)
+    expect(mixed.charQuestions.some(q => q.kind === 'recognize' && q.readingSource === '写字表')).toBe(true)
+    expect(mixed.charQuestions.some(q => q.kind === 'stroke')).toBe(true)
+    expect(mixed.phraseItems.some(item => item.phrase === '脑袋')).toBe(true)
+    expect(mixed.poems.some(poem => poem.title === '梅花')).toBe(true)
+    expect(mixed.accumulationItems.length).toBeGreaterThan(0)
+    expect(mixed.readingLessons.length).toBeGreaterThan(0)
+    expect(mixed.pinyinWriteItems.length).toBeGreaterThan(0)
   })
 })
 

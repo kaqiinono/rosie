@@ -307,7 +307,7 @@ The service-role client is created inside the request after authorization and in
 
 | Endpoint | Contract |
 | --- | --- |
-| `GET /api/exams/catalog` | Signed-in users; published revision metadata only, including reserved-paper titles but never their material/answers. |
+| `GET /api/exams/catalog` | Published revision metadata and the owner's mock progress. Reserved-paper material and answers stay private. |
 | `GET /api/admin/exams` | Administrators; draft metadata only. |
 | `POST /api/admin/exams` | Administrators; JSON `{ draft: { contentSet, content, solutions }, requestId }`, creates a draft with a new revision ID. |
 | `GET /api/admin/exams/[id]` | Administrators; reads one draft and its private solutions atomically, plus its edit version. `id` is the content revision ID. |
@@ -531,6 +531,29 @@ additional wait. The service-only SQL duration helper independently derives mock
 
 ## Attempts, timing and submitted review
 
+KET mock reading and writing uses one page per Part. Navigation uses the printed
+question numbers, excluding examples. Part 1 shows the six original message groups
+together and prints identical plain instructions once. The message blocks supply
+the text without the catalog title. Parts 2 and 3 place the reading material beside
+the questions on wide screens and above them on narrow screens. The compact choice
+layout keeps the selection announcement available to screen readers.
+On phones below 40rem, the Part 1 number sits on the upper-left corner of the
+full-width message. Reading text choices use `AnswerChoiceGroup mobileLetters`
+with 16px text and a letter aligned to the first line.
+
+The server still receives the original group and question IDs. A save within a Part
+can record the group of the last edited answer for resuming. An explicit Part change
+selects its destination group instead. Practice remains scoped to the assigned group.
+
+KET mock listening shares Part navigation and printed ranges with reading. The
+sticky PageShell header holds the countdown, one program PlayerDock and a read-only
+progress bar based on playback position, including repeats and waits. Changing
+Part only changes the questions. Independent practice keeps its usual audio controls.
+Part 1 opts into three selectable pictures per row. The zoom target includes the
+question and option because several crops may share a media slot. Part 2 lays out
+each label with its original inline field and keeps its table coordinates. Parts 3
+and 4 use compact text choices. Part 5 retains the shared MatchingBoard.
+
 The practice directory now uses actual server facets: paper revision → section / Part →
 ability → question type → knowledge point → linked canonical word. GET
 `/api/exams/practice` accepts `revisionId`, `sectionId`, `partNumber`, `domain`,
@@ -544,8 +567,8 @@ names; other authored tags remain unchanged, and words show their snapshot word 
 
 Changing an upstream selector clears lower-level selections and resets pagination. Available
 facets are generated before pagination; each field retains its own alternatives. Multiple
-question filters must match the same question, but starting still creates one whole-group
-attempt with all shared material and questions. The per-paper link
+question filters must match the same question. Starting or resuming opens the entire
+group with all shared material and questions. The per-paper link
 `/exams/ket/practice?revisionId=...` means unlimited-time, group-by-group practice and submission,
 not a cross-group attempt. Reserved-paper cards have no practice link. The bounded directory
 contains the first 100 published training revisions and can additionally resolve the exact
@@ -554,6 +577,23 @@ Completed word-review batch filters remain owner-bound, snapshot-matched and uns
 they do not relax the later transfer-attempt authorization checks. Client filter choices are
 temporary local view state; only the selected paper/batch entry context is in the route URL.
 
+`attemptProgress.ts` selects the owner's round per revision and mode, additionally scoped
+by group for practice. Empty duplicates yield to an existing started round up to the last
+submission. Catalogs return each round's ID and status. Practice counts complete answers
+across the full group using the submission dialog's rule, excluding examples. Partial
+answers remain saved. Mock exams keep their original section clocks and listening state.
+Ordinary starts and continue buttons resolve the current round on the server, including
+when a second device reuses a creation receipt. A receipt prevents another write. An
+explicit restart passes the latest submitted attempt ID as `restartOf`. A running attempt
+keeps its frozen paper and clock across a reissue. A submitted old round can lead back
+to saved progress on the replacement. Word-review transfers use separate fresh-material
+authorization and never supply ordinary group progress.
+
+The KET home screen reads `GET /api/exams/attempts?scope=unlisted` separately from the
+published catalog. This owner-scoped list pages through withdrawn papers and word-review
+transfers, keeps only unfinished attempts and links to each original attempt ID. It returns
+paper metadata and update times without exposing answers. The default list stays unchanged.
+
 Server modules `attemptEngine.ts`, `attempts.ts` and `attemptRoutes.ts` implement transitions;
 the browser receives explicit `ExamAttemptView` / `ExamAttemptReview` projections. Student
 pages never import source-data or private solution values. The application root still owns
@@ -561,7 +601,7 @@ authentication, and API handlers derive owner IDs from validated sessions.
 
 | Endpoint under `/api/exams` | Scope |
 | --- | --- |
-| `GET/POST attempts` | List own attempts / create practice complete-group or mock attempt |
+| `GET/POST attempts` | List own attempts / open or explicitly restart a practice group or mock exam |
 | `GET/PATCH attempts/[id]` | Read own authorized projection / CAS-save active answers |
 | `POST attempts/[id]/start-section` | Explicitly start a mock section after media checks |
 | `POST attempts/[id]/submit` | Atomically settle and lock the active section |
@@ -645,6 +685,22 @@ denominators, and prior assessments are not accumulated as new attempts. Empty d
 backend failure have separate UI states. Recommendations may be absent when no safe complete
 group is available or the bounded live-media check cannot finish. Report math and exposure
 semantics still require the user's manual acceptance with known examples.
+
+`apps/web/src/lib/exams/reportQueries.ts` loads recent attempt details by update time so a
+new manual grade on an older submission remains visible. The report filters submission
+and assessment times independently in the Shanghai calendar. The service-role-only
+`read_exam_report_context` RPC receives the authenticated owner, both time windows,
+submitted question IDs from the past 28 days and the candidate training versions and
+material families. One call returns prior submissions for those questions, lifetime
+exposure and latest group practice for candidates, the total unfinished count, the three
+most recent unfinished IDs and the selected window's authorized manual reviews. Each
+review's current flag uses the latest assessment across all dates for that attempt and
+question. The application fails the report if context is unavailable.
+
+Pending word batches span all dates. A recent transfer may refer to a word batch completed
+before the selected window. These reads have no historical 20,000-row cutoff. The 28-day
+evidence response guard of 10,000 questions and separate 100-version training candidate
+budget still apply.
 
 ## Pending migration order
 

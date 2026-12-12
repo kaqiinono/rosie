@@ -2,19 +2,12 @@
 
 import { useCallback, useEffect, useMemo } from 'react'
 import type { User } from '@supabase/supabase-js'
-import { createUserSessionStore, invalidateSessionStore, supabase } from '@rosie/core'
+import { createUserSessionStore, refreshSessionStore, supabase } from '@rosie/core'
 import type { CalcSession, CalcMode, CalcLevel, VoucherCategory } from '@rosie/core'
-import { todayStr } from '@rosie/core'
+import { useTodayStr } from '@rosie/core'
 
 const levelKey = (level: CalcLevel): string =>
   typeof level === 'number' ? String(level) : level
-
-interface TemplatePriceRow {
-  category: string
-  price_yellow: number
-  price_red: number
-  price_blue: number
-}
 
 interface SessionRow {
   id: string
@@ -63,9 +56,11 @@ function rowToSession(r: SessionRow, coinsEarned: number): CalcSession {
   }
 }
 
-interface VoucherCategoryRow {
-  category: VoucherCategory
+interface VoucherPriceRow {
   free: boolean | null
+  price_yellow: number | null
+  price_red: number | null
+  price_blue: number | null
 }
 
 interface StarSessionRow {
@@ -75,37 +70,21 @@ interface StarSessionRow {
   date: string | null
 }
 
-/** PostgREST caps every response at `max-rows` (default 1000). */
-const STAR_ROWS_PAGE_SIZE = 1000
-
-/**
- * Fetch ALL star_sessions rows for a user, paging past the PostgREST 1000-row
- * cap. A single unbounded select silently truncates once the table grows past
- * the cap: newly inserted stars land outside the window, so balances appear
- * frozen even though inserts succeed. Ordered for a deterministic window.
- */
-async function fetchAllStarRows(
-  userId: string,
-): Promise<{ rows: StarSessionRow[]; error: unknown | null }> {
-  const rows: StarSessionRow[] = []
+/** Fail the whole fallback on a missing page. Partial totals cannot authorize spending. */
+async function fetchWalletRows<T>(userId: string, table: string, columns: string): Promise<T[]> {
+  const rows: T[] = []
+  let total: number | null = null
   for (;;) {
-    const from = rows.length
-    const { data, error } = await supabase
-      .from('star_sessions')
-      .select('coins_earned,source,ref_id,date')
-      .eq('user_id', userId)
-      .order('created_at', { ascending: true })
-      .range(from, from + STAR_ROWS_PAGE_SIZE - 1)
-    if (error) return { rows, error }
-    const batch = (data ?? []) as StarSessionRow[]
-    rows.push(...batch)
-    if (batch.length < STAR_ROWS_PAGE_SIZE) return { rows, error: null }
+    const offset = rows.length
+    const { data, error, count } = await supabase.from(table).select(columns, offset ? {} : { count: 'exact' }).eq('user_id', userId)
+      .order('id').range(offset, offset + 499)
+    if (error) throw error
+    if (!Array.isArray(data)) throw new Error('Wallet rows unavailable')
+    total ??= count ?? null
+    if (!data.length && total !== null && offset < total) throw new Error('Incomplete wallet rows')
+    rows.push(...(data as unknown as T[]))
+    if (total === null ? data.length < 500 : rows.length >= total) return rows
   }
-}
-
-interface VoucherRecord {
-  category: VoucherCategory
-  free: boolean
 }
 
 type WalletData = {
@@ -114,13 +93,10 @@ type WalletData = {
   sessionsReady: boolean
   /** The lazy detail fetch failed; don't retry-loop, and don't claim to be loading. */
   sessionsFailed: boolean
-  voucherRecords: VoucherRecord[]
-  /** Spent totals from the server RPC ([yellow, red, blue]); null on the raw-row fallback path. */
-  rpcSpent: [number, number, number] | null
+  spent: [number, number, number]
   yellowEarned: number
   redEarned: number
   blueEarned: number
-  priceEntries: [string, [number, number, number]][]
   /**
    * Calc coins per YYYY-MM-DD from star_sessions (no calc_sessions join needed).
    * Kept per-date rather than pre-summed for today so a PWA left open across
@@ -135,12 +111,10 @@ const EMPTY_WALLET: WalletData = {
   sessions: [],
   sessionsReady: false,
   sessionsFailed: false,
-  voucherRecords: [],
-  rpcSpent: null,
+  spent: [0, 0, 0],
   yellowEarned: 0,
   redEarned: 0,
   blueEarned: 0,
-  priceEntries: [],
   calcCoinsByDate: [],
   coinsBySessionId: [],
 }
@@ -152,34 +126,19 @@ interface WalletBalancesRpc {
   coinsBySessionId?: [string, number][]
 }
 
-/** Balances + templates only — skips heavy calc_sessions (homepage HUD). */
+/** Both paths use the original voucher snapshots, including null prices as zero. */
 async function fetchWalletData(userId: string): Promise<WalletData> {
-  const [rpcResult, { data: templateRows, error: tmplErr }] = await Promise.all([
-    supabase.rpc('star_wallet_balances'),
-    supabase.from('voucher_templates').select('category,price_yellow,price_red,price_blue'),
-  ])
-  if (tmplErr) console.error('[wallet] voucher_templates fetch failed', tmplErr)
-
-  const priceEntries: [string, [number, number, number]][] = []
-  for (const r of (templateRows ?? []) as TemplatePriceRow[]) {
-    priceEntries.push([r.category, [r.price_yellow, r.price_red, r.price_blue]])
-  }
-
-  // Server-side aggregation (migration 0023): O(1) regardless of how many
-  // star_sessions rows exist. Falls back to fetching raw rows when the RPC
-  // isn't deployed yet.
-  if (!rpcResult.error && rpcResult.data) {
-    const b = rpcResult.data as WalletBalancesRpc
+  const rpcResult = await supabase.rpc('star_wallet_balances')
+  const b = rpcResult.data as WalletBalancesRpc | null
+  if (!rpcResult.error && b?.earned && b.spent) {
     return {
       sessions: [],
       sessionsReady: false,
       sessionsFailed: false,
-      voucherRecords: [],
-      rpcSpent: [b.spent?.yellow ?? 0, b.spent?.red ?? 0, b.spent?.blue ?? 0],
+      spent: [b.spent.yellow ?? 0, b.spent.red ?? 0, b.spent.blue ?? 0],
       yellowEarned: b.earned?.calc ?? 0,
       redEarned: b.earned?.english ?? 0,
       blueEarned: b.earned?.math ?? 0,
-      priceEntries,
       calcCoinsByDate: (b.calcCoinsByDate ?? []).map(([date, total]) => [String(date), Number(total)]),
       coinsBySessionId: (b.coinsBySessionId ?? []).map(([refId, total]) => [String(refId), Number(total)]),
     }
@@ -188,16 +147,17 @@ async function fetchWalletData(userId: string): Promise<WalletData> {
     console.error('[wallet] star_wallet_balances RPC unavailable, falling back to row fetch', rpcResult.error)
   }
 
-  const [
-    { data: voucherRows, error: vouchErr },
-    { rows: starRows, error: starErr },
-  ] = await Promise.all([
-    supabase.from('calc_vouchers').select('category,free').eq('user_id', userId),
-    fetchAllStarRows(userId),
+  const [voucherRows, starRows] = await Promise.all([
+    fetchWalletRows<VoucherPriceRow>(userId, 'calc_vouchers', 'free,price_yellow,price_red,price_blue'),
+    fetchWalletRows<StarSessionRow>(userId, 'star_sessions', 'coins_earned,source,ref_id,date'),
   ])
-  if (vouchErr) console.error('[wallet] calc_vouchers fetch failed', vouchErr)
-  if (starErr) console.error('[wallet] star_sessions fetch failed', starErr)
-
+  const spent: [number, number, number] = [0, 0, 0]
+  for (const voucher of voucherRows) {
+    if (voucher.free === true) continue
+    spent[0] += voucher.price_yellow ?? 0
+    spent[1] += voucher.price_red ?? 0
+    spent[2] += voucher.price_blue ?? 0
+  }
   let yellowEarned = 0
   let redEarned = 0
   let blueEarned = 0
@@ -205,12 +165,10 @@ async function fetchWalletData(userId: string): Promise<WalletData> {
   const coinsBySessionId = new Map<string, number>()
   for (const r of starRows) {
     const amt = r.coins_earned ?? 0
+    if (r.ref_id) coinsBySessionId.set(r.ref_id, (coinsBySessionId.get(r.ref_id) ?? 0) + amt)
     if (r.source === 'calc') {
       yellowEarned += amt
       if (r.date) calcCoinsByDate.set(r.date, (calcCoinsByDate.get(r.date) ?? 0) + amt)
-      if (r.ref_id) {
-        coinsBySessionId.set(r.ref_id, (coinsBySessionId.get(r.ref_id) ?? 0) + amt)
-      }
     } else if (r.source === 'english') {
       redEarned += amt
     } else if (r.source === 'math') {
@@ -218,20 +176,14 @@ async function fetchWalletData(userId: string): Promise<WalletData> {
     }
   }
 
-  const voucherRecords = ((voucherRows ?? []) as VoucherCategoryRow[]).map((v) => ({
-    category: v.category,
-    free: v.free === true,
-  }))
   return {
     sessions: [],
     sessionsReady: false,
     sessionsFailed: false,
-    voucherRecords,
-    rpcSpent: null,
+    spent,
     yellowEarned,
     redEarned,
     blueEarned,
-    priceEntries,
     calcCoinsByDate: [...calcCoinsByDate.entries()],
     coinsBySessionId: [...coinsBySessionId.entries()],
   }
@@ -339,18 +291,13 @@ export type UseCalcWalletOptions = {
 
 export function useCalcWallet(user: User | null, options: UseCalcWalletOptions = {}) {
   const loadSessions = options.loadSessions === true
-  const { data: wallet, isLoading } = calcWalletStore.useSessionData(user)
+  const { data: wallet, isLoading, error } = calcWalletStore.useSessionData(user)
 
   useEffect(() => {
     // Wait until balance slot is ready so ensureLoaded replace can't wipe sessions.
-    if (!user || !loadSessions || isLoading || wallet.sessionsReady || wallet.sessionsFailed) return
+    if (!user || !loadSessions || isLoading || error || wallet.sessionsReady || wallet.sessionsFailed) return
     void loadWalletSessions(user.id)
-  }, [user, loadSessions, isLoading, wallet.sessionsReady, wallet.sessionsFailed])
-
-  const priceByCategory = useMemo(
-    () => new Map(wallet.priceEntries),
-    [wallet.priceEntries],
-  )
+  }, [user, loadSessions, isLoading, error, wallet.sessionsReady, wallet.sessionsFailed])
 
   const refresh = useCallback(async () => {
     if (!user) return
@@ -367,34 +314,16 @@ export function useCalcWallet(user: User | null, options: UseCalcWalletOptions =
     if (loadSessions) await loadWalletSessions(user.id, true)
   }, [user, loadSessions])
 
-  const { yellowSpent, redSpent, blueSpent } = useMemo(() => {
-    // RPC path: spent is pre-aggregated server-side (price snapshots frozen at
-    // redemption). Fallback path: recompute from voucher records × template prices.
-    if (wallet.rpcSpent) {
-      return { yellowSpent: wallet.rpcSpent[0], redSpent: wallet.rpcSpent[1], blueSpent: wallet.rpcSpent[2] }
-    }
-    let y = 0
-    let r = 0
-    let b = 0
-    for (const v of wallet.voucherRecords) {
-      if (v.free) continue
-      const p = priceByCategory.get(v.category)
-      if (!p) continue
-      y += p[0]
-      r += p[1]
-      b += p[2]
-    }
-    return { yellowSpent: y, redSpent: r, blueSpent: b }
-  }, [wallet.rpcSpent, wallet.voucherRecords, priceByCategory])
-
+  const [yellowSpent, redSpent, blueSpent] = wallet.spent
   const yellowBalance = Math.max(0, wallet.yellowEarned - yellowSpent)
   const redBalance = Math.max(0, wallet.redEarned - redSpent)
   const blueBalance = Math.max(0, wallet.blueEarned - blueSpent)
 
-  const todaySessions = useMemo(() => {
-    const t = todayStr()
-    return wallet.sessions.filter((s) => s.date === t)
-  }, [wallet.sessions])
+  const today = useTodayStr()
+  const todaySessions = useMemo(
+    () => wallet.sessions.filter(s => s.date === today),
+    [today, wallet.sessions],
+  )
 
   const todayQuestionsDone = useMemo(
     () =>
@@ -411,9 +340,8 @@ export function useCalcWallet(user: User | null, options: UseCalcWalletOptions =
   )
 
   const recordSession = useCallback(
-    async (session: Omit<CalcSession, 'id'>) => {
-      if (!user) return
-      const sessionId = crypto.randomUUID()
+    async (session: Omit<CalcSession, 'id'>, sessionId: string) => {
+      if (!user || !sessionId) throw new Error('无法确认本次口算记录。')
       const sessionRow = {
         id: sessionId,
         user_id: user.id,
@@ -432,55 +360,29 @@ export function useCalcWallet(user: User | null, options: UseCalcWalletOptions =
         question_times_ms: session.questionTimesMs ?? [],
         question_log: session.questionLog ?? [],
       }
-      try {
-        const { error: sessionErr } = await supabase.from('calc_sessions').insert(sessionRow)
-        if (sessionErr) {
-          console.error('[calc_sessions] insert failed', { userId: user.id, error: sessionErr })
-        }
-        if (!sessionErr && session.coinsEarned > 0) {
-          const { error: starErr } = await supabase.from('star_sessions').insert({
-            user_id: user.id,
-            date: session.date,
-            source: 'calc',
-            coins_earned: session.coinsEarned,
-            ref_id: sessionId,
-          })
-          if (starErr) {
-            console.error('[star_sessions] calc insert failed', {
-              userId: user.id,
-              error: starErr,
-            })
-          }
-        }
-      } catch (err) {
-        console.error('[recordSession] unexpected error', err)
-      }
-      invalidateSessionStore('calc_session_summaries')
-      invalidateSessionStore('calc_sessions_today')
-      await refresh()
+      const { error } = await supabase.rpc('record_calc_session_reward', {
+        p_session: sessionRow,
+        p_coins: session.coinsEarned,
+      })
+      if (error) throw error
+      await Promise.allSettled([
+        refreshSessionStore('calc_session_summaries', user.id),
+        refreshSessionStore('calc_sessions_today', user.id),
+        refresh(),
+      ])
     },
     [user, refresh],
   )
 
-  const spendVoucher = useCallback(async (category: VoucherCategory) => {
-    if (!user) return
-    calcWalletStore.patchSessionData(user.id, (prev) => ({
-      ...prev,
-      voucherRecords: [...prev.voucherRecords, { category, free: false }],
-    }))
-  }, [user])
-
-  // Derived per render (not cached at fetch time) so a PWA left open across
-  // midnight rolls over instead of showing yesterday's coins.
-  const todayCoinsEarned = useMemo(() => {
-    const t = todayStr()
-    return wallet.calcCoinsByDate.find(([date]) => date === t)?.[1] ?? 0
-  }, [wallet.calcCoinsByDate])
+  // Historical callers notify us after a confirmed redemption. Its snapshot
+  // is authoritative, so never infer the debit from a category's current price.
+  const spendVoucher = useCallback((_category: VoucherCategory) => refresh(), [refresh])
+  const todayCoinsEarned = wallet.calcCoinsByDate.find(([date]) => date === today)?.[1] ?? 0
 
   return {
     sessions: wallet.sessions,
     sessionsReady: wallet.sessionsReady,
-    sessionsFailed: wallet.sessionsFailed,
+    sessionsFailed: wallet.sessionsFailed || (loadSessions && Boolean(error)),
     balance: yellowBalance,
     yellowBalance,
     redBalance,
@@ -497,6 +399,7 @@ export function useCalcWallet(user: User | null, options: UseCalcWalletOptions =
     recordSession,
     spendVoucher,
     refresh,
-    isLoading: isLoading || (loadSessions && !wallet.sessionsReady && !wallet.sessionsFailed),
+    error,
+    isLoading: isLoading || (!error && loadSessions && !wallet.sessionsReady && !wallet.sessionsFailed),
   }
 }

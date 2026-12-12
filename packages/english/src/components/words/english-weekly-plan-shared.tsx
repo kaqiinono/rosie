@@ -1,7 +1,7 @@
 'use client'
 
 import type { WeeklyPlan, WeeklyPlanDay } from '@rosie/core'
-import { STORAGE_KEYS } from '@rosie/core'
+import { calendarDayCount, calendarDayDiff, shiftCalendarDay, STORAGE_KEYS, todayStr } from '@rosie/core'
 
 import type { WordEntry } from '@rosie/core'
 import { classifyPlanWords, wordKey } from '../../utils/english-helpers'
@@ -127,29 +127,15 @@ export function inferBatchModeFromPlan(plan: WeeklyPlan, planWordKeys: string[])
 }
 
 export function getWeekEnd(weekStart: string): string {
-  const [y, m, d] = weekStart.split('-').map(Number)
-  const end = new Date(y, m - 1, d + 6)
-  return `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, '0')}-${String(end.getDate()).padStart(2, '0')}`
+  return shiftCalendarDay(weekStart, 6)
 }
 
 export function addPlanDays(dateStr: string, offset: number): string {
-  const [y, m, d] = dateStr.split('-').map(Number)
-  const dt = new Date(y, m - 1, d + offset)
-  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`
+  return shiftCalendarDay(dateStr, offset)
 }
 
 export function countPlanDays(start: string, end: string): number {
-  if (!start || !end || end < start) return 0
-  const [y, m, d] = start.split('-').map(Number)
-  const [ey, em, ed] = end.split('-').map(Number)
-  const cur = new Date(y, m - 1, d)
-  const endDt = new Date(ey, em - 1, ed)
-  let n = 0
-  while (cur <= endDt) {
-    n += 1
-    cur.setDate(cur.getDate() + 1)
-  }
-  return n
+  return calendarDayCount(start, end)
 }
 
 export function fmtPlanRange(start: string, end: string): string {
@@ -275,11 +261,7 @@ export function planDayCount(plan: {
 }
 
 export function daysUntilExpiry(endDate: string): number {
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-  const [y, m, d] = endDate.split('-').map(Number)
-  const expiry = new Date(y, m - 1, d)
-  return Math.ceil((expiry.getTime() - today.getTime()) / 86400000)
+  return calendarDayDiff(todayStr(), endDate)
 }
 
 const QUOTA_PRESETS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const

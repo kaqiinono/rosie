@@ -15,18 +15,20 @@ export interface CharQuizItem {
   lessonTitle?: string
 }
 
+type CharQuizAnswer = { charKey: string; correct: boolean; answeredAt: string }
+
 interface CharQuizRunnerProps {
   items: CharQuizItem[]
   /** Pool of pinyin strings for distractors; defaults to all item pinyins. */
   pinyinPool?: string[]
-  onComplete?: (results: { charKey: string; correct: boolean }[]) => void
+  onComplete?: (results: CharQuizAnswer[]) => void
 }
 
 export default function CharQuizRunner({ items, pinyinPool, onComplete }: CharQuizRunnerProps) {
   const pool = pinyinPool ?? items.map((i) => i.pinyin)
   const [idx, setIdx] = useState(0)
   const [selected, setSelected] = useState<string | null>(null)
-  const [results, setResults] = useState<{ charKey: string; correct: boolean }[]>([])
+  const [results, setResults] = useState<CharQuizAnswer[]>([])
 
   const current = items[idx]
   const options = useMemo(() => {
@@ -43,7 +45,8 @@ export default function CharQuizRunner({ items, pinyinPool, onComplete }: CharQu
       if (!current || answered) return
       setSelected(choice)
       const correct = choice === current.pinyin
-      setResults((prev) => [...prev, { charKey: current.charKey, correct }])
+      const answeredAt = new Date().toISOString()
+      setResults((prev) => [...prev, { charKey: current.charKey, correct, answeredAt }])
     },
     [answered, current],
   )

@@ -2,7 +2,7 @@
 
 import { useMemo } from 'react'
 import type { User } from '@supabase/supabase-js'
-import { createUserSessionStore, supabase, todayStr } from '@rosie/core'
+import { createTodaySessionStore, supabase, useTodayStr } from '@rosie/core'
 import { useCalcWallet } from '@rosie/rewards'
 import { calcSettingsStore } from './useCalcSettings'
 import { calcPlannedQuestionCount } from '../utils/calc-planned-question-count'
@@ -19,20 +19,24 @@ type CalcDailyData = {
 }
 
 async function fetchCalcDailyData(userId: string): Promise<CalcDailyData> {
-  const { data, error } = await supabase
-    .from('calc_sessions')
-    .select('date,correct_count,retry_count,wrong_count')
-    .eq('user_id', userId)
-  if (error) console.error('[calc_session_summaries] fetch failed', error)
-  return { sessions: (data ?? []) as CalcSessionSummaryRow[] }
+  const sessions: CalcSessionSummaryRow[] = []
+  const size = 500
+  for (let start = 0; ; start += size) {
+    const { data, error } = await supabase
+      .from('calc_sessions')
+      .select('date,correct_count,retry_count,wrong_count')
+      .eq('user_id', userId)
+      .order('id')
+      .range(start, start + size - 1)
+    if (error) throw error
+    sessions.push(...(data ?? []))
+    if (!data || data.length < size) break
+  }
+  return { sessions }
 }
 
-export const calcSessionSummariesStore = createUserSessionStore<CalcDailyData>(
-  'calc_session_summaries',
-  {
-    fetch: fetchCalcDailyData,
-    empty: { sessions: [] },
-  },
+export const calcSessionSummariesStore = createTodaySessionStore<CalcDailyData>(
+  'calc_session_summaries', { sessions: [] }, fetchCalcDailyData,
 )
 
 export function useCalcDaily(user: User | null, date?: string) {
@@ -42,8 +46,9 @@ export function useCalcDaily(user: User | null, date?: string) {
   // Reuse StarHud wallet star_sessions — avoids a second today-coins query.
   const wallet = useCalcWallet(user)
 
+  const today = useTodayStr()
+  const target = date ?? today
   const summary = useMemo(() => {
-    const target = date ?? todayStr()
     let done = 0
     let correct = 0
     for (const s of dailyData.sessions) {
@@ -65,7 +70,7 @@ export function useCalcDaily(user: User | null, date?: string) {
     settingsLoading,
     wallet.todayCoinsEarned,
     wallet.isLoading,
-    date,
+    target,
   ])
 
   return summary

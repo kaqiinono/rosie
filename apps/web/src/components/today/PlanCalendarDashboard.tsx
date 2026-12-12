@@ -2,17 +2,12 @@
 
 import { Suspense, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { todayStr } from '@rosie/core'
+import { useTodayStr } from '@rosie/core'
 import { Button } from '@rosie/ui/themes'
 import HomeworkJournal from '@/components/time-tree/HomeworkJournal'
 import PlanCalendar from './PlanCalendar'
 import TodayDashboard from './TodayDashboard'
-
-function dateLabel(date: string): string {
-  const d = new Date(`${date}T00:00:00`)
-  const days = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
-  return `${d.getMonth() + 1}月${d.getDate()}日 ${days[d.getDay()]}`
-}
+import { dateLabel } from './useTodayLabel'
 
 /** Plan calendar page body: month grid on top, selected day's full dashboard below. */
 export default function PlanCalendarDashboard() {
@@ -25,9 +20,11 @@ export default function PlanCalendarDashboard() {
 
 function PlanCalendarDashboardBody() {
   const searchParams = useSearchParams()
-  const [selected, setSelected] = useState<string>(todayStr())
+  const today = useTodayStr()
+  const [selection, setSelection] = useState<string | null>(null)
+  const selected = selection ?? today
   const [homework, setHomework] = useState(() => searchParams.get('view') === 'homework')
-  const isToday = selected === todayStr()
+  const isToday = selected === today
 
   return (
     <>
@@ -44,7 +41,7 @@ function PlanCalendarDashboardBody() {
           <HomeworkJournal calendar />
         ) : (
           <>
-            <PlanCalendar selectedDate={selected} onSelectDate={setSelected} />
+            <PlanCalendar selectedDate={selected} onSelectDate={date => setSelection(date === today ? null : date)} />
 
             <div className="mt-6 mb-1 flex items-center justify-between">
               <div className="text-text-primary flex items-center gap-2 text-[15px] font-extrabold">
@@ -57,7 +54,7 @@ function PlanCalendarDashboardBody() {
               {!isToday && (
                 <Button
                   type="button"
-                  onClick={() => setSelected(todayStr())}
+                  onClick={() => setSelection(null)}
                   variant="soft"
                   color="orange"
                   radius="full"

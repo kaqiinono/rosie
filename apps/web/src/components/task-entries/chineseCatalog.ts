@@ -9,7 +9,7 @@ interface Char { char_key: string; char: string; phrases: string[] }
 
 export async function chineseCatalog(kind: CatalogKind): Promise<Catalog> {
   const { CHINESE_BOOKS, getBookLessonPassages, getBookPoems, getBookAccumulation, getBookPinyinWriteWords,
-    isCharHeld, isTextHeld, accumulationLessonKey, availableAccumulationItems } = await import('@rosie/chinese')
+    isCharHeld, isTextHeld, poemAttribution, accumulationLessonKey, availableAccumulationItems } = await import('@rosie/chinese')
   const { data: reviews, error } = await supabase.rpc('chinese_review_holds')
   if (error || !reviews || typeof reviews !== 'object' || Array.isArray(reviews)) {
     throw new Error('暂时无法读取语文审核状态，请稍后重试。')
@@ -29,7 +29,7 @@ export async function chineseCatalog(kind: CatalogKind): Promise<Catalog> {
           ? poems.filter((poem) => poem.unit === unit.unit).map((poem) => ({
             id: `poem:${book.slug}:${poem.id}`, label: `${book.label} · ${poem.title}`,
             values: { bookSlug: book.slug, poemId: poem.id, unit: String(unit.unit) },
-            content: [{ title: poem.title, text: `${poem.dynasty} · ${poem.author}\n${poem.lines.join('\n')}` }],
+            content: [{ title: poem.title, text: `${poemAttribution(poem)}\n${poem.lines.join('\n')}` }],
           }))
           : getBookAccumulation(book.slug).filter((item) => item.unit === unit.unit).flatMap((item, index) => {
             const visible = availableAccumulationItems(item, holds)
@@ -46,7 +46,7 @@ export async function chineseCatalog(kind: CatalogKind): Promise<Catalog> {
           rows.push(...poems.filter((poem) => poem.unit === unit.unit && poem.source === 'garden').map((poem) => ({
             id: `accumulation-poem:${book.slug}:${poem.id}`, label: `${book.label} · 第${unit.unit}单元日积月累 · ${poem.title}`,
             values: { bookSlug: book.slug, unit: String(unit.unit), poemId: poem.id, target: poem.id },
-            content: [{ title: poem.title, text: `${poem.dynasty} · ${poem.author}\n${poem.lines.join('\n')}` }],
+            content: [{ title: poem.title, text: `${poemAttribution(poem)}\n${poem.lines.join('\n')}` }],
           })))
         }
         if (rows.length) groups.push({ id: `${book.slug}:${unit.unit}`, label: `${book.label} · ${unit.title}`, rows: rows.map((row) => ({ ...row, selectionPath: [{ level: '教材', id: book.slug, label: book.label }, { level: '单元', id: String(unit.unit), label: unit.title }] })) })
@@ -103,7 +103,7 @@ export async function chineseCatalog(kind: CatalogKind): Promise<Catalog> {
           if (writeChars.length) content.push({ title: '会写字', text: writeChars.join('　') })
           if (words.length) content.push({ title: '词语', text: [...new Set(words)].join('　') })
           if (recall.length) content.push({ title: '读一读，记一记', text: recall.join('　') })
-          for (const poem of poems) content.push({ title: `${poem.title}${poem.requiresRecite ? ' · 需背诵' : ''}`, text: `${poem.dynasty} · ${poem.author}\n${poem.lines.join('\n')}` })
+          for (const poem of poems) content.push({ title: `${poem.title}${poem.requiresRecite ? ' · 需背诵' : ''}`, text: `${poemAttribution(poem)}\n${poem.lines.join('\n')}` })
           if (metadata?.requiresRecite && !poems.length && passage) {
             const range = metadata.reciteParagraphs
             const paragraphs = range ? range.map(n => passage.paragraphs[n - 1]) : passage.paragraphs
@@ -131,7 +131,7 @@ export async function chineseCatalog(kind: CatalogKind): Promise<Catalog> {
           if (kind === 'chineseWords' && !words.length && !phrases.length && !recall.length) continue
           if (kind === 'chineseChars' && !links.length) continue
           for (const poem of poems)
-            content.push({ title: poem.title, text: `${poem.dynasty} · ${poem.author}\n${poem.lines.join('\n')}` })
+            content.push({ title: poem.title, text: `${poemAttribution(poem)}\n${poem.lines.join('\n')}` })
         }
         if (kind !== 'chineseReading' && lesson.lesson_kind === 'garden') {
           for (const item of getBookAccumulation(book.slug)) {

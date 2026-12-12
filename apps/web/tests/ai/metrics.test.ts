@@ -2,6 +2,23 @@ import { describe, expect, it } from 'vitest'
 import { aggregateAiQualityMetrics } from '@rosie/ai'
 
 describe('AI quality metrics', () => {
+  it('distinguishes calls, saved replies and skipped calls without counting metadata as evidence', () => {
+    const rows = [
+      { mode: 'prepared' }, { mode: 'cache' },
+      { mode: 'glm', inputTokens: 60, outputTokens: 12 },
+      { mode: 'fallback', failure: 'quota' },
+      { mode: 'fallback', failure: 'daily_limit' },
+      { mode: 'fallback', failure: 'unconfigured' },
+    ].map((chatUsage) => ({ role: 'assistant', sources: [{ chatUsage }] }))
+    const result = aggregateAiQualityMetrics(rows, [])
+    expect(result.knowledgeHitRate).toBe(0)
+    expect(result.chat).toMatchObject({
+      prepared: 1, cacheHits: 1, modelCalls: 2, successfulCalls: 1, fallbackResponses: 3,
+      failures: { quota: 1, daily_limit: 1, unconfigured: 1 },
+      callsWithTokenCounts: 1, inputTokens: 60, outputTokens: 12,
+    })
+  })
+
   it('aggregates only non-sensitive counters and rates', () => {
     const result = aggregateAiQualityMetrics(
       [

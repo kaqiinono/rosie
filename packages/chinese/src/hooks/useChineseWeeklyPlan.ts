@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useRef, useEffect } from 'react'
 import type { User } from '@supabase/supabase-js'
-import { createUserSessionStore, supabase } from '@rosie/core'
+import { createUserSessionStore, useTodayStr, supabase } from '@rosie/core'
 import { getWeekStart } from '../utils/chinese-helpers'
 import type { LessonCharGroup } from '../types/chineseCharData'
 import {
@@ -77,9 +77,8 @@ export function useChineseWeeklyPlan(
     }
   }, [allPlans])
 
-  const currentWeekStart = useMemo(() => {
-    return getWeekStart(undefined, defaultParams.weekStartDay)
-  }, [defaultParams.weekStartDay])
+  const today = useTodayStr()
+  const currentWeekStart = getWeekStart(today, defaultParams.weekStartDay)
 
   const weeklyPlan = useMemo(
     () => allPlans.find((p) => p.weekStart === currentWeekStart) ?? null,

@@ -8,6 +8,7 @@ import { ExamApiError, examIdentifier, readExamJsonBody } from './http'
 import { applyExamOperation, newExamAttempt, selectedGroups, type AttemptOperation, type AttemptCommand } from './attemptEngine'
 import { examListeningProgram, readExamMediaBinding, requireExamMediaInSnapshot, withSharedExamMedia } from './media'
 import { followSupersededExamRevision } from './repository'
+import { readExamRounds } from './attemptProgress'
 
 export interface AttemptEnvelope { handwritingAvailable?: boolean; annotationPersistence?: boolean; attempt: ExamAttemptRecord; draft: ExamDraftInput; serverNow: string }
 export interface AttemptWriteCommand extends AttemptCommand { requestId: string; expectedVersion: string }
@@ -96,16 +97,56 @@ export async function readAttemptListeningProgram(db: SupabaseClient, data: Atte
 }
 
 export async function createExamAttempt(db: SupabaseClient, userId: string, body: Record<string, unknown>): Promise<AttemptEnvelope> {
-  if (Object.keys(body).some(key => !['requestId', 'contentRevisionId', 'mode', 'groupId', 'wordReviewBatchId'].includes(key))
+  if (Object.keys(body).some(key => !['requestId', 'contentRevisionId', 'mode', 'groupId', 'wordReviewBatchId', 'restartOf'].includes(key))
     || (body.mode !== 'practice' && body.mode !== 'mock') || (body.mode === 'mock' && body.groupId !== undefined)) throw new ExamApiError('exam_invalid_request', 400)
   const requestId = attemptUuid(body.requestId)
+  const mode = body.mode
   const wordReviewBatchId = body.wordReviewBatchId === undefined ? undefined : attemptUuid(body.wordReviewBatchId)
-  if (wordReviewBatchId && body.mode !== 'practice') throw new ExamApiError('exam_invalid_mode', 400)
+  const restartOf = body.restartOf === undefined ? undefined : attemptUuid(body.restartOf)
+  if (wordReviewBatchId && (body.mode !== 'practice' || restartOf)) throw new ExamApiError('exam_invalid_mode', 400)
   const requestedRevisionId = examIdentifier(body.contentRevisionId)
   const groupId = body.mode === 'practice' ? examIdentifier(body.groupId) : undefined
   const hash = attemptCommandHash({ userId, operation: 'create', body })
   const previous = await priorAttemptCommand(db, userId, requestId, hash)
-  if (previous) return readAttemptEnvelope(db, userId, previous)
+  if (previous && wordReviewBatchId) return readAttemptEnvelope(db, userId, previous)
+
+  // The receipt protects the write, but an older tab can reuse its deterministic
+  // request ID after another device has completed that round and started the next.
+  async function currentProgress(targetRevision: string) {
+    const target = { revisionId: targetRevision, groupId }
+    const round = await readExamRounds(db, userId, mode, [target])
+    return round(target)?.progress
+  }
+  async function openExisting(targetRevision: string) {
+    let progress = await currentProgress(targetRevision)
+    if (!progress && previous) {
+      // A start from a withdrawn catalog may originally have followed a reissue.
+      const receipt = await readAttemptEnvelope(db, userId, previous)
+      if (receipt.attempt.contentRevisionId !== targetRevision) {
+        targetRevision = receipt.attempt.contentRevisionId
+        progress = await currentProgress(targetRevision)
+      }
+      if (!progress) return expireAttemptIfNeeded(db, receipt)
+    }
+    if (!progress) {
+      if (restartOf) throw new ExamApiError('exam_conflict', 409)
+      return null
+    }
+    if (!previous && progress.status === 'submitted' && restartOf === progress.attemptId) return null
+    if (progress.status === 'submitted') {
+      // A cached start may predate a reissue. Prefer the replacement's saved
+      // round, without creating one on behalf of an already fulfilled request.
+      const replacement = await followSupersededExamRevision(db, targetRevision)
+      if (replacement !== targetRevision) progress = await currentProgress(replacement) ?? progress
+    }
+    return expireAttemptIfNeeded(db, await readAttemptEnvelope(db, userId, progress.attemptId))
+  }
+
+  // A live attempt keeps the exact revision, media and clock even after a reissue.
+  if (!wordReviewBatchId) {
+    const existing = await openExisting(requestedRevisionId)
+    if (existing) return existing
+  }
   let revisionId = requestedRevisionId
   const requested = await db.rpc('read_exam_publication', { p_id: revisionId })
   if (requested.error) attemptStorageError(requested.error)
@@ -119,6 +160,10 @@ export async function createExamAttempt(db: SupabaseClient, userId: string, body
     }
   }
   if (publication.status !== 'published' || typeof publication.version !== 'string') throw new ExamApiError('exam_content_unavailable', 409)
+  if (!wordReviewBatchId && revisionId !== requestedRevisionId) {
+    const existing = await openExisting(revisionId)
+    if (existing) return existing
+  }
   const stored = object(publication.draft)
   const validation = validateExamDraft({ ...stored, content: { ...object(stored.content), status: 'draft' } })
   if (!validation.ok) throw new ExamApiError('exam_content_unavailable', 503)

@@ -41,41 +41,47 @@ async function hasVerifiedEvidence(
   if (target.kind === 'math_problem') {
     const result = await supabase
       .from('math_practice_attempts')
-      .select('id', { count: 'exact', head: true })
+      .select('id')
       .eq('user_id', userId)
       .eq('problem_id', target.problemId)
       .eq('correct', true)
       .eq('status', 'completed')
       .eq('record_origin', 'native')
-      .gte('attempted_at', since)
+      .gt('answered_at', since)
+      .limit(1)
+      .maybeSingle()
     if (result.error) throw result.error
-    return (result.count ?? 0) > 0
+    return !!result.data
   }
 
-  if (target.kind === 'chinese_char') {
-    const result = await supabase
-      .from('chinese_char_mastery')
-      .select('char_key', { count: 'exact', head: true })
-      .eq('user_id', userId)
-      .eq('char_key', target.charKey)
-      .gt('correct', 0)
-      .gte('updated_at', since)
-    if (result.error) throw result.error
-    return (result.count ?? 0) > 0
+  async function hasCorrectAnswer(kind: 'word_entry' | 'word_key' | 'char_key', key: string) {
+    // A retry can arrive after the lesson even when the answer predates it.
+    // Older receipts with no answer timestamp cannot establish that ordering.
+    const { data, error } = await supabase.from('learning_correct_evidence')
+      .select('answered_at').eq('user_id', userId).eq('kind', kind).eq('target', key)
+      .gt('answered_at', since).maybeSingle()
+    if (error) throw error
+    return !!data
   }
+
+  if (target.kind === 'chinese_char') return hasCorrectAnswer('char_key', target.charKey)
 
   if (target.kind === 'chinese_lesson') {
     const result = await supabase
       .from('chinese_roadmap_plan_lesson_runs')
-      .select('id', { count: 'exact', head: true })
+      .select('id')
       .eq('user_id', userId)
       .eq('lesson_key', target.lessonKey)
       .eq('completed', true)
-      .gte('finished_at', since)
+      .gt('correct', 0)
+      .gte('started_at', since)
+      .limit(1)
+      .maybeSingle()
     if (result.error) throw result.error
-    return (result.count ?? 0) > 0
+    return !!result.data
   }
 
+  if (await hasCorrectAnswer('word_entry', target.entryId)) return true
   const entry = await supabase
     .from('word_entries')
     .select('unit,lesson,word')
@@ -84,15 +90,12 @@ async function hasVerifiedEvidence(
   if (entry.error) throw entry.error
   if (!entry.data) return false
   const wordKey = `${entry.data.unit}::${entry.data.lesson}::${entry.data.word}`
-  const result = await supabase
-    .from('word_mastery')
-    .select('id', { count: 'exact', head: true })
-    .eq('user_id', userId)
-    .eq('word_key', wordKey)
-    .gt('correct', 0)
-    .gte('updated_at', since)
-  if (result.error) throw result.error
-  return (result.count ?? 0) > 0
+  if (!await hasCorrectAnswer('word_key', wordKey)) return false
+  // Legacy keys omit the stage. Only a unique mapping identifies this entry.
+  const matches = await supabase.from('word_entries').select('id')
+    .eq('unit', entry.data.unit).eq('lesson', entry.data.lesson).eq('word', entry.data.word).limit(2)
+  if (matches.error) throw matches.error
+  return matches.data?.length === 1 && matches.data[0]?.id === target.entryId
 }
 
 export async function verifyTeachingSessionEvidence(

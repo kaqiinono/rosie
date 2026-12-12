@@ -9,15 +9,19 @@ workspace package.
 ## What's inside
 
 - **Chars (`components/chars/`)** — flash cards, pinyin quiz, **hanzi-writer 笔顺书写** (`CharWriter`).
+  聊天字卡经应用层按词境核音并过滤暂停词后传入 `providedPhrasesOnly`，仅展示服务端给出的例词。普通字卡仍按课次补充核过的例词。
 - **Page chrome (`components/ChinesePageLayout.tsx`)** — shared responsive page shell and heading
   specification for book home / 今日 / 生字 / 阅读 / 古诗 / 积累 pages. Use a width variant instead
-  of introducing one-off page gutters or heading sizes.
-- **Poems (`components/poems/`)** — poem list + fill-in-blank recite flow.
+  of introducing one-off page gutters or heading sizes. The book navigation and the page shell
+  share width and gutters in `chinese.css` through the shell's `data-cn-width` attribute.
+- **Poems (`components/poems/`)** — illustrated poem list and line-by-line handwritten dictation.
 - **`ChineseContext`** — aggregates `useCharMastery`, `useChineseCharData`, `useChineseWeeklyPlan` (legacy).
 - **Roadmap plans (`hooks/useChineseRoadmapPlan.ts`, `components/plans/`)** — parent-managed study plans; `/today` prefers active plan over mastery roadmap.
 - **`utils/g1b/` · `utils/g2a/` · `utils/g2b/`** — per-book textbook TS (一下 / 二上 / 二下). 生字/组词数据（`chars.ts`/`phrases.ts`）是 **备份**，用于生成 SQL upsert（运行时字表读 Supabase）；单元/课文/古诗/日积月累/类型（`units.ts`/`lesson-passages.ts`/`poems.ts`/`accumulation.ts`/`types.ts`/`stats.json`）在**运行时**通过 barrel 消费。
 - **看拼写字词库（`pinyin-write-words.ts`）** 随应用发布。老师词表单列并标 `source: 'teacher'`。所有消费者通过 `getBookPinyinWriteWords` 取词。同课同词同音时保留老师来源，读音冲突、字音不对齐、与校对依据不符或待核时整组暂缓。生字库页「老师词语」开关 → `?teacher=1` → 练习/打印/词语卡 `teacherOnly`，快照 scopeKey 含 `|tw=1`。
 - **`utils/chinese-helpers.ts`** — `charKey`, lesson char lookups, shuffle; re-exports `getWeekStart`.
+  周计划按北京时间选周，排期用 `shiftCalendarDay`。统计练习记录时，先用
+  `businessDate(finishedAt)` 将完成时间换算为北京时间的日期。
 
 ## 教材内容和人工复核
 
@@ -26,6 +30,7 @@ workspace package.
 - 所有年级、所有册次统一采用最新版统编语文教材。每次新增、导入、修订或筛选内容，先通过人民教育出版社或国家中小学智慧教育平台确认对应册次的最新版本，记录版次及页码。不得用旧版教材补缺或按旧课号套用内容。
 - 按新版目录、课名、正文和附录核对课文、古诗、园地、积累、认写字、组词和听写词。课名相同也要核对认写要求。版本或归课存疑的内容留待复核，暂不出题。
 - 老师词表和拓展材料单列来源，按新版课次核对。拓展听写优先选择孩子能理解、日常会用，且用字在前册或截至本课的写字表中已学的词。仅要求会认的字不自动纳入听写。
+- 2026-12-12 二上按国家平台附录第 108–115 页同步 35 组认写字位（会认 482、会写 250），迁移 `20261212143017_sync_current_chinese_textbook` 已应用并回读。背记清单只保留原页差异。词语表第 117 页《寒号鸟》补录的 8 词在 `g2a/pinyin-write-words-textbook.ts` 标记 `source: 'textbook'`，与老师词、拓展词分别维护。三册核对范围见[核对记录](UNIT-SUMMARY.md#三册核对记录)。
 
 ### 单元总结与审核
 
@@ -34,9 +39,11 @@ workspace package.
 - 三册学生目录由 `src/utils/student-unit-summary.ts` 按会认字、会写字、听写词语、易错字、词语积累、句式仿写、课文复习、园地与背诵归组，只显示有内容的模块。听写按同课同词合并，字卡沿用服务端核音的例词。其余组词并入默认折叠的拓展词语，搜索命中时展开。教材版次差异仅在家长审核中显示。学生分组不参与审核指纹计算。
 - 入口在每册首页和单元页，地址为 `/chinese/[bookSlug]/units/[unit]?view=summary`。课文原文留在原页。三册从未过滤的线上课次、认写字位、字档、课后词句及静态原始词库、诗文和积累汇总。二上另有连续印刷页 1–27 的背记清单、国家平台教材附录、园地和课后要求，见 `src/utils/g2a/summary-*.ts`。一下、二下仅汇总已有内容。没有对应清单时，不推断已覆盖全册纸本。
 - `src/utils/unit-summary.ts` 仅经服务端子路径 `@rosie/chinese/unit-summary` 引用。识字、写字按课次分开；同课同词可在多个栏目出现，共用一条审核。二上会写词依据平台教材第 116–118 页，清单和老师补充单列。清单听写原件没有注音，补录读音稿须经家长核定才展示。摘要签核不将补录词自动写入练习词库。
-- 进入“家长审核”需要管理员身份和本人家长 PIN。对照纸本，先核来源差异、缺项与待修订，再逐项核余下内容。可查清单印刷页、来源字音、课名或词语。审核按全体学生共用的教学内容生效。缺项在对应课次或栏目记录意见，先修订来源，再回到“内容变更”复核。字档可在 `/admin/chinese` 修改，课次和静态来源按下述录入流程修正。不要通过签认掩盖数据问题。
-- `/api/chinese/unit-summary` 在服务端重新取得原始内容并计算指纹。保存按原指纹与上次审核版本比较。审核意见、账号和时间只保存在服务端，审核入口只返回意见、时间和状态。家长审核票据仅在当前单元内存保留 30 分钟。原页、例词或读音改变后上次签认失效。显式“需修订”在重新签认前持续暂停，静态待核项须先解决原始冲突。迁移 `20261212065621_chinese_unit_reviews` 与 `20261212065734_restore_g2a_lesson_recall` 已应用。
-- `chinese_review_holds()` 仅提供按册分组的暂停键。字位用 `recognize|write:课次:字`，词语、组词、课后句和积累共用 `text:课次:完整词句`，诗用 `poem:作品ID`。普通练习随教学数据刷新，专项服务端按当前暂停键筛选题目。家长在其他设备改动后，请联网回到应用同步。已提交成绩和冻结作业保持原样。
+- 任一单元总结的「整册审核」仅限管理员，不使用家长 PIN 或限时票据。专项批改等其他流程的 PIN 保持不变。`useUnitSummary` 按单元读取，全部成功才展示 `BookReview`。默认看整册待审核，疑点优先。按单元和审核键去重，已通过、需修订、已归档计入已审核。筛选和搜索限定跨页全选范围，不改变进度。
+- 服务端按课次、认写类别、教材记录、词境和登记的整词音生成校验提示，仅向审核管理员返回 `SummaryRow.check`。提示不参与内容指纹，不写入人工审核表，也不改变学生出题规则。家长标记「需修订」对全体学生生效。字档可在 `/admin/chinese` 修改，课次和静态来源按下述录入流程修正。不要通过签认掩盖数据问题。
+- 已确认移出听写的补充词按册、课、词登记在 `scripts/pinyin-word-readings.json` 的 `excludedDictation`，同步移出原词库和待核登记。原清单保留顺序，历史意见仅在家长「全部内容 → 听写留档」只读展示，不计入待处理。原审核及暂停键保留。明确保留课文用法的词可标 `keepInPassage`，仅限该课原文朗读和点读，练习仍按原规则暂停。
+- `/api/chinese/unit-summary` 每次 POST 核对管理员身份。保存时逐单元重建原始内容、听写归档资格和指纹，由仅服务端可调用的 `save_chinese_unit_reviews` 在事务中逐项比较旧版本。任一项冲突整批回滚。审核账号仅保存在服务端。内容变更后须重审，显式暂停和归档不会被批量通过覆盖。来源被阻断时禁止通过。已应用迁移 `20261212065621_chinese_unit_reviews`、`20261212065734_restore_g2a_lesson_recall` 和 `20261212193144_chinese_book_review_batches`。
+- `chinese_review_holds()` 仅提供按册分组的暂停键。字位用 `recognize|write:课次:字`，词语、组词、课后句和积累共用 `text:课次:完整词句`，诗用 `poem:作品ID`。管理员移出听写时保存 `archived`，返回 `dictation:课次:完整词`。普通听写、打印和专项按完整词过滤，课文与字音依据仍使用 `reading` 模式。家长在其他设备改动后，请联网回到应用同步。已提交成绩和冻结作业保持原样。
 
 ### 录入和维护
 
@@ -57,11 +64,47 @@ workspace package.
 
 ## Data model (DB-first)
 
+### 今日语文分组练习
+
+「今日语文」的课次卡按会认字和会写字分组，字卡预览和进度各自独立。每组可整组练、点选多个字或只练未答对的字。单练从 `chars/practice` 进入，`lessons` 限一课，`track=recognize` 只考识字表的课内读音，`track=write` 只考写字表的笔顺。可用 `chars` 指定连续汉字，按课内顺序与当前可练字表取交集。单练不附加词语、诗文等阶段。续练按课次、认写类别和选字范围分别存档。
+
+按原有掌握记录累计各组曾独立答对的字，辅助练写不计答对。普通路线每组都通过后解锁下一课。启用路线图计划时，单练只更新生字掌握记录，完成计划仍需走整批入口。启用专项计划时沿用专项入口。
+
+### 古诗文与日积月累讲解
+
+古诗和日积月累每页只显示一次操作提示。点诗文正文或整条词句直接打开讲解，插画和诗题仍进入详情。
+古诗列表、园地诗和词句积累用 `onExplain` 传递册次、内容类型、原始条目 ID 和显示标题。
+应用层 `ChineseStudyHelp.tsx` 按需打开「不不讲解」，复用 AI 聊天接口和每轮教材暂停筛选。
+语文包不依赖 AI 包。弹窗只读，关闭后留在原列表，不预取题目、不结算成绩。
+诗文详情使用 `/chinese/[bookSlug]/poems/[id]?view=study`。不带参数的原链接和作业仍直接进入
+逐行默写。作答区不挂载讲解入口。积累条目的引用一律使用 `accumulationItemId` 和筛选前的索引。
+
+三册现有 21 首古诗和 47 条积累的辅助讲解分别存于 `src/utils/poem-explanations.ts` 和
+`src/utils/accumulation-explanations.ts`。仅覆盖下方「古诗和积累默写」表已登记的教材和页码。
+释义、画面、例子及记法为辅助文字。应用层在暂停筛选后，用原文各行含标点直接拼接作键。
+教材调整时同步核对讲解与逐行对应关系，不能按旧课号套用。无需模型生成即可讲解已有条目。
+
+### 古诗和积累默写
+
+三册古诗、园地诗、词句积累、生字综合练习及路线图中的诗文共用 `special/RecitationPractice` 和专项的 `PracticeBoard`。古诗逐行默写，积累按教材条目依次练习各个片段。识字加油站仍考认读。对话中的古诗由学生点按开始，作业样例只在本机演示手写和对照。
+
+古诗默写的诗卡按原文标出当前行，卡底显示行号和本行书写进度，提交后显示服务端已完成行数。必写与选写混排时在格上标明要求。选写格可点「学写」或「跳过」，落笔后原位显示撤销和清空。宽屏按句长排成一行，窄屏按可用宽度换行。
+
+每次按一首诗的 `poemId` 或一条积累的 `accumulationId` 开始独立复习。服务端将来源保存到题目快照的 `scopeRecitation` 并纳入 `scopeGroup`，预取、重试和从最近练习续练都限于该来源。沿用专项原题号、首交计入本轮的规则和家长 PIN 批改。积累的错题和暂存位置用教材原序生成的条目 ID，暂停条目不影响后续题号。
+
+综合练习仍按一首诗或一条积累结算一次。古诗独立计分字正确率达到 60% 算答对，积累要求计分字全部正确。有待批字或没有独立计分字时只记练习，不增减积累错题，不发奖励。之后的家长批改仅更新专项记录。
+
 ### 单元专项练习
+
+首页和今日报告共用专项计划的本轮已交题数与去重后的总题数。启用计划另取同题库、同轮次最近的首次交题时间 `lastSubmittedAt`，按北京时间判断今天是否练过。迁移 `20261212184103_record_special_submission_time.sql` 已应用，`chinese_special_attempts.submitted_at` 仅在首次提交时记录，预留和家长批改不计为新练习。已有 85 条作答保留空时间，计入本轮进度，不推断练习日期。服务端通过 `chinese_special_latest_submission` 查询，客户端只读取汇总。
 
 日常路线图和专项计划共用每个账号唯一的启用位置。启用任一计划会在同一事务中暂停先前启用的计划；从列表手动练习不会切换启用状态。首页「今日计划」和语文「今日」跟随当前启用计划。专项计划直达按保存的教材、单元、课次、题型及顺序续练；同范围有未提交题时优先恢复该题。计划卡片的专项进度沿用练习页去重后的题库与本轮提交计数，日常进度显示路线图已通关关数和总关数。
 
-「创建专项练习计划」保存当前教材、单元、可选的课次、题型和练习顺序。「计划中心 → 语文计划」可直接创建日常路线图或另选范围创建专项计划。专项计划存于用户自己的 `chinese_special_plans`，打开时预选已保存的范围，沿用专项练习的题库、去重记录与批改流程。旧计划沿用整单元范围。归档只隐藏计划。
+「创建专项练习计划」保存当前教材、单元、可选的课次、题型、练习顺序和「跳过已练」设置。「计划中心 → 语文计划」可直接创建日常路线图或另选范围创建专项计划。专项计划存于用户自己的 `chinese_special_plans`，打开时预选已保存的范围，沿用专项练习的题库、去重记录与批改流程。旧计划沿用整单元范围。归档只隐藏计划。
+
+二上「会写词」收录教材词和老师词，「拓展词」单独勾选，默认不选。两类均沿用 `g2a:word:词语` 题号，按当前词表分别计数。原计划的 `word` 只练会写词。从最近练习恢复拆分前的快照时沿用原先包含两类词的范围。一下、二下维持原题型。
+
+各册「跳过已练」默认开启，旧链接和旧计划同样适用。只有本轮已提交的题会被跳过，判错和待批也计入，打开但没提交的题可继续。关闭后，手动开始从头练习，按本次已提交题目独立计数，首次提交的题仍计入本轮。计划直达和进度卡按同一账号、教材、范围及顺序取最近一次复习，历史记录沿用原来的复习进度。迁移 `20261212165753_chinese_special_word_scope_and_skip` 已应用至 `rosie-tokyo`。`advance_chinese_special_practice` 在同一账号锁内保存答案、核对预取题和预留下一题。
 
 每册的 `/chinese/[bookSlug]/special` 支持分别多选、全选或取消全选单元和题型。「指定课次」从已选单元中多选课文或语文园地。作答页显示题目所属的单元和课次，语文园地显示园地名称。在「练习内容」下方选择练习顺序。默认按课练习，每课按页面的题型顺序练习。按题型练习时，每个题型覆盖所选单元和课次后再换题型。两种顺序均遵循教材课次且共用去重记录。题目快照保存所选单元、可选的课次、题型和顺序，继续练习和预取下一题沿用该范围。旧记录缺少课次筛选时使用整单元，缺少顺序时按课练习。标题旁的进度按当前范围统计，分子是本轮已提交的题数，分母是去重后的题目总数。重新开始一轮只重置所选范围。
 
@@ -77,15 +120,21 @@ workspace package.
 | [二上](https://basic.smartedu.cn/tchMaterial/detail?contentType=assets_document&contentId=2ce8f153-7bff-4c97-b6db-9aac414fea19&catalogType=tchMaterial&subCatalog=dzjc) | 12、37、39–40、81–82、93 | 19、26、51、65、79、105 |
 | [二下](https://basic.smartedu.cn/tchMaterial/detail?contentType=assets_document&contentId=0f93b83e-b3c2-4a5d-8acd-ea460ab962d4&catalogType=tchMaterial&subCatalog=dzjc) | 1–2、12、69–70、98、111 | 25、38、52、67、80 |
 
-词语和诗文同时显示各字的田字格，窄屏每行两格。每格可单独撤销和清空，全部写完后一次提交。笔顺题复用 `CharWriter`。自由默写在提交时通过 `recognizeInk.ts` 在设备上逐格匹配最终笔迹，保留原始作答笔迹用于复核。字形模板和许可证位于 `apps/web/public/chinese-handwriting/`。更新模板时运行 `python3 packages/chinese/scripts/generate-handwriting-templates.py`。自动判分采用保守的距离和候选差距阈值，识别不确定时提交待批。
+词语和诗文同时显示各字的田字格，窄屏每行两格。每格可单独撤销和清空，必写字写完、选写字练写或明确跳过后一次提交。笔顺题复用 `CharWriter`。自由默写在提交时通过 `recognizeInk.ts` 在设备上逐格匹配计分字的最终笔迹，保留原始作答笔迹用于复核。字形模板和许可证位于 `apps/web/public/chinese-handwriting/`。更新模板时运行 `python3 packages/chinese/scripts/generate-handwriting-templates.py`。自动判分采用保守的距离和候选差距阈值，识别不确定时提交待批。
 
 `/api/chinese/special` 按登录用户读写题目快照、笔迹和逐格结果。写入与批改带并发保护；家长用当前账号 PIN 批改待定字格。迁移 `20261210035622_chinese_special_practice` 已应用至 `rosie-tokyo`。数据库将预留函数、书写记录和历史视图限制给服务端。
 
-会写字专项每题默认独立写。看拼音写字和会写字专项必须先核对目标字的课内读音。课内词只采用音节数量正确且目标字标音一致的例子。已有标音发生冲突时，冲突词不再经由无标音组词进入题库。缺少合适例句时，看拼音写字跳过该题，会写字保留已核对的单字读音。整词标音按教材语境和权威辞典核对，多音字和轻声按词处理。答案的 `writingAids` 按字格累计已展示的范字轮廓、笔顺演示和自动笔画提示，切换模式或重写保留记录。批改与结果页共用书写方式标签，旧记录缺少该字段时显示「书写方式未记录」。
+专项练习在窄屏点本轮进度可展开课次和分题型统计。单字题在宽屏左右排列题目和书写区，窄屏上下排列。会写字专项每题默认独立写，可切换看笔顺和跟着写。使用 `CharWriter.completionAction` 时，写完才展开笔迹、叠加和范字三种对照，工具栏中的「提示这一笔」换成「写好了」。撤销回到书写状态后收起对照，不显示逐笔对照。
+
+看拼音写字和会写字专项必须先核对目标字的课内读音。课内词只采用音节数量正确且目标字标音一致的例子。已有标音发生冲突时，冲突词不再经由无标音组词进入题库。缺少合适例句时，看拼音写字跳过该题，会写字保留已核对的单字读音。整词标音按教材语境和权威辞典核对，多音字和轻声按词处理。
+
+会写字和古诗、积累的 `unlearned` 字格按格累计 `writingAids`。书写完成前打开范字、跟写落笔、看笔顺、笔画提示分别记为 `outline`、`trace`、`demo`、`strokeHint`，切换模式或重写保留记录。写完后的对照不增加辅助记录。`guided` 只标记笔顺引擎确认写完。批改与结果页共用书写方式标签，旧记录保留原判分，缺少该字段时显示「书写方式未记录」。
+
+服务端按古诗、日积月累题目快照中的 `unlearned` 认定截至该单元还未要求会写的字。只有这些空格可主动跳过（`skipped`），可恢复书写或从「学写这个字」回填原笔迹。未学写字自行写完记 `practice`，使用辅助写完记 `assisted`。会写字专项用过辅助也记 `assisted`。三种结果均不进入设备识别、独立正确率和家长待批。整题按提交计一次进度，全部跳过时可点「看答案」，不产生分数。有跳过的格子时暂停自动切题。
 
 会写词直接显示拼音和作答格。五类专项在开始或继续书写时只读预取下一题，不写历史、不占题。点击「写好了」即展示答案和笔迹。保存时按当前账号、本轮范围和顺序确认下一题，数据库在同一事务内保存笔迹、预留并统计进度。预取命中时直接使用本机已有题面，预取失败或题目被其他设备取用时按原顺序补取。「自动切题」默认开启，按当前账号保存在本机浏览器。开启时，答案显示满 3 秒且保存成功后自动切题。关闭时停留在对照卡，点击「下一题」复用已确认的结果。返回专项首页时刷新最近练习，打开历史结果时停留在该题。
 
-五类专项共用一张对照卡，同尺寸田字格并排显示范字和原笔迹。词语、古诗及积累题可逐字切换。有原笔迹时可叠加范字查看笔画位置，切换字格或打开叠加时暂停自动切题，完成对照后点「下一题」。
+五类专项共用 `AnswerReview` 对照卡。单字并排对照，词语、古诗及积累题一次展示全部范字和对应笔迹。多字在窄屏或长句时上下排列，两组田字格按相同位置换行。叠加开关作用于整题。看过范字或切换叠加时暂停自动切题。
 
 Runtime reads Supabase (like English `word_entries`):
 
@@ -126,6 +175,10 @@ Requires `hanzi-writer-data` (devDependency) for stroke order.
 - Table `chinese_char_mastery`: composite key `(user_id, char_key, track)` where `track` is
   `recognize` | `write`.
 - Spaced repetition via `@rosie/core` `masteryUtils` (`advanceStage` / `regressStage`).
+- Each new `review_history` item can carry `answeredAt` from the pinyin choice or the final
+  accepted stroke. Batch completion, delayed confirmation and retries preserve that value.
+  Leave it absent for older answers whose original time is unknown. The review scheduling
+  date and lesson settlement remain separate.
 
 ## Weekly plan (legacy)
 
@@ -140,7 +193,8 @@ Parent creates/manages plans in admin; child executes from `/today` or `/chinese
 - **Hooks:** `useChineseRoadmapPlan` (CRUD, pause/activate, lesson runs, pointer advance) + `useChineseRoadmapProgress` (mastery roadmap fallback). Session stores: `chinese_roadmap_plans`, `chinese_roadmap_plan_runs`.
 - **One active Chinese plan per user** across roadmap and special plans. The activation RPC switches both tables atomically, and both tables claim the same account key in `private.chinese_active_plan_claims`. Book (`book_slug`) is locked after create; the editor may change title, `lessons_per_batch` (K), `quiz_types`, and `current_lesson_key`.
 - **Quiz types (plan-level subset of 5):** `recognize`, `stroke`, `phrase`, `passage`, `pinyin-write`. Practice URL: `/chinese/chars/practice?lessons=…&types=…&planId=…` via `buildChinesePlanPracticeHref`.
-- **Batching:** K lessons per batch from `current_lesson_key`; no calendar dates. After a session, `advanceAfterSession` appends runs and moves the pointer.
+- **Batching:** K lessons per batch from `current_lesson_key`. The `settle_chinese_practice` RPC locks the plan and merges completed lessons, advances the pointer, writes runs and awards red moons in one transaction. Batch seconds are divided among lesson runs. Red moons retain the existing wallet source `english`.
+- **Retry:** A completed draft keeps its start and finish times across midnight until acknowledged. The receipt key combines owner, practice scope and original start time. Free practice uses the same receipt and reward path without roadmap rows.
 - **Garden / 园地:** when a lesson has poems or accumulation content, those phases are always required (`isLessonCompleteForPlan`) even if not in `quiz_types`; pointer cannot advance until done.
 - **Status:** `active` | `paused` | `completed` | `archived`. With no enabled Chinese plan, `/today` uses the roadmap completion or mastery fallback.
 
@@ -193,6 +247,14 @@ pnpm --filter @rosie/chinese generate-sql
 
 Task-entry content blocks are generated by the web adapter from these existing book/data sources: passages, DB recognition characters and in-lesson pinyin, lesson words/recall phrases, poems and accumulation (including garden poems). Scoped poem details also support `/chinese/{bookSlug}/poems/{id}`. No automatic audio binding is inferred from matching titles; row resources may be maintained manually.
 
-`WordFlashCard` 作为无持久化的词语卡从 barrel 导出。`CharWriter.characterData` 可注入本地笔顺数据（strokes/medians/radStrokes）；省略时保持原加载方式。作业内容 demo 使用此属性，不修改正式书写记录逻辑。
+`WordFlashCard` 作为无持久化的词语卡从 barrel 导出。`CharWriter.characterData` 可注入本地笔顺数据（strokes/medians/radStrokes）。省略时使用 Hanzi Writer 加载器。作业内容 demo 使用此属性，不修改正式书写记录逻辑。
+
+`CharWriter` 的笔迹、范字和 `StrokeDemo` 共用 1000 × 1000 田字格与 5% 留白。`useWritingQuiz` 由 Hanzi Writer 处理运笔和判定，抬笔后由 `WritingLayers` 原位绘制手写轨迹。撤销或从指定笔重写同步回退笔顺。带独立提交按钮的调用方使用 `onProgress` 接收当前草稿，其他练习在孩子点「写好了」后触发 `onQuizComplete`，避免纠正最后一笔时重复结算。普通笔顺页新字先演示，复习先独立写。
+
+`onQuizComplete` 返回 `totalMistakes` 和 `assisted`。辅助练写计完成，不改变掌握度、错题状态、独立正确率和答对奖励。普通笔顺页可点「独立再写一次」开启新尝试。日常看拼写字按词结算，任一格用过辅助则整词只计练习。进度快照和计划记录的 `by_type` 用可选的 `practice` 单列辅助题数，`total` 和 `correct` 只含计分题。
+
+笔顺演示、跟写、提示和逐笔对照共用 [笔画名称和核对记录](STROKE-NAMES.md)。维护脚本为 `scripts/generate-stroke-names.py`。未核定的笔画仅显示笔序。写偏的起笔提示不参与判分，未通过的红色轨迹保留到重试或撤销，不计入作答。
+
+有明确穿插关系的横、竖由 `strokePlacement.ts` 根据已写笔迹平移当前笔的判定中线和提示，并核对实际交点。端点相接、缺笔、字形不匹配或交点不可靠时沿用原判定。原始笔迹和标准范字保持不变。每次错笔在原格慢放当前笔，计入 `strokeHint`，可手动重播。开启减少动态效果时自动提示为静态，仍可主动播放。重新落笔会中止演示。
 
 个人朗读录音上传至百度网盘 `/airosie/project/record/chinese-reading-recordings`。读回放链接前由服务端核对录音记录所属用户。

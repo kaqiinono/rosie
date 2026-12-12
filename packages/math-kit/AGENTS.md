@@ -4,6 +4,10 @@ The **foundation layer** of the math module, extracted from `@rosie/math` (Phase
 described in `docs/math/math-package-split-design.md`). It holds the lesson-agnostic building
 blocks that the lesson content depends on — and **nothing that knows about a specific lesson**.
 
+数学计划的排期采用 `@rosie/core` 的自然日运算。随机计划 RPC 统一传
+`BUSINESS_TIME_ZONE`（Asia/Shanghai）。今日作答按上海零点至次日零点的左闭右开
+时间段查询，按作答时间和 ID 分页，跨日由 `createTodaySessionStore` 刷新。
+
 ## What's inside (~112 files, ~16.6k LOC)
 
 - `components/shared/**` — lesson UI primitives: `createLessonProvider`, `LessonAppHeader`,

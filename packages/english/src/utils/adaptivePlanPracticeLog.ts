@@ -1,4 +1,4 @@
-import { supabase, type QuizType } from '@rosie/core'
+import { todayStr, supabase, type QuizType } from '@rosie/core'
 import type { SessionOutcome } from './adaptivePlanSettle'
 import type { AdaptiveMasteryPatch } from './adaptivePlanSettle'
 import { mapProgressModelToRow } from './adaptivePlanMappers'
@@ -34,6 +34,7 @@ export type AdaptivePracticeWordLog = {
     phase: AdaptiveLogPhase
     quizType: QuizType | null
     correct: boolean
+    answeredAt?: string
     usedRetry: boolean
     inferred?: boolean
   }[]
@@ -83,7 +84,7 @@ function masteryRows(userId: string, patches: AdaptiveMasteryPatch[]) {
     word_key: wordKey,
     correct: info.correct,
     incorrect: info.incorrect,
-    last_seen: info.lastSeen || new Date().toISOString().slice(0, 10),
+    last_seen: info.lastSeen || todayStr(),
     stage: info.stage ?? null,
     next_review_date: info.nextReviewDate || null,
     is_hard: info.isHard ?? false,
@@ -108,10 +109,11 @@ function buildPracticeWordRows(args: SaveAdaptivePracticeLogArgs) {
     return [
       {
         word_key: wordKey,
-        outcomes: outcomes.map(({ phase, quizType, correct, usedRetry, usedHelp, evidence }) => ({
+        outcomes: outcomes.map(({ phase, quizType, correct, usedRetry, usedHelp, evidence, answeredAt }) => ({
           phase,
           quizType,
           correct,
+          answeredAt: answeredAt ?? evidence?.answeredAt,
           usedRetry: usedRetry === true,
           usedHelp: usedHelp === true,
           wordEntryId: evidence?.wordEntryId,

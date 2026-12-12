@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { User } from '@supabase/supabase-js'
-import { supabase, todayStr } from '@rosie/core'
+import { supabase, useTodayStr } from '@rosie/core'
 import {
   ADAPTIVE_PROGRESS_CHANGED_EVENT,
   type AdaptiveDailyProgress,
@@ -35,7 +35,7 @@ export function useAdaptiveTodayProgress(user: User | null): {
     daily: AdaptiveDailyProgress | null
   } | null>(null)
   const [reloadToken, setReloadToken] = useState(0)
-  const today = todayStr()
+  const today = useTodayStr()
   const request = useMemo(() => ({ activePlan, today, reloadToken }), [activePlan, today, reloadToken])
   const rows = progress?.request === request ? progress.rows : null
   const daily = progress?.request === request ? progress.daily : null

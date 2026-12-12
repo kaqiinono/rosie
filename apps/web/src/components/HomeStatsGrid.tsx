@@ -57,7 +57,7 @@ function buildItems(stats: HomeStats): StatItem[] {
         stats.chineseRecognizeTotal > 0
           ? `${stats.chineseRecognized}/${stats.chineseRecognizeTotal}`
           : String(stats.chineseRecognized),
-      hint: stats.chineseRecognizeTotal > 0 ? '已认 / 会认' : '已认字',
+      hint: stats.chineseRecognizeTotal > 0 ? '已练认读 / 总字数' : '已练认读',
       accent: 'text-orange-700',
       tone: 'peach',
     },
@@ -75,7 +75,7 @@ function buildItems(stats: HomeStats): StatItem[] {
 
 export default function HomeStatsGrid() {
   const { user } = useAuth()
-  const { stats, isLoading } = useHomeStats(user)
+  const { stats, isLoading, mistakesLoading } = useHomeStats(user)
   const items = buildItems(stats)
 
   return (
@@ -109,10 +109,10 @@ export default function HomeStatsGrid() {
             <div
               className={`font-fredoka text-[clamp(22px,4vw,28px)] leading-none font-black tabular-nums ${item.accent}`}
             >
-              {isLoading ? '—' : item.value}
+              {(item.href === '/mistakes' ? mistakesLoading : isLoading) ? '—' : item.value}
             </div>
             <div className="text-text-secondary mt-1.5 text-[11px] leading-snug font-semibold">
-              {isLoading ? '加载中' : item.hint}
+              {(item.href === '/mistakes' ? mistakesLoading : isLoading) ? '加载中' : item.hint}
             </div>
           </Link>
         </StickerCard>

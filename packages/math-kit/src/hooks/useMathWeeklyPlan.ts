@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo } from 'react'
 import type { User } from '@supabase/supabase-js'
-import { createUserSessionStore, getWeekStart, supabase, todayStr } from '@rosie/core'
+import { BUSINESS_TIME_ZONE, createUserSessionStore, useTodayStr, migrateLegacyPlanPending, getWeekStart, supabase, todayStr } from '@rosie/core'
 import type { MathWeeklyPlan, MathDayProgress, MathDeferredBatch, MathPlanProblem } from '@rosie/core'
 import {
   addPlanDays,
@@ -58,12 +58,13 @@ const rollovers = new Set<string>()
 
 async function loadAllPlansFromCloud(userId: string): Promise<MathWeeklyPlan[]> {
   const loadedDay = todayStr()
-  const prepared = await supabase.rpc('prepare_math_random_day', { p_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone })
+  const prepared = await supabase.rpc('prepare_math_random_day', { p_timezone: BUSINESS_TIME_ZONE })
   if (prepared.error) throw prepared.error
   const { data, error } = await supabase.from('math_weekly_plans')
     .select('id, legacy_start, updated_at, random_mode, random_status, batch_index, lesson_id, week_start, week_start_day, problems_per_day, plan_data, progress_data')
     .eq('user_id', userId)
   if (error) throw error
+  migrateLegacyPlanPending(userId, 'math', (data ?? []).map(row => row.id))
   loadedDays.set(userId, loadedDay)
   return data.map((row) => {
     const days = ensureMathPlanAssignmentIds(row.plan_data as MathWeeklyPlan['days'])
@@ -126,7 +127,7 @@ export const mathWeeklyPlansStore = createUserSessionStore<MathWeeklyPlan[]>('ma
 export function useMathWeeklyPlan(user: User | null) {
   const { data: plansState, isLoading, error } = mathWeeklyPlansStore.useSessionData(user)
 
-  const today = todayStr()
+  const today = useTodayStr()
   const owner = user?.id
   // The session store survives navigation. Also roll an open/sleeping tab into the new day.
   useEffect(() => {
@@ -137,13 +138,10 @@ export function useMathWeeklyPlan(user: User | null) {
         void mathWeeklyPlansStore.refreshInBackground(owner).catch(() => undefined).finally(() => rollovers.delete(owner))
       }
     }
-    const midnight = new Date()
-    midnight.setHours(24, 0, 0, 100)
-    const timer = window.setTimeout(refresh, midnight.getTime() - Date.now())
     const onFocus = () => refresh(true)
     window.addEventListener('focus', onFocus)
     refresh()
-    return () => { window.clearTimeout(timer); window.removeEventListener('focus', onFocus) }
+    return () => window.removeEventListener('focus', onFocus)
   }, [owner, today, plansState])
 
   const activePlans = useMemo(() => {
@@ -171,9 +169,7 @@ export function useMathWeeklyPlan(user: User | null) {
     }
   }, [plansState])
 
-  const currentWeekStart = useMemo(() => {
-    return getWeekStart(undefined, defaultParams.weekStartDay)
-  }, [defaultParams.weekStartDay])
+  const currentWeekStart = getWeekStart(today, defaultParams.weekStartDay)
 
   const savePlan = useCallback(
     async (plan: MathWeeklyPlan, batches?: MathPlanProblem[][]) => {
@@ -192,7 +188,7 @@ export function useMathWeeklyPlan(user: User | null) {
 
   const setRandomActive = useCallback(async (id: string, active: boolean) => {
     if (!user) return
-    const { error } = await supabase.rpc('set_math_random_active', { p_id: id, p_active: active, p_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone })
+    const { error } = await supabase.rpc('set_math_random_active', { p_id: id, p_active: active, p_timezone: BUSINESS_TIME_ZONE })
     if (error) throw error
     await mathWeeklyPlansStore.refreshInBackground(user.id)
   }, [user])
@@ -204,7 +200,7 @@ export function useMathWeeklyPlan(user: User | null) {
     if (!plan?.id) throw new Error('计划已更新，请重新打开练习')
     if (plan.progress[date]?.doneKeys.includes(assignmentId)) return
     const { error } = await supabase.rpc('complete_math_plan_assignment', {
-      p_id: plan.id, p_date: date, p_assignment: assignmentId, p_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      p_id: plan.id, p_date: date, p_assignment: assignmentId, p_timezone: BUSINESS_TIME_ZONE,
     })
     if (error) throw error
     await mathWeeklyPlansStore.refreshInBackground(user.id)

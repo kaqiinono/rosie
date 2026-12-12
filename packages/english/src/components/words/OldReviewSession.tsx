@@ -42,7 +42,7 @@ interface OldReviewSnapshot {
   wordKeys: string[]
   quizQs: { key: string; type: 'A' | 'B' | 'C' | 'D' }[]
   curQ: number
-  quizResults: { key: string; correct: boolean; evidence?: VocabularyEvidence }[]
+  quizResults: { key: string; correct: boolean; answeredAt?: string; evidence?: VocabularyEvidence }[]
 }
 
 const OLD_REVIEW_STORAGE_KEY = 'old_review_session'
@@ -113,9 +113,9 @@ export default function OldReviewSession({ words, vocab, onBack }: OldReviewSess
     if (hydrationDone.current || !snap0 || !vocab.length) return
     hydrationDone.current = true
     quizResultBuffer.current = snap0.quizResults
-      .map<WordPracticeResult | null>(({ key, correct, evidence }) => {
+      .map<WordPracticeResult | null>(({ key, correct, answeredAt, evidence }) => {
         const entry = vocab.find((w) => wordKey(w) === key)
-        return entry ? { entry, correct, evidence } : null
+        return entry ? { entry, correct, answeredAt, evidence } : null
       })
       .filter((r): r is WordPracticeResult => r !== null)
     setIsImmersive(true)
@@ -145,7 +145,7 @@ export default function OldReviewSession({ words, vocab, onBack }: OldReviewSess
           curQ,
           quizResults: quizResultBuffer.current
             .slice(0, curQ)
-            .map(({ entry, correct, evidence }) => ({ key: wordKey(entry), correct, evidence })),
+            .map(({ entry, correct, answeredAt, evidence }) => ({ key: wordKey(entry), correct, answeredAt, evidence })),
         } satisfies OldReviewSnapshot),
       )
     } catch {
@@ -188,6 +188,7 @@ export default function OldReviewSession({ words, vocab, onBack }: OldReviewSess
         quizResultBuffer.current.push({
           entry: q.word,
           correct: info.finalCorrect,
+          answeredAt: info.answeredAt,
           evidence: vocabularyEvidence(q, info, (helpClicks[wordKey(q.word)] ?? 0) > 0),
         })
         if (info.finalCorrect) {

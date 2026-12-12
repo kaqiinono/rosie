@@ -2,6 +2,7 @@ import type { ChineseBookSlug } from './chinese-books'
 import { isChineseBookSlug } from './chinese-books'
 import {
   CHINESE_PLAN_QUIZ_TYPES,
+  type ChineseAnswerCounts,
   type ChinesePlanQuizType,
   type ChinesePlanRunSource,
   type ChineseRoadmapPlan,
@@ -51,14 +52,15 @@ function parseAccuracy(value: number | string | null): number | null {
   return Number.isFinite(n) ? n : null
 }
 
-function parseByType(value: unknown): Record<string, { total: number; correct: number }> {
+function parseByType(value: unknown): Record<string, ChineseAnswerCounts> {
   if (!isRecord(value)) return {}
-  const out: Record<string, { total: number; correct: number }> = {}
+  const out: Record<string, ChineseAnswerCounts> = {}
   for (const [key, entry] of Object.entries(value)) {
     if (!isRecord(entry)) continue
     out[key] = {
       total: numberOrDefault(entry.total, 0),
       correct: numberOrDefault(entry.correct, 0),
+      ...(entry.practice != null && { practice: numberOrDefault(entry.practice, 0) }),
     }
   }
   return out

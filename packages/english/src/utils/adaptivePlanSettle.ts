@@ -7,6 +7,7 @@ import { classifyPlanWords } from './english-helpers'
 export type SessionOutcome = {
   wordKey: string
   correct: boolean
+  answeredAt?: string
   quizType?: QuizType
   usedRetry?: boolean
   usedHelp?: boolean

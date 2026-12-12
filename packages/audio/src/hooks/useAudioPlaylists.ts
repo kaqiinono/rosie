@@ -69,15 +69,30 @@ function rowToItem(r: RawItem): AudioPlaylistItem {
   }
 }
 
-async function fetchAudioPlaylists(_userId: string): Promise<AudioPlaylistsData> {
-  const [{ data: pRows }, { data: iRows }] = await Promise.all([
-    supabase.from('audio_playlists').select('*').order('sort_order').order('created_at'),
-    supabase.from('audio_playlist_items').select('*').eq('item_type', 'reading').eq('storage_bucket', 'reading')
-      .order('sort_order').order('created_at'),
+async function loadPlaylistRows<T>(userId: string, table: 'audio_playlists' | 'audio_playlist_items') {
+  const rows: T[] = []
+  let total: number | null = null
+  for (;;) {
+    const query = supabase.from(table).select('*', rows.length ? {} : { count: 'exact' }).eq('user_id', userId)
+    if (table === 'audio_playlist_items') query.eq('item_type', 'reading').eq('storage_bucket', 'reading')
+    const { data, count, error } = await query.order('sort_order').order('created_at').order('id')
+      .range(rows.length, rows.length + 499)
+    if (error) throw error
+    total ??= count ?? null
+    if (!data.length && total !== null && rows.length < total) throw new Error('收藏夹未读完，请重试。')
+    rows.push(...(data as T[]))
+    if (total === null ? data.length < 500 : rows.length >= total) return rows
+  }
+}
+
+async function fetchAudioPlaylists(userId: string): Promise<AudioPlaylistsData> {
+  const [pRows, iRows] = await Promise.all([
+    loadPlaylistRows<RawPlaylist>(userId, 'audio_playlists'),
+    loadPlaylistRows<RawItem>(userId, 'audio_playlist_items'),
   ])
-  const playlists = ((pRows ?? []) as RawPlaylist[]).map(rowToPlaylist)
+  const playlists = pRows.map(rowToPlaylist)
   const itemsByPlaylist: Record<string, AudioPlaylistItem[]> = {}
-  for (const r of (iRows ?? []) as RawItem[]) {
+  for (const r of iRows) {
     const item = rowToItem(r)
     ;(itemsByPlaylist[item.playlistId] ??= []).push(item)
   }
@@ -90,7 +105,7 @@ export const audioPlaylistsStore = createUserSessionStore<AudioPlaylistsData>('a
 })
 
 export function useAudioPlaylists(user: User | null) {
-  const { data } = audioPlaylistsStore.useSessionData(user)
+  const { data, isLoading, error: loadError } = audioPlaylistsStore.useSessionData(user)
   const playlists = data.playlists
   const itemsByPlaylist = data.itemsByPlaylist
 
@@ -122,11 +137,11 @@ export function useAudioPlaylists(user: User | null) {
   const renamePlaylist = useCallback(
     async (id: string, name: string): Promise<boolean> => {
       if (!user) return false
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from('audio_playlists')
         .update({ name, updated_at: new Date().toISOString() })
-        .eq('id', id)
-      if (error) return false
+        .eq('user_id', user.id).eq('id', id).eq('is_favorite', false).select('id').maybeSingle()
+      if (error || !data) return false
       audioPlaylistsStore.patchSessionData(user.id, (prev) => ({
         ...prev,
         playlists: prev.playlists.map((p) => (p.id === id ? { ...p, name } : p)),
@@ -139,8 +154,9 @@ export function useAudioPlaylists(user: User | null) {
   const deletePlaylist = useCallback(
     async (id: string): Promise<boolean> => {
       if (!user) return false
-      const { error } = await supabase.from('audio_playlists').delete().eq('id', id)
-      if (error) return false
+      const { data, error } = await supabase.from('audio_playlists').delete()
+        .eq('user_id', user.id).eq('id', id).eq('is_favorite', false).select('id').maybeSingle()
+      if (error || !data) return false
       audioPlaylistsStore.patchSessionData(user.id, (prev) => {
         const nextItems = { ...prev.itemsByPlaylist }
         delete nextItems[id]
@@ -156,7 +172,7 @@ export function useAudioPlaylists(user: User | null) {
 
   const addItem = useCallback(
     async (playlistId: string, input: AddPlaylistItemInput): Promise<boolean> => {
-      if (!user) return false
+      if (!user || !playlists.some(p => p.id === playlistId)) return false
       const existing = itemsByPlaylist[playlistId] ?? []
       // Prevent duplicate in the same playlist (same bucket + path)
       if (
@@ -193,14 +209,15 @@ export function useAudioPlaylists(user: User | null) {
       }))
       return true
     },
-    [user, itemsByPlaylist],
+    [user, itemsByPlaylist, playlists],
   )
 
   const removeItem = useCallback(
     async (item: AudioPlaylistItem): Promise<boolean> => {
       if (!user) return false
-      const { error } = await supabase.from('audio_playlist_items').delete().eq('id', item.id)
-      if (error) return false
+      const { data, error } = await supabase.from('audio_playlist_items').delete()
+        .eq('user_id', user.id).eq('id', item.id).eq('playlist_id', item.playlistId).select('id').maybeSingle()
+      if (error || !data) return false
       audioPlaylistsStore.patchSessionData(user.id, (prev) => ({
         ...prev,
         itemsByPlaylist: {
@@ -218,6 +235,8 @@ export function useAudioPlaylists(user: User | null) {
   return {
     playlists,
     itemsByPlaylist,
+    isLoading,
+    loadError,
     reload,
     createPlaylist,
     renamePlaylist,

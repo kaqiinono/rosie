@@ -4,13 +4,16 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import Link from 'next/link'
 import {
   useAuth,
-  todayStr,
+  BUSINESS_TIME_ZONE,
+  businessDate,
+  useTodayStr,
   getTodayPlanSyncStatus,
   PRACTICE_PENDING_CHANGED_EVENT,
   type TodayPlanSyncStatus,
 } from '@rosie/core'
 import {
   useWeeklyPlan,
+  weeklyPlanForDate,
   useAdaptiveTodayProgress,
   useWordMastery,
   useWordData,
@@ -46,15 +49,17 @@ const RUN_SOURCE_LABELS: Record<string, string> = {
   review: '复习',
 }
 
+const clock = new Intl.DateTimeFormat('zh-CN', {
+  timeZone: BUSINESS_TIME_ZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+})
+
 function formatClock(iso: string | null | undefined): string | null {
   if (!iso) return null
   // Date-only YYYY-MM-DD — no wall-clock time stored
   if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return iso
-  const hh = String(d.getHours()).padStart(2, '0')
-  const mm = String(d.getMinutes()).padStart(2, '0')
-  return `${hh}:${mm}`
+  return clock.format(d)
 }
 
 function formatDuration(sec: number | null | undefined): string {
@@ -171,13 +176,17 @@ function MathDraftPreview({ attempt }: { attempt: MathPracticeAttemptRow }) {
 
 export default function TodayPracticeRecords() {
   const { user } = useAuth()
-  const today = todayStr()
+  const today = useTodayStr()
   // Lazy init — avoid setState inside effect (react-hooks/set-state-in-effect).
-  const [syncBySubject, setSyncBySubject] = useState(getTodayPlanSyncStatus)
+  const [sync, setSync] = useState(() => ({
+    day: today, owner: user?.id, status: getTodayPlanSyncStatus(user?.id, today),
+  }))
+  const syncBySubject = sync.day === today && sync.owner === user?.id
+    ? sync.status : getTodayPlanSyncStatus(user?.id, today)
 
   const refreshSync = useCallback(() => {
-    setSyncBySubject(getTodayPlanSyncStatus())
-  }, [])
+    setSync({ day: today, owner: user?.id, status: getTodayPlanSyncStatus(user?.id, today) })
+  }, [user?.id, today])
 
   useEffect(() => {
     const onVis = () => {
@@ -197,7 +206,8 @@ export default function TodayPracticeRecords() {
   const { sessions: calcSessions, isLoading: calcLoading } = useCalcTodaySessions(user)
 
   // ── English ──
-  const { weeklyPlan: englishPlan, isLoading: englishPlanLoading } = useWeeklyPlan(user)
+  const { allPlans, isLoading: englishPlanLoading } = useWeeklyPlan(user)
+  const englishPlan = weeklyPlanForDate(allPlans, today)
   const {
     activePlan: activeAdaptive,
     summary: adaptiveToday,
@@ -208,7 +218,7 @@ export default function TodayPracticeRecords() {
 
   const englishProgress = englishPlan?.progress[today]
   const englishDay = englishPlan?.days.find((d) => d.date === today)
-  const englishContinueHref = activeAdaptive
+  const englishContinueHref = !englishPlan && activeAdaptive
     ? adaptiveToday?.allDone
       ? `/english/words/adaptive/${activeAdaptive.id}`
       : `/english/words/adaptive/${activeAdaptive.id}/practice`
@@ -294,7 +304,7 @@ export default function TodayPracticeRecords() {
 
   const chineseRuns = chineseFocusPlan ? (runsByPlanId[chineseFocusPlan.id] ?? []) : []
   // Prefer today's run (by finishedAt date); fall back to currentLessonKey match or latest.
-  const chineseTodayRun = chineseRuns.find((r) => r.finishedAt.startsWith(today)) ?? null
+  const chineseTodayRun = chineseRuns.find((r) => businessDate(r.finishedAt) === today) ?? null
   const chineseLatestRun = chineseActivePlan
     ? (chineseTodayRun ??
       chineseRuns.find((r) => r.lessonKey === chineseActivePlan.currentLessonKey) ??
@@ -649,7 +659,8 @@ export default function TodayPracticeRecords() {
                   </div>
                 </div>
                 <div className="mt-1 text-[11px] font-medium text-emerald-800/80">
-                  {chineseLatestRun.accuracy != null && (
+                  {chineseLatestRun.total === 0 && '本次练习不计分'}
+                  {chineseLatestRun.total > 0 && chineseLatestRun.accuracy != null && (
                     <>正确率 {Math.round(chineseLatestRun.accuracy * 100)}%</>
                   )}
                   {chineseLatestRun.accuracy == null && chineseLatestRun.total > 0 && (
@@ -692,8 +703,7 @@ export default function TodayPracticeRecords() {
                       >
                         <span>{row.label}</span>
                         <span className="text-emerald-900/80 tabular-nums">
-                          {row.correct}/{row.total}
-                          {row.accuracyPct != null ? ` · ${row.accuracyPct}%` : ''}
+                          {row.resultLabel}
                         </span>
                       </li>
                     ))}

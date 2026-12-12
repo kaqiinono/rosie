@@ -1,8 +1,10 @@
 import type { PinyinWriteWordEntry } from '../g1b/pinyin-write-words'
 import { UNITS } from './units'
 
-// 人教版《义务教育教科书·语文》二年级下册，词语表第 120–122 页（240 词）。
+// 统编语文二年级下册（修订版）词语表第 120–122 页，26 课共 240 词。保留练习中的课内词序。
 // https://www.yeyulingfeng.com/wendang/91710557.html
+// 词表未标音。“道理”中“理”通常读轻声，见 GF 0015—2010 第 6.3.7 节。
+// https://www.moe.gov.cn/jyb_sjzl/ziliao/A19/201010/W020220124393643101738.pdf#page=9
 // Keys distinguish the separately numbered 阅读 and 识字 lessons.
 const wordsByLesson: Record<string, string> = {
   'u1-l2': '寻找/xún-zhǎo 春天/chūn-tiān 眉毛/méi-mao 野花/yě-huā 桃花/táo-huā 柳枝/liǔ-zhī',

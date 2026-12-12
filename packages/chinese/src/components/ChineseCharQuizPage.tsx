@@ -58,8 +58,8 @@ export default function ChineseCharQuizPage() {
               ? Math.round((results.filter((r) => r.correct).length / results.length) * 100)
               : 0
           // 同一个字的会认和会写可能考不同读音，拼音选择不计书写掌握度。
-          const recognized = results.flatMap((r, index) =>
-            items[index]?.track === 'recognize' ? [{ ...r, track: 'recognize' as const }] : [],
+          const recognized = results.flatMap(({ charKey, correct, answeredAt }, index) =>
+            items[index]?.track === 'recognize' ? [{ charKey, correct, answeredAt, track: 'recognize' as const }] : [],
           )
           if (recognized.length) recordBatch(recognized)
           const prev = weeklyPlan?.progress[today]

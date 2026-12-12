@@ -1,3 +1,4 @@
+import { businessDate, calendarDayDiff } from '@rosie/core/calendar'
 import type { CalcProblemState, CalcProblemStatus, QuestionAttempt } from '@rosie/core'
 import type { LearningStatus } from './calc-coverage'
 import { isIndependentEvidence, isMasteryEvidence } from './calc-evidence'
@@ -98,8 +99,8 @@ export function isRecallDue(state: CalcProblemState, today: string): boolean {
   if (state.needsRemediation) return false
   const status = learningStatusFromEvidence(state)
   if (status !== 'fluent' && status !== 'mastered') return false
-  const lastDay = state.recentResults.findLast(isMasteryEvidence)?.date ?? state.updatedAt.slice(0, 10)
-  const days = (Date.parse(today) - Date.parse(lastDay)) / 86_400_000
+  const lastDay = state.recentResults.findLast(isMasteryEvidence)?.date ?? businessDate(state.updatedAt)
+  const days = calendarDayDiff(lastDay, today)
   return days >= (status === 'mastered' ? 7 : 1)
 }
 

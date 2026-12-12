@@ -2,7 +2,7 @@
 
 import { useMemo } from 'react'
 import type { User } from '@supabase/supabase-js'
-import { createUserSessionStore, supabase, todayStr } from '@rosie/core'
+import { createTodaySessionStore, supabase, useTodayStr } from '@rosie/core'
 
 export type CalcTodaySessionRow = {
   id: string
@@ -16,32 +16,35 @@ export type CalcTodaySessionRow = {
   mode: string | null
 }
 
-async function fetchCalcTodaySessions(userId: string): Promise<CalcTodaySessionRow[]> {
-  const today = todayStr()
-  const { data, error } = await supabase
-    .from('calc_sessions')
-    .select(
-      'id,date,started_at,finished_at,time_spent_sec,correct_count,retry_count,wrong_count,mode',
-    )
-    .eq('user_id', userId)
-    .eq('date', today)
-    .order('finished_at', { ascending: false })
-  if (error) console.error('[calc_sessions_today] fetch failed', error)
-  return (data ?? []) as CalcTodaySessionRow[]
+async function fetchCalcTodaySessions(userId: string, today: string): Promise<CalcTodaySessionRow[]> {
+  const rows: CalcTodaySessionRow[] = []
+  for (let offset = 0; ; offset += 500) {
+    const { data, error } = await supabase
+      .from('calc_sessions')
+      .select(
+        'id,date,started_at,finished_at,time_spent_sec,correct_count,retry_count,wrong_count,mode',
+      )
+      .eq('user_id', userId)
+      .eq('date', today)
+      .order('finished_at', { ascending: false })
+      .order('id')
+      .range(offset, offset + 499)
+    if (error) throw error
+    rows.push(...((data ?? []) as CalcTodaySessionRow[]))
+    if (!data || data.length < 500) break
+  }
+  return rows
 }
 
-export const calcTodaySessionsStore = createUserSessionStore<CalcTodaySessionRow[]>(
+export const calcTodaySessionsStore = createTodaySessionStore<CalcTodaySessionRow[]>(
   'calc_sessions_today',
-  {
-    fetch: fetchCalcTodaySessions,
-    empty: [],
-  },
+  [], fetchCalcTodaySessions,
 )
 
 export function useCalcTodaySessions(user: User | null) {
   const { data: sessions, isLoading } = calcTodaySessionsStore.useSessionData(user)
 
-  const today = todayStr()
+  const today = useTodayStr()
   const todaySessions = useMemo(
     () => sessions.filter((s) => s.date === today),
     [sessions, today],

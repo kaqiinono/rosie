@@ -17,8 +17,28 @@ The hosted migration history starts after the original database baseline, so
 `supabase db reset` cannot yet recreate this project from the canonical
 migration files alone. A fresh database needs a separately verified baseline
 or a current schema dump. Do not use production as a reset target.
+For a current baseline, use a verified export and the [isolated restore procedure](backup.md#首次恢复验收).
+The backup job runs in a separate private repository. Its encryption rollout is documented in
+[切换到加密备份](backup.md#切换到加密备份).
 
 ## Forward migrations
+
+以下迁移已应用至 `rosie-tokyo`，本地文件名与远端记录一致。
+
+- `20261212193144_chinese_book_review_batches.sql` 支持跨单元审核与听写归档。已回读审核表的决定约束和 RLS、仅服务角色可调用的批量保存函数、登录用户可读的暂停键函数。保留原有 3 条审核记录。
+- `20261212190934_practice_answer_times.sql` 区分作答时间与入库时间。已回读三列可空的 `answered_at`、数学新旧补传接口、英语各写入函数、三个答对触发器和执行权限。旧记录不回填，原有操作编号及无时间的请求哈希继续有效。
+- `20261212190609_exam_report_context.sql` 在数据库汇总历史题目、接触材料、未完成场次、分组最近练习及报告期内的批改。已回读四个索引和 `read_exam_report_context` 定义，应用端仅服务角色可调用。
+- `20261212184436_record_calc_session_reward.sql` 为关闭统一结算时的口算备用流程提供场次与星星事务写入。已回读函数定义和登录用户调用权限。
+- `20261212184103_record_special_submission_time.sql` 记录语文专项首次提交时间。已回读触发器和服务端专用的最近提交时间函数。85 条既有作答未补造提交时间。
+- `20261212183646_student_profile_and_correct_evidence.sql` 汇总用户画像并记录新增答对证据。已回读三个触发器、证据表 RLS、客户端只读权限和画像函数执行权限。
+- `20261212183245_settle_chinese_practice.sql` 在同一事务写入语文回执、课次、计划进度和奖励。已回读回执表 RLS 以及登录用户调用权限。
+- `20261212182851_protect_practice_snapshots.sql` 拒绝旧草稿覆盖，离线数学作答独立入库。已回读版本保护触发器和结算函数定义。
+
+`20261212170441_story_netdisk_catalog.sql` 已应用至 `rosie-tokyo`。已回读迁移版本、`story_series` 和 `story_volumes` 的列、RLS 和服务端权限。首份百度网盘备份索引包含 27 个系列、112 册（106 册可读）和 3,243 条章节目录。112 个文件 ID 和压缩版本均已核对。两表按共享网盘账号隔离，未写入正文、拼音、词表或时间轴。阅读使用随部署发布的压缩副本。
+
+`20261212165753_chinese_special_word_scope_and_skip.sql` 已应用至 `rosie-tokyo`。已回读二上拓展词题型约束、`skip_practiced` 默认开启及登录用户读写权限、复习索引和三个仅供服务端调用的函数。原有二上计划默认跳过已练，练习记录 116 条，其中本轮已提交 85 条，与迁移前一致。
+
+`20261212143017_sync_current_chinese_textbook.sql` 已应用至 `rosie-tokyo`。回读二上 35 组课次的全部认写字位及课内音，与新版字表逐项一致。会认 482 个字位，会写 250 个字位。5 个新增字档含笔顺，7 个字档优先列常用组词。保留老师来源、停用的旧字档及学习记录。
 
 `20261212105358_chinese_special_kind_progress.sql` 已应用至 `rosie-tokyo`。已核对迁移版本、仅服务端可执行的计数和预取提交函数。两组现有账号与教材的本轮已交题位置及数量均与原始作答记录相符。迁移保留原总数和历史记录。
 
@@ -130,6 +150,16 @@ Read-back confirmed the migration record, the owner-scoped delete policy, enable
 security, and the absence of an anonymous delete grant.
 
 ## English reading hard words
+
+`20261212182931_english_hard_word_definitions.sql` is applied to `rosie-tokyo`.
+Read-back confirmed the definition fields, enabled row-level security,
+owner-only select, insert and update policies, and no anonymous access.
+Dictionary entries are stored separately from practice history.
+
+`20261212180654_english_hard_word_reviews.sql` is applied to `rosie-tokyo`.
+Read-back confirmed the migration, review columns, owner-only read/insert/update
+policies, enabled row-level security and authenticated execution of the invoker
+RPC. Anonymous clients have no access to the table or RPC.
 
 `20261205080806_english_reading_hard_words.sql` is applied to `rosie-tokyo`.
 Read-back confirmed the migration record, owner-scoped read and insert
