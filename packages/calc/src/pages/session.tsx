@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { useAuth } from '@rosie/core'
+import { notifyPlanCompletion, refreshSessionStore, useAuth } from '@rosie/core'
 import { DarkScope } from '@rosie/ui'
 import {
   calcSettingsStore,
@@ -13,6 +13,8 @@ import {
 import { useCalcWallet, loadCalcProgressionSessions } from '@rosie/rewards'
 import { useStarHud } from '@rosie/rewards'
 import { useCalcMistakes } from '../hooks/useCalcMistakes'
+import { calcSessionSummariesStore } from '../hooks/useCalcDaily'
+import { todayProgressFromSummaries } from '../utils/calc-today-from-summaries'
 import { useCalcProblemState } from '../hooks/useCalcProblemState'
 import { applyMasterySideEffects, unresolvedMistakes } from '../utils/calc-mastery-sync'
 import { foldCalcSettlement } from '../utils/calc-settlement-fold'
@@ -1047,6 +1049,7 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
     }
     // Unified mode makes session, state, progress and reward one transaction.
     // Legacy mode remains intact as the emergency rollback path.
+    let checkDailyTarget = true
     try {
       // Capture the revision before reading the exact signatures. A concurrent
       // commit then conflicts instead of replacing another device's progress.
@@ -1058,6 +1061,7 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
         : loadedStatesRef.current
       let nextStates = foldCalcSettlement(log, previous, nextSessionNo, today, true)
       if (runtime && user) {
+        const summaries = calcSessionSummariesStore.getSessionData(user.id)
         const saved = await settleCalcSession(user.id, {
           idempotencyKey: settlementIdRef.current,
           expectedRevision: runtime.revision,
@@ -1065,6 +1069,20 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
           session: sessionRecord,
           problemStates: nextStates,
         })
+        // A concurrent refresh or a replay may already include this session.
+        if (summaries && !saved.idempotentReplay && summaries === calcSessionSummariesStore.getSessionData(user.id)) {
+          const active = calcSettingsStore.getSessionData(user.id)
+          if (active) {
+            const target = calcPlannedQuestionCount(active)
+            const before = todayProgressFromSummaries(summaries.sessions, today).todayProblems
+            checkDailyTarget = before < target && before + correctCount + retryCount + wrongCount >= target
+          }
+          calcSessionSummariesStore.patchSessionData(user.id, prev => ({
+            sessions: [...prev.sessions, { date: today, correct_count: correctCount, retry_count: retryCount, wrong_count: wrongCount }],
+          }))
+        } else {
+          void refreshSessionStore(calcSessionSummariesStore.storeKey, user.id).catch(() => undefined)
+        }
         calcCurriculumSnapshotStore.invalidate(user.id)
         nextStates = saved.idempotentReplay
           ? [...(await fetchProblemStatesBySignatures(user.id, signatures)).values()]
@@ -1086,6 +1104,7 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
       setFinishError('本次记录尚未保存，请检查网络后重试。不会重复发放星星。')
       return
     }
+    if (user && log.length && checkDailyTarget) notifyPlanCompletion(user.id, 'calc', today)
     coinsTotalRef.current = finalCoins
     setCoinsTotal(finalCoins)
     if (CALC_FEATURES.unifiedSettlement) {

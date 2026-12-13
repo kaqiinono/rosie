@@ -43,7 +43,7 @@ packages/
   calc/      @rosie/calc    — 口算
   math/      @rosie/math    — 人教版 lessons 12–44 + sea + catalog + quiz + weekly plan
   english/   @rosie/english — vocabulary (cards/quiz/spelling/weekly plan/mastery) + reading
-                              + grammar (剑桥初级英语语法 116 单元，内容存 Supabase，CLI 提取)
+                              + grammar (剑桥语法存 Supabase，厚海语法复用课文中的讲解与练习)
   exams/     @rosie/exams   — 考一考：KET 内容/审核、练习模考、词汇补练与报告；API 由 web 承载
   audio/     @rosie/audio   — collections/favorites, /audio and /setting/audio
   chinese/   @rosie/chinese — 语文：生字认读/会写、古诗背诵、周计划（一下 / 二上 / 二下）
@@ -431,6 +431,12 @@ See `packages/exams/AGENTS.md`, `docs/exams-manual-acceptance.md` and the exam h
 current contracts, content gaps and the manual acceptance sequence.
 
 ### Practice entry management
+
+Today-plan completion and homework check-ins share the existing time-tree revision.
+After a persisted daily goal, subjects call `notifyPlanCompletion` in core. The web app
+coalesces notifications, manual check-ins and same-day offline sync in `planSync.ts`.
+The server reads progress for bound subjects and applies only the matching day's open
+board units. Manual credit affects the plan display only. See `packages/tasks/AGENTS.md`.
 
 Homework course selection supports progression stored in the existing binding JSON:
 enabled by default on saving the new settings, daily, weekly on a chosen weekday, or once per homework

@@ -11,6 +11,7 @@ import { useWordData } from '@rosie/english'
 import { usePlaylistPlayer, type PlayerTrack } from '@rosie/player'
 import {
   findPassageByKey,
+  isHouhaiStage,
   buildEntryRegex,
   parseFocusLessonKey,
   readingPassages,
@@ -46,7 +47,6 @@ const LEGEND: { level: MasteryLevel; label: string; dot: string }[] = [
   { level: 3, label: '已掌握', dot: 'bg-emerald-400' },
 ]
 
-const HOUHAI_STAGES = new Set(['4A', '5A'])
 const NO_MISSING_AUDIO = new Set<string>()
 
 export default function ReadingPassageDetail({ passageKey: key, scrollContainerRef, appearance = 'dark', showBackLink = true }: { passageKey: string; scrollContainerRef?: RefObject<HTMLDivElement | null>; appearance?: 'light' | 'dark'; showBackLink?: boolean }) {
@@ -290,7 +290,7 @@ export default function ReadingPassageDetail({ passageKey: key, scrollContainerR
   const highlightedWords = useMemo(() => {
     if (!passage) return [] as WordEntry[]
     const passageText = passage.paragraphs.join('\n')
-    const houhaiVocab = fullVocab.filter((entry) => entry.stage && HOUHAI_STAGES.has(entry.stage))
+    const houhaiVocab = fullVocab.filter((entry) => entry.stage && isHouhaiStage(entry.stage))
     const sourceVocab = houhaiVocab.length > 0 ? houhaiVocab : lessonWords
     const ordered = [...sourceVocab].sort((a, b) => {
       const aIsCurrent = a.stage === passage.stage ? 0 : 1
@@ -756,6 +756,7 @@ export default function ReadingPassageDetail({ passageKey: key, scrollContainerR
         {hasSummary && hasOpenedSummary && (
           <DarkScope appearance="light">
             <ReadingLearningSections
+              houhaiLessonKey={isHouhaiStage(passage.stage) ? passage.key : undefined}
               sections={passage.learningSections ?? []}
               vocab={fullVocab}
               lessonWords={lessonWords}

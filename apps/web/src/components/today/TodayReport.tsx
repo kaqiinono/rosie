@@ -38,14 +38,14 @@ function StatRow({ label, value, color }: { label: string; value: string; color?
 
 export default function TodayReport() {
   const {
-    today, offlineReady, overviewCards, englishPlan, englishProgress, overviewAdaptive, configured,
+    today, offlineReady, practiceCards, englishPlan, englishProgress, overviewAdaptive, configured,
     mathProblems, mathDoneCount, mathAllDone, calcDaily, calcAllDone, chineseDone,
     chineseTodayRuns, activeSpecialPlan, specialProgress, specialPracticed, reportLoadFailed,
   } = useTodayPlanOverview()
   const dateLabel = formatDateLabel(today)
   if (!offlineReady) return <LoadingOverlay visible placement="content" />
 
-  const english = overviewCards.find(card => card.key === 'english')!
+  const english = practiceCards.find(card => card.key === 'english')!
   const englishPracticed = Number(english.done) > 0 || (!overviewAdaptive && (
     !!english.allDone || !!englishProgress?.readingDone || !!englishProgress?.wordAttempts?.length ||
     (!configured && (!!englishProgress?.previewDone || !!englishProgress?.consolidateDone)) ||

@@ -66,6 +66,21 @@ Unpopped life instances expire at Shanghai midnight without rewards or diary ent
 never enter wilted work or historical buds. Disable/delete removes their unfinished instances
 on sync. Completed records and their flowers/fruits/rewards remain. Academic rules are unchanged.
 The homework tab and /today/calendar share the execution records via /api/time-tree.
+
+### 今日计划与作业完成
+
+练习保存后通知 web，单题作答不额外查询作业。首页、今日计划、生命树和作业看板进入时合并补查，
+离线队列按批次触发。账号和日期以服务端登录身份及北京时间为准。只有当天的练习、任务和实际排期
+能明确对应时才联动。跨日补做、仅名字相同的作业、无法区分的计次和重复题保留手动处理。
+
+`planBindings.ts` 依据入口快照和看板的有效排期匹配单元。`planProgress.ts` 读取已保存的口算题量、
+英语指定计划和日期的进度、自适应当日结算、数学计划必做题、语文整批过关或当日提交并完成的专项。
+`autoCompleteHomework.ts` 在 `/api/time-tree` 的同步请求中复用看板打卡、课程推进和奖励结算。
+同一绑定当天从看板撤销的单元保存在步骤的 `planUndo` 中，补查时跳过，仍可手动打卡。
+
+手动打卡覆盖计划当天全部内容后，首页和今日计划显示「作业已打卡」。该状态由作业回执推导，
+不写回学科作答、分数、掌握度或练习报告，也不用于触发其他任务的完成。
+
 The protocol-2 release loads weekly/monthly history by Beijing calendar date and includes
 the other steps of each matching occurrence. Edits return the changed rows and account
 fields. Storage migration and coordinated rollback are documented in `tree.md`.

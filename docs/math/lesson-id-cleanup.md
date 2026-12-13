@@ -347,7 +347,7 @@ export const LESSON_GRADE: Record<string, number> = Object.fromEntries(
 | `docs/add-new-lesson.md` | 删除 legacyId / slug 列；ID 表只保留 lessonKey、grade、seq |
 | `docs/add-new-lesson/registration.md` | registry 示例、`SEA_LESSONS.id`、`PROBLEM_SETS` 键、quiz `LESSON_META` 均用 lessonKey |
 | `docs/add-new-lesson/routes.md` | `lessonModuleByKey` 表述 |
-| `.claude/skills/add-lesson/SKILL.md` | 同步 v4+ 流程 |
+| [add-lesson](../../.agents/skills/add-lesson/SKILL.md) | 同步讲次录入流程 |
 | `packages/math/CLAUDE.md` | `lessonNN/` 说明为目录约定，非业务 ID |
 
 **新讲次注册示例（收尾后）：**

@@ -16,7 +16,7 @@ export function clampSessionQuestionCount(count: number): number {
  * The number of questions a daily session will generate from the persisted
  * settings. Keep every UI target/progress display aligned with this function.
  */
-export function calcPlannedQuestionCount(settings: CalcSettings): number {
+export function calcPlannedQuestionCount(settings: Pick<CalcSettings, 'lastCount' | 'countMode' | 'selectedBlocks' | 'mixedOps'>): number {
   const requested =
     settings.lastCount > 0 ? clampSessionQuestionCount(settings.lastCount) : DEFAULT_QUESTION_COUNT
   if (settings.countMode === 'auto') return requested
@@ -24,7 +24,7 @@ export function calcPlannedQuestionCount(settings: CalcSettings): number {
 }
 
 /** Actual base-session estimate after enforcing one question per configured source. */
-export function calcExpandedQuestionCount(settings: CalcSettings, targetCount: number): number {
+export function calcExpandedQuestionCount(settings: Pick<CalcSettings, 'selectedBlocks' | 'mixedOps'>, targetCount: number): number {
   const sourceCount =
     settings.selectedBlocks.filter((block) => blockById(block.id) != null).length +
     settings.mixedOps.filter((operation) => operation.enabled && isMixedOpValid(operation)).length

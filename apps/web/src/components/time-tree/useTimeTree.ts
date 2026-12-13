@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createUserSessionStore, invalidateSessionStore, refreshSessionStore, supabase, useAuth } from '@rosie/core'
 import { placeTodayBubbles } from '@/lib/time-tree/engine'
 import { applyRowChanges, type RowReceipt } from '@/lib/time-tree/rowChanges'
+import { requestPlanSync } from '@/lib/time-tree/planSync'
+import { homeworkPlanSubjects } from '@/lib/time-tree/planBindings'
 import { isPlayAction } from '@/lib/time-tree/playTime'
 import { isExhaustedPendingStep, shift, type Snapshot, type TreeAction, type TreeData } from '@/lib/time-tree/types'
 
@@ -104,12 +106,24 @@ async function fetchSnapshot(
   if ('tree' in result) return { ...result, clockOffsetMs }
   const latest = store.getSessionData(userId)
   if (latest && latest.revision >= result.revision) return { ...latest, clockOffsetMs }
-  if (latest && latest.revision === result.baseRevision && result.delta &&
-    (!result.delta.state.today || result.delta.state.today === latest.tree.today) &&
-    result.delta.stepFields?.some(patch => !latest.tree.steps.some(step => step.id === patch.id)) !== true)
-    return { ...latest, clockOffsetMs, revision: result.revision, tree: applyRowChanges(latest.tree, result.delta),
-      historyMinutes: { ...latest.historyMinutes, ...result.delta.historyMinutes } }
+  const updated = latest && mergeReceipt(latest, result)
+  if (updated) return { ...updated, clockOffsetMs }
   return readScene(token, undefined, operationId ? AbortSignal.timeout(12_000) : undefined)
+}
+
+function mergeReceipt(latest: Snapshot, { baseRevision, revision, delta }: RowReceipt): Snapshot | undefined {
+  if (latest.revision !== baseRevision || !delta || (delta.state.today && delta.state.today !== latest.tree.today) ||
+    delta.stepFields?.some(patch => !latest.tree.steps.some(step => step.id === patch.id))) return
+  return { ...latest, revision, tree: applyRowChanges(latest.tree, delta),
+    historyMinutes: { ...latest.historyMinutes, ...delta.historyMinutes } }
+}
+
+export function applyPlanReceipt(owner: string, change: RowReceipt) {
+  const latest = store.getSessionData(owner)
+  if (latest && latest.revision >= change.revision) return
+  const updated = latest && mergeReceipt(latest, change)
+  if (updated) store.replaceSessionData(owner, updated)
+  else void refreshSessionStore('time_tree', owner).catch(() => {})
 }
 
 async function request(userId: string, action?: TreeAction, revision?: number, operationId?: string): Promise<Snapshot> {
@@ -280,6 +294,12 @@ export function useTimeTree() {
       const next = await request(id, action, revision, operationId)
       if ((store.getSessionData(id)?.revision ?? 0) <= next.revision)
         store.replaceSessionData(id, next)
+      if (action.id && (['boardProgress', 'completeUntimed', 'finish', 'record', 'pop', 'collectFlowers',
+        'skip', 'unskip'].includes(action.kind) || (action.kind === 'periodicProgress' && action.periodicEdit !== 'check'))) {
+        const step = next.tree.steps.find(item => item.id === action.id)
+        const subjects = step && homeworkPlanSubjects(step)
+        if (subjects?.length) requestPlanSync(id, subjects)
+      }
       if (action.kind === 'acceptBox') invalidateSessionStore('draw_pool_entries')
       if (action.kind === 'exchangeGems') void refreshSessionStore('calc_wallet', id).catch(() => {})
       if (action.kind === 'openBox' || action.kind === 'openTomatoBox' || action.kind === 'acceptBox') {

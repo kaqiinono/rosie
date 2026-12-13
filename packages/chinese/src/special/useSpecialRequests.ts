@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef } from 'react'
+import { notifyPlanCompletion, todayStr } from '@rosie/core'
 import { previewPractice, startPractice, submitPractice } from './client'
 import { chineseSpecialPlanProgressStore } from './plans'
 import type { SpecialScope } from './selection'
@@ -49,6 +50,10 @@ export function useSpecialRequests(owner: string, scope: SpecialScope, attempt: 
     const prepared = preview.current?.afterId === current.id ? preview.current.value : undefined
     const saved = await submitPractice(owner, current.id, cells, request.id, prepared)
     chineseSpecialPlanProgressStore.invalidate(owner)
+    const progress = saved.attempt.progress
+    if (progress && progress.total > 0 && progress.completed >= progress.total) {
+      notifyPlanCompletion(owner, 'chinese', todayStr())
+    }
     request.id = saved.nextRequestId ?? request.id
     request.ready = saved.confirmed && prepared?.question ? { attempt: {
       ...saved.attempt, ...saved.confirmed, question: prepared.question, cells: null,

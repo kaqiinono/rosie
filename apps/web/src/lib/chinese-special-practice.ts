@@ -4,7 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import {
   isOptionalWriting, practiceOutcome,
   buildSpecialBank, readSpecialCatalog, specialProgress, specialQuestionHeld, specialKindsForBook, specialWordKind,
-  hasRecitationTarget, specialLessonOptions, WRITING_AIDS, type ChineseBookSlug, type GradedCell, type RecitationTarget,
+  hasRecitationTarget, specialLessonOptions, specialPracticeHref, WRITING_AIDS, type ChineseBookSlug, type GradedCell, type RecitationTarget,
   type SpecialAttempt, type SpecialKind, type SpecialQuestion, type PracticeOrder, type SpecialStartResult,
   type SpecialNextPreview, type SpecialSubmitResult,
 } from '@rosie/chinese/special-bank'
@@ -181,14 +181,15 @@ async function lastPlanSubmission(db: SupabaseClient, owner: string, book: Chine
   return typeof data === 'string' ? data : null
 }
 
-export async function readSpecialPlanProgress(db: SupabaseClient, owner: string) {
-  const { data, error } = await db.from('chinese_special_plans')
+async function specialPlanRows(db: SupabaseClient, owner: string, activeOnly: boolean) {
+  const query = db.from('chinese_special_plans')
     .select('id, book_slug, units, lesson_keys, kinds, practice_order, skip_practiced, is_active')
     .eq('user_id', owner)
     .is('archived_at', null)
+  const { data, error } = await (activeOnly ? query.eq('is_active', true) : query)
   if (error) throw error
 
-  const progress = await Promise.all((data ?? []).map(async plan => {
+  return Promise.all((data ?? []).map(async plan => {
     const book = parseBook(plan.book_slug)
     const bank = buildSpecialBank(book, plan.units, plan.kinds, await catalog(db, book), plan.practice_order, plan.lesson_keys ?? undefined)
     let currentPass: string | undefined
@@ -207,9 +208,24 @@ export async function readSpecialPlanProgress(db: SupabaseClient, owner: string)
     }
     const lastSubmittedAt = plan.is_active && progress.completed > 0
       ? await lastPlanSubmission(db, owner, book, bank, currentPass) : null
-    return [plan.id, { ...progress, lastSubmittedAt }] as const
+    return { plan, book, progress: { ...progress, lastSubmittedAt } }
   }))
-  return Object.fromEntries(progress)
+}
+
+export async function readSpecialPlanProgress(db: SupabaseClient, owner: string) {
+  const rows = await specialPlanRows(db, owner, false)
+  return Object.fromEntries(rows.map(({ plan, progress }) => [plan.id, progress] as const))
+}
+
+export async function readActiveSpecialPlanProgress(db: SupabaseClient, owner: string) {
+  const [active] = await specialPlanRows(db, owner, true)
+  if (!active) return
+  const { plan, book, progress } = active
+  const specialHref = specialPracticeHref({
+    book, units: plan.units, kinds: plan.kinds, order: plan.practice_order,
+    lessonKeys: plan.lesson_keys ?? undefined, skipPracticed: plan.skip_practiced,
+  }, { start: true })
+  return { id: plan.id as string, book, specialHref, ...progress }
 }
 
 async function practiceResult(db: SupabaseClient, owner: string, row: Stored) {

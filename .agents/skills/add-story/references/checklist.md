@@ -1,5 +1,7 @@
 # 导入与验收清单
 
+按材料和改动范围选用。运行时验收及各类检查由用户手动执行，未执行项保留待验收状态。
+
 ## 来源完整性
 
 - [ ] 已区分用户指令、版权/出版页、目录、广告与故事正文。
@@ -11,39 +13,37 @@
 ## 内容与词汇审计
 
 - [ ] 只包含故事正文；没有教材 Unit/Lesson、教材词表、练习、语法、写作、周计划、前测或段落回想。
-- [ ] slug、volume number、chapter key/number 均唯一稳定，段落边界自然。
-- [ ] 已报告每章段落数、英文词数和全书合计；章节数与来源一致。
-- [ ] 已用用户主动加载的 `word_entries` 语义审计匹配；每章仅传实际命中的去重词条。
+- [ ] slug 和 chapter key 符合[数据与路由](architecture.md#数据与路由)约束，编号和顺序稳定，段落边界自然。
+- [ ] 章节数与来源一致，按材料记录英文词数或中文字数。中文注音与原文对齐，摘要与正文分开。
+
+### 英文词汇
+
+- [ ] 词库和 CEFR 模式分别按用户选择的来源匹配，每章仅传实际命中的去重词条。
 - [ ] 已报告每章/全书词库命中词条数，抽检词形与多词短语匹配。
 - [ ] 已输出未命中候选审计；只将确需解释的词加入对应章节 glossary，并记录排除普通词的取舍。
-- [ ] 词库卡显示 `(stage, unit, lesson)` 与 `(volume, chapter)`；glossary 点击卡可用。
+- [ ] 词卡显示词库或等级及故事来源，glossary 点击卡可用。
 
 ## 阅读交互
 
-- [ ] sticky「本章难点词」在章节和整辑模式均识别视口当前章。
-- [ ] 难点词以 fixed/modal 展示，滚至底部仍可用，含上一张/下一张/发音/中英文释义。
+- [ ] 章节和整辑模式均识别当前章，章节助读词表可切换卡片与列表。
 - [ ] 阅读正文没有合成分页；句子 ID 稳定且唯一。
-- [ ] 用户主动保存的是视口第一句和最后一句完整句；恢复首句对齐 sticky header 下方。
+- [ ] 用户主动保存视口首尾完整句，逐句模式保存高亮句。恢复首句对齐 sticky header 下方。
 - [ ] 整辑模式跨章节保存/恢复正确，末句使用自己的章节局部 index。
 
 ## 录音与数据安全
 
-- [ ] 录音按钮位于每章标题最右侧；无整辑录音入口。
+- [ ] 录音归属当前章，无整辑录音入口。
 - [ ] 每章可追加多个片段且不覆盖；显示数量，每条可播放、下载、删除。
 - [ ] 压缩调用 `@rosie/player`，目标为 mono 32 kHz / 64 kbps MP3；失败时保存真实原 MIME/扩展名。
 - [ ] 下载扩展名由数据库保存的 MIME 决定，不由显示名硬编码。
-- [ ] 录音 bucket 非 public；对象路径以用户 ID 隔离；播放/下载用 signed URL。
-- [ ] 数据库仅通过迁移修改；表启用 RLS，SELECT/INSERT/UPDATE/DELETE 都校验 owner，UPDATE 同时有 `USING` 与 `WITH CHECK`。
-- [ ] Storage policies 覆盖实际操作（upsert 需要 SELECT/INSERT/UPDATE），并限制 bucket 与首级用户目录。
+- [ ] 百度网盘个人录音目录按用户隔离，播放、下载和删除走项目媒体接口。录音元数据和书签按用户隔离。
 
 ## 集成与验证
 
-- [ ] Story 数据已注册并从 English barrel 可达；首页 /stories 故事屋 能进入 Series → Volume → Chapter/full。
+- [ ] 编辑源已登记，正文、拼音、词表、插图引用和时间轴的变更已重新打包，交付包含 `apps/web/story-library/catalog.json` 及变动的分册 `.json.gz`。
+- [ ] 从 `/stories` 可进入单章和整辑阅读，整辑从书签章按需加载。新版本重新打开后正文和时间轴一致。
+- [ ] 如涉及备份，已记录校验结果、网盘快照路径和索引状态。部署状态单独说明。
 - [ ] 新路由 breadcrumb 已补齐；AI catalog 按当前架构包含每章且 href/sourceRef 唯一。
 - [ ] 架构/流程变化已更新 `packages/english/AGENTS.md`；纯数据新增未制造无关文档变更。
 - [ ] 新增分辑的专项 Vitest 覆盖层级、章节数量/顺序/标题、正文排除、稳定锚点及必要录音键规则。
-- [ ] `pnpm --filter @rosie/english typecheck` 通过。
-- [ ] `pnpm exec eslint <新增或修改的 Story 文件>` 通过。
-- [ ] `pnpm exec vitest run apps/web/tests/english-story-reading.test.ts` 通过。
-- [ ] `git diff --check` 通过；已复核状态和目标 diff，没有覆盖用户修改。
-- [ ] 未经用户明确授权未运行生产 build，且最终报告明确说明。
+- [ ] 用户按需手动执行类型检查、lint、`apps/web/tests/english-story-reading.test.ts` 等相关测试和构建。

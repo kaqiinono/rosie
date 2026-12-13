@@ -5,11 +5,14 @@ import { hasRowChanges, rowChanges } from './rowChanges'
 import { schedule } from './schedule'
 import { dayOf, shift, PRACTICE_SCHEDULE_VERSION, WEEKLY_SCHEDULE_VERSION, type TreeData } from './types'
 
-export async function loadHomeworkTemplates(db: SupabaseClient, userId: string): Promise<Homework[]> {
+export async function loadHomeworkTemplates(db: SupabaseClient, userId: string, ids?: string[]): Promise<Homework[]> {
+  if (ids?.length === 0) return []
   const templates: Homework[] = []
   for (let offset = 0; ; offset += 500) {
-    const { data, error } = await db.from('task_homework').select('*')
+    const query = db.from('task_homework').select('*')
       .eq('user_id', userId).eq('enabled', true).order('id').range(offset, offset + 499)
+    if (ids && ids.length <= 100) query.in('id', ids)
+    const { data, error } = await query
     if (error) throw error
     templates.push(...(data as Homework[]))
     if (data.length < 500) return templates

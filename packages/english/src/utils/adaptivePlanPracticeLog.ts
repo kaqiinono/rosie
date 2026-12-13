@@ -1,4 +1,4 @@
-import { todayStr, supabase, type QuizType } from '@rosie/core'
+import { notifyPlanCompletion, todayStr, supabase, type QuizType } from '@rosie/core'
 import type { SessionOutcome } from './adaptivePlanSettle'
 import type { AdaptiveMasteryPatch } from './adaptivePlanSettle'
 import { mapProgressModelToRow } from './adaptivePlanMappers'
@@ -181,6 +181,7 @@ export async function settleAdaptivePracticeRound(
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent(ADAPTIVE_PROGRESS_CHANGED_EVENT, { detail: daily }))
   }
+  if (daily.allDone) notifyPlanCompletion(args.userId, 'english', daily.practiceDate)
   return daily
 }
 

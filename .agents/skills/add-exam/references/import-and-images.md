@@ -45,10 +45,10 @@ pnpm exams:content import-draft --bundle <directory> --apply --base-url <existin
 
 ## 补充与修订已有卷
 
-- 先读取当前目标修订及版本，再做最小修改；保留题目/材料/槽位 ID、来源、私有解答、媒体绑定和材料家族。旧本地包、旧快照及历史成功回执不能覆盖管理端的新编辑。
+- 先读取当前目标修订及版本，再做最小修改；保留题组/题目/材料/槽位 ID、来源、私有解答、媒体绑定和材料家族。旧本地包、旧快照及历史成功回执不能覆盖管理端的新编辑。
 - 通用 importer 的回执和管理 RPC/一次性修订脚本的回执不能互认。`scripts/tmp/apply-exam-*.mjs` 属于具体历史批次，不直接用于新卷，也不为绕过 CAS 换 ID。
-- 已发布或下架修订目前支持通过既有管理员操作退回同一份草稿再编辑；不要把“发布后不可编辑”写成当前规则。退回、发布须在会话授权范围内，普通补图不自动触发；历史作答继续读取冻结内容/媒体。
-- 当前发布不再以来源审核、媒体齐备、材料族或词条快照就绪为门禁。继续准确记录 pending/blocked、缺图缺音与运行限制；不把取消发布门禁解释成免鉴权、免保存结构校验、免媒体访问校验或可以伪造审核结果。
+- 已发布卷的内容和媒体通过带版本的管理员操作更新，保存后学生目录同步切换，已有作答保留冻结内容与媒体。已下架卷重新打开时，如原修订已有作答会生成新草稿，使用返回的修订 ID。在线更新、下架、重开和发布均遵循会话授权。
+- 人工审核记录独立于首次发布校验，保留真实的 pending/blocked 状态。首次发布按 `packages/exams/src/validation/{readiness,publication}.ts` 和 `apps/web/src/lib/exams/publication.ts` 校验。整卷须满足模板规定的各节题量和 Part 覆盖，非例题须有答案或相应评分指导。题面及解答的必需媒体须绑定且可读，听力须满足播放配置，已关联词条快照须与当前词库一致。遇到阻塞按服务端返回的字段和原因处理。
 
 ## 图片任务：新来源必须接入原页
 
@@ -71,7 +71,7 @@ pnpm exams:content import-draft --bundle <directory> --apply --base-url <existin
 
 原页存储：
 
-- 私有 bucket `exam-image-sources`；表 `exam_image_source_pages`。
+- 原页文件由 `scripts/prepare-exam-image-pages.mjs` 上传到百度网盘 `/airosie/project/exam-image-sources`，Supabase 表 `exam_image_source_pages` 保存索引。仅管理员可读取原页。
 - 身份为 `<sourceId>:<pdfPage>:<sourceFileHash>`。`source_file_hash` 对应主来源文件实际 hash，`sha256` 对应实际 PNG 字节；同时记录真实 width/height、object_path、state。
 - 先上传字节，再登记 ready 索引；保存操作回执。相同身份但不同图片 hash 不静默覆盖，先解释渲染版本或文件差异。
 - 页图共用，不为每题复制整页。用户删除后的 state 不因普通重跑复活；需要恢复时才使用当前 CLI 的显式恢复流程。

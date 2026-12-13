@@ -24,6 +24,11 @@ export interface GlossaryWord {
   isProperNoun?: boolean
 }
 
+/** 厚海阅读和语法共用的教材范围。 */
+export function isHouhaiStage(stage: string): boolean {
+  return stage === '4A' || stage === '5A'
+}
+
 export interface ReadingPassage {
   /** Stable storage key — `{stage小写}-u{N}l{M}`, unique across stages. */
   key: string
@@ -99,6 +104,8 @@ export interface ReadingGrammarSection {
   id: string
   eyebrow: string
   title: string
+  titleZh?: string
+  topic?: string
   groups: GrammarExerciseGroup[]
   grammarRefs: ReadingGrammarReference[]
   summary: ReadingGrammarSummary
@@ -443,14 +450,18 @@ export const readingPassages: ReadingPassage[] = [
         id: 'present-simple-vs-continuous',
         eyebrow: '本课语法',
         title: 'Present simple and present continuous',
+        titleZh: '一般现在时与现在进行时',
+        topic: '现在时',
         grammarRefs: [
-          { book: 'essential', unitNumber: 8, role: 'primary', label: '两种时态对比' },
+          { book: 'essential', unitNumber: 8, role: 'primary', label: '区分日常习惯和正在发生的动作' },
           { book: 'essential', unitNumber: 3, role: 'foundation', label: '现在进行时陈述句' },
           { book: 'essential', unitNumber: 4, role: 'foundation', label: '现在进行时疑问句' },
           { book: 'essential', unitNumber: 5, role: 'foundation', label: '一般现在时陈述句' },
           { book: 'essential', unitNumber: 6, role: 'foundation', label: '一般现在时否定句' },
           { book: 'essential', unitNumber: 7, role: 'foundation', label: '一般现在时疑问句' },
           { book: 'essential', unitNumber: 25, role: 'extension', label: '现在进行时表示未来安排' },
+          { book: 'intermediate', unitNumber: 3, role: 'extension', label: '区分临时情况和长期状态' },
+          { book: 'intermediate', unitNumber: 4, role: 'extension', label: '哪些动词通常不用进行时' },
         ],
         summary: {
           images: [
@@ -749,10 +760,13 @@ export const readingPassages: ReadingPassage[] = [
         id: 'stative-verbs',
         eyebrow: '本课语法',
         title: 'Stative verbs',
+        titleZh: '状态动词与进行时',
+        topic: '现在时',
         grammarRefs: [
-          { book: 'essential', unitNumber: 8, role: 'primary', label: '现在进行时与一般现在时' },
+          { book: 'essential', unitNumber: 8, role: 'primary', label: '区分表示状态和动作的现在时' },
           { book: 'essential', unitNumber: 3, role: 'foundation', label: '现在进行时陈述句' },
           { book: 'essential', unitNumber: 5, role: 'foundation', label: '一般现在时陈述句' },
+          { book: 'intermediate', unitNumber: 4, role: 'extension', label: '根据 see 和 think 的含义选择时态' },
         ],
         summary: {
           images: [
@@ -968,11 +982,16 @@ export const readingPassages: ReadingPassage[] = [
         id: 'relative-clauses',
         eyebrow: '本课语法',
         title: 'Relative clauses',
+        titleZh: '限定性与非限定性定语从句',
+        topic: '从句',
         grammarRefs: [
-          { book: 'essential', unitNumber: 95, role: 'primary', label: '补充信息的关系从句' },
-          { book: 'essential', unitNumber: 92, role: 'foundation', label: 'who / that / which 关系从句' },
-          { book: 'essential', unitNumber: 94, role: 'foundation', label: 'whose / where 关系从句' },
-          { book: 'essential', unitNumber: 96, role: 'extension', label: '补充信息关系从句进阶' },
+          { book: 'essential', unitNumber: 101, role: 'primary', label: '用 who、that、which 说明人或物' },
+          { book: 'essential', unitNumber: 102, role: 'primary', label: '省略作宾语的关系代词' },
+          { book: 'intermediate', unitNumber: 92, role: 'extension', label: '在定语从句中选择 who、that 或 which' },
+          { book: 'intermediate', unitNumber: 93, role: 'extension', label: '判断关系代词能否省略' },
+          { book: 'intermediate', unitNumber: 94, role: 'extension', label: '使用 whose、whom 和 where' },
+          { book: 'intermediate', unitNumber: 95, role: 'extension', label: '用逗号标出补充说明的从句' },
+          { book: 'intermediate', unitNumber: 96, role: 'extension', label: '用 which 补充说明前面整件事' },
         ],
         summary: {
           images: [
@@ -1655,10 +1674,14 @@ export const readingPassages: ReadingPassage[] = [
       },
       {
         type: 'grammar', id: 'past-tenses-and-used-to', eyebrow: '本课语法', title: 'Past simple, past continuous and used to',
+        titleZh: '一般过去时、过去进行时与 used to',
+        topic: '过去时',
         grammarRefs: [
-          { book: 'essential', unitNumber: 8, role: 'primary', label: '过去进行时' },
-          { book: 'essential', unitNumber: 7, role: 'foundation', label: '一般过去时' },
-          { book: 'essential', unitNumber: 18, role: 'extension', label: 'used to' },
+          { book: 'essential', unitNumber: 14, role: 'primary', label: '区分过去正在进行和突然发生的动作' },
+          { book: 'essential', unitNumber: 36, role: 'primary', label: '用 used to 讲过去的习惯和状态' },
+          { book: 'essential', unitNumber: 11, role: 'foundation', label: '用过去式讲发生过的事' },
+          { book: 'essential', unitNumber: 13, role: 'foundation', label: '用 was / were doing 描述过去某一刻' },
+          { book: 'intermediate', unitNumber: 18, role: 'extension', label: '用 used to 对比过去和现在' },
         ],
         summary: {
           images: [
@@ -1749,9 +1772,15 @@ export const readingPassages: ReadingPassage[] = [
           { number: 7, type: 'multiple_choice', prompt: 'surface', answer: 'the top of something', options: ['the inside of something', 'the top of something'] },
         ] },
       ] },
-      { type: 'grammar', id: 'present-perfect-simple', eyebrow: '本课语法', title: 'Present perfect simple', grammarRefs: [
-        { book: 'essential', unitNumber: 11, role: 'primary', label: '现在完成时（一）' }, { book: 'essential', unitNumber: 12, role: 'foundation', label: '现在完成时（二）' },
-      ], summary: {
+      { type: 'grammar', id: 'present-perfect-simple', eyebrow: '本课语法', title: 'Present perfect simple',
+        titleZh: '现在完成时',
+        topic: '完成时',
+        grammarRefs: [
+          { book: 'essential', unitNumber: 15, role: 'primary', label: '用 have / has 加过去分词表示现在的结果' },
+          { book: 'essential', unitNumber: 16, role: 'primary', label: '说明进展时用 just、already 和 yet' },
+          { book: 'essential', unitNumber: 17, role: 'primary', label: '用 Have you ever …? 询问经历' },
+          { book: 'essential', unitNumber: 20, role: 'extension', label: '区分现在完成时和一般过去时' },
+        ], summary: {
         images: [
           {
             path: 'houhai/5a/u2l2-present-perfect.webp',
@@ -1816,7 +1845,14 @@ export const readingPassages: ReadingPassage[] = [
           { number: 7, type: 'matching', prompt: 'mobile phone', answer: 'Changed how people communicate and use the Internet.', options: ['Changed how people communicate and use the Internet.', 'Brought the world into people’s living rooms.', 'Considered the earliest technology.', 'Made it easier to get from one place to another quickly.', 'Helped people make clothing.', 'Helped to develop transportation.', 'Helped spread information quickly in books and newspapers.'] },
         ] },
       ] },
-      { type: 'grammar', id: 'so-and-such', eyebrow: '口语表达', title: 'Emphasising with so and such', grammarRefs: [{ book: 'essential', unitNumber: 99, role: 'primary', label: 'so 和 such' }], summary: { cards: [
+      { type: 'grammar', id: 'so-and-such', eyebrow: '口语表达', title: 'Emphasising with so and such',
+        titleZh: '用 so 和 such 加强语气',
+        topic: '形容词与副词',
+        grammarRefs: [
+          { book: 'essential', unitNumber: 85, role: 'foundation', label: '用形容词修饰名词' },
+          { book: 'essential', unitNumber: 86, role: 'foundation', label: '用副词说明动作方式' },
+          { book: 'intermediate', unitNumber: 102, role: 'extension', label: '根据后面的词或短语选择 so 或 such' },
+        ], summary: { cards: [
         { title: 'so', formula: 'so + adjective / adverb', points: [{ label: '强调形容词或副词', text: 'He’s so clever! He drove here so quickly!' }] },
         { title: 'such', formula: 'such a/an + adjective + singular noun', points: [{ label: '强调名词短语', text: 'That’s such a nice phone!' }, { label: '不可数或复数名词', text: 'That’s such good news! They’re such smart robots!' }] },
       ], contrastTitle: '本课最重要的区别', contrasts: [{ example: 'It works so quickly.', note: 'quickly 是副词，用 so。' }, { example: 'It has such a small screen.', note: 'a small screen 是名词短语，用 such。' }], decisionGuide: ['形容词或副词前 → so。', 'a/an + 形容词 + 单数名词，或形容词 + 不可数/复数名词前 → such。'], reminders: ['不要说 so a small screen。'] }, groups: [
@@ -1961,6 +1997,8 @@ export const readingPassages: ReadingPassage[] = [
         "id": "present-perfect-continuous",
         "eyebrow": "语法",
         "title": "Present perfect continuous",
+        "titleZh": "现在完成进行时",
+        "topic": "完成时",
         "groups": [
           {
             "section": "5",
@@ -2027,13 +2065,19 @@ export const readingPassages: ReadingPassage[] = [
             "book": "intermediate",
             "unitNumber": 9,
             "role": "extension",
-            "label": "中级：现在完成进行时"
+            "label": "用 have been doing 描述持续的动作"
+          },
+          {
+            "book": "essential",
+            "unitNumber": 18,
+            "role": "foundation",
+            "label": "用 How long 询问持续了多久"
           },
           {
             "book": "essential",
             "unitNumber": 19,
             "role": "foundation",
-            "label": "for / since / ago"
+            "label": "区分 for、since 和 ago 表示的时间"
           }
         ],
         "summary": {
@@ -2495,6 +2539,8 @@ export const readingPassages: ReadingPassage[] = [
         "id": "perfect-simple-vs-continuous",
         "eyebrow": "语法",
         "title": "Present perfect simple and continuous",
+        "titleZh": "现在完成时与现在完成进行时",
+        "topic": "完成时",
         "groups": [
           {
             "section": "5",
@@ -2624,13 +2670,19 @@ export const readingPassages: ReadingPassage[] = [
             "book": "intermediate",
             "unitNumber": 10,
             "role": "extension",
-            "label": "中级：现在完成进行时与现在完成时"
+            "label": "根据强调过程还是结果选择时态"
+          },
+          {
+            "book": "essential",
+            "unitNumber": 15,
+            "role": "foundation",
+            "label": "用现在完成时说明动作的结果"
           },
           {
             "book": "essential",
             "unitNumber": 18,
             "role": "foundation",
-            "label": "How long have you ...?"
+            "label": "用 How long have you …? 询问时长"
           }
         ],
         "summary": {
@@ -2992,6 +3044,8 @@ export const readingPassages: ReadingPassage[] = [
         "id": "comparatives-superlatives",
         "eyebrow": "语法",
         "title": "Comparatives and superlatives",
+        "titleZh": "比较级与最高级",
+        "topic": "形容词与副词",
         "groups": [
           {
             "section": "3",
@@ -3048,19 +3102,31 @@ export const readingPassages: ReadingPassage[] = [
             "book": "essential",
             "unitNumber": 87,
             "role": "foundation",
-            "label": "比较级的构成"
+            "label": "用 -er 或 more 构成比较级"
+          },
+          {
+            "book": "essential",
+            "unitNumber": 88,
+            "role": "primary",
+            "label": "用比较级和 than 比较两者"
           },
           {
             "book": "essential",
             "unitNumber": 89,
             "role": "foundation",
-            "label": "not as ... as"
+            "label": "用 not as … as 表示不如"
           },
           {
             "book": "essential",
             "unitNumber": 90,
             "role": "primary",
-            "label": "最高级"
+            "label": "用最高级选出一组中最突出的一个"
+          },
+          {
+            "book": "intermediate",
+            "unitNumber": 106,
+            "role": "extension",
+            "label": "用 much 和 a little 说明相差多少"
           }
         ],
         "summary": {
@@ -3378,6 +3444,8 @@ export const readingPassages: ReadingPassage[] = [
         "id": "past-perfect-simple",
         "eyebrow": "语法",
         "title": "Past perfect simple",
+        "titleZh": "过去完成时",
+        "topic": "完成时",
         "groups": [
           {
             "section": "5",
@@ -3495,13 +3563,13 @@ export const readingPassages: ReadingPassage[] = [
             "book": "intermediate",
             "unitNumber": 15,
             "role": "extension",
-            "label": "中级：过去完成时"
+            "label": "用 had done 描述过去某时之前已完成的事"
           },
           {
             "book": "essential",
             "unitNumber": 24,
             "role": "foundation",
-            "label": "规则与不规则动词"
+            "label": "辨认规则与不规则动词的过去分词"
           }
         ],
         "summary": {
@@ -3917,6 +3985,8 @@ export const readingPassages: ReadingPassage[] = [
         "id": "past-simple-vs-perfect",
         "eyebrow": "语法",
         "title": "Past simple and past perfect simple",
+        "titleZh": "一般过去时与过去完成时",
+        "topic": "完成时",
         "groups": [
           {
             "section": "5",
@@ -3979,13 +4049,13 @@ export const readingPassages: ReadingPassage[] = [
             "book": "intermediate",
             "unitNumber": 15,
             "role": "extension",
-            "label": "中级：过去完成时"
+            "label": "用一般过去时和过去完成时交代事件先后"
           },
           {
             "book": "essential",
             "unitNumber": 11,
             "role": "foundation",
-            "label": "一般过去时"
+            "label": "用一般过去时叙述发生过的事"
           }
         ],
         "summary": {
@@ -4542,6 +4612,8 @@ export const readingPassages: ReadingPassage[] = [
         "id": "changed-plans",
         "eyebrow": "语法",
         "title": "Talking about plans that change",
+        "titleZh": "过去的打算与计划变更",
+        "topic": "过去时",
         "groups": [
           {
             "section": "Say it like this",
@@ -4562,13 +4634,19 @@ export const readingPassages: ReadingPassage[] = [
             "book": "intermediate",
             "unitNumber": 20,
             "role": "extension",
-            "label": "中级：going to（包括过去的打算）"
+            "label": "用 was / were going to 讲原来的打算"
+          },
+          {
+            "book": "intermediate",
+            "unitNumber": 45,
+            "role": "extension",
+            "label": "用 be supposed to 表示按安排该做的事"
           },
           {
             "book": "essential",
             "unitNumber": 26,
             "role": "foundation",
-            "label": "be going to"
+            "label": "用 be going to 表达打算"
           }
         ],
         "summary": {
@@ -4878,6 +4956,8 @@ export const readingPassages: ReadingPassage[] = [
         "id": "future-simple-going-to",
         "eyebrow": "语法",
         "title": "Future simple and be going to",
+        "titleZh": "一般将来时中的 will 与 be going to",
+        "topic": "将来时",
         "groups": [
           {
             "section": "5",
@@ -4959,20 +5039,20 @@ export const readingPassages: ReadingPassage[] = [
           {
             "book": "essential",
             "unitNumber": 26,
-            "role": "foundation",
-            "label": "be going to"
+            "role": "primary",
+            "label": "用 be going to 表达已有的计划"
           },
           {
             "book": "essential",
             "unitNumber": 27,
-            "role": "foundation",
-            "label": "will / shall"
+            "role": "primary",
+            "label": "用 will 预测将要发生的事"
           },
           {
             "book": "intermediate",
             "unitNumber": 23,
             "role": "extension",
-            "label": "中级：will 与 be going to"
+            "label": "区分临时决定和事先计划"
           }
         ],
         "summary": {
@@ -5501,6 +5581,8 @@ export const readingPassages: ReadingPassage[] = [
         "id": "future-continuous",
         "eyebrow": "语法",
         "title": "Future continuous",
+        "titleZh": "将来进行时",
+        "topic": "将来时",
         "groups": [
           {
             "section": "7",
@@ -5576,13 +5658,13 @@ export const readingPassages: ReadingPassage[] = [
             "book": "intermediate",
             "unitNumber": 24,
             "role": "extension",
-            "label": "中级：将来进行时与将来完成时"
+            "label": "用 will be doing 描述将来某时正在做的事"
           },
           {
             "book": "essential",
             "unitNumber": 27,
             "role": "foundation",
-            "label": "will / shall"
+            "label": "用 will 表达将来"
           }
         ],
         "summary": {
@@ -6083,6 +6165,8 @@ export const readingPassages: ReadingPassage[] = [
         "id": "future-perfect-simple",
         "eyebrow": "语法",
         "title": "Future perfect simple",
+        "titleZh": "将来完成时",
+        "topic": "将来时",
         "groups": [
           {
             "section": "3",
@@ -6164,13 +6248,13 @@ export const readingPassages: ReadingPassage[] = [
             "book": "intermediate",
             "unitNumber": 24,
             "role": "extension",
-            "label": "中级：将来进行时与将来完成时"
+            "label": "用 will have done 表达将来某时前已完成的事"
           },
           {
             "book": "essential",
             "unitNumber": 24,
             "role": "foundation",
-            "label": "规则与不规则动词"
+            "label": "找出 will have 后要用的过去分词"
           }
         ],
         "summary": {

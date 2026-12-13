@@ -8,6 +8,7 @@ import { StarBurst, StarHudProvider } from '@rosie/rewards'
 import { DEFAULT_APP_TITLE } from '@/lib/app-title'
 import { useOfflineRouting } from './offline/useOfflineRouting'
 import TimeTreeLauncher from './time-tree/TimeTreeLauncher'
+import { usePlanSync } from '@/lib/time-tree/planSync'
 
 export default function AppContent({ children }: { children: ReactNode }) {
   const pathname = usePathname()
@@ -15,6 +16,7 @@ export default function AppContent({ children }: { children: ReactNode }) {
   const savedUsername: unknown = user?.user_metadata?.username
   const username = typeof savedUsername === 'string' ? savedUsername.trim() : ''
   useOfflineRouting(pathname === '/' ? 'home' : null)
+  usePlanSync(user?.id, pathname)
 
   useEffect(() => {
     const suffix = ` 的${DEFAULT_APP_TITLE}`

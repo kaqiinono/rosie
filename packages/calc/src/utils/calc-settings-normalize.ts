@@ -1,4 +1,27 @@
 import type { BlockSel, MixedOp } from '@rosie/core'
+import { isReorderSkeleton } from './calc-reorder'
+
+export type StoredCalcSources = {
+  selected_blocks: (string | BlockSel)[] | null
+  mixed_ops: Partial<MixedOp>[] | null
+}
+
+export function storedCalcSources(row: StoredCalcSources) {
+  const selectedBlocks: BlockSel[] = (row.selected_blocks ?? ['add:10']).map(v =>
+    typeof v === 'string' ? { id: v, count: 100, seconds: 0 } :
+      { id: v.id, count: v.count ?? 100, seconds: v.seconds ?? 0 })
+  const mixedOps = (row.mixed_ops ?? []).map((v): MixedOp => ({
+    id: v.id ?? crypto.randomUUID(),
+    skeleton: v.skeleton!,
+    blockIds: v.skeleton && isReorderSkeleton(v.skeleton) ? [] : v.blockIds ?? [],
+    ...(v.skeleton === 'as_reorder' ? { reorderLimit: v.reorderLimit ?? 100 } : {}),
+    enabled: v.enabled ?? true,
+    label: v.label,
+    count: v.count ?? 20,
+    seconds: v.seconds ?? 0,
+  }))
+  return { selectedBlocks, mixedOps }
+}
 
 const LEGACY_MUL_2D1D = 'mul:2d1d'
 const MUL_NC = 'mul:2d1d-nc'

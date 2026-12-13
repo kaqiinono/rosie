@@ -1,20 +1,22 @@
 import { NextResponse } from 'next/server'
+import type { TodayPlanSubjectKey } from '@rosie/core'
 import { loadHomeworkTimetable, type Homework } from '@rosie/tasks'
 import { makeFormalBoardTasks } from '@/components/homework-board/formalPlan'
 import { parsePlanDataFromSupabase } from '@rosie/english/utils/weeklyPlanPayload'
 import { createAdminSupabase, lookupUserFromClaims, lookupUserFromRequest } from '@/lib/api-auth'
 import { isValidParentPin, verifyParentPin } from '@/lib/parent-pin'
-import { applyTreeAction, awardGoal, newTree, placeTodayBubbles, roll, TreeConflict } from '@/lib/time-tree/engine'
+import { applyTreeAction, newTree, placeTodayBubbles, roll, TreeConflict } from '@/lib/time-tree/engine'
+import { autoCompleteHomework, settleHomeworkAction } from '@/lib/time-tree/autoCompleteHomework'
 import { loadHomeworkTemplates, settleSavedLeaves } from '@/lib/time-tree/maintenance'
-import { bindPractice, settlePractice } from '@/lib/time-tree/practice'
-import { editMathQuestion, hasMathQuestions, settleMathQuestions } from '@/lib/time-tree/mathQuestions'
+import { bindPractice } from '@/lib/time-tree/practice'
+import { editMathQuestion, hasMathQuestions } from '@/lib/time-tree/mathQuestions'
 import { MAX_HOMEWORK_BOARD_UNITS, resolveHomeworkBoardWords } from '@/lib/time-tree/homeworkBoardUnits'
 import { applyBoardSchedule, checkBoardPostponeCapacity, needsBoardPostponeCapacity, validBoardSchedule } from '@/lib/time-tree/boardSchedule'
 import { schedule } from '@/lib/time-tree/schedule'
 import { regenerateHomework, regenerationTargets } from '@/lib/time-tree/regenerate'
 import { tomatoPrices } from '@/lib/time-tree/rewards'
 import { gemRewardPayout } from '@/lib/time-tree/gemExchange'
-import { awardPlayCompletion, isPlayAction } from '@/lib/time-tree/playTime'
+import { isPlayAction } from '@/lib/time-tree/playTime'
 import { hasRowChanges, rowChanges } from '@/lib/time-tree/rowChanges'
 import { reviseCustomHomeworkStart } from '@/lib/time-tree/periodicHomework'
 import { dayOf, isInstantHomework, isRecentSkippedHomework, shift, skippedHomeworkWindowStart, PRACTICE_SCHEDULE_VERSION, WEEKLY_SCHEDULE_VERSION, type SkippedHomeworkStep, type TreeAction, type TreeData } from '@/lib/time-tree/types'
@@ -108,9 +110,10 @@ export async function POST(req: Request) {
       returnScene?: boolean
       protocol?: number
       operationId?: string
+      planSubjects?: TodayPlanSubjectKey[]
     })
     | null
-  const claims = input?.kind === 'sync' && input.background === true ? await lookupUserFromClaims(req, authOptions) : null
+  const claims = input?.kind === 'sync' && !input.planSubjects && input.background === true ? await lookupUserFromClaims(req, authOptions) : null
   const { user, unreachable, reason } = claims ?? await lookupUserFromRequest(req, authOptions)
   if (unreachable) {
     console.warn('[time-tree-auth]', { action: input?.kind, stage: 'identity', reason })
@@ -118,6 +121,11 @@ export async function POST(req: Request) {
   }
   if (!user) return failure('请先登录。', 401)
   if (!input || typeof input.kind !== 'string') return failure('无效的操作。', 400)
+  const planSubjects = input.planSubjects
+  if (planSubjects !== undefined && (input.kind !== 'sync' || input.id !== undefined || !validDate(input.day) ||
+    !Array.isArray(planSubjects) || !planSubjects.length || planSubjects.length > 4 ||
+    planSubjects.some(key => !['calc', 'math', 'english', 'chinese'].includes(key))))
+    return failure('无效的计划同步请求。', 400)
   if (input.protocol !== 2 || typeof input.operationId !== 'string' ||
     !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(input.operationId))
     return failure('请刷新页面后继续。', 409, 'reload_required')
@@ -168,6 +176,7 @@ export async function POST(req: Request) {
       boardProgress: { unitIds: input.boardProgress.unitIds, complete: input.boardProgress.complete },
     })
     if (boardSchedule) Object.assign(command, { boardSchedule })
+    if (planSubjects) Object.assign(command, { planSubjects })
     // Read the overlap window used for time records, keeping a distinct command hash.
     if (offlineCompletion) Object.assign(command, { kind: 'record', offline: true })
     if (input.kind === 'addCrown') {
@@ -194,6 +203,7 @@ export async function POST(req: Request) {
     for (let attempt = 0; attempt < 3; attempt++) {
       const now = new Date().toISOString()
       const today = dayOf(now)
+      if (planSubjects && input.day !== today) return failure('日期已变化，请刷新今日计划。', 409)
       if (input.kind === 'regenerate') {
         const range = input.regenerate
         if (!range || !validDate(range.from) || !validDate(range.through) || range.from < today ||
@@ -208,7 +218,7 @@ export async function POST(req: Request) {
       if (input.id) ids.push(input.id.split('#')[0])
       if (boardSchedule) ids.push(...new Set(boardSchedule.changes.map(change => change.stepId)))
       const read = await db.rpc('read_time_tree_command', { p_user: user.id, p_command: command,
-        p_operation: input.operationId, p_today: today, p_ids: ids, p_known: input.knownRevision ?? null,
+        p_operation: input.operationId, p_today: today, p_ids: ids, p_known: planSubjects ? null : input.knownRevision ?? null,
         p_known_day: input.knownDay ?? null, p_known_homework: input.knownHomeworkRevision ?? null,
         p_weekly: WEEKLY_SCHEDULE_VERSION, p_practice: PRACTICE_SCHEDULE_VERSION })
       if (read.error) throw read.error
@@ -291,24 +301,16 @@ export async function POST(req: Request) {
           if (updated) reviseCustomHomeworkStart(tree, updated)
         }
       }
-      if (step && (settling || (boardEdit && wasOpen && step.end))) {
-        if (hasMathQuestions(step) && (step.end || step.practice?.questions)) {
-          if (step.practice && !step.practice.questions) step.practice.questions = { completed: [], added: [] }
-          settleMathQuestions(tree, step, template)
-        } else settlePractice(tree, step)
-        if (step.end && dayOf(step.end) === tree.today) awardGoal(tree, now)
-      }
-      if (step) {
-        // A board check-in can settle the last repetition in a session created by this same command.
-        const finished = boardEdit && step.end && step.flowers && !step.flowers.complete
-          ? tree.steps.find(item => item.occurrence === step.occurrence && item.end && item.flowers?.complete) ?? step : step
-        awardPlayCompletion(tree, original?.steps.find(previous => previous.id === finished.id), finished)
-      }
+      if (step) settleHomeworkAction(tree, original, step, template, settling || !!(boardEdit && wasOpen && step.end), boardEdit, now)
+      if (planSubjects && !original && !templates?.length) return reply({ day: today, revision, completed: {} })
+      const completed = planSubjects ? await autoCompleteHomework(db, user.id, tree, original, templates, planSubjects, now) : undefined
       if ((!isPlayAction(input.kind) && !decorating && !boardSchedule && input.kind !== 'unskip') || scheduleNeeded || previousDay !== today) {
         await settleSavedLeaves(db, user.id, tree, now, input.id)
         placeTodayBubbles(tree)
       }
       const delta = rowChanges(original, tree)
+      if (completed && !scheduleNeeded && original && !hasRowChanges(delta))
+        return reply({ day: today, revision, completed })
       if (input.kind === 'sync' && !scheduleNeeded && original && !hasRowChanges(delta))
         return input.returnScene === false ? reply(null, 204) :
           reply({ revision, tree, homeworkRevision, historyMinutes: read.data.historyMinutes })
@@ -330,6 +332,7 @@ export async function POST(req: Request) {
         p_delta: delta, p_homework: scheduleNeeded ? homeworkRevision : null,
       })
       if (!error) {
+        if (completed) return reply({ day: today, revision: data.revision, completed, change: data })
         if (input.kind !== 'sync') return reply(data)
         if (input.returnScene === false) return reply(null, 204)
         const scene = await db.rpc('read_time_tree_scene', { p_user: user.id, p_today: today })

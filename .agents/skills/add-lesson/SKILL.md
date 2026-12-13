@@ -1,7 +1,7 @@
 ---
 name: add-lesson
 description: Use when adding or extending a Rosie math lesson, importing questions and illustrations from a PDF or images, or updating related printable worksheet variants.
-version: 5.9.0
+version: 5.10.0
 trigger: /add-lesson
 ---
 
@@ -113,7 +113,7 @@ import { createLessonProvider } from '@rosie/math-kit/components/shared/createLe
 ### 逐题整理和裁图
 
 1. 根据资料确定年级、讲次、课题和模块，按 `data.md` 整理原题号、例题或练一练归属及 Rosie 题目 ID。课前测逐题按知识点和主要解法匹配对应讲次。同一份课前测可以分属多讲，保留原测验名称和题号供追溯。记录源文件与页码或图序。保留教材跳号，按实际出现的题目清点各模块和总数。
-2. 逐题提取完整题干、题解、答案和单位。共用题干的多个设问只录一条 Problem，第一问填写 `finalQ`、`finalAns`、`finalUnit`，其余按原顺序放入 `additionalQuestions`。题干和条件各自独立的小题按数据指引拆条。
+2. 逐题提取完整题干、题解、答案和单位。共用题干的多个设问只录一条 Problem，第一问填写 `finalQ`、`finalAns`、`finalUnit`，其余按原顺序放入 `additionalQuestions`。数值题可按第一问和后续小问的顺序填写 `Problem.answerLabels`，仅供今日计划沉浸练习显示短标签，保留各问完整的 `finalQ`。题干和条件各自独立的小题按数据指引拆条。
 3. 逐题与题库和其他来源版本对照，按下文判断缺题、缺题解或无需改动。有配图时，按 [配图规范](../../../docs/add-new-lesson/figures.md#从原文件裁切题面图和题解图) 裁切、核对并接入所需图片。竖式谜和交互题还应查阅 [组件指引](../../../docs/add-new-lesson/components.md)。
 4. 讲次、题号、题意、答案或配图无法从资料唯一判定时，暂停对应讲次的录入，提供源文件、页码、题号和具体问题，等用户决定。
 
@@ -174,6 +174,10 @@ import { createLessonProvider } from '@rosie/math-kit/components/shared/createLe
 
 复制**同年级上一讲**目录，改 `BASE` / `lessonKey` / 色系 / Provider 名。生成新题前清除骨架中的旧题内容、旧真实 ID 和旧 `displayId`；兼容字段不得复制到新课。
 
+数值练习复用 `NumericAnswerPanel`，图表和试卷的独立数字空格用 `NumberPadField`，可编辑竖式沿用自带键盘。草稿保留字符串和未输完的小数，多空用 `|` 分隔，全部填成完整数字后才判题。
+
+今日计划通过 `ScratchPadSession` 的 `planPractice` 复用原题和画布。乘除法竖式谜需要列出全部解时，按[数学组件指南](../../../packages/math-kit/AGENTS.md)设置 `requiredSolutionCount` 与 `solutionFills`，各组解互不重复、顺序不限。
+
 **含答题区自定义组件时：** `ProblemDetail` 必须跟题型对齐（宫格 → 模板 A `1-47`；竖式谜 → 模板 B `2-7`）。草稿纸由 `ScratchPadCustomAnswerWidget` 自动接入，**勿**在讲次目录里再写草稿专用答题 UI。见 [`components.md`](../../../docs/add-new-lesson/components.md)。
 
 ### 仅部分模块时
@@ -199,7 +203,7 @@ const course = {
 }
 ```
 
-完成后核对 `COURSES.some((course) => course.href === basePath)` 为 `true`；这是注册完成的必检项。
+核对 `COURSES` 中的 `href` 与讲次 `basePath` 一致。年级页的 [LessonSticker](../../../packages/math/src/components/LessonSticker.tsx) 按讲次 ID 选贴纸，没有专属贴纸时显示 `course.icon`。需要专属图案时再补映射。
 
 ### 禁止事项
 
@@ -237,6 +241,7 @@ pnpm build
 - 可选：`/admin/math-lesson-id-audit` 源码脏数据为 0
 - **有配图的题：** 核对题面、题解、草稿纸和适用的题卷或答案卷，按 [配图验收](../../../docs/add-new-lesson/figures.md#配图验收) 逐项确认。
 - **有 custom-widget 题：** 详情页作答 + 草稿纸浮层答题区与「加入画布」（见 `components.md`）
+- 今日计划沉浸练习中核对各问标签、单位和顺序，收起再展开题卡应保留答案和笔迹。「不会做」提交成功后只在当前题打开题解。
 
 ---
 

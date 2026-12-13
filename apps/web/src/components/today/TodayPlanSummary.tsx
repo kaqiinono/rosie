@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { businessDate, useTodayStr, useAuth } from '@rosie/core'
 import { useWeeklyPlan } from '@rosie/english/hooks/useWeeklyPlan'
 import { useAdaptiveTodayProgress } from '@rosie/english/hooks/useAdaptiveTodayProgress'
-import { weeklyPlanForDate } from '@rosie/english/utils/englishPlanDate'
+import { englishPlanDayCompleted, weeklyPlanForDate } from '@rosie/english/utils/englishPlanDate'
 import { configuredPlanProgress } from '@rosie/english/utils/configuredEnglishPlan'
 import { useMathWeeklyPlan } from '@rosie/math-kit/hooks/useMathWeeklyPlan'
 import { mathAssignmentsForDate } from '@rosie/math-kit/utils/math-helpers'
@@ -24,7 +24,8 @@ import {
   orderedPlanLessonKeys,
   formatPlanQuizTypes,
 } from '@rosie/chinese'
-import { buildTodayPlanCards, TodayPlanOverviewCards } from './TodayPlanOverview'
+import { buildTodayPlanCards, checkedHomeworkCard, TodayPlanOverviewCards } from './TodayPlanOverview'
+import { useHomeworkCompletions } from '@/lib/time-tree/planSync'
 import TodayProgressBackup from './TodayProgressBackup'
 import { useAdaptiveDailyHistory } from './useAdaptiveDailyHistory'
 import { ChevronDown, RotateCw } from '@rosie/ui'
@@ -47,6 +48,7 @@ export function useTodayPlanOverview(date?: string) {
   const businessToday = useTodayStr()
   const today = date ?? businessToday
   const isActualToday = today === businessToday
+  const checked = useHomeworkCompletions(isActualToday ? user?.id : undefined, today)
   const englishPlan = weeklyPlanForDate(englishPlans, today) ?? null
   const calcDaily = useCalcDaily(user, today)
   const { history: adaptiveHistory, isLoading: adaptiveHistoryLoading } = useAdaptiveDailyHistory(
@@ -93,9 +95,7 @@ export function useTodayPlanOverview(date?: string) {
   const englishProgress = englishPlan?.progress[today]
   const newWordKeys = englishToday?.newWordKeys ?? []
   const configured = englishPlan?.practice ? configuredPlanProgress(englishPlan, today) : null
-  const englishDone = configured
-    ? (configured.requiredToday ? englishProgress?.consolidateDone === true : englishProgress?.previewDone === true)
-    : !!englishProgress?.quizDone
+  const englishDone = englishPlan ? englishPlanDayCompleted(englishPlan, today) : false
 
   // Math: today's required problems
   const mathProblems = mathAssignmentsForDate(mathPlans, today)
@@ -294,7 +294,7 @@ export function useTodayPlanOverview(date?: string) {
     math: !!hasMath,
     chinese: hasChinese,
   }
-  const overviewCards = allOverviewCards.map((card) => {
+  const practiceCards = allOverviewCards.map((card) => {
     if (subjectLoading[card.key]) {
       return {
         ...card,
@@ -313,11 +313,26 @@ export function useTodayPlanOverview(date?: string) {
     return { ...card, href: null, done: '', total: null, subtitle, pct: 0 }
   })
 
+  // A manual check-in can satisfy a plan without producing answers, a score or mastery.
+  const englishId = overviewAdaptive?.id ?? englishPlan?.id
+  const chineseId = activeSpecialPlan?.id ?? chineseActivePlan?.id
+  const homeworkDone = {
+    calc: checked.calc?.includes('daily'),
+    english: !!englishId && checked.english?.includes(englishId),
+    math: hasMath && mathProblems.every(problem => problem.done || checked.math?.includes(problem.planId)),
+    chinese: !!chineseId && checked.chinese?.includes(chineseId),
+  }
+  const overviewCards = practiceCards.map(card =>
+    subjectHasPlan[card.key] && !subjectLoading[card.key] && !card.allDone && homeworkDone[card.key]
+      ? checkedHomeworkCard(card) : card)
+
   const loadingDetails = englishLoading || mathLoading || subjectLoading.chinese || loadingHistory
   return {
     today,
     isActualToday,
     overviewCards,
+    practiceCards,
+    homeworkDone,
     subjectHasPlan,
     offlineReady: !Object.values(subjectLoading).some(Boolean),
     loadingDetails,

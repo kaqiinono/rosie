@@ -247,6 +247,7 @@ export default function TodayDashboard({
     today,
     isActualToday,
     overviewCards,
+    homeworkDone,
     loadingDetails,
     englishPlan,
     englishProgress,
@@ -264,12 +265,13 @@ export default function TodayDashboard({
     chineseHasTodayRun,
     chineseRunLesson,
     chineseFocusPlan,
-    calcAllDone,
+    calcAllDone: calcPracticed,
     calcDoneCount,
     calcTargetCount,
     calcAccuracy,
     calcDaily,
   } = useTodayPlanOverview(date)
+  const calcAllDone = calcPracticed || homeworkDone.calc
   const { vocab } = useWordData(user)
 
   useEffect(() => {
@@ -535,7 +537,7 @@ export default function TodayDashboard({
                 className="text-[14px] font-extrabold"
                 style={{ color: calcAllDone ? '#15803d' : '#6d28d9' }}
               >
-                {calcAllDone
+                {calcAllDone && !calcPracticed ? '作业已打卡' : calcAllDone
                   ? `今日完成 ${calcDoneCount} 题`
                   : `进度 ${calcDoneCount} / ${calcTargetCount}`}
               </div>
@@ -545,7 +547,7 @@ export default function TodayDashboard({
               >
                 {calcDoneCount > 0
                   ? `正确率 ${calcAccuracy}%${isActualToday ? ` · 已得 ⭐ ${calcDaily.todayCoins}` : ''}`
-                  : isActualToday
+                  : calcAllDone ? '暂无口算答题记录' : isActualToday
                     ? '加减乘除闯关，答对得星星兑换奖券'
                     : '当天未练习口算'}
               </div>

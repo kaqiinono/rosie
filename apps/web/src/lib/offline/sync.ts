@@ -10,6 +10,7 @@ import { parsePlanDataFromSupabase } from '@rosie/english/utils/weeklyPlanPayloa
 import { lessonIdFromProblemId } from '@rosie/math-kit/constants'
 import { planAssignmentId } from '@rosie/math-kit/utils/math-helpers'
 import { dayOf } from '@/lib/time-tree/types'
+import { requestPlanSync } from '@/lib/time-tree/planSync'
 import { getOfflineOwner, readOfflineState, updateOfflineState, type OfflineOperation } from './store'
 import { OfflineConflict, operationGroup, relatedStores } from './syncPolicy'
 
@@ -122,6 +123,7 @@ export function syncOfflineQueue(owner: string, retryConflicts = false): Promise
     let error: string | undefined
     const blocked = new Set<string>()
     const refresh = new Set<string>()
+    let saved = false
     for (const item of state.queue) {
       if (getOfflineOwner() !== owner) return
       const group = operationGroup(item)
@@ -134,6 +136,7 @@ export function syncOfflineQueue(owner: string, retryConflicts = false): Promise
       }
       try {
         await settle(owner, data.session.access_token, item)
+        saved = true
         for (const store of relatedStores[item.kind]) refresh.add(store)
         await updateOfflineState(owner, (current) => ({
           ...current,
@@ -160,6 +163,7 @@ export function syncOfflineQueue(owner: string, retryConflicts = false): Promise
         else error ??= '有记录暂未同步，已保留在本机。'
       }
     }
+    if (saved) requestPlanSync(owner)
     await Promise.allSettled(Array.from(refresh, key => refreshSessionStore(key, owner)))
     return error
   }

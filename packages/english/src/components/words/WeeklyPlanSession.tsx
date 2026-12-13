@@ -59,11 +59,11 @@ import { useImmersive } from '@rosie/core'
 import { usePracticePendingLifecycle, type PracticePendingEnvelope } from '@rosie/core'
 import { useStarHud } from '@rosie/rewards'
 import { StarProgressBar } from '@rosie/rewards'
-import { patchWeeklyPendingSession, patchWeeklyPlanCloudProgress } from '@rosie/core'
+import { notifyPlanCompletion, patchWeeklyPendingSession, patchWeeklyPlanCloudProgress } from '@rosie/core'
 import {
   buildConfiguredPlanQuestions, configuredDayWords, configuredPlanProgress, configuredQuestionStage, planAnswerCorrect, readSharedPlanSkills,
 } from '../../utils/configuredEnglishPlan'
-import { englishPlanToday } from '../../utils/englishPlanDate'
+import { englishPlanDayCompleted, englishPlanToday } from '../../utils/englishPlanDate'
 import { saveConfiguredPlanProgress } from '../../utils/saveConfiguredPlanProgress'
 import { createRoundStars } from '../../utils/roundStars'
 import { todayStr } from '@rosie/core'
@@ -443,7 +443,11 @@ export default function WeeklyPlanSession({
       }
       planRef.current = updated
       setPlan(updated)
-      if (user) void saveProgressToCloud(user.id, updated, { date })
+      if (!user) return
+      const saved = await saveProgressToCloud(user.id, updated, { date })
+      if (saved && englishPlanDayCompleted(updated, date) && !englishPlanDayCompleted(current, date)) {
+        notifyPlanCompletion(user.id, 'english', date)
+      }
     },
     [user],
   )
@@ -708,6 +712,9 @@ export default function WeeklyPlanSession({
       const percent = Math.round(100 * firstCorrect / answers.length)
       const saved = await saveConfiguredPlanProgress(user.id, current.id, selectedDate, answers, percent, true, latestSessionAt.current)
       const updated = { ...current, ...saved }
+      if (englishPlanDayCompleted(updated, selectedDate) && !englishPlanDayCompleted(current, selectedDate)) {
+        notifyPlanCompletion(user.id, 'english', selectedDate)
+      }
       planRef.current = updated
       setPlan(updated)
       setScore(firstCorrect)

@@ -1,9 +1,10 @@
 'use client'
 
-import { useCallback, useState } from 'react'
+import Link from 'next/link'
+import { useState } from 'react'
 import type { WordEntry } from '@rosie/core'
 import { StickerCard } from '@rosie/ui'
-import { ExerciseView } from '../../grammar/components/ExerciseView'
+import { ReadingExercises } from './ReadingExercises'
 import type { ReadingLearningSection } from '../../utils/reading-data'
 import { resolveReadingWordRef } from '../../utils/reading-data'
 import GuidedWriting from './GuidedWriting'
@@ -12,6 +13,7 @@ import ReadingLessonVocabulary from './ReadingLessonVocabulary'
 import { Button } from '@rosie/ui/themes'
 
 interface Props {
+  houhaiLessonKey?: string
   sections: ReadingLearningSection[]
   vocab: WordEntry[]
   lessonWords: WordEntry[]
@@ -37,6 +39,7 @@ function sectionTab(section: ReadingLearningSection): TabId {
 }
 
 export default function ReadingLearningSections({
+  houhaiLessonKey,
   sections,
   vocab,
   lessonWords,
@@ -46,8 +49,6 @@ export default function ReadingLearningSections({
 }: Props) {
   const [open, setOpen] = useState(defaultOpen)
   const [selectedId, setSelectedId] = useState<TabId>('vocabulary')
-  const handleResult = useCallback(() => undefined, [])
-  const handlePreview = useCallback(() => undefined, [])
   const tabs = TABS.map((tab) => ({
     ...tab,
     sections: sections.filter((section) => sectionTab(section) === tab.id),
@@ -143,6 +144,11 @@ export default function ReadingLearningSections({
                     <h2 className="font-fredoka mt-1 text-xl font-black text-slate-900 sm:text-2xl">
                       {section.title}
                     </h2>
+                    {section.type === 'grammar' && houhaiLessonKey && (
+                      <Button asChild size="2" color="violet" variant="soft" className="mt-2">
+                        <Link href={`/english/grammar/houhai/${houhaiLessonKey}`}>到厚海语法复习</Link>
+                      </Button>
+                    )}
                     {section.type === 'exercises' && section.description && (
                       <p className="mt-1 text-sm leading-relaxed text-slate-600">
                         {section.description}
@@ -151,7 +157,11 @@ export default function ReadingLearningSections({
                   </div>
 
                   {section.type === 'grammar' && (
-                    <ReadingGrammarSummary refs={section.grammarRefs} summary={section.summary} />
+                    <ReadingGrammarSummary
+                      refs={section.grammarRefs}
+                      summary={section.summary}
+                      active={activeId === tab.id}
+                    />
                   )}
 
                   {section.type === 'writing' ? (
@@ -178,13 +188,7 @@ export default function ReadingLearningSections({
                           })}
                         </div>
                       )}
-                      <ExerciseView
-                        groups={section.groups}
-                        isAdmin={false}
-                        pageImages={[]}
-                        onGroupResult={handleResult}
-                        onPreviewFigure={handlePreview}
-                      />
+                      <ReadingExercises groups={section.groups} />
                     </div>
                   )}
                 </section>

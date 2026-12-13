@@ -48,6 +48,11 @@ const DONE_TONE = {
   bar: '#22c55e',
 }
 
+export function checkedHomeworkCard(card: TodayPlanCardModel): TodayPlanCardModel {
+  return { ...card, done: '✓', total: null, pct: 100, allDone: true, tone: DONE_TONE,
+    subtitle: '作业已打卡', subtitleRepeatsProgress: false }
+}
+
 export type BuildTodayPlanCardsInput = {
   calc: {
     done: number

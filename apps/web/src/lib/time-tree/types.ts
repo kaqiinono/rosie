@@ -36,6 +36,8 @@ export interface WorkStep {
   weekdaysOnly?: true
   /** Untimed plan units confirmed on the homework board. */
   boardProgress?: { unitId: string; day: string; rowIds?: string[]; problemIds?: string[] }[]
+  /** Preserve a board undo when reconciling this day's practice again. */
+  planUndo?: { day: string; key: string; unitIds: string[] }
   /** Date overrides for individual plan units, on the board's original step. */
   boardSchedule?: Record<string, BoardPlacement>
   /** Exact vocabulary list from the referenced weekly plan at first confirmation. */

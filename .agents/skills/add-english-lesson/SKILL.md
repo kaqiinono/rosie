@@ -5,7 +5,9 @@ description: Add or update a complete English textbook lesson in Rosie from page
 
 # 添加英文 Lesson
 
-把一课教材内容完整接入 `@rosie/english`。优先做数据录入并复用现有公共组件；仅在当前架构无法表达教材内容时扩展类型或 UI。
+把一课教材内容完整接入 `@rosie/english`。优先做数据录入并复用现有公共组件。仅在当前架构无法表达教材内容时扩展类型或 UI。
+
+独立故事书按 [add-story](../add-story/SKILL.md) 接入 `/stories`，沿用其书稿、时间轴和按册打包流程。只录入教材正文时按 [add-passage](../add-passage/SKILL.md) 处理。用户明确要求跟读或听记时参照 [add-listening](../add-listening/SKILL.md)。
 
 ## 输入要求
 
@@ -49,24 +51,23 @@ description: Add or update a complete English textbook lesson in Rosie from page
 2. 优先组合现有公共能力；仍无法忠实表达时，扩展最小且可复用的数据类型、渲染、交互或判题能力。
 3. 同步优化受影响的公共实现，保持向后兼容、stage-aware、移动端可用，并避免单课专用分支。
 4. 为新能力补类型、导出、测试和必要的 `packages/english/AGENTS.md` 架构说明。
-5. 完成实现后更新本 `add-english-lesson` skill，把已验证的新内容类型、录入规则、复用入口和验证要求沉淀进对应步骤与检查清单；若 `agents/openai.yaml` 的描述已不准确，使用 skill-creator 生成器同步刷新并重新运行 `quick_validate.py`。
+5. 新增可复用的教材内容类型时，同步更新本技能的录入规则和手动验收清单。只有技能适用范围变化时才调整 `agents/openai.yaml`。
 
 只有缺少关键教材信息或扩展会改变产品范围时才暂停询问；不要因程序暂不支持而遗漏用户提供的有效教材内容。
 
 ## 3. 审计全阶段词库
 
-1. 搜索现有 stage 的完整词库，不只检查目标 Lesson。检查静态 `english-data-*`、注册/聚合数据及当前运行时约定。
-2. 现有词不得重复录入。课程内引用必须使用完整 `(stage, unit, lesson, word)`，并保证 `word` 与词库原值一致，包括括号中的英美拼写说明。
+1. 以 [共享词库](../../../packages/english/SHARED-VOCABULARY.md) 的 `vocabulary_positions` 核对目标 stage 各课及厚海跨册匹配。静态 `english-data-*` 仅供参考。无法读取当前词库时标明待核范围。
+2. 复用已有课程位置，保留 `word_entries.id`。同一词可属于不同课。课程内引用必须使用完整 `(stage, unit, lesson, word)`，并保证 `word` 与词库原值一致，包括括号中的英美拼写说明。
 3. 只把理解课文确实需要、且全阶段词库不存在的超纲词、专名和文化词加入 `glossary`。`glossary` 只用于阅读辅助，不进入 mastery、前测或回想。
 4. 专名设置 `isProperNoun: true`；提供准确的 `meaningCn`，尽量补简短 `meaningEn` 和可靠 IPA。不要为了“词表更丰富”加入普通易懂词。
-5. 新增 glossary category 时检查 `GlossaryPanel` 的 emoji 映射。
-6. 若本课需要新增 `word_entries`，逐词填写结构化 `partOfSpeech`（如 `n.`、`v.`、`adj.`），供单词卡展示；再对照 `utils/word-forms.ts`：规则可生成的形式不入库；不规则动词、名词复数、第三人称、比较级/最高级、英美双形式或禁止自动生成的词，必须提供结构化 `wordForms`。自动规则不会猜测末尾辅音双写——需要双写的过去式、现在分词或比较级/最高级必须显式填写对应形式，并以 `disableGenerated` 关闭同类别的错误默认形式。短语中的特殊形式保存完整表面文本。
+5. 需要新增或修订课程词汇时，按 [add-stage](../add-stage/SKILL.md) 准备增量清单，核对义项、词性、拼写组和 `position.word_forms`。保留已有位置和历史引用，禁止直接改写 `word_entries`。导入与课文录入分开记录状态。
 
 ## 4. 录入课文
 
-优先遵循并复用 `$add-passage` 的清理、匹配和质量规则，但使用当前 stage-aware 架构：
+沿用 `add-passage` 的清理、匹配和质量规则。
 
-- 在 `readingPassages` 中使用唯一稳定 key，推荐 `${stage.toLowerCase()}-u{N}l{M}`；
+- 新课使用 `buildPassageKey(stage, unit, lesson)` 对应的唯一 key，如 `5a-u1l1`。修订时保留已有稳定 key。
 - `stage`、`unit`、`lesson` 必须与词库完全一致；
 - 将真正的正文放入 `paragraphs`；
 - 将日期、小标题等按索引放入 `paragraphTitles`，绝不混进段落正文；
@@ -78,7 +79,7 @@ description: Add or update a complete English textbook lesson in Rosie from page
 
 ## 5. 录入学习区
 
-用 `learningSections` 表达教材课后学习内容，并让页面提供“总结 / 语法 / 词汇 / 写作”tab 快速定位。UI 操作应在原页展开、切换或反馈，不默认跳转；复用现有 popup、panel、tab 和练习能力。
+用 `learningSections` 表达教材课后学习内容。阅读页在「文章 / 总结」间切换，学习区按「词汇 → 语法 → 总结 → 写作」展示可用内容。复用原页的弹层、面板和练习能力。
 
 ### 总结、词汇与教材练习
 
@@ -114,26 +115,12 @@ description: Add or update a complete English textbook lesson in Rosie from page
 5. 保留当前页面的阅读模式、`ParagraphRecallQuiz`、词汇弹层、glossary、预习和音频公共能力。
 6. 遵循 Tailwind v4、移动优先、无 `any`、客户端组件标记及包依赖 DAG。
 
-### Story 系列/分辑/章节
-
-纯故事书不伪造成教材 Unit/Lesson。现有命名 stage `story` 在 reading 首页渲染系列书架，
-数据使用 `StorySeries → StoryVolume → StoryChapter`，正文由
-`scripts/import-story-pdf.mjs` 提取后逐页校对。章节正文运行时匹配完整 `word_entries`；重复
-spelling 只高亮一次，真正未入库的必要难词和专名才写入章节 glossary。Story 不进入教材
-周计划、前测或段落回想。
-
-连续故事阅读使用完整句子稳定锚点，不制造响应式分页。用户主动标记时保存视口首尾完整
-句子，再次进入将首句恢复到 sticky header 下方。学生麦克风朗读属于私有用户数据，使用
-`story_reading_progress`、`reading_recordings` 和私有 `english-story-recordings` bucket；保存前
-复用 `@rosie/player` 压缩，播放/下载使用 signed URL，不得复用公共课文 narration 表。录音
-按章节保存为可追加的独立片段，同一章节允许多条；不要建立整辑唯一录音。
-
 ## 7. 数据质量检查
 
 - [ ] 教材正文与用户指令已分离，页序和段落无遗漏。
 - [ ] stage / Unit / Lesson / key 唯一且与词库一致。
 - [ ] `paragraphTitles.length` 与需标题的段落对齐，标题未混入正文。
-- [ ] 已搜索该 stage 全阶段词库，无重复词条；所有 `ReadingWordRef` 均能解析。
+- [ ] 核对该 stage 的完整词库，同课未重复创建相同词头的位置，所有 `ReadingWordRef` 均能解析。
 - [ ] 所有新增词均完成词形审计：规则词未冗余存储；不规则、英美双形式和末尾辅音双写词已填写 `wordForms`，双写词同时以 `disableGenerated` 屏蔽错误默认形式。
 - [ ] 正文中的规则和特殊变形均能高亮、打开原词卡并用于段落回想/挖空。
 - [ ] glossary 只含必要的超纲词、专名和文化词，且不与全阶段词库重复。
@@ -147,17 +134,8 @@ spelling 只高亮一次，真正未入库的必要难词和专名才写入章�
 - [ ] tab、练习和弹层均在原页工作，未无故跳转或重复实现公共能力。
 - [ ] 教材中的新内容均已被忠实表达；新增通用能力有测试和架构说明，并已同步更新本 skill。
 
-## 8. 验证与验收
+## 8. 交付与用户手动验收
 
-按改动范围运行：
+环境检查、依赖安装、启动服务、构建、测试、lint、typecheck 和技能校验由用户手动触发。课程测试覆盖查找、段落标题分离、glossary 去重、词引用、题目答案、section 顺序和 grammarRefs。页面交互未经用户验收时标为待验收。
 
-1. 针对课程数据和阅读学习区的相关 Vitest 测试；新增课程至少测试查找、段落标题分离、glossary 去重、词引用解析、题目答案合法性、section 顺序和 grammarRefs。
-2. `pnpm --filter @rosie/english typecheck`。
-3. `pnpm lint`。
-4. `git diff --check`，再审阅 `git status --short` 与目标文件 diff，确认没有无关改动或用户修改被覆盖。
-
-**不要运行 build，除非用户在当次任务明确授权。** 用户要求手动执行 build 时，只报告未运行及建议命令，不把它伪装成已验证。
-
-完成标准：教材结构完整、全阶段词库零重复、阅读与学习区可由当前 UI 呈现、公共练习引擎得到复用、语法和写作对学生清晰、相关测试/typecheck/lint/diff check 通过。若仓库已有错误，记录准确命令和与本次改动的关系，不掩盖失败。
-
-最终汇报列出修改文件、录入内容摘要、复用的公共能力、验证命令与结果、未运行的 build，以及任何材料缺口或剩余风险。
+简要说明录入课次、改动文件、仍缺的材料和待核项。仅报告实际完成的导入与验证。

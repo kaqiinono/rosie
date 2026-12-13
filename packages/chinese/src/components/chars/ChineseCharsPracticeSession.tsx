@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { supabase, todayStr, writeLocalPending, useAuth, useImmersive, usePracticePendingLifecycle } from '@rosie/core'
+import { businessDate, notifyPlanCompletion, supabase, todayStr, writeLocalPending, useAuth, useImmersive, usePracticePendingLifecycle } from '@rosie/core'
 import { useStarHud, StarProgressBar, ColoredStar } from '@rosie/rewards'
 import { CandyButton, CANDY_PRESETS, type CandyButtonConfig, StickerCard } from '@rosie/ui'
 import { useChineseContext } from '../../context/ChineseContext'
@@ -524,12 +524,16 @@ export default function ChineseCharsPracticeSession() {
     planSettleDoneRef.current = true
     void (async () => {
       const { orderedKeys, runs } = buildChineseSettlement(bookSlug, lessons, filtered, plan, roadmap, byLessonStats)
+      const finishedAt = finishedAtRef.current
       const { error } = await supabase.rpc('settle_chinese_practice', {
         p_owner: user.id, p_plan: planId || null, p_book: bookSlug, p_scope: scopeKey,
-        p_started_at: startedAt, p_finished_at: finishedAtRef.current,
+        p_started_at: startedAt, p_finished_at: finishedAt,
         p_stars: earnedMoons, p_ordered: orderedKeys, p_runs: runs,
       })
       if (error) throw error
+      if (finishedAt && runs.length && runs.every(run => run.completed)) {
+        notifyPlanCompletion(user.id, 'chinese', businessDate(finishedAt))
+      }
       if (sessionStartedAtRef.current !== startedAt) return
       setSettlement('saved')
       void clearChinesePendingEverywhere(user.id, scopeKey, revision)

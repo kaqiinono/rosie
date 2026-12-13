@@ -1,6 +1,6 @@
 # @rosie/english
 
-The English module — **vocabulary** (words) + **reading** (passages) + **grammar** (剑桥初级英语语法)
+The English module — **vocabulary** (words) + **reading** (passages) + **grammar** (剑桥语法、厚海语法)
 — extracted as a standalone workspace package so it can be worked on and type-checked in isolation.
 
 **Scope rule for agents:** to change English behavior you almost always only need files in this
@@ -333,7 +333,21 @@ replaces an unsafe generated form, also include that category in `disableGenerat
 reviewed alternatives, and grade contextual questions using their ordered, sense-specific
 `acceptedAnswerSets`, not every form aggregated under the lemma.
 
-## Grammar (剑桥英语语法 — 多书架构)
+## Grammar (厚海语法与剑桥英语语法)
+
+**厚海语法** `/english/grammar/houhai` 按课次或知识点展示。`grammar/houhai-grammar.ts`
+从厚海阅读共用的 `isHouhaiStage` 范围内收集 `readingPassages` 的所有语法段。
+每课以原 `passage.key` 定位，如 `/english/grammar/houhai/5a-u1l1`。没有语法段的课文暂不展示。
+录入时在语法段填写 `titleZh` 和 `topic`，优先沿用已有知识点分类。语法首页搜目录包含课次、
+中英文标题与分类，搜全文还包含讲解和例句。课内练习和教材原图与阅读页共用，练习不写入剑桥掌握进度。
+
+`grammarRefs` 按 `foundation`（基础复习）、`primary`（对应讲解）、`extension`（进阶拓展）
+分组。按[剑桥初级目录](https://assets.cambridge.org/97811074/80537/frontmatter/9781107480537_frontmatter.pdf)
+与[中级目录](https://assets.cambridge.org/97811084/57651/toc/9781108457651_toc.pdf)
+同时核对书与单元号，`label` 只写学习内容。没有直接对应的单元时可省略主讲关联。
+`CambridgeGrammarLinks` 只为已收录的 `(book, unitNumber)` 提供跳转，其他单元显示待开放。
+
+### 剑桥语法多书架构
 
 **布局**：`grammar/types.ts`（类型 + normalize + `GRAMMAR_BOOKS` 注册表 + `isGrammarBookId` 守卫）、
 `grammar/grammar-index.ts`（全量静态索引，Phase 2 由 `--toc` 生成；为空时首页降级为仅展示 DB

@@ -1,7 +1,7 @@
 ---
 name: add-chinese-lesson
-description: Add or update 部编版 Chinese textbook lesson content in @rosie/chinese — 课内字音、字卡组词、看拼写词（含老师词表）、课文、古诗和积累。 Requires web search verification against authoritative sources before writing data (no typos, wrong pinyin, or wrong line breaks). Use when adding 语文课文, 生字, 古诗, g2a, g1b, or /add-chinese-lesson.
-version: 1.2.0
+description: 按最新版统编语文教材新增或修订 Rosie 课次、生字读音、组词、听写词、课文、古诗、积累和单元总结依据。适用于语文教材录入、勘误及 /add-chinese-lesson。
+version: 1.3.0
 trigger: /add-chinese-lesson
 ---
 
@@ -14,7 +14,7 @@ trigger: /add-chinese-lesson
 
 生字档、课次认写字和课次回顾词从 Supabase 读取，仓内数据用于生成定向迁移。课文、看拼音写词（含老师词表）、古诗和积累直接随应用发布。见 `packages/chinese/AGENTS.md`。
 
-录入或修订前按 [内容校验](validation.md) 逐项核对受影响的答案。开放原件、课名或词义有待确认的项目留在复核表中。带 `pendingReview` 的词保留来源，暂缓进入练习。
+新增、导入、修订或筛选前，先通过人民教育出版社或国家中小学智慧教育平台确认该册最新版统编教材，记录版次和页码。禁止使用旧版补缺或沿用旧课号。按[内容校验](validation.md)逐项核对，原件、归课或词义存疑的项目留待复核。带 `pendingReview` 的词保留来源，暂缓进入练习。
 
 同步更新单元总结依据，按[单元反查](validation.md#单元反查)从原件逐栏找遗漏，再从线上展示逐项回查课次和例词。向家长提供具体单元和待核项，模型不得代签。
 
@@ -31,7 +31,7 @@ trigger: /add-chinese-lesson
 | `g2a` | 二年级上册 | 2 | `上` |
 | `g2b` | 二年级下册 | 2 | `下` |
 
-静态字档键形如 `g1b::春`。线上一下沿用历史单字键，写入时复用模块的键映射。
+静态字档键形如 `g1b::春`。线上一下沿用 `g1-下::春` 和无前缀课次键，二上、二下的线上课次键带册别前缀。迁移前按目标库核对键映射。
 
 辅助函数（写入 TS 时保持一致）：
 ```ts
@@ -44,7 +44,8 @@ function parseBookSlug(slug: string): { grade: number; semester: '上' | '下' }
 | 位置 | 作用 |
 |------|------|
 | `packages/chinese/src/utils/g{N}a/` 或 `g{N}b/` | 该册 TS 备份（如 `g1b` = 一年级下册） |
-| `packages/chinese/scripts/curated_passages_data.py` | 课文原文权威源 → 生成 `lesson-passages.ts` |
+| `packages/chinese/scripts/curated_passages_data.py` | 一下课文与课序 |
+| `packages/chinese/scripts/curated_g2_passages.py` | 二上、二下课文，同键内容由 `curated_g2_passage_repairs.py` 覆盖 |
 | `docs/chinese/<book-slug>/` | 可选：用户提供的源文档 / 草稿 |
 | `docs/sql/chinese-<book-slug>/` | 由 `generate-sql` 生成的灌库脚本（如 `chinese-g2a/`） |
 
@@ -79,15 +80,7 @@ function parseBookSlug(slug: string): { grade: number; semester: '上' | '下' }
 
 **在改任何 TS 文件之前**，对本课全部待写入内容执行校验。
 
-完整流程、检索词模板、对照规则、报告格式 → **[validation.md](validation.md)**。
-
-待发布的每项答案均需完成下列核对。
-
-1. 用 **WebSearch** + **WebFetch** 检索至少 **2 个独立来源**（教材 PDF 镜像、人民教育出版社、可信教辅站）
-2. 检索词含：`部编版` / `人教版` + `{N}年级{上|下}册` + `{课文标题}` + `课文` / `生字` / `识字表` / `写字表` / `原文`
-3. 逐项对照：**汉字**（零错别字）、**拼音**（声调、多音字课内读音）、**古诗/韵文分行**（与教材一致）、**读一读记一记**整句
-4. 输出 **校验报告**（模板见 validation.md）；报告逐项标出待核差异，只放行证据完整的条目
-5. 版本有差异时，对照本册封面、课名、正文和附录，保留与实际用书一致的依据。老师扩展词单列来源。原件缺失或词义不能确定的条目标为待核并暂缓出题。
+按 [validation.md](validation.md) 联网交叉核对至少两个独立来源。对照新版目录、课名、正文和附录，逐项核对认写要求、汉字、声调、多音字课内读音、古诗或韵文分行及回顾词句。记录每项依据和待核差异，只放行证据完整的条目。
 
 ---
 
@@ -99,18 +92,20 @@ function parseBookSlug(slug: string): { grade: number; semester: '上' | '下' }
 |------|------|------|
 | 单元目录 | `units.ts` | 课标题、`kind`、`requiresRecite` |
 | 课 ↔ 字 | `lesson-chars.ts` | `recognize`/`write` + 对应 `*Pinyin` 数组等长 |
-| 看拼音写词 | `pinyin-write-words.ts`、老师表及合并结果 | 逐课核对整词音、目标字位置、轻声和儿化，记录原题与依据 |
+| 看拼音写词 | `pinyin-write-words.ts`、老师表、二上教材补录表及合并结果 | 二上教材补录与老师词进入「会写词」，拓展词独立选练。按[词表规则](validation.md#二上听写词)核对来源与归课 |
 | 字档案 | `chars.ts` | 每字一条；`charKey`、`phrases[]`；部首/笔顺可留空由 generate-sql 补 |
 | 读一读记一记 | `phrases.ts` + `chinese_lessons.recall_phrases` | 整句，非单字 |
-| 课文原文 | `curated_passages_data.py` | 校验通过后再加；跑 extract 脚本 |
+| 课文原文 | 按册选用上表的 Python 源文件 | 生成 `lesson-passages.ts` |
 | 古诗 | `poems.ts` | `lines[]` 分行与教材一致 |
 | 日积月累 | `accumulation.ts` | 园地谚语/名言等 |
 | 偏旁/笔顺规则 | `radicals.ts` / `stroke-rules.ts` | 园地有则加 |
 
 **课文原文写入顺序：**
-1. 编辑 `packages/chinese/scripts/curated_passages_data.py` 中该 `lessonKey` 的段落
+1. 一下按本册 `lessonKey` 和 `LESSON_ORDER` 维护。二上、二下用 `<bookSlug>::<lessonKey>` 定位，已有修订覆盖的课次改覆盖项。
 2. `python3 packages/chinese/scripts/extract-lesson-passages.py`
 3. 确认 `g{N}a|b/lesson-passages.ts` 已更新
+
+古诗和积累变更时同步核对 `packages/chinese/src/utils/poem-explanations.ts` 和 `accumulation-explanations.ts`。讲解按原文 `lines.join('')` 含标点取值，改字、标点或分行都要核对逐行对应关系。积累条目 ID 使用筛选前的原序。
 
 **多音字和轻声。** 同一课分别核对识字表、写字表和原句。字档首音只用于无词境的字头说明。例词显示、点读和答案都按词句里的具体字位核定。
 
@@ -123,7 +118,7 @@ function parseBookSlug(slug: string): { grade: number; semester: '上' | '下' }
 | **会认字** (`recognize`) | 课文正文之后、**两条横线之间**的识字行（含拼音，蓝色字为多音字课内读音） | PDF **识字表** 按课划分 |
 | **会写字** (`write`) | 会认字**下方**的 **田字格**练字区 | PDF **写字表** 按课划分 |
 
-禁止把写字表的字写入 `recognize`，或把识字表的字写入 `write`。若 PDF 末尾识字表/写字表与某课横线/田字格不一致，**以识字表/写字表为准**（与 `docs/tmp/extract-chinese-g2.py` 一致）。
+按新版识字表和写字表分别录入，不能从一类推断另一类。同字在两表中读音不同时分别保留。附录与正文不一致时保留页码和差异，存疑项暂缓出题。
 
 **去重：** 同一 `charKey` 在 `chars.ts` 只保留一条；`lesson-chars.ts` 可每课重复出现同一字。
 
@@ -131,46 +126,32 @@ function parseBookSlug(slug: string): { grade: number; semester: '上' | '下' }
 
 ## 第三步：数据校验和人工验收
 
-依项目约定，由用户手动运行 `pnpm --filter @rosie/chinese verify-data`。它核对结构和已登记的教材字位、字卡组词、基础表、老师表、合并后题库及已登记的词音。运行结果记录实际日期。尚未执行时写“待运行”。
+由用户手动运行 `pnpm --filter @rosie/chinese verify-data`，核对结构、已登记的教材字位、字卡组词、各来源词表、合并后题库和已登记的词音。运行结果记录实际日期。尚未执行时写“待运行”。
 
-逐条核验本次变更涉及的认写字位、目标字的课内词境、两张词表与合并输出。按教材确认段落和古诗分行。家长或老师对存在义项、标色、版次或原件差异的项在复核清单签核。按 [验收示例](validation.md) 最后核对孩子看到的题面、写字格和答案。
+逐条核验认写字位、课内词境、来源词表与合并输出。实际复核者签认本次新增和变更，曾出错或多解的条目请另一位成人或老师独立复核。按[验收示例](validation.md#用户手动验收)核对题面、写字格和答案。
 
 ---
 
 ## 第四步：按数据来源发布
 
-```bash
-pnpm --filter @rosie/chinese generate-sql
-```
-
-- 仅修改静态词表或静态正文时，随应用版本发布。变更 Supabase 生字、课内字音或回顾词时依仓库迁移约定处理。
-- **增量更新单课：** 只跑对应 upsert 片段，或手写 `INSERT ... ON CONFLICT DO UPDATE` — **禁止**对已有数据跑 `00-delete.sql`（见仓库 SQL 规则）
-- **全新册首次灌库：** 按 `docs/sql/chinese-<book-slug>/README.md` 顺序；delete 脚本仅用户明确要求重建时使用
-- 灌库后跑 `99-verify.sql`（若存在）
+- 仅改静态词表、正文、诗文或讲解时，随应用版本发布。需要生成 SQL 素材时可按册用 `python3 packages/chinese/scripts/generate-chinese-upsert.py <bookSlug>`，只提取本次需要的变更，不执行整册重建脚本。
+- 变更线上课次、生字、课内字音或回顾词时，由代理按[迁移指南](../../../supabase/README.md#forward-migrations)在同一任务中完成定向迁移。先从应用配置核对目标项目、远端历史和依赖，只应用当前任务尚未执行的迁移，已应用的只核对记录。回读远端版本和目标数据，按远端版本同步本地文件和状态文档。
+- 禁止使用 `--include-all` 或 `00-delete.sql`。旧题只定向勘误确切命中的条目，保留作答、成绩和掌握度。重置或破坏性操作另行授权。
 
 ---
 
 ## 第五步：用户手动核对应用页面（若该册已接路由）
 
-```bash
-pnpm dev
-```
-
-打开 `/chinese/reading/<lessonKey>`、`/chinese/chars`（筛选到该课）、`/chinese/poems`：
-- [ ] 课文分段显示正确
-- [ ] 生字认读/会写数量与教材一致
-- [ ] 古诗填空行与背诵一致
+由用户手动启动应用，按本次改动核对 `/chinese/<bookSlug>` 下的对应页面。
+- [ ] `/reading/<lessonKey>`、`/chars` 核对分段、点读、认写数量和词境读音。
+- [ ] `/poems/<id>?view=study` 与 `/accumulation` 核对讲解。古诗详情去掉查询参数进入逐行默写，积累按条目分段默写。
+- [ ] `/units/<unit>?view=summary` 核对学生展示与管理员「整册审核」，`/special`、词语卡和打印核对听写分组、暂停与归档。
 
 ---
 
 ## 新册首次接入（额外步骤）
 
-若用户要开放全新年级册（如二年级上册 `g2a`），除数据外还需：
-
-1. 新建 `packages/chinese/src/utils/g2a/` 数据目录
-2. 扩展 SQL 生成脚本，输出到 `docs/sql/chinese-g2a/`
-3. `apps/web/src/app/chinese/g2a/page.tsx` + `/chinese/page.tsx` 入口卡片
-4. UI / Context 按 `bookSlug` 传参（路由 `/chinese/g2a` 等）；**本 skill 只改数据时不动 UI**，除非用户明确要求开册
+仅在用户明确要求开册时，新增 `packages/chinese/src/utils/<bookSlug>/`，扩展 `chinese-books.ts` 册别注册、`chinese-book-content.ts` 内容映射和生成脚本。沿用 `apps/web/src/app/chinese/[bookSlug]/` 路由和 `/chinese?choose=1` 选册入口。只改数据时不动 UI。
 
 ---
 

@@ -32,17 +32,12 @@
 
 适合从牛津词卡 PDF、教研 xlsx 一次性导入整个 stage（如 4B、4C）。
 
-1. 准备源文件（PDF 词卡 / xlsx / md）
-2. 在 Cursor 对话执行 **`/add-stage <STAGE> <源文件路径>`**  
-   例：`/add-stage 4C docs/4C.pdf`
-3. Skill 会生成：
-   - `docs/<STAGE>-upsert.sql` — 灌入基础字段
-   - `docs/<STAGE>-update-maps.sql` — 更新音节、关键字等 jsonb 字段
-   - `packages/english/src/utils/english-data-<STAGE>.ts` — 离线备份（runtime 不引用）
-4. **在 Supabase SQL Editor 依次执行** upsert → update-maps，每步后核对词数
-5. 刷新 App，`/english` 词库筛选中应出现新 stage
+1. 在 Codex 中提供词表名称和源文件，例如 `$add-stage 4C docs/4C.pdf`。
+2. 对照原件审核导入清单，确认课程位置、词头、义项及待核项。
+3. 通过 `pnpm vocab:import` 预览。确认导入后按来源增量写入，保留已有课程位置 ID 和学习记录。
+4. 按单元和课次核对导入结果，在 `/english` 查看词表。
 
-详细流程与校验规则见仓库内 `.claude/skills/add-stage/SKILL.md`。
+详见 [add-stage](../../.agents/skills/add-stage/SKILL.md) 和[共享词库导入规范](../../packages/english/SHARED-VOCABULARY.md)。
 
 ---
 
@@ -86,7 +81,7 @@
 |------|------|
 | [`docs/math/how-to-add-lesson.md`](how-to-add-lesson.md) | 面向家长的图文操作说明 |
 | [`docs/add-new-lesson.md`](../add-new-lesson.md) | 技术索引与文件清单 |
-| `.claude/skills/add-lesson/SKILL.md` | AI 录入 skill 完整规范 |
+| [add-lesson](../../.agents/skills/add-lesson/SKILL.md) | 数学讲次录入规范 |
 
 ---
 

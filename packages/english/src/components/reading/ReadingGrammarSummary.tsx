@@ -1,6 +1,6 @@
 'use client'
 
-import Link from 'next/link'
+import CambridgeGrammarLinks from '../../grammar/components/CambridgeGrammarLinks'
 import { GrammarScanImage } from '../../grammar/components/GrammarScanImage'
 import { grammarPageImageUrl } from '../../grammar/types'
 import type {
@@ -12,6 +12,7 @@ import type {
 interface Props {
   refs: ReadingGrammarReference[]
   summary: ReadingGrammarSummaryData
+  active?: boolean
 }
 
 const CARD_STYLES = [
@@ -42,10 +43,17 @@ function SummaryCard({ card, index }: { card: ReadingGrammarSummaryCard; index: 
   )
 }
 
-export default function ReadingGrammarSummary({ refs, summary }: Props) {
-  const primary = refs.find((ref) => ref.role === 'primary')
-  const related = refs.filter((ref) => ref.role !== 'primary')
+export default function ReadingGrammarSummary({ refs, summary, active = true }: Props) {
+  return (
+    <div className="space-y-4">
+      <ReadingGrammarNotes summary={summary} />
+      {active && refs.length > 0 && <CambridgeGrammarLinks refs={refs} />}
+      <ReadingGrammarImages images={summary.images} />
+    </div>
+  )
+}
 
+export function ReadingGrammarNotes({ summary }: Pick<Props, 'summary'>) {
   return (
     <div className="space-y-4">
       <div className={`grid gap-3 ${summary.cards.length > 1 ? 'md:grid-cols-2' : ''}`}>
@@ -83,60 +91,37 @@ export default function ReadingGrammarSummary({ refs, summary }: Props) {
         )}
       </div>
 
-      {primary && (
-        <Link
-          href={`/english/grammar/${primary.book}/${primary.unitNumber}`}
-          className="shadow-sticker-sm flex min-h-12 items-center justify-center rounded-xl bg-teal-600 px-4 text-center text-sm font-black text-white transition hover:-translate-y-0.5"
-        >
-          📗 系统学习：剑桥 Essential Unit {primary.unitNumber} · {primary.label}
-        </Link>
-      )}
-      {related.length > 0 && (
-        <details className="ring-kid-line rounded-xl bg-white p-3 ring-1">
-          <summary className="cursor-pointer text-sm font-bold text-slate-700">
-            基础复习与扩展单元
-          </summary>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {related.map((ref) => (
-              <Link
-                key={`${ref.book}-${ref.unitNumber}`}
-                href={`/english/grammar/${ref.book}/${ref.unitNumber}`}
-                className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-200"
-              >
-                Unit {ref.unitNumber} · {ref.label}
-              </Link>
-            ))}
-          </div>
-        </details>
-      )}
-
-      {summary.images && summary.images.length > 0 && (
-        <section className="space-y-3">
-          <h3 className="text-sm font-bold text-text-primary">教材语法总结</h3>
-          {summary.images.map(({ path, alt, width, height }) => {
-            const url = grammarPageImageUrl(path)
-            return (
-              <a
-                key={path}
-                href={url}
-                target="_blank"
-                rel="noreferrer"
-                aria-label={`打开原图：${alt}`}
-                className="block cursor-zoom-in rounded-xl"
-              >
-                <GrammarScanImage
-                  src={url}
-                  alt={alt}
-                  width={width}
-                  height={height}
-                  loading="lazy"
-                  className="mx-auto block h-auto max-w-full rounded-xl"
-                />
-              </a>
-            )
-          })}
-        </section>
-      )}
     </div>
+  )
+}
+
+export function ReadingGrammarImages({ images }: Pick<ReadingGrammarSummaryData, 'images'>) {
+  if (!images?.length) return null
+  return (
+    <section className="space-y-3">
+      <h3 className="text-text-primary text-sm font-bold">教材语法总结</h3>
+      {images.map(({ path, alt, width, height }) => {
+        const url = grammarPageImageUrl(path)
+        return (
+          <a
+            key={path}
+            href={url}
+            target="_blank"
+            rel="noreferrer"
+            aria-label={`打开原图：${alt}`}
+            className="block cursor-zoom-in rounded-xl"
+          >
+            <GrammarScanImage
+              src={url}
+              alt={alt}
+              width={width}
+              height={height}
+              loading="lazy"
+              className="mx-auto block h-auto max-w-full rounded-xl"
+            />
+          </a>
+        )
+      })}
+    </section>
   )
 }

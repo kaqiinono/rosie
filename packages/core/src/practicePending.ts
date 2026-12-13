@@ -53,6 +53,17 @@ export function notifyPracticePendingChanged(): void {
 export type TodayPlanSubjectKey = 'calc' | 'english' | 'math' | 'chinese'
 export type TodayPlanSyncStatus = 'none' | 'synced' | 'unsynced'
 
+export const PLAN_COMPLETION_EVENT = 'rosie-plan-completion'
+export type PlanCompletionNotice = { userId: string; subject: TodayPlanSubjectKey; date: string }
+
+/** After persistence only. The web app reconciles homework outside the practice save. */
+export function notifyPlanCompletion(userId: string, subject: TodayPlanSubjectKey, date: string) {
+  if (typeof window === 'undefined') return
+  window.dispatchEvent(new CustomEvent<PlanCompletionNotice>(PLAN_COMPLETION_EVENT, {
+    detail: { userId, subject, date },
+  }))
+}
+
 function kindToSubject(kind: PracticePendingKind): TodayPlanSubjectKey | null {
   if (kind === 'calc') return 'calc'
   if (kind === 'chinese') return 'chinese'

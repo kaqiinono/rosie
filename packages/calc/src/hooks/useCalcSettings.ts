@@ -3,11 +3,10 @@
 import { useCallback } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { createUserSessionStore, supabase } from '@rosie/core'
-import type { BlockSel, CalcSettings, CalcTimingMode, MixedOp } from '@rosie/core'
+import type { CalcSettings, CalcTimingMode } from '@rosie/core'
 import { clampBonusSec } from '../utils/calc-session-policy'
-import { normalizeMixedOps, normalizeSelectedBlocks } from '../utils/calc-settings-normalize'
+import { normalizeMixedOps, normalizeSelectedBlocks, storedCalcSources, type StoredCalcSources } from '../utils/calc-settings-normalize'
 import { allocatePercentages } from '../utils/calc-helpers'
-import { isReorderSkeleton } from '../utils/calc-reorder'
 
 const TIMING_MODES: CalcTimingMode[] = ['relaxed', 'strict', 'bonus']
 
@@ -34,15 +33,13 @@ export const DEFAULT_CALC_SETTINGS: CalcSettings = {
   adaptiveExpansionEnabled: false,
 }
 
-interface RawRow {
+interface RawRow extends StoredCalcSources {
   id: string
   name: string
   is_active: boolean
   created_at: string
   updated_at: string
   count_mode: 'auto' | 'manual' | null
-  selected_blocks: (string | BlockSel)[] | null
-  mixed_ops: Partial<MixedOp>[] | null
   sound_enabled: boolean
   include_inverse: boolean | null
   vertical_for_big_numbers: boolean | null
@@ -68,24 +65,6 @@ export interface CalcStrategy {
 
 const STRATEGY_COLUMNS =
   'id,name,is_active,created_at,updated_at,count_mode,selected_blocks,mixed_ops,sound_enabled,last_count,session_counter,include_inverse,vertical_for_big_numbers,carry_assist_enabled,timed_answer_enabled,immersive_mode,timing_mode,bonus_sec,auto_submit_on_match,adaptive_expansion_enabled'
-
-function toBlockSel(v: string | BlockSel): BlockSel {
-  if (typeof v === 'string') return { id: v, count: 100, seconds: 0 }
-  return { id: v.id, count: v.count ?? 100, seconds: v.seconds ?? 0 }
-}
-
-function toMixedOp(v: Partial<MixedOp>): MixedOp {
-  return {
-    id: v.id ?? crypto.randomUUID(),
-    skeleton: v.skeleton!,
-    blockIds: v.skeleton && isReorderSkeleton(v.skeleton) ? [] : v.blockIds ?? [],
-    ...(v.skeleton === 'as_reorder' ? { reorderLimit: v.reorderLimit ?? 100 } : {}),
-    enabled: v.enabled ?? true,
-    label: v.label,
-    count: v.count ?? 20,
-    seconds: v.seconds ?? 0,
-  }
-}
 
 export function normalizeCalcSettings(next: CalcSettings): CalcSettings {
   const selectedBlocks = normalizeSelectedBlocks(next.selectedBlocks).map((block) => ({ ...block }))
@@ -119,8 +98,7 @@ export function normalizeCalcSettings(next: CalcSettings): CalcSettings {
 function rowToSettings(row: RawRow): CalcSettings {
   return normalizeCalcSettings({
     countMode: row.count_mode ?? 'auto',
-    selectedBlocks: (row.selected_blocks ?? ['add:10']).map(toBlockSel),
-    mixedOps: (row.mixed_ops ?? []).map(toMixedOp),
+    ...storedCalcSources(row),
     soundEnabled: row.sound_enabled,
     includeInverse: row.include_inverse ?? false,
     verticalForBigNumbers: row.vertical_for_big_numbers ?? true,

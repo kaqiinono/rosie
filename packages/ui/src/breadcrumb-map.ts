@@ -227,6 +227,8 @@ export const BREADCRUMB_ROUTES: BreadcrumbRoute[] = [
     label: '章节',
   },
   { pattern: ['english', 'grammar'], label: '语法' },
+  { pattern: ['english', 'grammar', 'houhai'], label: '厚海语法' },
+  { pattern: ['english', 'grammar', 'houhai', '[lessonKey]'], label: '本课语法' },
   {
     pattern: ['english', 'grammar', '[book]'],
     label: '{book}',

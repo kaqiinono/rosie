@@ -9,6 +9,8 @@ import { useCalcSessionSummaries } from '@rosie/calc'
 import { useChineseRoadmapPlan } from '@rosie/chinese'
 import { IconButton } from '@rosie/ui/themes'
 import { useAdaptiveDailyHistory } from './useAdaptiveDailyHistory'
+import { useHomeworkCompletions } from '@/lib/time-tree/planSync'
+import { englishPlanDayCompleted } from '@rosie/english/utils/englishPlanDate'
 
 type SubjectKey = 'calc' | 'english' | 'math' | 'chinese'
 type DotState = 'done' | 'partial' | 'todo'
@@ -46,6 +48,7 @@ type PlanCalendarProps = {
 export default function PlanCalendar({ selectedDate, onSelectDate }: PlanCalendarProps) {
   const { user } = useAuth()
   const today = useTodayStr()
+  const checked = useHomeworkCompletions(user?.id, today)
 
   const { allPlans: englishPlans } = useWeeklyPlan(user)
   const { plans: adaptivePlans } = useAdaptiveWordPlan(user)
@@ -117,29 +120,34 @@ export default function PlanCalendar({ selectedDate, onSelectDate }: PlanCalenda
 
     // 口算 — no explicit plan; mark days with sessions (plus today's target).
     const calcDone = calcByDate.get(date)
-    if (calcDone != null) {
+    if (date === today && checked.calc?.includes('daily')) {
+      marks.push({ key: 'calc', state: 'done', future })
+    } else if (calcDone != null) {
       marks.push({ key: 'calc', state: calcDone >= calcTarget ? 'done' : 'partial', future })
     } else if (date === today) {
       marks.push({ key: 'calc', state: 'todo', future: false })
     }
 
     const englishPlan = weeklyPlanForDate(englishPlans, date)
-    if (englishPlan) {
+    const showAdaptive = date === today && adaptivePlan && englishPlan?.planKind !== 'daily' && !englishPlan?.practice
+    if (englishPlan && !showAdaptive) {
       marks.push({
         key: 'english',
-        state: englishPlan.progress[date]?.quizDone ? 'done' : 'todo',
+        state: englishPlanDayCompleted(englishPlan, date) ||
+          (date === today && checked.english?.includes(englishPlan.id ?? '')) ? 'done' : 'todo',
         future,
       })
     } else if (adaptivePlan) {
       const row = adaptiveHistory?.get(date)
-      if (row) marks.push({ key: 'english', state: row.allDone ? 'done' : 'partial', future })
+      if (date === today && checked.english?.includes(adaptivePlan.id)) marks.push({ key: 'english', state: 'done', future })
+      else if (row) marks.push({ key: 'english', state: row.allDone ? 'done' : 'partial', future })
       else if (date === today) marks.push({ key: 'english', state: 'todo', future: false })
     }
 
     // 数学 — per-problem completion within the day's assignment.
     const mathProblems = mathAssignmentsForDate(mathPlans, date)
     if (mathProblems.length) {
-      const doneCount = mathProblems.filter((p) => p.done).length
+      const doneCount = mathProblems.filter(p => p.done || (date === today && checked.math?.includes(p.planId))).length
       marks.push({
         key: 'math',
         state: doneCount === mathProblems.length ? 'done' : doneCount > 0 ? 'partial' : 'todo',
@@ -148,7 +156,7 @@ export default function PlanCalendar({ selectedDate, onSelectDate }: PlanCalenda
     }
 
     // 语文 — a recorded run means done; active-plan days without one are todo.
-    if (chineseRunDates.has(date)) {
+    if (chineseRunDates.has(date) || (date === today && checked.chinese?.length)) {
       marks.push({ key: 'chinese', state: 'done', future: false })
     } else if (
       chineseActivePlan &&

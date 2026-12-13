@@ -15,7 +15,7 @@ import {
 import { usePlaylistPlayer } from '@rosie/player'
 import { useWordsContext } from '@rosie/english'
 import { PlayerDock } from '@rosie/player'
-import { parseFocusLessonKey, readingPassages } from '@rosie/english'
+import { isHouhaiStage, parseFocusLessonKey, readingPassages } from '@rosie/english'
 import { wordKey } from '@rosie/english'
 import { getWordMasteryLevel } from '@rosie/core'
 import { type PlayerTrack } from '@rosie/player'
@@ -43,7 +43,7 @@ export default function ReadingIndexPage() {
   const houhaiStages = useMemo(
     () =>
       [...new Set(readingPassages.map((passage) => passage.stage))]
-        .filter((stage) => stage === '4A' || stage === '5A')
+        .filter(isHouhaiStage)
         .sort((a, b) => b.localeCompare(a)),
     [],
   )

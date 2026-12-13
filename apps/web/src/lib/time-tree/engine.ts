@@ -310,6 +310,11 @@ function recordBoardProgress(tree: TreeData, step: WorkStep, action: TreeAction,
   requireState(command.unitIds.every(id => allowed.has(id)), command.complete
     ? '作业内容或开放日期已变化，请查看最新作业。' : '只能撤销尚未结算的看板记录。')
   const requested = new Set(command.unitIds)
+  if (!command.complete && step.practice?.key) {
+    const previous = step.planUndo?.day === tree.today && step.planUndo.key === step.practice.key
+      ? step.planUndo.unitIds : []
+    step.planUndo = { day: tree.today, key: step.practice.key, unitIds: [...new Set([...previous, ...requested])] }
+  }
   const completed = new Set(state.completedUnitIds)
   const receipts = new Map(step.boardProgress?.map(receipt => [receipt.unitId, receipt]))
 

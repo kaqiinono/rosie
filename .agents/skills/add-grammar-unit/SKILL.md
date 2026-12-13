@@ -1,7 +1,7 @@
 ---
 name: add-grammar-unit
-description: Add or re-extract an English grammar unit to the Rosie platform — renders PDF pages, extracts via qwen-vl-max Vision LLM, quality-reviews the JSON, uploads page images to Storage, and upserts into Supabase grammar_units via scripts/extract-grammar-unit.mjs. Supports multiple books (essential/intermediate/advanced) via --book flag. Use when the user asks to 添加语法单元, 提取 Unit N, 批量提取语法, re-extract a bad unit, or /add-grammar-unit.
-version: 1.4.0
+description: Add or re-extract Cambridge grammar units in Rosie, including PDF extraction, JSON review, Baidu page images and Supabase grammar_units. 用于添加、批量提取或重新录入剑桥英语语法单元。
+version: 1.5.0
 trigger: /add-grammar-unit
 ---
 
@@ -15,8 +15,8 @@ trigger: /add-grammar-unit
 写入走 service-role），进度在 `grammar_mastery`（复合 PK `(user_id, book, unit_number)`）。
 前端信息架构：`/english/grammar`（书籍列表 + 全局检索，结果按书分区）→
 `/english/grammar/{book}`（书内单元列表）→ `/english/grammar/{book}/{unit}`（单元页）。
-原文图片存 Supabase Storage `grammar-pages` bucket（路径 `{book}/unit{NNN}/page-{NNNN}.png`），
-`grammar_units.page_images` jsonb 列存储 `[{page, path, type, crop?}]`（`crop` 为内容区域
+原文图存于共享百度网盘 `/airosie/project/grammar-pages/`。按[项目文件存储](../../../docs/project-file-storage.md)保留相对对象键，普通单元用 `{book}/unit{NNN}/page-{NNNN}.png`，文件名使用 PDF 页码。
+`grammar_units.page_images` 的 `page` 为印刷页码，`path` 只存相对键。完整结构为 `[{page, path, type, crop?}]`（`crop` 为内容区域
 归一化 0-1000 坐标 `{x1,y1,x2,y2}`，新提取的页才有，旧数据无此字段）。前端三 tab：讲解/练习/原文，
 页码角标 `p.N` 可点击弹出原文图片预览。
 书尾延展位 116-169：附录（appendix-1~7）/补充练习（supp-01~35，仅练习无 lesson）/学习指导
@@ -29,8 +29,9 @@ trigger: /add-grammar-unit
 
 ## 前置条件
 
-- `apps/web/.env.local`：`AI_EMBED_API_KEY`、`AI_EMBED_BASE_URL`、`NEXT_PUBLIC_SUPABASE_URL`、
-  `SUPABASE_SERVICE_ROLE_KEY`（缺一不可；缺 API key 报 503 类错误，缺 service-role 拒绝入库）
+- [提取脚本](../../../scripts/extract-grammar-unit.mjs)使用 `apps/web/.env.local`。图文提取需要 `AI_EMBED_API_KEY` 和 `AI_EMBED_BASE_URL`。`--no-upload` 跳过网盘与数据库写入，仍可能向已配置的视觉模型发送教材页。
+- 入库需要 `NEXT_PUBLIC_SUPABASE_URL`、`SUPABASE_SERVICE_ROLE_KEY` 和 `/admin/sync` 中有效的共享网盘授权。服务端凭据不得写入交付物。仅要求提取时停在本地审核稿。
+- 安装依赖、环境检查、启动服务、构建、测试、类型检查和页面验收均由用户手动触发。提取和入库保留脚本内置的页码校验与上传校验。
 - `pdftoppm` 可用（brew poppler）
 - PDF 按书放置：`docs/english/剑桥初级英语语法.pdf` / `剑桥中级英语语法.pdf` / `剑桥高级英语语法.pdf`
 - migration `0025_add_grammar_book_dimension` + `0026_add_grammar_page_images` 已应用；
@@ -45,7 +46,7 @@ trigger: /add-grammar-unit
 - [ ] Step 2: 提取（先 --no-upload）
 - [ ] Step 3: 质量审核（对照原书页图）
 - [ ] Step 4: 入库（--upload-only，含图片上传 + 数据 upsert）
-- [ ] Step 5: 页面验证
+- [ ] Step 5: 用户手动验收页面
 - [ ] Step 6: 后置同步（AI 知识库 / 锚点）
 ```
 
@@ -109,17 +110,14 @@ node scripts/extract-grammar-unit.mjs --unit <N> --no-upload [--book <id>]
 node scripts/extract-grammar-unit.mjs --unit <N> --upload-only [--book <id>]
 ```
 
-幂等入库：**POST 纯插入 → 409 冲突转 PATCH 全字段覆盖**两段式（本项目 PostgREST 对既有行
-的 merge-duplicates 冲突检测失效，走 INSERT 分支会报 23502 title NOT NULL，勿改回 upsert）。
-`--upload-only` 同时执行：
-1. 上传本地 PNG 到 Storage `grammar-pages` bucket（路径 `x-upsert` 幂等覆盖）
-2. 写入 `grammar_units` 行（含 `page_images` 列；`search_text` 由
-   `scripts/grammar-search-text.mjs` 自动生成，无需手填）——入库后新单元即可被首页
-   高级检索命中（无 lesson 的书尾条目 search_text 仅含标题/分类元数据）
+执行前按 `book` 和 `unit_number` 对照目标记录，保留管理员后续编辑。`output/grammar-pages/` 的 PNG 缓存仅按 PDF 页码命名。切换书籍时逐页确认图片来自目标书，避免用同页码的其他教材覆盖原图。
 
-入库后 `unit.json` 三件套建议随代码提交留档。
+1. `--upload-only` 读取已审核的 `unit.json`，按 `page_images[].path` 通过 `putProjectObject` 覆盖并校验网盘文件。缺失的本地 PNG 可能只产生警告，先补齐所需原图再上传。授权失效时在「同步管理」续期后从受影响单元恢复。
+2. 图片处理后，脚本向 `grammar_units` 插入记录，遇到唯一键冲突时按书及单元号更新。`scripts/grammar-search-text.mjs` 自动生成 `search_text`。图片上传和数据库写入分别记录结果，缺图或部分失败不得标为已完整入库。
 
-**Step 5: 页面验证**
+保留审核后的本地产物以便续作。未经要求不提交或发布教材原件。
+
+**Step 5: 用户手动验收页面**
 
 `/english/grammar/<book>/<N>`：讲解/练习/原文三 tab 渲染、`p.N` 页码角标可点击弹出原文预览、
 判题（填空答对变绿）、全部答对后 `grammar_mastery` 写入且书内列表出 ⭐已掌握。
@@ -129,13 +127,9 @@ node scripts/extract-grammar-unit.mjs --unit <N> --upload-only [--book <id>]
 
 **Step 6: 后置同步**
 
-1. **AI 知识库**（有 lesson 的单元才需要）：`node scripts/ai-sync-db.mjs --tables=grammar_units`
-   （需 dev server 在跑 + AI_EMBED_*），幂等覆盖，同步后「不不」才能检索到新语法点。
-2. **存量 search_text 回填**（仅当存在未经新 upsert 路径入库的旧行，否则首页高级检索
-   搜不到这些单元）：`node scripts/tmp/backfill-grammar-search-text.mjs`（幂等）。
-3. **锚点字段**（仅书尾相关）：新增/重提取补充练习后跑
-   `node scripts/grammar-backmatter-anchors.mjs`（正文单元的 supp_entries/study_guide_units）与
-   `node scripts/grammar-supp-units-patch.mjs`（补充练习的 units 列）；两者均为 PATCH 精确更新。
+1. 任务包含 AI 知识库同步且单元有 lesson 时，用 `node scripts/ai-sync-db.mjs --tables=grammar_units` 同步讲解。该操作按表执行，依赖 `AI_EMBED_*` 与已运行的 Rosie 服务。服务不可用时标明待同步，不自行启动。
+2. 旧记录缺失 `search_text` 时，按当前 `buildGrammarSearchText` 生成检索内容。需要数据迁移时遵循[仓库迁移指南](../../../supabase/README.md#forward-migrations)，只处理目标行。
+3. 书尾内容调整时，核对正文单元的 `supp_entries`、`study_guide_units` 和补充练习的 `units`。保留现有有效关联，仅按原书依据修订受影响的锚点。
 
 ## ⚠️ 常见失误
 
@@ -149,7 +143,7 @@ node scripts/extract-grammar-unit.mjs --unit <N> --upload-only [--book <id>]
 | 多空答案匹配不上 | `answer` 多空须用 `, ` 或 `. ` 分隔且段数 = 空格数 |
 | `unitNumber 不一致` WARN | 页码映射错位（渲染到了别的单元）——修 page-map 重提取 |
 | 提取结果明显缺内容 | 模型截断（max_tokens 上限）→ `--force` 重提取，仍失败则考虑单页拆两次提问 |
-| 想重提取已入库单元 | 直接再跑一遍全流程（幂等覆盖），无需先删行 |
+| 重提取已入库单元 | 先生成审核稿，合并线上编辑后再按授权入库，保留原行 |
 | 入库报 `23502 title NOT NULL` | PostgREST merge-duplicates 冲突检测失效——CLI 已用 POST→409→PATCH 规避，若自行写脚本勿用 `resolution=merge-duplicates` upsert，改用 PATCH |
 | `--backmatter supp-1` 报 key 不存在 | key 须零填充为 `supp-01`（区间语法 `supp-1-35` 除外）|
 | 新单元在 AI 助手里搜不到 | 漏跑 Step 6 的知识库同步（`ai-sync-db.mjs --tables=grammar_units`）|
@@ -162,7 +156,7 @@ node scripts/extract-grammar-unit.mjs --unit <N> --upload-only [--book <id>]
 1. `packages/english/src/grammar/types.ts`：union 加成员 + `normalizeBlocks`/`normalizeExercises` 加分支；
 2. `LessonView.tsx` 的 `BlockView`（或 `ExerciseView`）加渲染分支；
 3. `scripts/extract-grammar-unit.mjs` 的 `EXTRACTION_PROMPT` 同步块型说明；
-4. `pnpm --filter @rosie/english typecheck` + 重跑一个单元端到端验证。
+4. 将 `pnpm --filter @rosie/english typecheck` 和单元端到端验证列为用户手动验收项。
 
 ## 新增一本书
 

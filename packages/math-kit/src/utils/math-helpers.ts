@@ -246,7 +246,7 @@ export type BuildMathFlexiblePlanOptions = {
   progress?: Record<string, MathDayProgress>
 }
 
-function isExistingDayFullyComplete(
+export function isExistingDayFullyComplete(
   day: MathWeeklyPlanDay,
   progress: Record<string, MathDayProgress> | undefined,
 ): boolean {

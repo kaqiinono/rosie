@@ -1,34 +1,45 @@
 'use client'
 
 import Link from 'next/link'
+import { ArrowIcon, BookOpen, StickerCard } from '@rosie/ui'
+import { Badge } from '@rosie/ui/themes'
 import { BACKMATTER_ICONS } from '../grammar-toc'
 import { GRAMMAR_BOOKS, type GrammarBookId, type GrammarMasteryMap } from '../types'
-import { splitSnippetParts, type GrammarSearchHit } from '../grammar-search'
+import { MAX_RESULTS, splitSnippetParts, type GrammarSearchHit } from '../grammar-search'
 import type { GrammarOverviewEntry } from '../hooks/useGrammarOverview'
 
-type MasteryBadgeKind = 'new' | 'in-progress' | 'mastered'
+const BOOK_ACCENTS = {
+  essential: { color: 'blue', text: 'text-sky-800' },
+  intermediate: { color: 'violet', text: 'text-violet-800' },
+  advanced: { color: 'orange', text: 'text-orange-800' },
+} as const
 
-export function masteryBadge(
-  entry: GrammarOverviewEntry,
-  mastery: GrammarMasteryMap,
-): { label: string; className: string } | null {
+export function masteryBadge(entry: GrammarOverviewEntry, mastery: GrammarMasteryMap) {
   if (entry.locked) return null
   const record = mastery[`${entry.book}:${entry.unitNumber}`]
-  const kind: MasteryBadgeKind = record ? (record.mastered ? 'mastered' : 'in-progress') : 'new'
-  if (kind === 'mastered')
-    return { label: '⭐ 已掌握', className: 'bg-app-green-light text-app-green-dark' }
-  if (kind === 'in-progress') return { label: '练习中', className: 'bg-amber-100 text-amber-700' }
-  return { label: '新', className: 'bg-surface-dim text-text-muted ring-1 ring-border-light' }
+  if (record?.mastered)
+    return {
+      label: '⭐ 已掌握',
+      color: 'green',
+      className: 'bg-app-green-light text-app-green-dark',
+    } as const
+  if (record)
+    return { label: '练习中', color: 'amber', className: 'bg-amber-100 text-amber-700' } as const
+  return {
+    label: '新',
+    color: 'gray',
+    className: 'bg-surface-dim text-text-muted ring-1 ring-border-light',
+  } as const
 }
 
 /** 摘要高亮：按 ranges 切分片段文本（重叠区间由 splitSnippetParts 截断），命中区间套 emerald 高亮 */
-function SnippetHighlight({ text, ranges }: { text: string; ranges: [number, number][] }) {
+export function SnippetHighlight({ text, ranges }: { text: string; ranges: [number, number][] }) {
   const parts = splitSnippetParts(text, ranges)
   return (
-    <p className="text-text-muted mt-1.5 line-clamp-2 text-xs leading-relaxed">
+    <p className="text-text-secondary mt-1.5 text-sm leading-relaxed">
       {parts.map((p, i) =>
         p.hit ? (
-          <mark key={i} className="rounded bg-emerald-100 px-0.5 font-bold text-emerald-700">
+          <mark key={i} className="rounded bg-emerald-100 px-0.5 font-bold text-emerald-900">
             {p.text}
           </mark>
         ) : (
@@ -41,58 +52,67 @@ function SnippetHighlight({ text, ranges }: { text: string; ranges: [number, num
 
 function ResultCard({ hit, mastery }: { hit: GrammarSearchHit; mastery: GrammarMasteryMap }) {
   const { entry } = hit
+  const accent = BOOK_ACCENTS[entry.book]
   const badge = masteryBadge(entry, mastery)
-  // 书尾条目不显示延展位编号，以类别图标代替（与单元列表页 UnitCard 一致）
-  const badgeContent = entry.locked ? '🔒' : (BACKMATTER_ICONS[entry.category] ?? entry.unitNumber)
+  const backmatter = BACKMATTER_ICONS[entry.category]
   const inner = (
-    <>
-      <span
-        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-black ${
-          entry.locked
-            ? 'bg-surface-dim text-text-muted ring-border-light ring-1'
-            : 'shadow-sticker bg-teal-600 text-white'
-        }`}
+    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 sm:flex-nowrap sm:px-1">
+      <Badge
+        color={entry.locked ? 'gray' : accent.color}
+        variant="soft"
+        radius="full"
+        size="2"
+        className="shrink-0"
       >
-        {badgeContent}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span
-          className={`block truncate text-sm font-bold ${entry.locked ? 'text-text-muted' : 'text-text-primary'}`}
-        >
+        {entry.locked ? (
+          '未解锁'
+        ) : backmatter ? (
+          <>
+            <span aria-hidden>{backmatter}</span>
+            {entry.categoryZh}
+          </>
+        ) : (
+          <span className="tabular-nums">Unit {entry.unitNumber}</span>
+        )}
+      </Badge>
+      <div className="order-last min-w-0 basis-full [overflow-wrap:anywhere] sm:order-none sm:flex-1">
+        <p className="text-text-primary text-base leading-snug font-bold">
           {entry.title}
-        </span>
+        </p>
         {entry.titleZh && (
-          <span className="text-text-secondary block truncate text-xs">{entry.titleZh}</span>
+          <p className="text-text-secondary mt-0.5 text-sm">{entry.titleZh}</p>
         )}
         {hit.snippet && <SnippetHighlight text={hit.snippet.text} ranges={hit.snippet.ranges} />}
-      </span>
+      </div>
       {badge && (
-        <span
-          className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${badge.className}`}
-        >
+        <Badge color={badge.color} variant="soft" radius="full" className="shrink-0">
           {badge.label}
+        </Badge>
+      )}
+      {!entry.locked && (
+        <span className={`ml-auto shrink-0 ${accent.text}`} aria-hidden>
+          <ArrowIcon size={18} />
         </span>
       )}
-    </>
+    </div>
   )
 
   if (entry.locked) {
     return (
-      <div
-        className="bg-surface/60 ring-border-light pointer-events-none flex items-center gap-3 rounded-xl p-3 opacity-60 ring-1"
-        aria-disabled
-      >
+      <StickerCard variant="soft" tone="paper" size="sm" radius="md" aria-disabled>
         {inner}
-      </div>
+      </StickerCard>
     )
   }
   return (
-    <Link
-      href={`/english/grammar/${entry.book}/${entry.unitNumber}`}
-      className="bg-surface ring-border-light hover:ring-app-blue/40 hover:shadow-sticker flex items-center gap-3 rounded-xl p-3 ring-1 transition-all hover:-translate-y-0.5"
-    >
-      {inner}
-    </Link>
+    <StickerCard asChild interactive size="sm" elevation="sm" radius="md">
+      <Link
+        href={`/english/grammar/${entry.book}/${entry.unitNumber}`}
+        className="no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+      >
+        {inner}
+      </Link>
+    </StickerCard>
   )
 }
 
@@ -114,17 +134,25 @@ export default function GrammarSearchResults({
     byBook.set(hit.entry.book, list)
   }
   return (
-    <div className="flex flex-col gap-5">
-      {Object.values(GRAMMAR_BOOKS)
-        .filter((b) => byBook.has(b.id))
-        .map((b) => (
-          <section key={b.id}>
-            <h2 className="text-text-primary mb-2 flex items-center gap-2 text-sm font-black">
-              <span className="inline-block h-4 w-1 rounded-full bg-emerald-500" />
-              📗 {b.labelZh}
+    <div className="flex flex-col gap-6">
+      {Object.values(GRAMMAR_BOOKS).map((b) => {
+        const results = byBook.get(b.id)
+        if (!results) return null
+        const accent = BOOK_ACCENTS[b.id]
+        return (
+          <section key={b.id} aria-labelledby={`grammar-results-${b.id}`}>
+            <h2
+              id={`grammar-results-${b.id}`}
+              className={`mb-3 flex flex-wrap items-center gap-2 text-lg font-black ${accent.text}`}
+            >
+              <BookOpen aria-hidden size={22} />
+              {b.labelZh}
+              <Badge color={accent.color} variant="soft" radius="full">
+                {results.length} 条
+              </Badge>
             </h2>
-            <div className="flex flex-col gap-2.5">
-              {(byBook.get(b.id) ?? []).map((hit) => (
+            <div className="flex flex-col gap-3">
+              {results.map((hit) => (
                 <ResultCard
                   key={`${hit.entry.book}:${hit.entry.unitNumber}`}
                   hit={hit}
@@ -133,10 +161,11 @@ export default function GrammarSearchResults({
               ))}
             </div>
           </section>
-        ))}
+        )
+      })}
       {truncated && (
-        <p className="text-text-muted py-1 text-center text-xs font-bold">
-          结果较多，只显示前 30 条，试试更精确的关键字 🔍
+        <p className="text-text-secondary py-1 text-center text-sm font-bold">
+          只显示前 {MAX_RESULTS} 条结果，试试更精确的关键词。
         </p>
       )}
     </div>

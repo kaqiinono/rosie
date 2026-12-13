@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useMemo } from 'react'
 import type { User } from '@supabase/supabase-js'
-import { BUSINESS_TIME_ZONE, createUserSessionStore, useTodayStr, migrateLegacyPlanPending, getWeekStart, supabase, todayStr } from '@rosie/core'
+import { BUSINESS_TIME_ZONE, createUserSessionStore, useTodayStr, migrateLegacyPlanPending, getWeekStart, notifyPlanCompletion, supabase, todayStr } from '@rosie/core'
 import type { MathWeeklyPlan, MathDayProgress, MathDeferredBatch, MathPlanProblem } from '@rosie/core'
 import {
   addPlanDays,
   collectOverduePlanProblems,
   ensureMathPlanAssignmentIds,
+  isExistingDayFullyComplete,
   normalizeMathPlanProgress,
   planEndDate,
 } from '@rosie/math-kit/utils/math-helpers'
@@ -204,6 +205,11 @@ export function useMathWeeklyPlan(user: User | null) {
     })
     if (error) throw error
     await mathWeeklyPlansStore.refreshInBackground(user.id)
+    const saved = mathWeeklyPlansStore.getSessionData(user.id)?.find(item => item.id === plan.id)
+    const day = saved?.days.find(item => item.date === date)
+    if (saved && day && isExistingDayFullyComplete(day, saved.progress) && !isExistingDayFullyComplete(day, plan.progress)) {
+      notifyPlanCompletion(user.id, 'math', date)
+    }
   }, [user])
 
   const postponeAllOverdue = useCallback(async (): Promise<{

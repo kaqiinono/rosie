@@ -215,7 +215,15 @@ describe('Stage 5A Unit 1 Lesson 3 reading course', () => {
       'place-description-writing',
     ])
     const grammar = sections.find((section) => section.type === 'grammar')
-    expect(grammar?.grammarRefs.find((ref) => ref.role === 'primary')?.unitNumber).toBe(95)
+    expect(grammar?.grammarRefs.map(({ book, unitNumber, role }) => [book, unitNumber, role])).toEqual([
+      ['essential', 101, 'primary'],
+      ['essential', 102, 'primary'],
+      ['intermediate', 92, 'extension'],
+      ['intermediate', 93, 'extension'],
+      ['intermediate', 94, 'extension'],
+      ['intermediate', 95, 'extension'],
+      ['intermediate', 96, 'extension'],
+    ])
     expect(grammar?.summary.reminders).toContain('非限定性关系从句不能用 that。')
     const writing = sections.find((section) => section.type === 'writing')
     expect(writing?.modelAnswer).toHaveLength(5)
@@ -229,21 +237,24 @@ describe('Stage 5A Unit 2 reading courses', () => {
       lesson: 'Lesson 1',
       paragraphs: 4,
       sectionIds: ['power-in-the-path-reading', 'past-tenses-and-used-to'],
-      primaryGrammar: 8,
+      primaryGrammar: [14, 36],
+      extension: ['intermediate', 18],
     },
     {
       key: '5a-u2l2',
       lesson: 'Lesson 2',
       paragraphs: 4,
       sectionIds: ['outer-space-reading', 'present-perfect-simple'],
-      primaryGrammar: 11,
+      primaryGrammar: [15, 16, 17],
+      extension: ['essential', 20],
     },
     {
       key: '5a-u2l3',
       lesson: 'Lesson 3',
       paragraphs: 5,
       sectionIds: ['technology-impact', 'so-and-such', 'new-gadget-email'],
-      primaryGrammar: 99,
+      primaryGrammar: [],
+      extension: ['intermediate', 102],
     },
   ] as const
 
@@ -253,6 +264,7 @@ describe('Stage 5A Unit 2 reading courses', () => {
     paragraphs,
     sectionIds,
     primaryGrammar,
+    extension,
   }) => {
     const passage = findPassageByKey(key)
     const sections = passage?.learningSections ?? []
@@ -260,7 +272,11 @@ describe('Stage 5A Unit 2 reading courses', () => {
     expect(passage?.paragraphs).toHaveLength(paragraphs)
     expect(sections.map((section) => section.id)).toEqual(sectionIds)
     const grammar = sections.find((section) => section.type === 'grammar')
-    expect(grammar?.grammarRefs.find((ref) => ref.role === 'primary')?.unitNumber).toBe(primaryGrammar)
+    expect(grammar?.grammarRefs.filter((ref) => ref.role === 'primary').map((ref) => ref.unitNumber))
+      .toEqual(primaryGrammar)
+    expect(grammar?.grammarRefs).toContainEqual(
+      expect.objectContaining({ book: extension[0], unitNumber: extension[1], role: 'extension' }),
+    )
   })
 
   it('keeps Unit 2 glossary entries outside the complete 5A word library', () => {

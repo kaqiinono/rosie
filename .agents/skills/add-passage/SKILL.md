@@ -1,21 +1,17 @@
 ---
 name: add-passage
-description: Append a new reading passage to the Rosie English reading module — adds one entry to the readingPassages array in packages/english/src/utils/reading-data.ts (data only; all reading components read from it by (unit, lesson)). Use when the user provides passage text + a lesson key to add a 课文.
-version: 1.1.0
+description: Add or correct an English textbook passage and its glossary in Rosie when the user provides the text and a stage, unit and lesson. 用于单独录入或修订英语课文。
+version: 1.2.0
 trigger: /add-passage
 ---
 
 # /add-passage — 新增阅读课文
 
-在 `packages/english/src/utils/reading-data.ts` 的 `readingPassages` 数组里追加一篇新的课文。**所有阅读相关组件**（PassageView、WordPopup、ParagraphRecallQuiz、GlossaryPopup、Type D 题型）都从这个文件按 `(unit, lesson)` 取数据，**只改数据、不动组件**。
+按 [英语模块指南](../../../packages/english/AGENTS.md) 维护 [reading-data.ts](../../../packages/english/src/utils/reading-data.ts) 的 `readingPassages`，只改目标课文数据。整课练习、语法和写作见 [add-english-lesson](../add-english-lesson/SKILL.md)，独立故事书见 [add-story](../add-story/SKILL.md)。
 
 ## 前置条件
 
-用户至少必须提供：
-1. **课文文本**（贴在对话里 / 放在 `docs/<KEY>.md`）
-2. **课次** — 例如 "Unit 6 Lesson 1"
-
-如果两项之一缺失，**先问用户**，不要猜。可选：`title`（不给就从课文首句里挑一个）。
+从用户材料或已有记录确认课文、原题名和 `stage / unit / lesson`，如 `4A / Unit 5 / Lesson 2`。不同册可有相同单元和课次，归属不清时先询问。按完整三元组和 key 查重，修订已有课文时保留原 key 及无关字段。
 
 ## 推荐的文档格式
 
@@ -39,30 +35,24 @@ ProperName2：中文释义
 - **`# 超纲词汇` 顶层条目** → 进 `glossary`，`category: '超纲词汇'`
 - **`## 专有名词` 子条目** → 也进 `glossary`，`category: '专有名词'` + `isProperNoun: true`
 
-`# 超纲词汇` 和 `## 专有名词` 是相对于 `reading-data.ts` 中 lesson 主词表**独立的辅助词表**，专门给"读得磕巴但不需要背"的词做in-passage查词支持。它们不参与 mastery / 回想 / 前测，只在课文里画灰色虚线下划线 + 顶部「📒 难点词」面板里分组列出。
+`glossary` 仅用于阅读查词和「难点词」面板。保留确有助读价值且未命中词库的词条，不参与 mastery、回想或前测。
 
 ## 执行步骤
 
-### 1. 找到这一课的全部单词
-```
-grep -n '"unit": "Unit X"' packages/english/src/utils/english-data.ts  # 替换 X 为实际数字
-```
-列出所有 lesson 对应的 `word` 值。**特别标注多词短语**（如 `nature reserve` / `boarding school` / `in the wild` / `time off`）—— 这些需要在课文里逐字出现才能高亮。
+### 1. 区分本课词与跨册高亮
+
+从[共享词库](../../../packages/english/SHARED-VOCABULARY.md)的 `vocabulary_positions` 按 `(stage, unit, lesson)` 取得本课词。普通高亮还会匹配厚海其他册，开启「只看本课词」和段落回想都只用本课词。静态备份仅供参考，读不到当前词库时列出待核项。
 
 ### 2. 清理课文文本
 
-源文本（尤其是 transcript）经常有：
-- 句子中间断行 → 重新合并
-- 数字写成英文 ("one thousand one hundred hectare") → 改成 "1,100 hectare"
-- 不一致的大小写 ("southern cross" / "Southern Cross") → 统一
-- Dialogue 里 `**Angela:**` 之类的 markdown 标记 → 保留 "Angela:" 文本形式（去掉 **）
+按教材自然段保留原拼写、数字、标点和说话人。合并排版造成的句中断行，去掉说话人名称外的 Markdown 加粗。日期和小标题按正文段落索引放入 `paragraphTitles`。
 
-整理成 **4–6 段**结构清晰的段落。Q&A dialogue 可以按"一问一答 = 一段"或"相关主题合并"组织。
+修改已有课文的句子或分段前，按 [add-listening](../add-listening/SKILL.md) 对照 `readingSegments`、`listeningBreaks`、`narrationCues` 及已绑定听记锚点。分段或原文变化可能使人工对齐失效，列出需重标的片段，保留未受影响的标记。
 
 ### 3. 核对单词在课文中的出现情况
 
 对每个 vocab 词跑一遍：
-- 多词短语必须**逐字出现**（"nature reserve" 必须以这种形式出现，"nature... reserve" 不行）
+- 对照 `buildEntryRegex` 和 `resolveWordFormMatch` 核对完整短语及受支持的词形，保留原文。不要为增加命中率改写教材。
 - **常见英语变体会自动匹配**:
   - 复数 `-s` / `-es`: `exam` → `exams`、`box` → `boxes`
   - 第三人称 `-s`: `walk` → `walks`
@@ -76,7 +66,7 @@ grep -n '"unit": "Unit X"' packages/english/src/utils/english-data.ts  # 替换 
   - 特殊第三人称：`have → has`、`be → is`
   - 特殊比较级：`good → better/best`
   - 需要尾辅音双写的规则动词/形容词：`run → running`、`stop → stopped`。在 `wordForms` 中填写实际形式，并在 `disableGenerated` 中关闭相应默认类别，避免错误的 `runing` / `stoped` 也被匹配。
-- 如果正文出现规则外形式而词条没有 `wordForms`，先补全词条数据再录入课文；新增或补全词条时同时填写结构化 `partOfSpeech`（如 `n.`、`v.`、`adj.`），不要复制一个变形词条，也不要降级为 glossary。
+- 如果正文出现规则外形式而词条没有 `wordForms`，记录待补位置、词性和词形。词库修订在任务范围内时按 [add-stage](../add-stage/SKILL.md) 更新原位置的 `position.word_forms`，保留 ID。不要重复建词或降级为 glossary。
 - **不会**自动匹配派生词:
   - 名词派生: `solve` → `solution`、`care` → `careful`
   - 派生名词/形容词: `act` → `active`、`interest` → `interesting`(*实际能匹配,因为 `interest` + `-ing` 走简单后缀*)
@@ -104,22 +94,22 @@ grep -n '"unit": "Unit X"' packages/english/src/utils/english-data.ts  # 替换 
 },
 ```
 
-如果用户引入了**新的 category 字符串**（比如 "动植物与自然"、"户外活动与地理计量"），同时**也要去更新** `packages/english/src/components/reading/GlossaryPanel.tsx` 顶部的 `CATEGORY_EMOJI` 映射，给新 category 配一个 emoji，否则会 fallback 到 `📁`。
+`GlossaryPanel` 直接显示 `category`。难点词另有正文写法时，在 `matchForms` 填写实际出现的完整形式。
 
 ### 5. 追加到 readingPassages
 
-在 `packages/english/src/utils/reading-data.ts` 的 `readingPassages` 数组里加一项：
+新课按 `buildPassageKey(stage, unit, lesson)` 生成唯一 key。以下用已存在的 4A U5L2 示意字段，勿重复追加。
 
 ```txt
 {
-  key: 'u6l1',                  // 短 slug,小写无空格
-  unit: 'Unit 6',               // 必须与 english-data.ts 完全一致(带空格)
-  lesson: 'Lesson 1',           // 必须与 english-data.ts 完全一致(带空格)
+  key: '4a-u5l2',
+  stage: '4A',
+  unit: 'Unit 5',
+  lesson: 'Lesson 2',
   title: 'A School on a Nature Reserve',
   paragraphs: [
     '第一段...',
     '第二段...',
-    // 4–6 段
   ],
   glossary: [                   // 没有难点词的课文可省略此字段
     // 超纲词汇 + 专有名词 entries
@@ -127,37 +117,17 @@ grep -n '"unit": "Unit X"' packages/english/src/utils/english-data.ts  # 替换 
 },
 ```
 
-**unit/lesson 字符串必须和 `english-data.ts` 一字不差**（包括空格）—— `'Unit 6'` 而不是 `'Unit6'`，`'Lesson 1'` 而不是 `'Lesson1'`。
+`stage`、`unit`、`lesson` 与共享词库中的课程位置逐字一致，包括空格。
 
-### 6. 验证
+### 6. 用户手动验收
 
-```
-pnpm lint                       # 必须 0 errors(warnings 可忽略)
-pnpm dev                        # 启动开发服务器
-```
+安装、启动服务、构建、测试和检查均由用户手动触发。验收入口为 `/english/words/reading/<key>`。
 
-打开 `http://localhost:3000/english/words/reading/<key>`，确认：
-- [ ] 标题正确显示
-- [ ] 标题卡顶部出现「📋 前测」+ (如果有 glossary) 「📒 难点词 N」芯片
-- [ ] 大部分（>80%）lesson words 在文中被彩色胶囊高亮(若全部未出现见 step 3 说明)
-- [ ] 多词短语作为**一个** pill 高亮，没有被拆成两个
-- [ ] 特殊变形显示原文表面形式，点击后归回原词并显示词形关系；挖空能挖掉实际表面形式
-- [ ] 尾辅音双写词已在词库填写实际 `wordForms`，并用 `disableGenerated` 屏蔽同类别的错误默认形式
-- [ ] 课文里 glossary 词被灰色虚线下划线标注（专有名词额外 italic）
-- [ ] 点击灰色虚线词弹出难点词卡(EN/中 双语释义 + IPA + 🔊)
-- [ ] 点击「📒 难点词」芯片展开分组面板(按 category 分组,每组带 emoji)
-- [ ] 点击「📋 前测」芯片打开本课词汇+挖空填词题
+- [ ] 册别、标题、自然段、小标题与原文一致。「预习」、段落回想和「只看本课词」范围正确。
+- [ ] 跨册高亮显示正确来源，短语整体命中，变形词能打开原词卡并按原文挖空。
+- [ ] 有 glossary 时可打开「难点词」并切换卡片和列表。已绑定的音频与句子仍对应。
 
-## 触发 Type D 题型 / Today 入口的额外步骤
-
-阅读页本身不需要任何额外配置即可访问。但如果要让：
-- 单词卡正面显示"📖 课文原句"区块
-- 练习里出现 Type D 课文语境填空
-- Today 页出现"📖 建议先读课文"入口
-
-用户需要在**周计划创建**时把这一课标 ⭐ 重点（计划 → 选课 → ⭐）。这会写入 `WeeklyPlan.focusLessonKey`，其他三个模块都根据这个字段决定是否启用上述功能。
-
-如果用户只想测试阅读页本身，可以跳过这步。
+单词卡原句和 Type D 按每个词所属课次的 `findPassage` 和 `findSentenceForWord` 判断可用性。今日阅读优先推荐当天新词涉及的重点课，否则按新词数选择有课文的课次。录入课文无需修改周计划。
 
 ## 用户提供的补充信息
 
