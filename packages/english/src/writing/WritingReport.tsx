@@ -1,44 +1,54 @@
 'use client'
 
+import { useTodayStr } from '@rosie/core'
 import { LearningIcon, LinkButton, StickerCard } from '@rosie/ui'
 import { Badge, Button, Progress } from '@rosie/ui/themes'
-import { assessments } from './course/assessments'
+import AssessmentComparison, { type ComparisonProps } from './course/AssessmentComparison'
+import IndependenceReport from './independence/IndependenceReport'
+import { delayedPractice, genreWorks, isCurriculumWork, latestTopics } from './independence/practice'
+import FamilyReport from './family/FamilyReport'
 import { grades, yearProgress } from './course/catalog'
-import { baselineTask, lessons, lessonTask, placements, suggestPractice, traitQuestions } from './tasks'
+import type { LessonHelp } from './coach/types'
+import { baselineTask, lessons, lessonTask, placements, traitQuestions } from './tasks'
 import {
   genres,
-  modes,
   traits,
-  type Genre,
+  workLabel,
   type Trait,
-  type WorkSummary,
-  type WritingTask,
 } from './types'
 
-interface ReportProps {
-  works: WorkSummary[]
-  onOpen: (id: string) => void
-  onWrite: (task: WritingTask) => void
-}
+export type ReportProps = ComparisonProps
 
-export default function WritingReport({ works, onOpen, onWrite }: ReportProps) {
+export default function WritingReport(props: ReportProps & { owner: string }) {
+  const { works, onOpen, onWrite } = props
+  const grade = props.reportGrade ?? props.grade
+  const today = useTodayStr()
+  const later = delayedPractice(works, grade, today)
   const completed = works.filter((work) => work.finished)
-  const baseline = completed.find((work) => work.mode === 'baseline')
-  const trial = works.find((work) => work.mode === 'baseline' && !work.finished)
+  const trials = works.filter(work => work.task_key === baselineTask.id &&
+    work.mode === baselineTask.mode && work.genre === baselineTask.genre)
+  const baseline = trials.find(work => work.finished)
+  const trial = trials.find(work => !work.finished)
   const placement = baseline?.placement ? placements[baseline.placement] : null
   const firstLesson = lessons.find((lesson) => lesson.id === placement?.next)
-  const course = works.filter((work) => work.mode === 'lesson' || work.mode === 'transfer')
-  const firstDraft = course.find((work) => !work.finished && work.task_key === firstLesson?.id)
+  const course = genreWorks(works, grade)
+  const startingWorks = works.filter(work => work.task_key === firstLesson?.id && isCurriculumWork(work))
+  const firstDraft = startingWorks.find(work => !work.finished)
+  const collected = startingWorks.find(work => work.finished)
 
   return (
     <div className="space-y-4">
+      <FamilyReport {...props} grade={grade} />
+      <AssessmentComparison {...props} reportGrade={grade} />
+      <IndependenceReport works={works} onOpen={onOpen} />
       <StickerCard as="section" className="space-y-4">
         <h2 className="text-lg font-black">每日课 · 我的脚印</h2>
         {grades.map(grade => {
           const progress = yearProgress(grade, works)
-          const samples = assessments(grade).map(({ task, name }) => ({
-            name, sample: completed.find(work => work.task_key === task.id),
-          }))
+          const recorded = progress.projects
+            .flatMap(item => item.work?.lesson_help?.slice(0, item.completed) ?? [])
+            .filter((help): help is LessonHelp => !!help)
+          const unassisted = recorded.filter(help => !help.model && !help.hints && !help.reviews && !help.material).length
           return (
             <div key={grade} className="space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -51,13 +61,19 @@ export default function WritingReport({ works, onOpen, onWrite }: ReportProps) {
                 aria-label={'G' + grade + ' 每日课程进度'} color={grade === 1 ? 'green' : 'blue'}
                 value={progress.completed * 100 / progress.total}
               />
-              <div className="flex flex-wrap gap-2">
-                {samples.map(({ name, sample }) => sample && (
-                  <Button key={name} size="2" color="violet" variant="soft" onClick={() => onOpen(sample.id)}>
-                    {name} · {sample.support.length ? '用过提示' : '未开提示'}
-                  </Button>
-                ))}
-              </div>
+              {recorded.length > 0 && (
+                <details className="text-sm leading-6">
+                  <summary className="cursor-pointer py-1 font-semibold text-emerald-900">
+                    {recorded.length} 课有记录，其中 {unassisted} 课未打开额外帮助
+                  </summary>
+                  <p>看示例 {recorded.filter(help => help.model).length} 课 ·
+                    本课提示 {recorded.reduce((n, help) => n + help.hints, 0)} 条 ·
+                    AI 反馈 {recorded.reduce((n, help) => n + help.reviews, 0)} 次 ·
+                    翻素材本 {recorded.filter(help => help.material).length} 课
+                  </p>
+                  <p className="text-text-secondary">只统计已完成课程里的可选帮助。必读材料和没有记录的旧课不计入。</p>
+                </details>
+              )}
             </div>
           )
         })}
@@ -78,7 +94,8 @@ export default function WritingReport({ works, onOpen, onWrite }: ReportProps) {
               <>
                 <p className="font-bold">我的自评 · {placement.label}</p>
                 <p className="text-sm">
-                  建议从 G{firstLesson.grade}《{firstLesson.title}》开始。{placement.reason}
+                  {collected ? `已收录 G${firstLesson.grade}《${firstLesson.title}》。` :
+                    `建议从 G${firstLesson.grade}《${firstLesson.title}》开始。${placement.reason}`}
                 </p>
               </>
             ) : (
@@ -96,9 +113,9 @@ export default function WritingReport({ works, onOpen, onWrite }: ReportProps) {
           ) : (
             <Button
               color="green"
-              onClick={() => (firstDraft ? onOpen(firstDraft.id) : onWrite(lessonTask(firstLesson)))}
+              onClick={() => firstDraft ? onOpen(firstDraft.id) : collected ? onOpen(collected.id) : onWrite(lessonTask(firstLesson))}
             >
-              {firstDraft ? '继续推荐课' : '试试推荐课'}
+              {firstDraft ? '继续推荐课' : collected ? '读推荐课作品' : '试试推荐课'}
             </Button>
           )}
           {baseline && <LinkButton onClick={() => onOpen(baseline.id)}>读读我的试写</LinkButton>}
@@ -107,23 +124,22 @@ export default function WritingReport({ works, onOpen, onWrite }: ReportProps) {
       </StickerCard>
 
       <StickerCard as="section">
-        <h2 className="text-lg font-black">七种文体，我写过哪些？</h2>
+        <h2 className="text-lg font-black">G{grade} · 七种文体，我写过哪些？</h2>
         <p className="text-text-secondary my-2 text-sm">
-          这里只统计「文体专项」里已收录的跟写和换题作品。每日课程和阶段试写单独记录。
+          跟写和换题每题只看最近一次收录。换题包括立即换题和隔几天再写的题目。
         </p>
         <ul className="divide-kid-line divide-y-2">
-          {(Object.keys(genres) as Genre[]).map((genre) => {
+          {lessons.filter(lesson => lesson.grade === grade).map(lesson => {
+            const { genre } = lesson
             const rows = course.filter((work) => work.genre === genre)
-            const finished = rows.filter((work) => work.finished)
+            const finished = latestTopics(rows)
             const draft = rows.find((work) => !work.finished)
-            const transfers = finished.filter((work) => work.mode === 'transfer')
+            const transfers = finished.filter((work) => work.mode !== 'lesson')
             const helped = transfers.filter((work) => work.support.length > 0).length
-            const next = suggestPractice(genre, finished, placement?.next)
-            const action = draft
-              ? '接着写'
-              : next.grade
-                ? `G${next.grade} · ${modes[next.mode]}`
-                : '自由写作'
+            const next = !finished.some(work => work.mode === 'lesson') ? lessonTask(lesson)
+              : !finished.some(work => work.mode === 'transfer') ? lessonTask(lesson, true)
+                : later.find(item => item.ready && item.task.genre === genre)?.task
+            const action = draft ? '接着写' : next ? workLabel(next.id, next.mode) : '读最近一篇'
             return (
               <li
                 key={genre}
@@ -131,15 +147,15 @@ export default function WritingReport({ works, onOpen, onWrite }: ReportProps) {
               >
                 <strong>{genres[genre]}</strong>
                 <div className="text-text-secondary col-span-2 row-start-2 flex flex-wrap gap-x-3 text-sm tabular-nums sm:col-span-1 sm:row-start-auto">
-                  <span>跟写 {finished.length - transfers.length} 篇</span>
-                  <span>换题用过提示 {helped} 篇</span>
-                  <span>换题未开提示 {transfers.length - helped} 篇</span>
+                  <span>跟写 {finished.length - transfers.length} 题</span>
+                  <span>换题用过提示 {helped} 题</span>
+                  <span>换题未开提示 {transfers.length - helped} 题</span>
                 </div>
                 <Button
                   variant="soft"
                   color={draft ? 'green' : 'blue'}
-                  aria-label={`${genres[genre]} · ${action} · ${draft?.title ?? next.title}`}
-                  onClick={() => (draft ? onOpen(draft.id) : onWrite(next))}
+                  aria-label={`${genres[genre]} · ${action} · ${(draft ?? next ?? finished[0]).title}`}
+                  onClick={() => draft ? onOpen(draft.id) : next ? onWrite(next) : onOpen(finished[0].id)}
                 >
                   {action}
                 </Button>

@@ -59,6 +59,7 @@ registerRoute(
     url.pathname === '/api/theater' || url.pathname.startsWith('/api/theater/') ||
     url.pathname.startsWith('/api/stories/') ||
     url.pathname === '/api/admin/exams' || url.pathname.startsWith('/api/admin/exams/') ||
+    url.pathname === '/api/admin/english/writing-coach' ||
     url.pathname === '/api/admin/audio-alignment' || url.pathname === '/api/baidu/audio/alignment' ||
     url.pathname.startsWith('/api/project-media/chinese-reading-recordings/') ||
     url.pathname.startsWith('/api/project-media/english-story-recordings/') ||

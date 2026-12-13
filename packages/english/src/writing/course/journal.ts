@@ -29,9 +29,19 @@ export function completeDay(
   const { position, response, last, kind } = state
   const next = last ? undefined : dayAt(project, position + 1).day[3]
   const endOfDraft = kind === 'write' && next !== 'write'
+  const coach = journal.coach?.[position]
+  // Keep pre-coach completions unknown, so they never imply independent work.
+  const lessonHelp = Array.from({ length: position }, (_, i) => content.lessonHelp?.[i] ?? null)
+  lessonHelp.push({
+    material: journal.materialViews?.includes(position) ?? false,
+    model: journal.examples.includes(position),
+    hints: coach?.hints ?? 0,
+    reviews: coach?.reviews ?? 0,
+  })
   return {
     journal: { ...journal, response: '', entries: [...journal.entries, response] },
     lessonDates: [...(content.lessonDates ?? []), today],
+    lessonHelp,
     stage: next ? steps[next] : 'publish',
     firstDraft: content.firstDraft ?? (endOfDraft ? content.body : null),
     revisedDraft: kind === 'revise' ? content.body : content.revisedDraft,

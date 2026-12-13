@@ -207,11 +207,13 @@ AI_EMBED_MODEL=      # optional embedding model（如 text-embedding-v4）
 AI_EMBED_DIMENSIONS=1536
 AI_CHAT_MODEL=       # 填词服务的备用模型配置（默认 qwen-plus）
 AI_STT_MODEL=        # optional, defaults to whisper-1
-ZHIPU_API_KEY=       # 智谱标准 API Key，仅服务端用于不不对话、难词本和故事屋英文查词
-AI_CHAT_DAILY_LIMIT=100  # 每个账号每天的实时对话请求上限，0 关闭实时生成
+ZHIPU_API_KEY=       # 智谱标准 API Key，服务端用于实时对话、英语写作教练、难词本和故事屋英文查词
+AI_CHAT_DAILY_LIMIT=100  # 每个账号的实时对话与英语写作教练共享每日限额，0 关闭两者的实时生成
 ```
 
-`/api/ai/chat` 实时对话固定用智谱 `glm-4.7-flash`，不自动切换模型。语文基础讲解随项目保存。
+`/api/ai/chat` 与 `/api/ai/writing-coach` 共用 `apps/web/src/lib/ai-daily-limit.ts`，
+固定用智谱 `glm-4.7-flash`，不自动切换模型。语文基础讲解随项目保存。
+写作反馈记录在个人作文本里，未创建对话，故不计入后台对话统计。
 管理后台的「AI 用量」展示近 7 天对话统计。缓存、限额与失败处理见 `packages/ai/AGENTS.md`。
 填词可单独设置 `AI_WORD_ENRICH_MODEL` / `AI_WORD_ENRICH_API_KEY` / `AI_WORD_ENRICH_BASE_URL`。
 填词未设置专用密钥和地址时依次使用 `AI_CHAT_*` 和 `AI_EMBED_*`。
@@ -322,6 +324,11 @@ enabled; that enabled row is the default used by normal口算 and direct entry f
 - `/admin/words` — word-library (vocabulary) CRUD: stage = 词库, per-row add/edit/delete, single add (with AI auto-fill), and batch add (xlsx upload + paste). Uses `useWordData`'s per-row mutations (`addWords`/`updateWord`/`deleteWord`/`deleteStage`/`renameStage`), NOT the destructive `upsertByStage`.
 - `/admin/word-images` — Pexels auto-match + match-score review / replace / upload for vocabulary illustrations (Baidu project folder `word-images`).
 - `/admin/word-audit` — read-only data audit
+- `/admin/english/writing-coach` — manual assessment of the writing coach on fixed G1–G6
+  samples. Only an explicit run uses the administrator's shared AI allowance.
+  The admin API reserves each sample version per administrator before calling GLM
+  and keeps evaluation history separate from student manuscripts.
+  See the [review guide](packages/english/WRITING-COACH-SAMPLES.md).
 - `/admin/plans` — plan hub (math, English, Chinese roadmap plans)
 
 The home 故事屋 card opens `/stories`, the shared Chinese and English story shelf. Legacy English reading story links redirect there.
@@ -360,12 +367,22 @@ Multiple regular plans and one active random plan can share a day. See [the math
 
 ### English writing
 
-`/english/writing` uses the writing workspace in `@rosie/english`. G1 and G2 each have a
+`/english/writing` uses the writing workspace in `@rosie/english`. G1 through G6 each have a
 36-week daily course with project-level progress in the existing private manuscript.
+Daily lessons include local hints and optional, authenticated feedback. The web route
+resolves lesson criteria and validates GLM's selections against the submitted text.
 Write Source genre lessons and independent prompts share the same editor as 厚海
-reading assignments. Supabase stores each
-owner's private drafts and finished works through a versioned save function. See
+reading assignments. Supabase stores private drafts and finished works through a versioned save function. See
 [the writing guide](packages/english/AGENTS.md#english-writing).
+
+`/setting/plans/writing` schedules one Write Source grade per owner and Shanghai week.
+The homepage and writing workspace count saved lessons of the planned grade,
+including multiple lessons on one day. The daily card opens the selected grade's
+next lesson. The week card keeps the planned grade visible.
+Writing plans are independent of word plans and homework bindings. The English package
+also owns genre-specific help choices, delayed prompts, independent challenges and family reports.
+English Story and textbook readers can save sentences to the owner's writing notebook.
+The creation tab manages those notes and one private, versioned book layout per account.
 
 ### Shared English vocabulary
 

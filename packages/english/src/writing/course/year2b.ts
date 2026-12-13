@@ -4,8 +4,8 @@ import type { CourseWeek } from './types'
 export const year2b: CourseWeek[] = [
   {
     title: '让大家愿意试一试', pages: '128–135、310–315', genre: 'persuasion', project: '课间好主意',
-    model: 'Let’s take a stretch break. We can stand by our desks. We can reach up without bumping into anyone. Will you try it with me?',
-    notice: '作者先提出建议，接着回应大家可能担心的空间问题，最后发出邀请。',
+    model: 'Let’s take a stretch break. We can rest our busy hands and wake up our sleepy legs. We can reach up by our desks without bumping into anyone. Will you try it with me?',
+    notice: '手能歇一歇，腿能动一动，这是两个好处。站在桌边往上伸，还回应了教室太挤的担心。',
     days: [
       ['听懂两种想法', '小林想课间动一动，小乐担心教室拥挤。把两个人最在意的事情分别记下来。', 'Note what one child wants and what the other worries about.', 'note'],
       ['想一个好主意', '你会建议大家做什么？选一个课间习惯，想想它为什么适合你们班。', 'Pick a break-time idea. List two reasons to try it.', 'note'],
@@ -45,20 +45,20 @@ export const year2b: CourseWeek[] = [
     days: [
       ['日期和问候', '在信的开头补日期。按英文月日年的写法，在年份前加逗号。称呼后也要停一停。', 'Add the date. Check the commas in the date and greeting.', 'edit'],
       ['从结尾往前看', '检查落款和结束语，再从最后一个单词往前看，找出少写或多写的字母。', 'Check your closing and signature. Look for misspelled words.', 'edit'],
-      ['念一封有礼貌的信', '面向想象中的收信人，大声读一遍。请求句末尾和普通陈述句的标点相同吗？', 'Read your request aloud. Fix punctuation and paragraph breaks.', 'edit'],
+      ['念一封有礼貌的信', '面向想象中的收信人，大声读一遍。用 Could we … 提问时用问号。用 Please 开头平静地请求时，可以用句号。', 'Read your request aloud. Fix punctuation and paragraph breaks.', 'edit'],
       ['换个读者试试', '现在要说服同学选一个地方去参观。在练笔栏独立写一段，用理由争取他们的支持。', 'Choose a class trip. Write a paragraph to win your classmates’ votes.', 'note'],
       ['我的两个读者', '比较写给家人的信和写给同学的段落。想想有哪句话只有对其中一方才合适。', 'Pick a line that fits one reader. Explain your choice.', 'reflect'],
     ],
   },
   {
     title: '让大家看见一场活动', pages: '82–85、120–123、158–161', genre: 'persuasion', project: '校园护鸟日传单',
-    model: 'A Clean Park for Birds!\nSaturday at ten, by the school gate\nJoin our class litter walk. Bring a grown-up. Help us spot litter so adults can pick it up. Leave birds a tidy home!',
+    model: 'A Clean Park for Birds!\nSaturday at ten, by the school gate\nClass 2, join our litter walk! Bring a grown-up. Help us spot litter so adults can pick it up. Leave birds a tidy home!',
     notice: '大标题吸引注意，时间地点让人找得到，正文给出参加的理由和能做的小事。',
     days: [
       ['从小故事开始', '想象你看见公园管理员把草地上的纸袋收好。一只鸟随后落到了草地上。讲讲经过。', 'Tell what the helper did and what happened next.', 'note'],
       ['写一张邀请卡', '给班级设计一场护鸟活动。记下活动、日期、时间和集合地点，使用虚构地点即可。', 'Plan an invitation. Name the event, time and meeting place.', 'note'],
       ['传单开头要醒目', '写一句短标题。把时间和地点放在标题下，读者扫一眼就能找到。', 'Write a catchy heading. Put the time and place below it.', 'write'],
-      ['告诉大家为什么来', '让同学知道能做什么和为什么有用。最后邀请大家一起行动。', 'Add an action, a reason and an invitation to join.', 'write'],
+      ['告诉大家为什么来', '先叫一叫你想邀请的人，比如 Class 2。让他们知道能做什么和为什么有用。最后邀请大家一起行动。', 'Name your readers. Tell them what to do and why. Invite them to join.', 'write'],
       ['三秒看懂', '只看标题和前两行，读者知道怎么参加吗？把长句改短，检查活动名称的大小写。', 'Shorten a long line. Check the event name and meeting details.', 'edit'],
     ],
   },
@@ -71,7 +71,7 @@ export const year2b: CourseWeek[] = [
       ['认识两个故事', '读本周两篇小故事。也可自选两个熟悉的故事。分两行写题目、主角和一件物品。', 'List each title, main character and important object.', 'note'],
       ['画一张比较表', '写三行，只在第一篇出现的、两篇都有的、只在第二篇出现的。每行记一个词组。', 'Note one detail for each story and one thing they share.', 'note'],
       ['用 both 连起来', '开头点出两个题目。用 Both 开头写一处重要的相同点。', 'Name both stories. Tell how the characters are alike.', 'write'],
-      ['用 but 找不同', '用 but 写出不同，再各举一个故事细节。最后说自己更喜欢哪个办法。', 'Contrast the two choices. Give a detail from each and choose a favorite.', 'write'],
+      ['用 but 找不同', '用 but 写出不同，再各举一个故事细节。最后说自己更喜欢哪个办法和原因。', 'Contrast the choices with a detail from each story. Say which you prefer and why.', 'write'],
       ['代词指向谁', '读到 she、he 或 they 时确认读者知道指谁。把含糊的代词换成角色名，检查标题。', 'Clarify who did what. Check both titles and any possessive marks.', 'edit'],
     ],
   },
@@ -83,15 +83,15 @@ export const year2b: CourseWeek[] = [
     days: [
       ['谁来讲', '读小种子的故事，或者想一个熟悉的故事。选定角色，写出时间、地点和眼前的问题。', 'Note who you are, where you are and what is happening.', 'note'],
       ['借一双眼睛', '只写这个角色能看到或感觉到的东西。用 I 说一句心里话。', 'Write one thought and one detail your character would notice.', 'note'],
-      ['独立写一段', '先收起示例。用角色的声音告诉听众你是谁、遇到什么、有什么感受。', 'Speak as your character. Write a paragraph about the moment.', 'write'],
+      ['独立写一段', '再读一遍故事，想想角色会怎么说。用自己的话告诉听众你是谁、遇到什么、有什么感受。', 'Speak as your character. Write a paragraph about the moment.', 'write'],
       ['始终留在角色里', '检查中间有没有忽然变成旁观者。加一个只有角色自己知道的想法。', 'Stay in the first person. Add a private thought.', 'revise'],
       ['上台前的停顿', '站起来读这段独白。感到需要停下的地方检查标点，看看 I 有没有大写。', 'Check pauses and capital I. Perform the speech for an imaginary audience.', 'edit'],
     ],
   },
   {
     title: '一个接一个来帮忙', pages: '210–215', genre: 'creative', project: '越来越长的帮忙队',
-    model: 'A little goat lost a bell in the tall grass. A hen came to scratch. A rabbit came to dig. Then a very quiet snail asked everyone to stop and listen.',
-    notice: '每个帮手有自己的本领。最慢的蜗牛想出了一个和前面完全不同的办法。',
+    model: 'Goat lost a bell in the tall grass. The wind shook the grass. Hen scratched. No bell! Rabbit dug. No bell! Then Snail asked everyone to stop and listen.',
+    notice: '每个帮手有自己的本领。两次都以 No bell! 收尾。想想开头那阵风能帮蜗牛听见什么。',
     days: [
       ['选个主角和地方', '想一个动物或玩具当主角。把它放在一个有特点的地方，如很高的树下。', 'Name your hero. Describe the setting in a few words.', 'note'],
       ['设计一个难题', '让主角想要一样东西，再给它一个靠自己暂时解决不了的麻烦。', 'Note what your hero wants and what stands in the way.', 'note'],
@@ -102,8 +102,8 @@ export const year2b: CourseWeek[] = [
   },
   {
     title: '让帮忙队动起来', pages: '216–225、16–19', genre: 'creative', project: '越来越长的帮忙队',
-    model: '“Not a sound!” cried Goat.\n“Listen,” said Snail.\nThe wind shook a tuft of grass. Ting! The bell was right under Goat’s tail.',
-    notice: '新角色开口时换行。小小一声 Ting! 比直接说找到了更有趣。',
+    model: '“Not a sound!” cried Goat.\n“Listen,” said Snail.\nThe wind shook a tuft of grass. Ting! A bell swung from a bent stem. Goat leaped for joy.',
+    notice: '新角色开口时换行。开头那阵风又来了，挂在草茎上的铃铛一响，大家就找到了它。',
     days: [
       ['故事开场', '看上周笔记。开头写清主角、地点、难题，顺手埋下那条小线索。', 'Start the story with the problem and a quiet clue.', 'write'],
       ['每位帮手一小段', '轮流让两位帮手登场，每次试完都用上自己设计的重复句。', 'Add two helpers in order. Use your repeated line twice.', 'write'],
@@ -123,26 +123,26 @@ export const year2b: CourseWeek[] = [
       ['给诗找画面', '想一个小场景，如雨天的窗边。收集两个动作词和一对意思相反的词。', 'List two actions and a pair of opposites for your scene.', 'note'],
       ['第一对韵脚', '把两个押韵的词分别放在两行末尾。往前补词，让读者看见同一个画面。', 'Write two short lines that rhyme at the ends.', 'write'],
       ['换一种声音', '给画面加另一个动作，或从安静变热闹。再写两行，换一对押韵词。', 'Add two more lines with a new rhyme.', 'write'],
-      ['拍手读诗', '每行轻轻拍节奏。两行长短相差很多时试着减去一个词。给小诗取个名字。', 'Read with a beat. Trim a long line and add a title.', 'revise'],
+      ['拍手读诗', '每行轻轻拍节奏。两行长短相差很多时试着减去一个词。给小诗取个名字，检查拼写和句末标点。', 'Read with a beat. Trim a long line if needed. Add a title and check spelling and punctuation.', 'revise'],
     ],
   },
   {
     title: '名字也能变成诗', pages: '251–255、200–203', genre: 'creative', project: '藏在字母里的名字',
     reading: '名字诗和小诗 Clouds',
-    model: 'M — Makes paper birds\nA — Asks a hundred questions\nX — X marks the spot on his maps\n\nClouds\nWhite boats drift by\nlike sails on a blue sea.',
-    notice: '前三行藏着 MAX。后面的小诗用 like 把蓝天和海面放在一起。',
+    model: 'M — Makes paper birds\nA — Asks a hundred questions\nX — X marks the spot on his maps\n\nClouds\nWhite clouds drift by\nlike sails on a blue sea.',
+    notice: '前三行藏着 MAX。后面的小诗用了 like。读读它前后各写了什么。',
     days: [
       ['竖着写名字', '选一个英文昵称或短词。每行放一个字母，想一个能从这个字母开始的词。', 'Write a short name down the page. Collect a word for each letter.', 'note'],
       ['让字母有性格', '给每个字母一行。用动作和喜好告诉读者这个人是什么样子。', 'Make a name poem. Begin each line with the next letter.', 'write'],
       ['试一种新玩法', '把一句话里的几个词换成相同开头的词，如 Molly makes maps。挑最顺口的一行放回诗里。', 'Try repeated beginning sounds. Improve one line of your poem.', 'revise'],
-      ['读懂一个比喻', '读本周例子里的《Clouds》。白色的云和帆船哪里像？也可以想出自己的比喻。', 'Name the two things compared in “Clouds.” Tell how they are alike.', 'note'],
+      ['读懂一个比喻', '读小诗《Clouds》。诗人把白云比作什么？说说它们哪里像。', 'Name the two things compared in “Clouds.” Tell how they are alike.', 'note'],
       ['做一张回应卡', '从《Clouds》选一个词，告诉读者它让你想起了哪幅画面。明天还会用到。', 'Choose a word from the poem. Describe the picture it gives you.', 'note'],
     ],
   },
   {
     title: '从诗的画面到书里的事实', pages: '204–205、184–189', genre: 'response', project: '给好奇读者的科普书评',
     reading: '小诗与池塘科普短文',
-    model: 'Clouds\nWhite boats drift by\nlike sails on a blue sea.\n\nA Duck at the Pond\nA duck has webbed feet. Skin joins its toes. The duck pushes water back with its feet and moves forward. On land, it walks on the same feet.',
+    model: 'Clouds\nWhite clouds drift by\nlike sails on a blue sea.\n\nA Duck at the Pond\nA duck has webbed feet. Skin joins its toes. The duck pushes water back with its feet and moves forward. On land, it walks on the same feet.',
     notice: '小诗让你想象白帆，后面这本迷你科普书则解释了鸭脚怎样帮助游泳。',
     days: [
       ['把读诗的感受说完整', '读小诗《Clouds》。把题目、让你想到的画面和喜欢的原因连成几句。检查题名和逗号。', 'Write a short response to “Clouds.” Check the title and punctuation.', 'note', 'previousNote'],
@@ -153,12 +153,13 @@ export const year2b: CourseWeek[] = [
     ],
   },
   {
-    title: '把科普书推荐给谁', pages: '191–193、258–271', genre: 'response', project: '给好奇读者的科普书评',
-    model: 'In “A Duck at the Pond,” I learned how a duck swims. Its toes are joined by skin. Together, they work like a paddle. If you watch birds at a park, this little book is for you.',
-    notice: '前面说明书里讲了什么，最后一句告诉读者谁会喜欢它。',
+    // TE-35 lists 191–193. The student revision checklist is on the preceding page.
+    title: '把科普书推荐给谁', pages: '190–193、258–271', genre: 'response', project: '给好奇读者的科普书评',
+    model: 'In “A Duck at the Pond,” I learned how a duck swims. Skin joins its toes. Its feet push water back. It walks on those same feet! I think the feet are like paddles. If you watch birds at a park, this book can help you spot how they move.',
+    notice: '三条事实都能在原文里找到。I think 引出自己的比喻，末句告诉观鸟的朋友这篇短文能帮上什么忙。',
     days: [
       ['给读者一个理由', '重读书评。最后一段写出谁会喜欢这本书，书里的哪一处能帮到他们。', 'End with a recommendation for a particular reader and give a reason.', 'write'],
-      ['找出容易混淆的地方', '读者能分清哪些是书里说的，哪些是你的想法吗？给自己的感受加上 I think 等提示。', 'Make one fact and your own reaction easy to tell apart.', 'revise'],
+      ['找出容易混淆的地方', '读者能分清书里的事实和你的想法吗？可以用 I think 引出自己的感受。想多挑战一步，就回原文再找一条事实，凑足三条。', 'Make a fact and your reaction easy to tell apart. If you like, add a third fact from the text.', 'revise'],
       ['出版前的小修补', '检查 one foot 和 two feet 这类复数。句首用了 First 或 Finally 作引导时，看看是否需要逗号。', 'Check plurals, title words and commas. Finish your review.', 'edit'],
       ['去哪里找答案', '查词义可以用词典，查鸟类习性可以用动物百科。记下一个新问题，给它选一处合适的资料。', 'Write one question about birds. Name a place to look for the answer.', 'note'],
       ['学会找关键词', '假想一本书的目录有 Feet、Wings、Food 三节。想知道鸭子怎样游泳，该先翻哪节？再想两个检索词。', 'Pick a section for a question about swimming. List two search words.', 'note'],
@@ -167,7 +168,7 @@ export const year2b: CourseWeek[] = [
   {
     title: '像研究员一样做笔记', pages: '272–281', genre: 'research', project: '池边小鸟研究报告',
     reading: '鸭脚资料卡与模拟采访',
-    model: 'Class fact card • Duck Feet\nSkin joins a duck’s toes. Its wide feet push water back as the duck swims.\n\nPractice interview • Pond Watch\nJo asks, “How did the duck turn?” Sam says, “I saw one foot moving faster than the other.”',
+    model: 'Class fact card • Duck Feet\nSkin joins a duck’s toes. Its wide feet push water back as the duck swims forward.\n\nPractice interview • Pond Watch\nJo asks, “How did the duck turn?” Sam says, “I saw one foot moving faster than the other.”',
     notice: '资料卡介绍鸭脚，练习采访只讲山姆看到的一次转弯。写报告时把两种来源分清楚。',
     days: [
       ['把问题缩小', '可以用本周两份课堂练习材料研究鸭子，也可另选有资料的鸟。把题目缩到一个部位或动作。', 'Name a bird. Ask one small question about how it moves.', 'note'],
@@ -179,7 +180,7 @@ export const year2b: CourseWeek[] = [
   },
   {
     title: '让证据回答我的问题', pages: '282–289、16–19', genre: 'research', project: '池边小鸟研究报告',
-    model: 'How does a duck move in water?\n\nThe class card “Duck Feet” says that skin joins the toes. A wide foot can push water back.\n\nIn the practice interview “Pond Watch,” Sam saw one foot move faster during a turn. I wonder how often ducks do this.',
+    model: 'How does a duck move in water?\n\nThe class card “Duck Feet” says that skin joins the toes. A wide foot can push water back.\n\nIn the practice interview “Pond Watch,” Sam saw one foot move faster during a turn.\n\nA duck pushes water back with its feet to swim forward. I still wonder if it always uses one foot more to turn.',
     notice: '作者把资料卡和模拟采访分开写。一次观察留下一个新问题，不能说每只鸭子都这样。',
     days: [
       ['用问题开门', '回看自己的研究问题。先介绍要研究的鸟，再告诉读者你最想弄懂什么。', 'Write an opening that introduces your bird and your question.', 'write'],
@@ -191,7 +192,7 @@ export const year2b: CourseWeek[] = [
   },
   {
     title: '把报告讲给大家听', pages: '290–297', genre: 'research', project: '池边小鸟研究报告',
-    model: 'Slide 1 • How do ducks swim?\nSlide 2 • A close look at a webbed foot\nSlide 3 • A duck paddling away\nLast line • Next time you see a duck, watch its feet!',
+    model: 'Slide 1 • How do ducks swim?\nSlide 2 • A close look at a webbed foot\nSlide 3 • Feet push water back and the duck moves forward\nLast line • Next time you see a duck, watch its feet!',
     notice: '每页只留一个重点，最后邀请听众自己观察。完整报告仍然保存在正文里。',
     days: [
       ['逐条核对', '回看资料笔记。逐个找出报告中的事实，删去没有依据的说法或改成一个问题。', 'Match each claim to your notes. Fix a claim that goes too far.', 'revise'],

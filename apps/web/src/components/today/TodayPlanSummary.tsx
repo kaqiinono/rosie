@@ -8,6 +8,7 @@ import { useWeeklyPlan } from '@rosie/english/hooks/useWeeklyPlan'
 import { useAdaptiveTodayProgress } from '@rosie/english/hooks/useAdaptiveTodayProgress'
 import { englishPlanDayCompleted, weeklyPlanForDate } from '@rosie/english/utils/englishPlanDate'
 import { configuredPlanProgress } from '@rosie/english/utils/configuredEnglishPlan'
+import WritingToday from '@rosie/english/writing/planning/WritingToday'
 import { useMathWeeklyPlan } from '@rosie/math-kit/hooks/useMathWeeklyPlan'
 import { mathAssignmentsForDate } from '@rosie/math-kit/utils/math-helpers'
 import { useCalcDaily } from '@rosie/calc'
@@ -370,6 +371,7 @@ export function useTodayPlanOverview(date?: string) {
 }
 
 export default function TodayPlanSummary() {
+  const { user } = useAuth()
   const { today, overviewCards, subjectHasPlan, offlineReady, englishPlan, mathProblems } = useTodayPlanOverview()
   const homeCards = overviewCards.filter((card) => subjectHasPlan[card.key])
   const [resetToast, setResetToast] = useState<string | null>(null)
@@ -420,6 +422,7 @@ export default function TodayPlanSummary() {
       allowReset
       onResetToast={setResetToast}
     />
+    {user && <WritingToday owner={user.id} date={today} compact />}
     {(offline.saved || offline.error) && <p className="text-text-secondary mt-2 text-xs" role="status">
       {[offline.saved, offline.error].filter(Boolean).join(' · ')}
     </p>}

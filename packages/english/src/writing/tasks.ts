@@ -194,7 +194,7 @@ export function startContent(task: WritingTask): WritingContent {
       lessonDates: [],
       journal: { response: '', choices: {}, examples: [], entries: [] },
     } : {}),
-    support: guided ? ['plan'] : [], checked: [], traits: [], reflection: '',
+    support: guided ? ['plan'] : task.inspiration ? ['material'] : [], checked: [], traits: [], reflection: '',
     firstDraft: null, revisedDraft: null, placement: null,
   }
 }

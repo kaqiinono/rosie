@@ -24,6 +24,7 @@ import StoryListeningPanel from './StoryListeningPanel'
 import StoryDifficultWordsPanel from './StoryDifficultWordsPanel'
 import StoryRecorder from './StoryRecorder'
 import StoryWordLookup from './StoryWordLookup'
+import { saveExcerpt } from '../../writing/materials/notes'
 import StoryPinyinSwitch, { useStoryPinyinPreference } from './StoryPinyinSwitch'
 import { Button, Checkbox, IconButton, Popover, SegmentedControl, Spinner, Switch } from '@rosie/ui/themes'
 import { Check, ChevronDown, Eye, LearningIcon, LoadingOverlay, Pencil, StickerCard } from '@rosie/ui'
@@ -948,6 +949,10 @@ function AccountStoryReader({ seriesSlug, language, volume, directory, viewMode,
       {wordsSideBySide && wordPanel}
       {!wordsSideBySide && inlineWordsHost && wordPanel && createPortal(wordPanel, inlineWordsHost)}
       <StoryWordLookup root={passageRef} language={language} glossaries={glossaries}
+        onExcerpt={language === 'en' && user ? async ({ sourceKey, text }, term) => {
+          const chapter = chapters.find(item => item.key === sourceKey)
+          return !!chapter && saveExcerpt(user.id, volume.title + ' · ' + chapter.title, text, term)
+        } : undefined}
         onAddDifficultWord={user ? addDifficultWord : undefined} />
       <div className="story-reader-player-row min-w-0">
         <div className="story-reader-player-layout" data-chapter-shortcuts={chapterShortcuts?.previous || chapterShortcuts?.next ? '' : undefined}>

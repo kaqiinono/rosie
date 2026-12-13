@@ -1,0 +1,28 @@
+.studio-book-print {
+  display: none;
+}
+
+/* The book is a direct child of body, outside the dialog's scrolling viewport. */
+@media print {
+  html body:has(> .studio-book-print) {
+    overflow: visible !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: white !important;
+  }
+
+  body:has(> .studio-book-print) > :not(.studio-book-print) {
+    display: none !important;
+  }
+
+  .studio-book-print {
+    display: block;
+    color: black;
+  }
+
+  .studio-book-print > section,
+  .studio-book-print > article {
+    break-before: page;
+  }
+}

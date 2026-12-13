@@ -1,7 +1,12 @@
-import type { WritingTask } from '../types'
-import type { CourseGrade } from './types'
+import { matchesTask, type WorkSummary, type WritingTask } from '../types'
+import type { CourseCheck, CourseGrade } from './types'
+import { checks3 } from './checks3'
+import { checks4 } from './checks4'
+import { checks5 } from './checks5'
+import { checks6 } from './checks6'
 
-// Original prompts using the Part 3 sequence of the grade-level Assessment books.
+// G1 and G2 use the Part 3 sequence and printed Assessment pages below.
+// Higher grades carry their own references alongside the original prompts.
 // The suggested points in the course are scheduling choices, not grading cutoffs.
 const milestones = [
   { name: '起点试写', week: 0, page: '19' },
@@ -11,7 +16,7 @@ const milestones = [
 ]
 
 type Sample = [title: string, prompt: string, goal: string, focus: string]
-const samples: Record<CourseGrade, Sample[]> = {
+const samples: Record<1 | 2, Sample[]> = {
   1: [
     ['让朋友笑了', 'Tell about a time you made someone smile. Write a short paragraph.',
       '写一次你让别人开心的经历。', '读者知道当时和你在一起的是谁吗？'],
@@ -34,8 +39,20 @@ const samples: Record<CourseGrade, Sample[]> = {
   ],
 }
 
+const checks: Record<3 | 4 | 5 | 6, CourseCheck[]> = {
+  3: checks3, 4: checks4, 5: checks5, 6: checks6,
+}
+
 export function assessments(grade: CourseGrade) {
   return milestones.map(({ name, week, page }, index) => {
+    if (grade !== 1 && grade !== 2) {
+      const { source, ...sample } = checks[grade][index]
+      const task: WritingTask = {
+        ...sample, id: `ws-check-g${grade}-${index}`, grade, mode: 'daily',
+        assessment: name, pages: source, model: '', notice: '', words: [],
+      }
+      return { week, name, task }
+    }
     const [title, prompt, goal, focus] = samples[grade][index]
     const story = index === 0 || index === 3
     const task: WritingTask = {
@@ -52,4 +69,21 @@ export function assessments(grade: CourseGrade) {
     }
     return { week, name, task }
   })
+}
+
+// Preserve the course order even if a child returns to an earlier prompt.
+// The shelf is newest first. A new draft never displaces a published attempt.
+export function assessmentPairs(grade: CourseGrade, works: WorkSummary[]) {
+  const stages = assessments(grade).map(({ name, week, task }) => {
+    const attempts = works.filter(work => matchesTask(work, task))
+    return {
+      name, week, task,
+      editions: attempts.filter(work => work.finished),
+      draft: attempts.find(work => !work.finished),
+    }
+  })
+  return (['narrative', 'explanation'] as const).map(genre => ({
+    genre,
+    stages: stages.filter(stage => stage.task.genre === genre),
+  }))
 }

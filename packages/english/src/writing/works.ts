@@ -1,8 +1,13 @@
 import { supabase } from '@rosie/core'
+import type { Drafts } from './family/observations'
 import type { WorkSummary, WritingWork } from './types'
 
 const table = 'english_writing_works'
-const shelfColumns = 'id,task_key,mode,genre,title,finished,updated_at,stage:content->>stage,support:content->support,placement:content->>placement,traits:content->traits,lesson_dates:content->lessonDates'
+const shelfColumns = [
+  'id,task_key,mode,genre,title,finished,updated_at,stage:content->>stage,support:content->support',
+  'placement:content->>placement,traits:content->traits,lesson_dates:content->lessonDates,lesson_help:content->lessonHelp',
+  'task_grade:content->task->grade,approach:content->approach,nextHelp:content->>nextHelp,practiceFocus:content->>practiceFocus',
+].join(',')
 
 // Summaries exclude the manuscript, curriculum snapshot and private planning notes.
 export async function listWorks(owner: string): Promise<WorkSummary[]> {
@@ -22,6 +27,16 @@ export async function listWorks(owner: string): Promise<WorkSummary[]> {
   }
 }
 
+// The optional family view only needs two versions, never the journal or byline.
+export async function readDrafts(owner: string, ids: string[]): Promise<Drafts[]> {
+  if (!ids.length) return []
+  const { data, error } = await supabase.from(table)
+    .select('id,first:content->>firstDraft,final:content->>body')
+    .eq('user_id', owner).eq('finished', true).in('id', ids).returns<Drafts[]>()
+  if (error) throw error
+  return data
+}
+
 export async function loadWork(owner: string, id: string): Promise<WritingWork> {
   const { data, error } = await supabase.from(table)
     .select('id,revision,finished,content')
@@ -39,7 +54,9 @@ export async function saveWork(owner: string, work: WritingWork): Promise<number
     p_revision: work.revision,
     p_content: work.content,
     p_finished: work.finished,
-  })
-  if (error || typeof data !== 'number') throw error ?? new Error('Missing writing revision')
+  }).abortSignal(AbortSignal.timeout(15_000))
+  if (error || typeof data !== 'number' || !Number.isInteger(data) || (data !== -1 && data < 1)) {
+    throw error ?? new Error('Missing writing revision')
+  }
   return data
 }

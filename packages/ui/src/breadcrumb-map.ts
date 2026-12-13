@@ -258,6 +258,8 @@ export const BREADCRUMB_ROUTES: BreadcrumbRoute[] = [
   { pattern: ['draw'], label: '抽一抽' },
   { pattern: ['setting', 'draw-pools'], label: '奖惩管理' },
   { pattern: ['setting'], label: '设置' },
+  { pattern: ['setting', 'plans'], label: '计划中心' },
+  { pattern: ['setting', 'plans', 'writing'], label: '英语写作周计划' },
   { pattern: ['setting', 'calc'], label: '口算策略' },
   { pattern: ['setting', 'calc', 'new'], label: '新增策略' },
   { pattern: ['setting', 'calc', '[strategyId]'], label: '编辑策略' },
@@ -271,6 +273,7 @@ export const BREADCRUMB_ROUTES: BreadcrumbRoute[] = [
   { pattern: ['admin', 'sync'], label: '同步管理' },
   { pattern: ['admin', 'audio'], label: '音频管理' },
   { pattern: ['admin', 'word-audit'], label: '词库审计' },
+  { pattern: ['admin', 'english', 'writing-coach'], label: '写作教练评估' },
 ]
 
 export interface BreadcrumbItem {

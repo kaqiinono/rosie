@@ -9,7 +9,7 @@ export const year1: CourseWeek[] = [
     pages: '11、40–41',
     genre: null,
     project: '写给你的第一张卡',
-    model: 'Hi, Jo!\nI like your songs.\nFrom Max',
+    model: 'Hi, Jo!\nI like singing with you.\nFrom Max',
     notice: '开头的 Jo 说明写给谁，最后的 Max 告诉我们谁写了这张卡。',
     days: [
       ['想起一个人', '想把开心的事告诉谁？写一个名字就好，也可以写 Mom 或 Dad。', 'Write a name.', 'note'],
@@ -24,7 +24,7 @@ export const year1: CourseWeek[] = [
     pages: '208–211',
     genre: null,
     project: '我的观察日记',
-    model: 'May 3\nI saw a snail. It left a shiny line.\nI wonder where it went.',
+    model: 'May 3\nI saw a snail. It left a shiny line.\nHow did it make that line?',
     notice: '前两句写眼睛看到的事，最后一句把还想弄明白的事也留下了。',
     days: [
       ['给今天做标记', '日记先记日期。可以写月份和数字，也可以写星期，像 Monday 这样大写开头。', 'Write today’s date or day.', 'write'],
@@ -91,7 +91,7 @@ export const year1: CourseWeek[] = [
       ['说说它们在做什么', 'digs 告诉我们小狗在做什么。给昨天挑的两个主角各配一个动作，写成两句。', 'Write one action sentence for each.', 'write'],
       ['问一问，叹一叹', '把 Birds sing. 变成 Do birds sing? 或 How sweet they sound! 选正文里的一句，换个语气试写。', 'Turn one idea into a question or an exclamation.', 'note'],
       ['用一句话带路', '在正文最前面加一句，告诉读者这是什么地方。检查原来两句都跟它有关。', 'Start your paragraph by naming the place.', 'revise'],
-      ['给小段落收尾', '最后加上你对这里的感受。读一读，陈述、提问和感叹的句尾标点各有不同。', 'Add an ending. Check the marks in your paragraph.', 'edit'],
+      ['给小段落收尾', '最后加上你对这里的感受。把这几句连成一段，手写时第一行开头留一点空。读一读，检查每句的结束标点。', 'Add an ending. Check the marks in your paragraph.', 'edit'],
     ],
   },
   {
@@ -99,8 +99,8 @@ export const year1: CourseWeek[] = [
     pages: '62–69',
     genre: 'description',
     project: '让人猜到的美食',
-    model: 'My orange is round. Its skin feels bumpy. I smell it on my fingers.',
-    notice: 'round 用眼睛看，bumpy 用手摸，最后一句用鼻子闻。三条线索都在写橙子。',
+    model: 'Orange\nSee — round, tiny dots\nHear — a soft rip\nSmell — fresh\nTaste — sweet and sour\nFeel — bumpy',
+    notice: '这些是剥橙子时记下的短词。想想每条线索用到了哪一种感觉，哪两条最能让你猜到是橙子？',
     days: [
       ['选一种食物', '想想你常吃的两种食物，挑一种最记得样子和味道的。接下来只观察它。', 'Name the food you want to describe.', 'note'],
       ['眼睛找线索', '它像什么形状？表面有小点、条纹还是小坑？写下颜色和一个容易漏看的细节。', 'Note a color and a shape or pattern.', 'note'],
@@ -114,14 +114,14 @@ export const year1: CourseWeek[] = [
     pages: '70–75',
     genre: 'description',
     project: '让人猜到的美食',
-    model: 'I peel an orange. A sweet smell fills the room. Cool juice drips down my hand.',
-    notice: 'peel、fills 和 drips 把剥开橙子后的变化连在了一起。',
+    model: 'I peel an orange. I see tiny dots on its round skin. I hear a soft rip. The skin feels bumpy.',
+    notice: '先写看得见的小点，再用 a soft rip 和 bumpy 把笔记里的声音、触感写成句子。',
     days: [
       ['介绍主角', '回看笔记，先写一句话介绍这份食物。可以从拿起它或打开它写起。', 'Write the first sentence about your food.', 'write'],
       ['让读者看见', '把颜色或形状放到食物名字前面，像 a red apple。再写一句你的观察。', 'Add a sentence about how it looks.', 'write'],
       ['再添两种感觉', '从声音、气味、味道和触感里选两种。用两句短话把读者带到餐桌边。', 'Add two details from your senses.', 'write'],
       ['换掉笼统的词', '读到 nice 或 good 时停一下。是香、脆还是酸？把一个普通的词换得更准确。', 'Choose a word that tells exactly how it feels or tastes.', 'revise'],
-      ['什么时候吃的', '想想你在写现在还是过去。I bite 和 I bit 时间不同。检查动作词，再检查句尾。', 'Check when the actions happen and fix the verbs.', 'edit'],
+      ['什么时候吃的', '想想你在写现在还是过去。I bite 和 I bit 时间不同。检查动作词，再看看句首大写、句尾标点和拼写。', 'Check when the actions happen and fix the verbs.', 'edit'],
     ],
   },
   {
@@ -129,8 +129,8 @@ export const year1: CourseWeek[] = [
     pages: '76–81、38–39',
     genre: 'description',
     project: '让人猜到的美食',
-    model: 'A Sunny Snack\nMy orange has a tiny star on top. It sprays juice when I peel it. I lick my fingers!',
-    notice: 'on top 点出星星的位置，后面的 It 接住了第一句的 orange。',
+    model: 'A Sunny Snack\nI pick up a round orange. It has tiny dots all over its bumpy skin. I hear a soft rip as I peel it.',
+    notice: 'all over 说清小点的位置，It 接住上句的 orange。改完后，还能摸到凹凸的果皮、听见剥皮声。',
     days: [
       ['细节在哪里', '从正文中找个小细节，说明它在上面、里面还是旁边。试试 on top 或 inside。', 'Tell where one detail is.', 'revise'],
       ['谁是 it', '要是反复写食物的名字，可以把第二次换成 it 或 them。确认读者知道这个词指什么。', 'Check your food words and pronouns.', 'edit'],
@@ -160,7 +160,7 @@ export const year1: CourseWeek[] = [
     pages: '92–97、26–27',
     genre: 'narrative',
     project: '那次小意外',
-    model: 'Dad and I went to the park. My hat flew away. We ran after it. It landed in a tree!',
+    model: 'Dad and I went to the park. My hat flew away. We ran after it. It landed in a tree! I was so surprised.',
     notice: '先说 Dad and I 和 my hat，后面用 We 和 it 就知道谁在追、什么飞走了。',
     days: [
       ['带人走进故事', '打开第一格的笔记。把自己和同伴放进当时的地点，写第一句。', 'Start with who was there and where you were.', 'write'],
@@ -175,7 +175,7 @@ export const year1: CourseWeek[] = [
     pages: '98–101、202–205',
     genre: 'narrative',
     project: '那次小意外',
-    model: 'My Flying Hat\nA branch caught my hat. Dad looked up. “Nice hat, tree!” he said.',
+    model: 'My Flying Hat\nDad and I went to the park. My hat flew away. We ran after it. A branch caught my hat! I was so surprised. Dad looked up. “Nice hat, tree!” he said.',
     notice: 'My Flying Hat 提醒听众留心帽子。读到最后一句前稍停一下，听众会更期待。',
     days: [
       ['不说破的标题', '选故事里一个重要东西或动作取名。把标题加在最上方，试着先不告诉读者结局。', 'Add a title that keeps the surprise.', 'revise'],
@@ -273,7 +273,7 @@ export const year1: CourseWeek[] = [
       ['写出你的看法', '把最喜欢的地方和自己的理由放进结尾。可以用 because 把两部分接起来。', 'Tell what you like and why.', 'write'],
       ['核对书名和人名', '把标题、作者、角色名字和笔记对照一下。逐词检查拼写，读出整张推荐卡。', 'Check the names and spelling in your review.', 'edit'],
       ['读一首新诗', '读小诗 Two mice sit still. / One crumb rolls down the hill. 写它讲了什么，再写最喜欢哪一处、感觉怎样。', 'Tell what the poem is about and how your favorite part makes you feel.', 'reflect'],
-      ['读题找任务', '题目是“写两只老鼠在做什么，再写它们看到什么”。想想上一首诗，别漏掉后半问。mouse 的复数是 mice。', 'Write what the two mice do and what they see.', 'reflect'],
+      ['读题找任务', '再读小诗 Two mice sit still. / One crumb rolls down the hill. 写两只老鼠在做什么，再写它们看到什么。别漏掉后半问。mouse 的复数是 mice。', 'Write what the two mice do and what they see.', 'reflect'],
     ],
   },
   // 第三学段 · 说服、创作故事和阅读科普
@@ -300,7 +300,7 @@ export const year1: CourseWeek[] = [
     model: 'Save Our Books!\nBooks can fly! A torn page is hard to read. Please turn each page gently.',
     notice: '会飞的书是想象，破掉的书页很难读是真实的理由。最后一句说出希望大家做的事。',
     days: [
-      ['真的还是想象的', '看这两句广告 Pens can sing! Pens need caps. 哪一句能用眼睛或实际使用来核实？记下来。', 'Write the claim you can check.', 'note'],
+      ['真的还是想象的', '广告里的笔会说话。它说 I can talk to the moon! 又说 I write in blue. 拿笔在纸上试一试，哪一句能凭笔迹核实？记下来。', 'Write the claim you can check.', 'note'],
       ['找出广告想让人做什么', '读一读 Use both sides of the paper. Save a tree! 哪个动作是你现在就能做的？', 'Name the action in the paper ad.', 'note'],
       ['选择要保护的东西', '看看大家会共用的物品。选一种，记下它现在容易遇到什么问题。', 'Name a shared item and its problem.', 'note'],
       ['想两个好处', '如果大家都爱护它，对下一位使用者有什么好处？对物品本身呢？分两行记。', 'List two reasons to care for the item.', 'note'],
@@ -357,8 +357,8 @@ export const year1: CourseWeek[] = [
     pages: '167–168、26–27',
     genre: 'creative',
     project: '小主角的大麻烦',
-    model: 'Pip’s drum is quiet. “What’s wrong?” he asks. He spots a mouse on a sock inside. He moves the little bed to a box. Boom!',
-    notice: '袜子做的小床堵住了鼓，移开它就听见了鼓声。结尾的 Boom! 回答了开头的问题。',
+    model: 'Pip’s drum is quiet. “What’s wrong?” he asks. He taps harder. Still no sound! He spots a mouse on a sock inside. He moves the little bed to a box. Boom!',
+    notice: '第一次用力敲，鼓还是不响。第二次移开袜子做的小床，结尾的 Boom! 回答了开头的问题。',
     days: [
       ['把主角带进来', '回到上周的笔记。用一两句介绍主角在哪里、正想做什么，写出小麻烦。', 'Begin your story and show the problem.', 'write'],
       ['办法管用吗', '写出主角第一次想的办法和结果。试着让主角说一句问话，在后面加问号。', 'Show the first try. Add a question.', 'write'],
@@ -507,7 +507,7 @@ export const year1: CourseWeek[] = [
   },
   {
     title: '让喜欢的词排成诗',
-    pages: '170–173',
+    pages: '170–174',
     genre: 'creative',
     project: '会唱歌的小诗',
     model: 'Rain on my window,\nRain on my shoe,\nRain in my pocket,\nA puddle for two!',

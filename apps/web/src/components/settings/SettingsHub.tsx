@@ -120,6 +120,15 @@ export const ADMIN_TOOLS: SettingTool[] = [
     ring: 'rgba(52,211,153,0.28)',
   },
   {
+    href: '/admin/english/writing-coach',
+    emoji: '✍️',
+    title: '写作教练评估',
+    description: '用英语模拟习作评估 AI 反馈，记录人工审核结果。',
+    from: 'rgba(16,185,129,0.12)',
+    to: 'rgba(16,185,129,0.12)',
+    ring: 'rgba(16,185,129,0.28)',
+  },
+  {
     href: '/admin/chinese',
     emoji: '字',
     title: '语文字词',
@@ -225,6 +234,7 @@ const adminArtwork: Record<string, SettingsArtworkName> = {
   '/admin/voucher-templates': 'awards',
   '/admin/words': 'vocabulary',
   '/admin/word-images': 'english',
+  '/admin/english/writing-coach': 'notes',
   '/admin/chinese': 'chinese',
   '/admin/math': 'math',
   '/admin/exams': 'homework',

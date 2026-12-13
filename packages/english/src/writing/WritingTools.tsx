@@ -28,14 +28,23 @@ export function TaskCard({ task }: { task: WritingTask }) {
           <Badge color="green" radius="full">
             {task.assessment ?? workLabel(task.id, task.mode)}{task.genre && ' · ' + genres[task.genre]}
           </Badge>
-          {task.grade && (
+          {task.grade && !task.pages && <span>G{task.grade}</span>}
+          {task.grade && task.pages && (
             <span>Write Source · G{task.grade} · {task.mode === 'daily' ? task.pages : '第 ' + task.pages + ' 页'}</span>
           )}
           {task.readingKey && <span>{task.readingKey.toUpperCase().replace('-', ' ')}</span>}
         </div>
         <h2 className="text-xl leading-tight font-black wrap-anywhere text-emerald-950 sm:text-2xl">{task.title}</h2>
-        {task.prompt && <p lang="en" className="text-base leading-relaxed font-semibold">{task.prompt}</p>}
+        {task.prompt && <p lang="en" className="text-base leading-relaxed font-semibold whitespace-pre-line">{task.prompt}</p>}
         <p className="text-sm leading-6 text-emerald-900">{task.goal}</p>
+        {task.inspiration && (
+          <details open className="text-sm leading-6 wrap-anywhere">
+            <summary className="cursor-pointer font-bold">我的素材 · 读完点这里合上</summary>
+            <p className="text-base whitespace-pre-wrap">{task.inspiration.text}</p>
+            {task.inspiration.source && <p>出处 · {task.inspiration.source}</p>}
+            {task.inspiration.note && <p>记一记 · {task.inspiration.note}</p>}
+          </details>
+        )}
       </div>
       {task.mode === 'picture' && (
         <Image src="/home-stickers/story-house.webp" width={162} height={162} alt="一本打开的书上长出一间橙色屋顶的小房子" unoptimized className="w-[30%] shrink-0" />
@@ -75,13 +84,15 @@ export function Planner({ content, update }: ToolProps) {
 
 export function WritingHints({ content, update }: ToolProps) {
   const { task, support, notes, stage } = content
-  const [active, setActive] = useState<Support>()
+  const [active, setActive] = useState<Support | undefined>(
+    content.approach === 1 && stage === 'plan' && task.model ? 'model' : undefined,
+  )
   const starter = task.grade && task.grade <= 2 && task.genre ? starters[task.genre] : null
   const showNotes = stage !== 'plan' && notes.some(note => note.trim())
   const options: Support[] = []
-  if (task.model) options.push('model')
-  if (task.words.length) options.push('words')
-  if (stage === 'draft') options.push('reader')
+  if (task.model && (!content.approach || content.approach === 1)) options.push('model')
+  if (content.approach !== 4 && task.words.length) options.push('words')
+  if (content.approach !== 4 && stage === 'draft') options.push('reader')
   const ask = () => {
     const text = content.body.trim()
     if (!text) return '你脑海里最清楚的画面是什么？先说给自己听，再写下来。'

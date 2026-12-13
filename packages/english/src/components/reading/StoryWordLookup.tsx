@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState, type RefObject } from 'react'
-import ReadingSelectionToolbar from './ReadingSelectionToolbar'
+import ReadingSelectionToolbar, { type ReadingSelectionSentence } from './ReadingSelectionToolbar'
 import { AppDialog, LearningIcon } from '@rosie/ui'
 import { Button, IconButton } from '@rosie/ui/themes'
 import type { StorySentenceAnchor } from '../../hooks/useStoryDifficultWords'
@@ -14,6 +14,7 @@ type Props = {
   language: StoryLookupLanguage
   glossaries: ReadonlyMap<string, readonly GlossaryWord[]>
   onAddDifficultWord?: (sentence: StorySentenceAnchor, term: string) => Promise<boolean>
+  onExcerpt?: (sentence: ReadingSelectionSentence, term: string) => Promise<boolean>
 }
 
 type LookupTerm = { term: string; chapterKey: string }
@@ -47,7 +48,7 @@ function pronounce(term: string, language: StoryLookupLanguage) {
   }
 }
 
-export default function StoryWordLookup({ root, language, glossaries, onAddDifficultWord }: Props) {
+export default function StoryWordLookup({ root, language, glossaries, onAddDifficultWord, onExcerpt }: Props) {
   const [lookup, setLookup] = useState<Lookup | null>(null)
   const button = useRef<HTMLButtonElement>(null)
   const request = useRef<AbortController | null>(null)
@@ -93,6 +94,7 @@ export default function StoryWordLookup({ root, language, glossaries, onAddDiffi
     <>
       <ReadingSelectionToolbar root={root} language={language} sentenceForRange={storySentence}
         saveLabel="加入难点词" lookupButtonRef={button}
+        onExcerpt={onExcerpt}
         onLookUp={({ term, sourceKey }) => void findWord({ term, chapterKey: sourceKey })}
         onSave={onAddDifficultWord && (({ sourceKey, index, text }, term) =>
           onAddDifficultWord({ chapterKey: sourceKey, index, text }, term))} />

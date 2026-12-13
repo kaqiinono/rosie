@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { Badge, Button } from '@rosie/ui/themes'
 import type { WorkSummary, WritingWork } from '../types'
+import CoachResponse from '../coach/CoachResponse'
 import { dayAt, daysPerWeek, projectKey, years } from './catalog'
 import type { CourseDay, CourseProject, CourseJournal } from './types'
 
@@ -68,6 +69,7 @@ export default function CourseHistory({ project, journal, dates }: {
         {journal.entries.map((text, index) => {
           const { day, number, dayIndex, week, offset } = dayAt(project, index)
           const attempts = journal.choices[offset]
+          const record = journal.coach?.[index]
           return (
             <li key={index} className="border-kid-line border-t-2 py-2">
               <div className="flex flex-wrap items-center gap-2">
@@ -75,6 +77,9 @@ export default function CourseHistory({ project, journal, dates }: {
                 <strong>{day[0]}</strong>
                 <span className="text-text-secondary text-xs">{dates[index]}</span>
                 {journal.examples.includes(index) && <Badge color="violet" radius="full">读过示例</Badge>}
+                {!!record?.hints && <Badge color="blue" radius="full">看过 {record.hints} 条提示</Badge>}
+                {!!record?.reviews && <Badge color="violet" radius="full">AI 反馈 {record.reviews} 次</Badge>}
+                {journal.materialViews?.includes(index) && <Badge color="violet" radius="full">翻过素材本</Badge>}
               </div>
               {dayIndex === 0 && (week.reading || journal.entries.length >= (offset + 1) * daysPerWeek) && (
                 <details>
@@ -93,6 +98,12 @@ export default function CourseHistory({ project, journal, dates }: {
               <p className="text-text-secondary mt-1">{day[1]}</p>
               <p className="text-text-secondary mt-1" lang="en">{day[2]}</p>
               <p className="mt-1 text-base leading-7 whitespace-pre-wrap wrap-anywhere">{text}</p>
+              {record?.feedback && (
+                <details className="mt-1">
+                  <summary className="cursor-pointer py-1 font-semibold text-emerald-900">回看这课最后一次反馈</summary>
+                  <CoachResponse feedback={record.feedback} changed={record.changed} />
+                </details>
+              )}
             </li>
           )
         })}

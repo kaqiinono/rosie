@@ -3,6 +3,29 @@ import { saveWork } from './works'
 import type { WritingContent, WritingWork } from './types'
 
 type SaveState = 'empty' | 'pending' | 'saving' | 'saved' | 'error' | 'conflict'
+type Submission = 'publish' | 'lesson' | 'copy'
+export type ManuscriptPatch = Partial<WritingContent> |
+  ((latest: WritingContent) => Partial<WritingContent> | undefined)
+
+function conflictDraft({ content }: WritingWork): WritingWork {
+  const { task, journal } = content
+  const notes = journal
+    ? [...content.notes, ...journal.entries, journal.response].filter(Boolean)
+    : content.notes
+  return {
+    id: crypto.randomUUID(), revision: 0, finished: false,
+    content: {
+      ...content, journal: undefined, lessonDates: undefined, lessonHelp: undefined, notes,
+      stage: journal?.response && !content.body.trim() ? 'plan' : 'draft',
+      task: {
+        ...task, mode: 'free', id: 'free', course: undefined, grade: undefined,
+        assessment: undefined, lessonId: undefined, readingKey: undefined,
+        title: task.title + '（副本）',
+        plan: journal ? notes.map((_, i) => '原稿记录 ' + (i + 1)) : task.plan,
+      },
+    },
+  }
+}
 
 // Mount once per work and owner. Only one request may advance the revision at a time.
 // Changes typed during an in-flight save stay in the queue until their own response.
@@ -10,48 +33,64 @@ export function useManuscript(owner: string, initial: WritingWork) {
   const [work, setWork] = useState(initial)
   const [status, setStatus] = useState<SaveState>(initial.revision ? 'saved' : 'empty')
   const [busy, setBusy] = useState(false)
+  const [retry, setRetry] = useState<Submission>()
   const current = useRef(initial)
   const accepted = useRef(initial)
   const pending = useRef<Promise<boolean> | null>(null)
+  const unconfirmedDraft = useRef<WritingWork | null>(null)
+  const submission = useRef<WritingWork | null>(null)
   const conflict = useRef(false)
   const timer = useRef<number | undefined>(undefined)
   const locked = useRef(false)
   const discarded = useRef(false)
 
-  const flush = useCallback(function flush(): Promise<boolean> {
+  const flush = useCallback(async function flush(manual = false): Promise<boolean> {
     window.clearTimeout(timer.current)
-    if (conflict.current) return Promise.resolve(false)
-    if (pending.current) return pending.current.then(ok => ok ? flush() : false)
-    const snapshot = current.current
-    if (snapshot === accepted.current) return Promise.resolve(true)
+    if (discarded.current || conflict.current || (!manual && (locked.current || submission.current))) return false
+    if (pending.current) return (await pending.current) && flush(manual)
+    const target = submission.current ?? current.current
+    if (target === accepted.current) return true
     setStatus('saving')
-    const request = saveWork(owner, { ...snapshot, revision: accepted.current.revision })
-      .then(revision => {
+
+    async function save() {
+      // A lost response may hide a successful write. Replay its exact JSON first:
+      // the RPC returns the existing revision for identical content, even after publication.
+      const prior = unconfirmedDraft.current
+      for (const snapshot of prior && prior !== target ? [prior, target] : [target]) {
+        const expected = snapshot.id === accepted.current.id ? accepted.current.revision : 0
+        let revision: number
+        try {
+          revision = await saveWork(owner, { ...snapshot, revision: expected })
+        } catch {
+          if (snapshot !== submission.current) unconfirmedDraft.current = snapshot
+          setStatus('error')
+          return false
+        }
+        unconfirmedDraft.current = null
         if (revision < 0) {
           conflict.current = true
           setStatus('conflict')
           return false
         }
         accepted.current = { ...snapshot, revision }
-        if (current.current === snapshot) {
-          current.current = accepted.current
-          setStatus('saved')
-        } else {
-          setStatus('pending')
-        }
-        return true
-      })
-      .catch(() => {
-        setStatus('error')
-        return false
-      })
-      .finally(() => { pending.current = null })
-    pending.current = request
-    return request
+      }
+      if (current.current === target || submission.current === target) {
+        current.current = accepted.current
+        setWork(accepted.current)
+        setStatus('saved')
+      } else {
+        setStatus('pending')
+      }
+      return true
+    }
+    pending.current = save().finally(() => { pending.current = null })
+    return pending.current
   }, [owner])
 
-  function update(patch: Partial<WritingContent>) {
-    if (locked.current || current.current.finished) return
+  function update(change: ManuscriptPatch) {
+    if (locked.current || submission.current || current.current.finished) return
+    const patch = typeof change === 'function' ? change(current.current.content) : change
+    if (!patch) return
     const next = { ...current.current, content: { ...current.current.content, ...patch } }
     current.current = next
     setWork(next)
@@ -68,45 +107,32 @@ export function useManuscript(owner: string, initial: WritingWork) {
   }
 
   async function commit(
-    action: 'leave' | 'publish' | 'copy' | 'save' | 'lesson',
+    action: 'leave' | 'save' | 'retry' | Submission,
     patch?: Partial<WritingContent>,
   ) {
-    if (locked.current) return false
+    if (locked.current || discarded.current || current.current.finished) return false
+    if ((action === 'retry') !== Boolean(submission.current)) return false
+    if ((action === 'copy') !== conflict.current) return false
     locked.current = true
     setBusy(true)
     try {
       if (action === 'copy') {
-        // An explicit choice after a revision conflict. Keep the remote original intact.
-        const copy = { ...current.current, id: crypto.randomUUID(), revision: 0, finished: false }
-        const { task, journal } = copy.content
-        if (task.course && journal) {
-          // A conflict copy belongs in the library. It must never compete with the
-          // single shared progress record for this project.
-          const notes = [...journal.entries, journal.response].filter(Boolean)
-          copy.content = {
-            ...copy.content, journal: undefined, lessonDates: undefined, notes, stage: 'draft',
-            task: {
-              ...task, mode: 'free', id: 'free', course: undefined, grade: undefined,
-              title: task.title + '（副本）', plan: notes.map((_, i) => '原稿记录 ' + (i + 1)),
-            },
-          }
-        }
-        accepted.current = { ...copy }
-        current.current = copy
+        submission.current = conflictDraft(current.current)
         conflict.current = false
-        setWork(copy)
-      }
-      const before = current.current
-      if (action === 'publish' || action === 'lesson') {
+      } else if (action === 'publish' || action === 'lesson') {
+        const before = current.current
         const content = { ...before.content, ...patch }
         if (action === 'publish' && !content.body.trim()) return false
-        // The response, date and manuscript share one revision. Do not display the
-        // next lesson (or record a completion) until Supabase acknowledges this step.
-        current.current = { ...before, content, finished: action === 'publish' }
+        // Keep the editor on the original day until the whole submission is acknowledged.
+        submission.current = { ...before, content, finished: action === 'publish' }
       }
-      const ok = await flush()
-      if (ok) setWork(accepted.current)
-      else current.current = before
+      const ok = await flush(true)
+      if (ok || conflict.current) {
+        submission.current = null
+        setRetry(undefined)
+      } else if (action === 'publish' || action === 'lesson' || action === 'copy') {
+        setRetry(action)
+      }
       return ok
     } finally {
       locked.current = false
@@ -116,7 +142,7 @@ export function useManuscript(owner: string, initial: WritingWork) {
 
   useEffect(() => {
     const protect = (event: BeforeUnloadEvent) => {
-      if (current.current === accepted.current) return
+      if (discarded.current || (!submission.current && !conflict.current && current.current === accepted.current)) return
       event.preventDefault()
       event.returnValue = true
     }
@@ -132,5 +158,5 @@ export function useManuscript(owner: string, initial: WritingWork) {
     }
   }, [flush])
 
-  return { work, status, busy, update, commit, discard }
+  return { work, status, busy, retry, update, commit, discard }
 }

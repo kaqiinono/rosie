@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { useAuth } from '@rosie/core'
 import { LoadingOverlay, PageShell, StickerCard } from '@rosie/ui'
 import { readingPassages } from '@rosie/english/utils/reading-data'
-import { readingTask } from '@rosie/english/writing/tasks'
+import { grades, readingTask } from '@rosie/english/writing/tasks'
 import WritingRoom from '@rosie/english/writing/WritingRoom'
 
 function WritingRoute() {
@@ -15,6 +15,7 @@ function WritingRoute() {
   const lesson = params.get('lesson')
   const sectionId = params.get('section')
   const library = params.get('panel') === 'library'
+  const grade = grades.find(value => String(value) === params.get('grade'))
   const passage = sectionId && readingPassages.find(item =>
     (!lesson || item.key === lesson) &&
     item.learningSections?.some(section => section.type === 'writing' && section.id === sectionId),
@@ -34,9 +35,10 @@ function WritingRoute() {
   }
   return (
     <WritingRoom
-      key={user.id + '/' + (entry?.id ?? (library ? 'library' : 'today'))}
+      key={user.id + '/' + (entry?.id ?? (library ? 'library' : 'today')) + '/' + (grade ?? '')}
       owner={user.id}
       entry={entry}
+      initialGrade={grade}
       initialLibrary={library}
       onLeaveEntry={toLibrary => router.replace(
         toLibrary || !entry?.readingKey

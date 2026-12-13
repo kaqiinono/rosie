@@ -7,6 +7,10 @@ import { Badge, Button, Checkbox, TextArea, TextField } from '@rosie/ui/themes'
 import { speakWord } from '../../utils/speak'
 import { withSupport } from '../tasks'
 import type { WritingContent } from '../types'
+import type { ManuscriptPatch } from '../useManuscript'
+import CoachPanel from '../coach/CoachPanel'
+import { MaterialButton } from '../materials/MaterialShelf'
+import { changeResponse } from '../coach/useCoach'
 import { Publication } from '../WritingReview'
 import { dayAt } from './catalog'
 import CourseHistory, { EarlierWork, type EarlierWorkProps } from './CourseHistory'
@@ -68,19 +72,21 @@ function LanguageWarmup({ exercise, choices, onAnswer }: {
 }
 
 interface Props extends EarlierWorkProps {
+  owner: string
   content: WritingContent
   journal: CourseJournal
   busy: boolean
-  update: (patch: Partial<WritingContent>) => void
+  update: (patch: ManuscriptPatch) => void
   onComplete: (last: boolean, patch: Partial<WritingContent>) => Promise<boolean>
   onExit: () => void
 }
 
 export default function CourseSession({
-  content, project, journal, works, onRead, busy, update, onComplete, onExit,
+  owner, content, project, journal, works, onRead, busy, update, onComplete, onExit,
 }: Props) {
   const today = useTodayStr()
-  const [justCompleted, setJustCompleted] = useState(false)
+  // A retry from the editor header can also confirm this lesson.
+  const [activePosition, setActivePosition] = useState(journal.entries.length)
   const [showModel, setShowModel] = useState(false)
   const [keep, setKeep] = useState(false)
   const state = lessonState(content, project, journal)
@@ -104,17 +110,12 @@ export default function CourseSession({
     if (last && !preview) {
       update({ stage: 'publish' })
     } else {
-      const ok = await onComplete(last, completeDay(content, project, journal, today))
-      if (ok && !last) {
-        setShowModel(false)
-        setKeep(false)
-        setJustCompleted(true)
-      }
+      await onComplete(last, completeDay(content, project, journal, today))
     }
     window.scrollTo(0, 0)
   }
 
-  if (justCompleted) {
+  if (position > activePosition) {
     const done = dayAt(project, position - 1)
     return (
       <StickerCard tone="mint" elevation="lg" className="space-y-4">
@@ -126,7 +127,11 @@ export default function CourseSession({
         <p>下次接着学《{title}》。你的想法和正文都留在这本作文本里。</p>
         <div className="flex flex-wrap gap-3">
           <Button size="3" color="green" onClick={onExit}>今天就到这里</Button>
-          <Button size="3" color="green" variant="soft" onClick={() => setJustCompleted(false)}>继续下一课</Button>
+          <Button size="3" color="green" variant="soft" onClick={() => {
+            setShowModel(false)
+            setKeep(false)
+            setActivePosition(position)
+          }}>继续下一课</Button>
         </div>
         <CourseHistory project={project} journal={journal} dates={dates} />
       </StickerCard>
@@ -250,7 +255,7 @@ export default function CourseSession({
           onChange={event => {
             setKeep(false)
             const value = event.target.value
-            update(separate ? { journal: { ...journal, response: value } } : { body: value })
+            update(changeResponse(journal, position, separate, value))
           }}
         />
         <p className="text-text-secondary text-sm">
@@ -276,6 +281,18 @@ export default function CourseSession({
           </details>
         )}
       </StickerCard>
+      <MaterialButton key={'material-' + position} owner={owner} disabled={busy} onView={() => {
+        update(latest => {
+          const log = latest.journal
+          if (!log || log.entries.length !== position || log.materialViews?.includes(position)) return
+          return {
+            support: withSupport(latest.support, 'material'),
+            journal: { ...log, materialViews: [...(log.materialViews ?? []), position] },
+          }
+        })
+      }} />
+      <CoachPanel key={position} owner={owner} project={project} journal={journal}
+        text={response} busy={busy} update={update} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-text-secondary text-sm" role="status">
           {state.needsWarmup ? '先选一个热身答案。' : !response.trim() ? '写完今天的小任务就可以完成本课。' : '作品进度 · 第 ' + (position + 1) + ' / ' + state.total + ' 课'}

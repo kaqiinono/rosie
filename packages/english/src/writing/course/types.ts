@@ -1,6 +1,17 @@
-import type { Genre } from '../types'
+import type { Genre, Grade } from '../types'
+import type { CoachRecord } from '../coach/types'
 
-export type CourseGrade = 1 | 2
+export type CourseGrade = Grade
+
+export interface CourseCheck {
+  source: string
+  genre: Genre
+  title: string
+  prompt: string
+  goal: string
+  plan: string[]
+  revise: string[]
+}
 export const dayKinds = {
   note: '想一想',
   write: '写正文',
@@ -38,9 +49,11 @@ export interface CourseProject {
 
 export interface CourseJournal {
   response: string
+  coach?: Record<number, CoachRecord>
   // Local week index → submitted choices, keeping the first attempt on retry.
   choices: Record<number, number[]>
   examples: number[]
+  materialViews?: number[]
   // Day index → saved text at the end of that day, even if the text later changes.
   entries: string[]
 }

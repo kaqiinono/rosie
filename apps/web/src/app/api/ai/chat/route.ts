@@ -6,21 +6,10 @@ import {
 } from '@/lib/api-auth'
 import { findManifestByHref, findManifestByProblemId, runChatStream, stripHtml } from '@rosie/ai'
 import type { ChatContext, LessonNote, SimilarProblem } from '@rosie/ai'
-import { isDistributedRateLimited, isLocallyRateLimited } from '@/lib/rate-limit'
+import { reserveModelCall } from '@/lib/ai-daily-limit'
 import { SEA_POOL } from '@rosie/math/utils/sea-data'
 
 export const runtime = 'nodejs'
-
-async function reserveModelCall(userId: string) {
-  const limit = Number(process.env.AI_CHAT_DAILY_LIMIT ?? 100)
-  const maxRequests = Number.isInteger(limit) && limit >= 0 && limit <= 10_000 ? limit : 100
-  if (!maxRequests) return false
-  const policy = { maxRequests, windowMs: 86_400_000 }
-  const pathname = '/api/ai/chat/glm-daily'
-  const identity = `${pathname}:${userId}`
-  const limited = await isDistributedRateLimited({ identity, pathname, policy })
-  return !(limited ?? isLocallyRateLimited(identity, policy))
-}
 
 export async function POST(req: Request) {
   const user = await getUserFromRequest(req)

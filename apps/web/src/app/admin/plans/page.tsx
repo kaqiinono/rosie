@@ -23,6 +23,13 @@ const PLAN_MODULES = [
     description: '按教材安排关卡和题型，查看每关练习记录',
     tone: 'peach',
   },
+  {
+    href: '/setting/plans/writing',
+    artwork: 'notes',
+    title: '英语写作周计划',
+    description: '选择年级、学习日和每天的写作课数',
+    tone: 'violet',
+  },
 ] as const satisfies readonly SettingsLink[]
 
 export default function AdminPlansHubPage() {

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useAuth } from '@rosie/core'
 import { findPassage, parseFocusLessonKey, useWordData } from '@rosie/english'
 import { planWordIndex } from '@rosie/english/utils/english-helpers'
+import WritingToday from '@rosie/english/writing/planning/WritingToday'
 import { ChineseDailyCard, setActiveChineseBook } from '@rosie/chinese'
 import type { WordEntry } from '@rosie/core'
 import AdaptivePlanTodayCard from './AdaptivePlanTodayCard'
@@ -690,6 +691,7 @@ export default function TodayDashboard({
         onResetToast={setResetToast}
         className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4"
       />
+      {user && <WritingToday owner={user.id} date={today} />}
       {details}
     </div>
   )

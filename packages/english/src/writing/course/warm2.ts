@@ -103,7 +103,7 @@ export const warm2: Warmup[] = [
     '前面说害怕，后面却走了进去。but 能让读者听出这个转折。',
   ],
   [
-    'SkillsBook p. 107',
+    'SkillsBook p. 107 · Student Edition p. 359',
     '给朋友写路线说明。哪一句直接告诉他下一步怎么走？',
     ['Did you turn left?', 'Turn left at the gate.', 'The gate is green.'],
     1,

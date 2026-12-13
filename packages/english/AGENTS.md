@@ -11,13 +11,15 @@ audio).
 ## English writing
 
 `/english/writing` loads `src/writing/WritingRoom.tsx` scoped to the signed-in user.
-G1 and G2 start with the daily curriculum in `src/writing/course/`. Each grade follows
-the Teacher's Edition TE-32–35 timetable, four nine-week terms of five lessons per week.
-The weekly examples, daily activities and warm-ups are authored adaptations. The printed
-page references describe the instructional sources. Match the order in `year1.ts` and
-`year2.ts` to `warm1.ts` and `warm2.ts` respectively. Each week has exactly five days
-and one SkillsBook or Daily Language Workouts exercise. `assessments.ts` supplies four
-optional Part 3 writing samples per grade, outside the 180 daily lessons.
+G1–G6 use the daily curriculum in `src/writing/course/` with four nine-week terms
+and five lessons per week. Follow the grade's Write Source timetable and actual
+student edition. See the comments in each year's files for edition differences.
+Match the order in `yearN.ts` to `warmN.ts`. Weekly texts, day instructions and
+warm-ups are authored adaptations with references to printed source pages.
+`assessments.ts` supplies four optional independent prompts per grade, outside
+the 180 daily lessons. G3–G6 use grade-specific `checksN.ts` prompts.
+The [course review](writing-audit/README.md) records the source editions, weekly evidence,
+changes for new projects and the limits of student-book sampling.
 
 `course/catalog.ts` groups consecutive weeks with the same project name. A project
 uses one owner-scoped work, identified by the edition, grade and first week. Do not
@@ -27,11 +29,56 @@ use a separate response field. Writing, revising and editing share the manuscrip
 The journal keeps previous answers, submitted warm-up choices and opened examples.
 Saving a draft never completes a day. The completion date (Shanghai), day response and
 updated manuscript are committed together with the existing versioned save function.
-Only the final day publishes the work. The shelf reads dates without requesting text.
+Only the final day publishes the work. The shelf reads dates and help counts without requesting text.
 Required reading is shown in the lesson. Optional examples are recorded when opened.
 Cross-project reflection prompts can show an earlier finished piece or its final note
 on request without closing the active draft.
 A conflict copy becomes a free draft and cannot advance the original course.
+
+### Daily writing coach
+
+`src/writing/coach/` contains the G1–G2 weekly goals, daily questions and self-check
+strategies. G3–G6 use the day's assignment with stage and genre prompts from
+`upper.ts`. The editor counts English words, estimates sentence counts and shows
+selected patterns locally. Repetition and draft differences are observations.
+Language checks appear on demand during editing. Optional help never gates completion.
+Independent assessments have no AI coach.
+For a resumed project, compare the saved lesson criteria and required reading with
+the active catalog. If they differ, keep the saved assignment and local prompts
+and omit the live review button for that lesson.
+
+Only an explicit request sends the current response to `POST /api/ai/writing-coach`.
+The server resolves the task and day from the catalog and sends the response with
+the lesson criteria and any required reading to GLM. The model selects a strength,
+verbatim evidence and at most one question from approved options. The web adapter
+rejects unsupported options or invented quotes. Missing credentials, timeout,
+limit or invalid output fall back to the local question. Never send a student's
+signature field, account ID, past works or draft history to the provider.
+
+`journal.coach` records distinct hints, the number of successful AI responses and
+the latest response per lesson. Editing marks that feedback as applying to the
+older text. Completion appends help counts to `content.lessonHelp` in the same
+revision as the response and date. Null entries represent unrecorded historical
+days. Help counts describe tool use only and never determine mastery.
+
+The admin page `/admin/english/writing-coach` uses 80 simulated responses from
+`src/writing/coach/evaluation/samples.ts`, including 24 cases from `samples34.ts`
+and `samples56.ts`. Migration `20261213093358` adds C01–F06 to the allowed IDs.
+The web adapter resolves the lesson and
+versions the sample, instructions, model and local hint. The expected teaching
+decision and counterexample are for human review only. The admin API reads no
+student work. GET loads the current administrator's latest results or paged history.
+POST uses the service-only reservation RPC from migration `20261213095157` before
+calling the same GLM adapter and daily allowance as the student route. Only one
+request may run for an administrator, sample and version. Reuse the request ID
+after a lost response. The server checks the previous run seen at confirmation,
+skips successful samples in remaining-only batches and retires pending runs after
+90 seconds on the next reservation. PATCH accepts a complete five-part review for a successful run
+and checks its revision. Migration `20261213074925` stores snapshots and reviews in
+the service-only `writing_coach_evaluations` table. Retests create new rows.
+The optional eight-sample review runs serially after confirmation and can be paused.
+Direction warnings and run summaries assist the reviewer. Only a human records the five judgments.
+See the [manual review guide](WRITING-COACH-SAMPLES.md).
 
 The separate genre catalog in `g1.ts` through `g6.ts` contains one original guided task and
 one new-topic prompt per grade and genre. Page ranges refer to the printed student
@@ -45,12 +92,90 @@ and model. Returning to the passage with `?tab=writing` selects the writing tab.
 These assignments never supply the Write Source curriculum or count toward its progress.
 
 `works.ts` reads summaries and a single manuscript on demand. `useManuscript` serializes
-autosaves via `save_english_writing_work` and fences writes by owner, UUID and revision.
+autosaves, lesson submissions and publication via `save_english_writing_work` and
+fences writes by owner, UUID and revision. A missing acknowledgement keeps the
+snapshot in the current page. Replay that snapshot before saving later changes.
+Show completion only after acknowledgement. Retrying a copy keeps its new UUID.
 Store the prompt, notes, first draft, revision, final text, help opened and self-review
 together. A conflict allows saving a separate draft. A finished work stays read-only.
 Publication means adding a private work to the owner's collection. No public sharing.
 The report counts guided and transfer writing separately. It records help and self-assessment
 without converting them into grades, mastery, plan completion or rewards.
+
+The 成长 tab pairs the four stage assessments within one grade. For narratives it
+compares the starting sample and week 36, for explanations weeks 12 and 24.
+`course/assessments.ts` matches the exact task, mode and genre. Only finished
+attempts count, with the latest collected version selected per stage. A draft
+can still be resumed separately. `course/AssessmentComparison.tsx` loads each
+selected manuscript through the owner-scoped reader when the comparison opens.
+It shows the saved prompt and hints opened. `course/comparisonPrompts.ts` supplies
+one reflection question and a short exercise per grade and genre. The exercise
+opens a new free write and leaves both assessments and course progress untouched.
+
+### Independent writing and practice
+
+`independence/approach.ts` selects support for new genre tasks. L1 opens the model and
+planner, L2 opens the planner, L3 offers hints on request and L4 starts with a draft.
+L5 is free creation. These describe the writing conditions. Keep optional `approach`,
+`nextHelp` and `practiceFocus` in the existing manuscript JSON. Retain opened help when
+switching levels and preserve the saved choice on resume. A child's explicit preference
+comes first. Automatic reductions use two distinct collected topics of the same genre,
+their self-checks and the help actually used. Never assign levels retroactively.
+
+`independence/practice.ts` offers one delayed topic per grade and genre from the 42
+prompts in `topics.ts`. It becomes due three Shanghai calendar days after the earliest
+collected matching guided lesson or daily project. Keep `ws-later-` keys separate from
+immediate transfers. The six-trait workshop uses `ws-focus-` keys and prioritizes the
+child's chosen goal, then recorded help or positive reflection. Neither task earns
+daily course credit. Resume a workshop draft by grade, genre and trait even when
+the source changes. Keep family review exercises separate. A new explicit choice
+can request a completed exercise again.
+
+### Weekly plans and creation
+
+`planning/` serves the homepage, writing room and `/setting/plans/writing`.
+Migration `20261213085056` stores one versioned plan per owner and Shanghai Monday.
+Each day is rest or one to five lessons. Count only saved `lessonDates` from projects
+of the planned grade. The homepage reads dates and project identifiers without
+manuscript text. Both views use `projectProgress` to select the stable project
+slot or the most recent older manuscript. Each same-day lesson counts toward the
+goal. The growth report counts distinct dates.
+
+`planning/today.ts` combines the selected grade's next lesson with the planned
+grade's calendar. An explicit `?grade=` or manual selection takes precedence over
+the plan. Only the daily card starts a lesson. The week card can return to the
+planned grade without opening a manuscript. Refresh on focus leaves settings
+edits and open manuscripts intact.
+
+`studio/` creates private free writes with an optional genre and idea. An explicit
+save writes one book layout per owner with a revision filter. Database policy checks
+that each ordered ID belongs to that owner's collected works. The reader fetches
+one work at a time and loads the selection for printing. Layouts never copy text.
+
+Migration `20261213092843` also creates the owner-only material notebook. The English
+Story and textbook selection toolbar offers 摘句 separately from difficult words.
+The action keeps the source sentence, origin and selected expression. Long sentences
+over 500 characters use the selection. `materials/` lets users save their own words,
+sentences and observations, search, remove or open a separate `ws-material-` task.
+That manuscript retains a snapshot of its prompt. Removing a note leaves manuscripts
+intact. Opening the notebook during a lesson is logged per day in `journal.materialViews`
+and `lessonHelp`. No notebook fields are added to coach requests or course criteria.
+
+### Challenges and family review
+
+`independence/challengeTopics.ts` contains one original prompt per grade and genre.
+For `ws-challenge-` tasks, keep the prompt hidden until opened and exclude all
+in-app scaffolds and coaching. Match the task key, grade, mode and genre before
+resuming a graded task. Keep first collection, rewrites and drafts separate. Challenges
+use the ordinary versioned manuscript and never write dates or rewards.
+
+The family report in 成长 is available to the signed-in owner. When opened, it reads
+only first drafts and final text for the most recent eight distinct eligible topics
+in that grade. For challenges take the first collection, otherwise take the latest.
+The browser compares drafts and checks repeated phrasing and capitalization locally.
+Two distinct texts on different topics are needed for a suggestion. Include the
+evidence and link to the work. These observations never assign proficiency or change
+placement. Focus practice uses its own manuscript. See [manual acceptance](writing-audit/README.md).
 
 ## What's inside
 

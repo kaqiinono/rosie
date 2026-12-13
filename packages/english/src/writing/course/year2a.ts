@@ -7,7 +7,7 @@ export const year2a: CourseWeek[] = [
     model: 'Dear Future Me,\nToday I can ride to the gate. I still put one foot down to turn. Can you ride in a circle now?\nLove,\nMia',
     notice: '一个脚落地的小动作，能让长大后的米娅想起自己学骑车的样子。',
     days: [
-      ['写作有用吗', '便条可以提醒，日记可以留住回忆。想想今天有什么值得记下来。', 'List two things you want to remember about today.', 'note'],
+      ['写作有用吗', '便条可以提醒，日记可以留住回忆。想想今天有哪两件事值得记下来。', 'List two things you want to remember about today.', 'note'],
       ['找一位读者', '想象明年的自己打开这封信。选一件你正在学的事，告诉未来的自己。', 'Greet your future self. Write what you can do now.', 'write'],
       ['留下一张小画面', '读者看不到你。补一个别人能看见的小动作，让今天的样子留在纸上。', 'Add one thing your hands or feet do when you try.', 'write'],
       ['向未来提问', '用一个问句说出你想知道的变化。看看末尾的问号像不像小钩子。', 'Ask your future self a question. Sign with a nickname.', 'write'],
@@ -43,7 +43,7 @@ export const year2a: CourseWeek[] = [
     model: 'Under our table is my reading cave. A blue blanket hangs like a door. My cat curls up on my toes. Shh! Our story is about to start.',
     notice: '门帘和猫是细节，短短的 Shh! 让人听出了小读者的语气。',
     days: [
-      ['内容要集中', '挑一个喜欢的小地方，想三样能在那里看到的东西。划去一件跟这里无关的事。', 'Name your spot. List two details that belong there.', 'note'],
+      ['内容要集中', '挑一个喜欢的小地方，想三样能在那里看到的东西。选出最能让人认出这里的两样。', 'Name your spot. List two details that belong there.', 'note'],
       ['给细节排队', '先让读者知道在哪儿，再从近到远介绍细节，最后说说你为什么喜欢那里。', 'Write a beginning, two details and an ending about your spot.', 'write'],
       ['声音和用词', '想想你会怎样招呼朋友进来。把一个普通词换得更准确，如用 whisper 替换 say。', 'Add your own voice and choose one more exact word.', 'revise'],
       ['顺口又清楚', '大声读。几句都用 I 开头时，可以让某个物品先出场。检查自己的标点。', 'Vary a sentence opening. Check capitals and end marks.', 'edit'],
@@ -58,19 +58,19 @@ export const year2a: CourseWeek[] = [
       ['一句话管住全段', '试着给课间选一个词，如 busy 或 quiet。第一句就告诉读者你要写什么。', 'Write one topic sentence about recess.', 'write'],
       ['把半句话补完整', 'Near the slide. 只说了地点。添上谁和做什么，才能让读者看见整件事。', 'Add a complete sentence about someone at recess.', 'write'],
       ['找一个新细节', '再找一个能说明开头的声音或动作。午餐吃了什么，可以留给下一篇。', 'Add a second detail that fits your first sentence.', 'write'],
-      ['结尾要收回来', '用一个最后的画面把读者送回课堂。删去与课间无关的句子。', 'End the paragraph with a last picture of recess.', 'revise'],
+      ['结尾要收回来', '再选一个能让人感觉到课间有多热闹或安静的画面来收尾。删去与课间无关的句子。', 'End the paragraph with a last picture of recess.', 'revise'],
       ['段落整队', '同一个意思的句子放在一段里。检查每句有没有说完，句子之间有没有空格。', 'Keep the sentences together. Check spaces and punctuation.', 'edit'],
     ],
   },
   {
     title: '听得出是谁吗', pages: '40–45', genre: 'description', project: '我的朋友小像',
-    model: 'I can find Nia with my eyes shut. Her shoes squeak. She hums as she skips. When I open my eyes, I see two yellow ribbons bouncing.',
-    notice: '先听鞋声和哼歌，再看到黄发带，一个朋友就站在我们面前了。',
+    model: 'At the park I can find my friend Nia with my eyes shut. Her shoes squeak. She hums as she skips. When I open my eyes, I see her yellow ribbons bouncing. I love skipping with her!',
+    notice: '先听鞋声和哼歌，再看到黄发带。最后一句写出和妮娅一起蹦跳时的心情。',
     days: [
       ['三种线索', '想一个熟悉的人。分开写外貌、声音、爱好，每类记一个线索，用昵称就可以。', 'List a look, a sound and a favorite activity.', 'note'],
       ['开头介绍朋友', '选个经常遇见朋友的场景。让朋友在第一句里出现。', 'Introduce your friend and tell where you meet.', 'write'],
       ['看见也听见', '回看三条线索。把两个最有特点的细节写进同一段。', 'Show what your friend looks and sounds like.', 'write'],
-      ['写出特别之处', '哪句换成其他同学也成立？添一个只有这位朋友常做的小动作，用它收尾。', 'Replace a plain detail and end with a favorite action.', 'revise'],
+      ['写出特别之处', '哪句换成其他同学也成立？添一个这位朋友常做的小动作。结尾说说你喜欢和朋友一起做什么。', 'Replace a plain detail. End with something you love doing together.', 'revise'],
       ['名字需要大写', 'friend 是一般称呼，Nia 是特定的名字。查一查名字和每句话的开头。', 'Check names and sentence beginnings. Read your portrait.', 'edit'],
     ],
   },
@@ -91,7 +91,7 @@ export const year2a: CourseWeek[] = [
     model: 'At the park I got a wet surprise. I sat on a bench. A dog ran over and shook its coat beside me. I went home with little dots all over my shirt!',
     notice: '开头只透露会弄湿，直到小狗甩毛，读者才知道水点从哪里来。',
     days: [
-      ['把题目读两遍', '这次只讲一次出门遇到的惊喜。找出地点、意外、结果三个要点。', 'Pick one outing. Note where you went and what surprised you.', 'note'],
+      ['把题目读两遍', '这次只讲一次出门遇到的惊喜。今天先记下去了哪里和遇到的意外，明天再排经过和结果。', 'Pick one outing. Note where you went and what surprised you.', 'note'],
       ['画一条文字时间线', '用箭头连起前、中、后三个动作。试着用比 went 更具体的动词。', 'Put three actions in order. Use arrows between them.', 'note'],
       ['从第一件事写到最后', '把昨天的动作变成句子。开头给个线索，结尾写自己怎样反应。', 'Write your surprise in one paragraph, from start to finish.', 'write'],
       ['动作发生在哪儿', '读到一个动作就问在哪里。用 beside、behind 或 under 补出一个位置。', 'Make a place clear. Add one exact action word.', 'revise'],
@@ -175,12 +175,12 @@ export const year2a: CourseWeek[] = [
   },
   {
     title: '带新同学认路', pages: '90–95', genre: 'explanation', project: '校园路线小卡片',
-    model: 'Start at the red gate. Walk past the big tree. Turn left at the clock. Do you see a blue door? That is the art room.',
+    model: 'Here is how to get to the art room from the red gate. Walk past the big tree. Turn left at the clock. Do you see a blue door? That is the art room.',
     notice: '每次转弯都有一个看得见的标志物，问句帮助新同学确认走到了哪里。',
     days: [
       ['选起点和终点', '选一条熟悉的校园路线。也可以自创校园，从操场走向小图书馆。', 'Name a starting place and a destination.', 'note'],
       ['拐弯的地方', '闭上眼走一遍，在每个转弯处找个标志物。按路过的顺序记录。', 'List the landmarks in walking order.', 'note'],
-      ['用动作带路', '从起点开始，用 Walk、Pass 或 Turn 开头。每句只让读者完成一个动作。', 'Write directions in one paragraph. Give one action at a time.', 'write'],
+      ['用动作带路', '先告诉新同学从哪里去哪里。接着用 Walk、Pass 或 Turn 开头写路线，每句只让读者完成一个动作。', 'Name the start and destination. Give one action at a time in the same paragraph.', 'write'],
       ['路口怎么选', '用手指在桌上跟着路线走。说清在哪儿左转或右转，加一个到达的标志。', 'Add a turn or landmark. Tell how to spot the end.', 'revise'],
       ['问一问到了吗', '用一个问句帮助新同学确认位置。指令通常用句号，问句末尾用问号。', 'Add a checking question. Fix the marks after questions and directions.', 'edit'],
     ],
@@ -199,8 +199,8 @@ export const year2a: CourseWeek[] = [
   },
   {
     title: '让第一次做的人也能懂', pages: '108–113、16–19', genre: 'explanation', project: '跟我一步一步做',
-    model: 'Fold it. → Fold the top corner down slowly.\nDo it again. → Flip the paper over and fold the next strip.',
-    notice: 'top corner 说清折哪里，slowly 说清怎么折，第一次做的人不用猜。',
+    model: 'Fold it. → Slowly fold a narrow strip along the top edge.\nDo it again. → Flip the paper over and fold another strip the same size.',
+    notice: 'top edge 说清沿哪一条边折，the same size 提醒读者下一道折痕要和上一道一样宽。',
     days: [
       ['请读者动手试', '请人照文字试一次，或自己只看文字重做。在哪一步需要停下来猜？', 'Write one question a beginner might ask.', 'note'],
       ['补上漏掉的一步', '找到昨天疑惑的位置，把省略的动作补进去。让每一步都能接上上一步。', 'Add a missing step or explain a confusing one.', 'revise'],

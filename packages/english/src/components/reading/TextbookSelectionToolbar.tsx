@@ -3,6 +3,7 @@
 import type { RefObject } from 'react'
 import { useAuth } from '@rosie/core'
 import { saveReadingHardWord } from '../../hooks/useHardWords'
+import { saveExcerpt } from '../../writing/materials/notes'
 import type { ReadingPassage } from '../../utils/reading-data'
 import ReadingSelectionToolbar, { selectedProse } from './ReadingSelectionToolbar'
 
@@ -51,6 +52,8 @@ export default function TextbookSelectionToolbar({ root, passage }: {
   const { user } = useAuth()
   return user && <ReadingSelectionToolbar key={JSON.stringify([user.id, passage.key])} root={root} language="en"
     sentenceForRange={textbookSentence} saveLabel="加入难词本" maxTermLength={120}
+    onExcerpt={async (sentence, term) => sentence.sourceKey === passage.key &&
+      saveExcerpt(user.id, passage.key + ' · ' + passage.title, sentence.text, term)}
     onSave={async (sentence, term) => {
       if (sentence.sourceKey !== passage.key) return false
       await saveReadingHardWord(user.id, passage, term, sentence.text)

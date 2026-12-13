@@ -5,41 +5,57 @@ import { useState } from 'react'
 import { useTodayStr } from '@rosie/core'
 import { businessDate } from '@rosie/core/calendar'
 import { LearningIcon, PageShell, StickerCard } from '@rosie/ui'
-import { Badge, Button, Progress, Tabs } from '@rosie/ui/themes'
+import { Badge, Button, Progress, Spinner, Tabs } from '@rosie/ui/themes'
 import SkillPractice from './SkillPractice'
-import WritingReport from './WritingReport'
+import CreativeStudio from './studio/CreativeStudio'
+import WritingWeek from './planning/WritingWeek'
+import { useWritingWeek } from './planning/useWritingWeek'
+import { todayCourse } from './planning/today'
 import { currentGrade } from './course/catalog'
+import { FocusWorkshop, PracticeToday } from './independence/PracticeCards'
+import Challenges from './independence/Challenges'
+import { delayedPractice, isCurriculumWork, suggestedFocus } from './independence/practice'
+import WritingReport, { type ReportProps } from './WritingReport'
 import { AssessmentShelf, CourseMap, CourseToday } from './course/CourseShelf'
 import {
   dailyTask, diaryTask, freeTask, grades, lessons, lessonTask, pictureTask, suggestToday,
 } from './tasks'
-import { genres, modes, stages, workLabel, type Grade, type WorkSummary, type WritingTask } from './types'
+import { genres, matchesTask, modes, stages, workLabel, type Grade } from './types'
 
-const panels = { today: '今天', class: '课堂', library: '作品集', report: '成长' }
+const panels = { today: '今天', class: '课堂', studio: '创作', library: '作品集', report: '成长' }
 export type Panel = keyof typeof panels
-interface Props {
-  works: WorkSummary[]
+export type ClassroomSection = 'daily' | 'units' | 'check' | 'focus' | 'challenge'
+interface Props extends ReportProps {
+  owner: string
   panel: Panel
-  grade: Grade
   onGrade: (grade: Grade) => void
   onPanel: (panel: Panel) => void
-  onOpen: (id: string) => void
-  onWrite: (task: WritingTask) => void
+  section: ClassroomSection
+  onSection: (section: ClassroomSection) => void
 }
 
-export default function WritingHome(props: Props) {
-  const { panel, onPanel } = props
+export default function WritingHome(input: Omit<Props, 'grade'> & { grade?: Grade }) {
+  const { panel, onPanel } = input
+  const day = useTodayStr()
+  const plan = useWritingWeek(input.owner, day, 'workspace')
+  // A default from the plan must never become a permanent manual selection.
+  const grade = input.grade ?? plan.week?.plan?.grade ?? currentGrade(input.works)
+  const props = { ...input, grade }
   return (
     <PageShell title="英语作文" width="narrow" showAccount>
       <Tabs.Root value={panel} onValueChange={tab => onPanel(tab as Panel)}>
         <Tabs.List size="2" color="green" aria-label="我的作文本">
           {Object.entries(panels).map(([id, label]) => (
-            <Tabs.Trigger key={id} value={id} style={{ flex: 1 }}>{label}</Tabs.Trigger>
+            <Tabs.Trigger key={id} value={id} style={{ flex: 1, paddingInline: 4 }}>{label}</Tabs.Trigger>
           ))}
         </Tabs.List>
         <div className="pt-4">
-          <Tabs.Content value="today"><Today {...props} /></Tabs.Content>
+          <Tabs.Content value="today">
+            {plan.week ? <Today {...props} day={day} plan={plan} /> :
+              <p role="status" className="flex items-center gap-2"><Spinner />正在读取今天的写作安排…</p>}
+          </Tabs.Content>
           <Tabs.Content value="class"><Classroom {...props} /></Tabs.Content>
+          <Tabs.Content value="studio"><CreativeStudio {...props} /></Tabs.Content>
           <Tabs.Content value="library"><Library {...props} /></Tabs.Content>
           <Tabs.Content value="report"><WritingReport {...props} /></Tabs.Content>
         </div>
@@ -54,22 +70,45 @@ const choices = [
   { task: pictureTask, hint: '看看门里藏着谁', art: '/home-stickers/story-house.webp', tone: 'sky' },
 ] as const
 
-function Today({ works, onOpen, onWrite, onPanel, grade, onGrade }: Props) {
-  const day = useTodayStr()
-  const dailyGrade = grade === 1 || grade === 2 ? grade : currentGrade(works)
-  const draft = works.find(work => !work.finished && !work.task_key.startsWith('ws-v1-g'))
-  const nextTask = suggestToday(works)
+function Today({ works, onOpen, onWrite, onPanel, onSection, grade, onGrade, day, plan }: Props & {
+  day: string
+  plan: ReturnType<typeof useWritingWeek>
+}) {
+  const course = todayCourse(grade, works, day, plan.week?.plan ?? null)
+  const later = delayedPractice(works, grade, day)
+  const focus = suggestedFocus(works, grade)
   const warmup = dailyTask(day)
-  const daily = works.find(work => work.task_key === warmup.id)
-  const pictureDraft = works.find(work => !work.finished && work.task_key === pictureTask.id)
+  const warmups = works.filter(work => matchesTask(work, warmup))
+  const daily = warmups.find(work => !work.finished) ?? warmups[0]
+  const pictureDraft = works.find(work => !work.finished && matchesTask(work, pictureTask))
+  // Each dedicated card already resumes its own draft. Only offer another one here.
+  const reserved = new Set([warmup.id, pictureTask.id, course.checkpoint?.task.id, focus?.task.id,
+    ...later.map(item => item.task.id)])
+  const gradeWorks = works.filter(work => work.task_grade == null || work.task_grade === grade)
+  const draft = gradeWorks.find(work => !work.finished && !work.task_key.startsWith('ws-v1-g') &&
+    !reserved.has(work.task_key))
+  const nextTask = suggestToday(gradeWorks)
+  const showPractice = nextTask.grade === grade && !gradeWorks.some(work => work.finished && matchesTask(work, nextTask))
 
   return (
     <div className="space-y-5">
+      {plan.week?.failed && (
+        <StickerCard tone="warning" className="flex flex-wrap items-center justify-between gap-2">
+          <p role="alert">暂时读不到周计划。可以选年级继续学习。</p>
+          <Button variant="soft" onClick={plan.reload}>重新读取</Button>
+        </StickerCard>
+      )}
       <CourseToday
-        grade={dailyGrade} works={works} onGrade={onGrade} onWrite={onWrite} onOpen={onOpen}
-        onMap={() => { onGrade(dailyGrade); onPanel('class') }}
+        course={course} onGrade={onGrade} onWrite={onWrite} onOpen={onOpen}
+        onMap={() => { onSection('daily'); onPanel('class') }}
       />
-      {(draft || nextTask.mode !== 'baseline') && (
+      {!plan.week?.failed && <WritingWeek grade={grade} schedule={course.schedule} onGrade={onGrade} />}
+      <div>
+        <h2 className="text-xl font-black">还想写点什么？</h2>
+        <p className="text-text-secondary text-sm">下面都是选做练习，不计入每日课打卡。</p>
+      </div>
+      <PracticeToday grade={grade} later={later} focus={focus} onOpen={onOpen} onWrite={onWrite} />
+      {(draft || showPractice) && (
         <StickerCard tone="sky" className="flex items-center justify-between gap-2">
           <div className="min-w-0">
             <p className="text-text-secondary text-sm">{draft ? '上次写到 · ' + stages[draft.stage] : '文体专项'}</p>
@@ -114,25 +153,21 @@ function Today({ works, onOpen, onWrite, onPanel, grade, onGrade }: Props) {
           ))}
         </div>
       </section>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Button variant="soft" color="green" onClick={() => onPanel('class')}>
-          <LearningIcon name="focus" />选一节 Write Source 课
-        </Button>
+      <div className="flex justify-end">
         <Button variant="ghost" color="gray" onClick={() => onPanel('library')}>
-          已收录 {works.filter(work => work.finished).length} 篇
+          <LearningIcon name="focus" />作品集 · 已收录 {works.filter(work => work.finished).length} 篇
         </Button>
       </div>
     </div>
   )
 }
 
-function Classroom({ grade, onGrade, works, onWrite, onOpen }: Props) {
-  const [section, setSection] = useState('daily')
-  const courseGrade = grade === 1 || grade === 2 ? grade : null
-  const showUnits = !courseGrade || section === 'units'
+function Classroom({ grade, onGrade, works, onWrite, onOpen, section, onSection }: Props) {
+  const showUnits = section === 'units'
   const units = lessons.filter(lesson => lesson.grade === grade)
-  const finished = new Set(works.filter(w => w.finished).map(w => w.task_key))
-  const drafts = new Set(works.filter(w => !w.finished).map(w => w.task_key))
+  const attempts = works.filter(w => w.task_grade === grade && isCurriculumWork(w))
+  const finished = new Set(attempts.filter(w => w.finished).map(w => w.task_key))
+  const drafts = new Set(attempts.filter(w => !w.finished).map(w => w.task_key))
   const count = units.filter(lesson => finished.has(lesson.id)).length
   return (
     <div className="space-y-4">
@@ -151,16 +186,14 @@ function Classroom({ grade, onGrade, works, onWrite, onOpen }: Props) {
             </Button>
           ))}
         </div>
-        {courseGrade && (
-          <div className="flex flex-wrap gap-2" role="group" aria-label="学习方式">
-            {Object.entries({ daily: '每日课表', units: '文体专项', check: '阶段试写' }).map(([key, label]) => (
-              <Button
-                key={key} aria-pressed={section === key} onClick={() => setSection(key)}
-                color="violet" variant={section === key ? 'solid' : 'soft'}
-              >{label}</Button>
-            ))}
-          </div>
-        )}
+        <div className="flex flex-wrap gap-2" role="group" aria-label="学习方式">
+          {Object.entries({ daily: '每日课表', units: '文体专项', check: '阶段试写', focus: '专项练习', challenge: '独立挑战' }).map(([key, label]) => (
+            <Button
+              key={key} aria-pressed={section === key} onClick={() => onSection(key as ClassroomSection)}
+              color="violet" variant={section === key ? 'solid' : 'soft'}
+            >{label}</Button>
+          ))}
+        </div>
         {showUnits && (
           <>
             <Progress aria-label="本册跟写完成进度" value={count * 100 / units.length} color="green" />
@@ -168,11 +201,15 @@ function Classroom({ grade, onGrade, works, onWrite, onOpen }: Props) {
           </>
         )}
       </StickerCard>
-      {courseGrade && section === 'daily' && (
-        <CourseMap key={grade} grade={courseGrade} works={works} onOpen={onOpen} onWrite={onWrite} />
+      {section === 'daily' && (
+        <CourseMap key={grade} grade={grade} works={works} onOpen={onOpen} onWrite={onWrite} />
       )}
-      {courseGrade && section === 'check' && (
-        <AssessmentShelf grade={courseGrade} works={works} onOpen={onOpen} onWrite={onWrite} />
+      {section === 'check' && (
+        <AssessmentShelf grade={grade} works={works} onOpen={onOpen} onWrite={onWrite} />
+      )}
+      {section === 'challenge' && <Challenges grade={grade} works={works} onOpen={onOpen} onWrite={onWrite} />}
+      {section === 'focus' && (
+        <FocusWorkshop key={grade} grade={grade} works={works} onOpen={onOpen} onWrite={onWrite} />
       )}
       {showUnits && (
         <>
