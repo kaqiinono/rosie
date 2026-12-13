@@ -31,7 +31,7 @@ export interface GrammarBookMeta {
 export const GRAMMAR_BOOKS: Record<GrammarBookId, GrammarBookMeta> = {
   essential: { id: 'essential', label: 'Essential Grammar in Use', labelZh: '剑桥初级英语语法', maxUnits: 115 },
   intermediate: { id: 'intermediate', label: 'English Grammar in Use', labelZh: '剑桥中级英语语法', maxUnits: 145 },
-  advanced: { id: 'advanced', label: 'Advanced Grammar in Use', labelZh: '剑桥高级英语语法', maxUnits: 120 },
+  advanced: { id: 'advanced', label: 'Advanced Grammar in Use', labelZh: '剑桥高级英语语法', maxUnits: 100 },
 }
 
 /** URL 参数校验用：任意字符串 → GrammarBookId 判定 */
@@ -681,6 +681,15 @@ function normalizeNumberArray(raw: unknown): number[] | undefined {
 }
 
 export function parseGrammarUnitRow(row: GrammarUnitRow): GrammarUnitDetail {
+  const lesson = normalizeLesson(row.lesson)
+  // 中高级转录表逐格保存。空白和重复值都有含义，只有初级旧表需要推断合并。
+  if (row.book === 'intermediate' || row.book === 'advanced') {
+    for (const section of lesson.sections) {
+      for (const block of section.blocks) {
+        if (block.type === 'grammar_table') block.merges ??= []
+      }
+    }
+  }
   const pageImages: GrammarPageImage[] = []
   if (Array.isArray(row.page_images)) {
     for (const item of row.page_images) {
@@ -703,7 +712,7 @@ export function parseGrammarUnitRow(row: GrammarUnitRow): GrammarUnitDetail {
     difficulty: row.difficulty ?? 1,
     bookPages: Array.isArray(row.book_pages) ? row.book_pages : [],
     pageImages,
-    lesson: normalizeLesson(row.lesson),
+    lesson,
     exercises: normalizeExercises(row.exercises),
     ...(normalizeNumberArray(row.units) ? { units: normalizeNumberArray(row.units) } : {}),
     ...(normalizeNumberArray(row.supp_entries) ? { suppEntries: normalizeNumberArray(row.supp_entries) } : {}),

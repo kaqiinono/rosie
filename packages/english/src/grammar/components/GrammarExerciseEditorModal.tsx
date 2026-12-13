@@ -8,7 +8,7 @@ import type {
   GrammarExerciseType,
   GrammarPageImage,
 } from '../types'
-import { ExerciseView } from './ExerciseView'
+import { answerSlotCount, ExerciseView } from './ExerciseView'
 import {
   GrammarEditorReferencePane,
   moveEditorItem,
@@ -58,6 +58,18 @@ function emptyGroup(index: number): GrammarExerciseGroup {
   return { section: String(index + 1), instruction: '', items: [emptyItem(1)] }
 }
 
+// 编辑时保留换行和空白，预览与保存共用整理后的答案。
+function prepareAnswers(item: GrammarExerciseItem): GrammarExerciseItem {
+  if (!item.acceptedAnswerSets) return item
+  const sets = item.acceptedAnswerSets
+    .map((set) => set.map((answer) => answer.trim()))
+    .filter((set) => set.length > 1 || Boolean(set[0]))
+  const prepared = { ...item, answer: sets[0]?.join(', ') ?? '' }
+  if (sets.length) prepared.acceptedAnswerSets = sets
+  else delete prepared.acceptedAnswerSets
+  return prepared
+}
+
 export function GrammarExerciseEditorModal({
   groups,
   initialGroupIndex = 0,
@@ -75,7 +87,11 @@ export function GrammarExerciseEditorModal({
   const dirty = JSON.stringify(draft) !== JSON.stringify(groups)
   const requestClose = useEditorDismissGuard({ dirty, saving, onClose })
 
-  const previewGroups = useMemo(() => (current ? [current] : []), [current])
+  const prepared = useMemo(
+    () => draft.map((group) => ({ ...group, items: group.items.map(prepareAnswers) })),
+    [draft],
+  )
+  const previewGroups = current ? [prepared[activeGroup]] : []
   const updateGroup = (update: (group: GrammarExerciseGroup) => GrammarExerciseGroup) => {
     setDraft((all) => all.map((group, index) => (index === activeGroup ? update(group) : group)))
   }
@@ -130,10 +146,20 @@ export function GrammarExerciseEditorModal({
       setError('题干不能为空')
       return
     }
+    for (const group of prepared) {
+      for (const item of group.items) {
+        if (!item.acceptedAnswerSets) continue
+        const slots = answerSlotCount(item)
+        if (item.acceptedAnswerSets.some((set) => set.length !== slots || set.includes(''))) {
+          setError(`${group.section} 第 ${item.number} 题每组需填写 ${slots} 个答案`)
+          return
+        }
+      }
+    }
     setSaving(true)
     setError(null)
     try {
-      await onSave(draft)
+      await onSave(prepared)
     } catch (err) {
       setError(err instanceof Error ? err.message : '保存失败，请重试')
     } finally {
@@ -439,20 +465,30 @@ export function GrammarExerciseEditorModal({
                         <label className="text-text-secondary text-xs font-bold">
                           标准答案
                           <TextArea
-                            value={item.answer}
-                            onChange={(event) =>
-                              updateItem(itemIndex, (value) => ({
-                                ...value,
-                                answer: event.target.value,
-                              }))
+                            value={
+                              item.acceptedAnswerSets?.map((set) => set.join('|')).join('\n') ??
+                              item.answer
                             }
+                            onChange={(event) => {
+                              const text = event.currentTarget.value
+                              updateItem(itemIndex, (value) =>
+                                value.acceptedAnswerSets
+                                  ? {
+                                      ...value,
+                                      acceptedAnswerSets: text.split('\n').map((line) => line.split('|')),
+                                    }
+                                  : { ...value, answer: text },
+                              )
+                            }}
                             placeholder="留空表示开放题"
                             size="2"
                             resize="vertical"
                             className="mt-1 w-full"
                           />
                           <span className="text-text-muted mt-1 block font-medium">
-                            单空题有多个可接受答案时，每行填写一个答案。
+                            {item.acceptedAnswerSets
+                              ? '每行一组答案，各空之间用 | 分隔。清空全部答案可改为开放题。'
+                              : '单空题有多个可接受答案时，每行填写一个答案。'}
                           </span>
                         </label>
                         <label className="text-text-secondary text-xs font-bold">

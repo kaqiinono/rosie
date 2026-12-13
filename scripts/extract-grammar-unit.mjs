@@ -1,27 +1,27 @@
 #!/usr/bin/env node
 
 /**
- * Grammar unit extraction CLI — 《剑桥初级英语语法》内容提取 + 入库。
+ * Grammar unit extraction CLI — 剑桥初级、中级和高级英语语法内容提取 + 入库。
  *
- * Pipeline: PDF page → pdftoppm PNG → qwen-vl-max (高保真转录) → 组装 unit.json →
- * service-role upsert 到 grammar_units。幂等：重复执行覆盖同一 unit_number。
+ * 中高级正文用逐页转录稿离线组装。审核后校验网盘原图，按书和单元号补录缺失记录。
+ *   node scripts/extract-grammar-unit.mjs --book intermediate --unit 1 --from-transcript --no-upload
+ *   node scripts/extract-grammar-unit.mjs --book intermediate --unit 1 --upload-only --insert-only
  *
- * Usage:
+ * 其他用法（默认提取会调用外部视觉模型，默认写入会覆盖已有内容）：
  *   node scripts/extract-grammar-unit.mjs --unit 1              提取 + 入库
  *   node scripts/extract-grammar-unit.mjs --range 1-3           批量（顺序执行）
  *   node scripts/extract-grammar-unit.mjs --unit 1 --no-upload  只落地 JSON
  *   node scripts/extract-grammar-unit.mjs --unit 1 --upload-only 跳过提取直接入库 unit.json
  *   node scripts/extract-grammar-unit.mjs --unit 1 --force      忽略 PNG/JSON 缓存
- *   node scripts/extract-grammar-unit.mjs --book intermediate --unit 1  指定书（默认 essential）
  *
  * 页码映射：按书分文件（essential → scripts/grammar-page-map.json，其他书 →
- * scripts/grammar-page-map-{book}.json；Phase 2 `--toc` 产物，格式
+ * scripts/grammar-page-map-{book}.json；由 grammar-page-map-gen.mjs 生成，格式
  * { "<unit>": { "pdf": [..], "book": [..] } }）；essential 缺失时用临时公式
  * pdfPages = bookPages = [19 + 2N, 20 + 2N] 并打印 WARN；其他书缺失直接报错
  * （临时公式是 essential 专用规律，禁止对新书兜底）。
  *
  * Env（apps/web/.env.local）：NEXT_PUBLIC_SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY
- * （入库时必需）；AI_EMBED_API_KEY / AI_EMBED_BASE_URL（提取时必需）。
+ * （入库时必需）；AI_EMBED_API_KEY / AI_EMBED_BASE_URL（调用外部视觉模型时必需）。
  */
 
 import { execFileSync } from 'node:child_process'
@@ -31,23 +31,15 @@ import { fileURLToPath } from 'node:url'
 import { getProjectStorageAccount } from './lib/project-storage-account.mjs'
 import { projectPath, putProjectObject } from '../apps/web/src/lib/baidu-project-transfer.mjs'
 import { buildGrammarSearchText } from './grammar-search-text.mjs'
+import { BOOKS, pageMapPathFor } from './lib/grammar-books.mjs'
+import { transcriptPages } from './lib/grammar-transcript.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
-/** 已知语法书配置：新增书时在此追加 */
-const BOOKS = {
-  essential: { pdf: 'docs/english/剑桥初级英语语法.pdf', maxUnits: 115 },
-  intermediate: { pdf: 'docs/english/剑桥中级英语语法.pdf', maxUnits: 145 },
-  advanced: { pdf: 'docs/english/剑桥高级英语语法.pdf', maxUnits: 120 },
-}
 const DEFAULT_BOOK = 'essential'
-
-/** page-map 按书分文件：essential 保留历史文件名，其他书 grammar-page-map-{book}.json */
-function pageMapPathFor(book) {
-  if (book === 'essential') return resolve(root, 'scripts/grammar-page-map.json')
-  return resolve(root, `scripts/grammar-page-map-${book}.json`)
-}
-const PAGES_DIR = resolve(root, 'output/grammar-pages')
+// 初级沿用历史缓存。每次 CLI 只处理一册，原图与低分辨率页码预览分开保存。
+const options = parseArgs(process.argv.slice(2))
+const PAGES_DIR = resolve(root, 'output/grammar-pages', options.book === 'essential' ? '' : options.book)
 const UNITS_BASE_DIR = resolve(root, 'output/grammar-units')
 const KEYS_DIR_NAME = '_keys'
 const VISION_MODEL = process.env.GRAMMAR_VISION_MODEL || 'qwen-vl-max'
@@ -173,6 +165,8 @@ Options:
   --backmatter <k>  书尾内容：单 key（appendix-1）、逗号列表或同前缀区间（appendix-1-7）
   --book <id>       语法书 ID（${Object.keys(BOOKS).join(' | ')}），默认 ${DEFAULT_BOOK}
   --no-upload       只落地 JSON，不写 Supabase
+  --from-transcript 从本地逐页转录稿生成审核稿，不联网，须配合 --no-upload
+  --insert-only     仅新增正文，不覆盖已有记录或图片，须配合 --upload-only
   --upload-only     跳过提取，直接读取已有 unit.json 入库
   --force           忽略 PNG / 页面 JSON 缓存重新提取
   --help            显示帮助
@@ -183,30 +177,38 @@ function parseArgs(argv) {
   const opts = { units: [], backmatterKeys: [], book: DEFAULT_BOOK, noUpload: false, uploadOnly: false, force: false }
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]
-    if (arg === '--help') return { help: true }
-    if (arg === '--no-upload') opts.noUpload = true
+    if (arg === '--help') return { help: true, book: DEFAULT_BOOK }
+    if (arg === '--from-transcript') opts.fromTranscript = true
+    else if (arg === '--insert-only') opts.insertOnly = true
+    else if (arg === '--no-upload') opts.noUpload = true
     else if (arg === '--upload-only') opts.uploadOnly = true
     else if (arg === '--force') opts.force = true
     else if (arg === '--book') {
       opts.book = argv[++i]
-      if (!BOOKS[opts.book]) throw new Error(`未知语法书: ${opts.book}（已知: ${Object.keys(BOOKS).join(', ')}）`)
+      if (!Object.hasOwn(BOOKS, opts.book)) throw new Error(`未知语法书: ${opts.book}（已知: ${Object.keys(BOOKS).join(', ')}）`)
     }
     else if (arg === '--backmatter') {
       opts.backmatterKeys.push(...parseBackmatterKeys(argv[++i] ?? ''))
     }
     else if (arg === '--unit') {
       const n = Number.parseInt(argv[++i], 10)
-      assertUnit(n, opts.book)
       opts.units.push(n)
     } else if (arg === '--range') {
       const match = /^(\d+)-(\d+)$/.exec(argv[++i] ?? '')
       if (!match) throw new Error('--range 格式应为 A-B，如 --range 1-10')
       const [a, b] = [Number(match[1]), Number(match[2])]
-      assertUnit(a, opts.book)
-      assertUnit(b, opts.book)
+      if (b > Math.max(...Object.values(BOOKS).map((cfg) => cfg.maxUnits))) throw new Error('超出正文单元范围')
       if (b < a) throw new Error('--range 起点必须 <= 终点')
       for (let n = a; n <= b; n += 1) opts.units.push(n)
     } else throw new Error(`Unknown option: ${arg}`)
+  }
+  for (const unit of opts.units) assertUnit(unit, opts.book)
+  if (opts.noUpload && opts.uploadOnly) throw new Error('--no-upload 与 --upload-only 不能同时使用')
+  if (opts.fromTranscript && (!opts.noUpload || opts.backmatterKeys.length)) {
+    throw new Error('--from-transcript 仅支持正文，须配合 --no-upload')
+  }
+  if (opts.insertOnly && (!opts.uploadOnly || opts.backmatterKeys.length)) {
+    throw new Error('--insert-only 仅支持正文，须配合 --upload-only')
   }
   if (opts.units.length === 0 && opts.backmatterKeys.length === 0) {
     throw new Error('需要 --unit <n> / --range <a-b> / --backmatter <key>')
@@ -229,7 +231,11 @@ function resolvePageMap(book, unitNumber) {
     const map = JSON.parse(readFileSync(mapPath, 'utf8'))
     const entry = map[String(unitNumber)]
     if (entry && Array.isArray(entry.pdf) && entry.pdf.length > 0) {
-      return { pdf: entry.pdf, book: entry.book ?? entry.pdf, fromMap: true }
+      if (!Array.isArray(entry.book) || entry.book.length !== entry.pdf.length ||
+          [...entry.pdf, ...entry.book].some((n) => !Number.isInteger(n) || n < 1)) {
+        throw new Error(`${mapPath} unit ${unitNumber} 的 PDF 页码或印刷页码不完整`)
+      }
+      return { pdf: entry.pdf, book: entry.book, fromMap: true }
     }
     throw new Error(`${mapPath} 缺少 unit ${unitNumber} 的条目`)
   }
@@ -398,13 +404,13 @@ const APPENDIX_PROMPT = `你是一位英语语法教材**附录内容**的逐字
 }
 
 **block 类型与选择规则**（用 type 字段区分）：
-- example_set：情境对话/连续例句组。独立可扫读的例句用 `cards`；原书以连续叙述段落排版时用 `paragraph`。context 只存真正的场景说明，不要重复拼接 items 英文
-- grammar_table：对照表/动词表等表格，**必须保留原书列结构与行列顺序**。displayType 默认为 `standard`；原书明确以“过去 / 现在 / 将来”三段时间轴表达时使用 `timeline`。headers 为列标题数组，rows 为单元格二维数组；空单元格用 "" 表示。每一行原书例句对应 rows 中一行（同一格内多条例句拆成多行，不要用 \n 塞进一个单元格）；行首的分组标签（如时态名）作为该行第一个单元格文本或独立 section title。并列排布的多张表（如左右两套三列动词表）拆为多个 grammar_table 按原书阅读顺序排列
+- example_set：情境对话/连续例句组。独立可扫读的例句用 "cards"；原书以连续叙述段落排版时用 "paragraph"。context 只存真正的场景说明，不要重复拼接 items 英文
+- grammar_table：对照表/动词表等表格，**必须保留原书列结构与行列顺序**。displayType 默认为 "standard"；原书明确以“过去 / 现在 / 将来”三段时间轴表达时使用 "timeline"。headers 为列标题数组，rows 为单元格二维数组；空单元格用 "" 表示。每一行原书例句对应 rows 中一行（同一格内多条例句拆成多行，不要用 \n 塞进一个单元格）；行首的分组标签（如时态名）作为该行第一个单元格文本或独立 section title。并列排布的多张表（如左右两套三列动词表）拆为多个 grammar_table 按原书阅读顺序排列
 - contraction_note：缩略形式对照（items: [{ full, short }]）
 - spelling_rule：拼写规则（text = 规则说明逐字，examples: [{ base, form }]）
 - examples：完整例句列表（items: [{ en, zh, note }]，加粗词记入 bold）
 - vocabulary_list：原书以多列/多行紧凑排列的单词清单，不得用 examples 代替；items 仍使用 [{ en, zh, note }]，便于管理员无损切换展示类型
-- rule_text：中文语法说明段落，原文照抄。tone 默认 `info`；明确表示正确结果用 `success`，需注意/避免的规则用 `warning`，错误形式或禁止信息用 `error`
+- rule_text：中文语法说明段落，原文照抄。tone 默认 "info"；明确表示正确结果用 "success"，需注意/避免的规则用 "warning"，错误形式或禁止信息用 "error"
 - tip：注意事项/提示框文字
 - image_description：有教学内容的插图（如短语动词配图）逐字描述，含图中标注文字
 
@@ -693,7 +699,7 @@ function assembleUnit(unitNumber, pageResults, pageMap, book) {
 
   for (const data of pageResults.map((p) => p.data)) {
     if (data.unitNumber !== unitNumber) {
-      console.warn(`⚠ unit ${unitNumber}: 提取结果的 unitNumber=${data.unitNumber} 与请求不一致（WARN）`)
+      throw new Error(`unit ${unitNumber}: 提取单元号 ${data.unitNumber} 与请求不一致，请核对原图`)
     }
   }
 
@@ -724,9 +730,8 @@ function assembleUnit(unitNumber, pageResults, pageMap, book) {
       }
     }
   }
-  if (pageVerifyOk) {
-    console.log(`✓ unit ${unitNumber}: 页码校验通过`)
-  }
+  if (!pageVerifyOk) throw new Error(`unit ${unitNumber}: 请核对页码后重新组装`)
+  console.log(`✓ unit ${unitNumber}: 页码校验通过`)
   if (sections.length === 0 && exercises.length === 0) {
     throw new Error(`unit ${unitNumber}: lesson 与 exercises 均为空，拒绝入库`)
   }
@@ -1319,24 +1324,38 @@ async function processBackmatter(entry, opts, env) {
 const STORAGE_BUCKET = 'grammar-pages'
 
 async function uploadPageImage(imagePath, storagePath, env) {
-  const { token } = await getProjectStorageAccount(env)
   const imageBuf = readFileSync(imagePath)
-  await putProjectObject(token, projectPath(STORAGE_BUCKET, storagePath), imageBuf, { overwrite: true, verify: true })
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const { token } = await getProjectStorageAccount(env)
+      await putProjectObject(token, projectPath(STORAGE_BUCKET, storagePath), imageBuf, { overwrite: !options.insertOnly, verify: true })
+      break
+    } catch (error) {
+      if (!options.insertOnly || attempt >= 3 || !/fetch failed|timeout|timed out|_429$/i.test(error.message)) throw error
+      console.warn(`⚠ ${storagePath} 上传中断，重试 ${attempt}/2`)
+      await sleep(2000 * attempt)
+    }
+  }
   console.log(`✓ 图片已上传: ${STORAGE_BUCKET}/${storagePath}`)
 }
 
-async function uploadUnitImages(pageImages, pageResults, book, unitNumber, env) {
+async function uploadUnitImages(row, pageMap, book, unitNumber, env) {
   const unitPad = String(unitNumber).padStart(3, '0')
-  for (let i = 0; i < pageImages.length; i += 1) {
-    const img = pageImages[i]
-    const pdfPage = pageResults[i].pdfPage
+  if (row.book !== book || row.unit_number !== unitNumber || row.page_images?.length !== pageMap.pdf.length) {
+    throw new Error('审核稿与指定书册、单元或页数不符')
+  }
+  const paths = pageMap.pdf.map((pdfPage, i) => {
+    const img = row.page_images[i]
     const stem = `page-${String(pdfPage).padStart(4, '0')}`
     const localPath = resolve(PAGES_DIR, `${stem}.png`)
-    if (!existsSync(localPath)) {
-      console.warn(`⚠ 本地 PNG 不存在: ${localPath}，跳过上传`)
-      continue
+    if (img.path !== `${book}/unit${unitPad}/${stem}.png` || img.page !== pageMap.book[i] || row.book_pages[i] !== img.page) {
+      throw new Error(`原图路径或书页码不符: ${img.path}`)
     }
-    await uploadPageImage(localPath, img.path, env)
+    if (!existsSync(localPath)) throw new Error(`缺少本地原图: ${localPath}`)
+    return { localPath, path: img.path }
+  })
+  for (const { localPath, path } of paths) {
+    await uploadPageImage(localPath, path, env)
   }
 }
 
@@ -1348,6 +1367,18 @@ const EXTENSION_COLUMNS = ['units', 'supp_entries', 'study_guide_units', 'search
 function missingColumnError(body) {
   if (!/column|PGRST204|42703/.test(body)) return null
   return EXTENSION_COLUMNS.find((col) => body.includes(col)) ?? null
+}
+
+async function readExistingUnits(book, env) {
+  const url = new URL('/rest/v1/grammar_units', env.NEXT_PUBLIC_SUPABASE_URL)
+  url.search = new URLSearchParams({ book: 'eq.' + book, select: 'unit_number' }).toString()
+  const key = env.SUPABASE_SERVICE_ROLE_KEY
+  const response = await fetch(url, {
+    headers: { apikey: key, Authorization: 'Bearer ' + key },
+    signal: AbortSignal.timeout(15000), redirect: 'error',
+  })
+  if (!response.ok) throw new Error(`读取 ${book} 现有单元失败：${response.status}`)
+  return new Set((await response.json()).map((row) => row.unit_number))
 }
 
 async function upsertUnit(row, env) {
@@ -1375,6 +1406,7 @@ async function upsertUnit(row, env) {
     if (insert.ok) break
     const insertBody = await insert.text()
     if (insert.status === 409 || /23505/.test(insertBody)) {
+      if (options.insertOnly) throw new Error('该单元已存在，保留原记录')
       // 行已存在：PATCH 全字段覆盖（幂等）
       const { book, unit_number, ...rest } = payload
       const patch = await fetch(
@@ -1421,34 +1453,23 @@ async function processUnit(unitNumber, opts, env) {
   const unitDir = resolve(UNITS_BASE_DIR, opts.book, `unit${String(unitNumber).padStart(3, '0')}`)
   mkdirSync(unitDir, { recursive: true })
   const unitJsonPath = resolve(unitDir, 'unit.json')
+  const pageMap = resolvePageMap(opts.book, unitNumber)
 
   if (opts.uploadOnly) {
     if (!existsSync(unitJsonPath)) {
       throw new Error(`unit ${unitNumber}: 未找到 ${unitJsonPath}，请先执行提取（去掉 --upload-only）`)
     }
     const row = JSON.parse(readFileSync(unitJsonPath, 'utf8'))
-    // 上传原文图片到 Storage（如果本地 PNG 存在）
-    if (Array.isArray(row.page_images) && row.page_images.length > 0) {
-      for (const img of row.page_images) {
-        const match = /page-(\d+)\.png$/.exec(img.path)
-        if (!match) continue
-        const pdfPage = Number(match[1])
-        const localPath = resolve(PAGES_DIR, `page-${String(pdfPage).padStart(4, '0')}.png`)
-        if (!existsSync(localPath)) {
-          console.warn(`⚠ 本地 PNG 不存在: ${localPath}，跳过上传`)
-          continue
-        }
-        await uploadPageImage(localPath, img.path, env)
-      }
-    }
+    await uploadUnitImages(row, pageMap, opts.book, unitNumber, env)
     await upsertUnit(row, env)
     return
   }
 
-  const pageMap = resolvePageMap(opts.book, unitNumber)
   const apiKey = env.AI_EMBED_API_KEY
   const baseUrl = env.AI_EMBED_BASE_URL
-  if (!apiKey || !baseUrl) {
+  const source = resolve(UNITS_BASE_DIR, 'transcripts', opts.book, String(unitNumber).padStart(3, '0') + '.txt')
+  const transcript = opts.fromTranscript ? transcriptPages(readFileSync(source, 'utf8'), unitNumber, pageMap.book) : null
+  if (!transcript && (!apiKey || !baseUrl)) {
     throw new Error('提取需要 AI_EMBED_API_KEY 与 AI_EMBED_BASE_URL（apps/web/.env.local）')
   }
 
@@ -1458,7 +1479,11 @@ async function processUnit(unitNumber, opts, env) {
     const expectedBookPage = pageMap.book[i] ?? pdfPage
     const rawJsonPath = resolve(unitDir, `page-${String(pdfPage).padStart(4, '0')}.json`)
     let data
-    if (!opts.force && existsSync(rawJsonPath)) {
+    if (transcript) {
+      renderPdfPage(pdfPage, opts.force, bookCfg.pdf)
+      data = transcript[i]
+      writeFileSync(rawJsonPath, JSON.stringify(data, null, 2) + '\n')
+    } else if (!opts.force && existsSync(rawJsonPath)) {
       console.log(`[p.${pdfPage}] 使用缓存 ${rawJsonPath}`)
       data = JSON.parse(readFileSync(rawJsonPath, 'utf8'))
     } else {
@@ -1476,7 +1501,7 @@ async function processUnit(unitNumber, opts, env) {
   console.log(`✓ unit ${unitNumber} JSON 已落地: ${unitDir}`)
 
   if (!opts.noUpload) {
-    await uploadUnitImages(row.page_images, pageResults, opts.book, unitNumber, env)
+    await uploadUnitImages(row, pageMap, opts.book, unitNumber, env)
     await upsertUnit(row, env)
   }
 }
@@ -1484,9 +1509,9 @@ async function processUnit(unitNumber, opts, env) {
 // ── main ──────────────────────────────────────────────────────────────────────
 
 async function main() {
-  const opts = parseArgs(process.argv.slice(2))
+  const opts = options
   if (opts.help) return usage()
-  const env = loadEnv()
+  const env = opts.fromTranscript ? {} : loadEnv()
 
   console.log('═'.repeat(60))
   if (opts.backmatterKeys.length > 0) {
@@ -1516,7 +1541,12 @@ async function main() {
       }
     }
   } else {
-    for (const unitNumber of opts.units) {
+    const existing = opts.insertOnly ? await readExistingUnits(opts.book, env) : new Set()
+    for (const unitNumber of new Set(opts.units)) {
+      if (existing.has(unitNumber)) {
+        console.log(`unit ${unitNumber} 已存在，跳过`)
+        continue
+      }
       try {
         await processUnit(unitNumber, opts, env)
       } catch (err) {

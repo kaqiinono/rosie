@@ -407,8 +407,8 @@ ExerciseView）。路由壳在 `apps/web/src/app/english/grammar/**`：`/english
 - `grammar_mastery`：复合 PK `(user_id, book, unit_number)`。
 - `types.ts`：`GrammarBookId` union + `GRAMMAR_BOOKS` 常量注册表（新书只需追加条目，无需 migration）。
 - hooks / CLI 均接受 book 参数，默认 `essential`。
-- TOC 章节与 BACKMATTER 均按书注册（`GRAMMAR_TOC_SECTIONS_BY_BOOK` / CLI `BACKMATTER_BY_BOOK`），
-  目前仅 essential 有数据；无数据的书降级为每 10 单元一组的通用分区。
+- 三册目录按原书分组（`GRAMMAR_TOC_SECTIONS_BY_BOOK`）。初级正文 115 个单元，另有书尾 116–169。
+  中级正文 145 个单元，高级正文 100 个单元，书后答案仅用于校对，不作为独立单元。
 - 全局检索在首页（书籍列表页）跨书执行，结果按书分区；mastery 全书合并拉取
   （map key `${book}:${unit}` 天然隔离）。
 - DDL 在 `0024_add_grammar_module.sql`（建表）+ `0025_add_grammar_book_dimension.sql`（加 book 列）。
@@ -417,10 +417,22 @@ ExerciseView）。路由壳在 `apps/web/src/app/english/grammar/**`：`/english
 进度存 `grammar_mastery`（完整 RLS）。`useGrammarUnit` 用模块级缓存（key = `book:unitNumber`，
 内容是全局静态数据，不用 per-user store）；overview/mastery 走 `createUserSessionStore`。
 
-**内容提取 CLI**：`pnpm grammar:extract`（`scripts/extract-grammar-unit.mjs`）——
-`--unit N` / `--range A-B` / `--book <id>` 提取（pdftoppm → qwen-vl-max → 组装 → upsert）；
-`--no-upload` 只落地 `output/grammar-units/<book>/unitNNN/`；`--upload-only` 直接读 unit.json
-入库；`--force` 忽略缓存。`on_conflict=book,unit_number` 幂等覆盖。
+**内容提取 CLI**：`pnpm grammar:extract`（`scripts/extract-grammar-unit.mjs`）按书处理
+`--unit N` 或 `--range A-B`。中高级使用当前模型直接读取原图和书后答案，逐页转录并审核。
+用 `--from-transcript --no-upload` 组装时不访问网络。仅有 `--no-upload` 仍可能调用外部视觉模型。
+审核稿位于 `output/grammar-units/<book>/unitNNN/`。审核后以 `--upload-only --insert-only`
+校验百度网盘原图并只插入缺失单元。省略 `--insert-only` 时可能覆盖已有图片和管理员编辑。
+
+转录稿在 `output/grammar-units/transcripts/<book>/NNN.txt`。首行依次为英文标题、原书标题、
+分类、难度，用竖线分隔。用 `#A` 标注小节、`>` 标注例句、`**` 标注例句加粗、`@` 与 `=`
+标注表头和数据行、`~单元号|文字` 标注引用。每组以 `!1.1 题目指令` 开头，题目每行一条，
+采用 `题干|答案|可选的选项一|选项二` 格式。用下划线标空。多空答案用英文逗号和空格分隔，
+空内含逗号可改用分号和空格。双竖线分隔完整可接受答案组。开放题答案留空。原书答案跨页时核对相邻两页。
+
+教材路径及版式见 `scripts/lib/grammar-books.mjs`。中级 PDF 16–305 对应印刷 2–291，
+高级 PDF 17–216 对应印刷 8–207。仅对已确认版式使用
+`node scripts/grammar-page-map-gen.mjs --book <id> --from-layout` 离线生成映射。
+中高级原图按书分存在 `output/grammar-pages/<book>/`，初级沿用根目录，页码预览另存。
 页码映射按书分文件（essential → `scripts/grammar-page-map.json`，其他书 →
 `grammar-page-map-{book}.json`）；essential 缺失时用临时公式 `[19+2N, 20+2N]` 兜底，
 非 essential 缺 page-map 直接报错（临时公式禁止对新书兜底）。

@@ -1,17 +1,14 @@
 #!/usr/bin/env node
 
 /**
- * Phase 2 页码映射生成 — 用 Vision LLM 读取 PDF 页面角落的印刷页码，
- * 与已知规律（book = pdf - offset）交叉验证，输出 scripts/grammar-page-map[-{book}].json。
+ * 正文页码映射：按已核对的版式离线生成整册，或用视觉模型核对指定 PDF 页。
  *
  * Usage:
- *   node scripts/grammar-page-map-gen.mjs --range 11-116 [--book essential|intermediate|advanced] [--offset N] [--force] [--dry-run]
- *
- * --book 默认 essential；essential 未显式传 --offset 时默认 7（已知规律 book = pdf - 7）。
- * 非 essential 未传 --offset 时跳过公式交叉验证（仅打印 LLM 识别值，需人工核对后再正式写入）。
+ *   node scripts/grammar-page-map-gen.mjs --book intermediate --from-layout [--dry-run]
+ *   node scripts/grammar-page-map-gen.mjs --book advanced --range 17-20 [--offset N] [--force] [--dry-run]
  *
  * 产物：
- *   output/grammar-pages/page-NNNN.png（低 DPI 渲染缓存）
+ *   output/grammar-page-previews/{book}/page-NNNN.png（低 DPI 渲染缓存）
  *   scripts/grammar-page-map.json / grammar-page-map-{book}.json（合并已有条目后写入，--dry-run 只打印不写）
  */
 
@@ -19,25 +16,13 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { BOOKS, pageMapPathFor } from './lib/grammar-books.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
-/** 与 extract-grammar-unit.mjs 的 BOOKS 保持一致 */
-const BOOKS = {
-  essential: { pdf: 'docs/english/剑桥初级英语语法.pdf' },
-  intermediate: { pdf: 'docs/english/剑桥中级英语语法.pdf' },
-  advanced: { pdf: 'docs/english/剑桥高级英语语法.pdf' },
-}
 const DEFAULT_BOOK = 'essential'
-const PAGES_DIR = resolve(root, 'output/grammar-pages')
 const VISION_MODEL = process.env.GRAMMAR_VISION_MODEL || 'qwen-vl-max'
 const DPI = 120 // 读页码用低 DPI 即可，节省渲染与传输成本
-
-/** page-map 按书分文件：essential 保留历史文件名，其他书 grammar-page-map-{book}.json */
-function pageMapPathFor(book) {
-  if (book === 'essential') return resolve(root, 'scripts/grammar-page-map.json')
-  return resolve(root, `scripts/grammar-page-map-${book}.json`)
-}
 
 function loadEnv() {
   const envPath = resolve(root, 'apps/web/.env.local')
@@ -61,17 +46,18 @@ function loadEnv() {
 }
 
 function parseArgs(argv) {
-  const opts = { pdfPages: [], force: false, dryRun: false, book: DEFAULT_BOOK, offset: null }
+  const opts = { pdfPages: [], force: false, dryRun: false, fromLayout: false, book: DEFAULT_BOOK, offset: null }
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]
     if (arg === '--force') opts.force = true
+    else if (arg === '--from-layout') opts.fromLayout = true
     else if (arg === '--dry-run') opts.dryRun = true
     else if (arg === '--book') {
       opts.book = argv[++i] ?? ''
-      if (!BOOKS[opts.book]) throw new Error(`--book 仅支持 ${Object.keys(BOOKS).join('/')}`)
+      if (!Object.hasOwn(BOOKS, opts.book)) throw new Error(`--book 仅支持 ${Object.keys(BOOKS).join('/')}`)
     } else if (arg === '--offset') {
       opts.offset = Number(argv[++i])
-      if (!Number.isFinite(opts.offset)) throw new Error('--offset 应为数字（book_page = pdf_page - offset）')
+      if (!Number.isInteger(opts.offset)) throw new Error('--offset 应为整数（book_page = pdf_page - offset）')
     } else if (arg === '--range') {
       const match = /^(\d+)-(\d+)$/.exec(argv[++i] ?? '')
       if (!match) throw new Error('--range 格式应为 A-B（PDF 页码区间）')
@@ -80,17 +66,20 @@ function parseArgs(argv) {
       opts.pdfPages.push(Number.parseInt(argv[++i], 10))
     } else throw new Error(`Unknown option: ${arg}`)
   }
-  if (opts.pdfPages.length === 0) throw new Error('需要 --range <a-b> 或 --pdf-page <n>')
+  if (opts.fromLayout) {
+    if (opts.pdfPages.length || opts.offset !== null || opts.force) {
+      throw new Error('--from-layout 按已核对版式生成整册，仅与 --book 和 --dry-run 配合使用')
+    }
+  } else if (!opts.pdfPages.length) throw new Error('需要 --from-layout、--range <a-b> 或 --pdf-page <n>')
   return opts
 }
 
-function renderPdfPage(pdfPath, pdfPage, force) {
+function renderPdfPage(pdfPath, pdfPage, pagesDir, force) {
   const stem = `page-${String(pdfPage).padStart(4, '0')}`
-  const imagePath = resolve(PAGES_DIR, `${stem}.png`)
-  // 已有高 DPI 版本则直接复用
-  if (existsSync(imagePath)) return imagePath
-  mkdirSync(PAGES_DIR, { recursive: true })
-  const renderPrefix = resolve(PAGES_DIR, `${stem}-pm`)
+  const imagePath = resolve(pagesDir, `${stem}.png`)
+  if (!force && existsSync(imagePath)) return imagePath
+  mkdirSync(pagesDir, { recursive: true })
+  const renderPrefix = resolve(pagesDir, `${stem}-pm`)
   execFileSync('pdftoppm', [
     '-f', String(pdfPage),
     '-l', String(pdfPage),
@@ -154,8 +143,7 @@ async function readPageNumber(imagePath, pdfPage, apiKey, baseUrl, cache) {
   throw new Error(`[p.${pdfPage}] 页码读取失败: ${lastError.message}`)
 }
 
-async function main() {
-  const opts = parseArgs(process.argv.slice(2))
+async function scanPageNumbers(opts, offset) {
   const pdfPath = resolve(root, BOOKS[opts.book].pdf)
   if (!existsSync(pdfPath)) {
     throw new Error(`book "${opts.book}" 的 PDF 不存在: ${pdfPath}，请先将 PDF 放入 docs/english/`)
@@ -165,62 +153,51 @@ async function main() {
   const baseUrl = env.AI_EMBED_BASE_URL
   if (!apiKey || !baseUrl) throw new Error('需要 AI_EMBED_API_KEY 与 AI_EMBED_BASE_URL')
 
-  // essential 未显式传 --offset 时保持历史默认 7；其他书未传则跳过公式交叉验证
-  const offset = opts.offset ?? (opts.book === 'essential' ? 7 : null)
-  if (offset === null) {
-    console.warn(`⚠ book "${opts.book}" 未提供 --offset：跳过公式交叉验证，请人工核对 LLM 识别页码后再正式写入`)
-  }
-
-  const pageMapPath = pageMapPathFor(opts.book)
-  // LLM 页码缓存按书区分，避免两本书的缓存串号
-  const cachePath = resolve(root, `output/grammar-page-num-cache-${opts.book}.json`)
+  const pagesDir = resolve(root, 'output/grammar-page-previews', opts.book)
+  const cachePath = resolve(pagesDir, 'page-numbers.json')
   const cache = existsSync(cachePath) ? JSON.parse(readFileSync(cachePath, 'utf8')) : {}
-  const map = existsSync(pageMapPath) ? JSON.parse(readFileSync(pageMapPath, 'utf8')) : {}
 
   const mismatches = []
   let i = 0
   for (const pdfPage of opts.pdfPages) {
     i += 1
-    const imagePath = renderPdfPage(pdfPath, pdfPage, opts.force)
+    const imagePath = renderPdfPage(pdfPath, pdfPage, pagesDir, opts.force)
+    if (opts.force) delete cache[pdfPage]
     const readNum = await readPageNumber(imagePath, pdfPage, apiKey, baseUrl, cache)
-    if (offset === null) {
-      console.log(`[${i}/${opts.pdfPages.length}] pdf=${pdfPage} 印刷页码=${readNum ?? 'NONE'}（无 offset，未交叉验证）`)
-    } else {
-      const expected = pdfPage - offset
-      const mark = readNum === expected ? '✓' : readNum === null ? '?' : '✗'
-      console.log(`[${i}/${opts.pdfPages.length}] pdf=${pdfPage} 印刷页码=${readNum ?? 'NONE'} 期望=${expected} ${mark}`)
-      if (readNum !== expected) mismatches.push({ pdfPage, readNum, expected })
-    }
+    const expected = pdfPage - offset
+    const mark = readNum === expected ? '✓' : readNum === null ? '?' : '✗'
+    console.log(`[${i}/${opts.pdfPages.length}] pdf=${pdfPage} 印刷页码=${readNum ?? 'NONE'} 期望=${expected} ${mark}`)
+    if (readNum !== expected) mismatches.push({ pdfPage, readNum, expected })
     if (i % 10 === 0) writeFileSync(cachePath, JSON.stringify(cache, null, 2) + '\n')
   }
   writeFileSync(cachePath, JSON.stringify(cache, null, 2) + '\n')
 
-  // 按单元组装：essential 规律 Unit N = PDF 页 [19+2N, 20+2N]；
-  // 其他书接入时版式规律未知，暂沿用同形公式（接入前必须按实际版式核对此处）
-  const updated = {}
-  for (let unit = 1; unit <= 116; unit += 1) {
-    const pdf = [19 + 2 * unit, 20 + 2 * unit]
-    const book = pdf.map((p) => cache[String(p)])
-    const existing = map[String(unit)]
-    if (existing && !pdf.some((p) => opts.pdfPages.includes(p))) {
-      updated[String(unit)] = existing
-      continue
-    }
-    if (book.some((b) => b == null)) {
-      if (existing) {
-        updated[String(unit)] = existing
-        console.warn(`⚠ unit ${unit}: PDF 页 ${pdf.join(',')} 有读不出的页码，保留原条目`)
-      } else {
-        console.warn(`⚠ unit ${unit}: PDF 页 ${pdf.join(',')} 有读不出的页码，无原条目，跳过`)
-      }
-      continue
-    }
-    updated[String(unit)] = { pdf, book }
-  }
-
   if (mismatches.length > 0) {
     console.log(`\n⚠ ${mismatches.length} 处与规律 (pdf-${offset}) 不一致，需人工核对：`)
     for (const m of mismatches) console.log(`  pdf=${m.pdfPage} LLM读出=${m.readNum} 规律期望=${m.expected}`)
+  }
+  return cache
+}
+
+async function main() {
+  const opts = parseArgs(process.argv.slice(2))
+  const { firstPdfPage, maxUnits, offset: layoutOffset } = BOOKS[opts.book]
+  const offset = opts.offset ?? layoutOffset
+  const cache = opts.fromLayout ? null : await scanPageNumbers(opts, offset)
+  const pageMapPath = pageMapPathFor(opts.book)
+  const updated = existsSync(pageMapPath) ? JSON.parse(readFileSync(pageMapPath, 'utf8')) : {}
+  for (let unit = 1; unit <= maxUnits; unit += 1) {
+    const start = firstPdfPage + 2 * (unit - 1)
+    const pdf = [start, start + 1]
+    const book = pdf.map((p) => p - offset)
+    if (cache) {
+      if (!pdf.some((p) => opts.pdfPages.includes(p))) continue
+      if (pdf.some((p, i) => cache[p] !== book[i])) {
+        console.warn(`⚠ unit ${unit}: PDF 页 ${pdf.join(',')} 未全部核对通过，跳过`)
+        continue
+      }
+    }
+    updated[unit] = { pdf, book }
   }
 
   if (opts.dryRun) {

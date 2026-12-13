@@ -146,6 +146,24 @@ function isGraded(item: GrammarExerciseItem): boolean {
     : exerciseExample(item) == null && item.answer.trim() !== ''
 }
 
+/** 纯开放题组不会上报成绩。保留原组号，只等待可判分题全部完成。 */
+export function summarizeExerciseResults(
+  groups: GrammarExerciseGroup[],
+  results: ReadonlyMap<number, { correct: number; total: number }>,
+) {
+  let correct = 0
+  let total = 0
+  for (const [index, group] of groups.entries()) {
+    const count = group.items.filter(isGraded).length
+    if (!count) continue
+    const result = results.get(index)
+    if (result?.total !== count) return null
+    correct += result.correct
+    total += count
+  }
+  return total ? { correct, total } : null
+}
+
 /** 选择题答案拆分：多选答案形如 "A, B"（学习指导），单元素时退化为整串比较 */
 function choiceAnswerParts(answer: string): string[] {
   const parts = answer
@@ -169,7 +187,7 @@ function isChoiceCorrect(item: GrammarExerciseItem, value: string): boolean {
     : false
 }
 
-function answerSlotCount(item: GrammarExerciseItem): number {
+export function answerSlotCount(item: GrammarExerciseItem): number {
   if (item.type === 'multiple_choice' || item.type === 'matching') return 1
   return Math.max(promptParts(item).length - 1, 1)
 }
@@ -271,14 +289,36 @@ function sentenceCues(item: GrammarExerciseItem): string[] {
   const prompt = item.prompt.replace(new RegExp(`^\\s*${item.number}\\s+`), '')
   const parenthesized = /\((.+)\)/.exec(prompt)?.[1]
   if (!parenthesized) return []
-  return parenthesized
+  const cues = parenthesized
     .split('/')
     .map((part) => part.trim())
     .filter(Boolean)
+  if (cues.length < 2) return []
+
+  // 括号也可能只是写作提示。仅在原词组能完整拼出可判对的答案时启用排序。
+  const answers = item.acceptedAnswerSets?.map(([answer]) => answer) ?? [item.answer]
+  const buildable = answers.some((answer) => {
+    if (!answer) return false
+    let rest = normalize(answer)
+    const unused = [...cues].sort((a, b) => b.length - a.length)
+    const ordered: string[] = []
+    while (unused.length) {
+      const index = unused.findIndex((cue) => {
+        const phrase = normalize(cue)
+        return phrase && (rest === phrase || rest.startsWith(phrase + ' '))
+      })
+      if (index < 0) return false
+      const [cue] = unused.splice(index, 1)
+      ordered.push(cue)
+      rest = rest.slice(normalize(cue).length).trimStart()
+    }
+    return !rest && isExerciseAnswerCorrect(item, [ordered.join(' ')])
+  })
+  return buildable ? cues : []
 }
 
 interface SentenceBuilderProps {
-  item: GrammarExerciseItem
+  cues: string[]
   status: ItemStatus
   openEnded: boolean
   onChange: (value: string) => void
@@ -288,7 +328,7 @@ interface SentenceBuilderProps {
 }
 
 function SentenceBuilder({
-  item,
+  cues,
   status,
   openEnded,
   onChange,
@@ -296,7 +336,6 @@ function SentenceBuilder({
   disabled,
   deferred,
 }: SentenceBuilderProps) {
-  const cues = useMemo(() => sentenceCues(item), [item])
   const [order, setOrder] = useState<number[]>([])
   const [dragging, setDragging] = useState<number | null>(null)
 
@@ -527,8 +566,8 @@ function ItemCard({
   const isWritingQuestion = item.type === 'short_answer' || item.type === 'sentence_completion'
   const needsWholeAnswer =
     item.type !== 'multiple_choice' && item.type !== 'matching' && blankCount === 0
-  const cues = sentenceCues(displayItem)
-  const usesSentenceBuilder = needsWholeAnswer && cues.length > 1
+  const cues = needsWholeAnswer ? sentenceCues(displayItem) : []
+  const usesSentenceBuilder = cues.length > 1
   const displayedParts = needsWholeAnswer
     ? [displayItem.prompt.replace(new RegExp(`^\\s*${item.number}\\s+`), '')]
     : parts
@@ -740,7 +779,7 @@ function ItemCard({
       </div>
       {usesSentenceBuilder && (
         <SentenceBuilder
-          item={item}
+          cues={cues}
           status={status}
           openEnded={openEnded}
           disabled={disabled}

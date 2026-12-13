@@ -14,7 +14,7 @@ const base = {
   chineseDone: true, specialPracticed: true,
   englishPlan: { planKind: 'daily' }, overviewAdaptive: null,
   configured: { requiredToday: 3, requiredPractised: 2, previewToday: 0, previewPractised: 0 },
-  overviewCards: [{ key: 'english', done: 2, total: 3, allDone: false }],
+  practiceCards: [{ key: 'english', done: 2, total: 3, allDone: false }],
   mathProblems: [{}, {}], mathDoneCount: 1, mathAllDone: false,
   calcDaily: { todayDone: 10, todayTarget: 10, todayCorrect: 10 }, calcAllDone: true,
 }
@@ -36,5 +36,17 @@ describe('今日练习报告', () => {
     expect(screen.getByText('已练科目 3/4')).toBeTruthy()
     expect(screen.getByText('3/3 题')).toBeTruthy()
     expect(screen.getByText('暂无记录')).toBeTruthy()
+  })
+
+  it('英语只手动打卡时不计为实际练习', () => {
+    overview.mockReturnValue({
+      ...base,
+      configured: { ...base.configured, requiredPractised: 0 },
+      practiceCards: [{ key: 'english', done: 0, total: 3, allDone: false }],
+      overviewCards: [{ key: 'english', done: 3, total: 3, allDone: true }],
+    })
+    render(<TodayReport />)
+    expect(screen.getByText('已练科目 3/4')).toBeTruthy()
+    expect(screen.queryByText('日计划')).toBeNull()
   })
 })

@@ -21,7 +21,7 @@ import {
   type GrammarUnitDetail,
 } from '../types'
 import { LessonView } from './LessonView'
-import { ExerciseView } from './ExerciseView'
+import { ExerciseView, summarizeExerciseResults } from './ExerciseView'
 import GrammarToc from './GrammarToc'
 import { PagePreviewModal } from './PagePreviewModal'
 import { FigureCropModal } from './FigureCropModal'
@@ -172,7 +172,8 @@ function GrammarUnitPageInner({ unitNumber, book }: { unitNumber: number; book: 
     setPreviewPage(null)
   }, [])
 
-  // 聚合各练习组结果：全部组上报后求和写 mastery；summary 带 unitNumber 标记，切单元时自动失效
+  // 仅聚合可判分的练习组。保存新题后清空旧答题状态。
+  const [exerciseVersion, setExerciseVersion] = useState(0)
   const groupResults = useRef<{
     unit: number
     results: Map<number, { correct: number; total: number }>
@@ -185,23 +186,19 @@ function GrammarUnitPageInner({ unitNumber, book }: { unitNumber: number; book: 
 
   const handleGroupResult = useCallback(
     (groupIdx: number, correct: number, total: number) => {
-      if (!unit) return
+      const detail = unitOverride ?? unit
+      if (!detail) return
       // 切单元后首次上报时重置旧结果，不在 render 阶段碰 ref
       if (groupResults.current.unit !== unitNumber) {
         groupResults.current = { unit: unitNumber, results: new Map() }
       }
       groupResults.current.results.set(groupIdx, { correct, total })
-      if (groupResults.current.results.size < unit.exercises.length) return
-      let sumCorrect = 0
-      let sumTotal = 0
-      for (const r of groupResults.current.results.values()) {
-        sumCorrect += r.correct
-        sumTotal += r.total
-      }
-      setSummary({ unit: unitNumber, text: `${sumCorrect}/${sumTotal}` })
-      void recordPractice(unitNumber, sumCorrect, sumTotal, book)
+      const result = summarizeExerciseResults(detail.exercises, groupResults.current.results)
+      if (!result) return
+      setSummary({ unit: unitNumber, text: `${result.correct}/${result.total}` })
+      void recordPractice(unitNumber, result.correct, result.total, book)
     },
-    [unit, recordPractice, unitNumber, book],
+    [unit, unitOverride, recordPractice, unitNumber, book],
   )
 
   const handleStartCrop = useCallback(
@@ -304,6 +301,9 @@ function GrammarUnitPageInner({ unitNumber, book }: { unitNumber: number; book: 
       const d = unitOverride ?? unit
       if (!d) return
       const updated = await saveGrammarExercises(d, exercises)
+      groupResults.current.results.clear()
+      setSummary(null)
+      setExerciseVersion((version) => version + 1)
       setUnitOverride(updated)
       setExerciseEditGroup(null)
     },
@@ -524,6 +524,7 @@ function GrammarUnitPageInner({ unitNumber, book }: { unitNumber: number; book: 
                 )}
                 <div className={exerciseEditGroup != null ? 'hidden' : 'contents'}>
                   <ExerciseView
+                    key={exerciseVersion}
                     groups={detail.exercises}
                     isAdmin={isAdmin}
                     pageImages={detail.pageImages}

@@ -29,7 +29,7 @@ export const BACKMATTER_ICONS: Record<string, string> = {
   study_guide: '🧭',
 }
 
-/** 各书目录章节：essential 为原书目录（人工校对）；新书接入时按原书目录追加 */
+/** 各书目录章节，按原书目录分组 */
 const GRAMMAR_TOC_SECTIONS_BY_BOOK: Partial<Record<GrammarBookId, GrammarTocSection[]>> = {
   essential: [
     { id: 'present', titleZh: '现在时', from: 1, to: 9 },
@@ -55,6 +55,40 @@ const GRAMMAR_TOC_SECTIONS_BY_BOOK: Partial<Record<GrammarBookId, GrammarTocSect
     { id: 'appendix', titleZh: '附录', from: 116, to: 122, backmatter: true },
     { id: 'supplementary', titleZh: '补充练习', from: 123, to: 157, backmatter: true },
     { id: 'study-guide', titleZh: '学习指导', from: 158, to: 169, backmatter: true },
+  ],
+  intermediate: [
+    { id: 'present-past', titleZh: '现在时与过去时', from: 1, to: 6 },
+    { id: 'perfect', titleZh: '现在完成时与过去完成时', from: 7, to: 18 },
+    { id: 'future', titleZh: '将来时', from: 19, to: 25 },
+    { id: 'modals', titleZh: '情态动词', from: 26, to: 37 },
+    { id: 'conditionals-wish', titleZh: '条件句与 wish', from: 38, to: 41 },
+    { id: 'passive', titleZh: '被动语态', from: 42, to: 46 },
+    { id: 'reported-speech', titleZh: '间接引语', from: 47, to: 48 },
+    { id: 'questions-auxiliaries', titleZh: '疑问句与助动词', from: 49, to: 52 },
+    { id: 'ing-infinitive', titleZh: '动词的 -ing 形式与不定式比较', from: 53, to: 68 },
+    { id: 'articles-nouns', titleZh: '冠词与名词', from: 69, to: 81 },
+    { id: 'pronouns-determiners', titleZh: '代词与限定词', from: 82, to: 91 },
+    { id: 'relative-clauses', titleZh: '定语从句', from: 92, to: 97 },
+    { id: 'adjectives-adverbs', titleZh: '形容词与副词', from: 98, to: 112 },
+    { id: 'subjunctive-prepositions', titleZh: '虚拟语气与介词', from: 113, to: 120 },
+    { id: 'prepositions', titleZh: '介词', from: 121, to: 136 },
+    { id: 'phrasal-verbs', titleZh: '短语动词', from: 137, to: 145 },
+  ],
+  advanced: [
+    { id: 'tenses', titleZh: '时态', from: 1, to: 8 },
+    { id: 'future', titleZh: '将来时', from: 9, to: 14 },
+    { id: 'modals', titleZh: '情态动词和半情态动词', from: 15, to: 20 },
+    { id: 'linking-passive-questions', titleZh: '系动词、被动语态、疑问句', from: 21, to: 27 },
+    { id: 'ing-infinitive', titleZh: '动词：-ing 形式、不定式', from: 28, to: 31 },
+    { id: 'reported-speech', titleZh: '转述', from: 32, to: 39 },
+    { id: 'nouns', titleZh: '名词', from: 40, to: 43 },
+    { id: 'articles-determiners', titleZh: '冠词、限定词和数量词', from: 44, to: 52 },
+    { id: 'relative-clauses', titleZh: '关系从句和其他类型的从句', from: 53, to: 59 },
+    { id: 'pronouns-substitution', titleZh: '代词、词的代用和省略', from: 60, to: 65 },
+    { id: 'adjectives-adverbs', titleZh: '形容词和副词', from: 66, to: 78 },
+    { id: 'adverbial-clauses', titleZh: '状语从句和连词', from: 79, to: 87 },
+    { id: 'prepositions', titleZh: '介词', from: 88, to: 94 },
+    { id: 'sentence-structure', titleZh: '句子结构', from: 95, to: 100 },
   ],
 }
 
