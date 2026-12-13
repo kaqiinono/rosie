@@ -25,6 +25,7 @@ The backup job runs in a separate private repository. Its encryption rollout is 
 
 以下迁移已应用至 `rosie-tokyo`，本地文件名与远端记录一致。
 
+- `20261213065145_english_writing_works.sql` 保存英语作文草稿与定稿。已回读迁移记录、表结构、按账号隔离的 RLS、保存函数的版本判断和执行权限。登录用户只能读取自己的作品，通过保存函数写入。匿名用户无权读取或保存。
 - `20261212193144_chinese_book_review_batches.sql` 支持跨单元审核与听写归档。已回读审核表的决定约束和 RLS、仅服务角色可调用的批量保存函数、登录用户可读的暂停键函数。保留原有 3 条审核记录。
 - `20261212190934_practice_answer_times.sql` 区分作答时间与入库时间。已回读三列可空的 `answered_at`、数学新旧补传接口、英语各写入函数、三个答对触发器和执行权限。旧记录不回填，原有操作编号及无时间的请求哈希继续有效。
 - `20261212190609_exam_report_context.sql` 在数据库汇总历史题目、接触材料、未完成场次、分组最近练习及报告期内的批改。已回读四个索引和 `read_exam_report_context` 定义，应用端仅服务角色可调用。

@@ -44,6 +44,13 @@ const LINKS = [
     description: '学句型，做练习',
     color: 'sky',
   },
+  {
+    href: '/english/writing',
+    illustration: '/math-adventure/notes.webp',
+    label: '作文',
+    description: '写故事，做自己的书',
+    color: 'mint',
+  },
 ] as const satisfies readonly EnglishQuickLinkCardProps[]
 
 export default function EnglishQuickLinkGrid() {
@@ -85,11 +92,10 @@ export default function EnglishQuickLinkGrid() {
         href="/english/library"
         illustration={`${ART}/library.webp`}
         label="词库"
-        description="按单词或中英文释义查找"
+        description="查单词和中英文释义"
         color="gold"
         badge={wordCount > 0 ? String(wordCount) : undefined}
         badgeLabel="条词库记录"
-        wide
       />
     </nav>
   )

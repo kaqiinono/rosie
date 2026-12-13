@@ -108,11 +108,13 @@ export default function ReadingPassageDetail({ passageKey: key, scrollContainerR
   const narrationPlaying = narrationActive && player.isPlaying && !player.isPaused
   const searchParams = useSearchParams()
   const focusWord = searchParams.get('focus')
-  const [contentTab, setContentTab] = useState<'article' | 'summary'>('article')
-  const [hasOpenedSummary, setHasOpenedSummary] = useState(false)
+  const passage = findPassageByKey(key)
+  const openWriting = searchParams.get('tab') === 'writing' &&
+    Boolean(passage?.learningSections?.some(section => section.type === 'writing'))
+  const [contentTab, setContentTab] = useState<'article' | 'summary'>(openWriting ? 'summary' : 'article')
+  const [hasOpenedSummary, setHasOpenedSummary] = useState(openWriting)
   const showArticle = contentTab === 'article'
 
-  const passage = findPassageByKey(key)
   const { data: slots } = useAudioSlots(user)
   const [timingRequest, setTimingRequest] = useState(0)
   const hasBoundAudio = slots.some(slot => slot.startsWith(key + '#'))
@@ -756,6 +758,7 @@ export default function ReadingPassageDetail({ passageKey: key, scrollContainerR
         {hasSummary && hasOpenedSummary && (
           <DarkScope appearance="light">
             <ReadingLearningSections
+              startWithWriting={openWriting}
               houhaiLessonKey={isHouhaiStage(passage.stage) ? passage.key : undefined}
               sections={passage.learningSections ?? []}
               vocab={fullVocab}

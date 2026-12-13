@@ -69,6 +69,7 @@ export const BREADCRUMB_ROUTES: BreadcrumbRoute[] = [
   { pattern: ['chinese', 'wrong'], label: '错题本' },
   { pattern: ['chinese', 'garden'], label: '识字加油站' },
   { pattern: ['english'], label: '英语' },
+  { pattern: ['english', 'writing'], label: '作文' },
   { pattern: ['english', 'theater'], label: '电影剧场' },
   { pattern: ['english', 'theater', 'collections'], label: '合集' },
   {

@@ -1,12 +1,56 @@
 # @rosie/english
 
-The English module — **vocabulary** (words) + **reading** (passages) + **grammar** (剑桥语法、厚海语法)
+The English module — **vocabulary** (words) + **reading** (passages) + **grammar** (剑桥语法、厚海语法) + **writing** (作文)
 — extracted as a standalone workspace package so it can be worked on and type-checked in isolation.
 
 **Scope rule for agents:** to change English behavior you almost always only need files in this
 package. Read here first; reach into `@rosie/core` / `@rosie/ui` / `@rosie/player` / `@rosie/rewards`
 only for the shared primitives below. You should not need to read other subject modules (math, calc,
 audio).
+
+## English writing
+
+`/english/writing` loads `src/writing/WritingRoom.tsx` scoped to the signed-in user.
+G1 and G2 start with the daily curriculum in `src/writing/course/`. Each grade follows
+the Teacher's Edition TE-32–35 timetable, four nine-week terms of five lessons per week.
+The weekly examples, daily activities and warm-ups are authored adaptations. The printed
+page references describe the instructional sources. Match the order in `year1.ts` and
+`year2.ts` to `warm1.ts` and `warm2.ts` respectively. Each week has exactly five days
+and one SkillsBook or Daily Language Workouts exercise. `assessments.ts` supplies four
+optional Part 3 writing samples per grade, outside the 180 daily lessons.
+
+`course/catalog.ts` groups consecutive weeks with the same project name. A project
+uses one owner-scoped work, identified by the edition, grade and first week. Do not
+change a published project boundary or reuse a slot for a different project. Preserve
+the full week and exercise snapshot in `content.task.course`. Notes and reflections
+use a separate response field. Writing, revising and editing share the manuscript.
+The journal keeps previous answers, submitted warm-up choices and opened examples.
+Saving a draft never completes a day. The completion date (Shanghai), day response and
+updated manuscript are committed together with the existing versioned save function.
+Only the final day publishes the work. The shelf reads dates without requesting text.
+Required reading is shown in the lesson. Optional examples are recorded when opened.
+Cross-project reflection prompts can show an earlier finished piece or its final note
+on request without closing the active draft.
+A conflict copy becomes a free draft and cannot advance the original course.
+
+The separate genre catalog in `g1.ts` through `g6.ts` contains one original guided task and
+one new-topic prompt per grade and genre. Page ranges refer to the printed student
+book, including the 2009 G6 edition. Keep task IDs stable. `drills.ts` links the
+short practice activities to printed SkillsBook pages. Practice choices are transient.
+The 14 daily prompts rotate by Shanghai date. New diaries and free writes start blank.
+
+The reading tab opens `?lesson=<passage.key>&section=<section.id>`. The route resolves
+the existing assignment, then `readingTask` keeps its questions, wording, vocabulary
+and model. Returning to the passage with `?tab=writing` selects the writing tab.
+These assignments never supply the Write Source curriculum or count toward its progress.
+
+`works.ts` reads summaries and a single manuscript on demand. `useManuscript` serializes
+autosaves via `save_english_writing_work` and fences writes by owner, UUID and revision.
+Store the prompt, notes, first draft, revision, final text, help opened and self-review
+together. A conflict allows saving a separate draft. A finished work stays read-only.
+Publication means adding a private work to the owner's collection. No public sharing.
+The report counts guided and transfer writing separately. It records help and self-assessment
+without converting them into grades, mastery, plan completion or rewards.
 
 ## What's inside
 

@@ -44,6 +44,7 @@ packages/
   math/      @rosie/math    — 人教版 lessons 12–44 + sea + catalog + quiz + weekly plan
   english/   @rosie/english — vocabulary (cards/quiz/spelling/weekly plan/mastery) + reading
                               + grammar (剑桥语法存 Supabase，厚海语法复用课文中的讲解与练习)
+                              + writing (Write Source G1–G6、个人作品集、厚海写作接入)
   exams/     @rosie/exams   — 考一考：KET 内容/审核、练习模考、词汇补练与报告；API 由 web 承载
   audio/     @rosie/audio   — collections/favorites, /audio and /setting/audio
   chinese/   @rosie/chinese — 语文：生字认读/会写、古诗背诵、周计划（一下 / 二上 / 二下）
@@ -356,6 +357,15 @@ Adding a new math lesson is a guided flow — see `.Codex/skills/add-lesson` + `
 
 Math plans at `/setting/plans/math` use the plan UUID for editing, practice and offline settlement.
 Multiple regular plans and one active random plan can share a day. See [the math plan rules](packages/math/AGENTS.md#数学计划).
+
+### English writing
+
+`/english/writing` uses the writing workspace in `@rosie/english`. G1 and G2 each have a
+36-week daily course with project-level progress in the existing private manuscript.
+Write Source genre lessons and independent prompts share the same editor as 厚海
+reading assignments. Supabase stores each
+owner's private drafts and finished works through a versioned save function. See
+[the writing guide](packages/english/AGENTS.md#english-writing).
 
 ### Shared English vocabulary
 

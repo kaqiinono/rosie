@@ -13,6 +13,7 @@ import ReadingLessonVocabulary from './ReadingLessonVocabulary'
 import { Button } from '@rosie/ui/themes'
 
 interface Props {
+  startWithWriting?: boolean
   houhaiLessonKey?: string
   sections: ReadingLearningSection[]
   vocab: WordEntry[]
@@ -39,6 +40,7 @@ function sectionTab(section: ReadingLearningSection): TabId {
 }
 
 export default function ReadingLearningSections({
+  startWithWriting,
   houhaiLessonKey,
   sections,
   vocab,
@@ -48,7 +50,7 @@ export default function ReadingLearningSections({
   onWordClick,
 }: Props) {
   const [open, setOpen] = useState(defaultOpen)
-  const [selectedId, setSelectedId] = useState<TabId>('vocabulary')
+  const [selectedId, setSelectedId] = useState<TabId>(startWithWriting ? 'writing' : 'vocabulary')
   const tabs = TABS.map((tab) => ({
     ...tab,
     sections: sections.filter((section) => sectionTab(section) === tab.id),
@@ -165,7 +167,7 @@ export default function ReadingLearningSections({
                   )}
 
                   {section.type === 'writing' ? (
-                    <GuidedWriting section={section} />
+                    <GuidedWriting section={section} lessonKey={houhaiLessonKey} />
                   ) : (
                     <div className={section.type === 'grammar' ? 'mt-5' : ''}>
                       {section.type === 'exercises' && section.wordRefs && (
