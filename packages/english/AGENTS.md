@@ -416,6 +416,8 @@ ExerciseView）。路由壳在 `apps/web/src/app/english/grammar/**`：`/english
 **数据流**：内容存 `grammar_units`（lesson/exercises jsonb，RLS 只读，写入走 service-role），
 进度存 `grammar_mastery`（完整 RLS）。`useGrammarUnit` 用模块级缓存（key = `book:unitNumber`，
 内容是全局静态数据，不用 per-user store）；overview/mastery 走 `createUserSessionStore`。
+单元掌握度只汇总有可判分题的练习组，保留原组序号。整组开放题不阻塞完成，也不单独写入成绩。
+括号内的斜杠提示词只有能拼出完整可判对的答案时才启用排序，其余简答题保留整句输入。
 
 **内容提取 CLI**：`pnpm grammar:extract`（`scripts/extract-grammar-unit.mjs`）按书处理
 `--unit N` 或 `--range A-B`。中高级使用当前模型直接读取原图和书后答案，逐页转录并审核。
@@ -446,7 +448,8 @@ ExerciseView）。路由壳在 `apps/web/src/app/english/grammar/**`：`/english
 **管理员表格编辑**：讲解区所有 `grammar_table` 对管理员显示「编辑表格」，可修改标题/表头/
 单元格、增删行列，并在弹窗中实时预览。显式合并区域存入 block 的 `merges`
 （`row`/`column`/`rowSpan`/`colSpan`，仅正文坐标）；字段存在时关闭旧版基于空白/重复值的
-自动合并推断。`displayType` 显式控制渲染器（当前为 `standard` / `timeline`）；旧版的
+自动合并推断。中高级逐格转录表默认使用 `merges: []`，保留空白和重复标记。
+`displayType` 显式控制渲染器（当前为 `standard` / `timeline`）；旧版的
 “过去 / 现在 / 将来 + 空正文”表会在 normalize 时兼容识别为时间轴。保存由
 `grammar-table-mutations.ts` 更新 `lesson` jsonb 并同步单元缓存。
 表格内容的局部样式存入可选 `textMarks`，key 为 `title`、`header:N` 或 `body:R:C`，
@@ -458,6 +461,8 @@ ExerciseView）。路由壳在 `apps/web/src/app/english/grammar/**`：`/english
 编辑组编号、说明、页码，以及六种题型的题号、题干、答案、选项、关联单元；题目支持增删、
 复制和排序，右侧复用 `ExerciseView` 实时预览学生端效果。保存由
 `grammar-exercise-mutations.ts` 覆盖 `exercises` jsonb 并同步单元缓存。
+已有 `acceptedAnswerSets` 的题在编辑器里每行一组，组内按空位用 `|` 分隔。首组同步到
+`answer`，清空全部答案转为开放题。原有纯文本答案格式保持不变。
 
 **管理员讲解编辑**：讲解 Tab 对管理员显示「管理讲解」，编辑器按
 `lesson → sections → blocks → items` 的通用数据层级展示内容。交互以练习编辑器为基准：左侧新建/复制/

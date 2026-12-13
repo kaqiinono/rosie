@@ -94,7 +94,7 @@ export default function CourseSession({
   const unchanged = !separate && previous !== undefined && response.trim() === previous.trim()
   const canKeep = kind === 'edit' || kind === 'revise'
   const canFinish = state.ready && (!unchanged || (canKeep && keep) || preview)
-  const [title, tip, prompt, lookBack] = day
+  const [title, tip, prompt, , lookBack] = day
   const lastEntry = journal.entries.at(-1)
   const showNote = lastEntry && dayAt(project, position - 1).day[3] === 'note'
   const weekLabel = `G${project.grade} · 第 ${number} 周 · 第 ${dayIndex + 1} 天`
