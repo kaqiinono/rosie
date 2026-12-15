@@ -1,12 +1,16 @@
 'use client'
 
-import Link from 'next/link'
+import dynamic from 'next/dynamic'
 import { useAuth } from '@rosie/core'
-import { ArrowIcon, LearningIcon, StickerCard } from '@rosie/ui'
-import { Badge, Spinner } from '@rosie/ui/themes'
+import { AppDialog, LearningIcon, StickerCard } from '@rosie/ui'
+import { Badge, Button, Spinner } from '@rosie/ui/themes'
 import type { ReadingGrammarReference } from '../../utils/reading-data'
 import { useGrammarAllUnits } from '../hooks/useGrammarOverview'
 import { GRAMMAR_BOOKS } from '../types'
+
+const GrammarUnitDetails = dynamic(() => import('./GrammarUnitDetails'), {
+  loading: () => <Spinner />,
+})
 
 const GROUPS = [
   { role: 'foundation', title: '基础复习', color: 'sky' },
@@ -50,29 +54,25 @@ export default function CambridgeGrammarLinks({ refs }: { refs: ReadingGrammarRe
                       <span className="text-text-primary text-sm font-bold">{label}</span>
                     </span>
                   )
-                  return (
-                    <StickerCard
-                      key={`${book}-${unitNumber}`}
-                      asChild
-                      interactive={available}
-                      tone={available ? 'white' : 'paper'}
-                      elevation={available ? 'sm' : 'flat'}
-                      size="sm"
-                      radius="md"
-                      className="flex items-center justify-between gap-2"
-                    >
-                      {available ? (
-                        <Link href={`/english/grammar/${book}/${unitNumber}`} prefetch={false}>
-                          {content}
-                          <span aria-hidden="true"><ArrowIcon size={16} /></span>
-                        </Link>
-                      ) : (
-                        <div>
-                          {content}
-                          <Badge variant="soft" radius="full" color="gray">待开放</Badge>
-                        </div>
-                      )}
+                  const key = `${book}-${unitNumber}`
+                  if (!available) return (
+                    <StickerCard key={key} tone="paper" elevation="flat" size="sm" radius="md"
+                      className="flex items-center justify-between gap-2">
+                      {content}
+                      <Badge variant="soft" radius="full" color="gray">待开放</Badge>
                     </StickerCard>
+                  )
+                  return (
+                    <AppDialog key={key} presentation="bottom-drawer" size="preview"
+                      title={`${GRAMMAR_BOOKS[book].labelZh} · Unit ${unitNumber}`}
+                      trigger={
+                        <Button type="button" variant="surface" color={color} radius="large"
+                          className="!h-auto !justify-start !whitespace-normal !p-3 text-left">
+                          {content}
+                        </Button>
+                      }>
+                      <GrammarUnitDetails book={book} unitNumber={unitNumber} />
+                    </AppDialog>
                   )
                 })}
               </div>

@@ -2,10 +2,9 @@
 
 import { useEffect, useState } from 'react'
 import Image from 'next/image'
-import { Clapperboard, Expand } from 'lucide-react'
 import { baiduResponseMessage, probeBaiduMedia, supabase, withAbortTimeout } from '@rosie/core'
 import type { ReadingPassage } from '@rosie/english'
-import { AppDialog, DarkScope, ImageZoomTarget, LearningIcon, StickerCard } from '@rosie/ui'
+import { AppDialog, Clapperboard, DarkScope, Expand, ImageZoomTarget, LearningIcon, StickerCard } from '@rosie/ui'
 import { Button, Spinner } from '@rosie/ui/themes'
 
 type Explorer = NonNullable<ReadingPassage['explorer']>

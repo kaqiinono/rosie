@@ -376,6 +376,7 @@ primitive with a normalized initial region and inline preview. No direct exams/E
   in Baidu and `reading_recordings` for owner-scoped metadata: recording is chapter-scoped, each chapter may own multiple independent
   clips, and there is no whole-volume recorder. Clips are compressed with `@rosie/player` and never
   reuse public narration.
+- 英语阅读与厚海语法中的剑桥语法关联入口共用 `CambridgeGrammarLinks`，通过底部抽屉按需加载 `GrammarUnitDetails`。讲解、练习和原书与独立单元页共用视图，切换标签保留作答，练习沿用单元掌握度记录。
 - **Grammar (`grammar/`)** — 剑桥英语语法系列（essential/intermediate/advanced，按 book 维度分书；
   目前仅 essential 入库）：内容存 Supabase jsonb，渲染层是 type → 组件注册表（未知块型降级为
   unsupported）；讲解/练习/原文三 tab + mastery 进度。详见下方 Grammar 小节。
