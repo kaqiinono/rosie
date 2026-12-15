@@ -435,4 +435,3 @@ export const g1Coach: CoachWeek[] = [
     ],
   ],
 ]
-]

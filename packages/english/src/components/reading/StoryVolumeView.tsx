@@ -9,6 +9,7 @@ import { useStoryRecordings } from '../../hooks/useStoryRecordings'
 import type { StorySeries, StoryVolumeContents } from '../../utils/story-types'
 import { hasSeparateStoryChapterNumber, storyContentKey } from '../../utils/story-types'
 import { Button } from '@rosie/ui/themes'
+import StoryVolumeAudio from './StoryVolumeAudio'
 import StoryPinyinSwitch, { useStoryPinyinPreference } from './StoryPinyinSwitch'
 
 type StoryVolumeViewProps = {
@@ -83,6 +84,10 @@ function ReadableStoryVolumeView({ series, volume, standaloneChinese = false }: 
           >
             {standaloneChinese ? '阅读整本' : guide ? '阅读整册' : '阅读整辑'}
           </Link>
+          {series.language === 'en' && (
+            <StoryVolumeAudio key={user?.id} series={series.slug} volume={volume}
+              progress={resumeChapter ? progress : null} />
+          )}
           {resumeChapter && (
             <Link
               href={`/stories/${series.slug}/${volume.slug}/${resumeChapter.key}`}

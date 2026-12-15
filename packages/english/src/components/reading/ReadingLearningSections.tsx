@@ -14,6 +14,7 @@ import { Button } from '@rosie/ui/themes'
 
 interface Props {
   startWithWriting?: boolean
+  explorer?: boolean
   houhaiLessonKey?: string
   sections: ReadingLearningSection[]
   vocab: WordEntry[]
@@ -28,6 +29,8 @@ const TABS = [
   { id: 'grammar', label: '语法', tone: 'bg-violet-50 ring-violet-200' },
   { id: 'summary', label: '总结', tone: 'bg-sky-50 ring-sky-200' },
   { id: 'writing', label: '写作', tone: 'bg-rose-50 ring-rose-200' },
+  { id: 'video', label: '视频', tone: 'bg-violet-50 ring-violet-200' },
+  { id: 'review', label: '自评', tone: 'bg-emerald-50 ring-emerald-200' },
 ] as const
 
 type TabId = (typeof TABS)[number]['id']
@@ -36,11 +39,14 @@ function sectionTab(section: ReadingLearningSection): TabId {
   if (section.type === 'grammar') return 'grammar'
   if (section.type === 'writing' || section.eyebrow === '写作准备') return 'writing'
   if (section.id === 'place-vocabulary') return 'vocabulary'
+  if (section.id === 'before-you-watch' || section.id === 'while-you-watch') return 'video'
+  if (section.id === 'vocabulary-review') return 'review'
   return 'summary'
 }
 
 export default function ReadingLearningSections({
   startWithWriting,
+  explorer,
   houhaiLessonKey,
   sections,
   vocab,
@@ -50,14 +56,16 @@ export default function ReadingLearningSections({
   onWordClick,
 }: Props) {
   const [open, setOpen] = useState(defaultOpen)
-  const [selectedId, setSelectedId] = useState<TabId>(startWithWriting ? 'writing' : 'vocabulary')
+  const [selectedId, setSelectedId] = useState<TabId>(
+    startWithWriting ? 'writing' : explorer ? 'summary' : 'vocabulary',
+  )
   const tabs = TABS.map((tab) => ({
     ...tab,
     sections: sections.filter((section) => sectionTab(section) === tab.id),
   })).filter((tab) => tab.sections.length > 0 || (tab.id === 'vocabulary' && unitWords.length > 0))
   const activeId = tabs.find((tab) => tab.id === selectedId)?.id ?? tabs[0]?.id
   const tabColumns =
-    tabs.length === 4
+    tabs.length >= 4
       ? 'grid-cols-4'
       : tabs.length === 3
         ? 'grid-cols-3'
@@ -77,7 +85,7 @@ export default function ReadingLearningSections({
       >
         <span className="font-fredoka flex items-center gap-2.5 text-xl font-black">
           <span aria-hidden="true" className="h-5 w-1 rounded-full bg-amber-500" />
-          本课总结与练习
+          {explorer ? '本课练习' : '本课总结与练习'}
         </span>
         <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-amber-200 text-amber-900">
           <svg
@@ -129,7 +137,7 @@ export default function ReadingLearningSections({
                   size="3"
                   className="sm:text-base"
                 >
-                  {tab.label}
+                  {explorer && tab.id === 'summary' ? '阅读' : tab.label}
                 </Button>
               )
             })}

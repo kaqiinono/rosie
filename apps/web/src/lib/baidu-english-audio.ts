@@ -10,6 +10,7 @@ export async function listEnglishAudioSlots() {
   for (let start = 0; ; start += 500) {
     const { data, error } = await createAdminSupabase().from('english_audio_bindings')
       .select('lesson_key,slot').eq('account_id', account.accountId)
+      .not('lesson_key', 'like', 'unit:%')
       .order('lesson_key').order('slot').range(start, start + 499)
     if (error) throw error
     keys.push(...data.map(row => row.lesson_key + '#' + row.slot))

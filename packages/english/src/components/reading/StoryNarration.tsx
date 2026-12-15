@@ -39,8 +39,9 @@ function NarrationError({ host, message }: { host: HTMLDivElement | null; messag
   return host && createPortal(<p role="alert" className="text-sm font-bold text-rose-700">{message}</p>, host)
 }
 
-function NarrationTrack({ src, timeline, label, startTime, endTime, errorHost, playerHost, beforePlayback, listeningOpen,
+function NarrationTrack({ playingRef, src, timeline, label, startTime, endTime, errorHost, playerHost, beforePlayback, listeningOpen,
   onActiveSentenceChange, getReadingSentenceId, onEnterListening, onToggleRecording, recordingOpen, recordingBusy, resumeRef }: {
+  playingRef: RefObject<boolean>
   src: string; timeline: string; label: string; errorHost: HTMLDivElement | null; playerHost: HTMLDivElement
   startTime: number; endTime: number
   beforePlayback: () => void; listeningOpen: boolean
@@ -55,6 +56,7 @@ function NarrationTrack({ src, timeline, label, startTime, endTime, errorHost, p
   const [loading, setLoading] = useState(false)
   const activeTrack = player.current?.url === src
   const playing = activeTrack && player.isPlaying && !player.isPaused
+  useImperativeHandle(playingRef, () => playing, [playing])
   const [noTiming, setNoTiming] = useState(false)
   const [failed, setFailed] = useState(false)
   const [minimized, setMinimized] = useState(false)
@@ -297,11 +299,19 @@ export default function StoryNarration({ narration, errorHost, playerHost, compa
   listeningOpen, onActiveSentenceChange, getReadingSentenceId, ...actions }: {
   narration: ReturnType<typeof useStoryNarration>; errorHost: HTMLDivElement | null; playerHost: HTMLDivElement | null
   compactToolbar: boolean
-  beforePlayback: () => void; beforeTrackChange: () => void; listeningOpen: boolean
+  beforePlayback: () => void; beforeTrackChange: (slot: string) => void; listeningOpen: boolean
   onActiveSentenceChange: (id: string | null) => void
   getReadingSentenceId: () => string | null
 } & NarrationActions) {
   const { choices, current, setSelected, isLoading, error } = narration
+  const playingRef = useRef(false)
+  const continuePlayback = useRef(false)
+  const { resumeRef } = actions
+  useLayoutEffect(() => {
+    if (!continuePlayback.current) return
+    continuePlayback.current = false
+    resumeRef.current?.()
+  }, [current?.playbackUrl, resumeRef])
   if (!current) {
     if (!isLoading && error) return <NarrationError host={errorHost} message={error} />
     return <span role="status" className="text-sm">
@@ -310,7 +320,9 @@ export default function StoryNarration({ narration, errorHost, playerHost, compa
   }
   return <>
     {choices.length > 1 && <Select.Root value={current.slot} onValueChange={(slot) => {
-      beforeTrackChange()
+      if (slot === current.slot) return
+      continuePlayback.current = playingRef.current
+      beforeTrackChange(slot)
       setSelected(slot)
     }}>
       <Select.Trigger aria-label="选择朗读音频" title="选择朗读音频" className="story-toolbar-button">
@@ -319,7 +331,7 @@ export default function StoryNarration({ narration, errorHost, playerHost, compa
       <Select.Content>{choices.map(item =>
         <Select.Item key={item.slot} value={item.slot}>{item.label}</Select.Item>)}</Select.Content>
     </Select.Root>}
-    {playerHost && <NarrationTrack key={current.playbackUrl} label={current.label} src={current.playbackUrl}
+    {playerHost && <NarrationTrack playingRef={playingRef} key={current.playbackUrl} label={current.label} src={current.playbackUrl}
       timeline={current.timeline} errorHost={errorHost} playerHost={playerHost}
       startTime={current.startTime} endTime={current.endTime}
       beforePlayback={beforePlayback} listeningOpen={listeningOpen} onActiveSentenceChange={onActiveSentenceChange}

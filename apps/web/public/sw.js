@@ -65,6 +65,7 @@ registerRoute(
     url.pathname.startsWith('/api/project-media/english-story-recordings/') ||
     url.pathname.startsWith('/api/project-media/exam-recordings/') ||
     url.pathname.startsWith('/api/project-media/reading/stories/') ||
+    url.pathname.startsWith('/api/baidu/video/reading/') ||
     url.pathname.startsWith('/api/baidu/sync/') || url.pathname === '/api/baidu/video/materials',
   new NetworkOnly(),
 )

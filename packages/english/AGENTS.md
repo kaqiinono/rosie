@@ -758,6 +758,10 @@ groups consecutive, ordered cues from the same recording into one span and follo
 inside it. Original pauses play through, while the markers update the text and word-panel highlights.
 Individual sentence playback uses its own cue fragments, including fragments across files. The finite
 program reuses buffered media when the next segment uses the same stream.
+English volume directories offer inline playback from the beginning or the first bookmarked
+sentence. Use the bound whole recording first, then a complete set of chapter recordings
+if necessary. A missing cue leaves playback stopped. In the full reader, selecting a chapter
+recording scrolls to its section and starts it only if normal narration was playing.
 Normal narration keeps play/pause, seeking, and the sentence-mode action in a bottom toolbar.
 Its disclosure holds time, speed, loop, recording, and restart controls. The dock can minimize at
 the lower right while audio continues. Opening sentence mode stops normal narration. Returning

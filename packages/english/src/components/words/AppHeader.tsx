@@ -8,6 +8,7 @@ import { LearningIcon } from '@rosie/ui'
 import { Button, DropdownMenu } from '@rosie/ui/themes'
 
 const BASE = '/english/words'
+const FOUNDATIONS_READING = `${BASE}/reading?collection=re&volume=REF`
 
 const TABS = [
   { id: 'cards', path: `${BASE}/cards`, icon: 'wordCards', label: '单词' },
@@ -26,6 +27,10 @@ export default function AppHeader() {
   const username = raw ? raw.charAt(0).toUpperCase() + raw.slice(1) : undefined
   const isReading = pathname.includes('/reading')
   const isPet = pathname.startsWith(`${BASE}/practice/pet`)
+  const isFoundations = isReading
+    ? pathname.startsWith(`${BASE}/reading/ref-`) || searchParams.get('volume')?.toUpperCase() === 'REF'
+      || (!searchParams.has('volume') && searchParams.get('collection') === 're')
+    : !isPet && selStage === 'REF'
   const houhai = ['4A', '4B', '5A', '5B'].filter((stage) => availableStages.includes(stage))
   const grades = ['G2', 'G3', 'G4']
   const psStage = (grade: string) =>
@@ -37,12 +42,15 @@ export default function AppHeader() {
   })
   const grade = psGrades.find((item) => item.stage === selStage)?.label
   const activeLabel = isPet ? 'PET'
+    : isFoundations ? 'RE / Foundations'
     : houhai.includes(selStage) ? `厚海 / ${selStage}`
     : grade ? `PS / ${grade}` : selStage || '选择教材'
 
   function selectStage(stage: string) {
     setSelStage(stage)
-    if (isReading && (stage === '4A' || stage === '5A')) {
+    if (isReading && stage === 'REF') {
+      router.push(FOUNDATIONS_READING)
+    } else if (isReading && (stage === '4A' || stage === '5A')) {
       router.push(`${BASE}/reading?collection=houhai&volume=${stage}`)
     } else if (isReading || isPet || searchParams.has('stage')) {
       router.push(`${BASE}/cards`)
@@ -67,6 +75,7 @@ export default function AppHeader() {
           <DropdownMenu.Content align="end">
             {[
               { label: '厚海', entries: houhai.map((stage) => ({ label: stage, stage })) },
+              { label: 'Reading Explorer', entries: availableStages.includes('REF') ? [{ label: 'Foundations', stage: 'REF' }] : [] },
               { label: 'PS', entries: psGrades },
             ].filter((group) => group.entries.length > 0).map((group) => (
               <DropdownMenu.Sub key={group.label}>
@@ -86,7 +95,7 @@ export default function AppHeader() {
               </DropdownMenu.Item>
             ))}
             {availableStages.filter((stage) => !houhai.includes(stage) && !grades.some((g) => psStage(g) === stage)
-              && !['KET', 'PET', 'STORY'].includes(stage.toUpperCase())).map((stage) => (
+              && !['KET', 'PET', 'STORY', 'REF'].includes(stage.toUpperCase())).map((stage) => (
               <DropdownMenu.Item key={stage} onSelect={() => selectStage(stage)}>{stage}</DropdownMenu.Item>
             ))}
           </DropdownMenu.Content>
@@ -95,6 +104,9 @@ export default function AppHeader() {
         <nav className="col-span-2 grid w-full grid-cols-4 gap-1 rounded-xl border border-[var(--wm-border)] bg-[var(--wm-surface)] p-1 md:flex md:w-auto">
           {TABS.map((t) => {
             const active = pathname.startsWith(t.path)
+            const href = isFoundations && t.id === 'reading' ? FOUNDATIONS_READING
+              : isFoundations && isReading && t.id === 'cards' ? `${t.path}?stage=REF`
+              : t.path
             return (
               <Button
                 key={t.id}
@@ -104,7 +116,7 @@ export default function AppHeader() {
                 size="2"
                 className="min-w-0 whitespace-nowrap md:shrink-0 md:text-[0.875rem]"
               >
-                <Link href={t.path} title={t.label} aria-current={active ? 'page' : false}>
+                <Link href={href} title={t.label} aria-current={active ? 'page' : false}>
                   <LearningIcon name={t.icon} />
                   <span>{t.label}</span>
                 </Link>

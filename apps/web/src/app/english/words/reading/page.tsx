@@ -24,7 +24,7 @@ import { Button, IconButton, SegmentedControl } from '@rosie/ui/themes'
 export default function ReadingIndexPage() {
   const { user } = useAuth()
   const { weeklyPlan, isLoading } = useWeeklyPlan(user)
-  const { vocab, masteryMap, selStage, setSelStage } = useWordsContext()
+  const { vocab, masteryMap, selStage, setSelStage, availableStages } = useWordsContext()
   const router = useRouter()
   const searchParams = useSearchParams()
   const { hasAudio, getUrlForPassage } = useReadingPassageMedia(user)
@@ -47,24 +47,40 @@ export default function ReadingIndexPage() {
         .sort((a, b) => b.localeCompare(a)),
     [],
   )
-  const requestedVolume = searchParams.get('volume')?.toUpperCase() ?? null
-  const selectedVolume =
-    houhaiStages.find((stage) => stage === requestedVolume) ?? houhaiStages[0]
+  const explorerStages = useMemo(
+    () => [...new Set(readingPassages.filter((p) => p.explorer).map((p) => p.stage))],
+    [],
+  )
+  const requestedVolume = searchParams.get('volume')?.toUpperCase()
+  const isExplorer = explorerStages.length > 0 && (requestedVolume
+    ? explorerStages.includes(requestedVolume)
+    : searchParams.get('collection') === 're')
+  const stages = isExplorer ? explorerStages : houhaiStages
+  const selectedVolume = stages.find((stage) => stage === requestedVolume) ?? stages[0]
 
   useEffect(() => {
-    if (selectedVolume && selectedVolume !== selStage) {
+    if (selectedVolume && selectedVolume !== selStage && availableStages.includes(selectedVolume)) {
       setSelStage(selectedVolume)
     }
-  }, [selStage, selectedVolume, setSelStage])
+  }, [availableStages, selStage, selectedVolume, setSelStage])
 
   // 选中集（用于"播放选中"）。切教材后 audiobookKeys 会变，下面 selectedKeys 自动丢掉跨册项。
   const [queueKeys, setQueueKeys] = useState<string[]>([])
   const [savingCurrentLesson, setSavingCurrentLesson] = useState(false)
   const [currentLessonError, setCurrentLessonError] = useState<string | null>(null)
-  const currentLessonKey =
-    typeof user?.user_metadata?.reading_current_lesson === 'string'
-      ? user.user_metadata.reading_current_lesson
-      : null
+  const currentField = isExplorer ? 'reading_explorer_current_lesson' : 'reading_current_lesson'
+  const currentLesson = user?.user_metadata?.[currentField]
+  const currentLessonKey = typeof currentLesson === 'string' ? currentLesson : null
+
+  function changeVolume(volume: string) {
+    player.stop()
+    setQueueKeys([])
+    setCurrentLessonError(null)
+    const params = new URLSearchParams(searchParams.toString())
+    params.set('collection', explorerStages.includes(volume) ? 're' : 'houhai')
+    params.set('volume', volume)
+    router.replace(`/english/words/reading?${params}`, { scroll: false })
+  }
 
   const markCurrentLesson = async (key: string) => {
     if (!user || savingCurrentLesson || key === currentLessonKey) return
@@ -72,7 +88,7 @@ export default function ReadingIndexPage() {
     setCurrentLessonError(null)
     try {
       const { error } = await supabase.auth.updateUser({
-        data: { reading_current_lesson: key },
+        data: { [currentField]: key },
       })
       if (error) throw error
     } catch {
@@ -100,7 +116,9 @@ export default function ReadingIndexPage() {
     const ordered =
       currentIndex >= 0 ? [...sorted.slice(currentIndex), ...sorted.slice(0, currentIndex)] : sorted
     return ordered.map((p) => {
-      const lessonWords = vocab.filter((w) => w.unit === p.unit && w.lesson === p.lesson)
+      const lessonWords = vocab.filter(
+        (w) => w.stage === p.stage && w.unit === p.unit && w.lesson === p.lesson,
+      )
       const mastered = lessonWords.reduce((n, w) => {
         const info = masteryMap[wordKey(w)]
         return n + (info && getWordMasteryLevel(info.correct) >= 3 ? 1 : 0)
@@ -182,24 +200,31 @@ export default function ReadingIndexPage() {
     >
       <div aria-hidden className="fixed inset-0 -z-10 bg-[var(--wm-bg)]" />
 
-      <div className="mb-4 flex items-center gap-2 sm:gap-3">
+      <div className="mb-4 flex flex-wrap items-center gap-2 sm:gap-3">
         <h1 className="font-fredoka shrink-0 text-base font-bold text-[var(--wm-text)] sm:text-2xl">
-          📚 厚海阅读
+          📚 阅读
         </h1>
-        {houhaiStages.length > 0 && (
+        {explorerStages.length > 0 && (
           <SegmentedControl.Root
-            aria-label="厚海阅读册别"
+            aria-label="阅读系列"
+            size="2"
+            value={isExplorer ? 're' : 'houhai'}
+            onValueChange={(series) => changeVolume(series === 're' ? explorerStages[0] : houhaiStages[0])}
+          >
+            <SegmentedControl.Item value="houhai">厚海</SegmentedControl.Item>
+            <SegmentedControl.Item value="re">Reading Explorer</SegmentedControl.Item>
+          </SegmentedControl.Root>
+        )}
+        {stages.length > 0 && (
+          <SegmentedControl.Root
+            aria-label={isExplorer ? 'Reading Explorer 册别' : '厚海阅读册别'}
             size="2"
             value={selectedVolume}
-            onValueChange={(volume) => {
-              const params = new URLSearchParams(searchParams.toString())
-              params.set('volume', volume)
-              router.replace(`/english/words/reading?${params}`, { scroll: false })
-            }}
+            onValueChange={changeVolume}
           >
-            {houhaiStages.map((stage) => (
+            {stages.map((stage) => (
               <SegmentedControl.Item key={stage} value={stage}>
-                {stage}
+                {stage === 'REF' ? 'Foundations' : stage}
               </SegmentedControl.Item>
             ))}
           </SegmentedControl.Root>
@@ -237,7 +262,7 @@ export default function ReadingIndexPage() {
       {cards.length === 0 ? (
         <div className="ring-kid-line rounded-2xl bg-white p-8 text-center ring-1">
           <div className="mb-2 text-4xl">📭</div>
-          <div className="font-bold text-gray-800">暂无厚海课文</div>
+          <div className="font-bold text-gray-800">本册暂无课文</div>
         </div>
       ) : (
         <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -267,7 +292,7 @@ export default function ReadingIndexPage() {
                         href={`/english/words/reading/${p.key}`}
                         className="inline-flex items-center gap-1 rounded-full bg-orange-50 px-2 py-0.5 text-[11px] font-bold text-orange-700 no-underline ring-1 ring-orange-200 transition hover:bg-orange-100"
                       >
-                        📖 {p.unit} · {p.lesson}
+                        📖 {p.explorer ? `${p.explorer.reading} · ${p.explorer.theme}` : `${p.unit} · ${p.lesson}`}
                       </Link>
                       {isFocus && (
                         <span className="inline-flex items-center gap-1 rounded-full bg-sky-600 px-2 py-0.5 text-[11px] font-bold text-white ring-1 ring-sky-300">

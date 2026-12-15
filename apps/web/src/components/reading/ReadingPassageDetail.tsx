@@ -10,6 +10,7 @@ import { useReadingPassageAudio, useBaiduReadingAudioError } from '@rosie/englis
 import { useWordData } from '@rosie/english'
 import { usePlaylistPlayer, type PlayerTrack } from '@rosie/player'
 import {
+  findPassage,
   findPassageByKey,
   isHouhaiStage,
   buildEntryRegex,
@@ -38,6 +39,7 @@ import { GlossaryPanel } from '@rosie/english'
 import { ReadingLearningSections } from '@rosie/english'
 import { DarkScope, LearningIcon } from '@rosie/ui'
 import { Button, Flex, IconButton, SegmentedControl, Spinner, Switch, Theme } from '@rosie/ui/themes'
+import { ReadingExplorerFigure, ReadingExplorerVideo } from './ReadingExplorerMedia'
 import { useAlignedReadingPassage, useReadingAudioAlignment } from './useReadingAudioAlignment'
 
 const LEGEND: { level: MasteryLevel; label: string; dot: string }[] = [
@@ -234,7 +236,7 @@ export default function ReadingPassageDetail({ passageKey: key, scrollContainerR
   const [stripSelected, setStripSelected] = useState<WordEntry | null>(null)
   /** Two reading modes per design 2C. Defaults to 专注模式 (distraction-free reading). */
   const [readingMode, setReadingMode] = useState<'focus' | 'learn'>('focus')
-  const [lessonFocus, setLessonFocus] = useState(false)
+  const [lessonFocus, setLessonFocus] = useState(Boolean(passage?.explorer))
   const [largeText, setLargeText] = useState(true)
   const [preReadingOpen, setPreReadingOpen] = useState(false)
   const [glossaryOpen, setGlossaryOpen] = useState(false)
@@ -287,18 +289,18 @@ export default function ReadingPassageDetail({ passageKey: key, scrollContainerR
   }, [fullVocab, passage])
   const lessonWords = useMemo(() => unitWords.filter((word) => word.lesson === passage?.lesson), [unitWords, passage])
 
-  // 厚海阅读跨 4A/5A 两个分辑匹配；StoryReader 继续独立匹配全部词库。
-  // 回想练习仍只考当前课，避免跨分辑词意外进入本课测验。
+  // 只在同系列内扩展高亮，同名词优先本课词义。回想练习仍只考本课。
   const highlightedWords = useMemo(() => {
     if (!passage) return [] as WordEntry[]
     const passageText = passage.paragraphs.join('\n')
-    const houhaiVocab = fullVocab.filter((entry) => entry.stage && isHouhaiStage(entry.stage))
-    const sourceVocab = houhaiVocab.length > 0 ? houhaiVocab : lessonWords
-    const ordered = [...sourceVocab].sort((a, b) => {
-      const aIsCurrent = a.stage === passage.stage ? 0 : 1
-      const bIsCurrent = b.stage === passage.stage ? 0 : 1
-      return aIsCurrent - bIsCurrent
-    })
+    const series = new Set(readingPassages
+      .filter((p) => passage.explorer ? Boolean(p.explorer) : isHouhaiStage(p.stage))
+      .map((p) => p.stage))
+    const ordered = [
+      ...lessonWords,
+      ...fullVocab.filter((w) => w.stage === passage.stage),
+      ...fullVocab.filter((w) => w.stage && w.stage !== passage.stage && series.has(w.stage)),
+    ]
     const seen = new Set<string>()
     return ordered.filter((entry) => {
       const normalized = entry.word.trim().toLowerCase()
@@ -368,7 +370,7 @@ export default function ReadingPassageDetail({ passageKey: key, scrollContainerR
               href={`/english/words/reading/${p.key}`}
               className="rounded-full bg-[var(--wm-surface)] px-4 py-2 text-sm font-bold text-[var(--wm-text)] ring-1 ring-[var(--wm-border)] transition hover:bg-[var(--wm-surface2)]"
             >
-              {p.unit} · {p.lesson}
+              {p.explorer ? `RE · ${p.explorer.reading}` : `${p.unit} · ${p.lesson}`}
             </Link>
           ))}
         </div>
@@ -380,6 +382,9 @@ export default function ReadingPassageDetail({ passageKey: key, scrollContainerR
     url, label, refLink: `/english/words/reading/${key}`, mediaType: 'audio', source: null,
   })
   const narrationTrack = audioUrl ? lessonTrack(audioUrl, passage.title) : null
+  const wordPassage = passage.explorer && stripSelected
+    ? findPassage(stripSelected.stage, stripSelected.unit, stripSelected.lesson) ?? passage
+    : passage
 
   async function playLessonAudio(track: PlayerTrack, startAt?: number) {
     setListening(null)
@@ -486,7 +491,7 @@ export default function ReadingPassageDetail({ passageKey: key, scrollContainerR
         aria-disabled={!hasSummary}
         className="aria-disabled:cursor-default aria-disabled:opacity-50"
       >
-        总结
+        {passage.explorer ? '练习' : '总结'}
       </SegmentedControl.Item>
     </SegmentedControl.Root>
   )
@@ -518,7 +523,7 @@ export default function ReadingPassageDetail({ passageKey: key, scrollContainerR
           <div className="inline-flex items-center gap-1.5">
             {showBackLink && (
               <Link
-                href="/english/words/reading"
+                href={`/english/words/reading?collection=${passage.explorer ? 're' : 'houhai'}&volume=${encodeURIComponent(passage.stage)}`}
                 className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-orange-700 ring-1 ring-orange-200 transition hover:-translate-x-0.5 hover:bg-white"
                 aria-label="返回阅读列表"
               >
@@ -527,7 +532,7 @@ export default function ReadingPassageDetail({ passageKey: key, scrollContainerR
               </Link>
             )}
             <div className="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold tracking-wide text-orange-700 ring-1 ring-orange-200">
-              📖 {passage.unit} · {passage.lesson}
+              📖 {passage.explorer ? `RE · ${passage.explorer.reading}` : `${passage.unit} · ${passage.lesson}`}
             </div>
           </div>
           <Button
@@ -605,6 +610,22 @@ export default function ReadingPassageDetail({ passageKey: key, scrollContainerR
                 <span className={toolTextClass}>听记</span>
               </Button>
             )}
+            {passage.explorer && (
+              <ReadingExplorerVideo
+                explorer={passage.explorer}
+                compact={compactHeader}
+                onOpen={() => {
+                  playRequest.current += 1
+                  setLoadingAudioUrl(null)
+                  setListening(null)
+                  setListeningPaused(true)
+                  stop()
+                }}
+              />
+            )}
+            {!showArticle && passage.explorer?.figure && (
+              <ReadingExplorerFigure figure={passage.explorer.figure} toolbar={toolSize} />
+            )}
             <Button
               type="button"
               onClick={() => window.open(`/english/words/reading/${passage.key}/print`, '_blank')}
@@ -670,7 +691,7 @@ export default function ReadingPassageDetail({ passageKey: key, scrollContainerR
       </Theme>
 
       {renderLessonAudioButton('recitation', '背诵音频', '3')}
-      {(playbackError || narrationError || (/^(4a|5a)-/.test(key) && baiduError)) && (
+      {(playbackError || narrationError || ((isHouhaiStage(passage.stage) || passage.explorer) && baiduError)) && (
         <p role="alert" className="my-3 text-sm text-red-700">
           {playbackError || narrationError || baiduError}
         </p>
@@ -743,6 +764,13 @@ export default function ReadingPassageDetail({ passageKey: key, scrollContainerR
           />
         </Theme>
 
+        {passage.explorer?.figure && (
+          <ReadingExplorerFigure
+            figure={passage.explorer.figure}
+            onListen={narrationTrack ? (start) => void playLessonAudio(narrationTrack, start) : undefined}
+          />
+        )}
+
         {/* 补考区:列出本课还没被段落回想题考过的词,可选完成 */}
         {readingMode === 'learn' && lessonWords.length > 0 && (
           <UncoveredWordsReview
@@ -759,6 +787,7 @@ export default function ReadingPassageDetail({ passageKey: key, scrollContainerR
           <DarkScope appearance="light">
             <ReadingLearningSections
               startWithWriting={openWriting}
+              explorer={Boolean(passage.explorer)}
               houhaiLessonKey={isHouhaiStage(passage.stage) ? passage.key : undefined}
               sections={passage.learningSections ?? []}
               vocab={fullVocab}
@@ -773,10 +802,10 @@ export default function ReadingPassageDetail({ passageKey: key, scrollContainerR
 
       <WordPopup
         entry={stripSelected}
-        entries={lessonWords}
-        passage={passage}
-        actions={stripSelected && <SaveReadingHardWordButton passage={passage} term={stripSelected.word}
-          sentence={findSentenceForWord(passage, stripSelected)?.sentence ?? ''} />}
+        entries={wordPassage === passage ? lessonWords : unitWords.filter(w => w.lesson === wordPassage.lesson)}
+        passage={wordPassage}
+        actions={stripSelected && <SaveReadingHardWordButton passage={wordPassage} term={stripSelected.word}
+          sentence={findSentenceForWord(wordPassage, stripSelected)?.sentence ?? ''} />}
         mastery={stripSelected ? masteryMap[wordKey(stripSelected)] : undefined}
         onEntryChange={setStripSelected}
         onClose={() => setStripSelected(null)}

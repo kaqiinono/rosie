@@ -501,6 +501,24 @@ function AccountStoryReader({ seriesSlug, language, volume, directory, viewMode,
     setListeningAnchor(null)
   }
 
+  function changeNarrationTrack(slot: string) {
+    closeListening()
+    if (viewMode !== 'volume' || !slot.startsWith('chapter:')) return
+    const key = slot.slice('chapter:'.length)
+    restoredRef.current = true
+    cancelAnimationFrame(bookmarkRestoreFrame.current)
+    setWordLocation(null)
+    setNarratedSentenceId(null)
+    loadChapter(key)
+    bookmarkRestoreFrame.current = requestAnimationFrame(() => {
+      const passage = passageRef.current
+      const section = document.getElementById(key)
+      if (!passage || !section || !passage.contains(section)) return
+      const { top } = storyHighlightViewport(passage)
+      passage.scrollBy({ top: section.getBoundingClientRect().top - top, behavior: 'instant' })
+    })
+  }
+
   function toggleListening() {
     if (listeningOpen) {
       closeListening()
@@ -706,7 +724,7 @@ function AccountStoryReader({ seriesSlug, language, volume, directory, viewMode,
             <div className="flex flex-wrap items-center gap-2">
               <StoryNarration narration={narration} errorHost={narrationErrorHost} playerHost={playerHost}
                 compactToolbar={compactToolbar}
-                beforePlayback={closeListening} beforeTrackChange={stopGlossaryAudio} listeningOpen={listeningOpen}
+                beforePlayback={closeListening} beforeTrackChange={changeNarrationTrack} listeningOpen={listeningOpen}
                 onEnterListening={narration.previewTracks.length ? toggleListening : undefined}
                 onToggleRecording={toggleRecording} recordingOpen={Boolean(recordChapter)} recordingBusy={recordBusy}
                 resumeRef={resumeNarrationRef}
