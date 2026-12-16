@@ -273,32 +273,6 @@ export async function archiveAdaptiveProgressForDeletedKeys(
   }
 }
 
-/**
- * Write-side consistency for word renames (unit/lesson/word change): carry
- * plan progress over to the new key so fixing a typo doesn't reset learning.
- * Falls back to archiving the old key if a plan already tracks the new key
- * (unique plan_id+word_key). Never throws.
- */
-export async function migrateAdaptiveProgressKey(
-  userId: string,
-  oldKey: string,
-  newKey: string,
-): Promise<void> {
-  if (oldKey === newKey) return
-  try {
-    const { error } = await supabase
-      .from('adaptive_plan_word_progress')
-      .update({ word_key: newKey })
-      .eq('user_id', userId)
-      .eq('word_key', oldKey)
-    if (error) {
-      await archiveAdaptiveProgressForDeletedKeys(userId, [oldKey])
-    }
-  } catch (err) {
-    console.error('[adaptive_word_plan] progress key migration failed', err)
-  }
-}
-
 export function useAdaptiveWordPlan(user: User | null) {
   const { data: plans, isLoading, error } = adaptiveWordPlansStore.useSessionData(user)
 

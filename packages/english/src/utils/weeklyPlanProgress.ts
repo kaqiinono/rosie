@@ -88,6 +88,30 @@ export function clearLocalSessionSnapshot(
   if (planId) clearLocalPending(userId, 'english_weekly', planId, expectedSavedAt)
 }
 
+// JSONB may reorder wordKinds and dailyWordEntryIds after a correction.
+// Keep the order of days and questions, but compare lookup maps by content.
+function matchesAssignment(saved: string | undefined, current: string | undefined) {
+  if (!current || saved === current) return true
+  if (!saved) return false
+  function normalized(raw: string) {
+    const parts: unknown = JSON.parse(raw)
+    if (!Array.isArray(parts)) return null
+    // A daily plan stores its word keys as a sorted set.
+    if (typeof parts[0] === 'string' && Array.isArray(parts[1])) parts[1].sort()
+    return JSON.stringify(parts, (_key, value: unknown) =>
+      value && typeof value === 'object' && !Array.isArray(value)
+        ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0))
+        : value,
+    )
+  }
+  try {
+    const expected = normalized(current)
+    return expected !== null && normalized(saved) === expected
+  } catch {
+    return false
+  }
+}
+
 export function pickBestPendingSnapshot(
   userId: string | null | undefined,
   planId: string | undefined,
@@ -97,10 +121,10 @@ export function pickBestPendingSnapshot(
 ): WeeklyPlanSessionStash | null {
   if (!userId) return null
   const cached = loadLocalSessionSnapshot(userId, planId, allowEarlier)
-  const local = cached && (!dailyAssignment || cached.dailyAssignment === dailyAssignment) ? cached : null
+  const local = cached && matchesAssignment(cached.dailyAssignment, dailyAssignment) ? cached : null
   const cloudValid =
     cloud && isValidSessionStash(cloud) && (allowEarlier || isStashFromToday(cloud)) &&
-    (!dailyAssignment || cloud.dailyAssignment === dailyAssignment) ? cloud : null
+    matchesAssignment(cloud.dailyAssignment, dailyAssignment) ? cloud : null
   if (!local && !cloudValid) return null
   if (!local) return cloudValid
   if (!cloudValid) return local

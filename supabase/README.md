@@ -25,6 +25,8 @@ The backup job runs in a separate private repository. Its encryption rollout is 
 
 以下迁移已应用至 `rosie-tokyo`，本地文件名与远端记录一致。
 
+- `20261216143223_correct_vocabulary_session_keys.sql` 同步续练题单中的词键。回读确认原学习阶段和位置保留，题单与计划词类映射一致，关联计划和进度没有旧词键。
+- `20261216142812_correct_vocabulary_positions.sql` 支持管理员纠正词头并同步计划。已核对迁移、函数权限和京版 G2 听写词库，Unit 3、Unit 4 的 Lesson 1 各有一条 `jump rope`，原两条已归档。见[后台纠错](../packages/english/SHARED-VOCABULARY.md#后台纠错)。
 - `20261216124010_unify_chinese_radical_names.sql` 统一阝、水、勹、丬、彡的 30 条名称。已回读两次迁移和三册在用字档，1,483 个不同汉字跨册归部一致。
 - `20261216123429_align_chinese_radicals.sql` 更新三册认写字档的部首与名称。已回读迁移和 1,700 条在用字档，94 条调整部首、94 条仅统一名称。范围和差异见[部首核对记录](../packages/chinese/RADICALS.md)。
 - `20261216115325_chinese_special_character_choices.sql` 已回读迁移记录和专项计划题型约束。二上支持会写字部首、笔顺，最多 8 种题型。一下、二下仍为 5 种。原有 1 条计划保留。

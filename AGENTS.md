@@ -401,6 +401,8 @@ English course positions, including 厚海, retain their IDs and link to shared 
 verified senses, usage and spelling groups. The admin and vocabulary import entry points use
 the catalog RPCs. The new skill progress and source receipts are installed by the two
 `shared_english_vocabulary` migrations. See [the migration and import guide](packages/english/SHARED-VOCABULARY.md).
+Single-entry spelling corrections that change the headword archive the old position and
+rebind plan keys in the same transaction. See [后台纠错](packages/english/SHARED-VOCABULARY.md#后台纠错).
 「我的超能力」at `/superpowers` offers a KET/PET/FCE reading vocabulary assessment.
 Its service-only, owner-scoped attempts and reviewed banks use the vocabulary assessment migration.
 During the assessment, the seen-words list shows each saved answer's English definition and result.

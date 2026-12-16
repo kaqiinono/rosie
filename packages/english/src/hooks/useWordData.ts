@@ -5,10 +5,7 @@ import type { User } from '@supabase/supabase-js'
 import { createUserSessionStore, invalidateSessionStore, supabase } from '@rosie/core'
 import type { WordEntry } from '@rosie/core'
 import { compareStages, wordKey } from '../utils/english-helpers'
-import {
-  archiveAdaptiveProgressForDeletedKeys,
-  migrateAdaptiveProgressKey,
-} from './useAdaptiveWordPlan'
+import { archiveAdaptiveProgressForDeletedKeys } from './useAdaptiveWordPlan'
 import { normalizeWordForms } from '../utils/word-forms'
 
 const SELECT_COLS =
@@ -429,27 +426,24 @@ export function useWordData(user: User | null, opts?: { stage: string | null }) 
   const updateWord = useCallback(
     async (original: WordEntry, updated: WordEntry) => {
       if (!user) return
-      if (!original.id) throw new Error('Vocabulary position ID is required')
+      if (!original.id || original.catalogRevision == null) {
+        throw Object.assign(new Error('Missing vocabulary revision'), { code: '40001' })
+      }
       await writePositions('save', [{
         ...toRow(user.id, updated),
         id: original.id,
         expected_revision: original.catalogRevision,
       }])
       clearCacheForStages(user.id, [stageKey(original.stage), stageKey(updated.stage)])
-      wordEntriesStore.patchSessionData(user.id, (prev) =>
-        prev.map((x) => (x.id === original.id ? { ...original, ...updated } : x)),
-      )
-      // Renaming unit/lesson/word changes the wordKey — carry adaptive-plan
-      // progress to the new key (only when the old key truly left the vocab).
-      const oldKey = wordKey(original)
-      const newKey = wordKey(updated)
-      if (oldKey !== newKey) {
-        const remaining = wordEntriesStore.getSessionData(user.id) ?? []
-        if (keysRemovedFromVocab([original], remaining).length > 0) {
-          await migrateAdaptiveProgressKey(user.id, oldKey, newKey)
-        }
+      // A correction can change the position ID, senses and spelling group.
+      // Never combine the new text with the previous position's practice IDs.
+      if (wordKey(original) !== wordKey(updated)) invalidateSessionStore('weekly_plans')
+      wordEntriesStore.invalidate(user.id)
+      try {
+        await wordEntriesStore.ensureLoaded(user.id)
+      } catch {
+        throw Object.assign(new Error('Vocabulary saved but reload failed'), { code: 'CATALOG_RELOAD' })
       }
-      await reloadWordEntries(user.id)
     },
     [user],
   )

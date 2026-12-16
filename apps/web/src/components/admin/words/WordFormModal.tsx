@@ -26,6 +26,19 @@ const labelCls = 'mb-1 block text-[11px] font-extrabold tracking-wide text-slate
 
 const NEW = '__new__'
 
+function saveErrorMessage(error: unknown) {
+  const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined
+  switch (code) {
+    case '23505': return '这课已有相同的单词，未覆盖原记录。请检查单词或课次。'
+    case 'PT409': return '学习计划里已有这个词，无法合并两份进度。请先调整计划。'
+    case '40001':
+    case 'P0002': return '这条记录已变更，请刷新词库后重新编辑。'
+    case '42501': return '没有保存权限，请使用管理员账号登录。'
+    case 'CATALOG_RELOAD': return '已保存，但词库刷新失败。请刷新页面查看最新内容。'
+    default: return '无法确认保存结果，请检查网络并刷新词库后重试。'
+  }
+}
+
 // 级联可创建下拉：选已有项，或选「➕ 新建…」切到内联输入
 function CreatableSelect({
   value,
@@ -144,6 +157,7 @@ export default function WordFormModal({
   const [showAdvanced, setShowAdvanced] = useState(false)
 
   const [submitting, setSubmitting] = useState(false)
+  const [saveError, setSaveError] = useState('')
   const [enriching, setEnriching] = useState(false)
   const [enrichInfo, setEnrichInfo] = useState<EnrichResult | null>(null)
 
@@ -181,6 +195,7 @@ export default function WordFormModal({
 
   const handleSave = async () => {
     if (!canSubmit) return
+    setSaveError('')
     let wordForms: WordEntry['wordForms']
     try {
       wordForms = parseWordFormsCell(wordFormsJson)
@@ -225,6 +240,8 @@ export default function WordFormModal({
         imagePexelsId: initial?.imagePexelsId,
       }
       await onSubmit(entry, initial)
+    } catch (error) {
+      setSaveError(saveErrorMessage(error))
     } finally {
       setSubmitting(false)
     }
@@ -594,9 +611,12 @@ export default function WordFormModal({
               border: '1px solid rgba(245,158,11,0.35)',
             }}
           >
-            ⚠ 改动了 词库/单元/课次/单词 之一，将按新键写入；若新键已存在会覆盖该条。
+            只修改这条记录，保留历史学习记录。同课已有相同单词时不会覆盖。
+            {initial?.word !== word.trim() && ' 请核对音标、释义、例句和高级字段。'}
           </div>
         )}
+
+        {saveError && <p role="alert" className="mt-3 text-sm font-bold text-red-700">{saveError}</p>}
 
         <div className="mt-5 flex gap-2">
           <Button

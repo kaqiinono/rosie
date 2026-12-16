@@ -433,10 +433,10 @@ bossEveryNNew` once at least one waiting word exists, freezes **all** waiting wo
   `adaptive_daily_progress` atomically through `settle_adaptive_practice_round`; homepage cards
   prefer that immutable daily ledger over mutable box-state inference. **Vocab↔plan consistency is maintained at the write side**: `useWordData`'s
   `deleteWord`/`deleteStage` call `archiveAdaptiveProgressForDeletedKeys` (archives matching progress
-  rows across all plans + auto-completes plans that become finishable) and `updateWord` calls
-  `migrateAdaptiveProgressKey` on unit/lesson/word renames (carries progress to the new key) — both
-  only fire when the key truly left the vocab (`keysRemovedFromVocab`; wordKey ignores stage) and
-  never throw so word CRUD can't fail on plan cleanup. As a safety net for historical/missed orphans,
+  rows across all plans + auto-completes plans that become finishable) only when the key
+  truly left the vocab (`keysRemovedFromVocab`; wordKey ignores stage). On edits,
+  `write_vocabulary_positions` handles plan key changes in the catalog transaction.
+  As a safety net for historical/missed orphans,
   the admin manage page still auto-detects orphaned rows and shows「清理 N 个失效词」
   (`archiveOrphanWords`) only when found. DDL lives in **`sql/adaptive-word-plans.sql`** (tracked
   mirror of the gitignored `docs/sql` copy).
@@ -448,6 +448,10 @@ graded spelling groups. `word_entries.id` identifies the course position for exi
 routes, lessons and immutable exam snapshots. Active catalog reads use `vocabulary_positions`.
 Use the vocabulary write RPCs for admin edits/imports and archive a course position to unlist
 it. Verified spelling, dictation and sense evidence uses owner-scoped shared skill progress.
+Single-row corrections include the original ID and expected revision. A change of lexical
+identity archives the original position and saves the corrected one in the same transaction.
+Refresh the catalog after saving to obtain current position and skill IDs. See
+[corrections and plan keys](SHARED-VOCABULARY.md#后台纠错).
 Unknown legacy aggregate evidence stays available through its original course key.
 Record `answeredAt` at quiz submission or recall. Preserve the same instant in
 `WordPracticeResult`, vocabulary receipts, practice snapshots and adaptive outcomes.
