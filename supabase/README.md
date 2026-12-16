@@ -25,6 +25,9 @@ The backup job runs in a separate private repository. Its encryption rollout is 
 
 以下迁移已应用至 `rosie-tokyo`，本地文件名与远端记录一致。
 
+- `20261216124010_unify_chinese_radical_names.sql` 统一阝、水、勹、丬、彡的 30 条名称。已回读两次迁移和三册在用字档，1,483 个不同汉字跨册归部一致。
+- `20261216123429_align_chinese_radicals.sql` 更新三册认写字档的部首与名称。已回读迁移和 1,700 条在用字档，94 条调整部首、94 条仅统一名称。范围和差异见[部首核对记录](../packages/chinese/RADICALS.md)。
+- `20261216115325_chinese_special_character_choices.sql` 已回读迁移记录和专项计划题型约束。二上支持会写字部首、笔顺，最多 8 种题型。一下、二下仍为 5 种。原有 1 条计划保留。
 - `20261213095157_reserve_writing_coach_evaluation.sql` 按管理员、模拟习作编号和版本原子预留试评。已回读迁移记录、进行中唯一索引、中断结果约束、RLS 和函数定义。仅服务角色可调用预留函数，试评记录仍为 0 条。
 - `20261213093358_writing_coach_upper_samples.sql` 保留 A01–B28 编号并允许 C、D、E、F 各 01–06。已回读迁移记录和通过验证的编号约束，未运行模型或写入评阅。
 - `20261213092843_english_writing_materials_and_book.sql` 保存个人写作素材和一份带版本的作品册目录。已回读迁移、字段、RLS 和权限。匿名用户无权访问，登录用户可增删自己的素材，目录只能引用自己已收录的作品。

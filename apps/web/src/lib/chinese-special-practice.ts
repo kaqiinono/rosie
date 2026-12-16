@@ -2,7 +2,7 @@ import 'server-only'
 import { createHash } from 'node:crypto'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import {
-  isOptionalWriting, practiceOutcome,
+  isOptionalWriting, practiceOutcome, resolveCharacterChoice,
   buildSpecialBank, readSpecialCatalog, specialProgress, specialQuestionHeld, specialKindsForBook, specialWordKind,
   hasRecitationTarget, specialLessonOptions, specialPracticeHref, WRITING_AIDS, type ChineseBookSlug, type GradedCell, type RecitationTarget,
   type SpecialAttempt, type SpecialKind, type SpecialQuestion, type PracticeOrder, type SpecialStartResult,
@@ -91,7 +91,7 @@ function present(row: Stored): SpecialAttempt & Required<Pick<SpecialAttempt, 'u
   if (scopeSkipPracticed === undefined && question.kind === 'word') {
     question.kind = specialWordKind(row.book, question.answer)
   }
-  return { id: row.id, book: row.book, question, units: scopeUnits ?? [question.unit],
+  return { id: row.id, book: row.book, question: resolveCharacterChoice(question, row.id), units: scopeUnits ?? [question.unit],
     lessonKeys: scopeLessonKeys, recitation: scopeRecitation, kinds: storedKinds(row.book, row.question), order: scopeOrder ?? 'lesson',
     skipPracticed: scopeSkipPracticed !== false,
     cells: row.cells, created_at: row.created_at }
@@ -344,7 +344,8 @@ function questionStamp(question: SpecialQuestion | null) {
 export async function previewQuestion(db: SupabaseClient, owner: string, id: string): Promise<SpecialNextPreview> {
   const { row, bank } = await previewContext(db, owner, id)
   const done = new Set(await completedIndexes(db, owner, row.book, bank, row.question.scopePass))
-  const question = bank.find((q, index) => q.key !== row.question.key && !done.has(index)) ?? null
+  const candidate = bank.find((q, index) => q.key !== row.question.key && !done.has(index))
+  const question = candidate ? resolveCharacterChoice(candidate, continuationId(owner, id)) : null
   return { question, stamp: questionStamp(question) }
 }
 
@@ -372,6 +373,15 @@ function readWritingAids(value: unknown) {
 }
 
 function markCells(question: SpecialQuestion, input: unknown): GradedCell[] {
+  if (question.choice) {
+    const cell = Array.isArray(input) && input.length === 1 ? input[0] : null
+    const selection = isRecord(cell) ? cell.selection : undefined
+    if (typeof selection !== 'string' || !question.choice.options.includes(selection)) {
+      throw new SpecialError('请选择本题的一个选项。')
+    }
+    return [{ strokes: [], recognized: null, selection,
+      outcome: selection === question.choice.correct ? 'correct' : 'incorrect' }]
+  }
   const expected = Array.from(question.answer)
   if (!Array.isArray(input) || input.length !== expected.length) throw new SpecialError('答题格与题目不一致。')
   let points = 0
@@ -416,7 +426,7 @@ function markCells(question: SpecialQuestion, input: unknown): GradedCell[] {
 async function saveAnswer(db: SupabaseClient, owner: string, id: string, input: unknown): Promise<Stored> {
   const current = await readStored(db, owner, id)
   if (current.cells !== null) return current
-  const cells = markCells(current.question, input)
+  const cells = markCells(present(current).question, input)
   const { data, error } = await db.rpc('advance_chinese_special_practice', {
     p_user: owner, p_id: null, p_book: current.book, p_submit_id: id, p_cells: cells,
     p_scope: {}, p_keys: [], p_candidates: [], p_restart: false, p_resume: false,
@@ -468,7 +478,7 @@ export async function submitQuestion(db: SupabaseClient, owner: string, id: stri
     try {
       const { row, bank, holds } = await previewContext(db, owner, id)
       const current = present(row)
-      const cells = row.cells ?? markCells(row.question, input)
+      const cells = row.cells ?? markCells(current.question, input)
       const candidate = bank.find(q => q.key === next.key)
       const { data, error } = await db.rpc('advance_chinese_special_practice', {
         p_user: owner, p_id: nextRequestId, p_book: row.book, p_submit_id: id, p_cells: cells,

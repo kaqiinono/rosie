@@ -73,7 +73,7 @@ def load_radical_names() -> dict[str, str]:
         "一": "一字旁",
         "二": "二字旁",
         "十": "十字旁",
-        "人": "单人旁",
+        "人": "人部",
         "亻": "单人旁",
         "口": "口字旁",
         "土": "土字旁",
@@ -110,7 +110,7 @@ def load_radical_names() -> dict[str, str]:
         "灬": "四点底",
         "父": "父字头",
         "牛": "牛字旁",
-        "犬": "反犬旁",
+        "犬": "犬部",
         "犭": "反犬旁",
         "王": "王字旁",
         "玉": "玉字旁",
@@ -119,7 +119,7 @@ def load_radical_names() -> dict[str, str]:
         "甘": "甘字旁",
         "生": "生字旁",
         "田": "田字旁",
-        "疋": "衣字旁",
+        "疋": "疋部",
         "白": "白字旁",
         "皮": "皮字旁",
         "目": "目字旁",
@@ -129,7 +129,7 @@ def load_radical_names() -> dict[str, str]:
         "立": "立字旁",
         "竹": "竹字头",
         "米": "米字旁",
-        "糸": "绞丝旁",
+        "糸": "糸部",
         "纟": "绞丝旁",
         "羊": "羊字旁",
         "羽": "羽字旁",
@@ -147,7 +147,7 @@ def load_radical_names() -> dict[str, str]:
         "虫": "虫字旁",
         "血": "血字旁",
         "行": "行字旁",
-        "衣": "衣字旁",
+        "衣": "衣部",
         "西": "西字旁",
         "见": "见字旁",
         "角": "角字旁",
@@ -286,7 +286,7 @@ def main() -> int:
     char_backup = load_json_export(data_dir / "chars.ts", "CHARS")
     phrases = load_json_export(data_dir / "phrases.ts", "PHRASES")
     units = load_json_export(data_dir / "units.ts", "UNITS")
-    char_structure: dict[str, str] = {c["charKey"]: c["structure"] for c in char_backup}
+    profiles = {c["charKey"]: c for c in char_backup}
 
     unit_type_by_num = {u["unit"]: u["unitType"] for u in units}
 
@@ -345,8 +345,10 @@ def main() -> int:
         if not strokes or not medians:
             errors.append(f"empty hanzi-writer-data for {ch}")
             continue
-        radical = (mm or {}).get("radical") or ch
-        rname = radical_name_for(radical, radical_names)
+        profile = profiles.get(ck, {})
+        source_radical = (profile.get("radical") or "").strip()
+        radical = source_radical or (mm or {}).get("radical") or ch
+        rname = (source_radical and profile.get("radicalName")) or radical_name_for(radical, radical_names)
         tiers = sorted(char_tiers.get(ck, set()))
         pinyin = char_pinyin.get(ck, "")
         if not pinyin:
@@ -354,7 +356,7 @@ def main() -> int:
             continue
         alt = sorted(char_pinyin_alt.get(ck, set()) - {pinyin})
         phrases_list = sorted(char_phrases.get(ck, set()))
-        structure = char_structure.get(ck, "")
+        structure = profile.get("structure", "")
         if not structure:
             errors.append(f"missing structure for {ch}")
             continue

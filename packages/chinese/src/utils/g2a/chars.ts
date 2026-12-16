@@ -127,7 +127,7 @@ export const CHARS: CharEntry[] = [
     "tier": "write",
     "charKey": "g2a::阵",
     "radical": "阝",
-    "radicalName": "",
+    "radicalName": "耳刀旁",
     "structure": "左右",
     "phrases": [
       {
@@ -548,8 +548,8 @@ export const CHARS: CharEntry[] = [
     "lessonKind": "lesson",
     "tier": "recognize",
     "charKey": "g2a::脑",
-    "radical": "",
-    "radicalName": "",
+    "radical": "月",
+    "radicalName": "月字旁",
     "structure": "",
     "phrases": [],
     "strokeCount": 0
@@ -566,8 +566,8 @@ export const CHARS: CharEntry[] = [
     "lessonKind": "lesson",
     "tier": "recognize",
     "charKey": "g2a::腿",
-    "radical": "",
-    "radicalName": "",
+    "radical": "月",
+    "radicalName": "月字旁",
     "structure": "",
     "phrases": [
       "腿脚",
@@ -627,8 +627,8 @@ export const CHARS: CharEntry[] = [
     "lessonKind": "lesson",
     "tier": "recognize",
     "charKey": "g2a::袋",
-    "radical": "",
-    "radicalName": "",
+    "radical": "衣",
+    "radicalName": "衣部",
     "structure": "",
     "phrases": [],
     "strokeCount": 0
@@ -685,7 +685,7 @@ export const CHARS: CharEntry[] = [
     "tier": "write",
     "charKey": "g2a::那",
     "radical": "阝",
-    "radicalName": "",
+    "radicalName": "耳刀旁",
     "structure": "左右",
     "phrases": [
       {
@@ -785,7 +785,7 @@ export const CHARS: CharEntry[] = [
     "tier": "recognize",
     "charKey": "g2a::为",
     "radical": "丶",
-    "radicalName": "丶部",
+    "radicalName": "点",
     "structure": "独体",
     "phrases": [
       "成为",
@@ -1225,8 +1225,8 @@ export const CHARS: CharEntry[] = [
     "lessonKind": "lesson",
     "tier": "recognize",
     "charKey": "g2a::管",
-    "radical": "",
-    "radicalName": "",
+    "radical": "⺮",
+    "radicalName": "竹字头",
     "structure": "",
     "phrases": [
       "尽管",
@@ -1396,8 +1396,8 @@ export const CHARS: CharEntry[] = [
     "lessonKind": "lesson",
     "tier": "recognize",
     "charKey": "g2a::备",
-    "radical": "",
-    "radicalName": "",
+    "radical": "夂",
+    "radicalName": "折文",
     "structure": "",
     "phrases": [
       "准备",
@@ -1776,8 +1776,8 @@ export const CHARS: CharEntry[] = [
     "lessonKind": "lesson",
     "tier": "recognize",
     "charKey": "g2a::脚",
-    "radical": "",
-    "radicalName": "",
+    "radical": "月",
+    "radicalName": "月字旁",
     "structure": "",
     "phrases": [
       "脚下",
@@ -2530,7 +2530,7 @@ export const CHARS: CharEntry[] = [
     "tier": "write",
     "charKey": "g2a::队",
     "radical": "阝",
-    "radicalName": "",
+    "radicalName": "耳刀旁",
     "structure": "左右",
     "phrases": [
       {
@@ -2679,8 +2679,8 @@ export const CHARS: CharEntry[] = [
     "lessonKind": "lesson",
     "tier": "recognize",
     "charKey": "g2a::掌",
-    "radical": "",
-    "radicalName": "",
+    "radical": "手",
+    "radicalName": "手部",
     "structure": "",
     "phrases": [
       "手掌",
@@ -3169,7 +3169,7 @@ export const CHARS: CharEntry[] = [
     "tier": "write",
     "charKey": "g2a::彩",
     "radical": "彡",
-    "radicalName": "",
+    "radicalName": "三撇",
     "structure": "左右",
     "phrases": [
       {
@@ -3575,8 +3575,8 @@ export const CHARS: CharEntry[] = [
     "lessonKind": "lesson",
     "tier": "write",
     "charKey": "g2a::农",
-    "radical": "丶",
-    "radicalName": "",
+    "radical": "冖",
+    "radicalName": "秃宝盖",
     "structure": "独体",
     "phrases": [
       {
@@ -3602,8 +3602,8 @@ export const CHARS: CharEntry[] = [
     "lessonKind": "lesson",
     "tier": "write",
     "charKey": "g2a::初",
-    "radical": "衣",
-    "radicalName": "",
+    "radical": "衤",
+    "radicalName": "衣字旁",
     "structure": "左右",
     "phrases": [
       {
@@ -3983,8 +3983,8 @@ export const CHARS: CharEntry[] = [
     "lessonKind": "garden",
     "tier": "recognize",
     "charKey": "g2a::围",
-    "radical": "",
-    "radicalName": "",
+    "radical": "囗",
+    "radicalName": "国字框",
     "structure": "",
     "phrases": [
       "围巾",
@@ -4318,7 +4318,7 @@ export const CHARS: CharEntry[] = [
     "tier": "write",
     "charKey": "g2a::哥",
     "radical": "一",
-    "radicalName": "",
+    "radicalName": "一字旁",
     "structure": "上下",
     "phrases": [
       {
@@ -4424,7 +4424,7 @@ export const CHARS: CharEntry[] = [
     "tier": "write",
     "charKey": "g2a::拿",
     "radical": "人",
-    "radicalName": "",
+    "radicalName": "人部",
     "structure": "上下",
     "phrases": [
       {
@@ -4567,8 +4567,8 @@ export const CHARS: CharEntry[] = [
     "lessonKind": "lesson",
     "tier": "recognize",
     "charKey": "g2a::系",
-    "radical": "",
-    "radicalName": "",
+    "radical": "糸",
+    "radicalName": "糸部",
     "structure": "",
     "phrases": [
       "系着",
@@ -5222,7 +5222,7 @@ export const CHARS: CharEntry[] = [
     "tier": "write",
     "charKey": "g2a::勺",
     "radical": "勹",
-    "radicalName": "",
+    "radicalName": "包字头",
     "structure": "半包围",
     "phrases": [
       {
@@ -5417,8 +5417,8 @@ export const CHARS: CharEntry[] = [
     "lessonKind": "lesson",
     "tier": "write",
     "charKey": "g2a::年",
-    "radical": "干",
-    "radicalName": "干部",
+    "radical": "丿",
+    "radicalName": "撇",
     "structure": "独体",
     "phrases": [
       "过年",
@@ -5911,8 +5911,8 @@ export const CHARS: CharEntry[] = [
     "lessonKind": "garden",
     "tier": "recognize",
     "charKey": "g2a::签",
-    "radical": "",
-    "radicalName": "",
+    "radical": "⺮",
+    "radicalName": "竹字头",
     "structure": "",
     "phrases": [
       "签名",
@@ -6364,8 +6364,8 @@ export const CHARS: CharEntry[] = [
     "lessonKind": "lesson",
     "tier": "recognize",
     "charKey": "g2a::紫",
-    "radical": "",
-    "radicalName": "",
+    "radical": "糸",
+    "radicalName": "糸部",
     "structure": "",
     "phrases": [
       "紫色"
@@ -6557,7 +6557,7 @@ export const CHARS: CharEntry[] = [
     "tier": "write",
     "charKey": "g2a::形",
     "radical": "彡",
-    "radicalName": "",
+    "radicalName": "三撇",
     "structure": "左右",
     "phrases": [
       {
@@ -6647,7 +6647,7 @@ export const CHARS: CharEntry[] = [
     "tier": "write",
     "charKey": "g2a::状",
     "radical": "丬",
-    "radicalName": "",
+    "radicalName": "将字旁",
     "structure": "左右",
     "phrases": [
       {
@@ -6805,8 +6805,8 @@ export const CHARS: CharEntry[] = [
     "lessonKind": "lesson",
     "tier": "recognize",
     "charKey": "g2a::都",
-    "radical": "",
-    "radicalName": "",
+    "radical": "阝",
+    "radicalName": "耳刀旁",
     "structure": "",
     "phrases": [
       "首都",
@@ -7326,8 +7326,8 @@ export const CHARS: CharEntry[] = [
     "lessonKind": "lesson",
     "tier": "recognize",
     "charKey": "g2a::隐",
-    "radical": "",
-    "radicalName": "",
+    "radical": "阝",
+    "radicalName": "耳刀旁",
     "structure": "",
     "phrases": [
       "隐隐",
@@ -7347,8 +7347,8 @@ export const CHARS: CharEntry[] = [
     "lessonKind": "lesson",
     "tier": "recognize",
     "charKey": "g2a::分",
-    "radical": "",
-    "radicalName": "",
+    "radical": "八",
+    "radicalName": "八部",
     "structure": "",
     "phrases": [
       "十分",
@@ -7533,8 +7533,8 @@ export const CHARS: CharEntry[] = [
     "lessonKind": "lesson",
     "tier": "write",
     "charKey": "g2a::市",
-    "radical": "一",
-    "radicalName": "",
+    "radical": "亠",
+    "radicalName": "京字头",
     "structure": "上下",
     "phrases": [
       {
@@ -7560,8 +7560,8 @@ export const CHARS: CharEntry[] = [
     "lessonKind": "lesson",
     "tier": "recognize",
     "charKey": "g2a::干",
-    "radical": "",
-    "radicalName": "",
+    "radical": "干",
+    "radicalName": "干字旁",
     "structure": "",
     "phrases": [
       "树干",
@@ -7830,8 +7830,8 @@ export const CHARS: CharEntry[] = [
     "lessonKind": "garden",
     "tier": "recognize",
     "charKey": "g2a::摩",
-    "radical": "",
-    "radicalName": "",
+    "radical": "手",
+    "radicalName": "手部",
     "structure": "",
     "phrases": [
       "摩擦",
@@ -7989,8 +7989,8 @@ export const CHARS: CharEntry[] = [
     "lessonKind": "garden",
     "tier": "recognize",
     "charKey": "g2a::防",
-    "radical": "",
-    "radicalName": "",
+    "radical": "阝",
+    "radicalName": "耳刀旁",
     "structure": "",
     "phrases": [
       "防止",
@@ -8287,8 +8287,8 @@ export const CHARS: CharEntry[] = [
     "lessonKind": "lesson",
     "tier": "recognize",
     "charKey": "g2a::际",
-    "radical": "",
-    "radicalName": "",
+    "radical": "阝",
+    "radicalName": "耳刀旁",
     "structure": "",
     "phrases": [
       "无边无际",
@@ -8329,8 +8329,8 @@ export const CHARS: CharEntry[] = [
     "lessonKind": "lesson",
     "tier": "write",
     "charKey": "g2a::亮",
-    "radical": "一",
-    "radicalName": "",
+    "radical": "亠",
+    "radicalName": "京字头",
     "structure": "上下",
     "phrases": [
       {
@@ -8569,8 +8569,8 @@ export const CHARS: CharEntry[] = [
     "lessonKind": "lesson",
     "tier": "recognize",
     "charKey": "g2a::复",
-    "radical": "",
-    "radicalName": "",
+    "radical": "夂",
+    "radicalName": "折文",
     "structure": "",
     "phrases": [
       "复习",
@@ -8611,8 +8611,8 @@ export const CHARS: CharEntry[] = [
     "lessonKind": "lesson",
     "tier": "recognize",
     "charKey": "g2a::将",
-    "radical": "",
-    "radicalName": "",
+    "radical": "丬",
+    "radicalName": "将字旁",
     "structure": "",
     "phrases": [
       "将来",
@@ -8632,8 +8632,8 @@ export const CHARS: CharEntry[] = [
     "lessonKind": "lesson",
     "tier": "recognize",
     "charKey": "g2a::当",
-    "radical": "",
-    "radicalName": "",
+    "radical": "⺌",
+    "radicalName": "小字头",
     "structure": "",
     "phrases": [
       "当时",
@@ -8787,7 +8787,7 @@ export const CHARS: CharEntry[] = [
     "tier": "write",
     "charKey": "g2a::以",
     "radical": "人",
-    "radicalName": "",
+    "radicalName": "人部",
     "structure": "左右",
     "phrases": [
       {
@@ -9000,8 +9000,8 @@ export const CHARS: CharEntry[] = [
     "lessonKind": "lesson",
     "tier": "write",
     "charKey": "g2a::次",
-    "radical": "丶",
-    "radicalName": "",
+    "radical": "冫",
+    "radicalName": "两点水",
     "structure": "左右",
     "phrases": [
       {
@@ -9133,7 +9133,7 @@ export const CHARS: CharEntry[] = [
     "tier": "write",
     "charKey": "g2a::邻",
     "radical": "阝",
-    "radicalName": "",
+    "radicalName": "耳刀旁",
     "structure": "左右",
     "phrases": [
       {
@@ -9159,8 +9159,8 @@ export const CHARS: CharEntry[] = [
     "lessonKind": "garden",
     "tier": "recognize",
     "charKey": "g2a::争",
-    "radical": "",
-    "radicalName": "",
+    "radical": "⺈",
+    "radicalName": "斜刀头",
     "structure": "",
     "phrases": [
       "斗争",
@@ -9243,8 +9243,8 @@ export const CHARS: CharEntry[] = [
     "lessonKind": "garden",
     "tier": "recognize",
     "charKey": "g2a::慕",
-    "radical": "",
-    "radicalName": "",
+    "radical": "⺗",
+    "radicalName": "心字底",
     "structure": "",
     "phrases": [
       "羡慕"
@@ -9409,8 +9409,8 @@ export const CHARS: CharEntry[] = [
     "lessonKind": "lesson",
     "tier": "recognize",
     "charKey": "g2a::临",
-    "radical": "",
-    "radicalName": "",
+    "radical": "丨",
+    "radicalName": "竖",
     "structure": "",
     "phrases": [
       "降临",
@@ -9457,8 +9457,8 @@ export const CHARS: CharEntry[] = [
     "lessonKind": "lesson",
     "tier": "write",
     "charKey": "g2a::军",
-    "radical": "一",
-    "radicalName": "",
+    "radical": "冖",
+    "radicalName": "秃宝盖",
     "structure": "上下",
     "phrases": [
       {
@@ -9670,8 +9670,8 @@ export const CHARS: CharEntry[] = [
     "lessonKind": "lesson",
     "tier": "recognize",
     "charKey": "g2a::章",
-    "radical": "",
-    "radicalName": "",
+    "radical": "音",
+    "radicalName": "音字旁",
     "structure": "",
     "phrases": [
       "文章",
@@ -9691,8 +9691,8 @@ export const CHARS: CharEntry[] = [
     "lessonKind": "lesson",
     "tier": "recognize",
     "charKey": "g2a::腊",
-    "radical": "",
-    "radicalName": "",
+    "radical": "月",
+    "radicalName": "月字旁",
     "structure": "",
     "phrases": [
       "腊月",
@@ -9829,8 +9829,8 @@ export const CHARS: CharEntry[] = [
     "lessonKind": "lesson",
     "tier": "recognize",
     "charKey": "g2a::辉",
-    "radical": "",
-    "radicalName": "",
+    "radical": "⺌",
+    "radicalName": "小字头",
     "structure": "",
     "phrases": [
       "辉煌"
@@ -9890,8 +9890,8 @@ export const CHARS: CharEntry[] = [
     "lessonKind": "lesson",
     "tier": "write",
     "charKey": "g2a::同",
-    "radical": "门",
-    "radicalName": "",
+    "radical": "冂",
+    "radicalName": "同字框",
     "structure": "半包围",
     "phrases": [
       {
@@ -10131,7 +10131,7 @@ export const CHARS: CharEntry[] = [
     "tier": "write",
     "charKey": "g2a::敌",
     "radical": "舌",
-    "radicalName": "",
+    "radicalName": "舌字旁",
     "structure": "左右",
     "phrases": [
       {
@@ -10270,8 +10270,8 @@ export const CHARS: CharEntry[] = [
     "lessonKind": "lesson",
     "tier": "recognize",
     "charKey": "g2a::陡",
-    "radical": "",
-    "radicalName": "",
+    "radical": "阝",
+    "radicalName": "耳刀旁",
     "structure": "",
     "phrases": [
       "陡峭",
@@ -10367,7 +10367,7 @@ export const CHARS: CharEntry[] = [
     "tier": "write",
     "charKey": "g2a::令",
     "radical": "人",
-    "radicalName": "",
+    "radicalName": "人部",
     "structure": "上下",
     "phrases": [
       {
@@ -10594,8 +10594,8 @@ export const CHARS: CharEntry[] = [
     "lessonKind": "lesson",
     "tier": "write",
     "charKey": "g2a::民",
-    "radical": "一",
-    "radicalName": "",
+    "radical": "乛",
+    "radicalName": "折",
     "structure": "独体",
     "phrases": [
       {
@@ -10832,8 +10832,8 @@ export const CHARS: CharEntry[] = [
     "lessonKind": "lesson",
     "tier": "recognize",
     "charKey": "g2a::买",
-    "radical": "",
-    "radicalName": "",
+    "radical": "乛",
+    "radicalName": "折",
     "structure": "",
     "phrases": [
       "买卖",
@@ -10907,8 +10907,8 @@ export const CHARS: CharEntry[] = [
     "lessonKind": "lesson",
     "tier": "recognize",
     "charKey": "g2a::兰",
-    "radical": "",
-    "radicalName": "",
+    "radical": "丷",
+    "radicalName": "倒八字",
     "structure": "",
     "phrases": [
       "兰花",
@@ -10971,7 +10971,7 @@ export const CHARS: CharEntry[] = [
     "tier": "write",
     "charKey": "g2a::反",
     "radical": "厂",
-    "radicalName": "",
+    "radicalName": "厂字头",
     "structure": "半包围",
     "phrases": [
       {
@@ -11760,8 +11760,8 @@ export const CHARS: CharEntry[] = [
     "lessonKind": "lesson",
     "tier": "recognize",
     "charKey": "g2a::笼",
-    "radical": "",
-    "radicalName": "",
+    "radical": "⺮",
+    "radicalName": "竹字头",
     "structure": "",
     "phrases": [
       "笼子",
@@ -11947,7 +11947,7 @@ export const CHARS: CharEntry[] = [
     "tier": "write",
     "charKey": "g2a::阴",
     "radical": "阝",
-    "radicalName": "",
+    "radicalName": "耳刀旁",
     "structure": "左右",
     "phrases": [
       {
@@ -12708,8 +12708,8 @@ export const CHARS: CharEntry[] = [
     "lessonKind": "lesson",
     "tier": "recognize",
     "charKey": "g2a::累",
-    "radical": "",
-    "radicalName": "",
+    "radical": "糸",
+    "radicalName": "糸部",
     "structure": "",
     "phrases": [
       "积累",
@@ -12749,8 +12749,8 @@ export const CHARS: CharEntry[] = [
     "lessonKind": "lesson",
     "tier": "write",
     "charKey": "g2a::要",
-    "radical": "西",
-    "radicalName": "",
+    "radical": "覀",
+    "radicalName": "西字头",
     "structure": "上下",
     "phrases": [
       {
@@ -13484,8 +13484,8 @@ export const CHARS: CharEntry[] = [
     "lessonKind": "lesson",
     "tier": "recognize",
     "charKey": "g2a::除",
-    "radical": "",
-    "radicalName": "",
+    "radical": "阝",
+    "radicalName": "耳刀旁",
     "structure": "",
     "phrases": [],
     "strokeCount": 0
@@ -13502,8 +13502,8 @@ export const CHARS: CharEntry[] = [
     "lessonKind": "lesson",
     "tier": "recognize",
     "charKey": "g2a::乘",
-    "radical": "",
-    "radicalName": "",
+    "radical": "丿",
+    "radicalName": "撇",
     "structure": "",
     "phrases": [
       "乘坐",
@@ -13592,7 +13592,7 @@ export const CHARS: CharEntry[] = [
     "tier": "write",
     "charKey": "g2a::句",
     "radical": "勹",
-    "radicalName": "",
+    "radicalName": "包字头",
     "structure": "半包围",
     "phrases": [
       {
@@ -13646,7 +13646,7 @@ export const CHARS: CharEntry[] = [
     "tier": "write",
     "charKey": "g2a::哭",
     "radical": "犬",
-    "radicalName": "",
+    "radicalName": "犬部",
     "structure": "上下",
     "phrases": [
       {
@@ -13824,8 +13824,8 @@ export const CHARS: CharEntry[] = [
     "lessonKind": "lesson",
     "tier": "recognize",
     "charKey": "g2a::筝",
-    "radical": "",
-    "radicalName": "",
+    "radical": "⺮",
+    "radicalName": "竹字头",
     "structure": "",
     "phrases": [
       "风筝"

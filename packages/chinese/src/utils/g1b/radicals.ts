@@ -140,6 +140,14 @@ export const RADICALS: RadicalEntry[] = [
   },
   {
     "radical": "⺮",
+    "name": "竹字头",
+    "examples": [
+      "笔",
+      "笑"
+    ]
+  },
+  {
+    "radical": "爫",
     "name": "爪字头",
     "examples": [
       "爱"

@@ -5,6 +5,8 @@ import type { ChineseBookSlug } from '../utils/chinese-books'
 export const specialKindLabels: Record<SpecialKind, string> = {
   pinyin: '看拼音写字',
   character: '会写字书写',
+  radical: '会写字部首',
+  'stroke-order': '会写字笔顺',
   word: '会写词书写',
   extension: '拓展词书写',
   accumulation: '日积月累默写',
@@ -12,7 +14,8 @@ export const specialKindLabels: Record<SpecialKind, string> = {
 }
 export const specialKinds = Object.keys(specialKindLabels) as SpecialKind[]
 export function specialKindsForBook(book: ChineseBookSlug) {
-  return book === 'g2a' ? specialKinds : specialKinds.filter(kind => kind !== 'extension')
+  return book === 'g2a' ? specialKinds : specialKinds.filter(kind =>
+    kind !== 'extension' && kind !== 'radical' && kind !== 'stroke-order')
 }
 export type PracticeOrder = 'lesson' | 'kind'
 export type RecitationTarget = { poemId: string } | { accumulationId: string }
@@ -20,6 +23,7 @@ export type RecitationTarget = { poemId: string } | { accumulationId: string }
 export type SpecialCell = {
   strokes: { x: number; y: number }[][]
   recognized: string | null
+  selection?: string
   /** Explicit choice on an unlearned character, never inferred from an empty pad. */
   skipped?: boolean
   guided?: boolean

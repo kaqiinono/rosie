@@ -103,7 +103,7 @@ def load_radical_names(data_dir: Path) -> dict[str, str]:
         "一": "一字旁",
         "二": "二字旁",
         "十": "十字旁",
-        "人": "单人旁",
+        "人": "人部",
         "亻": "单人旁",
         "口": "口字旁",
         "土": "土字旁",
@@ -140,7 +140,7 @@ def load_radical_names(data_dir: Path) -> dict[str, str]:
         "灬": "四点底",
         "父": "父字头",
         "牛": "牛字旁",
-        "犬": "反犬旁",
+        "犬": "犬部",
         "犭": "反犬旁",
         "王": "王字旁",
         "玉": "玉字旁",
@@ -149,7 +149,7 @@ def load_radical_names(data_dir: Path) -> dict[str, str]:
         "甘": "甘字旁",
         "生": "生字旁",
         "田": "田字旁",
-        "疋": "衣字旁",
+        "疋": "疋部",
         "白": "白字旁",
         "皮": "皮字旁",
         "目": "目字旁",
@@ -159,7 +159,7 @@ def load_radical_names(data_dir: Path) -> dict[str, str]:
         "立": "立字旁",
         "竹": "竹字头",
         "米": "米字旁",
-        "糸": "绞丝旁",
+        "糸": "糸部",
         "纟": "绞丝旁",
         "羊": "羊字旁",
         "羽": "羽字旁",
@@ -177,7 +177,7 @@ def load_radical_names(data_dir: Path) -> dict[str, str]:
         "虫": "虫字旁",
         "血": "血字旁",
         "行": "行字旁",
-        "衣": "衣字旁",
+        "衣": "衣部",
         "西": "西字旁",
         "见": "见字旁",
         "角": "角字旁",
@@ -408,11 +408,7 @@ def generate_book(book_slug: str, hanzi_dir: Path, mm_dict: dict[str, dict]) -> 
     units = load_json_export(data_dir / "units.ts", "UNITS")
     char_structure: dict[str, str] = {c["charKey"]: c.get("structure", "") for c in char_backup}
     # chars.ts 优先：部首/笔画以教材备份为准，缺失时回退 makemeahanzi / hanzi-writer
-    char_radical_override: dict[str, str] = {
-        c["charKey"]: (c.get("radical") or "").strip()
-        for c in char_backup
-        if (c.get("radical") or "").strip()
-    }
+    profiles = {c["charKey"]: c for c in char_backup}
     char_stroke_override: dict[str, int] = {
         c["charKey"]: c["strokeCount"]
         for c in char_backup
@@ -495,8 +491,10 @@ def generate_book(book_slug: str, hanzi_dir: Path, mm_dict: dict[str, dict]) -> 
         if not strokes or not medians:
             errors.append(f"empty hanzi-writer-data for {ch}")
             continue
-        radical = char_radical_override.get(ck) or (mm or {}).get("radical") or ch
-        rname = radical_name_for(radical, radical_names)
+        profile = profiles.get(ck, {})
+        source_radical = (profile.get("radical") or "").strip()
+        radical = source_radical or (mm or {}).get("radical") or ch
+        rname = (source_radical and profile.get("radicalName")) or radical_name_for(radical, radical_names)
         tiers = sorted(char_tiers.get(ck, set()))
         pinyin = char_pinyin.get(ck, "")
         if not pinyin:

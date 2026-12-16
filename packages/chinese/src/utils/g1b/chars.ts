@@ -59,7 +59,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::合",
     "pinyinInitial": "H",
     "radical": "人",
-    "radicalName": "单人旁",
+    "radicalName": "人部",
     "structure": "上下",
     "phrases": [
       "合格",
@@ -143,7 +143,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::式",
     "pinyinInitial": "S",
     "radical": "弋",
-    "radicalName": "弋字旁",
+    "radicalName": "弋部",
     "structure": "半包围",
     "phrases": [
       "仪式",
@@ -164,7 +164,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::形",
     "pinyinInitial": "X",
     "radical": "彡",
-    "radicalName": "三撇旁",
+    "radicalName": "三撇",
     "structure": "左右",
     "phrases": [
       "形状",
@@ -227,7 +227,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::算",
     "pinyinInitial": "S",
     "radical": "⺮",
-    "radicalName": "爪字头",
+    "radicalName": "竹字头",
     "structure": "上下",
     "phrases": [
       "计算",
@@ -332,7 +332,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::冬",
     "pinyinInitial": "D",
     "radical": "夂",
-    "radicalName": "冬字头",
+    "radicalName": "折文",
     "structure": "上下",
     "phrases": [
       "初冬",
@@ -479,7 +479,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::降",
     "pinyinInitial": "J",
     "radical": "阝",
-    "radicalName": "双耳旁",
+    "radicalName": "耳刀旁",
     "structure": "左右",
     "phrases": [
       "降落",
@@ -562,7 +562,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::么",
     "pinyinInitial": "M",
     "radical": "丿",
-    "radicalName": "撇部",
+    "radicalName": "撇",
     "structure": "独体",
     "phrases": [
       "多么",
@@ -812,8 +812,8 @@ export const CHARS: CharEntry[] = [
     "tier": "recognize",
     "charKey": "g1b::事",
     "pinyinInitial": "S",
-    "radical": "亅",
-    "radicalName": "亅部",
+    "radical": "一",
+    "radicalName": "一字旁",
     "structure": "独体",
     "phrases": [
       "事情",
@@ -1149,7 +1149,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::令",
     "pinyinInitial": "L",
     "radical": "人",
-    "radicalName": "单人旁",
+    "radicalName": "人部",
     "structure": "上下",
     "phrases": [
       "命令",
@@ -1316,7 +1316,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::无",
     "pinyinInitial": "W",
     "radical": "无",
-    "radicalName": "无字旁",
+    "radicalName": "无部",
     "structure": "独体",
     "phrases": [
       "无声",
@@ -1442,7 +1442,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::边",
     "pinyinInitial": "B",
     "radical": "辶",
-    "radicalName": "走字底",
+    "radicalName": "走之底",
     "structure": "半包围",
     "phrases": [
       "岸边",
@@ -1463,7 +1463,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::写",
     "pinyinInitial": "X",
     "radical": "冖",
-    "radicalName": "冖部",
+    "radicalName": "秃宝盖",
     "structure": "上下",
     "phrases": [
       "写字",
@@ -1609,7 +1609,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::连",
     "pinyinInitial": "L",
     "radical": "辶",
-    "radicalName": "走字底",
+    "radicalName": "走之底",
     "structure": "半包围",
     "phrases": [
       "连忙"
@@ -1629,7 +1629,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::选",
     "pinyinInitial": "X",
     "radical": "辶",
-    "radicalName": "走字底",
+    "radicalName": "走之底",
     "structure": "半包围",
     "phrases": [
       "挑选",
@@ -1671,7 +1671,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::光",
     "pinyinInitial": "G",
     "radical": "⺌",
-    "radicalName": "⺌部",
+    "radicalName": "小字头",
     "structure": "上下",
     "phrases": [
       "不光",
@@ -1900,7 +1900,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::阳",
     "pinyinInitial": "Y",
     "radical": "阝",
-    "radicalName": "双耳旁",
+    "radicalName": "耳刀旁",
     "structure": "左右",
     "phrases": [
       "阳光",
@@ -1920,8 +1920,8 @@ export const CHARS: CharEntry[] = [
     "tier": "write",
     "charKey": "g1b::主",
     "pinyinInitial": "Z",
-    "radical": "丶",
-    "radicalName": "点部",
+    "radical": "亠",
+    "radicalName": "京字头",
     "structure": "独体",
     "phrases": [
       "公主",
@@ -1942,7 +1942,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::乡",
     "pinyinInitial": "X",
     "radical": "乛",
-    "radicalName": "折部",
+    "radicalName": "折",
     "structure": "独体",
     "phrases": [
       "城乡",
@@ -2254,8 +2254,8 @@ export const CHARS: CharEntry[] = [
     "tier": "recognize",
     "charKey": "g1b::丽",
     "pinyinInitial": "L",
-    "radical": "丶",
-    "radicalName": "点部",
+    "radical": "一",
+    "radicalName": "一字旁",
     "structure": "上下",
     "phrases": [
       "秀丽",
@@ -2297,7 +2297,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::会",
     "pinyinInitial": "H",
     "radical": "人",
-    "radicalName": "单人旁",
+    "radicalName": "人部",
     "structure": "上下",
     "phrases": [
       "开会",
@@ -2318,7 +2318,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::北",
     "pinyinInitial": "B",
     "radical": "匕",
-    "radicalName": "匕字旁",
+    "radicalName": "匕部",
     "structure": "左右",
     "phrases": [
       "北京",
@@ -2590,8 +2590,8 @@ export const CHARS: CharEntry[] = [
     "tier": "recognize",
     "charKey": "g1b::全",
     "pinyinInitial": "Q",
-    "radical": "入",
-    "radicalName": "入部",
+    "radical": "人",
+    "radicalName": "人部",
     "structure": "上下",
     "phrases": [
       "全家",
@@ -2612,7 +2612,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::千",
     "pinyinInitial": "Q",
     "radical": "丿",
-    "radicalName": "撇部",
+    "radicalName": "撇",
     "structure": "独体",
     "phrases": [
       "千万",
@@ -2779,8 +2779,8 @@ export const CHARS: CharEntry[] = [
     "tier": "recognize",
     "charKey": "g1b::哭",
     "pinyinInitial": "K",
-    "radical": "口",
-    "radicalName": "口字旁",
+    "radical": "犬",
+    "radicalName": "犬部",
     "structure": "上下",
     "phrases": [
       "哭泣",
@@ -2822,7 +2822,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::己",
     "pinyinInitial": "J",
     "radical": "己",
-    "radicalName": "己字旁",
+    "radicalName": "己部",
     "structure": "独体",
     "phrases": [
       "自己",
@@ -2843,7 +2843,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::已",
     "pinyinInitial": "Y",
     "radical": "己",
-    "radicalName": "己字旁",
+    "radicalName": "己部",
     "structure": "独体",
     "phrases": [
       "已经",
@@ -2989,8 +2989,8 @@ export const CHARS: CharEntry[] = [
     "tier": "recognize",
     "charKey": "g1b::直",
     "pinyinInitial": "Z",
-    "radical": "目",
-    "radicalName": "目字旁",
+    "radical": "十",
+    "radicalName": "十字旁",
     "structure": "上中下",
     "phrases": [
       "一直",
@@ -3010,8 +3010,8 @@ export const CHARS: CharEntry[] = [
     "tier": "recognize",
     "charKey": "g1b::背",
     "pinyinInitial": "B",
-    "radical": "⺼",
-    "radicalName": "⺼部",
+    "radical": "月",
+    "radicalName": "月字旁",
     "structure": "上下",
     "phrases": [
       "背包",
@@ -3032,7 +3032,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::自",
     "pinyinInitial": "Z",
     "radical": "自",
-    "radicalName": "自字旁",
+    "radicalName": "自字头",
     "structure": "独体",
     "phrases": [
       "出自",
@@ -3095,7 +3095,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::乐",
     "pinyinInitial": "L",
     "radical": "丿",
-    "radicalName": "撇部",
+    "radicalName": "撇",
     "structure": "独体",
     "phrases": [
       "安乐",
@@ -3116,7 +3116,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::从",
     "pinyinInitial": "C",
     "radical": "人",
-    "radicalName": "单人旁",
+    "radicalName": "人部",
     "structure": "左右",
     "phrases": [
       "从前",
@@ -3261,8 +3261,8 @@ export const CHARS: CharEntry[] = [
     "tier": "write",
     "charKey": "g1b::回",
     "pinyinInitial": "H",
-    "radical": "口",
-    "radicalName": "口字旁",
+    "radical": "囗",
+    "radicalName": "国字框",
     "structure": "全包围",
     "phrases": [
       "回家",
@@ -3323,8 +3323,8 @@ export const CHARS: CharEntry[] = [
     "tier": "recognize",
     "charKey": "g1b::居",
     "pinyinInitial": "J",
-    "radical": "户",
-    "radicalName": "户字头",
+    "radical": "尸",
+    "radicalName": "尸字头",
     "structure": "半包围",
     "phrases": [
       "邻居"
@@ -3428,7 +3428,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::邻",
     "pinyinInitial": "L",
     "radical": "阝",
-    "radicalName": "双耳旁",
+    "radicalName": "耳刀旁",
     "structure": "左右",
     "phrases": [
       "邻居"
@@ -3448,7 +3448,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::都",
     "pinyinInitial": "D",
     "radical": "阝",
-    "radicalName": "双耳旁",
+    "radicalName": "耳刀旁",
     "structure": "左右",
     "phrases": [
       "都好",
@@ -3469,7 +3469,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::书",
     "pinyinInitial": "S",
     "radical": "乛",
-    "radicalName": "折部",
+    "radicalName": "折",
     "structure": "独体",
     "phrases": [
       "书本",
@@ -3511,7 +3511,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::当",
     "pinyinInitial": "D",
     "radical": "⺌",
-    "radicalName": "⺌部",
+    "radicalName": "小字头",
     "structure": "上下",
     "phrases": [
       "当然",
@@ -3721,7 +3721,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::还",
     "pinyinInitial": "H",
     "radical": "辶",
-    "radicalName": "走字底",
+    "radicalName": "走之底",
     "structure": "半包围",
     "phrases": [
       "还是",
@@ -3742,7 +3742,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::册",
     "pinyinInitial": "C",
     "radical": "丿",
-    "radicalName": "撇部",
+    "radicalName": "撇",
     "structure": "独体",
     "phrases": [
       "分册",
@@ -3763,7 +3763,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::台",
     "pinyinInitial": "T",
     "radical": "厶",
-    "radicalName": "私字旁",
+    "radicalName": "私字儿",
     "structure": "上下",
     "phrases": [
       "台灯",
@@ -3826,7 +3826,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::电",
     "pinyinInitial": "D",
     "radical": "丨",
-    "radicalName": "竖部",
+    "radicalName": "竖",
     "structure": "独体",
     "phrases": [
       "彩电",
@@ -3847,7 +3847,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::衣",
     "pinyinInitial": "Y",
     "radical": "衣",
-    "radicalName": "衣字旁",
+    "radicalName": "衣部",
     "structure": "独体",
     "phrases": [
       "成衣",
@@ -3909,8 +3909,8 @@ export const CHARS: CharEntry[] = [
     "tier": "recognize",
     "charKey": "g1b::视",
     "pinyinInitial": "S",
-    "radical": "见",
-    "radicalName": "见字旁",
+    "radical": "礻",
+    "radicalName": "示字旁",
     "structure": "左右",
     "phrases": [
       "电视",
@@ -3931,7 +3931,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::部",
     "pinyinInitial": "B",
     "radical": "阝",
-    "radicalName": "双耳旁",
+    "radicalName": "耳刀旁",
     "structure": "左右",
     "phrases": [
       "部落",
@@ -3952,7 +3952,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::举",
     "pinyinInitial": "J",
     "radical": "丶",
-    "radicalName": "点部",
+    "radicalName": "点",
     "structure": "上下",
     "phrases": [
       "举起",
@@ -4350,7 +4350,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::笑",
     "pinyinInitial": "X",
     "radical": "⺮",
-    "radicalName": "爪字头",
+    "radicalName": "竹字头",
     "structure": "上下",
     "phrases": [
       "笑容",
@@ -4370,8 +4370,8 @@ export const CHARS: CharEntry[] = [
     "tier": "recognize",
     "charKey": "g1b::胆",
     "pinyinInitial": "D",
-    "radical": "⺼",
-    "radicalName": "⺼部",
+    "radical": "月",
+    "radicalName": "月字旁",
     "structure": "左右",
     "phrases": [
       "大胆",
@@ -4455,8 +4455,8 @@ export const CHARS: CharEntry[] = [
     "tier": "recognize",
     "charKey": "g1b::了",
     "pinyinInitial": "L",
-    "radical": "亅",
-    "radicalName": "亅部",
+    "radical": "乛",
+    "radicalName": "折",
     "structure": "上下",
     "phrases": [
       "了解",
@@ -4707,7 +4707,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::间",
     "pinyinInitial": "J",
     "radical": "门",
-    "radicalName": "门字框",
+    "radicalName": "门字旁",
     "structure": "半包围",
     "phrases": [
       "车间",
@@ -5041,7 +5041,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::网",
     "pinyinInitial": "W",
     "radical": "冂",
-    "radicalName": "冂部",
+    "radicalName": "同字框",
     "structure": "半包围",
     "phrases": [
       "电网",
@@ -5124,7 +5124,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::运",
     "pinyinInitial": "Y",
     "radical": "辶",
-    "radicalName": "走字底",
+    "radicalName": "走之底",
     "structure": "半包围",
     "phrases": [
       "运气",
@@ -5145,7 +5145,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::迷",
     "pinyinInitial": "M",
     "radical": "辶",
-    "radicalName": "走字底",
+    "radicalName": "走之底",
     "structure": "半包围",
     "phrases": [
       "迷路",
@@ -5166,7 +5166,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::造",
     "pinyinInitial": "Z",
     "radical": "辶",
-    "radicalName": "走字底",
+    "radicalName": "走之底",
     "structure": "半包围",
     "phrases": [
       "创造",
@@ -5228,7 +5228,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::今",
     "pinyinInitial": "J",
     "radical": "人",
-    "radicalName": "单人旁",
+    "radicalName": "人部",
     "structure": "上下",
     "phrases": [
       "今天",
@@ -5557,8 +5557,8 @@ export const CHARS: CharEntry[] = [
     "tier": "recognize",
     "charKey": "g1b::丢",
     "pinyinInitial": "D",
-    "radical": "一",
-    "radicalName": "一字旁",
+    "radical": "厶",
+    "radicalName": "私字儿",
     "structure": "上下",
     "phrases": [
       "丢失",
@@ -5869,7 +5869,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::闹",
     "pinyinInitial": "N",
     "radical": "门",
-    "radicalName": "门字框",
+    "radicalName": "门字旁",
     "structure": "半包围",
     "phrases": [
       "闹钟",
@@ -5911,7 +5911,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::义",
     "pinyinInitial": "Y",
     "radical": "丶",
-    "radicalName": "点部",
+    "radicalName": "点",
     "structure": "独体",
     "phrases": [
       "意义",
@@ -5931,8 +5931,8 @@ export const CHARS: CharEntry[] = [
     "tier": "recognize",
     "charKey": "g1b::之",
     "pinyinInitial": "Z",
-    "radical": "丿",
-    "radicalName": "撇部",
+    "radical": "丶",
+    "radicalName": "点",
     "structure": "上下",
     "phrases": [
       "之间",
@@ -5952,8 +5952,8 @@ export const CHARS: CharEntry[] = [
     "tier": "write",
     "charKey": "g1b::习",
     "pinyinInitial": "X",
-    "radical": "一",
-    "radicalName": "一字旁",
+    "radical": "冫",
+    "radicalName": "两点水",
     "structure": "独体",
     "phrases": [
       "补习",
@@ -5973,8 +5973,8 @@ export const CHARS: CharEntry[] = [
     "tier": "recognize",
     "charKey": "g1b::初",
     "pinyinInitial": "C",
-    "radical": "刀",
-    "radicalName": "刀部",
+    "radical": "衤",
+    "radicalName": "衣字旁",
     "structure": "左右",
     "phrases": [
       "最初",
@@ -6121,7 +6121,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::近",
     "pinyinInitial": "J",
     "radical": "辶",
-    "radicalName": "走字底",
+    "radicalName": "走之底",
     "structure": "半包围",
     "phrases": [
       "近处",
@@ -6142,7 +6142,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::远",
     "pinyinInitial": "Y",
     "radical": "辶",
-    "radicalName": "走字底",
+    "radicalName": "走之底",
     "structure": "半包围",
     "phrases": [
       "远方",
@@ -6163,7 +6163,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::道",
     "pinyinInitial": "D",
     "radical": "辶",
-    "radicalName": "走字底",
+    "radicalName": "走之底",
     "structure": "半包围",
     "phrases": [
       "道路",
@@ -6204,7 +6204,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::斗",
     "pinyinInitial": "D",
     "radical": "斗",
-    "radicalName": "斗部",
+    "radicalName": "斗字旁",
     "structure": "独体",
     "phrases": [
       "斗争",
@@ -6473,7 +6473,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::泉",
     "pinyinInitial": "Q",
     "radical": "水",
-    "radicalName": "水字旁",
+    "radicalName": "水部",
     "structure": "上下",
     "phrases": [
       "泉水",
@@ -6782,8 +6782,8 @@ export const CHARS: CharEntry[] = [
     "tier": "recognize",
     "charKey": "g1b::次",
     "pinyinInitial": "C",
-    "radical": "欠",
-    "radicalName": "欠字旁",
+    "radical": "冫",
+    "radicalName": "两点水",
     "structure": "左右",
     "phrases": [
       "再次"
@@ -6928,7 +6928,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::装",
     "pinyinInitial": "Z",
     "radical": "衣",
-    "radicalName": "衣字旁",
+    "radicalName": "衣部",
     "structure": "上下",
     "phrases": [
       "安装",
@@ -6970,7 +6970,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::迈",
     "pinyinInitial": "M",
     "radical": "辶",
-    "radicalName": "走字底",
+    "radicalName": "走之底",
     "structure": "半包围",
     "phrases": [
       "年迈",
@@ -7012,7 +7012,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::伞",
     "pinyinInitial": "S",
     "radical": "人",
-    "radicalName": "单人旁",
+    "radicalName": "人部",
     "structure": "上下",
     "phrases": [
       "雨伞",
@@ -7180,7 +7180,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::篮",
     "pinyinInitial": "L",
     "radical": "⺮",
-    "radicalName": "爪字头",
+    "radicalName": "竹字头",
     "structure": "上下",
     "phrases": [
       "篮子",
@@ -7242,8 +7242,8 @@ export const CHARS: CharEntry[] = [
     "tier": "recognize",
     "charKey": "g1b::膀",
     "pinyinInitial": "B",
-    "radical": "⺼",
-    "radicalName": "⺼部",
+    "radical": "月",
+    "radicalName": "月字旁",
     "structure": "左右",
     "phrases": [
       "翅膀",
@@ -7264,7 +7264,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::透",
     "pinyinInitial": "T",
     "radical": "辶",
-    "radicalName": "走字底",
+    "radicalName": "走之底",
     "structure": "半包围",
     "phrases": [
       "透明",
@@ -7409,8 +7409,8 @@ export const CHARS: CharEntry[] = [
     "tier": "recognize",
     "charKey": "g1b::息",
     "pinyinInitial": "X",
-    "radical": "心",
-    "radicalName": "心字底",
+    "radical": "自",
+    "radicalName": "自字头",
     "structure": "上下",
     "phrases": [
       "消息"
@@ -7471,7 +7471,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::看",
     "pinyinInitial": "K",
     "radical": "手",
-    "radicalName": "手字旁",
+    "radicalName": "手部",
     "structure": "半包围",
     "phrases": [
       "看见",
@@ -7512,8 +7512,8 @@ export const CHARS: CharEntry[] = [
     "tier": "recognize",
     "charKey": "g1b::腰",
     "pinyinInitial": "Y",
-    "radical": "⺼",
-    "radicalName": "⺼部",
+    "radical": "月",
+    "radicalName": "月字旁",
     "structure": "左右",
     "phrases": [
       "弯腰"
@@ -7554,7 +7554,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::这",
     "pinyinInitial": "Z",
     "radical": "辶",
-    "radicalName": "走字底",
+    "radicalName": "走之底",
     "structure": "半包围",
     "phrases": [
       "这边",
@@ -7575,7 +7575,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::问",
     "pinyinInitial": "W",
     "radical": "门",
-    "radicalName": "门字框",
+    "radicalName": "门字旁",
     "structure": "半包围",
     "phrases": [
       "问题",
@@ -7596,7 +7596,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::闷",
     "pinyinInitial": "M",
     "radical": "门",
-    "radicalName": "门字框",
+    "radicalName": "门字旁",
     "structure": "半包围",
     "phrases": [
       "闷热"
@@ -7616,7 +7616,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::阴",
     "pinyinInitial": "Y",
     "radical": "阝",
-    "radicalName": "双耳旁",
+    "radicalName": "耳刀旁",
     "structure": "左右",
     "phrases": [
       "阴沉",
@@ -7825,8 +7825,8 @@ export const CHARS: CharEntry[] = [
     "tier": "recognize",
     "charKey": "g1b::脸",
     "pinyinInitial": "L",
-    "radical": "⺼",
-    "radicalName": "⺼部",
+    "radical": "月",
+    "radicalName": "月字旁",
     "structure": "左右",
     "phrases": [
       "鬼脸",
@@ -7846,8 +7846,8 @@ export const CHARS: CharEntry[] = [
     "tier": "recognize",
     "charKey": "g1b::些",
     "pinyinInitial": "X",
-    "radical": "二",
-    "radicalName": "二字旁",
+    "radical": "止",
+    "radicalName": "止字旁",
     "structure": "上下",
     "phrases": [
       "这些",
@@ -8122,8 +8122,8 @@ export const CHARS: CharEntry[] = [
     "tier": "write",
     "charKey": "g1b::笔",
     "pinyinInitial": "B",
-    "radical": "毛",
-    "radicalName": "毛字旁",
+    "radical": "⺮",
+    "radicalName": "竹字头",
     "structure": "上下",
     "phrases": [
       "毛笔",
@@ -8291,7 +8291,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::师",
     "pinyinInitial": "S",
     "radical": "丨",
-    "radicalName": "竖部",
+    "radicalName": "竖",
     "structure": "左右",
     "phrases": [
       "师长",
@@ -8354,7 +8354,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::等",
     "pinyinInitial": "D",
     "radical": "⺮",
-    "radicalName": "爪字头",
+    "radicalName": "竹字头",
     "structure": "上下",
     "phrases": [
       "等待",
@@ -8395,7 +8395,7 @@ export const CHARS: CharEntry[] = [
     "tier": "write",
     "charKey": "g1b::老",
     "pinyinInitial": "L",
-    "radical": "耂",
+    "radical": "老",
     "radicalName": "老字头",
     "structure": "半包围",
     "phrases": [
@@ -8417,7 +8417,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::表",
     "pinyinInitial": "B",
     "radical": "衣",
-    "radicalName": "衣字旁",
+    "radicalName": "衣部",
     "structure": "上下",
     "phrases": [
       "手表",
@@ -8459,7 +8459,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::迟",
     "pinyinInitial": "C",
     "radical": "辶",
-    "radicalName": "走字底",
+    "radicalName": "走之底",
     "structure": "半包围",
     "phrases": [
       "迟到",
@@ -8501,7 +8501,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::为",
     "pinyinInitial": "W",
     "radical": "丶",
-    "radicalName": "点部",
+    "radicalName": "点",
     "structure": "独体",
     "phrases": [
       "为了"
@@ -8731,7 +8731,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::第",
     "pinyinInitial": "D",
     "radical": "⺮",
-    "radicalName": "爪字头",
+    "radicalName": "竹字头",
     "structure": "上下",
     "phrases": [
       "第一",
@@ -8794,7 +8794,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::通",
     "pinyinInitial": "T",
     "radical": "辶",
-    "radicalName": "走字底",
+    "radicalName": "走之底",
     "structure": "半包围",
     "phrases": [
       "通过",
@@ -8815,7 +8815,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::遍",
     "pinyinInitial": "B",
     "radical": "辶",
-    "radicalName": "走字底",
+    "radicalName": "走之底",
     "structure": "半包围",
     "phrases": [
       "遍地",
@@ -8836,7 +8836,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::兔",
     "pinyinInitial": "T",
     "radical": "⺈",
-    "radicalName": "⺈部",
+    "radicalName": "斜刀头",
     "structure": "上下",
     "phrases": [
       "兔子",
@@ -8983,7 +8983,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::掰",
     "pinyinInitial": "B",
     "radical": "手",
-    "radicalName": "手字旁",
+    "radicalName": "手部",
     "structure": "上中下",
     "phrases": [
       "掰开",
@@ -9107,8 +9107,8 @@ export const CHARS: CharEntry[] = [
     "tier": "write",
     "charKey": "g1b::着",
     "pinyinInitial": "Z",
-    "radical": "耂",
-    "radicalName": "老字头",
+    "radical": "目",
+    "radicalName": "目字旁",
     "structure": "半包围",
     "phrases": [
       "看着",
@@ -9129,7 +9129,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::进",
     "pinyinInitial": "J",
     "radical": "辶",
-    "radicalName": "走字底",
+    "radicalName": "走之底",
     "structure": "半包围",
     "phrases": [
       "前进",
@@ -9150,7 +9150,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::追",
     "pinyinInitial": "Z",
     "radical": "辶",
-    "radicalName": "走字底",
+    "radicalName": "走之底",
     "structure": "半包围",
     "phrases": [
       "追上",
@@ -9171,7 +9171,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::高",
     "pinyinInitial": "G",
     "radical": "高",
-    "radicalName": "高字旁",
+    "radicalName": "高字头",
     "structure": "上下",
     "phrases": [
       "高矮",
@@ -9317,8 +9317,8 @@ export const CHARS: CharEntry[] = [
     "tier": "recognize",
     "charKey": "g1b::胖",
     "pinyinInitial": "P",
-    "radical": "⺼",
-    "radicalName": "⺼部",
+    "radical": "月",
+    "radicalName": "月字旁",
     "structure": "左右",
     "phrases": [
       "胖乎乎",
@@ -9360,7 +9360,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::久",
     "pinyinInitial": "J",
     "radical": "丿",
-    "radicalName": "撇部",
+    "radicalName": "撇",
     "structure": "独体",
     "phrases": [
       "不久",
@@ -9927,7 +9927,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::象",
     "pinyinInitial": "X",
     "radical": "⺈",
-    "radicalName": "⺈部",
+    "radicalName": "斜刀头",
     "structure": "上下",
     "phrases": [
       "大象",
@@ -9948,7 +9948,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::那",
     "pinyinInitial": "N",
     "radical": "阝",
-    "radicalName": "双耳旁",
+    "radicalName": "耳刀旁",
     "structure": "左右",
     "phrases": [
       "那么",
@@ -10261,8 +10261,8 @@ export const CHARS: CharEntry[] = [
     "tier": "write",
     "charKey": "g1b::行",
     "pinyinInitial": "X",
-    "radical": "彳",
-    "radicalName": "双人旁",
+    "radical": "行",
+    "radicalName": "行字旁",
     "structure": "左右",
     "phrases": [
       "行走",
@@ -10325,7 +10325,7 @@ export const CHARS: CharEntry[] = [
     "charKey": "g1b::过",
     "pinyinInitial": "G",
     "radical": "辶",
-    "radicalName": "走字底",
+    "radicalName": "走之底",
     "structure": "半包围",
     "phrases": [
       "不过",

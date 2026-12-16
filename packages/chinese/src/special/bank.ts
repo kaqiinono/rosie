@@ -5,9 +5,10 @@ import { localLessonKey } from '../utils/chinese-helpers'
 import { passageReadingAt, readingPhrases } from '../utils/chinese-character-reading'
 import type { LessonCharGroup } from '../utils/g1b/types'
 import { recitationQuestions } from './recitation'
+import { characterChoicePool, type ChoicePool, type CharacterChoice } from './characterChoices'
 import { specialKinds, specialKindsForBook, type PracticeOrder, type RecitationTarget, type SpecialProgress } from './types'
 
-export type SpecialKind = 'pinyin' | 'character' | 'word' | 'extension' | 'accumulation' | 'poem'
+export type SpecialKind = 'pinyin' | 'character' | 'radical' | 'stroke-order' | 'word' | 'extension' | 'accumulation' | 'poem'
 
 // 二上教材词和老师词取并集。旧题号保持不变，拆分后仍能匹配已交题目。
 const g2aWords = getBookPinyinWriteWords('g2a')
@@ -27,6 +28,9 @@ export interface SpecialQuestion {
   before: string
   after: string
   answer: string
+  /** For choices, answer is the target character. Only the server stores the pool. */
+  choicePool?: ChoicePool
+  choice?: CharacterChoice
   /** Original text when the blank also contains punctuation or spaces. */
   answerText?: string
   hint?: string
@@ -39,7 +43,8 @@ export interface SpecialQuestion {
 export interface SpecialBankData {
   holds?: readonly string[]
   lessonGroups: readonly Pick<LessonCharGroup, 'lessonKey' | 'unit' | 'lessonTitle' | 'write' | 'writePinyin'>[]
-  chars: readonly Pick<ChineseCharProfile, 'char' | 'pinyin' | 'pinyinAlt' | 'phrases'>[]
+  chars: readonly (Pick<ChineseCharProfile, 'char' | 'pinyin' | 'pinyinAlt' | 'phrases'> &
+    Partial<Pick<ChineseCharProfile, 'radical' | 'strokeCount'>>)[]
   previouslyTaught?: readonly string[]
 }
 
@@ -60,6 +65,9 @@ export function specialQuestionHeld(question: SpecialQuestion, holds?: readonly 
   if (!holds?.length) return false
   const lesson = question.lessonKey
   if (!lesson) return true
+  if (question.kind === 'radical' || question.kind === 'stroke-order') {
+    return isCharHeld(holds, lesson, question.answer)
+  }
   const text = question.before + (question.answerText ?? question.answer) + question.after
   if (question.kind === 'poem' || question.kind === 'accumulation') {
     return isTextHeld(holds, lesson, text) ||
@@ -190,7 +198,10 @@ function questionsForKind(
       if (isCharHeld(data.holds, localKey, char)) continue
       const key = [book, kind, char].join(':')
       if (questions.has(key)) continue
-      if (kind === 'character') {
+      if (kind === 'radical' || kind === 'stroke-order') {
+        const choicePool = characterChoicePool(kind, char, profiles.get(char))
+        if (choicePool) questions.set(key, { ...base, key, answer: char, choicePool })
+      } else if (kind === 'character') {
         const reading = group.writePinyin[index]
         const prompt = pinyinPrompt(char, lessonWords, profiles.get(char), reading, [], allowed)
         questions.set(key, { ...base, key, answer: char, hint: reading, ...prompt })

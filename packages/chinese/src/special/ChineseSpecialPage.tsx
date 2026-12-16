@@ -10,6 +10,7 @@ import { ChineseHomeHero, ChinesePageHeader, ChinesePageShell } from '../compone
 import { getChineseBook } from '../utils/chinese-books'
 import { loadOverview, readAttempt, specialKindLabels, type SpecialOverview } from './client'
 import PracticeBoard from './PracticeBoard'
+import ChoiceBoard from './ChoiceBoard'
 import SpecialPlanDialog from './SpecialPlanDialog'
 import { useSpecialRequests } from './useSpecialRequests'
 import SpecialScopeFields from './SpecialScopeFields'
@@ -19,7 +20,8 @@ import { resultSummary } from './SpecialResult'
 import type { SpecialAttempt, SpecialCell } from './types'
 
 const progressNames = {
-  pinyin: '看拼音写字', character: '会写字', word: '会写词', extension: '拓展词', accumulation: '日积月累', poem: '古诗词',
+  pinyin: '看拼音写字', character: '会写字', radical: '部首', 'stroke-order': '笔顺',
+  word: '会写词', extension: '拓展词', accumulation: '日积月累', poem: '古诗词',
 }
 
 function selectionSummary({ units, lessonKeys, kinds }: SpecialScope) {
@@ -241,9 +243,13 @@ function PracticePage({ owner, initialScope, autoStart }: { owner: string; initi
     {meta.label} · {specialQuestionLocation(book, attempt.question)}
     {scope.units.length > 1 && <span> · {period}第 {scope.units.join('、')} 单元</span>}
   </>
+  function pauseReview() {
+    setReviewDelay(current => current === 'reading' || current === 'elapsed' ? 'paused' : current)
+  }
+  const saving = attempt?.question.choice ? '正在保存答案' : '正在保存笔迹'
   const reviewStatus = reviewDelay === 'reading' ? '3 秒后自动进入下一题'
-    : reviewDelay === 'paused' ? (writing ? '正在保存笔迹…' : autoAdvance ? '已暂停自动切题' : null)
-    : reviewDelay === 'elapsed' ? (writing ? '正在保存笔迹并准备下一题…' : '正在进入下一题…')
+    : reviewDelay === 'paused' ? (writing ? saving + '…' : autoAdvance ? '已暂停自动切题' : null)
+    : reviewDelay === 'elapsed' ? (writing ? saving + '并准备下一题…' : '正在进入下一题…')
     : null
   const reviewFooter = poolMessage || (
     <div className="flex flex-wrap items-center gap-2 border-t border-kid-line pt-3">
@@ -305,19 +311,17 @@ function PracticePage({ owner, initialScope, autoStart }: { owner: string; initi
     {error && <p role="alert" className="mb-3 text-sm text-red-700">{error}</p>}
     {reviewing ? <ParentReview owner={owner} book={book} onUpdated={refresh} /> : attempt ? (
       <section className="space-y-4">
-        {/* One persistent board: the answer shows in place after submitting, then the next
-            question loads inside the same writing board — no dialog close/reopen per item. */}
-        <PracticeBoard
+        {attempt.question.choice ? <ChoiceBoard key={attempt.id} char={attempt.question.answer}
+          choice={attempt.question.choice} saved={attempt.cells?.[0]?.selection} disabled={busy}
+          onSubmit={submit} onCompare={pauseReview} footer={reviewFooter} /> : <PracticeBoard
           question={attempt.question}
           graded={attempt.cells !== null ? attempt : undefined}
           onSubmit={submit}
           disabled={busy}
           onDirtyChange={attempt.cells !== null ? undefined : setDirty}
-          onCompare={() => setReviewDelay(current =>
-            current === 'reading' || current === 'elapsed' ? 'paused' : current
-          )}
+          onCompare={pauseReview}
           reviewFooter={reviewFooter}
-        />
+        />}
       </section>
     ) : <div className="space-y-5">
       <SpecialScopeFields scope={scope} disabled={busy} onChange={next => {
@@ -363,7 +367,9 @@ function PracticePage({ owner, initialScope, autoStart }: { owner: string; initi
                 <Badge color={item.cells ? 'gray' : 'orange'} radius="full">{specialKindLabels[item.question.kind]}</Badge>
                 {item.question.title}
               </p>
-              <p className="text-sm text-text-secondary">{specialQuestionLocation(book, item.question)} · {resultSummary(item.cells)}</p>
+              <p className="text-sm text-text-secondary">{specialQuestionLocation(book, item.question)} · {item.question.choice
+                ? `「${item.question.answer}」· ${!item.cells ? '未提交' : item.cells[0].outcome === 'correct' ? '正确' : '有误'}`
+                : resultSummary(item.cells)}</p>
             </div>
             <Button color="orange" variant={item.cells ? 'surface' : 'soft'} className="min-h-11"
               disabled={busy} onClick={() => resume(item.id)}>{item.cells ? '看结果' : '继续练习'}</Button>

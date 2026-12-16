@@ -11,6 +11,8 @@ import { specialKindLabels, specialKindsForBook } from './types'
 const kindIllustrations = {
   pinyin: '/english-adventure/practice.webp',
   character: '/math-adventure/notes.webp',
+  radical: '/english-adventure/words.webp',
+  'stroke-order': '/chinese-adventure/rosie-writing.webp',
   word: '/english-adventure/notebook.webp',
   extension: '/english-adventure/reading.webp',
   accumulation: '/english-adventure/library.webp',

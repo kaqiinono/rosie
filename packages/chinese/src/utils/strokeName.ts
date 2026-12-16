@@ -27,6 +27,11 @@ export function orderedCharacter(char: string, data: CharacterJson): CharacterJs
   }
 }
 
+/** The generated table already includes the reviewed order corrections. */
+export function textbookStrokeNames(char: string): string[] {
+  return Array.from(entries[char]?.slice(8) ?? '', key => names[key] ?? '')
+}
+
 /** Match the exact median sequence used by the animation, including stroke order.
  * A new font or an unreviewed stroke gets no name until the data is refreshed. */
 export function strokeNames(char: string, data: CharacterJson): readonly string[] {
@@ -35,7 +40,7 @@ export function strokeNames(char: string, data: CharacterJson): readonly string[
   const cached = cache.get(data)
   if (cached?.entry === entry) return cached.labels
   if (fingerprint(data) !== entry.slice(0, 8)) return []
-  const labels = Array.from(entry.slice(8), key => names[key] ?? '')
+  const labels = textbookStrokeNames(char)
   cache.set(data, { entry, labels })
   return labels
 }
