@@ -1,0 +1,75 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import PracticeBoard from '../../../packages/chinese/src/special/PracticeBoard'
+import RecitationPractice from '../../../packages/chinese/src/special/RecitationPractice'
+import { practiceOutcome, type SpecialCell } from '../../../packages/chinese/src/special/types'
+import { startPractice, submitPractice } from '../../../packages/chinese/src/special/client'
+import { recognizeInk } from '../../../packages/chinese/src/special/recognizeInk'
+
+vi.mock('@rosie/core', async importOriginal => ({
+  ...await importOriginal<typeof import('@rosie/core')>(),
+  useAuth: () => ({ user: { id: 'student' } }), notifyPlanCompletion: vi.fn(),
+}))
+vi.mock('../../../packages/chinese/src/special/client', () => ({
+  startPractice: vi.fn(), submitPractice: vi.fn(), loadSpecialPlanProgress: vi.fn(),
+  previewPractice: vi.fn().mockResolvedValue({ question: null, stamp: 'end' }),
+}))
+vi.mock('../../../packages/chinese/src/special/recognizeInk', () => ({
+  preloadInkDictionary: vi.fn(), recognizeInk: vi.fn().mockResolvedValue('一'),
+}))
+vi.mock('../../../packages/chinese/src/components/chars/WritingLayers', () => ({
+  WritingGrid: () => null, WritingLayers: () => null,
+}))
+
+const question = { key: 'character:一', kind: 'character', unit: 1, title: '练写', answer: '一', before: '', after: '' } as const
+
+// jsdom has no scrolling, layout or pointer capture.
+HTMLElement.prototype.scrollIntoView ??= vi.fn()
+
+// Draw a vertical stroke for the horizontal character.
+function writeStroke(pad: HTMLElement) {
+  pad.getBoundingClientRect = () => new DOMRect(0, 0, 100, 100)
+  pad.setPointerCapture = vi.fn()
+  pad.hasPointerCapture = () => false
+  const pointer = { pointerId: 1, button: 0, isPrimary: true, clientX: 20 }
+  fireEvent.pointerDown(pad, { ...pointer, clientY: 10 })
+  fireEvent.pointerUp(pad, { ...pointer, clientY: 90 })
+}
+
+describe('专项书写提交', () => {
+  it('独立写接受任意笔迹，保留原笔画且不识别、判错或待批', async () => {
+    const saved = vi.fn()
+    render(<PracticeBoard question={question} onSubmit={async prepare => { saved(await prepare()) }} />)
+    const submit = screen.getByRole('button', { name: '写好了' })
+    expect(submit).toBeDisabled()
+    writeStroke(screen.getByLabelText(/直接手写区域/))
+    expect(submit).toBeEnabled()
+    fireEvent.click(submit)
+    await waitFor(() => expect(saved).toHaveBeenCalledOnce())
+    const [cell]: SpecialCell[] = saved.mock.calls[0][0]
+    expect(cell.strokes).toEqual([[{ x: 200, y: 100 }, { x: 200, y: 900 }]])
+    expect(cell.recognized).toBeNull()
+    expect(recognizeInk).not.toHaveBeenCalled()
+    expect(practiceOutcome(question, 0, cell.writingAids, cell.guided)).toBe('practice')
+    expect(practiceOutcome(question, 0, ['trace'], true)).toBe('assisted')
+  })
+
+  it('日积月累从保存结果中读取本题成绩和完成进度', async () => {
+    const attempt = {
+      id: 'first', book: 'g2a', created_at: '2026-12-16', cells: null,
+      question: { ...question, key: 'accumulation:1', kind: 'accumulation' as const },
+    }
+    vi.mocked(startPractice).mockResolvedValueOnce({ attempt })
+    vi.mocked(submitPractice).mockResolvedValueOnce({
+      attempt: { ...attempt, progress: { completed: 1, total: 1 },
+        cells: [{ strokes: [[{ x: 200, y: 100 }]], recognized: '一', outcome: 'correct' }] },
+      next: { attempt: null, exhausted: true },
+    })
+    const complete = vi.fn()
+    render(<RecitationPractice book="g2a" unit={1} target={{ accumulationId: 'sample' }} onComplete={complete} />)
+    writeStroke(await screen.findByLabelText(/直接手写区域/))
+    fireEvent.click(screen.getByRole('button', { name: '写好了' }))
+    fireEvent.click(await screen.findByRole('button', { name: '完成' }))
+    expect(complete).toHaveBeenCalledWith(100)
+  })
+})

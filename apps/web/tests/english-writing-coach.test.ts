@@ -43,7 +43,9 @@ describe('Write Source 每日课程', () => {
       coach: { 1: { hints: 1, reviews: 2 } },
     }
     const patch = completeDay(content, project, journal, '2026-12-13')
-    expect(patch.lessonHelp).toEqual([null, { hints: 1, reviews: 2, model: false }])
+    expect(patch.lessonHelp).toEqual([null, { hints: 1, reviews: 2, model: false, material: false }])
+    const withMaterial = completeDay(content, project, { ...journal, materialViews: [1] }, '2026-12-13')
+    expect(withMaterial.lessonHelp).toEqual([null, { hints: 1, reviews: 2, model: false, material: true }])
     expect(patch.journal?.entries).toEqual(['Mom', 'games'])
     expect(content.journal?.entries).toEqual([])
   })

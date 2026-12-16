@@ -92,7 +92,7 @@ function RecitationSession({ owner, scope, poem, onComplete, nextLabel = '完成
     locked.current = true
     setBusy(true)
     try {
-      const saved = await save(attempt, prepareCells)
+      const { attempt: saved } = await save(attempt, prepareCells)
       const grades = saved.cells?.map(cell => cell.outcome) ?? []
       setOutcomes(previous => previous.concat(grades))
       setAttempt(saved)
