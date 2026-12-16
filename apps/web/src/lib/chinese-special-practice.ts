@@ -241,7 +241,9 @@ async function practiceResult(db: SupabaseClient, owner: string, row: Stored) {
   try {
     const holds = currentHolds ?? await reviewHolds(db, book)
     const bank = await buildStoredBank(db, book, row.question, holds)
-    attempt.progress = specialProgress(bank, await completedIndexes(db, owner, book, bank, row.question.scopePass))
+    const done = await completedIndexes(db, owner, book, bank, row.question.scopePass)
+    attempt.progress = specialProgress(bank, done)
+    prepareChoices(owner, attempt, row, bank, done, holds)
   } catch {
     // A counter outage must not turn a saved answer into a submission failure.
     console.warn('[chinese-special] round progress unavailable')
@@ -298,7 +300,9 @@ export async function startQuestion(db: SupabaseClient, owner: string, body: Rec
   if (!saved) return { attempt: null, exhausted: true, progress }
   requireMatchingRecitation(scope, saved)
   if (!saved.cells && specialQuestionHeld(saved.question, source.holds)) throw new SpecialError('这道题正在核对，请重新进入练习。', 409)
-  return { attempt: { ...present(saved), progress } }
+  const attempt = { ...present(saved), progress }
+  prepareChoices(owner, attempt, saved, candidates, completed_indexes, source.holds)
+  return { attempt }
 }
 
 async function readStored(db: SupabaseClient, owner: string, id: string) {
@@ -315,6 +319,29 @@ export async function readAttempt(db: SupabaseClient, owner: string, id: string)
 type PreviewContext = { row: Stored; bank: SpecialQuestion[]; holds: string[]; until: number }
 const previews = new Map<string, PreviewContext>()
 
+function cachePreview(owner: string, context: PreviewContext) {
+  if (previews.size >= 32) previews.delete(previews.keys().next().value!)
+  previews.set(owner + '/' + context.row.id, context)
+}
+
+// Use the same ordered bank and completed indexes as the reservation RPC. No future rows are written.
+function prepareChoices(owner: string, attempt: SpecialAttempt, row: Stored, bank: SpecialQuestion[],
+  completed: number[], holds: string[]) {
+  if (!attempt.question.choice || attempt.cells) return
+  cachePreview(owner, { row, bank, holds, until: Date.now() + 60_000 })
+  const done = new Set(completed)
+  let id = attempt.id
+  attempt.upcoming = []
+  for (const [index, candidate] of bank.entries()) {
+    if (done.has(index) || candidate.key === attempt.question.key) continue
+    id = continuationId(owner, id)
+    const question = resolveCharacterChoice(candidate, id)
+    attempt.upcoming.push({ id, question, stamp: questionStamp(question) })
+    if (!question.choice || attempt.upcoming.length === 6) return
+  }
+  attempt.upcoming.push({ id: continuationId(owner, id), question: null, stamp: questionStamp(null) })
+}
+
 async function previewContext(db: SupabaseClient, owner: string, id: string) {
   const cacheKey = owner + '/' + id
   const entry = previews.get(cacheKey)
@@ -326,10 +353,7 @@ async function previewContext(db: SupabaseClient, owner: string, id: string) {
   const bank = await buildStoredBank(db, book, row.question, holds)
   const context = { row, bank, holds, until: Date.now() + 60_000 }
   // Cache only immutable question data. The commit always checks the live attempt and round.
-  if (row.cells === null) {
-    if (previews.size >= 32) previews.delete(previews.keys().next().value!)
-    previews.set(cacheKey, context)
-  }
+  if (row.cells === null) cachePreview(owner, context)
   return context
 }
 
@@ -504,8 +528,11 @@ export async function submitQuestion(db: SupabaseClient, owner: string, id: stri
           specialQuestionHeld(reserved.question, holds)) {
         return recover({ ...row, cells: current.cells }, replacementId)
       }
+      prepareChoices(owner, reserved, result.next_row, bank, result.completed_indexes, holds)
       if (reserved.question.key === next.key && questionStamp(reserved.question) === next.stamp) {
-        return { attempt: current, nextRequestId: reserved.id, confirmed: { id: reserved.id, created_at: reserved.created_at } }
+        return { attempt: current, nextRequestId: reserved.id, confirmed: {
+          id: reserved.id, created_at: reserved.created_at, upcoming: reserved.upcoming,
+        } }
       }
       return { attempt: current, nextRequestId: reserved.id, next: { attempt: { ...reserved, progress: current.progress } } }
     } catch (cause) {

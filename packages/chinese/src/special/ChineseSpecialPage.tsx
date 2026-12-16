@@ -13,6 +13,7 @@ import PracticeBoard from './PracticeBoard'
 import ChoiceBoard from './ChoiceBoard'
 import SpecialPlanDialog from './SpecialPlanDialog'
 import { useSpecialRequests } from './useSpecialRequests'
+import { useChoiceQueue } from './useChoiceQueue'
 import SpecialScopeFields from './SpecialScopeFields'
 import { canPracticeSpecialScope, readSpecialScope, specialQuestionLocation, specialUnitLabel, type SpecialScope, type SpecialScopeParams } from './selection'
 import ParentReview from './ParentReview'
@@ -72,7 +73,8 @@ function PracticePage({ owner, initialScope, autoStart }: { owner: string; initi
   const [openingPlan, setOpeningPlan] = useState(autoStart)
   const autoStartConsumed = useRef(false)
   const busyRef = useRef(false)
-  const { reserve, save, clearReservation, reservedAfter } = useSpecialRequests(owner, scope, attempt)
+  const requests = useSpecialRequests(owner, scope, attempt)
+  const { reserve, save, clearReservation, reservedAfter } = requests
   const [error, setError] = useState('')
   const refresh = useCallback(() => setRevision(value => value + 1), [])
 
@@ -104,7 +106,17 @@ function PracticePage({ owner, initialScope, autoStart }: { owner: string; initi
     setError('')
   }, [])
 
+  const choices = useChoiceQueue(requests, setAttempt, enter, message => {
+    setReviewDelay('idle')
+    setError(message)
+  })
+  const { advance: advanceChoice, failure: saveFailure } = choices
+  const leavingDisabled = busy || (choices.saving && !choices.failure)
+  const reviewMs = attempt?.question.choice && attempt.cells?.[0]?.outcome === 'correct' ? 800 : 3000
+  const upcoming = attempt?.upcoming?.[0]?.question
+
   function goHome() {
+    if (choices.failure) choices.discard()
     // A fresh start must respect submissions made on other devices since the preview.
     clearReservation()
     if (scope.recitation) setScope(initialScope)
@@ -163,13 +175,15 @@ function PracticePage({ owner, initialScope, autoStart }: { owner: string; initi
     if (!autoAdvance || reviewDelay !== 'reading') return
     const timer = window.setTimeout(() => {
       setReviewDelay(current => current === 'reading' ? 'elapsed' : current)
-    }, 3000)
+    }, reviewMs)
     return () => window.clearTimeout(timer)
-  }, [autoAdvance, reviewDelay])
+  }, [autoAdvance, reviewDelay, reviewMs])
 
   useEffect(() => {
-    if (autoAdvance && reviewDelay === 'elapsed' && attempt?.cells && !busy) void start()
-  }, [autoAdvance, reviewDelay, attempt, busy, start])
+    if (reviewDelay !== 'elapsed' || !attempt?.cells || busy || saveFailure) return
+    if (attempt.question.choice && advanceChoice(attempt) !== 'saved') return
+    void start()
+  }, [reviewDelay, attempt, busy, saveFailure, advanceChoice, start])
 
   function resume(id: string) {
     void perform(async () => {
@@ -194,7 +208,7 @@ function PracticePage({ owner, initialScope, autoStart }: { owner: string; initi
     setBusy(true)
     setReviewDelay(autoAdvance ? 'reading' : 'paused')
     try {
-      const saved = await save(attempt, prepareCells)
+      const { attempt: saved } = await save(attempt, prepareCells)
       setAttempt(previous => previous?.id === attempt.id ? saved : previous)
       setDirty(false)
       setPoolState(null)
@@ -236,7 +250,7 @@ function PracticePage({ owner, initialScope, autoStart }: { owner: string; initi
     </div>
   </StickerCard>
   function leavePractice() {
-    if (writing && dirty) setConfirmLeave(true)
+    if (choices.failure || (writing && dirty)) setConfirmLeave(true)
     else goHome()
   }
   const location = attempt && <>
@@ -247,15 +261,17 @@ function PracticePage({ owner, initialScope, autoStart }: { owner: string; initi
     setReviewDelay(current => current === 'reading' || current === 'elapsed' ? 'paused' : current)
   }
   const saving = attempt?.question.choice ? '正在保存答案' : '正在保存笔迹'
-  const reviewStatus = reviewDelay === 'reading' ? '3 秒后自动进入下一题'
-    : reviewDelay === 'paused' ? (writing ? saving + '…' : autoAdvance ? '已暂停自动切题' : null)
-    : reviewDelay === 'elapsed' ? (writing ? saving + '并准备下一题…' : '正在进入下一题…')
+  const reviewStatus = choices.failure ? '等待重新保存'
+    : reviewDelay === 'reading' ? `${reviewMs / 1000} 秒后自动进入下一题`
+    : reviewDelay === 'paused' ? (writing || choices.saving ? saving + '…' : autoAdvance ? '已暂停自动切题' : null)
+    : reviewDelay === 'elapsed' ? (writing || choices.saving ? saving + '并准备下一题…' : '正在进入下一题…')
     : null
   const reviewFooter = poolMessage || (
     <div className="flex flex-wrap items-center gap-2 border-t border-kid-line pt-3">
       {reviewStatus && <p role="status" className="text-sm text-text-secondary">{reviewStatus}</p>}
       <div className="ml-auto">
-        <Button size="3" color="orange" disabled={busy || writing} loading={busy} onClick={() => void start()}>
+        <Button size="3" color="orange" disabled={busy || writing || !!choices.failure} loading={busy}
+          onClick={() => attempt?.question.choice ? setReviewDelay('elapsed') : void start()}>
           下一题
         </Button>
       </div>
@@ -266,7 +282,7 @@ function PracticePage({ owner, initialScope, autoStart }: { owner: string; initi
     {attempt && <header className="mx-auto mb-3 max-w-xl md:hidden">
       <div className="flex items-center gap-3">
         <IconButton type="button" size="4" color="orange" variant="soft" radius="full"
-          aria-label="返回专项" disabled={busy} onClick={leavePractice}>
+          aria-label="返回专项" disabled={leavingDisabled} onClick={leavePractice}>
           <ArrowIcon className="rotate-180" size={21} />
         </IconButton>
         <h1 className="text-xl font-black text-text-primary">{progressNames[attempt.question.kind]}</h1>
@@ -296,7 +312,7 @@ function PracticePage({ owner, initialScope, autoStart }: { owner: string; initi
         {specialKindLabels[attempt.question.kind]}
         <Badge color="orange" variant="soft" radius="full" aria-live="polite">{progressLabel}</Badge>
       </span> : '家长批改'}
-      action={<Button variant="soft" disabled={busy} onClick={leavePractice}>返回专项</Button>}
+      action={<Button variant="soft" disabled={leavingDisabled} onClick={leavePractice}>返回专项</Button>}
     /> : <div className="mb-5">
       <ChineseHomeHero title="专项练习" eyebrow={meta.label}>
         <div className="flex flex-wrap items-center gap-2">
@@ -309,11 +325,21 @@ function PracticePage({ owner, initialScope, autoStart }: { owner: string; initi
       </ChineseHomeHero>
     </div>}
     {error && <p role="alert" className="mb-3 text-sm text-red-700">{error}</p>}
+    {choices.failure && <div role="alert" className="mx-auto mb-3 flex max-w-xl items-center justify-between gap-2">
+      <span className="text-rose-700">{choices.failure}</span>
+      <Button color="orange" onClick={() => void choices.retry()}>重新保存</Button>
+    </div>}
     {reviewing ? <ParentReview owner={owner} book={book} onUpdated={refresh} /> : attempt ? (
       <section className="space-y-4">
         {attempt.question.choice ? <ChoiceBoard key={attempt.id} char={attempt.question.answer}
-          choice={attempt.question.choice} saved={attempt.cells?.[0]?.selection} disabled={busy}
-          onSubmit={submit} onCompare={pauseReview} footer={reviewFooter} /> : <PracticeBoard
+          reviewMs={reviewDelay === 'reading' ? reviewMs : undefined}
+          nextStrokeChar={upcoming?.kind === 'stroke-order' ? upcoming.answer : undefined}
+          choice={attempt.question.choice} saved={attempt.cells?.[0]?.selection} disabled={busy || !!choices.failure}
+          onSubmit={selection => {
+            setReviewDelay(autoAdvance ? 'reading' : 'paused')
+            setError('')
+            choices.pick(attempt, selection)
+          }} onCompare={pauseReview} footer={reviewFooter} /> : <PracticeBoard
           question={attempt.question}
           graded={attempt.cells !== null ? attempt : undefined}
           onSubmit={submit}
@@ -332,7 +358,8 @@ function PracticePage({ owner, initialScope, autoStart }: { owner: string; initi
           <span className="space-y-1">
             <span className="block text-base font-extrabold" id="special-auto-advance-label">自动切题</span>
             <span className="text-text-secondary block text-sm" id="special-auto-advance-description">
-              {autoAdvance ? '答案显示 3 秒且保存成功后自动进入下一题。' : '提交后停留在答案对照页，点「下一题」继续。'}
+              {autoAdvance ? book === 'g2a' ? '选择题答对后 0.8 秒切题，答错后 3 秒切题。书写题显示 3 秒并保存后切题。'
+                : '答案显示 3 秒且保存成功后自动进入下一题。' : '提交后停留在答案对照页，点「下一题」继续。'}
             </span>
           </span>
           <Switch size="2" color="orange" checked={autoAdvance} onCheckedChange={changeAutoAdvance} disabled={busy}
@@ -382,9 +409,10 @@ function PracticePage({ owner, initialScope, autoStart }: { owner: string; initi
         setPlanDialogOpen(false)
         setPlanSaved(true)
       }} />}
-    <AppDialog open={confirmLeave} onOpenChange={setConfirmLeave} title="离开这道题？" description="题目会保留在最近练习中。本次还未提交的笔迹将清除。">
+    <AppDialog open={confirmLeave} onOpenChange={setConfirmLeave} title="离开这道题？"
+      description={choices.failure ? '还有答案未保存，离开后会丢失。' : '题目会保留在最近练习中。本次还未提交的笔迹将清除。'}>
       <div className="flex justify-end gap-3">
-        <Button variant="soft" onClick={() => setConfirmLeave(false)}>继续写</Button>
+        <Button variant="soft" onClick={() => setConfirmLeave(false)}>{choices.failure ? '留下重试' : '继续写'}</Button>
         <Button onClick={goHome}>离开本题</Button>
       </div>
     </AppDialog>

@@ -66,6 +66,8 @@ export type SpecialAttempt = {
   skipPracticed?: boolean
   order?: PracticeOrder
   question: SpecialQuestion
+  /** Read-only predictions. Only a successful submission reserves the next ID. */
+  upcoming?: (SpecialNextPreview & { id: string })[]
   progress?: SpecialProgress
   cells: GradedCell[] | null
   created_at: string
@@ -82,7 +84,7 @@ export type SpecialNextPreview = { question: SpecialQuestion | null; stamp: stri
 export type SpecialSubmitResult = {
   attempt: SpecialAttempt
   nextRequestId?: string
-  confirmed?: Pick<SpecialAttempt, 'id' | 'created_at'>
+  confirmed?: Pick<SpecialAttempt, 'id' | 'created_at' | 'upcoming'>
   next?: SpecialStartResult
   nextError?: boolean
 }

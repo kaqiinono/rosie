@@ -48,11 +48,11 @@ export function previewPractice(owner: string, currentId: string, signal: AbortS
   return request<SpecialNextPreview>(owner, '?previewAfter=' + encodeURIComponent(currentId), undefined, signal)
 }
 
-export function submitPractice(owner: string, id: string, cells: SpecialCell[], nextRequestId: string, preview?: SpecialNextPreview) {
+export function submitPractice(owner: string, id: string, cells: SpecialCell[], nextRequestId: string, preview?: SpecialNextPreview, signal?: AbortSignal) {
   return request<SpecialSubmitResult>(owner, '', {
     action: 'submit', id, cells, next: { requestId: nextRequestId, previewMode: true,
       ...(preview && { key: preview.question?.key ?? null, stamp: preview.stamp }) },
-  })
+  }, signal)
 }
 
 export function readReviews(owner: string, book: ChineseBookSlug, pin: string, offset: number) {

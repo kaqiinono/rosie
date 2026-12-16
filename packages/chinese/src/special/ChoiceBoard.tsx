@@ -1,18 +1,18 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import type { CharacterJson } from 'hanzi-writer'
 import { Check, RotateCw, StickerCard } from '@rosie/ui'
 import { Button } from '@rosie/ui/themes'
 import { loadWritingCharacter, WritingGrid, WritingLayers } from '../components/chars/WritingLayers'
 import { strokeNames } from '../utils/strokeName'
 import type { CharacterChoice } from './characterChoices'
-import type { SpecialCell } from './types'
 
-function ChoiceCharacter({ char, choice, answered, onCompare }: {
+function ChoiceCharacter({ char, choice, answered, reviewMs, onCompare }: {
   char: string
   choice: CharacterChoice
   answered: boolean
+  reviewMs?: number
   onCompare: () => void
 }) {
   const [data, setData] = useState<CharacterJson | null>()
@@ -34,7 +34,9 @@ function ChoiceCharacter({ char, choice, answered, onCompare }: {
     <WritingGrid reference width="clamp(7rem, 22dvh, 11rem)">
       {data ? <WritingLayers char={char} characterData={data} label={focus === undefined ? char : `${char}的第${choice.strokeNumber}笔`}
         strokes={[]} view="reference" focusStroke={focus} hintStroke={playing ? focus : undefined}
-        replay={playing && focus !== undefined ? { run, onEnd: finish } : undefined} />
+        replay={playing && focus !== undefined ? {
+          run, onEnd: finish, drawWithinMs: !run && reviewMs ? reviewMs * 0.8 : undefined,
+        } : undefined} />
         : <span className="absolute inset-0 grid place-items-center text-[clamp(5rem,16dvh,8rem)] leading-none text-orange-900">{char}</span>}
     </WritingGrid>
     {focus !== undefined && (data ? <Button type="button" size="2" variant="soft" color="orange"
@@ -44,38 +46,28 @@ function ChoiceCharacter({ char, choice, answered, onCompare }: {
   </div>
 }
 
-export default function ChoiceBoard({ char, choice, saved, disabled, onSubmit, onCompare, footer }: {
+export default function ChoiceBoard({ char, choice, saved: selection, reviewMs, nextStrokeChar, disabled, onSubmit, onCompare, footer }: {
   char: string
   choice: CharacterChoice
   saved?: string
+  reviewMs?: number
+  nextStrokeChar?: string
   disabled: boolean
-  onSubmit: (prepare: () => Promise<SpecialCell[]>) => Promise<void>
+  onSubmit: (selection: string) => void
   onCompare: () => void
   footer: ReactNode
 }) {
-  const [picked, setPicked] = useState<string>()
-  const [error, setError] = useState('')
-  const submitting = useRef(false)
-  const selection = saved ?? picked
   const answered = selection !== undefined
   const { strokeNumber, correct, options } = choice
-  async function submit(value: string) {
-    if (disabled || submitting.current || saved || (picked && picked !== value)) return
-    submitting.current = true
-    setPicked(value)
-    setError('')
-    try {
-      await onSubmit(async () => [{ selection: value, strokes: [], recognized: null }])
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : '答案未保存，请重试。')
-    } finally { submitting.current = false }
-  }
+  useEffect(() => {
+    if (nextStrokeChar) void loadWritingCharacter(nextStrokeChar).catch(() => { /* Retry when displayed. */ })
+  }, [nextStrokeChar])
 
   return <StickerCard className="mx-auto max-w-xl space-y-4">
     <h2 className="text-center text-xl font-extrabold text-text-primary">
       「{char}」的{strokeNumber ? <>第 <strong className="text-orange-700">{strokeNumber}</strong> 笔</> : '部首'}是什么？
     </h2>
-    <ChoiceCharacter char={char} choice={choice} answered={answered} onCompare={onCompare} />
+    <ChoiceCharacter char={char} choice={choice} answered={answered} reviewMs={reviewMs} onCompare={onCompare} />
     <div className="grid grid-cols-2 gap-3">
       {options.map(value => {
         const right = answered && value === correct
@@ -84,7 +76,7 @@ export default function ChoiceBoard({ char, choice, saved, disabled, onSubmit, o
           className="min-h-16 min-w-0 px-1 sm:px-4" variant={right || wrong ? 'solid' : 'soft'}
           color={right ? 'green' : wrong ? 'red' : answered ? 'gray' : 'orange'}
           aria-pressed={selection === value} aria-disabled={answered || disabled}
-          onClick={() => { if (!answered) void submit(value) }}>
+          onClick={() => { if (!answered && !disabled) onSubmit(value) }}>
           {right && <Check className="hidden sm:block" size={20} />}
           <span className={strokeNumber ? 'text-lg font-bold sm:text-xl' : 'text-3xl font-bold'}>{value}</span>
         </Button>
@@ -95,9 +87,6 @@ export default function ChoiceBoard({ char, choice, saved, disabled, onSubmit, o
         : <span className="text-rose-700">你选了「{selection}」</span>}
       <span className="text-emerald-700"> 正确答案是「{correct}」</span>
     </p>}
-    {error && picked ? <div role="alert" className="flex items-center justify-between gap-2">
-      <span className="text-rose-700">{error}</span>
-      <Button color="orange" onClick={() => void submit(picked)}>重新保存</Button>
-    </div> : answered && footer}
+    {answered && footer}
   </StickerCard>
 }

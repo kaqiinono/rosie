@@ -11,11 +11,12 @@ function brushPath(median: number[][]) {
   return `M${x - (a - x) * factor} ${y - (b - y) * factor} L${median.map(p => p.join(' ')).join(' ')}`
 }
 
-export default function MovingStroke({ path, median, paused, slow, onEnd }: {
+export default function MovingStroke({ path, median, paused, slow, drawWithinMs, onEnd }: {
   path: string
   median: number[][]
   paused: boolean
   slow: boolean
+  drawWithinMs?: number
   onEnd: () => void
 }) {
   const clip = useId()
@@ -29,10 +30,11 @@ export default function MovingStroke({ path, median, paused, slow, onEnd }: {
     if (!line || !dot || paused) return
     const length = line.getTotalLength()
     const duration = Math.min(1600, Math.max(460, (length - 100) * 1.4))
+    const speed = Math.max(slow ? 0.5 : 1, drawWithinMs ? (duration + 130) / drawWithinMs : 0)
     let last = performance.now()
     let frame: number
     const draw = (now: number) => {
-      elapsed.current += Math.min(80, Math.max(0, now - last)) * (slow ? 0.5 : 1)
+      elapsed.current += Math.min(80, Math.max(0, now - last)) * speed
       last = now
       const progress = Math.min(1, Math.max(0, (elapsed.current - 130) / duration))
       line.setAttribute('stroke-dashoffset', String(1 - progress))
@@ -44,7 +46,7 @@ export default function MovingStroke({ path, median, paused, slow, onEnd }: {
     }
     frame = requestAnimationFrame(draw)
     return () => cancelAnimationFrame(frame)
-  }, [paused, slow, onEnd])
+  }, [paused, slow, drawWithinMs, onEnd])
 
   return <>
     <defs><clipPath id={clip}><path d={path} /></clipPath></defs>

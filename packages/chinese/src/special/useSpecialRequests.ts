@@ -13,7 +13,7 @@ type Reservation = { scope: string; id: string; afterId?: string; ready?: Specia
 export function useSpecialRequests(owner: string, scope: SpecialScope, attempt: SpecialAttempt | null) {
   const pending = useRef<Reservation | null>(null)
   const preview = useRef<{ afterId: string; value: SpecialNextPreview } | null>(null)
-  const writingId = attempt?.cells === null ? attempt.id : null
+  const writingId = attempt?.cells === null && !attempt.upcoming ? attempt.id : null
   useEffect(() => {
     preview.current = null
     if (!writingId) return
@@ -47,19 +47,20 @@ export function useSpecialRequests(owner: string, scope: SpecialScope, attempt: 
     const request = requestFor(false)
     request.afterId = current.id
     const cells = await prepareCells()
-    const prepared = preview.current?.afterId === current.id ? preview.current.value : undefined
-    const saved = await submitPractice(owner, current.id, cells, request.id, prepared)
+    const prepared = current.upcoming?.[0] ?? (preview.current?.afterId === current.id ? preview.current.value : undefined)
+    const saved = await submitPractice(owner, current.id, cells, request.id, prepared,
+      current.question.choice ? AbortSignal.timeout?.(15_000) : undefined)
     chineseSpecialPlanProgressStore.invalidate(owner)
     const progress = saved.attempt.progress
     if (progress && progress.total > 0 && progress.completed >= progress.total) {
       notifyPlanCompletion(owner, 'chinese', todayStr())
     }
-    request.id = saved.nextRequestId ?? request.id
+    if (!current.question.choice || !saved.nextError) request.id = saved.nextRequestId ?? request.id
     request.ready = saved.confirmed && prepared?.question ? { attempt: {
       ...saved.attempt, ...saved.confirmed, question: prepared.question, cells: null,
     } } : saved.next
     // Keep the original question reference so PracticeBoard preserves its ink and comparison state.
-    return { ...saved.attempt, question: current.question }
+    return { attempt: { ...saved.attempt, question: current.question }, next: request.ready }
   }
 
   return { reserve, save, clearReservation, reservedAfter: (id: string) => pending.current?.afterId === id }

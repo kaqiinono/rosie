@@ -37,7 +37,7 @@ interface WritingLayersProps {
   outline?: boolean
   hintStroke?: number
   hintShift?: { x: number; y: number }
-  replay?: { run: number; onEnd: () => void }
+  replay?: { run: number; onEnd: () => void; drawWithinMs?: number }
   mistake?: Stroke
 }
 
@@ -167,7 +167,7 @@ export function WritingLayers({
       {hint && hintStroke !== undefined && (
         <g transform={hintTransform}>
           {replay && <MovingStroke key={`${hintStroke}-${replay.run}`} path={hint}
-            median={data.medians[hintStroke]} paused={false} slow onEnd={replay.onEnd} />}
+            median={data.medians[hintStroke]} paused={false} slow drawWithinMs={replay.drawWithinMs} onEnd={replay.onEnd} />}
           <StartHint median={data.medians[hintStroke]} />
         </g>
       )}
