@@ -13,7 +13,7 @@ import { useWritingWeek } from './planning/useWritingWeek'
 import { todayCourse } from './planning/today'
 import { currentGrade } from './course/catalog'
 import { FocusWorkshop, PracticeToday } from './independence/PracticeCards'
-import Challenges from './independence/Challenges'
+import ChallengePanel from './independence/ChallengePanel'
 import { delayedPractice, isCurriculumWork, suggestedFocus } from './independence/practice'
 import WritingReport, { type ReportProps } from './WritingReport'
 import { AssessmentShelf, CourseMap, CourseToday } from './course/CourseShelf'
@@ -207,7 +207,7 @@ function Classroom({ grade, onGrade, works, onWrite, onOpen, section, onSection 
       {section === 'check' && (
         <AssessmentShelf grade={grade} works={works} onOpen={onOpen} onWrite={onWrite} />
       )}
-      {section === 'challenge' && <Challenges grade={grade} works={works} onOpen={onOpen} onWrite={onWrite} />}
+      {section === 'challenge' && <ChallengePanel grade={grade} works={works} onOpen={onOpen} onWrite={onWrite} />}
       {section === 'focus' && (
         <FocusWorkshop key={grade} grade={grade} works={works} onOpen={onOpen} onWrite={onWrite} />
       )}

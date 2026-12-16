@@ -46,6 +46,19 @@ export interface ReadingPassage {
   paragraphs: string[]
   glossary?: GlossaryWord[]
   learningSections?: ReadingLearningSection[]
+  explorer?: {
+    unitKey: string
+    reading: string
+    theme: string
+    videoTitle: string
+    figure?: {
+      src: string
+      alt: string
+      width: number
+      height: number
+      startSeconds?: number
+    }
+  }
 }
 
 export interface ReadingWordRef {

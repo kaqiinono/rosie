@@ -32,7 +32,7 @@ export function ChallengeActions({ item, onWrite, onOpen, allowRewrite = false }
   )
 }
 
-export default function Challenges({ grade, works, onWrite, onOpen }: Actions & {
+export default function ChallengePanel({ grade, works, onWrite, onOpen }: Actions & {
   grade: Grade; works: WorkSummary[]
 }) {
   const all = challengeList(grade, works)
