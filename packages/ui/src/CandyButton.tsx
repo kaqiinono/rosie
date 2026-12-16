@@ -438,9 +438,11 @@ function triggerLocalBurst(rect: DOMRect) {
 interface CandySVGProps {
   cfg: CandyButtonConfig
   size?: number
+  rotation?: number
+  popping: boolean
 }
 
-const CandySVG: FC<CandySVGProps> = ({ cfg, size = 80 }) => {
+const CandySVG: FC<CandySVGProps> = ({ cfg, size = 80, rotation, popping }) => {
   const ns = 'http://www.w3.org/2000/svg'
   const gmId = `gm-${cfg.id}`
   const gsId = `gs-${cfg.id}`
@@ -451,7 +453,13 @@ const CandySVG: FC<CandySVGProps> = ({ cfg, size = 80 }) => {
       height={size}
       viewBox="0 0 80 80"
       xmlns={ns}
-      style={{ display: 'block', overflow: 'visible', pointerEvents: 'none' }}
+      style={{
+        display: 'block',
+        overflow: 'visible',
+        pointerEvents: 'none',
+        rotate: rotation ? `${rotation}deg` : undefined,
+        animation: popping ? 'candy-pop 0.26s ease' : undefined,
+      }}
       aria-hidden="true"
     >
       <defs>
@@ -550,6 +558,8 @@ export interface CandyButtonProps {
   showLabel?: boolean
   /** 按钮尺寸（px，默认 80） */
   size?: number
+  /** 仅旋转糖果图案（度），矩形点击区域保持固定 */
+  rotation?: number
   /** 点击回调 */
   onClick?: (id: string) => void
   /** Disable interaction while preserving the candy shape for answer feedback. */
@@ -584,6 +594,7 @@ const CandyButton: FC<CandyButtonProps> = ({
   label,
   showLabel = true,
   size = 80,
+  rotation,
   onClick,
   disabled = false,
   particleBurst = true,
@@ -645,7 +656,6 @@ const CandyButton: FC<CandyButtonProps> = ({
           userSelect: 'none',
           touchAction: 'manipulation',
           WebkitTapHighlightColor: 'transparent',
-          animation: popping ? 'candy-pop 0.26s ease' : undefined,
           transition: 'filter 0.15s, opacity 0.15s',
           opacity: disabled ? 0.82 : 1,
           borderRadius: 0,
@@ -654,14 +664,14 @@ const CandyButton: FC<CandyButtonProps> = ({
         onMouseEnter={(e) => {
           if (disabled) return
           ;(e.currentTarget.firstChild as SVGElement | null)?.style.setProperty(
-            'transform',
-            'scale(1.08)',
+            'scale',
+            '1.08',
           )
         }}
         onMouseLeave={(e) => {
           ;(e.currentTarget.firstChild as SVGElement | null)?.style.setProperty(
-            'transform',
-            'scale(1)',
+            'scale',
+            '1',
           )
         }}
         onFocus={(e) =>
@@ -669,7 +679,7 @@ const CandyButton: FC<CandyButtonProps> = ({
         }
         onBlur={(e) => e.currentTarget.style.removeProperty('filter')}
       >
-        <CandySVG cfg={cfg} size={size} />
+        <CandySVG cfg={cfg} size={size} rotation={rotation} popping={popping} />
       </button>
       {showLabel && label && (
         <span

@@ -31,6 +31,7 @@ interface SpellTilesProps {
 }
 
 type CandyPresetKey = keyof typeof CANDY_PRESETS
+const CANDY_TILE_SIZE = 96
 
 // Subtle scattered rotations — gives a "bag of candies" feel
 const TILE_ROTATIONS = [-2, 1.5, -1, 2.5, -1.5, 0.5, -2, 1]
@@ -407,55 +408,33 @@ export default function SpellTiles({
             ))}
           </div>
         ) : poolState.style === 'candy' ? (
-          <div className="mt-1 flex w-full flex-wrap items-center justify-center gap-3 sm:gap-4">
-            {pool.map((letter, i) => {
-              const preset = CANDY_PRESETS[poolState.tilePresets[i]]
+          <div
+            className={`mt-6 grid w-full justify-center transition-opacity ${allFilled ? 'opacity-60' : ''}`}
+            style={{ gridTemplateColumns: `repeat(auto-fit, ${CANDY_TILE_SIZE}px)` }}
+          >
+            {(letterGap ? pool : [...pool, ' ']).map((letter, i) => {
+              const isSpace = letter === ' '
+              const label = isSpace ? '␣' : optionLabel(letter)
               return (
-                <div
-                  key={i}
-                  style={{ transform: `rotate(${TILE_ROTATIONS[i % TILE_ROTATIONS.length]}deg)` }}
-                  className={`transition-opacity ${allFilled ? 'opacity-60' : ''}`}
-                >
-                  <CandyButton
-                    config={{
-                      ...preset,
-                      id: `pool-${i}-${letter}`,
-                      emoji: optionLabel(letter),
-                      textSize: Math.min(38, 72 / optionLabel(letter).length),
-                      textColor: '#ffffff',
-                      textWeight: 900,
-                    }}
-                    showLabel={false}
-                    size={72}
-                    particleBurst="local"
-                    onClick={() => handlePoolTap(letter)}
-                  />
-                </div>
-              )
-            })}
-            {!letterGap && (
-              <div
-                style={{
-                  transform: `rotate(${TILE_ROTATIONS[pool.length % TILE_ROTATIONS.length]}deg)`,
-                }}
-                className={`transition-opacity ${allFilled ? 'opacity-60' : ''}`}
-              >
                 <CandyButton
+                  key={i}
                   config={{
-                    ...CANDY_PRESETS[poolState.tilePresets[pool.length]],
-                    id: 'pool-space',
-                    emoji: '␣',
-                    textSize: 30,
+                    ...CANDY_PRESETS[poolState.tilePresets[i]],
+                    id: isSpace ? 'pool-space' : `pool-${i}-${letter}`,
+                    emoji: label,
+                    textSize: isSpace ? 30 : Math.min(38, 72 / label.length),
                     textColor: '#ffffff',
                     textWeight: 900,
                   }}
+                  label={isSpace ? '空格' : label}
                   showLabel={false}
-                  size={72}
+                  size={CANDY_TILE_SIZE}
+                  rotation={TILE_ROTATIONS[i % TILE_ROTATIONS.length]}
                   particleBurst="local"
-                  onClick={() => handlePoolTap(' ')}
+                  onClick={() => handlePoolTap(letter)}
                 />
-              </div>
-            )}
+              )
+            })}
           </div>
         ) : (
           <div className="mt-1 flex w-full flex-wrap items-center justify-center gap-2.5 sm:gap-3">
@@ -494,7 +473,7 @@ export default function SpellTiles({
           variant="outline"
           color="amber"
           size="3"
-          className="relative mt-1 min-h-[56px]"
+          className="relative mt-1 min-h-[68px]"
         >
           ✓ 确认答案
         </Button>
