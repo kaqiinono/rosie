@@ -44,8 +44,9 @@ export function isOptionalWriting(question: SpecialQuestion, index: number) {
 
 /** Only independently assessed cells go through recognition or parent review. */
 export function practiceOutcome(
-  question: SpecialQuestion, index: number, aids?: readonly WritingAid[],
+  question: SpecialQuestion, index: number, aids?: readonly WritingAid[], guided = false,
 ): 'assisted' | 'practice' | undefined {
+  if (question.kind === 'character' && !guided) return 'practice'
   const optional = isOptionalWriting(question, index)
   if ((optional || question.kind === 'character') && aids?.length) return 'assisted'
   if (optional) return 'practice'

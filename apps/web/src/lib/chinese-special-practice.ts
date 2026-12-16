@@ -441,7 +441,7 @@ function markCells(question: SpecialQuestion, input: unknown): GradedCell[] {
       return { strokes, recognized: null, skipped: true, outcome: 'skipped', ...writing }
     }
     if (!strokes.length) throw new SpecialError(optional ? '请练写或选择跳过。' : '请写完必写字。')
-    const outcome = practiceOutcome(question, index, aids) ??
+    const outcome = practiceOutcome(question, index, aids, guided) ??
       (recognized === null ? 'pending' : recognized === expected[index] ? 'correct' : 'incorrect')
     return { strokes, recognized, outcome, ...writing, ...(guided && { guided, mistakes: Number(cell.mistakes) }) }
   })

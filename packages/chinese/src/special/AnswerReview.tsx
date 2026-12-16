@@ -90,7 +90,7 @@ export default function AnswerReview({ question, cells, onCompare, footer, inlin
   const poem = question.kind === 'poem'
   // The immediate review precedes grading. Historical attempts keep their saved decisions.
   const outcomes = cells.map((cell, index) => cell.outcome ??
-    (cell.skipped ? 'skipped' : practiceOutcome(question, index, cell.writingAids)))
+    (cell.skipped ? 'skipped' : practiceOutcome(question, index, cell.writingAids, cell.guided)))
   const practiceCount = outcomes.filter(value => value === 'practice' || value === 'assisted').length
   const skippedCount = outcomes.filter(value => value === 'skipped').length
   const hasInk = cells.some(cell => cell.strokes.length > 0)
@@ -145,7 +145,7 @@ export default function AnswerReview({ question, cells, onCompare, footer, inlin
           } />
         {(practiceCount > 0 || skippedCount > 0) && (
           <p className="text-center text-sm font-semibold text-text-secondary">
-            {question.kind === 'character' ? '辅助练写完成，这次不计分。' : <>
+            {question.kind === 'character' ? (outcomes[0] === 'practice' ? '已练写，这次不计分。' : '辅助练写完成，这次不计分。') : <>
               {practiceCount > 0 && `练写了 ${practiceCount} 个字`}
               {practiceCount > 0 && skippedCount > 0 && '，'}
               {skippedCount > 0 && `跳过了 ${skippedCount} 个字`}，这些字不计分。

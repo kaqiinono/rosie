@@ -13,7 +13,7 @@ import StrokeDemo from './StrokeDemo'
 import StrokeNavigator from './StrokeNavigator'
 
 type Stroke = { x: number; y: number }[]
-type Mode = 'animate' | 'trace' | 'independent'
+export type WritingMode = 'animate' | 'trace' | 'independent'
 type View = 'ink' | 'overlay' | 'reference'
 
 export type WritingSummary = { totalMistakes: number; assisted: boolean; answeredAt?: string }
@@ -87,12 +87,29 @@ function Character(props: CharWriterProps) {
 const modes = [['animate', '看笔顺'], ['trace', '跟着写'], ['independent', '独立写']] as const
 const views = [['ink', '我的笔迹'], ['overlay', '叠加对照'], ['reference', '标准范字']] as const
 
+export function WritingModePicker({ current, onChange, disabled }: {
+  current: WritingMode
+  onChange: (mode: WritingMode) => void
+  disabled?: boolean
+}) {
+  return <SegmentedControl.Root aria-label="学习方式" size="3" radius="full" className="w-full"
+    disabled={disabled} value={current} onValueChange={value => {
+      if (value === 'animate' || value === 'trace' || value === 'independent') onChange(value)
+    }}>
+    {modes.map(([value, label]) => (
+      <SegmentedControl.Item key={value} value={value}>
+        <span className={current === value ? 'font-black text-orange-800' : undefined}>{label}</span>
+      </SegmentedControl.Item>
+    ))}
+  </SegmentedControl.Root>
+}
+
 function WritingSession({
   char, data, mode, size = 220, showOutline = true, edgeToEdge = false, showModes,
   onQuizComplete, onQuizStroke, onAidShown, onLoadError, onProgress, completionAction, initialProgress, startStroke = 0,
 }: CharWriterProps & { data: CharacterJson; onLoadError: () => void }) {
   const initialMode = mode === 'animate' ? 'animate' : showOutline ? 'trace' : 'independent'
-  const [selected, setSelected] = useState<Mode>(initialMode)
+  const [selected, setSelected] = useState<WritingMode>(initialMode)
   const current = showModes ? selected : initialMode
   const demo = current === 'animate'
   const trace = current === 'trace'
@@ -175,7 +192,7 @@ function WritingSession({
     },
   })
 
-  function changeMode(next: Mode) {
+  function changeMode(next: WritingMode) {
     setSelected(next)
     setFocus(undefined)
     setHint(undefined)
@@ -201,16 +218,7 @@ function WritingSession({
 
   return <div className="flex max-w-full flex-col items-center gap-2" style={{ width: edgeToEdge ? '100%' : undefined }}>
     {showModes && (completionAction ? (
-      <SegmentedControl.Root aria-label="学习方式" size="3" radius="full" className="w-full"
-        value={current} onValueChange={value => {
-          if (value === 'animate' || value === 'trace' || value === 'independent') changeMode(value)
-        }}>
-        {modes.map(([value, label]) => (
-          <SegmentedControl.Item key={value} value={value}>
-            <span className={current === value ? 'font-black text-orange-800' : undefined}>{label}</span>
-          </SegmentedControl.Item>
-        ))}
-      </SegmentedControl.Root>
+      <WritingModePicker current={current} onChange={changeMode} />
     ) : <div role="group" aria-label="学习方式" className="flex flex-wrap justify-center gap-1.5">
       {modes.map(([value, label]) => <Button key={value} type="button" color="orange" size="3"
         variant={current === value ? 'solid' : 'soft'} aria-pressed={current === value}

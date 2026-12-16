@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Check, InlineHandwritingPad, LearningIcon, StickerCard, type HandwritingStroke } from '@rosie/ui'
 import { Button } from '@rosie/ui/themes'
-import CharWriter from '../components/chars/CharWriter'
+import CharWriter, { WritingModePicker, type WritingMode } from '../components/chars/CharWriter'
 import type { WritingAid } from '../types/chineseCharData'
 import type { PoemEntry } from '../utils/g1b/types'
 import AnswerReview from './AnswerReview'
@@ -69,7 +69,9 @@ function QuestionBoard({ question, poem, onSubmit, disabled, onDirtyChange, grad
   const submitLock = useRef(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const [freeFallback, setFreeFallback] = useState(false)
+  const [mode, setMode] = useState<WritingMode>('independent')
+  // Freehand strokes have no stroke index. Keep a separate draft for the tracing engine.
+  const [traceCell, setTraceCell] = useState<SpecialCell>(emptyCell)
   // Handwriting recognition is unreliable on a device, so the child view never
   // judges right/wrong: the moment 写好了 is tapped we show the correct answer
   // locally (no server round-trip) and submit in the background.
@@ -85,7 +87,8 @@ function QuestionBoard({ question, poem, onSubmit, disabled, onDirtyChange, grad
     currentCells.current = freshCells
     setCells(freshCells)
     setDrawing(false)
-    setFreeFallback(false)
+    setMode('independent')
+    setTraceCell(emptyCell())
     setNotice('')
     setError('')
     setSubmitting(false)
@@ -95,13 +98,14 @@ function QuestionBoard({ question, poem, onSubmit, disabled, onDirtyChange, grad
   const locked = !!disabled || review
   const dictation = question.kind === 'word' || question.kind === 'extension' ||
     question.kind === 'poem' || question.kind === 'accumulation'
-  const guided = question.kind === 'character' && !freeFallback
-  const cell = cells[0]
+  const character = question.kind === 'character'
+  const guided = character && mode !== 'independent'
+  const cell = guided ? { ...traceCell, writingAids: cells[0].writingAids } : cells[0]
   useEffect(() => {
-    if (!guided && !review && Array.from(question.answer).some((_, i) => !isOptionalWriting(question, i))) {
+    if (!character && !review && Array.from(question.answer).some((_, i) => !isOptionalWriting(question, i))) {
       preloadInkDictionary()
     }
-  }, [guided, review, question])
+  }, [character, review, question])
 
   function store(index: number, value: SpecialCell) {
     const next = [...currentCells.current]
@@ -109,7 +113,7 @@ function QuestionBoard({ question, poem, onSubmit, disabled, onDirtyChange, grad
     next[index] = { ...value, writingAids: value.writingAids ?? next[index].writingAids }
     currentCells.current = next
     setCells(next)
-    notifyDirty.current?.(next.some(item => item.strokes.length > 0 || item.guided || item.skipped))
+    notifyDirty.current?.(traceCell.strokes.length > 0 || next.some(item => item.strokes.length > 0 || item.guided || item.skipped))
   }
 
   function recordAid(index: number, aid: WritingAid) {
@@ -136,7 +140,7 @@ function QuestionBoard({ question, poem, onSubmit, disabled, onDirtyChange, grad
   }
 
   const onUnavailable = useCallback(() => {
-    setFreeFallback(true)
+    setMode('independent')
     setNotice('笔顺数据暂不可用，可以在田字格中自由书写。')
   }, [])
 
@@ -149,11 +153,11 @@ function QuestionBoard({ question, poem, onSubmit, disabled, onDirtyChange, grad
     setSubmitting(true)
     setError('')
     try {
-      const snapshot = currentCells.current
+      const snapshot = guided ? [cell] : currentCells.current
       const strokeCount = snapshot.reduce((total, item) => total + item.strokes.length, 0)
       const limit = Math.max(2, Math.floor(32000 / Math.max(1, strokeCount)))
       await onSubmit(() => Promise.all(snapshot.map(async (item, index) => {
-        const recognize = !guided && !item.skipped && !practiceOutcome(question, index, item.writingAids)
+        const recognize = !character && !item.skipped && !practiceOutcome(question, index, item.writingAids)
         return {
           ...item,
           recognized: item.recognized ?? (recognize ? await recognizeInk(item.strokes) : null),
@@ -171,7 +175,7 @@ function QuestionBoard({ question, poem, onSubmit, disabled, onDirtyChange, grad
   }
 
   if (review) {
-    return <AnswerReview key={question.key} question={question} cells={graded?.cells ?? cells}
+    return <AnswerReview key={question.key} question={question} cells={graded?.cells ?? (guided ? [cell] : cells)}
       onCompare={onCompare} footer={reviewFooter} inlinePoem={!!poem} />
   }
 
@@ -210,22 +214,25 @@ function QuestionBoard({ question, poem, onSubmit, disabled, onDirtyChange, grad
           {question.after}
         </div>
       </StickerCard>
-      {guided
-        ? <div className="cn-special-writing mx-auto w-full max-w-[340px]">
-            <CharWriter key={question.key} char={chars[0]} mode="quiz" showModes edgeToEdge showOutline={false}
-              completionAction={submitButton}
-              initialProgress={{ strokes: cell.strokes, mistakes: cell.mistakes ?? 0, complete: !!cell.guided }}
-              onLoadError={onUnavailable} onAidShown={aid => recordAid(0, aid)}
-              onProgress={({ strokes, complete, mistakes }) => store(0, {
+      <div className={character ? 'cn-special-writing mx-auto w-full max-w-[340px] space-y-2' : 'mx-auto w-full max-w-[420px]'}>
+        {character && <WritingModePicker current={mode} disabled={locked || drawing}
+          onChange={next => { setNotice(''); setMode(next) }} />}
+        {guided
+          ? <CharWriter key={question.key + mode} char={chars[0]} mode={mode === 'animate' ? 'animate' : 'quiz'} edgeToEdge
+            completionAction={submitButton}
+            initialProgress={{ strokes: cell.strokes, mistakes: cell.mistakes ?? 0, complete: !!cell.guided }}
+            onLoadError={onUnavailable} onAidShown={aid => recordAid(0, aid)}
+            onProgress={({ strokes, complete, mistakes }) => {
+              setTraceCell({
                 strokes: strokes.map(stroke => compactStroke(stroke, 192)),
                 recognized: complete ? chars[0] : null, guided: complete, mistakes,
-              })} />
-          </div>
-        : <div className="mx-auto w-full max-w-[420px]">
-            <InlineHandwritingPad key={question.key} label="第 1 个字" fullWidth crossGuides trailingAction={submitButton}
-              readOnly={locked} canvasSize={canvasSize} maxStrokes={64} strokes={cell.strokes}
-              onChange={strokes => changeInk(0, strokes)} onDrawingChange={drawingChanged} />
-          </div>}
+              })
+              notifyDirty.current?.(strokes.length > 0 || currentCells.current[0].strokes.length > 0)
+            }} />
+          : <InlineHandwritingPad key={question.key} label="第 1 个字" fullWidth crossGuides trailingAction={submitButton}
+            readOnly={locked} canvasSize={canvasSize} maxStrokes={64} strokes={cell.strokes}
+            onChange={strokes => changeInk(0, strokes)} onDrawingChange={drawingChanged} />}
+      </div>
       {notice && <p role="status" className="col-span-full text-center text-sm text-text-secondary">{notice}</p>}
       {error && <p role="alert" className="col-span-full text-center">{error}</p>}
     </div>
