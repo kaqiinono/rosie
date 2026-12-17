@@ -11,7 +11,6 @@ import { useWordsContext } from '../../WordsContext'
 import { useWeeklyPlan } from '../../hooks/useWeeklyPlan'
 import { buildEnglishWeeklyReport } from '../../utils/buildEnglishWeeklyReport'
 import { planDayCount, planEndDate, daysUntilExpiry } from './english-weekly-plan-shared'
-import { englishPlanToday } from '../../utils/englishPlanDate'
 import type { WordEntry } from '@rosie/core'
 import { LoadingOverlay, StickerCard } from '@rosie/ui'
 import { Badge, Button, DropdownMenu, Progress } from '@rosie/ui/themes'
@@ -81,11 +80,7 @@ export default function EnglishWeeklyPlanManage({ vocab }: Props) {
             </Button>
           </DropdownMenu.Trigger>
           <DropdownMenu.Content align="end">
-            <DropdownMenu.Item onSelect={() => {
-              const today = englishPlanToday()
-              const current = allPlans.find(plan => plan.planKind === 'daily' && plan.weekStart === today)
-              router.push(`/setting/plans/english/${current?.id ?? 'new?kind=daily'}`)
-            }}>
+            <DropdownMenu.Item onSelect={() => router.push('/setting/plans/english/new?kind=daily')}>
               创建日计划
             </DropdownMenu.Item>
             <DropdownMenu.Item onSelect={() => router.push('/setting/plans/english/new')}>

@@ -408,6 +408,11 @@ export default function EnglishWeeklyPlanEditor({ vocab, editPlanId, createDaily
     )
     // Reset create-form state when vocab/stages become ready (external load).
     if (createDailyPlan) {
+      let date = englishPlanToday()
+      while (occupiedDailyDates.has(date)) date = addPlanDays(date, 1)
+      setPlanStartDate(date)
+      setPlanEndDateStr(date)
+
       const cachedStage = loadCachedStages()[0]
       const stage = cachedStage && allStages.includes(cachedStage) ? cachedStage : latest
       const lessons = cachedStage === stage ? cachedLessons.map(lesson => ({ ...lesson, stage }))
@@ -433,7 +438,7 @@ export default function EnglishWeeklyPlanEditor({ vocab, editPlanId, createDaily
     setStep('params')
     if (!createDailyPlan) applySuggestedDateRange(todayStr())
     setInitializedForm(formKey)
-  }, [isLoading, loadError, vocabReady, editPlanId, initializedForm, formKey, orderedLessonsFull, wordsByLesson, allStages, applySuggestedDateRange, createDailyPlan])
+  }, [isLoading, loadError, vocabReady, editPlanId, initializedForm, formKey, orderedLessonsFull, wordsByLesson, allStages, applySuggestedDateRange, createDailyPlan, occupiedDailyDates])
 
   useEffect(() => {
     if (!editPlanId || isLoading || loadError || !vocabReady || initializedForm === formKey) return
@@ -443,13 +448,6 @@ export default function EnglishWeeklyPlanEditor({ vocab, editPlanId, createDaily
       setInitializedForm(formKey)
     }
   }, [editPlanId, isLoading, loadError, vocabReady, initializedForm, formKey, allPlans, openEditPlan])
-
-  const existingDailyPlanId = createDailyPlan && !chooseDailyDate && !editPlanId && planStartDate === englishPlanToday()
-    ? allPlans.find(plan => plan.planKind === 'daily' && plan.weekStart === planStartDate)?.id
-    : undefined
-  useEffect(() => {
-    if (existingDailyPlanId) router.replace(`/setting/plans/english/${existingDailyPlanId}`)
-  }, [existingDailyPlanId, router])
 
   const computeRolloverKeys = useCallback(
     (days: WeeklyPlanDay[], unassigned: string[]) => {
@@ -748,7 +746,7 @@ export default function EnglishWeeklyPlanEditor({ vocab, editPlanId, createDaily
   if (savedPlan?.weekCompletion && savedPlan.planKind !== 'daily') {
     return <p className="p-6 text-center">这份计划已结课。</p>
   }
-  if (authLoading || isLoading || !vocabReady || existingDailyPlanId || initializedForm !== formKey) {
+  if (authLoading || isLoading || !vocabReady || initializedForm !== formKey) {
     return <Flex align="center" justify="center" gap="2" role="status" className="min-h-[40vh]">
       <Spinner />{!vocabReady ? '正在加载计划单词…' : '正在加载英语计划…'}
     </Flex>
@@ -808,7 +806,7 @@ export default function EnglishWeeklyPlanEditor({ vocab, editPlanId, createDaily
               </div>
               {isDailyPlan && isEditingPlan && (
                 <Button asChild size="2" variant="soft" color="amber">
-                  <Link href="/setting/plans/english/new?kind=daily&date=choose">新建其他日期的日计划</Link>
+                  <Link href="/setting/plans/english/new?kind=daily">新建其他日期的日计划</Link>
                 </Button>
               )}
               <PlanDateRangePicker

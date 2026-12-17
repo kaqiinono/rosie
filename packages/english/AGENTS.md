@@ -187,7 +187,7 @@ checks that the schedule can cover the whole preview list, and saves without man
 Plans without `practice` keep their legacy assignment and practice path until explicitly converted.
 
 The daily English plan uses the same assignment and practice models. Creation defaults to the
-current Beijing date. Each account can save one daily plan per date, with every word from the
+first date without a daily plan starting today in Beijing. Each account can save one daily plan per date, with every word from the
 selected lessons assigned to that date. Editors can change the date and select multiple
 stages, units and lessons. `plan_data.dailySelection` keeps each selected unit and lesson with
 its stage. `dailyWordEntryIds` disambiguates assignment words from different stages that
