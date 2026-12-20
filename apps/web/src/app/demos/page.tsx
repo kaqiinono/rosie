@@ -6,6 +6,12 @@ export const metadata: Metadata = { title: 'Demo 总入口 · Rosie' }
 
 const demos = [
   {
+    href: '/dev-preview/pets',
+    title: '驯龙工坊',
+    description: '转动 3D 展台，给天空蓝幼龙挑选颜色和造型。',
+    icon: <span className="text-2xl">🐉</span>,
+  },
+  {
     href: '/dev-preview/time-tree-bubbles',
     title: '生命树泡泡',
     description: '比较学科泡泡的优先级和时长刻度，试用玩耍泡泡。',
