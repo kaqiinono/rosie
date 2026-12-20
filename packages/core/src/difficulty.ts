@@ -29,6 +29,8 @@ export interface VerticalDigitPuzzleSpec {
   result: VerticalPuzzleCell[]
   /** Reference digits in reading order, including every copy in an all-solutions exercise. */
   solutionFills?: Record<string, number>
+  /** One grid may match any of these consecutive reference grids in solutionFills. */
+  acceptedSolutionCount?: number
   /** For written ×/÷, show this many identical grids and require all solutions in any order. */
   requiredSolutionCount?: number
   /** After the addition `result`, subtract this row to get `chainResult` (e.g. L18). */

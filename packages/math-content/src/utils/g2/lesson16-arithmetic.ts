@@ -7,7 +7,8 @@ const line = (n: number | string, shift = 0): WorkLine => ({ digits: String(n), 
 // For division a is the divisor, b is the quotient. A zero quotient digit has no subtraction row.
 export function arithmeticLines(op: ArithmeticOp, a: number, b: number, remainder = 0) {
   if (op === '×') {
-    const partials = b >= 10 ? [...String(b)].reverse().map((d, i) => line(a * Number(d), i)) : []
+    const partials = b >= 10 ? [...String(b)].reverse()
+      .flatMap((d, i) => d === '0' && i > 0 ? [] : [line(a * Number(d), i)]) : []
     return [line(a), line(b), ...partials, line(a * b)]
   }
   let rest = a * b + remainder
@@ -28,6 +29,7 @@ export function arithmeticLines(op: ArithmeticOp, a: number, b: number, remainde
  * A slash marks the division bracket. Neither the bracket nor trailing alignment occupies an answer slot. */
 export function writtenPuzzle(
   op: ArithmeticOp, lines: WorkLine[], masks: string[], additionalSolutions: WorkLine[][] = [],
+  mode: 'all' | 'any' = 'all',
 ): VerticalDigitPuzzleSpec {
   const solutionFills: Record<string, number> = {}
   let blank = 0
@@ -48,6 +50,8 @@ export function writtenPuzzle(
   return {
     op, operands: rows.slice(0, -1), result: rows[rows.length - 1], solutionFills,
     ...(op === '÷' && { dividendDigits: lines[1].digits.split('/')[1].length }),
-    ...(additionalSolutions.length > 0 && { requiredSolutionCount: 1 + additionalSolutions.length }),
+    ...(additionalSolutions.length > 0 && (mode === 'any'
+      ? { acceptedSolutionCount: 1 + additionalSolutions.length }
+      : { requiredSolutionCount: 1 + additionalSolutions.length })),
   }
 }

@@ -29,7 +29,9 @@ export function originalAnswer(s: Lesson16Source) {
     rowAnswers(true, arithmeticLines('×', a, b)))].map((group, i) => '第' + ordinal[i] + '组：' + group.join('，')).join('。')
     : [...Array.from(values, ([c, d]) => c + '=' + d), ...rows,
       ...(s.fields ?? []).filter(([label]) => !values.has(label)).map(([label, value]) => label + '=' + value)].join('，')
-  return { id: s.id, answer }
+  return { id: s.id, answer: s.alternatives
+    ? answer + '。其他填法还有' + s.alternatives.map(([a, b]) => a + '×' + b + '＝' + a * b).join('、')
+    : answer }
 }
 
 type Seed = readonly [number, number, number?]

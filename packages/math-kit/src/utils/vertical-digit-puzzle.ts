@@ -216,13 +216,14 @@ export function evaluateVerticalPuzzle(
   if (spec.op === '×' || spec.op === '÷') {
     const solution = spec.solutionFills
     const count = spec.requiredSolutionCount ?? 1
-    if (count > 1 && solution) {
+    const references = spec.acceptedSolutionCount ?? count
+    if (references > 1 && solution) {
       const size = blanks.length / count
-      const unused = new Set(Array.from({ length: count }, (_, i) => i))
+      const unused = new Set(Array.from({ length: references }, (_, i) => i))
       for (let i = 0; i < count; i++) {
         const grid = blanks.slice(i * size, (i + 1) * size)
         const match = [...unused].find(ref => grid.every(({ id }, j) =>
-          Number.isInteger(fills[id]) && fills[id] === solution[blanks[ref * size + j].id]))
+          Number.isInteger(fills[id]) && fills[id] === solution['b' + (ref * size + j)]))
         if (match === undefined) return false
         unused.delete(match)
       }

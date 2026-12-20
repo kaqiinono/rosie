@@ -2,6 +2,8 @@ import { arithmeticLines, writtenPuzzle } from '../lesson16-arithmetic'
 import { lessons, supplements, type Lesson16Source } from '../lesson16-sources'
 import { homeworkMultiply } from '../lesson16-homework-multiply'
 import { homeworkDivide } from '../lesson16-homework-divide'
+import { extraHomework } from '../lesson16-homework-extra'
+import { generatedExtraHomework } from './lesson16-homework-extra'
 import { generatedHomework, originalAnswer, rowAnswers } from './lesson16-homework'
 import { longArithmeticFigure } from './long-arithmetic-figure'
 import { group, shuffled, variant, type WorksheetLesson, type WorksheetRandom } from './model'
@@ -37,7 +39,7 @@ const seeds: Record<string, readonly Seed[]> = {
   S3: [[123,284,4],[121,186,2],[122,686,2],[107,295,3],[190,454,6],[314,233,2]],
   S4: [[147,643],[104,411],[120,438],[175,435],[171,144],[191,451]],
 }
-const sources = new Map([...lessons, ...supplements, ...homeworkMultiply, ...homeworkDivide].map(source => [source.id, source]))
+const sources = new Map([...lessons, ...supplements, ...homeworkMultiply, ...homeworkDivide, ...extraHomework].map(source => [source.id, source]))
 
 function generated(s: Lesson16Source, r: WorksheetRandom) {
   const [a, b, banned] = r.pick(seeds[s.id])
@@ -87,6 +89,11 @@ function generated(s: Lesson16Source, r: WorksheetRandom) {
   return { text: instruction + ask, answer, gradingAnswer: grading, verticalPuzzle, figure: longArithmeticFigure(verticalPuzzle), answerFigure: longArithmeticFigure(verticalPuzzle, true) }
 }
 
+function extraItem(id: string, label: string, key: string) {
+  const source = sources.get(key)!
+  return variant(id, label, r => generatedExtraHomework(source, r), [originalAnswer(source)])
+}
+
 // The first source supplies the generated template. Every listed source can be selected in bank mode.
 function item(id: string, label: string, template: string, ...alsoMatches: string[]) {
   const s = sources.get(template)!
@@ -102,6 +109,19 @@ export default {
       item('two-digits', '从积的末两位倒推', 'L4-1'),
       item('middle-digits', '从部分积中间两位反推因数', 'L5', 'H4'), item('once', '给定数字各用一次', 'L6'),
       item('exclude', '禁用数字求积', 'S1'), item('all-completions', '找全两位数乘法竖式的所有解', 'H3'),
+      extraItem('units-to-factor', '由个位确定乘数再逐列填框', 'H21'),
+      extraItem('estimate-factor', '从最高位估计一位乘数', 'H22'),
+      extraItem('free-carry', '任选一种进位补全长乘法', 'H23'),
+      extraItem('partial-endings', '由两行末位和进位推因数', 'H24'),
+      extraItem('tens-from-sum', '由积的十位倒推部分积', 'H25'),
+      extraItem('missing-tens', '根据错位还原四位数乘三位数', 'H26'),
+      extraItem('product-range', '用积的范围和末位求积', 'H27'),
+      extraItem('missing-tens-choice', '乘数中间有零的多解竖式', 'H28'),
+      extraItem('three-widths', '由三行部分积的位数求积', 'H29'),
+      extraItem('factor-and-product', '同时求第一个因数与乘积', 'H31'),
+      extraItem('shifted-hundreds', '根据两行部分积的百位求积', 'H32'),
+      extraItem('three-parts', '交叉使用三个部分积的线索', 'H33'),
+      extraItem('given-multiplicand', '已知被乘数补全两行部分积', 'H34'),
     ]),
     group('multiply-symbols', '乘法换数字', [
       item('shapes', '从图形还原三位乘数', 'L7'), item('partial-symbols', '在两行部分积中追踪汉字', 'L8'),
@@ -111,7 +131,10 @@ export default {
       item('repeated-product-digit', '从两个部分积求积中重复的数字', 'H6'),
       item('factor-from-product', '由已知积和相同的个位还原因数', 'H7', 'H9'),
       item('factor-from-repdigit', '积的各位与因数末位相同', 'H8'),
-      item('reversed-digits', '积和因数的数字顺序相反', 'H10'),
+      item('reversed-digits', '积和因数的数字顺序相反', 'H10', 'H30'),
+      extraItem('nonzero-square', '方框非零的三位数平方', 'H35'),
+      extraItem('bounded-letters', '根据首位范围和重复字母求各位', 'H36'),
+      extraItem('bounded-factor', '根据首位范围与积求三位数', 'H37'),
     ]),
     group('divide', '除法填框', [
       item('both-products', '根据两次乘积反推除数', 'L12', 'H11'),

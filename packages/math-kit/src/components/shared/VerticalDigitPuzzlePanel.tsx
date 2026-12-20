@@ -485,7 +485,7 @@ export default function VerticalDigitPuzzlePanel({
               style={{ width: (row.width - row.ruleStart) * (GEO.cell.width + 2) - 2 }} />
           )}
           {renderRow(row.cells, row.key, totalCols, blanks, fills, active, graded,
-            (spec.requiredSolutionCount ?? 1) > 1 ? (locked ? fills : undefined) : spec.solutionFills,
+            (spec.acceptedSolutionCount ?? spec.requiredSolutionCount ?? 1) > 1 ? (locked ? fills : undefined) : spec.solutionFills,
             spec.knownSymbols, onSelect, row.sign, readonly, row.divisionAt)}
         </div>
       )) : renderEquation(spec, '', totalCols, blanks, fills, active, graded, onSelect)}

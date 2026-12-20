@@ -3,6 +3,7 @@ import { makeVerticalPuzzleChecker } from '@rosie/math-kit/utils/vertical-digit-
 import { arithmeticLines, writtenPuzzle } from './lesson16-arithmetic'
 import { homeworkMultiply } from './lesson16-homework-multiply'
 import { homeworkDivide } from './lesson16-homework-divide'
+import { extraHomework } from './lesson16-homework-extra'
 import { lesson16OriginalFigure } from './lesson16-original-figure'
 import { lessons, supplements, type Lesson16Source } from './lesson16-sources'
 
@@ -21,7 +22,9 @@ function makeProblem(s: Lesson16Source): Problem {
   const product = s.op === '×'
   const lines = arithmeticLines(s.op, s.a, s.b, s.rem)
   const masks = s.masks.split(' ')
-  const puzzle = writtenPuzzle(s.op, lines, masks, s.otherFactorPairs?.map(([a, b]) => arithmeticLines('×', a, b)))
+  const pairs = s.alternatives ?? s.otherFactorPairs
+  const puzzle = writtenPuzzle(s.op, lines, masks, pairs?.map(([a, b]) => arithmeticLines('×', a, b)),
+    s.alternatives ? 'any' : 'all')
   const values = new Map<string, number>()
   masks.forEach((mask, i) => [...mask].forEach((symbol, j) => {
     if (!/[0-9?/]/.test(symbol)) values.set(symbol, Number(lines[i].digits[j]))
@@ -38,10 +41,12 @@ function makeProblem(s: Lesson16Source): Problem {
         return before + '－' + part.digits + '＝' + (before - Number(part.digits))
       }).join('，') + '。'
   const equation = product ? s.a + '×' + s.b + '＝' + n : n + '÷' + s.a + '＝' + s.b + (s.rem ? '余' + s.rem : '')
-  const analysis = s.otherFactorPairs?.length ? [s.hint] : [s.hint, ...(steps ? [steps] : []),
+  const hints = Array.isArray(s.hint) ? s.hint : [s.hint]
+  const analysis = s.otherFactorPairs?.length ? hints : [...hints, ...(steps ? [steps] : []),
     ...(values.size ? [Array.from(values, ([key, value]) => key + '＝' + value).join('，') + '。'] : []),
     equation + '。' + (s.id === 'L20' ? '除数与商的和是75＋908＝983。' : ''),
   ]
+  if (s.alternatives) analysis.push('其他填法还有' + s.alternatives.map(([a, b]) => a + '×' + b + '＝' + a * b).join('、') + '。')
   if (fields.length) puzzle.readonly = true
   const figureNode = lesson16OriginalFigure(s.id, label)
   return {
@@ -61,6 +66,6 @@ function makeProblem(s: Lesson16Source): Problem {
   }
 }
 export const PROBLEMS: ProblemSet = {
-  pretest: [], lesson: lessons.map(makeProblem), homework: [...homeworkMultiply, ...homeworkDivide].map(makeProblem),
+  pretest: [], lesson: lessons.map(makeProblem), homework: [...homeworkMultiply, ...homeworkDivide, ...extraHomework].map(makeProblem),
   workbook: [], supplement: supplements.map(makeProblem),
 }

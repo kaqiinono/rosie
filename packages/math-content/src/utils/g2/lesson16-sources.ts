@@ -3,9 +3,11 @@ import type { ArithmeticOp } from './lesson16-arithmetic'
 
 export type Lesson16Source = {
   id: string; title: string; op: ArithmeticOp; a: number; b: number; masks: string
-  level: Problem['difficulty']; hint: string; text?: string; rem?: number
+  level: Problem['difficulty']; hint: string | string[]; text?: string; rem?: number
   fields?: [string, number][]; symbols?: string
   otherFactorPairs?: [number, number][]
+  /** Further valid pairs when the student only needs to complete one grid. */
+  alternatives?: [number, number][]
 }
 
 const multiplication = { op: '×' } as const
