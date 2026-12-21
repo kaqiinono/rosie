@@ -9,6 +9,7 @@ import { useChineseContext } from '../context/ChineseContext'
 import { ChineseHomeHero, ChinesePageHeader, ChinesePageShell } from '../components/ChinesePageLayout'
 import { getChineseBook } from '../utils/chinese-books'
 import { loadOverview, readAttempt, specialKindLabels, type SpecialOverview } from './client'
+import type { DraftStatus } from './writingSession'
 import PracticeBoard from './PracticeBoard'
 import ChoiceBoard from './ChoiceBoard'
 import SpecialPlanDialog from './SpecialPlanDialog'
@@ -66,6 +67,7 @@ function PracticePage({ owner, initialScope, autoStart }: { owner: string; initi
   const [progressOpen, setProgressOpen] = useState(false)
   const progressId = useId()
   const [reviewDelay, setReviewDelay] = useState<'idle' | 'reading' | 'paused' | 'elapsed'>('idle')
+  const [draftStatus, setDraftStatus] = useState<DraftStatus>('empty')
   const [dirty, setDirty] = useState(false)
   const [confirmLeave, setConfirmLeave] = useState(false)
   const [poolState, setPoolState] = useState<{ exhausted: boolean; progress?: SpecialAttempt['progress'] } | null>(null)
@@ -98,6 +100,7 @@ function PracticePage({ owner, initialScope, autoStart }: { owner: string; initi
   }, [practicing, setIsImmersive])
 
   const enter = useCallback((next: SpecialAttempt) => {
+    setDraftStatus('empty')
     setAttempt(next)
     setProgressOpen(false)
     setReviewDelay('idle')
@@ -255,7 +258,7 @@ function PracticePage({ owner, initialScope, autoStart }: { owner: string; initi
     </div>
   </StickerCard>
   function leavePractice() {
-    if (choices.failure || (writing && dirty)) setConfirmLeave(true)
+    if (choices.failure || (writing && (dirty || draftStatus !== 'empty'))) setConfirmLeave(true)
     else goHome()
   }
   const location = attempt && <>
@@ -345,6 +348,8 @@ function PracticePage({ owner, initialScope, autoStart }: { owner: string; initi
             setError('')
             choices.pick(attempt, selection)
           }} onCompare={pauseReview} footer={reviewFooter} /> : <PracticeBoard
+          target={{ owner, id: attempt.id, draft: attempt.draft }}
+          onDraftStatus={setDraftStatus}
           question={attempt.question}
           graded={attempt.cells !== null ? attempt : undefined}
           onSubmit={submit}
@@ -418,7 +423,11 @@ function PracticePage({ owner, initialScope, autoStart }: { owner: string; initi
         setPlanSaved(true)
       }} />}
     <AppDialog open={confirmLeave} onOpenChange={setConfirmLeave} title="离开这道题？"
-      description={choices.failure ? '还有答案未保存，离开后会丢失。' : '题目会保留在最近练习中。本次还未提交的笔迹将清除。'}>
+      description={choices.failure ? '还有答案未保存，离开后会丢失。'
+        : draftStatus === 'synced' ? '草稿已同步。下次打开这道题，可以接着写。'
+        : draftStatus === 'local' ? '草稿已暂存在本机。换设备前，请等草稿同步完成。'
+        : draftStatus === 'unsaved' || draftStatus === 'conflict' ? '草稿未同步，离开后可能丢失当前笔迹。'
+        : '可以从最近练习重新打开这道题。'}>
       <div className="flex justify-end gap-3">
         <Button variant="soft" onClick={() => setConfirmLeave(false)}>{choices.failure ? '留下重试' : '继续写'}</Button>
         <Button onClick={goHome}>离开本题</Button>

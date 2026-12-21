@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { notifyPlanCompletion, todayStr } from '@rosie/core'
 import { inkImage } from '@rosie/ui/handwriting-ocr'
+import { clearWritingDraft } from './writingSession'
 import { decideInk } from './inkPolicy'
 import { readInk } from './inkReader'
 import { previewPractice, refineSubmission, startPractice, submitPractice } from './client'
@@ -83,6 +84,7 @@ export function useSpecialRequests(owner: string, scope: SpecialScope, attempt: 
     const prepared = current.upcoming?.[0] ?? (preview.current?.afterId === current.id ? preview.current.value : undefined)
     const saved = await submitPractice(owner, current.id, cells, request.id, prepared,
       AbortSignal.timeout?.(current.question.choice ? 15_000 : 25_000))
+    if (!current.question.choice && saved.attempt.cells) clearWritingDraft(owner, current.id)
     chineseSpecialPlanProgressStore.invalidate(owner)
     const progress = saved.attempt.progress
     if (progress && progress.total > 0 && progress.completed >= progress.total) {

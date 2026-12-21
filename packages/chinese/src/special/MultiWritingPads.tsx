@@ -8,8 +8,11 @@ import { WritingGrid, WritingLayers } from '../components/chars/WritingLayers'
 import { useOptionalChineseContext } from '../context/ChineseContext'
 import type { WritingAid } from '../types/chineseCharData'
 import type { SpecialCell } from './types'
+import type { LessonProgress } from './writingDraft'
 
 type Props = {
+  lessons?: (LessonProgress | null)[]
+  onLessonChange?: (index: number, progress: LessonProgress) => void
   cells: readonly SpecialCell[]
   syllables?: readonly string[]
   locked: boolean
@@ -97,7 +100,9 @@ function SkippedCharacter({ char, label, locked, active, onActiveChange, onDemo 
   </div>
 }
 
-function CharacterLesson({ char, label, locked, hasInk, compact, onApply, onAidShown }: {
+function CharacterLesson({ char, label, locked, hasInk, compact, onApply, onAidShown, initial, onChange }: {
+  initial?: LessonProgress | null
+  onChange?: (progress: LessonProgress) => void
   char: string
   label: string
   locked: boolean
@@ -110,7 +115,7 @@ function CharacterLesson({ char, label, locked, hasInk, compact, onApply, onAidS
   const chinese = useOptionalChineseContext()
   const profile = chinese?.getCharProfile(chinese.charKeyForBook(char))
   const [open, setOpen] = useState(false)
-  const [draft, setDraft] = useState<WritingProgress>()
+  const [draft, setDraft] = useState<WritingProgress | undefined>(initial ?? undefined)
   const [unavailable, setUnavailable] = useState(false)
 
   function changeOpen(next: boolean) {
@@ -149,12 +154,12 @@ function CharacterLesson({ char, label, locked, hasInk, compact, onApply, onAidS
         </WritingGrid>
         <p role="status" className="text-sm">笔顺暂时加载不了，可以看范字后返回默写。</p>
       </> : <CharWriter char={char} mode="quiz" showModes edgeToEdge
-        initialProgress={draft} onProgress={setDraft} onLoadError={() => setUnavailable(true)} onAidShown={onAidShown} />}
+        initialProgress={draft} onProgress={next => { setDraft(next); onChange?.(next) }} onLoadError={() => setUnavailable(true)} onAidShown={onAidShown} />}
     </div>}
   </AppDialog>
 }
 
-export default function MultiWritingPads({ cells, syllables, locked, onInk, onSkipChange, onDrawingChange, onAidShown, answer, unlearned, compact = false }: Props) {
+export default function MultiWritingPads({ cells, syllables, locked, onInk, onSkipChange, onDrawingChange, lessons, onLessonChange, onAidShown, answer, unlearned, compact = false }: Props) {
   const chars = Array.from(answer)
   const drawingPads = useRef(new Set<number>())
   const [demoIndex, setDemoIndex] = useState<number | null>(null)
@@ -179,6 +184,7 @@ export default function MultiWritingPads({ cells, syllables, locked, onInk, onSk
           const skipped = !!(optional && cell.skipped && !hasInk)
           const actions = optional && <>
             <CharacterLesson char={chars[index]} label={label} compact={compact}
+              initial={lessons?.[index]} onChange={next => onLessonChange?.(index, next)}
               locked={locked} hasInk={hasInk} onApply={strokes => onInk(index, strokes)}
               onAidShown={aid => onAidShown(index, aid)} />
             {(compact ? !hasInk : !skipped) && <Button type="button" color="gray" variant="soft"

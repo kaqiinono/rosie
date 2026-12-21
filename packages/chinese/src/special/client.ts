@@ -1,3 +1,4 @@
+import type { WritingDraft } from './writingDraft'
 import { supabase } from '@rosie/core'
 import type { ChineseBookSlug } from '../utils/chinese-books'
 import type { SpecialScope } from './selection'
@@ -11,13 +12,15 @@ export type ParentDecision = { index: number; correct: boolean; previous?: Grade
 async function request<T>(owner: string, query: string, body?: object, signal?: AbortSignal): Promise<T> {
   const { data, error } = await supabase.auth.getSession()
   if (error || !data.session || data.session.user.id !== owner) throw new Error('请重新登录后再试。')
+  const payload = body ? JSON.stringify(body) : undefined
   const response = await fetch('/api/chinese/special' + query, {
     method: body ? 'POST' : 'GET',
     headers: {
       Authorization: 'Bearer ' + data.session.access_token,
       ...(body ? { 'Content-Type': 'application/json' } : {}),
     },
-    body: body ? JSON.stringify(body) : undefined,
+    body: payload,
+    keepalive: !!body && 'action' in body && body.action === 'draft' && !!payload && payload.length < 60_000,
     cache: 'no-store',
     signal,
   })
@@ -46,6 +49,11 @@ export function readAttempt(owner: string, id: string) {
 
 export function previewPractice(owner: string, currentId: string, signal: AbortSignal) {
   return request<SpecialNextPreview>(owner, '?previewAfter=' + encodeURIComponent(currentId), undefined, signal)
+}
+
+export function syncWritingDraft(owner: string, id: string, base: string | null, draft: WritingDraft) {
+  return request<{ status: 'saved' | 'closed' | 'conflict' }>(owner, '',
+    { action: 'draft', id, base, draft }, AbortSignal.timeout?.(12_000))
 }
 
 export function submitPractice(owner: string, id: string, cells: SpecialCell[], nextRequestId: string, preview?: SpecialNextPreview, signal?: AbortSignal) {

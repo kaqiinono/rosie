@@ -145,7 +145,7 @@ function RecitationSession({ owner, scope, poem, onComplete, nextLabel = '完成
             max={progress.total} aria-label="默写进度" className="flex-1" />
         </div>
       )}
-      <PracticeBoard question={attempt.question} poem={poem} graded={cells ? attempt : undefined}
+      <PracticeBoard target={{ owner, id: attempt.id, draft: attempt.draft }} question={attempt.question} poem={poem} graded={cells ? attempt : undefined}
         disabled={busy} onSubmit={submit}
         reviewFooter={(
           <div className={poem ? 'ml-auto flex flex-wrap items-center gap-3' : 'flex flex-wrap items-center gap-3 border-t border-kid-line pt-3'}>

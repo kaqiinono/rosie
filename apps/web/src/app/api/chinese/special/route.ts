@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { createAdminSupabase, lookupUserFromRequest } from '@/lib/api-auth'
 import {
   refineInk, gradeQuestion, isRecord, parseBook, parseId, previewQuestion, readAttempt, readReviews, readShelf, readSpecialPlanProgress,
-  requireParent, SpecialError, startQuestion, submitQuestion,
+  saveWritingDraft, requireParent, SpecialError, startQuestion, submitQuestion,
 } from '@/lib/chinese-special-practice'
 
 export const runtime = 'nodejs'
@@ -30,6 +30,8 @@ async function handle(request: Request) {
     switch (body.action) {
       case 'start':
         return json(await startQuestion(db, user.id, body))
+      case 'draft':
+        return json(await saveWritingDraft(db, user.id, body))
       case 'submit':
         return json(await submitQuestion(db, user.id, parseId(body.id), body.cells, body.next))
       case 'refine-ink':

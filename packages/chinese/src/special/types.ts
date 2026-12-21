@@ -1,4 +1,5 @@
 import type { InkEvidence } from './inkPolicy'
+import type { WritingDraft } from './writingDraft'
 import type { SpecialKind, SpecialQuestion } from './bank'
 import type { WritingAid } from '../types/chineseCharData'
 import type { ChineseBookSlug } from '../utils/chinese-books'
@@ -69,6 +70,7 @@ export type SpecialAttempt = {
   skipPracticed?: boolean
   order?: PracticeOrder
   question: SpecialQuestion
+  draft?: WritingDraft
   /** Read-only predictions. Only a successful submission reserves the next ID. */
   upcoming?: (SpecialNextPreview & { id: string })[]
   progress?: SpecialProgress
@@ -87,7 +89,7 @@ export type SpecialNextPreview = { question: SpecialQuestion | null; stamp: stri
 export type SpecialSubmitResult = {
   attempt: SpecialAttempt
   nextRequestId?: string
-  confirmed?: Pick<SpecialAttempt, 'id' | 'created_at' | 'upcoming'>
+  confirmed?: Pick<SpecialAttempt, 'id' | 'created_at' | 'upcoming' | 'draft'>
   next?: SpecialStartResult
   nextError?: boolean
 }

@@ -42,3 +42,4 @@ export async function readSpecialCatalog(db: SupabaseClient, book: ChineseBookSl
   }
 }
 export { decideInk, parseReading, type InkEvidence } from './inkPolicy'
+export { parseWritingDraft, type WritingDraft } from './writingDraft'

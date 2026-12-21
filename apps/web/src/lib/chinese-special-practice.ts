@@ -2,6 +2,7 @@ import 'server-only'
 import { createHash } from 'node:crypto'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import {
+  parseWritingDraft, type WritingDraft,
   isOptionalWriting, practiceOutcome, resolveCharacterChoice, decideInk, parseReading, type InkEvidence,
   buildSpecialBank, readSpecialCatalog, specialProgress, specialQuestionHeld, specialKindsForBook, specialWordKind,
   hasRecitationTarget, specialLessonOptions, specialPracticeHref, WRITING_AIDS, type ChineseBookSlug, type GradedCell, type RecitationTarget,
@@ -52,6 +53,7 @@ type StoredScope = {
 
 type Stored = Pick<SpecialAttempt, 'id' | 'book' | 'cells' | 'created_at'> & {
   question: SpecialQuestion & StoredScope
+  writing_draft?: WritingDraft | null
   revision?: number
   in_round?: boolean
 }
@@ -95,6 +97,7 @@ function present(row: Stored): SpecialAttempt & Required<Pick<SpecialAttempt, 'u
   return { id: row.id, book: row.book, question: resolveCharacterChoice(question, row.id), units: scopeUnits ?? [question.unit],
     lessonKeys: scopeLessonKeys, recitation: scopeRecitation, kinds: storedKinds(row.book, row.question), order: scopeOrder ?? 'lesson',
     skipPracticed: scopeSkipPracticed !== false,
+    ...(row.cells === null && row.writing_draft && { draft: row.writing_draft }),
     cells: row.cells, created_at: row.created_at }
 }
 
@@ -269,7 +272,7 @@ export async function startQuestion(db: SupabaseClient, owner: string, body: Rec
   const units = [...new Set<number>(body.units)].sort((a, b) => a - b)
   const recitation = parseRecitation(body, kinds, units)
   // A retry must recover the reserved question even after a curriculum edit.
-  const existing = await db.from(TABLE).select(COLUMNS).eq('user_id', owner).eq('id', id).maybeSingle<Stored>()
+  const existing = await db.from(TABLE).select(`${COLUMNS},writing_draft`).eq('user_id', owner).eq('id', id).maybeSingle<Stored>()
   if (existing.error) throw existing.error
   if (existing.data && existing.data.book !== book) throw new SpecialError('练习教材不一致。')
   const lessonKeys = existing.data ? existing.data.question.scopeLessonKeys : parseLessonKeys(book, units, body.lessonKeys)
@@ -306,15 +309,38 @@ export async function startQuestion(db: SupabaseClient, owner: string, body: Rec
   return { attempt }
 }
 
-async function readStored(db: SupabaseClient, owner: string, id: string) {
-  const { data, error } = await db.from(TABLE).select(`${COLUMNS},revision`).eq('user_id', owner).eq('id', id).maybeSingle<Stored>()
+async function readStored(db: SupabaseClient, owner: string, id: string, withDraft = false) {
+  const fields = withDraft ? `${COLUMNS},revision,writing_draft` : `${COLUMNS},revision`
+  const { data, error } = await db.from(TABLE).select(fields).eq('user_id', owner).eq('id', id).maybeSingle<Stored>()
   if (error) throw error
   if (!data) throw new SpecialError('未找到这次语文练习。', 404)
   return data
 }
 
 export async function readAttempt(db: SupabaseClient, owner: string, id: string) {
-  return practiceResult(db, owner, await readStored(db, owner, id))
+  return practiceResult(db, owner, await readStored(db, owner, id, true))
+}
+
+export async function saveWritingDraft(db: SupabaseClient, owner: string, body: Record<string, unknown>) {
+  const id = parseId(body.id)
+  const base = body.base === null ? null : parseId(body.base)
+  const { data: row, error } = await db.from(TABLE).select('question,version:writing_draft->>version')
+    .eq('user_id', owner).eq('id', id).is('cells', null)
+    .maybeSingle<{ question: SpecialQuestion; version: string | null }>()
+  if (error) throw error
+  if (!row) return { status: 'closed' }
+  const draft = parseWritingDraft(row.question, body.draft)
+  if (!draft || draft.version === base) throw new SpecialError('书写草稿格式无效。')
+  if (row.version === draft.version) return { status: 'saved' }
+  if (row.version !== base) return { status: 'conflict' }
+
+  // Check the version again in the UPDATE. Submission and other devices can race the read.
+  const update = db.from(TABLE).update({ writing_draft: draft })
+    .eq('user_id', owner).eq('id', id).is('cells', null)
+  const guarded = base === null ? update.is('writing_draft', null) : update.eq('writing_draft->>version', base)
+  const result = await guarded.select('id').maybeSingle()
+  if (result.error) throw result.error
+  return { status: result.data ? 'saved' : 'conflict' }
 }
 
 type PreviewContext = { row: Stored; bank: SpecialQuestion[]; holds: string[]; until: number }
@@ -589,7 +615,7 @@ export async function submitQuestion(db: SupabaseClient, owner: string, id: stri
       prepareChoices(owner, reserved, result.next_row, bank, result.completed_indexes, holds)
       if (reserved.question.key === next.key && questionStamp(reserved.question) === next.stamp) {
         return { attempt: current, nextRequestId: reserved.id, confirmed: {
-          id: reserved.id, created_at: reserved.created_at, upcoming: reserved.upcoming,
+          id: reserved.id, created_at: reserved.created_at, upcoming: reserved.upcoming, draft: reserved.draft,
         } }
       }
       return { attempt: current, nextRequestId: reserved.id, next: { attempt: { ...reserved, progress: current.progress } } }
