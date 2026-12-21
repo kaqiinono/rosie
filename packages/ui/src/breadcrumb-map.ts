@@ -18,6 +18,7 @@ export const BREADCRUMB_ROUTES: BreadcrumbRoute[] = [
   { pattern: ['chinese', '[bookSlug]', 'poems', '[id]'], label: '古诗背诵' },
   { pattern: ['setting', 'task-entries'], label: '作业内容管理' },
   { pattern: ['demos'], label: 'Demo 总入口' },
+  { pattern: ['dev-preview', 'pets'], label: '驯龙工坊' },
   { pattern: ['dev-preview', 'workbook'], label: '期末练习册' },
   { pattern: ['workbook'], label: '练习册' },
   { pattern: ['workbook', '[page]'], label: '做练习' },

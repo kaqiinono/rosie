@@ -6,6 +6,12 @@ export const metadata: Metadata = { title: 'Demo 总入口 · Rosie' }
 
 const demos = [
   {
+    href: '/dev-preview/pets',
+    title: '驯龙工坊',
+    description: '转动 3D 展台，给天空蓝幼龙挑选颜色和造型。',
+    icon: <span className="text-2xl">🐉</span>,
+  },
+  {
     href: '/dev-preview/workbook',
     title: '果果的期末练习册',
     description: '语文和数学三页原题，切换原卷与逐题练习，试用手写识别和评分。',
