@@ -47,7 +47,8 @@ function RecitationSession({ owner, scope, poem, onComplete, nextLabel = '完成
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [finished, setFinished] = useState(false)
-  const [outcomes, setOutcomes] = useState<Outcome[]>([])
+  const [gradesById, setGrades] = useState<Record<string, Outcome[]>>({})
+  const outcomes = Object.values(gradesById).flat()
   const started = useRef(false)
   const locked = useRef(false)
   const top = useRef<HTMLDivElement>(null)
@@ -60,7 +61,7 @@ function RecitationSession({ owner, scope, poem, onComplete, nextLabel = '完成
     try {
       const next = await reserve(restart)
       if (next.attempt) {
-        if (restart) setOutcomes([])
+        if (restart) setGrades({})
         setFinished(false)
         setAttempt(next.attempt)
       } else if (next.exhausted && attempt?.cells) {
@@ -92,9 +93,14 @@ function RecitationSession({ owner, scope, poem, onComplete, nextLabel = '完成
     locked.current = true
     setBusy(true)
     try {
-      const { attempt: saved } = await save(attempt, prepareCells)
+      const { attempt: saved, grading } = await save(attempt, prepareCells)
       const grades = saved.cells?.map(cell => cell.outcome) ?? []
-      setOutcomes(previous => previous.concat(grades))
+      setGrades(previous => ({ ...previous, [saved.id]: grades }))
+      void grading.then(cells => {
+        if (!cells) return
+        setGrades(previous => previous[saved.id] ? { ...previous, [saved.id]: cells.map(cell => cell.outcome) } : previous)
+        setAttempt(previous => previous?.id === saved.id ? { ...previous, cells } : previous)
+      })
       setAttempt(saved)
       setFinished(!!saved.progress && saved.progress.total > 0 && saved.progress.completed === saved.progress.total)
     } finally {

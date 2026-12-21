@@ -126,7 +126,7 @@ workspace package.
 | [二上](https://basic.smartedu.cn/tchMaterial/detail?contentType=assets_document&contentId=2ce8f153-7bff-4c97-b6db-9aac414fea19&catalogType=tchMaterial&subCatalog=dzjc) | 12、37、39–40、81–82、93 | 19、26、51、65、79、105 |
 | [二下](https://basic.smartedu.cn/tchMaterial/detail?contentType=assets_document&contentId=0f93b83e-b3c2-4a5d-8acd-ea460ab962d4&catalogType=tchMaterial&subCatalog=dzjc) | 1–2、12、69–70、98、111 | 25、38、52、67、80 |
 
-词语和诗文同时显示各字的田字格，窄屏每行两格。每格可单独撤销和清空，必写字写完、选写字练写或明确跳过后一次提交。笔顺题复用 `CharWriter`。自由默写在提交时通过 `recognizeInk.ts` 在设备上逐格匹配计分字的最终笔迹，保留原始作答笔迹用于复核。字形模板和许可证位于 `apps/web/public/chinese-handwriting/`。更新模板时运行 `python3 packages/chinese/scripts/generate-handwriting-templates.py`。自动判分采用保守的距离和候选差距阈值，识别不确定时提交待批。
+词语和诗文同时显示各字的田字格，窄屏每行两格。每格可单独撤销和清空，必写字写完、选写字练写或明确跳过后一次提交。笔顺题复用 `CharWriter`。自由默写在停笔 450 毫秒后按笔迹对象缓存本地识别。轨迹与 PP-OCRv6 分别在 Worker 运行，只对最终计分字取证。保留原始作答笔迹用于复核。字形模板和许可证位于 `apps/web/public/chinese-handwriting/`。更新模板时运行 `python3 packages/chinese/scripts/generate-handwriting-templates.py`。自动判分由 `inkPolicy.ts` 统一决定。先保存原笔迹和已就绪的本地证据，再由 `refine-ink` 按账号、题号、提交批次和版本补判。页面关闭、识别失败或超时保留待批。只将需要补认的编号笔迹图交给智谱，不发送答案、题干和本地识别结果，使用共享 AI 日限额。分歧不采用多数票，判错需三方一致。易混字有关键笔画检查或保留人工审核。家长 PIN 验证后可复核待批与纠正自动结果，不覆盖已人工判定的字格。历史结果不回算。阈值为初始值，调整前请用独立的已人工核对笔迹分别统计误判对、误判错和待批率。
 
 `/api/chinese/special` 按登录用户读写题目快照、笔迹和逐格结果。写入与批改带并发保护；家长用当前账号 PIN 批改待定字格。迁移 `20261210035622_chinese_special_practice` 已应用至 `rosie-tokyo`。数据库将预留函数、书写记录和历史视图限制给服务端。
 

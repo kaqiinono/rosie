@@ -1,3 +1,4 @@
+import type { InkEvidence } from './inkPolicy'
 import type { SpecialKind, SpecialQuestion } from './bank'
 import type { WritingAid } from '../types/chineseCharData'
 import type { ChineseBookSlug } from '../utils/chinese-books'
@@ -23,6 +24,7 @@ export type RecitationTarget = { poemId: string } | { accumulationId: string }
 export type SpecialCell = {
   strokes: { x: number; y: number }[][]
   recognized: string | null
+  evidence?: InkEvidence
   selection?: string
   /** Explicit choice on an unlearned character, never inferred from an empty pad. */
   skipped?: boolean

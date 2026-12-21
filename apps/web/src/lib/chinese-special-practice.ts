@@ -2,12 +2,13 @@ import 'server-only'
 import { createHash } from 'node:crypto'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import {
-  isOptionalWriting, practiceOutcome, resolveCharacterChoice,
+  isOptionalWriting, practiceOutcome, resolveCharacterChoice, decideInk, parseReading, type InkEvidence,
   buildSpecialBank, readSpecialCatalog, specialProgress, specialQuestionHeld, specialKindsForBook, specialWordKind,
   hasRecitationTarget, specialLessonOptions, specialPracticeHref, WRITING_AIDS, type ChineseBookSlug, type GradedCell, type RecitationTarget,
   type SpecialAttempt, type SpecialKind, type SpecialQuestion, type PracticeOrder, type SpecialStartResult,
   type SpecialNextPreview, type SpecialSubmitResult,
 } from '@rosie/chinese/special-bank'
+import { runHandwritingModel, visionTask } from './handwriting-vision'
 import { isValidParentPin, verifyParentPin } from './parent-pin'
 import { isDistributedRateLimited, isLocallyRateLimited } from './rate-limit'
 
@@ -441,10 +442,67 @@ function markCells(question: SpecialQuestion, input: unknown): GradedCell[] {
       return { strokes, recognized: null, skipped: true, outcome: 'skipped', ...writing }
     }
     if (!strokes.length) throw new SpecialError(optional ? '请练写或选择跳过。' : '请写完必写字。')
-    const outcome = practiceOutcome(question, index, aids, guided) ??
-      (recognized === null ? 'pending' : recognized === expected[index] ? 'correct' : 'incorrect')
-    return { strokes, recognized, outcome, ...writing, ...(guided && { guided, mistakes: Number(cell.mistakes) }) }
+    const outcome = practiceOutcome(question, index, aids, guided)
+    if (outcome) return { strokes, recognized, outcome, ...writing, ...(guided && { guided, mistakes: Number(cell.mistakes) }) }
+    // Old clients and incomplete model results can still submit. A single transcription
+    // is never a grade. Never accept client-supplied outcomes or cloud confirmations.
+    const raw = cell.evidence
+    if (!isRecord(raw) || typeof raw.batch !== 'string' || !/^[a-f0-9-]{36}$/i.test(raw.batch)) {
+      return { strokes, recognized: null, outcome: 'pending' }
+    }
+    const evidence: InkEvidence = { batch: raw.batch, local: parseReading(raw.local) }
+    const decision = decideInk(expected[index], strokes, evidence)
+    evidence.complete = !!evidence.local && !decision.needsVision
+    return { strokes, evidence, recognized: decision.recognized, outcome: decision.outcome }
   })
+}
+
+// The original answer and the reservation for the next question are already committed.
+// This request can only finalize pending cells of the same submission, never resubmit it.
+export async function refineInk(db: SupabaseClient, owner: string, body: Record<string, unknown>, signal: AbortSignal) {
+  const id = parseId(body.id)
+  const row = await readStored(db, owner, id)
+  const readings = body.readings
+  if (!row.cells || !Array.isArray(readings) || readings.length !== row.cells.length) {
+    throw new SpecialError('笔迹与记录不匹配。')
+  }
+  const expected = Array.from(row.question.answer)
+  const needs: number[] = []
+  let changed = false
+  const cells = row.cells.map((cell, index): GradedCell => {
+    const saved = cell.evidence
+    if (cell.manual || cell.outcome !== 'pending' || !saved || saved.complete || saved.batch !== body.batch) return cell
+    const evidence: InkEvidence = { ...saved, local: saved.local ?? parseReading(readings[index]), complete: true }
+    const decision = decideInk(expected[index], cell.strokes, evidence)
+    if (decision.needsVision) needs.push(index)
+    changed = true
+    return { ...cell, evidence, outcome: decision.outcome, recognized: decision.recognized }
+  })
+  if (!changed) return { cells }
+  // Bind the order of the numbered image to the cells selected by the server.
+  const indices = body.indices
+  if (needs.length && needs.length <= 12 && Array.isArray(indices) && indices.length === needs.length &&
+      needs.every((index, i) => index === indices[i])) {
+    const task = visionTask({ image: body.image, types: needs.map(() => 'hanzi') })
+    if (task) {
+      const response = await runHandwritingModel(owner, task, signal)
+      const result = response.ok ? await response.json().catch(() => null) : null
+      const votes: unknown = result?.readings
+      needs.forEach((index, position) => {
+        const cell = cells[index]
+        const vote = Array.isArray(votes) && votes.length === needs.length ? votes[position] : null
+        const evidence = { ...cell.evidence!, vision: typeof vote === 'string' ? vote : null }
+        const decision = decideInk(expected[index], cell.strokes, evidence)
+        cells[index] = { ...cell, evidence, outcome: decision.outcome, recognized: decision.recognized }
+      })
+    }
+  }
+  const revision = row.revision!
+  const { data, error } = await db.from(TABLE).update({ cells, revision: revision + 1 })
+    .eq('user_id', owner).eq('id', id).eq('revision', revision).select('id').maybeSingle()
+  if (error) throw error
+  // A parent or another request won the revision race. Never overwrite their decision.
+  return { cells: data ? cells : (await readStored(db, owner, id)).cells }
 }
 
 async function saveAnswer(db: SupabaseClient, owner: string, id: string, input: unknown): Promise<Stored> {
@@ -558,10 +616,15 @@ export async function requireParent(db: SupabaseClient, owner: string, pin: unkn
   if (!await verifyParentPin(pin, data)) throw new SpecialError('家长密码不正确。', 403)
 }
 
-export async function readReviews(db: SupabaseClient, owner: string, book: string, offset: unknown = 0) {
+export async function readReviews(db: SupabaseClient, owner: string, book: string, offset: unknown = 0, history = false) {
   if (typeof offset !== 'number' || !Number.isSafeInteger(offset) || offset < 0) throw new SpecialError('页码无效。')
-  const { data: pending, error } = await db.from(TABLE).select('id').eq('user_id', owner).eq('book', book)
-    .eq('pending', true).order('created_at').order('id').range(offset, offset + REVIEW_PAGE)
+  const query = db.from(TABLE).select('id').eq('user_id', owner).eq('book', book)
+  if (history) {
+    query.in('question->>kind', ['pinyin', 'word', 'extension', 'poem', 'accumulation'])
+      .or('cells.cs.[{"outcome":"correct"}],cells.cs.[{"outcome":"incorrect"}]')
+  } else query.eq('pending', true)
+  const { data: pending, error } = await query.order('created_at', { ascending: !history })
+    .order('id').range(offset, offset + REVIEW_PAGE)
   if (error) throw error
   if (!pending.length) return { attempts: [], hasMore: false }
   const rows = await db.from(HISTORY).select(COLUMNS).eq('user_id', owner).eq('book', book)
@@ -585,7 +648,9 @@ export async function gradeQuestion(db: SupabaseClient, owner: string, id: strin
     const cell = cells[item.index]
     const outcome = item.correct ? 'correct' : 'incorrect'
     if (cell.manual && cell.outcome === outcome) continue
-    if (cell.outcome !== 'pending') throw new SpecialError('该字格已批改，请重新打开。', 409)
+    const correctable = !cell.manual && !current.question.choice && cell.strokes.length > 0 &&
+      (cell.outcome === 'correct' || cell.outcome === 'incorrect') && item.previous === cell.outcome
+    if (cell.outcome !== 'pending' && !correctable) throw new SpecialError('该字格已更新，请重新打开。', 409)
     cells[item.index] = { ...cell, manual: true, outcome }
     changed = true
   }

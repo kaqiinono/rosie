@@ -9,8 +9,8 @@ import type { PoemEntry } from '../utils/g1b/types'
 import AnswerReview from './AnswerReview'
 import Dictation from './Dictation'
 import type { SpecialQuestion } from './bank'
-import { preloadInkDictionary, recognizeInk } from './recognizeInk'
-import { isOptionalWriting, practiceOutcome, type SpecialAttempt, type SpecialCell } from './types'
+import { readInk } from './inkReader'
+import { isOptionalWriting, type SpecialAttempt, type SpecialCell } from './types'
 
 type Ink = SpecialCell['strokes']
 const canvasSize = { width: 1000, height: 1000 }
@@ -102,10 +102,14 @@ function QuestionBoard({ question, poem, onSubmit, disabled, onDirtyChange, grad
   const guided = character && mode !== 'independent'
   const cell = guided ? { ...traceCell, writingAids: cells[0].writingAids } : cells[0]
   useEffect(() => {
-    if (!character && !review && Array.from(question.answer).some((_, i) => !isOptionalWriting(question, i))) {
-      preloadInkDictionary()
-    }
-  }, [character, review, question])
+    if (character || review || drawing) return
+    const timer = setTimeout(() => {
+      cells.forEach((item, index) => {
+        if (item.strokes.length && !isOptionalWriting(question, index)) readInk(item.strokes)
+      })
+    }, 450)
+    return () => clearTimeout(timer)
+  }, [cells, character, drawing, review, question])
 
   function store(index: number, value: SpecialCell) {
     const next = [...currentCells.current]
@@ -156,14 +160,13 @@ function QuestionBoard({ question, poem, onSubmit, disabled, onDirtyChange, grad
       const snapshot = guided ? [cell] : currentCells.current
       const strokeCount = snapshot.reduce((total, item) => total + item.strokes.length, 0)
       const limit = Math.max(2, Math.floor(32000 / Math.max(1, strokeCount)))
-      await onSubmit(() => Promise.all(snapshot.map(async (item, index) => {
-        const recognize = !character && !item.skipped && !practiceOutcome(question, index, item.writingAids)
-        return {
-          ...item,
-          recognized: item.recognized ?? (recognize ? await recognizeInk(item.strokes) : null),
-          strokes: item.strokes.map(stroke => compactStroke(stroke, limit)),
-        }
-      })))
+      const batch = crypto.randomUUID()
+      await onSubmit(async () => snapshot.map((item, index) => {
+        const strokes = limit >= 192 ? item.strokes : item.strokes.map(stroke => compactStroke(stroke, limit))
+        if (character || item.skipped || isOptionalWriting(question, index)) return { ...item, strokes }
+        // No model wait on the save path. Only evidence for this exact final ink is reused.
+        return { ...item, strokes, evidence: { batch, local: readInk(strokes).result } }
+      }))
     } catch (cause) {
       // Submission failed: fall back to the writing state with the ink intact so the
       // child can try again without losing anything.

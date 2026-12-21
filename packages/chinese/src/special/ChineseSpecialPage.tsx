@@ -208,8 +208,13 @@ function PracticePage({ owner, initialScope, autoStart }: { owner: string; initi
     setBusy(true)
     setReviewDelay(autoAdvance ? 'reading' : 'paused')
     try {
-      const { attempt: saved } = await save(attempt, prepareCells)
+      const { attempt: saved, grading } = await save(attempt, prepareCells)
       setAttempt(previous => previous?.id === attempt.id ? saved : previous)
+      void grading.then(cells => {
+        if (!cells) return
+        setAttempt(previous => previous?.id === saved.id ? { ...previous, cells } : previous)
+        refresh()
+      })
       setDirty(false)
       setPoolState(null)
       setError('')
@@ -365,6 +370,9 @@ function PracticePage({ owner, initialScope, autoStart }: { owner: string; initi
           <Switch size="2" color="orange" checked={autoAdvance} onCheckedChange={changeAutoAdvance} disabled={busy}
             aria-labelledby="special-auto-advance-label" aria-describedby="special-auto-advance-description" />
         </label>
+        <p className="text-sm text-text-secondary">
+          默写先在本机识别。需要补认时，仅发送相关字格的笔迹图给智谱，不附题目或答案。无法确认的字留给家长批改。
+        </p>
         {poolMessage}
         <div className="grid gap-3 border-t border-kid-line pt-4">
           <p role="status" className="text-center text-sm font-bold text-orange-800">{selectionSummary(scope)}</p>

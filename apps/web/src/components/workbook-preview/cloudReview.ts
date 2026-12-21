@@ -1,52 +1,9 @@
+import { inkImage } from '@rosie/ui/handwriting-ocr'
 import { supabase } from '@rosie/core'
-import { assess, cells, hasCurrentReview, rubric, values, type Answers, type Cell, type Practice, type Review } from './practice'
+import { assess, cells, hasCurrentReview, rubric, values, type Answers, type Practice, type Review } from './practice'
 import type { Sheet } from './sheets'
 
 export type RecognitionMode = 'local' | 'smart' | 'compare'
-
-// Render only the selected strokes onto fresh paper. Never screenshot the workbook or the DOM.
-function inkImage(selected: Cell[], answers: Answers) {
-  const canvas = document.createElement('canvas')
-  const sentence = selected[0].field.kind === 'sentence'
-  const columns = Math.min(4,selected.length)
-  const width = sentence ? 1600 : 256
-  const height = 276
-  canvas.width = width*columns
-  canvas.height = height*Math.ceil(selected.length/columns)
-  const ctx = canvas.getContext('2d')
-  if (!ctx) throw new Error('canvas')
-  ctx.fillStyle = 'white'
-  ctx.fillRect(0,0,canvas.width,canvas.height)
-  selected.forEach((cell,i) => {
-    ctx.save()
-    ctx.translate((i%columns)*width,Math.floor(i/columns)*height)
-    ctx.strokeStyle = '#aaa'
-    ctx.strokeRect(1,1,width-2,height-2)
-    ctx.fillStyle = '#444'
-    ctx.font = 'bold 22px sans-serif'
-    ctx.fillText(String(i+1),10,25)
-    const aspect = sentence ? cell.box[2]/cell.box[3] : 1
-    const scale = Math.min(222,(width-24)/aspect)
-    ctx.translate((width-scale*aspect)/2,32+(222-scale)/2)
-    ctx.scale(scale/1000,scale/1000)
-    ctx.strokeStyle = 'black'
-    ctx.fillStyle = 'black'
-    ctx.lineWidth = sentence ? 30 : 40
-    ctx.lineCap = ctx.lineJoin = 'round'
-    for (const stroke of answers[cell.key]?.strokes ?? []) {
-      if (!stroke.length) continue
-      ctx.beginPath()
-      ctx.arc(stroke[0].x,stroke[0].y,ctx.lineWidth/2,0,Math.PI*2)
-      ctx.fill()
-      ctx.beginPath()
-      ctx.moveTo(stroke[0].x,stroke[0].y)
-      for (const p of stroke) ctx.lineTo(p.x,p.y)
-      ctx.stroke()
-    }
-    ctx.restore()
-  })
-  return canvas.toDataURL('image/png')
-}
 
 async function request(owner: string, payload: object, signal: AbortSignal) {
   const { data: { session } } = await supabase.auth.getSession()
@@ -116,7 +73,10 @@ export async function reviewQuestion(owner: string, sheet: Sheet, index: number,
     }
     if (selected.length) {
       const { readings } = await request(owner,{
-        action: 'read', image: inkImage(selected,state.answers), types: selected.map(c => c.field.kind),
+        action: 'read', image: inkImage(selected.map(c => ({
+          strokes: state.answers[c.key]?.strokes ?? [],
+          aspect: c.field.kind === 'sentence' ? c.box[2]/c.box[3] : undefined,
+        }))), types: selected.map(c => c.field.kind),
       },signal)
       if (!Array.isArray(readings) || readings.length !== selected.length) throw new Error('invalid_output')
       selected.forEach(({ key },i) => {

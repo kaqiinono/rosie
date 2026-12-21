@@ -1,12 +1,12 @@
 import { supabase } from '@rosie/core'
 import type { ChineseBookSlug } from '../utils/chinese-books'
 import type { SpecialScope } from './selection'
-import type { SpecialAttempt, SpecialCell, SpecialStartResult, SpecialNextPreview, SpecialSubmitResult } from './types'
+import type { GradedCell, SpecialAttempt, SpecialCell, SpecialStartResult, SpecialNextPreview, SpecialSubmitResult } from './types'
 
 export { specialKindLabels } from './types'
 
 export type SpecialOverview = { pendingCount: number; recent: SpecialAttempt[] }
-export type ParentDecision = { index: number; correct: boolean }
+export type ParentDecision = { index: number; correct: boolean; previous?: GradedCell['outcome'] }
 
 async function request<T>(owner: string, query: string, body?: object, signal?: AbortSignal): Promise<T> {
   const { data, error } = await supabase.auth.getSession()
@@ -55,10 +55,17 @@ export function submitPractice(owner: string, id: string, cells: SpecialCell[], 
   }, signal)
 }
 
-export function readReviews(owner: string, book: ChineseBookSlug, pin: string, offset: number) {
-  return request<{ attempts: SpecialAttempt[]; hasMore: boolean }>(owner, '', { action: 'reviews', book, pin, offset })
+export function readReviews(owner: string, book: ChineseBookSlug, pin: string, offset: number, history = false) {
+  return request<{ attempts: SpecialAttempt[]; hasMore: boolean }>(owner, '', { action: 'reviews', book, pin, offset, history })
 }
 
 export function saveReview(owner: string, id: string, pin: string, decisions: ParentDecision[]) {
   return request<{ attempt: SpecialAttempt }>(owner, '', { action: 'grade', id, pin, decisions })
+}
+
+export function refineSubmission(owner: string, id: string, batch: string, readings: unknown[],
+  indices: number[], image?: string) {
+  return request<{ cells: GradedCell[] }>(owner, '', {
+    action: 'refine-ink', id, batch, readings, indices, image,
+  }, AbortSignal.timeout?.(27_000))
 }
