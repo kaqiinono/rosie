@@ -1,8 +1,8 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import { AppDialog, InlineHandwritingPad, type HandwritingStroke } from '@rosie/ui'
-import { Badge, Button } from '@rosie/ui/themes'
+import { AppDialog, InlineHandwritingPad, Play, X, type HandwritingStroke } from '@rosie/ui'
+import { Badge, Box, Button } from '@rosie/ui/themes'
 import CharWriter, { type WritingProgress } from '../components/chars/CharWriter'
 import { WritingGrid, WritingLayers } from '../components/chars/WritingLayers'
 import { useOptionalChineseContext } from '../context/ChineseContext'
@@ -36,6 +36,65 @@ function padColumns(count: number, compact: boolean) {
   if (count === 3 || count === 6) return 'grid-cols-2 @xl:grid-cols-3'
   if (count === 5) return 'grid-cols-2 @xl:grid-cols-3 @4xl:grid-cols-5'
   return 'grid-cols-2 @2xl:grid-cols-4'
+}
+
+function SkippedCharacter({ char, label, locked, active, onActiveChange, onDemo }: {
+  char: string
+  label: string
+  locked: boolean
+  active: boolean
+  onActiveChange: (active: boolean) => void
+  onDemo: () => void
+}) {
+  const [count, setCount] = useState<number>()
+  const [retry, setRetry] = useState(0)
+  const [stroke, setStroke] = useState(0)
+  const playing = active && !!count
+  const failed = active && count === 0
+  const action = failed ? '重试播放' : active ? '停止播放' : '播放'
+
+  function toggle() {
+    if (active && !failed) {
+      onActiveChange(false)
+      return
+    }
+    setStroke(0)
+    if (count === 0) {
+      setCount(undefined)
+      setRetry(value => value + 1)
+    } else if (count) {
+      onDemo()
+    }
+    onActiveChange(true)
+  }
+
+  function advance() {
+    if (count && stroke + 1 < count) setStroke(stroke + 1)
+    else onActiveChange(false)
+  }
+
+  return <div className="absolute inset-x-0 top-0 aspect-square">
+    <Box asChild position="relative" width="100%" height="100%">
+      <Button type="button" variant="ghost" color="orange" m="0" disabled={locked}
+        aria-label={`${label}，${action}「${char}」的笔顺`} onClick={toggle}>
+        <WritingLayers key={retry} char={char} strokes={[]} view="reference" outline
+          onStrokeCount={value => {
+            setCount(value)
+            if (active && value > 0) onDemo()
+          }}
+          visibleStrokes={playing ? stroke : undefined} hintStroke={playing ? stroke : undefined}
+          replay={playing ? { run: stroke, drawWithinMs: 1100, onEnd: advance } : undefined} />
+        <span className="absolute right-1.5 top-1.5" aria-hidden="true">
+          {active && !failed ? <X size={16} /> : <Play size={16} />}
+        </span>
+      </Button>
+    </Box>
+    {active && !count && <span role="status" className="pointer-events-none absolute inset-x-0 bottom-1 flex justify-center">
+      <Badge color="gray" variant="solid" radius="full">
+        {failed ? '加载失败，点字重试' : '正在加载笔顺…'}
+      </Badge>
+    </span>}
+  </div>
 }
 
 function CharacterLesson({ char, label, locked, hasInk, compact, onApply, onAidShown }: {
@@ -98,6 +157,8 @@ function CharacterLesson({ char, label, locked, hasInk, compact, onApply, onAidS
 export default function MultiWritingPads({ cells, syllables, locked, onInk, onSkipChange, onDrawingChange, onAidShown, answer, unlearned, compact = false }: Props) {
   const chars = Array.from(answer)
   const drawingPads = useRef(new Set<number>())
+  const [demoIndex, setDemoIndex] = useState<number | null>(null)
+  if (demoIndex !== null && !cells[demoIndex]?.skipped) setDemoIndex(null)
 
   // Each pad also reports false on unmount. Only the last active pad can release submission.
   function drawingChanged(index: number, drawing: boolean) {
@@ -143,9 +204,9 @@ export default function MultiWritingPads({ cells, syllables, locked, onInk, onSk
                   maxStrokes={64} readOnly={locked || skipped} strokes={cell.strokes}
                   onChange={strokes => onInk(index, strokes)}
                   onDrawingChange={drawing => drawingChanged(index, drawing)} />
-                {skipped && <div className="pointer-events-none absolute inset-x-0 top-0 aspect-square">
-                  <WritingLayers char={chars[index]} strokes={[]} view="reference" label={`${label}，范字 ${chars[index]}`} />
-                </div>}
+                {skipped && <SkippedCharacter char={chars[index]} label={label} locked={locked}
+                  active={demoIndex === index} onDemo={() => onAidShown(index, 'demo')}
+                  onActiveChange={active => setDemoIndex(current => active ? index : current === index ? null : current)} />}
               </div>
               {!compact && skipped && !locked && <Button type="button" size="4" color="gray" variant="soft"
                 aria-label={`继续写${label}`} onClick={() => onSkipChange(index, false)}>继续写</Button>}
