@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useLayoutEffect, useRef, type RefObject } from 'react'
+import { useCallback, useEffect, useState, type CSSProperties, useId, useLayoutEffect, useRef, type RefObject } from 'react'
 
 const MAGIC_GROW_MS = 200
 const MAGIC_ROTATE_MS = 700
@@ -50,10 +50,37 @@ type MagicWandProps = {
   burst: boolean
 }
 
+type Dust = { id: number; x: number; y: number }
+
+function WandDust({ cloud, onDone }: { cloud: Dust; onDone: (id: number) => void }) {
+  useEffect(() => {
+    const timer = window.setTimeout(() => onDone(cloud.id), 700)
+    return () => window.clearTimeout(timer)
+  }, [cloud.id, onDone])
+  return (
+    <div className="absolute text-xs" style={{ left: cloud.x, top: cloud.y, color: MAGIC_STAR_COLOR }}>
+      {Array.from({ length: 24 }, (_, i) => (
+        <span key={i} className="absolute opacity-0 drop-shadow-[0_0_5px_rgba(162,238,255,.8)]"
+          style={{
+            '--wand-dx': `${Math.sin(i * 2.4) * 22}px`,
+            '--wand-dy': `${22 + (i % 5) * 6}px`,
+            animation: `wand-dust-fall 560ms ease-out ${i * 5}ms`,
+          } as CSSProperties}>
+          {i % 2 === 0 ? '✦' : '·'}
+        </span>
+      ))}
+    </div>
+  )
+}
+
 /** Decorative only: never writes or submits an answer. */
 export default function MagicWand({ container, target, burst }: MagicWandProps) {
   const wand = useRef<HTMLDivElement>(null)
-  const particles = useRef<HTMLDivElement>(null)
+  const nextDustId = useRef(0)
+  const [clouds, setClouds] = useState<Dust[]>([])
+  const removeCloud = useCallback((id: number) => {
+    setClouds(current => current.filter(cloud => cloud.id !== id))
+  }, [])
   const rotation = useRef<HTMLDivElement>(null)
   const previous = useRef<{ x: number; y: number } | null>(null)
 
@@ -72,7 +99,6 @@ export default function MagicWand({ container, target, burst }: MagicWandProps) 
     const to = { x: destination.left - bounds.left + destination.width / 2 - 18, y: destination.top - bounds.top - 34 }
     const pose = (x: number, y: number, scale = 1) => `translate(${x}px, ${y}px) scale(${scale})`
     const animations: Animation[] = []
-    sprite.style.transform = pose(to.x, to.y)
     if (!reduced) {
       const grownAt = MAGIC_GROW_MS / MAGIC_ARRIVAL_MS
       const rotatedAt = (MAGIC_GROW_MS + MAGIC_ROTATE_MS) / MAGIC_ARRIVAL_MS
@@ -89,6 +115,7 @@ export default function MagicWand({ container, target, burst }: MagicWandProps) 
         { transform: pose(to.x, to.y) },
       ]
       const movement = sprite.animate(frames, {
+        fill: 'forwards',
         duration: firstMove ? MAGIC_ARRIVAL_MS : MAGIC_TRAVEL_MS,
         easing: firstMove ? 'linear' : ease,
       })
@@ -97,7 +124,6 @@ export default function MagicWand({ container, target, burst }: MagicWandProps) 
       const handle = rotation.current
       if (handle) {
         const start = firstMove ? 'rotate(-25deg)' : getComputedStyle(handle).transform
-        handle.style.transform = 'rotate(235deg)'
         animations.push(handle.animate(firstMove ? [
           { transform: start },
           { transform: start, offset: grownAt, easing: 'ease-in-out' },
@@ -121,50 +147,41 @@ export default function MagicWand({ container, target, burst }: MagicWandProps) 
     const root = container.current
     const element = root?.querySelector<HTMLElement>(target)
     const handle = rotation.current
-    const cloud = particles.current
-    if (!root || !element || !handle || !cloud) return
+    if (!root || !element || !handle) return
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     if (reduced) return
     const bounds = root.getBoundingClientRect()
     const destination = element.getBoundingClientRect()
     const animations: Animation[] = []
     const start = getComputedStyle(handle).transform
-    handle.style.transform = 'rotate(220deg)'
     const swing = handle.animate([
       { transform: start },
       { transform: 'rotate(205deg)', offset: .6 },
       { transform: 'rotate(220deg)' },
-    ], { duration: 120, easing: 'ease-in-out' })
+    ], { duration: 120, easing: 'ease-in-out', fill: 'forwards' })
     animations.push(swing)
-    if (burst && target.includes('slot') && !reduced) {
+    if (target.includes('slot')) {
       const letter = element.querySelector('span')
       if (letter) animations.push(letter.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150 }))
     }
-    Array.from(cloud.querySelectorAll('[data-particle-template]')).forEach((template, i) => {
-      const particle = template.cloneNode(true) as HTMLElement
-      particle.removeAttribute('data-particle-template')
-      particle.style.left = `${destination.left - bounds.left + destination.width / 2}px`
-      particle.style.top = `${destination.top - bounds.top - 20}px`
-      cloud.appendChild(particle)
-      const falling = particle.animate([
-        { transform: 'translate(0, 0) scale(.3)', opacity: 0 },
-        { opacity: 1, offset: .18 },
-        { transform: `translate(${Math.sin(i * 2.4) * 22}px, ${22 + (i % 5) * 6}px) scale(.1)`, opacity: 0 },
-      ], { duration: 560, delay: i * 5, easing: 'ease-out' })
-      falling.onfinish = () => particle.remove()
-      falling.oncancel = () => particle.remove()
-    })
-    return () => animations.forEach((animation) => animation.cancel())
+    const cloud = {
+      id: nextDustId.current++,
+      x: destination.left - bounds.left + destination.width / 2,
+      y: destination.top - bounds.top - 20,
+    }
+    const frame = requestAnimationFrame(() => setClouds(current => [...current, cloud]))
+    return () => {
+      cancelAnimationFrame(frame)
+      animations.forEach(animation => animation.cancel())
+    }
   }, [container, target, burst])
 
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0 z-20 motion-reduce:hidden">
       <div ref={wand} style={{ width: 36, height: 65, transformOrigin: '18px 14px' }} className="absolute left-0 top-0 drop-shadow-[0_0_12px_rgba(162,238,255,.4)]">
-        <div ref={rotation} style={{ width: 36, height: 65, transformOrigin: '18px 14px' }}><CrystalWand /></div>
+        <div ref={rotation} style={{ transform: 'rotate(235deg)', width: 36, height: 65, transformOrigin: '18px 14px' }}><CrystalWand /></div>
       </div>
-      <div ref={particles} style={{ color: MAGIC_STAR_COLOR }} className="absolute left-0 top-0 text-xs">
-        {Array.from({ length: 24 }, (_, i) => <span key={i} data-particle-template className="absolute opacity-0 drop-shadow-[0_0_5px_rgba(162,238,255,.8)]">{i % 2 === 0 ? '✦' : '·'}</span>)}
-      </div>
+      {clouds.map(cloud => <WandDust key={cloud.id} cloud={cloud} onDone={removeCloud} />)}
     </div>
   )
 }

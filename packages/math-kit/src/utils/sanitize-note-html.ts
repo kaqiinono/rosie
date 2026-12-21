@@ -15,7 +15,6 @@ export function isNoteBodyEmpty(html: string): boolean {
   if (typeof document === 'undefined') {
     return clean.replace(/<[^>]+>/g, '').trim().length === 0
   }
-  const el = document.createElement('div')
-  el.innerHTML = clean
+  const el = new DOMParser().parseFromString(clean, 'text/html').body
   return (el.textContent ?? '').trim().length === 0
 }

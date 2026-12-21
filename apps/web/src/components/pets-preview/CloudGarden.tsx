@@ -205,7 +205,7 @@ function Batch({ pieces, children, shadow = false }: { pieces: Pieces; children:
 }
 
 export function CloudGarden() {
-  const { clay, fruit, shade, blades } = useMemo(plantGarden, [])
+  const { clay, fruit, shade, blades } = useMemo(() => plantGarden(), [])
   const rotor = useRef<Group>(null)
   useFrame(({ clock }, delta) => {
     if (rotor.current) rotor.current.rotation.z -= Math.min(delta, 0.08) * (0.42 + 0.14 * Math.sin(clock.elapsedTime * 0.94))

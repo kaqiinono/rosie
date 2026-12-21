@@ -1,5 +1,6 @@
 'use client'
 
+import { RichText } from '@rosie/ui/RichText'
 import { useMemo } from 'react'
 import Link from 'next/link'
 import clsx from 'clsx'
@@ -13,7 +14,6 @@ import { buildLessonNoteEntries } from '@rosie/math-kit/utils/lesson-note-entrie
 import {
   isRichBodyEmpty,
   RICH_CONTENT_IMG_TW_COMPACT,
-  sanitizeRichHtml,
 } from '@rosie/math-kit/utils/sanitize-summary-html'
 
 type Props = {
@@ -79,7 +79,7 @@ export default function LessonNotesPage({ basePath, lessonId, problems }: Props)
                     {problemTitle}
                   </span>
                 </div>
-                <div
+                <RichText
                   className={clsx(
                     'lesson-note-preview text-text-secondary text-[12px] leading-relaxed',
                     '[&_strong]:text-text-primary [&_strong]:font-bold',
@@ -89,7 +89,7 @@ export default function LessonNotesPage({ basePath, lessonId, problems }: Props)
                     RICH_CONTENT_IMG_TW_COMPACT,
                     RICH_CONTENT_CLEARFIX_TW,
                   )}
-                  dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(note.bodyHtml) }}
+                  format="note" imageBucket="math" html={note.bodyHtml}
                 />
               </>
             )

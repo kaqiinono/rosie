@@ -39,7 +39,7 @@ export function EggWhisper({ actor, family, time }: {
   const root = useRef<InstancedMesh>(null)
   const anchor = useRef<Object3D | null>(null)
   const shape = useMemo(() => sky ? new SphereGeometry(1, 8, 6) : starGeometry(), [sky])
-  const { source, hugs, fall, item, a, b, direction } = useMemo(paths, [])
+  const { source, hugs, fall, item, a, b, direction } = useMemo(() => paths(), [])
   useEffect(() => () => shape.dispose(), [shape])
 
   useFrame(() => {

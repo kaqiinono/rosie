@@ -1,3 +1,4 @@
+import { RichText } from './RichText'
 import type { ReactNode } from 'react'
 
 export type SolutionPanelVariant =
@@ -84,7 +85,7 @@ type ProblemSolutionViewProps = {
   variant?: SolutionPanelVariant
   className?: string
   image?: ReactNode
-  allowTrustedHtml?: boolean
+  formattedAnalysis?: boolean
 }
 
 export default function ProblemSolutionView({
@@ -94,7 +95,7 @@ export default function ProblemSolutionView({
   variant = 'yellow',
   className,
   image,
-  allowTrustedHtml = false,
+  formattedAnalysis = false,
 }: ProblemSolutionViewProps) {
   const styles = VARIANTS[variant]
   return (
@@ -117,8 +118,8 @@ export default function ProblemSolutionView({
               ].join(' ')}
             >
               <span className="shrink-0">💡</span>
-              {allowTrustedHtml ? (
-                <span dangerouslySetInnerHTML={{ __html: item }} />
+              {formattedAnalysis ? (
+                <RichText as="span" format="problem" html={item} />
               ) : (
                 <span>{item}</span>
               )}

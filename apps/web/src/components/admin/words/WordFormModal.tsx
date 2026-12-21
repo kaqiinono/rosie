@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import type { WordEntry, WordVocabType } from '@rosie/core'
 import { enrichWord, parseWordFormsCell, type EnrichResult } from '@rosie/english'
-import { getWordImagePublicUrl, hilite } from '@rosie/english'
+import { getWordImagePublicUrl, HighlightedText } from '@rosie/english'
 import { KW_COLORS, DEFAULT_KW_COLOR, type StageTree } from './types'
 import { AppDialog, FormSelect } from '@rosie/ui'
 import { Button, IconButton, TextArea, TextField } from '@rosie/ui/themes'
@@ -255,8 +255,6 @@ export default function WordFormModal({
       (initial.stage ?? '') !== stage.trim())
 
   const validKeywords = keywords.filter((k) => k[0].trim())
-  const previewHtml =
-    explanation.trim() && validKeywords.length ? hilite(explanation, validKeywords) : ''
 
   return (
     <AppDialog
@@ -592,10 +590,10 @@ export default function WordFormModal({
                     + 添加关键词
                   </Button>
                 </div>
-                {previewHtml && (
+                {explanation.trim() && validKeywords.length > 0 && (
                   <div className="mt-2 rounded-lg bg-white p-2 text-[13px] text-slate-700">
                     <span className="mr-1 text-[11px] font-bold text-slate-400">预览：</span>
-                    <span dangerouslySetInnerHTML={{ __html: previewHtml }} />
+                    <span><HighlightedText text={explanation} keywords={validKeywords} /></span>
                   </div>
                 )}
               </div>

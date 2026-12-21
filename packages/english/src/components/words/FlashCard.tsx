@@ -1,9 +1,9 @@
 'use client'
 
+import { HighlightedText } from './HighlightedText'
 import { useState, type CSSProperties } from 'react'
 import type { WordEntry, WordMasteryInfo } from '@rosie/core'
 import { getWordSizeClass } from '../../utils/phonics'
-import { hilite } from '../../utils/english-helpers'
 import { getWordImagePublicUrl } from '../../utils/word-image'
 import { getWordMasteryLevel, MASTERY_ICON, MASTERY_BORDER } from '@rosie/core'
 import { findPassage, findSentenceForWord } from '../../utils/reading-data'
@@ -59,7 +59,6 @@ export default function FlashCard({
   }[sz]
 
   const delay = Math.min(index * 0.03, 0.25)
-  const explHtml = hilite(entry.explanation, entry.keywords)
   const imageSrc = entry.imagePath ? getWordImagePublicUrl(entry.imagePath) : ''
   const configuredVerbForms = getConfiguredCardVerbForms(entry)
 
@@ -257,9 +256,9 @@ export default function FlashCard({
 
       {/* English definition */}
       <div
-        className="text-center text-[1.15rem] leading-relaxed font-bold text-[#dde8ff] [&_strong]:font-extrabold [&_strong]:text-[#60a5fa]"
-        dangerouslySetInnerHTML={{ __html: explHtml }}
-      />
+        className="text-center text-[1.15rem] leading-relaxed font-bold text-[#dde8ff] [&_strong]:font-extrabold [&_strong]:text-[#60a5fa]">
+        <HighlightedText text={entry.explanation} keywords={entry.keywords} />
+      </div>
 
       {/* Chinese definition */}
       {entry.chineseDef && (

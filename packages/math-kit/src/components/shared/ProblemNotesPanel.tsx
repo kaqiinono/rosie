@@ -1,5 +1,6 @@
 'use client'
 
+import { RichText } from '@rosie/ui/RichText'
 import { useCallback, useState } from 'react'
 import clsx from 'clsx'
 import { NotebookPen } from 'lucide-react'
@@ -12,7 +13,7 @@ import LessonSummaryBody from '@rosie/math-kit/components/shared/LessonSummaryBo
 import { useMathProblemNotesAdmin } from '@rosie/math-kit/hooks/useMathProblemNotesAdmin'
 import { useProblemNotes } from '@rosie/math-kit/hooks/useProblemNotes'
 import { useLessonSummary } from '@rosie/math-kit/hooks/useLessonSummary'
-import { isRichBodyEmpty, sanitizeRichHtml } from '@rosie/math-kit/utils/sanitize-summary-html'
+import { isRichBodyEmpty } from '@rosie/math-kit/utils/sanitize-summary-html'
 import ProblemDraftActions from './ProblemDraftActions'
 import ProblemVideoReplay from './ProblemVideoReplay'
 
@@ -361,9 +362,9 @@ export default function ProblemNotesPanel({ problemId, problem, planPractice, cl
               )}
               {notes.map((note, i) => (
                 <article key={note.id} className="ql-note-item">
-                  <div
+                  <RichText
                     className="ql-note-content"
-                    dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(note.bodyHtml) }}
+                    format="note" imageBucket="math" html={note.bodyHtml}
                   />
                   {i < notes.length - 1 && <hr className="ql-note-divider" />}
                 </article>

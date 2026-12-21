@@ -1,5 +1,6 @@
 'use client'
 
+import { RichText } from '@rosie/ui/RichText'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { AiChatPanel, stripHtml, type AgentBlock } from '@rosie/ai'
@@ -687,13 +688,6 @@ function EmbeddedPassage({ block, active }: { block: PassageBlock; active: boole
   )
 }
 
-function sanitizeProblemHtml(html: string): string {
-  return html
-    .replace(/<script[\s\S]*?<\/script>/gi, '')
-    .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-    .replace(/javascript\s*:/gi, '')
-}
-
 function EmbeddedMathProblemCard({
   problemId,
   renderRemainingActions,
@@ -719,7 +713,6 @@ function EmbeddedMathProblemCard({
   }
 
   const { problem } = entry
-  const problemHtml = sanitizeProblemHtml(problem.text)
   const analysisSteps = (problem.analysis ?? []).map((s) => stripHtml(s))
 
   return (
@@ -727,9 +720,9 @@ function EmbeddedMathProblemCard({
       <div className="text-sm font-bold text-indigo-950">{problem.title}</div>
       <div className="border-kid-line rounded-lg border-2 bg-slate-50 p-3">
         <div className="mb-1 text-xs font-bold text-slate-600">📝 题目</div>
-        <div
+        <RichText
           className="text-sm leading-relaxed text-slate-800 [&_img]:my-1 [&_img]:max-w-full [&_img]:rounded-lg"
-          dangerouslySetInnerHTML={{ __html: problemHtml }}
+          format="problem" html={problem.text}
         />
       </div>
       {analysisSteps.length > 0 ? (
@@ -738,7 +731,7 @@ function EmbeddedMathProblemCard({
           heading="解题过程"
           headingIcon="💡"
           variant="yellow"
-          allowTrustedHtml
+          formattedAnalysis
         />
       ) : null}
       {renderRemainingActions()}

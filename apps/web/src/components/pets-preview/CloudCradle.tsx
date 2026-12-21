@@ -146,7 +146,7 @@ function sculptCradle() {
 const ignoreRay = () => {}
 
 export function CloudCradle() {
-  const parts = useMemo(sculptCradle, [])
+  const parts = useMemo(() => sculptCradle(), [])
   useEffect(() => () => { for (const part of Object.values(parts)) part.dispose() }, [parts])
   return (
     <group name="cloud-cradle">

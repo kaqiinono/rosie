@@ -94,22 +94,24 @@ export function CloudSky({ twilight }: { twilight: boolean }) {
 export function IslandFootprints() {
   const stance = useStance()
   const shade = useRef<Mesh>(null)
+  const material = useRef<ShaderMaterial>(null)
   const data = useMemo(() => ({ paws: { value: new Float32Array(12) } }), [])
   useFrame(() => {
-    if (!stance) return
+    if (!stance || !material.current) return
+    const paws: Float32Array = material.current.uniforms.paws.value
     const { feet, shift, dip } = stance.current
     shade.current!.position.x = shift
     for (let i = 0; i < pawIds.length; i++) {
       const { x, y, z } = feet[pawIds[i]]
-      data.paws.value[3 * i] = x - shift
-      data.paws.value[3 * i + 1] = Math.max(0, y + dip * 0.08)
-      data.paws.value[3 * i + 2] = z
+      paws[3 * i] = x - shift
+      paws[3 * i + 1] = Math.max(0, y + dip * 0.08)
+      paws[3 * i + 2] = z
     }
   })
   return (
     <mesh ref={shade} rotation-x={-Math.PI / 2} position-y={0.009}>
       <planeGeometry args={[3, 3.8]} />
-      <shaderMaterial transparent depthWrite={false} uniforms={data}
+      <shaderMaterial ref={material} transparent depthWrite={false} uniforms={data}
         vertexShader={`
           varying vec2 ground;
           void main() {
@@ -142,11 +144,12 @@ export function StarTrail({ journey }: { journey: RefObject<Journey> }) {
   const marker = useRef<Group>(null)
   const beacon = useRef<Mesh>(null)
   const sparks = useRef<InstancedMesh>(null)
-  const star = useMemo(starGeometry, [])
-  const particle = useMemo(() => new Object3D(), [])
+  const star = useMemo(() => starGeometry(), [])
+  const particleRef = useRef(new Object3D())
   useEffect(() => () => star.dispose(), [star])
   useFrame(({ camera }) => {
     const { moving, goal, elapsed, position, arrival } = journey.current
+    const particle = particleRef.current
     const light = marker.current!, trail = sparks.current!
     light.visible = moving
     trail.visible = moving || arrival < 1

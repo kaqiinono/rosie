@@ -5,8 +5,8 @@ export function createWheelAudio(getPreferences) {
   let chargeGain = null;
   let activeUtterance = null;
 
-  function ensureAudio() {
-    if (!getPreferences().soundOn) return null;
+  function ensureAudio(enabling = false) {
+    if (!enabling && !getPreferences().soundOn) return null;
     try {
       if (!audioCtx) {
         const Ctx = window.AudioContext || window.webkitAudioContext;

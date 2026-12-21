@@ -1,7 +1,7 @@
 'use client'
 
-import { sanitizeProblemText } from '@rosie/math-kit/utils/sanitize-problem-text'
 
+import { RichText } from '@rosie/ui/RichText'
 import { useState, useEffect } from 'react'
 import NumberPadField from '@rosie/math-kit/components/shared/NumberPadField'
 import type { Problem } from '@rosie/core'
@@ -150,9 +150,9 @@ export default function ProblemDetail({
         <DifficultyStars level={problem.difficulty} size="md" />
 
         {/* Problem text */}
-        <div
+        <RichText
           className="border-app-blue text-text-secondary [&>strong]:text-text-primary mb-3.5 rounded-lg border-l-3 bg-[#f8faff] px-3.5 py-3 text-sm leading-relaxed [&>strong]:font-bold"
-          dangerouslySetInnerHTML={{ __html: sanitizeProblemText(problem.text) }}
+          format="problem" html={problem.text}
         />
       </div>
     </div>

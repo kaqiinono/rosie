@@ -1,3 +1,4 @@
+import type { TomatoController } from './useTomatoTimer'
 import type { TomatoState } from './timerTypes'
 import { TomatoButton } from './TomatoControls'
 
@@ -13,8 +14,7 @@ export type TomatoStatsList = {
   history: TomatoState['history']
 }
 
-export function TaskList({ model }: { model: TomatoTaskList | undefined }) {
-  if (!model) return null
+export function TaskList({ model, onChange }: { model: TomatoTaskList; onChange: TomatoController['changeTask'] }) {
   if (!model.tasks.length) return <div className="empty-box">还没有小任务哦！<br />在上面添加一个，或点「✨ 推荐计划」快速开始吧~</div>
 
   return model.tasks.map(task => {
@@ -22,8 +22,8 @@ export function TaskList({ model }: { model: TomatoTaskList | undefined }) {
     const slots = Math.min(30, Math.max(task.est, task.doneTomatoes))
     const tomatoes = Math.min(slots, task.doneTomatoes)
 
-    return <div key={task.id} className={`task-item ${active ? 'active-task' : ''} ${task.completed ? 'completed' : ''}`} data-task-id={task.id}>
-      <TomatoButton className="task-check" data-task-toggle={task.id} title="标记完成">{task.completed ? '✓' : ''}</TomatoButton>
+    return <div key={task.id} className={`task-item ${active ? 'active-task' : ''} ${task.completed ? 'completed' : ''}`} data-task-id={task.id} onClick={() => onChange(task.id, 'select')}>
+      <TomatoButton className="task-check" onClick={e => { e.stopPropagation(); onChange(task.id, 'toggle') }} title="标记完成">{task.completed ? '✓' : ''}</TomatoButton>
       <span className="task-icon">{task.icon}</span>
       <div className="task-body">
         <div className="task-name">{task.title}</div>
@@ -33,14 +33,14 @@ export function TaskList({ model }: { model: TomatoTaskList | undefined }) {
         </div>
       </div>
       <div className="task-actions">
-        <TomatoButton className="icon-mini-btn" data-task-del={task.id} title="删除任务">🗑️</TomatoButton>
+        <TomatoButton className="icon-mini-btn" onClick={e => { e.stopPropagation(); onChange(task.id, 'delete') }} title="删除任务">🗑️</TomatoButton>
       </div>
     </div>
   })
 }
 
-export function Badges({ model }: { model: TomatoRewardList | undefined }) {
-  return model?.badges.map(badge => {
+export function Badges({ model }: { model: TomatoRewardList }) {
+  return model.badges.map(badge => {
     const unlocked = model.unlocked.includes(badge.id)
     return <div key={badge.id} className={`badge-card ${unlocked ? 'unlocked' : ''}`}>
       <div className="badge-icon-wrap">{badge.icon}</div>
@@ -54,8 +54,7 @@ export function Badges({ model }: { model: TomatoRewardList | undefined }) {
   })
 }
 
-export function CouponShop({ model }: { model: TomatoRewardList | undefined }) {
-  if (!model) return null
+export function CouponShop({ model, timer }: { model: TomatoRewardList; timer: Pick<TomatoController, 'redeem' | 'deleteCoupon'> }) {
   if (!model.coupons.length) return <div className="empty-box">暂无心愿券，点右上角「添加心愿」创建一个吧~</div>
 
   return model.coupons.map(coupon => <div key={coupon.id} className="coupon-card">
@@ -67,14 +66,13 @@ export function CouponShop({ model }: { model: TomatoRewardList | undefined }) {
       </div>
     </div>
     <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-      <TomatoButton className="btn-toy btn-sm btn-star" data-redeem-coupon={coupon.id}>兑换 ✨</TomatoButton>
-      <TomatoButton className="icon-mini-btn" data-del-coupon={coupon.id} title="删除">🗑️</TomatoButton>
+      <TomatoButton className="btn-toy btn-sm btn-star" onClick={() => timer.redeem(coupon.id)}>兑换 ✨</TomatoButton>
+      <TomatoButton className="icon-mini-btn" onClick={() => timer.deleteCoupon(coupon.id)} title="删除">🗑️</TomatoButton>
     </div>
   </div>)
 }
 
-export function RedeemedCoupons({ model }: { model: TomatoRewardList | undefined }) {
-  if (!model) return null
+export function RedeemedCoupons({ model, onFulfill }: { model: TomatoRewardList; onFulfill: TomatoController['fulfill'] }) {
   if (!model.redeemed.length) return <div className="empty-box">还没有兑换过心愿券哦，加油攒星星吧！⭐</div>
 
   return model.redeemed.map(coupon => <div key={coupon.id} className="coupon-card redeemed-ticket" style={coupon.fulfilled ? { opacity: 0.65 } : undefined}>
@@ -85,12 +83,11 @@ export function RedeemedCoupons({ model }: { model: TomatoRewardList | undefined
         <div className="text-sub" style={{ fontSize: 11.5 }}>兑换时间：{coupon.redeemedAt} · 花费 {coupon.cost}⭐</div>
       </div>
     </div>
-    {!coupon.fulfilled && <TomatoButton className="btn-toy btn-sm btn-green" data-fulfill-coupon={coupon.id}>家长确认已兑现</TomatoButton>}
+    {!coupon.fulfilled && <TomatoButton className="btn-toy btn-sm btn-green" onClick={() => onFulfill(coupon.id)}>家长确认已兑现</TomatoButton>}
   </div>)
 }
 
-export function WeeklyChart({ model }: { model: TomatoStatsList | undefined }) {
-  if (!model) return null
+export function WeeklyChart({ model }: { model: TomatoStatsList }) {
   const maximum = Math.max(30, ...model.days.map(day => day.minutes))
   const width = 500
   const height = 210
@@ -114,8 +111,7 @@ export function WeeklyChart({ model }: { model: TomatoStatsList | undefined }) {
   </svg>
 }
 
-export function FocusHistory({ model }: { model: TomatoStatsList | undefined }) {
-  if (!model) return null
+export function FocusHistory({ model }: { model: TomatoStatsList }) {
   if (!model.history.length) return <div className="empty-box">还没有完成的专注记录哦，快去完成第 1 颗小番茄吧！🍅</div>
 
   return model.history.map(entry => <div key={entry.id} className="history-row">

@@ -1,12 +1,12 @@
 'use client'
 
+import { RichText } from '@rosie/ui/RichText'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { calcPlannedQuestionCount, checkAnswer, formatAnswer } from '@rosie/calc'
 import SpellTiles from '@rosie/english/components/words/SpellTiles'
 import PlanExtraQuestionView from '@rosie/english/components/words/PlanExtraQuestionView'
 import { isAcceptedSpelling } from '@rosie/english/utils/english-helpers'
 import { planAssignmentId } from '@rosie/math-kit/utils/math-helpers'
-import { sanitizeProblemText } from '@rosie/math-kit/utils/sanitize-problem-text'
 import { isCompleteNumber } from '@rosie/math-kit/utils/numeric-entry'
 import NumberPadField from '@rosie/math-kit/components/shared/NumberPadField'
 import { DarkScope, StickerCard } from '@rosie/ui'
@@ -207,7 +207,7 @@ function MathQuestion({ question, change, day, planId }: Omit<Props, 'state'> & 
 
   return <form className="flex flex-col gap-3" onSubmit={submit}>
     <h2 className="text-lg font-bold">{question.title}</h2>
-    <div className="whitespace-pre-line" dangerouslySetInnerHTML={{ __html: sanitizeProblemText(question.text) }} />
+    <RichText className="whitespace-pre-line" format="problem" html={question.text} />
     {question.images.map((blob, index) => <LocalImage key={index} blob={blob} alt="题目插图" />)}
     {question.questions.map((part, index) => <label className="grid gap-1" key={index}>
       {part.label || '第 ' + (index + 1) + ' 问'}
@@ -224,8 +224,8 @@ function MathQuestion({ question, change, day, planId }: Omit<Props, 'state'> & 
       </Button>}
     </div>
     {analysis && <div className="grid gap-2">
-      {question.analysis.map((line, index) => <div key={index}
-        dangerouslySetInnerHTML={{ __html: sanitizeProblemText(line) }} />)}
+      {question.analysis.map((line, index) => <RichText key={index}
+        format="problem" html={line} />)}
       {question.solutionImage && <LocalImage blob={question.solutionImage} alt="题解插图" />}
     </div>}
   </form>

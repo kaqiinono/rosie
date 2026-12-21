@@ -1,5 +1,6 @@
 'use client'
 
+import { RichText } from '@rosie/ui/RichText'
 import { useCallback, useState } from 'react'
 import { useAuth } from '@rosie/core'
 import type { Problem } from '@rosie/core'
@@ -14,7 +15,6 @@ import {
   isRichBodyEmpty,
   sanitizeRichHtml,
 } from '@rosie/math-kit/utils/sanitize-summary-html'
-import { sanitizeProblemText } from '@rosie/math-kit/utils/sanitize-problem-text'
 import { Button, IconButton } from '@rosie/ui/themes'
 
 type AdminApi = ReturnType<typeof useMathProblemNotesAdmin>
@@ -36,9 +36,9 @@ function ProblemContextCard({ problem }: { problem: Problem }) {
         </span>
         <span className="text-[10px] text-slate-400">{problem.finalQ}</span>
       </div>
-      <div
+      <RichText
         className="text-[12px] leading-relaxed text-slate-700 [&_strong]:font-bold [&_strong]:text-slate-900"
-        dangerouslySetInnerHTML={{ __html: sanitizeProblemText(problem.text) }}
+        format="problem" html={problem.text}
       />
     </div>
   )
@@ -152,9 +152,9 @@ function NoteRow({
 
   return (
     <div className="border-kid-line rounded-xl border-2 bg-white p-3">
-      <div
+      <RichText
         className={`note-preview text-[12px] leading-relaxed text-slate-700 [&_ol]:list-decimal [&_ol]:pl-5 [&_strong]:font-bold [&_ul]:list-disc [&_ul]:pl-5 ${RICH_CONTENT_IMG_TW} ${RICH_CONTENT_CLEARFIX_TW}`}
-        dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(note.bodyHtml) }}
+        format="note" imageBucket="math" html={note.bodyHtml}
       />
       <div className="mt-2 flex flex-wrap gap-1.5">
         <Button

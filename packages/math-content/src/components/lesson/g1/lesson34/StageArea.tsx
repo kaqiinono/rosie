@@ -30,13 +30,6 @@ export default function StageArea({ stageLabel, emoji, price, A, B, mode, step }
   const arrowIcon = isMerge ? '⬇️' : '⬆️'
   const arrowText = isMerge ? '合在一起' : '拆成两份'
 
-  const leftTitle = isMerge
-    ? `妈妈买的：<span class="text-red-600">${A}</span> 袋`
-    : `妈妈的：<span class="text-red-600">${A}</span> 袋`
-  const rightTitle = isMerge
-    ? `爸爸买的：<span class="text-red-600">${B}</span> 袋`
-    : `爸爸的：<span class="text-red-600">${B}</span> 袋`
-
   return (
     <StickerCard elevation="sm" className="relative">
       <div className="mb-1.5 text-center text-xs font-semibold tracking-wider text-slate-400">
@@ -67,9 +60,9 @@ export default function StageArea({ stageLabel, emoji, price, A, B, mode, step }
               }`}
             >
               <div
-                className="rounded-[10px] bg-slate-100 px-2.5 py-0.5 text-sm font-bold text-slate-600"
-                dangerouslySetInnerHTML={{ __html: leftTitle }}
-              />
+                className="rounded-[10px] bg-slate-100 px-2.5 py-0.5 text-sm font-bold text-slate-600">
+                妈妈{isMerge ? '买的' : '的'}：<span className="text-red-600">{A}</span> 袋
+              </div>
               <div className="flex max-w-[280px] flex-wrap justify-center gap-1.5">
                 {showGroupLeft &&
                   Array.from({ length: A }).map((_, i) => (
@@ -93,9 +86,9 @@ export default function StageArea({ stageLabel, emoji, price, A, B, mode, step }
               }`}
             >
               <div
-                className="rounded-[10px] bg-slate-100 px-2.5 py-0.5 text-sm font-bold text-slate-600"
-                dangerouslySetInnerHTML={{ __html: rightTitle }}
-              />
+                className="rounded-[10px] bg-slate-100 px-2.5 py-0.5 text-sm font-bold text-slate-600">
+                爸爸{isMerge ? '买的' : '的'}：<span className="text-red-600">{B}</span> 袋
+              </div>
               <div className="flex max-w-[280px] flex-wrap justify-center gap-1.5">
                 {showGroupRight &&
                   Array.from({ length: B }).map((_, i) => (

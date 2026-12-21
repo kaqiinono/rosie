@@ -92,6 +92,7 @@ export type {
   VocabRangeFilterVariant,
   UseVocabRangeFilterOptions,
 } from './components/words/vocab-range-filter'
+export { HighlightedText } from './components/words/HighlightedText'
 export { default as FlashCard } from './components/words/FlashCard'
 export { default as ImmersiveMode } from './components/words/ImmersiveMode'
 export { default as ImportModal } from './components/words/ImportModal'

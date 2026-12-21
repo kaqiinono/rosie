@@ -1006,8 +1006,10 @@
     transform: scale(1);
   }
 }
-.tg-bump {
-  animation: tg-bump 0.45s var(--tg-spring);
+@media (prefers-reduced-motion: no-preference) {
+  [data-reward-bump] {
+    animation: tg-bump 0.45s var(--tg-spring);
+  }
 }
 @keyframes tg-bump {
   0% {
@@ -1063,7 +1065,7 @@
   .tg-wish-button[data-wish-ready='true']:enabled::after {
     animation: tg-wish-breathe 2s ease-in-out infinite;
   }
-  .tg-wish-hint {
+  .tg-wish-button[data-wish-hint] {
     animation: shakeReturn 220ms ease-out;
   }
 }

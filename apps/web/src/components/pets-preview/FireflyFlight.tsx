@@ -25,7 +25,7 @@ export function FireflyFlight({ journey, targets, found, visiting, returning, on
   const flights = useMemo(() => fireflies.map(() => ({
     bug: createRef<Group>(), ring: createRef<Mesh>(), from: new Vector3(), joined: -1,
   })), [])
-  const target = useMemo(() => new Vector3(), [])
+  const targetRef = useRef(new Vector3())
   const elapsed = useRef(0)
   const delivery = useRef(0)
 
@@ -33,6 +33,7 @@ export function FireflyFlight({ journey, targets, found, visiting, returning, on
     const dt = Math.min(delta, 0.067)
     elapsed.current += dt
     const t = elapsed.current
+    const target = targetRef.current
     const path = journey.current
     const previous = delivery.current
     delivery.current = returning ? Math.min(homeAt, previous + dt) : 0

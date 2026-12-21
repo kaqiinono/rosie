@@ -40,6 +40,9 @@ jobs:
       - name: Visual style check
         run: node scripts/check-visual-style.mjs
 
+      - name: HTML rendering boundaries
+        run: node scripts/check-html-rendering.mjs
+
       - name: Typecheck
         run: pnpm typecheck
 

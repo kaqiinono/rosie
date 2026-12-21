@@ -1,7 +1,7 @@
 'use client'
 
-import { sanitizeProblemText } from '@rosie/math-kit/utils/sanitize-problem-text'
 
+import { RichText } from '@rosie/ui/RichText'
 import { useProblemAnswer } from '@rosie/math-kit/hooks/useProblemAnswer'
 import NumericAnswerPanel from '@rosie/math-kit/components/shared/NumericAnswerPanel'
 import type { Problem } from '@rosie/core'
@@ -52,9 +52,9 @@ export default function ProblemDetail({
           {problem.tagLabel}
         </span>
         <DifficultyStars level={problem.difficulty} size="md" />
-        <div
+        <RichText
           className="text-text-secondary [&>strong]:text-text-primary mb-3.5 rounded-lg border-l-3 border-sky-300 bg-sky-50 px-3.5 py-3 text-sm leading-relaxed [&>strong]:font-bold"
-          dangerouslySetInnerHTML={{ __html: sanitizeProblemText(problem.text) }}
+          format="problem" html={problem.text}
         />
       </div>
       <ProblemFigureImage problem={problem} />

@@ -5,7 +5,7 @@ import type { TimetableCourse, TimetableOccurrence } from '../../types'
 import { atTime, displayTime, localDate } from '../../time'
 import { recurrenceLabel } from '../../timetable'
 import { Button, TextField } from '@rosie/ui/themes'
-import { useTimetable, Field, weekdays } from '../shared'
+import { useFormValidation, useTimetable, Field, weekdays } from '../shared'
 import TimetableDialog from './TimetableDialog'
 import { clockTime, statusLabel, courseColor } from './presentation'
 
@@ -25,6 +25,7 @@ export default function CourseDetails({
   returnFocusRef?: RefObject<HTMLElement | null>
 }) {
   const { api, notify } = useTimetable()
+  const { validateForm, fieldProps } = useFormValidation('course-detail-error')
   const [action, setAction] = useState<'detail' | 'adjust' | 'archive'>(initialAction)
   const [date, setDate] = useState(
     occurrence ? localDate(new Date(occurrence.starts_at)) : localDate(),
@@ -86,27 +87,10 @@ export default function CourseDetails({
       {action === 'adjust' && occurrence ? (
         <form
           noValidate
-          onInput={(e) => {
-            const field = e.target
-            if (
-              field instanceof HTMLInputElement ||
-              field instanceof HTMLSelectElement ||
-              field instanceof HTMLTextAreaElement
-            ) {
-              field.removeAttribute('aria-invalid')
-              field.removeAttribute('aria-describedby')
-            }
-          }}
           className="space-y-4"
           onSubmit={(e) => {
             e.preventDefault()
-            if (!e.currentTarget.checkValidity()) {
-              const invalid = e.currentTarget.querySelector<
-                HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
-              >('input:invalid, select:invalid, textarea:invalid')
-              invalid?.setAttribute('aria-invalid', 'true')
-              invalid?.setAttribute('aria-describedby', 'course-detail-error')
-              invalid?.focus()
+            if (!validateForm(e.currentTarget)) {
               setError('请填写有效的日期和时间。')
               return
             }
@@ -137,7 +121,7 @@ export default function CourseDetails({
           </p>
           <fieldset disabled={busy} className="grid gap-3 sm:grid-cols-2">
             <Field label="改至日期">
-              <TextField.Root
+              <TextField.Root {...fieldProps('date')}
                 size="2"
                 required
                 type="date"
@@ -149,7 +133,7 @@ export default function CourseDetails({
               />
             </Field>
             <Field label="开始时间">
-              <TextField.Root
+              <TextField.Root {...fieldProps('start')}
                 size="2"
                 required
                 type="time"
@@ -158,7 +142,7 @@ export default function CourseDetails({
               />
             </Field>
             <Field label="结束日期">
-              <TextField.Root
+              <TextField.Root {...fieldProps('endDate')}
                 size="2"
                 required
                 type="date"
@@ -168,7 +152,7 @@ export default function CourseDetails({
               />
             </Field>
             <Field label="结束时间">
-              <TextField.Root
+              <TextField.Root {...fieldProps('end')}
                 size="2"
                 required
                 type="time"

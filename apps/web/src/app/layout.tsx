@@ -1,6 +1,6 @@
 import { Theme } from '@rosie/ui/themes'
 import type { Metadata, Viewport } from 'next'
-import { ServiceWorkerRegistrar } from '@rosie/ui'
+import { CandyParticleProvider, ConfettiLayer, ServiceWorkerRegistrar } from '@rosie/ui'
 import BaiduAudioSessionCleanup from '@/components/BaiduAudioSessionCleanup'
 import ExamSessionLifecycle from '@/components/exams/ExamSessionLifecycle'
 import { AuthProvider, ImmersiveProvider } from '@rosie/core'
@@ -39,24 +39,27 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="zh-CN">
       <body className="text-text-primary min-h-screen font-sans antialiased">
-        <Theme
-          appearance="light"
-          accentColor="amber"
-          grayColor="sand"
-          radius="full"
-          panelBackground="solid"
-          hasBackground={false}
-        >
-          <AuthProvider>
-            <OfflineAccount />
-            <BaiduAudioSessionCleanup />
-            <ExamSessionLifecycle />
-            <ImmersiveProvider>
-              <ServiceWorkerRegistrar />
-              <AppContent>{children}</AppContent>
-            </ImmersiveProvider>
-          </AuthProvider>
-        </Theme>
+        <ConfettiLayer />
+        <CandyParticleProvider>
+          <Theme
+            appearance="light"
+            accentColor="amber"
+            grayColor="sand"
+            radius="full"
+            panelBackground="solid"
+            hasBackground={false}
+          >
+            <AuthProvider>
+              <OfflineAccount />
+              <BaiduAudioSessionCleanup />
+              <ExamSessionLifecycle />
+              <ImmersiveProvider>
+                <ServiceWorkerRegistrar />
+                <AppContent>{children}</AppContent>
+              </ImmersiveProvider>
+            </AuthProvider>
+          </Theme>
+        </CandyParticleProvider>
       </body>
     </html>
   )

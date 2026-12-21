@@ -1,6 +1,7 @@
 // @rosie/ui — shared presentational components (chrome, buttons, backgrounds).
 export { default as AccountBar } from './AccountBar'
 export { default as AnalysisImage } from './AnalysisImage'
+export { RichText } from './RichText'
 export { default as ProblemSolutionView } from './ProblemSolutionView'
 export type { SolutionPanelVariant } from './ProblemSolutionView'
 export {
@@ -63,6 +64,7 @@ export { default as ServiceWorkerRegistrar } from './ServiceWorkerRegistrar'
 export { default as TopRightBar } from './TopRightBar'
 export { default as CandyButton } from './CandyButton'
 export * from './CandyButton'
+export { ConfettiLayer } from './ConfettiLayer'
 export { default as JellyButton } from './JellyButton'
 export * from './JellyButton'
 export { AppDialog } from './AppDialog'

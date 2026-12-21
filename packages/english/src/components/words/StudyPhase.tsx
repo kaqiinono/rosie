@@ -1,8 +1,8 @@
 'use client'
 
+import { HighlightedText } from './HighlightedText'
 import { useState, type ReactNode } from 'react'
 import type { WordEntry } from '@rosie/core'
-import { hilite, highlightExample } from '../../utils/english-helpers'
 import { getWordImagePublicUrl } from '../../utils/word-image'
 import PhonicsWord from './PhonicsWord'
 import SpeakButton from './SpeakButton'
@@ -338,11 +338,9 @@ export default function StudyPhase({
                 例句
               </div>
               <div
-                className="text-[1rem] leading-loose text-[rgba(200,200,255,.5)] italic [&_strong]:font-extrabold [&_strong]:text-[#4ade80] [&_strong]:not-italic"
-                dangerouslySetInnerHTML={{
-                  __html: highlightExample(entry.example, entry.word),
-                }}
-              />
+                className="text-[1rem] leading-loose text-[rgba(200,200,255,.5)] italic [&_strong]:font-extrabold [&_strong]:text-[#4ade80] [&_strong]:not-italic">
+                <HighlightedText text={entry.example} word={entry.word} />
+              </div>
             </div>
           )}
         </div>
@@ -373,11 +371,9 @@ export default function StudyPhase({
               释义
             </div>
             <div
-              className="text-[clamp(1rem,2.5vw,1.45rem)] leading-loose font-bold text-[#f0f0ff]"
-              dangerouslySetInnerHTML={{
-                __html: hilite(entry.explanation, entry.keywords),
-              }}
-            />
+              className="text-[clamp(1rem,2.5vw,1.45rem)] leading-loose font-bold text-[#f0f0ff]">
+              <HighlightedText text={entry.explanation} keywords={entry.keywords} />
+            </div>
             {entry.chineseDef && (
               <div className="text-[clamp(.82rem,1.8vw,1rem)] leading-relaxed text-white/35">
                 {entry.chineseDef}

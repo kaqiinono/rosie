@@ -156,6 +156,7 @@ export function useFlowerCode(order?: readonly number[]) {
 
   return {
     ...state, targets, sound, toggleSound, knock, open, watch, leave, reset, advance,
+    advanceSpell(dt: number) { spell.current += dt },
     spell: phase === 'spell' ? spell : undefined,
     answered: phase === 'watch' ? [] : order?.slice(0, progress) ?? [],
   }

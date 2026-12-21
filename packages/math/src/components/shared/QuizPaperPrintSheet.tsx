@@ -1,12 +1,12 @@
 'use client'
 
+import { RichText } from '@rosie/ui/RichText'
 import QuizProblemSolution from '@rosie/math-kit/components/shared/QuizProblemSolution'
 import QuizProblemPrintWidget from '@rosie/math-kit/components/shared/QuizProblemPrintWidget'
 import ScratchPadPrintBlock from '@rosie/math-kit/components/shared/ScratchPad/ScratchPadPrintBlock'
 import { isInteractiveProblem } from '@rosie/math-kit/utils/check-problem-answer'
 import { getProblemAnswerMode } from '@rosie/math-kit/utils/problem-answer-mode'
 import { GRADE_LABEL, gradeOf, lessonDisplayLabel } from '@rosie/math-kit/utils/lesson-grade'
-import { sanitizeProblemText } from '@rosie/math-kit/utils/sanitize-problem-text'
 import type { Problem } from '@rosie/core'
 import { QUIZ_ALL_ENTRIES_MAP } from '../../utils/quiz-lesson-meta'
 import { migrateProblemIdForAudit } from '../../admin/legacy-migration-map'
@@ -146,12 +146,12 @@ export function QuizPaperPrintSheet({
                   {GRADE_LABEL[grade] ?? `${grade} 年级`} · {lessonDisplayLabel(lessonId)}
                 </p>
               )}
-              <div
-                className="problem-text text-[15px] text-slate-900"
-                dangerouslySetInnerHTML={{
-                  __html: `<span class="q-num">${i + 1}.</span><span class="q-title">${problem.title}</span><span class="q-pts">（${pts}分）</span> ${sanitizeProblemText(problem.text)}`,
-                }}
-              />
+              <div className="problem-text text-[15px] text-slate-900">
+                <span className="q-num">{i + 1}.</span>
+                <span className="q-title">{problem.title}</span>
+                <span className="q-pts">（{pts}分）</span>{' '}
+                <RichText as="span" format="problem" html={problem.text} />
+              </div>
               {isAnswerKey && (
                 <ProblemFigureImage problem={customWidget ? { ...problem, figureNode: undefined } : problem} />
               )}
@@ -187,7 +187,7 @@ export function QuizPaperPrintSheet({
                       heading="题解"
                       headingIcon="📖"
                       analysis={problem.analysis}
-                      allowTrustedHtml
+                      formattedAnalysis
                       image={analysisImage && <AnalysisImage src={analysisImage} alt={`${problem.title} · 题解图`} />}
                     />
                   )}

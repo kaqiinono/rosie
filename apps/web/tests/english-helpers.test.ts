@@ -1,11 +1,12 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, it, expect } from 'vitest'
 import {
   normalizeQuizTypes,
   buildQuizQuestions,
   buildQuizOptions,
   buildPrintSections,
-  hilite,
-  highlightExample,
+  HighlightedText,
   getFilteredWords,
   nextPrintSeed,
   shuffle,
@@ -102,25 +103,30 @@ describe('buildQuizOptions', () => {
   })
 })
 
-describe('hilite', () => {
+const renderKeywords = (text: string, keywords?: [string, string][]) =>
+  renderToStaticMarkup(createElement(HighlightedText, { text, keywords }))
+const renderExample = (text: string, word: string) =>
+  renderToStaticMarkup(createElement(HighlightedText, { text, word }))
+
+describe('HighlightedText keywords', () => {
   it('returns escaped text when no keywords supplied or matched', () => {
-    expect(hilite('a < b')).toBe('a &lt; b')
+    expect(renderKeywords('a < b')).toBe('a &lt; b')
   })
 
   it('wraps matched keywords in span with class', () => {
-    const out = hilite('a quick fox', [['quick', 'kw']])
+    const out = renderKeywords('a quick fox', [['quick', 'kw']])
     expect(out).toContain('<span class="kw">quick</span>')
   })
 
   it('escapes hostile characters around matches', () => {
-    const out = hilite('<b>quick</b>', [['quick', 'kw']])
+    const out = renderKeywords('<b>quick</b>', [['quick', 'kw']])
     expect(out).toContain('&lt;b&gt;')
     expect(out).toContain('<span class="kw">quick</span>')
     expect(out).not.toContain('<b>')
   })
 
   it('prefers longest keyword match (no overlap)', () => {
-    const out = hilite('quick brown fox', [
+    const out = renderKeywords('quick brown fox', [
       ['quick', 'a'],
       ['quick brown', 'b'],
     ])
@@ -129,23 +135,33 @@ describe('hilite', () => {
   })
 })
 
-describe('highlightExample', () => {
+describe('HighlightedText examples', () => {
+  it('matches the full phrase before falling back to its first word', () => {
+    expect(renderExample('Take off and take turns.', 'take off')).toBe('<strong>Take off</strong> and take turns.')
+    expect(renderExample('Take turns.', 'take off')).toBe('<strong>Take</strong> turns.')
+  })
+
+  it('matches raw text before React escapes special characters', () => {
+    expect(renderExample('A & B', 'amp')).toBe('A &amp; B')
+    expect(renderExample('A & B', 'A & B')).toBe('<strong>A &amp; B</strong>')
+  })
+
   it('bolds the word inside a sentence', () => {
-    expect(highlightExample('I have a cat.', 'cat')).toBe('I have a <strong>cat</strong>.')
+    expect(renderExample('I have a cat.', 'cat')).toBe('I have a <strong>cat</strong>.')
   })
 
   it('case-insensitive when the word stands alone', () => {
-    expect(highlightExample('A CAT and a cat.', 'cat')).toBe(
+    expect(renderExample('A CAT and a cat.', 'cat')).toBe(
       'A <strong>CAT</strong> and a <strong>cat</strong>.',
     )
   })
 
   it('respects word boundaries (does not match plural "cats")', () => {
-    expect(highlightExample('Cats run fast.', 'cat')).toBe('Cats run fast.')
+    expect(renderExample('Cats run fast.', 'cat')).toBe('Cats run fast.')
   })
 
   it('escapes HTML in the source', () => {
-    expect(highlightExample('A <b>cat</b>', 'cat')).toContain('&lt;b&gt;')
+    expect(renderExample('A <b>cat</b>', 'cat')).toContain('&lt;b&gt;')
   })
 })
 

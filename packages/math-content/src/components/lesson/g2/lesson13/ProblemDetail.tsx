@@ -1,5 +1,6 @@
 'use client'
 
+import { RichText } from '@rosie/ui/RichText'
 import type { Problem } from '@rosie/core'
 import { getMasteryLevel } from '@rosie/core'
 import { useProblemAnswer } from '@rosie/math-kit/hooks/useProblemAnswer'
@@ -9,7 +10,6 @@ import ProblemAnswerSection from '@rosie/math-kit/components/shared/ProblemAnswe
 import ProblemSolutionPanel from '@rosie/math-kit/components/shared/ProblemSolutionPanel'
 import ProblemFigureImage from '@rosie/math-kit/components/shared/ProblemFigureImage'
 import ProblemWorkspace from '@rosie/math-kit/components/shared/ProblemWorkspace'
-import { sanitizeProblemText } from '@rosie/math-kit/utils/sanitize-problem-text'
 import { TAG_STYLE, lesson13ProblemTip } from '../../../../utils/g2/lesson13-data'
 import { useG2Lesson13 } from './G2Lesson13Provider'
 
@@ -45,9 +45,9 @@ export default function ProblemDetail({
       >
         {problem.tagLabel}
       </span>
-      <div
+      <RichText
         className="text-text-secondary [&>strong]:text-text-primary rounded-lg border-l-3 border-amber-300 bg-amber-50 px-3.5 py-3 text-sm leading-relaxed [&>strong]:font-bold"
-        dangerouslySetInnerHTML={{ __html: sanitizeProblemText(problem.text) }}
+        format="problem" html={problem.text}
       />
       {problem.figureNode && <ProblemFigureImage problem={problem} />}
     </div>

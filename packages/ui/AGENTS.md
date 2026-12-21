@@ -39,6 +39,8 @@ Radix trigger attributes, and includes keyboard focus and reduced-motion feedbac
 
 ## 受控组件入口清单
 
+`@rosie/ui/RichText` 是应用源码中唯一允许写入 HTML 的组件。题干和解析使用 `format="problem"`，编辑器内容使用 `format="note"` 并传入图片所属的 `imageBucket`。净化、颜色及图片规则由 `@rosie/ui/rich-text` 统一维护。正文以外的可交互内容和文本高亮使用 JSX。
+
 `StickerCard variant="soft"` is the approved borderless content surface: retain the selected
 tone/radius/padding, omit both outline and elevation. `variant="quote"` is a content-width strip
 with a gray fill and a left bar only; tone and elevation do not apply. The default `outlined` variant is unchanged.
@@ -101,7 +103,11 @@ With `crossGuides`, pass a Themes `Button` with `size="4"` through `trailingActi
 
 新增受控组件或扩展已登记组件的适用范围时，同步更新本清单。
 
+根布局只挂载一次 `ConfettiLayer` 和 `CandyParticleProvider`。业务调用 `launchConfetti` 或使用 `CandyButton`，粒子节点、Canvas 和清理由共享组件负责。
+
 ## Radix Themes
+
+需要读出当前值的单滑块用 `@rosie/ui/themes` 的 `LabeledSlider`。它将 `aria-label` 和 `aria-valuetext` 直接传给可聚焦的 Radix Thumb，沿用 Themes 的 surface 样式。
 
 `ImageCropper`（`@rosie/ui`）是语法与考试共用的原页裁切入口。公开属性：
 `imageUrl`、`initialRegion`（0–1坐标）、`saving`、`disabled`、`error`、`confirmLabel`、

@@ -13,7 +13,7 @@ import {
 } from '../../timetable'
 import { Button, IconButton, Switch, TextArea, TextField } from '@rosie/ui/themes'
 import { DatePicker, FormSelect } from '@rosie/ui'
-import { Field, useTimetable, weekdays } from '../shared'
+import { useFormValidation, Field, useTimetable, weekdays } from '../shared'
 import TimetableDialog from './TimetableDialog'
 import CourseTimeWheel from './CourseTimeWheel'
 import { COURSE_COLORS, clockTime, courseColor } from './presentation'
@@ -174,6 +174,7 @@ export default function CourseEditor({
   onClose: () => void
 }) {
   const { api, notify } = useTimetable()
+  const { validateForm, fieldProps } = useFormValidation('course-save-error')
   const [createId] = useState(() => crypto.randomUUID())
   const editing = !!course && !duplicate
   const today = localDate()
@@ -422,17 +423,6 @@ export default function CourseEditor({
     >
       <form
         noValidate
-        onInput={(e) => {
-          const field = e.target
-          if (
-            field instanceof HTMLInputElement ||
-            field instanceof HTMLSelectElement ||
-            field instanceof HTMLTextAreaElement
-          ) {
-            field.removeAttribute('aria-invalid')
-            field.removeAttribute('aria-describedby')
-          }
-        }}
         className="relative bg-slate-50"
         onSubmit={async (e) => {
           e.preventDefault()
@@ -441,13 +431,7 @@ export default function CourseEditor({
             setError('去程和返程请分别填写 0–720 的整数分钟。')
             return
           }
-          const invalid = e.currentTarget.querySelector<
-            HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
-          >('input:invalid, select:invalid, textarea:invalid')
-          if (!preferencesOnly && !e.currentTarget.checkValidity()) {
-            invalid?.setAttribute('aria-invalid', 'true')
-            invalid?.setAttribute('aria-describedby', 'course-save-error')
-            invalid?.focus()
+          if (!preferencesOnly && !validateForm(e.currentTarget)) {
             setError('请检查必填项、日期范围和输入长度。')
             return
           }
@@ -529,7 +513,7 @@ export default function CourseEditor({
                   <span className={fieldLabelClass}>
                     课程名称<span className="ml-2 font-normal">必填</span>
                   </span>
-                  <TextField.Root
+                  <TextField.Root {...fieldProps('courseName')}
                     size="2"
                     required
                     maxLength={120}
@@ -581,7 +565,7 @@ export default function CourseEditor({
                   <span className={fieldLabelClass}>
                     备注<span className="ml-2 font-normal">可选</span>
                   </span>
-                  <TextArea
+                  <TextArea {...fieldProps('notes')}
                     size="2"
                     resize="none"
                     maxLength={4000}
@@ -786,7 +770,7 @@ export default function CourseEditor({
               </label>
               {cycle === 'once' && flexible && (
                 <Field label="单次上课日期">
-                  <TextField.Root
+                  <TextField.Root {...fieldProps('anchor')}
                     size="2"
                     required
                     type="date"
@@ -803,7 +787,7 @@ export default function CourseEditor({
                   <span className={iconClass} />
                   <span className="min-w-0 flex-1 py-3 pr-4">
                     <span className={fieldLabelClass}>教学周</span>
-                    <TextField.Root
+                    <TextField.Root {...fieldProps('weeks')}
                       size="2"
                       placeholder="例如 1-8,10,12"
                       value={slots[0]?.weeks ?? ''}
@@ -983,7 +967,7 @@ export default function CourseEditor({
                 />
               </Field>
               <Field label="教师">
-                <TextField.Root
+                <TextField.Root {...fieldProps('teacher')}
                   size="2"
                   maxLength={120}
                   value={draft.teacher ?? ''}
@@ -991,7 +975,7 @@ export default function CourseEditor({
                 />
               </Field>
               <Field label="地点">
-                <TextField.Root
+                <TextField.Root {...fieldProps('location')}
                   size="2"
                   maxLength={200}
                   value={draft.location ?? ''}
@@ -999,11 +983,11 @@ export default function CourseEditor({
                 />
               </Field>
               <Field label="去程通勤（分钟）">
-                <TextField.Root size="2" type="number" min="0" max="720" step="1" placeholder="0"
+                <TextField.Root {...fieldProps('outbound')} size="2" type="number" min="0" max="720" step="1" placeholder="0"
                   value={outbound} onChange={(event) => setOutbound(event.target.value)} />
               </Field>
               <Field label="返程通勤（分钟）">
-                <TextField.Root size="2" type="number" min="0" max="720" step="1" placeholder="0"
+                <TextField.Root {...fieldProps('returnTime')} size="2" type="number" min="0" max="720" step="1" placeholder="0"
                   value={returnTime} onChange={(event) => setReturnTime(event.target.value)} />
               </Field>
               {!flexible && reminderOn && (
@@ -1032,7 +1016,7 @@ export default function CourseEditor({
               {editing && (
                 <div className="min-w-0 space-y-2">
                   <Field label="排课规则生效日">
-                    <TextField.Root
+                    <TextField.Root {...fieldProps('effective')}
                       size="2"
                       type="date"
                       required

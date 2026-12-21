@@ -55,6 +55,8 @@ interface PassageViewProps {
   storyLanguage?: 'en' | 'zh'
   showStoryPinyin?: boolean
   storySectionUnit?: '章' | '节'
+  storySpeakingId?: string
+  storyFlashId?: string
   storyReadingSentenceId?: string
   storyWordLocation?: { sentenceId: string; form: string }
   storyParagraphInsert?: { index: number; content: ReactNode }
@@ -150,6 +152,8 @@ export default function PassageView({
   storyLanguage,
   showStoryPinyin = false,
   storySectionUnit = '章',
+  storySpeakingId,
+  storyFlashId,
   storyReadingSentenceId,
   storyWordLocation,
   storyParagraphInsert,
@@ -223,8 +227,7 @@ export default function PassageView({
   const showSourceLegend = sourceStages.length > 1 || (Boolean(sourceLegendActions) && sourceStages.length === 1)
 
   // Handle ?focus=<word> scroll-to-paragraph + flash.
-  // Uses DOM class manipulation rather than React state to avoid a cascading
-  // re-render for this transient visual effect.
+  const [flashId, setFlashId] = useState<string | null>(null)
   useEffect(() => {
     if (!focusWord || !containerRef.current) return
     const target = lessonWords.find((w) => w.word.toLowerCase() === focusWord.toLowerCase())
@@ -241,11 +244,15 @@ export default function PassageView({
     const el = document.getElementById(id)
     if (!el) return
     el.scrollIntoView({ behavior: 'smooth', block: 'center' })
-    el.classList.add('reading-flash')
-    const t = setTimeout(() => el.classList.remove('reading-flash'), 2200)
+    let timer: number | undefined
+    const frame = requestAnimationFrame(() => {
+      setFlashId(id)
+      timer = window.setTimeout(() => setFlashId(null), 2200)
+    })
     return () => {
-      clearTimeout(t)
-      el.classList.remove('reading-flash')
+      cancelAnimationFrame(frame)
+      window.clearTimeout(timer)
+      setFlashId(null)
     }
   }, [focusWord, lessonWords, passage])
 
@@ -354,7 +361,7 @@ export default function PassageView({
               setSelectedMatch(wordFormMatch)
               setSourceContext({ title: passage.title, sentence, matchedForm: matched })
             }}
-            className={`relative inline cursor-pointer rounded-md px-1 py-[0.08em] leading-[1.25] font-bold transition-colors ${levelClass[level]} ${lessonEmphasisClass} ${outcomeClass}`}
+            className={`relative inline cursor-pointer rounded-md px-1 py-[0.08em] leading-[1.25] font-bold transition-colors ${levelClass[level]} ${lessonEmphasisClass} ${outcomeClass} ${flashId === id ? 'reading-flash' : ''}`}
             title={`${cefrLevel ? `CEFR ${cefrLevel}` : isCurrentLesson ? '本课重点词' : `来自 ${source} 词库`} · 点击查看词卡`}
           >
             {matched}
@@ -417,7 +424,7 @@ export default function PassageView({
       const context = { title: passage.title, sentence, matchedForm: match.text }
       parts.push(
         // native-ok: 正文里的行内难词高亮需要随句子自然换行
-        <button key={'hard-' + match.index} id={id} type="button" className={hardWordHighlight + ' inline cursor-pointer'}
+        <button key={'hard-' + match.index} id={id} type="button" className={hardWordHighlight + ' inline cursor-pointer' + (flashId === id ? ' reading-flash' : '')}
           title="难词本 · 查看详情" onClick={() => setHardSelection({ key: match.key, context, entry: knownEntry })}>
           {match.text}
         </button>,
@@ -490,12 +497,13 @@ export default function PassageView({
         id={sentence.id}
         data-chapter-key={passage.lesson}
         data-story-sentence={paragraphIndex >= bodyOffset ? 'body' : ''}
+        data-story-speaking={storySpeakingId === sentence.id ? '' : undefined}
         data-story-preview={listeningTarget === sentence.id ? '' : undefined}
         data-story-located-sentence={word ? '' : undefined}
         data-sentence-index={sentence.index}
         data-sentence-text={sentence.text}
         aria-current={storyReadingSentenceId === sentence.id ? 'step' : undefined}
-        className="scroll-mt-2"
+        className={storyFlashId === sentence.id ? 'scroll-mt-2 reading-flash' : 'scroll-mt-2'}
       >
         {content}
       </span>

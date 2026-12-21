@@ -63,7 +63,10 @@ export function useEggCare(code: FlowerCode, lodgeReady: boolean) {
     }
   }
   const motion: EggMotion | undefined = busy ? { kind: action === 'carry' ? 'carry' : 'reply', time } : undefined
-  return { action, motion, home, answered: place !== 'flowers', busy, canTap, target, advance, carry, leave }
+  function advanceMotion(dt: number) {
+    if (!document.hidden) time.current += dt
+  }
+  return { action, motion, advanceMotion, home, answered: place !== 'flowers', busy, canTap, target, advance, carry, leave }
 }
 
 export type EggCare = ReturnType<typeof useEggCare>

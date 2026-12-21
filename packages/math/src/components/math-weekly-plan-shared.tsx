@@ -1,5 +1,6 @@
 'use client'
 
+import { RichText } from '@rosie/ui/RichText'
 import { Fragment, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useAuth } from '@rosie/core'
@@ -21,7 +22,6 @@ import { lessonDisplayLabel, lessonDisplayNum } from '@rosie/math-kit/utils/less
 import { lessonByKey, routeForLesson } from '@rosie/math-kit/utils/lesson-registry'
 import type { MathWeeklyPlan, MathPlanProblem, ProblemSet, Problem } from '@rosie/core'
 import type { MathPlanSectionKey } from '@rosie/math-kit/utils/math-helpers'
-import { sanitizeRichHtml } from '@rosie/math-kit/utils/sanitize-summary-html'
 
 export function problemDetailHref(lessonId: string, section: string, index: number): string {
   const entry = lessonByKey(lessonId)
@@ -1016,9 +1016,9 @@ export function PlanPreviewCalendar({
                     />
                   </div>
                   {full?.text ? (
-                    <div
+                    <RichText
                       className="text-[13px] leading-relaxed text-gray-700 [&_strong]:font-extrabold [&_strong]:text-orange-800"
-                      dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(full.text) }}
+                      format="problem" html={full.text}
                     />
                   ) : (
                     <div className="text-[12px] font-medium text-gray-400">

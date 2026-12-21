@@ -27,8 +27,10 @@ Keep drafts as strings (including unfinished decimals and `|`-separated blanks).
 numbers can be submitted. Editable vertical puzzles already provide their own keypad.
 
 `ProblemSolutionPanel` is the math-data wrapper around `@rosie/ui`'s `ProblemSolutionView`.
-It resolves uploaded/static analysis images and enables trusted lesson-data HTML; keep the pure
+It resolves uploaded/static analysis images and enables sanitized analysis formatting via `@rosie/ui/RichText`; keep the pure
 visual layer in UI so the AI package can reuse it without depending on math-kit.
+Problem text uses the problem format. Notes and summaries share the note format and math image bucket.
+The editor adapters re-export the same image, color and font rules from `@rosie/ui/rich-text`.
 
 今日计划的沉浸练习通过 `ScratchPadSession` 的 `planPractice` 启用 `PlanScratchWorkspace`。
 它和普通草稿纸复用题干、作答组件与画布。收起题卡时保留作答状态和笔迹坐标，纸张底纹仅用于显示。

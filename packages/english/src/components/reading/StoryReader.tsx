@@ -226,6 +226,13 @@ function AccountStoryReader({ seriesSlug, language, volume, directory, viewMode,
   const [bookmarkState, setBookmarkState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
   const restoredRef = useRef(false)
   const bookmarkRestoreFrame = useRef(0)
+  const [bookmarkFlash, setBookmarkFlash] = useState<string | null>(null)
+  useEffect(() => {
+    if (!bookmarkFlash) return
+    const timer = window.setTimeout(() => setBookmarkFlash(null), 2000)
+    return () => window.clearTimeout(timer)
+  }, [bookmarkFlash])
+  useEffect(() => () => cancelAnimationFrame(bookmarkRestoreFrame.current), [])
 
   function togglePinyin(checked: boolean) {
     const element = passageRef.current && visibleSentences(passageRef.current)[0]
@@ -528,7 +535,7 @@ function AccountStoryReader({ seriesSlug, language, volume, directory, viewMode,
     const passage = passageRef.current
     restoredRef.current = true
     cancelAnimationFrame(bookmarkRestoreFrame.current)
-    passage?.querySelector('[data-story-sentence].reading-flash')?.classList.remove('reading-flash')
+    setBookmarkFlash(null)
     setListeningAnchor(activeReadingSentenceId ?? (passage && visibleSentences(passage)[0]?.id) ?? '')
   }
 
@@ -550,7 +557,6 @@ function AccountStoryReader({ seriesSlug, language, volume, directory, viewMode,
     const passage = passageRef.current
     if (!passage || !progress || restoredRef.current) return
     if (!chapters.some((chapter) => chapter.key === progress.chapterKey)) return
-    restoredRef.current = true
     const section = document.getElementById(progress.chapterKey)
     if (!section || !passage.contains(section)) return
     const expectedId = `${progress.chapterKey}-s${String(progress.startSentenceIndex).padStart(3, '0')}`
@@ -559,12 +565,14 @@ function AccountStoryReader({ seriesSlug, language, volume, directory, viewMode,
       : [...section.querySelectorAll<HTMLElement>('[data-story-sentence]')].find(
         element => element.dataset.sentenceText === progress.startSentenceText,
       ) ?? section
-    bookmarkRestoreFrame.current = requestAnimationFrame(() => {
+    const frame = requestAnimationFrame(() => {
+      restoredRef.current = true
       const { top } = storyHighlightViewport(passage)
       passage.scrollBy({ top: target.getBoundingClientRect().top - top, behavior: 'instant' })
-      target.classList.add('reading-flash')
-      window.setTimeout(() => target.classList.remove('reading-flash'), 2000)
+      setBookmarkFlash(target.id)
     })
+    bookmarkRestoreFrame.current = frame
+    return () => cancelAnimationFrame(frame)
   }, [chapters, passageRef, progress])
 
   const followedSentenceId = locatedWord?.sentenceId ?? (listeningOpen ? listeningSentenceId : narratedSentenceId)
@@ -935,7 +943,7 @@ function AccountStoryReader({ seriesSlug, language, volume, directory, viewMode,
                 size="none"
                 elevation="sm"
                 radius="md"
-                className="overflow-hidden"
+                className={bookmarkFlash === chapter.key ? 'overflow-hidden reading-flash' : 'overflow-hidden'}
                 key={chapter.key}
                 id={chapter.key}
                 data-story-chapter-section
@@ -953,6 +961,8 @@ function AccountStoryReader({ seriesSlug, language, volume, directory, viewMode,
                   cefrLabels={byLevel ? cefrLabels : undefined}
                   listeningTarget={chapter.key === previewChapterKey ? preview.activeId ?? undefined : undefined}
                   renderClipButton={listeningOpen ? renderListeningClipButton : undefined}
+                  storySpeakingId={narratedSentenceId && sentenceById.get(narratedSentenceId)?.chapterKey === chapter.key ? narratedSentenceId : undefined}
+                  storyFlashId={bookmarkFlash && sentenceById.get(bookmarkFlash)?.chapterKey === chapter.key ? bookmarkFlash : undefined}
                   storyReadingSentenceId={chapter.key === focusedChapterKey ? focusedSentenceId : undefined}
                   storyWordLocation={locatedWord && chapter.key === wordSentence?.chapterKey ? locatedWord : undefined}
                   storyParagraphInsert={chapter.key === inlineWordsPlacement?.chapterKey ? inlineWordsInsert : undefined}

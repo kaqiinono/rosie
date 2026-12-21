@@ -1,12 +1,15 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { CandyParticleProvider } from '@rosie/ui'
 import { SpellTiles } from '@rosie/english'
 
 function setup(word: string) {
   const onSubmit = vi.fn<(val: string) => void>()
   const utils = render(
-    <SpellTiles word={word} onSubmit={onSubmit} answered={false} isCorrect={null} />,
+    <CandyParticleProvider>
+      <SpellTiles word={word} onSubmit={onSubmit} answered={false} isCorrect={null} />
+    </CandyParticleProvider>,
   )
   return { onSubmit, ...utils }
 }
@@ -42,7 +45,7 @@ describe('SpellTiles', () => {
     const requestAnimationFrame = vi
       .spyOn(window, 'requestAnimationFrame')
       .mockReturnValue(1)
-    setup('abc')
+    const { unmount } = setup('abc')
 
     expect(document.querySelector('canvas')).toBeNull()
     await clickPoolLetter(user, 'a')
@@ -54,7 +57,9 @@ describe('SpellTiles', () => {
     expect(canvas?.style.width).not.toBe('100%')
     expect(canvas?.style.height).not.toBe('100%')
 
-    canvas?.remove()
+    expect(document.querySelectorAll('canvas')).toHaveLength(1)
+    unmount()
+    expect(document.querySelector('canvas')).toBeNull()
     getContext.mockRestore()
     requestAnimationFrame.mockRestore()
   })

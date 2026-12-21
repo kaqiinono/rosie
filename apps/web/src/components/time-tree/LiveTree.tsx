@@ -45,11 +45,22 @@ import { gemExchangeCost, wishBudgetYuan } from '@/lib/time-tree/gemExchange'
 import { useHomeworkDayPlans } from '@/components/homework-board/useHomeworkDayPlans'
 import '@/components/tree-demo/garden/garden.css'
 
-function bump(el: HTMLElement | null): void {
-  if (!el) return
-  el.classList.remove('tg-bump')
-  void el.offsetWidth
-  el.classList.add('tg-bump')
+type RewardTarget = 'sun' | 'water' | 'chest' | SubjectKey
+
+function useRewardFeedback() {
+  const [active, setActive] = useState<Partial<Record<RewardTarget, boolean>>>({})
+  const bump = (key: RewardTarget) => {
+    setActive(current => ({ ...current, [key]: true }))
+  }
+  const feedback = (key: RewardTarget) => ({
+    'data-reward-bump': active[key] || undefined,
+    onAnimationEnd: (event: React.AnimationEvent) => {
+      if (event.target === event.currentTarget && event.animationName === 'tg-bump') {
+        setActive(current => ({ ...current, [key]: false }))
+      }
+    },
+  })
+  return { bump, feedback }
 }
 
 const PILE_COLOR = { chinese: 'red', math: 'amber', english: 'blue' } as const
@@ -92,6 +103,7 @@ interface StatusContentProps {
   sun: number
   water: number
   laterCount: number
+  feedback: ReturnType<typeof useRewardFeedback>['feedback']
   sunRef: RefObject<HTMLSpanElement | null>
   waterRef: RefObject<HTMLSpanElement | null>
   decorationsRef: RefObject<HTMLButtonElement | null>
@@ -108,6 +120,7 @@ function TreeStatusContent({
   sun,
   water,
   laterCount,
+  feedback,
   sunRef,
   waterRef,
   decorationsRef,
@@ -124,10 +137,10 @@ function TreeStatusContent({
       <Badge color="orange" variant="soft" radius="full">
         🔥 {streak} 天
       </Badge>
-      <Badge ref={sunRef} color="amber">
+      <Badge {...feedback('sun')} ref={sunRef} color="amber">
         ☀️ {sun}
       </Badge>
-      <Badge ref={waterRef} color="sky">
+      <Badge {...feedback('water')} ref={waterRef} color="sky">
         💧 {water}
       </Badge>
       {tomatoControl}
@@ -271,6 +284,7 @@ export default function LiveTree() {
   const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set())
   const fx = useRef<GardenFx | null>(null)
   const treeRef = useRef<TreeSceneHandle>(null)
+  const { bump, feedback } = useRewardFeedback()
   const sunRef = useRef<HTMLSpanElement>(null)
   const waterRef = useRef<HTMLSpanElement>(null)
   const decorationsRef = useRef<HTMLButtonElement>(null)
@@ -496,6 +510,7 @@ export default function LiveTree() {
         sun={tree.sun}
         water={tree.water}
         laterCount={laterSteps.length}
+        feedback={feedback}
         sunRef={sunRef}
         waterRef={waterRef}
         decorationsRef={decorationsRef}
@@ -558,7 +573,8 @@ export default function LiveTree() {
     })
     setFresh((prev) => ({ ...prev, [id]: 'born' }))
   }
-  function flyCount(from: { x: number; y: number }, el: HTMLElement | null, color: string, dy: number) {
+  function flyCount(from: { x: number; y: number }, key: 'sun' | 'water', color: string, dy: number) {
+    const el = key === 'sun' ? sunRef.current : waterRef.current
     const target = el?.getClientRects().length ? el : chestRef.current
     if (!target || !fx.current) return
     const box = target.getBoundingClientRect()
@@ -570,7 +586,7 @@ export default function LiveTree() {
       color,
       7,
       0.85,
-      () => bump(target),
+      () => bump(target === el ? key : 'chest'),
     )
   }
   function burstAt(step: WorkStep, point: { x: number; y: number } | null) {
@@ -610,8 +626,8 @@ export default function LiveTree() {
     const reduced = effects.prefersReducedMotion()
     if (!reduced) {
       if (!alreadyBurst) burstAt(step, from)
-      if (rewards && step.sun > 0) flyCount(from, sunRef.current, '#ffd54a', 0)
-      if (rewards && step.water > 0) flyCount(from, waterRef.current, '#74c0fc', 12)
+      if (rewards && step.sun > 0) flyCount(from, 'sun', '#ffd54a', 0)
+      if (rewards && step.water > 0) flyCount(from, 'water', '#74c0fc', 12)
       if (ids.length) {
         setHidden((prev) => {
           const next = new Set(prev)
@@ -771,7 +787,7 @@ export default function LiveTree() {
       : { x: at.x, y: Math.min(window.innerHeight - 72, at.y + 200) }
     const rainbow = apple.kind === 'rainbow'
     const landed = () => {
-      bump(pile)
+      if (pile) bump(pile === gem ? color : 'chest')
     }
     const effects = fx.current
     if (effects && !effects.prefersReducedMotion()) {
@@ -922,6 +938,7 @@ export default function LiveTree() {
               </Button>
             )
           }
+          pileFeedback={feedback}
           registerPile={(key, el) => {
             piles.current[key] = el
           }}
@@ -1005,6 +1022,7 @@ export default function LiveTree() {
         <BubbleBox visible={visible} stored={stored} released={bubblesReleased} onToggle={() => setBubblesReleased(open => !open)} />
         <IconButton
           data-tree-obstacle
+          {...feedback('chest')}
           ref={chestRef}
           type="button"
           variant="ghost"

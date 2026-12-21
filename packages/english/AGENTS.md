@@ -8,6 +8,8 @@ package. Read here first; reach into `@rosie/core` / `@rosie/ui` / `@rosie/playe
 only for the shared primitives below. You should not need to read other subject modules (math, calc,
 audio).
 
+Word cards and admin previews share `HighlightedText` for keyword spans and whole-word examples. Monster artwork is JSX in `components/words/monsters.tsx`.
+
 ## English writing
 
 `/english/writing` loads `src/writing/WritingRoom.tsx` scoped to the signed-in user.
@@ -387,7 +389,7 @@ primitive with a normalized initial region and inline preview. No direct exams/E
   云端只更新 `progress_data.__rosie_session`，冲突重试保留其他进度。自适应练习按轮次续做。
   `WeeklyPlanSession` 管理选中日期、练习、暂存恢复与结算。`WeeklyPlanDayGrid` 按排期累计去重后的必记词和预习词，
   再次点选同一天时返回空选择。`WeeklyPlanActions` 根据当天进度与计划类型显示练习入口，只回传所选子任务。
-- **`utils/`** — `english-helpers` (`wordKey`/`shuffle`/`hilite`/`parseWordRows`; re-exports
+- **`utils/`** — `english-helpers` (`wordKey`/`shuffle`/`parseWordRows`; re-exports
   `getWeekStart` from `@rosie/core`), `english-data*`, `phonics`, `reading-data`
   (`readingPassages`/`buildWordMatchRegex`/`resolveMatchedWord`/`findPassage`/`parseFocusLessonKey`),
   `reading-audio-types`, weekly-plan payload/progress/report builders, `word-enrich`, `speak`.

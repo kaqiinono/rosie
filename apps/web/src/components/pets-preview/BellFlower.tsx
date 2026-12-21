@@ -125,10 +125,10 @@ function answerBadge() {
 export function BellFlower({ index, ringing, answered, bloom, spell }: {
   index: number; ringing: boolean; answered: boolean; bloom: boolean; spell?: RefObject<number>
 }) {
-  const leaves = useMemo(foliage, [])
+  const leaves = useMemo(() => foliage(), [])
   const petals = useMemo(() => corolla(index), [index])
-  const bell = useMemo(clapper, [])
-  const badge = useMemo(answerBadge, [])
+  const bell = useMemo(() => clapper(), [])
+  const badge = useMemo(() => answerBadge(), [])
   const head = useRef<Group>(null)
   const flower = useRef<Mesh>(null)
   const charm = useRef<Mesh>(null)

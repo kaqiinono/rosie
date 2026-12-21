@@ -27,7 +27,7 @@ export function useExpressionMotion() {
 // Keep the studio on demand rendering. One clock drives the whole dragon,
 // including both eyelids. A tiled export must see exactly one pose throughout.
 export function IdlePreview({ enabled, capture, family, posture, stanceTarget, walking, cheer, expression, stage, children,
-  onGroundTap, travel, landmarks, feeding, spell, eggMotion }: {
+  onGroundTap, travel, landmarks, feeding, spell, eggMotion, advanceAction }: {
   enabled: boolean; capture: RefObject<AbortController | null>; family: DragonFamily
   posture: Posture; stanceTarget: 'stand' | 'ready' | null; walking: boolean
   cheer: number; expression?: Expression; stage?: ReactNode; children: ReactNode
@@ -36,6 +36,7 @@ export function IdlePreview({ enabled, capture, family, posture, stanceTarget, w
   feeding?: RefObject<number>
   spell?: RefObject<number>
   eggMotion?: EggMotion
+  advanceAction?: (dt: number) => void
   travel?: (frame: StanceFrame, dt: number) => void
 }) {
   const stance = useStanceTimeline(family, stanceTarget, walking, capture, travel)
@@ -98,14 +99,12 @@ export function IdlePreview({ enabled, capture, family, posture, stanceTarget, w
     // Sample on top of the damped idle pose. Do not feed a nod or a chew
     // back into the next frame's head rotation or expression.
     const pose = Object.assign(motion.current, m)
+    advanceAction?.(dt)
     if (feeding) {
-      feeding.current += dt * (family === 'sky' ? 1 : 0.89)
       tasteBerry(pose, feeding.current, family)
     } else if (spell) {
-      spell.current += dt
       castFlowerSpell(pose, spell.current, family)
     } else if (eggMotion) {
-      if (!document.hidden) eggMotion.time.current += dt
       tendEgg(pose, eggMotion, family)
     }
     const wingStretch = acting ? 0 : stretch

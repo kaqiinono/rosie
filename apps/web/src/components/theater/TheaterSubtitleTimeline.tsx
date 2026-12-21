@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { Badge, Slider } from '@rosie/ui/themes'
+import { Badge, LabeledSlider } from '@rosie/ui/themes'
 import { cueIndexAtOrBefore, theaterTime } from '@/lib/theater/subtitle-timeline'
 import type { TheaterCue } from '@/lib/theater/types'
 
@@ -41,7 +41,6 @@ export default function TheaterSubtitleTimeline({ cues, positionRequest, playbac
   const [previewIndex, setPreviewIndex] = useState<number | null>(null)
   const [timeVisible, setTimeVisible] = useState(false)
   const listRef = useRef<HTMLUListElement>(null)
-  const sliderRef = useRef<HTMLSpanElement>(null)
   const dragging = useRef(false)
   const hideTimeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const programmedScroll = useRef<number | null>(null)
@@ -145,12 +144,6 @@ export default function TheaterSubtitleTimeline({ cues, positionRequest, playbac
   const sliderIndex = Math.min(lastIndex, previewIndex ?? positionIndex)
   const time = theaterTime(cues[sliderIndex]?.startMs ?? 0).padStart(5, '0')
   const hasTimeline = lastIndex > 0
-  useEffect(() => {
-    // Themes 的 Slider 将 ARIA 属性放在容器上，实际获得焦点的是内部滑块。
-    const thumb = sliderRef.current?.querySelector('[role="slider"]')
-    thumb?.setAttribute('aria-label', '定位字幕时间')
-    thumb?.setAttribute('aria-valuetext', time)
-  }, [hasTimeline, time])
 
   function stopPreview() {
     dragging.current = false
@@ -167,7 +160,7 @@ export default function TheaterSubtitleTimeline({ cues, positionRequest, playbac
         {cues.slice(start, end).map((cue, offset) => children(cue, cues[start + offset - 1]))}
       </ul>
       {hasTimeline && <div className="absolute inset-y-1 right-0 z-10 w-5">
-        <Slider ref={sliderRef} size="1" color="gray" orientation="vertical" inverted
+        <LabeledSlider aria-label="定位字幕时间" aria-valuetext={time} size="1" color="gray" orientation="vertical" inverted
           className={`h-full! w-full! [--slider-track-size:2px]! transition-opacity
             motion-reduce:transition-none group-hover/timeline:opacity-100 has-[:focus-visible]:opacity-100
             ${timeVisible ? 'opacity-100' : 'opacity-50 lg:opacity-0'}`}

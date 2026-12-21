@@ -18,9 +18,9 @@ export default function SummaryCard({ visible, emoji, A, B, P, mode }: SummaryCa
     ? `${A}×${P} + ${B}×${P} = (${A}+${B})×${P} = ${A + B}×${P} = ${(A + B) * P}`
     : `(${A}+${B})×${P} = ${A}×${P} + ${B}×${P} = ${A * P} + ${B * P} = ${(A + B) * P}`
 
-  const insightHtml = isMerge
-    ? `不管是<strong>分开算</strong>还是<strong>合起来算</strong>，花的钱都是 <strong>${(A + B) * P} 元</strong>！<br>因为每袋价钱相同，把袋数加起来再乘价钱，和分开各算再加起来，结果相同！`
-    : `一大袋拆成两小份，<strong>分开算再加起来</strong>也一样！<br>合着算 = 拆开算 = <strong>${(A + B) * P} 元</strong>`
+  const insight = isMerge
+    ? <>不管是<strong>分开算</strong>还是<strong>合起来算</strong>，花的钱都是 <strong>{(A + B) * P} 元</strong>！<br />因为每袋价钱相同，把袋数加起来再乘价钱，和分开各算再加起来，结果相同！</>
+    : <>一大袋拆成两小份，<strong>分开算再加起来</strong>也一样！<br />合着算 = 拆开算 = <strong>{(A + B) * P} 元</strong></>
 
   return (
     <div
@@ -34,10 +34,7 @@ export default function SummaryCard({ visible, emoji, A, B, P, mode }: SummaryCa
       <div className="mx-auto my-1.5 inline-block rounded-xl bg-white px-3.5 py-2 text-xl font-bold text-slate-800">
         {formula}
       </div>
-      <div
-        className="mt-1.5 text-sm leading-relaxed text-slate-600"
-        dangerouslySetInnerHTML={{ __html: insightHtml }}
-      />
+      <div className="mt-1.5 text-sm leading-relaxed text-slate-600">{insight}</div>
     </div>
   )
 }

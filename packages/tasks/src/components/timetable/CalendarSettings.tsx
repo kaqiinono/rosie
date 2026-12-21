@@ -5,7 +5,7 @@ import { Button, TextField } from '@rosie/ui/themes'
 import { FormSelect } from '@rosie/ui'
 import type { TimetablePreferences } from '../../types'
 import { DEFAULT_TIMETABLE_PREFERENCES } from '../../timetable'
-import { validateForm, Field, useTimetable } from '../shared'
+import { useFormValidation, Field, useTimetable } from '../shared'
 import TimetableDialog from './TimetableDialog'
 
 export type CalendarSettingsProps = {
@@ -14,6 +14,7 @@ export type CalendarSettingsProps = {
 }
 export default function CalendarSettings({ calendarId, onCalendarChange }: CalendarSettingsProps) {
   const { api, notify } = useTimetable()
+  const { validateForm, fieldProps, clearValidation } = useFormValidation('calendar-settings-error')
   const [open, setOpen] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
@@ -106,6 +107,7 @@ export default function CalendarSettings({ calendarId, onCalendarChange }: Calen
           setSettingsDirty(false)
           setPendingTerm(null)
           setDiscard(false)
+          clearValidation()
           setError('')
           setOpen(true)
         }}
@@ -124,7 +126,7 @@ export default function CalendarSettings({ calendarId, onCalendarChange }: Calen
               }}
               onSubmit={(e) => {
                 e.preventDefault()
-                if (!validateForm(e.currentTarget, 'calendar-settings-error')) {
+                if (!validateForm(e.currentTarget)) {
                   setError('请检查必填项、日期范围和输入长度')
                   return
                 }
@@ -171,7 +173,7 @@ export default function CalendarSettings({ calendarId, onCalendarChange }: Calen
                 </div>
               )}
               <Field label="课表名称">
-                <TextField.Root
+                <TextField.Root {...fieldProps('calendarName')}
                   size="2"
                   required
                   maxLength={100}
@@ -181,7 +183,7 @@ export default function CalendarSettings({ calendarId, onCalendarChange }: Calen
               </Field>
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="学期开始">
-                  <TextField.Root
+                  <TextField.Root {...fieldProps('termStart')}
                     size="2"
                     required
                     type="date"
@@ -190,7 +192,7 @@ export default function CalendarSettings({ calendarId, onCalendarChange }: Calen
                   />
                 </Field>
                 <Field label="学期结束（可选）">
-                  <TextField.Root
+                  <TextField.Root {...fieldProps('termEnd')}
                     size="2"
                     type="date"
                     min={start}
@@ -236,7 +238,7 @@ export default function CalendarSettings({ calendarId, onCalendarChange }: Calen
               onSubmit={async (e) => {
                 e.preventDefault()
                 if (busy) return
-                if (!validateForm(e.currentTarget, 'calendar-settings-error')) {
+                if (!validateForm(e.currentTarget)) {
                   setError('请检查小时、显示高度和提醒分钟范围')
                   return
                 }
@@ -284,7 +286,7 @@ export default function CalendarSettings({ calendarId, onCalendarChange }: Calen
                   />
                 </Field>
                 <Field label="开始小时">
-                  <TextField.Root
+                  <TextField.Root {...fieldProps('startHour')}
                     size="2"
                     type="number"
                     min={0}
@@ -294,7 +296,7 @@ export default function CalendarSettings({ calendarId, onCalendarChange }: Calen
                   />
                 </Field>
                 <Field label="结束小时">
-                  <TextField.Root
+                  <TextField.Root {...fieldProps('endHour')}
                     size="2"
                     type="number"
                     min={1}
@@ -304,7 +306,7 @@ export default function CalendarSettings({ calendarId, onCalendarChange }: Calen
                   />
                 </Field>
                 <Field label="每小时高度（像素）">
-                  <TextField.Root
+                  <TextField.Root {...fieldProps('hourHeight')}
                     size="2"
                     type="number"
                     min={40}
@@ -314,7 +316,7 @@ export default function CalendarSettings({ calendarId, onCalendarChange }: Calen
                   />
                 </Field>
                 <Field label="新课程默认提前提醒（分钟，留空关闭）">
-                  <TextField.Root
+                  <TextField.Root {...fieldProps('reminder')}
                     size="2"
                     type="number"
                     min={0}

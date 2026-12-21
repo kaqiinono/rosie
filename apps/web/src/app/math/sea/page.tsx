@@ -672,7 +672,7 @@ export default function MathSeaPage() {
 
   return (
     <DarkScope>
-      <style dangerouslySetInnerHTML={{ __html: OCEAN_CSS }} />
+      <style>{OCEAN_CSS}</style>
 
       <div className="sea-root relative min-h-screen" style={{ background: '#020c1e' }}>
         {/* ── Background particles ── */}

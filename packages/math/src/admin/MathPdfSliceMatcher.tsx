@@ -1,5 +1,6 @@
 'use client'
 
+import { RichText } from '@rosie/ui/RichText'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { User } from '@supabase/supabase-js'
 import clsx from 'clsx'
@@ -53,7 +54,6 @@ import {
 import {
   appendRichInlineImage,
   richInlineImageHtml,
-  sanitizeRichHtml,
 } from '@rosie/math-kit/utils/sanitize-summary-html'
 import { StickerCard } from '@rosie/ui'
 import { Button, SegmentedControl, TextField } from '@rosie/ui/themes'
@@ -1434,9 +1434,9 @@ function ComparisonPanel({
             <div className="mb-1 text-[10px] font-semibold text-amber-700">
               已有总结（提交将追加图片）
             </div>
-            <div
+            <RichText
               className="max-h-24 overflow-y-auto rounded bg-white p-1.5 text-[10px] text-slate-600"
-              dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(existingSummary.bodyHtml) }}
+              format="note" imageBucket="math" html={existingSummary.bodyHtml}
             />
           </div>
         )}
@@ -1497,11 +1497,9 @@ function ComparisonPanel({
           <div className="mb-1 text-[10px] font-semibold text-amber-700">
             已有笔记（提交将新增一条图片笔记）
           </div>
-          <div
+          <RichText
             className="max-h-24 overflow-y-auto rounded bg-white p-1.5 text-[10px] text-slate-600"
-            dangerouslySetInnerHTML={{
-              __html: sanitizeRichHtml(existingNoteList[existingNoteList.length - 1]!.bodyHtml),
-            }}
+            format="note" imageBucket="math" html={existingNoteList[existingNoteList.length - 1]!.bodyHtml}
           />
         </div>
       )}
@@ -1681,9 +1679,9 @@ function CloudOverwriteDialog({
                 className="border-kid-line w-full rounded-lg border-2 object-contain"
               />
             ) : existingNotePreview ? (
-              <div
+              <RichText
                 className="border-kid-line max-h-40 overflow-y-auto rounded-lg border-2 bg-slate-50 p-2 text-[11px] text-slate-600"
-                dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(existingNotePreview) }}
+                format="note" imageBucket="math" html={existingNotePreview}
               />
             ) : (
               <div className="border-kid-line rounded-lg border-2 border-dashed py-8 text-center text-[11px] text-slate-400">

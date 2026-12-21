@@ -1,7 +1,7 @@
 'use client'
 
-import { sanitizeProblemText } from '@rosie/math-kit/utils/sanitize-problem-text'
 
+import { RichText } from '@rosie/ui/RichText'
 import { use, useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
 import { useAuth } from '@rosie/core'
@@ -731,10 +731,9 @@ export default function QuizDetailPage({ params }: { params: Promise<{ id: strin
                 </div>
 
                 {/* ── Problem text ── */}
-                <div
-                  className="quiz-problem-text mb-4 text-sm text-slate-700"
-                  style={{ lineHeight: '1.75' }}
-                  dangerouslySetInnerHTML={{ __html: sanitizeProblemText(problem.text) }}
+                <RichText
+                  className="quiz-problem-text mb-4 text-sm leading-[1.75] text-slate-700"
+                  format="problem" html={problem.text}
                 />
                 {(problem.figureNode || problem.requiresFigure) &&
                   (!isInteractiveProblem(problem) || Boolean(problem.verticalPuzzle && problem.figureNode)) && (

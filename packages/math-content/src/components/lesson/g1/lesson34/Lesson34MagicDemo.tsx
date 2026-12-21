@@ -97,7 +97,7 @@ export default function Lesson34MagicDemo() {
         </StickerCard>
 
         <ModeBar mode={mode} onSwitch={handleModeSwitch} />
-        <StoryBox avatar={avatar} html={currentStep.story} />
+        <StoryBox avatar={avatar}>{currentStep.story}</StoryBox>
         <StageArea
           stageLabel={stageLabel}
           emoji={fruit.emoji}

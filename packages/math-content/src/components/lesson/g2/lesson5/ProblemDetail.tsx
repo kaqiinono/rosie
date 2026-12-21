@@ -1,7 +1,7 @@
 'use client'
 
-import { sanitizeProblemText } from '@rosie/math-kit/utils/sanitize-problem-text'
 
+import { RichText } from '@rosie/ui/RichText'
 import type { Problem } from '@rosie/core'
 import { TAG_STYLE, TYPE_TIP } from '@rosie/math-content/utils/g2/lesson5-data'
 import { useG2Lesson5 } from './G2Lesson5Provider'
@@ -57,9 +57,9 @@ export default function ProblemDetail({
         >
           {problem.tagLabel}
         </span>
-        <div
+        <RichText
           className="text-text-secondary [&>strong]:text-text-primary mb-3.5 rounded-lg border-l-3 border-amber-300 bg-amber-50 px-3.5 py-3 text-sm leading-relaxed [&>strong]:font-bold"
-          dangerouslySetInnerHTML={{ __html: sanitizeProblemText(problem.text) }}
+          format="problem" html={problem.text}
         />
       </div>
       <ProblemFigureImage problem={problem} />

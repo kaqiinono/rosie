@@ -1,7 +1,7 @@
 'use client'
 
-import { sanitizeProblemText } from '@rosie/math-kit/utils/sanitize-problem-text'
 
+import { RichText } from '@rosie/ui/RichText'
 import { useState, useMemo, useCallback, type CSSProperties, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useAuth } from '@rosie/core'
@@ -459,9 +459,9 @@ function PracticeProblem({
           {problemSetSectionLabel(section, lessonId)}
         </span>
       </div>
-      <div
+      <RichText
         className="mb-3.5 rounded-lg border-l-4 border-cyan-300 bg-cyan-50/60 px-3.5 py-3 text-sm leading-relaxed text-slate-700 [&>strong]:font-bold [&>strong]:text-slate-900"
-        dangerouslySetInnerHTML={{ __html: sanitizeProblemText(problem.text) }}
+        format="problem" html={problem.text}
       />
       {figure && <div>{figure}</div>}
     </div>

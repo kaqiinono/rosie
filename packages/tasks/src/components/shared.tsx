@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useContext, type ReactNode } from 'react'
+import { createContext, useContext, useState, type ReactNode } from 'react'
 
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -12,22 +12,29 @@ export function Field({ label, children }: { label: string; children: ReactNode 
 }
 export const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
 
-export function validateForm(form: HTMLFormElement, errorId: string): boolean {
-  form.querySelectorAll('[aria-invalid="true"]').forEach((field) => {
-    field.removeAttribute('aria-invalid')
-    field.removeAttribute('aria-describedby')
-  })
-  if (form.checkValidity()) return true
-  const invalid = Array.from(
-    form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
-      'input, select, textarea',
-    ),
-  ).find((field) => field.willValidate && !field.validity.valid)
-  invalid?.setAttribute('aria-invalid', 'true')
-  invalid?.setAttribute('aria-describedby', errorId)
-  invalid?.focus()
-  return false
+export function useFormValidation(errorId: string) {
+  const [invalidName, setInvalidName] = useState<string | null>(null)
+
+  function validateForm(form: HTMLFormElement) {
+    const invalid = Array.from(form.elements).find(
+      (field): field is HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement =>
+        (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement ||
+          field instanceof HTMLSelectElement) && field.willValidate && !field.validity.valid,
+    )
+    setInvalidName(invalid?.name ?? null)
+    invalid?.focus()
+    return !invalid
+  }
+
+  function fieldProps(name: string) {
+    return invalidName === name
+      ? { name, 'aria-invalid': true as const, 'aria-describedby': errorId, onInput: () => setInvalidName(null) }
+      : { name }
+  }
+
+  return { validateForm, fieldProps, clearValidation: () => setInvalidName(null) }
 }
+
 export const TimetableContext = createContext<{
   api: ReturnType<typeof import('../useTimetableData').useTimetableData>
   notify: (message: string) => void

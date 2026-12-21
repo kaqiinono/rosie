@@ -35,7 +35,7 @@ export default function ProblemSolutionPanel({
       heading={heading}
       headingIcon={headingIcon}
       variant={variant}
-      allowTrustedHtml
+      formattedAnalysis
       image={hideImage ? undefined : <ProblemAnalysisImage problem={problem} />}
     />
   )

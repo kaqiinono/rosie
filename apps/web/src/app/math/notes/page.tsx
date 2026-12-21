@@ -1,5 +1,6 @@
 'use client'
 
+import { RichText } from '@rosie/ui/RichText'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import clsx from 'clsx'
@@ -32,7 +33,6 @@ import { SEA_LESSON_MAP, type SeaLessonMeta } from '@rosie/math/utils/sea-data'
 import {
   isRichBodyEmpty,
   RICH_CONTENT_IMG_TW_COMPACT,
-  sanitizeRichHtml,
 } from '@rosie/math-kit/utils/sanitize-summary-html'
 import { Button } from '@rosie/ui/themes'
 
@@ -219,7 +219,7 @@ function NoteEntryCard({ entry }: { entry: LessonNoteEntry }) {
           {entry.problemTitle}
         </span>
       </div>
-      <div
+      <RichText
         className={clsx(
           'lesson-note-preview text-text-secondary text-[12px] leading-relaxed',
           '[&_strong]:text-text-primary [&_strong]:font-bold',
@@ -229,7 +229,7 @@ function NoteEntryCard({ entry }: { entry: LessonNoteEntry }) {
           RICH_CONTENT_IMG_TW_COMPACT,
           RICH_CONTENT_CLEARFIX_TW,
         )}
-        dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(entry.note.bodyHtml) }}
+        format="note" imageBucket="math" html={entry.note.bodyHtml}
       />
     </>
   )

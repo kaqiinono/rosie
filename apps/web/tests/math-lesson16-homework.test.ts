@@ -7,15 +7,17 @@ import {
 } from '@/lib/math-extra-practice/server'
 
 describe('二年级第16讲课后巩固', () => {
-  it('按教材顺序保留20道竖式及其所问结果', () => {
+  it('按顺序保留教材20题和补充17题的竖式及其所问结果', () => {
     const expected = [
       [158562], [1827], [2610, 4560], [10348], [7, 8, 3], [2], [142857], [79365], [2345679], [2, 1, 9, 7, 8],
       [348], [741], [1794], [5566], [1034], [11087], [155468], [8, 1, 9, 0], [1237], [9216],
+      [428571], [6454], [6674367], [2310], [1056], [1177335], [3054], [40005], [11820],
+      [1, 0, 8, 9], [47568, 332976], [109728], [158530], [9975], [5, 8, 3], [6, 9, 1], [327],
     ]
     expect(PROBLEMS.homework).toHaveLength(expected.length)
     PROBLEMS.homework.forEach((problem, index) => {
       expect(problem.id).toBe('2-16-H' + (index + 1))
-      expect(problem.verticalPuzzle?.op).toBe(index < 10 ? '×' : '÷')
+      expect(problem.verticalPuzzle?.op).toBe(index >= 10 && index < 20 ? '÷' : '×')
       const results = [problem.finalAns, ...(problem.additionalQuestions ?? []).map(q => q.finalAns)]
       expect(results).toEqual(expected[index])
     })

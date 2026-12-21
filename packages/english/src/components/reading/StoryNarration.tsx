@@ -102,7 +102,6 @@ function NarrationTrack({ playingRef, src, timeline, label, startTime, endTime, 
       track.src = timeline
     }
     const cues = track.track
-    let active: HTMLElement | null = null
     let activeId: string | null = null
     const sync = () => {
       if (media.paused || media.ended) return
@@ -112,16 +111,8 @@ function NarrationTrack({ playingRef, src, timeline, label, startTime, endTime, 
         activeId = id
         onActiveSentenceChange(id)
       }
-      const candidate = id ? document.getElementById(id) : null
-      const next = candidate?.hasAttribute('data-story-sentence') ? candidate : null
-      if (next === active) return
-      active?.removeAttribute('data-story-speaking')
-      active = next
-      active?.setAttribute('data-story-speaking', '')
     }
     function clearHighlight() {
-      active?.removeAttribute('data-story-speaking')
-      active = null
       activeId = null
       onActiveSentenceChange(null)
     }

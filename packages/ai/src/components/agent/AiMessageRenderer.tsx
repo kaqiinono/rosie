@@ -1,5 +1,6 @@
 'use client'
 
+import { RichText } from '@rosie/ui/RichText'
 import { migrateProjectMediaUrl } from '@rosie/core/project-media-url'
 import { StickerCard } from '@rosie/ui'
 import { Badge } from '@rosie/ui/themes'
@@ -9,16 +10,6 @@ import RosieAssistantAvatar from '../RosieAssistantAvatar'
 import AnalysisImage from '@rosie/ui/AnalysisImage'
 import ProblemSolutionView from '@rosie/ui/ProblemSolutionView'
 import AgentActionBar from './AgentActionBar'
-
-/** Lightweight HTML sanitizer for admin-authored note content (no <script>, no event handlers). */
-function sanitizeNoteHtml(html: string): string {
-  return html
-    .replace(/<script[\s\S]*?<\/script>/gi, '')
-    .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-    .replace(/javascript\s*:/gi, '')
-    .replace(/(\ssrc\s*=\s*)(["'])([^"']+)\2/gi, (_, attr: string, quote: string, src: string) =>
-      attr + quote + migrateProjectMediaUrl(src, 'math') + quote)
-}
 
 function LessonNotesCards({ notes }: { notes: Array<{ title: string | null; bodyHtml: string }> }) {
   return (
@@ -34,9 +25,9 @@ function LessonNotesCards({ notes }: { notes: Array<{ title: string | null; body
           {note.title ? (
             <div className="mb-1 text-sm font-bold text-violet-800">{note.title}</div>
           ) : null}
-          <div
+          <RichText
             className="text-sm leading-relaxed text-slate-700 [&_img]:max-w-full [&_img]:rounded-lg [&_ol]:my-0.5 [&_ol]:list-decimal [&_ol]:pl-4 [&_p]:my-0.5 [&_p:last-child]:mb-0 [&_strong]:font-bold [&_strong]:text-slate-900 [&_ul]:my-0.5 [&_ul]:list-disc [&_ul]:pl-4"
-            dangerouslySetInnerHTML={{ __html: sanitizeNoteHtml(note.bodyHtml) }}
+            format="note" imageBucket="math" html={note.bodyHtml}
           />
         </StickerCard>
       ))}

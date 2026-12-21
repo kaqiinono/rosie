@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useId, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { businessDate, getWeekStart, shiftCalendarDay, useAuth, useTodayStr } from '@rosie/core'
 import { useCalcWallet } from '@rosie/rewards'
@@ -199,23 +199,19 @@ const CW = 320,
 
 function TrendChart({ periodData }: { periodData: PeriodData }) {
   const [tab, setTab] = useState<ChartTab>('week')
-  const svgRef = useRef<SVGSVGElement>(null)
+  const gradientId = useId()
   const points = periodData[tab]
   const valid = useMemo(() => points.filter((p) => p.avgSec !== null), [points])
 
-  useEffect(() => {
-    const svg = svgRef.current
-    if (!svg) return
-    while (svg.firstChild) svg.removeChild(svg.firstChild)
-    if (valid.length < 2) return
-
+  const plot = useMemo(() => {
+    if (valid.length < 2) return null
     const vals = valid.map((p) => p.avgSec!)
     const mn = Math.min(...vals) * 0.92,
       mx = Math.max(...vals) * 1.08
     const iW = CW - CP.l - CP.r,
       iH = CH - CP.top - CP.bot
     const xOf = (i: number) => CP.l + (i / Math.max(points.length - 1, 1)) * iW
-    const yOf = (v: number) => CP.top + (1 - (v - mn) / (mx - mn)) * iH
+    const yOf = (v: number) => CP.top + (1 - (v - mn) / (mx - mn || 1)) * iH
 
     let line = '',
       area = '',
@@ -244,114 +240,42 @@ function TrendChart({ periodData }: { periodData: PeriodData }) {
       if (pv !== null) area += `L${xOf(points.length - 1).toFixed(1)} ${(CH - CP.bot).toFixed(1)} Z`
     }
 
-    const ns = 'http://www.w3.org/2000/svg'
-    const gid = `g${tab}`
-
-    const defs = document.createElementNS(ns, 'defs')
-    const grad = document.createElementNS(ns, 'linearGradient')
-    grad.setAttribute('id', gid)
-    grad.setAttribute('x1', '0')
-    grad.setAttribute('y1', '0')
-    grad.setAttribute('x2', '0')
-    grad.setAttribute('y2', '1')
-    ;[
-      ['0%', 'rgba(196,181,253,0.25)'],
-      ['100%', 'rgba(196,181,253,0)'],
-    ].forEach(([off, col]) => {
-      const s = document.createElementNS(ns, 'stop')
-      s.setAttribute('offset', off)
-      s.setAttribute('stop-color', col)
-      grad.appendChild(s)
-    })
-    defs.appendChild(grad)
-    svg.appendChild(defs)
-
-    const aPath = document.createElementNS(ns, 'path')
-    aPath.setAttribute('d', area)
-    aPath.setAttribute('fill', `url(#${gid})`)
-    svg.appendChild(aPath)
-
-    for (let k = 0; k < 3; k++) {
-      const y = (CP.top + (k / 2) * iH).toFixed(1)
-      const gl = document.createElementNS(ns, 'line')
-      gl.setAttribute('x1', String(CP.l))
-      gl.setAttribute('x2', String(CW - CP.r))
-      gl.setAttribute('y1', y)
-      gl.setAttribute('y2', y)
-      gl.setAttribute('stroke', 'rgba(255,255,255,0.045)')
-      gl.setAttribute('stroke-width', '1')
-      svg.appendChild(gl)
-    }
-
-    const dash = String(line.length * 6)
-    const lPath = document.createElementNS(ns, 'path')
-    lPath.setAttribute('d', line)
-    lPath.setAttribute('fill', 'none')
-    lPath.setAttribute('stroke', C.violet)
-    lPath.setAttribute('stroke-width', '2.2')
-    lPath.setAttribute('stroke-linecap', 'round')
-    lPath.setAttribute('stroke-linejoin', 'round')
-    lPath.setAttribute(
-      'style',
-      `stroke-dasharray:${dash};stroke-dashoffset:${dash};animation:drawLine 0.9s ease forwards;filter:drop-shadow(0 0 4px rgba(196,181,253,0.4))`,
+    const last = points.lastIndexOf(valid[valid.length - 1])
+    const labelX = Math.min(CW - 27, xOf(last) + 7)
+    const labelY = yOf(points[last].avgSec!) - 8
+    const dash = line.length * 6
+    return (
+      <g key={tab}>
+        <defs>
+          <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="rgba(196,181,253,0.25)" />
+            <stop offset="100%" stopColor="rgba(196,181,253,0)" />
+          </linearGradient>
+        </defs>
+        <path d={area} fill={`url(#${gradientId})`} />
+        {[0, 1, 2].map(k => {
+          const y = CP.top + k / 2 * iH
+          return <line key={k} x1={CP.l} x2={CW - CP.r} y1={y} y2={y} stroke="rgba(255,255,255,0.045)" />
+        })}
+        <path d={line} fill="none" stroke={C.violet} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round"
+          style={{ strokeDasharray: dash, strokeDashoffset: dash, animation: 'drawLine 0.9s ease forwards',
+            filter: 'drop-shadow(0 0 4px rgba(196,181,253,0.4))' }} />
+        {points.map(({ avgSec }, i) => avgSec === null ? null : (
+          <circle key={i} cx={xOf(i)} cy={yOf(avgSec)} r={i === last ? 4.5 : 2.5}
+            fill={i === last ? C.violet : 'rgba(196,181,253,0.55)'}
+            stroke={i === last ? 'rgba(196,181,253,0.25)' : undefined} strokeWidth={5} />
+        ))}
+        <rect x={labelX} y={labelY} width={26} height={14} rx={4}
+          fill="rgba(196,181,253,0.15)" stroke="rgba(196,181,253,0.3)" />
+        <text x={labelX + 13} y={labelY + 11.5} textAnchor="middle" fontSize={9} fontWeight={700} fill={C.violet}>
+          {points[last].avgSec}s
+        </text>
+        {Array.from(new Set([0, Math.floor((points.length - 1) / 2), points.length - 1])).map(i => (
+          <text key={i} x={xOf(i)} y={CH - 5} textAnchor="middle" fontSize={8} fill={C.textFaint}>{points[i].label}</text>
+        ))}
+      </g>
     )
-    svg.appendChild(lPath)
-
-    for (let i = 0; i < points.length; i++) {
-      const v = points[i].avgSec
-      if (v === null) continue
-      const isLast = !points.slice(i + 1).some((p) => p.avgSec !== null)
-      const c = document.createElementNS(ns, 'circle')
-      c.setAttribute('cx', xOf(i).toFixed(1))
-      c.setAttribute('cy', yOf(v).toFixed(1))
-      c.setAttribute('r', isLast ? '4.5' : '2.5')
-      c.setAttribute('fill', isLast ? C.violet : 'rgba(196,181,253,0.55)')
-      if (isLast) {
-        c.setAttribute('stroke', 'rgba(196,181,253,0.25)')
-        c.setAttribute('stroke-width', '5')
-      }
-      svg.appendChild(c)
-    }
-
-    for (let i = points.length - 1; i >= 0; i--) {
-      const v = points[i].avgSec
-      if (v === null) continue
-      const lx = xOf(i),
-        ly = yOf(v)
-      const rect = document.createElementNS(ns, 'rect')
-      rect.setAttribute('x', (lx + 7).toFixed(1))
-      rect.setAttribute('y', (ly - 8).toFixed(1))
-      rect.setAttribute('width', '26')
-      rect.setAttribute('height', '14')
-      rect.setAttribute('rx', '4')
-      rect.setAttribute('fill', 'rgba(196,181,253,0.15)')
-      rect.setAttribute('stroke', 'rgba(196,181,253,0.3)')
-      rect.setAttribute('stroke-width', '1')
-      svg.appendChild(rect)
-      const lt = document.createElementNS(ns, 'text')
-      lt.setAttribute('x', (lx + 20).toFixed(1))
-      lt.setAttribute('y', (ly + 3.5).toFixed(1))
-      lt.setAttribute('text-anchor', 'middle')
-      lt.setAttribute('font-size', '9')
-      lt.setAttribute('font-weight', '700')
-      lt.setAttribute('fill', C.violet)
-      lt.textContent = `${v}s`
-      svg.appendChild(lt)
-      break
-    }
-
-    const li = [0, Math.floor((points.length - 1) / 2), points.length - 1]
-    for (const idx of li) {
-      const t = document.createElementNS(ns, 'text')
-      t.setAttribute('x', xOf(idx).toFixed(1))
-      t.setAttribute('y', String(CH - 5))
-      t.setAttribute('text-anchor', 'middle')
-      t.setAttribute('font-size', '8')
-      t.setAttribute('fill', C.textFaint)
-      t.textContent = points[idx].label
-      svg.appendChild(t)
-    }
-  }, [tab, points, valid])
+  }, [tab, points, valid, gradientId])
 
   return (
     <div>
@@ -391,10 +315,9 @@ function TrendChart({ periodData }: { periodData: PeriodData }) {
         </div>
       ) : (
         <svg
-          ref={svgRef}
           viewBox={`0 0 ${CW} ${CH}`}
           style={{ width: '100%', maxHeight: 108, display: 'block' }}
-        />
+        >{plot}</svg>
       )}
     </div>
   )

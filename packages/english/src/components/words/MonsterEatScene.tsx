@@ -1,18 +1,11 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { WordEntry } from '@rosie/core'
 import { MONSTERS } from './monsters'
 import { EATEN_TITLE_MESSAGES, EATEN_SUB_MESSAGES, pickMessage } from '@rosie/core'
 import { StickerCard } from '@rosie/ui'
 import { Button } from '@rosie/ui/themes'
-
-function escapeHtml(s: string): string {
-  return s.replace(
-    /[&<>"']/g,
-    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c,
-  )
-}
 
 const CANVAS_SIZE = 280 // outer animation div, px
 const MONSTER_SIZE = 220 // rendered SVG size, px
@@ -24,8 +17,6 @@ const CANDY_SHAPES = ['9999px', '20px', '46% 54% 50% 50% / 58% 42% 58% 42%', '50
 interface Props {
   /**
    * Word entry to display in the eat animation + belly card.
-   * Must originate from controlled vocab data (WordEntry); never arbitrary user input.
-   * `word` is HTML-escaped before insertion via dangerouslySetInnerHTML.
    * null = scene hidden.
    */
   entry: WordEntry | null
@@ -42,7 +33,6 @@ export default function MonsterEatScene({ entry, monsterIdx, isAbbreviated, onDi
   const [phase, setPhase] = useState<Phase>('enter')
   const word = entry?.word ?? null
 
-  // Pick a raw title template index (not substituted) so we can do rich HTML wrapping later
   const tplIdx = useMemo(
     () => Math.floor(Math.random() * EATEN_TITLE_MESSAGES.length),
     // Intentionally keyed only on `word` — re-randomize template selection per new word.
@@ -100,27 +90,18 @@ export default function MonsterEatScene({ entry, monsterIdx, isAbbreviated, onDi
     }
   }, [word, isAbbreviated])
 
-  // Toggle mouth-open / mouth-closed via string-level attribute replacement.
-  // This avoids DOM mutation after mount and keeps the SVG as a pure derived value.
-  const monsterHtml = useMemo(() => {
-    const showOpen = phase === 'flying' || phase === 'eaten'
-    return monster.body
-      .replace(
-        /<g id="mouth-closed"[^>]*>/,
-        `<g id="mouth-closed"${showOpen ? ' display="none"' : ''}>`,
-      )
-      .replace(
-        /<g id="mouth-open"[^>]*>/,
-        `<g id="mouth-open"${showOpen ? '' : ' display="none"'}>`,
-      )
-  }, [monster.body, phase])
+  const gradientId = useId()
+  const Body = monster.Body
+  const open = phase === 'flying' || phase === 'eaten'
 
   if (!entry || !word) return null
 
   const ipaStr = entry.ipa ? entry.ipa.replace(/^\/|\/$/g, '') : null
-  const titleHtml = titleTpl
-    .replace(/{word}/g, `<b style="color:#D85A30">${escapeHtml(word)}</b>`)
-    .replace(/{name}/g, `<b>${escapeHtml(monster.name)}</b>`)
+  const title = titleTpl.split(/(\{word\}|\{name\})/).map((part, index) => {
+    if (part === '{word}') return <b key={index} style={{ color: '#D85A30' }}>{word}</b>
+    if (part === '{name}') return <b key={index}>{monster.name}</b>
+    return part
+  })
 
   // Candy chip edge colour derived from the monster's own colour
   const candyEdge = `color-mix(in srgb, ${monster.color} 50%, black)`
@@ -187,8 +168,9 @@ export default function MonsterEatScene({ entry, monsterIdx, isAbbreviated, onDi
                     ? 'translate(-50%,-50%) scale(.7)'
                     : 'translate(-50%,-50%) scale(1)',
               }}
-              dangerouslySetInnerHTML={{ __html: monsterHtml }}
-            />
+            >
+              <Body open={open} gradientId={gradientId} />
+            </svg>
           </div>
         )}
 
@@ -204,8 +186,9 @@ export default function MonsterEatScene({ entry, monsterIdx, isAbbreviated, onDi
               xmlns="http://www.w3.org/2000/svg"
               aria-hidden
               className="relative z-10 -mb-[58px] h-[160px] w-[160px]"
-              dangerouslySetInnerHTML={{ __html: monsterHtml }}
-            />
+            >
+              <Body open={open} gradientId={gradientId} />
+            </svg>
 
             {/* BELLY CARD — body-colour frame wrapping the word card (replaces mouth) */}
             <div
@@ -276,7 +259,7 @@ export default function MonsterEatScene({ entry, monsterIdx, isAbbreviated, onDi
 
             {/* gentle message */}
             <div className="mt-3.5 px-1 text-center text-sm leading-relaxed font-bold text-[#3C3489]">
-              <div dangerouslySetInnerHTML={{ __html: titleHtml }} />
+              <div>{title}</div>
               <div className="mt-1 font-bold text-[#854F0B]">{sub}</div>
             </div>
 

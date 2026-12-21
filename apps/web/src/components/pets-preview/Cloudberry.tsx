@@ -101,7 +101,7 @@ function sculptBerry() {
 }
 
 export function Cloudberry() {
-  const geometry = useMemo(sculptBerry, [])
+  const geometry = useMemo(() => sculptBerry(), [])
   useEffect(() => () => geometry.dispose(), [geometry])
   return (
     <mesh name="cloudberry" geometry={geometry} castShadow receiveShadow>
@@ -148,7 +148,7 @@ function sculptDish() {
 }
 
 export function BerryDish() {
-  const { dish, shadow } = useMemo(sculptDish, [])
+  const { dish, shadow } = useMemo(() => sculptDish(), [])
   useEffect(() => () => {
     dish.dispose()
     shadow.dispose()

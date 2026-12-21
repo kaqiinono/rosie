@@ -3,10 +3,10 @@
 import { OrbitControls } from '@react-three/drei'
 import { Canvas, useThree, type RootState } from '@react-three/fiber'
 import dynamic from 'next/dynamic'
-import { Component, useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react'
+import { Component, useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react'
 import { MathUtils, PerspectiveCamera, Vector2, type Vector3 } from 'three'
 import { ArrowDownToLine, Check, RotateCw, Star, StickerCard, Undo2 } from '@rosie/ui'
-import { Badge, Button, IconButton, SegmentedControl, Slider } from '@rosie/ui/themes'
+import { Badge, Button, IconButton, SegmentedControl, LabeledSlider } from '@rosie/ui/themes'
 import { babyTones, defaultDesign, detail, postures, proportions, skyTones, type DragonDesign, type Posture } from './dragonDesign'
 import { expressions, type Expression } from './dragonExpressions'
 import { Polished, StudioReflectors } from './DragonFinish'
@@ -59,9 +59,9 @@ const fov = 26
 type Orbit = ComponentRef<typeof OrbitControls>
 type Pose = typeof views[number]
 
-function StudioCamera({ orbit, pose, onDrag, wingSize, upright, saved }: {
+function StudioCamera({ orbit, pose, onDrag, wingSize, upright, takeSavedView }: {
   orbit: RefObject<Orbit | null>; pose: Pose | null; onDrag: () => void; wingSize: number; upright: boolean
-  saved: RefObject<{ position: Vector3; target: Vector3 } | null>
+  takeSavedView: () => { position: Vector3; target: Vector3 } | null
 }) {
   const camera = useThree(state => state.camera)
   const { width, height } = useThree(state => state.size)
@@ -70,10 +70,10 @@ function StudioCamera({ orbit, pose, onDrag, wingSize, upright, saved }: {
   useLayoutEffect(() => {
     const controls = orbit.current
     if (!controls) return
-    if (saved.current) {
-      camera.position.copy(saved.current.position)
-      controls.target.copy(saved.current.target)
-      saved.current = null
+    const saved = takeSavedView()
+    if (saved) {
+      camera.position.copy(saved.position)
+      controls.target.copy(saved.target)
       controls.update()
       return
     }
@@ -82,7 +82,7 @@ function StudioCamera({ orbit, pose, onDrag, wingSize, upright, saved }: {
     camera.position.setFromSphericalCoords(distance, MathUtils.degToRad(90 - pose.pitch), MathUtils.degToRad(pose.yaw))
       .add(controls.target)
     controls.update()
-  }, [camera, distance, orbit, pose, upright, saved])
+  }, [camera, distance, orbit, pose, upright, takeSavedView])
 
   return (
     <OrbitControls ref={orbit} enablePan={false} enableDamping={false} onStart={onDrag}
@@ -168,12 +168,6 @@ class CanvasBoundary extends Component<{ children: ReactNode }, { failed: boolea
 function Dial({ label, value, min, max, onChange, unit = '%' }: {
   label: string; value: number; min: number; max: number; onChange: (value: number) => void; unit?: string
 }) {
-  const ref = useRef<HTMLSpanElement>(null)
-  useEffect(() => {
-    const thumb = ref.current?.querySelector('[role="slider"]')
-    thumb?.setAttribute('aria-label', label)
-    thumb?.setAttribute('aria-valuetext', value + unit)
-  }, [label, value, unit])
   return (
     <div>
       <div className="flex items-center justify-between text-sm font-bold">
@@ -181,7 +175,7 @@ function Dial({ label, value, min, max, onChange, unit = '%' }: {
         <span className="tabular-nums text-sky-800">{value}{unit}</span>
       </div>
       <div className="flex h-8 items-center">
-        <Slider ref={ref} size="3" color={unit === '%' ? 'cyan' : 'amber'} value={[value]} min={min} max={max}
+        <LabeledSlider aria-label={label} aria-valuetext={value + unit} size="3" color={unit === '%' ? 'cyan' : 'amber'} value={[value]} min={min} max={max}
           onValueChange={([next]) => onChange(next)} />
       </div>
     </div>
@@ -191,6 +185,11 @@ function Dial({ label, value, min, max, onChange, unit = '%' }: {
 export default function DragonStudio() {
   const orbit = useRef<Orbit>(null)
   const savedView = useRef<{ position: Vector3; target: Vector3 } | null>(null)
+  const takeSavedView = useCallback(() => {
+    const view = savedView.current
+    savedView.current = null
+    return view
+  }, [])
   const [island, setIsland] = useState(false)
   const studio = useRef<RootState | null>(null)
   const capture = useRef<AbortController | null>(null)
@@ -370,7 +369,7 @@ export default function DragonStudio() {
               className="touch-none cursor-grab active:cursor-grabbing"
               aria-label={dragonName + postureLabel + (activeExpression ? '，' + expressions[activeExpression] : '') + '。拖动旋转视角，双指或滚轮缩放。'}>
               <StudioCamera orbit={orbit} pose={pose} onDrag={() => setPose(null)} wingSize={design.wings}
-                upright={posture === 'biped'} saved={savedView} />
+                upright={posture === 'biped'} takeSavedView={takeSavedView} />
               <Lighting angle={light} version={model} polished={polished} />
               <IdlePreview enabled={canAnimate && animated} capture={capture} expression={enhanced ? expression : undefined}
                 stage={toy ? <FigurineStudio family={isBaby ? 'sky' : 'wish'} posture={rigPosture} polished={polished}

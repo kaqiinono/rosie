@@ -1,6 +1,6 @@
 'use client'
 
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { LearningIcon, StickerCard } from '@rosie/ui'
 import { Button, Progress, Text } from '@rosie/ui/themes'
 import { wishBudgetYuan } from '@/lib/time-tree/gemExchange'
@@ -23,6 +23,7 @@ type Props = {
   onWishHint: (message: string | null) => void
   /** 仅手机底部布局显示的额外操作按钮。 */
   mobileActions?: ReactNode
+  pileFeedback: (key: SubjectKey) => { 'data-reward-bump'?: boolean; onAnimationEnd: React.AnimationEventHandler }
   registerPile: (key: SubjectKey, el: HTMLElement | null) => void
 }
 
@@ -74,8 +75,10 @@ export default function StonePanel({
   onExchangeReward,
   onWishHint,
   mobileActions,
+  pileFeedback,
   registerPile,
 }: Props) {
+  const [hinting, setHinting] = useState(false)
   const { stones, settings, remainder } = state
   const progress = STONES.map(key => {
     const target = key === 'life' ? lifeThreshold : settings.n
@@ -96,6 +99,7 @@ export default function StonePanel({
           return (
             <div
               key={key}
+              {...pileFeedback(key)}
               ref={(el) => registerPile(key, el)}
               className="flex min-w-0 flex-col gap-1"
               title={nextFruit}
@@ -133,12 +137,13 @@ export default function StonePanel({
           <Button size="2" radius="medium" color={canExchange ? 'amber' : 'gray'} variant={canExchange ? 'solid' : 'soft'}
             data-wish-ready={canExchange || undefined} className="tg-wish-button min-w-0 px-0"
             aria-label={wishLabel} title={wishLabel}
-            disabled={busy} onClick={event => {
-              const button = event.currentTarget
+            data-wish-hint={hinting || undefined}
+            onAnimationEnd={event => {
+              if (event.animationName === 'shakeReturn') setHinting(false)
+            }}
+            disabled={busy} onClick={() => {
               if (canExchange) { onExchangeWish(); return }
-              button.classList.remove('tg-wish-hint')
-              void button.offsetWidth
-              button.classList.add('tg-wish-hint')
+              setHinting(true)
               const remaining = progress.filter(item => item.missing > 0)
                 .map(({ key, missing }) => `${missing} 颗${SUBJECTS[key].stone}`)
               onWishHint(remaining.length ? `还差 ${STONE_LIST.format(remaining)}哦！` : null)

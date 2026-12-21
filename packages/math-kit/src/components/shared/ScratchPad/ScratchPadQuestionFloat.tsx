@@ -1,5 +1,6 @@
 'use client'
 
+import { RichText } from '@rosie/ui/RichText'
 import { useRef, useState } from 'react'
 import type { Problem } from '@rosie/core'
 import ProblemFigureImage from '@rosie/math-kit/components/shared/ProblemFigureImage'
@@ -8,7 +9,6 @@ import {
   getProblemAnswerMode,
   hasScratchExportableVisual,
 } from '@rosie/math-kit/utils/problem-answer-mode'
-import { sanitizeProblemText } from '@rosie/math-kit/utils/sanitize-problem-text'
 import ScratchPadInsertFigureButton from './ScratchPadInsertFigureButton'
 import ScratchPadAnswerPanel from './ScratchPadAnswerPanel'
 import PracticeAttemptTimeline from './PracticeAttemptTimeline'
@@ -36,7 +36,7 @@ type ScratchPadQuestionFloatProps = {
 // Keep authored markup intact. Plain word problems can emphasize quantities without editing the bank.
 function PlanPrompt({ text }: { text: string }) {
   if (/[<&]/.test(text)) {
-    return <div className="plan-scratch-prompt" dangerouslySetInnerHTML={{ __html: sanitizeProblemText(text) }} />
+    return <RichText className="plan-scratch-prompt" format="problem" html={text} />
   }
   const lines = text.match(/[^。；？\n]+[。；？]?|[。；？]/gu) ?? [text]
   const quantity = /((?:每天吃|每人分|缺少|还差|剩下|多出)?\d+(?:\.\d+)?(?:千米|厘米|分钟|小时|千克|公斤|个|天|人|本|只|辆|盒|张|支|枝|颗|元|米|克|岁|倍))/gu
@@ -121,9 +121,9 @@ export default function ScratchPadQuestionFloat({
       >
         <div className={planPractice ? 'flex min-h-full flex-col' : undefined}>
           {planPractice ? <PlanPrompt text={problem.text} /> : (
-            <div
+            <RichText
               className="text-[14px] leading-relaxed text-slate-600 [&>strong]:font-bold [&>strong]:text-slate-800"
-              dangerouslySetInnerHTML={{ __html: sanitizeProblemText(problem.text) }}
+              format="problem" html={problem.text}
             />
           )}
           {hasQuestionFigure && (

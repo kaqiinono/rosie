@@ -153,7 +153,7 @@ function sculptMeadow() {
 }
 
 export function CloudMeadow() {
-  const { geometry, grain } = useMemo(sculptMeadow, [])
+  const { geometry, grain } = useMemo(() => sculptMeadow(), [])
   useEffect(() => () => {
     geometry.dispose()
     grain.dispose()

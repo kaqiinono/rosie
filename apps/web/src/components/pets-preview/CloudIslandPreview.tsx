@@ -84,6 +84,12 @@ export default function CloudIslandPreview({ initialFamily, sky, wish, skyFullne
   const lodgeReady = visiting && !inGarden && !returning && (meal === 'ready' || meal === 'satisfied')
   const egg = useEggCare(flowers, lodgeReady)
   const transfer = egg.motion?.kind === 'carry' ? egg.motion.time : undefined
+  const reply = egg.motion?.kind === 'reply' ? egg.motion.time : undefined
+  function advanceAction(dt: number) {
+    if (feeding) mealClock.current += dt * (family === 'sky' ? 1 : 0.89)
+    else if (flowers.spell) flowers.advanceSpell(dt)
+    else if (egg.motion) egg.advanceMotion(dt)
+  }
   const canOffer = lodgeReady && !egg.busy
   const acting = !!flowers.spell || egg.busy
   const journey = useRef(newJourney())
@@ -100,14 +106,12 @@ export default function CloudIslandPreview({ initialFamily, sky, wish, skyFullne
   const doorReady = useCallback(() => {
     setMeal(stage => stage === 'waiting' ? 'ready' : stage)
   }, [])
-  const offer = useMemo(() => ({
-    group: tray,
-    activate() {
-      if (!canOffer) return
-      mealClock.current = 0
-      setMeal('eating')
-    },
-  }), [canOffer])
+  const offerBerry = useCallback(() => {
+    if (!canOffer) return
+    mealClock.current = 0
+    setMeal('eating')
+  }, [canOffer])
+  const offer = useMemo(() => ({ group: tray, activate: offerBerry }), [offerBerry])
   const finishMeal = useCallback(() => {
     setMeal(stage => stage === 'eating' ? 'satisfied' : stage)
   }, [])
@@ -144,14 +148,12 @@ export default function CloudIslandPreview({ initialFamily, sky, wish, skyFullne
     setAdventure(current => current?.found.length === fireflies.length ? { ...current, lit: true } : current)
     setCheer(value => value + 1)
   }, [])
-  const landmark = useMemo(() => ({
-    group: lodge,
-    activate() {
-      if (journey.current.lodge) return
-      visitLodge(journey.current)
-      reportLocation()
-    },
-  }), [reportLocation])
+  const goToLodge = useCallback(() => {
+    if (journey.current.lodge) return
+    visitLodge(journey.current)
+    reportLocation()
+  }, [reportLocation])
+  const landmark = useMemo(() => ({ group: lodge, activate: goToLodge }), [goToLodge])
   const landmarks = useMemo(() => {
     if (!visiting) return searching ? [landmark, ...bugTargets] : [landmark]
     if (flowers.phase === 'egg') return [egg.target]
@@ -268,7 +270,7 @@ export default function CloudIslandPreview({ initialFamily, sky, wish, skyFullne
             <group ref={actor} key={family}>
               <IdlePreview enabled capture={capture} expression="gentle" posture="stand" stanceTarget="stand"
                 family={family} walking={walking} cheer={cheer} landmarks={landmarks}
-                feeding={feeding} spell={flowers.spell} eggMotion={egg.motion} onGroundTap={tap}
+                feeding={feeding} spell={flowers.spell} eggMotion={egg.motion} advanceAction={advanceAction} onGroundTap={tap}
                 travel={travel} stage={<IslandFootprints />}>
                 <Polished.Provider value>
                   {family === 'sky'
@@ -285,7 +287,8 @@ export default function CloudIslandPreview({ initialFamily, sky, wish, skyFullne
               <group position={[1, 0, -1.72]} rotation-y={MathUtils.degToRad(24)}>
                 {inGarden && <BellGarden code={flowers} family={family} actor={actor} transfer={transfer} />}
                 {(inGarden ? flowers.phase === 'egg' || flowers.phase === 'spell' : egg.home) && (
-                  <LodgeEgg care={egg} family={family} actor={actor} spell={flowers.spell} inGarden={inGarden} />
+                  <LodgeEgg advance={egg.advance} shell={egg.target.group} reply={reply} transfer={transfer}
+                    family={family} actor={actor} spell={flowers.spell} inGarden={inGarden} />
                 )}
               </group>
             )}
@@ -295,15 +298,15 @@ export default function CloudIslandPreview({ initialFamily, sky, wish, skyFullne
             )}
           </Canvas>
         </div>
-        <SegmentedControl.Root aria-label="同行的小龙" value={family}
+        <SegmentedControl.Root aria-label="同行的小龙" disabled={acting} value={family}
           onValueChange={value => {
             if (value === family || (value !== 'sky' && value !== 'wish')) return
             setMeal(stage => stage === 'waiting' ? 'waiting' : 'ready')
             setFamily(value)
           }}
           className="!absolute left-3 bottom-3 !bg-white sm:bottom-auto sm:top-3" size={{ initial: '2', md: '3' }}>
-          <SegmentedControl.Item value="sky" disabled={acting}>天空龙</SegmentedControl.Item>
-          <SegmentedControl.Item value="wish" disabled={acting}>星愿龙</SegmentedControl.Item>
+          <SegmentedControl.Item value="sky">天空龙</SegmentedControl.Item>
+          <SegmentedControl.Item value="wish">星愿龙</SegmentedControl.Item>
         </SegmentedControl.Root>
         {adventure && (
           <Badge size="3" variant="solid" color="amber"
@@ -363,7 +366,7 @@ export default function CloudIslandPreview({ initialFamily, sky, wish, skyFullne
                     : <><Star size={16} fill="#FFF6CE" />{flowers.discovered ? '看看龙蛋' : '风铃花的暗号'}</>}
                 </Button>
               )}
-              <Button type="button" size="3" color="pink" disabled={!canOffer} onClick={offer.activate}>
+              <Button type="button" size="3" color="pink" disabled={!canOffer} onClick={offerBerry}>
                 {returning ? '点灯中…' : feeding ? '品尝中…' : meal === 'satisfied' ? '再喂一颗' : '喂云莓'}
               </Button>
               <Button type="button" size="3" variant="soft" color="blue" onClick={stop}><Undo2 size={16} />返回浮岛</Button>
@@ -371,7 +374,7 @@ export default function CloudIslandPreview({ initialFamily, sky, wish, skyFullne
           ) : walking ? (
             <Button type="button" size="3" color="orange" onClick={stop}><Pause size={16} />停下</Button>
           ) : (
-            <Button type="button" size="3" color="blue" onClick={landmark.activate}>
+            <Button type="button" size="3" color="blue" onClick={goToLodge}>
               <Star size={16} fill="#FFD675" />{gathered ? '回家点灯' : '去龙舍'}
             </Button>
           )}

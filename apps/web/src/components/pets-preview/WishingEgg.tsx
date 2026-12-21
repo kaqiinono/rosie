@@ -142,7 +142,7 @@ function tap(age: number, duration: number) {
 }
 
 export function WishingEgg({ reply, family = 'sky' }: { reply?: RefObject<number>; family?: DragonFamily }) {
-  const parts = useMemo(sculptEgg, [])
+  const parts = useMemo(() => sculptEgg(), [])
   const egg = useRef<Group>(null)
   const glow = useRef<MeshBasicMaterial>(null)
   const stars = useRef<MeshStandardMaterial>(null)

@@ -1,61 +1,74 @@
 'use client'
 
-import { useLayoutEffect, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useImmersive } from '@rosie/core'
-import { FocusPanel, RewardsPanel, StatsPanel, TimerHeader, TimerOverlays, TomatoDecorations } from './TomatoMarkup'
-import type { TomatoRewardList, TomatoStatsList, TomatoTaskList } from './TomatoLists'
-import { mountTimer } from './timerController'
-import type { TomatoState } from './timerTypes'
+import { FocusPanel, RewardsPanel, StatsPanel, TimerHeader } from './TomatoMarkup'
+import { TomatoDecorations } from './TomatoDecorations'
+import { TimerDialogs } from './TimerDialogs'
+import { ZenClock } from './TimerClock'
+import { useTomatoTimer, type TimerProps } from './useTomatoTimer'
 import './tomato.css'
 
-type Props = {
-  preview?: boolean
-  initialState?: unknown
-  onSave?: (state: TomatoState) => void
-}
-
-export default function TomatoTimer({ preview = false, initialState, onSave }: Props) {
+export default function TomatoTimer(props: TimerProps) {
   const root = useRef<HTMLDivElement>(null)
   const { setIsImmersive } = useImmersive()
-  const [tasks, setTasks] = useState<TomatoTaskList>()
-  const [rewards, setRewards] = useState<TomatoRewardList>()
-  const [stats, setStats] = useState<TomatoStatsList>()
+  const timer = useTomatoTimer(props)
+  const [zen, setZen] = useState(false)
 
   useEffect(() => {
     setIsImmersive(true)
-    return () => setIsImmersive(false)
+    const element = root.current
+    function fullscreenChanged() {
+      if (!document.fullscreenElement) setZen(false)
+    }
+    document.addEventListener('fullscreenchange', fullscreenChanged)
+    return () => {
+      document.removeEventListener('fullscreenchange', fullscreenChanged)
+      if (element && document.fullscreenElement === element) void document.exitFullscreen().catch(() => {})
+      setIsImmersive(false)
+    }
   }, [setIsImmersive])
 
-  useLayoutEffect(() => {
-    if (!root.current) return
-    return mountTimer(root.current, {
-      initialState,
-      isDemo: preview,
-      onSave,
-      renderTasks: setTasks,
-      renderRewards: setRewards,
-      renderStats: setStats,
-      async requestNotification() {
-        if (preview || !('Notification' in window)) return false
-        try { return await Notification.requestPermission() === 'granted' } catch { return false }
-      },
-      notify(title, body) {
-        if (preview || !('Notification' in window) || Notification.permission !== 'granted') return
-        try { new Notification(title, { body }) } catch { /* System notifications unavailable on this platform. */ }
-      },
-    })
-  }, [initialState, onSave, preview])
+  function toggleZen() {
+    timer.pop(zen ? 460 : 620)
+    setZen(!zen)
+    if (!zen) void root.current?.requestFullscreen?.().catch(() => {})
+    else if (root.current && document.fullscreenElement === root.current) void document.exitFullscreen().catch(() => {})
+  }
+
+  useEffect(() => {
+    function keydown(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.repeat) return
+      const target = event.target
+      if (target instanceof Element && target !== document.body && !root.current?.contains(target)) return
+      if (timer.modal || timer.guard || timer.parent || timer.completion) {
+        if (event.key === 'Escape') timer.close()
+        return
+      }
+      if (target instanceof Element && target.closest('input, textarea, select, [contenteditable]')) return
+      if (event.code === 'Space') {
+        if (target instanceof Element && target.closest('button, a, [role=button]')) return
+        event.preventDefault()
+        timer.toggle()
+      } else if (event.key.toLowerCase() === 'r') timer.reset(true)
+      else if (event.key.toLowerCase() === 's') timer.skip()
+      else if (event.key.toLowerCase() === 'f' || (event.key === 'Escape' && zen)) toggleZen()
+    }
+    window.addEventListener('keydown', keydown)
+    return () => window.removeEventListener('keydown', keydown)
+  })
 
   return (
-    <div ref={root} className="tomato-app" data-theme="focus" data-layout={preview ? 'demo' : undefined}>
-      <TomatoDecorations />
+    <div ref={root} className="tomato-app" data-theme={timer.state.timer.mode} data-layout={timer.preview ? 'demo' : undefined}>
+      <TomatoDecorations burst={timer.burst} toasts={timer.toasts} />
       <div className="app-shell">
-        <TimerHeader />
-        <FocusPanel tasks={tasks} />
-        <RewardsPanel rewards={rewards} />
-        <StatsPanel stats={stats} />
+        <TimerHeader timer={timer} />
+        <FocusPanel timer={timer} toggleZen={toggleZen} />
+        {timer.tab === 'rewards' && <RewardsPanel timer={timer} />}
+        {timer.tab === 'stats' && <StatsPanel timer={timer} />}
       </div>
-      <TimerOverlays />
+      {zen && <ZenClock timer={timer} toggleZen={toggleZen} />}
+      <TimerDialogs timer={timer} />
     </div>
   )
 }

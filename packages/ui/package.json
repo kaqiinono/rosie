@@ -9,6 +9,8 @@
     "./themes": "./src/themes.ts",
     "./themes.css": "./src/themes.css",
     "./AnalysisImage": "./src/AnalysisImage.tsx",
+    "./RichText": "./src/RichText.tsx",
+    "./rich-text": "./src/rich-text.ts",
     "./ProblemSolutionView": "./src/ProblemSolutionView.tsx",
     "./breadcrumb-map": "./src/breadcrumb-map.ts"
   },
@@ -20,7 +22,9 @@
     "@rosie/core": "workspace:*",
     "@rosie/rewards": "workspace:*",
     "clsx": "2.1.1",
+    "dompurify": "^3.4.11",
     "lucide-react": "^0.468.0",
+    "@radix-ui/react-slider": "^1.6.1",
     "@radix-ui/themes": "^3.2.1"
   },
   "peerDependencies": {

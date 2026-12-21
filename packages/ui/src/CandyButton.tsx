@@ -1,5 +1,4 @@
 'use client'
-/* eslint-disable react-hooks/rules-of-hooks */
 /**
  * CandyButton — 糖果风格按钮组件
  *
@@ -20,7 +19,10 @@
  *   />
  */
 
-import { useRef, useEffect, useCallback, useState, FC } from 'react'
+import { useRef, useContext, useCallback, useState, FC } from 'react'
+import { CandyParticles } from './CandyParticles'
+import './candy-button.css'
+export { CandyParticleProvider } from './CandyParticles'
 
 // ─── 类型定义 ──────────────────────────────────────────────────────────────────
 
@@ -59,21 +61,6 @@ export interface CandyButtonConfig {
   textColor?: string
   /** emoji/text font weight */
   textWeight?: number | string
-}
-
-interface Particle {
-  x: number
-  y: number
-  vx: number
-  vy: number
-  ay: number
-  color: string
-  shape: 'circle' | 'rect' | 'pill'
-  size: number
-  rot: number
-  rotV: number
-  life: number
-  decay: number
 }
 
 // ─── 预设配置 ──────────────────────────────────────────────────────────────────
@@ -212,227 +199,6 @@ export const DEFAULT_LABELS: Record<string, string> = {
   marshmallow: '棉花糖',
 }
 
-// ─── 粒子颜色 ─────────────────────────────────────────────────────────────────
-
-const PARTICLE_COLORS = [
-  '#f7679a',
-  '#f5a623',
-  '#7ed321',
-  '#4a90e2',
-  '#bd10e0',
-  '#ffd93d',
-  '#ff6b6b',
-  '#6bcb77',
-]
-
-// ─── 全局粒子 Canvas（单例，挂在 document.body） ───────────────────────────────
-
-let globalCanvas: HTMLCanvasElement | null = null
-let globalCtx: CanvasRenderingContext2D | null = null
-const globalParticles: Particle[] = []
-let rafId: number | null = null
-let lastTs: number | null = null
-
-function ensureGlobalCanvas() {
-  if (globalCanvas) return
-  globalCanvas = document.createElement('canvas')
-  globalCanvas.style.cssText =
-    'position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:9999;'
-  globalCanvas.width = window.innerWidth
-  globalCanvas.height = window.innerHeight
-  document.body.appendChild(globalCanvas)
-  globalCtx = globalCanvas.getContext('2d')
-  window.addEventListener('resize', () => {
-    if (!globalCanvas) return
-    globalCanvas.width = window.innerWidth
-    globalCanvas.height = window.innerHeight
-  })
-}
-
-type ParticleSourceRect = Pick<DOMRect, 'left' | 'top' | 'width' | 'height'>
-
-function spawnParticles(rect: ParticleSourceRect, particles = globalParticles) {
-  const { left: rx, top: ry, width: rw, height: rh } = rect
-  for (let i = 0; i < 28; i++) {
-    const side = Math.floor(Math.random() * 4)
-    let sx: number, sy: number, vx: number, vy: number
-    if (side === 0) {
-      sx = rx + Math.random() * rw
-      sy = ry
-      vx = (Math.random() - 0.5) * 80
-      vy = -(35 + Math.random() * 90)
-    } else if (side === 1) {
-      sx = rx + Math.random() * rw
-      sy = ry + rh
-      vx = (Math.random() - 0.5) * 80
-      vy = 35 + Math.random() * 90
-    } else if (side === 2) {
-      sx = rx
-      sy = ry + Math.random() * rh
-      vx = -(35 + Math.random() * 75)
-      vy = (Math.random() - 0.5) * 80
-    } else {
-      sx = rx + rw
-      sy = ry + Math.random() * rh
-      vx = 35 + Math.random() * 75
-      vy = (Math.random() - 0.5) * 80
-    }
-    particles.push({
-      x: sx,
-      y: sy,
-      vx,
-      vy,
-      ay: 95,
-      color: PARTICLE_COLORS[Math.floor(Math.random() * PARTICLE_COLORS.length)],
-      shape: (['circle', 'rect', 'pill'] as const)[Math.floor(Math.random() * 3)],
-      size: 3 + Math.random() * 4,
-      rot: Math.random() * 360,
-      rotV: (Math.random() - 0.5) * 420,
-      life: 1,
-      decay: 1.1 + Math.random() * 0.65,
-    })
-  }
-}
-
-function advanceAndDrawParticles(
-  ctx: CanvasRenderingContext2D,
-  particles: Particle[],
-  dt: number,
-) {
-  for (let i = particles.length - 1; i >= 0; i--) {
-    const p = particles[i]
-    p.vy += p.ay * dt
-    p.x += p.vx * dt
-    p.y += p.vy * dt
-    p.rot += p.rotV * dt
-    p.life -= p.decay * dt
-    if (p.life <= 0) {
-      particles.splice(i, 1)
-      continue
-    }
-
-    ctx.save()
-    ctx.globalAlpha = Math.max(0, p.life)
-    ctx.translate(p.x, p.y)
-    ctx.rotate((p.rot * Math.PI) / 180)
-    ctx.fillStyle = p.color
-    const s = p.size
-    if (p.shape === 'circle') {
-      ctx.beginPath()
-      ctx.arc(0, 0, s / 2, 0, Math.PI * 2)
-      ctx.fill()
-    } else if (p.shape === 'rect') {
-      ctx.fillRect(-s / 2, -s * 0.4, s, s * 0.8)
-    } else {
-      ctx.beginPath()
-      // roundRect 兼容写法
-      const rx2 = s * 0.3,
-        w = s * 1.4,
-        h = s * 0.6,
-        x = -s * 0.7,
-        y = -s * 0.3
-      ctx.moveTo(x + rx2, y)
-      ctx.lineTo(x + w - rx2, y)
-      ctx.arcTo(x + w, y, x + w, y + h, rx2)
-      ctx.lineTo(x + w, y + h - rx2)
-      ctx.arcTo(x + w, y + h, x + w - rx2, y + h, rx2)
-      ctx.lineTo(x + rx2, y + h)
-      ctx.arcTo(x, y + h, x, y + h - rx2, rx2)
-      ctx.lineTo(x, y + rx2)
-      ctx.arcTo(x, y, x + rx2, y, rx2)
-      ctx.closePath()
-      ctx.fill()
-    }
-    ctx.restore()
-  }
-}
-
-function particleLoop(ts: number) {
-  if (!lastTs) lastTs = ts
-  const dt = Math.min((ts - lastTs) / 1000, 0.05)
-  lastTs = ts
-
-  if (!globalCtx || !globalCanvas) return
-  globalCtx.clearRect(0, 0, globalCanvas.width, globalCanvas.height)
-  advanceAndDrawParticles(globalCtx, globalParticles, dt)
-
-  if (globalParticles.length > 0) {
-    rafId = requestAnimationFrame(particleLoop)
-  } else {
-    rafId = null
-    lastTs = null
-  }
-}
-
-function triggerBurst(rect: DOMRect) {
-  ensureGlobalCanvas()
-  spawnParticles(rect)
-  if (!rafId) {
-    lastTs = null
-    rafId = requestAnimationFrame(particleLoop)
-  }
-}
-
-const LOCAL_BURST_MARGIN = 180
-
-/**
- * Keep the candy particles, but constrain repainting to a short-lived canvas
- * around the tapped button instead of compositing a full-viewport canvas.
- */
-function triggerLocalBurst(rect: DOMRect) {
-  const width = Math.ceil(rect.width + LOCAL_BURST_MARGIN * 2)
-  const height = Math.ceil(rect.height + LOCAL_BURST_MARGIN * 2)
-  const canvas = document.createElement('canvas')
-  canvas.dataset.candyParticleCanvas = 'local'
-  canvas.setAttribute('aria-hidden', 'true')
-  canvas.width = width
-  canvas.height = height
-  canvas.style.cssText = [
-    'position:fixed',
-    `left:${Math.floor(rect.left - LOCAL_BURST_MARGIN)}px`,
-    `top:${Math.floor(rect.top - LOCAL_BURST_MARGIN)}px`,
-    `width:${width}px`,
-    `height:${height}px`,
-    'pointer-events:none',
-    'z-index:9999',
-    'contain:strict',
-  ].join(';')
-  document.body.appendChild(canvas)
-
-  const ctx = canvas.getContext('2d')
-  if (!ctx) {
-    canvas.remove()
-    return
-  }
-
-  const particles: Particle[] = []
-  spawnParticles(
-    {
-      left: LOCAL_BURST_MARGIN,
-      top: LOCAL_BURST_MARGIN,
-      width: rect.width,
-      height: rect.height,
-    },
-    particles,
-  )
-
-  let previousTs: number | null = null
-  const loop = (ts: number) => {
-    if (!canvas.isConnected) return
-    if (previousTs == null) previousTs = ts
-    const dt = Math.min((ts - previousTs) / 1000, 0.05)
-    previousTs = ts
-    ctx.clearRect(0, 0, canvas.width, canvas.height)
-    advanceAndDrawParticles(ctx, particles, dt)
-    if (particles.length > 0) {
-      requestAnimationFrame(loop)
-    } else {
-      canvas.remove()
-    }
-  }
-  requestAnimationFrame(loop)
-}
-
 // ─── SVG 糖果按钮核心 ─────────────────────────────────────────────────────────
 
 interface CandySVGProps {
@@ -569,25 +335,6 @@ export interface CandyButtonProps {
   className?: string
 }
 
-const popKeyframes = `
-@keyframes candy-pop {
-  0%   { transform: scale(1); }
-  30%  { transform: scale(0.91, 1.10); }
-  60%  { transform: scale(1.08, 0.93); }
-  80%  { transform: scale(0.98, 1.02); }
-  100% { transform: scale(1); }
-}
-`
-
-let styleInjected = false
-function injectPopStyle() {
-  if (styleInjected || typeof document === 'undefined') return
-  const el = document.createElement('style')
-  el.textContent = popKeyframes
-  document.head.appendChild(el)
-  styleInjected = true
-}
-
 const CandyButton: FC<CandyButtonProps> = ({
   config,
   preset,
@@ -601,14 +348,7 @@ const CandyButton: FC<CandyButtonProps> = ({
   className = '',
 }) => {
   const cfg = config ?? (preset ? CANDY_PRESETS[preset] : null)
-  if (!cfg) {
-    console.warn('[CandyButton] 必须提供 config 或有效的 preset')
-    return null
-  }
-
-  useEffect(() => {
-    injectPopStyle()
-  }, [])
+  const triggerBurst = useContext(CandyParticles)
 
   const btnRef = useRef<HTMLButtonElement>(null)
   const [popping, setPopping] = useState(false)
@@ -616,17 +356,21 @@ const CandyButton: FC<CandyButtonProps> = ({
   const handlePressAnimation = useCallback(() => {
     if (particleBurst && btnRef.current) {
       const rect = btnRef.current.getBoundingClientRect()
-      if (particleBurst === 'local') triggerLocalBurst(rect)
-      else triggerBurst(rect)
+      triggerBurst(rect, particleBurst === 'local')
     }
     setPopping(true)
-  }, [particleBurst])
+  }, [particleBurst, triggerBurst])
 
   const handleClick = useCallback(() => {
-    if (disabled) return
+    if (disabled || !cfg) return
     handlePressAnimation()
     onClick?.(cfg.id)
-  }, [cfg.id, disabled, handlePressAnimation, onClick])
+  }, [cfg, disabled, handlePressAnimation, onClick])
+
+  if (!cfg) {
+    console.warn('[CandyButton] 必须提供 config 或有效的 preset')
+    return null
+  }
 
   return (
     <div
@@ -649,7 +393,6 @@ const CandyButton: FC<CandyButtonProps> = ({
           minHeight: size,
           cursor: disabled ? 'default' : 'pointer',
           border: 'none',
-          outline: 'none',
           background: 'none',
           padding: 0,
           display: 'block',
@@ -661,23 +404,7 @@ const CandyButton: FC<CandyButtonProps> = ({
           borderRadius: 0,
           // hover 效果在 SVG 上处理
         }}
-        onMouseEnter={(e) => {
-          if (disabled) return
-          ;(e.currentTarget.firstChild as SVGElement | null)?.style.setProperty(
-            'scale',
-            '1.08',
-          )
-        }}
-        onMouseLeave={(e) => {
-          ;(e.currentTarget.firstChild as SVGElement | null)?.style.setProperty(
-            'scale',
-            '1',
-          )
-        }}
-        onFocus={(e) =>
-          e.currentTarget.style.setProperty('filter', 'drop-shadow(0 0 6px rgba(255,255,255,0.7))')
-        }
-        onBlur={(e) => e.currentTarget.style.removeProperty('filter')}
+        className="rosie-candy-button"
       >
         <CandySVG cfg={cfg} size={size} rotation={rotation} popping={popping} />
       </button>

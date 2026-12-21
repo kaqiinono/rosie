@@ -1,10 +1,9 @@
 'use client'
 
+import { HighlightedText } from './HighlightedText'
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import type { WordEntry, WordPracticeResult, QuizQuestion, QuizType } from '@rosie/core'
 import {
-  hilite,
-  highlightExample,
   buildQuizOptions,
   buildQuizQuestions,
   buildReinforcementQuestions,
@@ -467,9 +466,9 @@ export default function ImmersiveMode({
                         例句
                       </div>
                       <div
-                        className="text-[clamp(1.125rem,1.5vw,1.05rem)] leading-loose font-semibold text-[rgba(220,220,255,.4)] italic [&_strong]:rounded-sm [&_strong]:bg-[rgba(74,222,128,.07)] [&_strong]:px-1 [&_strong]:font-extrabold [&_strong]:text-[#4ade80] [&_strong]:not-italic"
-                        dangerouslySetInnerHTML={{ __html: highlightExample(v.example, v.word) }}
-                      />
+                        className="text-[clamp(1.125rem,1.5vw,1.05rem)] leading-loose font-semibold text-[rgba(220,220,255,.4)] italic [&_strong]:rounded-sm [&_strong]:bg-[rgba(74,222,128,.07)] [&_strong]:px-1 [&_strong]:font-extrabold [&_strong]:text-[#4ade80] [&_strong]:not-italic">
+                        <HighlightedText text={v.example} word={v.word} />
+                      </div>
                     </div>
                   </>
                 )}
@@ -523,9 +522,9 @@ export default function ImmersiveMode({
                     topVisible
                       ? 'text-[clamp(1.3rem,2.6vw,1.9rem)]'
                       : 'text-[clamp(1.6rem,3.5vw,2.4rem)]'
-                  }`}
-                  dangerouslySetInnerHTML={{ __html: hilite(v.explanation, v.keywords) }}
-                />
+                  }`}>
+                  <HighlightedText text={v.explanation} keywords={v.keywords} />
+                </div>
                 {v.chineseDef && (
                   <div className="mt-1 flex w-full flex-col items-center gap-2.5">
                     <div

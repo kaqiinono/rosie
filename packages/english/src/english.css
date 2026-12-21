@@ -116,7 +116,13 @@
   }
 }
 
-/* Reading passage focus flash — applied via DOM class from PassageView */
+@keyframes wand-dust-fall {
+  from { transform: translate(0, 0) scale(.3); opacity: 0; }
+  18% { opacity: 1; }
+  to { transform: translate(var(--wand-dx), var(--wand-dy)) scale(.1); opacity: 0; }
+}
+
+/* Reading passage focus flash */
 @keyframes reading-flash-pulse {
   0%,
   100% {

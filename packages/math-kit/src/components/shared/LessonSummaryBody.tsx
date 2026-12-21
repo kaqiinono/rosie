@@ -1,11 +1,9 @@
 'use client'
 
+import { RichText } from '@rosie/ui/RichText'
 import clsx from 'clsx'
 import { RICH_CONTENT_CLEARFIX_TW } from '@rosie/math-kit/components/shared/rich-text-image'
-import {
-  RICH_CONTENT_IMG_TW_COMPACT,
-  sanitizeRichHtml,
-} from '@rosie/math-kit/utils/sanitize-summary-html'
+import { RICH_CONTENT_IMG_TW_COMPACT } from '@rosie/math-kit/utils/sanitize-summary-html'
 
 type Props = {
   bodyHtml: string
@@ -25,8 +23,6 @@ export default function LessonSummaryBody({
   headerLabel = '📋 本讲内容总结',
   className,
 }: Props) {
-  const html = sanitizeRichHtml(bodyHtml)
-
   return (
     <div
       className={clsx(
@@ -52,7 +48,7 @@ export default function LessonSummaryBody({
           RICH_CONTENT_CLEARFIX_TW,
         )}
       >
-        <div dangerouslySetInnerHTML={{ __html: html }} />
+        <RichText format="note" imageBucket="math" html={bodyHtml} />
       </div>
     </div>
   )

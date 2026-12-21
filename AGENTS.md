@@ -70,6 +70,7 @@ wired into the app via `transpilePackages` in `apps/web/next.config.ts`.
 
 - 当前操作中查看关联内容、参考资料或详情时，统一使用 `@rosie/ui` 的 `AppDialog presentation="bottom-drawer"`，不跳转页面或打开新标签。保留原页面的滚动位置、输入、答题和播放状态，关闭后将焦点还给触发控件。明确进入其他任务的导航入口仍使用正常路由。
 
+- 应用界面、SVG、题号、标题和文本高亮统一使用 JSX。题库和编辑器保存的富文本只能通过 `@rosie/ui/RichText` 的题干或笔记模式显示。禁止直接写入 HTML、拼接界面字符串或使用 `srcDoc`。`pnpm lint:html` 扫描各应用与包的源码，随 lint 和 CI 执行。独立缓存恢复页保持脱离应用的文档响应。
 - Rosie 自有界面必须优先使用 React 组件，由 Next.js 路由直接组合。独立 HTML 原型接入正式页或开发预览前，应先拆成组件。样式隔离使用作用域样式，按需加载使用现有的动态导入能力。
 - 只有确实需要独立文档上下文时才使用 iframe，例如必须嵌入的外部服务、浏览器 PDF 预览或有明确隔离要求的内容。在调用处说明用途和组件方案无法满足的原因，按需开放 `sandbox` 与 `allow` 权限。需要跨窗口通信时，校验消息来源和结构，并限制传输的数据。
 - 路由负责鉴权、数据接入、导航和页面组装。可复用视图通过明确的 TypeScript props 和回调接收数据与操作，相关状态和请求放在所属功能的 hook 或服务中，排期、计算等纯逻辑放在独立模块。正式页和预览页使用同一套视图，并各自提供数据和操作。
@@ -486,13 +487,17 @@ See `docs/task-practice-entries.md`; migrations `20261113160000_task_practice_en
 ### Tomato timer
 
 `/tomato` and `/dev-preview/tomato` compose the same React timer under `apps/web/src/components/tomato/`.
+Render timer controls, dialogs and the mascot in JSX. `useTomatoTimer` owns actions, audio and
+deadline recovery. `timerEngine.ts` handles round transitions and rewards on fresh state drafts.
+Clock components refresh the display independently of persistence.
 The formal route saves timer, task and reward snapshots in owner-scoped `tomato_timer_sessions`
 with revision checks. The compact preview runs with a temporary session.
 
 ### Lucky wheel
 
 `/draw`, `/dev-preview/draw` and life-tree blind boxes compose the React renderer under
-`apps/web/src/components/draw-wheel/`. The preview uses an in-memory sample pool. The formal
+`apps/web/src/components/draw-wheel/`. React owns the stage, workshop, result dialog and mascot. `wheelSession.ts` coordinates the
+server receipt, frozen spin layout, Canvas animation and audio. The preview uses an in-memory sample pool. The formal
 workshop, weighted server draws, preferences and history share the existing reward/penalty catalog
 with life-tree blind boxes. Entries are repeatable; optional no-repeat disables them.
 Fulfilment retains entries. Tree reservations protect edits and are released on redemption.

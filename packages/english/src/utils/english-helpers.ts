@@ -42,59 +42,6 @@ export function isAcceptedSpelling(value: string, entry: WordEntry | string): bo
   return acceptedSpellings(entry).some((answer) => normalizeSpelling(answer, caseSensitive) === normalized)
 }
 
-export function escHtml(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
-}
-
-export function hilite(text: string, keywords?: [string, string][]): string {
-  const pairs = keywords ?? []
-  if (!pairs.length) return escHtml(text)
-
-  const sorted = [...pairs].sort((a, b) => b[0].length - a[0].length)
-  const matches: { start: number; end: number; cls: string }[] = []
-
-  for (const [phrase, cls] of sorted) {
-    const lo = text.toLowerCase()
-    const ph = phrase.toLowerCase()
-    if (!ph) continue // 空短语会让 indexOf 在每个位置命中、死循环
-    let idx = 0
-    while ((idx = lo.indexOf(ph, idx)) !== -1) {
-      const end = idx + phrase.length
-      const overlap = matches.some(m => idx < m.end && end > m.start)
-      if (!overlap) matches.push({ start: idx, end, cls })
-      idx = end
-    }
-  }
-
-  if (!matches.length) return escHtml(text)
-  matches.sort((a, b) => a.start - b.start)
-
-  let result = ''
-  let last = 0
-  for (const m of matches) {
-    result += escHtml(text.slice(last, m.start))
-    result += `<span class="${m.cls}">${escHtml(text.slice(m.start, m.end))}</span>`
-    last = m.end
-  }
-  result += escHtml(text.slice(last))
-  return result
-}
-
-export function highlightExample(example: string, word: string): string {
-  let ex = escHtml(example)
-  const candidates = [word, word.split(' ')[0]].filter((x, i, a) => a.indexOf(x) === i)
-  for (const cand of candidates) {
-    const escaped = escHtml(cand).replace(/[-.*+?^${}()|[\]\\]/g, '\\$&')
-    const re = new RegExp('(?<![a-zA-Z])' + escaped + '(?![a-zA-Z])', 'gi')
-    const replaced = ex.replace(re, m => `<strong>${m}</strong>`)
-    if (replaced !== ex) {
-      ex = replaced
-      break
-    }
-  }
-  return ex
-}
-
 function rng(seed: number) {
   let s = seed >>> 0
   return () => {

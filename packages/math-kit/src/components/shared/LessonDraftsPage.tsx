@@ -1,5 +1,6 @@
 'use client'
 
+import { RichText } from '@rosie/ui/RichText'
 import { useEffect, useMemo, useState } from 'react'
 import { useDraftQuery } from '../../hooks/useDraftQuery'
 import Link from 'next/link'
@@ -16,7 +17,6 @@ import {
   problemDetailHref,
   sectionSourceLabel,
 } from '@rosie/math-kit/utils/problem-location'
-import { sanitizeProblemText } from '@rosie/math-kit/utils/sanitize-problem-text'
 
 type Props = {
   basePath: string
@@ -34,13 +34,6 @@ type DraftEntry = {
 function formatAttemptTime(iso: string): string {
   const d = new Date(iso)
   return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
-}
-
-/** Text-only problem body for draft preview — no inline images or figure widgets. */
-function problemTextOnly(html: string): string {
-  // sanitizeProblemText drops <img> (not in its allowed-tag list) and strips
-  // any other markup outside the problem-text whitelist.
-  return sanitizeProblemText(html)
 }
 
 function buildDraftEntries(
@@ -206,9 +199,9 @@ export default function LessonDraftsPage({ basePath, lessonId, problems }: Props
                 {expanded && attemptRowHasViewableCanvas(attempt) && (
                   <div className="border-kid-line mt-2 overflow-hidden rounded-lg border-2 bg-slate-50/50">
                     {problem?.text && (
-                      <div
+                      <RichText
                         className="border-kid-line border-b bg-white px-3 py-2.5 text-[13px] leading-relaxed text-slate-700 [&>strong]:font-bold [&>strong]:text-slate-900"
-                        dangerouslySetInnerHTML={{ __html: problemTextOnly(problem.text) }}
+                        format="problem" html={problem.text}
                       />
                     )}
                     <div className="p-1">

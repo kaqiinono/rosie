@@ -1,8 +1,8 @@
 'use client'
 
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { AppDialog, FormSelect } from '@rosie/ui'
-import { Button, Flex, Slider, Text, TextArea, TextField } from '@rosie/ui/themes'
+import { Button, Flex, LabeledSlider, Text, TextArea, TextField } from '@rosie/ui/themes'
 import {
   canApplyTheaterCueAction, parseSubtitleTimestamp, subtitleTimestamp, theaterSubtitleShortcut,
 } from '@/lib/theater/subtitle-timeline'
@@ -83,7 +83,6 @@ function CueForm({ selection, tracks, precision, playback, locked, saving, waiti
   const [start, setStart] = useState(() => subtitleTimestamp(Math.max(0, Math.min(atPlayhead(), limit - step))))
   const [end, setEnd] = useState(() => subtitleTimestamp(Math.min(atPlayhead() + 2000, limit)))
   const [previewError, setPreviewError] = useState(false)
-  const slider = useRef<HTMLSpanElement>(null)
   const showPlayhead = playback.duration !== null && (action === 'insert' || action === 'split')
   const sliderStart = action === 'split' ? cue.startMs : 0
   const sliderEnd = action === 'split' ? Math.min(cue.endMs, limit) : limit
@@ -102,11 +101,6 @@ function CueForm({ selection, tracks, precision, playback, locked, saving, waiti
   })
   const emptyCorrection = textEdits.some(edit => !edit.text)
 
-  useEffect(() => {
-    const thumb = slider.current?.querySelector('[role="slider"]')
-    thumb?.setAttribute('aria-label', '播放位置')
-    thumb?.setAttribute('aria-valuetext', playheadLabel)
-  }, [playheadLabel, showPlayhead])
 
   if (!option) return null
 
@@ -208,7 +202,7 @@ function CueForm({ selection, tracks, precision, playback, locked, saving, waiti
         <Text size="2" color="gray">播放位置 {subtitleTimestamp(playback.time)}</Text>
         {playback.duration !== null && <Button type="button" size="1" variant="ghost" onClick={playback.pause}>暂停试听</Button>}
       </Flex>
-      {showPlayhead && sliderEnd > sliderStart && <Slider ref={slider} size="2" min={sliderStart} max={sliderEnd} step={step}
+      {showPlayhead && sliderEnd > sliderStart && <LabeledSlider aria-label="播放位置" aria-valuetext={playheadLabel} size="2" min={sliderStart} max={sliderEnd} step={step}
         disabled={disabled} value={[sliderTime]}
         onValueChange={([position]) => { playback.pause(); playback.seek(position) }} />}
       {action === 'insert' && <Flex gap="3" wrap="wrap">

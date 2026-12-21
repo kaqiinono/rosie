@@ -18,7 +18,7 @@ export function CloudberryTray({ actor, tray, family, feeding, onFinish }: {
   const heart = useRef<Mesh>(null)
   const face = useRef<Object3D | null>(null)
   const target = useMemo(() => new Vector3(), [])
-  const shape = useMemo(heartGeometry, [])
+  const shape = useMemo(() => heartGeometry(), [])
   const finished = useRef(false)
   useEffect(() => () => shape.dispose(), [shape])
 
