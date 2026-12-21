@@ -4,7 +4,7 @@ import { useRef, useState } from 'react'
 import { AppDialog, InlineHandwritingPad, type HandwritingStroke } from '@rosie/ui'
 import { Badge, Button } from '@rosie/ui/themes'
 import CharWriter, { type WritingProgress } from '../components/chars/CharWriter'
-import { WritingGrid } from '../components/chars/WritingLayers'
+import { WritingGrid, WritingLayers } from '../components/chars/WritingLayers'
 import { useOptionalChineseContext } from '../context/ChineseContext'
 import type { WritingAid } from '../types/chineseCharData'
 import type { SpecialCell } from './types'
@@ -124,15 +124,17 @@ export default function MultiWritingPads({ cells, syllables, locked, onInk, onSk
               size={compact ? '2' : '3'} className={compact ? 'min-h-11' : undefined}
               aria-label={`${skipped ? '继续写' : '跳过'}${label}`} disabled={locked || hasInk}
               onClick={() => {
-                if (!drawingPads.current.has(index)) onSkipChange(index, !skipped)
+                if (drawingPads.current.has(index)) return
+                if (!skipped) onAidShown(index, 'outline')
+                onSkipChange(index, !skipped)
               }}>{skipped ? '继续写' : '跳过'}</Button>}
           </>
           return (
             <div key={index} className="flex min-w-0 flex-col items-center gap-2">
               <p className="flex min-h-7 items-center justify-center gap-1.5 text-center text-lg font-bold text-orange-800">
                 {syllables?.[index] ?? (compact ? `第 ${index + 1} 字` : label)}
-                {compact && !!unlearned?.length && <Badge color={optional ? 'gray' : 'orange'} radius="full">
-                  {optional ? '选写' : '必写'}
+                {(skipped || (compact && !!unlearned?.length)) && <Badge color={optional ? 'gray' : 'orange'} radius="full">
+                  {skipped ? '已跳过' : optional ? '选写' : '必写'}
                 </Badge>}
               </p>
               <div className="relative w-full">
@@ -141,10 +143,8 @@ export default function MultiWritingPads({ cells, syllables, locked, onInk, onSk
                   maxStrokes={64} readOnly={locked || skipped} strokes={cell.strokes}
                   onChange={strokes => onInk(index, strokes)}
                   onDrawingChange={drawing => drawingChanged(index, drawing)} />
-                {skipped && <div className="pointer-events-none absolute inset-x-0 top-0 grid aspect-square place-items-center">
-                  <Badge size="3" color="gray" variant="soft" radius="full">
-                    <span className="sr-only">{label}</span>已跳过
-                  </Badge>
+                {skipped && <div className="pointer-events-none absolute inset-x-0 top-0 aspect-square">
+                  <WritingLayers char={chars[index]} strokes={[]} view="reference" label={`${label}，范字 ${chars[index]}`} />
                 </div>}
               </div>
               {!compact && skipped && !locked && <Button type="button" size="4" color="gray" variant="soft"
