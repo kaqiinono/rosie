@@ -34,9 +34,12 @@ function coordinate(value: unknown): value is number {
 // results from an unsubmitted draft. Empty required cells are valid until submission.
 export function parseWritingDraft(question: SpecialQuestion, value: unknown): WritingDraft | null {
   if (!record(value) || typeof value.version !== 'string' ||
-    !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(value.version) ||
-    question.choice || question.choicePool || question.kind === 'radical' || question.kind === 'stroke-order') return null
+    !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(value.version)) return null
   const state = emptyWriting(question)
+  // A choice checkpoint records the reservation only. A selection is a submission.
+  if (question.choice || question.choicePool || question.kind === 'radical' || question.kind === 'stroke-order') {
+    return { ...state, version: value.version }
+  }
   const { mode, cells, trace, lessons } = value
   const single = question.kind === 'character'
   if (mode !== 'independent' && !(single && (mode === 'trace' || mode === 'animate'))) return null

@@ -36,6 +36,42 @@ export function SpecialInk({ strokes, label = '原始笔迹' }: { strokes: Ink; 
   </svg>
 }
 
+function SaveProgress({ status, disabled, large, onSave }: {
+  status: DraftStatus; disabled: boolean; large?: boolean; onSave: () => Promise<void>
+}) {
+  const saved = status === 'synced'
+  return (
+    <Button type="button" color={saved ? 'green' : 'orange'} variant="soft" radius="full"
+      size={large ? '4' : '3'} className="min-h-11 shrink-0"
+      title={saved ? '已保存进度，下次可从本题继续' : '暂存当前进度，下次从本题继续'}
+      disabled={disabled || saved || status === 'saving' || status === 'conflict'}
+      onClick={() => void onSave()}>
+      {saved && <Check size={18} aria-hidden="true" />}
+      <span aria-live="polite">{saved ? '已暂存' : status === 'saving' ? '暂存中…' : '暂存'}</span>
+    </Button>
+  )
+}
+
+function DraftWarning({ status }: { status: DraftStatus }) {
+  const warning = status === 'closed' ? '这道题已提交或已关闭，请返回计划重新进入。'
+    : status === 'conflict' ? '另一处更新了本题，当前笔迹未同步。请确认后再提交。'
+    : status === 'failed' ? '云端暂存失败，进度已保存在本机。请再点一次「暂存」。'
+    : status === 'unsaved' ? '本机保存失败。请点「暂存」保存到云端后再退出。' : ''
+  return warning && <p role="alert" className="col-span-full text-center text-sm text-rose-700">{warning}</p>
+}
+
+export function ChoiceProgress({ question, target, disabled }: {
+  question: SpecialQuestion; target: DraftTarget; disabled: boolean
+}) {
+  const [session] = useState(() => writingSession(question, target))
+  const [status, setStatus] = useState<DraftStatus>(session.initialStatus)
+  useEffect(() => session.attach(setStatus), [session])
+  return <div className="flex flex-col items-center gap-2">
+    <DraftWarning status={status} />
+    <SaveProgress status={status} disabled={disabled || status === 'closed'} onSave={session.saveToCloud} />
+  </div>
+}
+
 type BoardProps = {
   question: SpecialQuestion
   target?: DraftTarget
@@ -197,10 +233,9 @@ function QuestionBoard({ question, target, onDraftStatus, poem, onSubmit, disabl
     </Button>
   )
 
-  const warning = status === 'closed' ? '这道题已提交或已关闭，请返回计划重新进入。'
-    : status === 'conflict' ? '另一处更新了本题，当前笔迹未同步。请确认后再提交。'
-    : status === 'unsaved' ? '本机暂存失败，等待同步，请先不要退出。' : ''
-  const draftNotice = warning && <p role="alert" className="col-span-full text-center text-sm text-rose-700">{warning}</p>
+  const saveButton = target && <SaveProgress status={status} large={dictation}
+    disabled={locked || drawing} onSave={session.saveToCloud} />
+  const draftNotice = <DraftWarning status={status} />
 
   if (dictation) {
     return <div className="flex w-full flex-col items-center gap-3">
@@ -208,7 +243,10 @@ function QuestionBoard({ question, target, onDraftStatus, poem, onSubmit, disabl
       <Dictation key={targetId ?? question.key} lessons={lessons} onLessonChange={changeLesson} question={question} poem={poem} cells={cells} locked={locked}
         onInk={changeInk} onSkipChange={changeSkip} onDrawingChange={drawingChanged} onAidShown={recordAid} />
       {error && <p role="alert">{error}</p>}
-      {submitButton}
+      <div className="flex flex-wrap items-center justify-center gap-3">
+        {saveButton}
+        {submitButton}
+      </div>
     </div>
   }
 
@@ -217,10 +255,13 @@ function QuestionBoard({ question, target, onDraftStatus, poem, onSubmit, disabl
     <div className="mx-auto grid w-full max-w-xl grid-cols-1 items-center gap-3 md:max-w-4xl md:grid-cols-2 md:gap-x-8">
       {draftNotice}
       <StickerCard tone="peach" size="sm" radius="lg" elevation="flat" className="min-w-0 space-y-1.5">
-        <p className="text-text-secondary flex items-center justify-center gap-1.5 text-center text-sm font-bold">
-          <LearningIcon name="focus" size={18} />
-          {question.title}
-        </p>
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-text-secondary flex min-w-0 flex-1 items-center justify-center gap-1.5 text-center text-sm font-bold">
+            <LearningIcon name="focus" size={18} />
+            {question.title}
+          </p>
+          {saveButton}
+        </div>
         <div className={`text-center font-black whitespace-pre-line ${shortPrompt ? 'text-[2.5rem] leading-snug' : 'text-2xl leading-loose'}`}>
           {question.before}
           <ruby className="mx-1">

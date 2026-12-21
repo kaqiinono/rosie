@@ -51,9 +51,9 @@ export function previewPractice(owner: string, currentId: string, signal: AbortS
   return request<SpecialNextPreview>(owner, '?previewAfter=' + encodeURIComponent(currentId), undefined, signal)
 }
 
-export function syncWritingDraft(owner: string, id: string, base: string | null, draft: WritingDraft) {
+export function syncWritingDraft(owner: string, id: string, base: string | null, draft: WritingDraft, previous?: string) {
   return request<{ status: 'saved' | 'closed' | 'conflict' }>(owner, '',
-    { action: 'draft', id, base, draft }, AbortSignal.timeout?.(12_000))
+    { action: 'draft', id, base, draft, previous }, AbortSignal.timeout?.(12_000))
 }
 
 export function submitPractice(owner: string, id: string, cells: SpecialCell[], nextRequestId: string, preview?: SpecialNextPreview, signal?: AbortSignal) {

@@ -255,6 +255,40 @@ async function practiceResult(db: SupabaseClient, owner: string, row: Stored) {
   return { attempt }
 }
 
+// Scope identity follows the plan link. A pass is checked separately so a new
+// round can never restore the bookmark from the preceding round.
+function checkpointScope(scope: StoredScope) {
+  const fields = [scope.scopeUnits, scope.scopeLessonKeys, scope.scopeKinds, scope.scopeOrder ?? 'lesson',
+    scope.scopeSkipPracticed !== false, scope.scopeRecitation]
+  return createHash('sha256').update(JSON.stringify(fields)).digest('hex')
+}
+
+async function resumeCheckpoint(db: SupabaseClient, owner: string, book: ChineseBookSlug,
+  scope: StoredScope, bank: SpecialQuestion[], holds: string[]): Promise<SpecialAttempt | undefined> {
+  const query = db.from(TABLE).select(`${COLUMNS},writing_draft`)
+    .eq('user_id', owner).eq('book', book).is('cells', null)
+    .eq('writing_draft->>scopeKey', checkpointScope(scope))
+  if (!scope.scopeGroup) query.eq('in_round', true)
+  const { data: row, error } = await query.order('writing_draft->>savedAt', { ascending: false })
+    .limit(1).maybeSingle<Stored>()
+  if (error) throw error
+  if (!row || row.cells !== null || !row.writing_draft || checkpointScope(row.question) !== checkpointScope(scope)) return
+  const index = bank.findIndex(q => q.key === row.question.key)
+  if (index < 0 || specialQuestionHeld(row.question, holds)) return
+  if (scope.scopeGroup) {
+    const latest = await db.rpc('chinese_special_latest_pass', {
+      p_user: owner, p_book: book, p_group: scope.scopeGroup,
+    })
+    if (latest.error) throw latest.error
+    if (!latest.data || latest.data !== row.question.scopePass) return
+  }
+  const done = await completedIndexes(db, owner, book, bank, row.question.scopePass)
+  if (done.includes(index)) return
+  const attempt = { ...present(row), progress: specialProgress(bank, done) }
+  prepareChoices(owner, attempt, row, bank, done, holds)
+  return attempt
+}
+
 export async function startQuestion(db: SupabaseClient, owner: string, body: Record<string, unknown>): Promise<SpecialStartResult> {
   const book = parseBook(body.book)
   const id = parseId(body.requestId)
@@ -293,6 +327,10 @@ export async function startQuestion(db: SupabaseClient, owner: string, body: Rec
   const source = await catalog(db, book)
   const candidates = buildSpecialBank(book, units, kinds, source, order, lessonKeys, recitation)
   if (!candidates.length) return { attempt: null, empty: true, progress: specialProgress(candidates, []) }
+  if ((body.resumePending === true || recitation) && body.restart !== true && body.afterId === undefined) {
+    const attempt = await resumeCheckpoint(db, owner, book, scope, candidates, source.holds)
+    if (attempt) return { attempt }
+  }
   const { data, error } = await db.rpc('advance_chinese_special_practice', {
     p_user: owner, p_id: id, p_book: book, p_scope: scope, p_keys: candidates.map(q => q.key),
     p_candidates: candidates, p_restart: body.restart === true, p_resume: body.resumePending === true,
@@ -326,18 +364,21 @@ export async function saveWritingDraft(db: SupabaseClient, owner: string, body: 
   const base = body.base === null ? null : parseId(body.base)
   const { data: row, error } = await db.from(TABLE).select('question,version:writing_draft->>version')
     .eq('user_id', owner).eq('id', id).is('cells', null)
-    .maybeSingle<{ question: SpecialQuestion; version: string | null }>()
+    .maybeSingle<{ question: Stored['question']; version: string | null }>()
   if (error) throw error
   if (!row) return { status: 'closed' }
   const draft = parseWritingDraft(row.question, body.draft)
   if (!draft || draft.version === base) throw new SpecialError('书写草稿格式无效。')
   if (row.version === draft.version) return { status: 'saved' }
-  if (row.version !== base) return { status: 'conflict' }
+  // A manual save can succeed even though the browser never saw its response.
+  // Accept that specific revision as an alternate base, never an unrelated edit.
+  if (row.version !== base && (typeof body.previous !== 'string' || row.version !== body.previous)) return { status: 'conflict' }
 
   // Check the version again in the UPDATE. Submission and other devices can race the read.
-  const update = db.from(TABLE).update({ writing_draft: draft })
+  const checkpoint = { ...draft, scopeKey: checkpointScope(row.question), savedAt: new Date().toISOString() }
+  const update = db.from(TABLE).update({ writing_draft: checkpoint })
     .eq('user_id', owner).eq('id', id).is('cells', null)
-  const guarded = base === null ? update.is('writing_draft', null) : update.eq('writing_draft->>version', base)
+  const guarded = row.version === null ? update.is('writing_draft', null) : update.eq('writing_draft->>version', row.version)
   const result = await guarded.select('id').maybeSingle()
   if (result.error) throw result.error
   return { status: result.data ? 'saved' : 'conflict' }
@@ -598,6 +639,7 @@ export async function submitQuestion(db: SupabaseClient, owner: string, id: stri
       previews.delete(owner + '/' + id)
       const result = data as AdvanceResult
       current.cells = result.prior_cells ?? cells
+      delete current.draft
       current.progress = specialProgress(bank, result.completed_indexes)
       if (result.retry) {
         // The preview was taken on another device. Fetch its replacement without resubmitting ink.

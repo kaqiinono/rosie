@@ -1,12 +1,13 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
+import { syncWritingDraft } from '../../../packages/chinese/src/special/client'
 import PracticeBoard from '../../../packages/chinese/src/special/PracticeBoard'
 import type { SpecialQuestion } from '../../../packages/chinese/src/special/bank'
 import type { SpecialCell } from '../../../packages/chinese/src/special/types'
 
 vi.mock('../../../packages/chinese/src/special/client', () => ({
-  syncWritingDraft: () => Promise.reject(new Error('offline')),
+  syncWritingDraft: vi.fn(),
 }))
 vi.mock('../../../packages/chinese/src/special/inkReader', () => ({ readInk: () => ({ result: null }) }))
 vi.mock('../../../packages/chinese/src/special/AnswerReview', () => ({ default: () => <p>已对照</p> }))
@@ -19,7 +20,7 @@ vi.mock('@rosie/ui/themes', () => ({
     <button disabled={disabled} onClick={onClick}>{children}</button>,
 }))
 vi.mock('@rosie/ui', () => ({
-  Check: () => null, StickerCard: () => null, LearningIcon: () => null,
+  Check: () => null, StickerCard: ({ children }: { children: ReactNode }) => <div>{children}</div>, LearningIcon: () => null,
   InlineHandwritingPad: ({ strokes, onChange, trailingAction }: {
     strokes: SpecialCell['strokes']; onChange: (ink: SpecialCell['strokes']) => void; trailingAction: ReactNode
   }) => <>
@@ -28,7 +29,7 @@ vi.mock('@rosie/ui', () => ({
   </>,
 }))
 
-afterEach(() => { cleanup(); localStorage.clear() })
+afterEach(() => { cleanup(); localStorage.clear(); vi.clearAllMocks() })
 
 it('reopens the same reservation after unmount, survives a failed submit and clears only on confirmation', async () => {
   const q: SpecialQuestion = { key: 'q', answer: '日', kind: 'character', before: '', after: '', title: '会写字', unit: 1 }
@@ -47,4 +48,17 @@ it('reopens the same reservation after unmount, survives a failed submit and cle
   expect(localStorage.length).toBe(0)
   second.rerender(<PracticeBoard {...props} target={{ ...props.target, id: 'b' }} />)
   expect(screen.getByText('笔画 0')).toBeTruthy()
+})
+
+it('allows pausing before the first stroke without submitting or advancing', async () => {
+  const q: SpecialQuestion = { key: 'q', answer: '日', kind: 'character', before: '', after: '', title: '会写字', unit: 1 }
+  const submit = vi.fn()
+  vi.mocked(syncWritingDraft).mockResolvedValue({ status: 'saved' })
+  render(<PracticeBoard question={q} target={{ owner: 'child', id: 'b' }} onSubmit={submit} />)
+  fireEvent.click(screen.getByText('暂存'))
+  expect(await screen.findByText('已暂存')).toBeTruthy()
+  fireEvent.click(screen.getByText('笔画 0'))
+  expect(screen.getByText('暂存')).toBeTruthy()
+  expect(syncWritingDraft).toHaveBeenCalledTimes(1)
+  expect(submit).not.toHaveBeenCalled()
 })

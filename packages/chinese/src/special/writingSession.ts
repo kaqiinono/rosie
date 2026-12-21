@@ -3,7 +3,7 @@ import { syncWritingDraft } from './client'
 import { emptyWriting, parseWritingDraft, type WritingDraft, type WritingState } from './writingDraft'
 
 export type DraftTarget = { owner: string; id: string; draft?: WritingDraft }
-export type DraftStatus = 'empty' | 'local' | 'unsaved' | 'synced' | 'conflict' | 'closed'
+export type DraftStatus = 'empty' | 'local' | 'saving' | 'failed' | 'unsaved' | 'synced' | 'conflict' | 'closed'
 type Pending = { base: string | null; sending?: string; draft: WritingDraft }
 const storageKey = (owner: string, id: string) => 'rosie:chinese:ink:1:' + owner + ':' + id
 
@@ -23,8 +23,8 @@ export function clearWritingDraft(owner: string, id: string) {
   try { localStorage.removeItem(storageKey(owner, id)) } catch { /* Storage is optional. */ }
 }
 
-// Only unacknowledged work lives in browser storage. Each reservation has its own
-// queue, so finishing an old request cannot update the next board.
+// A stroke is durable locally before the next input event. Only a button press
+// sends a snapshot. Later edits must never join that request.
 export function writingSession(question: SpecialQuestion, target?: DraftTarget) {
   const key = target && storageKey(target.owner, target.id)
   const remote = target?.draft
@@ -34,14 +34,13 @@ export function writingSession(question: SpecialQuestion, target?: DraftTarget) 
     (local.base === base || local.sending === base) ? local.draft : undefined
   let state: WritingState = pending ?? remote ?? emptyWriting(question)
   let status: DraftStatus = pending ? 'local' : remote ? 'synced' : 'empty'
-  // A lost response does not tell us whether the write committed. Retry the
-  // identical version before sending newer ink, so it can be acknowledged safely.
-  let uncertain: WritingDraft | undefined
-  let sending: string | undefined
-  let timer: ReturnType<typeof setTimeout> | undefined
   let listener: ((status: DraftStatus) => void) | undefined
   let finished = false
-  let retry = 1000
+  let saving = false
+  let stored = true
+  let conflict = false
+  // A timeout or refresh may occur after the server committed the previous click.
+  let sending = pending && local?.sending !== base ? local?.sending : undefined
 
   function report(next: DraftStatus) {
     status = next
@@ -51,9 +50,10 @@ export function writingSession(question: SpecialQuestion, target?: DraftTarget) 
   function persist() {
     if (!key || !pending) return
     try {
-      localStorage.setItem(key, JSON.stringify({ base, sending: sending ?? uncertain?.version, draft: pending }))
-      report('local')
-    } catch { report('unsaved') }
+      localStorage.setItem(key, JSON.stringify({ base, sending, draft: pending }))
+      stored = true
+    } catch { stored = false }
+    report(saving ? 'saving' : !stored ? 'unsaved' : conflict ? 'conflict' : 'local')
   }
 
   function removeIfCurrent(version: string) {
@@ -64,53 +64,47 @@ export function writingSession(question: SpecialQuestion, target?: DraftTarget) 
     } catch { /* Another tab or unavailable storage. */ }
   }
 
-  function schedule(delay: number) {
-    clearTimeout(timer)
-    if (listener && !finished && !sending) timer = setTimeout(flush, delay)
-  }
-
-  async function flush() {
-    clearTimeout(timer)
-    if (!pending || !target || finished || sending || status === 'conflict') return
-    const sent = uncertain ?? pending
+  async function saveToCloud() {
+    if (!target || finished || saving || conflict || status === 'synced') return
+    // Even an untouched question is a valid place to pause.
+    pending ??= { ...state, version: crypto.randomUUID() }
+    const sent = pending
+    const previous = sending
     sending = sent.version
+    saving = true
+    persist()
     try {
-      const result = await syncWritingDraft(target.owner, target.id, base, sent)
+      const result = await syncWritingDraft(target.owner, target.id, base, sent, previous)
       if (finished) return
+      saving = false
       if (result.status === 'closed') {
         finish()
         report('closed')
         return
       }
       if (result.status === 'conflict') {
-        report('conflict')
+        conflict = true
+        report(stored ? 'conflict' : 'unsaved')
         return
       }
-      uncertain = undefined
       base = sent.version
       sending = undefined
-      retry = 1000
       if (pending === sent) {
         pending = undefined
         removeIfCurrent(base)
         report('synced')
-      } else {
-        // A later stroke was already written while this request was in flight.
+      } else if (listener) {
+        // Keep the newer local revision. The next upload needs another click.
         persist()
-        void flush()
       }
     } catch {
-      if (finished) return
-      uncertain = sent
-      sending = undefined
-      schedule(retry)
-      retry = Math.min(30_000, retry * 2)
+      saving = false
+      if (!finished) report(stored ? 'failed' : 'unsaved')
     }
   }
 
   function finish() {
     finished = true
-    clearTimeout(timer)
     pending = undefined
     if (target) clearWritingDraft(target.owner, target.id)
   }
@@ -119,29 +113,27 @@ export function writingSession(question: SpecialQuestion, target?: DraftTarget) 
     listener = notify
     notify(status)
     if (!pending && local) removeIfCurrent(local.draft.version)
-    if (pending) void flush()
-    const hide = () => { if (document.hidden) void flush() }
-    window.addEventListener('online', flush)
-    window.addEventListener('pagehide', flush)
+    // Ordinarily there is nothing to flush. Retry a failed local write only.
+    const retryLocal = () => { if (!stored && !finished) persist() }
+    const hide = () => { if (document.hidden) retryLocal() }
+    window.addEventListener('pagehide', retryLocal)
     document.addEventListener('visibilitychange', hide)
     return () => {
       listener = undefined
-      window.removeEventListener('online', flush)
-      window.removeEventListener('pagehide', flush)
+      window.removeEventListener('pagehide', retryLocal)
       document.removeEventListener('visibilitychange', hide)
-      void flush()
+      retryLocal()
     }
   }
 
   function update(change: Partial<WritingState>) {
     state = { ...state, ...change }
-    if (target && !finished && status !== 'conflict') {
+    if (target && !finished) {
       pending = { ...state, version: crypto.randomUUID() }
       persist()
-      schedule(600)
     }
     return state
   }
 
-  return { get current() { return state }, update, attach, finish, flush, initialStatus: status }
+  return { get current() { return state }, update, attach, finish, saveToCloud, initialStatus: status }
 }
