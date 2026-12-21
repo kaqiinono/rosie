@@ -1,6 +1,7 @@
 'use client'
 
 import { isValidElement, type ReactNode } from 'react'
+import { sanitizeProblemText } from '@rosie/ui/rich-text'
 import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
 import type { Problem } from '@rosie/core'
@@ -8,10 +9,9 @@ import { longArithmeticFigure } from './long-arithmetic-figure'
 import type { QuestionContent, WorksheetFigure } from './model'
 
 function plainText(markup: string) {
-  const template = document.createElement('template')
-  template.innerHTML = markup.replace(/<br\s*\/?>|<\/p>/gi, '\n')
+  const text = markup.replace(/<br\s*\/?>|<\/p>/gi, '\n')
     .replace(/<sup>(.*?)<\/sup>/gi, '^($1)').replace(/<sub>(.*?)<\/sub>/gi, '_($1)')
-  return template.content.textContent?.trim() ?? ''
+  return new DOMParser().parseFromString(sanitizeProblemText(text), 'text/html').body.textContent?.trim() ?? ''
 }
 
 function puzzleFigure(spec: NonNullable<Problem['verticalPuzzle']>): WorksheetFigure {

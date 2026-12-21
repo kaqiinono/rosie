@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { englishWeeklyPlansStore } from '@rosie/english/hooks/useWeeklyPlan'
 import { useTimetableData, type Homework } from '@rosie/tasks'
 import { LoadingOverlay } from '@rosie/ui'
+import ScheduledPages from '@/components/workbook/ScheduledPages'
 import { Button, Flex, Text } from '@rosie/ui/themes'
 import BoardPanel, { defaultBoardDates } from '@/components/homework-board/BoardPanel'
 import { makeFormalBoardTasks } from '@/components/homework-board/formalPlan'
@@ -62,6 +63,7 @@ export default function HomeworkBoard({ account, homework, scene, onAdd }: {
   }
 
   return <>
+    <ScheduledPages today={today} board/>
     {scene.tree && !history.tree && !history.isLoading && history.message && <Flex role="alert" align="center" gap="3" p="3">
       <Text size="2">{history.message}</Text>
       <Button type="button" size="1" variant="soft" onClick={history.retry}>重试</Button>

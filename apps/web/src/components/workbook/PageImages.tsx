@@ -1,0 +1,48 @@
+'use client'
+
+import { useEffect, useState } from 'react'
+import Image from 'next/image'
+import { AppDialog } from '@rosie/ui'
+import { Button } from '@rosie/ui/themes'
+import { pageNotes, type Page } from '@rosie/workbook'
+import { pageURL } from './material'
+
+function Scan({ owner,page,index }: { owner: string; page: Page; index?: number }) {
+  const [url,setUrl] = useState('')
+  const [error,setError] = useState(false)
+  const [large,setLarge] = useState(false)
+  useEffect(() => {
+    const request = new AbortController()
+    let src = ''
+    pageURL(owner,page,request.signal,index).then(result => {
+      if (request.signal.aborted) URL.revokeObjectURL(result)
+      else { src=result; setUrl(result) }
+    }).catch(() => { if (!request.signal.aborted) setError(true) })
+    return () => { request.abort(); if (src) URL.revokeObjectURL(src) }
+  },[owner,page,index])
+  if (!url) return <p>{error ? '图片暂不可用，请关闭后重试' : '正在取图…'}</p>
+  return <div className="space-y-2">
+    <Button variant="soft" onClick={() => setLarge(!large)}>{large ? '适应宽度' : '放大'}</Button>
+    <div className="overflow-auto">
+      <Image unoptimized src={url} width={1400} height={1980} alt={index === undefined ? '原卷' : '配套答案'}
+        className="h-auto w-full" style={large ? {minWidth:1450} : undefined}/>
+    </div>
+  </div>
+}
+
+export default function PageImages({owner,page,admin=false}: {owner:string; page:Page; admin?:boolean}) {
+  const [open,setOpen] = useState(false)
+  return <AppDialog presentation="bottom-drawer" size="preview" title={admin ? '原卷和答案' : '对照参考答案'}
+    trigger={<Button variant="soft" color="gray">{admin ? '看原卷和答案' : '对照答案'}</Button>}
+    open={open} onOpenChange={setOpen}>
+    {open && <div className="space-y-4">
+      <p className="font-bold">{page.group} · 原书第 {page.page} 页</p>
+      {admin && <Scan owner={owner} page={page}/>}
+      {pageNotes[page.key] && <div className="space-y-1 text-orange-800">
+        <p className="font-bold">核对提示 · 与原书答案不同时以这里为准</p>
+        <p>{pageNotes[page.key]}</p>
+      </div>}
+      {page.refs.map((file,index) => <Scan key={file} owner={owner} page={page} index={index}/>)}
+    </div>}
+  </AppDialog>
+}

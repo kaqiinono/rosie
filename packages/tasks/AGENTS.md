@@ -1,5 +1,7 @@
 # @rosie/tasks
 
+练习册排期通过 web 层 ScheduledPages 在今日计划和作业看板单列展示，使用 workbook_plan 与 workbook_progress 摘要，不生成 task_homework 或生命树奖励。见 ../workbook/AGENTS.md。
+
 The timetable lives at `/tasks/timetable`. Load courses, recurrence rules, exceptions, calendars and display preferences through the owner-scoped core session store. Course and rule edits, archives and semester copies use atomic owner-checked RPCs. Compute occurrences and in-page reminders from current schedules. Use forward migrations for schema changes.
 
 The 课程 tab opens the SVAR Willow Gantt overview from the 甘特图 button. The full-screen dialog rotates its content in a portrait viewport and adapts directly to landscape. It inherits the current course filters and semester and offers day, week (default), and month scales. Without a dated semester, it opens on a 12-week window. A custom inclusive date range clips spans and hides rows without visible spans in that range. Each course occupies one row, with spans derived from its scheduled dates, rescheduling, flexible rules, and the cancelled-class filter.

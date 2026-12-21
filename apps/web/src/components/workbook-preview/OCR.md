@@ -1,0 +1,19 @@
+# 练习册手写识别
+
+浏览器首笔停顿后按需加载同源资源。不需要安装 Python 服务或运行 npm 安装命令。离线时能否加载页面和静态脚本仍取决于浏览器缓存。
+
+## 资源来源
+
+资源放在 `apps/web/public/workbook-ocr/v1/`，不从第三方站点运行脚本。
+
+- [PaddlePaddle/PP-OCRv6_small_rec_onnx](https://modelscope.cn/models/PaddlePaddle/PP-OCRv6_small_rec_onnx) 的 `inference.onnx` 和 `inference.yml` 使用版本 `ba215b1cc49d9ed4459d161b96778e8643fe0c1f`。保留 Apache 2.0 许可文件。项目中的 `characters.json` 从配置的 `PostProcess.character_dict` 导出，按原序保留 18708 项。解码时另加首位 CTC 空白和末位空格。
+- [ONNX Runtime Web 1.22.0](https://www.npmjs.com/package/onnxruntime-web/v/1.22.0) 的 `dist/ort.wasm.bundle.min.mjs`、`dist/ort-wasm-simd-threaded.mjs` 和 `dist/ort-wasm-simd-threaded.wasm` 使用相同版本，附 MIT 许可文件。单线程 WASM 运行在模块 Worker 中。
+- 升级资源时同步更换目录版本、`paddle.ts` 中的 Worker 地址与 `recognizer.mjs` 中的缓存名，避免跨版本混用字典和模型。缓存只包含静态资源，笔迹、转录和判分留在本次页面会话。
+
+## 识别与判分
+
+`paddle.ts` 裁剪笔迹、等比缩放，输出 48 像素高的灰度图。Worker 实施三通道归一化、右侧补零和 CTC 解码。词语格全部有笔迹时另拼整词，只有字数吻合才取相应位置的证据。数字和运算符只保留相应字符。造句按一行读取。
+
+`recognition.ts` 的置信阈值是样板初值，未按儿童笔迹校准。独立格、整词与轨迹意见不一致时可点选候选字。整词结果不能单独覆盖孩子写的字。手动确认后保留笔迹，重新书写会清除旧判定。
+
+智能补认只在检查时发送未判定格。对比识别会补查已有本地结果的格子。仅本地模式不请求智谱。三种模式都保留此前的结果，切换模式会中止未完成的云端批改。

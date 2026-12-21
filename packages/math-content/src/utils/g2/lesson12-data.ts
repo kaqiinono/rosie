@@ -21,6 +21,7 @@ export const PROBLEM_TYPES = [
   { tag: 'mixed', icon: '⚖️', label: '盈亏问题', desc: '一次剩余一次不足：盈加亏' },
   { tag: 'shortage', icon: '➖', label: '亏亏问题', desc: '两次都不足：大亏减小亏' },
   { tag: 'transform', icon: '🔄', label: '转化分配方案', desc: '统一对象和单位，把条件改写成盈亏' },
+  { tag: 'range', icon: '🔎', label: '范围与最值', desc: '列出每个条件允许的数，再找共同的答案' },
 ] as const
 
 export const TAG_STYLE: Record<string, string> = {
@@ -28,9 +29,11 @@ export const TAG_STYLE: Record<string, string> = {
   mixed: 'bg-orange-100 text-orange-800',
   shortage: 'bg-yellow-100 text-yellow-800',
   transform: 'bg-amber-100 text-amber-800',
+  range: 'bg-teal-100 text-teal-800',
 }
 
 export function lesson12ProblemTip(problem: Problem): string {
+  if (problem.tag === 'range') return '先找出最少和最多各是多少，再试一试哪些整数能同时满足所有条件。'
   return problem.tag === 'transform'
     ? '先把两种方案统一到相同的分配对象数，并让同一方案内每份数量相同；把提前、延后、空位或增减对象换成物品的盈亏。'
     : LESSON_TIP
@@ -669,10 +672,70 @@ const PRETEST: Problem[] = [
   }
 ]
 
+const SUPPLEMENT: Problem[] = [
+  {
+    id: '2-12-S1', title: '附加题1 · 分段加快读书',
+    tag: 'transform', tagLabel: '转化分配方案', difficulty: 4, type: 'none',
+    text: '小明看一本书，原计划30天看完。按计划看了4天后，他每天比原计划多看2页。这样做了10天后，他每天又多看了2页，结果恰好提前6天看完了整本书。这本书一共多少页？',
+    analysis: [
+      '实际看了30－6＝24天。前4天按计划看，中间10天每天多看2页，最后24－4－10＝10天每天比原计划多看4页。',
+      '两段合起来多看了2×10＋4×10＝60页，正好是原计划最后6天要看的页数。',
+      '原计划每天看60÷6＝10页，全书有10×30＝300页。',
+    ],
+    finalQ: '这本书一共多少页？', finalAns: 300, finalUnit: '页',
+  },
+  {
+    id: '2-12-S2', title: '附加题2 · 步行到校求上课时间',
+    tag: 'transform', tagLabel: '转化分配方案', difficulty: 3, type: 'none',
+    text: '小强每天早晨7点30分从家出发去上学。如果每分钟走60米，就会迟到5分钟。如果每分钟走75米，就可以提前2分钟到校。小强学校几点上课？',
+    analysis: [
+      '都走到上课铃响时。慢走还差60×5＝300米，快走如果不停，就会走过学校75×2＝150米。',
+      '两种走法一共相差300＋150＝450米，每分钟相差75－60＝15米。从出发到上课有450÷15＝30分钟。',
+      '早晨7点30分再过30分钟是8点整。',
+    ],
+    finalQ: '学校早晨几点整上课？', finalAns: 8, finalUnit: '点',
+  },
+  {
+    id: '2-12-S3', title: '附加题3 · 最多有多少颗糖',
+    tag: 'range', tagLabel: '范围与最值', difficulty: 4, type: 'none',
+    text: '小纳给小朋友们分糖果。如果每人分4颗，则剩下10颗。如果每人分6颗，只有一个小朋友分到的糖不足6颗，但也不会没有。那么小纳最多可能有多少颗糖果？',
+    analysis: [
+      '最后一个小朋友分到1～5颗，离每人都有6颗还差1～5颗。',
+      '每人多分6－4＝2颗。剩下的10颗加上还差的颗数，必须能被2整除。缺得越多，人数越多，糖也越多。最多可以缺4颗。',
+      '最多有（10＋4）÷2＝7人，糖有4×7＋10＝38颗。再试一次，6人各分6颗，最后一人分到2颗，符合题意。',
+    ],
+    finalQ: '小纳最多可能有多少颗糖果？', finalAns: 38, finalUnit: '颗',
+  },
+  {
+    id: '2-12-S4', title: '附加题4 · 新生分寝室',
+    tag: 'range', tagLabel: '范围与最值', difficulty: 4, type: 'none',
+    text: '某校到了一批新生，如果每个寝室安排8个人，要用33个寝室。如果每个寝室少安排2个人，寝室就要增加10个。问这批学生可能有多少人？请从小到大写出所有可能的人数。',
+    analysis: [
+      '每间住8人，32间住满还要再开一间。最少有8×32＋1＝257人，最多有8×33＝264人。',
+      '每间住8－2＝6人，要用33＋10＝43间。最少有6×42＋1＝253人，最多有6×43＝258人。',
+      '257～264和253～258两个范围里都有的数是257和258，所以两种人数都可以。',
+    ],
+    answerLabels: ['较少', '较多'],
+    finalQ: '较少的一种可能是多少人？', finalAns: 257, finalUnit: '人',
+    additionalQuestions: [{ finalQ: '较多的一种可能是多少人？', finalAns: 258, finalUnit: '人' }],
+  },
+  {
+    id: '2-12-S5', title: '附加题5 · 两组分书',
+    tag: 'range', tagLabel: '范围与最值', difficulty: 4, type: 'none',
+    text: '有48本书分给两组小朋友，已知第二组比第一组多5人。如果把书全部分给第一组，那么每人4本，有剩余，每人5本，书不够。如果只分给第二组，那么每人3本，有剩余，每人4本，书不够。问第二组有多少人？',
+    analysis: [
+      '第一组每人4本还有剩余，不能有12人，因为4×12正好是48。每人5本又不够，9人只需45本，所以至少有10人。第一组只能有10人或11人。',
+      '第二组多5人，可能有15人或16人。16人每人3本正好分完，不会有剩余，排除16人。',
+      '15人每人3本要45本，有剩余。每人4本要60本，书不够。所以第二组有15人。',
+    ],
+    finalQ: '第二组有多少人？', finalAns: 15, finalUnit: '人',
+  },
+]
+
 export const PROBLEMS: ProblemSet = {
   pretest: PRETEST,
   lesson: LESSON,
   homework: HOMEWORK,
   workbook: [],
-  supplement: [],
+  supplement: SUPPLEMENT,
 }

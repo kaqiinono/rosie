@@ -147,6 +147,15 @@ export const ADMIN_TOOLS: SettingTool[] = [
     ring: 'rgba(13,148,136,0.28)',
   },
   {
+    href: '/admin/workbook',
+    emoji: '📚',
+    title: '练习册审核',
+    description: '对照原卷和答案，标记疑点或暂停题页。',
+    from: 'rgba(245,158,11,0.14)',
+    to: 'rgba(245,158,11,0.10)',
+    ring: 'rgba(245,158,11,0.28)',
+  },
+  {
     href: '/admin/exams',
     emoji: '📝',
     title: '考试管理',
@@ -238,6 +247,7 @@ const adminArtwork: Record<string, SettingsArtworkName> = {
   '/admin/chinese': 'chinese',
   '/admin/math': 'math',
   '/admin/exams': 'homework',
+  '/admin/workbook': 'homework',
   '/admin/math-lesson-id-audit': 'plans',
   '/admin/word-audit': 'vocabulary',
   '/admin/sync': 'sync',

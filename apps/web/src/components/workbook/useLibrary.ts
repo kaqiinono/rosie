@@ -1,0 +1,46 @@
+import { useCallback, useEffect, useState } from 'react'
+import { supabase } from '@rosie/core'
+import type { Plan, Moderation, RecordRow } from '@rosie/workbook'
+
+type Data = { owner: string; records:RecordRow[]; plan:Plan[]; flags:Moderation[] }
+
+export function useLibrary(owner:string) {
+  const [data,setData] = useState<Data>()
+  const [error,setError] = useState('')
+  const [busy,setBusy] = useState(false)
+  const [version,setVersion] = useState(0)
+  const refresh = useCallback(() => setVersion(n=>n+1),[])
+  useEffect(() => {
+    if (!owner) return
+    const controller = new AbortController()
+    const {signal} = controller
+    setError('')
+    Promise.all([
+      supabase.from('workbook_progress').select('page_key,summary,updated_at').eq('user_id',owner)
+        .order('updated_at',{ascending:false}).abortSignal(signal),
+      supabase.from('workbook_plan').select('page_key,planned_on').eq('user_id',owner).order('planned_on').abortSignal(signal),
+      supabase.from('workbook_moderation').select('page_key,status,note').abortSignal(signal),
+    ]).then(([records,plan,flags]) => {
+      if (signal.aborted) return
+      if (!records.data || !plan.data || !flags.data) { setError('练习册同步失败'); return }
+      setData({ owner,records:records.data,plan:plan.data,flags:flags.data })
+    }).catch(() => { if (!signal.aborted) setError('暂时无法读取练习册') })
+    window.addEventListener('focus',refresh)
+    return () => { controller.abort(); window.removeEventListener('focus',refresh) }
+  },[owner,refresh,version])
+  async function save(operation:PromiseLike<{error:unknown}>) {
+    setBusy(true)
+    try {
+      const {error} = await operation
+      if (error) throw error
+      refresh()
+    } catch { setError('保存失败，请重试') }
+    finally { setBusy(false) }
+  }
+  return {
+    data:data?.owner === owner ? data : undefined,error,refresh,busy,
+    assign:(rows:Plan[]) => save(supabase.from('workbook_plan').upsert(rows.map(row=>({...row,user_id:owner})))),
+    remove:(keys:string[]) => save(supabase.from('workbook_plan').delete().eq('user_id',owner).in('page_key',keys)),
+    moderate:(flag:Moderation) => save(supabase.from('workbook_moderation').upsert({...flag,updated_at:new Date().toISOString()})),
+  }
+}

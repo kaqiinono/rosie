@@ -6,6 +6,12 @@ export const metadata: Metadata = { title: 'Demo 总入口 · Rosie' }
 
 const demos = [
   {
+    href: '/dev-preview/workbook',
+    title: '果果的期末练习册',
+    description: '语文和数学三页原题，切换原卷与逐题练习，试用手写识别和评分。',
+    icon: <LearningIcon name="learn" size={28} />,
+  },
+  {
     href: '/dev-preview/time-tree-bubbles',
     title: '生命树泡泡',
     description: '比较学科泡泡的优先级和时长刻度，试用玩耍泡泡。',

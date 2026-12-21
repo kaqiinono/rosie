@@ -89,6 +89,9 @@ importers:
       '@rosie/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@rosie/workbook':
+        specifier: workspace:*
+        version: link:../../packages/workbook
       '@supabase/supabase-js':
         specifier: ^2.99.2
         version: 2.99.2
@@ -779,6 +782,8 @@ importers:
       typescript:
         specifier: ^5.8.2
         version: 5.9.3
+
+  packages/workbook: {}
 
 packages:
 

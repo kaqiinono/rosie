@@ -1,0 +1,278 @@
+'use client'
+
+import { useRef, useState } from 'react'
+import Link from 'next/link'
+import { books } from '@rosie/workbook'
+import { useAuth } from '@rosie/core'
+import {
+  AppDialog,
+  ChevronLeft,
+  ChevronRight,
+  FileText,
+  Grid2X2,
+  LearningIcon,
+  PageShell,
+  Scan,
+  StickerCard,
+  ZoomIn,
+  ZoomOut,
+} from '@rosie/ui'
+import { Badge, Button, Progress, SegmentedControl } from '@rosie/ui/themes'
+import AnswerEditor from './AnswerEditor'
+import Paper from './Paper'
+import { cells, graded, summarize } from './practice'
+import { sheets as samples, type Sheet } from './sheets'
+import { SaveIndicator, type Target } from '../workbook/SaveIndicator'
+import PageImages from '../workbook/PageImages'
+import { usePractice } from './usePractice'
+
+export default function WorkbookPreview() {
+  const { user } = useAuth()
+  return <Session key={user?.id} owner={user?.id ?? ''} />
+}
+
+export function Session({ owner, target, sheets = samples }: { owner:string; target?:Target; sheets?:Sheet[] }) {
+  const [page,setPage] = useState(0)
+  const [mode,setMode] = useState('focus')
+  const [zoom,setZoom] = useState(false)
+  const [pan,setPan] = useState(false)
+  const [drawer,setDrawer] = useState<'list' | 'editor' | null>(null)
+  const listButton = useRef<HTMLButtonElement>(null)
+  const paperView = useRef<HTMLDivElement>(null)
+  const sheet = sheets[page]
+  const { practice,select,write,type,check,mode: recognition,changeMode,busy,reading,stop,ocr,retryOcr,
+    allowRegion,setAllowRegion,mark,skip,finishGuide,retryQuestion } = usePractice(page,owner,sheets,target?.initial)
+  const { index,active } = practice
+  const q = sheet.questions[index]
+  const regionCell = cells(q,index)[0]
+  const lines = regionCell ? practice.answers[regionCell.key]?.strokes ?? [] : []
+  const hasRegions = sheet.questions.some(item => item.region)
+  const canGradeRegions = sheet.questions.some(item => item.region && !item.reviewOnly && !item.selfOnly)
+  const book = target && books.find(b=>b.pages.includes(target.page))
+  const shelf = book ? '/workbook?book='+book.id : '/workbook'
+  const neighbors = book && target && <nav aria-label="练习册翻页" className="mt-4 flex items-center justify-between">
+    {[-1,1].map(step=>{
+      const to=book.pages[book.pages.indexOf(target.page)+step]
+      return to ? <Button key={step} variant="soft" color="teal" asChild>
+        <Link prefetch={false} href={'/workbook/'+to.key}>{step<0?'上一页':'下一页'} · P{to.page}</Link>
+      </Button> : <Button key={step} asChild variant="soft" color="gray"><Link href={shelf}>回到目录</Link></Button>
+    })}
+  </nav>
+  const count = sheet.questions.length
+  const summary = summarize(sheet,practice)
+  const { statuses,score,complete } = summary
+  const focus = mode === 'focus'
+  const pending = Object.values(practice.reviews).filter(r => r?.pending).length
+  const failure = Object.values(practice.reviews).find(r => r?.error)?.error
+
+  function showQuestion(i: number) {
+    select(i)
+    setDrawer(null)
+    setMode('focus')
+    window.scrollTo({ top: 0 })
+  }
+
+  function checkPage() {
+    void check()
+    setDrawer('list')
+  }
+
+  const paperProps = { sheet, practice, statuses, onWrite: write }
+  const prior = practice.priorSummary
+  const scoreText = score === null ? '尚未计分' : `已判 ${summary.total} 题 · 答对 ${summary.right} 题 · 正确率 ${score}%`
+  const editor = <div className="space-y-4">
+    <div className="flex items-center justify-between gap-2">
+      <Badge size="2" color={page ? 'indigo' : 'orange'}>第 {index+1} / {count} 题</Badge>
+      <span className="text-text-secondary text-sm">{q.region ? '直接在图上写' : `第 ${active+1} / ${cells(q,index).length} 格`}</span>
+    </div>
+    <h2 className="text-center text-xl font-bold">{q.title}</h2>
+    {q.reviewOnly && <p className="text-center font-bold text-orange-800">{q.reviewOnly}可以继续写，暂不计分。</p>}
+    {q.selfOnly && <p className="text-center font-bold text-orange-800">{q.selfOnly}对照后可自评。</p>}
+    {(q.reviewOnly || q.selfOnly) && statuses[index] === '未做' &&
+      <div className="text-center"><Button variant="soft" disabled={busy || reading} onClick={skip}>跳过，留待复核</Button></div>}
+    {target && practice.checked[index] && statuses[index]==='再想想' &&
+      <div className="text-center"><Button color="orange" variant="soft" disabled={busy || reading} onClick={retryQuestion}>
+        清空这题重新练
+      </Button></div>}
+    {q.region && <div className="flex flex-wrap justify-center gap-2">
+      <Button variant="soft" color="gray" onClick={() => setZoom(!zoom)}>{zoom ? '适应宽度' : '放大练习区'}</Button>
+      <Button variant={pan ? 'solid' : 'soft'} aria-pressed={pan} onClick={() => setPan(!pan)}>{pan ? '恢复书写' : '移动题图'}</Button>
+    </div>}
+    <div className="overflow-auto" key={index}>
+      <div style={q.region ? {minWidth: zoom ? Math.min(1024,q.crop[2]*2.6) : 0,pointerEvents:pan?'none':'auto'} : undefined}>
+        <Paper {...paperProps} focus onSelect={select} />
+      </div>
+    </div>
+    {q.region ? <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-center gap-3">
+        <Button color="gray" variant="soft" disabled={!lines.length} onClick={() => write(regionCell,lines.slice(0,-1))}>撤销一笔</Button>
+        <Button color="gray" variant="soft" disabled={!lines.length} onClick={() => write(regionCell,[])}>清空本区</Button>
+        <Button disabled={!lines.length || busy || reading} onClick={() => void check(index)}>
+          {!q.reviewOnly && !q.selfOnly && allowRegion && recognition !== 'local' ? '批改本区' : '提交本区'}
+        </Button>
+        {target && lines.length > 0 && <PageImages owner={owner} page={target.page}/>}
+      </div>
+      {practice.checked[index] && (!!lines.length || practice.reviews[index]?.skipped) && <StickerCard variant="soft" tone="paper" size="sm">
+        <p role="status">{statuses[index]}　{!q.reviewOnly && !(q.selfOnly && statuses[index] === '待复核') &&
+          (practice.reviews[index]?.error ?? practice.reviews[index]?.reason)}</p>
+        {!q.reviewOnly && !!lines.length && <div className="mt-2 flex flex-wrap items-center gap-2">
+          对照后自评
+          <Button disabled={busy} color="green" variant="soft" onClick={() => mark('正确')}>全对</Button>
+          <Button disabled={busy} color="orange" variant="soft" onClick={() => mark('错误')}>需订正</Button>
+        </div>}
+      </StickerCard>}
+    </div> : <AnswerEditor key={page + '-' + index} sheet={sheet} practice={practice} status={statuses[index]}
+      onActivate={i => select(index,i)} onWrite={write} onText={type}
+      mode={recognition} disabled={busy || reading} onCheck={() => void check(index)} />}
+    <div className="flex items-center justify-between gap-2">
+      <Button color="gray" variant="soft" size="3" disabled={!index} onClick={() => select(index-1)}>
+        <ChevronLeft size={18}/> 上一题
+      </Button>
+      {index < count-1 ? <Button color="teal" size="3" onClick={() => select(index+1)}>
+        下一题 <ChevronRight size={18}/>
+      </Button> : <Button color="teal" size="3" disabled={busy || reading} onClick={checkPage}>批改本页</Button>}
+    </div>
+  </div>
+
+  if (target && q.guide) return <PageShell title={sheet.name} backHref={shelf} width="narrow"
+    actions={<SaveIndicator target={target} practice={practice} statuses={statuses}/>}>
+    <StickerCard className="space-y-3">
+      <div className="flex items-center justify-between">
+        <strong>考点和例题 · 阅读不计分</strong>
+        <Button variant="soft" onClick={()=>setZoom(!zoom)}>{zoom?'缩小':'放大'}</Button>
+      </div>
+      <div className="overflow-auto"><div style={{minWidth:zoom ? 1320 : 0}}><Paper {...paperProps} onSelect={select}/></div></div>
+      <Button size="3" disabled={statuses[0]==='已读'} onClick={finishGuide}>{statuses[0]==='已读'?'已读完':'我读完了'}</Button>
+    </StickerCard>
+    {neighbors}
+  </PageShell>
+
+  return <PageShell title="果果的期末练习册" backHref={target ? shelf : '/demos'} backLabel={target ? '返回书架' : '返回 Demo 总入口'}
+    icon={<LearningIcon name="learn" size={30}/>} width="narrow"
+    actions={<Button ref={listButton} variant="soft" onClick={() => setDrawer('list')}><Grid2X2 size={16}/> 题卡</Button>}>
+    <div className="space-y-4 pb-8">
+      {target ? <div className="flex flex-wrap items-center justify-between gap-2">
+        <SaveIndicator target={target} practice={practice} statuses={statuses}/>
+        <span className="text-sm">笔迹和进度按账号保存</span>
+        {Object.values(practice.checked).some(Boolean) && <PageImages owner={owner} page={target.page}/>}
+      </div> : <nav className="flex flex-wrap justify-center gap-2" aria-label="切换练习页">
+        {sheets.map((item,i) => <Button key={item.tab} size="2" color={i ? 'indigo' : 'orange'}
+          variant={page === i ? 'solid' : 'soft'} aria-pressed={page === i} onClick={() => {
+            if (i !== page) { stop(); setPage(i) }
+          }}>
+          {item.tab}
+        </Button>)}
+      </nav>}
+      <StickerCard tone={page ? 'sky' : 'peach'} size="sm" className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-lg font-bold">{sheet.name}</h2>
+          <SegmentedControl.Root value={mode} onValueChange={setMode} size="2" aria-label="作答模式">
+            <SegmentedControl.Item value="paper"><span className="flex items-center gap-1"><FileText size={16}/>原卷</span></SegmentedControl.Item>
+            <SegmentedControl.Item value="focus"><span className="flex items-center gap-1"><Scan size={16}/>{hasRegions ? '分区' : '逐题'}</span></SegmentedControl.Item>
+          </SegmentedControl.Root>
+        </div>
+        <div className="flex items-center gap-3">
+          <div className="flex-1"><Progress color="teal" value={100*complete/count} aria-label="作答进度"/></div>
+          <span className="text-sm font-bold">已填 {complete} / {count}</span>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-sm font-bold" aria-live="polite">{scoreText}</span>
+          {busy ? <Button size="2" color="gray" variant="soft" onClick={stop}>停止批改 · 剩 {pending} 题</Button>
+            : <Button size="2" color="teal" variant="soft" disabled={reading} onClick={checkPage}>批改本页</Button>}
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+        <SegmentedControl.Root value={recognition} size="2" aria-label="识别方式"
+          onValueChange={value => {
+            if (value === 'local' || value === 'smart' || value === 'compare') changeMode(value)
+          }}>
+          <SegmentedControl.Item value="local">仅本地</SegmentedControl.Item>
+          <SegmentedControl.Item value="smart">智能补认</SegmentedControl.Item>
+          <SegmentedControl.Item value="compare">对比识别</SegmentedControl.Item>
+        </SegmentedControl.Root>
+        <span role="status" className="flex items-center gap-2 text-sm">
+          <Badge size="2" color={ocr === 'failed' ? 'orange' : ocr === 'ready' ? 'green' : 'blue'}>
+            {ocr === 'idle' ? '首次书写加载 OCR' : ocr === 'loading' ? '正在加载本地 OCR…' :
+              ocr === 'failed' ? 'OCR 不可用，保留轨迹识别' : '本地 OCR 已就绪'}
+          </Badge>
+          {ocr === 'failed' && <Button size="1" variant="soft" disabled={busy || reading} onClick={retryOcr}>重试本题</Button>}
+        </span>
+        </div>
+        <p className="text-text-secondary text-sm">
+          {recognition === 'local' ? '只在设备上识别，不发给模型。' :
+            '点击检查或批改时，' + (recognition === 'smart' ? '仅将本地没认出的手写格' : '将未对比过的手写格') +
+            '发给智谱识别。需要判断的组词、量词、造句会另发作答文字。请勿写入个人信息。'}
+        </p>
+        {hasRegions && <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span>整区按一题计分。跨区自评题和暂不计分的题不会发送给 AI。</span>
+          {canGradeRegions && recognition !== 'local' && <>
+            <Button variant={allowRegion ? 'solid' : 'soft'} color="blue" disabled={busy}
+              aria-pressed={allowRegion} onClick={() => setAllowRegion(!allowRegion)}>
+              {allowRegion ? '关闭本页 AI 分区批改' : '开启本页 AI 分区批改'}
+            </Button>
+            <span>开启后，批改时会把该区题图和笔迹发给智谱，每区占用一次额度。</span>
+          </>}
+        </div>}
+      </StickerCard>
+
+      {focus ? <StickerCard>{editor}</StickerCard> :
+        <StickerCard size="sm" className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-text-secondary text-sm">{pan ? '滑动题图，定位后恢复书写。' : '蓝格内直接写，轻点放大或选答案。'}</span>
+            {hasRegions && <Button variant={pan ? 'solid' : 'soft'} aria-pressed={pan} onClick={()=>setPan(!pan)}>{pan?'恢复书写':'移动题图'}</Button>}
+            <Button size="2" variant="soft" color="gray" onClick={() => setZoom(!zoom)}>
+              {zoom ? <ZoomOut size={16}/> : <ZoomIn size={16}/>} {zoom ? '适应宽度' : '放大原卷'}
+            </Button>
+          </div>
+          <div key={page} className="overflow-auto" style={{ maxHeight: '68dvh' }} tabIndex={0} ref={paperView}>
+            <div style={{ minWidth: zoom ? 1320 : 0, pointerEvents:pan ? 'none' : 'auto' }}>
+              <Paper {...paperProps} onSelect={(i,j,open) => {
+                select(i,j)
+                if (open) setDrawer('editor')
+              }}/>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Button variant="soft" color="blue" onClick={() => setDrawer('editor')}>编辑第 {index+1} 题</Button>
+            <span className="text-sm font-bold" aria-live="polite">
+              {cells(q,index).map(c => {
+                const a = practice.answers[c.key]
+                return (c.offset ? '' : c.field.before ?? '') + (a?.reading ? '…' : a?.text || (a?.strokes.length ? '?' : '＿'))
+              }).join(' ')}
+            </span>
+          </div>
+        </StickerCard>}
+      {neighbors}
+      {!target && <p className="text-text-secondary text-center text-sm">样板仅在本页暂存，刷新后清空。切换练习页会停止正在进行的批改。</p>}
+    </div>
+
+    <AppDialog presentation="bottom-drawer" size="preview" title="放大作答" open={drawer === 'editor'}
+      returnFocusRef={paperView} onOpenChange={open => { if (!open) setDrawer(null) }}>
+      {drawer === 'editor' && editor}
+    </AppDialog>
+    <AppDialog presentation="bottom-drawer" size="preview" title={sheet.tab + ' · 答题卡'} open={drawer === 'list'}
+      returnFocusRef={listButton} onOpenChange={open => { if (!open) setDrawer(null) }}>
+      <div className="space-y-4">
+        <StickerCard tone="mint" variant="soft" className="space-y-2">
+          <p className="text-lg font-bold">{prior?.assessed ? '按现行规则 · ' : ''}{scoreText}</p>
+          {!!prior?.assessed && <p className="text-sm">修订前成绩 · 答对 {prior.correct} / {prior.assessed} 题</p>}
+          <p className="text-sm">已处理 {complete} / {count}　识别待确认 {summary.unsure}　待复核 {summary.review}</p>
+          <p className="text-text-secondary text-sm">每小题 1 分，正确率只统计已判对错的题。点题号可对比笔迹、修改或订正。</p>
+          {busy && <Button color="gray" variant="soft" onClick={stop}>停止批改 · 剩 {pending} 题</Button>}
+          {failure && <p role="status">{failure}，可用本地结果已保留。</p>}
+        </StickerCard>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {statuses.map((status,i) => {
+            const show = practice.checked[i]
+            const label = !show && (graded(status) || status === '待复核' || status === '换个算式') ? '已填' : status
+            const color = label === '答对了' ? 'green' : label === '再想想' ? 'red' : label === '未做' ? 'gray' :
+              label === '已填' ? 'blue' : 'orange'
+            return <Button key={i} size="3" variant="soft" color={color} onClick={() => showQuestion(i)}>
+              <span className="min-w-0 flex-1 truncate text-left">{i+1}. {sheet.questions[i].title}</span>
+              <span className="shrink-0 text-sm">{label}</span>
+            </Button>
+          })}
+        </div>
+      </div>
+    </AppDialog>
+  </PageShell>
+}

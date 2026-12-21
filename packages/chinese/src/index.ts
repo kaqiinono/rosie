@@ -20,6 +20,7 @@ export type {
 export { useChineseBookLessons } from './hooks/useChineseBookLessons'
 export { useChineseSpecialPlans, chineseSpecialPlanProgressStore } from './special/plans'
 export { specialPracticeHref } from './special/selection'
+export { recognizeInk } from './special/recognizeInk'
 export {
   useChineseRoadmapPlan,
   chineseRoadmapPlansStore,

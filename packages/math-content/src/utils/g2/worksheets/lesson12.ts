@@ -189,6 +189,59 @@ const lesson = {
           couplet: [coupletLine(`每天折${normal}只`, last * added, '只'), coupletLine(`每天折${normal + 1}只`, -(normal + 1) * early, '只')],
         }
       }, ['L6']),
+      variant('two-increases', '两次加快进度求总页数', r => {
+        const first = r.int(2, 6), middle = r.int(4, 10), last = r.int(4, 10)
+        const increase = r.int(2, 4), early = increase * 2
+        const days = first + middle * 2 + last + early
+        const daily = middle + last
+        return {
+          text: `小禾原计划每天读同样多的页数，${days}天读完一本书。按计划读了${first}天，接着每天多读${increase}页。这样读了${middle * 2}天后，每天又多读${increase}页，结果提前${early}天读完。全书有多少页？`,
+          answer: `最后一段读了${last}天，两段共多读${middle * 2}×${increase}＋${last}×${increase * 2}＝${daily * early}页。原计划每天读${daily * early}÷${early}＝${daily}页，全书有${days}×${daily}＝${days * daily}页。`,
+          gradingAnswer: `${days * daily}页`,
+        }
+      }, ['S1']),
+      variant('school-bell', '根据出发时间求上课时刻', r => {
+        const unit = r.int(10, 16), slow = unit * 4, fast = unit * 5
+        const late = r.int(2, 6), early = r.int(2, 5), minutes = 4 * late + 5 * early
+        const hour = r.int(8, 9)
+        return {
+          text: `小禾早晨${hour - 1}点${60 - minutes}分从家出发去上学。每分钟走${slow}米会迟到${late}分钟，每分钟走${fast}米会提前${early}分钟到校。学校早晨几点整上课？`,
+          answer: `从出发到上课有（${slow}×${late}＋${fast}×${early}）÷${unit}＝${minutes}分钟，所以上课时间是早晨${hour}点整。`,
+          gradingAnswer: `钟点 ${hour}`,
+        }
+      }, [{ id: 'S2', answer: '早晨8点整' }]),
+    ]),
+    group('range', '范围与最值', [
+      variant('partial-maximum', '最后一人没分足，求最多有多少', r => {
+        const small = r.int(3, 7), large = small + 2, left = r.int(6, 16)
+        // 缺的颗数小于大份，且与剩余颗数的和必须是偶数。
+        const missing = large - 1 - (left + large - 1) % 2
+        const people = (left + missing) / 2, total = small * people + left
+        return {
+          text: `给一组小朋友分糖果，每人分${small}颗还剩${left}颗。改成每人分${large}颗，只有最后一个小朋友拿到了糖却没分足。最多有多少颗糖果？`,
+          answer: `还缺1到${large - 1}颗，缺的颗数加${left}要能被2整除，所以最多缺${missing}颗。最多有（${left}＋${missing}）÷2＝${people}人，共${people}×${small}＋${left}＝${total}颗。`,
+          gradingAnswer: `${total}颗`,
+        }
+      }, ['S3']),
+      variant('room-overlap', '两种寝室安排，求所有可能人数', r => {
+        const extra = r.int(3, 12), rooms = 3 * extra + 3
+        const least = (rooms - 1) * 8 + 1, most = (rooms + extra) * 6
+        return {
+          text: `安排新生住宿，每间最多住8人，至少需要${rooms}间寝室。每间少住2人，至少需要的寝室就多${extra}间。新生可能有多少人？请从小到大写出所有可能的人数。`,
+          answer: `每间住8人的范围是${least}～${rooms * 8}人，每间住6人的范围是${most - 5}～${most}人。两种安排都符合的有${least}人和${most}人。`,
+          gradingAnswer: `较少 ${least}人，较多 ${most}人`,
+        }
+      }, [{ id: 'S4', answer: '257人或258人' }]),
+      variant('group-gap', '两组分书，利用人数差缩小范围', r => {
+        const books = 12 * r.int(4, 9)
+        const firstMin = Math.floor(books / 5) + 1, secondMax = books / 3 - 1
+        const gap = secondMax - firstMin
+        return {
+          text: `有${books}本书，第二组比第一组多${gap}人。书只分给第一组，每人4本有剩余，每人5本不够。只分给第二组，每人3本有剩余，每人4本不够。第二组有多少人？`,
+          answer: `第一组每人5本不够，至少有${firstMin}人。第二组至少有${firstMin}＋${gap}＝${secondMax}人。每人3本还有剩余，第二组最多有${books}÷3－1＝${secondMax}人，所以正好有${secondMax}人。`,
+          gradingAnswer: `${secondMax}人`,
+        }
+      }, ['S5']),
     ]),
   ] satisfies CoupletGroup[],
 }

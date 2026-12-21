@@ -6,6 +6,7 @@ import { useAuth } from '@rosie/core'
 import { findPassage, parseFocusLessonKey, useWordData } from '@rosie/english'
 import { planWordIndex } from '@rosie/english/utils/english-helpers'
 import WritingToday from '@rosie/english/writing/planning/WritingToday'
+import ScheduledPages from '@/components/workbook/ScheduledPages'
 import { ChineseDailyCard, setActiveChineseBook } from '@rosie/chinese'
 import type { WordEntry } from '@rosie/core'
 import AdaptivePlanTodayCard from './AdaptivePlanTodayCard'
@@ -692,6 +693,7 @@ export default function TodayDashboard({
         className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4"
       />
       {user && <WritingToday owner={user.id} date={today} />}
+      {user && <ScheduledPages today={today} />}
       {details}
     </div>
   )

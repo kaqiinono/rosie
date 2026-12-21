@@ -57,7 +57,7 @@ const groups = [
     title: '学科提升',
     accent: 'bg-[#549c8d]',
     columns:
-      'sm:grid-cols-3 lg:grid-cols-5 [&>*:last-child]:col-span-2 lg:[&>*:last-child]:col-span-1',
+      'sm:grid-cols-3 lg:grid-cols-6',
     featured: false,
     modules: [
       {
@@ -87,6 +87,13 @@ const groups = [
         description: '练剑桥英语真题',
         illustration: art.exams,
         tone: 'violet',
+      },
+      {
+        href: '/workbook',
+        title: '练习册',
+        description: '做练习订正错题',
+        illustration: '/time-tree/workbook-sticker.png',
+        tone: 'amber',
       },
       {
         href: '/english/theater',

@@ -50,6 +50,7 @@ packages/
   chinese/   @rosie/chinese — 语文：生字认读/会写、古诗背诵、周计划（一下 / 二上 / 二下）
   ai/        @rosie/ai — RAG 知识库 + Rosie Agent（/ai、ingest、STT）
   tasks/     @rosie/tasks — 课程表、排课与课前提醒
+  workbook/  @rosie/workbook — 练习册目录、版面、排期与进度计算
 ```
 
 **Dependency DAG (no cycles):** everything → `core`. `ui`→rewards; `player` is standalone;
@@ -92,6 +93,8 @@ list/dry-run/push through the session pooler. See `supabase/README.md`.
 
 **UI icons:** Prefer the project's Streamline Plump icons (`LearningIcon`) for colorful illustrations
 and Lucide for line icons. Use other icon sources only when the project libraries cannot serve the task.
+In `apps/web`, always import Lucide icons from `@rosie/ui`. If an icon is missing, add its named
+re-export in `packages/ui/src/index.ts`. ESLint forbids direct imports of `lucide-react` and its subpaths.
 
 **Visual guidelines:** the app follows the 「软糖贴纸」 visual language for a 7-year-old user — solid colors,
 2px warm borders, flat bottom-edge shadows (`shadow-sticker*`), large radii, spring motion. Gradients, soft
@@ -210,13 +213,20 @@ AI_EMBED_MODEL=      # optional embedding model（如 text-embedding-v4）
 AI_EMBED_DIMENSIONS=1536
 AI_CHAT_MODEL=       # 填词服务的备用模型配置（默认 qwen-plus）
 AI_STT_MODEL=        # optional, defaults to whisper-1
-ZHIPU_API_KEY=       # 智谱标准 API Key，服务端用于实时对话、英语写作教练、难词本和故事屋英文查词
-AI_CHAT_DAILY_LIMIT=100  # 每个账号的实时对话与英语写作教练共享每日限额，0 关闭两者的实时生成
+ZHIPU_API_KEY=       # 智谱标准 API Key，服务端用于实时对话、英语写作教练、练习册、难词本和故事屋英文查词
+AI_CHAT_DAILY_LIMIT=100  # 实时对话、英语写作教练和练习册共享每账号每日限额，0 关闭这些模型调用
 ```
 
 `/api/ai/chat` 与 `/api/ai/writing-coach` 共用 `apps/web/src/lib/ai-daily-limit.ts`，
 固定用智谱 `glm-4.7-flash`，不自动切换模型。语文基础讲解随项目保存。
 写作反馈记录在个人作文本里，未创建对话，故不计入后台对话统计。
+`/dev-preview/workbook` 的三页样板在浏览器内暂存。首笔停顿后通过独立 Worker 加载
+`apps/web/public/workbook-ocr/v1/` 的 PP-OCRv6 Small 与 ONNX Runtime Web。仅缓存模型、
+字典和 WASM。单格、整词和轨迹识别只接收笔迹，判题规则不参与候选生成。资源更新见
+[练习册 OCR 说明](apps/web/src/components/workbook-preview/OCR.md)。仅本地模式不发送作答。智能补认和对比识别
+在点击检查或批改时通过鉴权的 `/api/ai/workbook` 分题发送编号笔迹图给 `glm-4.6v-flash`，
+不附题面、答案或本地转录。开放题另用 `glm-4.7-flash` 评阅作答文字。每次模型请求单独
+占用上述共享额度，不写入对话或正式成绩，无付费后备。识别冲突需确认，未判定的题不计分。
 管理后台的「AI 用量」展示近 7 天对话统计。缓存、限额与失败处理见 `packages/ai/AGENTS.md`。
 填词可单独设置 `AI_WORD_ENRICH_MODEL` / `AI_WORD_ENRICH_API_KEY` / `AI_WORD_ENRICH_BASE_URL`。
 填词未设置专用密钥和地址时依次使用 `AI_CHAT_*` 和 `AI_EMBED_*`。
@@ -367,6 +377,12 @@ Adding a new math lesson is a guided flow — see `.Codex/skills/add-lesson` + `
 
 Math plans at `/setting/plans/math` use the plan UUID for editing, practice and offline settlement.
 Multiple regular plans and one active random plan can share a day. See [the math plan rules](packages/math/AGENTS.md#数学计划).
+
+### 练习册
+
+`/workbook` 与 `/admin/workbook` 使用 [练习册指南](packages/workbook/AGENTS.md) 和 [导入工具](scripts/tools/workbook/README.md)。
+正式页保存个人进度，与预览复用题面和识别组件。分区批改单独选择开启后才发送对应题区和笔迹给智谱，沿用共享额度。
+题图通过 `/api/workbook/page` 鉴权读取部署副本，原件和发布快照存共享网盘。今日计划和作业看板按页显示排期与完成状态。
 
 ### English writing
 

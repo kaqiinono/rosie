@@ -25,6 +25,7 @@ const nextConfig: NextConfig = {
 
   // Files are read by slug at runtime. Keep them outside the public static directory.
   outputFileTracingIncludes: {
+    '/api/workbook/page': ['./workbook-library/*.jpg'],
     '/stories/**': ['./story-library/**/*.json.gz'],
     '/api/stories/chapter': ['./story-library/**/*.json.gz'],
     '/api/stories/timing': ['./story-library/**/*.json.gz'],

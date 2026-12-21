@@ -13,6 +13,18 @@ const config = [
 
   {
     rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['lucide-react', 'lucide-react/**'],
+              message: '请从 @rosie/ui 导入图标。缺少的图标请先在 packages/ui/src/index.ts 中导出。',
+            },
+          ],
+        },
+      ],
+
       // TypeScript: no `any`, warn on unused (allow _prefixed)
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/no-unused-vars': [

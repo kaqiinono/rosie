@@ -23,6 +23,8 @@ The backup job runs in a separate private repository. Its encryption rollout is 
 
 ## Forward migrations
 
+- `20261219074418_workbook_practice.sql` 已应用至 rosie-tokyo。回读确认个人练习与排期、全局审核三表启用 RLS、四条策略，匿名不可读且不可执行保存函数，登录用户可调用版本化保存。
+
 以下迁移已应用至 `rosie-tokyo`，本地文件名与远端记录一致。
 
 - `20261216143223_correct_vocabulary_session_keys.sql` 同步续练题单中的词键。回读确认原学习阶段和位置保留，题单与计划词类映射一致，关联计划和进度没有旧词键。

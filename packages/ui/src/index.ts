@@ -10,6 +10,8 @@ export {
   BookOpen,
   Check,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   CircleMinus,
   Clapperboard,
   Crown,
@@ -18,7 +20,9 @@ export {
   Expand,
   Eye,
   EyeOff,
+  FileText,
   Gift,
+  Grid2X2,
   Headphones,
   Info,
   Languages,
@@ -32,6 +36,7 @@ export {
   Play,
   Printer,
   RotateCw,
+  Scan,
   Scissors,
   Search,
   Star,
@@ -42,6 +47,8 @@ export {
   Undo2,
   Volume2,
   X,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react'
 export { default as ArrowIcon } from './ArrowIcon'
 export { JudgmentIconButton, LetterChoiceButton } from './JudgmentIconButton'

@@ -110,6 +110,14 @@ export default function HomePage({ problems, practiceCount, correctCount }: Prop
             </p>
           </Link>
         </StickerCard>
+        <StickerCard asChild elevation="sm" radius="md">
+          <Link href={`${BASE}/supplement`} className="no-underline">
+            <div className="mb-1 text-sm font-bold">📒 附加题</div>
+            <p className="text-text-muted text-xs">
+              {problems.supplement?.length} 道题 · 分段、范围与最值
+            </p>
+          </Link>
+        </StickerCard>
         <Link
           href={`${BASE}/alltest`}
           className="rounded-[14px] border-2 border-amber-300 bg-white p-4 no-underline"
