@@ -536,13 +536,14 @@ function AdaptivePlanCard({
     const activeRows = effectiveCalendarRows.filter((row) => row.archivedAt == null)
     return simulateAdaptivePlan({
       plan,
+      vocab,
       wordKeys: activeRows.map((row) => row.wordKey),
       initialRows: activeRows,
       startDate: today,
       maxDays: 500,
       allCorrect: true,
     })
-  }, [effectiveCalendarRows, plan, today])
+  }, [effectiveCalendarRows, plan, today, vocab])
 
   const loadDetailRows = () => {
     if (calendarRows || rows || calendarLoading) return

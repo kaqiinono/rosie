@@ -1,9 +1,11 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { todayStr } from '@rosie/core'
+import { todayStr, type WordEntry } from '@rosie/core'
+import { fetchStageVocab, readCachedStageVocab } from '../../hooks/useWordData'
 import { clampNewWordsPerDay, defaultReviewCap, defaultWeakReminderThreshold } from '../../utils/adaptivePlanDefaults'
 import type { AdaptivePlanWordProgress, AdaptiveWordPlan } from '../../utils/adaptivePlanTypes'
+import { useWordsContext } from '../../WordsContext'
 import { simulateAdaptivePlan } from '../../utils/adaptivePlanSimulate'
 import AdaptivePlanPreviewCalendar from './AdaptivePlanPreviewCalendar'
 import BossThresholdPicker from './BossThresholdPicker'
@@ -32,6 +34,9 @@ export default function AdaptivePlanSettingsPanel({
   savingTuning,
 }: Props) {
   const today = todayStr()
+  const { vocab: currentVocab } = useWordsContext()
+  const [planVocab, setPlanVocab] = useState<WordEntry[] | null>(null)
+  const vocab = planVocab ?? currentVocab
   const [draft, setDraft] = useState(plan)
   const [rows, setRows] = useState<AdaptivePlanWordProgress[]>([])
   const [isLoadingRows, setIsLoadingRows] = useState(true)
@@ -44,21 +49,27 @@ export default function AdaptivePlanSettingsPanel({
   useEffect(() => {
     let cancelled = false
     setIsLoadingRows(true)
-    void loadProgress(plan.id)
-      .then((loaded) => {
+    const stages = plan.scope.stages ?? []
+    const materials = stages.length
+      ? Promise.all(stages.map(stage => readCachedStageVocab(plan.userId, stage) ?? fetchStageVocab(plan.userId, stage)))
+      : null
+    void Promise.all([loadProgress(plan.id), materials])
+      .then(([loaded, stageWords]) => {
         if (cancelled) return
+        setPlanVocab(stageWords?.flat() ?? null)
         setRows(loaded)
         setIsLoadingRows(false)
       })
       .catch((err) => {
         if (cancelled) return
         console.error('[adaptive_word_plan] settings preview load failed', err)
+        setRows([])
         setIsLoadingRows(false)
       })
     return () => {
       cancelled = true
     }
-  }, [loadProgress, plan.id])
+  }, [loadProgress, plan.id, plan.scope.stages, plan.userId])
 
   const simulation = useMemo(() => {
     const activeRows = rows.filter((row) => row.archivedAt == null)
@@ -66,13 +77,14 @@ export default function AdaptivePlanSettingsPanel({
 
     return simulateAdaptivePlan({
       plan: draft,
+      vocab,
       wordKeys: activeRows.map((row) => row.wordKey),
       initialRows: rows,
       startDate: today,
       maxDays: 500,
       allCorrect: true,
     })
-  }, [draft, rows, today])
+  }, [draft, rows, today, vocab])
 
   const handleNewWordsChange = (n: number) => {
     const next = clampNewWordsPerDay(n)

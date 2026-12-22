@@ -1,14 +1,16 @@
-import { notifyPlanCompletion, todayStr, supabase, type QuizType } from '@rosie/core'
+import { notifyPlanCompletion, todayStr, supabase, type EnglishPlanQuizType, type SpellingLevel } from '@rosie/core'
 import type { SessionOutcome } from './adaptivePlanSettle'
 import type { AdaptiveMasteryPatch } from './adaptivePlanSettle'
 import { mapProgressModelToRow } from './adaptivePlanMappers'
 import type { AdaptivePlanWordProgress } from './adaptivePlanTypes'
+import { exchangeType } from './englishQuizCodec'
+import { isPlanQuizType } from './englishQuestionTypes'
 
 export type AdaptiveLogPhase = 'step1_review' | 'step3_final' | 'boss' | 'boss_sink' | 'unknown'
 
 export type AdaptiveLoggedOutcome = SessionOutcome & {
   phase: AdaptiveLogPhase
-  quizType: QuizType
+  quizType: EnglishPlanQuizType
 }
 
 export type SaveAdaptivePracticeLogArgs = {
@@ -28,14 +30,18 @@ export type SaveAdaptivePracticeLogArgs = {
   afterRows: AdaptivePlanWordProgress[]
 }
 
-export type AdaptivePracticeWordLog = {
+export type AdaptivePracticeWordLog<T = EnglishPlanQuizType> = {
   wordKey: string
   outcomes: {
     phase: AdaptiveLogPhase
-    quizType: QuizType | null
+    quizType: T | null
     correct: boolean
     answeredAt?: string
     usedRetry: boolean
+    usedHelp?: boolean
+    spellingLevel?: SpellingLevel
+    plannedSpelling?: boolean
+    auxiliary?: boolean
     inferred?: boolean
   }[]
   questionCount: number
@@ -109,13 +115,21 @@ function buildPracticeWordRows(args: SaveAdaptivePracticeLogArgs) {
     return [
       {
         word_key: wordKey,
-        outcomes: outcomes.map(({ phase, quizType, correct, usedRetry, usedHelp, evidence, answeredAt }) => ({
+        outcomes: outcomes.map(({
+          phase, quizType, correct, usedRetry, usedHelp, evidence, answeredAt,
+          spellingLevel, guidedSpelling, plannedSpelling, auxiliary,
+        }) => ({
           phase,
-          quizType,
+          quizType: exchangeType(quizType),
+          spellingLevel,
+          plannedSpelling,
+          auxiliary,
           correct,
           answeredAt: answeredAt ?? evidence?.answeredAt,
           usedRetry: usedRetry === true,
-          usedHelp: usedHelp === true,
+          // The shared evidence trigger uses usedHelp to distinguish independent C.
+          usedHelp: usedHelp === true || (quizType === 'C' &&
+            (guidedSpelling === true || plannedSpelling === true || (spellingLevel ?? 6) < 6)),
           wordEntryId: evidence?.wordEntryId,
           targetId: evidence?.targetId,
           skill: evidence?.skill,
@@ -216,7 +230,10 @@ export async function loadAdaptivePracticeLogs(
   for (const row of words ?? []) {
     const item: AdaptivePracticeWordLog = {
       wordKey: row.word_key as string,
-      outcomes: row.outcomes as AdaptivePracticeWordLog['outcomes'],
+      outcomes: (row.outcomes as AdaptivePracticeWordLog<unknown>['outcomes']).map((outcome) => ({
+        ...outcome,
+        quizType: isPlanQuizType(outcome.quizType) ? exchangeType(outcome.quizType) : null,
+      })),
       questionCount: row.question_count as number,
       correctCount: row.correct_count as number,
       boxBefore: row.box_before as number | null,

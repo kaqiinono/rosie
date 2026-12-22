@@ -15,21 +15,21 @@ export default function PlanExtraQuestionView({ question, word, owner, disabled,
   buttonStyle?: SpellButtonStyle
 }) {
   useEffect(() => {
-    if (owner && question.type === 'E') rememberPhonicsGap(owner, question.answer, question)
+    if (owner && question.type === 'D') rememberPhonicsGap(owner, question.answer, question)
   }, [owner, question])
   return <Flex direction="column" gap="3" className="min-w-0 px-4 py-4 sm:px-6">
     <div className="flex items-center gap-2 text-sm font-bold">
       <span className="grid size-7 place-items-center rounded-lg bg-violet-400/20 text-violet-200">{question.type}</span>
       {PLAN_TYPE_LABELS[question.type]}
     </div>
-    {question.type === 'E' ? <>
+    {question.type === 'D' ? <>
       <Text size="4" className="leading-relaxed [overflow-wrap:anywhere]">{word.explanation || word.chineseDef}</Text>
       <Text size="2" className="text-[var(--wm-text-dim)]">
         {wrongChoices?.size ? '补齐红色空格后自动检查。' : '点糖果补齐字母，点已填的字母可以撤回。'}
       </Text>
       <SpellTiles key={question.mask} attempt={disabled ? 'done' : wrongChoices?.size ? 'retry' : 'first'} externalFeedback word={question.answer}
         entry={word} spellingLevel={question.spellingLevel} alternatives={question.options}
-        letterGap={{ mask: question.mask, mode: 'letters' }}
+        letterGap={{ mask: question.mask, mode: 'letters', previousAnswer: wrongChoices?.values().next().value }}
         answered={disabled} isCorrect={null} buttonStyle="candy" onSubmit={onAnswer} />
     </> : <>
       <Text size="4" className="leading-relaxed [overflow-wrap:anywhere]">{question.prompt}</Text>

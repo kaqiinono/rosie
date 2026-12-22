@@ -31,7 +31,7 @@ describe('spelling practice', () => {
     const plan = fixture('all', [])
     for (const spellingMode of ['smart', 'phonics', 'mixed', 'letters'] as const) {
       plan.practice!.spellingMode = spellingMode
-      expect(draw(plan).map(q => q.type)).toEqual(['B', 'A', 'E', 'D', 'F', 'C'])
+      expect(draw(plan).map(q => q.type)).toEqual(['B', 'A', 'D', 'E', 'F', 'C'])
       expect(parsePlanDataFromSupabase(serializePlanDataForSupabase(plan)).practice?.spellingMode).toBe(spellingMode)
     }
   })
@@ -66,7 +66,8 @@ describe('spelling practice', () => {
       independent: false, correct: true, spellingLevel: 4 }
     expect(configuredPlanProgress(fixture('all', [assisted]), day).requiredSpelled).toBe(0)
     expect(planLevel('smart', 'C', [assisted])).toBe(6)
-    expect(writingLevel('smart', 3)).toBe(5)
+    expect(writingLevel('smart', 3)).toBe(4)
+    expect(writingLevel('smart', 4)).toBe(5)
     expect(writingLevel('smart', 5)).toBe(6)
     expect(writingLevel('smart', 4, 2)).toBe(4)
   })

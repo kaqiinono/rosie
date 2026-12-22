@@ -1,10 +1,12 @@
-import type { QuizType } from '@rosie/core'
+import type { EnglishPlanQuizType, SpellingLevel, WordEntry, WordMasteryMap } from '@rosie/core'
+import { wordKey } from './english-helpers'
 import { activateWord } from './adaptivePlanBoxes'
 import { mapWordToPlanInit } from './adaptivePlanInit'
-import { bossQuizTypesForWord, quizTypesForWord } from './adaptivePlanQuizTypes'
+import { adaptiveQuestionLevel, bossQuizTypesForWord, quizTypesForWord } from './adaptivePlanQuizTypes'
 import { buildDailyTask, summarizeAdaptiveTodayProgress } from './adaptivePlanScheduler'
-import { settleBossFirstPass, settleStep3 } from './adaptivePlanSettle'
-import { adaptiveBoxStage } from './adaptivePlanStages'
+import { isAuxiliaryQuestion, settleBossFirstPass, settleStep3, type SessionOutcome } from './adaptivePlanSettle'
+import { adaptiveBoxStage, ADAPTIVE_BOSS_STAGE } from './adaptivePlanStages'
+import { PLAN_QUESTION_PROFILES } from './englishQuestionTypes'
 import type {
   AdaptivePlanMode,
   AdaptivePlanWordProgress,
@@ -22,7 +24,8 @@ export type SimWordTouch = {
   boxAfter: number | null
   statusBefore: AdaptivePlanWordProgress['status']
   statusAfter: AdaptivePlanWordProgress['status']
-  quizTypes: QuizType[]
+  quizTypes: EnglishPlanQuizType[]
+  spellingLevels?: Partial<Record<EnglishPlanQuizType, SpellingLevel>>
   questionCount: number
   stageLabel: string
 }
@@ -68,6 +71,10 @@ export type SimBaseline = {
 export type SimulateAdaptivePlanOptions = {
   plan: AdaptiveWordPlan
   wordKeys: string[]
+  vocab?: WordEntry[]
+  /** Draft plans use the same starting stage and exemptions as creation. */
+  masteryMap?: WordMasteryMap
+  forceChallenge?: boolean
   /** Live progress rows — when set, simulation continues from current state. */
   initialRows?: AdaptivePlanWordProgress[]
   startDate?: string
@@ -97,20 +104,16 @@ export type SimulateAdaptivePlanResult = {
   stageMatrix?: AdaptiveStageMatrix
 }
 
-const QUIZ_TYPE_LABELS: Record<QuizType, string> = {
-  A: '认读（四选一）',
-  B: '双向选择',
-  C: '看义默写',
-  D: '听写',
+export function quizTypeLabel(type: EnglishPlanQuizType): string {
+  return PLAN_QUESTION_PROFILES[type].label
 }
 
-export function quizTypeLabel(type: QuizType): string {
-  return QUIZ_TYPE_LABELS[type]
-}
-
-export function formatQuizTypes(types: QuizType[]): string {
+export function formatQuizTypes(types: EnglishPlanQuizType[], levels?: SimWordTouch['spellingLevels']): string {
   if (types.length === 0) return '—'
-  return types.map(quizTypeLabel).join(' + ')
+  return types.map(type => {
+    const level = levels?.[type]
+    return `${type} ${quizTypeLabel(type)}${level ? ` L${level}` : ''}`
+  }).join(' + ')
 }
 
 function addDays(isoDate: string, days: number): string {
@@ -118,10 +121,6 @@ function addDays(isoDate: string, days: number): string {
   const date = new Date(y, (m ?? 1) - 1, (d ?? 1) + days, 12)
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
-}
-
-function unique(keys: string[]): string[] {
-  return [...new Set(keys)]
 }
 
 function wordLabel(wordKey: string): string {
@@ -134,6 +133,7 @@ function stageLabelForRow(row: AdaptivePlanWordProgress | undefined): string {
   if (row.status === 'MASTERED') return '✨ 已掌握'
   if (row.status === 'NOT_STARTED') return '💤 未开始'
   if (row.status === 'LEARNING_PENDING') {
+    if (row.boxIndex === 5 && row.targetBox == null) return ADAPTIVE_BOSS_STAGE.shortLabel
     return row.targetBox === 3 ? '⏳ 待激活（蝴蝶箱）' : '⏳ 待激活（蛋箱）'
   }
   const stage = adaptiveBoxStage(row.boxIndex)
@@ -143,9 +143,11 @@ function stageLabelForRow(row: AdaptivePlanWordProgress | undefined): string {
 function initRowsFromKeys(
   plan: AdaptiveWordPlan,
   wordKeys: string[],
+  masteryMap: WordMasteryMap = {},
+  forceChallenge = false,
 ): AdaptivePlanWordProgress[] {
   return wordKeys.map((key) => {
-    const init = mapWordToPlanInit(key, undefined, false)
+    const init = mapWordToPlanInit(key, masteryMap[key], forceChallenge)
     return {
       planId: plan.id,
       userId: plan.userId,
@@ -213,93 +215,73 @@ function firstPassPct(results: { correct: boolean }[]): number {
 
 function buildTouches(args: {
   rowsBefore: Map<string, AdaptivePlanWordProgress>
-  rowsAfter: Map<string, AdaptivePlanWordProgress>
+  plan: AdaptiveWordPlan
+  entries: Map<string, WordEntry>
   reviewKeys: string[]
   activateKeys: string[]
   bossKeys: string[]
-  mode: AdaptivePlanMode
-  bossTier: number
   today: string
 }): SimWordTouch[] {
   const touches: SimWordTouch[] = []
-
-  for (const key of args.activateKeys) {
-    const before = args.rowsBefore.get(key)
-    const after = args.rowsAfter.get(key) ?? before
+  const addTouch = (row: AdaptivePlanWordProgress, phase: SimWordPhase) => {
+    const { wordKey, status, boxIndex } = row
+    const quizTypes = phase === 'study' ? [] : phase === 'boss'
+      ? bossQuizTypesForWord(row, undefined, args.plan.stats.bossQuestionTier)
+      : quizTypesForWord(row, undefined, { entry: args.entries.get(wordKey), planId: args.plan.id })
+    const spellingLevels: SimWordTouch['spellingLevels'] = {}
+    for (const type of quizTypes) {
+      const level = phase === 'boss' ? 6
+        : adaptiveQuestionLevel(type, boxIndex ?? 1, args.plan.scope.spellingMode, row.streakWrong)
+      if (level != null) spellingLevels[type] = level
+    }
     touches.push({
-      wordKey: key,
-      phase: 'study',
-      boxBefore: before?.boxIndex ?? null,
-      boxAfter: after?.boxIndex ?? null,
-      statusBefore: before?.status ?? 'NOT_STARTED',
-      statusAfter: after?.status ?? 'NOT_STARTED',
-      quizTypes: [],
-      questionCount: 0,
-      stageLabel: '认读卡片（无测验）',
+      wordKey, phase,
+      boxBefore: boxIndex, boxAfter: boxIndex,
+      statusBefore: status, statusAfter: status,
+      quizTypes, spellingLevels, questionCount: quizTypes.length,
+      stageLabel: phase === 'study' ? '认读卡片（无测验）' : stageLabelForRow(row),
     })
   }
 
   for (const key of args.reviewKeys) {
-    const before = args.rowsBefore.get(key)
-    if (!before) continue
-    const types = quizTypesForWord(before, undefined, { choiceType: 'A' })
-    const after = args.rowsAfter.get(key) ?? before
-    touches.push({
-      wordKey: key,
-      phase: 'step1_review',
-      boxBefore: before.boxIndex,
-      boxAfter: after?.boxIndex ?? null,
-      statusBefore: before.status,
-      statusAfter: after?.status ?? before.status,
-      quizTypes: types,
-      questionCount: types.length,
-      stageLabel: stageLabelForRow(before),
-    })
+    const row = args.rowsBefore.get(key)
+    if (row) addTouch(row, 'step1_review')
   }
-
-  const finalKeys = unique([...args.reviewKeys, ...args.activateKeys])
-  for (const key of finalKeys) {
-    const before = args.rowsBefore.get(key)
-    if (!before) continue
-    // Step 3 runs after activation for new words — use post-activation box for new words.
-    const rowForQuiz =
-      args.activateKeys.includes(key) && before.status !== 'LEARNING'
-        ? activateWord(before, args.today)
-        : before
-    const types = quizTypesForWord(rowForQuiz, undefined, { choiceType: 'B' })
-    const after = args.rowsAfter.get(key) ?? before
-    touches.push({
-      wordKey: key,
-      phase: 'step3_final',
-      boxBefore: rowForQuiz.boxIndex,
-      boxAfter: after?.boxIndex ?? null,
-      statusBefore: rowForQuiz.status,
-      statusAfter: after?.status ?? rowForQuiz.status,
-      quizTypes: types,
-      questionCount: types.length,
-      stageLabel: stageLabelForRow(rowForQuiz),
-    })
+  // With first-pass success, reviewed words are finished. Step 3 only
+  // tests this batch's activations, including any interrupted new words.
+  for (const key of args.activateKeys) {
+    const row = args.rowsBefore.get(key)
+    if (!row) continue
+    addTouch(row, 'study')
+    addTouch(row.status === 'LEARNING' ? row : activateWord(row, args.today), 'step3_final')
   }
-
   for (const key of args.bossKeys) {
-    const before = args.rowsBefore.get(key)
-    if (!before) continue
-    const types = bossQuizTypesForWord(before, undefined, args.bossTier)
-    const after = args.rowsAfter.get(key) ?? before
-    touches.push({
-      wordKey: key,
-      phase: 'boss',
-      boxBefore: before.boxIndex,
-      boxAfter: after?.boxIndex ?? null,
-      statusBefore: before.status,
-      statusAfter: after?.status ?? before.status,
-      quizTypes: types,
-      questionCount: types.length,
-      stageLabel: stageLabelForRow(before),
-    })
+    const row = args.rowsBefore.get(key)
+    if (row) addTouch(row, 'boss')
   }
-
   return touches
+}
+
+function applyTouchResults(touches: SimWordTouch[], rowsAfter: Map<string, AdaptivePlanWordProgress>) {
+  for (const touch of touches) {
+    const after = rowsAfter.get(touch.wordKey)
+    if (after) {
+      touch.boxAfter = after.boxIndex
+      touch.statusAfter = after.status
+    }
+  }
+}
+
+function simulatedAnswers(touches: SimWordTouch[], correct: boolean): SessionOutcome[] {
+  return touches.flatMap(touch => touch.quizTypes.map(quizType => {
+    const spellingLevel = touch.spellingLevels?.[quizType]
+    const guided = quizType === 'C' && spellingLevel != null && spellingLevel < 6
+    return {
+      wordKey: touch.wordKey, quizType, correct, spellingLevel,
+      auxiliary: isAuxiliaryQuestion(quizType),
+      ...(guided ? { plannedSpelling: true, guidedSpelling: true, usedHelp: true } : {}),
+    }
+  }))
 }
 
 /**
@@ -312,6 +294,7 @@ function buildCompletedDayFromProgress(args: {
   date: string
   plan: AdaptiveWordPlan
   rows: AdaptivePlanWordProgress[]
+  entries: Map<string, WordEntry>
   activateKeys: string[]
   reviewKeys?: string[]
 }): SimDaySnapshot {
@@ -337,15 +320,10 @@ function buildCompletedDayFromProgress(args: {
   )
 
   const touches = buildTouches({
-    rowsBefore,
-    rowsAfter,
-    reviewKeys,
-    activateKeys,
-    bossKeys: [],
-    mode: 'normal',
-    bossTier: args.plan.stats.bossQuestionTier,
-    today: args.date,
+    rowsBefore, plan: args.plan, entries: args.entries, reviewKeys, activateKeys,
+    bossKeys: [], today: args.date,
   })
+  applyTouchResults(touches, rowsAfter)
   const tallyNow = tally(args.rows)
   const newN = activateKeys.length
   const revN = reviewKeys.length
@@ -401,6 +379,13 @@ export function simulateAdaptivePlan(
     captureStageMatrix = false,
   } = options
 
+  // Match the first vocabulary entry selected by findWordByKey in the live session.
+  const entries = new Map<string, WordEntry>()
+  for (const entry of options.vocab ?? []) {
+    const key = wordKey(entry)
+    if (!entries.has(key)) entries.set(key, entry)
+  }
+
   const resumedFromProgress = initialRows != null && initialRows.length > 0
   const wordLabels = new Map(wordKeys.map((key) => [key, wordLabelFromKey(key)]))
   const stageMatrixAcc = captureStageMatrix
@@ -423,7 +408,7 @@ export function simulateAdaptivePlan(
   }
   let rows = resumedFromProgress
     ? initialRows.map((row) => ({ ...row }))
-    : initRowsFromKeys(plan, wordKeys)
+    : initRowsFromKeys(plan, wordKeys, options.masteryMap, options.forceChallenge)
 
   const days: SimDaySnapshot[] = []
   let forwardStartDate = inputStartDate
@@ -445,6 +430,7 @@ export function simulateAdaptivePlan(
         date: inputStartDate,
         plan,
         rows,
+        entries,
         activateKeys: activatedToday,
       })
       days.push(completedDay)
@@ -518,18 +504,20 @@ export function simulateAdaptivePlan(
     let nextRows = rows
     let nextPlan = { ...plan, stats: { ...plan.stats } }
     let note = ''
-    const reviewKeys = task.reviewKeys
+    // A Boss batch postpones ordinary reviews until the next normal batch.
+    const reviewKeys = task.mode === 'boss' ? [] : task.reviewKeys
     const activateKeys = task.activateKeys
     const bossKeys = task.bossKeys
+    const touches = buildTouches({
+      rowsBefore, plan, entries, reviewKeys, activateKeys, bossKeys, today: date,
+    })
+    const answers = simulatedAnswers(touches, allCorrect)
 
     if (task.mode === 'boss') {
       if (bossKeys.length === 0) {
         note = 'Boss 模式触发但题包为空'
       } else {
-        const firstPassResults = bossKeys.map((wordKey) => ({
-          wordKey,
-          correct: allCorrect,
-        }))
+        const firstPassResults = answers
         const settle = settleBossFirstPass({
           progressRows: rows,
           firstPassResults,
@@ -584,16 +572,10 @@ export function simulateAdaptivePlan(
         }
       }
 
-      const touchedKeys = unique([...reviewKeys, ...activateKeys])
-      const results = touchedKeys.map((wordKey) => ({
-        wordKey,
-        correct: allCorrect,
-      }))
-
-      if (results.length > 0) {
+      if (answers.length > 0) {
         const settle = settleStep3({
           progressRows: nextRows,
-          results,
+          results: answers,
           masteryByKey: {},
           consolidateExemptSet: new Set(),
           today: date,
@@ -617,16 +599,7 @@ export function simulateAdaptivePlan(
       ...activateKeys,
       ...bossKeys,
     ])
-    const touches = buildTouches({
-      rowsBefore,
-      rowsAfter,
-      reviewKeys,
-      activateKeys,
-      bossKeys,
-      mode: task.mode,
-      bossTier: plan.stats.bossQuestionTier,
-      today: date,
-    })
+    applyTouchResults(touches, rowsAfter)
 
     const masteredToday = nextRows
       .filter((r) => {

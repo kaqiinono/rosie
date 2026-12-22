@@ -1,3 +1,7 @@
+import { rng, shuffle } from './seededShuffle'
+import { orderPlanQuestions } from './planQuestionOrder'
+import { PLAN_QUESTION_PROFILES } from './englishQuestionTypes'
+export { shuffle } from './seededShuffle'
 import type { WordEntry, WordMasteryMap, WeeklyPlanDay, WeeklyPlan, QuizType, QuizQuestion } from '@rosie/core'
 import { calendarDayCount, shiftCalendarDay, todayStr, getWordMasteryLevel, ensureStageInit, isGraduated, CONSOLIDATE_PASS_STAGE } from '@rosie/core'
 import { parseWordFormsCell } from './word-forms'
@@ -40,24 +44,6 @@ export function isAcceptedSpelling(value: string, entry: WordEntry | string): bo
   const caseSensitive = typeof entry !== 'string' && entry.caseSensitiveSpelling === true
   const normalized = normalizeSpelling(value, caseSensitive)
   return acceptedSpellings(entry).some((answer) => normalizeSpelling(answer, caseSensitive) === normalized)
-}
-
-function rng(seed: number) {
-  let s = seed >>> 0
-  return () => {
-    s = (s * 1664525 + 1013904223) >>> 0
-    return s / 0x100000000
-  }
-}
-
-export function shuffle<T>(arr: T[], seed?: number): T[] {
-  const a = [...arr]
-  const r = rng(seed ?? Date.now())
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(r() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]]
-  }
-  return a
 }
 
 /** 把关键词高亮的颜色值规整成 globals.css 里的 .kw-* 类名 */
@@ -258,9 +244,9 @@ export function buildDailyPlan(totalWords: number): DayPlan[] {
   return plan
 }
 
-const QUIZ_TYPE_ORDER: QuizType[] = ['A', 'B', 'C', 'D']
+const QUIZ_TYPE_ORDER: QuizType[] = ['A', 'B', 'C', 'E']
 
-/** Selected types in difficulty order (A → B → C → D), ignoring duplicates. */
+/** Selected types in display order (A → B → C → E), ignoring duplicates. */
 export function normalizeQuizTypes(types: QuizType[]): QuizType[] {
   const set = new Set(types)
   return QUIZ_TYPE_ORDER.filter(t => set.has(t))
@@ -307,17 +293,17 @@ export interface DailySessionWord {
 
 /**
  * Build quiz questions: vocabulary groups run Target → Context → Extension → unlabelled.
- * Within each group, words are shuffled and their selected types run A → B → C → D;
- * questions are interleaved without allowing a word's later type before its earlier type.
+ * Use the plan difficulty order inside each group and reserve all final questions
+ * until the practice questions in every group are done.
  *
- * Type D (课文语境填空) is only generated for words for which `eligibleForTypeD` returns
- * true. Words that don't satisfy the predicate simply skip the D slot.
+ * Type E (课文语境填空) is only generated for words for which `eligibleForPassage` returns
+ * true. Words that don't satisfy the predicate simply skip the passage slot.
  */
 export function buildQuizQuestions(
   words: WordEntry[],
   types: QuizType[],
   seed = Date.now(),
-  eligibleForTypeD?: (entry: WordEntry) => boolean,
+  eligibleForPassage?: (entry: WordEntry) => boolean,
 ): QuizQuestion[] {
   const orderedTypes = normalizeQuizTypes(types)
   if (!orderedTypes.length || !words.length) return []
@@ -329,15 +315,20 @@ export function buildQuizQuestions(
     else typeGroups.push([word])
   }
 
-  return typeGroups.flatMap((typeGroup, groupIndex) => {
+  const sessions = typeGroups.flatMap((typeGroup, groupIndex) => {
     const groupSeed = seed + groupIndex * 10_007
-    const questionGroups: QuizQuestion[][] = shuffle(typeGroup, groupSeed).map(w =>
+    const entries = shuffle(typeGroup, groupSeed)
+    const questionGroups: QuizQuestion[][] = entries.map(w =>
       orderedTypes
-        .filter(type => type !== 'D' || (eligibleForTypeD ? eligibleForTypeD(w) : false))
+        .filter(type => type !== 'E' || (eligibleForPassage ? eligibleForPassage(w) : false))
         .map(type => ({ word: w, type })),
     )
-    return interleaveOrderedQuizSlots(questionGroups, groupSeed + 1)
+    return orderPlanQuestions(questionGroups, entries.map(entry => ({ entry })), groupSeed + 1)
   })
+  return [
+    ...sessions.filter(q => PLAN_QUESTION_PROFILES[q.type].phase === 'practice'),
+    ...sessions.filter(q => PLAN_QUESTION_PROFILES[q.type].phase === 'final'),
+  ]
 }
 
 /** Count of alphabetic characters in `s` (spaces/punctuation excluded). */

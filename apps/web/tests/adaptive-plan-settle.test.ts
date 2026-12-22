@@ -88,6 +88,43 @@ describe('buildConsolidateExemptSet', () => {
 })
 
 describe('settleStep3', () => {
+  it('never lets a correct second question cancel a missed core task', () => {
+    const out = settleStep3({
+      progressRows: [row('a', { boxIndex: 1 }), row('b'), row('c', { boxIndex: 5 })],
+      results: [
+        { wordKey: 'a', quizType: 'B', correct: false },
+        { wordKey: 'a', quizType: 'F', correct: true },
+        { wordKey: 'b', quizType: 'A', correct: false },
+        { wordKey: 'b', quizType: 'D', correct: true },
+        { wordKey: 'c', quizType: 'E', correct: true },
+      ],
+      masteryByKey: {}, consolidateExemptSet: new Set(), today: TODAY,
+    })
+    expect(out.progressUpdates).toHaveLength(2)
+    expect(out.progressUpdates).toEqual(expect.arrayContaining([
+      expect.objectContaining({ wordKey: 'a', boxIndex: 1, streakWrong: 1 }),
+      expect.objectContaining({ wordKey: 'b', boxIndex: 2, streakWrong: 1 }),
+    ]))
+    expect(out.masteryPatches).toEqual([])
+  })
+
+  it('requires a clean first try on the planned level, and independent spelling in stage 5', () => {
+    const out = settleStep3({
+      progressRows: [3, 4, 5].map(boxIndex => row(String(boxIndex), { boxIndex })),
+      results: [
+        { wordKey: '3', quizType: 'C', correct: true, spellingLevel: 4, plannedSpelling: true, usedRetry: true },
+        { wordKey: '4', quizType: 'C', correct: true, spellingLevel: 5, usedHelp: true, usedHelpCount: 1 },
+        { wordKey: '5', quizType: 'C', correct: true, spellingLevel: 5, plannedSpelling: true },
+      ],
+      masteryByKey: {}, consolidateExemptSet: new Set(), today: TODAY,
+    })
+    expect(out.progressUpdates).toHaveLength(3)
+    for (const item of out.progressUpdates) {
+      expect(item).toMatchObject({ status: 'LEARNING', boxIndex: Number(item.wordKey), streakWrong: 1 })
+    }
+    expect(out.masteryPatches).toEqual([])
+  })
+
   it('promotes words that were never wrong in the session', () => {
     const key = 'U1::L1::cat'
     const out = settleStep3({

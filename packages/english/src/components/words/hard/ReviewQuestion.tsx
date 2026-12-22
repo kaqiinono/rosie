@@ -10,11 +10,13 @@ import { useHardWordDefinition } from '../../../hooks/useHardWordDefinition'
 import SpeakButton from '../SpeakButton'
 import SpellTiles from '../SpellTiles'
 
+export type HardReviewQuizType = 'A' | 'C' | 'E'
+
 type Props = {
   item: HardReviewItem
   choices: string[]
   retry: boolean
-  onAnswer: (correct: boolean, assisted: boolean, type: 'A' | 'C' | 'D') => void
+  onAnswer: (correct: boolean, assisted: boolean, type: HardReviewQuizType) => void
 }
 
 function highlightedSentence(sentence: string, term: string) {
@@ -56,7 +58,7 @@ export default function ReviewQuestion({ item, choices, retry, onAnswer }: Props
     .find(value => value && /\p{L}/u.test(value))
   const sentence = reviewSentence(item)
   const listenOnly = !meaning && !sentence
-  const type = choices.length < 2 || listenOnly ? 'C' : meaning ? 'A' : 'D'
+  const type = choices.length < 2 || listenOnly ? 'C' : meaning ? 'A' : 'E'
   const assisted = initialShown || heardHint
   const options = choices.map((label, index) => ({ id: String.fromCharCode(65 + index), label }))
   const markSpoken = () => { spoke.current = true }
@@ -93,7 +95,7 @@ export default function ReviewQuestion({ item, choices, retry, onAnswer }: Props
     </div>
   }
 
-  const prompt = type === 'A' ? '看释义，选出对应的词' : type === 'D' ? '读原句，选出空缺的词'
+  const prompt = type === 'A' ? '看释义，选出对应的词' : type === 'E' ? '读原句，选出空缺的词'
     : listenOnly ? '听发音，拼出这个词' : '想一想，用字母拼出答案'
   return <div className="space-y-4">
     <h3 className="flex flex-wrap items-center gap-2 text-lg font-bold">

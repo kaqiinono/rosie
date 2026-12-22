@@ -1,4 +1,4 @@
-import type { VocabularyEvidence, QuizType, WordEntry, WordMasteryInfo, WordMasteryMap, WeeklyPlan } from '@rosie/core'
+import type { VocabularyEvidence, EnglishPlanQuizType, SpellingLevel, WordEntry, WordMasteryInfo, WordMasteryMap, WeeklyPlan } from '@rosie/core'
 import { advanceStage, regressStage } from '@rosie/core'
 import { applyBoxAnswer } from './adaptivePlanBoxes'
 import type { AdaptivePlanStats, AdaptivePlanWordProgress } from './adaptivePlanTypes'
@@ -9,7 +9,11 @@ export type SessionOutcome = {
   wordKey: string
   correct: boolean
   answeredAt?: string
-  quizType?: QuizType
+  quizType?: EnglishPlanQuizType
+  spellingLevel?: SpellingLevel
+  /** Planned L4/L5 scaffolding, with no hint, magic reveal or remedial mask. */
+  plannedSpelling?: boolean
+  auxiliary?: boolean
   usedRetry?: boolean
   usedHelp?: boolean
   usedHelpCount?: number
@@ -19,7 +23,30 @@ export type SessionOutcome = {
 /** Any retry or help makes the answer assisted, regardless of question type. */
 export function isIndependentCorrectOutcome(result: SessionOutcome): boolean {
   if (!result.correct) return false
-  return result.usedRetry !== true && result.usedHelp !== true
+  return !result.usedRetry && !result.usedHelp && !result.usedHelpCount &&
+    !result.guidedSpelling && !result.plannedSpelling &&
+    (result.quizType !== 'C' || (result.spellingLevel ?? 6) === 6)
+}
+
+export function isAuxiliaryQuestion(type: SessionOutcome['quizType']) {
+  return type === 'E' || type === 'F'
+}
+
+export function passedPlannedSpelling(result: SessionOutcome) {
+  return result.quizType === 'C' && result.plannedSpelling === true &&
+    (result.spellingLevel === 4 || result.spellingLevel === 5) &&
+    result.correct && !result.usedRetry && !result.usedHelpCount
+}
+
+// D already offers a correction in the letter grid. Context questions are
+// recorded for usage feedback, but never enter the spelling repair queue.
+export function pendingReinforcementOutcomes(results: SessionOutcome[]): SessionOutcome[] {
+  const latest = new Map<string, SessionOutcome>()
+  for (const result of results) {
+    if (!isAuxiliaryQuestion(result.quizType)) latest.set(result.wordKey, result)
+  }
+  return [...latest.values()].filter(result =>
+    result.quizType !== 'D' && !passedPlannedSpelling(result) && !isIndependentCorrectOutcome(result))
 }
 
 export type AdaptiveMasteryPatch = { wordKey: string; info: WordMasteryInfo }
@@ -108,31 +135,43 @@ export type SettleStep3Args = {
   today: string
 }
 
-/**
- * Step3打卡成功：批量更新计划箱 + 全局 mastery。
- *
- * 只有全程独立正确才升阶。任一答错、重试或提示都会保留当前阶段，
- * 并增加弱词计数，下一批主线优先验收。全局 mastery 同样不会因辅助答对而升级。
- */
+// The word-level verdict is shared by the results screen and the scheduler.
+// Context outcomes stay in the question log and never mask a failed core task.
+export function assessAdaptiveWords(results: SessionOutcome[], progressRows: AdaptivePlanWordProgress[]) {
+  const rows = progressMap(progressRows)
+  const verified = new Set<string>()
+  const blocked = new Set<string>()
+  const masteryBlocked = new Set<string>()
+  const collapsed = new Map<string, boolean>()
+  for (const result of results.slice().reverse()) {
+    const { wordKey, quizType } = result
+    if (isAuxiliaryQuestion(quizType)) continue
+    if (!collapsed.has(wordKey)) collapsed.set(wordKey, result.correct)
+    if (quizType === 'C' && isIndependentCorrectOutcome(result)) verified.add(wordKey)
+    // Legacy sessions and Boss repair slots can contain a scaffold before a
+    // separate independent check. Only a subsequent clean answer waives it.
+    if (result.guidedSpelling && result.correct && !result.usedRetry && !result.usedHelpCount &&
+        verified.has(wordKey)) continue
+    const box = rows.get(wordKey)?.boxIndex
+    if ((box === 3 || box === 4) && passedPlannedSpelling(result)) {
+      masteryBlocked.add(wordKey)
+      continue
+    }
+    if (!isIndependentCorrectOutcome(result)) blocked.add(wordKey)
+  }
+  for (const key of blocked) masteryBlocked.add(key)
+  return { collapsed, blocked, masteryBlocked }
+}
+
 export function settleStep3(args: SettleStep3Args): SettleResult {
   const { progressRows, results, masteryByKey, consolidateExemptSet, today } = args
-  // A planned scaffold isn't a failed test. Only waive it if the learner
-  // subsequently passes an unassisted whole-word check in this round.
-  const verified = new Set<string>()
-  const assessed = results.slice().reverse().filter(result => {
-    if (result.quizType === 'C' && isIndependentCorrectOutcome(result)) verified.add(result.wordKey)
-    return !(result.guidedSpelling && result.correct && !result.usedRetry && verified.has(result.wordKey))
-  }).reverse()
-  const collapsed = collapseSessionOutcomes(assessed)
-  const blockedAdvanceKeys = new Set(
-    assessed.filter((result) => !isIndependentCorrectOutcome(result)).map((result) => result.wordKey),
-  )
+  const { collapsed, blocked, masteryBlocked } = assessAdaptiveWords(results, progressRows)
   const byKey = progressMap(progressRows)
 
   for (const wordKey of collapsed.keys()) {
     const row = byKey.get(wordKey)
     if (!row) continue
-    if (blockedAdvanceKeys.has(wordKey)) {
+    if (blocked.has(wordKey)) {
       byKey.set(wordKey, {
         ...row,
         // V2 keeps a failed word at its current stage. It receives priority in
@@ -157,7 +196,7 @@ export function settleStep3(args: SettleStep3Args): SettleResult {
       masteryByKey,
       consolidateExemptSet,
       today,
-      blockedAdvanceKeys,
+      masteryBlocked,
     ),
     planStatsPatch: {},
   }

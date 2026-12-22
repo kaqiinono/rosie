@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { SAMPLE_WORDS_4B } from '../../../packages/english/src/utils/english-data-4b'
 import { wordKey } from '../../../packages/english/src/utils/english-helpers'
-import { simulateAdaptivePlan } from '../../../packages/english/src/utils/adaptivePlanSimulate'
+import { buildAdaptiveQuestions } from '../../../packages/english/src/utils/adaptivePlanQuestions'
+import { formatQuizTypes, simulateAdaptivePlan } from '../../../packages/english/src/utils/adaptivePlanSimulate'
 import type {
   AdaptivePlanWordProgress,
   AdaptiveWordPlan,
@@ -59,7 +60,7 @@ describe('simulateAdaptivePlan', () => {
     expect(masteryDay).toBeGreaterThan(0)
   })
 
-  it('first batch tests both Stage-1 choice directions', () => {
+  it('starts with B alone when there is no context material', () => {
     const keys = ['U1::L1::alpha', 'U1::L1::beta']
     const result = simulateAdaptivePlan({
       plan: { ...PLAN, newWordsPerDay: 1 },
@@ -71,10 +72,61 @@ describe('simulateAdaptivePlan', () => {
     const alphaFinal = day1.touches.find(
       (t) => t.wordKey === 'U1::L1::alpha' && t.phase === 'step3_final',
     )
-    expect(alphaFinal?.quizTypes).toEqual(['A', 'B'])
+    expect(alphaFinal?.quizTypes).toEqual(['B'])
     expect(day1.touches.some((t) => t.wordKey === 'U1::L1::alpha' && t.phase === 'study')).toBe(
       true,
     )
+  })
+
+  it('projects a complete 11-question path, with complementary contexts and one test per review', () => {
+    const entry = { stage: '5A', unit: 'Unit 2', lesson: 'Lesson 1', word: 'absorb',
+      explanation: 'to take in', example: 'Plants absorb water.' }
+    const key = wordKey(entry)
+    const result = simulateAdaptivePlan({ plan: PLAN, wordKeys: [key], vocab: [entry] })
+    expect(result.completed).toBe(true)
+    expect(result.days.map(day => day.totalQuestions)).toEqual([2, 2, 2, 2, 2, 1])
+    const quizzes = result.days.flatMap(day => day.touches.filter(t => t.phase !== 'study'))
+    expect(quizzes[0].quizTypes[0]).toBe('B')
+    expect(quizzes[4].quizTypes[1]).toBe('C')
+    expect([quizzes[0].quizTypes[1], quizzes[4].quizTypes[0]].sort()).toEqual(['E', 'F'])
+    expect(quizzes.slice(1, 4).map(q => q.quizTypes)).toEqual([['A', 'D'], ['D', 'C'], ['D', 'C']])
+    expect(quizzes[5].quizTypes).toEqual(['C'])
+    expect(quizzes.map(q => q.spellingLevels)).toEqual([{}, { D: 1 }, { D: 2, C: 4 }, { D: 3, C: 5 }, { C: 6 }, { C: 6 }])
+    expect(formatQuizTypes(quizzes[2].quizTypes, quizzes[2].spellingLevels)).toContain('D 单词挖空 L2')
+    quizzes.forEach((touch, index) => {
+      const row: AdaptivePlanWordProgress = {
+        planId: PLAN.id, userId: PLAN.userId, wordKey: key, boxIndex: touch.boxBefore, status: touch.statusBefore,
+        streakWrong: 0, targetBox: null, nextReviewDate: null, introducedOn: null,
+      }
+      const slots = buildAdaptiveQuestions({
+        keys: [key], rows: [row], masteryMap: {}, vocab: [entry], planId: PLAN.id,
+        seed: 100 + index, boss: touch.phase === 'boss',
+      })
+      expect(slots.map(slot => slot.type)).toEqual(touch.quizTypes)
+      for (const slot of slots) expect(slot.spellingLevel).toBe(touch.spellingLevels?.[slot.type])
+    })
+  })
+
+  it('omits both context slots when unavailable and uses the real mastery-based starting box', () => {
+    const entry = { stage: 'other', unit: 'U1', lesson: 'L1', word: 'alpha', explanation: 'the first' }
+    const key = wordKey(entry)
+    const options = { plan: PLAN, wordKeys: [key], vocab: [entry] }
+    expect(simulateAdaptivePlan(options).days.map(day => day.totalQuestions)).toEqual([1, 2, 2, 2, 1, 1])
+    const known = { ...options, masteryMap: { [key]: { correct: 5, incorrect: 0, lastSeen: '2026-07-01', stage: 5 } } }
+    expect(simulateAdaptivePlan(known).days).toEqual([])
+    expect(simulateAdaptivePlan({ ...known, forceChallenge: true }).days.map(day => day.totalQuestions))
+      .toEqual([2, 2, 1, 1])
+  })
+
+  it('counts only frozen words when a Boss batch postpones other reviews', () => {
+    const result = simulateAdaptivePlan({
+      plan: { ...PLAN, bossEveryNNew: 1, newWordsPerDay: 1 },
+      wordKeys: ['U1::L1::alpha', 'U1::L1::beta'],
+    })
+    const firstBoss = result.days.find(day => day.mode === 'boss')!
+    expect(firstBoss.reviewWordKeys).toEqual([])
+    expect(firstBoss.bossWordKeys).toEqual(['U1::L1::alpha'])
+    expect(firstBoss.totalQuestions).toBe(1)
   })
 
   it('uses saved progress as baseline and can immediately run another batch', () => {

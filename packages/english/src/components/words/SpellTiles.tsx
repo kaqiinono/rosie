@@ -29,7 +29,7 @@ interface SpellTilesProps {
   /** 半字母露出提示：预填并锁定前 N 个字母（按 word 顺序） */
   revealedHalf?: number
   /** 保留原有组合选择模式。计划挖空题只传掩码，逐个填字母。 */
-  letterGap?: { mask: string; mode: 'letters' }
+  letterGap?: { mask: string; mode: 'letters'; previousAnswer?: string }
     | { mask: string; mode?: 'choices'; options: string[]; preserveOrder?: boolean }
   magicDemo?: { answer: string; count: number; fading: boolean; holding: boolean }
   externalFeedback?: boolean
@@ -230,7 +230,11 @@ export default function SpellTiles({
     : poolState.pool, [poolState, spellingLevel, splitGroups])
 
   const [placed, setPlaced] = useState<(string | null)[]>(() => {
-    if (letterGap) return letterGap.mask.split('').map((char) => char === '_' ? null : char)
+    if (letterGap) {
+      const previous = letterGap.mode === 'letters' && attempt === 'retry' ? letterGap.previousAnswer : undefined
+      return letterGap.mask.split('').map((char, i) =>
+        char !== '_' ? char : previous?.[i] === word[i] ? word[i] : null)
+    }
     const arr: (string | null)[] = Array(slotTemplate.length).fill(null)
     for (let i = 0; i < lockedCount; i++) arr[i] = primarySpelling[i]
     return arr
@@ -251,7 +255,10 @@ export default function SpellTiles({
   const tileGap = 'gap-2 sm:gap-2.5'
   const placeholderSize = 'text-[.95rem]'
 
-  const [correctionSlots, setCorrectionSlots] = useState<Set<number> | null>(null)
+  const [correctionSlots, setCorrectionSlots] = useState<Set<number> | null>(() =>
+    fillLetters && attempt === 'retry'
+      ? new Set(placed.flatMap((char, index) => char === null ? [index] : []))
+      : null)
   const handlePoolTap = (choice: string) => {
     if (magicDemo || answered || allFilled || retryFeedback) return
     const firstEmpty = placed.indexOf(null)

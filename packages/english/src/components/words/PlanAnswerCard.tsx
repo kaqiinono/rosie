@@ -8,7 +8,7 @@ export default function PlanAnswerCard({ currentQuestion, runner, isSettling }: 
   runner: QuizRunnerState
   isSettling: boolean
 }) {
-  const answer = currentQuestion.type === 'E' || currentQuestion.type === 'F'
+  const answer = currentQuestion.type === 'D' || currentQuestion.type === 'F'
     ? currentQuestion.answer : acceptedSpellings(currentQuestion.word)[0] ?? currentQuestion.word.word
   return (
     <div role="status" className="mx-auto w-full max-w-xl rounded-3xl border border-[var(--wm-border)] bg-[var(--wm-surface)] p-5">
@@ -25,7 +25,7 @@ export default function PlanAnswerCard({ currentQuestion, runner, isSettling }: 
       {currentQuestion.word.chineseDef && (
         <div className="mt-2 font-medium">{currentQuestion.word.chineseDef}</div>
       )}
-      {(currentQuestion.type === 'E' || currentQuestion.type === 'C') && runner.selected && runner.selected.length === answer.length && (
+      {(currentQuestion.type === 'D' || currentQuestion.type === 'C') && runner.selected && runner.selected.length === answer.length && (
         <div className="mt-4 rounded-2xl bg-black/20 p-3">
           <div className="mb-2 text-xs font-bold text-violet-200">你的拼写 / 正确拼写</div>
           <div className="flex flex-wrap gap-1">

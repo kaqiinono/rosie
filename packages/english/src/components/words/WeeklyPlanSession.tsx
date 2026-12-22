@@ -1,5 +1,7 @@
 'use client'
 
+import { exchangePracticeCodes, exchangeDayCodes, exchangeSessionCodes } from '../../utils/englishQuizCodec'
+import { questionStars } from '../../utils/englishQuestionTypes'
 import { useState, useMemo, useCallback, useRef, useEffect, type MutableRefObject } from 'react'
 import type {
   WordEntry,
@@ -7,6 +9,7 @@ import type {
   EnglishPlanAttempt,
   SpellingLevel,
   EnglishPlanQuestionFormat,
+  QuizType,
   WeeklyPlan,
   WeekDayProgress,
   RescueRole,
@@ -150,7 +153,7 @@ async function saveProgressToCloud(
     const result = 'date' in change
       ? await patchWeeklyPlanCloudProgress(userId, plan.id, current => {
           const previous = decodeWeeklyPlanProgress(current).progress[change.date]
-          return { ...current, [change.date]: { ...previous, ...plan.progress[change.date] } }
+          return { ...current, [change.date]: exchangeDayCodes({ ...previous, ...plan.progress[change.date] }) }
         })
       : await patchWeeklyPendingSession(userId, plan.id, change.session, change.through)
     if (!result) return false
@@ -183,7 +186,7 @@ export default function WeeklyPlanSession({
   const dailyAssignment = useMemo(() => {
     if (initialPlan.practice) return JSON.stringify([
       initialPlan.days.map(day => [day.date, day.newWordKeys.filter(key => initialPlan.wordKinds?.[key] === 'preview')]),
-      initialPlan.practice, initialPlan.wordKinds, initialPlan.dailyLessonModes,
+      exchangePracticeCodes(initialPlan.practice), initialPlan.wordKinds, initialPlan.dailyLessonModes,
       ...(initialPlan.dailyWordEntryIds ? [initialPlan.dailyWordEntryIds] : []),
     ])
     if (isDailyPlan) return JSON.stringify([
@@ -245,15 +248,15 @@ export default function WeeklyPlanSession({
     }
   }
 
-  const [consolidateTypes, setConsolidateTypes] = useState<Set<'A' | 'B' | 'C' | 'D'>>(
-    new Set(['A', 'C', 'D']),
+  const [consolidateTypes, setConsolidateTypes] = useState<Set<QuizType>>(
+    new Set(['A', 'C', 'E']),
   )
-  const [previewTypes, setPreviewTypes] = useState<Set<'A' | 'B' | 'C' | 'D'>>(new Set(['A', 'B']))
+  const [previewTypes, setPreviewTypes] = useState<Set<QuizType>>(new Set(['A', 'B']))
 
-  // Type D is enabled per-word based on whether the word's own lesson has a
+  // Type E is enabled per-word based on whether the word's own lesson has a
   // passage sentence — completely decoupled from the plan's ⭐ focus marker
   // (which is a plan-level annotation, not a feature gate).
-  const isEligibleForTypeD = useCallback((entry: WordEntry) => {
+  const canUsePassage = useCallback((entry: WordEntry) => {
     const p = findPassage(entry.stage, entry.unit, entry.lesson)
     return p !== undefined && findSentenceForWord(p, entry) !== null
   }, [])
@@ -354,13 +357,14 @@ export default function WeeklyPlanSession({
   const cloudUpsertWeekly = useCallback(
     async (env: PracticePendingEnvelope<WeeklyPlanSessionStash>) => {
       if (!user || !plan.id) return
-      const stash = env.stash
+      // The lifecycle writes the same envelope to local storage and cloud backup.
+      const stash = exchangeSessionCodes(env.stash)
       const updated: WeeklyPlan = { ...planRef.current, pendingSession: stash }
       planRef.current = updated
       setPlan(updated)
       // Throwing here is how flushCloudNow learns the upload failed and leaves the
       // revision marked unsynced so the homepage「备份进度」button can retry it.
-      if (!(await saveProgressToCloud(user.id, updated, { session: stash, through: stash.savedAt }))) {
+      if (!(await saveProgressToCloud(user.id, updated, { session: env.stash, through: stash.savedAt }))) {
         throw new Error('weekly plan progress save failed')
       }
     },
@@ -380,7 +384,7 @@ export default function WeeklyPlanSession({
         version: 1,
         savedAt: stash.savedAt,
         date: todayStr(),
-        stash,
+        stash: exchangeSessionCodes(stash),
       }
     },
     cloudUpsert: cloudUpsertWeekly,
@@ -521,7 +525,7 @@ export default function WeeklyPlanSession({
       const shared = planRef.current.practice?.mode === 'adaptive'
         ? await readSharedPlanSkills(user.id, words.map(word => word.entry)).catch(() => undefined)
         : undefined
-      const slots = buildConfiguredPlanQuestions(planRef.current, words, Date.now(), isEligibleForTypeD, shared,
+      const slots = buildConfiguredPlanQuestions(planRef.current, words, Date.now(), canUsePassage, shared,
         advance ? englishPlanToday() : undefined, vocab, user.id)
       if (!slots.length) {
         setSessionError('这轮已完成，可以下次再练。')
@@ -549,7 +553,7 @@ export default function WeeklyPlanSession({
     } finally {
       sessionStarting.current = false
     }
-  }, [user, vocab, buildSessionWords, isEligibleForTypeD, clearPendingSession, setIsImmersive, assignmentKey])
+  }, [user, vocab, buildSessionWords, canUsePassage, clearPendingSession, setIsImmersive, assignmentKey])
 
   const startStudy = useCallback(
     (dateStr: string, subTask: 'all' | 'consolidate' | 'preview' = 'all') => {
@@ -622,10 +626,10 @@ export default function WeeklyPlanSession({
       const mixed = planLessonMode(plan, w.entry) === 'both'
       const typesForWord = w.kind === 'consolidate' ? consolidateTypes : previewTypes
       let types = normalizeQuizTypes(mixed ? [...consolidateTypes, ...previewTypes] : [...typesForWord])
-      // Type D requires the word to be in the focus lesson AND have a passage sentence.
-      // Filter out D for ineligible words rather than skipping the whole word.
-      if (types.includes('D') && !isEligibleForTypeD(w.entry)) {
-        types = types.filter((t) => t !== 'D')
+      // Type E requires the word to be in the focus lesson AND have a passage sentence.
+      // Filter out E for ineligible words rather than skipping the whole word.
+      if (types.includes('E') && !canUsePassage(w.entry)) {
+        types = types.filter((t) => t !== 'E')
       }
       return types.map((t) => ({ key: assignmentKey(w.entry), type: t, kind: w.kind }))
     })
@@ -642,7 +646,7 @@ export default function WeeklyPlanSession({
     setReinforcementAppended(false)
     setMainPassSnapshot(null)
     setPhase('quiz')
-  }, [words, plan, consolidateTypes, previewTypes, isEligibleForTypeD, rescue, assignmentKey])
+  }, [words, plan, consolidateTypes, previewTypes, canUsePassage, rescue, assignmentKey])
 
   const handleAnswer = useCallback(
     (info: QuizCommitInfo) => {
@@ -670,7 +674,7 @@ export default function WeeklyPlanSession({
           planAttempt,
           evidence: task === 'cloze' ? undefined : vocabularyEvidence(q, info, usedHelp),
         })
-      } else if (!q.rescueRole && q.type !== 'E' && q.type !== 'F') {
+      } else if (!q.rescueRole && q.type !== 'D' && q.type !== 'F') {
         // main-round original question
         if (info.finalCorrect && info.usedRetry) {
           rescue.enqueueHalf(q.word, q.type, k)
@@ -688,7 +692,7 @@ export default function WeeklyPlanSession({
         rescue.advance(k, info.finalCorrect ? 'correct' : 'wrong')
       }
       if (info.finalCorrect) {
-        const amount = q.type === 'C' || q.type === 'D' ? 2 : 1
+        const amount = questionStars(q.type)
         starsAwardedThisRunRef.current.track(amount, awardStars('red', amount, { soundOnly: true }))
       }
     },
@@ -716,7 +720,7 @@ export default function WeeklyPlanSession({
       setPlan(updated)
       setScore(firstCorrect)
       recordBatch(results.filter(({ planAttempt }) => planAttempt && planAttempt.task !== 'cloze' &&
-        planAttempt.task !== 'E' && (planAttempt.task !== 'C' || planAttempt.independent)))
+        planAttempt.task !== 'D' && (planAttempt.task !== 'C' || planAttempt.independent)))
       setLastStarsEarned(await starsAwardedThisRunRef.current.settled())
       quizResultBuffer.current = []
       clearLocalSessionSnapshot(user.id, current.id, latestSessionAt.current)
@@ -869,7 +873,7 @@ export default function WeeklyPlanSession({
   const currentQuestion = quizQs[curQ] ?? null
 
   const quizOptions = useMemo(() => {
-    if (!currentQuestion || currentQuestion.type === 'E' || currentQuestion.type === 'F') return []
+    if (!currentQuestion || currentQuestion.type === 'D' || currentQuestion.type === 'F') return []
     const seed = curQ * 997 + quizQs.length
     return buildQuizOptions(currentQuestion.word, vocab, seed)
   }, [currentQuestion, curQ, quizQs.length, vocab])
@@ -1104,13 +1108,13 @@ export default function WeeklyPlanSession({
               // Mixed lessons use the union of the two sets of formats, once per word.
               const countQuestions = (words: typeof session) => plan.practice?.mode === 'all'
                 ? words.reduce((sum, word) => sum + selectedPlanWordTypes(plan, word)
-                  .filter(type => supportsPlanType(word.entry, type, isEligibleForTypeD)).length, 0)
+                  .filter(type => supportsPlanType(word.entry, type, canUsePassage)).length, 0)
                 : words.length
               const requiredQuestions = countQuestions(consolidateList)
               const previewQuestions = countQuestions(previewList)
-              // Type D 题型的可用性按当日必记词列表来判（之前用 session 级 words，
-              // 冷启动时为空导致 D 永远隐藏）
-              const dayHasTypeDEligible = consolidateList.some((s) => isEligibleForTypeD(s.entry))
+              // Type E 题型的可用性按当日必记词列表来判（之前用 session 级 words，
+              // 冷启动时为空导致 E 永远隐藏）
+              const dayHasPassage = consolidateList.some((s) => canUsePassage(s.entry))
               return (
                 <div className="my-4 rounded-[20px] border border-[var(--wm-border)] bg-[var(--wm-surface)] p-4 sm:p-6">
                   <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -1227,18 +1231,13 @@ export default function WeeklyPlanSession({
                         必记词题型
                       </span>
                       {(
-                        (dayHasTypeDEligible ? ['A', 'B', 'C', 'D'] : ['A', 'B', 'C']) as (
-                          | 'A'
-                          | 'B'
-                          | 'C'
-                          | 'D'
-                        )[]
+                        (dayHasPassage ? ['A', 'B', 'C', 'E'] : ['A', 'B', 'C']) as QuizType[]
                       ).map((t) => {
                         const labels = {
                           A: '释义 → 选单词',
                           B: '单词 → 选释义',
                           C: '释义 → 默写',
-                          D: '📖 课文填空',
+                          E: '📖 课文填空',
                         }
                         const on = consolidateTypes.has(t)
                         return (
@@ -1254,7 +1253,7 @@ export default function WeeklyPlanSession({
                               })
                             }
                             variant={on ? 'soft' : 'outline'}
-                            color={on ? (t === 'D' ? 'amber' : 'violet') : 'gray'}
+                            color={on ? (t === 'E' ? 'amber' : 'violet') : 'gray'}
                             size="2"
                           >
                             <span
@@ -1281,7 +1280,7 @@ export default function WeeklyPlanSession({
                           预习词题型
                         </span>
                         {(['A', 'B', 'C'] as const).map((t) => {
-                          // Preview lessons never use Type D — only consolidate/focus lesson uses passage context.
+                          // Preview lessons never use Type E — only consolidate/focus lesson uses passage context.
                           const labels = {
                             A: '释义 → 选单词',
                             B: '单词 → 选释义',
@@ -1425,9 +1424,8 @@ export default function WeeklyPlanSession({
 
   // ── QUIZ ─────────────────────────────────────────────────────────────────
   if (phase === 'quiz' && currentQuestion) {
-    // Stars available this run: A/B = 1, C/D = 2 per question
     const possibleStars = quizQs.reduce(
-      (sum, qq) => sum + (qq.type === 'C' || qq.type === 'D' ? 2 : 1),
+      (sum, qq) => sum + questionStars(qq.type),
       0,
     )
     return (
@@ -1466,11 +1464,10 @@ export default function WeeklyPlanSession({
               🌱 巩固阶段
             </span>
           )}
-          {/* A–D 的题型与奖励信息在题卡 badge 里已有；这里只为无 badge 的 E/F 题型保留 */}
-          {!/^[A-D]$/.test(currentQuestion.type) && (
+          {(currentQuestion.type === 'D' || currentQuestion.type === 'F') && (
             <div className="ml-auto hidden text-[11px] font-bold text-[var(--wm-text-dim)] sm:block">
               题型 {currentQuestion.type} ·{' '}
-              {currentQuestion.type === 'C' || currentQuestion.type === 'D' ? '+2⭐/题' : '+1⭐/题'}
+              +{questionStars(currentQuestion.type)}⭐/题
             </div>
           )}
         </div>
@@ -1500,7 +1497,7 @@ export default function WeeklyPlanSession({
           />
         ) : runner.answered && runner.wasCorrect === false ? (
           <PlanAnswerCard currentQuestion={currentQuestion} runner={runner} isSettling={isSettling} />
-        ) : currentQuestion.type === 'E' || currentQuestion.type === 'F' ? (
+        ) : currentQuestion.type === 'D' || currentQuestion.type === 'F' ? (
           <Flex direction="column" key={curQ} className="mx-auto w-full max-w-2xl rounded-3xl border border-[var(--wm-border)] bg-[var(--wm-surface)]">
             <PlanExtraQuestionView question={currentQuestion} word={currentQuestion.word} owner={user?.id}
               disabled={runner.answered} buttonStyle={practiceButtonStyle} wrongChoices={runner.wrongChoices}
@@ -1522,7 +1519,7 @@ export default function WeeklyPlanSession({
           />
         )}
 
-        {!rescueReview && currentQuestion.type !== 'E' && runner.attempt === 'retry' && (
+        {!rescueReview && currentQuestion.type !== 'D' && runner.attempt === 'retry' && (
           <div role="status" className="mt-3 rounded-2xl bg-amber-400/10 px-4 py-3 text-center text-sm font-bold text-amber-200">
             再试一次
           </div>

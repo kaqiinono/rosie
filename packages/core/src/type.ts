@@ -253,7 +253,7 @@ export interface WeeklyPlanDay {
 }
 
 export type EnglishPlanExtraQuestion =
-  | { type: 'E'; mask: string; options: string[]; answer: string }
+  | { type: 'D'; mask: string; options: string[]; answer: string }
   | { type: 'F'; prompt: string; options: string[]; answer: string; clue?: string }
 export type EnglishPlanQuestionFormat = { type: QuizType } | EnglishPlanExtraQuestion
 export type EnglishPlanQuizType = EnglishPlanQuestionFormat['type']
@@ -838,7 +838,7 @@ export interface CalcMistake {
 // Quiz / rescue-queue types (English word-learning module)
 // ─────────────────────────────────────────────────────────────────────────
 
-export type QuizType = 'A' | 'B' | 'C' | 'D'
+export type QuizType = 'A' | 'B' | 'C' | 'E'
 
 export type RescueSeverity = 'half' | 'eaten'
 

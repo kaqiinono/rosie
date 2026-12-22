@@ -1,3 +1,4 @@
+import { exchangeDayCodes, exchangeSessionCodes } from './englishQuizCodec'
 import type {
   WeekDayProgress,
   WeekCompletion,
@@ -66,7 +67,7 @@ export function loadLocalSessionSnapshot(
     clearLocalPending(userId, 'english_weekly', planId, env.savedAt)
     return null
   }
-  return env.stash
+  return exchangeSessionCodes(env.stash)
 }
 
 /** Resume and the homepage backup now share a single account-owned copy. */
@@ -78,7 +79,7 @@ export function writeLocalSessionSnapshot(
     version: 1,
     savedAt: stash.savedAt,
     date: businessDate(new Date(stash.savedAt)),
-    stash,
+    stash: exchangeSessionCodes(stash),
   })
 }
 
@@ -131,6 +132,10 @@ export function pickBestPendingSnapshot(
   return Date.parse(cloudValid.savedAt) > Date.parse(local.savedAt) ? cloudValid : local
 }
 
+function exchangeProgress(progress: Record<string, WeekDayProgress>) {
+  return Object.fromEntries(Object.entries(progress).map(([date, day]) => [date, exchangeDayCodes(day)]))
+}
+
 export function decodeWeeklyPlanProgress(
   raw: unknown,
 ): {
@@ -149,16 +154,17 @@ export function decodeWeeklyPlanProgress(
     [WEEKLY_PLAN_SESSION_META_KEY]: _s,
     ...rest
   } = o
-  const pendingSession = isValidSessionStash(sessionRaw) ? sessionRaw : undefined
+  const pendingSession = isValidSessionStash(sessionRaw) ? exchangeSessionCodes(sessionRaw) : undefined
+  const progress = exchangeProgress(rest as Record<string, WeekDayProgress>)
   if (isStoredMetaV1(metaRaw)) {
     return {
-      progress: rest as Record<string, WeekDayProgress>,
+      progress,
       weekCompletion: { completedAt: metaRaw.completedAt, report: metaRaw.report },
       pendingSession,
     }
   }
   return {
-    progress: rest as Record<string, WeekDayProgress>,
+    progress,
     weekCompletion: undefined,
     pendingSession,
   }
@@ -169,12 +175,12 @@ export function encodeWeeklyPlanProgress(
   weekCompletion: WeekCompletion | undefined,
   pendingSession?: WeeklyPlanSessionStash | null,
 ): Record<string, unknown> {
-  const out: Record<string, unknown> = { ...progress }
+  const out: Record<string, unknown> = exchangeProgress(progress)
   if (weekCompletion) {
     out[WEEKLY_PLAN_STORAGE_META_KEY] = { v: 1, ...weekCompletion } satisfies StoredMetaV1
   }
   if (pendingSession && isValidSessionStash(pendingSession)) {
-    out[WEEKLY_PLAN_SESSION_META_KEY] = pendingSession
+    out[WEEKLY_PLAN_SESSION_META_KEY] = exchangeSessionCodes(pendingSession)
   }
   return out
 }

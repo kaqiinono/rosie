@@ -1,6 +1,7 @@
 'use client'
 
-import type { CalcQuestion, CalcSettings, EnglishPlanQuestionFormat, MathPlanProblem, WordEntry } from '@rosie/core'
+import type { CalcQuestion, CalcSettings, EnglishPlanQuestionFormat, MathPlanProblem, SpellingLevel, WordEntry } from '@rosie/core'
+import { exchangeQuestionCodes } from '@rosie/english/utils/englishQuizCodec'
 import type { CurriculumSnapshotMap } from '@rosie/calc'
 import type { TodayPlanCardModel } from '@/components/today/TodayPlanOverview'
 
@@ -27,7 +28,8 @@ export type OfflineEnglishRound = {
   name: string
   configured?: boolean
   questions: (EnglishPlanQuestionFormat & {
-    id: string; key?: string; prompt: string; word: WordEntry; answer: string; choices?: string[]; revealedHalf?: number
+    id: string; key?: string; prompt: string; word: WordEntry; answer: string; choices?: string[]
+    revealedHalf?: number; spellingLevel?: SpellingLevel
   })[]
 }
 
@@ -90,6 +92,20 @@ export type OfflineState = {
   tasks: Record<string, { startedAt: string; end?: string }>
 }
 
+// IndexedDB is shared with previously downloaded offline shells. Keep the
+// original codes on disk for both in-progress work and completed sync receipts.
+export function exchangeOfflineEnglishCodes(state: OfflineState): OfflineState {
+  function exchangeRound(round: OfflineEnglishRound): OfflineEnglishRound {
+    return { ...round, questions: exchangeQuestionCodes(round.questions) }
+  }
+
+  return {
+    ...state,
+    ...(state.pack?.english ? { pack: { ...state.pack, english: exchangeRound(state.pack.english) } } : {}),
+    queue: state.queue.map(item => item.kind === 'english' ? { ...item, round: exchangeRound(item.round) } : item),
+  }
+}
+
 let database: Promise<IDBDatabase> | undefined
 let syncStatus = ''
 
@@ -137,11 +153,12 @@ export function setOfflineSyncStatus(message: string) {
 
 export async function readOfflineState(owner: string): Promise<OfflineState | undefined> {
   const db = await openDatabase()
-  return new Promise((resolve, reject) => {
+  const stored = await new Promise<OfflineState | undefined>((resolve, reject) => {
     const request = db.transaction('accounts').objectStore('accounts').get(owner)
-    request.onsuccess = () => resolve(request.result as OfflineState | undefined)
+    request.onsuccess = () => resolve(request.result)
     request.onerror = () => reject(request.error)
   })
+  return stored ? exchangeOfflineEnglishCodes(stored) : undefined
 }
 
 export async function updateOfflineState(
@@ -157,8 +174,8 @@ export async function updateOfflineState(
     let failure: unknown
     request.onsuccess = () => {
       try {
-        next = update(request.result ?? { queue: [], tasks: {} })
-        store.put(next, owner)
+        next = update(request.result ? exchangeOfflineEnglishCodes(request.result) : { queue: [], tasks: {} })
+        store.put(exchangeOfflineEnglishCodes(next), owner)
       } catch (error) {
         failure = error
         tx.abort()

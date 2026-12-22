@@ -183,13 +183,13 @@ function adaptiveType(word: DailySessionWord, history: EnglishPlanAttempt[], sha
     const fresh = choices.find(type => !history.some(a => a.task === type))
     if (fresh) return fresh
   }
-  const gapTried = history.some(a => a.task === 'E' || (a.task === 'cloze' && a.correct && a.independent))
-  if (!known && !written && available.includes('E') && !gapTried) return 'E'
+  const gapTried = history.some(a => a.task === 'D' || (a.task === 'cloze' && a.correct && a.independent))
+  if (!known && !written && available.includes('D') && !gapTried) return 'D'
   if (!written) return 'C'
   const unseen = available.filter(type => !history.some(a => a.task === type))
   if (unseen.length) return unseen[0]
   const last = history.slice().sort((a, b) => b.at.localeCompare(a.at))[0]
-  if (last?.task === 'C' && !last.correct && available.includes('E')) return 'E'
+  if (last?.task === 'C' && !last.correct && available.includes('D')) return 'D'
   return 'C'
 }
 
@@ -205,7 +205,7 @@ export function buildConfiguredPlanQuestions(
   const practice = plan.practice
   const pickExample = practice && (practice.mode === 'adaptive' || practice.consolidateTypes.includes('F') || practice.previewTypes.includes('F'))
     ? createExampleQuestionPicker(vocabulary ?? words.map(word => word.entry), seed) : undefined
-  const gapWords = words.filter(word => practice?.mode === 'adaptive' || selectedPlanWordTypes(plan, word).includes('E')).map(word => word.entry)
+  const gapWords = words.filter(word => practice?.mode === 'adaptive' || selectedPlanWordTypes(plan, word).includes('D')).map(word => word.entry)
   const gaps = gapWords.length ? planLetterGaps(gapWords, seed, owner) : undefined
   const attemptsByKey = new Map<string, EnglishPlanAttempt[]>()
   for (const answer of recorded) {
@@ -220,10 +220,10 @@ export function buildConfiguredPlanQuestions(
     const adaptive = practice?.mode === 'adaptive'
     const selected: EnglishPlanQuizType[] = adaptive ? adaptiveFormats : selectedPlanWordTypes(plan, word)
     const known = Boolean(word.met || (word.entry.spellingGroupId && shared?.spelling.has(word.entry.spellingGroupId)) ||
-      history.some(a => (a.task === 'E' || a.task === 'cloze') && a.correct && a.independent))
+      history.some(a => (a.task === 'D' || a.task === 'cloze') && a.correct && a.independent))
     const gap = gaps?.get(word.entry)
-    const types = selected.filter(type => type === 'E' ? Boolean(gap) : supportsPlanType(word.entry, type, canUsePassage))
-    if (!types.length || (plan.practice?.mode === 'all' && selected.includes('D') && !types.includes('D'))) {
+    const types = selected.filter(type => type === 'D' ? Boolean(gap) : supportsPlanType(word.entry, type, canUsePassage))
+    if (!types.length || (plan.practice?.mode === 'all' && selected.includes('E') && !types.includes('E'))) {
       throw new Error(`${word.entry.word} 无法使用计划中勾选的题型，请修改题型或检查课文。`)
     }
     const chosen = adaptive ? [adaptiveType(word, history, shared, types)]
@@ -232,9 +232,9 @@ export function buildConfiguredPlanQuestions(
       a.day === advanceDay && a.task === chosen[0] &&
       (a.task !== 'C' || a.spellingLevel === planLevel(practice?.spellingMode, 'C', history, known))))) return []
     return chosen.map(type => {
-      if (type === 'E') {
+      if (type === 'D') {
         if (!gap) throw new Error(`${word.entry.word} 没有可用的挖空题目。`)
-        const spellingLevel = planLevel(practice?.spellingMode, 'E', history, known)
+        const spellingLevel = planLevel(practice?.spellingMode, 'D', history, known)
         return { key, kind: word.kind, ...gap, spellingLevel,
           mask: expandMask(gap.answer, gap.mask, spellingLevel, seed + index) }
       }

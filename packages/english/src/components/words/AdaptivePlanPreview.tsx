@@ -1,8 +1,9 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import type { QuizType, WordEntry } from '@rosie/core'
+import type { EnglishPlanQuizType, WordEntry } from '@rosie/core'
 import { todayStr, useAuth } from '@rosie/core'
+import { fetchStageVocab, readCachedStageVocab } from '../../hooks/useWordData'
 import { useAdaptiveWordPlan } from '../../hooks/useAdaptiveWordPlan'
 import { findWordByKey } from '../../utils/english-helpers'
 import {
@@ -34,7 +35,8 @@ type DayWordRow = {
   wordKey: string
   phases: SimWordPhase[]
   stageLabels: string[]
-  quizTypes: QuizType[]
+  quizTypes: EnglishPlanQuizType[]
+  spellingLevels: SimWordTouch['spellingLevels']
   questionCount: number
 }
 
@@ -118,15 +120,17 @@ function groupTouchesByWord(touches: SimWordTouch[]): DayWordRow[] {
         stageLabels.push(touch.stageLabel)
       }
     }
-    const quizTypes: QuizType[] = []
+    const quizTypes: EnglishPlanQuizType[] = []
+    const spellingLevels: SimWordTouch['spellingLevels'] = {}
     for (const touch of wordTouches) {
       if (touch.phase === 'study') continue
+      Object.assign(spellingLevels, touch.spellingLevels)
       for (const type of touch.quizTypes) {
         if (!quizTypes.includes(type)) quizTypes.push(type)
       }
     }
     const questionCount = wordTouches.reduce((sum, t) => sum + t.questionCount, 0)
-    return { wordKey, phases, stageLabels, quizTypes, questionCount }
+    return { wordKey, phases, stageLabels, quizTypes, spellingLevels, questionCount }
   })
 }
 
@@ -245,7 +249,7 @@ function ProjectedDayCard({
                               {joinStacked(row.stageLabels)}
                             </td>
                             <td className="px-3 py-2 font-bold text-[var(--wm-text-dim)]">
-                              {formatQuizTypes(row.quizTypes)}
+                              {formatQuizTypes(row.quizTypes, row.spellingLevels)}
                             </td>
                             <td className="px-3 py-2 text-right font-extrabold text-[#86efac]">
                               {row.questionCount > 0 ? row.questionCount : '—'}
@@ -351,7 +355,7 @@ function PracticeHistory({
                             ? word.outcomes
                                 .map(
                                   (outcome) =>
-                                    `${outcome.quizType ?? '题型未知'}${outcome.correct ? '✓' : '✗'}${outcome.usedRetry ? '↺' : ''}`,
+                                    `${outcome.quizType ?? '题型未知'}${outcome.spellingLevel ? ` L${outcome.spellingLevel}` : ''}${outcome.correct ? '✓' : '✗'}${outcome.usedRetry ? '↺' : ''}`,
                                 )
                                 .join(' · ')
                             : '仅确认首次激活'}
@@ -563,7 +567,9 @@ function StageTrajectoryMatrix({
 
 export default function AdaptivePlanPreview({ planId, onBack }: AdaptivePlanPreviewProps) {
   const { user } = useAuth()
-  const { vocab } = useWordsContext()
+  const { vocab: selectedVocab } = useWordsContext()
+  const [planVocab, setPlanVocab] = useState<WordEntry[] | null>(null)
+  const vocab = planVocab ?? selectedVocab
   const { plans, isLoading: plansLoading, loadProgress } = useAdaptiveWordPlan(user)
 
   const [rows, setRows] = useState<AdaptivePlanWordProgress[]>([])
@@ -594,10 +600,17 @@ export default function AdaptivePlanPreview({ planId, onBack }: AdaptivePlanPrev
 
     let cancelled = false
 
-    void loadProgress(plan.id)
-      .then((loaded) => {
+    // The active textbook in the words layout may differ from the plan's
+    // stages. Resolve the same materials as practice before projecting E/F.
+    const stages = plan.scope.stages ?? []
+    const scopedVocab = user && stages.length
+      ? Promise.all(stages.map(stage => readCachedStageVocab(user.id, stage) ?? fetchStageVocab(user.id, stage)))
+      : null
+    void Promise.all([loadProgress(plan.id), scopedVocab])
+      .then(([loaded, stageWords]) => {
         if (cancelled) return
         setLoadError(null)
+        setPlanVocab(stageWords?.flat() ?? null)
         setRows(loaded)
         setLoadedRequest(request)
       })
@@ -631,13 +644,14 @@ export default function AdaptivePlanPreview({ planId, onBack }: AdaptivePlanPrev
     return simulateAdaptivePlan({
       plan,
       wordKeys,
+      vocab,
       initialRows: rows,
       startDate: today,
       maxDays: 500,
       allCorrect: true,
       captureStageMatrix: true,
     })
-  }, [plan, rows, today])
+  }, [plan, rows, today, vocab])
 
   const activeRows = useMemo(() => rows.filter((r) => r.archivedAt == null), [rows])
 

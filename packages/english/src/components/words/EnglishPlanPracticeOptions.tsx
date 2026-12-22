@@ -60,7 +60,7 @@ export default function EnglishPlanPracticeOptions({
       每轮每词一道题。熟词可直接默写，后续优先补练没做过的可用题型。预习词只练认读。
     </Text>}
     {value && (value.mode === 'adaptive' || [...value.consolidateTypes, ...value.previewTypes]
-      .some(type => type === 'C' || type === 'E')) && (
+      .some(type => type === 'C' || type === 'D')) && (
       <SpellingModePicker value={value.spellingMode} onChange={spellingMode => onChange({ ...value, spellingMode })} />
     )}
     {manual && <>
@@ -86,8 +86,8 @@ export default function EnglishPlanPracticeOptions({
           {(['D', 'E', 'F'] as const).map(type => {
             const count = coverage?.[key][type] ?? 0
             const total = coverage?.[key].total ?? 0
-            const reason = type === 'D' ? '需要能匹配该词的课文原句。'
-              : type === 'E' ? '当前单词没有可挖空的字母或拼读组合。' : '需要含目标词或其词形的词条例句。'
+            const reason = type === 'E' ? '需要能匹配该词的课文原句。'
+              : type === 'D' ? '当前单词没有可挖空的字母或拼读组合。' : '需要含目标词或其词形的词条例句。'
             const message = count === 0 ? reason : count < total ? `适用于 ${count}/${total} 个词。` : ''
             return message && <Flex key={type} gap="2" align="center">
               <Text size="1" color="gray">{type} · {message}</Text>
@@ -108,7 +108,7 @@ export default function EnglishPlanPracticeOptions({
           onClick={() => onConfirmMode('random')}>随机出一种</Choice>
       </Flex>}
       {needsMode && <Text size="2" color="gray">
-        全覆盖按词出题，E、F 只给有对应题目的词出题。随机模式优先抽练得少的题型。拼写难度不会增加题数。
+        全覆盖按词出题，D、F 只给有对应题目的词出题。E 需要每个词都有匹配的课文原句。随机模式优先抽练得少的题型。拼写难度不会增加题数。
       </Text>}
     </>}
   </Flex>

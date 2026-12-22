@@ -4,7 +4,8 @@ import {
   calcSettingsStore, coverageUniverse, decodeSnapshotBits, finiteCoverageUniverses, type CurriculumSnapshotMap,
 } from '@rosie/calc'
 import { projectMediaUrl, supabase, type MathPlanProblem, type WeeklyPlan } from '@rosie/core'
-import { buildQuizOptions, getDailySessionWords, interleaveOrderedQuizSlots, wordEntriesStore } from '@rosie/english'
+import { buildQuizOptions, getDailySessionWords, wordEntriesStore } from '@rosie/english'
+import { orderPlanQuestions } from '@rosie/english/utils/planQuestionOrder'
 import { planLessonMode, planWordKey } from '@rosie/english/utils/english-helpers'
 import { buildConfiguredPlanQuestions, readSharedPlanSkills } from '@rosie/english/utils/configuredEnglishPlan'
 import { blankWordInSentence, findPassage, findSentenceForWord } from '@rosie/english/utils/reading-data'
@@ -159,17 +160,17 @@ async function prepareEnglish(owner: string, input: PrepareInput): Promise<Offli
       const id = crypto.randomUUID()
       if (slot.type === 'F') return { ...slot, id, word: entry }
       const meaning = (entry.explanation || entry.chineseDef || '').trim()
-      if (slot.type === 'E') return { ...slot, id, word: entry, prompt: meaning }
-      const { type, revealedHalf } = slot
+      if (slot.type === 'D') return { ...slot, id, word: entry, prompt: meaning }
+      const { type } = slot
       if (!meaning) throw new Error(`${entry.word} 缺少离线练习所需的释义。`)
-      if (type === 'C') return { id, key: slot.key, type, prompt: meaning, word: entry, answer: entry.word, revealedHalf }
+      if (type === 'C') return { ...slot, id, prompt: meaning, word: entry, answer: entry.word }
 
       const options = buildQuizOptions(entry, library.data, index + dayIndex)
       const choices = [...new Set(type === 'B'
         ? options.map(option => (option.explanation || option.chineseDef || '').trim()).filter(Boolean)
         : options.map(option => option.word))]
       if (choices.length < 2) throw new Error(`${entry.word} 缺少离线练习所需的选项。`)
-      const passage = type === 'D' ? findPassage(entry.stage, entry.unit, entry.lesson) : undefined
+      const passage = type === 'E' ? findPassage(entry.stage, entry.unit, entry.lesson) : undefined
       const sentence = passage && findSentenceForWord(passage, entry)
       const prompt = type === 'B' ? entry.word : sentence ? blankWordInSentence(sentence.sentence, entry) : meaning
       return { id, key: slot.key, type, prompt, word: entry, answer: type === 'B' ? meaning : entry.word, choices }
@@ -195,12 +196,12 @@ async function prepareEnglish(owner: string, input: PrepareInput): Promise<Offli
       questions.push({ id: crypto.randomUUID(), type: 'C', prompt: meaning, word: entry, answer: entry.word })
       const passage = findPassage(entry.stage, entry.unit, entry.lesson)
       const sentence = passage && findSentenceForWord(passage, entry)
-      if (sentence) questions.push({ id: crypto.randomUUID(), type: 'D',
+      if (sentence) questions.push({ id: crypto.randomUUID(), type: 'E',
         prompt: blankWordInSentence(sentence.sentence, entry), word: entry, answer: entry.word, choices: spellings })
     }
     groups.push(questions)
   }
-  const questions = interleaveOrderedQuizSlots(groups, dayIndex + 1)
+  const questions = orderPlanQuestions(groups, words, dayIndex + 1)
   if (questions.length > 500) throw new Error('当天英语题量超出离线范围。')
   return { id: crypto.randomUUID(), planId: plan.id, day: input.day,
     name: plan.name || (plan.planKind === 'daily' ? '英语日计划' : '英语周计划'), questions }

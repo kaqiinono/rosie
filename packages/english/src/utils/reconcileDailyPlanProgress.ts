@@ -1,3 +1,4 @@
+import { exchangeDayCodes } from './englishQuizCodec'
 import type { EnglishPlanAttempt, WeekDayProgress, WeeklyPlan } from '@rosie/core'
 import { WEEKLY_PLAN_SESSION_META_KEY } from './weeklyPlanProgress'
 
@@ -24,7 +25,7 @@ export function reconcileDailyPlanProgress(before: WeeklyPlan, after: WeeklyPlan
   }
   for (const [date, progress] of Object.entries(before.progress)) {
     if (!Array.isArray(progress?.wordAttempts)) continue
-    result[date] = { ...progress, wordAttempts: progress.wordAttempts.map(rebind) }
+    result[date] = exchangeDayCodes({ ...progress, wordAttempts: progress.wordAttempts.map(rebind) })
   }
   const day = after.days[0]
   const current = day && result[day.date] as WeekDayProgress | undefined

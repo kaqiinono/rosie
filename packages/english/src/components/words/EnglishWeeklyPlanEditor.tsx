@@ -516,7 +516,7 @@ export default function EnglishWeeklyPlanEditor({ vocab, editPlanId, createDaily
         }
         const available = types.filter(type => type === 'A' || type === 'B' || type === 'C' || supported.includes(type))
         if (available.length > 1) needsMode = true
-        if (!available.length || (practice.mode === 'all' && types.includes('D') && !supported.includes('D'))) invalidWord ??= entry
+        if (!available.length || (practice.mode === 'all' && types.includes('E') && !supported.includes('E'))) invalidWord ??= entry
       }
     }
 

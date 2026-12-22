@@ -139,8 +139,8 @@ export function EnglishPractice({ state, change, owner }: Props & { owner: strin
     <h2 className="font-bold">{round.name}</h2>
     {question ? <>
       <p className="text-sm">{answers.length + 1} / {round.questions.length}</p>
-      {question.type !== 'E' && question.type !== 'F' && <p className="text-xl font-bold">{question.prompt}</p>}
-      {question.type === 'E' || question.type === 'F' ? <DarkScope>
+      {question.type !== 'D' && question.type !== 'F' && <p className="text-xl font-bold">{question.prompt}</p>}
+      {question.type === 'D' || question.type === 'F' ? <DarkScope>
         <div className="rounded-2xl bg-[var(--gray-2)]">
           <PlanExtraQuestionView key={`${question.id}-${saving}`} question={question} word={question.word} owner={owner}
             disabled={saving} onAnswer={value => void submit(value)} />
@@ -148,7 +148,7 @@ export function EnglishPractice({ state, change, owner }: Props & { owner: strin
       </DarkScope> : question.type === 'C' ? <DarkScope>
         <div className="rounded-2xl bg-[var(--gray-2)] p-4">
           <SpellTiles key={question.id} word={question.word.word} entry={question.word}
-            revealedHalf={question.revealedHalf} answered={saving} isCorrect={null}
+            revealedHalf={question.revealedHalf} spellingLevel={question.spellingLevel} answered={saving} isCorrect={null}
             onSubmit={value => void submit(value)} />
         </div>
       </DarkScope> : question.choices?.length ? <div className="flex flex-wrap gap-2">
