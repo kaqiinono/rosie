@@ -7,13 +7,32 @@ import type { ChineseBookSlug } from '../utils/chinese-books'
 import { readAttempt, readReviews, saveReview, specialKindLabels } from './client'
 import { SpecialInk } from './PracticeBoard'
 import { CellResult, CompletedPrompt, outcomeLabels } from './SpecialResult'
-import type { SpecialAttempt } from './types'
+import type { GradedCell, SpecialAttempt } from './types'
+
+function editable(cell: GradedCell | undefined) {
+  return !!cell && !cell.manual && cell.strokes.length > 0 &&
+    (cell.outcome === 'pending' || cell.outcome === 'correct' || cell.outcome === 'incorrect')
+}
+
+function Evidence({ cell }: { cell: GradedCell }) {
+  const data = cell.evidence
+  if (!data) return null
+  const local = data.local
+  return <div className="space-y-1 text-sm text-text-secondary">
+    <p>笔画轨迹 · {local?.trace ?? '未确定'}</p>
+    <p>本地 OCR · {local?.ocr ? `「${local.ocr}」` : '未确定'}</p>
+    {data.vision !== undefined && <p>云端补认 · {data.vision ?? '未确定'}</p>}
+    {cell.outcome === 'pending' && <p>{local?.ambiguous || (local?.ocr && local.trace && local.ocr !== local.trace)
+      ? '识别结果有歧义，请对照原笔迹。' : '证据不足，请核对原笔迹。'}</p>}
+  </div>
+}
 
 const pageSize = 15
 type Props = { owner: string; book: ChineseBookSlug; onUpdated: () => void }
 
 export default function ParentReview({ owner, book, onUpdated }: Props) {
   const [pin, setPin] = useState('')
+  const [history, setHistory] = useState(false)
   const [verified, setVerified] = useState(false)
   const [items, setItems] = useState<SpecialAttempt[]>([])
   const [offset, setOffset] = useState(0)
@@ -41,13 +60,14 @@ export default function ParentReview({ owner, book, onUpdated }: Props) {
     setDecisions(prior => ({
       ...prior,
       [id]: Object.fromEntries(Object.entries(prior[id] ?? {}).filter(([i]) =>
-        response.attempt.cells?.[Number(i)]?.outcome === 'pending')),
+        editable(response.attempt.cells?.[Number(i)]))),
     }))
     setIndex(Math.max(0, response.attempt.cells?.findIndex(cell => cell.outcome === 'pending') ?? 0))
   }
 
-  async function loadPage(nextOffset: number) {
-    const queue = await readReviews(owner, book, pin, nextOffset)
+  async function loadPage(nextOffset: number, showHistory = history) {
+    const queue = await readReviews(owner, book, pin, nextOffset, showHistory)
+    setHistory(showHistory)
     setVerified(true)
     setOffset(nextOffset)
     setItems(queue.attempts)
@@ -61,7 +81,7 @@ export default function ParentReview({ owner, book, onUpdated }: Props) {
   const selected = attempt ? decisions[attempt.id] ?? {} : {}
 
   function mark(correct: boolean) {
-    if (!attempt || cell?.outcome !== 'pending') return
+    if (!attempt || !editable(cell)) return
     const updated = { ...selected, [index]: correct }
     setDecisions(prior => ({ ...prior, [attempt.id]: updated }))
     const next = cells.findIndex((item, i) => item.outcome === 'pending' && updated[i] === undefined)
@@ -70,10 +90,11 @@ export default function ParentReview({ owner, book, onUpdated }: Props) {
 
   async function save() {
     if (!attempt) return
-    const changes = Object.entries(selected).map(([position, correct]) => ({ index: Number(position), correct }))
+    const changes = Object.entries(selected).map(([position, correct]) => ({ index: Number(position), correct, previous: cells[Number(position)].outcome }))
     const { attempt: updated } = await saveReview(owner, attempt.id, pin, changes)
     setDecisions(prior => { const copy = { ...prior }; delete copy[updated.id]; return copy })
     onUpdated()
+    if (history) { setAttempt(updated); return }
     const nextIndex = updated.cells?.findIndex(item => item.outcome === 'pending') ?? -1
     if (nextIndex >= 0) {
       setAttempt(updated)
@@ -102,15 +123,21 @@ export default function ParentReview({ owner, book, onUpdated }: Props) {
 
   return <div className="space-y-4" aria-busy={busy}>
     {warning}
+    <div className="flex flex-wrap gap-2" role="group" aria-label="批改范围">
+      <Button variant={history ? 'soft' : 'solid'} aria-pressed={!history} disabled={busy}
+        onClick={() => void run(() => loadPage(0, false))}>待批题目</Button>
+      <Button variant={history ? 'solid' : 'soft'} aria-pressed={history} disabled={busy}
+        onClick={() => void run(() => loadPage(0, true))}>已判记录</Button>
+    </div>
     {items.length ? <StickerCard className="space-y-3">
-      <h2 className="font-extrabold">待批题目</h2>
+      <h2 className="font-extrabold">{history ? '已判记录 · 可纠正自动判分' : '待批题目'}</h2>
       <div className="flex flex-wrap gap-2">
         {items.map((item, i) => <Button key={item.id} variant={attempt?.id === item.id ? 'solid' : 'soft'}
           disabled={busy} aria-pressed={attempt?.id === item.id} onClick={() => void run(() => select(item.id))}>
           {offset + i + 1} · {item.question.title}
         </Button>)}
       </div>
-    </StickerCard> : <StickerCard>本页没有待批题目。</StickerCard>}
+    </StickerCard> : <StickerCard>{history ? '暂无已判记录。' : '本页没有待批题目。'}</StickerCard>}
     {(offset > 0 || hasMore) && <div className="flex gap-2">
       <Button variant="soft" disabled={!offset || busy} onClick={() => void run(() => loadPage(Math.max(0, offset - pageSize)))}>上一页</Button>
       <Button variant="soft" disabled={!hasMore || busy} onClick={() => void run(() => loadPage(offset + items.length))}>下一页</Button>
@@ -133,7 +160,8 @@ export default function ParentReview({ owner, book, onUpdated }: Props) {
         <div className="space-y-3">
           <p className="text-lg font-bold">第 {index + 1} 格 · 参考字「{Array.from(attempt.question.answer)[index]}」</p>
           <CellResult cell={cell} question={attempt.question} index={index} />
-          {cell.outcome === 'pending' && <div className="flex gap-2">
+          <Evidence cell={cell} />
+          {editable(cell) && <div className="flex gap-2">
             <Button size="3" color="green" aria-pressed={selected[index] === true} variant={selected[index] === true ? 'solid' : 'soft'} disabled={busy} onClick={() => mark(true)}>正确</Button>
             <Button size="3" color="red" aria-pressed={selected[index] === false} variant={selected[index] === false ? 'solid' : 'soft'} disabled={busy} onClick={() => mark(false)}>有误</Button>
           </div>}

@@ -9,7 +9,8 @@ import { useChineseContext } from '../context/ChineseContext'
 import { ChineseHomeHero, ChinesePageHeader, ChinesePageShell } from '../components/ChinesePageLayout'
 import { getChineseBook } from '../utils/chinese-books'
 import { loadOverview, readAttempt, specialKindLabels, type SpecialOverview } from './client'
-import PracticeBoard from './PracticeBoard'
+import type { DraftStatus } from './writingSession'
+import PracticeBoard, { ChoiceProgress } from './PracticeBoard'
 import ChoiceBoard from './ChoiceBoard'
 import SpecialPlanDialog from './SpecialPlanDialog'
 import { useSpecialRequests } from './useSpecialRequests'
@@ -66,6 +67,8 @@ function PracticePage({ owner, initialScope, autoStart }: { owner: string; initi
   const [progressOpen, setProgressOpen] = useState(false)
   const progressId = useId()
   const [reviewDelay, setReviewDelay] = useState<'idle' | 'reading' | 'paused' | 'elapsed'>('idle')
+  const [pausedId, setPausedId] = useState<string>()
+  const [draftStatus, setDraftStatus] = useState<DraftStatus>('empty')
   const [dirty, setDirty] = useState(false)
   const [confirmLeave, setConfirmLeave] = useState(false)
   const [poolState, setPoolState] = useState<{ exhausted: boolean; progress?: SpecialAttempt['progress'] } | null>(null)
@@ -98,6 +101,8 @@ function PracticePage({ owner, initialScope, autoStart }: { owner: string; initi
   }, [practicing, setIsImmersive])
 
   const enter = useCallback((next: SpecialAttempt) => {
+    setPausedId(undefined)
+    setDraftStatus('empty')
     setAttempt(next)
     setProgressOpen(false)
     setReviewDelay('idle')
@@ -119,6 +124,7 @@ function PracticePage({ owner, initialScope, autoStart }: { owner: string; initi
     if (choices.failure) choices.discard()
     // A fresh start must respect submissions made on other devices since the preview.
     clearReservation()
+    setPausedId(writing && !choices.failure && !scope.recitation ? attempt?.id : undefined)
     if (scope.recitation) setScope(initialScope)
     setAttempt(null)
     setReviewDelay('idle')
@@ -131,6 +137,7 @@ function PracticePage({ owner, initialScope, autoStart }: { owner: string; initi
   }
 
   function changeScope() {
+    setPausedId(undefined)
     clearReservation()
     setPlanSaved(false)
     setPoolState(null)
@@ -208,8 +215,13 @@ function PracticePage({ owner, initialScope, autoStart }: { owner: string; initi
     setBusy(true)
     setReviewDelay(autoAdvance ? 'reading' : 'paused')
     try {
-      const { attempt: saved } = await save(attempt, prepareCells)
+      const { attempt: saved, grading } = await save(attempt, prepareCells)
       setAttempt(previous => previous?.id === attempt.id ? saved : previous)
+      void grading.then(cells => {
+        if (!cells) return
+        setAttempt(previous => previous?.id === saved.id ? { ...previous, cells } : previous)
+        refresh()
+      })
       setDirty(false)
       setPoolState(null)
       setError('')
@@ -250,7 +262,7 @@ function PracticePage({ owner, initialScope, autoStart }: { owner: string; initi
     </div>
   </StickerCard>
   function leavePractice() {
-    if (choices.failure || (writing && dirty)) setConfirmLeave(true)
+    if (choices.failure || (writing && (dirty || draftStatus !== 'empty'))) setConfirmLeave(true)
     else goHome()
   }
   const location = attempt && <>
@@ -340,6 +352,8 @@ function PracticePage({ owner, initialScope, autoStart }: { owner: string; initi
             setError('')
             choices.pick(attempt, selection)
           }} onCompare={pauseReview} footer={reviewFooter} /> : <PracticeBoard
+          target={{ owner, id: attempt.id, draft: attempt.draft }}
+          onDraftStatus={setDraftStatus}
           question={attempt.question}
           graded={attempt.cells !== null ? attempt : undefined}
           onSubmit={submit}
@@ -348,6 +362,9 @@ function PracticePage({ owner, initialScope, autoStart }: { owner: string; initi
           onCompare={pauseReview}
           reviewFooter={reviewFooter}
         />}
+        {attempt.question.choice && writing && !choices.saving && <ChoiceProgress key={attempt.id}
+          question={attempt.question} target={{ owner, id: attempt.id, draft: attempt.draft }}
+          disabled={busy || !!choices.failure} />}
       </section>
     ) : <div className="space-y-5">
       <SpecialScopeFields scope={scope} disabled={busy} onChange={next => {
@@ -365,11 +382,16 @@ function PracticePage({ owner, initialScope, autoStart }: { owner: string; initi
           <Switch size="2" color="orange" checked={autoAdvance} onCheckedChange={changeAutoAdvance} disabled={busy}
             aria-labelledby="special-auto-advance-label" aria-describedby="special-auto-advance-description" />
         </label>
+        <p className="text-sm text-text-secondary">
+          默写先在本机识别。需要补认时，仅发送相关字格的笔迹图给智谱，不附题目或答案。无法确认的字留给家长批改。
+        </p>
         {poolMessage}
         <div className="grid gap-3 border-t border-kid-line pt-4">
           <p role="status" className="text-center text-sm font-bold text-orange-800">{selectionSummary(scope)}</p>
           {!poolMessage && <Button size="4" color="orange" loading={busy} disabled={!canPracticeSpecialScope(scope) || busy}
-            onClick={() => void start()}>开始练习 <ArrowIcon size={20} /></Button>}
+            onClick={() => pausedId ? resume(pausedId) : void start()}>
+            {pausedId ? '继续练习' : '开始练习'} <ArrowIcon size={20} />
+          </Button>}
           <Button ref={createPlanButton} size="3" color="orange" variant="soft" className="min-h-11"
             disabled={!canPracticeSpecialScope(scope) || busy} onClick={() => { setPlanSaved(false); setPlanDialogOpen(true) }}>
             <LearningIcon name="plan" /> 创建专项练习计划
@@ -410,7 +432,12 @@ function PracticePage({ owner, initialScope, autoStart }: { owner: string; initi
         setPlanSaved(true)
       }} />}
     <AppDialog open={confirmLeave} onOpenChange={setConfirmLeave} title="离开这道题？"
-      description={choices.failure ? '还有答案未保存，离开后会丢失。' : '题目会保留在最近练习中。本次还未提交的笔迹将清除。'}>
+      description={choices.failure ? '还有答案未保存，离开后会丢失。'
+        : draftStatus === 'synced' ? '进度已暂存，下次打开同一计划将从本题继续。'
+        : draftStatus === 'saving' ? '正在暂存到云端。要换设备的话，请等到显示「已暂存」再离开。'
+        : draftStatus === 'local' || draftStatus === 'failed' ? '最新笔迹已保存在本机。想换设备继续写，请先返回点「暂存」。'
+        : draftStatus === 'unsaved' || draftStatus === 'conflict' ? '离开后可能丢失当前笔迹，请先确认保存状态。'
+        : '可以从最近练习重新打开这道题。'}>
       <div className="flex justify-end gap-3">
         <Button variant="soft" onClick={() => setConfirmLeave(false)}>{choices.failure ? '留下重试' : '继续写'}</Button>
         <Button onClick={goHome}>离开本题</Button>

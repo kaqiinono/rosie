@@ -1,3 +1,4 @@
+import { parseSpellingMode } from './spellingTraining'
 import type { DailyPlanLessonMode, EnglishPlanPractice, EnglishPlanQuizType, WeeklyPlan, WeeklyPlanDay } from '@rosie/core'
 
 /** Reverse `unit` / `lesson` comma lists saved on `WeeklyPlan`. */
@@ -38,10 +39,11 @@ function parseDailySelection(raw: unknown): WeeklyPlan['dailySelection'] {
 
 function parsePractice(raw: unknown): EnglishPlanPractice | undefined {
   if (!raw || typeof raw !== 'object') return undefined
-  const { mode, consolidateTypes, previewTypes, previewDailyCounts } = raw as Record<string, unknown>
+  const { mode, spellingMode, consolidateTypes, previewTypes, previewDailyCounts } = raw as Record<string, unknown>
   if (mode !== 'adaptive' && mode !== 'all' && mode !== 'random') return undefined
   return {
     mode,
+    ...(spellingMode ? { spellingMode: parseSpellingMode(spellingMode) } : {}),
     consolidateTypes: Array.isArray(consolidateTypes) ? consolidateTypes.filter(isPlanQuizType) : ['C'],
     previewTypes: Array.isArray(previewTypes) ? previewTypes.filter(isPlanQuizType) : ['A'],
     ...(previewDailyCounts && typeof previewDailyCounts === 'object' && !Array.isArray(previewDailyCounts) ? {

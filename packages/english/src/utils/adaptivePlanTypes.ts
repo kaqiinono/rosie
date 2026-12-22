@@ -1,3 +1,5 @@
+import type { SpellingMode } from '@rosie/core'
+
 export type AdaptivePlanMode = 'normal' | 'review_only' | 'boss'
 export type AdaptivePlanStatus = 'active' | 'paused' | 'completed' | 'archived'
 export type AdaptiveWordStatus =
@@ -7,6 +9,7 @@ export type AdaptiveWordStatus =
   | 'MASTERED'
 
 export type AdaptivePlanScope = {
+  spellingMode?: SpellingMode
   stages?: string[]
   lessonKeys?: string[] // `unit::lesson`
 }

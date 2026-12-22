@@ -3,24 +3,19 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Check, InlineHandwritingPad, LearningIcon, StickerCard, type HandwritingStroke } from '@rosie/ui'
 import { Button } from '@rosie/ui/themes'
-import CharWriter, { WritingModePicker, type WritingMode } from '../components/chars/CharWriter'
+import CharWriter, { WritingModePicker } from '../components/chars/CharWriter'
 import type { WritingAid } from '../types/chineseCharData'
 import type { PoemEntry } from '../utils/g1b/types'
 import AnswerReview from './AnswerReview'
 import Dictation from './Dictation'
 import type { SpecialQuestion } from './bank'
-import { preloadInkDictionary, recognizeInk } from './recognizeInk'
-import { isOptionalWriting, practiceOutcome, type SpecialAttempt, type SpecialCell } from './types'
+import { readInk } from './inkReader'
+import { isOptionalWriting, type SpecialAttempt, type SpecialCell } from './types'
+import type { LessonProgress, WritingState } from './writingDraft'
+import { writingSession, type DraftStatus, type DraftTarget } from './writingSession'
 
 type Ink = SpecialCell['strokes']
 const canvasSize = { width: 1000, height: 1000 }
-const emptyCell = (): SpecialCell => ({ strokes: [], recognized: null })
-
-function initialCells(question: SpecialQuestion): SpecialCell[] {
-  return Array.from(question.answer, (_, index) =>
-    question.kind === 'character' || isOptionalWriting(question, index)
-      ? { ...emptyCell(), writingAids: [] } : emptyCell())
-}
 
 function compactStroke(stroke: HandwritingStroke, limit: number): Ink[number] {
   // Keep endpoints and enough intermediate points to reproduce the child's original path.
@@ -41,8 +36,46 @@ export function SpecialInk({ strokes, label = '原始笔迹' }: { strokes: Ink; 
   </svg>
 }
 
+function SaveProgress({ status, disabled, large, onSave }: {
+  status: DraftStatus; disabled: boolean; large?: boolean; onSave: () => Promise<void>
+}) {
+  const saved = status === 'synced'
+  return (
+    <Button type="button" color={saved ? 'green' : 'orange'} variant="soft" radius="full"
+      size={large ? '4' : '3'} className="min-h-11 shrink-0"
+      title={saved ? '已保存进度，下次可从本题继续' : '暂存当前进度，下次从本题继续'}
+      disabled={disabled || saved || status === 'saving' || status === 'conflict'}
+      onClick={() => void onSave()}>
+      {saved && <Check size={18} aria-hidden="true" />}
+      <span aria-live="polite">{saved ? '已暂存' : status === 'saving' ? '暂存中…' : '暂存'}</span>
+    </Button>
+  )
+}
+
+function DraftWarning({ status }: { status: DraftStatus }) {
+  const warning = status === 'closed' ? '这道题已提交或已关闭，请返回计划重新进入。'
+    : status === 'conflict' ? '另一处更新了本题，当前笔迹未同步。请确认后再提交。'
+    : status === 'failed' ? '云端暂存失败，进度已保存在本机。请再点一次「暂存」。'
+    : status === 'unsaved' ? '本机保存失败。请点「暂存」保存到云端后再退出。' : ''
+  return warning && <p role="alert" className="col-span-full text-center text-sm text-rose-700">{warning}</p>
+}
+
+export function ChoiceProgress({ question, target, disabled }: {
+  question: SpecialQuestion; target: DraftTarget; disabled: boolean
+}) {
+  const [session] = useState(() => writingSession(question, target))
+  const [status, setStatus] = useState<DraftStatus>(session.initialStatus)
+  useEffect(() => session.attach(setStatus), [session])
+  return <div className="flex flex-col items-center gap-2">
+    <DraftWarning status={status} />
+    <SaveProgress status={status} disabled={disabled || status === 'closed'} onSave={session.saveToCloud} />
+  </div>
+}
+
 type BoardProps = {
   question: SpecialQuestion
+  target?: DraftTarget
+  onDraftStatus?: (status: DraftStatus) => void
   poem?: PoemEntry
   onSubmit: (prepareCells: () => Promise<SpecialCell[]>) => Promise<void>
   disabled?: boolean
@@ -60,64 +93,79 @@ export default function PracticeBoard(props: BoardProps) {
   return <QuestionBoard {...props} />
 }
 
-function QuestionBoard({ question, poem, onSubmit, disabled, onDirtyChange, graded, onCompare, reviewFooter }: BoardProps) {
+function QuestionBoard({ question, target, onDraftStatus, poem, onSubmit, disabled, onDirtyChange, graded, onCompare, reviewFooter }: BoardProps) {
   const chars = [...question.answer]
-  const [cells, setCells] = useState(() => initialCells(question))
-  const currentCells = useRef(cells)
+  const targetId = target?.id
+  const owner = target?.owner
+  const [session, setSession] = useState(() => writingSession(question, target))
+  const [writing, setWriting] = useState(session.current)
+  const { cells, trace: traceCell, mode, lessons } = writing
+  const [status, setStatus] = useState<DraftStatus>(session.initialStatus)
   const [drawing, setDrawing] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const submitLock = useRef(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const [mode, setMode] = useState<WritingMode>('independent')
-  // Freehand strokes have no stroke index. Keep a separate draft for the tracing engine.
-  const [traceCell, setTraceCell] = useState<SpecialCell>(emptyCell)
-  // Handwriting recognition is unreliable on a device, so the child view never
-  // judges right/wrong: the moment 写好了 is tapped we show the correct answer
-  // locally (no server round-trip) and submit in the background.
   const review = submitting || !!graded
-  const notifyDirty = useRef(onDirtyChange)
-  notifyDirty.current = onDirtyChange
-  // Keep one persistent board across questions: instead of remounting or swapping
-  // views, reset per-question state in place so the page never animates or jumps.
-  const [seenQuestion, setSeenQuestion] = useState(question)
-  if (seenQuestion !== question) {
-    setSeenQuestion(question)
-    const freshCells = initialCells(question)
-    currentCells.current = freshCells
-    setCells(freshCells)
+  const [seen, setSeen] = useState({ question, targetId, owner })
+  if (seen.question !== question || seen.targetId !== targetId || seen.owner !== owner) {
+    const next = writingSession(question, target)
+    setSeen({ question, targetId, owner })
+    setSession(next)
+    setWriting(next.current)
+    setStatus(next.initialStatus)
     setDrawing(false)
-    setMode('independent')
-    setTraceCell(emptyCell())
     setNotice('')
     setError('')
     setSubmitting(false)
     submitLock.current = false
   }
 
-  const locked = !!disabled || review
+  useEffect(() => {
+    if (!targetId) return
+    if (graded) session.finish()
+    else return session.attach(setStatus)
+  }, [session, targetId, graded])
+  useEffect(() => {
+    if (!graded) onDraftStatus?.(status)
+  }, [graded, onDraftStatus, status])
+
+  const update = useCallback((patch: Partial<WritingState>) => {
+    setWriting(session.update(patch))
+    onDirtyChange?.(true)
+  }, [session, onDirtyChange])
+
+  const locked = !!disabled || review || status === 'closed'
   const dictation = question.kind === 'word' || question.kind === 'extension' ||
     question.kind === 'poem' || question.kind === 'accumulation'
   const character = question.kind === 'character'
   const guided = character && mode !== 'independent'
   const cell = guided ? { ...traceCell, writingAids: cells[0].writingAids } : cells[0]
   useEffect(() => {
-    if (!character && !review && Array.from(question.answer).some((_, i) => !isOptionalWriting(question, i))) {
-      preloadInkDictionary()
-    }
-  }, [character, review, question])
+    if (character || review || drawing) return
+    const timer = setTimeout(() => {
+      cells.forEach((item, index) => {
+        if (item.strokes.length && !isOptionalWriting(question, index)) readInk(item.strokes)
+      })
+    }, 450)
+    return () => clearTimeout(timer)
+  }, [cells, character, drawing, review, question])
 
   function store(index: number, value: SpecialCell) {
-    const next = [...currentCells.current]
+    const next = [...session.current.cells]
     // Keep assistance for this attempt even when the child clears the ink or rewrites.
     next[index] = { ...value, writingAids: value.writingAids ?? next[index].writingAids }
-    currentCells.current = next
-    setCells(next)
-    notifyDirty.current?.(traceCell.strokes.length > 0 || next.some(item => item.strokes.length > 0 || item.guided || item.skipped))
+    update({ cells: next })
+  }
+
+  function changeLesson(index: number, progress: LessonProgress) {
+    const next = [...session.current.lessons]
+    next[index] = { ...progress, strokes: progress.strokes.map(stroke => compactStroke(stroke, 192)) }
+    update({ lessons: next })
   }
 
   function recordAid(index: number, aid: WritingAid) {
-    const item = currentCells.current[index]
+    const item = session.current.cells[index]
     if (item.writingAids && !item.writingAids.includes(aid)) {
       store(index, { ...item, writingAids: [...item.writingAids, aid] })
     }
@@ -129,20 +177,20 @@ function QuestionBoard({ question, poem, onSubmit, disabled, onDirtyChange, grad
   }
 
   function changeSkip(index: number, skipped: boolean) {
-    const item = currentCells.current[index]
+    const item = session.current.cells[index]
     if (locked || !isOptionalWriting(question, index) || item.strokes.length) return
     store(index, { ...item, skipped })
   }
 
   function drawingChanged(value: boolean) {
     setDrawing(value)
-    if (value) notifyDirty.current?.(true)
+    if (value) onDirtyChange?.(true)
   }
 
   const onUnavailable = useCallback(() => {
-    setMode('independent')
+    update({ mode: 'independent' })
     setNotice('笔顺数据暂不可用，可以在田字格中自由书写。')
-  }, [])
+  }, [update])
 
   const ready = guided ? !!cell.guided : cells.every((item, index) =>
     item.strokes.length > 0 || (item.skipped && isOptionalWriting(question, index)))
@@ -153,17 +201,16 @@ function QuestionBoard({ question, poem, onSubmit, disabled, onDirtyChange, grad
     setSubmitting(true)
     setError('')
     try {
-      const snapshot = guided ? [cell] : currentCells.current
+      const snapshot = guided ? [cell] : session.current.cells
       const strokeCount = snapshot.reduce((total, item) => total + item.strokes.length, 0)
       const limit = Math.max(2, Math.floor(32000 / Math.max(1, strokeCount)))
-      await onSubmit(() => Promise.all(snapshot.map(async (item, index) => {
-        const recognize = !character && !item.skipped && !practiceOutcome(question, index, item.writingAids)
-        return {
-          ...item,
-          recognized: item.recognized ?? (recognize ? await recognizeInk(item.strokes) : null),
-          strokes: item.strokes.map(stroke => compactStroke(stroke, limit)),
-        }
-      })))
+      const batch = crypto.randomUUID()
+      await onSubmit(async () => snapshot.map((item, index) => {
+        const strokes = limit >= 192 ? item.strokes : item.strokes.map(stroke => compactStroke(stroke, limit))
+        if (character || item.skipped || isOptionalWriting(question, index)) return { ...item, strokes }
+        // No model wait on the save path. Only evidence for this exact final ink is reused.
+        return { ...item, strokes, evidence: { batch, local: readInk(strokes).result } }
+      }))
     } catch (cause) {
       // Submission failed: fall back to the writing state with the ink intact so the
       // child can try again without losing anything.
@@ -186,23 +233,35 @@ function QuestionBoard({ question, poem, onSubmit, disabled, onDirtyChange, grad
     </Button>
   )
 
+  const saveButton = target && <SaveProgress status={status} large={dictation}
+    disabled={locked || drawing} onSave={session.saveToCloud} />
+  const draftNotice = <DraftWarning status={status} />
+
   if (dictation) {
     return <div className="flex w-full flex-col items-center gap-3">
-      <Dictation key={question.key} question={question} poem={poem} cells={cells} locked={locked}
+      {draftNotice}
+      <Dictation key={targetId ?? question.key} lessons={lessons} onLessonChange={changeLesson} question={question} poem={poem} cells={cells} locked={locked}
         onInk={changeInk} onSkipChange={changeSkip} onDrawingChange={drawingChanged} onAidShown={recordAid} />
       {error && <p role="alert">{error}</p>}
-      {submitButton}
+      <div className="flex flex-wrap items-center justify-center gap-3">
+        {saveButton}
+        {submitButton}
+      </div>
     </div>
   }
 
   const shortPrompt = question.before.length + question.after.length <= 4
   return (
     <div className="mx-auto grid w-full max-w-xl grid-cols-1 items-center gap-3 md:max-w-4xl md:grid-cols-2 md:gap-x-8">
+      {draftNotice}
       <StickerCard tone="peach" size="sm" radius="lg" elevation="flat" className="min-w-0 space-y-1.5">
-        <p className="text-text-secondary flex items-center justify-center gap-1.5 text-center text-sm font-bold">
-          <LearningIcon name="focus" size={18} />
-          {question.title}
-        </p>
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-text-secondary flex min-w-0 flex-1 items-center justify-center gap-1.5 text-center text-sm font-bold">
+            <LearningIcon name="focus" size={18} />
+            {question.title}
+          </p>
+          {saveButton}
+        </div>
         <div className={`text-center font-black whitespace-pre-line ${shortPrompt ? 'text-[2.5rem] leading-snug' : 'text-2xl leading-loose'}`}>
           {question.before}
           <ruby className="mx-1">
@@ -216,20 +275,19 @@ function QuestionBoard({ question, poem, onSubmit, disabled, onDirtyChange, grad
       </StickerCard>
       <div className={character ? 'cn-special-writing mx-auto w-full max-w-[340px] space-y-2' : 'mx-auto w-full max-w-[420px]'}>
         {character && <WritingModePicker current={mode} disabled={locked || drawing}
-          onChange={next => { setNotice(''); setMode(next) }} />}
+          onChange={next => { setNotice(''); update({ mode: next }) }} />}
         {guided
-          ? <CharWriter key={question.key + mode} char={chars[0]} mode={mode === 'animate' ? 'animate' : 'quiz'} edgeToEdge
+          ? <CharWriter key={(targetId ?? question.key) + mode} char={chars[0]} mode={mode === 'animate' ? 'animate' : 'quiz'} edgeToEdge
             completionAction={submitButton}
             initialProgress={{ strokes: cell.strokes, mistakes: cell.mistakes ?? 0, complete: !!cell.guided }}
             onLoadError={onUnavailable} onAidShown={aid => recordAid(0, aid)}
             onProgress={({ strokes, complete, mistakes }) => {
-              setTraceCell({
+              update({ trace: {
                 strokes: strokes.map(stroke => compactStroke(stroke, 192)),
                 recognized: complete ? chars[0] : null, guided: complete, mistakes,
-              })
-              notifyDirty.current?.(strokes.length > 0 || currentCells.current[0].strokes.length > 0)
+              } })
             }} />
-          : <InlineHandwritingPad key={question.key} label="第 1 个字" fullWidth crossGuides trailingAction={submitButton}
+          : <InlineHandwritingPad key={targetId ?? question.key} label="第 1 个字" fullWidth crossGuides trailingAction={submitButton}
             readOnly={locked} canvasSize={canvasSize} maxStrokes={64} strokes={cell.strokes}
             onChange={strokes => changeInk(0, strokes)} onDrawingChange={drawingChanged} />}
       </div>

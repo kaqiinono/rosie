@@ -5,8 +5,8 @@ import type { AdaptivePlanWordProgress } from './adaptivePlanTypes'
  * Auto-match quiz types by plan-local box (primary) with global mastery fallback.
  * Progression toward writing (C 释义→默写):
  *   Box 1 / new     → A, B       双向选择建立联结
- *   Box 2           → A/B, C     选择后立即默写强化
- *   Box 3           → A/B, C     选择后延迟默写检测
+ *   Box 2           → A/B, C     选择后组合拼写，再独立检查
+ *   Box 3           → A/B, C     混合拼写后独立检查
  *   Box 4–5         → C          会写考核
  */
 export function quizTypesForWord(

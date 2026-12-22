@@ -41,3 +41,5 @@ export async function readSpecialCatalog(db: SupabaseClient, book: ChineseBookSl
     previouslyTaught: taught.data.map(row => String(row.char)),
   }
 }
+export { decideInk, parseReading, type InkEvidence } from './inkPolicy'
+export { parseWritingDraft, type WritingDraft } from './writingDraft'

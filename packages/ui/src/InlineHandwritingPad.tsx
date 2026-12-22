@@ -1,10 +1,10 @@
 'use client'
 
-import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { Eraser, Keyboard, Undo2 } from 'lucide-react'
 import { StickerCard } from './StickerCard'
 import type { HandwritingStroke } from './HandwritingField'
-import { Flex, IconButton } from './themes'
+import { Button, Flex, IconButton } from './themes'
 
 /** Original ink shared by previews and exams. A completed stroke commits without a confirmation popover. */
 export function InlineHandwritingPad({ label, strokes, onChange, readOnly, word = false, onDrawingChange, canvasSize, onKeyboardRequest, landscape = false, fullWidth = false, crossGuides = false, maxStrokes = 250, trailingAction, compactTools = false }: {
@@ -37,19 +37,29 @@ export function InlineHandwritingPad({ label, strokes, onChange, readOnly, word 
   const ink = useRef(strokes)
   const [draft, setDraft] = useState(strokes)
   const [drawing, setDrawing] = useState(false)
+  const [canRecover, setCanRecover] = useState(false)
+  const release = useRef<(() => void) | null>(null)
+  const lastMove = useRef(0)
+  const latest = useRef({ onChange, readOnly })
   const callback = useRef(onDrawingChange)
-  useEffect(() => {
+  useLayoutEffect(() => {
     callback.current = onDrawingChange
-  }, [onDrawingChange])
+    latest.current = { onChange, readOnly }
+  }, [onDrawingChange, onChange, readOnly])
   const [syncedStrokes, setSyncedStrokes] = useState(strokes)
   if (strokes !== syncedStrokes) {
     setSyncedStrokes(strokes)
     if (!drawing) setDraft(strokes)
   }
-  useEffect(() => { if (pointer.current === null) ink.current = strokes }, [strokes])
-  useEffect(() => () => callback.current(false), [])
+  useLayoutEffect(() => { if (pointer.current === null) ink.current = strokes }, [strokes])
+  useEffect(() => () => {
+    pointer.current = null
+    release.current?.()
+    callback.current(false)
+  }, [])
   const point = (event: PointerEvent<SVGSVGElement>) => {
     const rect = event.currentTarget.getBoundingClientRect()
+    if (!rect.width || !rect.height) return ink.current.at(-1)?.at(-1) ?? { x: 0, y: 0 }
     const scale = Math.min(rect.width / width, rect.height / height)
     return { x: Math.max(0, Math.min(width, (event.clientX - rect.left - (rect.width - width * scale) / 2) / scale)),
       y: Math.max(0, Math.min(height, (event.clientY - rect.top - (rect.height - height * scale) / 2) / scale)) }
@@ -57,17 +67,73 @@ export function InlineHandwritingPad({ label, strokes, onChange, readOnly, word 
   const show = (next: readonly HandwritingStroke[]) => { ink.current = next; setDraft(next) }
   const move = (event: PointerEvent<SVGSVGElement>) => {
     if (readOnly || pointer.current !== event.pointerId) return
+    if (crossGuides && event.buttons === 0 && event.type === 'pointermove') {
+      endStroke()
+      return
+    }
+    lastMove.current = Date.now()
+    if (canRecover) setCanRecover(false)
     const last = ink.current.at(-1)
     if (last && last.length < 2000 && ink.current.reduce((count, stroke) => count + stroke.length, 0) < 10000) show([...ink.current.slice(0, -1), [...last, point(event)]])
   }
+  // Clear the lock before releasing capture: lostpointercapture can arrive synchronously.
+  function endStroke(cancel = false) {
+    if (pointer.current === null) return
+    pointer.current = null
+    release.current?.()
+    release.current = null
+    setCanRecover(false)
+    setDrawing(false)
+    callback.current(false)
+    // Drop a cancelled tap, but preserve an interrupted visible line on a writing grid.
+    const keepLine = crossGuides && (ink.current.at(-1)?.length ?? 0) > 1
+    const next = cancel && !keepLine ? ink.current.slice(0, -1) : ink.current
+    show(next)
+    if (!latest.current.readOnly) latest.current.onChange(next)
+  }
+
+  function watchStroke(svg: SVGSVGElement, id: number, kind: string) {
+    lastMove.current = Date.now()
+    const recover = () => { if (pointer.current === id) endStroke() }
+    const hidden = () => { if (document.hidden) recover() }
+    const outside = (e: globalThis.PointerEvent) => {
+      if (e.pointerId !== id || (e.target instanceof Node && svg.contains(e.target))) return
+      if (e.type === 'pointercancel') endStroke(true)
+      else recover()
+    }
+    // Another primary contact of the same kind means the previous one has ended.
+    const restart = (e: globalThis.PointerEvent) => {
+      if (e.isPrimary && e.button === 0 && e.pointerType === kind) recover()
+    }
+    window.addEventListener('blur', recover)
+    window.addEventListener('pagehide', recover)
+    document.addEventListener('visibilitychange', hidden)
+    window.addEventListener('pointerup', outside, true)
+    window.addEventListener('pointercancel', outside, true)
+    window.addEventListener('pointerdown', restart, true)
+    // A stationary pen might just be pausing. Offer a manual exit without cutting the stroke.
+    const timer = window.setInterval(() => {
+      if (Date.now() - lastMove.current >= 3000) setCanRecover(true)
+    }, 1000)
+    release.current = () => {
+      window.clearInterval(timer)
+      window.removeEventListener('blur', recover)
+      window.removeEventListener('pagehide', recover)
+      document.removeEventListener('visibilitychange', hidden)
+      window.removeEventListener('pointerup', outside, true)
+      window.removeEventListener('pointercancel', outside, true)
+      window.removeEventListener('pointerdown', restart, true)
+      try {
+        if (svg.hasPointerCapture?.(id)) svg.releasePointerCapture(id)
+      } catch { /* The browser may already have discarded the pointer on pagehide. */ }
+    }
+  }
+
   const finish = (event: PointerEvent<SVGSVGElement>) => {
     if (pointer.current !== event.pointerId) return
     if (event.type === 'pointerup') move(event)
-    const next = event.type === 'pointercancel' ? ink.current.slice(0, -1) : ink.current
-    pointer.current = null
-    setDrawing(false); callback.current(false); show(next)
-    if (!readOnly) onChange(next)
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
+    endStroke(event.type === 'pointercancel')
+    if (!crossGuides && event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
   }
   return <Flex direction={crossGuides ? 'column' : 'row'} align="stretch" className={fullWidth ? 'w-full min-w-0' : landscape ? 'w-fit max-w-full shrink-0 min-h-20 max-h-24' : 'w-fit max-w-full'}>
     <div className={fullWidth ? 'min-w-0 flex-1' : word ? 'w-40 max-w-full' : landscape ? 'w-32 shrink-0' : 'w-14 shrink-0'}>
@@ -75,9 +141,13 @@ export function InlineHandwritingPad({ label, strokes, onChange, readOnly, word 
         <svg role="img" aria-label={`${label}，直接手写区域`} viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMid meet"
           className={fullWidth ? 'block h-auto w-full' : landscape ? 'absolute inset-0 block h-full w-full' : 'block h-20 w-full'} style={{ touchAction: readOnly ? 'auto' : 'none', userSelect: 'none' }}
           onPointerDown={event => {
+            if (crossGuides && !event.currentTarget.getBoundingClientRect().width) return
             if (readOnly || pointer.current !== null || !event.isPrimary || event.button !== 0 || ink.current.length >= maxStrokes || ink.current.reduce((count, stroke) => count + stroke.length, 0) >= 10000) return
-            event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId)
+            event.preventDefault()
+            try { event.currentTarget.setPointerCapture(event.pointerId) }
+            catch { if (!crossGuides) return }
             pointer.current = event.pointerId; setDrawing(true); callback.current(true)
+            if (crossGuides) watchStroke(event.currentTarget, event.pointerId, event.pointerType)
             show([...ink.current, [point(event)]])
           }} onPointerMove={move} onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={finish}>
           {crossGuides
@@ -96,6 +166,8 @@ export function InlineHandwritingPad({ label, strokes, onChange, readOnly, word 
         justify={compact ? 'center' : crossGuides ? 'end' : 'between'} align="center" gap={compact ? '1' : crossGuides ? '2' : '0'}
         wrap={compact ? 'wrap' : 'nowrap'} minHeight={compact ? '56px' : undefined}
         height="100%" p={crossGuides ? '0' : '1'} pt={crossGuides ? '2' : undefined}>
+        {canRecover && drawing && <Button type="button" size="2" color="orange" variant="soft"
+          aria-label={`恢复${label}书写`} onClick={() => endStroke()}>恢复书写</Button>}
         {showInkTools && <IconButton size={toolSize} className={toolClass} variant={toolVariant} radius={toolRadius} color="gray"
           title="撤销最后一笔" aria-label={`撤销${label}最后一笔`} disabled={drawing || !strokes.length}
           onClick={() => onChange(strokes.slice(0, -1))}>

@@ -1,23 +1,26 @@
+import type { WritingDraft } from './writingDraft'
 import { supabase } from '@rosie/core'
 import type { ChineseBookSlug } from '../utils/chinese-books'
 import type { SpecialScope } from './selection'
-import type { SpecialAttempt, SpecialCell, SpecialStartResult, SpecialNextPreview, SpecialSubmitResult } from './types'
+import type { GradedCell, SpecialAttempt, SpecialCell, SpecialStartResult, SpecialNextPreview, SpecialSubmitResult } from './types'
 
 export { specialKindLabels } from './types'
 
 export type SpecialOverview = { pendingCount: number; recent: SpecialAttempt[] }
-export type ParentDecision = { index: number; correct: boolean }
+export type ParentDecision = { index: number; correct: boolean; previous?: GradedCell['outcome'] }
 
 async function request<T>(owner: string, query: string, body?: object, signal?: AbortSignal): Promise<T> {
   const { data, error } = await supabase.auth.getSession()
   if (error || !data.session || data.session.user.id !== owner) throw new Error('请重新登录后再试。')
+  const payload = body ? JSON.stringify(body) : undefined
   const response = await fetch('/api/chinese/special' + query, {
     method: body ? 'POST' : 'GET',
     headers: {
       Authorization: 'Bearer ' + data.session.access_token,
       ...(body ? { 'Content-Type': 'application/json' } : {}),
     },
-    body: body ? JSON.stringify(body) : undefined,
+    body: payload,
+    keepalive: !!body && 'action' in body && body.action === 'draft' && !!payload && payload.length < 60_000,
     cache: 'no-store',
     signal,
   })
@@ -48,6 +51,11 @@ export function previewPractice(owner: string, currentId: string, signal: AbortS
   return request<SpecialNextPreview>(owner, '?previewAfter=' + encodeURIComponent(currentId), undefined, signal)
 }
 
+export function syncWritingDraft(owner: string, id: string, base: string | null, draft: WritingDraft, previous?: string) {
+  return request<{ status: 'saved' | 'closed' | 'conflict' }>(owner, '',
+    { action: 'draft', id, base, draft, previous }, AbortSignal.timeout?.(12_000))
+}
+
 export function submitPractice(owner: string, id: string, cells: SpecialCell[], nextRequestId: string, preview?: SpecialNextPreview, signal?: AbortSignal) {
   return request<SpecialSubmitResult>(owner, '', {
     action: 'submit', id, cells, next: { requestId: nextRequestId, previewMode: true,
@@ -55,10 +63,17 @@ export function submitPractice(owner: string, id: string, cells: SpecialCell[], 
   }, signal)
 }
 
-export function readReviews(owner: string, book: ChineseBookSlug, pin: string, offset: number) {
-  return request<{ attempts: SpecialAttempt[]; hasMore: boolean }>(owner, '', { action: 'reviews', book, pin, offset })
+export function readReviews(owner: string, book: ChineseBookSlug, pin: string, offset: number, history = false) {
+  return request<{ attempts: SpecialAttempt[]; hasMore: boolean }>(owner, '', { action: 'reviews', book, pin, offset, history })
 }
 
 export function saveReview(owner: string, id: string, pin: string, decisions: ParentDecision[]) {
   return request<{ attempt: SpecialAttempt }>(owner, '', { action: 'grade', id, pin, decisions })
+}
+
+export function refineSubmission(owner: string, id: string, batch: string, readings: unknown[],
+  indices: number[], image?: string) {
+  return request<{ cells: GradedCell[] }>(owner, '', {
+    action: 'refine-ink', id, batch, readings, indices, image,
+  }, AbortSignal.timeout?.(27_000))
 }

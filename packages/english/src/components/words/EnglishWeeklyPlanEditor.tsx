@@ -14,6 +14,7 @@ import {
   getOrderedLessons,
   getAllStages,
   compareStages,
+  englishPlanDisplayName,
   wordKey,
   lessonChipTag,
 } from '../../utils/english-helpers'
@@ -134,8 +135,12 @@ export default function EnglishWeeklyPlanEditor({ vocab, editPlanId, createDaily
   if (editPlanId && initializedForm === formKey && originalSettings?.key !== formKey) {
     setOriginalSettings({ key: formKey, settings })
   }
+  // Show the same fallback as the plan list without saving it as a custom name.
+  const customName = editingPlan && !editingPlan.name && planName.trim() === englishPlanDisplayName(editingPlan)
+    ? ''
+    : planName.trim()
   const onlyNameChanged = Boolean(editingPlan?.id && initializedForm === formKey &&
-    originalSettings?.settings === settings && planName.trim() !== (editingPlan.name ?? ''))
+    originalSettings?.settings === settings && customName !== (editingPlan.name ?? ''))
 
   // arrange-step state
   const [draftDays, setDraftDays] = useState<WeeklyPlanDay[]>([])
@@ -337,7 +342,7 @@ export default function EnglishWeeklyPlanEditor({ vocab, editPlanId, createDaily
 
   const openEditPlan = useCallback(
     (plan: WeeklyPlan) => {
-      setPlanName(plan.name ?? '')
+      setPlanName(englishPlanDisplayName(plan))
       setPlanStartDate(plan.weekStart)
       setPlanEndDateStr(planEndDate(plan))
       setEditingPlanStart(plan.weekStart)
@@ -596,7 +601,7 @@ export default function EnglishWeeklyPlanEditor({ vocab, editPlanId, createDaily
           : undefined
       const weekStartDay = new Date(planStartDate + 'T12:00:00').getDay()
       const planBase: WeeklyPlan = {
-        name: planName.trim() || undefined,
+        name: customName || undefined,
         weekStart: planStartDate,
         unit: activeLessons.map((l) => l.unit).join(', '),
         lesson: activeLessons.map((l) => l.lesson).join(', '),
@@ -656,7 +661,7 @@ export default function EnglishWeeklyPlanEditor({ vocab, editPlanId, createDaily
     [
       activeLesson,
       activeLessons,
-      planName,
+      customName,
       planStartDate,
       savePlan,
       practice,
@@ -716,7 +721,7 @@ export default function EnglishWeeklyPlanEditor({ vocab, editPlanId, createDaily
     setSaving(true)
     setSaveError('')
     try {
-      await renamePlan(editingPlan.id, planName)
+      await renamePlan(editingPlan.id, customName)
       router.push('/setting/plans/english')
     } catch {
       setSaveError('名称保存失败，请重试。')

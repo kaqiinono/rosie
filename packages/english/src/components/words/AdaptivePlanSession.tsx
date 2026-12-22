@@ -11,6 +11,8 @@ import { fetchStageVocab, readCachedStageVocab } from '../../hooks/useWordData'
 import { useWeeklyPlan } from '../../hooks/useWeeklyPlan'
 import { wordMasteryStore } from '../../hooks/useWordMastery'
 import { buildQuizOptions, findWordByKey, wordKey } from '../../utils/english-helpers'
+import { orderPlanQuestions } from '../../utils/planQuestionOrder'
+import { writingLevel } from '../../utils/spellingTraining'
 import { activateWord, isUnfinishedSameDayActivation } from '../../utils/adaptivePlanBoxes'
 import {
   buildConsolidateExemptSet,
@@ -52,6 +54,7 @@ import { useWordsContext } from '../../WordsContext'
 import AdaptivePlanProgressBar from './AdaptivePlanProgressBar'
 import AdaptivePlanStageBoard from './AdaptivePlanStageBoard'
 import AdaptivePlanStageRoadmap from './AdaptivePlanStageRoadmap'
+import PlanAnswerCard from './PlanAnswerCard'
 import QuizQuestionBody from './QuizQuestionBody'
 import StudyPhase from './StudyPhase'
 import TodayWordDetailModal from './TodayWordDetailModal'
@@ -68,18 +71,11 @@ type AdaptivePlanSessionProps = {
 type Phase = 'hub' | 'review' | 'study' | 'final' | 'boss' | 'boss_sink' | 'done'
 
 type QuizSlot = {
+  spellingLevel?: QuizQuestion['spellingLevel']
   key: string
   type: QuizQuestion['type']
   revealedHalf?: number
   reinforcement?: boolean
-}
-
-type QuizSlotGroup = {
-  slots: QuizSlot[]
-  cursor: number
-  minGap: number
-  forcePair: boolean
-  lastPick: number
 }
 
 type RoundWordStatus = {
@@ -837,9 +833,12 @@ export default function AdaptivePlanSession({
       const shuffledKeys = [...keys].sort((a, b) => ranks.get(a)! - ranks.get(b)!)
 
       let choiceIndex = 0
-      const groups: QuizSlotGroup[] = []
+      const groups: QuizSlot[][] = []
+      const words: { entry: WordEntry }[] = []
       for (const key of shuffledKeys) {
-        if (!findWordByKey(vocab, key)) continue
+        const entry = findWordByKey(vocab, key)
+        if (!entry) continue
+        words.push({ entry })
         const row = progressByKey.get(key)
         const box = resolveFamiliarityBox(row, masteryMap[key])
         const choiceType: 'A' | 'B' = choiceIndex % 2 === 0 ? 'A' : 'B'
@@ -847,41 +846,12 @@ export default function AdaptivePlanSession({
         const types = opts?.boss
           ? bossQuizTypesForWord(row, masteryMap[key], 1)
           : quizTypesForWord(row, masteryMap[key], { choiceType })
-        groups.push({
-          slots: types.map((type) => ({ key, type })),
-          cursor: 0,
-          // Stage 1 tests both recognition directions with a small gap; Stage 2
-          // pairs choice+writing immediately; Stage 3 delays the writing check.
-          minGap: opts?.boss ? 0 : box === 1 ? 2 : box === 3 ? 3 : 0,
-          forcePair: types.length > 1 && box === 2,
-          lastPick: -100,
-        })
+        const level = opts?.boss ? 6 : writingLevel(plan?.scope.spellingMode, box, row?.streakWrong)
+        groups.push(types.map(type => ({ key, type, spellingLevel: type === 'C' ? level : undefined })))
       }
-
-      const ordered: QuizSlot[] = []
-      let forcedGroup: QuizSlotGroup | null = null
-      while (groups.some((group) => group.cursor < group.slots.length)) {
-        const available = groups.filter((group) => group.cursor < group.slots.length)
-        const eligibleFollowups = available.filter(
-          (group) => group.cursor > 0 && ordered.length - group.lastPick - 1 >= group.minGap,
-        )
-        const unstarted = available.filter((group) => group.cursor === 0)
-        const pool: QuizSlotGroup[] = forcedGroup
-          ? [forcedGroup]
-          : eligibleFollowups.length > 0
-            ? eligibleFollowups
-            : unstarted.length > 0
-              ? unstarted
-              : available
-        const group: QuizSlotGroup = pool[(seed + ordered.length * 17) % pool.length]!
-        ordered.push(group.slots[group.cursor]!)
-        group.cursor += 1
-        group.lastPick = ordered.length - 1
-        forcedGroup = group.forcePair && group.cursor < group.slots.length ? group : null
-      }
-      return ordered
+      return orderPlanQuestions(groups, words, seed)
     },
-    [masteryMap, rows, vocab],
+    [masteryMap, plan?.scope.spellingMode, rows, vocab],
   )
 
   const startReview = useCallback(() => {
@@ -937,7 +907,7 @@ export default function AdaptivePlanSession({
           ...buildSlots(keys.filter((key) => !assisted.has(key))),
           ...uniqueKeys(keys)
             .filter((key) => assisted.has(key))
-            .map((key): QuizSlot => ({ key, type: 'C', reinforcement: true })),
+            .map((key): QuizSlot => ({ key, type: 'C', reinforcement: true, spellingLevel: 6 })),
         ],
       )
       setCurQ(0)
@@ -983,6 +953,7 @@ export default function AdaptivePlanSession({
             key: outcome.wordKey,
             type,
             reinforcement: true,
+            spellingLevel: type === 'C' ? 6 : undefined,
             // A fully missed spelling word gets the same gentle half-letter
             // bridge used by the standalone/weekly rescue flow.
             revealedHalf:
@@ -1550,7 +1521,8 @@ export default function AdaptivePlanSession({
     const slot = quizSlots[curQ]
     if (!slot) return null
     const entry = findWordByKey(vocab, slot.key)
-    return entry ? { word: entry, type: slot.type, revealedHalf: slot.revealedHalf } : null
+    return entry ? { word: entry, type: slot.type, revealedHalf: slot.revealedHalf,
+      spellingLevel: slot.spellingLevel ?? (slot.type === 'C' ? 6 : undefined) } : null
   }, [curQ, quizSlots, vocab])
 
   // Recover a race that already entered quiz/final with empty slots (vocab was
@@ -1610,9 +1582,11 @@ export default function AdaptivePlanSession({
       if (!q) return
       const key = wordKey(q.word)
       const usedHelpCount = helpClicks[key] ?? 0
-      const usedHelp = usedHelpCount > 0 || info.usedContextHint === true
+      const guided = q.type === 'C' && ((q.spellingLevel ?? 6) < 6 || !!q.revealedHalf)
+      const usedHelp = guided || usedHelpCount > 0 || info.usedContextHint === true
       const outcome = {
         wordKey: key,
+        guidedSpelling: guided && !usedHelpCount && !info.usedContextHint,
         correct: info.finalCorrect,
         quizType: q.type,
         usedRetry: info.usedRetry,
@@ -1732,6 +1706,7 @@ export default function AdaptivePlanSession({
     question: currentQuestion,
     onCommit: handleQuizCommit,
     onAdvance: advanceQuiz,
+    autoAdvanceMs: 0,
     allowRetry: phase !== 'boss' && phase !== 'boss_sink',
   })
 
@@ -2074,7 +2049,7 @@ export default function AdaptivePlanSession({
     )
     const currentReward = adaptiveQuestionReward(currentQuestion.type, {
       usedRetry: runner.attempt === 'retry',
-      usedHelp: (helpClicks[wordKey(currentQuestion.word)] ?? 0) > 0,
+      usedHelp: (currentQuestion.spellingLevel ?? 6) < 6 || !!currentQuestion.revealedHalf || (helpClicks[wordKey(currentQuestion.word)] ?? 0) > 0,
     })
     return (
       <div className="mx-auto max-w-[1280px] px-4 py-5">
@@ -2144,16 +2119,24 @@ export default function AdaptivePlanSession({
             </span>
           </div>
         </div>
-        <QuizQuestionBody
-          question={currentQuestion}
-          options={quizOptions}
-          score={score}
-          total={quizSlots.length}
-          runner={runner}
-          questionKey={`${phase}-${curQ}-${currentQuestion.word.word}`}
-          onHelpReveal={handleHelpReveal}
-          onMagicReveal={handleHelpReveal}
-        />
+        {runner.answered && runner.wasCorrect === false ? (
+          <PlanAnswerCard currentQuestion={currentQuestion} runner={runner} isSettling={settling} />
+        ) : (
+          <QuizQuestionBody
+            externalFeedback
+            question={currentQuestion}
+            options={quizOptions}
+            score={score}
+            total={quizSlots.length}
+            runner={runner}
+            questionKey={`${phase}-${curQ}-${currentQuestion.word.word}`}
+            onHelpReveal={handleHelpReveal}
+            onMagicReveal={handleHelpReveal}
+          />
+        )}
+        {runner.attempt === 'retry' && (
+          <div role="status" className="mt-3 text-center font-bold text-amber-200">再试一次</div>
+        )}
       </div>
     )
   }

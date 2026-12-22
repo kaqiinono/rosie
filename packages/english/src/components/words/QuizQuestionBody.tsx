@@ -40,6 +40,7 @@ interface QuizQuestionBodyProps {
   spellButtonStyle?: SpellButtonStyle
   /** When a monster-eat overlay is taking over advancing (WeeklyPlanSession only), suppress the inline 下一题 button. Optional; defaults false so other callers are unaffected. */
   eatenSceneActive?: boolean
+  externalFeedback?: boolean
   fullWidth?: boolean
 }
 
@@ -64,6 +65,7 @@ function QuestionBody({
   onMagicReveal,
   spellButtonStyle,
   eatenSceneActive = false,
+  externalFeedback = false,
   fullWidth = false,
 }: QuizQuestionBodyProps) {
   const isA = question.type === 'A'
@@ -360,7 +362,7 @@ function QuestionBody({
               const isWrongAttempted = runner.wrongChoices.has(o.word)
               let cls = 'bg-white/[.04] border-white/[.09] text-[#f0f0ff]'
               let labelCls = 'text-[#a78bfa]/60'
-              if (runner.answered && isCorrect) {
+              if (!externalFeedback && runner.answered && isCorrect) {
                 cls =
                   'border-[#4ade80] bg-[rgba(74,222,128,.12)] text-[#4ade80] shadow-[0_0_16px_rgba(74,222,128,.18)]'
                 labelCls = 'text-[#4ade80]/70'
@@ -402,7 +404,7 @@ function QuestionBody({
           </div>
         )}
 
-        {isMultiChoice && runner.attempt === 'retry' && (
+        {!externalFeedback && isMultiChoice && runner.attempt === 'retry' && (
           <div
             role="status"
             aria-live="polite"
@@ -415,11 +417,13 @@ function QuestionBody({
         {isC && (
           <SpellTiles
             key={questionKey}
+            spellingLevel={question.spellingLevel}
             word={question.word.word}
             entry={question.word}
             onSubmit={runner.handleSpellSubmit}
             answered={runner.answered}
-            isCorrect={runner.spellOk}
+            externalFeedback={externalFeedback}
+            isCorrect={externalFeedback && runner.answered ? null : runner.spellOk}
             attempt={runner.attempt}
             onRetryAcknowledged={runner.acknowledgeSpellRetry}
             revealedHalf={question.revealedHalf}
@@ -438,7 +442,7 @@ function QuestionBody({
           />
         )}
 
-        {runner.attempt === 'done' && runner.wasCorrect === false && !eatenSceneActive && (
+        {runner.attempt === 'done' && runner.wasCorrect === false && !externalFeedback && !eatenSceneActive && (
           <div className="flex flex-wrap justify-center gap-2">
             <Button onClick={runner.requestAdvance} variant="solid" color="violet" size="2">
               下一题 →

@@ -2,12 +2,14 @@ import 'server-only'
 import { createHash } from 'node:crypto'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import {
-  isOptionalWriting, practiceOutcome, resolveCharacterChoice,
+  parseWritingDraft, type WritingDraft,
+  isOptionalWriting, practiceOutcome, resolveCharacterChoice, decideInk, parseReading, type InkEvidence,
   buildSpecialBank, readSpecialCatalog, specialProgress, specialQuestionHeld, specialKindsForBook, specialWordKind,
   hasRecitationTarget, specialLessonOptions, specialPracticeHref, WRITING_AIDS, type ChineseBookSlug, type GradedCell, type RecitationTarget,
   type SpecialAttempt, type SpecialKind, type SpecialQuestion, type PracticeOrder, type SpecialStartResult,
   type SpecialNextPreview, type SpecialSubmitResult,
 } from '@rosie/chinese/special-bank'
+import { runHandwritingModel, visionTask } from './handwriting-vision'
 import { isValidParentPin, verifyParentPin } from './parent-pin'
 import { isDistributedRateLimited, isLocallyRateLimited } from './rate-limit'
 
@@ -51,6 +53,7 @@ type StoredScope = {
 
 type Stored = Pick<SpecialAttempt, 'id' | 'book' | 'cells' | 'created_at'> & {
   question: SpecialQuestion & StoredScope
+  writing_draft?: WritingDraft | null
   revision?: number
   in_round?: boolean
 }
@@ -94,6 +97,7 @@ function present(row: Stored): SpecialAttempt & Required<Pick<SpecialAttempt, 'u
   return { id: row.id, book: row.book, question: resolveCharacterChoice(question, row.id), units: scopeUnits ?? [question.unit],
     lessonKeys: scopeLessonKeys, recitation: scopeRecitation, kinds: storedKinds(row.book, row.question), order: scopeOrder ?? 'lesson',
     skipPracticed: scopeSkipPracticed !== false,
+    ...(row.cells === null && row.writing_draft && { draft: row.writing_draft }),
     cells: row.cells, created_at: row.created_at }
 }
 
@@ -251,6 +255,40 @@ async function practiceResult(db: SupabaseClient, owner: string, row: Stored) {
   return { attempt }
 }
 
+// Scope identity follows the plan link. A pass is checked separately so a new
+// round can never restore the bookmark from the preceding round.
+function checkpointScope(scope: StoredScope) {
+  const fields = [scope.scopeUnits, scope.scopeLessonKeys, scope.scopeKinds, scope.scopeOrder ?? 'lesson',
+    scope.scopeSkipPracticed !== false, scope.scopeRecitation]
+  return createHash('sha256').update(JSON.stringify(fields)).digest('hex')
+}
+
+async function resumeCheckpoint(db: SupabaseClient, owner: string, book: ChineseBookSlug,
+  scope: StoredScope, bank: SpecialQuestion[], holds: string[]): Promise<SpecialAttempt | undefined> {
+  const query = db.from(TABLE).select(`${COLUMNS},writing_draft`)
+    .eq('user_id', owner).eq('book', book).is('cells', null)
+    .eq('writing_draft->>scopeKey', checkpointScope(scope))
+  if (!scope.scopeGroup) query.eq('in_round', true)
+  const { data: row, error } = await query.order('writing_draft->>savedAt', { ascending: false })
+    .limit(1).maybeSingle<Stored>()
+  if (error) throw error
+  if (!row || row.cells !== null || !row.writing_draft || checkpointScope(row.question) !== checkpointScope(scope)) return
+  const index = bank.findIndex(q => q.key === row.question.key)
+  if (index < 0 || specialQuestionHeld(row.question, holds)) return
+  if (scope.scopeGroup) {
+    const latest = await db.rpc('chinese_special_latest_pass', {
+      p_user: owner, p_book: book, p_group: scope.scopeGroup,
+    })
+    if (latest.error) throw latest.error
+    if (!latest.data || latest.data !== row.question.scopePass) return
+  }
+  const done = await completedIndexes(db, owner, book, bank, row.question.scopePass)
+  if (done.includes(index)) return
+  const attempt = { ...present(row), progress: specialProgress(bank, done) }
+  prepareChoices(owner, attempt, row, bank, done, holds)
+  return attempt
+}
+
 export async function startQuestion(db: SupabaseClient, owner: string, body: Record<string, unknown>): Promise<SpecialStartResult> {
   const book = parseBook(body.book)
   const id = parseId(body.requestId)
@@ -268,7 +306,7 @@ export async function startQuestion(db: SupabaseClient, owner: string, body: Rec
   const units = [...new Set<number>(body.units)].sort((a, b) => a - b)
   const recitation = parseRecitation(body, kinds, units)
   // A retry must recover the reserved question even after a curriculum edit.
-  const existing = await db.from(TABLE).select(COLUMNS).eq('user_id', owner).eq('id', id).maybeSingle<Stored>()
+  const existing = await db.from(TABLE).select(`${COLUMNS},writing_draft`).eq('user_id', owner).eq('id', id).maybeSingle<Stored>()
   if (existing.error) throw existing.error
   if (existing.data && existing.data.book !== book) throw new SpecialError('练习教材不一致。')
   const lessonKeys = existing.data ? existing.data.question.scopeLessonKeys : parseLessonKeys(book, units, body.lessonKeys)
@@ -289,6 +327,10 @@ export async function startQuestion(db: SupabaseClient, owner: string, body: Rec
   const source = await catalog(db, book)
   const candidates = buildSpecialBank(book, units, kinds, source, order, lessonKeys, recitation)
   if (!candidates.length) return { attempt: null, empty: true, progress: specialProgress(candidates, []) }
+  if ((body.resumePending === true || recitation) && body.restart !== true && body.afterId === undefined) {
+    const attempt = await resumeCheckpoint(db, owner, book, scope, candidates, source.holds)
+    if (attempt) return { attempt }
+  }
   const { data, error } = await db.rpc('advance_chinese_special_practice', {
     p_user: owner, p_id: id, p_book: book, p_scope: scope, p_keys: candidates.map(q => q.key),
     p_candidates: candidates, p_restart: body.restart === true, p_resume: body.resumePending === true,
@@ -305,15 +347,41 @@ export async function startQuestion(db: SupabaseClient, owner: string, body: Rec
   return { attempt }
 }
 
-async function readStored(db: SupabaseClient, owner: string, id: string) {
-  const { data, error } = await db.from(TABLE).select(`${COLUMNS},revision`).eq('user_id', owner).eq('id', id).maybeSingle<Stored>()
+async function readStored(db: SupabaseClient, owner: string, id: string, withDraft = false) {
+  const fields = withDraft ? `${COLUMNS},revision,writing_draft` : `${COLUMNS},revision`
+  const { data, error } = await db.from(TABLE).select(fields).eq('user_id', owner).eq('id', id).maybeSingle<Stored>()
   if (error) throw error
   if (!data) throw new SpecialError('未找到这次语文练习。', 404)
   return data
 }
 
 export async function readAttempt(db: SupabaseClient, owner: string, id: string) {
-  return practiceResult(db, owner, await readStored(db, owner, id))
+  return practiceResult(db, owner, await readStored(db, owner, id, true))
+}
+
+export async function saveWritingDraft(db: SupabaseClient, owner: string, body: Record<string, unknown>) {
+  const id = parseId(body.id)
+  const base = body.base === null ? null : parseId(body.base)
+  const { data: row, error } = await db.from(TABLE).select('question,version:writing_draft->>version')
+    .eq('user_id', owner).eq('id', id).is('cells', null)
+    .maybeSingle<{ question: Stored['question']; version: string | null }>()
+  if (error) throw error
+  if (!row) return { status: 'closed' }
+  const draft = parseWritingDraft(row.question, body.draft)
+  if (!draft || draft.version === base) throw new SpecialError('书写草稿格式无效。')
+  if (row.version === draft.version) return { status: 'saved' }
+  // A manual save can succeed even though the browser never saw its response.
+  // Accept that specific revision as an alternate base, never an unrelated edit.
+  if (row.version !== base && (typeof body.previous !== 'string' || row.version !== body.previous)) return { status: 'conflict' }
+
+  // Check the version again in the UPDATE. Submission and other devices can race the read.
+  const checkpoint = { ...draft, scopeKey: checkpointScope(row.question), savedAt: new Date().toISOString() }
+  const update = db.from(TABLE).update({ writing_draft: checkpoint })
+    .eq('user_id', owner).eq('id', id).is('cells', null)
+  const guarded = row.version === null ? update.is('writing_draft', null) : update.eq('writing_draft->>version', row.version)
+  const result = await guarded.select('id').maybeSingle()
+  if (result.error) throw result.error
+  return { status: result.data ? 'saved' : 'conflict' }
 }
 
 type PreviewContext = { row: Stored; bank: SpecialQuestion[]; holds: string[]; until: number }
@@ -441,10 +509,67 @@ function markCells(question: SpecialQuestion, input: unknown): GradedCell[] {
       return { strokes, recognized: null, skipped: true, outcome: 'skipped', ...writing }
     }
     if (!strokes.length) throw new SpecialError(optional ? '请练写或选择跳过。' : '请写完必写字。')
-    const outcome = practiceOutcome(question, index, aids, guided) ??
-      (recognized === null ? 'pending' : recognized === expected[index] ? 'correct' : 'incorrect')
-    return { strokes, recognized, outcome, ...writing, ...(guided && { guided, mistakes: Number(cell.mistakes) }) }
+    const outcome = practiceOutcome(question, index, aids, guided)
+    if (outcome) return { strokes, recognized, outcome, ...writing, ...(guided && { guided, mistakes: Number(cell.mistakes) }) }
+    // Old clients and incomplete model results can still submit. A single transcription
+    // is never a grade. Never accept client-supplied outcomes or cloud confirmations.
+    const raw = cell.evidence
+    if (!isRecord(raw) || typeof raw.batch !== 'string' || !/^[a-f0-9-]{36}$/i.test(raw.batch)) {
+      return { strokes, recognized: null, outcome: 'pending' }
+    }
+    const evidence: InkEvidence = { batch: raw.batch, local: parseReading(raw.local) }
+    const decision = decideInk(expected[index], strokes, evidence)
+    evidence.complete = !!evidence.local && !decision.needsVision
+    return { strokes, evidence, recognized: decision.recognized, outcome: decision.outcome }
   })
+}
+
+// The original answer and the reservation for the next question are already committed.
+// This request can only finalize pending cells of the same submission, never resubmit it.
+export async function refineInk(db: SupabaseClient, owner: string, body: Record<string, unknown>, signal: AbortSignal) {
+  const id = parseId(body.id)
+  const row = await readStored(db, owner, id)
+  const readings = body.readings
+  if (!row.cells || !Array.isArray(readings) || readings.length !== row.cells.length) {
+    throw new SpecialError('笔迹与记录不匹配。')
+  }
+  const expected = Array.from(row.question.answer)
+  const needs: number[] = []
+  let changed = false
+  const cells = row.cells.map((cell, index): GradedCell => {
+    const saved = cell.evidence
+    if (cell.manual || cell.outcome !== 'pending' || !saved || saved.complete || saved.batch !== body.batch) return cell
+    const evidence: InkEvidence = { ...saved, local: saved.local ?? parseReading(readings[index]), complete: true }
+    const decision = decideInk(expected[index], cell.strokes, evidence)
+    if (decision.needsVision) needs.push(index)
+    changed = true
+    return { ...cell, evidence, outcome: decision.outcome, recognized: decision.recognized }
+  })
+  if (!changed) return { cells }
+  // Bind the order of the numbered image to the cells selected by the server.
+  const indices = body.indices
+  if (needs.length && needs.length <= 12 && Array.isArray(indices) && indices.length === needs.length &&
+      needs.every((index, i) => index === indices[i])) {
+    const task = visionTask({ image: body.image, types: needs.map(() => 'hanzi') })
+    if (task) {
+      const response = await runHandwritingModel(owner, task, signal)
+      const result = response.ok ? await response.json().catch(() => null) : null
+      const votes: unknown = result?.readings
+      needs.forEach((index, position) => {
+        const cell = cells[index]
+        const vote = Array.isArray(votes) && votes.length === needs.length ? votes[position] : null
+        const evidence = { ...cell.evidence!, vision: typeof vote === 'string' ? vote : null }
+        const decision = decideInk(expected[index], cell.strokes, evidence)
+        cells[index] = { ...cell, evidence, outcome: decision.outcome, recognized: decision.recognized }
+      })
+    }
+  }
+  const revision = row.revision!
+  const { data, error } = await db.from(TABLE).update({ cells, revision: revision + 1 })
+    .eq('user_id', owner).eq('id', id).eq('revision', revision).select('id').maybeSingle()
+  if (error) throw error
+  // A parent or another request won the revision race. Never overwrite their decision.
+  return { cells: data ? cells : (await readStored(db, owner, id)).cells }
 }
 
 async function saveAnswer(db: SupabaseClient, owner: string, id: string, input: unknown): Promise<Stored> {
@@ -514,6 +639,7 @@ export async function submitQuestion(db: SupabaseClient, owner: string, id: stri
       previews.delete(owner + '/' + id)
       const result = data as AdvanceResult
       current.cells = result.prior_cells ?? cells
+      delete current.draft
       current.progress = specialProgress(bank, result.completed_indexes)
       if (result.retry) {
         // The preview was taken on another device. Fetch its replacement without resubmitting ink.
@@ -531,7 +657,7 @@ export async function submitQuestion(db: SupabaseClient, owner: string, id: stri
       prepareChoices(owner, reserved, result.next_row, bank, result.completed_indexes, holds)
       if (reserved.question.key === next.key && questionStamp(reserved.question) === next.stamp) {
         return { attempt: current, nextRequestId: reserved.id, confirmed: {
-          id: reserved.id, created_at: reserved.created_at, upcoming: reserved.upcoming,
+          id: reserved.id, created_at: reserved.created_at, upcoming: reserved.upcoming, draft: reserved.draft,
         } }
       }
       return { attempt: current, nextRequestId: reserved.id, next: { attempt: { ...reserved, progress: current.progress } } }
@@ -558,10 +684,15 @@ export async function requireParent(db: SupabaseClient, owner: string, pin: unkn
   if (!await verifyParentPin(pin, data)) throw new SpecialError('家长密码不正确。', 403)
 }
 
-export async function readReviews(db: SupabaseClient, owner: string, book: string, offset: unknown = 0) {
+export async function readReviews(db: SupabaseClient, owner: string, book: string, offset: unknown = 0, history = false) {
   if (typeof offset !== 'number' || !Number.isSafeInteger(offset) || offset < 0) throw new SpecialError('页码无效。')
-  const { data: pending, error } = await db.from(TABLE).select('id').eq('user_id', owner).eq('book', book)
-    .eq('pending', true).order('created_at').order('id').range(offset, offset + REVIEW_PAGE)
+  const query = db.from(TABLE).select('id').eq('user_id', owner).eq('book', book)
+  if (history) {
+    query.in('question->>kind', ['pinyin', 'word', 'extension', 'poem', 'accumulation'])
+      .or('cells.cs.[{"outcome":"correct"}],cells.cs.[{"outcome":"incorrect"}]')
+  } else query.eq('pending', true)
+  const { data: pending, error } = await query.order('created_at', { ascending: !history })
+    .order('id').range(offset, offset + REVIEW_PAGE)
   if (error) throw error
   if (!pending.length) return { attempts: [], hasMore: false }
   const rows = await db.from(HISTORY).select(COLUMNS).eq('user_id', owner).eq('book', book)
@@ -585,7 +716,9 @@ export async function gradeQuestion(db: SupabaseClient, owner: string, id: strin
     const cell = cells[item.index]
     const outcome = item.correct ? 'correct' : 'incorrect'
     if (cell.manual && cell.outcome === outcome) continue
-    if (cell.outcome !== 'pending') throw new SpecialError('该字格已批改，请重新打开。', 409)
+    const correctable = !cell.manual && !current.question.choice && cell.strokes.length > 0 &&
+      (cell.outcome === 'correct' || cell.outcome === 'incorrect') && item.previous === cell.outcome
+    if (cell.outcome !== 'pending' && !correctable) throw new SpecialError('该字格已更新，请重新打开。', 409)
     cells[item.index] = { ...cell, manual: true, outcome }
     changed = true
   }

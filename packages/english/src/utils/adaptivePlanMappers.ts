@@ -1,3 +1,4 @@
+import { parseSpellingMode } from './spellingTraining'
 import type {
   AdaptivePlanMode,
   AdaptivePlanScope,
@@ -72,6 +73,7 @@ function stringArrayOrUndefined(value: unknown): string[] | undefined {
 function parseScope(value: unknown): AdaptivePlanScope {
   if (!isRecord(value)) return {}
   return {
+    ...(value.spellingMode ? { spellingMode: parseSpellingMode(value.spellingMode) } : {}),
     ...(stringArrayOrUndefined(value.stages) ? { stages: stringArrayOrUndefined(value.stages) } : {}),
     ...(stringArrayOrUndefined(value.lessonKeys)
       ? { lessonKeys: stringArrayOrUndefined(value.lessonKeys) }

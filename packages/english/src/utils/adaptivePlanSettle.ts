@@ -5,6 +5,7 @@ import type { AdaptivePlanStats, AdaptivePlanWordProgress } from './adaptivePlan
 import { classifyPlanWords } from './english-helpers'
 
 export type SessionOutcome = {
+  guidedSpelling?: boolean
   wordKey: string
   correct: boolean
   answeredAt?: string
@@ -115,9 +116,16 @@ export type SettleStep3Args = {
  */
 export function settleStep3(args: SettleStep3Args): SettleResult {
   const { progressRows, results, masteryByKey, consolidateExemptSet, today } = args
-  const collapsed = collapseSessionOutcomes(results)
+  // A planned scaffold isn't a failed test. Only waive it if the learner
+  // subsequently passes an unassisted whole-word check in this round.
+  const verified = new Set<string>()
+  const assessed = results.slice().reverse().filter(result => {
+    if (result.quizType === 'C' && isIndependentCorrectOutcome(result)) verified.add(result.wordKey)
+    return !(result.guidedSpelling && result.correct && !result.usedRetry && verified.has(result.wordKey))
+  }).reverse()
+  const collapsed = collapseSessionOutcomes(assessed)
   const blockedAdvanceKeys = new Set(
-    results.filter((result) => !isIndependentCorrectOutcome(result)).map((result) => result.wordKey),
+    assessed.filter((result) => !isIndependentCorrectOutcome(result)).map((result) => result.wordKey),
   )
   const byKey = progressMap(progressRows)
 

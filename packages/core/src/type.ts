@@ -258,7 +258,11 @@ export type EnglishPlanExtraQuestion =
 export type EnglishPlanQuestionFormat = { type: QuizType } | EnglishPlanExtraQuestion
 export type EnglishPlanQuizType = EnglishPlanQuestionFormat['type']
 
+export type SpellingMode = 'smart' | 'phonics' | 'mixed' | 'letters'
+export type SpellingLevel = 1 | 2 | 3 | 4 | 5 | 6
+
 export interface EnglishPlanAttempt {
+  spellingLevel?: SpellingLevel
   id: string
   key: string
   wordEntryId?: string
@@ -270,6 +274,7 @@ export interface EnglishPlanAttempt {
 }
 
 export interface EnglishPlanPractice {
+  spellingMode?: SpellingMode
   mode: 'adaptive' | 'all' | 'random'
   consolidateTypes: EnglishPlanQuizType[]
   previewTypes: EnglishPlanQuizType[]
@@ -343,6 +348,7 @@ export interface WeeklyPlanSessionStash {
   studyIdx: number
   words: { key: string; kind: 'consolidate' | 'preview' }[]
   quizQs: (EnglishPlanQuestionFormat & {
+    spellingLevel?: SpellingLevel
     key: string
     kind: 'consolidate' | 'preview'
     revealedHalf?: number
@@ -850,6 +856,7 @@ export type RescueRole =
   | 'reinforce-half' // 半对补练（同题型）
 
 export interface QuizQuestion {
+  spellingLevel?: SpellingLevel
   word: WordEntry
   type: QuizType
   /** C 类补练时露出多少字母（半字母露出），undefined = 全 mask */

@@ -199,3 +199,6 @@ With `crossGuides`, `compactTools` reserves a centered row for `trailingAction` 
 `FlowRadioCards` / `FlowCheckboxCards` wrap Radix card roots for content-width flex wrapping (default size 2). Use the corresponding Themes `.Item` children. Layout/target sizing belongs to themes.css; callers do not override card styling.
 
 Flow choice cards accept `layout="equal"` for course lists: equal-width responsive columns, wrapping long labels, one column in narrow containers. Default `flow` retains compact intrinsic-width choices.
+
+`InlineHandwritingPad crossGuides` releases interrupted strokes on focus loss, hidden page, missed pointer-up and the next primary contact. A stationary pen offers manual recovery without an idle cutoff. Completed ink is retained. Other input modes keep their cancellation behavior.
+`@rosie/ui/handwriting-ocr` exports the browser-only Paddle worker client and numbered ink renderer used by Chinese dictation and workbook recognition. It does not score or upload answers.

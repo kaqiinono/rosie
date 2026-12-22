@@ -2,10 +2,44 @@
 
 import { useCallback, useEffect, useRef } from 'react'
 import { notifyPlanCompletion, todayStr } from '@rosie/core'
-import { previewPractice, startPractice, submitPractice } from './client'
+import { inkImage } from '@rosie/ui/handwriting-ocr'
+import { clearWritingDraft } from './writingSession'
+import { decideInk } from './inkPolicy'
+import { readInk } from './inkReader'
+import { previewPractice, refineSubmission, startPractice, submitPractice } from './client'
 import { chineseSpecialPlanProgressStore } from './plans'
 import type { SpecialScope } from './selection'
 import type { SpecialAttempt, SpecialCell, SpecialNextPreview, SpecialStartResult } from './types'
+
+// Run only after the original ink has been saved. Failure or page exit leaves a
+// reviewable attempt. No cloud upload for conflicting votes, hints or skipped cells.
+async function finishGrading(owner: string, saved: SpecialAttempt, submitted: SpecialCell[]) {
+  const cells = saved.cells
+  if (!cells) return
+  const batch = submitted.find(cell => cell.evidence)?.evidence?.batch
+  if (!batch) return
+  const active = cells.map((cell, i) => cell.outcome === 'pending' && !cell.manual &&
+    cell.evidence?.batch === batch && !cell.evidence.complete && submitted[i]?.evidence?.batch === batch)
+  if (!active.some(Boolean)) return
+  const jobs = cells.map((cell, i) => active[i] ? readInk(submitted[i].strokes) : null)
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    await Promise.race([
+      Promise.all(jobs.map(job => job?.done)),
+      new Promise<void>(resolve => { timer = setTimeout(resolve, 12_000) }),
+    ])
+  } finally { clearTimeout(timer) }
+  const readings = cells.map((cell, i) => active[i] ? cell.evidence?.local ?? jobs[i]?.result ?? null : null)
+  const expected = Array.from(saved.question.answer)
+  const indices = cells.flatMap((cell, i) => active[i] &&
+    decideInk(expected[i], cell.strokes, { batch, local: readings[i] }).needsVision ? [i] : [])
+  let image: string | undefined
+  if (indices.length && indices.length <= 12) {
+    try { image = inkImage(indices.map(i => ({ strokes: cells[i].strokes }))) }
+    catch { /* No canvas: keep the local decisions and send the rest to parent review. */ }
+  }
+  return (await refineSubmission(owner, saved.id, batch, readings, indices, image)).cells
+}
 
 type Reservation = { scope: string; id: string; afterId?: string; ready?: SpecialStartResult }
 
@@ -49,7 +83,8 @@ export function useSpecialRequests(owner: string, scope: SpecialScope, attempt: 
     const cells = await prepareCells()
     const prepared = current.upcoming?.[0] ?? (preview.current?.afterId === current.id ? preview.current.value : undefined)
     const saved = await submitPractice(owner, current.id, cells, request.id, prepared,
-      current.question.choice ? AbortSignal.timeout?.(15_000) : undefined)
+      AbortSignal.timeout?.(current.question.choice ? 15_000 : 25_000))
+    if (saved.attempt.cells) clearWritingDraft(owner, current.id)
     chineseSpecialPlanProgressStore.invalidate(owner)
     const progress = saved.attempt.progress
     if (progress && progress.total > 0 && progress.completed >= progress.total) {
@@ -60,7 +95,8 @@ export function useSpecialRequests(owner: string, scope: SpecialScope, attempt: 
       ...saved.attempt, ...saved.confirmed, question: prepared.question, cells: null,
     } } : saved.next
     // Keep the original question reference so PracticeBoard preserves its ink and comparison state.
-    return { attempt: { ...saved.attempt, question: current.question }, next: request.ready }
+    const grading = finishGrading(owner, saved.attempt, cells).catch(() => undefined)
+    return { attempt: { ...saved.attempt, question: current.question }, next: request.ready, grading }
   }
 
   return { reserve, save, clearReservation, reservedAfter: (id: string) => pending.current?.afterId === id }
