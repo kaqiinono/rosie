@@ -22,6 +22,7 @@ export default function WeeklyPlanActions({
     <div className="flex flex-wrap items-center gap-2.5">
       <Button
         onClick={() => onStart(requiredFirst ? 'consolidate' : 'all')}
+        className="min-h-11 w-full bg-[#ffcf52]! font-bold text-[#422600]! hover:bg-[#ffdb78]! sm:w-auto sm:min-w-36"
         variant="solid"
         color="amber"
         size="2"
@@ -29,7 +30,7 @@ export default function WeeklyPlanActions({
         {requiredFirst ? (done ? '重练必做' : '开始必做') : done ? '🔄 重新练习' : '🚀 开始练习'}
       </Button>
       {configured && both && (
-        <Button color="orange" variant="soft" size="2" onClick={() => onStart('preview')}>
+        <Button className="min-h-11 w-full sm:w-auto" color="orange" variant="soft" size="2" onClick={() => onStart('preview')}>
           练习预习词
         </Button>
       )}
