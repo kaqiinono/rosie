@@ -5,7 +5,7 @@ import SpellTiles, { type SpellButtonStyle } from './SpellTiles'
 import { PLAN_TYPE_LABELS } from '../../utils/planQuestionMaterials'
 import { rememberPhonicsGap } from '../../word-rounds/phonics-gap'
 
-export default function PlanExtraQuestionView({ question, word, owner, disabled, wrongChoices, onAnswer, buttonStyle }: {
+export default function PlanExtraQuestionView({ question, word, owner, disabled, wrongChoices, onAnswer }: {
   question: EnglishPlanExtraQuestion
   word: WordEntry
   owner?: string | null
@@ -17,19 +17,24 @@ export default function PlanExtraQuestionView({ question, word, owner, disabled,
   useEffect(() => {
     if (owner && question.type === 'E') rememberPhonicsGap(owner, question.answer, question)
   }, [owner, question])
-  return <Flex direction="column" gap="3" p="4">
-    <Text size="2" weight="bold">{question.type} · {PLAN_TYPE_LABELS[question.type]}</Text>
+  return <Flex direction="column" gap="3" className="min-w-0 px-4 py-4 sm:px-6">
+    <div className="flex items-center gap-2 text-sm font-bold">
+      <span className="grid size-7 place-items-center rounded-lg bg-violet-400/20 text-violet-200">{question.type}</span>
+      {PLAN_TYPE_LABELS[question.type]}
+    </div>
     {question.type === 'E' ? <>
-      <Text size="4">{word.explanation || word.chineseDef}</Text>
-      <Text size="2">选择缺少的字母或字母组合。</Text>
-      <SpellTiles key={wrongChoices?.size ?? 0} word={question.answer}
-        letterGap={{ mask: question.mask, options: question.options, preserveOrder: true }}
-        answered={disabled} isCorrect={null} buttonStyle={buttonStyle} onSubmit={onAnswer} />
+      <Text size="4" className="leading-relaxed [overflow-wrap:anywhere]">{word.explanation || word.chineseDef}</Text>
+      <Text size="2" className="text-[var(--wm-text-dim)]">
+        {wrongChoices?.size ? '补齐红色空格后自动检查。' : '点糖果补齐字母，点已填的字母可以撤回。'}
+      </Text>
+      <SpellTiles key={question.mask} attempt={disabled ? 'done' : wrongChoices?.size ? 'retry' : 'first'} externalFeedback word={question.answer}
+        letterGap={{ mask: question.mask, mode: 'letters' }}
+        answered={disabled} isCorrect={null} buttonStyle="candy" onSubmit={onAnswer} />
     </> : <>
-      <Text size="4">{question.prompt}</Text>
+      <Text size="4" className="leading-relaxed [overflow-wrap:anywhere]">{question.prompt}</Text>
       {question.clue && <Text size="2" color="gray">词义：{question.clue}</Text>}
       <Flex gap="2" wrap="wrap" role="group" aria-label="扩展填空选项">
-        {question.options.map(option => <Button key={option} type="button" size="3"
+        {question.options.map(option => <Button key={option} type="button" size="3" variant="soft" color="violet" className="min-h-11"
           disabled={disabled || wrongChoices?.has(option)} onClick={() => onAnswer(option)}>{option}</Button>)}
       </Flex>
     </>}

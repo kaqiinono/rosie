@@ -43,7 +43,6 @@ import SessionLoadingState from './SessionLoadingState'
 import { useQuizRunner } from './useQuizRunner'
 import { vocabularyEvidence, type QuizCommitInfo } from './useQuizRunner'
 import { useRescueQueue } from '../../hooks/useRescueQueue'
-import MonsterEatScene from './MonsterEatScene'
 import RescueReviewCarousel from './RescueReviewCarousel'
 import RescueCompletionView from './RescueCompletionView'
 import MasteryStatusPanel from './MasteryStatusPanel'
@@ -312,14 +311,8 @@ export default function WeeklyPlanSession({
   )
 
   const rescue = useRescueQueue({ planId: plan.id ?? '', dateKey: selectedDate ?? 'none' })
-  const [eatenScene, setEatenScene] = useState<{
-    entry: WordEntry
-    monsterIdx: number
-    isAbbreviated: boolean
-  } | null>(null)
   // Eaten words to review in the manual carousel before the practice round begins.
   const [rescueReview, setRescueReview] = useState<WordEntry[] | null>(null)
-  const eatenShownCountRef = useRef(0)
 
   // One-time: hydrate quizResultBuffer (ref write — no setState) and activate immersive mode
   useEffect(() => {
@@ -676,10 +669,7 @@ export default function WeeklyPlanSession({
         if (info.finalCorrect && info.usedRetry) {
           rescue.enqueueHalf(q.word, q.type, k)
         } else if (!info.finalCorrect) {
-          const { monsterIdx } = rescue.enqueueEaten(q.word, q.type, k)
-          const isAbbreviated = eatenShownCountRef.current > 0
-          eatenShownCountRef.current += 1
-          setEatenScene({ entry: q.word, monsterIdx, isAbbreviated })
+          rescue.enqueueEaten(q.word, q.type, k)
         }
         quizResultBuffer.current.push({
           entry: q.word,
@@ -881,6 +871,7 @@ export default function WeeklyPlanSession({
     question: currentQuestion,
     onCommit: handleAnswer,
     onAdvance: nextQ,
+    autoAdvanceMs: 0,
   })
 
   const handleHelpReveal = useCallback(() => {
@@ -1500,14 +1491,50 @@ export default function WeeklyPlanSession({
               setRescueReview(null)
             }}
           />
+        ) : runner.answered && runner.wasCorrect === false ? (
+          <div role="status" className="mx-auto w-full max-w-xl rounded-3xl border border-[var(--wm-border)] bg-[var(--wm-surface)] p-5">
+            <div className="text-sm font-bold text-emerald-300">正确答案</div>
+            <div className="mt-2 text-4xl font-bold text-[var(--wm-text)] [overflow-wrap:anywhere]">
+              {currentQuestion.type === 'E' || currentQuestion.type === 'F'
+                ? currentQuestion.answer : currentQuestion.word.word}
+            </div>
+            {currentQuestion.word.ipa && currentQuestion.type !== 'F' && (
+              <div className="mt-2 text-base italic text-violet-200">{currentQuestion.word.ipa}</div>
+            )}
+            {currentQuestion.word.explanation && (
+              <div className="mt-3 text-lg leading-relaxed">{currentQuestion.word.explanation}</div>
+            )}
+            {currentQuestion.word.chineseDef && (
+              <div className="mt-2 font-medium">{currentQuestion.word.chineseDef}</div>
+            )}
+            {currentQuestion.type === 'E' && runner.selected && (
+              <div className="mt-4 rounded-2xl bg-black/20 p-3">
+                <div className="mb-2 text-xs font-bold text-violet-200">你的拼写 / 正确拼写</div>
+                <div className="flex flex-wrap gap-1">
+                  {currentQuestion.answer.split('').map((letter, index) => {
+                    const entered = runner.selected?.[index]
+                    const same = entered === letter
+                    if (letter === ' ') return <span key={index} className="w-2" />
+                    return (
+                      <div key={index} className="grid gap-1 text-center font-mono text-lg font-bold">
+                        <span className={`min-w-7 rounded-md py-1 ${same ? 'bg-white/5' : 'bg-rose-400/15 text-rose-300'}`}>{entered}</span>
+                        <span className={`min-w-7 rounded-md py-1 ${same ? 'bg-white/5' : 'bg-emerald-400/15 text-emerald-300'}`}>{letter}</span>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+            <Button onClick={runner.requestAdvance} disabled={isSettling} size="3" color="amber"
+              className="mt-5 min-h-12 w-full bg-[#ffcf52]! font-bold text-[#422600]!">
+              下一题 →
+            </Button>
+          </div>
         ) : currentQuestion.type === 'E' || currentQuestion.type === 'F' ? (
-          <Flex direction="column" gap="2" key={curQ}>
+          <Flex direction="column" key={curQ} className="mx-auto w-full max-w-2xl rounded-3xl border border-[var(--wm-border)] bg-[var(--wm-surface)]">
             <PlanExtraQuestionView question={currentQuestion} word={currentQuestion.word} owner={user?.id}
               disabled={runner.answered} buttonStyle={practiceButtonStyle} wrongChoices={runner.wrongChoices}
               onAnswer={value => runner.handleMCAnswer(value, currentQuestion.answer)} />
-            {runner.attempt === 'retry' && <Text role="status">再试一次。</Text>}
-            {runner.answered && <Text role="status">{runner.wasCorrect ? '答对了！' : `正确答案是 ${currentQuestion.answer}。`}</Text>}
-            {runner.answered && !runner.wasCorrect && <Button onClick={runner.requestAdvance}>下一题</Button>}
           </Flex>
         ) : (
           <QuizQuestionBody
@@ -1521,25 +1548,22 @@ export default function WeeklyPlanSession({
             onHelpReveal={handleHelpReveal}
             onMagicReveal={handleHelpReveal}
             spellButtonStyle={practiceButtonStyle}
-            eatenSceneActive={eatenScene !== null}
+            externalFeedback
           />
         )}
 
+        {!rescueReview && currentQuestion.type !== 'E' && runner.attempt === 'retry' && (
+          <div role="status" className="mt-3 rounded-2xl bg-amber-400/10 px-4 py-3 text-center text-sm font-bold text-amber-200">
+            再试一次
+          </div>
+        )}
         {plan.practice && isSettling && <Text role="status" size="2">正在保存练习进度…</Text>}
         {plan.practice && sessionError && <Flex gap="2" align="center">
           <Text role="alert" size="2">{sessionError}</Text>
           <Button type="button" onClick={() => void finishConfiguredQuiz()}>重试保存</Button>
         </Flex>}
 
-        <MonsterEatScene
-          entry={eatenScene?.entry ?? null}
-          monsterIdx={eatenScene?.monsterIdx ?? 0}
-          isAbbreviated={eatenScene?.isAbbreviated ?? false}
-          onDismiss={() => {
-            setEatenScene(null)
-            nextQ()
-          }}
-        />
+
       </div>
     )
   }

@@ -24,9 +24,11 @@ interface SpellTilesProps {
   onRetryAcknowledged?: () => void
   /** 半字母露出提示：预填并锁定前 N 个字母（按 word 顺序） */
   revealedHalf?: number
-  /** 下划线按从左到右填入所选组合，可跨过保留字母。 */
-  letterGap?: { mask: string; options: string[]; preserveOrder?: boolean }
+  /** 保留原有组合选择模式。计划挖空题只传掩码，逐个填字母。 */
+  letterGap?: { mask: string; mode: 'letters' }
+    | { mask: string; mode?: 'choices'; options: string[]; preserveOrder?: boolean }
   magicDemo?: { answer: string; count: number; fading: boolean; holding: boolean }
+  externalFeedback?: boolean
   magicReset?: number
 }
 
@@ -63,6 +65,7 @@ export default function SpellTiles({
   revealedHalf,
   letterGap,
   magicDemo,
+  externalFeedback = false,
   magicReset = 0,
 }: SpellTilesProps) {
   // The catalog may store a British spelling plus an AmE alternative. Do not
@@ -99,7 +102,8 @@ export default function SpellTiles({
     magicReset === 0 && revealedHalf && revealedHalf > 0
       ? Math.min(revealedHalf, primarySpelling.length)
       : 0
-  const runs = letterGap?.mask.match(/_+/g) ?? []
+  const fillLetters = letterGap?.mode === 'letters'
+  const runs = fillLetters ? [] : letterGap?.mask.match(/_+/g) ?? []
   const optionLabel = (option: string) => {
     if (runs.length <= 1) return option
     let start = 0
@@ -111,14 +115,16 @@ export default function SpellTiles({
   }
 
   const [poolState] = useState<PoolState>(() => {
-    if (letterGap) {
+    if (letterGap && letterGap.mode !== 'letters') {
       const pool = letterGap.preserveOrder || Math.random() < 0.5 ? letterGap.options : [...letterGap.options].reverse()
       return buttonStyle === 'jelly'
         ? { style: 'jelly', pool, tilePresets: pickNonAdjacentJellyPresets(pool.length) }
         : { style: 'candy', pool, tilePresets: pickNonAdjacentCandyPresets(pool.length) }
     }
 
-    const letters = spellingAnswers.join('').replace(/ /g, '').split('')
+    const letters = letterGap
+      ? word.split('').filter((_, index) => letterGap.mask[index] === '_')
+      : spellingAnswers.join('').replace(/ /g, '').split('')
     const uniqueLetters = [...new Set(letters)].sort()
     const wordLetterSet = new Set(uniqueLetters)
     const alphabet = 'abcdefghijklmnopqrstuvwxyz'
@@ -146,8 +152,9 @@ export default function SpellTiles({
       }
     }
 
-    const target =
-      letters.length >= 10
+    const target = fillLetters
+      ? Math.max(3, 6 - uniqueLetters.length)
+      : letters.length >= 10
         ? 0
         : Math.min(Math.ceil(letters.length * 0.5), 10 - uniqueLetters.length)
 
@@ -219,21 +226,30 @@ export default function SpellTiles({
   const canSubmit = normalizeSpelling(enteredSpelling).length >= minimumAnswerLength
   const allFilled = placed.length === slotTemplate.length && placed.every((p) => p !== null)
 
-  const tileSizeSmall =
-    'w-14 h-14 text-[1.25rem] sm:w-16 sm:h-16 sm:text-[1.4rem] md:w-[4.5rem] md:h-[4.5rem] md:text-[1.6rem]'
+  const tileSizeSmall = fillLetters
+    ? 'size-10 text-lg sm:size-14 sm:text-xl'
+    : 'w-14 h-14 text-[1.25rem] sm:w-16 sm:h-16 sm:text-[1.4rem] md:w-[4.5rem] md:h-[4.5rem] md:text-[1.6rem]'
 
   const tileGap = 'gap-2 sm:gap-2.5'
   const placeholderSize = 'text-[.95rem]'
 
+  const [correctionSlots, setCorrectionSlots] = useState<Set<number> | null>(null)
   const handlePoolTap = (choice: string) => {
     if (magicDemo || answered || allFilled) return
     const firstEmpty = placed.indexOf(null)
     if (firstEmpty === -1) return
-    if (letterGap) {
+    if (letterGap && letterGap.mode !== 'letters') {
       let choiceIndex = 0
       const next = placed.map((letter) => letter ?? choice[choiceIndex++])
       setPlaced(next)
       onSubmit(next.join(''))
+      return
+    }
+    if (fillLetters && attempt === 'retry') {
+      const next = [...placed]
+      next[firstEmpty] = choice
+      setPlaced(next)
+      if (!next.includes(null)) onSubmit(next.join(''))
       return
     }
     setPlaced((prev) => {
@@ -253,7 +269,7 @@ export default function SpellTiles({
   }
 
   const handleConfirm = () => {
-    if (magicDemo || answered) return
+    if (magicDemo || answered || (fillLetters && !allFilled)) return
     onSubmit(placed.join(''))
   }
 
@@ -275,7 +291,16 @@ export default function SpellTiles({
   const [prevAttempt, setPrevAttempt] = useState(attempt)
   if (prevAttempt !== attempt) {
     setPrevAttempt(attempt)
-    if (attempt === 'retry') {
+    if (fillLetters && attempt === 'retry') {
+      const missed = new Set<number>()
+      const corrected = placed.map((letter, index) => {
+        if (letterGap?.mask[index] !== '_' || letter === word[index]) return letter
+        missed.add(index)
+        return null
+      })
+      setCorrectionSlots(missed)
+      setPlaced(corrected)
+    } else if (attempt === 'retry') {
       const correct = new Set<number>()
       const wrong = new Set<number>()
       const submitted = placed.filter((letter) => letter !== null).join('')
@@ -339,7 +364,9 @@ export default function SpellTiles({
                 !!magicDemo && slotIdx < magicDemo.count && slotIdx < magicDemo.answer.length
               const isCorrectSlot = retryFeedback?.correct.has(slotIdx)
               const isWrongSlot = retryFeedback?.wrong.has(slotIdx)
-              const isLockedSlot = letterGap ? letterGap.mask[slotIdx] !== '_' : slotIdx < lockedCount
+              const isLockedSlot = letterGap
+                ? letterGap.mask[slotIdx] !== '_' || (correctionSlots !== null && !correctionSlots.has(slotIdx))
+                : slotIdx < lockedCount
 
               if (letterGap && isLockedSlot && letter !== null && !/[a-z]/i.test(letter)) {
                 return <span key={ci} className="min-w-2 whitespace-pre font-bold">{letter}</span>
@@ -348,6 +375,8 @@ export default function SpellTiles({
               let cls = 'border-white/[.38] bg-white/[.05]'
               if (answered && isCorrect) {
                 cls = 'border-[#4ade80] bg-[rgba(74,222,128,.08)]'
+              } else if (correctionSlots?.has(slotIdx) && letter === null) {
+                cls = 'border-rose-400 bg-rose-400/15 text-rose-200'
               } else if (isCorrectSlot) {
                 cls = 'border-[#4ade80] bg-[rgba(74,222,128,.18)]'
               } else if (isWrongSlot) {
@@ -466,26 +495,28 @@ export default function SpellTiles({
         ))}
 
       {/* Confirm button — warm honey amber, encouraging not alarming */}
-      {!letterGap && canSubmit && !answered && !magicDemo && (
+      {(fillLetters ? allFilled && attempt === 'first' : !letterGap && canSubmit) && !answered && !magicDemo && (
         <Button
           type="button"
           onClick={handleConfirm}
           variant="outline"
           color="amber"
           size="3"
-          className="relative mt-1 min-h-[68px]"
+          className={fillLetters
+            ? 'relative mt-1 min-h-12 w-full bg-[#ffcf52]! font-bold text-[#422600]!'
+            : 'relative mt-1 min-h-[68px]'}
         >
           ✓ 确认答案
         </Button>
       )}
 
       {/* Feedback */}
-      {attempt === 'done' && isCorrect === true && (
+      {!externalFeedback && attempt === 'done' && isCorrect === true && (
         <div className="rounded-[10px] bg-[rgba(74,222,128,.12)] p-2.5 text-center text-[.86rem] font-bold text-[#4ade80]">
           ✓ 正确！🎉
         </div>
       )}
-      {attempt === 'retry' && (
+      {!externalFeedback && attempt === 'retry' && (
         <div
           role="status"
           aria-live="polite"
