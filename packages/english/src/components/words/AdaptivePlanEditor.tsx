@@ -1,5 +1,7 @@
 'use client'
 
+import SpellingModePicker from './SpellingModePicker'
+import type { SpellingMode } from '@rosie/core'
 import { useMemo, useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { todayStr, useAuth, type WordEntry } from '@rosie/core'
@@ -54,6 +56,7 @@ export default function AdaptivePlanEditor({ vocab }: Props) {
 
   const allStages = useMemo(() => getAllStages(vocab), [vocab])
 
+  const [spellingMode, setSpellingMode] = useState<SpellingMode>('smart')
   const [title, setTitle] = useState('')
   const [selectedStage, setSelectedStage] = useState('')
   const [selectedUnits, setSelectedUnits] = useState<Set<string>>(new Set())
@@ -141,10 +144,11 @@ export default function AdaptivePlanEditor({ vocab }: Props) {
 
   const planScope = useMemo<AdaptivePlanScope>(
     () => ({
+      spellingMode,
       ...(selectedStage ? { stages: [selectedStage] } : {}),
       ...(selectedLessonKeys.size > 0 ? { lessonKeys: [...selectedLessonKeys] } : {}),
     }),
-    [selectedStage, selectedLessonKeys],
+    [selectedStage, selectedLessonKeys, spellingMode],
   )
 
   const draftSimulation = useMemo(() => {
@@ -294,6 +298,8 @@ export default function AdaptivePlanEditor({ vocab }: Props) {
             />
           </div>
 
+          <SpellingModePicker value={spellingMode} onChange={setSpellingMode} />
+          <p className="mb-4 text-sm">辅助拼写后会追加独立检查。正式挑战始终使用单字母糖果。</p>
           <div className="mb-5">
             <NewWordsPerDayPicker
               value={newWordsPerDay}

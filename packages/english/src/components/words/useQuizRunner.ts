@@ -142,6 +142,7 @@ export function useQuizRunner({
   const handleSpellSubmit = useCallback(
     (val: string) => {
       if (!question || attempt === 'done') return
+      setSelected(val)
       const correct = isAcceptedSpelling(val, question.word)
       setSpellOk(correct)
       if (correct) {

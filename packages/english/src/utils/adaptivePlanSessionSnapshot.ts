@@ -19,6 +19,7 @@ export const ADAPTIVE_PENDING_KIND = 'english_adaptive' as const
 export type AdaptiveSnapshotPhase = 'review' | 'study' | 'final' | 'boss' | 'boss_sink'
 
 export type AdaptiveQuizSlotSnapshot = {
+  spellingLevel?: QuizQuestion['spellingLevel']
   key: string
   type: QuizQuestion['type']
   revealedHalf?: number

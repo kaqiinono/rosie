@@ -5,12 +5,16 @@ import { pickMessage, RETRY_SPELL_MESSAGES, type WordEntry } from '@rosie/core'
 import { CandyButton, CANDY_PRESETS, DEFAULT_PRESET_ORDER } from '@rosie/ui'
 import { JellyButton, pickNonAdjacentJellyPresets, type JellyPresetKey } from '@rosie/ui'
 import { MAGIC_STAR_COLOR } from './MagicWand'
-import { acceptedSpellings, normalizeSpelling } from '../../utils/english-helpers'
+import type { SpellingLevel } from '@rosie/core'
+import { levels, spellingPool } from '../../utils/spellingTraining'
+import { acceptedSpellings, normalizeSpelling, shuffle } from '../../utils/english-helpers'
 import { Button } from '@rosie/ui/themes'
 
 export type SpellButtonStyle = 'candy' | 'jelly'
 
 interface SpellTilesProps {
+  spellingLevel?: SpellingLevel
+  alternatives?: string[]
   word: string
   entry?: WordEntry
   onSubmit: (val: string) => void
@@ -57,6 +61,8 @@ export default function SpellTiles({
   word,
   entry,
   onSubmit,
+  spellingLevel,
+  alternatives,
   answered,
   isCorrect,
   buttonStyle = 'candy',
@@ -114,7 +120,15 @@ export default function SpellTiles({
     }).join('_')
   }
 
+  const [groups, setGroups] = useState<Record<number, number>>({})
   const [poolState] = useState<PoolState>(() => {
+    if (spellingLevel) {
+      const options = spellingPool(spellingAnswers, entry, spellingLevel, letterGap?.mask, alternatives)
+      const pool = shuffle(options)
+      return buttonStyle === 'jelly'
+        ? { style: 'jelly', pool, tilePresets: pickNonAdjacentJellyPresets(pool.length) }
+        : { style: 'candy', pool, tilePresets: pickNonAdjacentCandyPresets(pool.length + 1) }
+    }
     if (letterGap && letterGap.mode !== 'letters') {
       const pool = letterGap.preserveOrder || Math.random() < 0.5 ? letterGap.options : [...letterGap.options].reverse()
       return buttonStyle === 'jelly'
@@ -209,7 +223,11 @@ export default function SpellTiles({
     }
   })
 
-  const pool = poolState.pool
+  // A hint or partial correction can split a grapheme.
+  const splitGroups = !!spellingLevel && (attempt === 'retry' || lockedCount > 0)
+  const pool = useMemo(() => splitGroups
+    ? [...new Set(poolState.pool.join('').split(''))].sort()
+    : poolState.pool, [poolState, spellingLevel, splitGroups])
 
   const [placed, setPlaced] = useState<(string | null)[]>(() => {
     if (letterGap) return letterGap.mask.split('').map((char) => char === '_' ? null : char)
@@ -235,7 +253,7 @@ export default function SpellTiles({
 
   const [correctionSlots, setCorrectionSlots] = useState<Set<number> | null>(null)
   const handlePoolTap = (choice: string) => {
-    if (magicDemo || answered || allFilled) return
+    if (magicDemo || answered || allFilled || retryFeedback) return
     const firstEmpty = placed.indexOf(null)
     if (firstEmpty === -1) return
     if (letterGap && letterGap.mode !== 'letters') {
@@ -243,6 +261,15 @@ export default function SpellTiles({
       const next = placed.map((letter) => letter ?? choice[choiceIndex++])
       setPlaced(next)
       onSubmit(next.join(''))
+      return
+    }
+    if (spellingLevel && choice.length > 1) {
+      const end = firstEmpty + choice.length
+      if (end > placed.length || placed.slice(firstEmpty, end).some(letter => letter !== null)) return
+      const next = [...placed]
+      next.splice(firstEmpty, choice.length, ...choice.split(''))
+      setPlaced(next)
+      setGroups(previous => ({ ...previous, [firstEmpty]: choice.length }))
       return
     }
     if (fillLetters && attempt === 'retry') {
@@ -260,7 +287,15 @@ export default function SpellTiles({
   }
 
   const handlePlacedTap = (slotIdx: number) => {
-    if (magicDemo || answered || slotIdx < lockedCount) return
+    if (magicDemo || answered || retryFeedback || slotIdx < lockedCount) return
+    const start = Object.keys(groups).map(Number).find(i => i <= slotIdx && slotIdx < i + groups[i])
+    if (start !== undefined) {
+      const nextGroups = { ...groups }
+      delete nextGroups[start]
+      setGroups(nextGroups)
+      setPlaced(prev => prev.map((letter, i) => i >= start && i < start + groups[start] ? null : letter))
+      return
+    }
     setPlaced((prev) => {
       const next = [...prev]
       next[slotIdx] = null
@@ -269,7 +304,7 @@ export default function SpellTiles({
   }
 
   const handleConfirm = () => {
-    if (magicDemo || answered || (fillLetters && !allFilled)) return
+    if (magicDemo || answered || retryFeedback || (fillLetters && !allFilled)) return
     onSubmit(placed.join(''))
   }
 
@@ -281,6 +316,7 @@ export default function SpellTiles({
   const [previousMagicReset, setPreviousMagicReset] = useState(magicReset)
   if (previousMagicReset !== magicReset) {
     setPreviousMagicReset(magicReset)
+    setGroups({})
     setPlaced(Array(slotTemplate.length).fill(null))
     setRetryFeedback(null)
   }
@@ -291,6 +327,7 @@ export default function SpellTiles({
   const [prevAttempt, setPrevAttempt] = useState(attempt)
   if (prevAttempt !== attempt) {
     setPrevAttempt(attempt)
+    setGroups({})
     if (fillLetters && attempt === 'retry') {
       const missed = new Set<number>()
       const corrected = placed.map((letter, index) => {
@@ -348,6 +385,10 @@ export default function SpellTiles({
 
   return (
     <div inert={!!magicDemo} className="flex w-full flex-col gap-2.5">
+      {spellingLevel && <div className="text-center text-sm font-bold text-violet-200">
+        {levels[spellingLevel].label}
+        {pool.some(t => t.length > 1) && ' · 点组合可整组撤回'}
+      </div>}
       {/* Answer slots grouped by word segment */}
       <div className="flex w-full flex-wrap items-center justify-center gap-2">
         {segments.map((seg, si) => (
@@ -362,6 +403,7 @@ export default function SpellTiles({
 
               const magicLit =
                 !!magicDemo && slotIdx < magicDemo.count && slotIdx < magicDemo.answer.length
+              const grouped = Object.keys(groups).some(key => +key <= slotIdx && slotIdx < +key + groups[+key])
               const isCorrectSlot = retryFeedback?.correct.has(slotIdx)
               const isWrongSlot = retryFeedback?.wrong.has(slotIdx)
               const isLockedSlot = letterGap
@@ -407,7 +449,7 @@ export default function SpellTiles({
                   onClick={() => {
                     if (letter && !answered && !isLockedSlot) handlePlacedTap(slotIdx)
                   }}
-                  className={`${tileSizeSmall} font-nunito flex touch-manipulation items-center justify-center rounded-lg border-2 font-black text-[#f0f0ff] transition-[transform,background,border-color] duration-150 ease-out select-none [-webkit-tap-highlight-color:transparent] ${letter && !answered && !isLockedSlot ? 'animate-pop-in cursor-pointer active:scale-90' : ''} ${cls}`}
+                  className={`${tileSizeSmall} ${grouped ? 'underline decoration-violet-300 decoration-2 underline-offset-4' : ''} font-nunito flex touch-manipulation items-center justify-center rounded-lg border-2 font-black text-[#f0f0ff] transition-[transform,background,border-color] duration-150 ease-out select-none [-webkit-tap-highlight-color:transparent] ${letter && !answered && !isLockedSlot ? 'animate-pop-in cursor-pointer active:scale-90' : ''} ${cls}`}
                 >
                   <span
                     style={magicDemo ? { color: MAGIC_STAR_COLOR } : undefined}
@@ -448,7 +490,7 @@ export default function SpellTiles({
                 <CandyButton
                   key={i}
                   config={{
-                    ...CANDY_PRESETS[poolState.tilePresets[i]],
+                    ...CANDY_PRESETS[poolState.tilePresets[i % poolState.tilePresets.length]],
                     id: isSpace ? 'pool-space' : `pool-${i}-${letter}`,
                     emoji: label,
                     textSize: isSpace ? 30 : Math.min(38, 72 / label.length),
@@ -470,7 +512,7 @@ export default function SpellTiles({
             {pool.map((letter, i) => (
               <JellyButton
                 key={i}
-                preset={poolState.tilePresets[i]}
+                preset={poolState.tilePresets[i % poolState.tilePresets.length]}
                 onClick={() => handlePoolTap(letter)}
                 rotation={TILE_ROTATIONS[i % TILE_ROTATIONS.length]}
                 animationDelay={i * 35}
@@ -495,14 +537,14 @@ export default function SpellTiles({
         ))}
 
       {/* Confirm button — warm honey amber, encouraging not alarming */}
-      {(fillLetters ? allFilled && attempt === 'first' : !letterGap && canSubmit) && !answered && !magicDemo && (
+      {!retryFeedback && (fillLetters ? allFilled && attempt === 'first' : !letterGap && canSubmit) && !answered && !magicDemo && (
         <Button
           type="button"
           onClick={handleConfirm}
           variant="outline"
           color="amber"
           size="3"
-          className={fillLetters
+          className={fillLetters || spellingLevel
             ? 'relative mt-1 min-h-12 w-full bg-[#ffcf52]! font-bold text-[#422600]!'
             : 'relative mt-1 min-h-[68px]'}
         >

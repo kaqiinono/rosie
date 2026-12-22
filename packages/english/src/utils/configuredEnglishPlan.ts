@@ -1,6 +1,7 @@
-import type { EnglishPlanAttempt, EnglishPlanQuestionFormat, EnglishPlanQuizType, WeeklyPlan, WeekDayProgress, WordEntry } from '@rosie/core'
+import { expandMask, planLevel } from './spellingTraining'
+import type { SpellingLevel, EnglishPlanAttempt, EnglishPlanQuestionFormat, EnglishPlanQuizType, WeeklyPlan, WeekDayProgress, WordEntry } from '@rosie/core'
 import { supabase } from '@rosie/core'
-import { orderPlanQuestions } from './planQuestionOrder'
+import { orderPlanQuestions, PLAN_QUESTION_PROFILES } from './planQuestionOrder'
 import { planLessonMode, planWordKey, shuffle, type DailySessionWord } from './english-helpers'
 import { createExampleQuestionPicker } from '../word-rounds/example-question'
 import { PLAN_TYPES, planLetterGaps, supportsPlanType } from './planQuestionMaterials'
@@ -142,6 +143,7 @@ export function selectedPlanWordTypes(plan: Pick<WeeklyPlan, 'practice' | 'daily
 }
 
 export type ConfiguredPlanQuestion = EnglishPlanQuestionFormat & {
+  spellingLevel?: SpellingLevel
   key: string
   kind: DailySessionWord['kind']
   revealedHalf?: number
@@ -160,27 +162,39 @@ export function configuredPlanLetterCue(entry: WordEntry) {
   return parts.length >= 2 ? Math.floor(parts.length / 2) : undefined
 }
 
-function adaptiveQuestion(key: string, word: DailySessionWord, attempts: EnglishPlanAttempt[], shared?: SharedPlanSkills): ConfiguredPlanQuestion {
-  const { entry, kind } = word
-  const recognisedA = attempts.some(a => a.task === 'A' && a.correct)
-  const recognisedB = attempts.some(a => a.task === 'B' && a.correct)
-  if (kind === 'preview') return { key, kind, type: recognisedA ? 'B' : 'A' }
-  const spelling = attempts.find(a => a.task === 'C')
-  const cloze = attempts.find(a => a.task === 'cloze')
-  const lastChoice = attempts.find(a => a.task === 'A' || a.task === 'B')
-  const recognised = recognisedA && recognisedB ||
-    (!attempts.length && entry.practiceSenseId && shared?.meaning.has(entry.practiceSenseId))
-  if (spelling?.correct || (cloze?.correct && (!spelling || cloze.at > spelling.at)) ||
-    (!spelling && entry.spellingGroupId && shared?.spelling.has(entry.spellingGroupId))) {
-    return { key, kind, type: 'C' }
-  }
-  if (recognised || spelling) {
-    const revealedHalf = configuredPlanLetterCue(entry)
-    if (!cloze || cloze.correct || (spelling && spelling.at > cloze.at) ||
-      (lastChoice?.correct && lastChoice.at > cloze.at)) return { key, kind, type: 'C', revealedHalf }
-  }
-  return { key, kind, type: recognisedA ? 'B' : 'A' }
+// Rotate among equally suitable formats, independently of the number of
+// spelling levels. An assisted C still needs an independent check.
+function leastPractised(types: EnglishPlanQuizType[], history: EnglishPlanAttempt[]) {
+  const counts = new Map<EnglishPlanQuizType, number>()
+  for (const a of history) if (a.task !== 'cloze') counts.set(a.task, (counts.get(a.task) ?? 0) + 1)
+  return types.reduce((best, type) => (counts.get(type) ?? 0) < (counts.get(best) ?? 0) ? type : best)
 }
+
+function adaptiveType(word: DailySessionWord, history: EnglishPlanAttempt[], shared: SharedPlanSkills | undefined,
+  available: EnglishPlanQuizType[]): EnglishPlanQuizType {
+  const { entry } = word
+  const choices: EnglishPlanQuizType[] = ['B', 'A']
+  if (word.kind === 'preview') return leastPractised(choices, history)
+  const known = word.met || (entry.spellingGroupId && shared?.spelling.has(entry.spellingGroupId))
+  const written = history.some(a => a.task === 'C')
+  const recognised = known || written || (entry.practiceSenseId && shared?.meaning.has(entry.practiceSenseId)) ||
+    history.some(a => (a.task === 'A' || a.task === 'B') && a.correct && a.independent)
+  if (!recognised) {
+    const fresh = choices.find(type => !history.some(a => a.task === type))
+    if (fresh) return fresh
+  }
+  const gapTried = history.some(a => a.task === 'E' || (a.task === 'cloze' && a.correct && a.independent))
+  if (!known && !written && available.includes('E') && !gapTried) return 'E'
+  if (!written) return 'C'
+  const unseen = available.filter(type => !history.some(a => a.task === type))
+  if (unseen.length) return unseen[0]
+  const last = history.slice().sort((a, b) => b.at.localeCompare(a.at))[0]
+  if (last?.task === 'C' && !last.correct && available.includes('E')) return 'E'
+  return 'C'
+}
+
+const adaptiveFormats = [...PLAN_TYPES].sort((a, b) =>
+  PLAN_QUESTION_PROFILES[a].difficulty - PLAN_QUESTION_PROFILES[b].difficulty)
 
 export function buildConfiguredPlanQuestions(
   plan: WeeklyPlan, words: DailySessionWord[], seed: number,
@@ -189,10 +203,9 @@ export function buildConfiguredPlanQuestions(
 ): ConfiguredPlanQuestion[] {
   const recorded = attemptsForPlan(plan)
   const practice = plan.practice
-  const pickExample = practice && practice.mode !== 'adaptive' &&
-    (practice.consolidateTypes.includes('F') || practice.previewTypes.includes('F'))
+  const pickExample = practice && (practice.mode === 'adaptive' || practice.consolidateTypes.includes('F') || practice.previewTypes.includes('F'))
     ? createExampleQuestionPicker(vocabulary ?? words.map(word => word.entry), seed) : undefined
-  const gapWords = words.filter(word => selectedPlanWordTypes(plan, word).includes('E')).map(word => word.entry)
+  const gapWords = words.filter(word => practice?.mode === 'adaptive' || selectedPlanWordTypes(plan, word).includes('E')).map(word => word.entry)
   const gaps = gapWords.length ? planLetterGaps(gapWords, seed, owner) : undefined
   const attemptsByKey = new Map<string, EnglishPlanAttempt[]>()
   for (const answer of recorded) {
@@ -203,31 +216,35 @@ export function buildConfiguredPlanQuestions(
   const shuffled = shuffle(words, seed)
   const groups = shuffled.map((word, index): ConfiguredPlanQuestion[] => {
     const key = planWordKey(plan, word.entry)
-    if (plan.practice?.mode === 'adaptive') {
-      const attempts = attemptsByKey.get(key) ?? []
-      const question = adaptiveQuestion(key, word, attempts.filter(answer => answer.independent)
-        .sort((a, b) => b.at.localeCompare(a.at)), shared)
-      if (advanceDay && (word.kind === 'preview' || attempts.some(answer =>
-        answer.day === advanceDay && answer.task === configuredQuestionStage(question)))) return []
-      return [question]
-    }
-    const selected = selectedPlanWordTypes(plan, word)
+    const history = attemptsByKey.get(key) ?? []
+    const adaptive = practice?.mode === 'adaptive'
+    const selected: EnglishPlanQuizType[] = adaptive ? adaptiveFormats : selectedPlanWordTypes(plan, word)
+    const known = Boolean(word.met || (word.entry.spellingGroupId && shared?.spelling.has(word.entry.spellingGroupId)) ||
+      history.some(a => (a.task === 'E' || a.task === 'cloze') && a.correct && a.independent))
     const gap = gaps?.get(word.entry)
     const types = selected.filter(type => type === 'E' ? Boolean(gap) : supportsPlanType(word.entry, type, canUsePassage))
     if (!types.length || (plan.practice?.mode === 'all' && selected.includes('D') && !types.includes('D'))) {
       throw new Error(`${word.entry.word} 无法使用计划中勾选的题型，请修改题型或检查课文。`)
     }
-    const chosen = plan.practice?.mode === 'random' ? shuffle(types, seed + index + 1).slice(0, 1) : types
+    const chosen = adaptive ? [adaptiveType(word, history, shared, types)]
+      : practice?.mode === 'random' ? [leastPractised(shuffle(types, seed + index + 1), history)] : types
+    if (advanceDay && adaptive && (word.kind === 'preview' || history.some(a =>
+      a.day === advanceDay && a.task === chosen[0] &&
+      (a.task !== 'C' || a.spellingLevel === planLevel(practice?.spellingMode, 'C', history, known))))) return []
     return chosen.map(type => {
       if (type === 'E') {
         if (!gap) throw new Error(`${word.entry.word} 没有可用的挖空题目。`)
-        return { key, kind: word.kind, ...gap }
+        const spellingLevel = planLevel(practice?.spellingMode, 'E', history, known)
+        return { key, kind: word.kind, ...gap, spellingLevel,
+          mask: expandMask(gap.answer, gap.mask, spellingLevel, seed + index) }
       }
       if (type === 'F') {
         const example = pickExample?.(word.entry, index)
         if (!example) throw new Error(`${word.entry.word} 没有可用于填空的例句。`)
         return { key, kind: word.kind, ...example }
       }
+      if (type === 'C') return { key, kind: word.kind, type,
+        spellingLevel: planLevel(practice?.spellingMode, 'C', history, known) }
       return { key, kind: word.kind, type }
     })
   })

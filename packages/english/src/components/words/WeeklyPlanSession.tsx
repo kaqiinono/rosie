@@ -5,6 +5,7 @@ import type {
   WordEntry,
   WordPracticeResult,
   EnglishPlanAttempt,
+  SpellingLevel,
   EnglishPlanQuestionFormat,
   WeeklyPlan,
   WeekDayProgress,
@@ -37,6 +38,7 @@ import {
 } from '../../utils/english-helpers'
 import { getWordMasteryLevel, MASTERY_ICON } from '@rosie/core'
 import { findPassage, findSentenceForWord } from '../../utils/reading-data'
+import PlanAnswerCard from './PlanAnswerCard'
 import QuizQuestionBody from './QuizQuestionBody'
 import PlanExtraQuestionView from './PlanExtraQuestionView'
 import SessionLoadingState from './SessionLoadingState'
@@ -89,12 +91,13 @@ type WordKind = 'consolidate' | 'preview'
 type PlanPracticeResult = WordPracticeResult & { planAttempt?: EnglishPlanAttempt }
 
 type DpQuizQ = EnglishPlanQuestionFormat & {
+  spellingLevel?: SpellingLevel
   word: WordEntry
   kind: WordKind
   revealedHalf?: number
   rescueRole?: RescueRole
 }
-type PlanSlot = EnglishPlanQuestionFormat & { key: string; kind: WordKind; revealedHalf?: number; rescueRole?: RescueRole }
+type PlanSlot = EnglishPlanQuestionFormat & { spellingLevel?: SpellingLevel; key: string; kind: WordKind; revealedHalf?: number; rescueRole?: RescueRole }
 
 function getWeekDayLabels(startDay: number): string[] {
   return Array.from({ length: 7 }, (_, i) => ALL_CN_DAYS[(startDay + i) % 7])
@@ -627,6 +630,7 @@ export default function WeeklyPlanSession({
       return types.map((t) => ({ key: assignmentKey(w.entry), type: t, kind: w.kind }))
     })
     const qs = orderPlanQuestions(groups, shuffled, seed + 1)
+      .map(slot => slot.type === 'C' ? { ...slot, spellingLevel: 6 as const } : slot)
     rescue.clear()
     quizResultBuffer.current = []
     setQuizQKeys(qs)
@@ -650,12 +654,14 @@ export default function WeeklyPlanSession({
 
       if (plan.practice) {
         const task = configuredQuestionStage(q)
-        const usedHelp = (helpClicks[k] ?? 0) > 0
+        const assisted = q.type === 'C' && (Boolean(q.revealedHalf) || (q.spellingLevel ?? 6) < 6)
+        const usedHelp = assisted || (helpClicks[k] ?? 0) > 0
         const answeredAt = info.answeredAt ?? new Date().toISOString()
         const planAttempt: EnglishPlanAttempt = {
           id: crypto.randomUUID(), key: k, wordEntryId: q.word.id, task,
           day: englishPlanToday(new Date(answeredAt)), at: answeredAt,
-          correct: scoredCorrect, independent: !usedHelp && !info.usedContextHint,
+          spellingLevel: q.spellingLevel,
+          correct: scoredCorrect, independent: !usedHelp && !info.usedContextHint && !info.usedRetry,
         }
         quizResultBuffer.current.push({
           entry: q.word,
@@ -709,7 +715,8 @@ export default function WeeklyPlanSession({
       planRef.current = updated
       setPlan(updated)
       setScore(firstCorrect)
-      recordBatch(results.filter(result => result.planAttempt?.task !== 'cloze' && result.planAttempt?.task !== 'E'))
+      recordBatch(results.filter(({ planAttempt }) => planAttempt && planAttempt.task !== 'cloze' &&
+        planAttempt.task !== 'E' && (planAttempt.task !== 'C' || planAttempt.independent)))
       setLastStarsEarned(await starsAwardedThisRunRef.current.settled())
       quizResultBuffer.current = []
       clearLocalSessionSnapshot(user.id, current.id, latestSessionAt.current)
@@ -1492,44 +1499,7 @@ export default function WeeklyPlanSession({
             }}
           />
         ) : runner.answered && runner.wasCorrect === false ? (
-          <div role="status" className="mx-auto w-full max-w-xl rounded-3xl border border-[var(--wm-border)] bg-[var(--wm-surface)] p-5">
-            <div className="text-sm font-bold text-emerald-300">正确答案</div>
-            <div className="mt-2 text-4xl font-bold text-[var(--wm-text)] [overflow-wrap:anywhere]">
-              {currentQuestion.type === 'E' || currentQuestion.type === 'F'
-                ? currentQuestion.answer : currentQuestion.word.word}
-            </div>
-            {currentQuestion.word.ipa && currentQuestion.type !== 'F' && (
-              <div className="mt-2 text-base italic text-violet-200">{currentQuestion.word.ipa}</div>
-            )}
-            {currentQuestion.word.explanation && (
-              <div className="mt-3 text-lg leading-relaxed">{currentQuestion.word.explanation}</div>
-            )}
-            {currentQuestion.word.chineseDef && (
-              <div className="mt-2 font-medium">{currentQuestion.word.chineseDef}</div>
-            )}
-            {currentQuestion.type === 'E' && runner.selected && (
-              <div className="mt-4 rounded-2xl bg-black/20 p-3">
-                <div className="mb-2 text-xs font-bold text-violet-200">你的拼写 / 正确拼写</div>
-                <div className="flex flex-wrap gap-1">
-                  {currentQuestion.answer.split('').map((letter, index) => {
-                    const entered = runner.selected?.[index]
-                    const same = entered === letter
-                    if (letter === ' ') return <span key={index} className="w-2" />
-                    return (
-                      <div key={index} className="grid gap-1 text-center font-mono text-lg font-bold">
-                        <span className={`min-w-7 rounded-md py-1 ${same ? 'bg-white/5' : 'bg-rose-400/15 text-rose-300'}`}>{entered}</span>
-                        <span className={`min-w-7 rounded-md py-1 ${same ? 'bg-white/5' : 'bg-emerald-400/15 text-emerald-300'}`}>{letter}</span>
-                      </div>
-                    )
-                  })}
-                </div>
-              </div>
-            )}
-            <Button onClick={runner.requestAdvance} disabled={isSettling} size="3" color="amber"
-              className="mt-5 min-h-12 w-full bg-[#ffcf52]! font-bold text-[#422600]!">
-              下一题 →
-            </Button>
-          </div>
+          <PlanAnswerCard currentQuestion={currentQuestion} runner={runner} isSettling={isSettling} />
         ) : currentQuestion.type === 'E' || currentQuestion.type === 'F' ? (
           <Flex direction="column" key={curQ} className="mx-auto w-full max-w-2xl rounded-3xl border border-[var(--wm-border)] bg-[var(--wm-surface)]">
             <PlanExtraQuestionView question={currentQuestion} word={currentQuestion.word} owner={user?.id}

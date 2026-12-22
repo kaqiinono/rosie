@@ -181,6 +181,13 @@ placement. Focus practice uses its own manuscript. See [manual acceptance](writi
 
 ## What's inside
 
+Spelling support lives in `utils/spellingTraining.ts`. The optional spellingMode
+is stored in weekly/daily practice or adaptive scope. Levels select inputs within E
+and C, never additional required questions. Only unaided first-pass single-letter
+dictation qualifies as independent spelling. Adaptive boxes use the same profiles,
+with a clean independent check after guided spelling. Boss checks use single letters.
+Preserve the selected level on saved slots. See `apps/web/tests/english-spelling-training.test.ts`.
+
 For new daily and weekly vocabulary plan questions, register each format's label, difficulty
 and phase in `utils/planQuestionOrder.ts`. The catalog order is independent of difficulty.
 Within each phase, a word's questions progress from easier to harder. The final phase

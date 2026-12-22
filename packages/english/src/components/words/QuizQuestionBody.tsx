@@ -417,6 +417,7 @@ function QuestionBody({
         {isC && (
           <SpellTiles
             key={questionKey}
+            spellingLevel={question.spellingLevel}
             word={question.word.word}
             entry={question.word}
             onSubmit={runner.handleSpellSubmit}

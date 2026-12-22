@@ -1,3 +1,4 @@
+import SpellingModePicker from './SpellingModePicker'
 import type { EnglishPlanPractice } from '@rosie/core'
 import { Button, Flex, Text } from '@rosie/ui/themes'
 import { PLAN_TYPE_LABELS, PLAN_TYPES } from '../../utils/planQuestionMaterials'
@@ -56,8 +57,12 @@ export default function EnglishPlanPracticeOptions({
         onClick={() => onChange({ ...settings, mode: manual ? settings.mode : 'all' })}>手动题型</Choice>
     </Flex>
     {value?.mode === 'adaptive' && <Text size="2" color="gray">
-      生词先做选择题，再点选字母补全单词，最后从第一个字母开始拼出整词。预习词以认读为目标。
+      每轮每词一道题。熟词可直接默写，后续优先补练没做过的可用题型。预习词只练认读。
     </Text>}
+    {value && (value.mode === 'adaptive' || [...value.consolidateTypes, ...value.previewTypes]
+      .some(type => type === 'C' || type === 'E')) && (
+      <SpellingModePicker value={value.spellingMode} onChange={spellingMode => onChange({ ...value, spellingMode })} />
+    )}
     {manual && <>
       <Text size="2" color="gray">
         分别勾选必做和预习的题型。只选「看释义默写单词」时，每词出一道题，按顺序点选字母拼出整词。
@@ -103,7 +108,7 @@ export default function EnglishPlanPracticeOptions({
           onClick={() => onConfirmMode('random')}>随机出一种</Choice>
       </Flex>}
       {needsMode && <Text size="2" color="gray">
-        全覆盖按词出题，E、F 只给有对应题目的词出题。随机每轮为每个词抽一种可用题型，续做时保留原题。
+        全覆盖按词出题，E、F 只给有对应题目的词出题。随机模式优先抽练得少的题型。拼写难度不会增加题数。
       </Text>}
     </>}
   </Flex>
