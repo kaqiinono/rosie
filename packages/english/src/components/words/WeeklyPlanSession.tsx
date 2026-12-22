@@ -61,8 +61,9 @@ import { useStarHud } from '@rosie/rewards'
 import { StarProgressBar } from '@rosie/rewards'
 import { notifyPlanCompletion, patchWeeklyPendingSession, patchWeeklyPlanCloudProgress } from '@rosie/core'
 import {
-  buildConfiguredPlanQuestions, configuredDayWords, configuredPlanProgress, configuredQuestionStage, planAnswerCorrect, readSharedPlanSkills,
+  selectedPlanWordTypes, buildConfiguredPlanQuestions, configuredDayWords, configuredPlanProgress, configuredQuestionStage, planAnswerCorrect, readSharedPlanSkills,
 } from '../../utils/configuredEnglishPlan'
+import { supportsPlanType } from '../../utils/planQuestionMaterials'
 import { englishPlanDayCompleted, englishPlanToday } from '../../utils/englishPlanDate'
 import { saveConfiguredPlanProgress } from '../../utils/saveConfiguredPlanProgress'
 import { createRoundStars } from '../../utils/roundStars'
@@ -947,6 +948,7 @@ export default function WeeklyPlanSession({
       </Flex>
     }
     const today = todayStr()
+    const singleDay = isDailyPlan && plan.days.length === 1 ? plan.days[0] : undefined
     const weeklyTotal = [...planClassification.values()].filter(kind => kind === 'consolidate').length
     const pendingSessionSnap = pickBestPendingSnapshot(user?.id, plan.id, plan.pendingSession, dailyAssignment, Boolean(plan.practice))
     const hasPendingResume = pendingSessionSnap !== null && !otherDatePending
@@ -973,18 +975,31 @@ export default function WeeklyPlanSession({
     return (
       <>
         <div className="mx-auto max-w-[1280px] px-4 py-5">
-          <div className="rounded-[20px] border border-[var(--wm-border)] bg-[var(--wm-surface)] p-7">
+          <div className="rounded-[20px] border border-[var(--wm-border)] bg-[var(--wm-surface)] p-4 sm:p-6">
             {/* Header */}
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div>
-                <div className="font-fredoka text-2xl text-[#f59e0b]">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="font-fredoka text-2xl [overflow-wrap:anywhere] text-[#f59e0b]">
                   {englishPlanDisplayName(plan)}
                 </div>
-                <div className="mt-1 text-[.75rem] font-bold text-[var(--wm-text-dim)]">
-                  {fmtWeekRange(plan.weekStart, plan.weekStartDay)}
-                </div>
+                {singleDay ? (
+                  <Button
+                    className="mt-1 min-h-10" size="2" color="blue" variant="soft"
+                    aria-expanded={selectedDate === singleDay.date}
+                    onClick={() => setSelectedDate(selectedDate === singleDay.date ? null : singleDay.date)}
+                  >
+                    {fmtDate(singleDay.date)} {cnDays[0]}
+                    {singleDay.date === today && ' · 今天'}
+                    {plan.progress[singleDay.date]?.quizDone && ' · 已完成'}
+                    {selectedDate === singleDay.date ? ' ▴' : ' ▾'}
+                  </Button>
+                ) : (
+                  <div className="mt-1 text-sm font-bold text-[var(--wm-text-dim)]">
+                    {fmtWeekRange(plan.weekStart, plan.weekStartDay)}
+                  </div>
+                )}
               </div>
-              <div className="flex flex-wrap items-center justify-end gap-2">
+              <div className="flex flex-wrap items-center gap-2 [&_button]:min-h-10 [&_button]:text-[var(--wm-text)]!">
                 <Button onClick={onBack} variant="outline" color="gray" size="2">
                   ← 返回列表
                 </Button>
@@ -1008,12 +1023,12 @@ export default function WeeklyPlanSession({
             )}
 
             {hasPendingResume && (
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[rgba(245,158,11,.45)] bg-[rgba(245,158,11,.1)] px-4 py-3">
+              <div className="mt-4 flex flex-col gap-3 rounded-[14px] sm:flex-row sm:flex-wrap sm:items-center sm:justify-between border border-[rgba(245,158,11,.45)] bg-[rgba(245,158,11,.1)] px-4 py-3">
                 <div className="min-w-0">
                   <div className="text-[.85rem] font-extrabold text-[#fbbf24]">
                     你有未完成的练习
                   </div>
-                  <div className="mt-0.5 text-[.72rem] font-bold text-[var(--wm-text-dim)]">
+                  <div className="mt-0.5 text-sm font-medium text-[var(--wm-text)]">
                     {pendingDate && pendingDayIndex >= 0
                       ? `${fmtDate(pendingDate)} ${cnDays[pendingDayIndex]}`
                       : pendingDate
@@ -1028,7 +1043,7 @@ export default function WeeklyPlanSession({
                   variant="solid"
                   color="amber"
                   size="2"
-                  className="shrink-0"
+                  className="min-h-11 shrink-0 bg-[#ffcf52]! font-bold text-[#422600]! hover:bg-[#ffdb78]!"
                 >
                   ▶ 继续练习
                 </Button>
@@ -1037,7 +1052,7 @@ export default function WeeklyPlanSession({
 
             {weeklyTotal > 0 && (
               <div className="mt-3 rounded-[12px] border border-[var(--wm-border)] bg-[var(--wm-surface2)] px-4 py-2.5">
-                <div className="mb-1.5 flex items-center justify-between text-[.7rem] font-bold">
+                <div className="mb-1.5 flex items-center justify-between text-sm font-bold">
                   <span className="text-[#93c5fd]">{plan.practice
                     ? (isDailyPlan ? '当天独立默写' : '必做词默写达标')
                     : isDailyPlan ? '日计划必记达标' : '本周必记达标'}</span>
@@ -1056,14 +1071,16 @@ export default function WeeklyPlanSession({
               </div>
             )}
 
-            <WeeklyPlanDayGrid
-              plan={plan}
-              today={today}
-              cnDays={cnDays}
-              planClassification={planClassification}
-              selectedDate={selectedDate}
-              onSelect={setSelectedDate}
-            />
+            {!singleDay && (
+              <WeeklyPlanDayGrid
+                plan={plan}
+                today={today}
+                cnDays={cnDays}
+                planClassification={planClassification}
+                selectedDate={selectedDate}
+                onSelect={setSelectedDate}
+              />
+            )}
           </div>
           {showSundayBanner && (
             <div className="mt-4 rounded-[14px] border border-[rgba(248,113,113,.5)] bg-[rgba(248,113,113,.1)] px-4 py-3 text-[.82rem] font-extrabold text-[#f87171]">
@@ -1086,16 +1103,28 @@ export default function WeeklyPlanSession({
               const previewList = session.filter((s) => s.kind === 'preview')
               const metCount = progress?.requiredMastered ?? consolidateList.filter((s) => s.met).length
               const total = session.length
+              // Mixed lessons use the union of the two sets of formats, once per word.
+              const countQuestions = (words: typeof session) => plan.practice?.mode === 'all'
+                ? words.reduce((sum, word) => sum + selectedPlanWordTypes(plan, word)
+                  .filter(type => supportsPlanType(word.entry, type, isEligibleForTypeD)).length, 0)
+                : words.length
+              const requiredQuestions = countQuestions(consolidateList)
+              const previewQuestions = countQuestions(previewList)
               // Type D 题型的可用性按当日必记词列表来判（之前用 session 级 words，
               // 冷启动时为空导致 D 永远隐藏）
               const dayHasTypeDEligible = consolidateList.some((s) => isEligibleForTypeD(s.entry))
               return (
-                <div className="border-t border-[var(--wm-border)] pt-4">
+                <div className="my-4 rounded-[20px] border border-[var(--wm-border)] bg-[var(--wm-surface)] p-4 sm:p-6">
                   <div className="mb-3 flex flex-wrap items-center gap-2">
-                    <span className="text-[.72rem] font-extrabold text-[var(--wm-text-dim)]">
-                      {fmtDate(selectedDate)} {cnDays[dayIndex]}
+                    <span className="text-base font-bold text-[var(--wm-text)]">
+                      {singleDay ? '练习内容' : `${fmtDate(selectedDate)} ${cnDays[dayIndex]}`}
                     </span>
-                    <span className="rounded-full border border-[rgba(96,165,250,.3)] bg-[rgba(96,165,250,.15)] px-2 py-0.5 text-[.65rem] font-bold text-[#93c5fd]">
+                    <span className="ml-auto text-sm font-bold text-[var(--wm-text)]">
+                      共 {total} 词{plan.practice && ` · ${requiredQuestions + previewQuestions} 题`}
+                    </span>
+                  </div>
+                  <div className="mb-3 flex flex-wrap items-center gap-2">
+                    <span className="rounded-full border border-[rgba(96,165,250,.3)] bg-[rgba(96,165,250,.15)] px-2 py-0.5 text-xs font-bold text-[#93c5fd]">
                       {progress ? `必做已练 ${progress.requiredPractised}/${progress.requiredToday}` : `必记 ${consolidateList.length}（已达标 ${metCount}）`}
                     </span>
                     {previewList.length > 0 && (
@@ -1103,7 +1132,6 @@ export default function WeeklyPlanSession({
                         {progress ? `预习已覆盖 ${progress.previewCovered}/${progress.previewTotal}` : `预习 ${previewList.length}`}
                       </span>
                     )}
-                    <span className="text-[.68rem] text-[var(--wm-text-dim)]">共 {total} 词</span>
                     {isDone && plan.progress[selectedDate]?.lastScore !== undefined && (
                       <span className="ml-auto text-[.72rem] font-bold text-[#4ade80]">
                         上次 {plan.progress[selectedDate].lastScore}%
@@ -1113,8 +1141,8 @@ export default function WeeklyPlanSession({
 
                   {consolidateList.length > 0 && (
                     <div className="mb-3">
-                      <div className="mb-1.5 text-[.6rem] font-extrabold tracking-widest text-[#93c5fd] uppercase">
-                        必记（{consolidateList.length} 个，已达标 {metCount}）
+                      <div className="mb-2 text-sm font-bold text-[#93c5fd] uppercase">
+                        必记 · {consolidateList.length} 词{plan.practice && ` · ${requiredQuestions} 题`} · 已达标 {metCount}
                       </div>
                       <div className="flex flex-wrap gap-1.5">
                         {consolidateList.map((s) => {
@@ -1124,7 +1152,7 @@ export default function WeeklyPlanSession({
                           return (
                             <span
                               key={assignmentKey(s.entry)}
-                              className={`inline-flex flex-col items-center rounded-2xl border-[1.5px] px-2.5 py-1 ${
+                              className={`inline-flex max-w-full flex-col items-center gap-1 rounded-xl border px-3 py-2 [overflow-wrap:anywhere] ${
                                 s.met
                                   ? 'border-[rgba(74,222,128,.4)] bg-[rgba(74,222,128,.1)] text-[#86efac]'
                                   : 'border-[rgba(96,165,250,.35)] bg-[rgba(96,165,250,.08)] text-[#93c5fd]'
@@ -1136,7 +1164,7 @@ export default function WeeklyPlanSession({
                                 )}
                                 {s.entry.word}
                               </span>
-                              <span className="text-[.5rem] leading-none font-extrabold tracking-tight opacity-55">
+                              <span className="text-[.68rem] leading-none font-bold opacity-85">
                                 {lessonChipTag(s.entry.unit, s.entry.lesson)}
                               </span>
                             </span>
@@ -1148,8 +1176,8 @@ export default function WeeklyPlanSession({
 
                   {previewList.length > 0 && (
                     <div className="mb-3">
-                      <div className="mb-1.5 text-[.6rem] font-extrabold tracking-widest text-[#fb923c] uppercase">
-                        预习（{previewList.length} 个）
+                      <div className="mb-2 text-sm font-bold text-[#fb923c] uppercase">
+                        预习 · {previewList.length} 词{plan.practice && ` · ${previewQuestions} 题`}
                       </div>
                       <div className="flex flex-wrap gap-1.5">
                         {previewList.map((s) => {
@@ -1167,7 +1195,7 @@ export default function WeeklyPlanSession({
                                 )}
                                 {s.entry.word}
                               </span>
-                              <span className="text-[.5rem] leading-none font-extrabold tracking-tight opacity-55">
+                              <span className="text-[.68rem] leading-none font-bold opacity-85">
                                 {lessonChipTag(s.entry.unit, s.entry.lesson)}
                               </span>
                             </span>
@@ -1182,14 +1210,13 @@ export default function WeeklyPlanSession({
                   )}
 
                   {plan.practice ? (
-                    <Flex direction="column" gap="1" mb="4">
-                      <Flex align="center" gap="2" wrap="wrap">
+                    <Flex direction="column" gap="2" mb="4" className="border-t border-[var(--wm-border)] pt-3">
+                      <Flex align="center" justify="between" gap="2" wrap="wrap">
                         <Text size="2">{plan.practice.mode === 'adaptive' ? '按掌握度进阶' : plan.practice.mode === 'all' ? '全覆盖题型' : '每词随机出一种题型'}</Text>
                         <EnglishPlanProgressHelp daily={isDailyPlan} />
                       </Flex>
-                      {progress && <Text size="2">
-                        {isDailyPlan ? `独立默写正确 ${progress.requiredSpelled}/${progress.requiredToday}`
-                          : `必做默写达标 ${progress.requiredMastered}/${progress.requiredTotal}`}
+                      {progress && !isDailyPlan && <Text size="2">
+                        必做默写达标 {progress.requiredMastered}/{progress.requiredTotal}
                       </Text>}
                       {sessionError && <Text role="alert" size="2">{sessionError}</Text>}
                     </Flex>
