@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { WordEntry } from '@rosie/core'
 import AdaptivePlanSession from '@rosie/english/components/words/AdaptivePlanSession'
@@ -44,13 +44,15 @@ vi.mock('@rosie/english/hooks/useWeeklyPlan', () => ({ useWeeklyPlan: () => ({ w
 vi.mock('@rosie/english/hooks/useWordMastery', () => ({
   wordMasteryStore: { patchSessionData: vi.fn(), refreshInBackground: vi.fn() },
 }))
-vi.mock('@rosie/english/utils/adaptivePlanSessionSnapshot', async original => ({
-  ...await original<typeof import('@rosie/english/utils/adaptivePlanSessionSnapshot')>(),
-  resolveAdaptiveSessionSnapshot: async (owner: string, id: string) =>
-    (await original<typeof import('@rosie/english/utils/adaptivePlanSessionSnapshot')>())
-      .readAdaptiveSessionSnapshot(owner, id),
-  clearAdaptivePendingEverywhere: vi.fn(),
-}))
+vi.mock('@rosie/english/utils/adaptivePlanSessionSnapshot', async original => {
+  const snapshots = await original<typeof import('@rosie/english/utils/adaptivePlanSessionSnapshot')>()
+  return {
+    ...snapshots,
+    resolveAdaptiveSessionSnapshot: async (owner: string, id: string) =>
+      snapshots.readAdaptiveSessionSnapshot(owner, id),
+    clearAdaptivePendingEverywhere: vi.fn(),
+  }
+})
 vi.mock('@rosie/english/utils/adaptivePlanPracticeLog', () => ({ settleAdaptivePracticeRound: vi.fn() }))
 vi.mock('@rosie/english/components/words/StudyPhase', () => ({
   default: ({ onComplete }: { onComplete: () => void }) => <button onClick={onComplete}>Start quiz</button>,
@@ -67,6 +69,14 @@ vi.mock('@rosie/english/components/words/SpellTiles', () => ({
   </>,
 }))
 
+// Let the mocked progress and snapshot promises settle and flush auto-start
+// before querying controls in the study view or a restored question.
+async function renderSession() {
+  await act(async () => {
+    render(<AdaptivePlanSession planId={plan.id} autoStart onBack={vi.fn()} />)
+  })
+}
+
 async function start(stage: number | 'boss') {
   loadProgress.mockResolvedValue([{
     wordKey: wordKey(entry), planId: plan.id, userId: learner.id,
@@ -74,8 +84,8 @@ async function start(stage: number | 'boss') {
     introducedOn: '2026-01-01', nextReviewDate: null, targetBox: null, streakWrong: 0,
   }])
   const user = userEvent.setup()
-  render(<AdaptivePlanSession planId={plan.id} autoStart onBack={vi.fn()} />)
-  await user.click(await screen.findByRole('button', { name: 'Start quiz' }))
+  await renderSession()
+  await user.click(screen.getByRole('button', { name: 'Start quiz' }))
   return user
 }
 
@@ -146,7 +156,7 @@ describe('adaptive plan practice', () => {
     await user.click(await screen.findByRole('button', { name: 'Miss' }))
     await screen.findByText(/补齐红色空格/)
     cleanup()
-    render(<AdaptivePlanSession planId={plan.id} autoStart onBack={vi.fn()} />)
+    await renderSession()
     await screen.findByText(/补齐红色空格/)
     await user.click(await screen.findByRole('button', { name: 'D2' }))
     await user.click(await screen.findByRole('button', { name: 'C4' }))
@@ -162,7 +172,7 @@ describe('adaptive plan practice', () => {
     await user.click(await screen.findByRole('button', { name: 'Miss' }))
     await screen.findByText('正确答案')
     cleanup()
-    render(<AdaptivePlanSession planId={plan.id} autoStart onBack={vi.fn()} />)
+    await renderSession()
     await screen.findByText('正确答案')
     await user.click(await screen.findByRole('button', { name: '下一题 →' }))
     await user.click(await screen.findByRole('button', { name: 'C4' }))
@@ -178,8 +188,8 @@ describe('adaptive plan practice', () => {
       introducedOn: index ? null : '2026-01-01',
     })))
     const user = userEvent.setup()
-    render(<AdaptivePlanSession planId={plan.id} autoStart onBack={vi.fn()} />)
-    await user.click(await screen.findByRole('button', { name: 'Start quiz' }))
+    await renderSession()
+    await user.click(screen.getByRole('button', { name: 'Start quiz' }))
     await user.click(await screen.findByRole('button', { name: 'D2' }))
     await user.click(await screen.findByRole('button', { name: /definition of walk/ }))
     await user.click(await screen.findByRole('button', { name: 'C4' }))
