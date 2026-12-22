@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useChineseContext } from '../context/ChineseContext'
 import { StickerCard } from '@rosie/ui'
+import { OptionalWritingHint } from '../writing-options'
 
 const KIND_LABEL: Record<string, string> = {
   pinyin: '拼音',
@@ -59,7 +60,10 @@ export default function ChineseWrongPage() {
                     再练
                   </Link>
                 )}
-                {row.itemType === 'char' && row.wrongKind === 'stroke' && (
+                {row.itemType === 'char' && row.wrongKind === 'stroke' && row.itemKey.endsWith('::challenge') && (
+                  <OptionalWritingHint char={label} />
+                )}
+                {row.itemType === 'char' && row.wrongKind === 'stroke' && !row.itemKey.endsWith('::challenge') && (
                   <Link
                     href="/chinese/chars/writing"
                     className="text-xs font-bold text-rose-700 no-underline"

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { OptionalWritingHint, useWritingOptions } from '@rosie/chinese/writing-options'
 import { ChevronRight, Eraser, InlineHandwritingPad, StickerCard, type HandwritingStroke } from '@rosie/ui'
 import { Badge, Button, TextArea, TextField } from '@rosie/ui/themes'
 import { cells, type Cell, type Practice, type Status } from './practice'
@@ -21,28 +22,38 @@ type Props = {
 }
 
 export default function AnswerEditor({ sheet, practice, status, mode, disabled, onActivate, onWrite, onText, onCheck }: Props) {
+  const { autoSkip,allowChallenge,showMarks } = useWritingOptions()
   const { index,active,answers } = practice
   const q = sheet.questions[index]
   const list = cells(q,index)
   const cell = list[active]
+  const [revealed,setRevealed] = useState<Record<number,boolean>>({})
+  const givenVisible = (i: number) => autoSkip || revealed[i]
+  const next = list.findIndex((c,i) => i > active && (!c.given || !givenVisible(i)))
+  function reveal(i: number) {
+    setRevealed(current => ({ ...current, [i]: true }))
+  }
   const { kind,options } = cell.field
   const entry = answers[cell.key]
   const text = entry?.text ?? ''
   const [drawing,setDrawing] = useState(false)
   const checked = practice.checked[index]
-  const review = q.reviewOnly ? undefined : practice.reviews[index]
+  const review = q.reviewOnly || status === '选写' ? undefined : practice.reviews[index]
   const reason = (review?.result === '正确' && status === '答对了') || (review?.result === '错误' && status === '再想想') ||
     (review?.result === '待复核' && status === '待复核') ? review?.reason : undefined
   const feedback = checked && (status === '答对了' || status === '再想想' || status === '待复核')
   const keys = options ?? (kind === 'op' ? ['+','−','×','÷'] : '1234567890'.split(''))
   function choose(value: string) {
     onText(cell,value)
-    if (active < list.length-1) onActivate(active+1)
+    if (next >= 0) onActivate(next)
   }
 
   return <div className="space-y-4">
     {kind !== 'sentence' && <div className="flex flex-wrap items-center justify-center gap-1.5" aria-label="答题格">
       {list.map((c,i) => {
+        if (c.given) return <Button key={c.key} size="3" color="teal" variant={i === active ? 'solid' : 'soft'}
+          aria-label={`第${i+1}格 选写 ${givenVisible(i) ? c.given : ''}`} aria-pressed={i === active}
+          disabled={drawing || givenVisible(i)} onClick={() => onActivate(i)}>{givenVisible(i) ? c.given : '○'}</Button>
         const a = answers[c.key]
         return <div key={c.key} className="flex items-center gap-1">
           {!c.offset && c.field.before && <span className="text-xl font-bold">{c.field.before}</span>}
@@ -55,7 +66,21 @@ export default function AnswerEditor({ sheet, practice, status, mode, disabled, 
       })}
     </div>}
 
-    {kind === 'sentence' ? <div className="space-y-3">
+    {list.map((c,i) => c.given && <div key={c.key} className="flex flex-wrap items-center justify-center gap-2 text-sm font-bold">
+      <span>第 {i+1} 格{givenVisible(i) && ' · ' + c.given}</span>
+      {showMarks && <Badge color="teal">选写</Badge>}
+      <OptionalWritingHint char={c.given} word={q.daily?.word} position={i} disabled={drawing} onReveal={() => reveal(i)}/>
+      {allowChallenge && <OptionalWritingHint char={c.given} word={q.daily?.word} position={i} disabled={drawing} challengeOnly/>}
+      {!givenVisible(i) && <Button type="button" variant="soft" color="gray" disabled={drawing}
+        aria-label={`跳过第${i+1}格`} onClick={() => {
+          reveal(i)
+          if (i === active && next >= 0) onActivate(next)
+        }}>跳过</Button>}
+    </div>)}
+    {cell.given ? <div className="flex flex-wrap items-center justify-center gap-3">
+      <span className="text-text-secondary text-sm">这一格不计入原卷成绩。</span>
+      {next >= 0 && <Button variant="soft" onClick={() => onActivate(next)}>下一格 <ChevronRight size={16}/></Button>}
+    </div> : kind === 'sentence' ? <div className="space-y-3">
       <p className="text-center text-sm">{mode === 'local' ? '整句在本地识别，写好后对照例句。' : '手写或打字造句，检查时由 AI 评阅。'}</p>
       {(!text || entry?.strokes.length) && <InlineHandwritingPad label={q.title}
         strokes={entry?.strokes.map(line => line.map(p => ({ x: p.x/5, y: p.y/5 }))) ?? empty}
@@ -97,20 +122,20 @@ export default function AnswerEditor({ sheet, practice, status, mode, disabled, 
           <Button variant="ghost" color="gray" disabled={drawing || !entry} onClick={() => onWrite(cell,[])}>
             <Eraser size={16}/> 清空
           </Button>
-          {active < list.length-1 && <Button variant="soft" disabled={drawing} onClick={() => onActivate(active+1)}>
+          {next >= 0 && <Button variant="soft" disabled={drawing} onClick={() => onActivate(next)}>
             下一格 <ChevronRight size={16}/>
           </Button>}
         </div>
       </div>
     </div>}
 
-    {list.some(c => answers[c.key]?.strokes.length) && <StickerCard variant="soft" tone="sky" size="sm">
+    {list.some(c => !c.given && answers[c.key]?.strokes.length) && <StickerCard variant="soft" tone="sky" size="sm">
       <div className="grid grid-cols-[3rem_repeat(4,minmax(0,1fr))] items-center gap-1 text-center text-sm font-bold">
         <span>笔迹</span><span>轨迹</span><span>OCR</span><span>云端</span><span>判题用字</span>
       </div>
       {list.map((c,i) => {
         const a = answers[c.key]
-        if (!a?.strokes.length) return null
+        if (c.given || !a?.strokes.length) return null
         const sentence = c.field.kind === 'sentence'
         const candidates = Array.from(new Set([a.vision,a.local,...(a.candidates ?? [])]
           .filter((v): v is string => !!v))).slice(0,4)
@@ -138,10 +163,10 @@ export default function AnswerEditor({ sheet, practice, status, mode, disabled, 
         </div>
       })}
     </StickerCard>}
-    <div className="flex flex-wrap items-center justify-center gap-3">
+    {status !== '选写' && <div className="flex flex-wrap items-center justify-center gap-3">
       <Button size="3" onClick={onCheck} loading={review?.pending} disabled={drawing || disabled || status === '未做' || practice.reviews[index]?.skipped}>{q.reviewOnly ? '提交本题' : '检查本题'}</Button>
       {checked && <Badge size="3" color={status === '答对了' ? 'green' : status === '再想想' ? 'red' : 'orange'}>{status}</Badge>}
-    </div>
+    </div>}
     {review?.error && <p className="text-center text-sm" role="status">{review.error}，可以使用本地结果或手动改填。</p>}
     {checked && status === '换个算式' && <p className="text-center font-bold text-orange-800">
       {q.distinctMethod ? '试试先补齐再减，或者先分组再加。只交换数字的位置还是同一种方法。' : '这道算式写过了，试试交换两个乘数。'}

@@ -23,6 +23,8 @@ The backup job runs in a separate private repository. Its encryption rollout is 
 
 ## Forward migrations
 
+- `20261222131225_chinese_final_review.sql` 已应用至 rosie-tokyo。回读确认二上期末自测进度表、账号隔离策略及版本化保存函数。匿名用户不可读写，登录用户可保存自己的结果和续练题单。
+
 - `20261221140347_chinese_special_writing_drafts.sql` 已应用至 rosie-tokyo。已核对专项作答的可空草稿列、约束、服务端权限及提交清理触发器。临时表验证了过期版本拒写、提交清除及提交后拒写。
 
 - `20261219074418_workbook_practice.sql` 已应用至 rosie-tokyo。回读确认个人练习与排期、全局审核三表启用 RLS、四条策略，匿名不可读且不可执行保存函数，登录用户可调用版本化保存。

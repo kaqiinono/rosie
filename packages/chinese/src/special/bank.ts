@@ -1,4 +1,5 @@
 import type { ChineseCharProfile } from '../types/chineseCharData'
+import { dailyWordScope } from '../final-review/dailyScope'
 import type { ChineseBookSlug } from '../utils/chinese-books'
 import { getBookLessonPassages, getBookPinyinWriteWords, getBookPoems, isCharHeld, isDictationHeld, isTextHeld } from '../utils/chinese-book-content'
 import { localLessonKey } from '../utils/chinese-helpers'
@@ -35,7 +36,7 @@ export interface SpecialQuestion {
   answerText?: string
   hint?: string
   idiom?: { meaning: string; pinyin: string; showInitial?: boolean }
-  /** Zero-based positions outside the writing syllabus for this unit. */
+  /** 零起始选写字位。诗文截至当前单元，二上词语截至本册期末。 */
   unlearned?: number[]
   source?: string
 }
@@ -186,7 +187,12 @@ function questionsForKind(
         if (specialWordKind(book, word) !== kind) continue
         if (!/^[\u3400-\u9fff]{2,8}$/.test(word)) continue
         const key = [book, 'word', word].join(':')
-        if (!questions.has(key)) questions.set(key, { ...base, key, answer: word, hint: pinyin })
+        if (questions.has(key)) continue
+        const outside = book === 'g2a' ? dailyWordScope(word, 0).outside : ''
+        questions.set(key, {
+          ...base, key, answer: word, hint: pinyin,
+          ...(outside && { unlearned: [...word].flatMap((char, i) => outside.includes(char) ? [i] : []) }),
+        })
       }
       continue
     }

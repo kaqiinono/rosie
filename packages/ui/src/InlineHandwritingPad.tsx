@@ -65,13 +65,13 @@ export function InlineHandwritingPad({ label, strokes, onChange, readOnly, word 
       y: Math.max(0, Math.min(height, (event.clientY - rect.top - (rect.height - height * scale) / 2) / scale)) }
   }
   const show = (next: readonly HandwritingStroke[]) => { ink.current = next; setDraft(next) }
-  const move = (event: PointerEvent<SVGSVGElement>) => {
+  const move = (event: PointerEvent<SVGSVGElement>, movedAt?: number) => {
     if (readOnly || pointer.current !== event.pointerId) return
     if (crossGuides && event.buttons === 0 && event.type === 'pointermove') {
       endStroke()
       return
     }
-    lastMove.current = Date.now()
+    if (movedAt !== undefined) lastMove.current = movedAt
     if (canRecover) setCanRecover(false)
     const last = ink.current.at(-1)
     if (last && last.length < 2000 && ink.current.reduce((count, stroke) => count + stroke.length, 0) < 10000) show([...ink.current.slice(0, -1), [...last, point(event)]])
@@ -149,7 +149,7 @@ export function InlineHandwritingPad({ label, strokes, onChange, readOnly, word 
             pointer.current = event.pointerId; setDrawing(true); callback.current(true)
             if (crossGuides) watchStroke(event.currentTarget, event.pointerId, event.pointerType)
             show([...ink.current, [point(event)]])
-          }} onPointerMove={move} onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={finish}>
+          }} onPointerMove={event => move(event, Date.now())} onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={finish}>
           {crossGuides
             ? <path d={`M0 ${height / 2}H${width} M${width / 2} 0V${height}`} stroke="var(--gray-6)" strokeWidth={compact ? 4 : 2} strokeDasharray="14 10" />
             : <line x1="8" y1={height * 0.775} x2={width - 8} y2={height * 0.775} stroke="var(--gray-5)" strokeDasharray="6 6" />}

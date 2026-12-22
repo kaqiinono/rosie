@@ -8,6 +8,9 @@
     ".": "./src/index.ts",
     "./roadmap-plan": "./src/utils/chineseRoadmapPlanLogic.ts",
     "./special-bank": "./src/special/catalog.ts",
+    "./final-review": "./src/final-review/ChineseFinalReviewPage.tsx",
+    "./daily-word-scope": "./src/final-review/dailyScope.ts",
+    "./writing-options": "./src/writing-options.tsx",
     "./unit-summary": "./src/utils/unit-summary.ts"
   },
   "scripts": {

@@ -25,14 +25,15 @@ export function clearWritingDraft(owner: string, id: string) {
 
 // A stroke is durable locally before the next input event. Only a button press
 // sends a snapshot. Later edits must never join that request.
-export function writingSession(question: SpecialQuestion, target?: DraftTarget) {
+export function writingSession(question: SpecialQuestion, target?: DraftTarget, autoSkip = true) {
   const key = target && storageKey(target.owner, target.id)
   const remote = target?.draft
   const local = key ? read(key, question) : undefined
   let base = remote?.version ?? null
   let pending = local && local.draft.version !== base &&
     (local.base === base || local.sending === base) ? local.draft : undefined
-  let state: WritingState = pending ?? remote ?? emptyWriting(question)
+  const initial = pending ?? remote ?? emptyWriting(question, autoSkip)
+  let state: WritingState = initial
   let status: DraftStatus = pending ? 'local' : remote ? 'synced' : 'empty'
   let listener: ((status: DraftStatus) => void) | undefined
   let finished = false
@@ -135,5 +136,9 @@ export function writingSession(question: SpecialQuestion, target?: DraftTarget) 
     return state
   }
 
-  return { get current() { return state }, update, attach, finish, saveToCloud, initialStatus: status }
+  return {
+    get current() { return state },
+    get untouched() { return status === 'empty' && state === initial },
+    update, attach, finish, saveToCloud, initialStatus: status,
+  }
 }

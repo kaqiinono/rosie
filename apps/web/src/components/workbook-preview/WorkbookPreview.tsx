@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react'
 import Link from 'next/link'
 import { bookByPage, shelfHref, stageLabels } from '@rosie/workbook'
+import { useWritingOptions, WritingOptionsButton } from '@rosie/chinese/writing-options'
 import { useAuth } from '@rosie/core'
 import {
   AppDialog,
@@ -40,10 +41,16 @@ export function Session({ owner, target, sheets = samples }: { owner:string; tar
   const listButton = useRef<HTMLButtonElement>(null)
   const paperView = useRef<HTMLDivElement>(null)
   const sheet = sheets[page]
-  const { practice,select,write,type,check,mode: recognition,changeMode,busy,reading,stop,ocr,retryOcr,
+  const { autoSkip,showMarks,allowChallenge } = useWritingOptions()
+  const { practice: stored,select,write,type,check,mode: recognition,changeMode,busy,reading,stop,ocr,retryOcr,
     allowRegion,setAllowRegion,mark,skip,finishGuide,retryQuestion } = usePractice(page,owner,sheets,target?.initial)
-  const { index,active } = practice
+  const { index } = stored
   const q = sheet.questions[index]
+  const firstRequired = q.daily?.given.findIndex(c => !c) ?? -1
+  const active = autoSkip && q.daily?.given[stored.active] && firstRequired >= 0 ? firstRequired : stored.active
+  // Only adjust the visible selection. Changing settings must not rewrite an old attempt.
+  const practice = active === stored.active ? stored : { ...stored, active }
+  const hasDaily = sheet.questions.some(item => item.daily)
   const regionCell = cells(q,index)[0]
   const lines = regionCell ? practice.answers[regionCell.key]?.strokes ?? [] : []
   const hasRegions = sheet.questions.some(item => item.region)
@@ -62,6 +69,13 @@ export function Session({ owner, target, sheets = samples }: { owner:string; tar
   const count = sheet.questions.length
   const summary = summarize(sheet,practice)
   const { statuses,score,complete } = summary
+  function neighbor(step: number) {
+    let i = index + step
+    while (autoSkip && statuses[i] === '选写') i += step
+    return i
+  }
+  const previous = neighbor(-1)
+  const next = neighbor(1)
   const focus = mode === 'focus'
   const pending = Object.values(practice.reviews).filter(r => r?.pending).length
   const failure = Object.values(practice.reviews).find(r => r?.error)?.error
@@ -86,8 +100,11 @@ export function Session({ owner, target, sheets = samples }: { owner:string; tar
       <Badge size="2" color={page ? 'indigo' : 'orange'}>第 {index+1} / {count} 题</Badge>
       <span className="text-text-secondary text-sm">{q.region ? '直接在图上写' : `第 ${active+1} / ${cells(q,index).length} 格`}</span>
     </div>
-    <h2 className="text-center text-xl font-bold">{q.title}</h2>
-    {q.reviewOnly && <p className="text-center font-bold text-orange-800">{q.reviewOnly}可以继续作答，暂不计分。</p>}
+    <h2 className="flex flex-wrap items-center justify-center gap-2 text-center text-xl font-bold">
+      {q.title}
+      {showMarks && q.daily?.mark && <Badge color="teal" size="2">{statuses[index] === '选写' ? '全词选写' : q.daily.mark}</Badge>}
+    </h2>
+    {q.reviewOnly && statuses[index] !== '选写' && <p className="text-center font-bold text-orange-800">{q.reviewOnly}可以继续作答，暂不计分。</p>}
     {q.selfOnly && <p className="text-center font-bold text-orange-800">{q.selfOnly}对照后可自评。</p>}
     {(q.reviewOnly || q.selfOnly) && statuses[index] === '未做' &&
       <div className="text-center"><Button variant="soft" disabled={busy || reading} onClick={skip}>跳过，留待复核</Button></div>}
@@ -126,17 +143,17 @@ export function Session({ owner, target, sheets = samples }: { owner:string; tar
       onActivate={i => select(index,i)} onWrite={write} onText={type}
       mode={recognition} disabled={busy || reading} onCheck={() => void check(index)} />}
     <div className="flex items-center justify-between gap-2">
-      <Button color="gray" variant="soft" size="3" disabled={!index} onClick={() => select(index-1)}>
+      <Button color="gray" variant="soft" size="3" disabled={previous < 0} onClick={() => select(previous)}>
         <ChevronLeft size={18}/> 上一题
       </Button>
-      {index < count-1 ? <Button color="teal" size="3" onClick={() => select(index+1)}>
+      {next < count ? <Button color="teal" size="3" onClick={() => select(next)}>
         下一题 <ChevronRight size={18}/>
       </Button> : <Button color="teal" size="3" disabled={busy || reading} onClick={checkPage}>批改本页</Button>}
     </div>
   </div>
 
   if (target && q.guide) return <PageShell title={sheet.name} backHref={shelf} width="narrow"
-    actions={<SaveIndicator target={target} practice={practice} statuses={statuses}/>}>
+    actions={<SaveIndicator target={target} practice={stored} statuses={statuses}/>}>
     <StickerCard className="space-y-3">
       <div className="flex items-center justify-between">
         <strong>考点和例题 · 阅读不计分</strong>
@@ -153,7 +170,7 @@ export function Session({ owner, target, sheets = samples }: { owner:string; tar
     actions={<Button ref={listButton} variant="soft" onClick={() => setDrawer('list')}><Grid2X2 size={16}/> 题卡</Button>}>
     <div className="space-y-4 pb-8">
       {target ? <div className="flex flex-wrap items-center justify-between gap-2">
-        <SaveIndicator target={target} practice={practice} statuses={statuses}/>
+        <SaveIndicator target={target} practice={stored} statuses={statuses}/>
         <span className="text-sm">{book && stageLabels[book.stage]} · 作答和进度按账号保存</span>
         {Object.values(practice.checked).some(Boolean) && <PageImages owner={owner} page={target.page}/>}
       </div> : <nav className="flex flex-wrap justify-center gap-2" aria-label="切换练习页">
@@ -172,9 +189,16 @@ export function Session({ owner, target, sheets = samples }: { owner:string; tar
             <SegmentedControl.Item value="focus"><span className="flex items-center gap-1"><Scan size={16}/>{hasRegions ? '分区' : '逐题'}</span></SegmentedControl.Item>
           </SegmentedControl.Root>
         </div>
+        {hasDaily && <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+          <span className="min-w-40 flex-1">
+            {autoSkip ? '选写字已给出，整词选写会自动跳过。' : '选写格可以跳过，也可以挑战。'}
+            {allowChallenge && autoSkip && '可在题卡里选题挑战。'}选写不计入原卷成绩。
+          </span>
+          <WritingOptionsButton/>
+        </div>}
         <div className="flex items-center gap-3">
           <div className="flex-1"><Progress color="teal" value={100*complete/count} aria-label="作答进度"/></div>
-          <span className="text-sm font-bold">已填 {complete} / {count}</span>
+          <span className="text-sm font-bold">{hasDaily ? '已处理' : '已填'} {complete} / {count}</span>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-sm font-bold" aria-live="polite">{scoreText}</span>
@@ -238,6 +262,7 @@ export function Session({ owner, target, sheets = samples }: { owner:string; tar
             <Button variant="soft" color="blue" onClick={() => setDrawer('editor')}>编辑第 {index+1} 题</Button>
             <span className="text-sm font-bold" aria-live="polite">
               {cells(q,index).map(c => {
+                if (c.given) return autoSkip ? c.given : '○'
                 const a = practice.answers[c.key]
                 return (c.offset ? '' : c.field.before ?? '') + (a?.reading ? '…' : a?.text || (a?.strokes.length ? '?' : '＿'))
               }).join(' ')}
@@ -266,11 +291,13 @@ export function Session({ owner, target, sheets = samples }: { owner:string; tar
         <div className="grid gap-2 sm:grid-cols-2">
           {statuses.map((status,i) => {
             const show = practice.checked[i]
+            const item = sheet.questions[i]
             const label = !show && (graded(status) || status === '待复核' || status === '换个算式') ? '已填' : status
             const color = label === '答对了' ? 'green' : label === '再想想' ? 'red' : label === '未做' ? 'gray' :
-              label === '已填' ? 'blue' : 'orange'
+              label === '已填' ? 'blue' : label === '选写' ? 'teal' : 'orange'
             return <Button key={i} size="3" variant="soft" color={color} onClick={() => showQuestion(i)}>
-              <span className="min-w-0 flex-1 truncate text-left">{i+1}. {sheet.questions[i].title}</span>
+              <span className="min-w-0 flex-1 truncate text-left">{i+1}. {item.title}</span>
+              {showMarks && item.daily?.mark && status !== '选写' && <Badge color="teal">{item.daily.mark}</Badge>}
               <span className="shrink-0 text-sm">{label}</span>
             </Button>
           })}

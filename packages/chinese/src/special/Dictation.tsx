@@ -9,11 +9,12 @@ import { alignWordPinyin } from '../utils/chinese-word-pinyin'
 import type { PoemEntry } from '../utils/g1b/types'
 import { speakChinese } from '../utils/speak-chinese'
 import type { SpecialQuestion } from './bank'
-import MultiWritingPads from './MultiWritingPads'
+import MultiWritingPads, { type PadOptions } from './MultiWritingPads'
 import { isOptionalWriting, type SpecialCell } from './types'
 import type { LessonProgress } from './writingDraft'
 
 type Props = {
+  options?: PadOptions
   lessons?: (LessonProgress | null)[]
   onLessonChange?: (index: number, progress: LessonProgress) => void
   question: SpecialQuestion
@@ -26,7 +27,7 @@ type Props = {
   onAidShown: (index: number, aid: WritingAid) => void
 }
 
-export default function Dictation({ question, poem, cells, locked, onInk, onSkipChange, onDrawingChange, lessons, onLessonChange, onAidShown }: Props) {
+export default function Dictation({ question, poem, cells, locked, onInk, onSkipChange, onDrawingChange, lessons, onLessonChange, onAidShown, options }: Props) {
   const { idiom, answer, before, after, hint, kind } = question
   const [hintLevel, setHintLevel] = useState(idiom?.showInitial ? 1 : 0)
   const [speechError, setSpeechError] = useState(false)
@@ -90,12 +91,13 @@ export default function Dictation({ question, poem, cells, locked, onInk, onSkip
         </p>
       </>}
     </StickerCard>}
-    {!isPoem && !!unlearned?.length && (
+    {(!isPoem || options) && !!unlearned?.length && (
       <p className="text-center text-sm font-semibold text-orange-800">
-        还没学写的字可以点「学写这个字」跟着写，也可以跳过。这些字不计入正确率。
+        {options ? '还没学写的字可以跳过或跟着学写，不计入本题正确率。' :
+          '还没学写的字可以点「学写这个字」跟着写，也可以跳过。这些字不计入正确率。'}
       </p>
     )}
-    <MultiWritingPads lessons={lessons} onLessonChange={onLessonChange} cells={cells} syllables={syllables} answer={answer} unlearned={unlearned} compact={isPoem}
+    <MultiWritingPads options={options} lessons={lessons} onLessonChange={onLessonChange} cells={cells} syllables={syllables} answer={answer} unlearned={unlearned} compact={isPoem}
       locked={locked} onInk={onInk} onSkipChange={onSkipChange} onDrawingChange={onDrawingChange} onAidShown={onAidShown} />
   </>
 }

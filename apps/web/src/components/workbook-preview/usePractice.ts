@@ -31,7 +31,9 @@ export function usePractice(page: number, owner: string, sheets: Sheet[], initia
     setBook(prev => prev.map((item,i) => i === page ? change(item) : item))
   }
   function save(cell: Cell, next?: Entry) {
-    const field = cell.field.kind === 'hanzi'
+    if (cell.given) return
+    // 混合词只识别本格，避免把不连续的必写字拼成一个假词。
+    const field = cell.field.kind === 'hanzi' && !sheets[page].questions[cell.question].daily?.given.some(Boolean)
       ? cells(sheets[page].questions[cell.question],cell.question).filter(c => c.field === cell.field)
       : [cell]
     const key = page + ':' + field[0].key
@@ -119,7 +121,7 @@ export function usePractice(page: number, owner: string, sheets: Sheet[], initia
       const answers = { ...prev.answers }
       const checked = { ...prev.checked, [prev.index]:false }
       const questions = sheets[page].questions
-      for (const c of cells(questions[prev.index],prev.index)) delete answers[c.key]
+      for (const c of cells(questions[prev.index],prev.index)) if (!c.given) delete answers[c.key]
       questions.forEach((q,i) => { if (q.distinctFrom === prev.index) checked[i]=false })
       return { ...prev,active:0,answers,checked,reviews:{...prev.reviews,[prev.index]:undefined} }
     }),
@@ -136,10 +138,12 @@ export function usePractice(page: number, owner: string, sheets: Sheet[], initia
     retryOcr: () => {
       void paddle.load()
       const handled = new Set<Cell['field']>()
-      for (const c of cells(sheets[page].questions[practice.index],practice.index)) {
+      const question = sheets[page].questions[practice.index]
+      for (const c of cells(question,practice.index)) {
+        if (c.given) continue
         const a = practice.answers[c.key]
         if (a?.strokes.length && !a.confirmed && !handled.has(c.field)) {
-          if (c.field.kind === 'hanzi') handled.add(c.field)
+          if (c.field.kind === 'hanzi' && !question.daily?.given.some(Boolean)) handled.add(c.field)
           save(c,a)
         }
       }

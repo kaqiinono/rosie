@@ -14,6 +14,7 @@ export type Field = {
   optionalTens?: boolean
 }
 export type Question = {
+  daily?: { word: string; given: string[]; mark: string }
   region?: boolean
   guide?: boolean
   title: string
@@ -30,6 +31,7 @@ export type Question = {
   distinctFrom?: number
   distinctMethod?: boolean
 }
+
 export type Sheet = {
   pageKey?: string
   tab: string

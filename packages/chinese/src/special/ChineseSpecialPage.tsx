@@ -8,6 +8,7 @@ import { Badge, Button, IconButton, Progress, Switch } from '@rosie/ui/themes'
 import { useChineseContext } from '../context/ChineseContext'
 import { ChineseHomeHero, ChinesePageHeader, ChinesePageShell } from '../components/ChinesePageLayout'
 import { getChineseBook } from '../utils/chinese-books'
+import { WritingOptionsButton } from '../writing-options'
 import { loadOverview, readAttempt, specialKindLabels, type SpecialOverview } from './client'
 import type { DraftStatus } from './writingSession'
 import PracticeBoard, { ChoiceProgress } from './PracticeBoard'
@@ -328,6 +329,7 @@ function PracticePage({ owner, initialScope, autoStart }: { owner: string; initi
     /> : <div className="mb-5">
       <ChineseHomeHero title="专项练习" eyebrow={meta.label}>
         <div className="flex flex-wrap items-center gap-2">
+          {book === 'g2a' && <WritingOptionsButton />}
           <Button variant="surface" color="orange" className="min-h-11" disabled={busy}
             onClick={() => { setError(''); setReviewing(true) }}>
             <LearningIcon name="learn" /> 家长批改

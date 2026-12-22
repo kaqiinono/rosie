@@ -6,11 +6,12 @@ import { Button } from '@rosie/ui/themes'
 import CharWriter, { WritingModePicker } from '../components/chars/CharWriter'
 import type { WritingAid } from '../types/chineseCharData'
 import type { PoemEntry } from '../utils/g1b/types'
+import { useWritingOptions, WritingOptionsButton } from '../writing-options'
 import AnswerReview from './AnswerReview'
 import Dictation from './Dictation'
 import type { SpecialQuestion } from './bank'
 import { readInk } from './inkReader'
-import { isOptionalWriting, type SpecialAttempt, type SpecialCell } from './types'
+import { isOptionalWriting, usesWritingOptions, type SpecialAttempt, type SpecialCell } from './types'
 import type { LessonProgress, WritingState } from './writingDraft'
 import { writingSession, type DraftStatus, type DraftTarget } from './writingSession'
 
@@ -97,7 +98,10 @@ function QuestionBoard({ question, target, onDraftStatus, poem, onSubmit, disabl
   const chars = [...question.answer]
   const targetId = target?.id
   const owner = target?.owner
-  const [session, setSession] = useState(() => writingSession(question, target))
+  const options = useWritingOptions()
+  const configurable = usesWritingOptions(question) && !!question.unlearned?.length
+  const autoSkip = configurable && options.autoSkip
+  const [session, setSession] = useState(() => writingSession(question, target, autoSkip))
   const [writing, setWriting] = useState(session.current)
   const { cells, trace: traceCell, mode, lessons } = writing
   const [status, setStatus] = useState<DraftStatus>(session.initialStatus)
@@ -107,10 +111,12 @@ function QuestionBoard({ question, target, onDraftStatus, poem, onSubmit, disabl
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const review = submitting || !!graded
-  const [seen, setSeen] = useState({ question, targetId, owner })
-  if (seen.question !== question || seen.targetId !== targetId || seen.owner !== owner) {
-    const next = writingSession(question, target)
-    setSeen({ question, targetId, owner })
+  const [seen, setSeen] = useState({ question, targetId, owner, autoSkip })
+  // 只重排尚未动笔的新题，已暂存、恢复或手动切换过的字格继续沿用原状态。
+  const resetNew = seen.autoSkip !== autoSkip && session.untouched && !drawing && !review
+  if (seen.question !== question || seen.targetId !== targetId || seen.owner !== owner || resetNew) {
+    const next = writingSession(question, target, autoSkip)
+    setSeen({ question, targetId, owner, autoSkip })
     setSession(next)
     setWriting(next.current)
     setStatus(next.initialStatus)
@@ -179,6 +185,7 @@ function QuestionBoard({ question, target, onDraftStatus, poem, onSubmit, disabl
   function changeSkip(index: number, skipped: boolean) {
     const item = session.current.cells[index]
     if (locked || !isOptionalWriting(question, index) || item.strokes.length) return
+    if (!skipped && configurable && !options.allowChallenge) return
     store(index, { ...item, skipped })
   }
 
@@ -241,9 +248,11 @@ function QuestionBoard({ question, target, onDraftStatus, poem, onSubmit, disabl
     return <div className="flex w-full flex-col items-center gap-3">
       {draftNotice}
       <Dictation key={targetId ?? question.key} lessons={lessons} onLessonChange={changeLesson} question={question} poem={poem} cells={cells} locked={locked}
+        options={configurable ? options : undefined}
         onInk={changeInk} onSkipChange={changeSkip} onDrawingChange={drawingChanged} onAidShown={recordAid} />
       {error && <p role="alert">{error}</p>}
       <div className="flex flex-wrap items-center justify-center gap-3">
+        {configurable && <WritingOptionsButton />}
         {saveButton}
         {submitButton}
       </div>

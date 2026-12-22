@@ -8,6 +8,7 @@ export type Cell = {
   question: number
   field: Field
   offset: number
+  given?: string
 }
 export type Entry = {
   strokes: readonly HandwritingStroke[]
@@ -39,6 +40,7 @@ export const hasCurrentReview = (review?: Review) => !!review?.result && (selfMa
 export type Practice = {
   // Missing on pre-correction saves. Snapshot their original score once, never duplicate ink.
   priorSummary?: Summary | null
+  dailyScope?: true
   answers: Answers
   checked: Record<number, boolean>
   reviews: Record<number, Review | undefined>
@@ -55,23 +57,29 @@ export function cells(q: Question, question: number): Cell[] {
     const width = w / field.count
     return Array.from({ length: field.count }, (_,offset): Cell => ({
       key: [question,i,offset].join('-'), offset, field, question,
+      given: q.daily?.given[offset] || undefined,
       box: [x+offset*width,y,width,h],
     }))
   })
 }
 
 export function values(sheet: Sheet, index: number, answers: Answers) {
-  return sheet.questions[index].fields.map((field,i) =>
+  const q = sheet.questions[index]
+  return q.fields.map((field,i) =>
     Array.from({ length: field.count }, (_,offset) =>
-      answers[[index,i,offset].join('-')]?.text.trim() ?? '').join(''))
+      q.daily?.given[offset] ? '' : answers[[index,i,offset].join('-')]?.text.trim() ?? '').join(''))
 }
 
 export function assess(sheet: Sheet, index: number, answers: Answers, review?: Review) {
   const q = sheet.questions[index]
   if (q.guide) return review?.read ? '已读' : '未做'
-  const list = cells(q,index)
+  const list = cells(q,index).filter(c => !c.given)
+  if (q.daily && !list.length) return '选写'
   const entries = list.map(c => answers[c.key])
   if ((q.reviewOnly || q.selfOnly) && review?.skipped) return '待复核'
+  if (q.daily && q.reviewOnly && entries.some(e => !e?.strokes.length && !e?.text.trim())) {
+    return entries.some(e => e?.strokes.length || e?.text.trim()) ? '未写完' : '未做'
+  }
   if (q.reviewOnly) return entries.some(e => e?.strokes.length || e?.text.trim()) ? '待复核' : '未做'
   if (review?.pending || entries.some(e => e?.reading)) return '识别中'
   if (q.region) {
@@ -121,6 +129,6 @@ export function summarize(sheet: Sheet, state: Practice) {
     statuses, total, right, score: total ? Math.round(100*right/total) : null,
     review: marked.filter(s => s === '待复核').length,
     unsure: statuses.filter(s => s === '请确认').length,
-    complete: statuses.filter(s => graded(s) || s === '待复核' || s === '已读').length,
+    complete: statuses.filter(s => graded(s) || s === '待复核' || s === '已读' || s === '选写').length,
   }
 }

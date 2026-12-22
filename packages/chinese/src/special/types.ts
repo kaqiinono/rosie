@@ -27,7 +27,7 @@ export type SpecialCell = {
   recognized: string | null
   evidence?: InkEvidence
   selection?: string
-  /** Explicit choice on an unlearned character, never inferred from an empty pad. */
+  /** 显式跳过标记，可以由新题偏好初始化，不能从空白笔迹推断。 */
   skipped?: boolean
   guided?: boolean
   mistakes?: number
@@ -40,9 +40,14 @@ export type GradedCell = SpecialCell & {
   manual?: boolean
 }
 
+export function usesWritingOptions(question: SpecialQuestion) {
+  return (question.kind === 'poem' || question.kind === 'accumulation' ||
+    question.kind === 'word' || question.kind === 'extension') && question.key.startsWith('g2a:')
+}
+
 export function isOptionalWriting(question: SpecialQuestion, index: number) {
-  return (question.kind === 'poem' || question.kind === 'accumulation') &&
-    question.unlearned?.includes(index) === true
+  return question.unlearned?.includes(index) === true &&
+    (question.kind === 'poem' || question.kind === 'accumulation' || usesWritingOptions(question))
 }
 
 /** Only independently assessed cells go through recognition or parent review. */

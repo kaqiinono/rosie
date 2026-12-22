@@ -14,6 +14,7 @@ import {
   useChineseContext,
 } from '@rosie/chinese'
 import { useImmersive } from '@rosie/core'
+import { WritingOptionsProvider } from '@rosie/chinese/writing-options'
 import { AccountBar, ArrowIcon } from '@rosie/ui'
 import { Select } from '@rosie/ui/themes'
 
@@ -87,6 +88,11 @@ function ChineseNavInner() {
       label: '专项',
       match: (p: string) => p.startsWith(chineseRoute(bookSlug, 'special')),
     },
+    ...(bookSlug === 'g2a' ? [{
+      href: chineseRoute(bookSlug, 'final-review'),
+      label: '期末总复习',
+      match: (p: string) => p === chineseRoute(bookSlug, 'final-review'),
+    }] : []),
   ]
 
   const switchBook = (nextBookSlug: ChineseBookSlug) => {
@@ -184,10 +190,12 @@ export default function ChineseLayout({ children }: { children: React.ReactNode 
 
   return (
     <ChineseProvider>
-      <div className="font-nunito bg-kid-paper min-h-screen">
-        {!hideNav && <ChineseNav />}
-        {children}
-      </div>
+      <WritingOptionsProvider>
+        <div className="font-nunito bg-kid-paper min-h-screen">
+          {!hideNav && <ChineseNav />}
+          {children}
+        </div>
+      </WritingOptionsProvider>
     </ChineseProvider>
   )
 }

@@ -1,4 +1,5 @@
 import { supabase } from '@rosie/core'
+import { dailyWordScope, wordSamples } from '@rosie/chinese/daily-word-scope'
 import { isGuide, pageChoices, pageLabel, regionPolicy, type Page } from '@rosie/workbook'
 import { sheets, type Question, type Sheet } from '../workbook-preview/sheets'
 
@@ -27,22 +28,43 @@ const readings: Partial<Record<string,string>> = {
   村子:'cūn zi', 被子:'bèi zi', 极了:'jí le',
 }
 
+// 只对每日练的整词格应用。保留原格序号，多解题也只比对必写位置。
+function dailyDictation(q: Question, word: string, day: number, accepted = [word]): Question {
+  const { outside } = dailyWordScope(word, 0)
+  const given = Array.from(word, c => outside.includes(c) ? c : '')
+  const mark = outside ? '含选写字' : dailyWordScope(word, day).early ? '后面才学写' : ''
+  const repeat = wordSamples.some(sample => sample.words.includes(word))
+  const required = accepted.map(variant => Array.from(variant).filter((_, i) => !given[i]).join(''))
+  return {
+    ...q, daily: { word, given, mark },
+    title: q.title + (repeat ? ' · 样题复现' : ''),
+    match: q.reviewOnly ? undefined : ([value]) => required.includes(value),
+  }
+}
+
 function dictation(page: Page, answer: string, box: Question['crop']): Question {
   const daily = /^g2a-cn-\d+$/.test(page.key)
   const reading = daily ? readings[answer] : undefined
   const accepted = [answer,...(daily ? homophones[answer] ?? [] : [])]
   const reviewOnly = daily && answer === '几掌' ? '这个拼音缺少上下文。' :
     reading ? '卷面注音有出入，第二个字读轻声。' : undefined
-  return {
+  const q: Question = {
     title:'根据拼音写词语' + (reading ? ' · ' + reading : ''),
     crop:[box[0]-6,box[1]-23,box[2]+12,box[3]+25],
     fields:[{kind:'hanzi',box,count:Array.from(answer).length}], reviewOnly,
     reference: accepted.join(' / '), match: reviewOnly ? undefined : ([word]) => accepted.includes(word),
   }
+  return daily ? dailyDictation(q,answer,page.page,accepted) : q
 }
 
 export function buildSheet(page: Page,src: string): Sheet {
-  if (page.sample !== null) return { ...sheets[page.sample],image:{src} }
+  if (page.sample !== null) {
+    const sheet = sheets[page.sample]
+    const questions = page.key === 'g2a-cn-1' ? sheet.questions.map(q =>
+      q.title === '看拼音写词语' ? dailyDictation(q,q.reference,page.page) : q
+    ) : sheet.questions
+    return { ...sheet,questions,image:{src} }
+  }
   if (isGuide(page)) return {
     name:pageLabel(page)+' · 考点清单',tab:page.group,image:{src},width:714,
     questions:[{title:'读一读例题和解题思路',guide:true,crop:[0,0,714,1010],fields:[],reference:''}],

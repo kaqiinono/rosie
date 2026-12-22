@@ -19,7 +19,8 @@ async function request(owner: string, payload: object, signal: AbortSignal) {
 }
 
 function toRead(sheet: Sheet, index: number, answers: Answers, mode: RecognitionMode) {
-  return cells(sheet.questions[index],index).filter(({key}) => {
+  return cells(sheet.questions[index],index).filter(({key,given}) => {
+    if (given) return false
     const a = answers[key]
     return a?.strokes.length && !a.confirmed && a.vision == null && (mode === 'compare' || !a.local)
   })

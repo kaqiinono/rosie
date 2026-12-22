@@ -7,10 +7,15 @@ import CharWriter, { type WritingProgress } from '../components/chars/CharWriter
 import { WritingGrid, WritingLayers } from '../components/chars/WritingLayers'
 import { useOptionalChineseContext } from '../context/ChineseContext'
 import type { WritingAid } from '../types/chineseCharData'
+import { optionalWritingReading } from '../utils/optional-writing-reading'
+import { OptionalWritingHint } from '../writing-options'
 import type { SpecialCell } from './types'
 import type { LessonProgress } from './writingDraft'
 
+export type PadOptions = { showMarks: boolean; allowChallenge: boolean }
+
 type Props = {
+  options?: PadOptions
   lessons?: (LessonProgress | null)[]
   onLessonChange?: (index: number, progress: LessonProgress) => void
   cells: readonly SpecialCell[]
@@ -100,15 +105,16 @@ function SkippedCharacter({ char, label, locked, active, onActiveChange, onDemo 
   </div>
 }
 
-function CharacterLesson({ char, label, locked, hasInk, compact, onApply, onAidShown, initial, onChange }: {
+function CharacterLesson({ char, pinyin, label, locked, hasInk, compact, onApply, onAidShown, initial, onChange }: {
   initial?: LessonProgress | null
   onChange?: (progress: LessonProgress) => void
   char: string
+  pinyin?: string
   label: string
   locked: boolean
   hasInk: boolean
   compact: boolean
-  onApply: (strokes: WritingProgress['strokes']) => void
+  onApply?: (strokes: WritingProgress['strokes']) => void
   onAidShown: (aid: WritingAid) => void
 }) {
   // Embedded dictation can run outside the Chinese routes. Stroke data is independent of the profile.
@@ -130,7 +136,7 @@ function CharacterLesson({ char, label, locked, hasInk, compact, onApply, onAidS
   const continuing = draft && !draft.complete
   const action = continuing ? '继续练写' : '学写这个字'
   return <AppDialog open={open} onOpenChange={changeOpen} mobileFullscreen
-    title={`学写「${char}」${profile?.pinyinAlt.length ? '' : profile?.pinyin ?? ''}`}
+    title={`学写「${char}」${pinyin ?? (profile?.pinyinAlt.length ? '' : profile?.pinyin ?? '')}`}
     description="到这一单元，课本还没要求会写这个字。可以先看笔顺，再跟着写。"
     trigger={<Button type="button" size={compact ? '2' : '3'} color="orange" variant="soft" disabled={locked}
       className={compact ? 'min-h-11 min-w-11 px-2' : undefined} aria-label={`${label}，${action}`}>
@@ -138,7 +144,7 @@ function CharacterLesson({ char, label, locked, hasInk, compact, onApply, onAidS
     </Button>}
     footer={<div className="flex flex-wrap items-center justify-end gap-2">
       <Button type="button" color="gray" variant="soft" size="3" onClick={() => changeOpen(false)}>返回默写</Button>
-      {!unavailable && <Button type="button" color="orange" size="3" disabled={locked || !draft?.complete}
+      {!unavailable && onApply && <Button type="button" color="orange" size="3" disabled={locked || !draft?.complete}
         onClick={() => {
           if (!draft?.complete) return
           onApply(draft.strokes)
@@ -159,7 +165,7 @@ function CharacterLesson({ char, label, locked, hasInk, compact, onApply, onAidS
   </AppDialog>
 }
 
-export default function MultiWritingPads({ cells, syllables, locked, onInk, onSkipChange, onDrawingChange, lessons, onLessonChange, onAidShown, answer, unlearned, compact = false }: Props) {
+export default function MultiWritingPads({ cells, syllables, locked, onInk, onSkipChange, onDrawingChange, lessons, onLessonChange, onAidShown, answer, unlearned, compact = false, options }: Props) {
   const chars = Array.from(answer)
   const drawingPads = useRef(new Set<number>())
   const [demoIndex, setDemoIndex] = useState<number | null>(null)
@@ -182,12 +188,15 @@ export default function MultiWritingPads({ cells, syllables, locked, onInk, onSk
           const optional = unlearned?.includes(index)
           const hasInk = cell.strokes.length > 0
           const skipped = !!(optional && cell.skipped && !hasInk)
+          const canWrite = !optional || options?.allowChallenge !== false
+          const showMark = !!unlearned?.length && (options ? options.showMarks : compact)
+          const pinyin = optional && options ? syllables?.[index] || optionalWritingReading(chars[index], answer, index) : undefined
           const actions = optional && <>
-            <CharacterLesson char={chars[index]} label={label} compact={compact}
+            <CharacterLesson char={chars[index]} pinyin={pinyin} label={label} compact={compact}
               initial={lessons?.[index]} onChange={next => onLessonChange?.(index, next)}
-              locked={locked} hasInk={hasInk} onApply={strokes => onInk(index, strokes)}
+              locked={locked} hasInk={hasInk} onApply={canWrite ? strokes => onInk(index, strokes) : undefined}
               onAidShown={aid => onAidShown(index, aid)} />
-            {(compact ? !hasInk : !skipped) && <Button type="button" color="gray" variant="soft"
+            {(compact ? !hasInk && (!skipped || canWrite) : !skipped) && <Button type="button" color="gray" variant="soft"
               size={compact ? '2' : '3'} className={compact ? 'min-h-11' : undefined}
               aria-label={`${skipped ? '继续写' : '跳过'}${label}`} disabled={locked || hasInk}
               onClick={() => {
@@ -200,23 +209,26 @@ export default function MultiWritingPads({ cells, syllables, locked, onInk, onSk
             <div key={index} className="flex min-w-0 flex-col items-center gap-2">
               <p className="flex min-h-7 items-center justify-center gap-1.5 text-center text-lg font-bold text-orange-800">
                 {syllables?.[index] ?? (compact ? `第 ${index + 1} 字` : label)}
-                {(skipped || (compact && !!unlearned?.length)) && <Badge color={optional ? 'gray' : 'orange'} radius="full">
+                {(showMark || (skipped && !options)) && <Badge color={optional ? 'gray' : 'orange'} radius="full">
                   {skipped ? '已跳过' : optional ? '选写' : '必写'}
                 </Badge>}
               </p>
               <div className="relative w-full">
                 <InlineHandwritingPad label={label} fullWidth crossGuides canvasSize={canvasSize}
                   compactTools={compact} trailingAction={compact ? actions : undefined}
-                  maxStrokes={64} readOnly={locked || skipped} strokes={cell.strokes}
+                  maxStrokes={64} readOnly={locked || skipped || !canWrite} strokes={cell.strokes}
                   onChange={strokes => onInk(index, strokes)}
                   onDrawingChange={drawing => drawingChanged(index, drawing)} />
                 {skipped && <SkippedCharacter char={chars[index]} label={label} locked={locked}
                   active={demoIndex === index} onDemo={() => onAidShown(index, 'demo')}
                   onActiveChange={active => setDemoIndex(current => active ? index : current === index ? null : current)} />}
               </div>
-              {!compact && skipped && !locked && <Button type="button" size="4" color="gray" variant="soft"
+              {!compact && skipped && canWrite && !locked && <Button type="button" size="4" color="gray" variant="soft"
                 aria-label={`继续写${label}`} onClick={() => onSkipChange(index, false)}>继续写</Button>}
               {!compact && optional && <div className="flex w-full flex-wrap justify-center gap-2">{actions}</div>}
+              {optional && options?.allowChallenge && <OptionalWritingHint challengeOnly
+                char={chars[index]} word={answer} pinyin={pinyin} disabled={locked}
+                onReveal={() => onAidShown(index, 'outline')} />}
             </div>
           )
         })}

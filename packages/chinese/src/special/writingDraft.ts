@@ -1,6 +1,6 @@
 import { WRITING_AIDS } from '../types/chineseCharData'
 import type { SpecialQuestion } from './bank'
-import { isOptionalWriting, type SpecialCell } from './types'
+import { isOptionalWriting, usesWritingOptions, type SpecialCell } from './types'
 
 export type LessonProgress = { strokes: SpecialCell['strokes']; mistakes: number; complete: boolean }
 export type WritingState = {
@@ -11,14 +11,22 @@ export type WritingState = {
 }
 export type WritingDraft = WritingState & { version: string }
 
-export function emptyWriting(question: SpecialQuestion): WritingState {
+export function emptyWriting(question: SpecialQuestion, autoSkip = true): WritingState {
+  const skipNew = autoSkip && usesWritingOptions(question)
   return {
     mode: 'independent', trace: { strokes: [], recognized: null },
     lessons: Array.from(question.answer, () => null),
-    cells: Array.from(question.answer, (_, index) => ({
-      strokes: [], recognized: null,
-      ...((question.kind === 'character' || isOptionalWriting(question, index)) && { writingAids: [] }),
-    })),
+    cells: Array.from(question.answer, (_, index): SpecialCell => {
+      const optional = isOptionalWriting(question, index)
+      const cell: SpecialCell = { strokes: [], recognized: null }
+      if (question.kind === 'character' || optional) cell.writingAids = []
+      if (optional && skipNew) {
+        cell.skipped = true
+        // 跳过的字格直接显示范字。重新开始练写也要保留看过范字的记录。
+        cell.writingAids = ['outline']
+      }
+      return cell
+    }),
   }
 }
 
@@ -35,7 +43,8 @@ function coordinate(value: unknown): value is number {
 export function parseWritingDraft(question: SpecialQuestion, value: unknown): WritingDraft | null {
   if (!record(value) || typeof value.version !== 'string' ||
     !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(value.version)) return null
-  const state = emptyWriting(question)
+  // 恢复时只使用原草稿的显式跳过记录，不用当前偏好重算。
+  const state = emptyWriting(question, false)
   // A choice checkpoint records the reservation only. A selection is a submission.
   if (question.choice || question.choicePool || question.kind === 'radical' || question.kind === 'stroke-order') {
     return { ...state, version: value.version }

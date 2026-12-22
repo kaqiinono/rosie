@@ -71,6 +71,8 @@ export function progress(statuses: string[], checked: Record<number,boolean>, pr
   const pending: number[] = []
   let correct = 0, assessed = 0, complete = 0, submitted = 0
   statuses.forEach((s,i) => {
+    // 整题都是选写格时无需提交，保留原题位但不进入批改分母。
+    if (s === '选写') { complete++; submitted++; wrong.delete(i); return }
     if (!['答对了','再想想','待复核','已读'].includes(s)) return
     complete++
     if (!checked[i]) return

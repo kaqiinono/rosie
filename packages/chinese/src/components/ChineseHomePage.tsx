@@ -127,6 +127,19 @@ export default function ChineseHomePage({ bookSlug: bookSlugProp }: ChineseHomeP
 
       <ChineseDailyCard illustration="/chinese-adventure/today.webp" />
 
+      {bookSlug === 'g2a' && (
+        <StickerCard asChild interactive tone="mint" elevation="sm">
+          <Link href={chineseRoute(bookSlug, 'final-review')} className="flex items-center gap-3 no-underline">
+            <Image src="/english-adventure/library.webp" alt="" width={68} height={68} unoptimized />
+            <div className="min-w-0 flex-1">
+              <h2 className="text-xl font-black text-text-primary">期末总复习</h2>
+              <p className="mt-1 text-sm font-medium text-text-secondary">12 个专项 · 看考点、辨易错、练薄弱项</p>
+            </div>
+            <span aria-hidden className="text-2xl font-black text-teal-800">›</span>
+          </Link>
+        </StickerCard>
+      )}
+
       <ChineseMasteryStatsBar />
 
       <nav aria-labelledby="chinese-links-title">
