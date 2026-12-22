@@ -22,7 +22,6 @@ import {
   buildReinforcementQuestions,
   classifyPlanWords,
   getDailySessionWords,
-  interleaveOrderedQuizSlots,
   normalizeQuizTypes,
   planLessonMode,
   planWordIndex,
@@ -63,6 +62,7 @@ import { notifyPlanCompletion, patchWeeklyPendingSession, patchWeeklyPlanCloudPr
 import {
   selectedPlanWordTypes, buildConfiguredPlanQuestions, configuredDayWords, configuredPlanProgress, configuredQuestionStage, planAnswerCorrect, readSharedPlanSkills,
 } from '../../utils/configuredEnglishPlan'
+import { orderPlanQuestions } from '../../utils/planQuestionOrder'
 import { supportsPlanType } from '../../utils/planQuestionMaterials'
 import { englishPlanDayCompleted, englishPlanToday } from '../../utils/englishPlanDate'
 import { saveConfiguredPlanProgress } from '../../utils/saveConfiguredPlanProgress'
@@ -633,7 +633,7 @@ export default function WeeklyPlanSession({
       }
       return types.map((t) => ({ key: assignmentKey(w.entry), type: t, kind: w.kind }))
     })
-    const qs = interleaveOrderedQuizSlots(groups, seed + 1)
+    const qs = orderPlanQuestions(groups, shuffled, seed + 1)
     rescue.clear()
     quizResultBuffer.current = []
     setQuizQKeys(qs)
