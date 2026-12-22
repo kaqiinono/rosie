@@ -886,6 +886,7 @@ export default function LiveTree() {
           slots={state.bubbleSlots}
           states={states}
           clockOffsetMs={api.clockOffsetMs}
+          pausedAt={Object.fromEntries(air.filter(s => s.pausedAt).map(s => [s.id, s.pausedAt!]))}
           startedAt={Object.fromEntries(
             air.filter((s) => s.start && !s.end).map((s) => [s.id, s.start!]),
           )}

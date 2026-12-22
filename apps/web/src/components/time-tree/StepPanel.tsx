@@ -23,7 +23,7 @@ import {
 } from '@/lib/time-tree/types'
 import { SUBJECTS, type SubjectKey } from '@/components/tree-demo/garden/model'
 import BubbleTaskIcon from '@/components/tree-demo/garden/BubbleTaskIcon'
-import { availableCourseContent, boardPlanProgress, kidNote, kidReward, kidTime } from './kidStepCopy'
+import { availableCourseContent, boardPlanProgress, isDailyCalcHomework, kidNote, kidReward, kidTime } from './kidStepCopy'
 import { HomeworkNotesDialog } from './HomeworkNotesDialog'
 import FlowerCollection from './FlowerCollection'
 import HomeworkContentPanel from './HomeworkContentPanel'
@@ -114,7 +114,7 @@ export function StepPanel({
   const readingRows = useMemo(() => homeworkContentRows(content), [content])
   const planDrawer = hasWeeklyPlanPractice(content) || isDailyEnglishPlanPath(content?.href)
   const [localNow, setNow] = useState(Date.now)
-  const now = localNow + api.clockOffsetMs
+  const now = step.pausedAt ? Date.parse(step.pausedAt) : localNow + api.clockOffsetMs
   const [editingNote, setEditingNote] = useState(false)
   const [move, setMove] = useState(false)
   const [manual, setManual] = useState(false)
@@ -140,10 +140,10 @@ export function StepPanel({
     }
   }, [])
   useEffect(() => {
-    if (!step.start || step.end) return
+    if (!step.start || step.end || step.pausedAt) return
     const t = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(t)
-  }, [step.start, step.end])
+  }, [step.start, step.end, step.pausedAt])
   async function finishNow() {
     if (finishBlocked || finishingRef.current) return
     if (onFinishBubble && step.slot !== null) {
@@ -231,17 +231,12 @@ export function StepPanel({
   }
   const waitingForTomorrow = !!step.flowers?.availableFrom && step.flowers.availableFrom > tree.today
   const awaitingPractice = step.practice === undefined && !!step.practiceEntryName && !content && homeworkData.isLoading
-  const href = content?.href
-  const calcLink = href === '/calc' || (!!href && href.split('?')[0] === '/calc/session' &&
-    new URLSearchParams(href.split('?')[1]).get('mode') === 'daily')
-  // Older daily calc tasks may have only the homework name and no practice binding.
-  const namedCalc = step.name.trim() === '每日口算' && !content && !step.practiceEntryName && !template?.practice_binding
-  const dailyCalc = !step.periodic && !instant && step.subject === 'math' && !step.end && !step.skipped && (calcLink || namedCalc)
+  const dailyCalc = isDailyCalcHomework(step, content, template)
   const calcDisabled = !step.planned || waitingForTomorrow || api.busy || finishing || !!(running && running.id !== step.id)
   async function startCalc() {
     if (calcDisabled) return false
-    if (step.start) return true
-    const result = await api.run({ kind: 'start', id: step.id })
+    if (step.start && !step.pausedAt) return true
+    const result = await api.run(step.start ? { kind: 'resume', id: step.id, start: step.start } : { kind: 'start', id: step.id })
     const saved = result?.steps.find(item => item.id === step.id)
     return mounted.current && !!saved?.start && !saved.end && !saved.skipped
   }
@@ -268,12 +263,16 @@ export function StepPanel({
   )
   const showCompletionFooter = step.subject !== 'life' && !step.skipped &&
     ((!step.end && !!step.start) || finishing) && !manual
-  const stopButton = step.start && !step.end && (
+  const timerControls = step.start && !step.end && (<>
+    <Button size="3" variant="soft" color="tomato" disabled={api.busy || finishing || stopping}
+      onClick={() => void api.run({ kind: step.pausedAt ? 'resume' : 'pause', id: step.id, start: step.start! }, api.revision)}>
+      {step.pausedAt ? '继续计时' : '暂停'}
+    </Button>
     <Button size="3" variant="soft" color="gray" disabled={finishBlocked || finishing} loading={stopping}
       onClick={() => void stopNow()}>
       停止
     </Button>
-  )
+  </>)
   const flowerReadOnly = !!step.end || !!step.skipped || waitingForTomorrow
   const timer = step.periodic && step.flowers ? flowerBudget(step, now) : null
   const countFlowers = usesCountFlowers(step)
@@ -285,7 +284,7 @@ export function StepPanel({
         {!countFlowers && step.start && !step.end && timer.suggested > step.flowers.collected && ` · 本次收工可收 ${timer.suggested - step.flowers.collected} 朵`}
       </Text>
       {step.start && !step.end && <Flex gap="2" justify="end" wrap="wrap">
-        {stopButton}
+        {timerControls}
         <Button type="button" size="3" variant="soft" color="violet" loading={finishing}
           disabled={api.busy} onClick={() => void collect({ complete: false })}>{countFlowers ? '仅保存计时' : '本次收工'}</Button>
       </Flex>}
@@ -298,7 +297,7 @@ export function StepPanel({
         <FlowerCollection step={step} now={now}
           busy={api.busy || finishing} readOnly={flowerReadOnly || awaitingPractice}
           questions={flowerQuestionProgress(step, content)} save={collect} />
-        {stopButton && <Flex justify="end">{stopButton}</Flex>}
+        {timerControls && <Flex justify="end" gap="2">{timerControls}</Flex>}
         {waitingForTomorrow && <Text size="2" align="center">今天已收工，明天继续</Text>}
         {api.message && <Text color="red" role="alert">{api.message}</Text>}
       </Flex>
@@ -314,7 +313,7 @@ export function StepPanel({
         <Button size="3" color="green" disabled={finishBlocked || finishing || stopping} loading={finishing} onClick={() => void finishNow()}>
           {step.slot !== null ? '🫧 做完啦，戳破它！' : '🌸 做完啦！'}
         </Button>
-        {stopButton}
+        {timerControls}
       </Flex>
       {api.message && <Text color="red" align="center" size="2" role="alert">{api.message}</Text>}
     </Flex>
@@ -586,6 +585,7 @@ export function StepPanel({
       footer={completionFooter}
     >
       <Flex direction="column" gap="3">
+        {step.start && !step.end && step.minutes > 0 && <HomeworkTomatoTimer progress={homeworkTomatoProgress(step, now)} />}
         {scheduleSummary && !planEstimate && !weekStart && template?.estimated_minutes !== step.minutes && <Text size="2" color="gray">{scheduleSummary}</Text>}
         {step.notes && <Text>{step.notes}</Text>}
         {step.planNote && (
@@ -672,7 +672,7 @@ export function StepPanel({
                 loading={api.busy}
                 onClick={() => void submit({ kind: 'start' })}
               >
-                {step.periodic ? '开始计时' : overdue ? '开始补做' : step.planned && step.planned > tree.today ? '提前做' : '开始做'}
+                {overdue ? '开始补做' : step.planned && step.planned > tree.today ? '提前做' : '🍅 开始番茄计时'}
               </Button>
             )}
             <Grid columns="2" gap="2">

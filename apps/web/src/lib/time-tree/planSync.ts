@@ -109,7 +109,7 @@ async function reconcile(owner: string, state: State) {
 export function usePlanSync(owner: string | undefined, pathname: string) {
   const day = useTodayStr()
   const visible = pathname === '/' || pathname === '/today' || pathname === '/today/calendar' ||
-    pathname === '/time-tree' || pathname === '/tasks/homework'
+    pathname === '/time-tree' || pathname === '/tasks/homework' || pathname === '/tomato'
   useEffect(() => {
     if (!owner) return
     function saved(event: Event) {

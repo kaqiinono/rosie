@@ -43,7 +43,7 @@ export function flowerQuestionProgress(step: WorkStep,
 }
 
 export function flowerBudget(step: WorkStep, now: number) {
-  const current = step.start && !step.end ? Math.max(0, now - Date.parse(step.start)) : 0
+  const current = step.start && !step.end ? Math.max(0, (step.pausedAt ? Date.parse(step.pausedAt) : now) - Date.parse(step.start)) : 0
   const elapsedMs = (step.flowers?.elapsedMs ?? 0) + current
   const plannedSlots = Math.ceil(step.minutes / MINUTES_PER_FLOWER)
   const suggested = Math.floor(elapsedMs / (MINUTES_PER_FLOWER * 60_000))

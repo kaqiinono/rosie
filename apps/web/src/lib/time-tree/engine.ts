@@ -199,9 +199,18 @@ function awardTomatoes(tree: TreeData, step: WorkStep, early: boolean) {
   wallet.earned += earned
 }
 
+// Keep end - start equal to focused time for all existing rewards and history readers.
+function resumeClock(step: WorkStep, now: string) {
+  if (!step.start || !step.pausedAt) return
+  const pausedMs = Math.max(0, Date.parse(now) - Date.parse(step.pausedAt))
+  step.start = new Date(Date.parse(step.start) + pausedMs).toISOString()
+  delete step.pausedAt
+}
+
 function finish(tree: TreeData, s: WorkStep, end: string, offline = false) {
   if (s.end) return
   requireState(s.start, '请先开始做。')
+  resumeClock(s, end)
   s.end = end
   s.popped = s.slot === null
   const early = !offline && isEarly(s)
@@ -213,6 +222,7 @@ function finish(tree: TreeData, s: WorkStep, end: string, offline = false) {
 }
 
 function collectFlowers(tree: TreeData, step: WorkStep, action: TreeAction, end: string, now: string) {
+  resumeClock(step, end)
   const progress = step.flowers!
   const { elapsedMs, slots, suggested } = flowerBudget(step, Date.parse(end))
   const saveRepeat = action.kind === 'periodicProgress' && action.periodicEdit === 'saveRepeat'
@@ -721,9 +731,16 @@ export function applyTreeAction(tree: TreeData, action: TreeAction, now: string)
       fill(tree)
       break
     }
+    case 'pause':
+    case 'resume':
+      requireState(s.start && !s.end && s.start === action.start, '作业计时已变化，请查看最新状态。')
+      if (kind === 'pause') s.pausedAt ??= now
+      else resumeClock(s, now)
+      break
     case 'stop':
       if (!s.start || s.end) return
       requireState(s.start === action.start, '这项作业已重新开始，请查看最新计时后再停止。')
+      delete s.pausedAt
       s.start = null
       fill(tree)
       break
@@ -760,6 +777,7 @@ export function applyTreeAction(tree: TreeData, action: TreeAction, now: string)
       if (s.flowers?.availableFrom) requireState(dayOf(new Date(start)) >= s.flowers.availableFrom,
         '补录时间须在这段作业可开始的日期或以后。')
       s.audit.push({ at: now, previousStart: s.start, previousEnd: s.end })
+      delete s.pausedAt
       s.start = new Date(start).toISOString()
       if (s.flowers) collectFlowers(tree, s, action, new Date(end).toISOString(), now)
       else finish(tree, s, new Date(end).toISOString(), kind === 'completeOffline')

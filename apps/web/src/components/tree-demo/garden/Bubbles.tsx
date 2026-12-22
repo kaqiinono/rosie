@@ -46,6 +46,7 @@ export type BubblesProps = {
   /** 进行中泡泡的开始时刻。没有开始时刻的泡泡不画进度环。 */
   clockOffsetMs?: number
   startedAt?: Record<string, string>
+  pausedAt?: Record<string, string>
   onOpen: (budId: string) => void
   savingIds?: ReadonlySet<string>
   hiddenIds?: ReadonlySet<string>
@@ -197,8 +198,8 @@ function HoldRing({ progress, color }: { progress: number; color: string }) {
 }
 
 /** 飘在树上的作业泡泡。正式场景传入选中的任务和位置。 */
-export default function Bubbles({ bubbles, slots, states, startedAt, clockOffsetMs = 0, onOpen, savingIds, hiddenIds, onHoldFinish, holdLocked = false, positions }: BubblesProps) {
-  const timing = bubbles.some((bud) => states?.[bud.id] === 'running' && startedAt?.[bud.id])
+export default function Bubbles({ bubbles, slots, states, startedAt, pausedAt, clockOffsetMs = 0, onOpen, savingIds, hiddenIds, onHoldFinish, holdLocked = false, positions }: BubblesProps) {
+  const timing = bubbles.some((bud) => states?.[bud.id] === 'running' && startedAt?.[bud.id] && !pausedAt?.[bud.id])
   const [localNow, setNow] = useState(() => Date.now())
   const now = localNow + clockOffsetMs
   const [holdingId, setHoldingId] = useState<string | null>(null)
@@ -412,12 +413,13 @@ export default function Bubbles({ bubbles, slots, states, startedAt, clockOffset
         const disabled = saving || holdLocked
         const start = status === 'running' ? startedAt?.[bud.id] : undefined
         const startedMs = start ? Date.parse(start) : NaN
-        const liveMs = Number.isFinite(startedMs) ? Math.max(0, now - startedMs) : 0
+        const pause = pausedAt?.[bud.id]
+        const liveMs = Number.isFinite(startedMs) ? Math.max(0, (pause ? Date.parse(pause) : now) - startedMs) : 0
         const elapsedMs = (bud.recordedElapsedMs ?? 0) + liveMs
         const countdown = Number.isFinite(startedMs) && bud.minutes > 0
           ? countdownDisplay(elapsedMs, bud.minutes)
           : null
-        const stateLabel = countdown ? `${countdown.caption} ${countdown.time}` : status ? bubbleStates[status].label : ''
+        const stateLabel = countdown ? `${pause ? '暂停' : countdown.caption} ${countdown.time}` : status ? bubbleStates[status].label : ''
         const small = isGroundBubble(bud)
         const originalSize = bubbleBaseDiameter(bud, status)
         const pending = originalSize === PENDING_ACADEMIC_BUBBLE_DIAMETER
@@ -543,7 +545,7 @@ export default function Bubbles({ bubbles, slots, states, startedAt, clockOffset
                     mt="1"
                   >
                     <span className="whitespace-nowrap">
-                      {countdown.caption}{' '}
+                      {pause ? '暂停' : countdown.caption}{' '}
                       <strong className="tabular-nums">{countdown.time}</strong>
                     </span>
                   </Badge>

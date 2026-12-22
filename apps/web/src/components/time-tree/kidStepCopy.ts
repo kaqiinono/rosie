@@ -1,9 +1,19 @@
 import type { PracticePreview } from '@/lib/time-tree/practicePreview'
-import type { PracticeEntryRow } from '@rosie/tasks'
+import type { Homework, PracticeEntryRow } from '@rosie/tasks'
 import { completionReward } from '@/lib/time-tree/rewards'
 import { weeklyHomeworkStart } from '@/lib/time-tree/flowers'
 import { homeworkBoardUnits } from '@/lib/time-tree/homeworkBoardUnits'
-import { elapsed, type TreeData, type WorkStep } from '@/lib/time-tree/types'
+import { elapsed, isInstantHomework, type TreeData, type WorkStep } from '@/lib/time-tree/types'
+
+export function isDailyCalcHomework(step: WorkStep, content: PracticePreview | WorkStep['practice'], template?: Homework) {
+  const href = content?.href
+  const calcLink = href === '/calc' || (!!href && href.split('?')[0] === '/calc/session' &&
+    new URLSearchParams(href.split('?')[1]).get('mode') === 'daily')
+  // Older daily calc tasks may have only the homework name and no practice binding.
+  const namedCalc = step.name.trim() === '每日口算' && !content && !step.practiceEntryName && !template?.practice_binding
+  return !step.periodic && (!!step.start || !isInstantHomework(step)) && step.subject === 'math' &&
+    !step.end && !step.skipped && (calcLink || namedCalc)
+}
 
 /** 孩子卡片上的说明：这次备注优先，否则用作业说明。 */
 export function kidNote(step: WorkStep): string {

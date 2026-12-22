@@ -1,4 +1,6 @@
 import { BADGES } from './catalog'
+import { clock } from '@/lib/time-tree/types'
+import { FOCUS_HISTORY_LIMIT } from '@/lib/time-tree/focusHistory'
 import { getBadgeMetrics, getModeDurationMs, loadTimerState, todayKey, uid } from './timerState'
 import type { TomatoState } from './timerTypes'
 
@@ -55,7 +57,7 @@ export function finishClock(draft: TomatoState, preview: boolean, now: Date): Co
   if (preview || !focus) return result
 
   const dateKey = todayKey(now)
-  const time = now.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
+  const time = clock(now.toISOString()).slice(0, 5)
   result.stars = 5
   draft.stars += result.stars
   const day = dailyStats[dateKey] ??= { tomatoes: 0, minutes: 0 }
@@ -65,7 +67,7 @@ export function finishClock(draft: TomatoState, preview: boolean, now: Date): Co
     id: uid('hist'), mode: 'focus', minutes, taskTitle: title, starsEarned: result.stars,
     dateKey, timeLabel: dateKey.slice(5) + ' ' + time,
   })
-  if (history.length > 80) history.length = 80
+  if (history.length > FOCUS_HISTORY_LIMIT) history.length = FOCUS_HISTORY_LIMIT
   if (active && !active.completed) active.doneTomatoes++
   result.badges = unlockBadges(draft).map(b => b.icon + ' ' + b.name)
   return result

@@ -15,6 +15,7 @@ import { applyBoardSchedule, checkBoardPostponeCapacity, needsBoardPostponeCapac
 import { schedule } from '@/lib/time-tree/schedule'
 import { regenerateHomework, regenerationTargets } from '@/lib/time-tree/regenerate'
 import { tomatoPrices } from '@/lib/time-tree/rewards'
+import { FOCUS_HISTORY_LIMIT, focusReceipt, newestFocusFirst, type FinishedWork, type FocusReceipt } from '@/lib/time-tree/focusHistory'
 import { gemRewardPayout } from '@/lib/time-tree/gemExchange'
 import { isPlayAction } from '@/lib/time-tree/playTime'
 import { hasRowChanges, rowChanges } from '@/lib/time-tree/rowChanges'
@@ -59,6 +60,33 @@ export async function GET(req: Request) {
   if (days && (days.length > 62 || !days.every(validDate))) return failure('请选择有效的日期范围。', 400)
   const headers = () => ({ 'X-Tree-Time': new Date().toISOString(), 'Cache-Control': 'private, no-store',
     'Server-Timing': `auth;dur=${Math.round(authAt - started)}, tree;dur=${Math.round(performance.now() - authAt)}` })
+  const focusBefore = params.get('focusBefore')
+  if (focusBefore !== null) {
+    if (!validDate(focusBefore) || focusBefore > today) return failure('请选择有效的历史日期。', 400)
+    // The scene already covers the last seven days. Keep older check-in dates even after the detail list fills.
+    const dates = new Set<string>()
+    const receipts: FocusReceipt[] = []
+    const pageSize = 500
+    for (let offset = 0; ; offset += pageSize) {
+      const { data, error } = await db.from('time_tree_steps')
+        .select('id:step_id,name:body->>name,start:body->>start,end:body->>end,tomatoes:body->tomatoes,elapsedMs:body->flowers->elapsedMs')
+        .eq('user_id', user.id).eq('held', false).neq('phase', 'skipped').neq('body->>subject', 'life')
+        .lt('finished_day', focusBefore).gt('body->>tomatoes', '0')
+        .order('finished_day', { ascending: false }).order('step_id')
+        .range(offset, offset + pageSize - 1).returns<FinishedWork[]>()
+      if (error || !data) return failure('作业专注记录暂时无法读取。', 503)
+      for (const row of data) {
+        const receipt = focusReceipt(row)
+        if (!receipt) continue
+        dates.add(receipt.dateKey)
+        receipts.push(receipt)
+      }
+      receipts.sort(newestFocusFirst)
+      if (receipts.length > FOCUS_HISTORY_LIMIT) receipts.length = FOCUS_HISTORY_LIMIT
+      if (data.length < pageSize) break
+    }
+    return NextResponse.json({ dates: [...dates], receipts }, { headers: headers() })
+  }
   if (params.get('skipped') === '1') {
     const steps: SkippedHomeworkStep[] = []
     const from = skippedHomeworkWindowStart(today)
@@ -227,7 +255,7 @@ export async function POST(req: Request) {
       const { saved, schedule: scheduleNeeded, homeworkRevision, targetVersion } = read.data
       const revision = Number(saved?.revision ?? 0)
       const independent = input.kind === 'pop' || input.kind === 'pick' || isPlayAction(input.kind) || (
-        ['start','stop','finish','completeUntimed','return','move','nextDay','saveNotes','preparePractice','water',
+        ['start','pause','resume','stop','finish','completeUntimed','return','move','nextDay','saveNotes','preparePractice','water',
           'collectFlowers','editMathQuestion','answerHomeworkQuestion','periodicProgress','boardProgress','skip','unskip','completeOffline'].includes(input.kind) &&
         targetVersion != null && Number.isSafeInteger(input.revision) && input.revision! <= revision && targetVersion <= input.revision!)
       if (input.kind !== 'sync' && !independent && revision !== input.revision)

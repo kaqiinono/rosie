@@ -14,8 +14,9 @@ const ROUND_DOT = 'grid size-6 shrink-0 place-items-center rounded-full border-2
 const ACTIVE_ROUND_RING = 'border-[var(--tomato-9)] ring-2 ring-[var(--tomato-5)]'
 
 export default function HomeworkTomatoTimer({ progress }: { progress: ReturnType<typeof homeworkTomatoProgress> }) {
-  const { started, rounds, completed, round, seconds, percent, justRipened } = progress
+  const { started, rounds, completed, round, percent, justRipened } = progress
   const hasCurrentRound = completed < rounds
+  const seconds = hasCurrentRound ? progress.seconds : progress.overtimeSeconds
   const minutes = Math.floor(seconds / 60)
   const clock = [minutes, seconds % 60].map(value => String(value).padStart(2, '0')).join(':')
 
@@ -26,7 +27,7 @@ export default function HomeworkTomatoTimer({ progress }: { progress: ReturnType
           <Heading as="h3" size="3">番茄钟</Heading>
           <div className="flex items-center gap-1.5">
             <Badge color="tomato" variant="soft" size="2" className="whitespace-nowrap tabular-nums">
-              第 {round} / {rounds} 轮
+              {progress.paused ? '已暂停 · ' : ''}第 {round} / {rounds} 轮
             </Badge>
             {hasCurrentRound && (
               <span aria-hidden="true" className={`${ROUND_DOT} ${ACTIVE_ROUND_RING} md:[@media(min-height:481px)]:hidden`}>🌱</span>
@@ -41,9 +42,9 @@ export default function HomeworkTomatoTimer({ progress }: { progress: ReturnType
           </svg>
           <HomeworkTomatoMascot focused={started && hasCurrentRound} celebrating={justRipened} />
         </div>
-        <Text role="timer" aria-label={`本轮剩余 ${minutes} 分 ${seconds % 60} 秒`}
+        <Text role="timer" aria-label={`${hasCurrentRound ? '本轮剩余' : '超时'} ${minutes} 分 ${seconds % 60} 秒`}
           className="col-start-2 row-start-2 text-2xl leading-none font-bold tabular-nums md:text-5xl">
-          {clock}
+          {!hasCurrentRound && '+'}{clock}
         </Text>
         <div className="col-start-2 row-start-3 flex w-full flex-col gap-1 md:gap-2">
           <ol className="hidden grid-cols-5 gap-1 md:grid [@media(max-height:480px)]:hidden" aria-label="番茄成长阶段">

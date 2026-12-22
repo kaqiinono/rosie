@@ -37,7 +37,11 @@ function useClock(timer: Clock) {
 }
 
 export function FocusClock({ timer }: { timer: TomatoController }) {
-  const { progress, focus, running, expr, speech, clock } = useClock(timer.state.timer)
+  return <ClockFace timer={timer} {...useClock(timer.state.timer)} />
+}
+
+export function ClockFace({ timer, progress, focus, running, expr, speech, clock }:
+  { timer: TomatoController } & ReturnType<typeof useClock>) {
   const [message, setMessage] = useState<string>()
   useEffect(() => {
     if (!message) return

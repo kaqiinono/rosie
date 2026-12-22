@@ -1,5 +1,6 @@
 import type { TomatoController } from './useTomatoTimer'
 import type { TomatoState } from './timerTypes'
+import type { FocusEntry } from './focusStats'
 import { TomatoButton } from './TomatoControls'
 
 export type TomatoTaskList = { tasks: TomatoState['tasks']; activeTaskId: string | null }
@@ -11,7 +12,7 @@ export type TomatoRewardList = {
 }
 export type TomatoStatsList = {
   days: { label: string; minutes: number }[]
-  history: TomatoState['history']
+  history: FocusEntry[]
 }
 
 export function TaskList({ model, onChange }: { model: TomatoTaskList; onChange: TomatoController['changeTask'] }) {
@@ -115,13 +116,15 @@ export function FocusHistory({ model }: { model: TomatoStatsList }) {
   if (!model.history.length) return <div className="empty-box">还没有完成的专注记录哦，快去完成第 1 颗小番茄吧！🍅</div>
 
   return model.history.map(entry => <div key={entry.id} className="history-row">
-    <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-      <span style={{ fontSize: 20 }}>{entry.varietyEmoji || '🍅'}</span>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
+      <span style={{ fontSize: 20 }}>{'tomatoes' in entry ? '📚' : entry.varietyEmoji || '🍅'}</span>
       <div>
-        <div style={{ fontWeight: 900 }}>{entry.taskTitle}</div>
-        <div className="text-sub" style={{ fontSize: 11.5 }}>{entry.timeLabel} · 专注 {entry.minutes} 分钟</div>
+        <div className="wrap-anywhere" style={{ fontWeight: 900 }}>{entry.taskTitle}</div>
+        <div className="text-sub">{entry.timeLabel} · {entry.minutes === null ? '未计时' : `专注 ${entry.minutes} 分钟`}</div>
       </div>
     </div>
-    <span style={{ color: '#b7791f', fontWeight: 900 }}>+{entry.starsEarned} ⭐</span>
+    <span className="shrink-0 whitespace-nowrap font-bold">
+      {'tomatoes' in entry ? `+${entry.tomatoes} 🍅` : `+${entry.starsEarned} ⭐`}
+    </span>
   </div>)
 }

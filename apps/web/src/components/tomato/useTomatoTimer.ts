@@ -4,8 +4,10 @@ import { createTimerAudio } from './timerAudio'
 import { advanceClock, finishClock, initialTimer, resetClock, unlockBadges, type Completion, type Mode } from './timerEngine'
 import { computeCurrentRemainingMs, todayKey, uid } from './timerState'
 import type { TomatoState } from './timerTypes'
+import type { TomatoHomework } from './useTomatoHomework'
 
 export type TimerProps = {
+  homework?: TomatoHomework
   preview?: boolean
   initialState?: unknown
   onSave?: (state: TomatoState) => void
@@ -26,7 +28,9 @@ function notify(title: string, body: string) {
   try { new Notification(title, { body }) } catch { /* Some browsers only support service worker notifications. */ }
 }
 
-export function useTomatoTimer({ initialState, preview = false, onSave }: TimerProps) {
+export function useTomatoTimer({ initialState, preview = false, onSave, homework }: TimerProps) {
+  const homeworkStatus = homework?.active ? homework.active.pausedAt ? 'paused' : 'running' : null
+  const audioStatus = useRef(homeworkStatus)
   const [state, setState] = useState(() => initialTimer(initialState, preview))
   // Deadline, visibility and input events can arrive before React commits the next render.
   const latest = useRef(state)
@@ -43,7 +47,9 @@ export function useTomatoTimer({ initialState, preview = false, onSave }: TimerP
 
   useEffect(() => {
     const timers = toastTimers.current
-    const sound = createTimerAudio(() => latest.current)
+    const sound = createTimerAudio(() => audioStatus.current
+      ? { ...latest.current, timer: { ...latest.current.timer, mode: 'focus', status: audioStatus.current } }
+      : latest.current)
     audio.current = sound
     sound.syncAmbient()
     return () => {
@@ -53,6 +59,11 @@ export function useTomatoTimer({ initialState, preview = false, onSave }: TimerP
       timers.clear()
     }
   }, [])
+
+  useEffect(() => {
+    audioStatus.current = homeworkStatus
+    audio.current?.syncAmbient()
+  }, [homeworkStatus])
 
   const toast = useCallback((icon: string, message: string) => {
     const id = uid('toast')
@@ -103,6 +114,18 @@ export function useTomatoTimer({ initialState, preview = false, onSave }: TimerP
   const deadline = state.timer.endTimestamp
   useEffect(() => {
     if (deadline === null) return
+    if (homeworkStatus && deadline > Date.now()) {
+      // An assignment started on another screen owns the clock until it is settled or stopped.
+      const pause = window.setTimeout(() => {
+        if (latest.current.timer.endTimestamp !== deadline) return
+        const draft = structuredClone(latest.current)
+        draft.timer.remainingMs = Math.max(1, computeCurrentRemainingMs(draft.timer))
+        draft.timer.status = 'paused'
+        draft.timer.endTimestamp = null
+        commit(draft)
+      }, 0)
+      return () => window.clearTimeout(pause)
+    }
     let timeout: number
     function checkDeadline() {
       window.clearTimeout(timeout)
@@ -139,13 +162,13 @@ export function useTomatoTimer({ initialState, preview = false, onSave }: TimerP
       window.clearTimeout(timeout)
       document.removeEventListener('visibilitychange', checkDeadline)
     }
-  }, [deadline, commit, preview, toast])
+  }, [deadline, commit, preview, toast, homeworkStatus])
 
   useEffect(() => {
-    if (!completion?.focus || !state.settings.autoStartBreak) return
+    if (homeworkStatus || !completion?.focus || !state.settings.autoStartBreak) return
     const timeout = window.setTimeout(() => advance(true), 2200)
     return () => window.clearTimeout(timeout)
-  }, [advance, completion, state.settings.autoStartBreak])
+  }, [advance, completion, state.settings.autoStartBreak, homeworkStatus])
 
   function toggle() {
     const draft = structuredClone(latest.current)
@@ -402,7 +425,8 @@ export function useTomatoTimer({ initialState, preview = false, onSave }: TimerP
   }
 
   return {
-    state, preview, tab, modal, guard, parent, completion, burst, starPop, toasts, toast, pop,
+    state, preview, tab, modal, guard, parent, completion, burst, starPop, toasts, toast, pop, homework,
+    chime() { audio.current?.playChime() },
     toggle, reset, skip, extend, selectMode, selectPreset, addTask, changeTask, samples, clearDone,
     ambient, addCoupon, redeem, deleteCoupon, fulfill, verify, step, switchSetting,
     requestNotification, resetData, exportData, importData, close,

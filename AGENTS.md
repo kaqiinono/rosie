@@ -509,6 +509,17 @@ Clock components refresh the display independently of persistence.
 The formal route saves timer, task and reward snapshots in owner-scoped `tomato_timer_sessions`
 with revision checks. The compact preview runs with a temporary session.
 
+On `/tomato`, `useTomatoHomework` reads the same today's assignments and scheduled units as
+the homework checklist. Both use `useTimeTree`, the server clock and the shared `StepPanel`
+for completion. A paused step holds the active slot. The server moves its effective start
+forward by the pause duration on resume or settlement so only focused time earns rewards.
+Tabs broadcast account-scoped revisions and refresh the authenticated scene. Homework receipts
+contribute to the displayed daily tomato count and never enter `tomato_timer_sessions`.
+The growth diary merges positive homework receipts by step ID with custom timer sessions for
+the latest 80 focus entries. It counts unique Beijing dates across both sources, including
+older check-in dates loaded on demand through the owner-scoped `/api/time-tree?focusBefore=YYYY-MM-DD`.
+Only the existing wallet and custom daily stats supply totals. The merged list never grants rewards.
+
 ### Lucky wheel
 
 `/draw`, `/dev-preview/draw` and life-tree blind boxes compose the React renderer under

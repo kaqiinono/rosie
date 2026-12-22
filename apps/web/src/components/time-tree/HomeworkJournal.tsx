@@ -149,7 +149,7 @@ export default function HomeworkJournal({ calendar = false }: { calendar?: boole
         {s.skipped ? '不用做' : s.end
           ? (s.start ? clock(s.end) + ' ' : '') + timing(s)
           : s.start
-            ? '◷ 进行中'
+            ? s.pausedAt ? '已暂停' : '◷ 进行中'
             : s.planned
               ? `${weeklyHomeworkStart(s) ? '周目标 ' : ''}${s.minutes} 分钟`
               : '未排期'}

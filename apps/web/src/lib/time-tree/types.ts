@@ -64,6 +64,8 @@ export interface WorkStep {
   planned: string | null
   deadline: string
   start: string | null
+  /** Server time at which the active homework clock was frozen. */
+  pausedAt?: string
   /** ISO timestamp for timed work, or a Beijing calendar date for untimed completion. */
   end: string | null
   skipped?: boolean
@@ -208,6 +210,8 @@ export type ActionKind =
   | 'preparePractice'
   | 'school'
   | 'start'
+  | 'pause'
+  | 'resume'
   | 'stop'
   | 'collectFlowers'
   | 'periodicProgress'

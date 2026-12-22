@@ -1,10 +1,9 @@
 import { AMBIENT_CHANNELS, BADGES, DEFAULT_COUPONS } from "./catalog"
+import { dayOf, shift } from "@/lib/time-tree/types"
+import { FOCUS_HISTORY_LIMIT } from "@/lib/time-tree/focusHistory"
 
 export function todayKey(date = new Date()) {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, "0");
-  const d = String(date.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
+  return dayOf(date);
 }
 
 export function formatClock(totalSeconds) {
@@ -145,7 +144,7 @@ export function loadTimerState(input, isDemo) {
       id: entry.id, mode: text(entry.mode, "focus"), minutes: number(entry.minutes, 0),
       taskTitle: text(entry.taskTitle), starsEarned: number(entry.starsEarned, 0), dateKey: text(entry.dateKey),
       timeLabel: text(entry.timeLabel), ...(typeof entry.varietyEmoji === "string" ? { varietyEmoji: entry.varietyEmoji } : {}),
-    })).slice(0, 80),
+    })).slice(0, FOCUS_HISTORY_LIMIT),
     dailyStats,
     coupons: list(raw.coupons, defaults.coupons, coupon),
     redeemedCoupons: list(raw.redeemedCoupons, defaults.redeemedCoupons, entry => ({
@@ -156,28 +155,24 @@ export function loadTimerState(input, isDemo) {
   };
 }
 
+// Count unique Beijing dates. Yesterday's streak stays visible until today ends.
+export function currentStreak(activeDates, today) {
+  let cursor = activeDates.has(today) ? today : shift(today, -1);
+  let count = 0;
+  while (activeDates.has(cursor)) {
+    count++;
+    cursor = shift(cursor, -1);
+  }
+  return count;
+}
+
 export function computeStreakMetrics(days, now = new Date()) {
   const activeDates = Object.keys(days)
     .filter((k) => (days[k].tomatoes || 0) > 0)
     .sort();
   if (activeDates.length === 0) return { current: 0, best: 0 };
 
-  // Current streak ending today or yesterday
-  let current = 0;
-  const cursor = new Date(now);
-  const tk = todayKey(cursor);
-  if (!days[tk] || !days[tk].tomatoes) {
-    cursor.setDate(cursor.getDate() - 1);
-  }
-  while (true) {
-    const key = todayKey(cursor);
-    if (days[key] && days[key].tomatoes > 0) {
-      current += 1;
-      cursor.setDate(cursor.getDate() - 1);
-    } else {
-      break;
-    }
-  }
+  const current = currentStreak(new Set(activeDates), todayKey(now));
 
   // Best streak
   let best = 0;

@@ -248,6 +248,7 @@ export function schedule(tree: TreeData, templates: Homework[], from: string, th
     if (!keep) removed.add(step.occurrence)
     else {
       step.start = null
+      delete step.pausedAt
       step.stages = [0]
       step.minutes = 0
     }

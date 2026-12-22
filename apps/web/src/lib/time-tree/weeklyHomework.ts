@@ -110,6 +110,7 @@ export function syncWeeklyHomework(tree: TreeData, templates: Homework[]) {
       week.id = base.id
       week.planned = base.planned ?? available
       week.start = base.start
+      week.pausedAt = base.pausedAt
       week.audit = base.audit
       week.returned = base.returned
     }

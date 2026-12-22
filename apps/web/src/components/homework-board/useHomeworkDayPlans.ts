@@ -9,6 +9,10 @@ import { homeworkDayPlans, type HomeworkDayPlans } from './dailyPlan'
 import { makeFormalBoardTasks } from './formalPlan'
 
 export function useHomeworkDayPlans(tree: TreeData | null): HomeworkDayPlans {
+  return useHomeworkDayPlanData(tree).plans
+}
+
+export function useHomeworkDayPlanData(tree: TreeData | null) {
   const homework = useHomeworkData()
   const hasWordPlan = homework.data.some(item => {
     const path = item.practice_binding?.path
@@ -17,6 +21,11 @@ export function useHomeworkDayPlans(tree: TreeData | null): HomeworkDayPlans {
   const wordPlans = englishWeeklyPlansStore.useSessionData(tree && hasWordPlan ? homework.user : null)
   const plans = wordPlans.error ? undefined : wordPlans.data
   const loading = homework.isLoading || hasWordPlan && wordPlans.isLoading
-  return useMemo(() => tree && !loading ? homeworkDayPlans(makeFormalBoardTasks(homework.data, tree, plans)) : new Map(),
+  const days = useMemo<HomeworkDayPlans>(() => tree && !loading ? homeworkDayPlans(makeFormalBoardTasks(homework.data, tree, plans)) : new Map(),
     [tree, loading, homework.data, plans])
+  function retry() {
+    if (homework.error) void homework.refresh().catch(() => {})
+    if (wordPlans.error && homework.user) void englishWeeklyPlansStore.refreshInBackground(homework.user.id).catch(() => {})
+  }
+  return { plans: days, homework, loading, error: homework.error || wordPlans.error, retry }
 }

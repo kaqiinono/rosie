@@ -1,11 +1,14 @@
 import { useRef, useState } from 'react'
 import { PRESETS, TASK_STICKERS, WELLNESS_TIPS } from './catalog'
 import { FocusClock, playLabel } from './TimerClock'
+import { HomeworkFocus, HomeworkList } from './TomatoHomework'
 import { TomatoButton, TomatoInput } from './TomatoControls'
 import { AmbientChannels, StickerPicker } from './TomatoPickers'
 import { Badges, CouponShop, FocusHistory, RedeemedCoupons, TaskList, WeeklyChart } from './TomatoLists'
 import { badgeProgress } from './timerEngine'
 import { getBadgeMetrics, todayKey } from './timerState'
+import { useFocusHistory } from './useFocusHistory'
+import { shift } from '@/lib/time-tree/types'
 import type { TomatoController } from './useTomatoTimer'
 
 type Props = { timer: TomatoController }
@@ -29,7 +32,7 @@ export function TimerHeader({ timer }: Props) {
 
       <div className="header-actions">
         <div key={timer.starPop} className={timer.starPop ? 'stat-pill stars pop' : 'stat-pill stars'} id="header-stars" title="我的专注星星">⭐ <span id="star-count">{timer.state.stars}</span></div>
-        <div className="stat-pill tomatoes" id="header-today-tomatoes" title="今日收获番茄">🍅 <span id="today-tomato-count">{timer.state.dailyStats[todayKey()]?.tomatoes ?? 0}</span></div>
+        <div className="stat-pill tomatoes" id="header-today-tomatoes" title="今日收获番茄（作业和自定义专注）">🍅 <span id="today-tomato-count">{(timer.state.dailyStats[todayKey()]?.tomatoes ?? 0) + (timer.homework?.earned ?? 0)}</span></div>
         <TomatoButton className="btn-toy btn-sm" id="btn-open-sound" onClick={() => timer.open('sound')} title="白噪音工坊">🎵 音效</TomatoButton>
         <TomatoButton className="btn-toy btn-sm" id="btn-open-settings" onClick={() => timer.open('settings')} title="番茄钟设置">⚙️ 设置</TomatoButton>
       </div>
@@ -37,7 +40,8 @@ export function TimerHeader({ timer }: Props) {
   </>
 }
 
-export function FocusPanel({ timer, toggleZen }: Props & { toggleZen: () => void }) {
+export function FocusPanel({ timer, toggleZen, zen }: Props & { toggleZen: () => void; zen: boolean }) {
+  const { homework } = timer
   const { settings, timer: clock, tasks } = timer.state
   const active = tasks.find(t => t.id === clock.activeTaskId && !t.completed)
   const [tip, setTip] = useState(0)
@@ -48,7 +52,8 @@ export function FocusPanel({ timer, toggleZen }: Props & { toggleZen: () => void
     <main id="view-timer" className={timer.tab === 'timer' ? 'view-panel active' : 'view-panel'}>
       <div className="timer-grid">
         {/* Left: Primary Timer Stage */}
-        <section className="card timer-card">
+        {homework?.active ? <HomeworkFocus key={homework.active.id} model={homework} step={homework.active}
+          timer={timer} zen={zen} toggleZen={toggleZen} /> : <section className="card timer-card">
           <div className="mode-switcher" role="tablist" aria-label="计时模式">
             <TomatoButton className={clock.mode === 'focus' ? 'mode-btn active' : 'mode-btn'} onClick={() => timer.selectMode('focus')}>🍅 专注学习</TomatoButton>
             <TomatoButton className={clock.mode === 'shortBreak' ? 'mode-btn active' : 'mode-btn'} onClick={() => timer.selectMode('shortBreak')}>🌱 短暂休息</TomatoButton>
@@ -68,7 +73,7 @@ export function FocusPanel({ timer, toggleZen }: Props & { toggleZen: () => void
 
           <div className={active ? 'active-task-pill has-task' : 'active-task-pill'} id="active-task-banner">
             <span>📌</span>
-            <span className="active-task-text" id="active-task-label">{active ? `正在做：${active.icon} ${active.title} (${active.doneTomatoes}/${active.est} 🍅)` : '点击右侧选一个小任务，或直接开始专注吧~'}</span>
+            <span className="active-task-text" id="active-task-label">{active ? `正在做：${active.icon} ${active.title} (${active.doneTomatoes}/${active.est} 🍅)` : '点击今日作业，或直接开始专注吧~'}</span>
           </div>
 
           <FocusClock timer={timer} />
@@ -107,13 +112,14 @@ export function FocusPanel({ timer, toggleZen }: Props & { toggleZen: () => void
             </div>
             <TomatoButton className="btn-toy btn-sm" id="btn-next-tip" onClick={() => { timer.pop(580); setTip((tip + 1) % WELLNESS_TIPS.length) }}>换一条 ✨</TomatoButton>
           </div>
-        </section>
+        </section>}
 
         {/* Right: Tasks + Ambient Sound Shortcut */}
         <div className="side-stack">
+          {homework && <HomeworkList model={homework} timer={timer} />}
           <section className="card panel-card">
             <div className="panel-header">
-              <div className="panel-title">📝 今日小任务清单</div>
+              <div className="panel-title">📝 自定义任务</div>
               <div style={{"display": "flex", "gap": "6px"}}>
                 <TomatoButton className="btn-toy btn-sm" id="btn-load-sample-tasks" onClick={timer.samples}>✨ 推荐计划</TomatoButton>
                 <TomatoButton className="btn-toy btn-sm" id="btn-clear-done-tasks" onClick={timer.clearDone}>🧹 清理已完成</TomatoButton>
@@ -148,7 +154,7 @@ export function FocusPanel({ timer, toggleZen }: Props & { toggleZen: () => void
               </div>
             </form>
 
-            <div className="task-list" id="task-list"><TaskList model={{ tasks, activeTaskId: clock.activeTaskId }} onChange={timer.changeTask} /></div>
+            <div className="task-list" id="task-list"><TaskList model={{ tasks, activeTaskId: homework?.active ? null : clock.activeTaskId }} onChange={timer.changeTask} /></div>
           </section>
 
           {/* Cozy Ambient Sound Quick Bar */}
@@ -211,47 +217,49 @@ export function RewardsPanel({ timer }: Props) {
 }
 
 export function StatsPanel({ timer }: Props) {
+  const focus = useFocusHistory(timer)
   const fileInput = useRef<HTMLInputElement>(null)
   const { state } = timer
-  const today = state.dailyStats[todayKey()]
+  const dateKey = timer.homework?.api.tree?.today ?? todayKey()
+  const today = state.dailyStats[dateKey]
   const metrics = getBadgeMetrics(state)
+  const diary = timer.homework?.diary
   const days = Array.from({ length: 7 }, (_, index) => {
-    const date = new Date()
-    date.setDate(date.getDate() - (6 - index))
+    const date = shift(dateKey, index - 6)
     return {
-      label: index === 6 ? '今天' : `${date.getMonth() + 1}/${date.getDate()}`,
-      minutes: state.dailyStats[todayKey(date)]?.minutes ?? 0,
+      label: index === 6 ? '今天' : `${Number(date.slice(5, 7))}/${Number(date.slice(8))}`,
+      minutes: (state.dailyStats[date]?.minutes ?? 0) + (diary?.trend[index]?.minutes ?? 0),
     }
   })
-  const stats = { days, history: state.history }
+  const stats = { days, history: focus.history }
   return <>
     <section id="view-stats" className="view-panel active">
       <div className="metrics-4">
         <div className="metric-box">
           <div className="metric-emoji">🍅</div>
           <div>
-            <div className="metric-val" id="stat-today-tomatoes">{today?.tomatoes ?? 0}</div>
+            <div className="metric-val" id="stat-today-tomatoes">{(today?.tomatoes ?? 0) + (timer.homework?.earned ?? 0)}</div>
             <div className="metric-lbl">今日收获番茄</div>
           </div>
         </div>
         <div className="metric-box">
           <div className="metric-emoji" style={{"background": "var(--secondary-soft)"}}>⏱️</div>
           <div>
-            <div className="metric-val" id="stat-today-minutes">{today?.minutes ?? 0} 分</div>
+            <div className="metric-val" id="stat-today-minutes">{(today?.minutes ?? 0) + (diary?.today.minutes ?? 0)} 分</div>
             <div className="metric-lbl">今日专注时长</div>
           </div>
         </div>
         <div className="metric-box">
           <div className="metric-emoji" style={{"background": "var(--star-soft)"}}>🔥</div>
           <div>
-            <div className="metric-val" id="stat-streak">{metrics.currentStreak} 天</div>
+            <div className="metric-val" id="stat-streak">{focus.loading || focus.error ? '—' : `${focus.streak} 天`}</div>
             <div className="metric-lbl">连续打卡天数</div>
           </div>
         </div>
         <div className="metric-box">
           <div className="metric-emoji" style={{"background": "#ede9fe"}}>🌟</div>
           <div>
-            <div className="metric-val" id="stat-total-tomatoes">{metrics.totalTomatoes}</div>
+            <div className="metric-val" id="stat-total-tomatoes">{metrics.totalTomatoes + (diary?.earned ?? 0)}</div>
             <div className="metric-lbl">累计总番茄数</div>
           </div>
         </div>
@@ -279,7 +287,13 @@ export function StatsPanel({ timer }: Props) {
               }} id="import-file-input" accept=".json" style={{"display": "none"}} />
             </div>
           </div>
-          <div className="history-list" id="history-list"><FocusHistory model={stats} /></div>
+          {focus.loading && <p role="status">正在同步作业足迹…</p>}
+          {focus.error && <p role="alert">作业足迹未同步完整，暂时无法计算连续天数。
+            <TomatoButton className="btn-toy btn-sm" onClick={focus.retry}>重试</TomatoButton>
+          </p>}
+          <div className="history-list" id="history-list">
+            {(!focus.loading && !focus.error || stats.history.length > 0) && <FocusHistory model={stats} />}
+          </div>
         </div>
       </div>
     </section>

@@ -19,6 +19,7 @@ class TimeTreeRequestError extends Error {
 }
 
 type PollingState = {
+  channel?: BroadcastChannel
   subscribers: number
   pendingRequests: number
   nextPollAt: number
@@ -119,6 +120,7 @@ function mergeReceipt(latest: Snapshot, { baseRevision, revision, delta }: RowRe
 }
 
 export function applyPlanReceipt(owner: string, change: RowReceipt) {
+  pollingByUser.get(owner)?.channel?.postMessage(change.revision)
   const latest = store.getSessionData(owner)
   if (latest && latest.revision >= change.revision) return
   const updated = latest && mergeReceipt(latest, change)
@@ -154,6 +156,7 @@ const store = createUserSessionStore<Snapshot | null>('time_tree', {
   async fetch(id): Promise<Snapshot> {
     const incoming = await request(id)
     const current = store.getSessionData(id)
+    if (current && incoming.revision > current.revision) pollingByUser.get(id)?.channel?.postMessage(incoming.revision)
     return current && current.revision > incoming.revision ? current : incoming
   },
 })
@@ -163,6 +166,16 @@ function subscribeToPolling(userId: string) {
   polling.subscribers += 1
   if (polling.subscribers === 1) {
     let timer: number | undefined
+    if (store.getSessionData(userId) && polling.retryDelay === POLL_INTERVAL_MS) polling.nextPollAt = 0
+    // Only broadcast a revision. Each tab reads the authenticated scene for its own account.
+    if (typeof BroadcastChannel !== 'undefined') {
+      polling.channel = new BroadcastChannel('rosie:time-tree:' + userId)
+      polling.channel.onmessage = ({ data }) => {
+        if (!Number.isSafeInteger(data) || data <= (store.getSessionData(userId)?.revision ?? -1)) return
+        polling.nextPollAt = 0
+        polling.schedule?.()
+      }
+    }
     const schedule = () => {
       window.clearTimeout(timer)
       if (document.hidden || polling.pendingRequests) return
@@ -174,6 +187,8 @@ function subscribeToPolling(userId: string) {
     window.addEventListener('focus', schedule)
     document.addEventListener('visibilitychange', schedule)
     polling.stop = () => {
+      polling.channel?.close()
+      polling.channel = undefined
       window.clearTimeout(timer)
       window.removeEventListener('focus', schedule)
       document.removeEventListener('visibilitychange', schedule)
@@ -292,6 +307,7 @@ export function useTimeTree() {
         }
       }
       const next = await request(id, action, revision, operationId)
+      if (next.revision !== revision) pollingByUser.get(id)?.channel?.postMessage(next.revision)
       if ((store.getSessionData(id)?.revision ?? 0) <= next.revision)
         store.replaceSessionData(id, next)
       if (action.id && (['boardProgress', 'completeUntimed', 'finish', 'record', 'pop', 'collectFlowers',

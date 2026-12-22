@@ -38,7 +38,7 @@ export default function TomatoTimer(props: TimerProps) {
 
   useEffect(() => {
     function keydown(event: KeyboardEvent) {
-      if (event.defaultPrevented || event.repeat) return
+      if (event.defaultPrevented || event.repeat || timer.homework?.detail) return
       const target = event.target
       if (target instanceof Element && target !== document.body && !root.current?.contains(target)) return
       if (timer.modal || timer.guard || timer.parent || timer.completion) {
@@ -49,9 +49,10 @@ export default function TomatoTimer(props: TimerProps) {
       if (event.code === 'Space') {
         if (target instanceof Element && target.closest('button, a, [role=button]')) return
         event.preventDefault()
-        timer.toggle()
-      } else if (event.key.toLowerCase() === 'r') timer.reset(true)
-      else if (event.key.toLowerCase() === 's') timer.skip()
+        if (timer.homework?.active) timer.homework.toggle()
+        else timer.toggle()
+      } else if (!timer.homework?.active && event.key.toLowerCase() === 'r') timer.reset(true)
+      else if (!timer.homework?.active && event.key.toLowerCase() === 's') timer.skip()
       else if (event.key.toLowerCase() === 'f' || (event.key === 'Escape' && zen)) toggleZen()
     }
     window.addEventListener('keydown', keydown)
@@ -59,15 +60,15 @@ export default function TomatoTimer(props: TimerProps) {
   })
 
   return (
-    <div ref={root} className="tomato-app" data-theme={timer.state.timer.mode} data-layout={timer.preview ? 'demo' : undefined}>
+    <div ref={root} className="tomato-app" data-theme={timer.homework?.active ? 'focus' : timer.state.timer.mode} data-layout={timer.preview ? 'demo' : undefined}>
       <TomatoDecorations burst={timer.burst} toasts={timer.toasts} />
       <div className="app-shell">
         <TimerHeader timer={timer} />
-        <FocusPanel timer={timer} toggleZen={toggleZen} />
+        <FocusPanel timer={timer} toggleZen={toggleZen} zen={zen} />
         {timer.tab === 'rewards' && <RewardsPanel timer={timer} />}
         {timer.tab === 'stats' && <StatsPanel timer={timer} />}
       </div>
-      {zen && <ZenClock timer={timer} toggleZen={toggleZen} />}
+      {zen && !timer.homework?.active && <ZenClock timer={timer} toggleZen={toggleZen} />}
       <TimerDialogs timer={timer} />
     </div>
   )

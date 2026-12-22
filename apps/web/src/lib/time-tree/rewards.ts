@@ -23,7 +23,7 @@ export function tomatoWallet(tree: TreeData) {
   }
 }
 
-function homeworkTomatoRoundCount(minutes: number) {
+export function homeworkTomatoRoundCount(minutes: number) {
   return Math.ceil(minutes * 60_000 / TOMATO_ROUND_MS)
 }
 
@@ -39,7 +39,7 @@ function doublesTomatoes(step: WorkStep, elapsedMs: number, finishDay: string) {
 
 export function homeworkTomatoProgress(step: WorkStep, now: number) {
   const budgetMs = step.minutes * 60_000
-  const sessionMs = step.start ? Math.max(0, now - Date.parse(step.start)) : 0
+  const sessionMs = step.start ? Math.max(0, (step.pausedAt ? Date.parse(step.pausedAt) : now) - Date.parse(step.start)) : 0
   const previousElapsedMs = step.flowers?.elapsedMs ?? 0
   const totalElapsedMs = previousElapsedMs + sessionMs
   const elapsedMs = Math.min(budgetMs, totalElapsedMs)
@@ -52,11 +52,13 @@ export function homeworkTomatoProgress(step: WorkStep, now: number) {
 
   return {
     doublesNow: doublesTomatoes(step, totalElapsedMs, dayOf(new Date(now))),
-    started: !!step.start,
+    started: !!step.start && !step.pausedAt,
+    paused: !!step.pausedAt,
+    overtimeSeconds: Math.max(0, Math.floor((totalElapsedMs - budgetMs) / 1000)),
     rounds,
     completed,
     round,
-    justRipened: ripenedAtMs > previousElapsedMs && totalElapsedMs - ripenedAtMs < 2000,
+    justRipened: !step.pausedAt && ripenedAtMs > previousElapsedMs && totalElapsedMs - ripenedAtMs < 2000,
     seconds: Math.ceil((roundEnd - elapsedMs) / 1000),
     percent: 100 * (elapsedMs - roundStart) / (roundEnd - roundStart),
   }

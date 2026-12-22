@@ -1,20 +1,20 @@
 'use client'
 
 import { useId, useMemo, useRef, useState } from 'react'
-import { useHomeworkData } from '@rosie/tasks'
-import { Check, CircleMinus, StickerCard } from '@rosie/ui'
+import { Check, CircleMinus, StickerCard, Timer } from '@rosie/ui'
 import { Button, Checkbox, Flex, IconButton, SegmentedControl, Switch, Text, Tooltip } from '@rosie/ui/themes'
 import { bubbleSubject } from '@/components/tree-demo/garden/model'
-import { cycleAvailableFrom, homeworkCycleKey, isCycleHomework, taskLeafDay } from '@/lib/time-tree/cycleHomework'
-import { isWeeklyPartialReceipt, savedCountFlowerToday, weeklyHomeworkStart } from '@/lib/time-tree/flowers'
+import { cycleAvailableFrom, homeworkCycleKey, isCycleHomework } from '@/lib/time-tree/cycleHomework'
+import { savedCountFlowerToday, weeklyHomeworkStart } from '@/lib/time-tree/flowers'
+import { isTimedTodayHomework, isTodayHomework } from './todayHomework'
 import { previewPractice } from '@/lib/time-tree/practicePreview'
 import { boardProgressRecorded } from '@/lib/time-tree/homeworkBoardUnits'
 import { earnedHomeworkRewards } from '@/lib/time-tree/rewards'
 import { dayPlanLabel, pendingPlanDate } from '@/components/homework-board/dailyPlan'
-import { useHomeworkDayPlans } from '@/components/homework-board/useHomeworkDayPlans'
+import { useHomeworkDayPlanData } from '@/components/homework-board/useHomeworkDayPlans'
 import { isInstantHomework, timeZone, type TreeAction, type TreeData, type WorkStep } from '@/lib/time-tree/types'
 import { homeworkCardSummary } from './homeworkCardSummary'
-import { availableCourseContent, boardPlanProgress, periodicProgressLabel } from './kidStepCopy'
+import { availableCourseContent, boardPlanProgress, isDailyCalcHomework, periodicProgressLabel } from './kidStepCopy'
 import { StepPanel } from './StepPanel'
 import { useSkippedHomework, type SkippedHomeworkStep } from './useSkippedHomework'
 import type { TreeController } from './useTimeTree'
@@ -53,9 +53,8 @@ export default function HomeworkChecklist({ api, tree, onFinished, onRewards }: 
   const activeFilter = useRef<HTMLButtonElement>(null)
   const batchToolbar = useRef<HTMLDivElement>(null)
   const listId = useId()
-  const { data: homework } = useHomeworkData()
+  const { plans, homework: { data: homework }, loading: isLoading } = useHomeworkDayPlanData(tree)
   const templates = useMemo(() => new Map(homework.map(item => [item.id, item])), [homework])
-  const plans = useHomeworkDayPlans(tree)
   const skipped = useSkippedHomework(api)
   const skippedGroups = useMemo(() => {
     const groups = new Map<string, { step: SkippedHomeworkStep; firstDay: string; lastDay: string; parts: number }>()
@@ -79,12 +78,8 @@ export default function HomeworkChecklist({ api, tree, onFinished, onRewards }: 
       pendingPartCounts.set(step.occurrence, (pendingPartCounts.get(step.occurrence) ?? 0) + 1)
     }
     return {
-      todaySteps: steps.filter(step => {
-        if (step.skipped || isWeeklyPartialReceipt(step) || (!showHabits && step.subject === 'life')) return false
-        const plan = plans.get(step.id)
-        if (plan) return plan.days.has(today) || (!!step.start && !step.end)
-        return !!step.planned && taskLeafDay(step, today) === today && !savedCountFlowerToday(step, today)
-      }).sort((a, b) => taskOrder(a) - taskOrder(b)),
+      todaySteps: steps.filter(step => isTodayHomework(step, today, plans, showHabits))
+        .sort((a, b) => taskOrder(a) - taskOrder(b)),
       extraPractice: steps.filter(step => savedCountFlowerToday(step, today) && step.planned && step.planned <= today &&
         !plans.get(step.id)?.days.has(today)),
       pendingSteps: steps.flatMap(step => {
@@ -303,6 +298,8 @@ export default function HomeworkChecklist({ api, tree, onFinished, onRewards }: 
               `${weeklyHomeworkStart(step) ? '周目标' : '预计'} ${step.minutes} 分钟`
             const template = templates.get(step.occurrence.split('/')[0])
             const preview = availableCourseContent(step, previewPractice(tree, step, template), today)
+            const canTime = view === 'today' && !isLoading && !runningOccurrences.size &&
+              isTimedTodayHomework(step, today, plans) && !isDailyCalcHomework(step, preview, template)
             const summary = homeworkCardSummary(preview, step.scheduled)
             const words = summary?.wordGroups[0]
             const content = summary?.labels[0] || [words?.scope, words?.words.slice(0, 3).join('、')].filter(Boolean).join('，') ||
@@ -324,7 +321,9 @@ export default function HomeworkChecklist({ api, tree, onFinished, onRewards }: 
                 <button type="button" id={cardButtonId(step.id)}
                   aria-haspopup="dialog" disabled={busy} onClick={() => setDetailId(step.id)}
                   className="flex min-h-10 min-w-0 flex-1 cursor-pointer flex-col items-stretch self-stretch rounded-xl px-1.5 py-1 text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-8)] disabled:cursor-default">
-                  <Text as="span" size="3" weight="bold" className="block wrap-anywhere">{step.name}</Text>
+                  <Text as="span" size="3" weight="bold" className="block wrap-anywhere">
+                    {step.name}{step.start && !step.end && (step.pausedAt ? ' · 已暂停' : ' · 🍅 计时中')}
+                  </Text>
                   <Text as="span" size="2" color="gray" className="block wrap-anywhere">
                     <time dateTime={day}>{monthDay.format(date)}（{weekday.format(date)}）</time> · {duration}
                   </Text>
@@ -332,7 +331,17 @@ export default function HomeworkChecklist({ api, tree, onFinished, onRewards }: 
                     {bubbleSubject(step).label} · {content}
                   </Text>}
                 </button>
-                {(complete || canComplete || canSkip) && <Flex align="center" gap="1" className="shrink-0 pt-1">
+                {(complete || canTime || canComplete || canSkip) && <Flex align="center" gap="1" className="shrink-0 pt-1">
+                  {canTime && <Tooltip content="开始番茄计时">
+                    <IconButton type="button" size="2" variant="ghost" color="tomato" disabled={busy}
+                      aria-label={`开始番茄计时：${step.name}`} className="size-8" style={{ boxSizing: 'border-box', margin: 0 }}
+                      onClick={() => {
+                        setDetailId(step.id)
+                        void api.run({ kind: 'start', id: step.id }, api.revision)
+                      }}>
+                      <Timer size={19} aria-hidden="true" />
+                    </IconButton>
+                  </Tooltip>}
                   {complete && <span className="grid size-8 place-items-center text-[var(--green-11)]" role="img" aria-label={step.end ? '已完成' : '当日已完成'}>
                     <Check size={19} aria-hidden="true" />
                   </span>}
