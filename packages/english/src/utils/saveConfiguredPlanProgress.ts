@@ -1,3 +1,4 @@
+import { exchangeDayCodes } from './englishQuizCodec'
 import { patchWeeklyPlanCloudProgress, type EnglishPlanAttempt } from '@rosie/core'
 import { englishWeeklyPlansStore } from '../hooks/useWeeklyPlan'
 import { mergeConfiguredPlanDay } from './configuredEnglishPlan'
@@ -24,7 +25,7 @@ export async function saveConfiguredPlanProgress(
 
     const { progress, pendingSession } = decodeWeeklyPlanProgress(current)
     const day = mergeConfiguredPlanDay({ ...parsed, progress }, date, attempts, score)
-    const next: Record<string, unknown> = { ...current, [date]: day }
+    const next: Record<string, unknown> = { ...current, [date]: exchangeDayCodes(day) }
     if (clearPending && pendingSession?.selectedDate === date && Date.parse(pendingSession.savedAt) <= Date.parse(clearThrough)) {
       delete next[WEEKLY_PLAN_SESSION_META_KEY]
     }

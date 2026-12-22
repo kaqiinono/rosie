@@ -1,15 +1,16 @@
 'use client'
 
 import { useState, useMemo, useCallback, useRef, useEffect } from 'react'
-import type { VocabularyEvidence, WordEntry, WordPracticeResult } from '@rosie/core'
+import type { QuizQuestion, QuizType, VocabularyEvidence, WordEntry, WordPracticeResult } from '@rosie/core'
 import {
   buildQuizOptions,
   buildQuizQuestions,
   buildReinforcementQuestions,
   buildWrongAnswerReinforcement,
-  normalizeQuizTypes,
   wordKey,
 } from '../../utils/english-helpers'
+import { fromStoredQuizType, toStoredQuizType } from '../../utils/englishQuizCodec'
+import { questionStars } from '../../utils/englishQuestionTypes'
 import { getWordMasteryLevel } from '@rosie/core'
 import QuizQuestionBody from './QuizQuestionBody'
 import { useQuizRunner } from './useQuizRunner'
@@ -30,17 +31,12 @@ interface OldReviewSessionProps {
 
 type Phase = 'study' | 'quiz' | 'done'
 
-interface DpQuizQ {
-  word: WordEntry
-  type: 'A' | 'B' | 'C' | 'D'
-}
-
-interface OldReviewSnapshot {
+interface OldReviewSnapshot<T = QuizType> {
   version: 1
   phase: 'study' | 'quiz'
   studyIdx: number
   wordKeys: string[]
-  quizQs: { key: string; type: 'A' | 'B' | 'C' | 'D' }[]
+  quizQs: { key: string; type: T }[]
   curQ: number
   quizResults: { key: string; correct: boolean; answeredAt?: string; evidence?: VocabularyEvidence }[]
 }
@@ -52,10 +48,13 @@ function loadOldReviewSnapshot(): OldReviewSnapshot | null {
   try {
     const raw = sessionStorage.getItem(OLD_REVIEW_STORAGE_KEY)
     if (!raw) return null
-    const snap = JSON.parse(raw) as Partial<OldReviewSnapshot>
+    const snap = JSON.parse(raw) as OldReviewSnapshot<unknown>
     if (snap.version !== 1) return null
     if (snap.phase !== 'study' && snap.phase !== 'quiz') return null
-    return snap as OldReviewSnapshot
+    return {
+      ...snap,
+      quizQs: snap.quizQs.map(({ key, type }) => ({ key, type: fromStoredQuizType(type) })),
+    }
   } catch {
     return null
   }
@@ -74,8 +73,6 @@ export default function OldReviewSession({ words, vocab, onBack }: OldReviewSess
   const [studyIdx, setStudyIdx] = useState(() => snap0?.studyIdx ?? 0)
   const [studyDefOnly, setStudyDefOnly] = useState(false)
 
-  const [enabledTypes] = useState<Set<string>>(new Set(['A', 'B', 'C']))
-
   // Session words are stored as keys so they're vocab-independent (persistence
   // never corrupts mid-load). Snapshot takes precedence over `words` prop so an
   // interrupted session resumes with the exact same word list.
@@ -88,17 +85,17 @@ export default function OldReviewSession({ words, vocab, onBack }: OldReviewSess
     [sessionWordKeys, vocab],
   )
 
-  const [quizQKeys, setQuizQKeys] = useState<{ key: string; type: 'A' | 'B' | 'C' | 'D' }[]>(
+  const [quizQKeys, setQuizQKeys] = useState<OldReviewSnapshot['quizQs']>(
     () => snap0?.quizQs ?? [],
   )
-  const quizQs = useMemo<DpQuizQ[]>(
+  const quizQs = useMemo<QuizQuestion[]>(
     () =>
       quizQKeys
         .map(({ key, type }) => {
           const entry = vocab.find((w) => wordKey(w) === key)
           return entry ? { word: entry, type } : null
         })
-        .filter((q): q is DpQuizQ => q !== null),
+        .filter((q): q is QuizQuestion => q !== null),
     [quizQKeys, vocab],
   )
 
@@ -141,12 +138,12 @@ export default function OldReviewSession({ words, vocab, onBack }: OldReviewSess
           phase,
           studyIdx,
           wordKeys: sessionWordKeys,
-          quizQs: quizQKeys,
+          quizQs: quizQKeys.map(({ key, type }) => ({ key, type: toStoredQuizType(type) })),
           curQ,
           quizResults: quizResultBuffer.current
             .slice(0, curQ)
             .map(({ entry, correct, answeredAt, evidence }) => ({ key: wordKey(entry), correct, answeredAt, evidence })),
-        } satisfies OldReviewSnapshot),
+        } satisfies OldReviewSnapshot<ReturnType<typeof toStoredQuizType>>),
       )
     } catch {
       /* noop */
@@ -169,8 +166,7 @@ export default function OldReviewSession({ words, vocab, onBack }: OldReviewSess
   }, [recordBatch, setIsImmersive, onBack])
 
   const startQuiz = useCallback(() => {
-    const types = normalizeQuizTypes([...enabledTypes] as ('A' | 'B' | 'C' | 'D')[])
-    const qs = buildQuizQuestions(sessionWords, types, Date.now())
+    const qs = buildQuizQuestions(sessionWords, ['A', 'B', 'C'], Date.now())
     quizResultBuffer.current = []
     setQuizQKeys(qs.map((q) => ({ key: wordKey(q.word), type: q.type })))
     setCurQ(0)
@@ -178,7 +174,7 @@ export default function OldReviewSession({ words, vocab, onBack }: OldReviewSess
     setHelpClicks({})
     setReinforcementAppended(false)
     setPhase('quiz')
-  }, [sessionWords, enabledTypes])
+  }, [sessionWords])
 
   const handleAnswer = useCallback(
     (info: QuizCommitInfo) => {
@@ -192,9 +188,7 @@ export default function OldReviewSession({ words, vocab, onBack }: OldReviewSess
           evidence: vocabularyEvidence(q, info, (helpClicks[wordKey(q.word)] ?? 0) > 0),
         })
         if (info.finalCorrect) {
-          // 单选题 (A/B) +1 红星; 填空题 (C) / 课文语境填空 (D) +2 红星
-          const amount = q.type === 'C' || q.type === 'D' ? 2 : 1
-          void awardStars('red', amount, { soundOnly: true })
+          void awardStars('red', questionStars(q.type), { soundOnly: true })
         }
       }
     },
@@ -216,13 +210,13 @@ export default function OldReviewSession({ words, vocab, onBack }: OldReviewSess
       const helpExtras = Object.values(helpClicks).some((c) => c > 0)
         ? buildReinforcementQuestions(helpClicks, vocab, wordKey, Date.now())
         : []
-      const typeByKey = new Map<string, 'A' | 'B' | 'C' | 'D'>()
+      const typeByKey = new Map<string, QuizType>()
       for (const q of quizQs) {
         const k = wordKey(q.word)
         if (!typeByKey.has(k)) typeByKey.set(k, q.type)
       }
       const seen = new Set<string>()
-      const wrongItems: { entry: WordEntry; type: 'A' | 'B' | 'C' | 'D' }[] = []
+      const wrongItems: { entry: WordEntry; type: QuizType }[] = []
       for (const r of quizResultBuffer.current) {
         if (r.correct) continue
         const k = wordKey(r.entry)

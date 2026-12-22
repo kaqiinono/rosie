@@ -26,7 +26,7 @@ const TYPE_TITLES: Record<QuizType, string> = {
   A: 'A. 释义 → 选单词',
   B: 'B. 单词 → 选释义',
   C: 'C. 释义 → 默写',
-  D: 'D. 课文语境填空',
+  E: 'E. 课文语境填空',
 }
 
 export function parsePrintUnits(raw: string | null): Set<string> {
@@ -46,8 +46,9 @@ export function parsePrintWords(raw: string | null): Set<string> {
 
 export function parsePrintTypes(raw: string | null): QuizType[] {
   if (!raw) return ['A', 'B', 'C']
-  const valid = raw.split(',').filter(
-    (t): t is QuizType => t === 'A' || t === 'B' || t === 'C' || t === 'D',
+  // Legacy print URLs used D for passage cloze. Letter gaps are interactive only.
+  const valid = raw.split(',').map(t => t === 'D' ? 'E' : t).filter(
+    (t): t is QuizType => t === 'A' || t === 'B' || t === 'C' || t === 'E',
   )
   return normalizeQuizTypes(valid)
 }
@@ -74,7 +75,7 @@ export function serializePrintTypes(types: QuizType[]): string {
   return normalizeQuizTypes(types).join(',')
 }
 
-export function isEligibleForTypeD(entry: WordEntry): boolean {
+export function isEligibleForPassage(entry: WordEntry): boolean {
   const passage = findPassage(entry.stage, entry.unit, entry.lesson)
   return passage !== undefined && findSentenceForWord(passage, entry) !== null
 }
@@ -145,7 +146,7 @@ export function buildPrintSections(
 
   for (const type of orderedTypes) {
     const typeWords =
-      type === 'D' ? orderedWords.filter(isEligibleForTypeD) : orderedWords
+      type === 'E' ? orderedWords.filter(isEligibleForPassage) : orderedWords
     if (!typeWords.length) continue
 
     const questions: EnglishPrintQuestion[] = typeWords.map((word, i) => {

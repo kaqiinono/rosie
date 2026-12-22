@@ -22,22 +22,15 @@ function row(partial: Partial<AdaptivePlanWordProgress>): AdaptivePlanWordProgre
 }
 
 describe('adaptivePlanQuizTypes', () => {
-  it('maps Stage 1 → A and B', () => {
-    expect(quizTypesForWord(row({ boxIndex: 1 }))).toEqual(['A', 'B'])
+  it('schedules the five stages without inventing missing context questions', () => {
+    expect([1, 2, 3, 4, 5].map(boxIndex => quizTypesForWord(row({ boxIndex })))).toEqual([
+      ['B'], ['A', 'D'], ['D', 'C'], ['D', 'C'], ['C'],
+    ])
   })
 
-  it('maps Stage 2 → one choice then immediate spelling', () => {
-    expect(quizTypesForWord(row({ boxIndex: 2 }))).toEqual(['A', 'C'])
-    expect(quizTypesForWord(row({ boxIndex: 2 }), undefined, { preferLight: true })).toEqual(['A'])
-  })
-
-  it('maps box 3 → B,C progressing to writing', () => {
-    expect(quizTypesForWord(row({ boxIndex: 3 }))).toEqual(['B', 'C'])
-  })
-
-  it('maps box 4–5 → C writing exam', () => {
-    expect(quizTypesForWord(row({ boxIndex: 4 }))).toEqual(['C'])
-    expect(quizTypesForWord(row({ boxIndex: 5 }))).toEqual(['C'])
+  it('uses the planned stage for a familiar word that skips directly to stage 3', () => {
+    const pending = row({ status: 'LEARNING_PENDING', boxIndex: null, targetBox: 3 })
+    expect(quizTypesForWord(pending)).toEqual(['D', 'C'])
   })
 
   it('falls back to mastery stage when no box', () => {

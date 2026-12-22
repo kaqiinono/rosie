@@ -12,6 +12,7 @@ import MagicWand, {
   MAGIC_CHARGE_MS,
   MAGIC_REVEAL_DELAY_MS,
 } from './MagicWand'
+import { PLAN_QUESTION_PROFILES } from '../../utils/englishQuestionTypes'
 import { acceptedSpellings } from '../../utils/english-helpers'
 import PhonicsWord from './PhonicsWord'
 import SpeakButton from './SpeakButton'
@@ -23,7 +24,7 @@ import type { QuizRunnerState } from './useQuizRunner'
 import { Button } from '@rosie/ui/themes'
 
 interface QuizQuestionBodyProps {
-  question: QuizQuestion
+  question: QuizQuestion & { passageSentence?: string }
   options: WordEntry[]
   score: number
   total: number
@@ -40,6 +41,7 @@ interface QuizQuestionBodyProps {
   spellButtonStyle?: SpellButtonStyle
   /** When a monster-eat overlay is taking over advancing (WeeklyPlanSession only), suppress the inline 下一题 button. Optional; defaults false so other callers are unaffected. */
   eatenSceneActive?: boolean
+  hideHints?: boolean
   externalFeedback?: boolean
   fullWidth?: boolean
 }
@@ -65,14 +67,15 @@ function QuestionBody({
   onMagicReveal,
   spellButtonStyle,
   eatenSceneActive = false,
+  hideHints = false,
   externalFeedback = false,
   fullWidth = false,
 }: QuizQuestionBodyProps) {
   const isA = question.type === 'A'
   const isB = question.type === 'B'
   const isC = question.type === 'C'
-  const isD = question.type === 'D'
-  const isMultiChoice = isA || isB || isD
+  const isPassage = question.type === 'E'
+  const isMultiChoice = isA || isB || isPassage
 
   const container = useRef<HTMLDivElement>(null)
   const magicLock = useRef(false)
@@ -154,22 +157,17 @@ function QuestionBody({
   const passage = findPassage(question.word.stage, question.word.unit, question.word.lesson)
   const passageSentence = passage ? findSentenceForWord(passage, question.word) : null
   const hasPassageContext = passage !== undefined && passageSentence !== null
-  const dSentence = isD ? passageSentence : null
+  const contextSentence = isPassage ? question.passageSentence ?? passageSentence?.sentence : null
 
   const badgeStyle = isA
     ? 'bg-[rgba(96,165,250,.15)] text-[#60a5fa]'
     : isC
       ? 'bg-[rgba(74,222,128,.12)] text-[#4ade80]'
-      : isD
+      : isPassage
         ? 'bg-[rgba(245,158,11,.18)] text-[#fbbf24]'
         : 'bg-[rgba(167,139,250,.15)] text-[#a78bfa]'
-  const badgeText = isA
-    ? '题型 A · 看释义选单词 (+1⭐/题)'
-    : isC
-      ? '题型 C · 看释义默写单词 (+2⭐/题)'
-      : isD
-        ? '📖 题型 D · 课文语境填空 (+2⭐/题)'
-        : '题型 B · 看单词选释义 (+1⭐/题)'
+  const profile = PLAN_QUESTION_PROFILES[question.type]
+  const badgeText = `${isPassage ? '📖 ' : ''}题型 ${question.type} · ${profile.label} (+${profile.stars}⭐/题)`
 
   const vocabTypeStyle =
     question.word.vocabType === 'Target'
@@ -182,17 +180,17 @@ function QuestionBody({
     ? null
     : isA
       ? '请选出对应的英文单词：'
-      : isD
+      : isPassage
         ? '请选出填入空格的单词或短语：'
         : '请选出正确的释义：'
 
-  const showHintAvailable = !runner.answered && hasPassageContext && !isD
+  const showHintAvailable = !hideHints && !runner.answered && hasPassageContext && !isPassage
   // Help button shows the word's own example with progressive letter reveal — only
   // useful when (a) the example exists and (b) the user hasn't answered yet.
   // Available across all 4 types; for Type B (word already visible) it still serves
   // as a comprehension hint via the example sentence.
-  const showHelpAvailable = !runner.answered && !!question.word.example && !!onHelpReveal
-  const showMagicAvailable = !runner.answered && !!onMagicReveal
+  const showHelpAvailable = !hideHints && !runner.answered && !!question.word.example && !!onHelpReveal
+  const showMagicAvailable = !hideHints && !runner.answered && !!onMagicReveal
   const showPromptRow = promptText || showHintAvailable || showHelpAvailable || showMagicAvailable
 
   return (
@@ -224,13 +222,13 @@ function QuestionBody({
 
         {progressSlot}
 
-        {isD && dSentence ? (
+        {isPassage && contextSentence ? (
           <div className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-4">
             <div className="mb-2 text-[clamp(.62rem,1.6cqi,.72rem)] font-extrabold tracking-[.14em] text-amber-700 uppercase">
               📖 来自 {question.word.unit} · {question.word.lesson} 课文
             </div>
             <div className="text-[clamp(1.1rem,3.2cqi,1.7rem)] leading-relaxed font-bold text-amber-950">
-              “{blankWordInSentence(dSentence.sentence, question.word)}”
+              “{blankWordInSentence(contextSentence, question.word)}”
             </div>
           </div>
         ) : (
@@ -393,7 +391,7 @@ function QuestionBody({
                     {label}.
                   </span>
                   <span>
-                    {isA || isD ? o.word : o.explanation}
+                    {isA || isPassage ? o.word : o.explanation}
                     {magicChoice && isCorrect && !runner.answered && (
                       <span className="ml-2 inline-block text-xs text-amber-200">✨ 正确答案</span>
                     )}

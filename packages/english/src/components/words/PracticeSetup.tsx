@@ -1,5 +1,7 @@
 'use client'
 
+import type { QuizType } from '@rosie/core'
+import { PLAN_QUESTION_PROFILES } from '../../utils/englishQuestionTypes'
 import { useState } from 'react'
 import type { SpellButtonStyle } from './SpellTiles'
 import { Button } from '@rosie/ui/themes'
@@ -9,14 +11,14 @@ export type WordRoundsPracticeType = 'gap' | 'extensions'
 interface PracticeSetupProps {
   scopeLabel: string
   onStart: (
-    types: ('A' | 'B' | 'C' | 'D')[],
+    types: QuizType[],
     preview: boolean,
     buttonStyle: SpellButtonStyle,
   ) => void
-  onPrint?: (types: ('A' | 'B' | 'C' | 'D')[]) => void
-  /** When true, the Type D toggle (课文语境填空) is shown — set when at least one
+  onPrint?: (types: QuizType[]) => void
+  /** When true, the Type E toggle (课文语境填空) is shown — set when at least one
    *  filtered word comes from the focus lesson and has a passage sentence. */
-  typeDAvailable?: boolean
+  passageAvailable?: boolean
   /** Initial button style (typically from context). Defaults to 'candy'. */
   initialButtonStyle?: SpellButtonStyle
   wordRounds?: {
@@ -30,25 +32,25 @@ export default function PracticeSetup({
   scopeLabel,
   onStart,
   onPrint,
-  typeDAvailable,
+  passageAvailable,
   initialButtonStyle = 'candy',
   wordRounds,
 }: PracticeSetupProps) {
   const [typeA, setTypeA] = useState(true)
   const [typeB, setTypeB] = useState(false)
   const [typeC, setTypeC] = useState(true)
-  const [typeD, setTypeD] = useState(true)
+  const [passageSelected, setPassageSelected] = useState(true)
   const [preview, setPreview] = useState(false)
   const [buttonStyle, setButtonStyle] = useState<SpellButtonStyle>(initialButtonStyle)
   const [wordRoundsType, setWordRoundsType] = useState<WordRoundsPracticeType | null>(null)
   const activeWordRoundsType = wordRounds ? wordRoundsType : null
 
-  const collectTypes = (): ('A' | 'B' | 'C' | 'D')[] => {
-    const types: ('A' | 'B' | 'C' | 'D')[] = []
+  const collectTypes = (): QuizType[] => {
+    const types: QuizType[] = []
     if (typeA) types.push('A')
     if (typeB) types.push('B')
     if (typeC) types.push('C')
-    if (typeD && typeDAvailable) types.push('D')
+    if (passageSelected && passageAvailable) types.push('E')
     return types
   }
 
@@ -73,6 +75,20 @@ export default function PracticeSetup({
     }
     onPrint?.(types)
   }
+
+  const roundButton = (type: WordRoundsPracticeType, code: 'D' | 'F') => wordRounds && (
+    <Button
+      type="button"
+      onClick={() => setWordRoundsType(activeWordRoundsType === type ? null : type)}
+      disabled={wordRounds.loading || !wordRounds.available[type]}
+      aria-pressed={activeWordRoundsType === type}
+      variant={activeWordRoundsType === type ? 'solid' : 'soft'}
+      color={activeWordRoundsType === type ? 'red' : 'gray'}
+      size="2"
+    >
+      {code}. {PLAN_QUESTION_PROFILES[code].label}
+    </Button>
+  )
 
   const baseTypes = [
     { key: 'A', label: 'A. 释义→选单词', checked: typeA, toggle: setTypeA },
@@ -108,43 +124,28 @@ export default function PracticeSetup({
               </Button>
             )
           })}
-          {typeDAvailable && (
+          {roundButton('gap', 'D')}
+          {passageAvailable && (
             <Button
-              key="D"
+              key="E"
               onClick={() => {
                 setWordRoundsType(null)
-                setTypeD(activeWordRoundsType ? true : !typeD)
+                setPassageSelected(activeWordRoundsType ? true : !passageSelected)
               }}
               title="本周重点课的词，挖空课文原句作答"
-              aria-pressed={!activeWordRoundsType && typeD}
-              variant={!activeWordRoundsType && typeD ? 'solid' : 'soft'}
-              color={!activeWordRoundsType && typeD ? 'red' : 'gray'}
+              aria-pressed={!activeWordRoundsType && passageSelected}
+              variant={!activeWordRoundsType && passageSelected ? 'solid' : 'soft'}
+              color={!activeWordRoundsType && passageSelected ? 'red' : 'gray'}
               size="2"
             >
-              📖 D. 课文语境填空
+              📖 E. {PLAN_QUESTION_PROFILES.E.label}
             </Button>
           )}
-          {wordRounds && ([
-            { type: 'gap', label: 'E. 单词挖空' },
-            { type: 'extensions', label: 'F. 扩展填空' },
-          ] as const).map(({ type, label }) => (
-            <Button
-              key={type}
-              type="button"
-              onClick={() => setWordRoundsType(activeWordRoundsType === type ? null : type)}
-              disabled={wordRounds.loading || !wordRounds.available[type]}
-              aria-pressed={activeWordRoundsType === type}
-              variant={activeWordRoundsType === type ? 'solid' : 'soft'}
-              color={activeWordRoundsType === type ? 'red' : 'gray'}
-              size="2"
-            >
-              {label}
-            </Button>
-          ))}
+          {roundButton('extensions', 'F')}
         </div>
       </div>
       {wordRounds && (wordRounds.loading ? <p role="status">正在加载词库…</p> : <>
-        {!wordRounds.available.gap && <p className="mb-3 text-sm text-[var(--wm-text-dim)]">E · 当前范围没有可挖空的单词。</p>}
+        {!wordRounds.available.gap && <p className="mb-3 text-sm text-[var(--wm-text-dim)]">D · 当前范围没有可挖空的单词。</p>}
         {!wordRounds.available.extensions && <p className="mb-3 text-sm text-[var(--wm-text-dim)]">F · 当前范围没有含目标词或其词形的例句。</p>}
       </>)}
       {activeWordRoundsType && (

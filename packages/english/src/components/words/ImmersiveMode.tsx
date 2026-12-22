@@ -11,6 +11,7 @@ import {
   normalizeQuizTypes,
   wordKey,
 } from '../../utils/english-helpers'
+import { questionStars } from '../../utils/englishQuestionTypes'
 import { getWordSizeClass } from '../../utils/phonics'
 import { getWordImagePublicUrl } from '../../utils/word-image'
 import { findPassage, findSentenceForWord } from '../../utils/reading-data'
@@ -75,7 +76,7 @@ export default function ImmersiveMode({
   const [reinforcementAppended, setReinforcementAppended] = useState(false)
   const [mainPassTotal, setMainPassTotal] = useState<number | null>(null)
 
-  const isEligibleForTypeD = useCallback((entry: WordEntry) => {
+  const hasPassageSentence = useCallback((entry: WordEntry) => {
     const p = findPassage(entry.stage, entry.unit, entry.lesson)
     return p !== undefined && findSentenceForWord(p, entry) !== null
   }, [])
@@ -84,14 +85,14 @@ export default function ImmersiveMode({
     const raw = practiceTypes.length ? practiceTypes : (['A', 'B'] as QuizType[])
     const types = normalizeQuizTypes(raw)
     const seed = Date.now()
-    setQuizQs(buildQuizQuestions(words, types, seed, isEligibleForTypeD))
+    setQuizQs(buildQuizQuestions(words, types, seed, hasPassageSentence))
     setCurQ(0)
     setQScore(0)
     setShowResults(false)
     setHelpClicks({})
     setReinforcementAppended(false)
     setMainPassTotal(null)
-  }, [words, practiceTypes, isEligibleForTypeD])
+  }, [words, practiceTypes, hasPassageSentence])
 
   useEffect(() => {
     if (open && mode === 'practice') quizResultBuffer.current = []
@@ -166,8 +167,7 @@ export default function ImmersiveMode({
       if (!currentQ) return
       if (info.finalCorrect) {
         setQScore((s) => s + 1)
-        const amount = currentQ.type === 'C' || currentQ.type === 'D' ? 2 : 1
-        void awardStars('red', amount, { soundOnly: true })
+        void awardStars('red', questionStars(currentQ.type), { soundOnly: true })
       }
       quizResultBuffer.current.push({
         entry: currentQ.word,
@@ -251,9 +251,8 @@ export default function ImmersiveMode({
     return buildQuizOptions(currentQ.word, allWords, seed)
   }, [currentQ, curQ, quizQs.length, allWords])
 
-  // Per-question star value summed for accurate live target (A/B=1, C/D=2)
   const targetStars = useMemo(
-    () => quizQs.reduce((s, q) => s + (q.type === 'C' || q.type === 'D' ? 2 : 1), 0),
+    () => quizQs.reduce((s, q) => s + questionStars(q.type), 0),
     [quizQs],
   )
 

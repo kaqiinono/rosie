@@ -182,6 +182,9 @@ export default function AdaptivePlanEditor({ vocab }: Props) {
     return simulateAdaptivePlan({
       plan: draftPlan,
       wordKeys,
+      vocab: baseWords,
+      masteryMap,
+      forceChallenge,
       startDate: todayStr(),
       maxDays: 500,
     })
@@ -191,6 +194,9 @@ export default function AdaptivePlanEditor({ vocab }: Props) {
     bossStubbornThreshold,
     backlogFuse,
     defaultTitle,
+    baseWords,
+    masteryMap,
+    forceChallenge,
     newWordsPerDay,
     planScope,
     reviewCap,

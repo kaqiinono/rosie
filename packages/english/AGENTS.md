@@ -181,15 +181,21 @@ placement. Focus practice uses its own manuscript. See [manual acceptance](writi
 
 ## What's inside
 
+Question codes in the UI and learning algorithms use D for letter gaps and E for
+textbook passage cloze. F remains example cloze. Use `utils/englishQuestionTypes.ts`
+for difficulty, phase, stars and vocabulary evidence. The legacy storage format
+retains D for passages and E for gaps. Convert at the boundary with
+`utils/englishQuizCodec.ts`, including pending sessions and attempt history.
+
 Spelling support lives in `utils/spellingTraining.ts`. The optional spellingMode
-is stored in weekly/daily practice or adaptive scope. Levels select inputs within E
+is stored in weekly/daily practice or adaptive scope. Levels select inputs within D
 and C, never additional required questions. Only unaided first-pass single-letter
-dictation qualifies as independent spelling. Adaptive boxes use the same profiles,
-with a clean independent check after guided spelling. Boss checks use single letters.
+dictation qualifies as independent spelling. Planned L4/L5 responses can advance the adaptive stage
+without counting as independent spelling. Stage 5 and Boss always check L6.
 Preserve the selected level on saved slots. See `apps/web/tests/english-spelling-training.test.ts`.
 
 For new daily and weekly vocabulary plan questions, register each format's label, difficulty
-and phase in `utils/planQuestionOrder.ts`. The catalog order is independent of difficulty.
+and phase in `utils/englishQuestionTypes.ts`. The catalog order is independent of difficulty.
 Within each phase, a word's questions progress from easier to harder. The final phase
 follows all practice questions. Resume saved rounds in their original order.
 
@@ -219,10 +225,10 @@ Configured rounds use one exact date's assignment. Adaptive questions progress f
 recognition to letter completion and full-word spelling. Type C always uses selectable
 letter tiles in both online and offline practice. Manual modes cover every
 selected format available for a word or draw one per word. The manual picker shows
-A–F for required and preview words. E works for any entry that yields a phonics or
+A–F for required and preview words. D works for any entry that yields a phonics or
 letter gap. F blanks the actual word or inflected phrase in the entry's own example.
 Both use the same material rules across textbooks. Sessions and offline packs
-retain the selected mask or sentence, options and answer. E counts as practice and F
+retain the selected mask or sentence, options and answer. D counts as practice and E/F
 as usage. Neither counts as independent full-word spelling. Daily progress stores word-level attempts
 in `progress_data`. The two-date spelling criterion uses actual practice dates and
 first unassisted correct answers. Online, homework and offline rounds share the same
@@ -236,7 +242,7 @@ primitive with a normalized initial region and inline preview. No direct exams/E
   phases, daily + weekly-plan sessions, mastery panels, monster-eat error feedback, xlsx import.
   Mastery uses the spaced-repetition stage system (logic in `@rosie/core`'s `masteryUtils`).
 - **Word rounds** use the filtered vocabulary in ordinary practice and the selected
-  lesson on the dedicated 5A page. E generates one gap per eligible spelling.
+  lesson on the dedicated 5A page. D generates one gap per eligible spelling.
   It prefers unseen silent-letter patterns, then other phonics groups from the card match.
   If neither can form a choice, it blanks every written vowel together or falls back to one
   alphabetic slot. `SpellTiles` fills contiguous or split slots with one selection.
@@ -431,9 +437,13 @@ primitive with a normalized initial region and inline preview. No direct exams/E
   batch; selection interleaves Boxes 1–5 and prioritizes weak words. Calendar due dates,
   `reviewBatchSize`, `review_only`, `bossStubbornThreshold`, and `bossPackLimit` do not gate V2
   scheduling. `backlogFuse` is retained as the weak-word reminder threshold and never pauses the
-  main line. Stage 1 uses A+B choices (separated where the batch has enough other questions), Stage
-  2 uses choice then immediate C spelling, Stage 3 separates choice and C by at least three other
-  questions where possible, and Stages 4–5 use C spelling. Any wrong/help keeps a word at its stage.
+  main line. `adaptivePlanQuizTypes.ts` supplies both previews and live questions. Smart mode
+  uses B + optional context, A + D1, D2 + C4, D3 + C5, then optional context + C6. Pick E/F
+  per plan and word, using complementary formats in Stages 1 and 5 when available. Reuse the only
+  available source with a different sentence where possible. Omit missing materials. E/F answers
+  inform usage evidence only. A core miss, retry or requested hint prevents stage promotion.
+  Schedule the full batch together, with C last. Keep the selected materials and question order
+  in v2 snapshots. Read legacy v1 passage D as E. The existing log storage codes remain unchanged.
   Passing Stage 5 writes `LEARNING_PENDING + boxIndex=5 + targetBox=null` (Boss waiting); only Boss
   can mark it `MASTERED`. Boss triggers from `totalActivatedCount - lastBossActivatedCount >=
 bossEveryNNew` once at least one waiting word exists, freezes **all** waiting words, uses formal C

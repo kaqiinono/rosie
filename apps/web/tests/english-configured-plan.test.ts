@@ -28,14 +28,14 @@ describe('configured English plans', () => {
   }
   const word = { entry: empire, kind: 'consolidate' as const, met: false }
 
-  it('creates C, E and F from a PS G2 entry and preserves the generated questions in a snapshot', () => {
-    const selected: WeeklyPlan = { ...plan, practice: { mode: 'all', consolidateTypes: ['C', 'E', 'F'], previewTypes: ['F'] } }
+  it('creates D, F and C from a PS G2 entry and preserves the generated questions in a snapshot', () => {
+    const selected: WeeklyPlan = { ...plan, practice: { mode: 'all', consolidateTypes: ['C', 'D', 'F'], previewTypes: ['F'] } }
     expect(parsePlanDataFromSupabase(serializePlanDataForSupabase(selected)).practice).toEqual(selected.practice)
     const slots = buildConfiguredPlanQuestions(selected, [word], 42, () => false)
-    expect(slots.map(slot => slot.type)).toEqual(['C', 'E', 'F'])
-    expect(slots[0]).not.toHaveProperty('mask')
-    const [, gap, sentence] = JSON.parse(JSON.stringify(slots)) as typeof slots
-    if (gap.type !== 'E' || sentence.type !== 'F') throw new Error('Missing practice question')
+    expect(slots.map(slot => slot.type)).toEqual(['D', 'F', 'C'])
+    expect(slots[2]).not.toHaveProperty('mask')
+    const [gap, sentence] = JSON.parse(JSON.stringify(slots)) as typeof slots
+    if (gap.type !== 'D' || sentence.type !== 'F') throw new Error('Missing practice question')
     expect(gap.options.some(option => {
       let i = 0
       return gap.mask.replace(/_/g, () => option[i++]) === empire.word
@@ -48,8 +48,8 @@ describe('configured English plans', () => {
 
   it('only uses supported formats when drawing a random preview question', () => {
     const entry = { ...empire, word: '123', example: '' }
-    const selected: WeeklyPlan = { ...plan, practice: { mode: 'random', consolidateTypes: ['C'], previewTypes: ['A', 'E', 'F'] } }
-    expect(supportsPlanType(entry, 'E', () => false)).toBe(false)
+    const selected: WeeklyPlan = { ...plan, practice: { mode: 'random', consolidateTypes: ['C'], previewTypes: ['A', 'D', 'F'] } }
+    expect(supportsPlanType(entry, 'D', () => false)).toBe(false)
     const slots = buildConfiguredPlanQuestions(selected, [{ ...word, entry, kind: 'preview' }], 42, () => false)
     expect(slots.map(slot => slot.type)).toEqual(['A'])
   })
@@ -66,7 +66,7 @@ describe('configured English plans', () => {
 
   it('recognises regular forms and never blanks a substring of a different word', () => {
     const entry = { ...empire, word: 'cat', example: 'We went to the cathedral.' }
-    expect(supportsPlanType(entry, 'E', () => false)).toBe(true)
+    expect(supportsPlanType(entry, 'D', () => false)).toBe(true)
     expect(hasExampleQuestion(entry)).toBe(false)
     expect(hasExampleQuestion({ ...entry, example: undefined })).toBe(false)
     expect(hasExampleQuestion({ ...empire, stage: '5A', example: '' })).toBe(false)
@@ -84,7 +84,7 @@ describe('configured English plans', () => {
   })
 
   it('does not count a letter gap or extension sentence as independent full-word spelling', () => {
-    const answers: EnglishPlanAttempt[] = (['E', 'F'] as const).map(task => ({
+    const answers: EnglishPlanAttempt[] = (['D', 'F'] as const).map(task => ({
       id: task, key: required[0], task, correct: true, independent: true, day: dates[0], at: dates[0],
     }))
     const saved = mergeConfiguredPlanDay(plan, dates[0], answers, 100)

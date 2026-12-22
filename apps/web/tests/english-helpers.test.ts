@@ -61,16 +61,16 @@ describe('buildQuizQuestions', () => {
     expect(qs.length).toBe(9)
   })
 
-  it('preserves A → B → C order per word', () => {
+  it('uses B → A → C difficulty order per word', () => {
     const qs = buildQuizQuestions(VOCAB.slice(0, 3), ['A', 'B', 'C'], 42)
-    const order = new Map<string, ('A' | 'B' | 'C' | 'D')[]>()
+    const order = new Map<string, ('A' | 'B' | 'C' | 'E')[]>()
     for (const q of qs) {
       const arr = order.get(q.word.word) ?? []
       arr.push(q.type)
       order.set(q.word.word, arr)
     }
     for (const seq of order.values()) {
-      expect(seq).toEqual(['A', 'B', 'C'])
+      expect(seq).toEqual(['B', 'A', 'C'])
     }
   })
 

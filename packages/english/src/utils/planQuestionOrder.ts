@@ -1,22 +1,7 @@
 import type { EnglishPlanQuizType } from '@rosie/core'
-import { shuffle } from './english-helpers'
-
-type QuestionProfile = {
-  label: string
-  difficulty: number
-  phase: 'practice' | 'final'
-}
-
-// Keep catalog order stable for the editor and seeded random selection.
-// Difficulty is relative within each phase. Leave space for intermediate levels.
-export const PLAN_QUESTION_PROFILES = {
-  A: { label: '看释义选单词', difficulty: 20, phase: 'practice' },
-  B: { label: '看单词选释义', difficulty: 10, phase: 'practice' },
-  C: { label: '看释义默写单词', difficulty: 60, phase: 'final' },
-  D: { label: '课文语境填空', difficulty: 40, phase: 'practice' },
-  E: { label: '单词挖空', difficulty: 30, phase: 'practice' },
-  F: { label: '扩展填空', difficulty: 50, phase: 'practice' },
-} satisfies Record<EnglishPlanQuizType, QuestionProfile>
+import { shuffle } from './seededShuffle'
+import { PLAN_QUESTION_PROFILES } from './englishQuestionTypes'
+export { PLAN_QUESTION_PROFILES } from './englishQuestionTypes'
 
 const preferredGap = 3
 

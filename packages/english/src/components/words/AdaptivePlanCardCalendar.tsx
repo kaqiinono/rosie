@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import type { QuizType, WordEntry, WordMasteryMap } from '@rosie/core'
+import type { EnglishPlanQuizType, WordEntry, WordMasteryMap } from '@rosie/core'
 import { todayStr } from '@rosie/core'
 import {
   loadAdaptivePracticeLogs,
@@ -9,7 +9,7 @@ import {
   type AdaptivePracticeWordLog,
 } from '../../utils/adaptivePlanPracticeLog'
 import type { AdaptivePlanWordProgress, AdaptiveWordPlan } from '../../utils/adaptivePlanTypes'
-import type { SimDaySnapshot } from '../../utils/adaptivePlanSimulate'
+import { formatQuizTypes, type SimDaySnapshot, type SimWordTouch } from '../../utils/adaptivePlanSimulate'
 import { findWordByKey } from '../../utils/english-helpers'
 import TodayWordDetailModal from './TodayWordDetailModal'
 import { Button, IconButton } from '@rosie/ui/themes'
@@ -39,7 +39,8 @@ type CalendarWord = {
   outcomes: AdaptivePracticeWordLog['outcomes']
   nextReviewDate: string | null
   projected: boolean
-  quizTypes: QuizType[]
+  quizTypes: EnglishPlanQuizType[]
+  spellingLevels?: SimWordTouch['spellingLevels']
   phases: string[]
   stageLabels: string[]
 }
@@ -113,8 +114,8 @@ function actualDays(sessions: AdaptivePracticeSessionLog[]): CalendarDay[] {
     for (const session of daySessions) {
       for (const item of session.words) {
         const previous = byWord.get(item.wordKey)
-        const isNew =
-          item.statusBefore === 'NOT_STARTED' || item.statusBefore === 'LEARNING_PENDING'
+        const isNew = session.mode !== 'boss' &&
+          (item.statusBefore === 'NOT_STARTED' || item.statusBefore === 'LEARNING_PENDING')
         byWord.set(item.wordKey, {
           wordKey: item.wordKey,
           kind:
@@ -183,6 +184,7 @@ function projectedDays(days: SimDaySnapshot[]): CalendarDay[] {
         nextReviewDate: null,
         projected: true,
         quizTypes: [...new Set([...(previous?.quizTypes ?? []), ...touch.quizTypes])],
+        spellingLevels: { ...previous?.spellingLevels, ...touch.spellingLevels },
         phases: [...new Set([...(previous?.phases ?? []), touch.phase])],
         stageLabels: [
           ...new Set([
@@ -223,7 +225,6 @@ function wordLabel(key: string, vocab: WordEntry[]): string {
 }
 
 const KIND_LABEL: Record<DayWordKind, string> = { new: '新学', review: '复习', boss: 'Boss' }
-const QUIZ_LABEL: Record<QuizType, string> = { A: 'A认读', B: 'B选择', C: 'C默写', D: 'D听写' }
 const PHASE_LABEL: Record<string, string> = {
   study: '认读',
   step1_review: '复习',
@@ -625,7 +626,7 @@ export default function AdaptivePlanCardCalendar({
                           <span className="mt-0.5 block text-[.56rem] font-bold text-white/40">
                             {word.phases.map((phase) => PHASE_LABEL[phase] ?? phase).join(' + ')}
                             {word.quizTypes.length > 0
-                              ? ` · ${word.quizTypes.map((type) => QUIZ_LABEL[type]).join(' + ')}`
+                              ? ` · ${formatQuizTypes(word.quizTypes, word.spellingLevels)}`
                               : ''}
                             {word.stageLabels.length > 0
                               ? ` · ${word.stageLabels.join(' + ')}`

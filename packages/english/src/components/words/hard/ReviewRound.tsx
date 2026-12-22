@@ -7,13 +7,13 @@ import {
   blankSentence, reviewQuestion, type HardReviewItem, type HardReviewProgress, type ReviewQuestionData, type WrongReviewItem,
 } from '../../../utils/hard-word-review'
 import SpeakButton from '../SpeakButton'
-import ReviewQuestion from './ReviewQuestion'
+import ReviewQuestion, { type HardReviewQuizType } from './ReviewQuestion'
 
 type Props = {
   initial: ReviewQuestionData[]
   pool: string[]
   save: (termKey: string, independent: boolean) => Promise<HardReviewProgress>
-  onTextbook: (item: WrongReviewItem, correct: boolean, assisted: boolean, type: 'A' | 'C' | 'D') => void
+  onTextbook: (item: WrongReviewItem, correct: boolean, assisted: boolean, type: HardReviewQuizType) => void
   onClose: () => void
 }
 
@@ -83,7 +83,7 @@ export default function ReviewRound({ initial, pool, save, onTextbook, onClose }
     }
   }
 
-  function submit(correct: boolean, assisted: boolean, type: 'A' | 'C' | 'D') {
+  function submit(correct: boolean, assisted: boolean, type: HardReviewQuizType) {
     if (answer) return
     const { item } = current
     const result = { item, independent: correct && !assisted }

@@ -1,34 +1,74 @@
-import type { QuizType, WordMasteryInfo } from '@rosie/core'
+import type { EnglishPlanQuizType, QuizType, SpellingLevel, SpellingMode, WordEntry, WordMasteryInfo } from '@rosie/core'
 import type { AdaptivePlanWordProgress } from './adaptivePlanTypes'
+import { clampAdaptiveBox, type AdaptiveBoxStage } from './adaptivePlanStages'
+import { wordKey } from './english-helpers'
+import { supportsPlanType } from './planQuestionMaterials'
+import { findPassage, findSentenceForWord } from './reading-data'
+import { gapLevel, writingLevel } from './spellingTraining'
 
-/**
- * Auto-match quiz types by plan-local box (primary) with global mastery fallback.
- * Progression toward writing (C 释义→默写):
- *   Box 1 / new     → A, B       双向选择建立联结
- *   Box 2           → A/B, C     选择后组合拼写，再独立检查
- *   Box 3           → A/B, C     混合拼写后独立检查
- *   Box 4–5         → C          会写考核
- */
+export const ADAPTIVE_STAGE_TYPES = {
+  1: ['B', 'context'],
+  2: ['A', 'D'],
+  3: ['D', 'C'],
+  4: ['D', 'C'],
+  5: ['context', 'C'],
+} as const satisfies Record<AdaptiveBoxStage['box'], readonly (EnglishPlanQuizType | 'context')[]>
+
+export function adaptiveQuestionLevel(
+  type: EnglishPlanQuizType, box: number, mode?: SpellingMode, misses?: number,
+): SpellingLevel | undefined {
+  if (type === 'C') return writingLevel(mode, box, misses)
+  if (type === 'D') return gapLevel(mode, box, misses)
+}
+
+const passageCache = new WeakMap<WordEntry, string[]>()
+
+export function adaptivePassageSentence(entry: WordEntry, box: number): string | undefined {
+  let sentences = passageCache.get(entry)
+  if (!sentences) {
+    const passage = findPassage(entry.stage, entry.unit, entry.lesson)
+    const first = passage && findSentenceForWord(passage, entry)?.sentence
+    const next = passage && first && findSentenceForWord(passage, entry, first)?.sentence
+    sentences = first ? next ? [first, next] : [first] : []
+    passageCache.set(entry, sentences)
+  }
+  return box === 5 ? sentences[1] ?? sentences[0] : sentences[0]
+}
+
+// A stable draw for each plan/word lets the preview and future rounds agree
+// without persisting a separate random choice. Stage 5 takes the other type.
+function contextType(entry: WordEntry, planId: string, box: number): 'E' | 'F' | undefined {
+  const passage = adaptivePassageSentence(entry, box)
+  const example = supportsPlanType(entry, 'F', () => Boolean(passage))
+  if (!passage) return example ? 'F' : undefined
+  if (!example) return 'E'
+  let hash = 2166136261
+  for (const char of planId + '::' + wordKey(entry)) {
+    hash = Math.imul(hash ^ char.charCodeAt(0), 16777619)
+  }
+  const passageFirst = (hash >>> 31) === 0
+  return passageFirst === (box === 1) ? 'E' : 'F'
+}
+
 export function quizTypesForWord(
   row: AdaptivePlanWordProgress | undefined,
   mastery?: WordMasteryInfo,
-  opts?: { choiceType?: 'A' | 'B'; preferLight?: boolean },
-): QuizType[] {
+  opts?: { entry?: WordEntry; planId?: string },
+): EnglishPlanQuizType[] {
   const box = resolveFamiliarityBox(row, mastery)
-  const choiceType = opts?.choiceType ?? 'A'
-
-  if (box <= 1) return opts?.preferLight ? ['A'] : ['A', 'B']
-  if (box === 2) return opts?.preferLight ? [choiceType] : [choiceType, 'C']
-  if (box === 3) return opts?.preferLight ? [choiceType] : [opts?.choiceType ?? 'B', 'C']
-  return ['C']
+  const entry = opts?.entry
+  const types: EnglishPlanQuizType[] = []
+  for (const type of ADAPTIVE_STAGE_TYPES[box]) {
+    if (type === 'context') {
+      const selected = entry && contextType(entry, opts?.planId ?? row?.planId ?? '', box)
+      if (selected) types.push(selected)
+    } else if (!entry || supportsPlanType(entry, type, word => Boolean(adaptivePassageSentence(word, box)))) {
+      types.push(type)
+    }
+  }
+  return types
 }
 
-/**
- * §5.3.1 Boss 题型降级阶梯（有底线，不可无限降）：
- *   tier 1 — 全压力：按箱位直接考（高箱纯默写）
- *   tier 2 — 弱提示：先垫一道选择再默写（light 变体）
- *   tier 3 — 底线：四选一认读 +（高箱）常规看义拼写；到此不再降级
- */
 export function bossQuizTypesForWord(
   row: AdaptivePlanWordProgress | undefined,
   mastery: WordMasteryInfo | undefined,
@@ -46,12 +86,12 @@ export function bossQuizTypesForWord(
 export function resolveFamiliarityBox(
   row: AdaptivePlanWordProgress | undefined,
   mastery?: WordMasteryInfo,
-): number {
+): AdaptiveBoxStage['box'] {
   if (row?.status === 'LEARNING' && row.boxIndex != null) {
-    return clampBox(row.boxIndex)
+    return clampAdaptiveBox(row.boxIndex)
   }
   if (row?.status === 'LEARNING_PENDING' && row.targetBox != null) {
-    return clampBox(row.targetBox)
+    return clampAdaptiveBox(row.targetBox)
   }
   if (row?.status === 'MASTERED') return 5
 
@@ -61,10 +101,4 @@ export function resolveFamiliarityBox(
   if (stage <= 3) return 3
   if (stage <= 4) return 4
   return 5
-}
-
-function clampBox(n: number): number {
-  if (n < 1) return 1
-  if (n > 5) return 5
-  return n
 }

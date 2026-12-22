@@ -9,7 +9,7 @@ import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { Button } from '@rosie/ui/themes'
 import { useWordsContext } from '@rosie/english'
-import { supabase, useImmersive, type WordEntry } from '@rosie/core'
+import { supabase, useImmersive, type WordEntry, type QuizType } from '@rosie/core'
 import { findPassage, findPassageByKey, findSentenceForWord, findWordByKey, wordKey } from '@rosie/english'
 import { FilterBar } from '@rosie/english'
 import { PracticeSetup } from '@rosie/english'
@@ -50,7 +50,7 @@ export default function PracticePage() {
 
   // 3C: Context-practice entry from the reading page. When the URL carries
   // `?context=<passageKey>`, auto-filter to that lesson and launch immersive
-  // Type-D practice without going through the manual PracticeSetup step.
+  // Passage practice without going through the manual PracticeSetup step.
   const contextPassageKey = searchParams.get('context')
   const focusWordKey = searchParams.get('focus')
   const autoLaunchedRef = useRef(false)
@@ -123,16 +123,16 @@ export default function PracticePage() {
     setSelWords(new Set())
     setSelVocabTypes(new Set(['Target', 'Context', 'Extension']))
     setMasteryFilter(null)
-    setPracticeTypes(['D'])
+    setPracticeTypes(['E'])
     setPreviewCards(false)
     setIsImmersive(true)
     // Drop the query so a refresh doesn't re-launch.
     router.replace('/english/words/practice')
   }, [contextPassageKey, isVocabLoading, lessonStage, selStage, setSelStage, setSelUnits, setSelLessons, setSelWords, setSelVocabTypes, setMasteryFilter, setPracticeTypes, setPreviewCards, setIsImmersive, router])
 
-  // Type D is available whenever any filtered word's lesson has a passage
+  // Passage practice is available whenever any filtered word's lesson has a passage
   // sentence for it — completely independent of the week-plan's ⭐ focus marker.
-  const typeDAvailable = useMemo(
+  const passageAvailable = useMemo(
     () =>
       filteredWords.some((w) => {
         const passage = findPassage(w.stage, w.unit, w.lesson)
@@ -150,7 +150,7 @@ export default function PracticePage() {
   }, [selUnits, selLessons, filteredWords.length])
 
   const startPractice = useCallback(
-    (types: ('A' | 'B' | 'C' | 'D')[], preview: boolean, buttonStyle: SpellButtonStyle) => {
+    (types: QuizType[], preview: boolean, buttonStyle: SpellButtonStyle) => {
       if (!filteredWords.length) {
         alert('请先选择单词范围！')
         return
@@ -214,7 +214,7 @@ export default function PracticePage() {
   }
 
   const openPrint = useCallback(
-    (types: ('A' | 'B' | 'C' | 'D')[]) => {
+    (types: QuizType[]) => {
       if (!filteredWords.length) {
         alert('请先选择单词范围！')
         return
@@ -323,7 +323,7 @@ export default function PracticePage() {
           scopeLabel={scopeLabel}
           onStart={startPractice}
           onPrint={openPrint}
-          typeDAvailable={typeDAvailable}
+          passageAvailable={passageAvailable}
           initialButtonStyle={practiceButtonStyle}
           wordRounds={{
             available: roundAvailability,

@@ -53,10 +53,11 @@ export function createExampleQuestionPicker(vocabulary: WordEntry[], seed: numbe
     peers.push(word)
     byStage.set(word.stage, peers)
   }
-  return (entry: WordEntry, index: number): Extension | undefined => {
+  return (entry: WordEntry, index: number, sentenceIndex?: number): Extension | undefined => {
     const { stems, forms } = exampleMaterial(entry)
     if (!stems.length) return
-    const { prompt, answer, clue, formTypes } = shuffle(stems, seed + index)[0]
+    const { prompt, answer, clue, formTypes } = sentenceIndex == null
+      ? shuffle(stems, seed + index)[0] : stems[sentenceIndex % stems.length]
     const options = [answer]
     const excluded = new Set(forms)
     function addOption(text?: string) {

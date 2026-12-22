@@ -28,8 +28,8 @@ export function wordGapSource(word: WordEntry) {
 
 export function supportsPlanType(word: WordEntry, type: EnglishPlanQuizType,
   canUsePassage: (word: WordEntry) => boolean) {
-  if (type === 'D') return canUsePassage(word)
-  if (type === 'E') return Boolean(wordGapSource(word)?.gaps.length)
+  if (type === 'E') return canUsePassage(word)
+  if (type === 'D') return Boolean(wordGapSource(word)?.gaps.length)
   if (type === 'F') return hasExampleQuestion(word)
   return true
 }
@@ -39,9 +39,9 @@ export function planLetterGaps(words: WordEntry[], seed: number, owner?: string)
     const source = wordGapSource(word)
     return source?.gaps.length ? [{ word, ...source }] : []
   })
-  const result = new Map<WordEntry, Extract<EnglishPlanExtraQuestion, { type: 'E' }>>()
+  const result = new Map<WordEntry, Extract<EnglishPlanExtraQuestion, { type: 'D' }>>()
   for (const [source, gap] of schedulePhonicsGaps(entries, owner)) {
-    result.set(source.word, { type: 'E', mask: gap.mask, answer: source.answer, options: shuffle(gap.options, seed + result.size) })
+    result.set(source.word, { type: 'D', mask: gap.mask, answer: source.answer, options: shuffle(gap.options, seed + result.size) })
   }
   return result
 }

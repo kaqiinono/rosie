@@ -3,7 +3,7 @@
 import React, { createContext, useContext, useState, useMemo, useEffect, useCallback } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
 import type { User } from '@supabase/supabase-js'
-import type { WordEntry, WordMasteryMap, WordPracticeResult, WordVocabType } from '@rosie/core'
+import type { QuizType, WordEntry, WordMasteryMap, WordPracticeResult, WordVocabType } from '@rosie/core'
 import type { SpellButtonStyle } from './components/words/SpellTiles'
 import type { MasteryLevel } from '@rosie/core'
 import { getWordMasteryLevel } from '@rosie/core'
@@ -46,8 +46,8 @@ interface WordsContextValue {
   practiceOverride: WordEntry[] | null
   setPracticeOverride: Dispatch<SetStateAction<WordEntry[] | null>>
   // practice types (shared for immersive mode)
-  practiceTypes: ('A' | 'B' | 'C' | 'D')[]
-  setPracticeTypes: Dispatch<SetStateAction<('A' | 'B' | 'C' | 'D')[]>>
+  practiceTypes: QuizType[]
+  setPracticeTypes: Dispatch<SetStateAction<QuizType[]>>
   previewCards: boolean
   setPreviewCards: Dispatch<SetStateAction<boolean>>
   /** Type-C 拼写题字母池按钮样式（共享，跨练习入口） */
@@ -101,7 +101,7 @@ export function WordsProvider({
   const [selVocabTypes, setSelVocabTypes] = useState<Set<WordVocabType>>(
     () => new Set(ALL_VOCAB_TYPES),
   )
-  const [practiceTypes, setPracticeTypes] = useState<('A' | 'B' | 'C' | 'D')[]>(['A', 'B'])
+  const [practiceTypes, setPracticeTypes] = useState<QuizType[]>(['A', 'B'])
   const [practiceOverride, setPracticeOverride] = useState<WordEntry[] | null>(null)
   const [previewCards, setPreviewCards] = useState(false)
   const [practiceButtonStyle, setPracticeButtonStyle] = useState<SpellButtonStyle>('candy')

@@ -41,7 +41,7 @@ function PrintQuestionBlock({
   question: ReturnType<typeof buildPrintSections>[number]['questions'][number]
 }) {
   const isC = question.type === 'C'
-  const isD = question.type === 'D'
+  const isPassage = question.type === 'E'
   const lessonTag = lessonChipTag(question.word.unit, question.word.lesson)
   const vocabType = question.word.vocabType
 
@@ -78,8 +78,8 @@ function PrintQuestionBlock({
     <div className="en-print-question">
       <div className="en-print-question-stem">
         <span className="en-print-qnum">{question.num}.</span>
-        <span className={`en-print-prompt ${isD ? 'en-print-prompt-passage' : ''}`}>
-          {isD ? `“${question.prompt}”` : question.prompt}
+        <span className={`en-print-prompt ${isPassage ? 'en-print-prompt-passage' : ''}`}>
+          {isPassage ? `“${question.prompt}”` : question.prompt}
         </span>
         {vocabType && (
           <span className={`en-print-vocab-type en-print-vocab-type-${vocabType.toLowerCase()}`}>

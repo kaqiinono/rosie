@@ -147,6 +147,19 @@ function makeQuizSnapshot(curQ: number, quizLen = 3) {
 }
 
 describe('OldReviewSession — session restore on accidental exit', () => {
+  it('resumes stored D as passage E and keeps the v1 snapshot readable by older clients', async () => {
+    const user = userEvent.setup()
+    const snapshot = makeQuizSnapshot(0)
+    const quizQs = [{ key: wordKey(words[0]), type: 'D' }, ...snapshot.quizQs.slice(1)]
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ ...snapshot, quizQs }))
+
+    render(<OldReviewSession words={words} vocab={vocab} onBack={onBack} />)
+    expect(screen.getByTestId('quiz-type')).toHaveTextContent('E')
+    await user.click(screen.getByTestId('quiz-answer-correct'))
+    expect(mockAwardStars).toHaveBeenCalledWith('red', 2, { soundOnly: true })
+    expect(JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? '{}').quizQs).toEqual(quizQs)
+  })
+
   it('restores to the exact quiz question that was in progress', () => {
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify(makeQuizSnapshot(1)))
 

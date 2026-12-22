@@ -6649,18 +6649,19 @@ export function buildEntryRegex(entry: WordEntry): RegExp {
 }
 
 /**
- * Find the first sentence (across all paragraphs) that contains `word`.
+ * Find the first sentence containing `word`, optionally skipping a previously used sentence.
  * Inflection-tolerant — matches `interviewing` against `interview`, etc.
  */
 export function findSentenceForWord(
   passage: ReadingPassage,
   word: string | WordEntry,
+  excludeSentence?: string,
 ): { sentence: string; paragraphIndex: number } | null {
   const regex = typeof word === 'string' ? new RegExp(inflectedSource(word), 'i') : buildEntryRegex(word)
   for (let pi = 0; pi < passage.paragraphs.length; pi++) {
     const sentences = passage.paragraphs[pi].split(SENTENCE_SPLIT)
     for (const s of sentences) {
-      if (regex.test(s)) {
+      if (s !== excludeSentence && regex.test(s)) {
         return { sentence: s, paragraphIndex: pi }
       }
     }

@@ -12,6 +12,8 @@ import {
   computeAdaptivePlanStageCounts,
   type AdaptivePlanFocusStage,
 } from '../../utils/adaptivePlanStageCounts'
+import { ADAPTIVE_STAGE_TYPES } from '../../utils/adaptivePlanQuizTypes'
+import { PLAN_QUESTION_PROFILES } from '../../utils/englishQuestionTypes'
 import type { AdaptivePlanWordProgress } from '../../utils/adaptivePlanTypes'
 import { Button } from '@rosie/ui/themes'
 
@@ -34,6 +36,7 @@ type RoadmapNode = {
   focus: boolean
   dimmed: boolean
   hint: string
+  practice?: string
 }
 
 function displayWord(wordKey: string): string {
@@ -95,6 +98,9 @@ function buildNodes(
       focus: counts.focus === stage.box,
       dimmed: counts.byBox[stage.box] === 0,
       hint: stage.hint,
+      practice: ADAPTIVE_STAGE_TYPES[stage.box].map(type => type === 'context'
+        ? 'E/F 语境填空（有素材时选一题）'
+        : `${type} ${PLAN_QUESTION_PROFILES[type].label}`).join(' · '),
     })
   }
 
@@ -106,6 +112,7 @@ function buildNodes(
     focus: counts.focus === 'boss',
     dimmed: counts.bossPending === 0,
     hint: ADAPTIVE_BOSS_STAGE.hint,
+    practice: 'C 独立默写 L6',
   })
 
   nodes.push({
@@ -271,6 +278,9 @@ export default function AdaptivePlanStageRoadmap({
               收起
             </Button>
           </div>
+          {selectedNode.practice && (
+            <p className="mb-2 text-xs font-bold text-[var(--wm-text-dim)]">{selectedNode.practice}</p>
+          )}
           <div className="flex flex-wrap gap-1.5" aria-live="polite">
             {selectedWords.map(({ key, word }) => (
               <span

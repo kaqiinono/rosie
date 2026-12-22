@@ -19,17 +19,30 @@ export const levels = {
   6: { label: '单字母拼写', chunks: 'none', distractors: 4 },
 } as const
 const presets = { phonics: [1, 4], mixed: [2, 5], letters: [3, 6] } as const
-const boxLevels = [4, 4, 5, 6, 6] as const
+// Stage 2 starts letter completion, stage 3 starts full-word spelling.
+// A weak word gets more support within its current stage; the formal check stays independent.
+const gapLevels = [1, 1, 2, 3, 3] as const
+const writingLevels = [4, 4, 4, 5, 6] as const
 const alphabet = 'abcdefghijklmnopqrstuvwxyz'
 
-export function writingLevel(mode: SpellingMode = 'smart', box = 1, misses = 0): SpellingLevel {
-  if (mode !== 'smart') return presets[mode][1]
-  return boxLevels[Math.max(0, Math.min(4, box - 1) - Math.min(2, misses))] ?? 4
+function supportedStageIndex(box: number, misses: number) {
+  return Math.max(0, Math.min(4, box - 1) - Math.min(2, Math.max(0, misses)))
 }
 
-export function planLevel(mode: SpellingMode = 'smart', type: 'C' | 'E', history: EnglishPlanAttempt[],
+export function gapLevel(mode: SpellingMode = 'smart', box = 1, misses = 0): SpellingLevel {
+  if (mode !== 'smart') return presets[mode][0]
+  return gapLevels[supportedStageIndex(box, misses)] ?? 1
+}
+
+export function writingLevel(mode: SpellingMode = 'smart', box = 1, misses = 0): SpellingLevel {
+  if (box >= 5) return 6
+  if (mode !== 'smart') return presets[mode][1]
+  return writingLevels[supportedStageIndex(box, misses)] ?? 4
+}
+
+export function planLevel(mode: SpellingMode = 'smart', type: 'C' | 'D', history: EnglishPlanAttempt[],
   known = false): SpellingLevel {
-  if (mode !== 'smart') return presets[mode][type === 'E' ? 0 : 1]
+  if (mode !== 'smart') return presets[mode][type === 'D' ? 0 : 1]
   const writing = type === 'C'
   const min = writing ? 4 : 1
   const max = writing ? 6 : 3

@@ -132,7 +132,7 @@ export default function ReadingLessonVocabulary({
               onStart={(types, preview, buttonStyle) => setDialog({
                 ...dialog, phase: preview ? 'preview' : 'practice', types, buttonStyle,
               })}
-              typeDAvailable={dialog.words.some((entry) => {
+              passageAvailable={dialog.words.some((entry) => {
                 const passage = findPassage(entry.stage, entry.unit, entry.lesson)
                 return passage !== undefined && findSentenceForWord(passage, entry) !== null
               })}

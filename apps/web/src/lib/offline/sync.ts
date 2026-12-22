@@ -3,6 +3,7 @@
 import { settleOfflineCalc } from '@rosie/calc'
 import { refreshSessionStore, supabase, type EnglishPlanAttempt, type VocabularyEvidence } from '@rosie/core'
 import { isAcceptedSpelling, wordKey } from '@rosie/english/utils/english-helpers'
+import { PLAN_QUESTION_PROFILES } from '@rosie/english/utils/englishQuestionTypes'
 import { configuredQuestionStage } from '@rosie/english/utils/configuredEnglishPlan'
 import { englishPlanToday } from '@rosie/english/utils/englishPlanDate'
 import { saveConfiguredPlanProgress, validateConfiguredPlanAttempts } from '@rosie/english/utils/saveConfiguredPlanProgress'
@@ -43,18 +44,20 @@ async function settle(owner: string, accessToken: string, item: OfflineOperation
         const answeredAt = item.answeredAtByQuestion?.[question.id]
         const correct = question.type === 'C' ? isAcceptedSpelling(value, question.word) : value === question.answer
         if (correct) correctCount++
+        const independent = question.type !== 'C' || (!question.revealedHalf && (question.spellingLevel ?? 6) === 6)
         if (item.round.configured) {
           const task = configuredQuestionStage(question)
           // Old configured plans still require a sortable time. Keep that fallback out of evidence.
           const at = answeredAt ?? item.finishedAt ?? `${item.day}T04:00:00.000Z`
           planAttempts.push({ id: question.id, key: question.key ?? wordKey(question.word), wordEntryId: question.word.id, task, correct,
-            independent: true, day: englishPlanToday(new Date(at)), at })
-          if (task === 'cloze' || task === 'E') continue
+            spellingLevel: question.spellingLevel, independent, day: englishPlanToday(new Date(at)), at })
+          if (task === 'cloze') continue
         }
-        const skill = question.type === 'C' ? 'spelling' : question.type === 'D' || question.type === 'F' ? 'usage' : 'meaning'
+        const { skill } = PLAN_QUESTION_PROFILES[question.type]
+        if (!skill) continue
         const targetId = skill === 'spelling' ? question.word.spellingGroupId : question.word.practiceSenseId
         if (question.word.id && targetId) attempts.push({
-          id: question.id, wordEntryId: question.word.id, targetId, skill, correct, independent: true,
+          id: question.id, wordEntryId: question.word.id, targetId, skill, correct, independent,
           // The old operation hash includes the exact attempts JSON.
           ...(answeredAt ? { answeredAt } : {}),
         })

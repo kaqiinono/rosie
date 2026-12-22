@@ -82,6 +82,37 @@ it('keeps legacy receipt payloads unchanged and never invents a time for a resum
   ])
 })
 
+it('restores old packs and queued receipts without granting spelling credit for a gap or guided answer', async () => {
+  const { exchangeOfflineEnglishCodes } = await vi.importActual<typeof import('@/lib/offline/store')>('@/lib/offline/store')
+  const round = {
+    ...english.round, configured: true,
+    questions: [
+      { id: 'gap', type: 'E', word, prompt: '猫', answer: 'cat', mask: 'c_t', options: ['a', 'o'], spellingLevel: 2 },
+      { id: 'passage', type: 'D', word, prompt: 'my ___', answer: 'cat', choices: ['cat', 'dog'] },
+      { id: 'guided', type: 'C', word: { ...word, spellingGroupId: 'spelling' }, prompt: '猫', answer: 'cat', spellingLevel: 4 },
+    ],
+  }
+  // Stored question discriminants predate the runtime D/E change.
+  const stored = {
+    pack: { day, savedAt: before, cards: [], english: round }, tasks: {},
+    queue: [{ ...english, round, answers: ['cat', 'cat', 'cat'], answeredAtByQuestion: { gap: before, passage: after } }],
+  } as unknown as OfflineState
+  const restored = exchangeOfflineEnglishCodes(stored)
+  expect(restored.pack?.english?.questions).toMatchObject([
+    { type: 'D', mask: 'c_t' }, { type: 'E', choices: ['cat', 'dog'] }, { type: 'C' },
+  ])
+  expect(exchangeOfflineEnglishCodes(restored)).toStrictEqual(stored)
+  load(...restored.queue)
+  expect(await syncOfflineQueue('child')).toBeUndefined()
+  expect(rpc.mock.calls[0][1].p_attempts).toMatchObject([
+    { id: 'passage', skill: 'usage', answeredAt: after }, { id: 'guided', skill: 'spelling', independent: false },
+  ])
+  expect(savePlan.mock.calls[0][3]).toMatchObject([
+    { id: 'gap', task: 'D', spellingLevel: 2, at: before }, { id: 'passage', task: 'E', at: after },
+    { id: 'guided', task: 'C', spellingLevel: 4, independent: false },
+  ])
+})
+
 it('passes the math submission timestamp separately from the assigned day', async () => {
   load(math, { ...math, id: 'new', answeredAt: after })
   await syncOfflineQueue('child')

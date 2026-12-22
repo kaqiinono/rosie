@@ -1,5 +1,7 @@
+import { isPlanQuizType } from './englishQuestionTypes'
+import { exchangePracticeCodes } from './englishQuizCodec'
 import { parseSpellingMode } from './spellingTraining'
-import type { DailyPlanLessonMode, EnglishPlanPractice, EnglishPlanQuizType, WeeklyPlan, WeeklyPlanDay } from '@rosie/core'
+import type { DailyPlanLessonMode, EnglishPlanPractice, WeeklyPlan, WeeklyPlanDay } from '@rosie/core'
 
 /** Reverse `unit` / `lesson` comma lists saved on `WeeklyPlan`. */
 export function parsePlanLessons(plan: WeeklyPlan): { unit: string; lesson: string }[] {
@@ -23,10 +25,6 @@ export function parsePlanLessons(plan: WeeklyPlan): { unit: string; lesson: stri
   return out
 }
 
-function isPlanQuizType(value: unknown): value is EnglishPlanQuizType {
-  return value === 'A' || value === 'B' || value === 'C' || value === 'D' || value === 'E' || value === 'F'
-}
-
 function parseDailySelection(raw: unknown): WeeklyPlan['dailySelection'] {
   if (!raw || typeof raw !== 'object') return undefined
   const { stages, units, lessons } = raw as Record<string, unknown>
@@ -41,7 +39,7 @@ function parsePractice(raw: unknown): EnglishPlanPractice | undefined {
   if (!raw || typeof raw !== 'object') return undefined
   const { mode, spellingMode, consolidateTypes, previewTypes, previewDailyCounts } = raw as Record<string, unknown>
   if (mode !== 'adaptive' && mode !== 'all' && mode !== 'random') return undefined
-  return {
+  return exchangePracticeCodes({
     mode,
     ...(spellingMode ? { spellingMode: parseSpellingMode(spellingMode) } : {}),
     consolidateTypes: Array.isArray(consolidateTypes) ? consolidateTypes.filter(isPlanQuizType) : ['C'],
@@ -51,7 +49,7 @@ function parsePractice(raw: unknown): EnglishPlanPractice | undefined {
         (entry): entry is [string, number] => typeof entry[1] === 'number' && Number.isSafeInteger(entry[1]) && entry[1] > 0,
       )),
     } : {}),
-  }
+  })
 }
 
 /**
@@ -166,7 +164,7 @@ export function serializePlanDataForSupabase(plan: WeeklyPlan): PlanDataRow {
       ...(plan.dailySelection !== undefined ? { dailySelection: plan.dailySelection } : {}),
       ...(plan.dailyWordEntryIds !== undefined ? { dailyWordEntryIds: plan.dailyWordEntryIds } : {}),
       ...(plan.dailyLessonModes !== undefined ? { dailyLessonModes: plan.dailyLessonModes } : {}),
-      ...(plan.practice !== undefined ? { practice: plan.practice } : {}),
+      ...(plan.practice !== undefined ? { practice: exchangePracticeCodes(plan.practice) } : {}),
     }
   }
   return plan.days
