@@ -181,6 +181,11 @@ placement. Focus practice uses its own manuscript. See [manual acceptance](writi
 
 ## What's inside
 
+For new daily and weekly vocabulary plan questions, register each format's label, difficulty
+and phase in `utils/planQuestionOrder.ts`. The catalog order is independent of difficulty.
+Within each phase, a word's questions progress from easier to harder. The final phase
+follows all practice questions. Resume saved rounds in their original order.
+
 New English plans use `plan_data.practice` for their configured question mode.
 Every day lists all required words. Multi-day preview
 lessons introduce each word once, using the confirmed daily quota for that lesson.

@@ -1,6 +1,7 @@
 import type { EnglishPlanAttempt, EnglishPlanQuestionFormat, EnglishPlanQuizType, WeeklyPlan, WeekDayProgress, WordEntry } from '@rosie/core'
 import { supabase } from '@rosie/core'
-import { interleaveOrderedQuizSlots, planLessonMode, planWordKey, shuffle, type DailySessionWord } from './english-helpers'
+import { orderPlanQuestions } from './planQuestionOrder'
+import { planLessonMode, planWordKey, shuffle, type DailySessionWord } from './english-helpers'
 import { createExampleQuestionPicker } from '../word-rounds/example-question'
 import { PLAN_TYPES, planLetterGaps, supportsPlanType } from './planQuestionMaterials'
 
@@ -199,7 +200,8 @@ export function buildConfiguredPlanQuestions(
     if (wordAnswers) wordAnswers.push(answer)
     else attemptsByKey.set(answer.key, [answer])
   }
-  const groups = shuffle(words, seed).map((word, index): ConfiguredPlanQuestion[] => {
+  const shuffled = shuffle(words, seed)
+  const groups = shuffled.map((word, index): ConfiguredPlanQuestion[] => {
     const key = planWordKey(plan, word.entry)
     if (plan.practice?.mode === 'adaptive') {
       const attempts = attemptsByKey.get(key) ?? []
@@ -229,5 +231,5 @@ export function buildConfiguredPlanQuestions(
       return { key, kind: word.kind, type }
     })
   })
-  return interleaveOrderedQuizSlots(groups, seed + 1)
+  return orderPlanQuestions(groups, shuffled, seed + 1)
 }

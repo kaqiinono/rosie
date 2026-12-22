@@ -2,12 +2,12 @@ import type { EnglishPlanExtraQuestion, EnglishPlanQuizType, WordEntry } from '@
 import { acceptedSpellings, shuffle } from './english-helpers'
 import { hasExampleQuestion } from '../word-rounds/example-question'
 import { generatePhonicsGaps, schedulePhonicsGaps } from '../word-rounds/phonics-gap'
+import { PLAN_QUESTION_PROFILES } from './planQuestionOrder'
 
-export const PLAN_TYPE_LABELS = {
-  A: '看释义选单词', B: '看单词选释义', C: '看释义默写单词',
-  D: '课文语境填空', E: '单词挖空', F: '扩展填空',
-} satisfies Record<EnglishPlanQuizType, string>
-export const PLAN_TYPES = Object.keys(PLAN_TYPE_LABELS) as EnglishPlanQuizType[]
+export const PLAN_TYPES = Object.keys(PLAN_QUESTION_PROFILES) as EnglishPlanQuizType[]
+export const PLAN_TYPE_LABELS = Object.fromEntries(
+  PLAN_TYPES.map(type => [type, PLAN_QUESTION_PROFILES[type].label]),
+) as Record<EnglishPlanQuizType, string>
 
 function buildGaps(word: WordEntry) {
   const spellings = acceptedSpellings(word)
