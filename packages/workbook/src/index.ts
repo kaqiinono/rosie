@@ -1,5 +1,5 @@
 import catalog from './catalog.json'
-export { mathChoices } from './choices'
+export { mathChoices, pageChoices } from './choices'
 export { pageNotes, regionPolicy } from './corrections'
 
 export type Box = [number, number, number, number]
@@ -9,11 +9,19 @@ export type Page = {
   page: number
   image: string
   refs: string[]
+  rotateAnswer?: -90
   sample: number | null
   words: [string, Box][]
   regions: [string, Box][]
 }
-export type Book = { id: string; title: string; pages: Page[] }
+export const stageLabels = {
+  g1a:'一年级上册', g1b:'一年级下册', g2a:'二年级上册', g2b:'二年级下册',
+  g3a:'三年级上册', g3b:'三年级下册', g4a:'四年级上册', g4b:'四年级下册',
+  g5a:'五年级上册', g5b:'五年级下册', g6a:'六年级上册', g6b:'六年级下册',
+}
+type Stage = keyof typeof stageLabels
+export type Book = { id: string; title: string; subject: '语文' | '数学'; stage: Stage; pages: Page[] }
+type CatalogBook = Book & { groupStages?: Record<string, Stage> }
 export type Summary = {
   count: number
   complete: number
@@ -27,9 +35,24 @@ export type RecordRow = { page_key: string; updated_at: string; summary: Summary
 export type Plan = { page_key: string; planned_on: string }
 export type Moderation = { page_key: string; status: 'published' | 'reviewed' | 'hold'; note: string }
 
-export const books = catalog as Book[]
+// A mixed book has one shelf entry per stage. Keep the original page objects and keys.
+function splitByStage({groupStages,...book}: CatalogBook): Book[] {
+  if (!groupStages) return [book]
+  const groups = new Map<Stage,Page[]>()
+  for (const page of book.pages) {
+    const stage = groupStages[page.group] ?? book.stage
+    const list = groups.get(stage) ?? []
+    list.push(page)
+    groups.set(stage,list)
+  }
+  return Array.from(groups,([stage,pages])=>({...book,stage,pages}))
+}
+
+export const books = (catalog as CatalogBook[]).flatMap(splitByStage)
 export const pages = books.flatMap(book => book.pages)
 export const pageByKey = new Map(pages.map(page => [page.key,page]))
+export const bookByPage = new Map(books.flatMap(book => book.pages.map(page => [page.key,book] as const)))
+export const shelfHref = (book: Book) => '/workbook?book='+book.id+'&stage='+book.stage
 export const pageLabel = (page: Page) => page.group + ' · P' + page.page
 export const isGuide = (page:Page) => ['g2a-sprint-3','g2a-sprint-5','g2a-sprint-7','g2a-sprint-9','g2a-sprint-13','g2a-sprint-15'].includes(page.key)
 

@@ -1,4 +1,18 @@
 import type { Box } from './index'
+import { chineseChoices } from './chinese-choices'
+
+export type WorkbookChoice = {
+  title: string
+  crop: Box
+  box: Box
+  options: string[]
+  answer: string
+  reviewOnly?: string
+}
+
+export function pageChoices(key: string): WorkbookChoice[] | undefined {
+  return chineseChoices(key) ?? mathChoices(key)
+}
 
 // Coordinates from a 714 px high rendering. The first item on pages 24 and 27 continues a stem.
 type Layout = { start:number; keys:string; cuts:number[]; slots:[number,number][] }
@@ -20,7 +34,7 @@ const layouts: Record<number,Layout> = {
 }
 
 export function mathChoices(key:string) {
-  if (!key.startsWith('g2a-math-')) return
+  if (!/^g2a-math-\d+$/.test(key)) return
   const layout = layouts[Number(key.split('-').at(-1))]
   if (!layout) return
   const scale = (v:number) => Math.round(v*1010/714)

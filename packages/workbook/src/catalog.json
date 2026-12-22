@@ -2,6 +2,8 @@
  {
   "id": "g2a-cn",
   "title": "语文 · 期末每日一练",
+  "subject": "语文",
+  "stage": "g2a",
   "pages": [
    {
     "key": "g2a-cn-1",
@@ -4236,6 +4238,8 @@
  {
   "id": "g2a-math",
   "title": "数学 · 十大易错专项",
+  "subject": "数学",
+  "stage": "g2a",
   "pages": [
    {
     "key": "g2a-math-2",
@@ -6313,6 +6317,8 @@
  {
   "id": "g2a-sprint",
   "title": "数学 · 15 天满分备考",
+  "subject": "数学",
+  "stage": "g2a",
   "pages": [
    {
     "key": "g2a-sprint-3",
@@ -9155,6 +9161,64 @@
     "refs": [
      "g2a-sprint-key-ca62a7b1ea71b8cb-39-2700.jpg"
     ]
+   }
+  ]
+ },
+ {
+  "id": "g2a-cn-special",
+  "title": "语文 · 字音字形专项练习",
+  "subject": "语文",
+  "stage": "g2a",
+  "pages": [
+   {
+    "key": "g2a-cn-special-1",
+    "page": 1,
+    "group": "字音（1）· 平翘舌音、前后鼻音",
+    "sample": null,
+    "words": [],
+    "regions": [],
+    "image": "g2a-cn-special-c1f7d9fd4ddf899a-1.jpg",
+    "refs": [
+     "g2a-cn-special-key-9b8ea851045774d8-1.jpg"
+    ],
+    "rotateAnswer": -90
+   },
+   {
+    "key": "g2a-cn-special-2",
+    "page": 2,
+    "group": "字音（2）· 易错音、多音字",
+    "sample": null,
+    "words": [],
+    "regions": [],
+    "image": "g2a-cn-special-00b8a589bf1f13f5-2.jpg",
+    "refs": [
+     "g2a-cn-special-key-5de6dbb86bde8c60-2.jpg"
+    ]
+   },
+   {
+    "key": "g2a-cn-special-3",
+    "page": 3,
+    "group": "字形（一）· 第 1～4 题",
+    "sample": null,
+    "words": [],
+    "regions": [],
+    "image": "g2a-cn-special-99d2f69fffc444b4-3.jpg",
+    "refs": [
+     "g2a-cn-special-key-310b80e5572cef57-3.jpg"
+    ]
+   },
+   {
+    "key": "g2a-cn-special-4",
+    "page": 4,
+    "group": "字形（一）· 第 5～8 题",
+    "sample": null,
+    "words": [],
+    "regions": [],
+    "image": "g2a-cn-special-3a5eaa18991d6365-4.jpg",
+    "refs": [
+     "g2a-cn-special-key-a99c1f0d3366dfba-4.jpg"
+    ],
+    "rotateAnswer": -90
    }
   ]
  }

@@ -7,14 +7,34 @@ python3 scripts/tools/workbook/import.py "/path/to/source" scripts/tools/workboo
 node --env-file=apps/web/.env.local scripts/tools/workbook/backup.mjs "/path/to/source" ypiapdlbtwbvtpnwlvbx scripts/tools/workbook/g2a.json
 ```
 
-清单为书目数组。id 固定，file 是相对源目录递归查找的文件名模式，必须唯一。start 和 end 为正文在 PDF 中的自然页，均包含。文件重名时分目录处理。每本书可选 keyFile，缺省在原书找答案。
+清单为书目数组。每本书填写稳定的 `id`、`title`、`subject`（语文或数学）和默认 `stage`。一年级上册用 `g1a`，下册用 `g1b`，依此类推到 `g6b`。册号和页键不随归类调整。
+
+同一本书的部分专项属于其他册次时，给该书增加 `groupStages`。键须与目录中的 `group` 完全相同，覆盖同组所有页。下面的例子将一组练习单独放入一下。
+
+```json
+{
+  "subject": "数学",
+  "stage": "g2a",
+  "groupStages": { "专项 1 · 1～6 的表内乘、除法": "g1b" }
+}
+```
+
+仅改已导入书目的册次、学科、标题或专项归类时，编辑原清单后运行以下对应命令。此模式沿用目录里的题图和页码，无需源文件。若标题含学科前缀，须与 subject 一致。
+
+```sh
+python3 scripts/tools/workbook/import.py --stages-only scripts/tools/workbook/g2a.json
+python3 scripts/tools/workbook/import.py --stages-only scripts/tools/workbook/g2a-cn-special.json
+```
+
+PDF 清单的 file 是相对源目录递归查找的文件名模式，必须唯一。start 和 end 为正文在 PDF 中的自然页，均包含。文件重名时分目录处理。每本书可选 keyFile，缺省在原书找答案。
 
 - chinese 适合本批空白、答案逐页配对且有可提取文字层的每日练习。按中文大题标题切分，从答案页的字格提取词。不同字体、坐标或版式需调整规则或提供手工切分。
 - single 与 columns 适合扫描件。sections 每行依次为起始页、组名、参考答案页码列表。各组按目录顺序每天一组。columns 默认双栏，从 threeFrom 起按三栏切。分区程序在行间空白中找切线，不保证一道题一个区域。
+- photos 适合逐页配对的 JPEG。见 [字音字形专项清单](g2a-cn-special.json)。按清单中的文件名放好图片，用该清单代替导入命令中的 g2a.json。photos 数组顺序决定页码，每页的 group、image、answer 分别指定专项、空白卷和答案。横向答案可设 `rotateAnswer` 为 `-90`，仅在显示时逆时针旋转。原图直接存入受保护目录，备份脚本按目录上传同一份 JPEG。每页须配置 regions，或设置 `"choices":true` 并在 `packages/workbook/src/chinese-choices.ts` 等对应题型文件登记点选题。
 - overrides 按自然页字符串键覆盖 refs 或 regions。每个区域形如 `["题目名",[x,y,w,h]]`，题面归一到 714 × 1010，覆盖时要给该页全部题区。samples 只供首批三个原型使用。人工点选题的坐标和答案见 packages/workbook/src/choices.ts，阅读页标记在同包 index.ts。
 - 空白 PDF 的隐形文字层可能含错误答案。只发布栅格图，逐题判分需要检查图示、题号和答案是否对应。分区切断或题意存疑时可在 /admin/workbook 写勘误或暂停开放。
 - 订正已发布内容时保留题号、格子键及原图。在 packages/workbook/src/corrections.ts 按页键记录核对提示，按原始 regions 下标标注有歧义或缺材料的区域。同页跨区可用 split 保留自评。选择题在 choices.ts 以 ? 标识待复核。逐格题还须同步修改 workbook/material.ts 或 workbook-preview/sheets.ts 的判分规则，不能只改提示。
 
 导入按源文件摘要、页码和像素高度复用已渲染的 JPEG，最后原子写入合并目录。渲染器或版式变化时使用新册号，避免覆盖历史练习。题图由 apps/web/workbook-library 随应用部署，受鉴权 API 保护。网盘路径为 /airosie/project/workbooks/。PDF 和 JPEG 经读回核对才写目录快照，3 路并发，失败退避重试两次。中断后重跑，已有同名不同内容的文件会阻止覆盖。只有同一共享账号且已核实完整旧快照时才可传 WORKBOOK_PRIOR（旧目录的完整 SHA-256），以复用已核对的图片。新增书目时请保留已发布书的本地图片。
 
-本批包含语文空白和答案各 27 页、数学专项 P2–38 和答案 P39–47、数学备考 P3–38 和答案 P2、39。封面目录随 PDF 备份，不算练习。
+二上首批包含语文空白和答案各 27 页、数学专项 P2–38 和答案 P39–47、数学备考 P3–38 和答案 P2、39。封面目录随 PDF 备份，不算练习。字音字形另有 4 页原卷和 4 页配套答案。

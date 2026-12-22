@@ -1,4 +1,4 @@
-"""Compile a manifest plus local PDFs into private page assets and a lazy practice catalog."""
+"""Import workbook PDFs or paired JPEGs into the private page library and catalog."""
 from pathlib import Path
 from subprocess import check_output
 from hashlib import sha256
@@ -35,6 +35,31 @@ def render(pdf, page, key, scale):
             raise ValueError(f'{key} p{page}')
         atomic(output/name,data)
     return name
+
+def photo_file(pattern, page, key):
+    path, digest = resolve(pattern)
+    data = path.read_bytes()
+    if not data.startswith(b'\xff\xd8'):
+        raise ValueError(f'Expected JPEG: {path.name}')
+    name = f'{key}-{digest}-{page}.jpg'
+    if not (output/name).exists():
+        atomic(output/name,data)
+    return name
+
+def photo_pages(spec):
+    slug = spec['id']
+    for page, photo in enumerate(spec['photos'],1):
+        if not photo.get('regions') and photo.get('choices') is not True:
+            raise ValueError(f'{slug} p{page}: supply regions or register choices')
+        entry = dict(key=f'{slug}-{page}',page=page,group=photo['group'],sample=None,
+                     words=[],regions=photo.get('regions',[]),
+                     image=photo_file(photo['image'],page,slug),
+                     refs=[photo_file(photo['answer'],page,slug+'-key')])
+        if 'rotateAnswer' in photo:
+            if photo['rotateAnswer'] != -90:
+                raise ValueError('Only counterclockwise quarter turns are supported')
+            entry['rotateAnswer'] = -90
+        yield entry
 
 def text(pdf):
     data = check_output(['pdftotext','-tsv',str(pdf[0]),'-']).decode()
@@ -90,15 +115,12 @@ def zones(pdf, page, columns, first):
             start=end
     return result
 
-catalog = []
-for spec in json.loads(config.read_text()):
+def pdf_pages(spec):
     slug = spec['id']
-    if not re.fullmatch('[a-z0-9-]+',slug): raise ValueError(slug)
     pdf = resolve(spec['file'])
     key = resolve(spec['keyFile']) if spec.get('keyFile') else pdf
     if spec['layout']=='chinese':
         blank,answers = text(pdf),text(key)
-    book = dict(id=slug,title=spec['title'],pages=[])
     for page in range(spec['start'],spec['end']+1):
         sample = spec.get('samples',{}).get(str(page))
         words,regions = [],[]
@@ -118,16 +140,38 @@ for spec in json.loads(config.read_text()):
         if sample is None and not (words or regions): raise ValueError((slug,page))
         entry = dict(key=f'{slug}-{page}',page=page,group=group,sample=sample,words=words,regions=regions,
                      image=render(pdf,page,slug,2150),refs=[render(key,n,slug+'-key',2700) for n in override.get('refs',refs)])
-        book['pages'].append(entry)
+        yield entry
         if page%5==0: print(slug,page,flush=True)
-    print(slug,len(book['pages']),'pages',sum(len(p['words']) for p in book['pages']),'words',
-          sum(len(p['regions']) for p in book['pages']),'regions',flush=True)
-    catalog.append(book)
+
 target = package/'catalog.json'
 existing = {book['id']: book for book in json.loads(target.read_text())} if target.exists() else {}
-for book in catalog:
-    old = existing.get(book['id'])
-    if old and [p['image'] for p in old['pages']] != [p['image'] for p in book['pages']]:
-        raise ValueError('Source or pagination changed. Import as a new book ID.')
-    existing[book['id']] = book
+for spec in json.loads(config.read_text()):
+    slug = spec['id']
+    if not re.fullmatch('[a-z0-9-]+',slug): raise ValueError(slug)
+    overrides = spec.get('groupStages',{})
+    if spec['subject'] not in ('语文','数学'):
+        raise ValueError(f'{slug}: invalid subject')
+    prefix = re.match(r'^(语文|数学)\s*·',spec['title'])
+    if prefix and prefix[1] != spec['subject']:
+        raise ValueError(f'{slug}: title and subject disagree')
+    for stage in [spec['stage'],*overrides.values()]:
+        if not re.fullmatch('g[1-6][ab]',stage):
+            raise ValueError(f'{slug}: invalid stage {stage}')
+    old = existing.get(slug)
+    if sys.argv[1]=='--stages-only':
+        if not old: raise ValueError(f'{slug}: import the workbook first')
+        book = {**old, 'title':spec['title'], 'subject':spec['subject'], 'stage':spec['stage']}
+        book.pop('groupStages',None)
+    else:
+        pages = list(photo_pages(spec) if spec['layout']=='photos' else pdf_pages(spec))
+        if not pages: raise ValueError(f'{slug}: no pages')
+        if old and [p['image'] for p in old['pages']] != [p['image'] for p in pages]:
+            raise ValueError('Source or pagination changed. Import as a new book ID.')
+        book = dict(id=slug,title=spec['title'],subject=spec['subject'],stage=spec['stage'],pages=pages)
+    unknown = overrides.keys() - {p['group'] for p in book['pages']}
+    if unknown: raise ValueError(f'{slug}: unknown groups {unknown}')
+    if overrides: book['groupStages'] = overrides
+    print(slug,len(book['pages']),'pages',sum(len(p['words']) for p in book['pages']),'words',
+          sum(len(p['regions']) for p in book['pages']),'regions',flush=True)
+    existing[slug] = book
 atomic(target,json.dumps(list(existing.values()),ensure_ascii=False,indent=1).encode()+b'\n')

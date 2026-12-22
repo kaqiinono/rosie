@@ -381,6 +381,7 @@ Multiple regular plans and one active random plan can share a day. See [the math
 ### 练习册
 
 `/workbook` 与 `/admin/workbook` 使用 [练习册指南](packages/workbook/AGENTS.md) 和 [导入工具](scripts/tools/workbook/README.md)。
+练习册按年级上下册、学科和专项组织。导入清单配置默认册次和专项例外，重新归类保留页键、进度和排期。
 正式页保存个人进度，与预览复用题面和识别组件。分区批改单独选择开启后才发送对应题区和笔迹给智谱，沿用共享额度。
 题图通过 `/api/workbook/page` 鉴权读取部署副本，原件和发布快照存共享网盘。今日计划和作业看板按页显示排期与完成状态。
 

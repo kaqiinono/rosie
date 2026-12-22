@@ -11,6 +11,8 @@ function Scan({ owner,page,index }: { owner: string; page: Page; index?: number 
   const [url,setUrl] = useState('')
   const [error,setError] = useState(false)
   const [large,setLarge] = useState(false)
+  const [aspect,setAspect] = useState(3/4)
+  const rotated = index !== undefined && page.rotateAnswer === -90
   useEffect(() => {
     const request = new AbortController()
     let src = ''
@@ -24,8 +26,11 @@ function Scan({ owner,page,index }: { owner: string; page: Page; index?: number 
   return <div className="space-y-2">
     <Button variant="soft" onClick={() => setLarge(!large)}>{large ? '适应宽度' : '放大'}</Button>
     <div className="overflow-auto">
-      <Image unoptimized src={url} width={1400} height={1980} alt={index === undefined ? '原卷' : '配套答案'}
-        className="h-auto w-full" style={large ? {minWidth:1450} : undefined}/>
+      <div className="relative overflow-hidden" style={{minWidth:large ? 1450 : undefined,aspectRatio:rotated ? aspect : undefined}}>
+        <Image unoptimized src={url} width={1400} height={1980} alt={index === undefined ? '原卷' : '配套答案'}
+          onLoad={rotated ? ({currentTarget:image})=>setAspect(image.naturalHeight/image.naturalWidth) : undefined}
+          className={rotated ? 'absolute top-1/2 left-1/2 h-full w-auto max-w-none -translate-x-1/2 -translate-y-1/2 -rotate-90' : 'h-auto w-full'}/>
+      </div>
     </div>
   </div>
 }

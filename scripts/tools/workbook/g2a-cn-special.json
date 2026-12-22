@@ -1,0 +1,15 @@
+[
+  {
+    "id": "g2a-cn-special",
+    "title": "语文 · 字音字形专项练习",
+    "subject": "语文",
+    "stage": "g2a",
+    "layout": "photos",
+    "photos": [
+      {"group":"字音（1）· 平翘舌音、前后鼻音","image":"字音1.jpg","answer":"字音1答案.jpg","choices":true,"rotateAnswer":-90},
+      {"group":"字音（2）· 易错音、多音字","image":"字音2.jpg","answer":"字音2答案.jpg","choices":true},
+      {"group":"字形（一）· 第 1～4 题","image":"字形1.jpg","answer":"字形1答案.jpg","choices":true},
+      {"group":"字形（一）· 第 5～8 题","image":"字形2.jpg","answer":"字形2答案.jpg","choices":true,"rotateAnswer":-90}
+    ]
+  }
+]

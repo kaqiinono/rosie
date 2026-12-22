@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react'
 import Link from 'next/link'
-import { books } from '@rosie/workbook'
+import { bookByPage, shelfHref, stageLabels } from '@rosie/workbook'
 import { useAuth } from '@rosie/core'
 import {
   AppDialog,
@@ -47,9 +47,10 @@ export function Session({ owner, target, sheets = samples }: { owner:string; tar
   const regionCell = cells(q,index)[0]
   const lines = regionCell ? practice.answers[regionCell.key]?.strokes ?? [] : []
   const hasRegions = sheet.questions.some(item => item.region)
+  const choicesOnly = sheet.questions.every(item => item.fields.length > 0 && item.fields.every(field=>field.kind==='choice'))
   const canGradeRegions = sheet.questions.some(item => item.region && !item.reviewOnly && !item.selfOnly)
-  const book = target && books.find(b=>b.pages.includes(target.page))
-  const shelf = book ? '/workbook?book='+book.id : '/workbook'
+  const book = target && bookByPage.get(target.page.key)
+  const shelf = book ? shelfHref(book) : '/workbook'
   const neighbors = book && target && <nav aria-label="练习册翻页" className="mt-4 flex items-center justify-between">
     {[-1,1].map(step=>{
       const to=book.pages[book.pages.indexOf(target.page)+step]
@@ -86,7 +87,7 @@ export function Session({ owner, target, sheets = samples }: { owner:string; tar
       <span className="text-text-secondary text-sm">{q.region ? '直接在图上写' : `第 ${active+1} / ${cells(q,index).length} 格`}</span>
     </div>
     <h2 className="text-center text-xl font-bold">{q.title}</h2>
-    {q.reviewOnly && <p className="text-center font-bold text-orange-800">{q.reviewOnly}可以继续写，暂不计分。</p>}
+    {q.reviewOnly && <p className="text-center font-bold text-orange-800">{q.reviewOnly}可以继续作答，暂不计分。</p>}
     {q.selfOnly && <p className="text-center font-bold text-orange-800">{q.selfOnly}对照后可自评。</p>}
     {(q.reviewOnly || q.selfOnly) && statuses[index] === '未做' &&
       <div className="text-center"><Button variant="soft" disabled={busy || reading} onClick={skip}>跳过，留待复核</Button></div>}
@@ -147,13 +148,13 @@ export function Session({ owner, target, sheets = samples }: { owner:string; tar
     {neighbors}
   </PageShell>
 
-  return <PageShell title="果果的期末练习册" backHref={target ? shelf : '/demos'} backLabel={target ? '返回书架' : '返回 Demo 总入口'}
+  return <PageShell title={book ? book.title : '果果的期末练习册'} backHref={target ? shelf : '/demos'} backLabel={target ? '返回书架' : '返回 Demo 总入口'}
     icon={<LearningIcon name="learn" size={30}/>} width="narrow"
     actions={<Button ref={listButton} variant="soft" onClick={() => setDrawer('list')}><Grid2X2 size={16}/> 题卡</Button>}>
     <div className="space-y-4 pb-8">
       {target ? <div className="flex flex-wrap items-center justify-between gap-2">
         <SaveIndicator target={target} practice={practice} statuses={statuses}/>
-        <span className="text-sm">笔迹和进度按账号保存</span>
+        <span className="text-sm">{book && stageLabels[book.stage]} · 作答和进度按账号保存</span>
         {Object.values(practice.checked).some(Boolean) && <PageImages owner={owner} page={target.page}/>}
       </div> : <nav className="flex flex-wrap justify-center gap-2" aria-label="切换练习页">
         {sheets.map((item,i) => <Button key={item.tab} size="2" color={i ? 'indigo' : 'orange'}
@@ -180,6 +181,7 @@ export function Session({ owner, target, sheets = samples }: { owner:string; tar
           {busy ? <Button size="2" color="gray" variant="soft" onClick={stop}>停止批改 · 剩 {pending} 题</Button>
             : <Button size="2" color="teal" variant="soft" disabled={reading} onClick={checkPage}>批改本页</Button>}
         </div>
+        {!choicesOnly && <>
         <div className="flex flex-wrap items-center justify-between gap-2">
         <SegmentedControl.Root value={recognition} size="2" aria-label="识别方式"
           onValueChange={value => {
@@ -202,6 +204,7 @@ export function Session({ owner, target, sheets = samples }: { owner:string; tar
             '点击检查或批改时，' + (recognition === 'smart' ? '仅将本地没认出的手写格' : '将未对比过的手写格') +
             '发给智谱识别。需要判断的组词、量词、造句会另发作答文字。请勿写入个人信息。'}
         </p>
+        </>}
         {hasRegions && <div className="flex flex-wrap items-center gap-2 text-sm">
           <span>整区按一题计分。跨区自评题和暂不计分的题不会发送给 AI。</span>
           {canGradeRegions && recognition !== 'local' && <>
@@ -217,7 +220,7 @@ export function Session({ owner, target, sheets = samples }: { owner:string; tar
       {focus ? <StickerCard>{editor}</StickerCard> :
         <StickerCard size="sm" className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-text-secondary text-sm">{pan ? '滑动题图，定位后恢复书写。' : '蓝格内直接写，轻点放大或选答案。'}</span>
+            <span className="text-text-secondary text-sm">{choicesOnly ? '点蓝格，放大题目并选择答案。' : pan ? '滑动题图，定位后恢复书写。' : '蓝格内直接写，轻点放大或选答案。'}</span>
             {hasRegions && <Button variant={pan ? 'solid' : 'soft'} aria-pressed={pan} onClick={()=>setPan(!pan)}>{pan?'恢复书写':'移动题图'}</Button>}
             <Button size="2" variant="soft" color="gray" onClick={() => setZoom(!zoom)}>
               {zoom ? <ZoomOut size={16}/> : <ZoomIn size={16}/>} {zoom ? '适应宽度' : '放大原卷'}

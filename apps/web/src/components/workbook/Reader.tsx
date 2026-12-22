@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { supabase, useAuth } from '@rosie/core'
 import { PageShell } from '@rosie/ui'
 import { Button } from '@rosie/ui/themes'
-import { pageByKey, type Page } from '@rosie/workbook'
+import { bookByPage, pageByKey, shelfHref, type Page } from '@rosie/workbook'
 import { Session } from '../workbook-preview/WorkbookPreview'
 import { cells, fresh, type Practice } from '../workbook-preview/practice'
 import { buildSheet, pageURL } from './material'
@@ -42,7 +42,7 @@ function Load({owner,page,focus}: {owner:string; page:Page; focus:number}) {
     return () => { controller.abort(); if (src) URL.revokeObjectURL(src) }
   },[owner,page,focus,retry])
   if (session) return <Session owner={owner} target={session.target} sheets={[session.sheet]}/>
-  return <PageShell title={page.group} backHref="/workbook">
+  return <PageShell title={page.group} backHref={shelfHref(bookByPage.get(page.key)!)}>
     <p role="status" className="mb-4">{error || '正在打开练习册…'}</p>
     {error && <Button onClick={() => { setError('');setRetry(i => i+1) }}>重试</Button>}
   </PageShell>

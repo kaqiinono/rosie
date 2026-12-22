@@ -2,6 +2,8 @@
 
 本包是练习册目录、版面配置、排期和进度计算的纯 TypeScript 层。导入指南见 [workbook tools](../../scripts/tools/workbook/README.md)。Next.js 路由在 apps/web/src/app/workbook、admin/workbook。加载、同步、书架和排期组件在 apps/web/src/components/workbook。正式阅读器与三页预览共用 workbook-preview 的 Session、题面、笔迹和识别服务。预览不传保存目标。
 
+- 导入清单以 subject 和 stage 指定学科和默认册次，groupStages 按完整组名覆盖。books 按册次拆分展示，同一册号可能出现多次。按页查书用 bookByPage，返回目录用 shelfHref。翻页、排期、取消排期和统计仅处理所选册次内的页。今日计划和作业看板仍显示所有已排期的册次。修改归类用 import.py --stages-only，保留原册号和页键。
+- pageChoices 统一提供语文和数学点选题。二上字音字形的 4 页 JPEG 按原卷坐标配置 74 处选择，多音字逐处判分。“朝阳”按初升的太阳理解。字形第 4 题“纸头”有歧义，留待复核。答案图方向在显示时调整，保存原件。
 - 账号以登录身份为准。workbook_progress 存每人每页当前笔迹、最近批改及摘要，save_workbook_page 以 revision 防止跨设备覆盖。只查书架摘要，打开题页才按需加载作答和图。离开时尽力提交，看到已同步再换设备。未判、识别冲突和未完成的题不纳入正确率。编辑中的错题保留，提交后转为待复核的题移出错题列表。
 - 修订前页面首次读入时在内存保留原成绩摘要，单纯浏览不回写。继续作答或批改后随 attempt.priorSummary 一并保存，题卡分列修订前成绩和当前结果。新作答以 null 标记，不批量改写旧记录，不复制笔迹或建立逐次考试历史。AI 评语按 rubric 版本复用，旧版结果在用户明确发起相应批改时才重新请求，自评不自动替换。
 - workbook_plan 按上海自然日给每页设置一个日期。今日计划和作业看板显示同一份排期和提交状态，不改生命树、星星、掌握度或原有作业结算。重排不重置历史。

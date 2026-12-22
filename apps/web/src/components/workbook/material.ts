@@ -1,5 +1,5 @@
 import { supabase } from '@rosie/core'
-import { isGuide, mathChoices, pageLabel, regionPolicy, type Page } from '@rosie/workbook'
+import { isGuide, pageChoices, pageLabel, regionPolicy, type Page } from '@rosie/workbook'
 import { sheets, type Question, type Sheet } from '../workbook-preview/sheets'
 
 export async function pageURL(owner: string,page: Page,signal: AbortSignal,ref?: number) {
@@ -28,7 +28,7 @@ const readings: Partial<Record<string,string>> = {
 }
 
 function dictation(page: Page, answer: string, box: Question['crop']): Question {
-  const daily = page.key.startsWith('g2a-cn-')
+  const daily = /^g2a-cn-\d+$/.test(page.key)
   const reading = daily ? readings[answer] : undefined
   const accepted = [answer,...(daily ? homophones[answer] ?? [] : [])]
   const reviewOnly = daily && answer === '几掌' ? '这个拼音缺少上下文。' :
@@ -47,9 +47,9 @@ export function buildSheet(page: Page,src: string): Sheet {
     name:pageLabel(page)+' · 考点清单',tab:page.group,image:{src},width:714,
     questions:[{title:'读一读例题和解题思路',guide:true,crop:[0,0,714,1010],fields:[],reference:''}],
   }
-  const choices = mathChoices(page.key)?.map(({title,crop,box,options,answer}):Question => ({
+  const choices = pageChoices(page.key)?.map(({title,crop,box,options,answer,reviewOnly}):Question => ({
     title,crop,fields:[{kind:'choice',box,options,count:1}],
-    reviewOnly:answer==='?' ? '这道题有不同理解，请对照原卷讨论。' : undefined,
+    reviewOnly:reviewOnly ?? (answer==='?' ? '这道题有不同理解，请对照原卷讨论。' : undefined),
     reference:answer==='?' ? '' : answer,
     match:parts=>parts[0]===answer,
   }))
@@ -59,5 +59,7 @@ export function buildSheet(page: Page,src: string): Sheet {
     crop,fields:[{kind:'sentence',box:crop,count:1}],region:true,open:true,reference:'',
     regionIndex:i,...regionPolicy(page.key,i),
   }))
-  return {pageKey:page.key,tab:page.group,name:pageLabel(page),width:714,image:{src},questions:choices ?? [...words,...zones]}
+  const questions = choices ?? [...words,...zones]
+  if (!questions.length) throw Error('本页尚未配置作答区')
+  return {pageKey:page.key,tab:page.group,name:pageLabel(page),width:714,image:{src},questions}
 }

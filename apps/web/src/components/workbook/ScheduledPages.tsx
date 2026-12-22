@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useAuth } from '@rosie/core'
 import { StickerCard,LearningIcon } from '@rosie/ui'
 import { Button } from '@rosie/ui/themes'
-import { pageByKey,pageLabel } from '@rosie/workbook'
+import { bookByPage,pageByKey,pageLabel,stageLabels } from '@rosie/workbook'
 import { useLibrary } from './useLibrary'
 
 export default function ScheduledPages({today,board=false}:{today:string; board?:boolean}) {
@@ -22,8 +22,12 @@ export default function ScheduledPages({today,board=false}:{today:string; board?
     <div className="max-h-56 space-y-2 overflow-auto">
       {list.map(item=>{
         const record=data.records.find(r=>r.page_key===item.page_key)
+        const book=bookByPage.get(item.page_key)!
         return <div key={item.page_key} className="flex items-center justify-between gap-2 text-sm">
-          <span>{board && item.planned_on+'　'}{pageLabel(pageByKey.get(item.page_key)!)}</span>
+          <div>
+            <p className="text-text-secondary">{board && item.planned_on+'　'}{stageLabels[book.stage]} · {book.title}</p>
+            <p>{pageLabel(pageByKey.get(item.page_key)!)}</p>
+          </div>
           <Button asChild size="2" variant={record?.summary.done?'soft':'solid'} color="teal">
             <Link prefetch={false} href={'/workbook/'+item.page_key}>{record?.summary.done?'已提交':record?'继续':'开始'}</Link>
           </Button>
