@@ -1,4 +1,5 @@
 import { Handbook } from './Handbook'
+import { PrintedStoryAnswers, PrintedStoryImage, PrintingStories } from './HandbookRows'
 import { PictureStory } from './PictureStory'
 import { WordHandbook } from './WordHandbook'
 import { sectionKeys, sectionOf, sections } from './sections'
@@ -30,7 +31,9 @@ function StudySheets({ items, coverage, kind }: Omit<Props, 'weak'>) {
       </h2>
       {key === 'words'
         ? <WordHandbook items={rows} coverage={coverage} masked={false} practice={printOnly} />
-        : <Handbook section={key} items={rows} masked={false} practice={printOnly} />}
+        : <PrintingStories.Provider value={true}>
+            <Handbook section={key} items={rows} masked={false} practice={printOnly} />
+          </PrintingStories.Provider>}
     </section>
   })}</div>
 }
@@ -119,22 +122,32 @@ function Corrections({ weak }: Pick<Props, 'weak'>) {
         </h2>
         {firstPassage && <p className="mb-2 whitespace-pre-wrap">{item.passage}</p>}
         {item.id === 'picture-story' && <PictureStory />}
+        {item.story && <PrintedStoryImage story={item.story} />}
         <p className="whitespace-pre-line">{item.prompt}</p>
+        {item.story && <>
+          <p>把四幅图写成一个自然段。第一幅用一句话写出什么时候、谁在哪儿做什么，用“开心地”这样的词写出心情。后三幅按顺序写清谁做了什么。{item.story.help && '最后写清谁向谁道谢。'}</p>
+          <p>四字词语　{item.study}　　动作词　{item.tip}</p>
+        </>}
         {!!choices.length && <ol className="flex flex-wrap gap-x-4">
           {[...choices.slice(start), ...choices.slice(0, start)].map((choice, j) =>
             <li key={choice}>{String.fromCharCode(65 + j)}. {choice}</li>)}
         </ol>}
         {item.ink && <WritingGrid item={item} />}
-        {Array.from({ length: item.write ? 4 : 1 }, (_, j) =>
+        {Array.from({ length: item.story ? 7 : item.write ? 4 : 1 }, (_, j) =>
           <div key={j} className="h-[9mm] border-b border-current" />)}
       </section>
     })}
     <h2 className="break-before-page border-b-2 border-current pb-2 text-xl font-bold">错题核对 · 参考答案</h2>
     <ol className="divide-y divide-kid-line">{rows.map((item, i) =>
       <li key={item.id} className="break-inside-avoid py-2">
-        <p className="font-bold whitespace-pre-wrap">{i + 1}. {item.answer}</p>
-        {!item.answer.includes(item.study) && <p className="whitespace-pre-line">{item.study}</p>}
-        <p className="text-text-secondary">{item.tip}</p>
+        {item.story ? <>
+          <p className="font-bold">{i + 1}. {item.title}</p>
+          <PrintedStoryAnswers story={item.story} />
+        </> : <>
+          <p className="font-bold whitespace-pre-wrap">{i + 1}. {item.answer}</p>
+          {!item.answer.includes(item.study) && <p className="whitespace-pre-line">{item.study}</p>}
+          <p className="text-text-secondary">{item.tip}</p>
+        </>}
       </li>)}</ol>
   </>
 }

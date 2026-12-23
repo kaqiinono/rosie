@@ -20,5 +20,6 @@ export default async function ChineseBookSpecialRoute({ params, searchParams }: 
       ? sheets[0].questions.filter(q => q.title === '看拼音写词语').map(q => q.reference)
       : page.words.map(([word]) => word)
   }
-  return <ChineseFinalReviewPage dailyWords={dailyWords} initialStudy={options.view === 'summary'} />
+  return <ChineseFinalReviewPage dailyWords={dailyWords} initialStudy={options.view === 'summary'}
+    pictureOnly={options.topic === 'picture-writing'} />
 }

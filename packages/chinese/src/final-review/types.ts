@@ -1,3 +1,5 @@
+import type { WritingStory } from './picture-writing'
+
 export const topics = {
   recognize: ['生字认读', '按课读准字音，放进词里读'],
   words: ['看拼音写词', '词语表、生字组词、缺字补练'],
@@ -25,6 +27,7 @@ export type ReviewItem = {
   study: string
   tip: string
   prompt: string
+  story?: WritingStory
   passage?: string
   choices?: string[]
   answer: string

@@ -34,11 +34,14 @@ export function useTrainingRound(items: ReviewItem[], progress: ReturnType<typeo
   }
 
   function practice(list: ReviewItem[], mix = false) {
+    practiceInOrder(chooseRound(list, results, limit, mix))
+  }
+
+  // 看图写话可逐题选练或按图册顺序练。与常规训练共用进度和换组确认。
+  function practiceInOrder(list: ReviewItem[]) {
     if (disabled || !list.length) return
     returnFocus.current = document.activeElement as HTMLElement
-    // 已明确选中小组时，允许复练该组。首页综合练习单独按类别轮换。
-    const ids = exerciseBank(chooseRound(list, results, limit, mix)).map(item => item.id)
-    if (!ids.length) return
+    const ids = exerciseBank(list).map(item => item.id)
     if (queue.length && ids.join('|') !== queue.join('|')) setReplacement(ids)
     else if (queue.length) resume()
     else void start(ids)
@@ -74,5 +77,9 @@ export function useTrainingRound(items: ReviewItem[], progress: ReturnType<typeo
       {error && retry}
     </AppDialog>
   </>
-  return { dialogs, resume, practice, disabled, remaining: waiting ? 0 : queue.length, alert: error && !open && !replacement ? retry : null }
+  return {
+    dialogs, resume, practice, practiceInOrder, disabled,
+    remaining: waiting ? 0 : queue.length, activeStory: active?.story,
+    alert: error && !open && !replacement ? retry : null,
+  }
 }

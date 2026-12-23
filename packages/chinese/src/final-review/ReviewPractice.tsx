@@ -13,6 +13,7 @@ import { ExerciseBoard } from './exerciseBoard'
 import { ExerciseRecorder } from './exerciseRecorder'
 import { topics, type ReviewItem } from './types'
 import { ReadingMarks } from './ReadingMarks'
+import { StoryAnswer, StoryPrompt } from './PictureWriting'
 import { PictureStory } from './PictureStory'
 import type { Result } from './useReviewProgress'
 
@@ -127,7 +128,8 @@ export function ReviewPractice({ item, saving, remaining, onMark }: {
     {item.passage && <StickerCard tone="paper" elevation="flat" className="text-lg leading-9 whitespace-pre-line">
       {item.topic === 'reading' ? <ReadingMarks passage={item.passage} /> : item.passage}
     </StickerCard>}
-    <h3 className="text-xl leading-relaxed font-black whitespace-pre-line sm:text-2xl">{item.prompt}</h3>
+    {item.story ? <StoryPrompt story={item.story} /> :
+      <h3 className="text-xl leading-relaxed font-black whitespace-pre-line sm:text-2xl">{item.prompt}</h3>}
     {item.dailySyllables && <p className="text-text-secondary">
       {readOnlyWord ? '读一读这个词，今天不用写。' : '只核对手写格里的字。'}
     </p>}
@@ -139,7 +141,8 @@ export function ReviewPractice({ item, saving, remaining, onMark }: {
       </div>)}
     </div>}
     {(item.ink || item.dailySyllables) && <WritingBoxes item={item} locked={revealed} />}
-    {item.write && <TextArea size="3" rows={5} placeholder="在这里写，也可以写在纸上。" aria-label="我的写话"
+    {item.write && <TextArea size="3" rows={item.story ? 7 : 5}
+      placeholder={item.story ? '开头空两格。写成一个自然段，也可以写在纸上。' : '在这里写，也可以写在纸上。'} aria-label="我的写话"
       readOnly={revealed} value={draft} onChange={e => setDraft(e.target.value)} />}
     {exercise && <ExerciseBoard exercise={exercise} checked={revealed} onCheck={ok => setResult(ok ? 'correct' : 'weak')} />}
     {!!choices.length && <div className="grid gap-3">
@@ -158,21 +161,23 @@ export function ReviewPractice({ item, saving, remaining, onMark }: {
     {!revealed && !graded && !readOnlyWord && <div className="space-y-3">
       {(item.ink || item.write) && <p className="text-sm text-text-secondary">也可以写在纸上。离开本题后，笔迹和草稿会清除。</p>}
       <Button size="3" color="orange" onClick={() => setResult('self')}>
-        {item.topic === 'recite' && !item.ink ? '背好了，对照原文' : item.ink || item.write ? '写好了，对一对' : '说好了，对一对'}
+        {item.story ? '写好了，看范文' : item.topic === 'recite' && !item.ink ? '背好了，对照原文' : item.ink || item.write ? '写好了，对一对' : '说好了，对一对'}
       </Button>
     </div>}
     {revealed && <div ref={feedback} className="space-y-4" aria-live="polite">
       <StickerCard tone={graded && !correct ? 'warning' : 'mint'} elevation="flat" className="space-y-2">
-        <h4 className="font-black">{graded ? correct ? '答对了！' : '再看一遍，记住这道题。'
-          : item.dailySyllables ? '只核对手写格' : item.topic === 'recite' ? '对照原文' : '参考答案'}</h4>
-        {(!graded || !correct) && <p className={item.ink ? 'text-4xl font-black tracking-widest' : 'text-lg leading-8 whitespace-pre-line'}>
-          {item.dailySyllables ? [...item.title].map((c, i) =>
-            <span key={i} className={item.outside?.includes(c) ? 'font-normal text-text-secondary' : 'text-teal-800 underline underline-offset-8'}>{c}</span>
-          ) : item.answer}
-        </p>}
-        {item.topic === 'writing' && <p className="leading-7">{item.study}</p>}
-        <p className="leading-7 text-text-secondary">{item.tip}</p>
-        {!graded && <p className="font-bold leading-7">{checkpoint(item)}</p>}
+        {item.story ? <StoryAnswer story={item.story} /> : <>
+          <h4 className="font-black">{graded ? correct ? '答对了！' : '再看一遍，记住这道题。'
+            : item.dailySyllables ? '只核对手写格' : item.topic === 'recite' ? '对照原文' : '参考答案'}</h4>
+          {(!graded || !correct) && <p className={item.ink ? 'text-4xl font-black tracking-widest' : 'text-lg leading-8 whitespace-pre-line'}>
+            {item.dailySyllables ? [...item.title].map((c, i) =>
+              <span key={i} className={item.outside?.includes(c) ? 'font-normal text-text-secondary' : 'text-teal-800 underline underline-offset-8'}>{c}</span>
+            ) : item.answer}
+          </p>}
+          {item.topic === 'writing' && <p className="leading-7">{item.study}</p>}
+          <p className="leading-7 text-text-secondary">{item.tip}</p>
+          {!graded && <p className="font-bold leading-7">{checkpoint(item)}</p>}
+        </>}
       </StickerCard>
       <div className="flex flex-wrap items-center gap-3">
         {graded

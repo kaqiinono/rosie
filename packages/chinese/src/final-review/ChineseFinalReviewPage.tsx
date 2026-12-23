@@ -4,10 +4,11 @@ import Link from 'next/link'
 import { useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { AppDialog, StickerCard } from '@rosie/ui'
-import { Badge, Button, TextField } from '@rosie/ui/themes'
+import { Badge, Button, Checkbox, TextField } from '@rosie/ui/themes'
 import { ChinesePageHeader, ChinesePageShell } from '../components/ChinesePageLayout'
 import { useChineseContext } from '../context/ChineseContext'
 import { buildReview } from './bank'
+import { PictureWritingGroup } from './PictureWriting'
 import { Handbook } from './Handbook'
 import { WordHandbook, ScopeLookup } from './WordHandbook'
 import { PrintSheets, type SheetKind } from './PrintSheets'
@@ -21,10 +22,12 @@ import { guide, allUnits } from './guide'
 const printKinds: SheetKind[] = ['全册知识总结','当前专项','拼音写词空白卷','生字组词表','多音字表','错题复习单']
 const custom = '/chinese/g2a/special?mode=custom'
 
-function Review({ bank, userId, initialStudy }: {
-  bank: ReturnType<typeof buildReview>; userId: string; initialStudy: boolean
+function Review({ bank, userId, initialStudy, pictureOnly }: {
+  bank: ReturnType<typeof buildReview>; userId: string; initialStudy: boolean; pictureOnly: boolean
 }) {
   const { items, words } = bank
+  const [skip, setSkip] = useState(true)
+  const printRoot = useRef<HTMLDivElement>(null)
   const [study, setStudy] = useState(initialStudy)
   const [section, setSection] = useState<SectionKey>()
   const [query, setQuery] = useState('')
@@ -63,9 +66,12 @@ function Review({ bank, userId, initialStudy }: {
     top.current?.scrollIntoView?.({ block: 'start' })
   }
 
-  function printSheet(kind: SheetKind) {
+  async function printSheet(kind: SheetKind) {
     // 在打印前才排版全册，日常练习不挂载整本手册。
     flushSync(() => { setPrintOpen(false); setPrint(kind) })
+    const images = [...(printRoot.current?.querySelectorAll('img') ?? [])]
+    if (images.length) await Promise.allSettled(images.map(image => image.decode?.()))
+    if (!printRoot.current) return
     window.addEventListener('afterprint', () => setPrint(undefined), { once: true })
     window.print()
   }
@@ -74,6 +80,35 @@ function Review({ bank, userId, initialStudy }: {
     if (term) return list
     const core = list.filter(item => item.priority !== 'extra')
     return core.length ? core : list
+  }
+
+  if (pictureOnly) {
+    const pictures = items.filter(item => item.story)
+    const unpracticed = pictures.filter(item => !resultOf(item.id, results))
+    const pending = skip ? unpracticed : pictures
+    const retry = pictures.filter(item => resultOf(item.id, results) === 'weak')
+    return <div className="space-y-4">
+      <ChinesePageHeader title="看图写话 · 四幅图" eyebrow="二年级上册 · 口语与写话"
+        description="先看图，再写一段话。写好后可以对照初阶和高阶两篇范文。"
+        action={<Button asChild variant="soft" color="teal"><Link href="/chinese/g2a/special">全部专项</Link></Button>} />
+      <div className="flex flex-wrap items-center gap-3">
+        <Badge color="teal" size="2">已练 {progress.ready ? pictures.length - unpracticed.length : '…'} / {pictures.length}</Badge>
+        {round.activeStory && !!round.remaining && <Button disabled={round.disabled} color="teal" onClick={round.resume}>
+          继续练 · 还剩 {round.remaining} 题
+        </Button>}
+        <Button color="orange" disabled={round.disabled || !pending.length}
+          onClick={() => round.practiceInOrder(pending)}>按顺序练</Button>
+        <label className="flex items-center gap-2 text-sm">
+          <Checkbox checked={skip} onCheckedChange={value => setSkip(value === true)} />跳过已练
+        </label>
+        {!!retry.length && <Button disabled={round.disabled} variant="soft" color="orange"
+          onClick={() => round.practiceInOrder(retry)}>再练薄弱题 · {retry.length}</Button>}
+        {!pending.length && !!pictures.length && <p className="text-sm">这一组练完了，取消“跳过已练”就能再练一遍。</p>}
+      </div>
+      {round.alert}
+      <PictureWritingGroup items={pictures} results={results} disabled={round.disabled} practice={round.practiceInOrder} />
+      {round.dialogs}
+    </div>
   }
 
   const directory = !section && !term
@@ -118,6 +153,10 @@ function Review({ bank, userId, initialStudy }: {
               {exactWord.ink ? '练这个词' : '读这个词'}
             </Button>}
           </StickerCard>}
+        {(directory || section === 'expression') && matches.some(item => item.story) &&
+          <Button asChild color="teal" variant="soft" className="print:hidden!">
+            <Link href="/chinese/g2a/special?topic=picture-writing">看图写话 · 四幅图</Link>
+          </Button>}
         {directory && !study && <div className="space-y-2">
           <div className="flex flex-wrap gap-2">
             {!!round.remaining && <Button color="orange" onClick={round.resume}>继续上次 · {round.remaining} 题</Button>}
@@ -179,20 +218,23 @@ function Review({ bank, userId, initialStudy }: {
         </div>}
       </div>
     </div>
-    {print && <div className="hidden print:block">
+    {print && <div ref={printRoot} className="hidden print:block">
       <PrintSheets kind={print} items={printable} weak={weak} coverage={print === '当前专项' ? coverage : words.coverage} />
     </div>}
     {round.dialogs}
   </>
 }
 
-export function ChineseFinalReviewPage({ dailyWords, initialStudy = false }: { dailyWords: string[][]; initialStudy?: boolean }) {
+export function ChineseFinalReviewPage({ dailyWords, initialStudy = false, pictureOnly = false }: {
+  dailyWords: string[][]; initialStudy?: boolean; pictureOnly?: boolean
+}) {
   const { user, bookSlug, lessonGroups, chars, reviewHolds, isCharDataReady, charDataError } = useChineseContext()
   const bank = useMemo(() => isCharDataReady && bookSlug === 'g2a'
     ? buildReview(lessonGroups, chars, reviewHolds, dailyWords) : null,
   [lessonGroups, chars, reviewHolds, dailyWords, isCharDataReady, bookSlug])
   return <ChinesePageShell width="wide">
-    {user && bank ? <Review key={user.id} bank={bank} userId={user.id} initialStudy={initialStudy} /> :
+    {user && bank ? <Review key={[user.id, initialStudy, pictureOnly].join('-')} bank={bank} userId={user.id}
+      initialStudy={initialStudy} pictureOnly={pictureOnly} /> :
       <p role="status">{charDataError ?? '正在整理二上专项…'}</p>}
   </ChinesePageShell>
 }

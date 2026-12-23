@@ -1,11 +1,40 @@
 'use client'
 
-import { useState } from 'react'
+import Image from 'next/image'
+import { createContext, useContext, useState } from 'react'
 import { Badge, Button } from '@rosie/ui/themes'
 import { PictureStory } from './PictureStory'
+import { StoryAnswer, StoryImage } from './PictureWriting'
+import type { WritingStory } from './picture-writing'
 import type { ReviewItem } from './types'
 
 type RowProps = { item: ReviewItem; masked: boolean }
+
+export const PrintingStories = createContext(false)
+
+export function PrintedStoryImage({ story }: { story: WritingStory }) {
+  // 打印页在屏幕上隐藏，不能等滚动到图片时再加载。
+  return <Image src={'/chinese/picture-writing/' + story.slug + '.webp'} alt={story.alt}
+    unoptimized loading="eager" decoding="sync" width={1536} height={1024} className="mx-auto h-auto w-full max-w-[120mm]" />
+}
+
+export function PrintedStoryAnswers({ story }: { story: WritingStory }) {
+  return <>
+    <p><strong>初阶</strong>　{story.parts.join('')}</p>
+    <p><strong>高阶</strong>　{story.advanced.join('')}</p>
+  </>
+}
+
+function StoryNotes({ story, hidden }: { story: WritingStory; hidden: boolean }) {
+  const printing = useContext(PrintingStories)
+  return <div className="min-w-0 space-y-2">
+    {printing ? <PrintedStoryImage story={story} /> : <StoryImage story={story} />}
+    <p>{story.prompt}</p>
+    <p className="text-sm"><strong>四字词语</strong>　{story.idioms.map(([word]) => word).join('、')}</p>
+    <p className="text-sm"><strong>动作词</strong>　{story.actions.join('、')}</p>
+    {!hidden && (printing ? <PrintedStoryAnswers story={story} /> : <StoryAnswer story={story} />)}
+  </div>
+}
 
 function useReveal(masked: boolean) {
   const [shown, setShown] = useState(false)
@@ -148,7 +177,7 @@ export function HandbookRow({ item, masked }: RowProps) {
       {(!hidden || quantity || extended) && <h4 className={relation ? 'font-bold text-teal-800' : 'font-bold'}>{title}</h4>}
       <Source item={item} />
     </div>
-    <div className="min-w-0 space-y-1">
+    {item.story ? <StoryNotes story={item.story} hidden={hidden} /> : <div className="min-w-0 space-y-1">
       {item.id === 'picture-story' && <PictureStory />}
       {item.passage && topic !== 'reading' && <p className="whitespace-pre-wrap text-text-secondary">{item.passage}</p>}
       {quantity && <Quantities study={study} hidden={hidden} />}
@@ -163,6 +192,6 @@ export function HandbookRow({ item, masked }: RowProps) {
         <p className="text-sm leading-6 text-text-secondary">{tip}</p>
         {!recite && !extended && !masked && <Example item={item} />}
       </>}
-    </div>
+    </div>}
   </li>
 }

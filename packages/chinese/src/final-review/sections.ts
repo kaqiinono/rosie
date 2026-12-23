@@ -52,7 +52,8 @@ export function findItems(items: ReviewItem[], query: string, units: number[]) {
     if (!units.includes(item.unit)) return false
     if (!term) return true
     return [sections[sectionOf(item.topic)][0], item.title, item.group, groupName(item), item.prompt,
-      item.study, item.answer, item.passage, item.tip, item.source].some(field => field?.toLowerCase().includes(term))
+      item.study, item.answer, item.passage, item.tip, item.source, item.story?.alt, item.story?.advanced.join(''),
+      ...(item.story?.idioms.map(([, example]) => example) ?? [])].some(field => field?.toLowerCase().includes(term))
   }).sort((a, b) => Number(['recognize','writing'].includes(a.topic)) - Number(['recognize','writing'].includes(b.topic)))
 }
 
