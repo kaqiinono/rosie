@@ -6,10 +6,12 @@ import { Button } from '@rosie/ui/themes'
 import { shuffle } from '../utils/chinese-helpers'
 import type { Exercise } from './exerciseBank'
 
-export function ExerciseBoard({ exercise, checked, onCheck }: {
+export function ExerciseBoard({ exercise, checked, values, onChange, onCheck }: {
   exercise: Exercise
   checked: boolean
-  onCheck: (correct: boolean) => void
+  values: string[]
+  onChange: (values: string[]) => void
+  onCheck: () => void
 }) {
   const { kind, expected } = exercise
   const [options] = useState(() => {
@@ -17,12 +19,10 @@ export function ExerciseBoard({ exercise, checked, onCheck }: {
     if (kind === 'order' && list.every((s, i) => s === expected[i])) list.push(list.shift()!)
     return list
   })
-  const [active, setActive] = useState(0)
-  const [values, setValues] = useState(() => expected.map(() => ''))
   const empty = values.indexOf('')
+  const [active, setActive] = useState(empty)
   const complete = empty === -1
   const matches = (i: number) => values[i] === expected[i]
-  const correct = expected.every((_, i) => matches(i))
 
   function select(value: string, slot = active) {
     if (checked) return
@@ -35,16 +35,15 @@ export function ExerciseBoard({ exercise, checked, onCheck }: {
       if (kind === 'pair' && previous !== -1) next[previous] = next[slot]
       next[slot] = value
     }
-    setValues(next)
-    const open = next.indexOf('')
-    setActive(open === -1 ? -1 : open)
+    onChange(next)
+    setActive(next.indexOf(''))
   }
 
   function change(i: number) {
     if (checked) return
     if (kind === 'order') {
       if (!values[i]) return
-      setValues([...values.slice(0, i), ...values.slice(i + 1), ''])
+      onChange([...values.slice(0, i), ...values.slice(i + 1), ''])
     } else setActive(i)
   }
 
@@ -103,9 +102,9 @@ export function ExerciseBoard({ exercise, checked, onCheck }: {
         </div>
       </div>}
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="button" size="3" disabled={!complete} onClick={() => onCheck(correct)}>检查答案</Button>
+        <Button type="button" size="3" disabled={!complete} onClick={onCheck}>检查答案</Button>
         {values.some(Boolean) && <Button type="button" size="3" color="gray" variant="ghost" onClick={() => {
-          setValues(expected.map(() => ''))
+          onChange(expected.map(() => ''))
           setActive(0)
         }}>重新选</Button>}
       </div>

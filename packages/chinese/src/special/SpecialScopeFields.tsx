@@ -1,9 +1,11 @@
 'use client'
 
 import Image from 'next/image'
+import Link from 'next/link'
 import { useId, type ReactNode } from 'react'
-import { Check, LearningIcon, StickerCard } from '@rosie/ui'
+import { ArrowIcon, Check, LearningIcon, StickerCard } from '@rosie/ui'
 import { Badge, Button, SegmentedControl, Switch } from '@rosie/ui/themes'
+import { sectionIllustrations, sectionKeys, sections, type SectionKey } from '../final-review/sections'
 import { getChineseBook } from '../utils/chinese-books'
 import { specialLessonOptions, specialOrderLabels, specialUnitLabel, type SpecialScope } from './selection'
 import { specialKindLabels, specialKindsForBook } from './types'
@@ -19,13 +21,34 @@ const kindIllustrations = {
   poem: '/home-stickers/calligraphy.webp',
 }
 
-function PracticeSelection<T extends string | number>({ title, options, selected, onChange, disabled, grid }: {
+export type ReviewMode = 'formal' | 'training' | 'picture'
+type ReviewSelection = {
+  mode: ReviewMode
+  sections: SectionKey[]
+  onSelect: (mode: ReviewMode, sections: SectionKey[]) => void
+  controls?: ReactNode
+}
+
+const trainingOptions = sectionKeys.map(value => ({
+  value, label: sections[value][0], illustration: sectionIllustrations[value],
+}))
+
+export function StartPracticeButton({ disabled, loading, onClick, resume = false }: {
+  disabled: boolean; loading: boolean; onClick: () => void; resume?: boolean
+}) {
+  return <Button size="4" color="orange" loading={loading} disabled={disabled} onClick={onClick}>
+    {resume ? '继续练习' : '开始练习'} <ArrowIcon size={20} />
+  </Button>
+}
+
+function PracticeSelection<T extends string | number>({ title, options, selected, onChange, disabled, grid, pair }: {
   title: string
   options: { value: T; label: string; illustration?: string }[]
   selected: T[]
   onChange: (selection: T[]) => void
   disabled: boolean
   grid?: 'units' | 'kinds'
+  pair?: { value: T; left: ReactNode }
 }) {
   const values = options.map(option => option.value)
   const allSelected = values.every(value => selected.includes(value))
@@ -50,12 +73,12 @@ function PracticeSelection<T extends string | number>({ title, options, selected
         const toggle = () => onChange(values.filter(item => item === value ? !checked : selected.includes(item)))
         if (!grid) return <Button type="button" key={value} size="3" aria-pressed={checked}
           variant={checked ? 'solid' : 'soft'} onClick={toggle}>{label}</Button>
-        return <Button type="button" key={value} size="2" radius="large" aria-label={label} aria-pressed={checked}
+        const option = <Button type="button" key={value} size="2" radius="large" aria-label={label} aria-pressed={checked}
           color={checked ? 'orange' : 'gray'} variant={checked ? 'soft' : 'surface'} disabled={disabled}
           className={illustration ? 'group relative h-auto min-w-0 grow basis-2/5 sm:basis-[30%]' : 'relative min-h-12 min-w-0'}
           onClick={toggle}>
           {checked && <Check aria-hidden size={16} strokeWidth={3} className="absolute top-1 right-1" />}
-          {illustration ? <span className="flex flex-col items-center gap-1.5 py-3 sm:text-base">
+          {illustration ? <span className="flex min-w-0 flex-col items-center gap-1.5 py-3 text-center whitespace-normal sm:text-base">
             <Image src={illustration} alt="" width={48} height={48} unoptimized
               className="size-10 object-contain motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-spring motion-safe:group-hover:-rotate-6 sm:size-12" />
             {label}
@@ -64,16 +87,21 @@ function PracticeSelection<T extends string | number>({ title, options, selected
             <span className="hidden text-base sm:inline">{label}</span>
           </>}
         </Button>
+        return pair?.value === value ? <div key={value} className="grid min-w-0 basis-full grid-cols-2 gap-3">
+          {pair.left}
+          {option}
+        </div> : option
       })}
     </div>
   </fieldset>
 }
 
-export default function SpecialScopeFields({ scope, disabled, onChange, pageFooter }: {
+export default function SpecialScopeFields({ scope, disabled, onChange, pageFooter, review: reviewOptions }: {
   scope: SpecialScope
   disabled: boolean
   onChange: (scope: SpecialScope) => void
   pageFooter?: ReactNode
+  review?: ReviewSelection
 }) {
   const { book, units, lessonKeys, kinds, order } = scope
   const meta = getChineseBook(book)!
@@ -82,12 +110,15 @@ export default function SpecialScopeFields({ scope, disabled, onChange, pageFoot
     value, label: specialKindLabels[value], illustration: kindIllustrations[value],
   }))
   const isPage = pageFooter !== undefined
+  const review = isPage && book === 'g2a' ? reviewOptions : undefined
+  const picture = review?.mode === 'picture'
+  const scopeDisabled = disabled || picture
   const skipPracticed = scope.skipPracticed !== false
   const skipDescription = useId()
 
   const selection = (
     <>
-      <PracticeSelection title="选择单元" grid={isPage ? 'units' : undefined} disabled={disabled} selected={units}
+      <PracticeSelection title="选择单元" grid={isPage ? 'units' : undefined} disabled={scopeDisabled} selected={units}
         options={meta.units.map(unit => ({ value: unit.unit, label: unit.title.split(/[·・]/)[0] }))}
         onChange={next => {
           const available = new Set(specialLessonOptions(book, next).map(lesson => lesson.value))
@@ -96,28 +127,60 @@ export default function SpecialScopeFields({ scope, disabled, onChange, pageFoot
       <div className="space-y-3">
         <label className="flex min-h-11 items-center justify-between gap-3">
           <span className="text-base font-extrabold">指定课次</span>
-          <Switch size="2" color="orange" checked={lessonKeys !== undefined} disabled={disabled || !units.length}
+          <Switch size="2" color="orange" checked={lessonKeys !== undefined} disabled={scopeDisabled || !units.length}
             onCheckedChange={enabled => onChange({ ...scope, lessonKeys: enabled ? [] : undefined })} />
         </label>
         {lessonKeys && units.map(unit => {
           const options = lessonOptions.filter(lesson => lesson.unit === unit)
           const selected = lessonKeys.filter(key => options.some(option => option.value === key))
           return <PracticeSelection key={unit} title={specialUnitLabel(unit)} options={options}
-            selected={selected} disabled={disabled} onChange={next => {
+            selected={selected} disabled={scopeDisabled} onChange={next => {
               const keys = new Set([...lessonKeys.filter(key => !selected.includes(key)), ...next])
               onChange({ ...scope, lessonKeys: lessonOptions.map(lesson => lesson.value).filter(key => keys.has(key)) })
             }} />
         })}
-        {lessonKeys?.length === 0 && units.length > 0 && (
+        {picture ? <p className="text-sm text-text-secondary" role="status">看图写话不限单元和课次，已保留原来的选择。</p>
+        : lessonKeys?.length === 0 && units.length > 0 && (
           <p className="text-sm text-text-secondary">请至少选一课。</p>
         )}
       </div>
       <div className={isPage ? 'space-y-3 border-t border-kid-line pt-4' : 'space-y-2'}>
-        <PracticeSelection title="练习内容" grid={isPage ? 'kinds' : undefined} disabled={disabled} selected={kinds} options={kindOptions}
-          onChange={next => onChange({ ...scope, kinds: next })} />
+        {review && <div className="flex items-center justify-between gap-2">
+          <div>
+            <h2 className="text-xl font-black">练习内容</h2>
+            <p className="mt-1 text-sm text-text-secondary">每次选一组，手写和自测组内可多选。</p>
+          </div>
+          <Button asChild size="2" variant="soft" color="orange" className="min-h-11">
+            <Link href="/chinese/g2a/special?view=summary" prefetch={false}>全册总结</Link>
+          </Button>
+        </div>}
+        <PracticeSelection title={review ? '手写练习' : '练习内容'} grid={isPage ? 'kinds' : undefined} disabled={disabled}
+          selected={!review || review.mode === 'formal' ? kinds : []} options={kindOptions}
+          onChange={next => {
+            onChange({ ...scope, kinds: next })
+            review?.onSelect('formal', [])
+          }} />
         {book === 'g2a' && <p className="text-sm text-text-secondary">
           会写词包括教材和老师要求的词语。拓展词可以单独选练。
         </p>}
+        {review && <div className="border-t border-kid-line pt-4">
+          <PracticeSelection title="分项自测" grid="kinds" disabled={disabled} options={trainingOptions}
+            selected={review.mode === 'training' ? review.sections : []}
+            onChange={next => review.onSelect('training', next)}
+            pair={{ value: 'expression', left: (
+              <Button type="button" radius="large" size="2" aria-label="看图写话" aria-pressed={picture}
+                title="两幅图、四幅图，连起来写一个故事。"
+                color={picture ? 'orange' : 'gray'} variant={picture ? 'soft' : 'surface'} disabled={disabled}
+                className="group relative h-auto min-w-0" onClick={() => review.onSelect('picture', [])}>
+                <span className="flex min-w-0 flex-col items-center gap-1.5 py-3 text-center whitespace-normal sm:text-base">
+                  <Image src="/chinese/picture-writing/kite.webp" alt="" width={72} height={48} unoptimized
+                    className="h-10 w-auto object-contain motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-spring motion-safe:group-hover:-rotate-6 sm:h-12" />
+                  看图写话
+                </span>
+                {picture && <Check aria-hidden size={16} strokeWidth={3} className="absolute top-1 right-1" />}
+              </Button>
+            ) }} />
+        </div>}
       </div>
     </>
   )
@@ -144,7 +207,8 @@ export default function SpecialScopeFields({ scope, disabled, onChange, pageFoot
         <span className="space-y-1">
           <span className="block text-base font-extrabold">跳过已练</span>
           <span className="block text-sm text-text-secondary" id={skipDescription}>
-            {skipPracticed ? '只练本轮还没提交的题，打开过但没写完的题也会保留。' : '从头练习所选题目，本次单独计数，保留原有进度。'}
+            {skipPracticed ? scope.book === 'g2a' ? '跳过已提交的题和自测中练过的相同题目。' :
+              '只练本轮还没提交的题，打开过但没写完的题也会保留。' : '从头练习所选题目，本次单独计数，保留原有进度。'}
           </span>
         </span>
         <Switch size="2" color="orange" checked={skipPracticed} disabled={disabled}
@@ -158,8 +222,8 @@ export default function SpecialScopeFields({ scope, disabled, onChange, pageFoot
   return (
     <div className="grid items-start gap-5 min-[900px]:grid-cols-[minmax(0,1fr)_20rem]">
       <StickerCard className="min-w-0 space-y-4">{selection}</StickerCard>
-      <StickerCard className="min-w-0 space-y-4">
-        {settings}
+      <StickerCard className={review ? 'min-w-0 space-y-4 min-[900px]:sticky min-[900px]:top-20' : 'min-w-0 space-y-4'}>
+        {review && review.mode !== 'formal' ? review.controls : settings}
         {pageFooter}
       </StickerCard>
     </div>

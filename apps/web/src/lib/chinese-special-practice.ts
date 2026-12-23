@@ -5,7 +5,7 @@ import { dailyWordScope } from '@rosie/chinese/daily-word-scope'
 import {
   parseWritingDraft, type WritingDraft,
   currentWritingScope, isOptionalWriting, practiceOutcome, resolveCharacterChoice, decideInk, parseReading, type InkEvidence,
-  buildSpecialBank, readSpecialCatalog, specialProgress, specialQuestionHeld, specialKindsForBook, specialWordKind,
+  buildSpecialBank, readSpecialCatalog, sharedReviewIds, specialProgress, specialQuestionHeld, specialKindsForBook, specialWordKind,
   hasRecitationTarget, specialLessonOptions, specialPracticeHref, WRITING_AIDS, type ChineseBookSlug, type GradedCell, type RecitationTarget,
   type SpecialAttempt, type SpecialKind, type SpecialQuestion, type PracticeOrder, type SpecialStartResult,
   type SpecialNextPreview, type SpecialSubmitResult,
@@ -127,22 +127,62 @@ async function catalog(db: SupabaseClient, book: ChineseBookSlug) {
   return { ...shared, holds }
 }
 
-async function planProgress(db: SupabaseClient, owner: string, book: ChineseBookSlug, candidates: SpecialQuestion[]) {
-  if (!candidates.length) return { completed: 0, total: 0 }
+const noReviewIds: ReadonlySet<string> = new Set()
+
+// 只读取本账号的自测完成标记。独立重练轮仍只按这一轮正式提交的题计数。
+async function practicedReviews(db: SupabaseClient, owner: string, book: string, skip = true): Promise<ReadonlySet<string>> {
+  if (book !== 'g2a' || !skip) return noReviewIds
+  const { data, error } = await db.from('chinese_final_review').select('practiced,results')
+    .eq('user_id', owner).eq('book', book).maybeSingle()
+  if (error) throw error
+  const ids = new Set<string>()
+  if (isRecord(data?.practiced)) {
+    for (const [id, done] of Object.entries(data.practiced)) if (done === true) ids.add(id.replace(/^ex-/, ''))
+  }
+  if (isRecord(data?.results)) {
+    for (const id of Object.keys(data.results)) ids.add(id.replace(/^ex-/, ''))
+  }
+  return ids
+}
+
+function reviewed(question: SpecialQuestion & StoredScope, ids: ReadonlySet<string>) {
+  return ids.size > 0 && question.scopeSkipPracticed !== false && sharedReviewIds(question).some(id => ids.has(id))
+}
+
+// 只把尚需正式练习的题交给预留 RPC。回传的相对位置还原到原题库，避免重复计数和预取错位。
+function practiceBank(bank: SpecialQuestion[], ids: ReadonlySet<string>) {
+  const shared: number[] = []
+  const positions: number[] = []
+  const candidates = ids.size ? bank.filter((question, index) => {
+    if (reviewed(question, ids)) { shared.push(index); return false }
+    positions.push(index)
+    return true
+  }) : bank
+  return {
+    candidates,
+    fullIndexes: (done: number[]) => shared.length ? [...shared, ...done.map(index => positions[index])] : done,
+  }
+}
+
+async function planProgress(db: SupabaseClient, owner: string, book: ChineseBookSlug, bank: SpecialQuestion[], ids: ReadonlySet<string>) {
+  const { candidates } = practiceBank(bank, ids)
+  if (!candidates.length) return { completed: bank.length, total: bank.length }
   const { data, error } = await db.rpc('chinese_special_completed_count', {
     p_user: owner, p_book: book, p_keys: candidates.map(question => question.key),
   })
   if (error || typeof data !== 'number') throw error ?? new Error('题数读取失败')
-  return { completed: data, total: candidates.length }
+  return { completed: bank.length - candidates.length + data, total: bank.length }
 }
 
-async function completedIndexes(db: SupabaseClient, owner: string, book: string, bank: SpecialQuestion[], pass?: string) {
-  if (!bank.length) return []
+async function completedIndexes(db: SupabaseClient, owner: string, book: string, bank: SpecialQuestion[], pass?: string,
+  ids = noReviewIds) {
+  const { candidates, fullIndexes } = practiceBank(bank, ids)
+  if (!candidates.length) return fullIndexes([])
   const { data, error } = await db.rpc('chinese_special_scope_indexes', {
-    p_user: owner, p_book: book, p_keys: bank.map(question => question.key), p_pass: pass ?? null,
+    p_user: owner, p_book: book, p_keys: candidates.map(question => question.key), p_pass: pass ?? null,
   })
   if (error || !Array.isArray(data)) throw error ?? new Error('题数读取失败')
-  return data as number[]
+  return fullIndexes(data as number[])
 }
 
 async function buildStoredBank(db: SupabaseClient, book: ChineseBookSlug, question: Stored['question'], holds: readonly string[]) {
@@ -193,6 +233,8 @@ async function specialPlanRows(db: SupabaseClient, owner: string, activeOnly: bo
     .is('archived_at', null)
   const { data, error } = await (activeOnly ? query.eq('is_active', true) : query)
   if (error) throw error
+  const reviewIds = data?.some(plan => plan.book_slug === 'g2a' && plan.skip_practiced !== false)
+    ? await practicedReviews(db, owner, 'g2a') : noReviewIds
 
   return Promise.all((data ?? []).map(async plan => {
     const book = parseBook(plan.book_slug)
@@ -209,7 +251,7 @@ async function specialPlanRows(db: SupabaseClient, owner: string, activeOnly: bo
       currentPass = pass ?? undefined
       progress = { completed, total: bank.length }
     } else {
-      progress = await planProgress(db, owner, book, bank)
+      progress = await planProgress(db, owner, book, bank, book === 'g2a' ? reviewIds : noReviewIds)
     }
     const lastSubmittedAt = plan.is_active && progress.completed > 0
       ? await lastPlanSubmission(db, owner, book, bank, currentPass) : null
@@ -233,11 +275,15 @@ export async function readActiveSpecialPlanProgress(db: SupabaseClient, owner: s
   return { id: plan.id as string, book, specialHref, ...progress }
 }
 
-async function practiceResult(db: SupabaseClient, owner: string, row: Stored) {
+async function practiceResult(db: SupabaseClient, owner: string, row: Stored, reviewIds?: ReadonlySet<string>) {
   const attempt = present(row)
   const book = parseBook(row.book)
   let currentHolds: string[] | undefined
   if (row.cells === null) {
+    reviewIds ??= await practicedReviews(db, owner, book, attempt.skipPracticed)
+    if (reviewed(row.question, reviewIds)) {
+      throw new SpecialError('这道题已在自测中练过，请从专项继续。关闭“跳过已练”可以重练。', 409)
+    }
     currentHolds = await reviewHolds(db, book)
     if (specialQuestionHeld(row.question, currentHolds)) {
       throw new SpecialError('这道题正在核对，请重新进入练习。', 409)
@@ -246,7 +292,8 @@ async function practiceResult(db: SupabaseClient, owner: string, row: Stored) {
   try {
     const holds = currentHolds ?? await reviewHolds(db, book)
     const bank = await buildStoredBank(db, book, row.question, holds)
-    const done = await completedIndexes(db, owner, book, bank, row.question.scopePass)
+    reviewIds ??= await practicedReviews(db, owner, book, attempt.skipPracticed)
+    const done = await completedIndexes(db, owner, book, bank, row.question.scopePass, reviewIds)
     attempt.progress = specialProgress(bank, done)
     prepareChoices(owner, attempt, row, bank, done, holds)
   } catch {
@@ -265,7 +312,7 @@ function checkpointScope(scope: StoredScope) {
 }
 
 async function resumeCheckpoint(db: SupabaseClient, owner: string, book: ChineseBookSlug,
-  scope: StoredScope, bank: SpecialQuestion[], holds: string[]): Promise<SpecialAttempt | undefined> {
+  scope: StoredScope, bank: SpecialQuestion[], holds: string[], reviewIds: ReadonlySet<string>): Promise<SpecialAttempt | undefined> {
   const query = db.from(TABLE).select(`${COLUMNS},writing_draft`)
     .eq('user_id', owner).eq('book', book).is('cells', null)
     .eq('writing_draft->>scopeKey', checkpointScope(scope))
@@ -283,7 +330,7 @@ async function resumeCheckpoint(db: SupabaseClient, owner: string, book: Chinese
     if (latest.error) throw latest.error
     if (!latest.data || latest.data !== row.question.scopePass) return
   }
-  const done = await completedIndexes(db, owner, book, bank, row.question.scopePass)
+  const done = await completedIndexes(db, owner, book, bank, row.question.scopePass, reviewIds)
   if (done.includes(index)) return
   const attempt = { ...present(row), progress: specialProgress(bank, done) }
   prepareChoices(owner, attempt, row, bank, done, holds)
@@ -311,10 +358,16 @@ export async function startQuestion(db: SupabaseClient, owner: string, body: Rec
   if (existing.error) throw existing.error
   if (existing.data && existing.data.book !== book) throw new SpecialError('练习教材不一致。')
   const lessonKeys = existing.data ? existing.data.question.scopeLessonKeys : parseLessonKeys(book, units, body.lessonKeys)
-  const scope = snapshotScope(book, units, kinds, order, lessonKeys, skipPracticed, recitation)
+  let scope = snapshotScope(book, units, kinds, order, lessonKeys, skipPracticed, recitation)
   if (existing.data) {
     requireMatchingRecitation(scope, existing.data)
-    return practiceResult(db, owner, existing.data)
+    const saved = existing.data
+    const ids = await practicedReviews(db, owner, book, saved.question.scopeSkipPracticed)
+    if (!saved.cells && reviewed(saved.question, ids)) {
+      // 上次预留后已从自测完成。保留原草稿，同一批重试仍复用同一替代编号。
+      return startQuestion(db, owner, { ...present(saved), requestId: continuationId(owner, id + '/review'), resumePending: true })
+    }
+    return practiceResult(db, owner, saved, ids)
   }
   if (recitation && !hasRecitationTarget(book, units[0], recitation)) {
     throw new SpecialError('古诗或积累不在所选教材和单元中。')
@@ -325,26 +378,33 @@ export async function startQuestion(db: SupabaseClient, owner: string, body: Rec
         previous.question.scopeGroup !== scope.scopeGroup) throw new SpecialError('练习范围已改变，请重新开始。')
     scope.scopePass = previous.question.scopePass
   }
-  const source = await catalog(db, book)
+  const [source, reviewIds] = await Promise.all([catalog(db, book), practicedReviews(db, owner, book, skipPracticed)])
   const candidates = buildSpecialBank(book, units, kinds, source, order, lessonKeys, recitation)
   if (!candidates.length) return { attempt: null, empty: true, progress: specialProgress(candidates, []) }
   if ((body.resumePending === true || recitation) && body.restart !== true && body.afterId === undefined) {
-    const attempt = await resumeCheckpoint(db, owner, book, scope, candidates, source.holds)
+    const attempt = await resumeCheckpoint(db, owner, book, scope, candidates, source.holds, reviewIds)
     if (attempt) return { attempt }
   }
+  // 重开包含跨入口已练题的范围时使用独立重练轮，保留两边的原成绩。
+  if (body.restart === true && candidates.some(question => reviewed(question, reviewIds))) {
+    scope = snapshotScope(book, units, kinds, order, lessonKeys, false, recitation)
+  }
+  const pool = practiceBank(candidates, scope.scopeSkipPracticed === false ? noReviewIds : reviewIds)
+  if (!pool.candidates.length) return { attempt: null, exhausted: true, progress: specialProgress(candidates, pool.fullIndexes([])) }
   const { data, error } = await db.rpc('advance_chinese_special_practice', {
-    p_user: owner, p_id: id, p_book: book, p_scope: scope, p_keys: candidates.map(q => q.key),
-    p_candidates: candidates, p_restart: body.restart === true, p_resume: body.resumePending === true,
+    p_user: owner, p_id: id, p_book: book, p_scope: scope, p_keys: pool.candidates.map(q => q.key),
+    p_candidates: pool.candidates, p_restart: body.restart === true, p_resume: body.resumePending === true,
     p_submit_id: null, p_cells: null,
   })
   if (error || !data || data.retry) throw error ?? new Error('未收到练习题目')
   const { next_row: saved, completed_indexes } = data as AdvanceResult
-  const progress = specialProgress(candidates, completed_indexes)
+  const done = pool.fullIndexes(completed_indexes)
+  const progress = specialProgress(candidates, done)
   if (!saved) return { attempt: null, exhausted: true, progress }
   requireMatchingRecitation(scope, saved)
   if (!saved.cells && specialQuestionHeld(saved.question, source.holds)) throw new SpecialError('这道题正在核对，请重新进入练习。', 409)
   const attempt = { ...present(saved), progress }
-  prepareChoices(owner, attempt, saved, candidates, completed_indexes, source.holds)
+  prepareChoices(owner, attempt, saved, candidates, done, source.holds)
   return { attempt }
 }
 
@@ -417,13 +477,18 @@ async function previewContext(db: SupabaseClient, owner: string, id: string) {
   const cached = entry && entry.until > Date.now() ? entry : undefined
   const row = cached?.row ?? await readStored(db, owner, id)
   const book = parseBook(row.book)
-  const holds = await reviewHolds(db, book)
-  if (cached && cached.holds.length === holds.length && holds.every((key, index) => cached.holds[index] === key)) return cached
+  // 预览与提交之间可能在另一台设备做过自测，缓存里只保留完整题库。
+  const [holds, ids] = await Promise.all([
+    reviewHolds(db, book), practicedReviews(db, owner, book, row.question.scopeSkipPracticed),
+  ])
+  if (cached && cached.holds.length === holds.length && holds.every((key, index) => cached.holds[index] === key)) {
+    return { ...cached, ids }
+  }
   const bank = await buildStoredBank(db, book, row.question, holds)
   const context = { row, bank, holds, until: Date.now() + 60_000 }
   // Cache only immutable question data. The commit always checks the live attempt and round.
   if (row.cells === null) cachePreview(owner, context)
-  return context
+  return { ...context, ids }
 }
 
 function questionStamp(question: SpecialQuestion | null) {
@@ -435,22 +500,24 @@ function questionStamp(question: SpecialQuestion | null) {
 }
 
 export async function previewQuestion(db: SupabaseClient, owner: string, id: string): Promise<SpecialNextPreview> {
-  const { row, bank } = await previewContext(db, owner, id)
-  const done = new Set(await completedIndexes(db, owner, row.book, bank, row.question.scopePass))
+  const { row, bank, ids } = await previewContext(db, owner, id)
+  const done = new Set(await completedIndexes(db, owner, row.book, bank, row.question.scopePass, ids))
   const candidate = bank.find((q, index) => q.key !== row.question.key && !done.has(index))
   const question = candidate ? resolveCharacterChoice(candidate, continuationId(owner, id)) : null
   return { question, stamp: questionStamp(question) }
 }
 
 export async function readShelf(db: SupabaseClient, owner: string, book: string) {
-  const [history, pending, holds] = await Promise.all([
+  const [history, pending, holds, ids] = await Promise.all([
     db.from(HISTORY).select(COLUMNS).eq('user_id', owner).eq('book', book)
       .order('created_at', { ascending: false }).limit(15).returns<Stored[]>(),
     db.from(TABLE).select('id', { count: 'exact', head: true }).eq('user_id', owner).eq('book', book).eq('pending', true),
     reviewHolds(db, parseBook(book)),
+    practicedReviews(db, owner, book),
   ])
   if (history.error || pending.error) throw history.error ?? pending.error
-  const recent = history.data.filter(row => row.cells !== null || !specialQuestionHeld(row.question, holds))
+  const recent = history.data.filter(row => row.cells !== null ||
+    (!specialQuestionHeld(row.question, holds) && !reviewed(row.question, ids)))
   return { recent: recent.map(present), pendingCount: pending.count ?? 0 }
 }
 
@@ -479,7 +546,9 @@ async function formalRows(db: SupabaseClient, owner: string) {
 }
 
 export async function readFormalHistory(db: SupabaseClient, owner: string) {
-  const [rows, holds] = await Promise.all([formalRows(db, owner), reviewHolds(db, 'g2a')])
+  const [rows, holds, ids] = await Promise.all([
+    formalRows(db, owner), reviewHolds(db, 'g2a'), practicedReviews(db, owner, 'g2a'),
+  ])
   const latestPass = new Map<string, string>()
   const submitted = new Set<string>()
   // 与 chinese_special_latest_pass 一致，按轮次首题的预留时间识别最新一轮。
@@ -489,6 +558,7 @@ export async function readFormalHistory(db: SupabaseClient, owner: string) {
     if (scopePass && row.cells) submitted.add(scopePass + ':' + key)
   }
   const completed = new Set<string>()
+  const sharedIds = new Set<string>()
   const decided = new Set<string>()
   type ReviewTarget = { id: string; question: SpecialQuestion; indices: number[] }
   const mistakes: ReviewTarget[] = []
@@ -503,6 +573,7 @@ export async function readFormalHistory(db: SupabaseClient, owner: string) {
     const { key, scopeGroup, scopePass } = row.question
     if (specialQuestionHeld(row.question, holds)) continue
     if (!row.cells) {
+      if (reviewed(row.question, ids)) continue
       const active = scopeGroup && scopePass
         ? latestPass.get(scopeGroup) === scopePass && !submitted.has(scopePass + ':' + key)
         : row.in_round
@@ -514,6 +585,12 @@ export async function readFormalHistory(db: SupabaseClient, owner: string) {
     const question = present(row).question
     const { outside } = dailyWordScope(question.answer, 0)
     const chars = Array.from(question.answer)
+    // 旧题缺格、跳过或仅辅助练写的必写字不代表整词已练。选写格不限制独立提交。
+    const required = chars.flatMap((char, i) => outside.includes(char) ? [] : [i])
+    const cells = row.cells
+    if (required.length && required.every(i => ['correct', 'incorrect', 'pending', 'practice'].includes(cells[i]?.outcome))) {
+      for (const id of sharedReviewIds(question)) sharedIds.add(id)
+    }
     const indices: number[] = []
     let pending = false
     row.cells.forEach(({ outcome }, i) => {
@@ -542,7 +619,7 @@ export async function readFormalHistory(db: SupabaseClient, owner: string) {
     group.indices.push(index)
     missed.set(id, group)
   }
-  return { completed: completed.size, pendingCount, resumeId, mistakes, missed: [...missed.values()] }
+  return { completed: completed.size, sharedIds: [...sharedIds], pendingCount, resumeId, mistakes, missed: [...missed.values()] }
 }
 
 function coordinate(value: unknown): value is number {
@@ -717,22 +794,24 @@ export async function submitQuestion(db: SupabaseClient, owner: string, id: stri
   }
   if (typeof next.stamp === 'string' && (next.key === null || typeof next.key === 'string')) {
     try {
-      const { row, bank, holds } = await previewContext(db, owner, id)
+      const { row, bank, holds, ids } = await previewContext(db, owner, id)
       const current = present(row)
       const cells = row.cells ?? markCells(resolveCharacterChoice(row.question, row.id), input)
-      const candidate = bank.find(q => q.key === next.key)
+      const pool = practiceBank(bank, ids)
+      const candidate = pool.candidates.find(q => q.key === next.key)
       const { data, error } = await db.rpc('advance_chinese_special_practice', {
         p_user: owner, p_id: nextRequestId, p_book: row.book, p_submit_id: id, p_cells: cells,
         p_scope: snapshotScope(row.book, current.units, current.kinds, current.order, current.lessonKeys,
           current.skipPracticed, current.recitation, row.question.scopePass),
-        p_keys: bank.map(q => q.key), p_candidates: candidate ? [candidate] : [], p_restart: false, p_resume: false,
+        p_keys: pool.candidates.map(q => q.key), p_candidates: candidate ? [candidate] : [], p_restart: false, p_resume: false,
       })
       if (error || !data) throw error ?? new Error('未收到保存结果')
       previews.delete(owner + '/' + id)
       const result = data as AdvanceResult
       current.cells = result.prior_cells ?? cells
       delete current.draft
-      current.progress = specialProgress(bank, result.completed_indexes)
+      const done = pool.fullIndexes(result.completed_indexes)
+      current.progress = specialProgress(bank, done)
       if (result.retry) {
         // The preview was taken on another device. Fetch its replacement without resubmitting ink.
         return recover({ ...row, cells: current.cells })
@@ -743,10 +822,10 @@ export async function submitQuestion(db: SupabaseClient, owner: string, id: stri
       requireMatchingRecitation(row.question, result.next_row)
       const reserved = present(result.next_row)
       if (reserved.cells !== null || (result.next_row.in_round === false && reserved.skipPracticed) ||
-          specialQuestionHeld(reserved.question, holds)) {
+          reviewed(result.next_row.question, ids) || specialQuestionHeld(reserved.question, holds)) {
         return recover({ ...row, cells: current.cells }, replacementId)
       }
-      prepareChoices(owner, reserved, result.next_row, bank, result.completed_indexes, holds)
+      prepareChoices(owner, reserved, result.next_row, bank, done, holds)
       if (reserved.question.key === next.key && questionStamp(reserved.question) === next.stamp) {
         return { attempt: current, nextRequestId: reserved.id, confirmed: {
           id: reserved.id, created_at: reserved.created_at, upcoming: reserved.upcoming, draft: reserved.draft,

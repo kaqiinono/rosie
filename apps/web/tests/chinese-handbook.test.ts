@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildReview } from '../../../packages/chinese/src/final-review/bank'
 import { writingOrigin, writingScope } from '../../../packages/chinese/src/final-review/dailyScope'
-import { chooseRound, findItems, isScopeQuery, resultOf, sectionKeys, sectionOf } from '../../../packages/chinese/src/final-review/sections'
+import { chooseRound, findItems, isScopeQuery, resultOf, sectionKeys, sectionOf, sourceId } from '../../../packages/chinese/src/final-review/sections'
 import { formalRetry } from '../../../packages/chinese/src/final-review/useFormalHistory'
 import { LESSON_CHARS } from '../../../packages/chinese/src/utils/g2a/lesson-chars'
 
@@ -48,13 +48,40 @@ describe('全册总结与专项训练', () => {
     expect(matches.some(item => item.group === '关联词')).toBe(true)
   })
 
-  it('综合练习覆盖十类，题目不重复，分组练习优先订正', () => {
-    const list = chooseRound(items.filter(item => item.priority !== 'extra'), {}, 10, true)
-    expect(list).toHaveLength(10)
-    expect(new Set(list.map(item => sectionOf(item.topic)))).toEqual(new Set(sectionKeys))
-    expect(chooseRound(words.items, { 'word-海洋': 'weak' }, 1)[0].id).toBe('word-海洋')
-    const reading = items.filter(item => item.topic === 'reading')
-    const passage = chooseRound(reading, {}, 1)
-    expect(passage).toEqual(reading.filter(item => item.group === passage[0].group))
+  it('综合练习轮换十类，超过 50 题仍覆盖全部所选内容', () => {
+    const scope = items.filter(item => item.priority !== 'extra')
+    const list = chooseRound(scope, {}, true)
+    const expected = new Set(scope.map(item => sourceId(item.id)))
+    expect(expected.size).toBeGreaterThan(50)
+    expect(list).toHaveLength(expected.size)
+    expect(new Set(list.map(item => sourceId(item.id)))).toEqual(expected)
+    const first = list.filter((item, i) => item.topic !== 'reading' || list[i - 1]?.group !== item.group)
+      .slice(0, sectionKeys.length)
+    expect(new Set(first.map(item => sectionOf(item.topic)))).toEqual(new Set(sectionKeys))
+  })
+
+  it('原题和交互题共用进度并去重，先订正再练新题，已掌握的排最后', () => {
+    const original = items.find(item => item.id === 'lang-polyphone-u1-l3-wei')!
+    const interactive = { ...original, id: 'ex-' + original.id }
+    const known = words.items.find(item => item.id === 'word-海洋')!
+    const fresh = words.items.find(item => item !== known)!
+    const list = chooseRound([known, fresh, original, interactive], { [original.id]: 'weak', [known.id]: 'correct' })
+    expect(list.map(item => sourceId(item.id))).toEqual([original.id, fresh.id, known.id])
+    expect(chooseRound([fresh, original], { [interactive.id]: 'weak' })[0]).toBe(original)
+  })
+
+  it('多篇阅读优先练有错题的篇目，综合轮换也保持篇内连贯和原题序', () => {
+    const prints = items.filter(item => item.id.startsWith('read-story-prints-'))
+    const seeds = items.filter(item => item.id.startsWith('read-story-seeds-'))
+    const results = { 'ex-read-story-seeds-order': 'weak' } as const
+    expect(chooseRound([...prints, ...seeds], results)).toEqual([...seeds, ...prints])
+    const word = words.items[0]
+    expect(chooseRound([...prints, word, ...seeds], results, true)).toEqual([...seeds, word, ...prints])
+  })
+
+  it.each(['expression', 'recite'])('%s 单项练习保留全部所选题', topic => {
+    const scope = items.filter(item => item.topic === topic)
+    expect(scope.length).toBeGreaterThan(1)
+    expect(chooseRound(scope, {}).map(item => item.id).sort()).toEqual(scope.map(item => item.id).sort())
   })
 })

@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { exerciseBank, exerciseOf } from '../../../packages/chinese/src/final-review/exerciseBank'
 import { ExerciseRecorder } from '../../../packages/chinese/src/final-review/exerciseRecorder'
 import { languageItems } from '../../../packages/chinese/src/final-review/language'
@@ -72,7 +72,7 @@ describe('语文专项互动题', () => {
     click('检查答案')
     expect(screen.getByText('长出后腿 → 长出前腿 → 尾巴变短 → 尾巴不见了')).toBeInTheDocument()
     click('留着再练 · 完成')
-    expect(mark).toHaveBeenCalledWith('weak')
+    expect(mark).toHaveBeenCalledWith('wrong')
   })
 
   it('开放题对照要点由孩子自己核对，不记成自动判对', () => {
@@ -84,6 +84,76 @@ describe('语文专项互动题', () => {
     expect(screen.getByText('看知识点')).toBeInTheDocument()
     click('我会了')
     expect(mark).toHaveBeenCalledWith('self')
+  })
+})
+
+describe('分项自测本机草稿', () => {
+  beforeEach(() => {
+    const drafts = new Map<string, string>()
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => drafts.get(key) ?? null,
+      setItem: (key: string, value: string) => drafts.set(key, value),
+      removeItem: (key: string) => drafts.delete(key),
+    })
+  })
+
+  it('切换账号或题目不显示原来的写话，回到本题可以续写', () => {
+    const props = { item: item('read-express-note'), remaining: 2, completed: 3, saving: false, onMark: vi.fn() }
+    const view = render(<ReviewPractice {...props} draftKey="test:a:note" />)
+    const input = () => screen.getByLabelText('我的写话')
+    expect(screen.getByText('已完成 3 / 5 题')).toBeInTheDocument()
+    fireEvent.change(input(), { target: { value: '小乐，明天一起读书。' } })
+    view.rerender(<ReviewPractice {...props} draftKey="test:b:note" />)
+    expect(input()).toHaveValue('')
+    fireEvent.change(input(), { target: { value: '我们去操场吧。' } })
+    view.rerender(<ReviewPractice {...props} item={item('read-express-note-repair')} draftKey="test:a:note" />)
+    expect(input()).toHaveValue('')
+    view.rerender(<ReviewPractice {...props} draftKey="test:a:note" />)
+    expect(input()).toHaveValue('小乐，明天一起读书。')
+    expect(input()).not.toHaveAttribute('readonly')
+    expect(props.onMark).not.toHaveBeenCalled()
+  })
+
+  it('退出后从未填的空继续，核对后重新进入也不会自动提交', () => {
+    const props = { item: item('ex-lang-sentence-u6-l16-same-time'), draftKey: 'test:a:fill',
+      remaining: 1, saving: false, onMark: vi.fn() }
+    const first = render(<ReviewPractice {...props} />)
+    click('一边')
+    first.unmount()
+    const resumed = render(<ReviewPractice {...props} />)
+    expect(screen.getByRole('button', { name: '第1空，一边' })).toBeInTheDocument()
+    click('一边')
+    click('检查答案')
+    resumed.unmount()
+    render(<ReviewPractice {...props} />)
+    expect(screen.getByText('答对了！')).toBeInTheDocument()
+    expect(props.onMark).not.toHaveBeenCalled()
+    click('完成')
+    expect(props.onMark).toHaveBeenCalledWith('correct')
+  })
+
+  it('单选按选中的内容恢复，确认后才标记答错', () => {
+    const props = { item: item('read-express-ask'), draftKey: 'test:a:ask', remaining: 1, saving: false, onMark: vi.fn() }
+    const first = render(<ReviewPractice {...props} />)
+    const choice = '请问，你家的小乌龟有多大？'
+    click(choice)
+    first.unmount()
+    render(<ReviewPractice {...props} />)
+    expect(screen.getByRole('button', { name: choice })).toHaveAttribute('aria-pressed', 'true')
+    expect(props.onMark).not.toHaveBeenCalled()
+    click('留着再练 · 完成')
+    expect(props.onMark).toHaveBeenCalledWith('wrong')
+  })
+
+  it('恢复笔迹后撤销，重新进入仍保留撤销结果', () => {
+    const task = { ...item('read-express-note'), id: 'test-ink', ink: true, write: false, answer: '字' }
+    const props = { item: task, draftKey: 'test:a:ink', remaining: 1, saving: false, onMark: vi.fn() }
+    localStorage.setItem(props.draftKey, JSON.stringify({ id: task.id, ink: { 0: [[{ x: 20, y: 30 }]] } }))
+    const first = render(<ReviewPractice {...props} />)
+    click('撤销第1个字最后一笔')
+    first.unmount()
+    render(<ReviewPractice {...props} />)
+    expect(screen.queryByRole('button', { name: '撤销第1个字最后一笔' })).toBeNull()
   })
 })
 

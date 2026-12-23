@@ -1,27 +1,49 @@
 import { useMemo, useRef, useState } from 'react'
 import { AppDialog } from '@rosie/ui'
 import { Button } from '@rosie/ui/themes'
+import { chineseSpecialPlanProgressStore } from '../special/plans'
 import { ReviewPractice } from './ReviewPractice'
 import { exerciseBank } from './exerciseBank'
-import { chooseRound, sourceId } from './sections'
+import { chooseRound, isPictureWriting, resultOf, sourceId } from './sections'
 import type { ReviewItem } from './types'
 import type { useReviewProgress } from './useReviewProgress'
 
-export function useTrainingRound(items: ReviewItem[], progress: ReturnType<typeof useReviewProgress>, limit: number, historyPending: boolean) {
+export function useTrainingRound(items: ReviewItem[], progress: ReturnType<typeof useReviewProgress>,
+  historyPending: boolean, onSharedProgress?: () => void) {
   const { results, ready, saving, error, save } = progress
   const [open, setOpen] = useState(false)
-  const [replacement, setReplacement] = useState<string[] | null>(null)
+  const changedWords = useRef(false)
+  function close() {
+    setOpen(false)
+    if (changedWords.current) {
+      changedWords.current = false
+      onSharedProgress?.()
+    }
+  }
+  const [replacement, setReplacement] = useState<{ ids: string[]; skip: boolean; repeat?: boolean } | null>(null)
   const [finished, setFinished] = useState(false)
   const returnFocus = useRef<HTMLElement | null>(null)
   // 历史题号继续有效。升级后的同一题按同一个知识点展示进度。
   const byId = useMemo(() => new Map([...items, ...exerciseBank(items)].map(item => [item.id, item])), [items])
-  const queue = progress.queue.filter(id => byId.has(id))
+  const queue = progress.queue.filter(id => byId.has(id) && (!progress.skip || !resultOf(id, results)))
   const active = byId.get(queue[0])
-  const waiting = historyPending && progress.queue.some(id => id.startsWith('retry-'))
-  const disabled = saving || !ready || waiting
+  const completed = progress.completed ?? 0
+  const waiting = historyPending && (progress.skip || progress.queue.some(id => id.startsWith('retry-')))
+  const disabled = saving || !ready || historyPending
+  const draftKey = active && progress.userId
+    ? ['rosie:chinese:review-draft', progress.userId, progress.pictureOnly ? 'picture' : 'training', progress.run, active.id].join(':')
+    : undefined
 
-  async function start(ids: string[]) {
-    if (!ids.length || !await save(ids)) return
+  function clearDraft() {
+    if (!draftKey) return
+    try { localStorage.removeItem(draftKey) } catch { /* Storage may be disabled. */ }
+  }
+
+  async function start(ids: string[], skip: boolean) {
+    if (!ids.length) return
+    const saved = skip ? await save(ids) : await save(ids, {}, false)
+    if (!saved) return
+    clearDraft()
     setReplacement(null)
     setFinished(false)
     setOpen(true)
@@ -33,53 +55,72 @@ export function useTrainingRound(items: ReviewItem[], progress: ReturnType<typeo
     setFinished(false)
   }
 
-  function practice(list: ReviewItem[], mix = false) {
-    practiceInOrder(chooseRound(list, results, limit, mix))
+  function practice(list: ReviewItem[], mix = false, skip = true) {
+    if (disabled || !list.length) return
+    const pool = skip ? list.filter(item => !resultOf(item.id, results)) : list
+    if (!pool.length) {
+      returnFocus.current = document.activeElement as HTMLElement
+      setReplacement({ ids: exerciseBank(chooseRound(list, results, mix)).map(item => item.id), skip: false, repeat: true })
+      return
+    }
+    practiceInOrder(chooseRound(pool, results, mix), skip)
   }
 
-  // 看图写话可逐题选练或按图册顺序练。与常规训练共用进度和换组确认。
-  function practiceInOrder(list: ReviewItem[]) {
+  function practiceInOrder(list: ReviewItem[], skip = true) {
     if (disabled || !list.length) return
     returnFocus.current = document.activeElement as HTMLElement
     const ids = exerciseBank(list).map(item => item.id)
-    if (queue.length && ids.join('|') !== queue.join('|')) setReplacement(ids)
+    if (queue.length && ids.join('|') !== queue.join('|')) setReplacement({ ids, skip })
     else if (queue.length) resume()
-    else void start(ids)
+    else void start(ids, skip)
   }
 
   const retry = <div role="alert" className="flex flex-wrap items-center gap-2 text-red-800">
     {error}
     <Button variant="soft" color="red" disabled={saving} onClick={() => {
-      setOpen(false); setReplacement(null); progress.retry()
+      close(); setReplacement(null); progress.retry()
     }}>重新加载</Button>
   </div>
 
   const dialogs = <>
-    <AppDialog title={finished ? '这组练完了' : '专项训练'} presentation="bottom-drawer"
-      open={open} returnFocusRef={returnFocus} closeDisabled={saving} onOpenChange={setOpen}
+    <AppDialog title={finished ? '练习完成' : active && isPictureWriting(active) ? '看图写话' : '分项自测'} presentation="bottom-drawer"
+      open={open} returnFocusRef={returnFocus} closeDisabled={saving} onOpenChange={value => value ? setOpen(true) : close()}
       footer={<div className="flex flex-wrap items-center justify-between gap-2">
-        {error ? retry : <span className="text-sm text-text-secondary">{saving ? '正在保存…' : '自评单独记录，不改手写成绩'}</span>}
-        <Button disabled={saving} color="gray" variant="soft" onClick={() => setOpen(false)}>{finished ? '返回' : '稍后续练'}</Button>
+        {error ? retry : <span className="text-sm text-text-secondary">{saving ? '正在保存…' : '提交后自动保存进度'}</span>}
+        <Button disabled={saving} color="gray" variant="soft" onClick={close}>{finished ? '返回' : '稍后续练'}</Button>
       </div>}>
-      {active ? <ReviewPractice key={active.id} item={active} saving={saving} remaining={queue.length}
+      {active ? <ReviewPractice key={active.id} item={active} saving={saving} remaining={queue.length} completed={completed} draftKey={draftKey}
         onMark={async result => {
           const id = sourceId(active.id)
-          if (await save(queue.slice(1), { [id]: result }) && queue.length === 1) setFinished(true)
-        }} /> : <p className="py-6 text-center">{finished ? '练习已保存。需要巩固的题可以在“错题重练”中找到。' : '本组题目已调整，请重新选择。'}</p>}
+          if (await save(queue.slice(1), { [id]: result })) {
+            clearDraft()
+            if (id.startsWith('word-')) {
+              changedWords.current = true
+              chineseSpecialPlanProgressStore.invalidate(progress.userId)
+            }
+            if (queue.length === 1) setFinished(true)
+          }
+        }} /> : <p className="py-6 text-center">{finished ? '练习已保存。需要巩固的题可以在“错题重练”中找到。' : '题目已调整，请重新选择。'}</p>}
     </AppDialog>
-    <AppDialog title="还有一组没练完" presentation="bottom-drawer" compactBottomDrawer
+    <AppDialog title={replacement?.repeat ? '这些题已经练过了' : '上次练习还没完成'} presentation="bottom-drawer" compactBottomDrawer
       open={!!replacement} returnFocusRef={returnFocus} closeDisabled={saving} onOpenChange={v => { if (!v) setReplacement(null) }}>
-      <p>继续上次剩下的 {queue.length} 题，或换成新的一组。已完成的题保留记录。</p>
+      {queue.length ? <p>上次还剩 {queue.length} 题。换题后会保留已练记录，清除当前题的草稿。</p> :
+        <p>所选题目都已完成，可以再练一次。</p>}
       <div className="my-4 flex flex-wrap gap-3">
-        <Button disabled={saving} onClick={() => { setReplacement(null); setOpen(true) }}>继续上次</Button>
-        <Button disabled={saving} color="orange" variant="soft" onClick={() => replacement && start(replacement)}>换成新的一组</Button>
+        <Button disabled={saving} onClick={() => { setReplacement(null); if (queue.length) setOpen(true) }}>
+          {queue.length ? '继续上次' : '返回'}
+        </Button>
+        <Button disabled={saving} color="orange" variant="soft" onClick={() => replacement && start(replacement.ids, replacement.skip)}>
+          {replacement?.repeat ? '再练一次' : '按新范围开始'}
+        </Button>
       </div>
       {error && retry}
     </AppDialog>
   </>
   return {
     dialogs, resume, practice, practiceInOrder, disabled,
-    remaining: waiting ? 0 : queue.length, activeStory: active?.story,
+    completed, total: completed + queue.length,
+    remaining: waiting ? 0 : queue.length,
     alert: error && !open && !replacement ? retry : null,
   }
 }

@@ -16,9 +16,26 @@ export const sections = {
 export type SectionKey = keyof typeof sections
 export const sectionKeys = Object.keys(sections) as SectionKey[]
 
+export const sectionIllustrations: Record<SectionKey, string> = {
+  sounds: '/english-adventure/practice.webp',
+  writing: '/math-adventure/notes.webp',
+  words: '/english-adventure/notebook.webp',
+  vocabulary: '/english-adventure/words.webp',
+  sentence: '/english-adventure/grammar.webp',
+  dictionary: '/english-adventure/library.webp',
+  recite: '/home-stickers/calligraphy.webp',
+  text: '/home-stickers/story-house.webp',
+  reading: '/english-adventure/reading.webp',
+  expression: '/chinese-adventure/rosie-writing.webp',
+}
+
 export function sectionOf(topic: ReviewTopic): SectionKey {
   if (topic === 'recognize' || topic === 'polyphone') return 'sounds'
   return topic === 'confusable' ? 'writing' : topic
+}
+
+export function isPictureWriting(item: ReviewItem) {
+  return item.id === 'picture-story' || !!item.story
 }
 
 export function groupName(item: ReviewItem) {
@@ -36,6 +53,15 @@ export function byGroup(list: ReviewItem[]) {
     groups.get(name)!.push(item)
   }
   return [...groups]
+}
+
+export function trainingGroups(section: SectionKey, list: ReviewItem[]) {
+  const groups = byGroup(list)
+  if (section === 'words') {
+    const repeated = list.filter(item => item.frequent)
+    if (repeated.length) groups.unshift(['样题复现词', repeated])
+  }
+  return groups
 }
 
 // 题型名称走分类检索。普通字词即使以“字”或“词”结尾，也应能查到书写依据。
@@ -65,33 +91,43 @@ export function resultOf(id: string, results: Results) {
   return results[base] ?? results['ex-' + base]
 }
 
+export function needsRetry(item: ReviewItem, results: Results) {
+  const status = resultOf(item.id, results)
+  return status === 'weak' || status === 'wrong' || (!status && item.id.startsWith('retry-') && !item.id.startsWith('retry-missed-'))
+}
+
 function rank(item: ReviewItem, results: Results) {
   const status = resultOf(item.id, results)
-  return status === 'weak' ? 0 : status ? 3 : item.priority === 'core' ? 1 : 2
+  return status === 'weak' || status === 'wrong' ? 0 : status ? 3 : item.priority === 'core' ? 1 : 2
 }
 
-function interleave(groups: ReviewItem[][], count: number) {
+function interleave(groups: ReviewItem[][]) {
   const picked: ReviewItem[] = []
-  for (let i = 0; picked.length < count; i++) {
-    const layer = groups.flatMap(group => group[i] ? [group[i]] : [])
-    if (!layer.length) break
-    picked.push(...layer)
+  const longest = Math.max(0, ...groups.map(group => group.length))
+  for (let i = 0; i < longest; i++) {
+    for (const group of groups) if (group[i]) picked.push(group[i])
   }
-  return picked.slice(0, count)
+  return picked
 }
 
-export function chooseRound(items: ReviewItem[], results: Results, count: number, mix = false) {
+export function chooseRound(items: ReviewItem[], results: Results, mix = false) {
   const unique = [...new Map(items.map(item => [sourceId(item.id), item])).values()]
-  const ordered = [...unique].sort((a, b) => rank(a, results) - rank(b, results))
-  if (!ordered.length) return []
-  if (!mix && ordered.every(item => item.topic === 'reading')) {
-    return unique.filter(item => item.group === ordered[0].group)
-  }
-  if (!mix && ordered.every(item => item.topic === 'expression' || item.topic === 'recite')) return ordered.slice(0, 1)
+  // 每篇按最需要练习的一题参与轮换，排好后按原顺序展开本次选中的题。
+  const passages = new Map(byGroup(unique.filter(item => item.topic === 'reading')))
+  const seen = new Set<string>()
+  const ordered = unique.sort((a, b) => rank(a, results) - rank(b, results)).filter(item => {
+    if (item.topic !== 'reading') return true
+    if (seen.has(item.group)) return false
+    seen.add(item.group)
+    return true
+  })
+  let queue: ReviewItem[]
   if (mix) {
-    const pools = sectionKeys.map(key => ordered.filter(item => sectionOf(item.topic) === key))
-    return interleave(pools.sort((a, b) => (a.length ? rank(a[0], results) : 4) - (b.length ? rank(b[0], results) : 4)), count)
+    const pools = sectionKeys.map(key => ordered.filter(item => sectionOf(item.topic) === key)).filter(pool => pool.length)
+    queue = interleave(pools.sort((a, b) => rank(a[0], results) - rank(b[0], results)))
+  } else {
+    queue = [0,1,2,3].flatMap(n => interleave(byGroup(ordered.filter(item => rank(item, results) === n))
+      .map(([, list]) => list)))
   }
-  return [0,1,2,3].flatMap(n => interleave(byGroup(ordered.filter(item => rank(item, results) === n))
-    .map(([, list]) => list), count)).slice(0, count)
+  return queue.flatMap(item => item.topic === 'reading' ? passages.get(item.group)! : [item])
 }

@@ -1,20 +1,20 @@
 import Link from 'next/link'
 import { AppDialog, StickerCard } from '@rosie/ui'
-import { Badge, Button, Select } from '@rosie/ui/themes'
+import { Badge, Button } from '@rosie/ui/themes'
 import { specialPracticeHref } from '../special/selection'
 import { specialKindLabels } from '../special/types'
 import type { SpecialKind } from '../special/bank'
 import { WritingOptionsButton } from '../writing-options'
 import { allUnits } from './guide'
-import { byGroup, resultOf, sections, type SectionKey } from './sections'
+import { needsRetry, resultOf, sections, trainingGroups, type SectionKey } from './sections'
 import type { ReviewItem } from './types'
 import type { Results } from './useReviewProgress'
 import { ReviewSources, UnitChecklist } from './ReviewDirectory'
 import { WordAudit } from './WordAudit'
 import type { buildWordReview } from './wordBank'
 
-export type Settings = { units: number[]; limit: number }
-export const defaultSettings: Settings = { units: allUnits, limit: 10 }
+export type Settings = { units: number[] }
+export const defaultSettings: Settings = { units: allUnits }
 const formal: Partial<Record<SectionKey, SpecialKind[]>> = {
   writing: ['pinyin', 'character', 'radical', 'stroke-order'],
   words: ['word', 'extension'],
@@ -25,37 +25,25 @@ export function SettingsMenu({ settings, update, words, results }: {
   settings: Settings; update: (s: Settings) => void
   words: ReturnType<typeof buildWordReview>; results: Results
 }) {
-  const { units, limit } = settings
+  const { units } = settings
   return <AppDialog title="练习设置" presentation="bottom-drawer" compactBottomDrawer
-    trigger={<Button type="button" variant="soft" color="gray">设置</Button>}>
+    trigger={<Button type="button" variant="soft" color="gray">范围与设置</Button>}>
     <div className="mx-auto max-w-xl space-y-4 pb-4">
       <h3 className="font-bold">复习范围</h3>
       <div className="flex flex-wrap gap-2">
         <Button color="teal" variant={units.length === 8 ? 'solid' : 'soft'}
-          onClick={() => update({ units: allUnits, limit })}>全册</Button>
+          onClick={() => update({ units: allUnits })}>全册</Button>
         {allUnits.map(unit => {
           const selected = units.length < 8 && units.includes(unit)
           return <Button key={unit} color="teal" variant={selected ? 'solid' : 'soft'} aria-pressed={selected}
-            onClick={() => update({ limit, units: units.length === 8 ? [unit] : selected ?
+            onClick={() => update({ units: units.length === 8 ? [unit] : selected ?
               units.length === 1 ? allUnits : units.filter(n => n !== unit) : [...units, unit].sort() })}>
             {unit} 单元
           </Button>
         })}
       </div>
-      <div className="flex items-center justify-between gap-3">
-        <span className="font-bold">每组题量</span>
-        <Select.Root value={String(limit)} onValueChange={n => update({ units, limit: Number(n) })}>
-          <Select.Trigger aria-label="每组题量" />
-          <Select.Content>{[5,10,20,50].map(n => <Select.Item key={n} value={String(n)}>{n} 题</Select.Item>)}</Select.Content>
-        </Select.Root>
-      </div>
-      <p className="text-sm leading-6 text-text-secondary">优先练错题和还没练的题。单练阅读每次一篇，背诵和写话每次一题。正式手写按原计划或所选课次连续练习。</p>
-      <div className="flex flex-wrap gap-2">
-        <WritingOptionsButton />
-        <Button asChild variant="soft" color="teal">
-          <Link href={specialPracticeHref({ book: 'g2a', units, kinds: ['word'], order: 'lesson' })}>按课练习与排计划</Link>
-        </Button>
-      </div>
+      <p className="text-sm leading-6 text-text-secondary">按所选范围连续练习，默认跳过已练题，进度自动保存。错题和不确定的题可单独重练。</p>
+      <WritingOptionsButton />
       <h3 className="border-t border-kid-line pt-4 font-bold">家长查阅</h3>
       <div className="flex flex-wrap gap-2">
         <WordAudit rows={words.rows} coverage={words.coverage} results={results} />
@@ -81,9 +69,7 @@ export function formalLink(units: number[], kind: SpecialKind) {
 }
 
 export function TrainingMenu({ section, list, results, units, practice, disabled, searching }: MenuProps) {
-  const groups = byGroup(list)
-  const repeated = list.filter(item => item.frequent)
-  if (section === 'words' && repeated.length) groups.unshift(['样题复现词', repeated])
+  const groups = trainingGroups(section, list)
   return <div className="space-y-4">
     {!searching && formal[section] && <StickerCard variant="soft" tone="mint" className="space-y-2">
       <h3 className="font-bold">手写与批改</h3>
@@ -92,12 +78,12 @@ export function TrainingMenu({ section, list, results, units, practice, disabled
           <Link prefetch={false} href={formalLink(units, kind)}>{specialKindLabels[kind]}</Link>
         </Button>)}
       </div>
-      <p className="text-sm text-text-secondary">选写字默认给出，不计分。已提交的整题默认略过，重练时可在“设置 → 按课练习与排计划”里关闭“跳过已练”。</p>
+      <p className="text-sm text-text-secondary">选写字默认给出，不计分。想重练已提交的题，可返回专项关闭“跳过已练”。</p>
     </StickerCard>}
     {!!groups.length && <StickerCard size="sm" elevation="flat">
-      <h3 className="px-2 py-1 font-bold">{sections[section][0]} · 分组练习</h3>
+      <h3 className="px-2 py-1 font-bold">{sections[section][0]} · 选择题组</h3>
       <ul className="divide-y divide-kid-line">{groups.map(([name, group]) => {
-        const weak = group.filter(item => resultOf(item.id, results) === 'weak')
+        const weak = group.filter(item => needsRetry(item, results))
         const done = group.filter(item => resultOf(item.id, results)).length
         return <li key={name} className="flex items-center gap-3 px-2 py-3">
           <div className="min-w-0 flex-1">

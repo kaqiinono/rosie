@@ -152,7 +152,7 @@ export default function ChineseHomePage({ bookSlug: bookSlugProp }: ChineseHomeP
                 />
                 <span className="text-text-primary text-lg leading-tight font-black">{link.label}</span>
                 <span className="text-text-secondary mt-1 text-xs leading-snug font-semibold">
-                  {bookSlug === 'g2a' && link.path === 'special' ? '全册知识总结 · 十类训练' : link.description}
+                  {bookSlug === 'g2a' && link.path === 'special' ? '按课练习 · 看图写话 · 自测' : link.description}
                 </span>
               </Link>
             </StickerCard>

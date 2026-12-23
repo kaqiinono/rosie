@@ -1,7 +1,8 @@
 'use client'
 
+import Link from 'next/link'
 import { Button } from '@rosie/ui/themes'
-import { groupName, type SectionKey } from './sections'
+import { groupName, isPictureWriting, type SectionKey } from './sections'
 import { HandbookRow, LetterRow, PronunciationRow } from './HandbookRows'
 import type { ReviewItem } from './types'
 
@@ -83,8 +84,10 @@ export function Handbook({ section, items, masked, practice }: Props) {
       <header className="flex break-after-avoid flex-wrap items-center gap-2 border-y-2 border-kid-line bg-orange-50 px-2 py-2 print:py-1">
         <h3 className="min-w-28 flex-1 text-lg font-bold text-orange-950">{name}</h3>
         <span className="text-sm text-text-secondary">{list.length} 项</span>
-        <Button color="orange" variant="soft" size="2" aria-label={'练习' + name}
-          className="print:hidden!" onClick={() => practice(list)}>练这组</Button>
+        {list.every(isPictureWriting) ? <Button asChild color="orange" variant="soft" size="2" className="print:hidden!">
+          <Link href="/chinese/g2a/special?topic=picture-writing">去看图写话</Link>
+        </Button> : <Button color="orange" variant="soft" size="2" aria-label={'练习' + name}
+          className="print:hidden!" onClick={() => practice(list)}>练这组</Button>}
       </header>
       <Content key={masked ? 'hidden' : 'shown'} items={list} masked={masked} practice={practice} />
       {groups.length > 1 && <a href={'#' + index} className="inline-block py-1 text-sm font-bold text-teal-800 print:hidden">↑ 回到小目录</a>}

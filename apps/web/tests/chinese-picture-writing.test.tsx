@@ -91,35 +91,48 @@ it('放大时可逐幅看图，关闭后自己的句子还在', async () => {
   expect(input).toHaveValue('我写的开头')
 })
 
-it('从专项练习直达，跳过已练，只把未练的写话题放进队列', async () => {
+it('从专项练习直达看图写话，独立续练双图和四幅图，跳过已练并在换组前确认', async () => {
   const save = vi.fn().mockResolvedValue(true)
-  const queue: string[] = []
+  const saveReview = vi.fn().mockResolvedValue(true)
+  const pictureQueue: string[] = []
+  const pair = expressionItems.find(item => item.id === 'picture-story')!
   vi.doMock('../../../packages/chinese/src/context/ChineseContext', () => ({
     useChineseContext: () => ({ user: { id: 'child' }, bookSlug: 'g2a', lessonGroups: [], chars: [],
       reviewHolds: [], isCharDataReady: true }),
   }))
   vi.doMock('../../../packages/chinese/src/final-review/useReviewProgress', () => ({
-    useReviewProgress: () => ({ results: { [items[0].id]: 'self' }, queue, ready: true, save }),
+    useReviewProgress: (_userId: string, pictureOnly = false) => ({
+      results: { [items[0].id]: 'self' }, ready: true,
+      queue: pictureOnly ? pictureQueue : ['read-express-animal'],
+      save: pictureOnly ? save : saveReview,
+    }),
   }))
   vi.doMock('../../../packages/chinese/src/final-review/useFormalHistory', () => ({
-    useFormalHistory: () => ({ mistakes: [], missed: [], completed: 0, pendingCount: 0 }),
+    useFormalHistory: () => ({ mistakes: [], missed: [], completed: 0, pendingCount: 0, resumeId: 'draft' }),
   }))
   const { ChineseFinalReviewPage } = await import('../../../packages/chinese/src/final-review/ChineseFinalReviewPage')
   const { rerender } = render(<ChineseFinalReviewPage dailyWords={[]} />)
-  expect(screen.getByRole('link', { name: '看图写话 · 四幅图' })).toHaveAttribute('href', '/chinese/g2a/special?topic=picture-writing')
+  expect(screen.getByText('分项自测')).toBeInTheDocument()
+  expect(screen.getByText('上次还剩 1 题')).toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: /看图写话/ })).toBeNull()
+  expect(screen.queryByText('继续手写')).toBeNull()
   rerender(<ChineseFinalReviewPage dailyWords={[]} pictureOnly />)
-  expect(screen.getByText('已练 1 / 14')).toBeInTheDocument()
+  expect(screen.getByText('已练 1 / 15')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: '练习' + pair.title })).toBeInTheDocument()
+  expect(screen.getAllByRole('button', { name: /^练习/ })).toHaveLength(15)
   fireEvent.click(screen.getByText('按顺序练'))
-  await waitFor(() => expect(save).toHaveBeenCalledWith(items.slice(1).map(item => item.id)))
+  await waitFor(() => expect(save).toHaveBeenCalledWith([pair.id, ...items.slice(1).map(item => item.id)]))
   cleanup()
   save.mockClear()
-  queue.push('picture-story')
+  pictureQueue.push(pair.id)
   render(<ChineseFinalReviewPage dailyWords={[]} pictureOnly />)
+  expect(screen.getByRole('button', { name: '继续练习' })).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: '练习' + items[0].title }))
-  expect(screen.getByText('还有一组没练完')).toBeInTheDocument()
+  expect(screen.getByText('上次练习还没完成')).toBeInTheDocument()
   expect(save).not.toHaveBeenCalled()
-  fireEvent.click(screen.getByText('换成新的一组'))
+  fireEvent.click(screen.getByText('按新范围开始'))
   await waitFor(() => expect(save).toHaveBeenCalledWith([items[0].id]))
+  expect(saveReview).not.toHaveBeenCalled()
   vi.doUnmock('../../../packages/chinese/src/final-review/useFormalHistory')
   vi.doUnmock('../../../packages/chinese/src/context/ChineseContext')
   vi.doUnmock('../../../packages/chinese/src/final-review/useReviewProgress')

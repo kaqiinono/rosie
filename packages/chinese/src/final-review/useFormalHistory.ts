@@ -6,6 +6,7 @@ import { dailyWordScope } from './dailyScope'
 import type { ReviewItem } from './types'
 
 type FormalHistory = {
+  sharedIds?: string[]
   pendingCount: number
   resumeId?: string
   completed: number
@@ -52,8 +53,8 @@ export function formalRetry({ id, question, indices }: FormalMistake): ReviewIte
   }
 }
 
-export function useFormalHistory(userId: string) {
-  const [snapshot, setSnapshot] = useState<{ owner: string; history: FormalHistory }>()
+export function useFormalHistory(userId: string, revision = 0) {
+  const [snapshot, setSnapshot] = useState<{ owner: string; revision: number; history: FormalHistory }>()
   const [request, reload] = useState(0)
   useEffect(() => {
     if (!userId) return
@@ -65,14 +66,14 @@ export function useFormalHistory(userId: string) {
         const item = formalRetry({ ...row, id: 'missed-' + row.id })
         return item ? [{ ...item, group: '补写漏练字' }] : []
       })
-      setSnapshot({ owner: userId, history: { ...summary, mistakes: items, missed: catchUp } })
+      setSnapshot({ owner: userId, revision, history: { ...summary, mistakes: items, missed: catchUp } })
     }).catch(() => {
       if (!controller.signal.aborted) setSnapshot({
-        owner: userId, history: { ...empty, error: '暂时没能读取正式专项记录。可以先复习清单，稍后再试。' },
+        owner: userId, revision, history: { ...empty, error: '暂时没能读取正式专项记录。可以先复习清单，稍后再试。' },
       })
     })
     return () => controller.abort()
-  }, [userId, request])
-  const history = snapshot?.owner === userId ? snapshot.history : { ...empty, loading: true }
+  }, [userId, request, revision])
+  const history = snapshot?.owner === userId && snapshot.revision === revision ? snapshot.history : { ...empty, loading: true }
   return { ...history, retry: () => { setSnapshot(undefined); reload(n => n + 1) } }
 }

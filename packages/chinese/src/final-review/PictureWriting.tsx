@@ -5,7 +5,8 @@ import { useRef, useState } from 'react'
 import { AppDialog, ImageZoomTarget, StickerCard } from '@rosie/ui'
 import { Badge, Button, SegmentedControl } from '@rosie/ui/themes'
 import { writingExample, type WritingStory } from './picture-writing'
-import { resultOf } from './sections'
+import { PictureStory } from './PictureStory'
+import { needsRetry, resultOf } from './sections'
 import type { Results } from './useReviewProgress'
 import type { ReviewItem } from './types'
 
@@ -136,25 +137,33 @@ export function PictureWritingGroup({ items, results, practice, disabled }: {
     <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {items.map(item => {
         const story = item.story
-        if (!story) return null
+        if (!story && item.id !== 'picture-story') return null
+        const illustration = story ? <StoryImage story={story} /> : <PictureStory />
         const mark = resultOf(item.id, results)
+        const retry = needsRetry(item, results)
         return <StickerCard key={item.id} as="li" size="sm" elevation="sm" className="flex min-w-0 break-inside-avoid flex-col gap-3">
           <div className="flex flex-wrap items-center gap-2">
-            <h4 className="flex-1 text-lg font-black">{story.title}</h4>
-            {mark && <Badge color={mark === 'weak' ? 'orange' : 'teal'}>{mark === 'weak' ? '再练' : '已练'}</Badge>}
+            <h4 className="flex-1 text-lg font-black">{item.title}</h4>
+            {mark && <Badge color={retry ? 'orange' : 'teal'}>{retry ? '再练' : '已练'}</Badge>}
           </div>
-          <StoryImage story={story} />
-          <p className="flex-1 text-sm leading-6">{story.prompt}</p>
+          {illustration}
+          <p className="flex-1 text-sm leading-6">{item.prompt}</p>
           <div className="flex flex-wrap justify-between gap-2 print:hidden">
-            <AppDialog presentation="bottom-drawer" size="preview" title={story.title}
-              trigger={<Button variant="soft" color="teal" aria-label={'查看范文：' + story.title}>看范文</Button>}>
+            <AppDialog presentation="bottom-drawer" size="preview" title={item.title}
+              trigger={<Button variant="soft" color="teal" aria-label={'查看范文：' + item.title}>看范文</Button>}>
               <div className="mx-auto max-w-2xl space-y-4">
-                <StoryImage story={story} />
-                <StoryAnswer story={story} />
-                <StoryWords story={story} />
+                {illustration}
+                {story ? <>
+                  <StoryAnswer story={story} />
+                  <StoryWords story={story} />
+                </> : <>
+                  <h4 className="font-black">参考写话</h4>
+                  <p className="text-lg leading-9">{item.answer}</p>
+                  <p className="text-sm leading-6 text-text-secondary">{item.tip}</p>
+                </>}
               </div>
             </AppDialog>
-            <Button color="orange" disabled={disabled} aria-label={'练习' + story.title}
+            <Button color="orange" disabled={disabled} aria-label={'练习' + item.title}
               onClick={() => practice([item])}>{mark ? '再写一次' : '写一写'}</Button>
           </div>
         </StickerCard>

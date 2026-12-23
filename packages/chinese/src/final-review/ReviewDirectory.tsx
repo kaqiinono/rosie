@@ -1,8 +1,38 @@
-import { AppDialog } from '@rosie/ui'
+import Image from 'next/image'
+import { AppDialog, StickerCard } from '@rosie/ui'
 import { Button } from '@rosie/ui/themes'
 import { garden } from '../utils/g2a/summary-textbook'
 import { lessonGoals } from '../utils/g2a/summary-lesson-goals'
 import { UNITS } from '../utils/g2a/units'
+import { sectionIllustrations, sectionKeys, sectionOf, sections, type SectionKey } from './sections'
+import type { ReviewItem } from './types'
+
+export function ReviewDirectory({ items, searching, choose }: {
+  items: ReviewItem[]; searching: boolean; choose: (key: SectionKey) => void
+}) {
+  return <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
+    {sectionKeys.map(key => {
+      const list = items.filter(item => sectionOf(item.topic) === key)
+      if (!list.length) return null
+      const [label, description] = sections[key]
+      return <StickerCard interactive key={key} size="none" elevation="sm" className="min-w-0 overflow-hidden">
+        <Button variant="ghost" color="gray" highContrast m="0" aria-label={label}
+          className="group h-full! w-full min-w-0 justify-start! gap-3! p-4! text-left whitespace-normal!"
+          onClick={() => choose(key)}>
+          <Image src={sectionIllustrations[key]} alt="" width={52} height={52} unoptimized
+            className="size-12 shrink-0 object-contain motion-safe:transition-transform motion-safe:group-hover:-rotate-6" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-lg font-black">{label}</span>
+            <span className="mt-1 block text-sm leading-5 text-text-secondary">
+              {searching ? list.length + ' 项 · ' + [...new Set(list.map(item => item.title))].slice(0, 3).join('、') : description}
+            </span>
+          </span>
+          <span aria-hidden className="text-xl font-black text-orange-700">›</span>
+        </Button>
+      </StickerCard>
+    })}
+  </div>
+}
 
 export function UnitChecklist({ units }: { units: number[] }) {
   return <AppDialog title="按教材页码查漏 · 课后题和语文园地" presentation="bottom-drawer"
