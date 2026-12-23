@@ -29,14 +29,20 @@ const readings: Partial<Record<string,string>> = {
 }
 
 // 只对每日练的整词格应用。保留原格序号，多解题也只比对必写位置。
-function dailyDictation(q: Question, word: string, day: number, accepted = [word]): Question {
-  const { outside } = dailyWordScope(word, 0)
+function dailyDictation(q: Question, word: string, day: number): Question {
+  const { outside, early } = dailyWordScope(word, day)
   const given = Array.from(word, c => outside.includes(c) ? c : '')
-  const mark = outside ? '含选写字' : dailyWordScope(word, day).early ? '后面才学写' : ''
+  const mark = outside ? '含选写字' : early ? '课次提前 · 期末必写' : ''
   const repeat = wordSamples.some(sample => sample.words.includes(word))
+  // 先按原卷词确定格位。同音词必须和给出的每个字相符，才能取其余格判分。
+  const accepted = [word, ...(homophones[word] ?? [])].filter(variant => {
+    const chars = Array.from(variant)
+    return chars.length === given.length && given.every((char, i) => !char || char === chars[i])
+  })
   const required = accepted.map(variant => Array.from(variant).filter((_, i) => !given[i]).join(''))
   return {
     ...q, daily: { word, given, mark },
+    reference: accepted.join(' / '),
     title: q.title + (repeat ? ' · 样题复现' : ''),
     match: q.reviewOnly ? undefined : ([value]) => required.includes(value),
   }
@@ -45,16 +51,15 @@ function dailyDictation(q: Question, word: string, day: number, accepted = [word
 function dictation(page: Page, answer: string, box: Question['crop']): Question {
   const daily = /^g2a-cn-\d+$/.test(page.key)
   const reading = daily ? readings[answer] : undefined
-  const accepted = [answer,...(daily ? homophones[answer] ?? [] : [])]
   const reviewOnly = daily && answer === '几掌' ? '这个拼音缺少上下文。' :
     reading ? '卷面注音有出入，第二个字读轻声。' : undefined
   const q: Question = {
     title:'根据拼音写词语' + (reading ? ' · ' + reading : ''),
     crop:[box[0]-6,box[1]-23,box[2]+12,box[3]+25],
     fields:[{kind:'hanzi',box,count:Array.from(answer).length}], reviewOnly,
-    reference: accepted.join(' / '), match: reviewOnly ? undefined : ([word]) => accepted.includes(word),
+    reference: answer, match: reviewOnly ? undefined : ([word]) => word === answer,
   }
-  return daily ? dailyDictation(q,answer,page.page,accepted) : q
+  return daily ? dailyDictation(q,answer,page.page) : q
 }
 
 export function buildSheet(page: Page,src: string): Sheet {
@@ -63,14 +68,14 @@ export function buildSheet(page: Page,src: string): Sheet {
     const questions = page.key === 'g2a-cn-1' ? sheet.questions.map(q =>
       q.title === '看拼音写词语' ? dailyDictation(q,q.reference,page.page) : q
     ) : sheet.questions
-    return { ...sheet,questions,image:{src} }
+    return { ...sheet,questions,image:{src},...(page.key === 'g2a-cn-1' && {name:pageLabel(page),tab:page.group}) }
   }
   if (isGuide(page)) return {
     name:pageLabel(page)+' · 考点清单',tab:page.group,image:{src},width:714,
     questions:[{title:'读一读例题和解题思路',guide:true,crop:[0,0,714,1010],fields:[],reference:''}],
   }
   const choices = pageChoices(page.key)?.map(({title,crop,box,options,answer,reviewOnly}):Question => ({
-    title,crop,fields:[{kind:'choice',box,options,count:1}],
+    title,crop,fields:[options ? {kind:'choice',box,options,count:1} : {kind:'hanzi',box,count:1}],
     reviewOnly:reviewOnly ?? (answer==='?' ? '这道题有不同理解，请对照原卷讨论。' : undefined),
     reference:answer==='?' ? '' : answer,
     match:parts=>parts[0]===answer,

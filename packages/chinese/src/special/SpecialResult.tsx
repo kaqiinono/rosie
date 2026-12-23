@@ -2,7 +2,8 @@ import { AppDialog, StickerCard } from '@rosie/ui'
 import { Badge, Button } from '@rosie/ui/themes'
 import { useState } from 'react'
 import { SpecialInk } from './PracticeBoard'
-import type { GradedCell, SpecialAttempt } from './types'
+import { writingOrigin } from '../final-review/dailyScope'
+import { isG2aDictation, isOptionalWriting, type GradedCell, type SpecialAttempt } from './types'
 
 export const outcomeLabels: Record<GradedCell['outcome'], string> = {
   correct: '正确',
@@ -14,13 +15,17 @@ export const outcomeLabels: Record<GradedCell['outcome'], string> = {
   skipped: '已跳过',
 }
 
-export function resultSummary(cells: GradedCell[] | null) {
+export function outcomeLabel(outcome: GradedCell['outcome'], question?: SpecialAttempt['question']) {
+  return outcome === 'skipped' && question && isG2aDictation(question) ? '已给出' : outcomeLabels[outcome]
+}
+
+export function resultSummary(cells: GradedCell[] | null, question?: SpecialAttempt['question']) {
   if (!cells) return '未提交'
   const counts = { correct: 0, incorrect: 0, pending: 0, unanswered: 0, practice: 0, assisted: 0, skipped: 0 }
   for (const cell of cells) counts[cell.outcome]++
   const summary = (Object.keys(counts) as GradedCell['outcome'][])
     .filter(outcome => counts[outcome] > 0)
-    .map(outcome => `${counts[outcome]} 字${outcomeLabels[outcome]}`)
+    .map(outcome => `${counts[outcome]} 字${outcomeLabel(outcome, question)}`)
     .join(' · ')
   const scored = counts.correct + counts.incorrect
   if (counts.pending || !(counts.practice || counts.assisted || counts.skipped)) return summary
@@ -49,10 +54,15 @@ export function CellResult({ cell, question, index }: {
     correct: 'green', incorrect: 'red', pending: 'amber', unanswered: 'gray',
     practice: 'teal', assisted: 'orange', skipped: 'gray',
   } as const
-  const showWritingMode = question.kind === 'character' || question.unlearned?.includes(index)
+  const g2a = isG2aDictation(question)
+  const showWritingMode = question.kind === 'character' || question.unlearned?.includes(index) || (g2a && !!cell.writingAids)
   const description = showWritingMode && writingDescription(cell)
   return <>
-    <Badge color={colors[cell.outcome]} radius="full">{outcomeLabels[cell.outcome]}{cell.manual ? ' · 家长' : ''}</Badge>
+    <Badge color={colors[cell.outcome]} radius="full">{outcomeLabel(cell.outcome, question)}{cell.manual ? ' · 家长' : ''}</Badge>
+    {g2a && <span className="block text-sm text-text-secondary">
+      {isOptionalWriting(question, index) ? '选写' : cell.outcome === 'skipped' ? '期末需补写' : '必写'}
+      {' · '}{writingOrigin(Array.from(question.answer)[index])}
+    </span>}
     {description && <span className="block text-sm text-text-secondary">{description}</span>}
   </>
 }
@@ -71,7 +81,7 @@ export default function SpecialResult({ attempt }: { attempt: SpecialAttempt }) 
   const answer = Array.from(attempt.question.answer)
   const selected = zoom === null ? null : cells[zoom]
   return <StickerCard className="space-y-4">
-    <h2 className="text-lg font-extrabold">{resultSummary(attempt.cells)}</h2>
+    <h2 className="text-lg font-extrabold">{resultSummary(attempt.cells, attempt.question)}</h2>
     <CompletedPrompt attempt={attempt} />
     <div className="flex flex-wrap gap-3">
       {cells.map((cell, index) => (

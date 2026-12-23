@@ -1,11 +1,8 @@
-import { AppDialog, StickerCard } from '@rosie/ui'
-import { Badge, Button } from '@rosie/ui/themes'
-import { guide, topicKeys } from './guide'
+import { AppDialog } from '@rosie/ui'
+import { Button } from '@rosie/ui/themes'
 import { garden } from '../utils/g2a/summary-textbook'
 import { lessonGoals } from '../utils/g2a/summary-lesson-goals'
 import { UNITS } from '../utils/g2a/units'
-import { topics, type ReviewItem, type ReviewTopic } from './types'
-import type { Results } from './useReviewProgress'
 
 export function UnitChecklist({ units }: { units: number[] }) {
   return <AppDialog title="按教材页码查漏 · 课后题和语文园地" presentation="bottom-drawer"
@@ -33,9 +30,10 @@ export function ReviewSources() {
   return <AppDialog title="哪些内容先复习" presentation="bottom-drawer" compactBottomDrawer
     trigger={<Button color="gray" variant="soft">考点依据</Button>}>
     <div className="mx-auto max-w-2xl space-y-3 leading-7">
-      <p>按 2026 年秋季使用的<a className="font-bold underline" href="https://basic.smartedu.cn/tchMaterial/detail?contentType=assets_document&contentId=2ce8f153-7bff-4c97-b6db-9aac414fea19&catalogType=tchMaterial&subCatalog=dzjc">统编语文二上教材</a>整理。识字表、写字表和词语表见第 108—118 页。各校复习范围以老师通知为准。</p>
+      <p>按 2026 年秋季使用的<a className="font-bold underline" href="https://basic.smartedu.cn/tchMaterial/detail?contentType=assets_document&contentId=2ce8f153-7bff-4c97-b6db-9aac414fea19&catalogType=tchMaterial&subCatalog=dzjc">统编语文二上教材</a>整理。第 108—112 页为识字表，第 113—115 页为写字表，第 116—118 页为词语表。各校复习范围以老师通知为准。</p>
+      <p>期末累计一上 100 字、一下 200 字、二上 250 字，含园地。每个字单独查写字表，识字表只说明会认。即使整词没列入词语表，也可能每个字都学过写法。输入字词即可查书写要求。</p>
       <p>北京 2026 年 1 月公开报道中，5 个二年级语文活动案例都提到字词，4 个提到诗文背诵或吟诵，3 个提到讲述或分享，1 个提到查字典。统计的是报道提及次数，不能换算成北京全市的出题概率。</p>
-      <p>“先掌握”综合课后要求、园地练习和易混内容。“样题复现”单独按看拼音写词的样本统计。“选练”可按孩子的进度安排。</p>
+      <p>练习优先安排错题、课后要求和园地中的易混内容。“样题复现”单独按看拼音写词的样本统计。“选练”可按孩子的进度安排。</p>
       <p>关联词要会听懂、选用、补句和说完整的话。二上先练用法，不要求背关系名称。</p>
       <div className="flex flex-wrap gap-4 font-bold text-teal-800 underline">
         <a href="https://kfqgw.beijing.gov.cn/zwgkkfq/zfxxgk/fdzdgknr/zdmsxx/jy/202601/t20260119_4445664.html">北京经开区活动</a>
@@ -44,34 +42,4 @@ export function ReviewSources() {
       </div>
     </div>
   </AppDialog>
-}
-
-export function ReviewDirectory({ items, results, onSelect }: {
-  items: ReviewItem[]; results: Results; onSelect: (topic: ReviewTopic) => void
-}) {
-  return <StickerCard size="none" elevation="sm" className="px-4 sm:px-6">
-    <div className="hidden gap-5 border-b border-orange-200 py-4 text-sm font-bold text-text-secondary md:grid md:grid-cols-[10rem_1fr_1fr]">
-      <span>专项 · 已练 / 总数</span><span>要掌握什么</span><span>家长怎么问 · 孩子怎么答</span>
-    </div>
-    <ol className="divide-y divide-orange-100">
-      {topicKeys.map((topic, i) => {
-        const list = items.filter(item => item.topic === topic)
-        if (!list.length) return null
-        const weak = list.filter(item => results[item.id] === 'weak').length
-        return <li key={topic} className="grid break-inside-avoid gap-2 py-4 leading-7 md:grid-cols-[10rem_1fr_1fr] md:gap-5">
-          <div className="flex flex-wrap items-center gap-2 md:flex-col md:items-start">
-            <Button size="3" variant="ghost" color="teal" m="0" onClick={() => onSelect(topic)}>
-              {String(i + 1).padStart(2, '0')} {topics[topic][0]} ›
-            </Button>
-            <div className="flex flex-wrap gap-2">
-              <Badge color="gray">已练 {list.filter(item => results[item.id]).length} / {list.length}</Badge>
-              {weak > 0 && <Badge color="red">再练 {weak}</Badge>}
-            </div>
-          </div>
-          <p>{guide[topic].learn}</p>
-          <p className="text-teal-900">{guide[topic].ask}</p>
-        </li>
-      })}
-    </ol>
-  </StickerCard>
 }

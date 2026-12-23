@@ -10,7 +10,12 @@ export type WorkbookChoice = {
   reviewOnly?: string
 }
 
-export function pageChoices(key: string): WorkbookChoice[] | undefined {
+export type WorkbookItem = WorkbookChoice | (Omit<WorkbookChoice, 'options'> & {
+  kind: 'hanzi'
+  options?: never
+})
+
+export function pageChoices(key: string): WorkbookItem[] | undefined {
   return chineseChoices(key) ?? mathChoices(key)
 }
 

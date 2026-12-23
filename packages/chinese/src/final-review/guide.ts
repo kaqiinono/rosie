@@ -64,5 +64,4 @@ export const guide: Record<ReviewTopic, { learn: string; ask: string; trap: stri
   },
 }
 
-export const topicKeys = Object.keys(guide) as ReviewTopic[]
 export const allUnits = [1, 2, 3, 4, 5, 6, 7, 8]

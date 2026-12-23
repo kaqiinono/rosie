@@ -1,0 +1,135 @@
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { exerciseBank, exerciseOf } from '../../../packages/chinese/src/final-review/exerciseBank'
+import { ExerciseRecorder } from '../../../packages/chinese/src/final-review/exerciseRecorder'
+import { languageItems } from '../../../packages/chinese/src/final-review/language'
+import { readingItems } from '../../../packages/chinese/src/final-review/reading'
+import { ReviewPractice } from '../../../packages/chinese/src/final-review/ReviewPractice'
+
+const source = [...languageItems, ...readingItems]
+const bank = exerciseBank(source)
+const item = (name: string) => bank.find(task => task.id === name)!
+const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+describe('语文专项互动题', () => {
+  it('依照可见题库一题一练，筛选、换序、重新生成后不重号，不恢复隐藏题', () => {
+    expect(bank).toHaveLength(source.length)
+    expect(new Set(bank.map(task => task.id)).size).toBe(bank.length)
+    const filtered = source.filter(task => task.lessonKey !== 'u1-l1').reverse()
+    expect(exerciseBank(filtered)).toEqual(bank.filter(task => task.lessonKey !== 'u1-l1').reverse())
+    expect(exerciseBank(bank)).toEqual(bank)
+    bank.forEach((task, i) => {
+      const exercise = exerciseOf(task)
+      if (!exercise) return expect(task).toBe(source[i])
+      expect(task.id).toBe('ex-' + source[i].id)
+      expect(task.source).toBe(source[i].source)
+      expect(task.choices).toBeUndefined()
+      expect(new Set(exercise.options).size).toBe(exercise.options.length)
+      for (const answer of exercise.expected) expect(exercise.options, task.id).toContain(answer)
+      if (exercise.kind === 'fill') expect(exercise.fragments).toHaveLength(exercise.expected.length + 1)
+      if (exercise.kind === 'pair' || exercise.kind === 'sound') expect(exercise.labels).toHaveLength(exercise.expected.length)
+    })
+  })
+
+  it('按原词区分多音字，保留形近字、反义词和课文量词的实际对应关系', () => {
+    expect(exerciseOf(item('ex-lang-polyphone-u4-l9-sheng'))).toMatchObject({
+      kind: 'sound', labels: ['湖边的树木很茂盛。', '我帮妈妈盛饭。'], expected: ['shèng', 'chéng'],
+    })
+    expect(exerciseOf(item('ex-lang-confusable-u5-l11-ke'))).toMatchObject({ kind: 'fill', expected: ['渴', '喝'] })
+    expect(exerciseOf(item('ex-lang-vocabulary-u2-garden-opposite'))).toMatchObject({
+      kind: 'pair', labels: ['美', '爱', '贫', '冷'], expected: ['丑', '恨', '富', '暖'],
+    })
+    expect(exerciseOf(item('ex-lang-vocabulary-u6-l16-festival'))).toMatchObject({
+      labels: ['龙船', '花炮', '象脚鼓', '银碗'], expected: ['条条', '串串', '面', '只'],
+    })
+  })
+
+  it('关联词能重复选，填全才可以核对，确认后只提交一个结果', () => {
+    const mark = vi.fn()
+    render(<ReviewPractice item={item('ex-lang-sentence-u6-l16-same-time')} remaining={2} saving={false} onMark={mark}/>)
+    click('一边')
+    expect(screen.getByRole('button', { name: '检查答案' })).toBeDisabled()
+    click('一边')
+    click('检查答案')
+    expect(screen.getByText('答对了！')).toBeInTheDocument()
+    expect(mark).not.toHaveBeenCalled()
+    click('下一题')
+    expect(mark).toHaveBeenCalledWith('correct')
+    expect(mark).toHaveBeenCalledTimes(1)
+  })
+
+  it('排序支持移除并重排，选错后展示正确顺序并可留到下次再练', () => {
+    const mark = vi.fn()
+    render(<ReviewPractice item={item('ex-lang-sentence-u1-l1-order')} remaining={1} saving={false} onMark={mark}/>)
+    click('尾巴不见了')
+    click('第1步，尾巴不见了')
+    for (const step of ['长出前腿', '长出后腿', '尾巴变短', '尾巴不见了']) click(step)
+    click('检查答案')
+    expect(screen.getByText('长出后腿 → 长出前腿 → 尾巴变短 → 尾巴不见了')).toBeInTheDocument()
+    click('留着再练 · 完成')
+    expect(mark).toHaveBeenCalledWith('weak')
+  })
+
+  it('开放题对照要点由孩子自己核对，不记成自动判对', () => {
+    const mark = vi.fn()
+    render(<ReviewPractice item={item('read-express-note')} remaining={1} saving={false} onMark={mark}/>)
+    expect(screen.queryByText('看知识点')).toBeNull()
+    click('写好了，对一对')
+    expect(screen.getByText(/称呼写给小乐了吗/)).toBeInTheDocument()
+    expect(screen.getByText('看知识点')).toBeInTheDocument()
+    click('我会了')
+    expect(mark).toHaveBeenCalledWith('self')
+  })
+})
+
+describe('本机口语回听', () => {
+  it('离开题目后才获得权限，也要立即释放麦克风', async () => {
+    let resolve!: (stream: MediaStream) => void
+    const pending = new Promise<MediaStream>(done => { resolve = done })
+    const stop = vi.fn()
+    vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: () => pending } })
+    vi.stubGlobal('MediaRecorder', class {})
+    const view = render(<ExerciseRecorder finished={false}/>)
+    click('录音听一听')
+    view.unmount()
+    await act(async () => {
+      resolve({ getTracks: () => [{ stop }] } as unknown as MediaStream)
+      await pending
+    })
+    expect(stop).toHaveBeenCalledOnce()
+  })
+
+  it.each(['手动停录', '直接对答案'])('%s后释放麦克风，离开本题后释放本地回放地址', async mode => {
+    const stop = vi.fn()
+    const revokeObjectURL = vi.fn()
+    vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: async () => ({ getTracks: () => [{ stop }] }) } })
+    vi.stubGlobal('URL', class extends URL {
+      static createObjectURL = () => 'blob:local-voice'
+      static revokeObjectURL = revokeObjectURL
+    })
+    vi.stubGlobal('MediaRecorder', class {
+      state = 'inactive'
+      ondataavailable?: (e: { data: Blob }) => void
+      onstop?: () => void
+      start() { this.state = 'recording' }
+      stop() {
+        this.state = 'inactive'
+        this.ondataavailable?.({ data: new Blob(['audio']) })
+        this.onstop?.()
+      }
+    })
+    const view = render(<ExerciseRecorder finished={false}/>)
+    await act(async () => { click('录音听一听') })
+    if (mode === '手动停录') fireEvent.click(screen.getByText(/停止录音/))
+    else view.rerender(<ExerciseRecorder finished />)
+    expect(stop).toHaveBeenCalledOnce()
+    expect(screen.getByLabelText('我的录音')).toHaveAttribute('src', 'blob:local-voice')
+    view.unmount()
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:local-voice')
+  })
+})

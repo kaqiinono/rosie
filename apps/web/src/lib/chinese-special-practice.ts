@@ -1,9 +1,10 @@
 import 'server-only'
 import { createHash } from 'node:crypto'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { dailyWordScope } from '@rosie/chinese/daily-word-scope'
 import {
   parseWritingDraft, type WritingDraft,
-  isOptionalWriting, practiceOutcome, resolveCharacterChoice, decideInk, parseReading, type InkEvidence,
+  currentWritingScope, isOptionalWriting, practiceOutcome, resolveCharacterChoice, decideInk, parseReading, type InkEvidence,
   buildSpecialBank, readSpecialCatalog, specialProgress, specialQuestionHeld, specialKindsForBook, specialWordKind,
   hasRecitationTarget, specialLessonOptions, specialPracticeHref, WRITING_AIDS, type ChineseBookSlug, type GradedCell, type RecitationTarget,
   type SpecialAttempt, type SpecialKind, type SpecialQuestion, type PracticeOrder, type SpecialStartResult,
@@ -94,7 +95,7 @@ function present(row: Stored): SpecialAttempt & Required<Pick<SpecialAttempt, 'u
   if (scopeSkipPracticed === undefined && question.kind === 'word') {
     question.kind = specialWordKind(row.book, question.answer)
   }
-  return { id: row.id, book: row.book, question: resolveCharacterChoice(question, row.id), units: scopeUnits ?? [question.unit],
+  return { id: row.id, book: row.book, question: resolveCharacterChoice(row.cells === null ? currentWritingScope(question) : question, row.id), units: scopeUnits ?? [question.unit],
     lessonKeys: scopeLessonKeys, recitation: scopeRecitation, kinds: storedKinds(row.book, row.question), order: scopeOrder ?? 'lesson',
     skipPracticed: scopeSkipPracticed !== false,
     ...(row.cells === null && row.writing_draft && { draft: row.writing_draft }),
@@ -453,6 +454,97 @@ export async function readShelf(db: SupabaseClient, owner: string, book: string)
   return { recent: recent.map(present), pendingCount: pending.count ?? 0 }
 }
 
+type AttemptTimes = { id: string; submitted_at: string | null; in_round: boolean; saved: string | null }
+
+// 历史视图只含逐格结果。正式提交时间和草稿时间单独只取标量，不读取笔迹或草稿内容。
+async function formalRows(db: SupabaseClient, owner: string) {
+  const rows: (Stored & AttemptTimes)[] = []
+  const size = 500
+  for (let from = 0; ; from += size) {
+    const page = (table: string, columns: string) => db.from(table).select(columns)
+      .eq('user_id', owner).eq('book', 'g2a').order('created_at').order('id').range(from, from + size - 1)
+    const [history, metadata] = await Promise.all([
+      page(HISTORY, COLUMNS).returns<Stored[]>(),
+      page(TABLE, 'id,submitted_at,in_round,saved:writing_draft->>savedAt').returns<AttemptTimes[]>(),
+    ])
+    if (history.error) throw history.error
+    if (metadata.error) throw metadata.error
+    const times = new Map(metadata.data.map(row => [row.id, row]))
+    for (const row of history.data) {
+      const timing = times.get(row.id)
+      if (timing) rows.push({ ...row, ...timing })
+    }
+    if (history.data.length < size) return rows
+  }
+}
+
+export async function readFormalHistory(db: SupabaseClient, owner: string) {
+  const [rows, holds] = await Promise.all([formalRows(db, owner), reviewHolds(db, 'g2a')])
+  const latestPass = new Map<string, string>()
+  const submitted = new Set<string>()
+  // 与 chinese_special_latest_pass 一致，按轮次首题的预留时间识别最新一轮。
+  for (const row of rows) {
+    const { scopeGroup, scopePass, key } = row.question
+    if (scopeGroup && scopePass === row.id) latestPass.set(scopeGroup, row.id)
+    if (scopePass && row.cells) submitted.add(scopePass + ':' + key)
+  }
+  const completed = new Set<string>()
+  const decided = new Set<string>()
+  type ReviewTarget = { id: string; question: SpecialQuestion; indices: number[] }
+  const mistakes: ReviewTarget[] = []
+  const pendingPositions = new Set<string>()
+  const skipped = new Map<string, { id: string; question: SpecialQuestion; index: number }>()
+  let pendingCount = 0
+  let resumeId: string | undefined
+  let newest = 0
+  // 老记录没有提交时间，排在有时间的记录之后，同组按预留顺序从新到旧看。
+  rows.reverse().sort((a, b) => (b.submitted_at ?? '').localeCompare(a.submitted_at ?? ''))
+  for (const row of rows) {
+    const { key, scopeGroup, scopePass } = row.question
+    if (specialQuestionHeld(row.question, holds)) continue
+    if (!row.cells) {
+      const active = scopeGroup && scopePass
+        ? latestPass.get(scopeGroup) === scopePass && !submitted.has(scopePass + ':' + key)
+        : row.in_round
+      const at = Date.parse(row.saved ?? row.created_at)
+      if (active && at > newest) { newest = at; resumeId = row.id }
+      continue
+    }
+    completed.add(key)
+    const question = present(row).question
+    const { outside } = dailyWordScope(question.answer, 0)
+    const chars = Array.from(question.answer)
+    const indices: number[] = []
+    let pending = false
+    row.cells.forEach(({ outcome }, i) => {
+      if (!chars[i] || outside.includes(chars[i])) return
+      // 后来的辅助、跳过及待批都不能抵消原错字。同一字的不同笔次分别核对。
+      const position = key + ':' + (question.choice?.strokeNumber ?? '') + ':' + i
+      if (outcome === 'pending') {
+        pending = true
+        pendingPositions.add(position)
+      }
+      if (outcome === 'skipped' && !skipped.has(position)) {
+        skipped.set(position, { id: row.id, question, index: i })
+      }
+      if (decided.has(position) || (outcome !== 'correct' && outcome !== 'incorrect')) return
+      decided.add(position)
+      if (outcome === 'incorrect') indices.push(i)
+    })
+    if (pending) pendingCount++
+    if (indices.length) mistakes.push({ id: row.id, question, indices })
+  }
+  // 已给出但现属必写的格子只需补练。已有独立作答的按真实批改结果处理。
+  const missed = new Map<string, ReviewTarget>()
+  for (const [position, { id, question, index }] of skipped) {
+    if (decided.has(position) || pendingPositions.has(position)) continue
+    const group: ReviewTarget = missed.get(id) ?? { id, question, indices: [] }
+    group.indices.push(index)
+    missed.set(id, group)
+  }
+  return { completed: completed.size, pendingCount, resumeId, mistakes, missed: [...missed.values()] }
+}
+
 function coordinate(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1000
 }
@@ -498,7 +590,7 @@ function markCells(question: SpecialQuestion, input: unknown): GradedCell[] {
     }
     // Only the reserved question determines which cells can be skipped.
     const optional = isOptionalWriting(question, index)
-    const aids = (question.kind === 'character' || optional) && cell.writingAids !== undefined
+    const aids = (question.kind === 'character' || optional || question.unlearned?.includes(index)) && cell.writingAids !== undefined
       ? readWritingAids(cell.writingAids) : undefined
     const writing = aids ? { writingAids: aids } : {}
     if (cell.skipped !== undefined && typeof cell.skipped !== 'boolean') throw new SpecialError('跳过记录无效。')
@@ -575,7 +667,7 @@ export async function refineInk(db: SupabaseClient, owner: string, body: Record<
 async function saveAnswer(db: SupabaseClient, owner: string, id: string, input: unknown): Promise<Stored> {
   const current = await readStored(db, owner, id)
   if (current.cells !== null) return current
-  const cells = markCells(present(current).question, input)
+  const cells = markCells(resolveCharacterChoice(current.question, current.id), input)
   const { data, error } = await db.rpc('advance_chinese_special_practice', {
     p_user: owner, p_id: null, p_book: current.book, p_submit_id: id, p_cells: cells,
     p_scope: {}, p_keys: [], p_candidates: [], p_restart: false, p_resume: false,
@@ -627,7 +719,7 @@ export async function submitQuestion(db: SupabaseClient, owner: string, id: stri
     try {
       const { row, bank, holds } = await previewContext(db, owner, id)
       const current = present(row)
-      const cells = row.cells ?? markCells(current.question, input)
+      const cells = row.cells ?? markCells(resolveCharacterChoice(row.question, row.id), input)
       const candidate = bank.find(q => q.key === next.key)
       const { data, error } = await db.rpc('advance_chinese_special_practice', {
         p_user: owner, p_id: nextRequestId, p_book: row.book, p_submit_id: id, p_cells: cells,

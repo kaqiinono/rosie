@@ -357,7 +357,7 @@ See [story packaging and recovery](scripts/tools/stories/README.md).
 
 语文各册的「专项练习」支持单元多选、分题型进度、词语和诗文多格默写、设备端识别和家长 PIN 批改。题库、去重和作答存储见 `packages/chinese/AGENTS.md`。
 
-二上「期末总复习」按 12 个专项列知识清单和自测。Web 路由将每日练词位传给语文包，练习册题目通过 `@rosie/chinese/daily-word-scope` 提示书写范围。词语口径和独立自测进度见 `packages/chinese/AGENTS.md`。
+二上「专项练习」内的全册知识总结和专项训练共用十类目录。旧期末入口转到全册总结。Web 路由将每日练词位传给语文包，练习册与语文共用 `@rosie/chinese/daily-word-scope` 逐字判断书写范围。题库、错题与进度见 `packages/chinese/AGENTS.md`。
 
 语文「单元总结」中的「整册审核」由管理员直接进入，无需家长 PIN。可跨单元批量通过或移出听写。审核版本、归档范围和学生端过滤见 `packages/chinese/AGENTS.md`。
 

@@ -1,5 +1,4 @@
 import { useRef, useState, type PointerEvent } from 'react'
-import { useWritingOptions } from '@rosie/chinese/writing-options'
 import type { HandwritingPoint } from '@rosie/ui'
 import { cells, type Cell, type Entry, type Practice, type Status } from './practice'
 import type { Rect, Sheet } from './sheets'
@@ -8,6 +7,7 @@ type Props = {
   sheet: Sheet
   practice: Practice
   statuses: Status[]
+  givenVisible: (cell: Cell) => boolean
   focus?: boolean
   onSelect: (question: number, active: number, open: boolean) => void
   onWrite: (cell: Cell, strokes: Entry['strokes']) => void
@@ -17,8 +17,8 @@ function path(points: readonly HandwritingPoint[]) {
   return points.map((p,i) => (i ? 'L' : 'M') + p.x + ' ' + p.y).join(' ')
 }
 
-function PaperCell({ cell, entry, selected, status, focus, select, write, region, autoSkip }: {
-  autoSkip: boolean
+function PaperCell({ cell, entry, selected, status, focus, select, write, region, showGiven }: {
+  showGiven: boolean
   region?: boolean
   cell: Cell
   entry?: Entry
@@ -54,7 +54,7 @@ function PaperCell({ cell, entry, selected, status, focus, select, write, region
     stroke.current = []
     setDraft([])
   }
-  const text = cell.given ? (autoSkip ? cell.given : '○') : entry?.text ?? ''
+  const text = cell.given ? (showGiven ? cell.given : '○') : entry?.text ?? ''
   const ink = cell.given ? [] : entry?.strokes ?? []
   const label = '第' + (cell.question+1) + '题，' + (cell.given ? '选写格 ' : '') + (text || '空白')
   return <g role="button" aria-label={label} tabIndex={0} style={{ cursor: writable ? 'crosshair' : 'pointer', touchAction: writable ? 'none' : 'auto' }}
@@ -95,8 +95,7 @@ function PaperCell({ cell, entry, selected, status, focus, select, write, region
 }
 
 /** The focus view crops the same page and overlays the same answer cells. */
-export default function Paper({ sheet, practice, statuses, focus = false, onSelect, onWrite }: Props) {
-  const { autoSkip } = useWritingOptions()
+export default function Paper({ sheet, practice, statuses, focus = false, givenVisible, onSelect, onWrite }: Props) {
   const crop: Rect = focus ? sheet.questions[practice.index].crop : [0,0,sheet.width,sheet.extra ? 1048 : 1010]
   return <svg viewBox={crop.join(' ')} className="mx-auto block h-auto w-full select-none bg-white"
     style={focus && !sheet.questions[practice.index].region ? { maxWidth: Math.max(220,crop[2]*1.55) } : undefined} aria-label={sheet.name}>
@@ -104,7 +103,7 @@ export default function Paper({ sheet, practice, statuses, focus = false, onSele
     {sheet.extra && <image href={sheet.extra.src} y="1010" width="720" height="38" preserveAspectRatio="none" />}
     {sheet.questions.map((q,i) => (!focus || practice.index === i) && cells(q,i).map((cell,j) =>
       <PaperCell key={cell.key} cell={cell} entry={practice.answers[cell.key]} selected={practice.index === i && practice.active === j}
-        focus={focus} region={q.region} autoSkip={autoSkip} status={practice.checked[i] ? statuses[i] : undefined}
+        focus={focus} region={q.region} showGiven={givenVisible(cell)} status={practice.checked[i] ? statuses[i] : undefined}
         select={open => onSelect(i,j,open)} write={onWrite} />))}
   </svg>
 }

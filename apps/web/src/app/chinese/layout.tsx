@@ -85,14 +85,9 @@ function ChineseNavInner() {
     },
     {
       href: chineseRoute(bookSlug, 'special'),
-      label: '专项',
+      label: '专项练习',
       match: (p: string) => p.startsWith(chineseRoute(bookSlug, 'special')),
     },
-    ...(bookSlug === 'g2a' ? [{
-      href: chineseRoute(bookSlug, 'final-review'),
-      label: '期末总复习',
-      match: (p: string) => p === chineseRoute(bookSlug, 'final-review'),
-    }] : []),
   ]
 
   const switchBook = (nextBookSlug: ChineseBookSlug) => {
@@ -119,7 +114,7 @@ function ChineseNavInner() {
   }
 
   return (
-    <nav aria-label="语文导航" className="cn-nav border-kid-line sticky top-0 z-20 border-b-2 bg-white">
+    <nav aria-label="语文导航" className="cn-nav print:hidden border-kid-line sticky top-0 z-20 border-b-2 bg-white">
       <div className="cn-nav-row @container flex items-center gap-2 py-1.5 md:gap-3">
         <Link
           href="/chinese?choose=1"

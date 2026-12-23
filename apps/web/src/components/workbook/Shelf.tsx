@@ -6,7 +6,7 @@ import Image from 'next/image'
 import { useAuth,todayStr } from '@rosie/core'
 import { FormSelect,LearningIcon,PageShell,StickerCard } from '@rosie/ui'
 import { Badge,Button,Progress,SegmentedControl,TextField } from '@rosie/ui/themes'
-import { books,bookByPage,isGuide,pageChoices,pageByKey,pageLabel,schedule,stageLabels,type Book,type Page,type Moderation } from '@rosie/workbook'
+import { books,bookByPage,isGuide,pageChoices,pageByKey,pageLabel,resumePage,schedule,stageLabels,type Book,type Page,type Moderation } from '@rosie/workbook'
 import { useLibrary } from './useLibrary'
 import PageImages from './PageImages'
 
@@ -19,14 +19,17 @@ function ReviewRow({page,flag,owner,save,busy}: {
   save:(flag:Moderation)=>void
 }) {
   const [note,setNote] = useState(flag?.note ?? '')
-  const choices = pageChoices(page.key)
+  const items = pageChoices(page.key)
+  const handwritten = items?.filter(item => !item.options).length ?? 0
+  const choices = (items?.length ?? 0) - handwritten
   return <div className="space-y-3">
     <div className="flex flex-wrap items-center gap-2">
       <PageImages page={page} owner={owner} admin/>
       <Badge color={flag?.status==='hold' ? 'red' : flag?.status==='reviewed' ? 'green' : 'orange'}>
         {flag?.status==='hold' ? '已暂停' : flag?.status==='reviewed' ? '已复核' : '已开放 · 待复核'}
       </Badge>
-      {page.sample === null && <span className="text-sm">{isGuide(page) ? '阅读页' : choices ? choices.length+' 道点选题' :
+      {page.sample === null && <span className="text-sm">{isGuide(page) ? '阅读页' : items ?
+        [choices && choices+' 道点选题', handwritten && handwritten+' 道手写题'].filter(Boolean).join(' · ') :
         page.words.length+' 词 · '+page.regions.length+' 区'}</span>}
     </div>
     <TextField.Root aria-label="勘误说明" value={note} maxLength={500} placeholder="勘误说明，学生可见"
@@ -56,24 +59,31 @@ function Library({owner,admin,initialBook}: {owner:string;admin:boolean;initialB
   const subjects = [...new Set(stageBooks.map(b=>b.subject))]
   const shown = subjects.filter(s=>subject==='全部' || subject===s).flatMap(s=>stageBooks.filter(b=>b.subject===s))
   const mixed = books.some(b=>b.id===book.id && b.stage!==book.stage)
-  function openBook(item: Book) {
+  function openBook(item: Book, view = '目录') {
     setBook(item)
-    setFilter('目录')
+    setFilter(view)
   }
   const byKey = new Map(data?.records.map(r=>[r.page_key,r.summary]))
   const dates = new Map(data?.plan.map(r=>[r.page_key,r.planned_on]))
   const flags = new Map(data?.flags.map(f=>[f.page_key,f]))
   const hidden = new Set(data?.flags.filter(f=>f.status==='hold').map(f=>f.page_key))
+  const resumes = new Map(shown.filter(item => item.continuous).map(item =>
+    [item, resumePage(item, data?.records ?? [], hidden)] as const))
   const latest = data?.records.find(r=>{
     const source = bookByPage.get(r.page_key)
-    return source && shown.includes(source) && !hidden.has(r.page_key) && !r.summary.done
+    return source && shown.includes(source) && !hidden.has(r.page_key) &&
+      (source.continuous ? resumes.get(source) : !r.summary.done)
   })
-  const next = latest && pageByKey.get(latest.page_key)
+  const next = latest && (resumes.get(bookByPage.get(latest.page_key)!) ?? pageByKey.get(latest.page_key))
   const plan = start && start.slice(0,4) !== '9999' ? schedule(book,start,hidden) : []
   const pageKeys = book.pages.map(p=>p.key)
+  const showDetails = admin || !book.continuous || filter !== '目录'
+  const filters = book.continuous ? ['练习记录','错题','待复核'] : ['目录','错题','待复核']
+  if (!book.continuous || pageKeys.some(k=>dates.has(k))) filters.push('已排期')
   const visible = book.pages.filter(p=>{
     if (admin) return true
-    if (hidden.has(p.key)) return false
+    if (!showDetails || hidden.has(p.key)) return false
+    if (filter==='练习记录') return byKey.has(p.key) || dates.has(p.key)
     if (filter==='错题') return byKey.get(p.key)?.wrong.length
     if (filter==='待复核') return byKey.get(p.key)?.pending.length
     if (filter==='已排期') return dates.has(p.key)
@@ -110,25 +120,39 @@ function Library({owner,admin,initialBook}: {owner:string;admin:boolean;initialB
       </StickerCard>}
       <div className="grid gap-3 sm:grid-cols-2">
         {shown.map(item=>{
-          const done = item.pages.filter(p=>byKey.get(p.key)?.done).length
-          const wrong = item.pages.reduce((n,p)=>n+(byKey.get(p.key)?.wrong.length ?? 0),0)
+          const continuous = item.continuous && !admin
+          const pages = continuous ? item.pages.filter(p=>!hidden.has(p.key)) : item.pages
+          const done = pages.filter(p=>byKey.get(p.key)?.done).length
+          const wrong = pages.reduce((n,p)=>n+(byKey.get(p.key)?.wrong.length ?? 0),0)
+          const resume = resumes.get(item)
+          const current = resume && byKey.get(resume.key)
+          const started = pages.some(p=>byKey.has(p.key))
+          const entry = resume ?? pages[0]
           return <StickerCard key={item.id} tone={item.subject==='语文'?'peach':'sky'} className="space-y-3">
             <div className="flex items-center gap-2"><LearningIcon name={item.subject==='语文'?'wordCards':'calculator'} size={32}/>
               <h2 className="font-bold">{item.title}</h2></div>
-            {!admin && <Progress aria-label={item.title+'完成进度'} color="teal" value={100*done/item.pages.length}/>}
+            {!admin && <Progress aria-label={item.title+'完成进度'} color="teal" value={100*done/(pages.length || 1)}/>}
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-sm">{admin ? item.pages.length+' 页' : done+'/'+item.pages.length+' 页 · '+wrong+' 错题'}</span>
-              <Button variant={book===item?'solid':'soft'} aria-pressed={book===item} onClick={()=>openBook(item)}>
+              <span className="text-sm">{admin ? pages.length+' 页' : done+'/'+pages.length+' 页 · '+wrong+' 错题'}
+                {continuous && current && <span className="block text-text-secondary">本页已填 {current.complete}/{current.count} 题</span>}
+              </span>
+              {continuous ? data && <div className="flex flex-wrap items-center gap-2">
+                {(started || pages.some(p=>dates.has(p.key))) &&
+                  <Button variant="soft" onClick={()=>openBook(item,'练习记录')}>练习记录</Button>}
+                {entry ? <Button asChild color="teal"><Link prefetch={false} href={'/workbook/'+entry.key}>
+                  {!resume ? '回顾练习' : started ? '继续练习 · 第 '+resume.page+' 页' : '开始练习'}
+                </Link></Button> : <Badge color="gray">暂未开放</Badge>}
+              </div> : <Button variant={book===item?'solid':'soft'} aria-pressed={book===item} onClick={()=>openBook(item)}>
                 {item===book?'当前练习册':'打开'}
-              </Button>
+              </Button>}
             </div>
           </StickerCard>
         })}
       </div>
-      {data && !admin && <div className="space-y-3">
-        <div className="flex flex-wrap gap-2">{['目录','错题','待复核','已排期'].map(value=>
+      {data && !admin && showDetails && <div className="space-y-3">
+        <div className="flex flex-wrap gap-2">{filters.map(value=>
           <Button key={value} variant={filter===value?'solid':'soft'} onClick={()=>setFilter(value)}>{value}</Button>)}</div>
-        <StickerCard variant="soft" tone="mint" size="sm" className="space-y-2">
+        {!book.continuous && <StickerCard variant="soft" tone="mint" size="sm" className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
             <TextField.Root aria-label="练习开始日期" type="date" value={start} onChange={e=>setStart(e.target.value)}/>
             <Button disabled={busy || !plan.length} color="teal" onClick={()=>void assign(plan)}>{mixed?'安排当前册次':'按目录排整册'}</Button>
@@ -136,9 +160,9 @@ function Library({owner,admin,initialBook}: {owner:string;admin:boolean;initialB
               onClick={()=>void remove(pageKeys)}>{mixed?'取消当前册次排期':'取消本册排期'}</Button>}
           </div>
           <p className="text-sm">每天一组，也可单独安排某一页。重新排期会保留进度。{mixed && '本次只调整这本书中属于'+stageLabels[book.stage]+'的练习。'}</p>
-        </StickerCard>
+        </StickerCard>}
       </div>}
-      {data && !visible.length && <p>这一栏暂时没有练习。</p>}
+      {data && showDetails && !visible.length && <p>这一栏暂时没有练习。</p>}
       {data && visible.map((page,i)=>{
         const id=page.key, summary=byKey.get(id), flag=flags.get(id)
         const focus = filter==='错题' ? summary?.wrong : filter==='待复核' ? summary?.pending : undefined
@@ -150,8 +174,8 @@ function Library({owner,admin,initialBook}: {owner:string;admin:boolean;initialB
               {admin ? null : <>
                 <Badge color={summary?.done?'green':'gray'}>{summary?.done?'已提交':summary ? '已填 '+summary.complete+'/'+summary.count : '还没练'}</Badge>
                 {!!summary?.assessed && <span className="text-sm">答对 {summary.correct}/{summary.assessed}</span>}
-                <Button asChild color="teal" className="ml-auto"><Link prefetch={false} href={'/workbook/'+id}>{summary?'继续':'开始'}</Link></Button>
-                {dates.has(id) ? <Button color="gray" variant="soft" disabled={busy} onClick={()=>void remove([id])}>{dates.get(id)} · 取消排期</Button> :
+                <Button asChild color="teal" className="ml-auto"><Link prefetch={false} href={'/workbook/'+id}>{book.continuous && summary?.done?'回顾':summary?'继续':'开始'}</Link></Button>
+                {dates.has(id) ? <Button color="gray" variant="soft" disabled={busy} onClick={()=>void remove([id])}>{dates.get(id)} · 取消排期</Button> : !book.continuous &&
                   <Button variant="soft" disabled={!start || busy} onClick={()=>void assign([{page_key:id,planned_on:start}])}>安排到 {start}</Button>}
               </>}
             </div>

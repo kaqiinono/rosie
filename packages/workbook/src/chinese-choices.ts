@@ -1,4 +1,4 @@
-import type { WorkbookChoice } from './choices'
+import type { WorkbookChoice, WorkbookItem } from './choices'
 
 // 原图不裁边。用照片上的边界坐标标注，横纵轴分别缩放到题纸坐标。
 function rect(left: number, top: number, right: number, bottom: number): WorkbookChoice['box'] {
@@ -41,7 +41,83 @@ function spelling(n: number, top: number, bottom: number, x: number, y: number, 
   return select('第 ' + n + ' 题 · 选出字形全部正确的一项', rect(98, top, 763, bottom), x, y, answer)
 }
 
-const pages: Record<string, WorkbookChoice[]> = {
+// 选择填空按原卷填字母。聚焦时只截当前词句，把共用的选字栏放在题目上方。
+type Blank = [x: number, y: number, left: number, right: number, answer: 'A' | 'B' | 'C']
+
+function letterBlanks(chars: string, blanks: Blank[], halfHeight = 24): WorkbookChoice[] {
+  const options = letters.slice(0, chars.length)
+  const title = '一、选择填空 · ' + options.map((letter, i) => letter + ' ' + chars[i]).join('　')
+  return blanks.map(([x, y, left, right, answer]) => ({
+    title, options, answer, crop: rect(left, y - halfHeight, right, y + halfHeight),
+    box: rect(x - 31, y - halfHeight + 2, x + 31, y + halfHeight - 2),
+  }))
+}
+
+function writeChar(title: string, crop: WorkbookChoice['crop'], x: number, y: number, answer: string): WorkbookItem {
+  return { kind: 'hanzi', title, crop, box: rect(x - 28, y - 28, x + 28, y + 28), answer }
+}
+
+function homophones(pinyin: string, left: number, right: number, x1: number, x2: number, pair: string) {
+  const title = '二、写出恰当的同音字 · ' + pinyin
+  const crop = rect(left, 159, right, 357)
+  return [writeChar(title, crop, x1, 251, pair[0]), writeChar(title, crop, x2, 319, pair[1])]
+}
+
+function correctChar(x: number, y: number, chars: string, answer: string): WorkbookChoice {
+  return {
+    title: '三、选出正确的字', options: Array.from(chars), answer,
+    crop: rect(x - 106, y - 32, x + 106, y + 32), box: rect(x - 42, y - 22, x + 42, y + 22),
+  }
+}
+
+function completeSentence(chars: string, x: number, y: number, right: number, answer: string) {
+  return writeChar('四、选字填空 · ' + Array.from(chars).join('　'), rect(56, y - 35, right, y + 35), x, y, answer)
+}
+
+const pages: Record<string, WorkbookItem[]> = {
+  'g2a-cn-confusables-1': [
+    ...letterBlanks('沿没', [
+      [212, 330, 151, 315, 'B'], [470, 330, 365, 530, 'A'],
+      [676, 330, 617, 803, 'B'], [907, 330, 849, 1011, 'A'],
+    ]),
+    ...letterBlanks('忙茫', [[235, 429, 130, 295, 'A'], [675, 429, 614, 780, 'B']]),
+    ...letterBlanks('画化', [
+      [233, 529, 128, 293, 'B'], [468, 529, 364, 528, 'A'],
+      [675, 529, 614, 780, 'B'], [962, 529, 832, 1024, 'A'],
+    ]),
+    ...letterBlanks('再在', [[231, 630, 126, 291, 'B'], [675, 630, 614, 780, 'A']]),
+    ...letterBlanks('以已', [[200, 732, 138, 308, 'A'], [675, 732, 614, 780, 'B']]),
+    ...letterBlanks('园圆', [[198, 835, 136, 306, 'B'], [702, 835, 596, 764, 'A']]),
+    ...letterBlanks('带戴', [[195, 940, 133, 303, 'A'], [702, 940, 596, 764, 'B']]),
+    ...letterBlanks('暗岸', [
+      [220, 1045, 112, 282, 'A'], [460, 1045, 352, 522, 'B'],
+      [675, 1045, 614, 836, 'A'], [915, 1045, 852, 1024, 'B'],
+    ]),
+    ...letterBlanks('气汽', [
+      [188, 1154, 125, 298, 'B'], [459, 1154, 351, 522, 'A'],
+      [702, 1154, 594, 765, 'A'], [917, 1154, 854, 1025, 'B'],
+    ]),
+    ...letterBlanks('公工', [[537, 1260, 105, 663, 'A'], [205, 1297, 105, 525, 'B']], 18),
+    ...letterBlanks('辰沉晨', [
+      [314, 1406, 102, 771, 'B'], [314, 1443, 102, 519, 'A'], [231, 1479, 102, 503, 'C'],
+    ], 18),
+  ],
+  'g2a-cn-confusables-2': [
+    ...homophones('yǐ', 83, 295, 178, 174, '以已'),
+    ...homophones('cóng', 366, 572, 484, 454, '丛从'),
+    ...homophones('zài', 642, 841, 755, 729, '在再'),
+    ...homophones('kuài', 888, 1055, 950, 993, '快块'),
+    correctChar(224, 489, '带戴', '戴'), correctChar(433, 489, '墓幕', '幕'), correctChar(648, 489, '恢灰', '恢'),
+    correctChar(194, 558, '力办', '办'), correctChar(432, 558, '但担', '担'), correctChar(662, 558, '进近', '近'),
+    correctChar(192, 630, '领邻', '邻'), correctChar(430, 630, '候侯', '候'), correctChar(676, 630, '座坐', '座'),
+    correctChar(218, 700, '椅奇', '椅'), correctChar(400, 700, '拉垃', '拉'), correctChar(669, 700, '拌伴', '伴'),
+    completeSentence('向像象', 256, 919, 428, '向'),
+    completeSentence('向像象', 252, 994, 478, '象'),
+    completeSentence('向像象', 338, 1068, 628, '像'),
+    completeSentence('蜂锋峰', 274, 1299, 487, '峰'),
+    completeSentence('蜂锋峰', 184, 1376, 449, '蜂'),
+    completeSentence('蜂锋峰', 303, 1451, 427, '锋'),
+  ],
   'g2a-cn-special-1': [
     ...words('平翘舌音', [
       [169, 326, '晒干', 252, 401, 'sài', 'shài', 2],
@@ -128,6 +204,6 @@ const pages: Record<string, WorkbookChoice[]> = {
   ],
 }
 
-export function chineseChoices(key: string): WorkbookChoice[] | undefined {
+export function chineseChoices(key: string): WorkbookItem[] | undefined {
   return pages[key]
 }

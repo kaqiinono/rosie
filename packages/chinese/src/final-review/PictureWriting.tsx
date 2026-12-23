@@ -5,12 +5,13 @@ import { useRef, useState } from 'react'
 import { AppDialog, ImageZoomTarget, StickerCard } from '@rosie/ui'
 import { Badge, Button, SegmentedControl } from '@rosie/ui/themes'
 import { writingExample, type WritingStory } from './picture-writing'
-import type { StudyActions } from './TopicSheet'
+import { resultOf } from './sections'
+import type { Results } from './useReviewProgress'
 import type { ReviewItem } from './types'
 
 type StoryProps = { story: WritingStory }
 
-function StoryImage({ story }: StoryProps) {
+export function StoryImage({ story }: StoryProps) {
   const [open, setOpen] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
   const src = '/chinese/picture-writing/' + story.slug + '.webp'
@@ -120,7 +121,9 @@ export function StoryPrompt({ story }: StoryProps) {
   </div>
 }
 
-export function PictureWritingGroup({ items, results, practice, disabled }: StudyActions & { items: ReviewItem[] }) {
+export function PictureWritingGroup({ items, results, practice, disabled }: {
+  items: ReviewItem[]; results: Results; practice: (items: ReviewItem[]) => void; disabled: boolean
+}) {
   return <div className="space-y-4">
     <StickerCard variant="soft" tone="mint" size="sm" className="flex flex-wrap items-center gap-3">
       <Image src={'/chinese/picture-writing/' + writingExample.slug + '.webp'} alt="" width={108} height={72} unoptimized />
@@ -134,7 +137,7 @@ export function PictureWritingGroup({ items, results, practice, disabled }: Stud
       {items.map(item => {
         const story = item.story
         if (!story) return null
-        const mark = results[item.id]
+        const mark = resultOf(item.id, results)
         return <StickerCard key={item.id} as="li" size="sm" elevation="sm" className="flex min-w-0 break-inside-avoid flex-col gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <h4 className="flex-1 text-lg font-black">{story.title}</h4>
@@ -152,7 +155,7 @@ export function PictureWritingGroup({ items, results, practice, disabled }: Stud
               </div>
             </AppDialog>
             <Button color="orange" disabled={disabled} aria-label={'练习' + story.title}
-              onClick={() => practice([item], true)}>{mark ? '再写一次' : '写一写'}</Button>
+              onClick={() => practice([item])}>{mark ? '再写一次' : '写一写'}</Button>
           </div>
         </StickerCard>
       })}

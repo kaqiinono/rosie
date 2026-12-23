@@ -6,16 +6,17 @@ import { BookOpen, StickerCard } from '@rosie/ui'
 import { Button } from '@rosie/ui/themes'
 import { WritingGrid, WritingLayers } from '../components/chars/WritingLayers'
 import type { SpecialQuestion } from './bank'
-import { practiceOutcome, type GradedCell, type SpecialCell } from './types'
+import { isG2aDictation, practiceOutcome, type GradedCell, type SpecialCell } from './types'
 
 type ReviewCell = SpecialCell & { outcome?: GradedCell['outcome'] }
 
-function WritingComparison({ chars, cells, overlay, heading, poem }: {
+function WritingComparison({ chars, cells, overlay, heading, poem, g2a }: {
   chars: string[]
   cells: readonly SpecialCell[]
   overlay: boolean
   heading: ReactNode
   poem: boolean
+  g2a: boolean
 }) {
   const [available, setAvailable] = useState<Partial<Record<number, boolean>>>({})
   const entries = chars.map((char, index) => ({
@@ -57,7 +58,7 @@ function WritingComparison({ chars, cells, overlay, heading, poem }: {
                     label={`第 ${index + 1} 格原笔迹`} />
                 ) : (
                   <span className="text-text-secondary absolute inset-0 grid place-items-center px-2 text-center text-sm">
-                    {cell?.skipped ? '已跳过' : cell?.recognized ? `识别记录：${cell.recognized}` : '未书写'}
+                    {cell?.skipped ? g2a ? '已给出' : '已跳过' : cell?.recognized ? `识别记录：${cell.recognized}` : '未书写'}
                   </span>
                 )}
               </WritingGrid>
@@ -88,6 +89,7 @@ export default function AnswerReview({ question, cells, onCompare, footer, inlin
   const heading = useRef<HTMLHeadingElement>(null)
   const chars = Array.from(question.answer)
   const poem = question.kind === 'poem'
+  const g2a = isG2aDictation(question)
   // The immediate review precedes grading. Historical attempts keep their saved decisions.
   const outcomes = cells.map((cell, index) => cell.outcome ??
     (cell.skipped ? 'skipped' : practiceOutcome(question, index, cell.writingAids, cell.guided)))
@@ -138,7 +140,7 @@ export default function AnswerReview({ question, cells, onCompare, footer, inlin
           </div>}
         </div>
 
-        <WritingComparison chars={chars} cells={cells} overlay={showOverlay} poem={poem} heading={
+        <WritingComparison chars={chars} cells={cells} overlay={showOverlay} poem={poem} g2a={g2a} heading={
             <h2 ref={heading} tabIndex={-1} className="text-center text-sm font-black text-orange-800 sm:text-base">
               正确答案<span className="sr-only">，{question.answer}</span>
             </h2>
@@ -148,7 +150,7 @@ export default function AnswerReview({ question, cells, onCompare, footer, inlin
             {question.kind === 'character' ? (outcomes[0] === 'practice' ? '已练写，这次不计分。' : '辅助练写完成，这次不计分。') : <>
               {practiceCount > 0 && `练写了 ${practiceCount} 个字`}
               {practiceCount > 0 && skippedCount > 0 && '，'}
-              {skippedCount > 0 && `跳过了 ${skippedCount} 个字`}，这些字不计分。
+              {skippedCount > 0 && `${g2a ? '已给出' : '跳过了'} ${skippedCount} 个字`}，这些字不计分。
             </>}
           </p>
         )}

@@ -9,7 +9,7 @@ import type { Results } from './useReviewProgress'
 
 const filters = {
   '样题复现': (row: WordAuditRow) => row.evidence.length > 1,
-  '书写超纲': (row: WordAuditRow) => !!row.outside,
+  '含选写字': (row: WordAuditRow) => !!row.outside,
   '课次提前': (row: WordAuditRow) => !row.outside && row.positions.some(p => p.early),
   '教材词语表': (row: WordAuditRow) => row.sources.includes('教材'),
   '老师词单': (row: WordAuditRow) => row.sources.includes('老师'),
@@ -35,8 +35,8 @@ function AuditContent({ rows, coverage, results }: {
   const chars = coverage.filter(c => [c.char, c.example, c.lesson, ...c.words].some(text => text.includes(query)))
   return <div className="mx-auto max-w-4xl space-y-4 pb-6">
     <div className="space-y-1 text-sm leading-6 text-text-secondary">
-      <p>超纲只指整词书写。按一上、一下、二上累计会写字判断。课次提前的字到期末可以写。</p>
-      <p>含未学写字的词在“只写学过的字”里单独选练。拼音按词中读音标注，轻声音节不标声调。</p>
+      <p>按一上、一下、二上三册写字表逐字判断。课次提前只提示，到期末仍然要写。</p>
+      <p>含选写字的词按“只写学过的字”和“只认读”分组。拼音按词中读音标注，轻声音节不标声调。</p>
       <p>每日练整本算一份，另有三份公开练习。至少两份出现同一完整答案才标“样题复现”。没出现也要复习课本词语表。</p>
       <div className="flex flex-wrap gap-x-4">{wordSamples.map(sample =>
         <a key={sample.name} href={sample.url} className="underline">{sample.name} · {sample.title}</a>)}</div>
@@ -44,7 +44,7 @@ function AuditContent({ rows, coverage, results }: {
     <TextField.Root size="3" value={search} placeholder="查字、词、拼音或课名" aria-label="查字词" onChange={e => setSearch(e.target.value)} />
     <div className="flex flex-wrap gap-2">
       {(Object.keys(filters) as Filter[]).map(key =>
-        <Button key={key} variant={filter === key ? 'solid' : 'soft'} color={key === '书写超纲' ? 'red' : 'teal'}
+        <Button key={key} variant={filter === key ? 'solid' : 'soft'} color={key === '含选写字' ? 'red' : 'teal'}
           aria-pressed={filter === key} onClick={() => setFilter(key)}>{key} {rows.filter(filters[key]).length}</Button>)}
       <Button color="orange" variant={filter === '写字表' ? 'solid' : 'soft'} aria-pressed={filter === '写字表'}
         onClick={() => setFilter('写字表')}>写字表 {coverage.length}</Button>
@@ -83,7 +83,7 @@ function AuditContent({ rows, coverage, results }: {
 
 export function WordAudit(props: Parameters<typeof AuditContent>[0]) {
   return <AppDialog presentation="bottom-drawer" title="逐词查范围 · 写字表覆盖"
-    trigger={<Button color="teal" variant="soft">查高频词和超纲字</Button>}>
+    trigger={<Button color="teal" variant="soft">查词语来源和书写范围</Button>}>
     <AuditContent {...props} />
   </AppDialog>
 }

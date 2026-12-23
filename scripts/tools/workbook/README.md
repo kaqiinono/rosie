@@ -28,9 +28,11 @@ python3 scripts/tools/workbook/import.py --stages-only scripts/tools/workbook/g2
 
 PDF 清单的 file 是相对源目录递归查找的文件名模式，必须唯一。start 和 end 为正文在 PDF 中的自然页，均包含。文件重名时分目录处理。每本书可选 keyFile，缺省在原书找答案。
 
-- chinese 适合本批空白、答案逐页配对且有可提取文字层的每日练习。按中文大题标题切分，从答案页的字格提取词。不同字体、坐标或版式需调整规则或提供手工切分。
+- chinese 适合本批空白、答案逐页配对且有可提取文字层的语文练习。按中文大题标题切分，从答案页的字格提取词。不同字体、坐标或版式需调整规则或提供手工切分。
+- 二上语文《期末综合练习》使用 `"continuous":true`，导入时全册合为一组，保留原页键、题图和答案。学生按上次保存的位置继续练习，不再按天安排。源 PDF 仍使用原文件名。
 - single 与 columns 适合扫描件。sections 每行依次为起始页、组名、参考答案页码列表。各组按目录顺序每天一组。columns 默认双栏，从 threeFrom 起按三栏切。分区程序在行间空白中找切线，不保证一道题一个区域。
-- photos 适合逐页配对的 JPEG。见 [字音字形专项清单](g2a-cn-special.json)。按清单中的文件名放好图片，用该清单代替导入命令中的 g2a.json。photos 数组顺序决定页码，每页的 group、image、answer 分别指定专项、空白卷和答案。横向答案可设 `rotateAnswer` 为 `-90`，仅在显示时逆时针旋转。原图直接存入受保护目录，备份脚本按目录上传同一份 JPEG。每页须配置 regions，或设置 `"choices":true` 并在 `packages/workbook/src/chinese-choices.ts` 等对应题型文件登记点选题。
+- photos 适合逐页配对的 JPEG。见 [字音字形专项清单](g2a-cn-special.json) 和 [易错字、形近字、同音字专项清单](g2a-cn-confusables.json)。按清单中的文件名放好图片，用该清单代替导入命令中的 g2a.json。photos 数组顺序决定页码，每页的 group、image、answer 分别指定专项、空白卷和答案。横向答案可设 `rotateAnswer` 为 `90`（顺时针）或 `-90`（逆时针），仅在显示时旋转。原图直接存入受保护目录，备份脚本按目录上传同一份 JPEG。
+- 照片页可用 regions 分区，或设置 `"choices":true` 并在 `packages/workbook/src/chinese-choices.ts` 等题型文件按作答顺序登记整页题目。点选题填写 options，单字手写题填写 `kind: 'hanzi'` 并省略 options。混合页的两种题都在同一数组登记，逐空判分。
 - overrides 按自然页字符串键覆盖 refs 或 regions。每个区域形如 `["题目名",[x,y,w,h]]`，题面归一到 714 × 1010，覆盖时要给该页全部题区。samples 只供首批三个原型使用。人工点选题的坐标和答案见 packages/workbook/src/choices.ts，阅读页标记在同包 index.ts。
 - 空白 PDF 的隐形文字层可能含错误答案。只发布栅格图，逐题判分需要检查图示、题号和答案是否对应。分区切断或题意存疑时可在 /admin/workbook 写勘误或暂停开放。
 - 订正已发布内容时保留题号、格子键及原图。在 packages/workbook/src/corrections.ts 按页键记录核对提示，按原始 regions 下标标注有歧义或缺材料的区域。同页跨区可用 split 保留自评。选择题在 choices.ts 以 ? 标识待复核。逐格题还须同步修改 workbook/material.ts 或 workbook-preview/sheets.ts 的判分规则，不能只改提示。

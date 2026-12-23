@@ -7,12 +7,13 @@ import CharWriter, { type WritingProgress } from '../components/chars/CharWriter
 import { WritingGrid, WritingLayers } from '../components/chars/WritingLayers'
 import { useOptionalChineseContext } from '../context/ChineseContext'
 import type { WritingAid } from '../types/chineseCharData'
+import { writingOrigin } from '../final-review/dailyScope'
 import { optionalWritingReading } from '../utils/optional-writing-reading'
 import { OptionalWritingHint } from '../writing-options'
 import type { SpecialCell } from './types'
 import type { LessonProgress } from './writingDraft'
 
-export type PadOptions = { showMarks: boolean; allowChallenge: boolean }
+export type PadOptions = { showMarks: boolean; allowChallenge: boolean; preview?: boolean }
 
 type Props = {
   options?: PadOptions
@@ -105,11 +106,12 @@ function SkippedCharacter({ char, label, locked, active, onActiveChange, onDemo 
   </div>
 }
 
-function CharacterLesson({ char, pinyin, label, locked, hasInk, compact, onApply, onAidShown, initial, onChange }: {
+function CharacterLesson({ char, pinyin, description, label, locked, hasInk, compact, onApply, onAidShown, initial, onChange }: {
   initial?: LessonProgress | null
   onChange?: (progress: LessonProgress) => void
   char: string
   pinyin?: string
+  description: string
   label: string
   locked: boolean
   hasInk: boolean
@@ -137,7 +139,7 @@ function CharacterLesson({ char, pinyin, label, locked, hasInk, compact, onApply
   const action = continuing ? '继续练写' : '学写这个字'
   return <AppDialog open={open} onOpenChange={changeOpen} mobileFullscreen
     title={`学写「${char}」${pinyin ?? (profile?.pinyinAlt.length ? '' : profile?.pinyin ?? '')}`}
-    description="到这一单元，课本还没要求会写这个字。可以先看笔顺，再跟着写。"
+    description={description}
     trigger={<Button type="button" size={compact ? '2' : '3'} color="orange" variant="soft" disabled={locked}
       className={compact ? 'min-h-11 min-w-11 px-2' : undefined} aria-label={`${label}，${action}`}>
       {compact ? (continuing ? '续练' : '学写') : action}
@@ -167,6 +169,8 @@ function CharacterLesson({ char, pinyin, label, locked, hasInk, compact, onApply
 
 export default function MultiWritingPads({ cells, syllables, locked, onInk, onSkipChange, onDrawingChange, lessons, onLessonChange, onAidShown, answer, unlearned, compact = false, options }: Props) {
   const chars = Array.from(answer)
+  const g2a = !!options
+  const markScope = options?.showMarks && !!unlearned?.length
   const drawingPads = useRef(new Set<number>())
   const [demoIndex, setDemoIndex] = useState<number | null>(null)
   if (demoIndex !== null && !cells[demoIndex]?.skipped) setDemoIndex(null)
@@ -188,15 +192,20 @@ export default function MultiWritingPads({ cells, syllables, locked, onInk, onSk
           const optional = unlearned?.includes(index)
           const hasInk = cell.strokes.length > 0
           const skipped = !!(optional && cell.skipped && !hasInk)
+          const showStatus = !g2a && (skipped || (compact && !!unlearned?.length))
           const canWrite = !optional || options?.allowChallenge !== false
-          const showMark = !!unlearned?.length && (options ? options.showMarks : compact)
-          const pinyin = optional && options ? syllables?.[index] || optionalWritingReading(chars[index], answer, index) : undefined
-          const actions = optional && <>
+          // 旧稿中已开始的跟写可以接着练。恢复成必写字后不再提供跳过。
+          const resumeLesson = g2a && !optional && !!lessons?.[index] && !!cell.writingAids?.length
+          const pinyin = g2a && (optional || resumeLesson) ? syllables?.[index] || optionalWritingReading(chars[index], answer, index) : undefined
+          const actions = (optional || resumeLesson) && <>
             <CharacterLesson char={chars[index]} pinyin={pinyin} label={label} compact={compact}
+              description={resumeLesson ? '这个字本册要求会写。可以接着上次跟写，这次不计分。'
+                : g2a ? '这个字本册未要求会写。可以先看笔顺，再跟着写。'
+                  : '到这一单元，课本还没要求会写这个字。可以先看笔顺，再跟着写。'}
               initial={lessons?.[index]} onChange={next => onLessonChange?.(index, next)}
               locked={locked} hasInk={hasInk} onApply={canWrite ? strokes => onInk(index, strokes) : undefined}
               onAidShown={aid => onAidShown(index, aid)} />
-            {(compact ? !hasInk && (!skipped || canWrite) : !skipped) && <Button type="button" color="gray" variant="soft"
+            {optional && (compact ? !hasInk && (!skipped || canWrite) : !skipped) && <Button type="button" color="gray" variant="soft"
               size={compact ? '2' : '3'} className={compact ? 'min-h-11' : undefined}
               aria-label={`${skipped ? '继续写' : '跳过'}${label}`} disabled={locked || hasInk}
               onClick={() => {
@@ -209,10 +218,13 @@ export default function MultiWritingPads({ cells, syllables, locked, onInk, onSk
             <div key={index} className="flex min-w-0 flex-col items-center gap-2">
               <p className="flex min-h-7 items-center justify-center gap-1.5 text-center text-lg font-bold text-orange-800">
                 {syllables?.[index] ?? (compact ? `第 ${index + 1} 字` : label)}
-                {(showMark || (skipped && !options)) && <Badge color={optional ? 'gray' : 'orange'} radius="full">
+                {showStatus && <Badge color={optional ? 'gray' : 'orange'} radius="full">
                   {skipped ? '已跳过' : optional ? '选写' : '必写'}
                 </Badge>}
               </p>
+              {markScope && <Badge color={optional ? 'teal' : 'orange'} radius="full">
+                {optional ? (skipped ? '选写 · 已给出' : '选写 · 不计分') : '必写'}
+              </Badge>}
               <div className="relative w-full">
                 <InlineHandwritingPad label={label} fullWidth crossGuides canvasSize={canvasSize}
                   compactTools={compact} trailingAction={compact ? actions : undefined}
@@ -223,12 +235,15 @@ export default function MultiWritingPads({ cells, syllables, locked, onInk, onSk
                   active={demoIndex === index} onDemo={() => onAidShown(index, 'demo')}
                   onActiveChange={active => setDemoIndex(current => active ? index : current === index ? null : current)} />}
               </div>
+              {markScope && skipped && <span className="text-center text-xs text-text-secondary">{writingOrigin(chars[index])}</span>}
               {!compact && skipped && canWrite && !locked && <Button type="button" size="4" color="gray" variant="soft"
                 aria-label={`继续写${label}`} onClick={() => onSkipChange(index, false)}>继续写</Button>}
-              {!compact && optional && <div className="flex w-full flex-wrap justify-center gap-2">{actions}</div>}
-              {optional && options?.allowChallenge && <OptionalWritingHint challengeOnly
-                char={chars[index]} word={answer} pinyin={pinyin} disabled={locked}
+              {!compact && actions && <div className="flex w-full flex-wrap justify-center gap-2">{actions}</div>}
+              {optional && options?.allowChallenge && !options.preview && <OptionalWritingHint challengeOnly
+                char={chars[index]} word={answer} position={index} pinyin={pinyin} disabled={locked}
                 onReveal={() => onAidShown(index, 'outline')} />}
+              {g2a && !optional && !!cell.writingAids?.length &&
+                <p className="text-center text-sm text-text-secondary">看过范字，写完不计分。</p>}
             </div>
           )
         })}

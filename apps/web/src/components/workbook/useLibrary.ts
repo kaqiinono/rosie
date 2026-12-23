@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '@rosie/core'
 import type { Plan, Moderation, RecordRow } from '@rosie/workbook'
+import { waitForWorkbookSave } from './SaveIndicator'
 
 type Data = { owner: string; records:RecordRow[]; plan:Plan[]; flags:Moderation[] }
 
@@ -15,12 +16,12 @@ export function useLibrary(owner:string) {
     const controller = new AbortController()
     const {signal} = controller
     setError('')
-    Promise.all([
+    waitForWorkbookSave(owner).then(() => Promise.all([
       supabase.from('workbook_progress').select('page_key,summary,updated_at').eq('user_id',owner)
         .order('updated_at',{ascending:false}).abortSignal(signal),
       supabase.from('workbook_plan').select('page_key,planned_on').eq('user_id',owner).order('planned_on').abortSignal(signal),
       supabase.from('workbook_moderation').select('page_key,status,note').abortSignal(signal),
-    ]).then(([records,plan,flags]) => {
+    ] as const)).then(([records,plan,flags]) => {
       if (signal.aborted) return
       if (!records.data || !plan.data || !flags.data) { setError('练习册同步失败'); return }
       setData({ owner,records:records.data,plan:plan.data,flags:flags.data })

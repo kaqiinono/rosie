@@ -1,14 +1,14 @@
 [
  {
   "id": "g2a-cn",
-  "title": "语文 · 期末每日一练",
+  "title": "语文 · 期末综合练习",
   "subject": "语文",
   "stage": "g2a",
   "pages": [
    {
     "key": "g2a-cn-1",
     "page": 1,
-    "group": "第 1 天",
+    "group": "期末综合练习",
     "sample": 0,
     "words": [],
     "regions": [],
@@ -20,7 +20,7 @@
    {
     "key": "g2a-cn-2",
     "page": 2,
-    "group": "第 2 天",
+    "group": "期末综合练习",
     "sample": null,
     "words": [
      [
@@ -178,7 +178,7 @@
    {
     "key": "g2a-cn-3",
     "page": 3,
-    "group": "第 3 天",
+    "group": "期末综合练习",
     "sample": null,
     "words": [
      [
@@ -336,7 +336,7 @@
    {
     "key": "g2a-cn-4",
     "page": 4,
-    "group": "第 4 天",
+    "group": "期末综合练习",
     "sample": null,
     "words": [
      [
@@ -503,7 +503,7 @@
    {
     "key": "g2a-cn-5",
     "page": 5,
-    "group": "第 5 天",
+    "group": "期末综合练习",
     "sample": null,
     "words": [
      [
@@ -679,7 +679,7 @@
    {
     "key": "g2a-cn-6",
     "page": 6,
-    "group": "第 6 天",
+    "group": "期末综合练习",
     "sample": null,
     "words": [
      [
@@ -819,7 +819,7 @@
    {
     "key": "g2a-cn-7",
     "page": 7,
-    "group": "第 7 天",
+    "group": "期末综合练习",
     "sample": null,
     "words": [
      [
@@ -995,7 +995,7 @@
    {
     "key": "g2a-cn-8",
     "page": 8,
-    "group": "第 8 天",
+    "group": "期末综合练习",
     "sample": null,
     "words": [
      [
@@ -1153,7 +1153,7 @@
    {
     "key": "g2a-cn-9",
     "page": 9,
-    "group": "第 9 天",
+    "group": "期末综合练习",
     "sample": null,
     "words": [
      [
@@ -1311,7 +1311,7 @@
    {
     "key": "g2a-cn-10",
     "page": 10,
-    "group": "第 10 天",
+    "group": "期末综合练习",
     "sample": null,
     "words": [
      [
@@ -1460,7 +1460,7 @@
    {
     "key": "g2a-cn-11",
     "page": 11,
-    "group": "第 11 天",
+    "group": "期末综合练习",
     "sample": null,
     "words": [
      [
@@ -1627,7 +1627,7 @@
    {
     "key": "g2a-cn-12",
     "page": 12,
-    "group": "第 12 天",
+    "group": "期末综合练习",
     "sample": null,
     "words": [
      [
@@ -1785,7 +1785,7 @@
    {
     "key": "g2a-cn-13",
     "page": 13,
-    "group": "第 13 天",
+    "group": "期末综合练习",
     "sample": null,
     "words": [
      [
@@ -1934,7 +1934,7 @@
    {
     "key": "g2a-cn-14",
     "page": 14,
-    "group": "第 14 天",
+    "group": "期末综合练习",
     "sample": null,
     "words": [
      [
@@ -2092,7 +2092,7 @@
    {
     "key": "g2a-cn-15",
     "page": 15,
-    "group": "第 15 天",
+    "group": "期末综合练习",
     "sample": null,
     "words": [
      [
@@ -2250,7 +2250,7 @@
    {
     "key": "g2a-cn-16",
     "page": 16,
-    "group": "第 16 天",
+    "group": "期末综合练习",
     "sample": null,
     "words": [
      [
@@ -2417,7 +2417,7 @@
    {
     "key": "g2a-cn-17",
     "page": 17,
-    "group": "第 17 天",
+    "group": "期末综合练习",
     "sample": null,
     "words": [
      [
@@ -2584,7 +2584,7 @@
    {
     "key": "g2a-cn-18",
     "page": 18,
-    "group": "第 18 天",
+    "group": "期末综合练习",
     "sample": null,
     "words": [
      [
@@ -2742,7 +2742,7 @@
    {
     "key": "g2a-cn-19",
     "page": 19,
-    "group": "第 19 天",
+    "group": "期末综合练习",
     "sample": null,
     "words": [
      [
@@ -2909,7 +2909,7 @@
    {
     "key": "g2a-cn-20",
     "page": 20,
-    "group": "第 20 天",
+    "group": "期末综合练习",
     "sample": null,
     "words": [
      [
@@ -3076,7 +3076,7 @@
    {
     "key": "g2a-cn-21",
     "page": 21,
-    "group": "第 21 天",
+    "group": "期末综合练习",
     "sample": null,
     "words": [
      [
@@ -3243,7 +3243,7 @@
    {
     "key": "g2a-cn-22",
     "page": 22,
-    "group": "第 22 天",
+    "group": "期末综合练习",
     "sample": null,
     "words": [
      [
@@ -3401,7 +3401,7 @@
    {
     "key": "g2a-cn-23",
     "page": 23,
-    "group": "第 23 天",
+    "group": "期末综合练习",
     "sample": null,
     "words": [
      [
@@ -3568,7 +3568,7 @@
    {
     "key": "g2a-cn-24",
     "page": 24,
-    "group": "第 24 天",
+    "group": "期末综合练习",
     "sample": null,
     "words": [
      [
@@ -3735,7 +3735,7 @@
    {
     "key": "g2a-cn-25",
     "page": 25,
-    "group": "第 25 天",
+    "group": "期末综合练习",
     "sample": null,
     "words": [
      [
@@ -3893,7 +3893,7 @@
    {
     "key": "g2a-cn-26",
     "page": 26,
-    "group": "第 26 天",
+    "group": "期末综合练习",
     "sample": null,
     "words": [
      [
@@ -4069,7 +4069,7 @@
    {
     "key": "g2a-cn-27",
     "page": 27,
-    "group": "第 27 天",
+    "group": "期末综合练习",
     "sample": null,
     "words": [
      [
@@ -4233,7 +4233,8 @@
      "g2a-cn-key-7ed110a7abc678c5-27-2700.jpg"
     ]
    }
-  ]
+  ],
+  "continuous": true
  },
  {
   "id": "g2a-math",
@@ -9219,6 +9220,39 @@
      "g2a-cn-special-key-a99c1f0d3366dfba-4.jpg"
     ],
     "rotateAnswer": -90
+   }
+  ]
+ },
+ {
+  "id": "g2a-cn-confusables",
+  "title": "语文 · 易错字、形近字、同音字专项练习",
+  "subject": "语文",
+  "stage": "g2a",
+  "pages": [
+   {
+    "key": "g2a-cn-confusables-1",
+    "page": 1,
+    "group": "一、选择填空",
+    "sample": null,
+    "words": [],
+    "regions": [],
+    "image": "g2a-cn-confusables-01af5473b0de07b9-1.jpg",
+    "refs": [
+     "g2a-cn-confusables-key-acf9d5959b28b37b-1.jpg"
+    ],
+    "rotateAnswer": 90
+   },
+   {
+    "key": "g2a-cn-confusables-2",
+    "page": 2,
+    "group": "二至四、写同音字、辨字和选字填空",
+    "sample": null,
+    "words": [],
+    "regions": [],
+    "image": "g2a-cn-confusables-8972c162fd5f55c7-2.jpg",
+    "refs": [
+     "g2a-cn-confusables-key-24e3453dd20290c0-2.jpg"
+    ]
    }
   ]
  }

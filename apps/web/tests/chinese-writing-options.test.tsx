@@ -51,7 +51,7 @@ it('提示按字位显示轻声，默认挑战写错既不显示分数也不写�
 it('开关按账号保留，主动完成后仅对挑战记录计错、消错', () => {
   const first = render(<View />)
   fireEvent.click(screen.getByText('选写设置'))
-  expect(screen.getByLabelText('自动跳过选写字')).toBeChecked()
+  expect(screen.getByLabelText('自动给出选写字')).toBeChecked()
   fireEvent.click(screen.getByLabelText('单独显示挑战得分'))
   fireEvent.click(screen.getByLabelText('挑战写错时记入错题本'))
   fireEvent.click(screen.getByLabelText('允许自主挑战'))

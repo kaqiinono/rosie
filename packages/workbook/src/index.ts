@@ -9,7 +9,7 @@ export type Page = {
   page: number
   image: string
   refs: string[]
-  rotateAnswer?: -90
+  rotateAnswer?: -90 | 90
   sample: number | null
   words: [string, Box][]
   regions: [string, Box][]
@@ -20,7 +20,7 @@ export const stageLabels = {
   g5a:'五年级上册', g5b:'五年级下册', g6a:'六年级上册', g6b:'六年级下册',
 }
 type Stage = keyof typeof stageLabels
-export type Book = { id: string; title: string; subject: '语文' | '数学'; stage: Stage; pages: Page[] }
+export type Book = { id: string; title: string; subject: '语文' | '数学'; stage: Stage; pages: Page[]; continuous?: boolean }
 type CatalogBook = Book & { groupStages?: Record<string, Stage> }
 export type Summary = {
   count: number
@@ -56,7 +56,19 @@ export const shelfHref = (book: Book) => '/workbook?book='+book.id+'&stage='+boo
 export const pageLabel = (page: Page) => page.group + ' · P' + page.page
 export const isGuide = (page:Page) => ['g2a-sprint-3','g2a-sprint-5','g2a-sprint-7','g2a-sprint-9','g2a-sprint-13','g2a-sprint-15'].includes(page.key)
 
+// records 按最近保存时间倒序。续练时保留上次未交的页，交完再顺序找下一页，最后补前面的漏页。
+export function resumePage(book: Book, records: RecordRow[], hidden: Set<string>, completed?: Page) {
+  const available = book.pages.filter(page => !hidden.has(page.key))
+  const saved = new Map(records.map(row => [row.page_key, row.summary]))
+  const latest = records.find(row => available.some(page => page.key === row.page_key))
+  const index = available.findIndex(page => page.key === (completed?.key ?? latest?.page_key))
+  const start = index < 0 ? 0 : completed || latest?.summary.done ? index + 1 : index
+  return [...available.slice(start), ...available.slice(0, start)].find(page =>
+    page.key !== completed?.key && !saved.get(page.key)?.done)
+}
+
 export function schedule(book: Book, start: string, hidden: Set<string>) {
+  if (book.continuous) return []
   const days = [...new Set(book.pages.map(p => p.group))]
   return book.pages.filter(p => !hidden.has(p.key)).map(p => {
     const date = new Date(start + 'T00:00:00Z')
