@@ -1,10 +1,10 @@
-import Image from 'next/image'
 import { AppDialog, StickerCard } from '@rosie/ui'
 import { Button } from '@rosie/ui/themes'
 import { garden } from '../utils/g2a/summary-textbook'
 import { lessonGoals } from '../utils/g2a/summary-lesson-goals'
 import { UNITS } from '../utils/g2a/units'
-import { sectionIllustrations, sectionKeys, sectionOf, sections, type SectionKey } from './sections'
+import { ReviewIllustration } from './ReviewIllustration'
+import { sectionKeys, sectionOf, sections, type SectionKey } from './sections'
 import type { ReviewItem } from './types'
 
 export function ReviewDirectory({ items, searching, choose }: {
@@ -19,7 +19,7 @@ export function ReviewDirectory({ items, searching, choose }: {
         <Button variant="ghost" color="gray" highContrast m="0" aria-label={label}
           className="group h-full! w-full min-w-0 justify-start! gap-3! p-4! text-left whitespace-normal!"
           onClick={() => choose(key)}>
-          <Image src={sectionIllustrations[key]} alt="" width={52} height={52} unoptimized
+          <ReviewIllustration name={key}
             className="size-12 shrink-0 object-contain motion-safe:transition-transform motion-safe:group-hover:-rotate-6" />
           <span className="min-w-0 flex-1">
             <span className="block text-lg font-black">{label}</span>

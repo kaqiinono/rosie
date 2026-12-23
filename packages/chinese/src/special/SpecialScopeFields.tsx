@@ -5,7 +5,8 @@ import Link from 'next/link'
 import { useId, type ReactNode } from 'react'
 import { ArrowIcon, Check, LearningIcon, StickerCard } from '@rosie/ui'
 import { Badge, Button, SegmentedControl, Switch } from '@rosie/ui/themes'
-import { sectionIllustrations, sectionKeys, sections, type SectionKey } from '../final-review/sections'
+import { ReviewIllustration } from '../final-review/ReviewIllustration'
+import { sectionKeys, sections, type SectionKey } from '../final-review/sections'
 import { getChineseBook } from '../utils/chinese-books'
 import { specialLessonOptions, specialOrderLabels, specialUnitLabel, type SpecialScope } from './selection'
 import { specialKindLabels, specialKindsForBook } from './types'
@@ -29,8 +30,9 @@ type ReviewSelection = {
   controls?: ReactNode
 }
 
+const illustrationClass = 'size-10 object-contain motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-spring motion-safe:group-hover:-rotate-6 sm:size-12'
 const trainingOptions = sectionKeys.map(value => ({
-  value, label: sections[value][0], illustration: sectionIllustrations[value],
+  value, label: sections[value][0], illustration: <ReviewIllustration name={value} className={illustrationClass} />,
 }))
 
 export function StartPracticeButton({ disabled, loading, onClick, resume = false }: {
@@ -43,7 +45,7 @@ export function StartPracticeButton({ disabled, loading, onClick, resume = false
 
 function PracticeSelection<T extends string | number>({ title, options, selected, onChange, disabled, grid, pair }: {
   title: string
-  options: { value: T; label: string; illustration?: string }[]
+  options: { value: T; label: string; illustration?: ReactNode }[]
   selected: T[]
   onChange: (selection: T[]) => void
   disabled: boolean
@@ -79,8 +81,7 @@ function PracticeSelection<T extends string | number>({ title, options, selected
           onClick={toggle}>
           {checked && <Check aria-hidden size={16} strokeWidth={3} className="absolute top-1 right-1" />}
           {illustration ? <span className="flex min-w-0 flex-col items-center gap-1.5 py-3 text-center whitespace-normal sm:text-base">
-            <Image src={illustration} alt="" width={48} height={48} unoptimized
-              className="size-10 object-contain motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-spring motion-safe:group-hover:-rotate-6 sm:size-12" />
+            {illustration}
             {label}
           </span> : <>
             <span className="text-lg sm:hidden">{value}</span>
@@ -107,7 +108,8 @@ export default function SpecialScopeFields({ scope, disabled, onChange, pageFoot
   const meta = getChineseBook(book)!
   const lessonOptions = specialLessonOptions(book, units)
   const kindOptions = specialKindsForBook(book).map(value => ({
-    value, label: specialKindLabels[value], illustration: kindIllustrations[value],
+    value, label: specialKindLabels[value],
+    illustration: <Image src={kindIllustrations[value]} alt="" width={48} height={48} unoptimized className={illustrationClass} />,
   }))
   const isPage = pageFooter !== undefined
   const review = isPage && book === 'g2a' ? reviewOptions : undefined
@@ -173,8 +175,7 @@ export default function SpecialScopeFields({ scope, disabled, onChange, pageFoot
                 color={picture ? 'orange' : 'gray'} variant={picture ? 'soft' : 'surface'} disabled={disabled}
                 className="group relative h-auto min-w-0" onClick={() => review.onSelect('picture', [])}>
                 <span className="flex min-w-0 flex-col items-center gap-1.5 py-3 text-center whitespace-normal sm:text-base">
-                  <Image src="/chinese/picture-writing/kite.webp" alt="" width={72} height={48} unoptimized
-                    className="h-10 w-auto object-contain motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-spring motion-safe:group-hover:-rotate-6 sm:h-12" />
+                  <ReviewIllustration name="picture" className={illustrationClass} />
                   看图写话
                 </span>
                 {picture && <Check aria-hidden size={16} strokeWidth={3} className="absolute top-1 right-1" />}

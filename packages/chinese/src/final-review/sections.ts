@@ -16,7 +16,7 @@ export const sections = {
 export type SectionKey = keyof typeof sections
 export const sectionKeys = Object.keys(sections) as SectionKey[]
 
-export const sectionIllustrations: Record<SectionKey, string> = {
+export const sectionIllustrations: Record<Exclude<SectionKey, 'expression'>, string> = {
   sounds: '/english-adventure/practice.webp',
   writing: '/math-adventure/notes.webp',
   words: '/english-adventure/notebook.webp',
@@ -26,7 +26,6 @@ export const sectionIllustrations: Record<SectionKey, string> = {
   recite: '/home-stickers/calligraphy.webp',
   text: '/home-stickers/story-house.webp',
   reading: '/english-adventure/reading.webp',
-  expression: '/chinese-adventure/rosie-writing.webp',
 }
 
 export function sectionOf(topic: ReviewTopic): SectionKey {
