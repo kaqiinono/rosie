@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from '@rosie/core'
 import { Badge, Button } from '@rosie/ui/themes'
-import { progress, type Page } from '@rosie/workbook'
+import { bookByPage, progress, type Page } from '@rosie/workbook'
 import { type Practice, type Status } from '../workbook-preview/practice'
 
 export type Target = {
@@ -16,7 +16,13 @@ export type Target = {
 
 type Snapshot = {practice: Practice; statuses: Status[]}
 
-function queue(target: Target, notify:(label:string)=>void) {
+// 从答题页立即返回书架时，等离开页面触发的最后一次写入结束再读进度。
+const pending = new Map<string, Set<Promise<void>>>()
+export function waitForWorkbookSave(owner: string) {
+  return Promise.all(pending.get(owner) ?? [])
+}
+
+function queue(target: Target, notify:(label:string)=>void, onSaved?: (practice: Practice)=>void) {
   let revision = target.revision
   let wrong = target.wrong
   let waiting: Snapshot | undefined
@@ -24,8 +30,20 @@ function queue(target: Target, notify:(label:string)=>void) {
   let conflict = false
   let timer: ReturnType<typeof setTimeout> | undefined
   let last = target.initial
-  async function flush() {
+  function flush() {
     if (saving || conflict || !waiting) return
+    clearTimeout(timer)
+    const request = save()
+    if (!bookByPage.get(target.page.key)?.continuous) return
+    const writes = pending.get(target.owner) ?? new Set<Promise<void>>()
+    pending.set(target.owner,writes)
+    writes.add(request)
+    void request.finally(() => {
+      writes.delete(request)
+      if (!writes.size) pending.delete(target.owner)
+    })
+  }
+  async function save() {
     saving=true
     try {
       while (waiting) {
@@ -47,6 +65,7 @@ function queue(target: Target, notify:(label:string)=>void) {
         if (waiting===item) waiting=undefined
       }
       notify('已同步')
+      onSaved?.(last)
     } catch {
       notify('未保存，请重试')
     } finally { saving=false }
@@ -56,7 +75,10 @@ function queue(target: Target, notify:(label:string)=>void) {
       if (conflict || last===item.practice) return
       // Browsing an older page must not replace its stored score with a new calculation.
       if (target.initial.priorSummary && item.practice.answers === target.initial.answers &&
-          item.practice.checked === target.initial.checked && item.practice.reviews === target.initial.reviews) return
+          item.practice.checked === target.initial.checked && item.practice.reviews === target.initial.reviews) {
+        onSaved?.(item.practice)
+        return
+      }
       last=item.practice
       clearTimeout(timer)
       // Do not restore a spinner for an inference job that died with its tab.
@@ -74,9 +96,9 @@ function queue(target: Target, notify:(label:string)=>void) {
   }
 }
 
-export function SaveIndicator({target,practice,statuses}: Snapshot & {target:Target}) {
+export function SaveIndicator({target,practice,statuses,onSaved}: Snapshot & {target:Target;onSaved?:(practice:Practice)=>void}) {
   const [label,setLabel] = useState(target.revision ? '已同步' : '自动保存')
-  const [writer] = useState(() => queue(target,setLabel))
+  const [writer] = useState(() => queue(target,setLabel,onSaved))
   const latest = useRef(statuses)
   useEffect(() => { latest.current=statuses },[statuses])
   useEffect(() => { writer.stage({practice,statuses:latest.current}) },[writer,practice])

@@ -68,14 +68,14 @@ export function buildSheet(page: Page,src: string): Sheet {
     const questions = page.key === 'g2a-cn-1' ? sheet.questions.map(q =>
       q.title === '看拼音写词语' ? dailyDictation(q,q.reference,page.page) : q
     ) : sheet.questions
-    return { ...sheet,questions,image:{src} }
+    return { ...sheet,questions,image:{src},...(page.key === 'g2a-cn-1' && {name:pageLabel(page),tab:page.group}) }
   }
   if (isGuide(page)) return {
     name:pageLabel(page)+' · 考点清单',tab:page.group,image:{src},width:714,
     questions:[{title:'读一读例题和解题思路',guide:true,crop:[0,0,714,1010],fields:[],reference:''}],
   }
   const choices = pageChoices(page.key)?.map(({title,crop,box,options,answer,reviewOnly}):Question => ({
-    title,crop,fields:[{kind:'choice',box,options,count:1}],
+    title,crop,fields:[options ? {kind:'choice',box,options,count:1} : {kind:'hanzi',box,count:1}],
     reviewOnly:reviewOnly ?? (answer==='?' ? '这道题有不同理解，请对照原卷讨论。' : undefined),
     reference:answer==='?' ? '' : answer,
     match:parts=>parts[0]===answer,

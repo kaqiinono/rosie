@@ -1,0 +1,13 @@
+[
+  {
+    "id": "g2a-cn-confusables",
+    "title": "语文 · 易错字、形近字、同音字专项练习",
+    "subject": "语文",
+    "stage": "g2a",
+    "layout": "photos",
+    "photos": [
+      {"group":"一、选择填空","image":"辨字1.jpg","answer":"辨字1答案.jpg","choices":true,"rotateAnswer":90},
+      {"group":"二至四、写同音字、辨字和选字填空","image":"辨字2.jpg","answer":"辨字2答案.jpg","choices":true}
+    ]
+  }
+]

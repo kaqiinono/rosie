@@ -1,7 +1,7 @@
 [
   {
     "stage":"g2a","subject":"语文",
-    "id":"g2a-cn","title":"语文 · 期末每日一练","file":"*每日一练（空白版）.pdf","keyFile":"*每日一练（答案版）.pdf","start":1,"end":27,"layout":"chinese","samples":{"1":0}
+    "id":"g2a-cn","title":"语文 · 期末综合练习","continuous":true,"file":"*每日一练（空白版）.pdf","keyFile":"*每日一练（答案版）.pdf","start":1,"end":27,"layout":"chinese","samples":{"1":0}
   },
   {
     "stage":"g2a","subject":"数学",

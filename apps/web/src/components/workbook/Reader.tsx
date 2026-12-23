@@ -9,7 +9,7 @@ import { bookByPage, pageByKey, shelfHref, type Page } from '@rosie/workbook'
 import { Session } from '../workbook-preview/WorkbookPreview'
 import { cells, fresh, type Practice } from '../workbook-preview/practice'
 import { buildSheet, pageURL } from './material'
-import type { Target } from './SaveIndicator'
+import { waitForWorkbookSave, type Target } from './SaveIndicator'
 
 export default function Reader({pageKey,focus}: {pageKey:string; focus:number}) {
   const {user} = useAuth()
@@ -31,6 +31,8 @@ function Load({owner,page,focus}: {owner:string; page:Page; focus:number}) {
     const controller = new AbortController()
     let src = ''
     async function load() {
+      if (bookByPage.get(page.key)?.continuous) await waitForWorkbookSave(owner)
+      if (controller.signal.aborted) return
       const {data,error} = await supabase.from('workbook_progress').select('revision,attempt,summary')
         .eq('user_id',owner).eq('page_key',page.key).abortSignal(controller.signal).maybeSingle()
       if (error) throw Error('未能读取进度，已暂停写入')

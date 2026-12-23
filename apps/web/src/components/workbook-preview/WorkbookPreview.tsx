@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react'
 import Link from 'next/link'
-import { bookByPage, shelfHref, stageLabels } from '@rosie/workbook'
+import { bookByPage, progress, resumePage, shelfHref, stageLabels } from '@rosie/workbook'
 import { useWritingOptions, WritingOptionsButton } from '@rosie/chinese/writing-options'
 import { useAuth } from '@rosie/core'
 import {
@@ -24,6 +24,7 @@ import Paper from './Paper'
 import { cells, graded, summarize, type Cell } from './practice'
 import { sheets as samples, type Sheet } from './sheets'
 import { SaveIndicator, type Target } from '../workbook/SaveIndicator'
+import { useLibrary } from '../workbook/useLibrary'
 import PageImages from '../workbook/PageImages'
 import { usePractice } from './usePractice'
 
@@ -65,12 +66,26 @@ export function Session({ owner, target, sheets = samples }: { owner:string; tar
   const canGradeRegions = sheet.questions.some(item => item.region && !item.reviewOnly && !item.selfOnly)
   const book = target && bookByPage.get(target.page.key)
   const shelf = book ? shelfHref(book) : '/workbook'
+  const [synced,setSynced] = useState(stored)
+  const {data:library,error:libraryError,refresh} = useLibrary(book?.continuous ? owner : '')
+  const hidden = new Set(library?.flags.filter(flag=>flag.status==='hold').map(flag=>flag.page_key))
+  const pages = book?.pages.filter(item=>!hidden.has(item.key)) ?? []
+  const submitted = book?.continuous && !busy && !reading && progress(statuses,stored.checked,[]).done
+  const following = submitted && book && target && library ? resumePage(book,library.records,hidden,target.page) : undefined
+  const continueButton = submitted && (
+    synced !== stored ? <Button disabled>等待进度同步</Button> :
+    libraryError ? <Button variant="soft" onClick={refresh}>重新读取练习进度</Button> :
+    !library ? <Button disabled>正在读取练习进度</Button> :
+    <Button asChild color="teal"><Link prefetch={false} href={following ? '/workbook/'+following.key : shelf}>
+      {following ? '继续练习 · 第 '+following.page+' 页' : '整套已完成，回到书架'}
+    </Link></Button>
+  )
   const neighbors = book && target && <nav aria-label="练习册翻页" className="mt-4 flex items-center justify-between">
     {[-1,1].map(step=>{
-      const to=book.pages[book.pages.indexOf(target.page)+step]
+      const to=pages[pages.indexOf(target.page)+step]
       return to ? <Button key={step} variant="soft" color="teal" asChild>
         <Link prefetch={false} href={'/workbook/'+to.key}>{step<0?'上一页':'下一页'} · P{to.page}</Link>
-      </Button> : <Button key={step} asChild variant="soft" color="gray"><Link href={shelf}>回到目录</Link></Button>
+      </Button> : <Button key={step} asChild variant="soft" color="gray"><Link href={shelf}>{book.continuous?'回到书架':'回到目录'}</Link></Button>
     })}
   </nav>
   const count = sheet.questions.length
@@ -154,7 +169,7 @@ export function Session({ owner, target, sheets = samples }: { owner:string; tar
       </Button>
       {next < count ? <Button color="teal" size="3" onClick={() => select(next)}>
         下一题 <ChevronRight size={18}/>
-      </Button> : <Button color="teal" size="3" disabled={busy || reading} onClick={checkPage}>批改本页</Button>}
+      </Button> : continueButton || <Button color="teal" size="3" disabled={busy || reading} onClick={checkPage}>批改本页</Button>}
     </div>
   </div>
 
@@ -176,7 +191,7 @@ export function Session({ owner, target, sheets = samples }: { owner:string; tar
     actions={<Button ref={listButton} variant="soft" onClick={() => setDrawer('list')}><Grid2X2 size={16}/> 题卡</Button>}>
     <div className="space-y-4 pb-8">
       {target ? <div className="flex flex-wrap items-center justify-between gap-2">
-        <SaveIndicator target={target} practice={stored} statuses={statuses}/>
+        <SaveIndicator target={target} practice={stored} statuses={statuses} onSaved={book?.continuous ? setSynced : undefined}/>
         <span className="text-sm">{book && stageLabels[book.stage]} · 作答和进度按账号保存</span>
         {Object.values(practice.checked).some(Boolean) && <PageImages owner={owner} page={target.page}/>}
       </div> : <nav className="flex flex-wrap justify-center gap-2" aria-label="切换练习页">
@@ -189,7 +204,7 @@ export function Session({ owner, target, sheets = samples }: { owner:string; tar
       </nav>}
       <StickerCard tone={page ? 'sky' : 'peach'} size="sm" className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-bold">{sheet.name}</h2>
+          <h2 className="text-lg font-bold">{book?.continuous && target ? '第 '+target.page.page+' / '+book.pages.length+' 页' : sheet.name}</h2>
           <SegmentedControl.Root value={mode} onValueChange={setMode} size="2" aria-label="作答模式">
             <SegmentedControl.Item value="paper"><span className="flex items-center gap-1"><FileText size={16}/>原卷</span></SegmentedControl.Item>
             <SegmentedControl.Item value="focus"><span className="flex items-center gap-1"><Scan size={16}/>{hasRegions ? '分区' : '逐题'}</span></SegmentedControl.Item>
@@ -275,7 +290,7 @@ export function Session({ owner, target, sheets = samples }: { owner:string; tar
             </span>
           </div>
         </StickerCard>}
-      {neighbors}
+      {submitted ? (!focus || next < count) && <div className="flex justify-end">{continueButton}</div> : neighbors}
       {!target && <p className="text-text-secondary text-center text-sm">样板仅在本页暂存，刷新后清空。切换练习页会停止正在进行的批改。</p>}
     </div>
 
@@ -293,6 +308,7 @@ export function Session({ owner, target, sheets = samples }: { owner:string; tar
           <p className="text-text-secondary text-sm">每小题 1 分，正确率只统计已判对错的题。点题号可对比笔迹、修改或订正。</p>
           {busy && <Button color="gray" variant="soft" onClick={stop}>停止批改 · 剩 {pending} 题</Button>}
           {failure && <p role="status">{failure}，可用本地结果已保留。</p>}
+          {continueButton}
         </StickerCard>
         <div className="grid gap-2 sm:grid-cols-2">
           {statuses.map((status,i) => {

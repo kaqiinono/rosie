@@ -56,9 +56,9 @@ def photo_pages(spec):
                      image=photo_file(photo['image'],page,slug),
                      refs=[photo_file(photo['answer'],page,slug+'-key')])
         if 'rotateAnswer' in photo:
-            if photo['rotateAnswer'] != -90:
-                raise ValueError('Only counterclockwise quarter turns are supported')
-            entry['rotateAnswer'] = -90
+            if photo['rotateAnswer'] not in (-90, 90):
+                raise ValueError('Expected a quarter turn (-90 or 90)')
+            entry['rotateAnswer'] = photo['rotateAnswer']
         yield entry
 
 def text(pdf):
@@ -168,6 +168,10 @@ for spec in json.loads(config.read_text()):
         if old and [p['image'] for p in old['pages']] != [p['image'] for p in pages]:
             raise ValueError('Source or pagination changed. Import as a new book ID.')
         book = dict(id=slug,title=spec['title'],subject=spec['subject'],stage=spec['stage'],pages=pages)
+    if spec.get('continuous'):
+        book['continuous'] = True
+        for page in book['pages']:
+            page['group'] = spec['title'].split('·', 1)[-1].strip()
     unknown = overrides.keys() - {p['group'] for p in book['pages']}
     if unknown: raise ValueError(f'{slug}: unknown groups {unknown}')
     if overrides: book['groupStages'] = overrides
