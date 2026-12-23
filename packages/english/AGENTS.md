@@ -721,6 +721,12 @@ Baidu audio session. Clip streams use the shared account's `5A/listening/U3L2` d
 full recording only. Clip-local `singleRead` times exclude the surrounding silence;
 the drawer also loops single-reading files when they end before the three-second wait.
 
+5A Unit 6 uses bound narration, vocabulary and single-read clips under
+`/airosie/english/5A/U6L{1,2,3}/`. Keep the translations and targets in
+`utils/u6-listening.ts` in recording order. The two standalone hashtags in Lesson 3
+have narration marks but are omitted from listening practice and sentence homework. The hashtag in the
+contest instructions stays in its sentence.
+
 Named homework entries can open cards/practice with `stage`, comma-separated `units`, and comma-separated `lessons` (`unit::lesson`). `usePracticeEntryScope` waits for the requested stage data, applies the URL scope once and clears stale word/mastery filters. Explicit invalid scopes display an error. Reading entries use `/english/words/reading/{key}`; grammar entries use `/english/grammar/{book}/{unitId}`. Catalog generation is owned by the web task-entry adapter.
 
 Homework multi-day plan entries embed `WeeklyPlanSession` with `embedded` and the frozen

@@ -227,7 +227,7 @@ export default function SpellTiles({
   const splitGroups = !!spellingLevel && (attempt === 'retry' || lockedCount > 0)
   const pool = useMemo(() => splitGroups
     ? [...new Set(poolState.pool.join('').split(''))].sort()
-    : poolState.pool, [poolState, spellingLevel, splitGroups])
+    : poolState.pool, [poolState, splitGroups])
 
   const [placed, setPlaced] = useState<(string | null)[]>(() => {
     if (letterGap) {

@@ -1,13 +1,13 @@
 ---
 name: add-english-lesson
-description: Add or update a complete English textbook lesson in Rosie from page images, scans, or supplied text, including passage data, stage-aware vocabulary references, reading glossary, textbook exercises, grammar summary and Cambridge links, guided writing, reading-page UI integration, tests, and documentation. Use when the user asks to 添加英文 Lesson、录入英语教材一课、把教材图片做成 Rosie 英语课程、补充 reading learningSections，或更新现有英文课的课文/词汇/语法/练习/写作内容。
+description: 为 Rosie 添加或更新英语教材一课或整个单元。根据教材图片、扫描件或文本录入课文、词汇、语法、练习与写作。有配套录音时，联动单词切割、逐句跟读、听记去重与共享网盘绑定。适用于添加英文 Lesson、厚海整单元录入和更新 reading learningSections。
 ---
 
 # 添加英文 Lesson
 
 把一课教材内容完整接入 `@rosie/english`。优先做数据录入并复用现有公共组件。仅在当前架构无法表达教材内容时扩展类型或 UI。
 
-独立故事书按 [add-story](../add-story/SKILL.md) 接入 `/stories`，沿用其书稿、时间轴和按册打包流程。只录入教材正文时按 [add-passage](../add-passage/SKILL.md) 处理。用户明确要求跟读或听记时参照 [add-listening](../add-listening/SKILL.md)。
+独立故事书按 [add-story](../add-story/SKILL.md) 接入 `/stories`。只录入教材正文时按 [add-passage](../add-passage/SKILL.md) 处理。整课或整单元录入时，本技能负责协调配套音频，无需用户逐个调用子技能。
 
 ## 输入要求
 
@@ -15,10 +15,10 @@ description: Add or update a complete English textbook lesson in Rosie from page
 
 - stage、Unit、Lesson；
 - 清晰且完整的教材图片、扫描页或文本；
-- 用户是否明确要求录入听力；
+- 每课实际提供的单词、课文、听记录音，以及是否另有教材听力活动音轨；
 - 用户希望新增课程还是修订已有课程。
 
-缺少 stage/Unit/Lesson 或正文页时先询问，不猜课程归属。图片有裁切、模糊、缺页或前后页承接时指出缺口；不要编造不可见文本。
+多课材料先按 `stage / unit / lesson` 分组。用教材页码、课号、录音内容与词库相互核对，不按附件顺序配对。若上一轮转写中断，先找回这次提交的原图和录音，再询问仍缺的材料。缺正文页或课次不明时暂停受影响的课，不猜归属。局部遮挡时保留可读内容，可将配套录音中听清的原话单列为录音补充，注明来源。
 
 ## 1. 保护现场并读取约定
 
@@ -41,7 +41,7 @@ description: Add or update a complete English textbook lesson in Rosie from page
 - 写作要求；
 - 听力材料。
 
-保留教材顺序、拼写、标点和英美变体。先完成结构化识别再编辑代码。听力默认忽略；只有用户当次明确要求时才录入或接入音频/听力内容。
+保留教材顺序、拼写、标点和英美变体。先完成结构化识别再编辑代码。教材中的听力活动单独处理。只有用户要求且有对应录音或听力文本时才录入，不根据手写答案、课文朗读或单词录音推测对话。
 
 ### 发现新内容时形成适配闭环
 
@@ -106,9 +106,17 @@ description: Add or update a complete English textbook lesson in Rosie from page
 
 仅当用户材料包含写作任务时，按教材要求给出明确 prompt、引导问题、建议词和清晰可读的范文。范文应符合目标年级、覆盖教材要求、自然分段，不替学生堆砌超纲表达。材料没有写作任务时不要为了凑齐 tab 而虚构内容；学习区可只显示教材实际提供的 tab。
 
-## 6. 集成与最小改动
+## 6. 配套录音与集成
 
-1. 优先只改 `reading-data.ts` 和针对该课的数据测试。
+用户提供教材及配套音频并要求添加课程时，默认在同一任务内处理、上传并绑定所提供的课程音频。仅录正文、仅本地切片、暂不上传等明确限定优先。没有录音时照常录入教材，保留原绑定。
+
+- **单词录音**按 [split-word-audio](../split-word-audio/SKILL.md) 处理，保留整轨和逐词教学片段。用本课的词库原值匹配，替换该课相应单词的播放来源。
+- **课文与听记录音**按 [add-listening](../add-listening/SKILL.md) 处理。整课保留连续朗读，写入逐句时间轴。优先从独立听记原音提取单次朗读，没有独立听记时从课文原音逐句导出。补齐锚点、译文和播放清单。
+- **统一发布**时，两个子流程先各自准备文件和映射，再按[课程音频发布](../add-listening/SKILL.md#课程音频发布)合并本课所有变动，按课保存一次。已确认的新录音只替换对应槽位。缺少某一类音频时保留该类已有内容，不用课文派生切片覆盖已校准的专用听记。
+
+### 集成与最小改动
+
+1. 课程数据优先改 `reading-data.ts` 和对应数据测试。有录音时同步听记清单和时间轴，有新写作任务时核对 `writing/tasks.ts` 的体裁关联。
 2. 需要扩展公共类型或组件时，保持通用、stage-aware，并补齐 `packages/english/src/index.ts` 等现有导出。
 3. 教材出现新内容时按“发现新内容时形成适配闭环”补充并优化程序，不以“当前不支持”为由省略。
 4. 新页面路由才检查 breadcrumb；已有阅读详情页的数据接入通常不需要新路由。
@@ -129,7 +137,7 @@ description: Add or update a complete English textbook lesson in Rosie from page
 - [ ] 课内练习未写入 `grammar_mastery`。
 - [ ] 写作范文符合教材任务和学生水平。
 - [ ] 没有教材写作任务时未虚构写作 section；语法总结来自课程数据而非单课组件硬编码。
-- [ ] 听力仅在用户明确要求时录入。
+- [ ] 配套录音按课对应，单词绑定、正文时间轴、单次听记与中文译文一致。单独的听力活动有明确来源。
 - [ ] 每段回想保留，阅读详情页没有额外 `InlineContextPractice`。
 - [ ] tab、练习和弹层均在原页工作，未无故跳转或重复实现公共能力。
 - [ ] 教材中的新内容均已被忠实表达；新增通用能力有测试和架构说明，并已同步更新本 skill。
@@ -138,4 +146,4 @@ description: Add or update a complete English textbook lesson in Rosie from page
 
 环境检查、依赖安装、启动服务、构建、测试、lint、typecheck 和技能校验由用户手动触发。课程测试覆盖查找、段落标题分离、glossary 去重、词引用、题目答案、section 顺序和 grammarRefs。页面交互未经用户验收时标为待验收。
 
-简要说明录入课次、改动文件、仍缺的材料和待核项。仅报告实际完成的导入与验证。
+简要说明录入课次、仍缺的材料和待核项。有音频时按课列出单词数、正文时间标记数、听记切片数，给出本地目录、对照表和网盘路径，区分已切割、已上传、已绑定与待处理项。不要把网盘发布当作代码部署。

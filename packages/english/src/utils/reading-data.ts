@@ -6461,6 +6461,1079 @@ export const readingPassages: ReadingPassage[] = [
       }
     ]
   },
+  {
+    "key": "5a-u6l1",
+    "stage": "5A",
+    "unit": "Unit 6",
+    "lesson": "Lesson 1",
+    "title": "People Who Changed the World: Charles Darwin",
+    "narrationCues": [
+      [[8.48, 13.713], [13.964, 17.057], [17.442, 22.839]],
+      [[23.721, 27.04], [27.04, 31.679], [31.861, 35.454], [36.396, 39.315], [39.713, 44.306]],
+      [[45.162, 50.369], [51.517, 61.79], [62.279, 66.418], [66.735, 70.559], [70.684, 76.644]],
+      [[77.546, 87.703], [88.286, 94.24], [94.656, 99.113], [99.252, 104.111]],
+      [[105.113, 111.235], [111.494, 115.977], [117.017, 122.926]],
+      [[123.977, 133.402], [133.743, 139.478], [139.925, 143.776], [143.807, 151.635]]
+    ],
+    "paragraphs": [
+      "Charles Darwin was a scientist who changed our understanding of the natural world. He is known as the Father of Modern Biology. Darwin spent all his life observing nature and writing about the species he found.",
+      "Darwin was born in England in 1809. He was an ordinary student at school, and did not always get the best marks. He was a good athlete though, and loved exploring nature. He was close to his older brother, Erasmus. The two of them would spend lots of time together, doing chemistry experiments.",
+      "Robert Darwin was a doctor and expected his son Charles to become one, too. The younger Darwin started studying medicine at Edinburgh University, but soon realised that it was the wrong career: he couldn’t even look at blood without feeling sick! He went on to study religion at Cambridge University instead. There, he focused more on insects than on religion. He became extremely interested in collecting beetles, and his interest in biology grew.",
+      "In 1831, at the age of 22, Darwin went on a five-year expedition to South America, Australia and South Africa by ship. His family objected to this voyage, but the things he saw on this journey changed his life. He collected many fossils as well as animal and plant specimens. He spent the rest of his life doing research and writing about what he had seen.",
+      "In 1839, Darwin married Emma Wedgwood with whom he had ten children. To him, family life was always more important than his research. In spite of having many health problems throughout his life, Darwin lived to be 73.",
+      "Darwin is best known for his theory of natural selection, which says that animals adapt over time in order for their species to survive. His most famous book, On the Origin of Species, came out in 1859. Many people objected to the ideas in this book at the time. But most people can agree that Darwin has helped us better understand many species of plants and animals in our world."
+    ],
+    "learningSections": [
+      {
+        "type": "exercises",
+        "id": "reading-comprehension",
+        "eyebrow": "总结",
+        "title": "达尔文的求学经历与海上考察",
+        "description": "达尔文在哪里开始收集昆虫？出海后，他又发现了什么？读一读，找出他走上生物学研究之路的线索。",
+        "evidenceByItem": { "1": 1, "2": 2, "3": 3, "4": 5 },
+        "groups": [
+          {
+            "section": "4",
+            "bookPage": 56,
+            "instruction": "Choose the correct answers.",
+            "items": [
+              {
+                "number": 1,
+                "type": "multiple_choice",
+                "prompt": "What kind of a student was Darwin?",
+                "options": ["He always got the best marks.", "He was an average student."],
+                "answer": "He was an average student.",
+                "explanation": "文章说他是 an ordinary student，成绩并不总是最好的。这里 ordinary 和 average 意思相近。"
+              },
+              {
+                "number": 2,
+                "type": "multiple_choice",
+                "prompt": "When did Darwin start collecting insects?",
+                "options": ["When he was at Edinburgh University", "When he was at Cambridge University"],
+                "answer": "When he was at Cambridge University",
+                "explanation": "达尔文先在爱丁堡大学学医，后来去了剑桥大学。在那里，他迷上了收集甲虫。"
+              },
+              {
+                "number": 3,
+                "type": "multiple_choice",
+                "prompt": "What was important about Darwin’s voyage?",
+                "options": ["He was able to spend time with his family.", "It gave him new ideas about species."],
+                "answer": "It gave him new ideas about species.",
+                "explanation": "达尔文在航行中收集了化石和动植物标本，后来用余生研究和记录自己的发现。"
+              },
+              {
+                "number": 4,
+                "type": "multiple_choice",
+                "prompt": "What does the theory of natural selection describe?",
+                "options": ["How species change according to their environment", "How many different species there are in the world"],
+                "answer": "How species change according to their environment",
+                "explanation": "末段的 adapt over time 说明物种如何随着时间推移逐渐适应环境。"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "grammar",
+        "id": "gerunds-and-infinitives",
+        "eyebrow": "语法",
+        "title": "Gerunds and infinitives",
+        "titleZh": "动名词和不定式的基本用法",
+        "topic": "动名词与不定式",
+        "groups": [
+          {
+            "section": "5",
+            "bookPage": 57,
+            "instruction": "Circle the correct words.",
+            "items": [
+              {
+                "number": 1,
+                "type": "multiple_choice",
+                "prompt": "How did Edward manage ______ that book?",
+                "options": ["reading", "to read"],
+                "answer": "to read",
+                "explanation": "manage to do 表示设法做成某事。"
+              },
+              {
+                "number": 2,
+                "type": "multiple_choice",
+                "prompt": "I’m really good at ______ long distances.",
+                "options": ["running", "to run"],
+                "answer": "running",
+                "explanation": "at 是介词，后面的动词用 -ing 形式。run 要先双写 n，再加 -ing。"
+              },
+              {
+                "number": 3,
+                "type": "multiple_choice",
+                "prompt": "______ insects can be interesting.",
+                "options": ["Collect", "Collecting"],
+                "answer": "Collecting",
+                "explanation": "整件事“收集昆虫”作主语，用 Collecting insects。"
+              },
+              {
+                "number": 4,
+                "type": "multiple_choice",
+                "prompt": "Lorna wants ______ a biologist.",
+                "options": ["to become", "becoming"],
+                "answer": "to become",
+                "explanation": "want to do 表示想做某事。Lorna 想成为生物学家。"
+              },
+              {
+                "number": 5,
+                "type": "multiple_choice",
+                "prompt": "Vicky and Jan go ______ once a week.",
+                "options": ["to climb", "climbing"],
+                "answer": "climbing",
+                "explanation": "去参加攀岩这项活动用 go climbing，和 go swimming 的用法一样。"
+              }
+            ]
+          },
+          {
+            "section": "6",
+            "bookPage": 57,
+            "instruction": "Complete the paragraph with the gerund or infinitive form of the verbs in brackets.",
+            "items": [
+              {
+                "number": 1,
+                "type": "fill_blank",
+                "prompt": "Rachel Carson spent time ______ (study) biology throughout her life.",
+                "answer": "studying",
+                "explanation": "spend time doing 表示花时间做某事。"
+              },
+              {
+                "number": 2,
+                "type": "fill_blank",
+                "prompt": "When she was a child, she enjoyed ______ (explore) the natural world with her mother, also a nature lover.",
+                "answer": "exploring",
+                "explanation": "enjoy 后接动名词。explore 去掉末尾的 e，再加 -ing。"
+              },
+              {
+                "number": 3,
+                "type": "fill_blank",
+                "prompt": "It was from her that Rachel learnt ______ (appreciate) the beauty of nature.",
+                "answer": "to appreciate",
+                "explanation": "learn to do 表示学会做某事。Rachel 从妈妈那里学会了欣赏自然之美。"
+              },
+              {
+                "number": 4,
+                "type": "fill_blank",
+                "prompt": "As an adult, Rachel managed ______ (work) as both a marine biologist and a writer.",
+                "answer": "to work",
+                "explanation": "managed 后接 to do。Rachel 成为了一名海洋生物学家，也是一位作家。"
+              },
+              {
+                "number": 5,
+                "type": "fill_blank",
+                "prompt": "Rachel understood the impact that humans could have on the environment. She encouraged people ______ (think) about how their actions affected it.",
+                "answer": "to think",
+                "explanation": "encourage somebody to do 表示鼓励某人做某事。这里被鼓励的人是 people。"
+              },
+              {
+                "number": 6,
+                "type": "fill_blank",
+                "prompt": "Rachel succeeded in ______ (get) her message out in her 1962 book Silent Spring, which many people believe helped to start the Green movement.",
+                "answer": "getting",
+                "explanation": "succeed in doing 表示成功做到了某事。get 要先双写 t，再加 -ing。"
+              }
+            ]
+          }
+        ],
+        "grammarRefs": [
+          { "book": "essential", "unitNumber": 52, "role": "primary", "label": "选择 to do 或 doing" },
+          { "book": "essential", "unitNumber": 55, "role": "foundation", "label": "用 go + -ing 表达参加某项活动" },
+          { "book": "intermediate", "unitNumber": 53, "role": "extension", "label": "练习 enjoy、finish 等动词后接 doing" },
+          { "book": "intermediate", "unitNumber": 54, "role": "extension", "label": "练习 decide、manage 等动词后接 to do" },
+          { "book": "intermediate", "unitNumber": 60, "role": "extension", "label": "介词 in、for、about 等后接动名词" },
+          { "book": "intermediate", "unitNumber": 61, "role": "extension", "label": "用 be used to doing 表示习惯做某事" }
+        ],
+        "summary": {
+          "cards": [
+            {
+              "title": "把一个动作当作一件事来说",
+              "formula": "动名词 · 动词 + -ing",
+              "signals": "可以问“什么是我的爱好？”或“我喜欢做什么？”",
+              "points": [
+                { "label": "作主语", "text": "Collecting fossils is my hobby." },
+                { "label": "作宾语", "text": "I like collecting fossils." },
+                { "label": "介词后", "text": "He’s interested in studying biology." },
+                { "label": "go 后接活动", "text": "We often go walking in the mountains." }
+              ]
+            },
+            {
+              "title": "哪些词后面常用 doing？",
+              "formula": "enjoy doing · feel like doing · spend time doing",
+              "signals": "留意介词 in、at、like，也留意 look forward to 和 be used to 中的 to。",
+              "points": [
+                { "label": "常用动词", "text": "admit, deny, dislike, enjoy, finish, keep, miss, practise, suggest" },
+                { "label": "常用搭配", "text": "be used to, can’t stand, feel like, look forward to, (don’t) mind, spend time" },
+                { "label": "想做某事", "text": "They feel like exploring nature." },
+                { "label": "花时间做某事", "text": "Darwin spent all his life observing nature and writing about the species he found." }
+              ]
+            },
+            {
+              "title": "哪些动词后面常用 to do？",
+              "formula": "不定式 · to + 动词原形",
+              "signals": "先找到前面的动词，再看两项动作之间有没有人。",
+              "points": [
+                { "label": "动词 + to do", "text": "afford, arrange, decide, hope, learn, manage, need, offer, plan, promise, refuse, want, would like" },
+                { "label": "设法做到", "text": "The scientist managed to do the experiment." },
+                { "label": "动词 + 人 + to do", "text": "allow, ask, encourage, invite 后面可以先说人，再说这个人做什么。例如，She encouraged people to think about how their actions affected it." }
+              ]
+            },
+            {
+              "title": "说出产生某种感受的原因",
+              "formula": "形容词 + to do",
+              "signals": "amazed, disappointed, excited, happy, proud, sad, sorry, surprised",
+              "points": [
+                { "label": "听到消息后的感受", "text": "We were sorry to hear the bad news." },
+                { "label": "想一想", "text": "什么让我们感到难过？to hear the bad news 说明原因。" }
+              ]
+            }
+          ],
+          "contrastTitle": "多一个 be，意思就变了",
+          "contrasts": [
+            { "example": "I’m used to collecting fossils.", "note": "be used to doing 表示已经习惯了。收集化石对我来说很平常。这里的 to 是介词。" },
+            { "example": "I used to collect fossils.", "note": "used to do 表示过去常做。我以前常收集化石，现在不常收集了。这里的 to 后跟动词原形。" }
+          ],
+          "decisionGuide": [
+            "先看空格在句子里做什么。把一项活动当作主语，可以用 Collecting insects 这样的动名词短语。",
+            "再看前面有没有介词。be good at、be interested in、succeed in 后接 doing。",
+            "如果空格前是动词，按搭配选。enjoy 和 spend time 后接 doing，want 和 manage 后接 to do。",
+            "遇到 used to，先往前找 be。be used to doing 是现在已经习惯，used to do 说的是过去的习惯。"
+          ],
+          "reminders": [
+            "go walking 和 go climbing 表示去参加活动。go 后面的动词用 -ing 形式。",
+            "鼓励别人做某事时，要把人放在 encourage 和 to do 之间。"
+          ]
+        }
+      },
+      {
+        "type": "exercises",
+        "id": "place-vocabulary",
+        "eyebrow": "词汇",
+        "title": "自然探索与职业",
+        "description": "先根据英文释义找出词语，再选一位熟悉的名人，和同伴聊聊这个人的职业和成就。",
+        "wordRefs": [
+          { "stage": "5A", "unit": "Unit 6", "lesson": "Lesson 1", "word": "adapt" },
+          { "stage": "5A", "unit": "Unit 6", "lesson": "Lesson 1", "word": "biology" },
+          { "stage": "5A", "unit": "Unit 6", "lesson": "Lesson 1", "word": "expedition" },
+          { "stage": "5A", "unit": "Unit 6", "lesson": "Lesson 1", "word": "object" },
+          { "stage": "5A", "unit": "Unit 6", "lesson": "Lesson 1", "word": "observe" },
+          { "stage": "5A", "unit": "Unit 6", "lesson": "Lesson 1", "word": "religion" },
+          { "stage": "5A", "unit": "Unit 6", "lesson": "Lesson 1", "word": "voyage" },
+          { "stage": "5A", "unit": "Unit 6", "lesson": "Lesson 1", "word": "athlete" },
+          { "stage": "5A", "unit": "Unit 6", "lesson": "Lesson 1", "word": "biologist" },
+          { "stage": "5A", "unit": "Unit 6", "lesson": "Lesson 1", "word": "lawyer" },
+          { "stage": "5A", "unit": "Unit 6", "lesson": "Lesson 1", "word": "musician" },
+          { "stage": "5A", "unit": "Unit 6", "lesson": "Lesson 1", "word": "politician" },
+          { "stage": "5A", "unit": "Unit 6", "lesson": "Lesson 1", "word": "writer" },
+          { "stage": "5A", "unit": "Unit 6", "lesson": "Lesson 1", "word": "the rest" },
+          { "stage": "5A", "unit": "Unit 6", "lesson": "Lesson 1", "word": "natural selection" },
+          { "stage": "5A", "unit": "Unit 6", "lesson": "Lesson 1", "word": "remarkable" },
+          { "stage": "5A", "unit": "Unit 6", "lesson": "Lesson 1", "word": "marine" },
+          { "stage": "5A", "unit": "Unit 6", "lesson": "Lesson 1", "word": "archaeologist (AmE archeologist)" },
+          { "stage": "5A", "unit": "Unit 6", "lesson": "Lesson 1", "word": "collapse" },
+          { "stage": "5A", "unit": "Unit 6", "lesson": "Lesson 1", "word": "sick" },
+          { "stage": "5A", "unit": "Unit 6", "lesson": "Lesson 1", "word": "specimen" }
+        ],
+        "groups": [
+          {
+            "section": "3",
+            "bookPage": 56,
+            "instruction": "Write the words from Activity 1 next to each definition. Choose from adapt, biology, expedition, object, observe, religion and voyage.",
+            "items": [
+              { "number": 1, "type": "fill_blank", "prompt": "Watch closely ______", "answer": "observe" },
+              { "number": 2, "type": "fill_blank", "prompt": "To change in order to fit one’s environment ______", "answer": "adapt" },
+              { "number": 3, "type": "fill_blank", "prompt": "An organised journey for a specific purpose ______", "answer": "expedition" },
+              { "number": 4, "type": "fill_blank", "prompt": "A belief in a god ______", "answer": "religion" },
+              { "number": 5, "type": "fill_blank", "prompt": "The study of living things ______", "answer": "biology" }
+            ]
+          },
+          {
+            "section": "3 · Vocabulary recording",
+            "bookPage": 56,
+            "instruction": "Match the two remaining words from Activity 1 to the definitions from the vocabulary recording.",
+            "items": [
+              { "number": 6, "type": "fill_blank", "prompt": "A long journey, especially by sea or in space ______", "answer": "voyage" },
+              { "number": 7, "type": "fill_blank", "prompt": "To say that you disagree with or oppose something ______", "answer": "object" }
+            ]
+          },
+          {
+            "section": "8",
+            "bookPage": 57,
+            "instruction": "Name a famous person (from the past or present) for each profession below.",
+            "items": [
+              { "number": 1, "type": "short_answer", "prompt": "athlete", "answer": "", "options": ["For example, Simone Biles."] },
+              { "number": 2, "type": "short_answer", "prompt": "biologist", "answer": "", "options": ["For example, Charles Darwin."] },
+              { "number": 3, "type": "short_answer", "prompt": "politician", "answer": "", "options": ["For example, Nelson Mandela."] },
+              { "number": 4, "type": "short_answer", "prompt": "musician", "answer": "", "options": ["For example, Wolfgang Amadeus Mozart."] },
+              { "number": 5, "type": "short_answer", "prompt": "writer", "answer": "", "options": ["For example, Lu Xun."] }
+            ]
+          },
+          {
+            "section": "10",
+            "bookPage": 57,
+            "instruction": "Think of a famous person (from the past or present) and ask and answer these questions with your partner.",
+            "items": [
+              { "number": 1, "type": "short_answer", "prompt": "What’s his/her name?", "answer": "", "options": ["His name was Charles Darwin."] },
+              { "number": 2, "type": "short_answer", "prompt": "What is/was he/she? (e.g. actor, scientist, politician)", "answer": "", "options": ["He was a scientist."] },
+              { "number": 3, "type": "short_answer", "prompt": "What is he/she famous for?", "answer": "", "options": ["He is famous for his theory of natural selection."] },
+              { "number": 4, "type": "short_answer", "prompt": "Why do people admire him/her?", "answer": "", "options": ["People admire him because he helped us understand how species change over time."] },
+              { "number": 5, "type": "short_answer", "prompt": "What do you think of him/her?", "answer": "", "options": ["I think he was curious. Even a tiny beetle made him want to learn more."] }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "writing",
+        "id": "famous-person-paragraph",
+        "eyebrow": "写作",
+        "title": "A famous person from my country",
+        "prompt": "Write a paragraph about a famous person from your country. Answer the questions in Activity 10.",
+        "questions": [
+          "What’s his/her name?",
+          "What is/was he/she? (e.g. actor, scientist, politician)",
+          "What is he/she famous for?",
+          "Why do people admire him/her?",
+          "What do you think of him/her?"
+        ],
+        "suggestedWords": ["scientist", "athlete", "musician", "writer", "be famous for", "spend time doing", "admire", "I think"],
+        "modelAnswer": [
+          "Yuan Longping was a Chinese scientist. He is famous for helping to develop hybrid rice. He spent years studying rice plants in the fields. People admire him because his work helped farmers grow more rice to feed more people. I think he was patient and kind. When I look at a bowl of rice, I think of all the work he did."
+        ]
+      }
+    ],
+    "glossary": [
+      {
+        "word": "Charles Darwin",
+        "matchForms": ["Darwin"],
+        "meaningCn": "查尔斯·达尔文，文中提出自然选择学说的科学家",
+        "meaningEn": "the scientist whose life and work the article describes",
+        "category": "专有名词",
+        "isProperNoun": true
+      },
+      {
+        "word": "Edinburgh University",
+        "meaningCn": "爱丁堡大学，达尔文学习医学的地方",
+        "meaningEn": "the university where Darwin studied medicine",
+        "category": "专有名词",
+        "isProperNoun": true
+      },
+      {
+        "word": "Cambridge University",
+        "meaningCn": "剑桥大学，达尔文在这里迷上了收集甲虫",
+        "meaningEn": "the university where Darwin became interested in collecting beetles",
+        "category": "专有名词",
+        "isProperNoun": true
+      },
+      {
+        "word": "beetle",
+        "ipa": "/ˈbiːtəl/",
+        "matchForms": ["beetles"],
+        "meaningCn": "n. 甲虫",
+        "meaningEn": "an insect with hard covers over its wings",
+        "category": "超纲词汇"
+      },
+      {
+        "word": "fossil",
+        "ipa": "/ˈfɒsəl/",
+        "matchForms": ["fossils"],
+        "meaningCn": "n. 化石",
+        "meaningEn": "the remains or mark of a plant or animal from long ago, preserved in rock",
+        "category": "超纲词汇"
+      },
+      {
+        "word": "On the Origin of Species",
+        "meaningCn": "《物种起源》，达尔文的一本著作",
+        "meaningEn": "Darwin’s book about how species change over time",
+        "category": "专有名词",
+        "isProperNoun": true
+      }
+    ]
+  },
+  {
+    "key": "5a-u6l2",
+    "stage": "5A",
+    "unit": "Unit 6",
+    "lesson": "Lesson 2",
+    "title": "Simone Biles Tumbles into Success",
+    "paragraphTitles": ["", "", "", "", "", "", "Guess what!"],
+    "narrationCues": [
+      [[8.138, 13.267], [13.267, 16.526], [17.026, 20.178]],
+      [[20.959, 24.81], [25.275, 29.562], [29.573, 33.51], [34.001, 38.214]],
+      [[38.522, 44.975], [45.477, 48.508], [49.119, 56.183]],
+      [[56.643, 60.337], [60.645, 64.335], [64.488, 69.641]],
+      [[70.197, 73.402], [73.619, 77.014], [77.548, 82.064], [82.175, 89.347], [89.758, 94.886], [94.949, 98.948], [99.465, 107.668]],
+      [[108.277, 110.742], [110.893, 113.619], [113.628, 116.727], [117.028, 125.616], [125.725, 132.78], [133.226, 137.361], [137.467, 139.402]],
+      [[141.219, 147.922]]
+    ],
+    "paragraphs": [
+      "People around the world admire Simone Biles because she’s an extraordinary athlete. She’s been called the best gymnast of all time. But for Simone, life hasn’t always been easy.",
+      "Simone was born in 1997, in Ohio, USA. Her mother was unable to care for Simone and her younger sister, Adria. So, when the girls were very young, their grandparents took them in. They managed to take the girls to Texas, and later adopted them.",
+      "Simone discovered gymnastics by accident when an outdoor school trip was changed because of the weather. The class went to a gymnastics centre instead. After seeing Simone practise, the centre’s trainers suggested that she sign up for gymnastics lessons.",
+      "Simone met her coach Aimee Boorman two years later. Aimee worked with Simone during some difficult competitions. But Simone and Aimee continued working, training 32 hours a week.",
+      "By 2013, their hard work had paid off. Simone went on to win her first World Championship. She won four medals that year: two gold, a silver and a bronze. She won the title again in 2014 and 2015, making her a three-time World Champion gymnast. Simone then headed for the 2016 Summer Olympics in Rio de Janeiro, Brazil. There, she won five medals, four of them gold. In total, by the end of 2016, Simone had earned an amazing nineteen medals, fourteen of them gold.",
+      "Today, Simone is more than a gymnast. She has appeared on popular TV programmes. She’s even written a book about her achievements. Simone has also collected clothes, school supplies and toys for children who must move from their parents’ home because their parents cannot care for them. Simone knows how difficult this can be, but she also doesn’t want it to stop children from achieving their goals. To these children she says, ‘It doesn’t matter where you come from. It matters where you’re going.’",
+      "Simone’s got her own emoji app, ‘Simoji’, where anyone can download gymnastics emojis."
+    ],
+    "glossary": [
+      {
+        "word": "Simone Biles",
+        "matchForms": ["Simone"],
+        "meaningCn": "西蒙·拜尔斯，文中的美国体操运动员",
+        "meaningEn": "the American gymnast whose story this article tells",
+        "category": "专有名词",
+        "isProperNoun": true
+      },
+      {
+        "word": "gymnast",
+        "ipa": "/ˈdʒɪmnæst/",
+        "meaningCn": "n. 体操运动员",
+        "meaningEn": "someone who practises or competes in gymnastics",
+        "category": "超纲词汇"
+      },
+      {
+        "word": "gymnastics",
+        "ipa": "/dʒɪmˈnæstɪks/",
+        "meaningCn": "n. 体操",
+        "meaningEn": "a sport in which people jump, turn and balance with skill",
+        "category": "超纲词汇"
+      },
+      {
+        "word": "Aimee Boorman",
+        "matchForms": ["Aimee"],
+        "meaningCn": "艾米·布尔曼，西蒙的体操教练",
+        "meaningEn": "Simone’s gymnastics coach in the article",
+        "category": "专有名词",
+        "isProperNoun": true
+      },
+      {
+        "word": "World Championship",
+        "meaningCn": "世界锦标赛",
+        "meaningEn": "a competition to find the best in the world at a sport",
+        "category": "专有名词",
+        "isProperNoun": true
+      },
+      {
+        "word": "Summer Olympics",
+        "meaningCn": "夏季奥林匹克运动会",
+        "meaningEn": "an international sports event that includes gymnastics",
+        "category": "专有名词",
+        "isProperNoun": true
+      },
+      {
+        "word": "Rio de Janeiro",
+        "meaningCn": "里约热内卢，巴西举办 2016 年夏季奥运会的城市",
+        "meaningEn": "the city in Brazil where Simone competed in the 2016 Summer Olympics",
+        "category": "专有名词",
+        "isProperNoun": true
+      }
+    ],
+    "learningSections": [
+      {
+        "type": "exercises",
+        "id": "reading-comprehension",
+        "eyebrow": "总结",
+        "title": "西蒙怎样走上体操赛场",
+        "description": "从西蒙第一次接触体操的那天说起。回答比赛成绩时，注意区分世锦赛和奥运会。",
+        "evidenceByItem": { "1": 1, "2": 2, "3": 3, "4": 4, "5": 4, "6": 5 },
+        "groups": [
+          {
+            "section": "3",
+            "bookPage": 58,
+            "instruction": "Read. Answer the questions.",
+            "items": [
+              {
+                "number": 1,
+                "type": "short_answer",
+                "prompt": "Why did Simone’s grandparents adopt her and her sister?",
+                "answer": "",
+                "options": ["Because their mother was unable to care for them."]
+              },
+              {
+                "number": 2,
+                "type": "short_answer",
+                "prompt": "How did Simone discover gymnastics?",
+                "answer": "",
+                "options": ["She discovered it by accident. Because of the weather, her class went to a gymnastics centre instead of going on an outdoor trip."]
+              },
+              {
+                "number": 3,
+                "type": "short_answer",
+                "prompt": "How much time did Simone spend training?",
+                "answer": "",
+                "options": ["She trained for 32 hours a week."]
+              },
+              {
+                "number": 4,
+                "type": "short_answer",
+                "prompt": "What did Simone achieve between 2013 and 2015?",
+                "answer": "",
+                "options": ["She won the World Championship three years in a row, in 2013, 2014 and 2015."]
+              },
+              {
+                "number": 5,
+                "type": "short_answer",
+                "prompt": "What did Simone do at the 2016 Summer Olympics?",
+                "answer": "",
+                "options": ["She won five medals, four of them gold."]
+              },
+              {
+                "number": 6,
+                "type": "short_answer",
+                "prompt": "What are Simone’s achievements outside of gymnastics?",
+                "answer": "",
+                "options": ["She has appeared on TV and written a book. She has also collected clothes, school supplies and toys for children who cannot live with their parents."]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "grammar",
+        "id": "gerunds-and-infinitives",
+        "eyebrow": "语法",
+        "title": "Gerunds and infinitives",
+        "titleZh": "动名词和不定式怎样改变句意",
+        "topic": "动名词与不定式",
+        "groups": [
+          {
+            "section": "5",
+            "bookPage": 59,
+            "instruction": "Complete the sentences with the gerund or the infinitive form of the verbs in brackets.",
+            "items": [
+              {
+                "number": 1,
+                "type": "fill_blank",
+                "prompt": "Try ______ (read) this book. I think you’ll like it.",
+                "answer": "reading",
+                "explanation": "说话人推荐你读读看，用 try doing。"
+              },
+              {
+                "number": 2,
+                "type": "fill_blank",
+                "prompt": "Did you remember ______ (buy) the tickets?",
+                "answer": "to buy",
+                "explanation": "问对方有没有记住要去买票，用 remember to do。"
+              },
+              {
+                "number": 3,
+                "type": "fill_blank",
+                "prompt": "I don’t remember ______ (see) the gymnast’s photo in that magazine.",
+                "answer": "seeing",
+                "explanation": "说话人不记得以前见过这张照片，用 remember doing。"
+              },
+              {
+                "number": 4,
+                "type": "fill_blank",
+                "prompt": "He began talking so we all stopped ______. (listen)",
+                "answer": "to listen",
+                "explanation": "我们停下手里的事，去听他说话。to listen 说明停下来的目的。"
+              },
+              {
+                "number": 5,
+                "type": "fill_blank",
+                "prompt": "They were tired, but they went on ______. (play)",
+                "answer": "playing",
+                "explanation": "虽然累了，他们仍继续玩。继续做同一件事用 go on doing。"
+              }
+            ]
+          },
+          {
+            "section": "6",
+            "bookPage": 59,
+            "instruction": "Choose the correct answers.",
+            "items": [
+              {
+                "number": 1,
+                "type": "multiple_choice",
+                "prompt": "They forgot ______ for new specimens in the lab.",
+                "options": ["check", "to check", "checking"],
+                "answer": "to check",
+                "explanation": "他们忘了去实验室查看有没有新标本。该做的事漏做了，用 forget to do。"
+              },
+              {
+                "number": 2,
+                "type": "multiple_choice",
+                "prompt": "He started as a teacher but ______ become a famous singer.",
+                "options": ["going to", "went on", "went on to"],
+                "answer": "went on to",
+                "explanation": "他先当老师，后来又成为歌手。转到一件新事情用 go on to do。"
+              },
+              {
+                "number": 3,
+                "type": "multiple_choice",
+                "prompt": "Anna hates ______ at photos of herself.",
+                "options": ["looking", "to looking", "look"],
+                "answer": "looking",
+                "explanation": "hate 后可以用 looking 或 to look。三个选项里只有 looking 合适。"
+              },
+              {
+                "number": 4,
+                "type": "multiple_choice",
+                "prompt": "Stop ______! It isn’t funny!",
+                "options": ["to laugh", "laughing", "having laughed"],
+                "answer": "laughing",
+                "explanation": "说话人希望对方别再笑了。让正在进行的动作停下来，用 stop doing。"
+              }
+            ]
+          }
+        ],
+        "grammarRefs": [
+          { "book": "essential", "unitNumber": 52, "role": "primary", "label": "了解动词后接 to do 和 doing 的用法" },
+          { "book": "intermediate", "unitNumber": 56, "role": "extension", "label": "分清 remember 和 go on 后接 doing 或 to do 的意思" },
+          { "book": "intermediate", "unitNumber": 57, "role": "extension", "label": "区分 try doing 和 try to do" },
+          { "book": "intermediate", "unitNumber": 58, "role": "extension", "label": "比较 like、love 和 hate 后的两种动词形式" }
+        ],
+        "summary": {
+          "cards": [
+            {
+              "title": "两种说法，意思相近",
+              "formula": "begin / continue / hate / like / love / start + doing 或 to do",
+              "signals": "先看前面的动词，想一想说的是开始、继续，还是喜好。",
+              "points": [
+                { "label": "动名词", "text": "They continued waiting for hours." },
+                { "label": "不定式", "text": "They continued to wait for hours." },
+                { "label": "回到课文", "text": "But Simone and Aimee continued working, training 32 hours a week." }
+              ]
+            },
+            {
+              "title": "换一种形式，意思会变",
+              "formula": "go on / remember / forget / stop / try + doing 或 to do",
+              "signals": "事情已经做过了吗？接下来要换一件事吗？",
+              "points": [
+                { "label": "继续同一件事", "text": "go on doing 表示一直做下去。Simone 和教练一直坚持训练。" },
+                { "label": "接下来做另一件事", "text": "Simone went on to win her first World Championship. 训练有了回报，接着她第一次赢得世锦赛冠军。" }
+              ]
+            }
+          ],
+          "contrastTitle": "读两句，看看动作的先后和目的有什么不同",
+          "contrasts": [
+            { "example": "They went on talking until midnight.", "note": "go on doing 一直做同一件事。他们一直聊到半夜。" },
+            { "example": "He told us his name first and then went on to talk about the competition.", "note": "go on to do 转到下一件事。他先说名字，再谈比赛。" },
+            { "example": "I remember seeing a famous athlete many years ago.", "note": "remember doing 记得做过。先见过运动员，现在还记得。" },
+            { "example": "She will remember to give the message to John.", "note": "remember to do 记得要做。她会记着把消息转告约翰。" },
+            { "example": "They forgot meeting me at the gym.", "note": "forget doing 忘了做过。他们在体育馆见过我，却忘了这件事。" },
+            { "example": "You forgot to lock the door!", "note": "forget to do 忘了去做。你忘记锁门了，门没锁。" },
+            { "example": "We stopped talking in the museum.", "note": "stop doing 停止正在做的事。我们不再说话了。" },
+            { "example": "Why don’t we stop to have something to eat?", "note": "stop to do 停下来去做别的事。我们停下来吃点东西吧。" },
+            { "example": "Try looking online to learn about that athlete.", "note": "try doing 试试一种办法。可以上网查一查。" },
+            { "example": "I tried to get the gymnast’s autograph.", "note": "try to do 努力去做。我努力想拿到那位体操运动员的签名。" }
+          ],
+          "decisionGuide": [
+            "遇到 remember 或 forget，先想动作发生的时间。回忆做过的事用 doing，记住或忘记要办的事用 to do。",
+            "遇到 go on 或 stop，先找原来的动作。继续或停止这个动作用 doing，转去做另一件事用 to do。",
+            "遇到 try，想想是在试一种办法，还是在努力达成目标。试办法用 doing，努力达成目标用 to do。"
+          ]
+        }
+      },
+      {
+        "type": "exercises",
+        "id": "place-vocabulary",
+        "eyebrow": "词汇",
+        "title": "运动员的经历、give 和 take 的搭配与常用介词",
+        "wordRefs": [
+          { "stage": "5A", "unit": "Unit 6", "lesson": "Lesson 2", "word": "achievement" },
+          { "stage": "5A", "unit": "Unit 6", "lesson": "Lesson 2", "word": "admire" },
+          { "stage": "5A", "unit": "Unit 6", "lesson": "Lesson 2", "word": "adopt" },
+          { "stage": "5A", "unit": "Unit 6", "lesson": "Lesson 2", "word": "appear" },
+          { "stage": "5A", "unit": "Unit 6", "lesson": "Lesson 2", "word": "extraordinary" },
+          { "stage": "5A", "unit": "Unit 6", "lesson": "Lesson 2", "word": "medal" },
+          { "stage": "5A", "unit": "Unit 6", "lesson": "Lesson 2", "word": "give advice" },
+          { "stage": "5A", "unit": "Unit 6", "lesson": "Lesson 2", "word": "give (somebody) an idea" },
+          { "stage": "5A", "unit": "Unit 6", "lesson": "Lesson 2", "word": "give (somebody) a lift" },
+          { "stage": "5A", "unit": "Unit 6", "lesson": "Lesson 2", "word": "give (somebody) a ring" },
+          { "stage": "5A", "unit": "Unit 6", "lesson": "Lesson 2", "word": "take advice" },
+          { "stage": "5A", "unit": "Unit 6", "lesson": "Lesson 2", "word": "take (good) care of" },
+          { "stage": "5A", "unit": "Unit 6", "lesson": "Lesson 2", "word": "take (a long) time" },
+          { "stage": "5A", "unit": "Unit 6", "lesson": "Lesson 2", "word": "take part in" },
+          { "stage": "5A", "unit": "Unit 6", "lesson": "Lesson 2", "word": "take a photo" },
+          { "stage": "5A", "unit": "Unit 6", "lesson": "Lesson 2", "word": "tumble" },
+          { "stage": "5A", "unit": "Unit 6", "lesson": "Lesson 2", "word": "take in" },
+          { "stage": "5A", "unit": "Unit 6", "lesson": "Lesson 2", "word": "by accident" },
+          { "stage": "5A", "unit": "Unit 6", "lesson": "Lesson 2", "word": "sign up" },
+          { "stage": "5A", "unit": "Unit 6", "lesson": "Lesson 2", "word": "title" },
+          { "stage": "5A", "unit": "Unit 6", "lesson": "Lesson 2", "word": "pay off" }
+        ],
+        "groups": [
+          {
+            "section": "4",
+            "bookPage": 58,
+            "instruction": "Complete the sentences with words from Activity 1. Use achievement, admire, adopt, appear, extraordinary or medal. Change the form if necessary.",
+            "items": [
+              { "number": 1, "type": "fill_blank", "prompt": "My cousin and her husband are going to ______ a baby girl.", "answer": "adopt" },
+              { "number": 2, "type": "fill_blank", "prompt": "Who do you most ______ in your family?", "answer": "admire" },
+              { "number": 3, "type": "fill_blank", "prompt": "That guitar player is ______! She’s got so much talent.", "answer": "extraordinary" },
+              { "number": 4, "type": "fill_blank", "prompt": "The gymnast won six ______ at his last competition.", "answer": "medals", "explanation": "six 后面用复数 medals。" },
+              { "number": 5, "type": "fill_blank", "prompt": "Grandma’s greatest ______ was becoming a doctor.", "answer": "achievement" },
+              { "number": 6, "type": "fill_blank", "prompt": "Gilberto is going to ______ on TV tomorrow morning.", "answer": "appear" }
+            ]
+          },
+          {
+            "section": "7",
+            "bookPage": 59,
+            "instruction": "Read the examples. Find each expression with give or take.",
+            "items": [
+              { "number": 1, "type": "short_answer", "prompt": "Can you give advice on how to relax during a competition?", "answer": "", "options": ["give advice 提建议"] },
+              { "number": 2, "type": "short_answer", "prompt": "Mum can give us an idea of what to cook for dinner.", "answer": "", "options": ["give somebody an idea 给某人出个主意"] },
+              { "number": 3, "type": "short_answer", "prompt": "My brother will give me a lift to the gym in his new car.", "answer": "", "options": ["give somebody a lift 开车捎某人一程"] },
+              { "number": 4, "type": "short_answer", "prompt": "Fede gave me a ring last night and we talked for an hour.", "answer": "", "options": ["give somebody a ring 给某人打电话"] },
+              { "number": 5, "type": "short_answer", "prompt": "Bea doesn’t know how to take advice from her coach. She doesn’t listen!", "answer": "", "options": ["take advice 听取建议"] },
+              { "number": 6, "type": "short_answer", "prompt": "Her grandparents take good care of her.", "answer": "", "options": ["take good care of 好好照顾"] },
+              { "number": 7, "type": "short_answer", "prompt": "It takes a long time to prepare a gymnastics routine.", "answer": "", "options": ["take a long time 花很长时间"] },
+              { "number": 8, "type": "short_answer", "prompt": "The team is going to take part in the summer Olympics.", "answer": "", "options": ["take part in 参加"] },
+              { "number": 9, "type": "short_answer", "prompt": "She took a photo with the champion.", "answer": "", "options": ["take a photo 拍照"] }
+            ]
+          },
+          {
+            "section": "8",
+            "bookPage": 59,
+            "instruction": "Circle the correct words.",
+            "items": [
+              { "number": 1, "type": "multiple_choice", "prompt": "How many people will ______ part in the race?", "options": ["give", "take"], "answer": "take" },
+              { "number": 2, "type": "multiple_choice", "prompt": "Don’t move! I’m ______ a photo.", "options": ["giving", "taking"], "answer": "taking" },
+              { "number": 3, "type": "multiple_choice", "prompt": "Cristina’s dad ______ care of her.", "options": ["gives", "takes"], "answer": "takes" },
+              { "number": 4, "type": "multiple_choice", "prompt": "Can you ______ me an idea of what to say?", "options": ["give", "take"], "answer": "give" },
+              { "number": 5, "type": "multiple_choice", "prompt": "Why don’t you ______ Sami a ring?", "options": ["give", "take"], "answer": "give" },
+              { "number": 6, "type": "multiple_choice", "prompt": "It ______ a long time to find the information.", "options": ["gave", "took"], "answer": "took" }
+            ]
+          },
+          {
+            "section": "Prepositions",
+            "bookPage": 59,
+            "instruction": "Complete the sentences with by, for, in, on or out.",
+            "items": [
+              { "number": 1, "type": "fill_blank", "prompt": "Ralph, who is ______ his eighties now, still runs races.", "answer": "in", "explanation": "in his eighties 表示他八十多岁。" },
+              { "number": 2, "type": "fill_blank", "prompt": "They practised ______ ages until they were ready.", "answer": "for", "explanation": "for ages 表示很长时间。" },
+              { "number": 3, "type": "fill_blank", "prompt": "I met the girl ______ chance at a party.", "answer": "by", "explanation": "by chance 表示偶然地。" },
+              { "number": 4, "type": "fill_blank", "prompt": "My father was ______ of work when he started painting pictures.", "answer": "out", "explanation": "out of work 表示没有工作。" },
+              { "number": 5, "type": "fill_blank", "prompt": "She didn’t do it ______ purpose – it was an accident.", "answer": "on", "explanation": "on purpose 表示故意地，an accident 表示意外。" }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "5a-u6l3",
+    "stage": "5A",
+    "unit": "Unit 6",
+    "lesson": "Lesson 3",
+    "title": "Calling All Kids!",
+    "paragraphTitles": ["amazingkids", "sofialoletti", "coolrunner871"],
+    "narrationCues": [
+      [[15.889, 17.802], [17.921, 25.852], [26.043, 34.683], [35.033, 40.09], [40.415, 43.977], [44.142, 54.017], [54.196, 58.542], [58.764, 62.404]],
+      [[67.081, 74.894], [75.055, 81.293], [81.493, 86.216], [86.468, 90.258], [90.334, 95.581], [95.611, 104.818], [104.979, 110.145], [110.145, 113.116]],
+      [[118.439, 121.677], [121.866, 124.377], [124.41, 128.691], [129.002, 132.946], [133.394, 135.636], [136.218, 142.518], [143.108, 147.071], [147.617, 150.65], [150.842, 153.229]]
+    ],
+    "paragraphs": [
+      "Calling all kids! The Amazing Kids Organisation wants to know about the cleverest, kindest and most talented children from around the world. Every month, we will be giving a prize to the most amazing kid we see: € 1,000 to help them at university. You can be amazing through your skills or simply by the way you treat other people. We’re looking for people to nominate their friends or family. Just upload a photo of this person doing something amazing, describe this person, and add the hashtag #amazingkidscompetition. Kids must be between the ages of 8 and 18 to take part. We can’t wait to see what amazing things are happening out there!",
+      "My cousin Gina, who is fourteen years old, got first prize in the ‘Young Cook of the Year’ competition. Hundreds of teenage chefs across Italy took part in that competition, and Gina won! She learnt to cook by observing her father, who’s also a great chef. Now, Gina’s writing her own recipe book for kids. Gina wants her book to be fun to read, but easy enough for children to use. She wants to encourage other children to cook because, as she says, ‘Everyone needs to eat, so it’s a skill that will always be useful!’ Gina’s food is really amazing, which makes her an amazing kid! #amazingkidscompetition",
+      "My brother, Brendan, has always loved running. In fact, we used to run together a lot. But three years ago, he was involved in a serious car accident. He lost part of one leg and didn’t even expect to walk again. He wanted to give up, but he didn’t. Now, at only seventeen years old, he’s an athlete who has recently completed a half marathon. He says, ‘I’m happy to be alive and able to continue running.’ His attitude and strength make him an amazing kid! #amazingkidscompetition"
+    ],
+    "listeningBreaks": {
+      "1": ["Gina’s food is really amazing"],
+      "2": ["His attitude and strength"]
+    },
+    "glossary": [
+      {
+        "word": "Amazing Kids Organisation",
+        "meaningCn": "“了不起的孩子”组织，文中举办评选的机构",
+        "meaningEn": "the group that runs the competition in the story",
+        "category": "专有名词",
+        "isProperNoun": true
+      },
+      {
+        "word": "hashtag",
+        "ipa": "/ˈhæʃ.tæɡ/",
+        "meaningCn": "n. 话题标签，帖子里以 # 开头的词或短语",
+        "meaningEn": "a word or phrase starting with # that helps people find posts on the same topic",
+        "category": "超纲词汇"
+      },
+      {
+        "word": "Young Cook of the Year",
+        "meaningCn": "“年度少年厨师”，吉娜赢得的厨艺比赛名称",
+        "meaningEn": "the name of the cooking competition Gina won",
+        "category": "专有名词",
+        "isProperNoun": true
+      }
+    ],
+    "learningSections": [
+      {
+        "type": "exercises",
+        "id": "reading-comprehension",
+        "eyebrow": "总结",
+        "title": "你会把票投给谁？",
+        "groups": [
+          {
+            "section": "1",
+            "bookPage": 60,
+            "instruction": "Read about the contest. Then read the two entries.",
+            "items": [
+              {
+                "number": 1,
+                "type": "short_answer",
+                "prompt": "Who do you think is the more amazing kid? Why?",
+                "answer": ""
+              }
+            ]
+          },
+          {
+            "section": "2",
+            "bookPage": 60,
+            "instruction": "Answer the questions.",
+            "items": [
+              {
+                "number": 1,
+                "type": "short_answer",
+                "prompt": "What characteristics is the Amazing Kids Organisation looking for in a winner?",
+                "answer": "",
+                "options": ["参考答案 · It is looking for children who are clever, kind or talented."]
+              },
+              {
+                "number": 2,
+                "type": "short_answer",
+                "prompt": "What is the prize for this competition?",
+                "answer": "",
+                "options": ["参考答案 · The winner gets €1,000 to help them at university."]
+              },
+              {
+                "number": 3,
+                "type": "short_answer",
+                "prompt": "What was Gina the winner of?",
+                "answer": "",
+                "options": ["参考答案 · She won the ‘Young Cook of the Year’ competition."]
+              },
+              {
+                "number": 4,
+                "type": "short_answer",
+                "prompt": "How is Gina trying to encourage other children to cook?",
+                "answer": "",
+                "options": ["参考答案 · She’s writing a recipe book that’s fun to read and easy for children to use."]
+              },
+              {
+                "number": 5,
+                "type": "short_answer",
+                "prompt": "Why is it surprising that Brendan is an athlete?",
+                "answer": "",
+                "options": ["参考答案 · He lost part of one leg in an accident and didn’t expect to walk again."]
+              },
+              {
+                "number": 6,
+                "type": "short_answer",
+                "prompt": "How did Brendan feel three years ago?",
+                "answer": "",
+                "options": ["参考答案 · He felt like giving up."]
+              }
+            ]
+          },
+          {
+            "section": "4",
+            "bookPage": 61,
+            "instruction": "Tell your partner about a person with an amazing skill or talent.",
+            "items": [
+              {
+                "number": 1,
+                "type": "short_answer",
+                "prompt": "Describe this person and explain what makes him/her extraordinary.",
+                "answer": ""
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "grammar",
+        "id": "too-and-enough",
+        "eyebrow": "语法",
+        "title": "Explaining with too and enough",
+        "titleZh": "用 too 和 enough 说明程度",
+        "topic": "形容词与副词",
+        "grammarRefs": [
+          { "book": "essential", "unitNumber": 91, "role": "primary", "label": "把 enough 放在形容词后面，说明程度是否足够" },
+          { "book": "essential", "unitNumber": 92, "role": "primary", "label": "用 too … to … 说明为什么做不到" },
+          { "book": "intermediate", "unitNumber": 103, "role": "extension", "label": "比较 too … 和 not … enough，补充 for somebody to do" },
+          { "book": "intermediate", "unitNumber": 113, "role": "extension", "label": "写推荐词时，用 although 引出让步从句" }
+        ],
+        "summary": {
+          "cards": [
+            {
+              "title": "too 放在形容词前",
+              "formula": "too + adjective + to + verb",
+              "signals": "某种程度过了头，想做的事就做不到了。",
+              "points": [
+                { "label": "太累了，踢不了球", "text": "Owen is too tired to play football." },
+                { "label": "说出原因", "text": "Owen can’t play football because he is so tired." }
+              ]
+            },
+            {
+              "title": "enough 放在形容词后",
+              "formula": "(not) + adjective + enough + to + verb",
+              "signals": "先看有没有 not，再判断程度够不够。",
+              "points": [
+                { "label": "程度不够", "text": "Mark’s not clever enough to be a scientist." },
+                { "label": "说出原因", "text": "Mark can’t be a scientist because he’s not very clever." },
+                { "label": "加上 for children，说明对谁来说够简单", "text": "Gina wants her book to be fun to read, but easy enough for children to use." }
+              ]
+            },
+            {
+              "title": "用连接词补充信息",
+              "signals": "接着说同一个人的另一种特点或另一件事。",
+              "points": [
+                { "label": "(both) … and …", "text": "Andrei is (both) kind and generous." },
+                { "label": "as well as", "text": "As well as being a talented musician, Glenn is very clever." },
+                { "label": "apart from", "text": "Apart from playing chess well, Asma is a good student." },
+                { "label": "in addition", "text": "Adam trains every evening. In addition, he sometimes goes running in the morning before school." }
+              ]
+            },
+            {
+              "title": "用连接词表达转折或对比",
+              "signals": "后一件事出乎意料，或两个人的情况有差别。",
+              "points": [
+                { "label": "but", "text": "Angela is clever, but she’s very shy." },
+                { "label": "although", "text": "Although Evelyn is only twelve, she’s a better tennis player than her father." },
+                { "label": "whereas", "text": "Joaquín loves sport, whereas I prefer drawing." },
+                { "label": "however", "text": "William is always happy to give people help when they need it. However, he never expects any thanks." }
+              ]
+            }
+          ],
+          "contrastTitle": "同一本食谱，换个角度说",
+          "contrasts": [
+            { "example": "The recipe is too difficult for me to follow.", "note": "difficult 前加 too，说明食谱太难，我照着做不了。" },
+            { "example": "The recipe isn’t easy enough for me to follow.", "note": "把形容词换成 easy，用 isn’t … enough 表示还不够简单。" }
+          ],
+          "decisionGuide": [
+            "先说要做的动作，如 play football。放在 to 后面时，用动词原形。",
+            "要表达“太……了，做不到”，把 too 放在形容词前，如 too tired to play。",
+            "要表达“够不够”，把 enough 放在形容词后，如 easy enough to use。"
+          ],
+          "reminders": [
+            "如果动作由另一个人来做，把 for 和这个人放在 to 前面，如 easy enough for children to use。"
+          ]
+        },
+        "groups": [
+          {
+            "section": "Say it like this!",
+            "bookPage": 60,
+            "instruction": "Talk to your partner about the following situations. Use too or enough to complete each explanation.",
+            "items": [
+              { "number": 1, "type": "fill_blank", "prompt": "Yanira isn’t a good runner. She can’t win the race. → Yanira isn’t good ______ to win the race.", "answer": "enough" },
+              { "number": 2, "type": "fill_blank", "prompt": "Carl is lazy. He won’t tidy his room. → Carl is ______ lazy to tidy his room.", "answer": "too" },
+              { "number": 3, "type": "fill_blank", "prompt": "Ben is excited about his birthday. He can’t sleep. → Ben is ______ excited about his birthday to sleep.", "answer": "too" },
+              { "number": 4, "type": "fill_blank", "prompt": "Lara is very busy. She can’t help us. → Lara is ______ busy to help us.", "answer": "too" }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "exercises",
+        "id": "place-vocabulary",
+        "eyebrow": "词汇",
+        "title": "Linking ideas",
+        "description": "先分辨连接词的作用，再帮 Diana 完成推荐 Nadia 的帖子。",
+        "wordRefs": [
+          { "stage": "5A", "unit": "Unit 6", "lesson": "Lesson 3", "word": "treat" },
+          { "stage": "5A", "unit": "Unit 6", "lesson": "Lesson 3", "word": "nominate" },
+          { "stage": "5A", "unit": "Unit 6", "lesson": "Lesson 3", "word": "teenage" },
+          { "stage": "5A", "unit": "Unit 6", "lesson": "Lesson 3", "word": "involve in" },
+          { "stage": "5A", "unit": "Unit 6", "lesson": "Lesson 3", "word": "marathon" },
+          { "stage": "5A", "unit": "Unit 6", "lesson": "Lesson 3", "word": "attitude" },
+          { "stage": "5A", "unit": "Unit 6", "lesson": "Lesson 3", "word": "strength" },
+          { "stage": "5A", "unit": "Unit 6", "lesson": "Lesson 3", "word": "gap" }
+        ],
+        "groups": [
+          {
+            "section": "Writing A",
+            "bookPage": 61,
+            "instruction": "Look at the two groups of linking words. What do they do?",
+            "items": [
+              {
+                "number": 1,
+                "type": "multiple_choice",
+                "prompt": "Which group adds some new information?",
+                "options": ["(both) … and …, as well as, apart from, in addition", "but, although, whereas, however"],
+                "answer": "(both) … and …, as well as, apart from, in addition",
+                "explanation": "Andrei is both kind and generous. 用 both … and … 把两种优点连在一起。"
+              },
+              {
+                "number": 2,
+                "type": "multiple_choice",
+                "prompt": "Which group contrasts two different ideas?",
+                "options": ["(both) … and …, as well as, apart from, in addition", "but, although, whereas, however"],
+                "answer": "but, although, whereas, however",
+                "explanation": "Joaquín loves sport, whereas I prefer drawing. 用 whereas 对比两个人的爱好。"
+              }
+            ]
+          },
+          {
+            "section": "Writing B",
+            "bookPage": 61,
+            "instruction": "Read the post by dianaheartsandrainbows for the Amazing Kids competition. Choose the correct words.",
+            "items": [
+              {
+                "number": 1,
+                "type": "multiple_choice",
+                "prompt": "My best friend Nadia came to my country from Egypt when she was eight years old. ______ she didn’t speak English very well at first, she tried very hard to learn.",
+                "options": ["However", "Although"],
+                "answer": "Although",
+                "explanation": "Although 引出一个让步从句，逗号后再说她努力学习。"
+              },
+              {
+                "number": 2,
+                "type": "multiple_choice",
+                "prompt": "Now ______ speaking perfect English, she is one of the best students in my class!",
+                "options": ["as well as", "and"],
+                "answer": "as well as",
+                "explanation": "as well as 后接 speaking，补充说明她还擅长什么。"
+              },
+              {
+                "number": 3,
+                "type": "multiple_choice",
+                "prompt": "______ being clever, Nadia is a very nice person. She always tries to help her friends when they have a problem.",
+                "options": ["Whereas", "Apart from"],
+                "answer": "Apart from",
+                "explanation": "Apart from being clever 表示除了聪明之外，她还很友善。"
+              },
+              {
+                "number": 4,
+                "type": "multiple_choice",
+                "prompt": "______, she often takes care of her younger brothers so she doesn’t have much time to enjoy herself.",
+                "options": ["Both", "In addition"],
+                "answer": "In addition",
+                "explanation": "前面写她帮助朋友，这里用 In addition 补充她还会照顾弟弟。"
+              },
+              {
+                "number": 5,
+                "type": "multiple_choice",
+                "prompt": "Nadia is both talented ______ kind. That’s why I hope you will choose her to be an ‘Amazing Kid of the Month’. #amazingkidscompetition",
+                "options": ["but", "and"],
+                "answer": "and",
+                "explanation": "both 和 and 配对，连接 talented 和 kind 两个形容词。"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "writing",
+        "id": "amazing-kid-caption",
+        "eyebrow": "写作",
+        "title": "Amazing Kid of the Month",
+        "prompt": "Think of someone who’s an Amazing Kid. Draw or print a picture of this friend and write a caption for the competition. Describe this person and explain why he/she should be ‘Amazing Kid of the Month’. Use the linking words from Part A and this plan to help you. Read your caption and check that you have used the words and expressions from Part A correctly.",
+        "questions": [
+          "Paragraph 1 · Who is the person you want to nominate? How do you know them?",
+          "Paragraph 2 · What has this person done that’s amazing? What does it show about the kind of person they are?",
+          "Paragraph 3 · Why should this person be ‘Amazing Kid of the Month’?"
+        ],
+        "suggestedWords": ["nominate", "both … and …", "as well as", "apart from", "in addition", "but", "although", "whereas", "however", "#amazingkidscompetition"],
+        "modelAnswer": [
+          "I’d like to nominate my friend Lin for ‘Amazing Kid of the Month’. She’s ten, and she can turn a few lines on a page into a funny story.",
+          "Last month a new boy joined our class. Although he knew very little English, he loved drawing. Lin drew a comic about a lost cat and left the last box empty for him. He drew the cat asleep in the teacher’s bag! Now they make a new comic together every Friday.",
+          "Lin is both talented and kind. She used her drawings to help a new classmate feel at home. That’s why I think she should win. #amazingkidscompetition"
+        ]
+      }
+    ]
+  },
 ]
 
 /**

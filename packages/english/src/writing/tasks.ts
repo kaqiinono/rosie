@@ -169,6 +169,8 @@ const readingGenres: Record<string, Genre> = {
   'folk-tale-writing': 'creative',
   'perfect-job-writing': 'description',
   'ambition-article': 'explanation',
+  'famous-person-paragraph': 'description',
+  'amazing-kid-caption': 'persuasion',
 }
 
 export function readingTask(key: string, section: ReadingWritingSection): WritingTask {

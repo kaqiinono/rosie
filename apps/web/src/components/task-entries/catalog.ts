@@ -42,7 +42,7 @@ async function buildRawCatalog(kind: CatalogKind, section: string): Promise<Cata
   }
   if (kind.startsWith('chinese')) return chineseCatalog(kind)
   if (kind === 'englishReading' || kind === 'englishSentences') {
-    const { readingPassages, readingSegments } = await import('@rosie/english')
+    const { isStandaloneHashtag, readingPassages, readingSegments } = await import('@rosie/english')
     const groups = new Map<string, CatalogGroup>()
     const passages = [...readingPassages].sort((a, b) => `${a.stage}\t${a.unit}\t${a.lesson}`.localeCompare(`${b.stage}\t${b.unit}\t${b.lesson}`, 'en', { numeric: true }))
     for (const passage of passages) {
@@ -51,6 +51,7 @@ async function buildRawCatalog(kind: CatalogKind, section: string): Promise<Cata
       if (kind === 'englishSentences') {
         passage.paragraphs.forEach((_, paragraph) => {
           readingSegments(passage, paragraph).forEach((text, sentence) => {
+            if (isStandaloneHashtag(text)) return
             const sentenceId = `${paragraph}-${sentence}`
             group.rows.push({ id: `sentence:${passage.key}:${sentenceId}`, label: `${passage.title} · ${paragraph + 1}-${sentence + 1} · ${text}`,
               selectionPath: [{ level: '教材', id: passage.stage, label: passage.stage }, { level: '单元', id: passage.unit, label: passage.unit }, { level: '课程', id: passage.key, label: `${passage.lesson} · ${passage.title}` }],

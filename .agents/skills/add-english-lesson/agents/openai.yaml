@@ -1,4 +1,4 @@
 interface:
   display_name: "添加英文 Lesson"
-  short_description: "Add complete Rosie English textbook lessons"
-  default_prompt: "Use $add-english-lesson to add an English lesson from the provided textbook images or text."
+  short_description: "录入英语教材整课或单元，处理配套单词、课文跟读和逐句听记音频"
+  default_prompt: "使用 $add-english-lesson 录入所提供的英语教材，并将配套录音按课切割、对齐、上传和绑定。"

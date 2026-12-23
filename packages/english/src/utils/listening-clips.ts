@@ -1,6 +1,7 @@
 import { baiduReadingAudioUrl, lessonAudioUrl, type AudioMarks } from './reading-audio-types'
 import type { ReadingPassage } from './reading-data'
 import { u5l2Listening } from './u5l2-listening'
+import { u6Listening } from './u6-listening'
 
 export interface ListeningClip {
   singleRead: [number, number]
@@ -163,11 +164,17 @@ export function readingSegments(passage: ReadingPassage, index: number): string[
   return text.split(/(?<=[.!?])\s+|\n/)
 }
 
+/** Post tags have narration marks but are not sentences for listening practice. */
+export function isStandaloneHashtag(text: string): boolean {
+  return /^#[\p{L}\p{N}_]+$/u.test(text.trim())
+}
+
 export function listeningClipsFor(passage: ReadingPassage | undefined): ListeningClip[] {
   if (!passage) return []
-  const clips = passage.key === '5a-u5l2'
-    ? u5l2Listening.map(([target, chinese]): [string, string, [number, number]] => [target, chinese, [0, Infinity]])
-    : clipsByPassage[passage.key]
+  const bound = passage.key === '5a-u5l2' ? u5l2Listening : u6Listening[passage.key]
+  const clips = bound?.map(([target, chinese]): [string, string, [number, number]] =>
+    [target, chinese, [0, Infinity]],
+  ) ?? clipsByPassage[passage.key]
   if (!clips) return []
   return clips.map(([target, chinese, singleRead]) => {
     const [paragraph, sentence] = target.split('-')
@@ -214,6 +221,7 @@ export function playableListeningClips(
         return
       }
     }
+    if (!entry && isStandaloneHashtag(english)) return
     const mark = narrationMarks?.[target]
     const range: [number, number] | undefined = mark?.status === 'timed'
       ? [mark.startMs / 1000, mark.endMs / 1000]
