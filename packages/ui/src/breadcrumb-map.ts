@@ -53,7 +53,7 @@ export const BREADCRUMB_ROUTES: BreadcrumbRoute[] = [
     },
   },
   { pattern: ['chinese', '[bookSlug]', 'chars'], label: '生字库' },
-  { pattern: ['chinese', '[bookSlug]', 'final-review'], label: '期末总复习' },
+  { pattern: ['chinese', '[bookSlug]', 'special'], label: '专项练习' },
   { pattern: ['chinese', '[bookSlug]', 'daily'], label: '今日' },
   { pattern: ['chinese', '[bookSlug]', 'reading'], label: '阅读' },
   { pattern: ['chinese', '[bookSlug]', 'reading', '[lessonKey]'], label: '课文' },

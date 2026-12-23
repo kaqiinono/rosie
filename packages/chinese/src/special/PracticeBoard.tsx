@@ -6,12 +6,12 @@ import { Button } from '@rosie/ui/themes'
 import CharWriter, { WritingModePicker } from '../components/chars/CharWriter'
 import type { WritingAid } from '../types/chineseCharData'
 import type { PoemEntry } from '../utils/g1b/types'
-import { useWritingOptions, WritingOptionsButton } from '../writing-options'
+import { useWritingOptions } from '../writing-options'
 import AnswerReview from './AnswerReview'
 import Dictation from './Dictation'
 import type { SpecialQuestion } from './bank'
 import { readInk } from './inkReader'
-import { isOptionalWriting, usesWritingOptions, type SpecialAttempt, type SpecialCell } from './types'
+import { isG2aDictation, isOptionalWriting, practiceOutcome, type SpecialAttempt, type SpecialCell } from './types'
 import type { LessonProgress, WritingState } from './writingDraft'
 import { writingSession, type DraftStatus, type DraftTarget } from './writingSession'
 
@@ -99,8 +99,8 @@ function QuestionBoard({ question, target, onDraftStatus, poem, onSubmit, disabl
   const targetId = target?.id
   const owner = target?.owner
   const options = useWritingOptions()
-  const configurable = usesWritingOptions(question) && !!question.unlearned?.length
-  const autoSkip = configurable && options.autoSkip
+  const g2a = isG2aDictation(question)
+  const autoSkip = g2a && options.autoSkip
   const [session, setSession] = useState(() => writingSession(question, target, autoSkip))
   const [writing, setWriting] = useState(session.current)
   const { cells, trace: traceCell, mode, lessons } = writing
@@ -112,7 +112,6 @@ function QuestionBoard({ question, target, onDraftStatus, poem, onSubmit, disabl
   const [notice, setNotice] = useState('')
   const review = submitting || !!graded
   const [seen, setSeen] = useState({ question, targetId, owner, autoSkip })
-  // 只重排尚未动笔的新题，已暂存、恢复或手动切换过的字格继续沿用原状态。
   const resetNew = seen.autoSkip !== autoSkip && session.untouched && !drawing && !review
   if (seen.question !== question || seen.targetId !== targetId || seen.owner !== owner || resetNew) {
     const next = writingSession(question, target, autoSkip)
@@ -151,7 +150,7 @@ function QuestionBoard({ question, target, onDraftStatus, poem, onSubmit, disabl
     if (character || review || drawing) return
     const timer = setTimeout(() => {
       cells.forEach((item, index) => {
-        if (item.strokes.length && !isOptionalWriting(question, index)) readInk(item.strokes)
+        if (item.strokes.length && !practiceOutcome(question, index, item.writingAids)) readInk(item.strokes)
       })
     }, 450)
     return () => clearTimeout(timer)
@@ -185,7 +184,7 @@ function QuestionBoard({ question, target, onDraftStatus, poem, onSubmit, disabl
   function changeSkip(index: number, skipped: boolean) {
     const item = session.current.cells[index]
     if (locked || !isOptionalWriting(question, index) || item.strokes.length) return
-    if (!skipped && configurable && !options.allowChallenge) return
+    if (!skipped && g2a && !options.allowChallenge) return
     store(index, { ...item, skipped })
   }
 
@@ -214,7 +213,7 @@ function QuestionBoard({ question, target, onDraftStatus, poem, onSubmit, disabl
       const batch = crypto.randomUUID()
       await onSubmit(async () => snapshot.map((item, index) => {
         const strokes = limit >= 192 ? item.strokes : item.strokes.map(stroke => compactStroke(stroke, limit))
-        if (character || item.skipped || isOptionalWriting(question, index)) return { ...item, strokes }
+        if (character || item.skipped || practiceOutcome(question, index, item.writingAids)) return { ...item, strokes }
         // No model wait on the save path. Only evidence for this exact final ink is reused.
         return { ...item, strokes, evidence: { batch, local: readInk(strokes).result } }
       }))
@@ -248,11 +247,10 @@ function QuestionBoard({ question, target, onDraftStatus, poem, onSubmit, disabl
     return <div className="flex w-full flex-col items-center gap-3">
       {draftNotice}
       <Dictation key={targetId ?? question.key} lessons={lessons} onLessonChange={changeLesson} question={question} poem={poem} cells={cells} locked={locked}
-        options={configurable ? options : undefined}
+        options={g2a ? { ...options, preview: !!poem && !targetId } : undefined}
         onInk={changeInk} onSkipChange={changeSkip} onDrawingChange={drawingChanged} onAidShown={recordAid} />
       {error && <p role="alert">{error}</p>}
       <div className="flex flex-wrap items-center justify-center gap-3">
-        {configurable && <WritingOptionsButton />}
         {saveButton}
         {submitButton}
       </div>

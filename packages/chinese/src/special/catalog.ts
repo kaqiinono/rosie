@@ -6,7 +6,7 @@ export { buildSpecialBank, specialProgress, specialQuestionHeld, specialWordKind
 export type { SpecialAttempt, SpecialStartResult, SpecialNextPreview, SpecialSubmitResult, GradedCell, SpecialCell, PracticeOrder, RecitationTarget } from './types'
 export { hasRecitationTarget } from './recitation'
 export { resolveCharacterChoice } from './characterChoices'
-export { specialKinds, specialKindsForBook, isOptionalWriting, practiceOutcome } from './types'
+export { specialKinds, specialKindsForBook, currentWritingScope, isOptionalWriting, practiceOutcome } from './types'
 export { specialLessonOptions, specialPracticeHref } from './selection'
 export { WRITING_AIDS } from '../types/chineseCharData'
 export type { ChineseBookSlug } from '../utils/chinese-books'

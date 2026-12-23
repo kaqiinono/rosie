@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { saveWritingDraft, startQuestion } from '../src/lib/chinese-special-practice'
+import { readFormalHistory, saveWritingDraft, startQuestion } from '../src/lib/chinese-special-practice'
 import { emptyWriting } from '../../../packages/chinese/src/special/writingDraft'
 import type { SpecialQuestion } from '../../../packages/chinese/src/special/bank'
 
@@ -9,6 +9,7 @@ vi.mock('../src/lib/parent-pin', () => ({}))
 vi.mock('../src/lib/rate-limit', () => ({}))
 vi.mock('@rosie/chinese/special-bank', async () => ({
   ...await import('../../../packages/chinese/src/special/writingDraft'),
+  currentWritingScope: (q: SpecialQuestion) => q,
   specialKindsForBook: () => ['character'],
   specialQuestionHeld: () => false,
   readSpecialCatalog: async () => ({}),
@@ -22,6 +23,33 @@ vi.mock('@rosie/chinese/special-bank', async () => ({
 const bank: SpecialQuestion[] = [...'日月星辰'].map(char => ({
   key: char, answer: char, unit: 1, before: '', after: '', title: '练习', kind: 'character',
 }))
+
+it('只补旧题漏练的必写格，后来的辅助和待批不抵消正式判错', async () => {
+  const question = { ...bank[0], key: 'g2a:poem:mei', kind: 'poem', answer: '墙角数枝梅' }
+  const rows = [
+    ['skipped', 'incorrect', 'skipped', 'skipped', 'skipped'],
+    ['skipped', 'assisted', 'skipped', 'pending', 'skipped'],
+  ].map((outcomes, index) => ({
+    id: String(index), book: 'g2a', question, created_at: '2026-12-0' + (index + 1),
+    cells: outcomes.map(outcome => ({ outcome })),
+  }))
+  const from = (table: string) => ({
+    select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(), order: vi.fn().mockReturnThis(),
+    range: vi.fn().mockReturnThis(),
+    returns: async () => ({ data: table === 'chinese_special_history' ? rows :
+      rows.map(row => ({ id: row.id, in_round: false, submitted_at: row.created_at, saved: null })) }),
+  })
+  const db = { from, rpc: async () => ({ data: {} }) } as unknown as SupabaseClient
+  expect(await readFormalHistory(db, 'child')).toMatchObject({
+    completed: 1, pendingCount: 1, mistakes: [{ id: '0', indices: [1] }], missed: [{ id: '1', indices: [2] }],
+  })
+  rows[1].cells[1].outcome = 'correct'
+  rows[1].cells[2].outcome = 'correct'
+  rows[1].cells[3].outcome = 'incorrect'
+  expect(await readFormalHistory(db, 'child')).toMatchObject({
+    pendingCount: 0, mistakes: [{ id: '1', indices: [3] }], missed: [],
+  })
+})
 
 async function pause(skipPracticed: boolean) {
   const id = crypto.randomUUID()

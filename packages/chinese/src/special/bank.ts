@@ -1,5 +1,5 @@
 import type { ChineseCharProfile } from '../types/chineseCharData'
-import { dailyWordScope } from '../final-review/dailyScope'
+import { firstSemester } from '../final-review/dailyScope'
 import type { ChineseBookSlug } from '../utils/chinese-books'
 import { getBookLessonPassages, getBookPinyinWriteWords, getBookPoems, isCharHeld, isDictationHeld, isTextHeld } from '../utils/chinese-book-content'
 import { localLessonKey } from '../utils/chinese-helpers'
@@ -7,7 +7,7 @@ import { passageReadingAt, readingPhrases } from '../utils/chinese-character-rea
 import type { LessonCharGroup } from '../utils/g1b/types'
 import { recitationQuestions } from './recitation'
 import { characterChoicePool, type ChoicePool, type CharacterChoice } from './characterChoices'
-import { specialKinds, specialKindsForBook, type PracticeOrder, type RecitationTarget, type SpecialProgress } from './types'
+import { currentWritingScope, specialKinds, specialKindsForBook, type PracticeOrder, type RecitationTarget, type SpecialProgress } from './types'
 
 export type SpecialKind = 'pinyin' | 'character' | 'radical' | 'stroke-order' | 'word' | 'extension' | 'accumulation' | 'poem'
 
@@ -36,7 +36,7 @@ export interface SpecialQuestion {
   answerText?: string
   hint?: string
   idiom?: { meaning: string; pinyin: string; showInitial?: boolean }
-  /** 零起始选写字位。诗文截至当前单元，二上词语截至本册期末。 */
+  /** 零起始选写字位。二上按累计写字表到期末，其他册诗文截至所在单元。 */
   unlearned?: number[]
   source?: string
 }
@@ -76,9 +76,6 @@ export function specialQuestionHeld(question: SpecialQuestion, holds?: readonly 
   }
   return isDictationHeld(holds, lesson, text) || [...text].some(char => isCharHeld(holds, lesson, char))
 }
-
-// Rosie starts with 一下. The earlier 写字表 is in 人教版 一年级上册 (2024), p.108.
-const firstSemester = '一二三上口耳目手日火田禾六七八十九王午下个去了子大人可叶东西竹马牙用几四小鸟是天女开关先云雨虫山水力男土木心尺本刀不少中五风立正工厂门卫月儿头里见在我左右和也又才爸妈比巴长公只多办石出来半你有牛羊爪白'
 
 function learnedUnits(data: SpecialBankData): Map<string, number> {
   const learned = new Map<string, number>()
@@ -162,7 +159,8 @@ function questionsForKind(
 ): SpecialQuestion[] {
   const selected = new Set(units)
   if (kind === 'accumulation' || kind === 'poem') {
-    const questions = recitationQuestions(book, selected, kind, learnedUnits(data), data.holds, recitation)
+    const learned = book === 'g2a' ? new Map<string, number>() : learnedUnits(data)
+    const questions = recitationQuestions(book, selected, kind, learned, data.holds, recitation)
     return lessons ? questions.filter(question => question.lessonKey && lessons.has(question.lessonKey)) : questions
   }
 
@@ -188,11 +186,7 @@ function questionsForKind(
         if (!/^[\u3400-\u9fff]{2,8}$/.test(word)) continue
         const key = [book, 'word', word].join(':')
         if (questions.has(key)) continue
-        const outside = book === 'g2a' ? dailyWordScope(word, 0).outside : ''
-        questions.set(key, {
-          ...base, key, answer: word, hint: pinyin,
-          ...(outside && { unlearned: [...word].flatMap((char, i) => outside.includes(char) ? [i] : []) }),
-        })
+        questions.set(key, currentWritingScope({ ...base, key, answer: word, hint: pinyin }))
       }
       continue
     }

@@ -49,13 +49,13 @@ function location(lessonKey: string): Lesson {
 }
 
 function classify(word: string, sources: string[], current: string, outside: string) {
-  const category = outside ? '超纲（整词书写）' : sources.includes('教材') ? '课内词表'
+  const category = outside ? '含选写字' : sources.includes('教材') ? '课内词表'
     : current ? '课外组词（含本册字）' : '前册字组词'
   const needsContext = !!outside || contextWords.has(word)
   let advice = '仅候选，待核音义'
   if (outside) {
     const known = [...word].filter(c => !outside.includes(c))
-    advice = known.length ? '选练只写“' + known.join('、') + '”' : '只认读'
+    advice = known.length ? '只写空格　' + [...word].map(c => outside.includes(c) ? c : '□').join(' ') : '只认读'
   } else if (word === '极了' || (sources.length === 1 && sources[0] === '每日练' && isDisputedPhrase(word))) advice = '暂缓，先核音义'
   else if (needsContext) advice = '加语境或注音提示'
   else if (sources.includes('教材')) advice = '词表全练'

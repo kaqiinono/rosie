@@ -21,6 +21,8 @@ export type SpecialScopeParams = {
   order?: string | string[]
   skipPracticed?: string | string[]
   start?: string | string[]
+  resume?: string | string[]
+  mode?: string | string[]
 }
 
 export function defaultSpecialScope(book: ChineseBookSlug): SpecialScope {

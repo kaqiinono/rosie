@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useImmersive } from '@rosie/core'
 import { AppDialog, ArrowIcon, ChevronDown, LearningIcon, LoadingOverlay, StickerCard } from '@rosie/ui'
@@ -40,12 +41,16 @@ function selectionSummary({ units, lessonKeys, kinds }: SpecialScope) {
 export default function ChineseSpecialPage({ params }: { params?: SpecialScopeParams }) {
   const { user, bookSlug } = useChineseContext()
   const scope = readSpecialScope(bookSlug, params)
+  const resumeId = bookSlug === 'g2a' && typeof params?.resume === 'string' ? params.resume : undefined
   const autoStart = params?.start === '1' && canPracticeSpecialScope(scope)
-  return user ? <PracticePage key={JSON.stringify([user.id, scope, autoStart])} owner={user.id} initialScope={scope} autoStart={autoStart} /> :
+  return user ? <PracticePage key={JSON.stringify([user.id, scope, autoStart, resumeId])} resumeId={resumeId} owner={user.id} initialScope={scope} autoStart={autoStart} /> :
     <ChinesePageShell><p role="status">正在读取账号…</p></ChinesePageShell>
 }
 
-function PracticePage({ owner, initialScope, autoStart }: { owner: string; initialScope: SpecialScope; autoStart: boolean }) {
+function PracticePage({ owner, initialScope, autoStart, resumeId }: {
+  owner: string; initialScope: SpecialScope; autoStart: boolean; resumeId?: string
+}) {
+  const router = useRouter()
   const [scope, setScope] = useState(initialScope)
   const { book } = scope
   const meta = getChineseBook(book)!
@@ -74,7 +79,7 @@ function PracticePage({ owner, initialScope, autoStart }: { owner: string; initi
   const [confirmLeave, setConfirmLeave] = useState(false)
   const [poolState, setPoolState] = useState<{ exhausted: boolean; progress?: SpecialAttempt['progress'] } | null>(null)
   const [busy, setBusy] = useState(false)
-  const [openingPlan, setOpeningPlan] = useState(autoStart)
+  const [openingPlan, setOpeningPlan] = useState(autoStart || !!resumeId)
   const autoStartConsumed = useRef(false)
   const busyRef = useRef(false)
   const requests = useSpecialRequests(owner, scope, attempt)
@@ -123,6 +128,10 @@ function PracticePage({ owner, initialScope, autoStart }: { owner: string; initi
 
   function goHome() {
     if (choices.failure) choices.discard()
+    if (book === 'g2a' && !reviewing && (autoStart || resumeId)) {
+      router.replace('/chinese/g2a/special')
+      return
+    }
     // A fresh start must respect submissions made on other devices since the preview.
     clearReservation()
     setPausedId(writing && !choices.failure && !scope.recitation ? attempt?.id : undefined)
@@ -137,13 +146,13 @@ function PracticePage({ owner, initialScope, autoStart }: { owner: string; initi
     refresh()
   }
 
-  function changeScope() {
+  const changeScope = useCallback(() => {
     setPausedId(undefined)
     clearReservation()
     setPlanSaved(false)
     setPoolState(null)
     setError('')
-  }
+  }, [clearReservation])
 
   function changeAutoAdvance(enabled: boolean) {
     setAutoAdvance(enabled)
@@ -174,12 +183,6 @@ function PracticePage({ owner, initialScope, autoStart }: { owner: string; initi
   }, [enter, perform, reserve])
 
   useEffect(() => {
-    if (!autoStart || autoStartConsumed.current) return
-    autoStartConsumed.current = true
-    void start(false, true).finally(() => setOpeningPlan(false))
-  }, [autoStart, start])
-
-  useEffect(() => {
     if (!autoAdvance || reviewDelay !== 'reading') return
     const timer = window.setTimeout(() => {
       setReviewDelay(current => current === 'reading' ? 'elapsed' : current)
@@ -193,9 +196,10 @@ function PracticePage({ owner, initialScope, autoStart }: { owner: string; initi
     void start()
   }, [reviewDelay, attempt, busy, saveFailure, advanceChoice, start])
 
-  function resume(id: string) {
-    void perform(async () => {
+  const resume = useCallback((id: string) => {
+    return perform(async () => {
       const { attempt: saved } = await readAttempt(owner, id)
+      if (saved.book !== book) throw new Error('请选择本册的练习记录。')
       if (!reservedAfter(saved.id)) changeScope()
       setScope({
         book,
@@ -208,7 +212,14 @@ function PracticePage({ owner, initialScope, autoStart }: { owner: string; initi
       })
       enter(saved)
     })
-  }
+  }, [owner, book, enter, perform, reservedAfter, changeScope])
+
+  useEffect(() => {
+    if ((!autoStart && !resumeId) || autoStartConsumed.current) return
+    autoStartConsumed.current = true
+    if (resumeId) void resume(resumeId).finally(() => setOpeningPlan(false))
+    else void start(false, true).finally(() => setOpeningPlan(false))
+  }, [autoStart, start, resumeId, resume])
 
   async function submit(prepareCells: () => Promise<SpecialCell[]>) {
     if (!attempt || busyRef.current) return
@@ -327,9 +338,9 @@ function PracticePage({ owner, initialScope, autoStart }: { owner: string; initi
       </span> : '家长批改'}
       action={<Button variant="soft" disabled={leavingDisabled} onClick={leavePractice}>返回专项</Button>}
     /> : <div className="mb-5">
-      <ChineseHomeHero title="专项练习" eyebrow={meta.label}>
+      <ChineseHomeHero title={book === 'g2a' ? '手写与批改' : '专项练习'} eyebrow={meta.label}>
         <div className="flex flex-wrap items-center gap-2">
-          {book === 'g2a' && <WritingOptionsButton />}
+          {book === 'g2a' && <><Button asChild color="teal" variant="soft"><Link href="/chinese/g2a/special">返回专项</Link></Button><WritingOptionsButton /></>}
           <Button variant="surface" color="orange" className="min-h-11" disabled={busy}
             onClick={() => { setError(''); setReviewing(true) }}>
             <LearningIcon name="learn" /> 家长批改
@@ -420,7 +431,7 @@ function PracticePage({ owner, initialScope, autoStart }: { owner: string; initi
               </p>
               <p className="text-sm text-text-secondary">{specialQuestionLocation(book, item.question)} · {item.question.choice
                 ? `「${item.question.answer}」· ${!item.cells ? '未提交' : item.cells[0].outcome === 'correct' ? '正确' : '有误'}`
-                : resultSummary(item.cells)}</p>
+                : resultSummary(item.cells, item.question)}</p>
             </div>
             <Button color="orange" variant={item.cells ? 'surface' : 'soft'} className="min-h-11"
               disabled={busy} onClick={() => resume(item.id)}>{item.cells ? '看结果' : '继续练习'}</Button>

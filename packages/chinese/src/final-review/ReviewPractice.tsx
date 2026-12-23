@@ -1,20 +1,54 @@
 'use client'
 
-import { useState } from 'react'
-import { InlineHandwritingPad, StickerCard, type HandwritingStroke } from '@rosie/ui'
+import { useEffect, useRef, useState } from 'react'
+import { AppDialog, InlineHandwritingPad, StickerCard, Volume2, type HandwritingStroke } from '@rosie/ui'
 import { Badge, Button, TextArea } from '@rosie/ui/themes'
-import { OptionalWritingHint, useWritingOptions, WritingOptionsButton } from '../writing-options'
+import { shuffle } from '../utils/chinese-helpers'
+import { speakChinese } from '../utils/speak-chinese'
+import { OptionalWritingHint, useWritingOptions } from '../writing-options'
+import { writingOrigin } from './dailyScope'
+import { ScopeLookup } from './WordHandbook'
+import { exerciseOf } from './exerciseBank'
+import { ExerciseBoard } from './exerciseBoard'
+import { ExerciseRecorder } from './exerciseRecorder'
 import { topics, type ReviewItem } from './types'
+import { ReadingMarks } from './ReadingMarks'
 import { PictureStory } from './PictureStory'
 import type { Result } from './useReviewProgress'
 
-function shuffled(values: string[]) {
-  const copy = [...values]
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1))
-    ;[copy[i], copy[j]] = [copy[j], copy[i]]
-  }
-  return copy
+const checkpoints: Record<string, string> = {
+  'read-express-note': '称呼写给小乐了吗？写清去哪儿、找谁拿书了吗？末尾有小宁的名字和留条日期吗？',
+  'read-express-note-repair': '约定的时间、地点和要做的事写全了吗？签名下面写的是留条那天吗？',
+  'read-express-request': '有礼貌地说清换值日的原因、谁哪天值日，还问了对方愿不愿意吗？',
+  'read-express-craft': '作品、材料和做法都说到了吗？别人听完能按顺序做出来吗？',
+  'read-express-toy': '有没有写出玩具的样子和喜欢它的理由？每句话都加标点了吗？',
+  'read-express-mouse': '写了看见什么、怎么做、后来怎样了吗？句子读得通吗？',
+  'picture-story': '两幅图都写到了吗？能看出小兔做了什么、小鸡的心情怎么变吗？',
+}
+
+function checkpoint(item: ReviewItem) {
+  if (checkpoints[item.id]) return checkpoints[item.id]
+  if (item.write) return '题目问的都写到了吗？读一遍，看看句子和标点有没有漏。'
+  if (item.topic === 'recognize') return '声母、韵母和声调都读准了吗？'
+  if (item.topic === 'recite') return '顺序对吗？有没有漏字、添字或换字？'
+  if (item.topic === 'writing') return '笔画、部首和组词都对了吗？'
+  if (item.ink) return '从左往右对一对，手写的字都写对了吗？'
+  if (item.topic === 'reading') return '每个问题都答到了吗？回到短文里找一找根据。'
+  if (item.topic === 'sentence') return '句子说完整了吗？读一遍，意思和题目要求一样吗？'
+  if (item.topic === 'dictionary') return '查找的步骤对吗？读音和组词都说了吗？'
+  return '每个问题都说清楚了吗？意思说对就可以。'
+}
+
+function Knowledge({ item }: { item: ReviewItem }) {
+  return <AppDialog title="看知识点" presentation="bottom-drawer"
+    trigger={<Button type="button" color="gray" variant="soft">看知识点</Button>}>
+    <div className="mx-auto max-w-xl space-y-3 pb-4">
+      {item.topic === 'words' ? <ScopeLookup word={item.title} /> : <h4 className="text-lg font-black">{item.title}</h4>}
+      <p className="text-lg leading-8 whitespace-pre-line">{item.study}</p>
+      <p className="leading-7">{item.tip}</p>
+      {item.source && item.source !== item.study && <p className="text-sm text-text-secondary">{item.source}</p>}
+    </div>
+  </AppDialog>
 }
 
 function OptionalBox({ char, pinyin, reading, disabled }: {
@@ -26,10 +60,11 @@ function OptionalBox({ char, pinyin, reading, disabled }: {
   return <StickerCard tone="paper" elevation="flat" className="flex h-full flex-col items-center justify-center gap-3 px-1!">
     {showMarks && <Badge color="violet">{reading ? '认读' : visible ? '已给出' : '选写'}</Badge>}
     {visible && <strong className="text-5xl">{char}</strong>}
+    {visible && showMarks && <p className="text-center text-sm text-text-secondary">{writingOrigin(char)}</p>}
     <div className="flex flex-wrap justify-center gap-2">
       <OptionalWritingHint char={char} pinyin={pinyin} disabled={disabled} onReveal={() => setShown(true)} />
       {allowChallenge && <OptionalWritingHint char={char} pinyin={pinyin} disabled={disabled} challengeOnly />}
-      {!visible && <Button color="gray" variant="soft" disabled={disabled} onClick={() => setShown(true)}>跳过</Button>}
+      {!visible && <Button color="gray" variant="soft" disabled={disabled} onClick={() => setShown(true)}>看这个字</Button>}
     </div>
   </StickerCard>
 }
@@ -58,79 +93,97 @@ export function ReviewPractice({ item, saving, remaining, onMark }: {
   remaining: number
   onMark: (result: Result) => void
 }) {
-  const [choices] = useState(() => shuffled(item.choices ?? []))
+  const exercise = exerciseOf(item)
+  const [choices] = useState(() => shuffle(item.choices ?? []))
   const [picked, setPicked] = useState('')
-  const [revealed, setRevealed] = useState(false)
+  const [result, setResult] = useState<Result | null>(null)
   const [draft, setDraft] = useState('')
+  const [speechError, setSpeechError] = useState(false)
+  const feedback = useRef<HTMLDivElement>(null)
   const { showMarks } = useWritingOptions()
   const readOnlyWord = !!item.dailySyllables && !item.ink
-  const choice = !!choices.length
-  const correct = picked === item.answer
+  const graded = !!choices.length || !!exercise
+  const revealed = result !== null
+  const correct = result === 'correct'
+  const next = remaining === 1 ? '完成' : '下一题'
+  useEffect(() => {
+    if (revealed) feedback.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [revealed])
   return <div className="mx-auto max-w-2xl space-y-4 pb-4">
     <div className="flex flex-wrap items-center gap-2">
       <Badge size="2" color="teal">{topics[item.topic][0]}</Badge>
-      {item.unit > 0 && <Badge size="2" color="gray">第 {item.unit} 单元</Badge>}
-      {item.priority === 'extra' && <Badge color="violet">选练</Badge>}
-      {item.frequent && <Badge color="orange">样题复现</Badge>}
+      {item.topic === 'words' && !item.id.startsWith('retry-') && <Button color="teal" variant="soft"
+        onClick={() => {
+          if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) setSpeechError(true)
+          else speakChinese(item.title)
+        }}><Volume2 size={16} />听一听</Button>}
       {item.outside && !item.dailySyllables && showMarks && <Badge color="orange">只补一个字</Badge>}
-      {item.outside && <WritingOptionsButton />}
-      <span className="ml-auto text-sm text-text-secondary">还剩 {remaining} 题</span>
+      <span className="ml-auto text-sm text-text-secondary">{remaining === 1 ? '最后一题' : `还剩 ${remaining} 题`}</span>
     </div>
+    {speechError && <p role="status" className="text-sm text-text-secondary">设备暂时不能朗读，可以看拼音练习。</p>}
     {(item.topic === 'text' || item.topic === 'expression') && <p className="font-bold">{item.title}</p>}
     {item.topic === 'reading' && <p className="font-bold">{item.group}</p>}
     {item.id === 'picture-story' && <PictureStory />}
-    {item.passage && <StickerCard tone="paper" elevation="flat" className="text-lg leading-9 whitespace-pre-line">{item.passage}</StickerCard>}
+    {item.passage && <StickerCard tone="paper" elevation="flat" className="text-lg leading-9 whitespace-pre-line">
+      {item.topic === 'reading' ? <ReadingMarks passage={item.passage} /> : item.passage}
+    </StickerCard>}
     <h3 className="text-xl leading-relaxed font-black whitespace-pre-line sm:text-2xl">{item.prompt}</h3>
     {item.dailySyllables && <p className="text-text-secondary">
-      {readOnlyWord ? '读一读这个词，今天不用写。' : '只核对手写格里的字，其他字可以跳过。'}
-      <span className="block text-sm">{item.source}</span>
+      {readOnlyWord ? '读一读这个词，今天不用写。' : '只核对手写格里的字。'}
     </p>}
     {item.outside && !item.dailySyllables && <div className="flex flex-wrap items-center gap-2">
       {[...item.outside].map(char => <div key={char} className="flex items-center gap-2">
-        <strong>{char}</strong><OptionalWritingHint char={char} word={item.title} />
+        <strong>{char}</strong>{showMarks && <span className="text-sm text-text-secondary">{writingOrigin(char)}</span>}
+        <OptionalWritingHint char={char} word={item.title} />
         <OptionalWritingHint char={char} word={item.title} challengeOnly />
       </div>)}
     </div>}
     {(item.ink || item.dailySyllables) && <WritingBoxes item={item} locked={revealed} />}
     {item.write && <TextArea size="3" rows={5} placeholder="在这里写，也可以写在纸上。" aria-label="我的写话"
       readOnly={revealed} value={draft} onChange={e => setDraft(e.target.value)} />}
-    {choice && <div className="grid gap-3">
+    {exercise && <ExerciseBoard exercise={exercise} checked={revealed} onCheck={ok => setResult(ok ? 'correct' : 'weak')} />}
+    {!!choices.length && <div className="grid gap-3">
       {choices.map(value => <Button key={value} size="3" className="h-auto! min-h-12 justify-start! py-3! text-left whitespace-normal!"
         color={revealed && value === item.answer ? 'green' : picked === value ? 'red' : 'orange'}
         variant={revealed && (value === picked || value === item.answer) ? 'solid' : 'soft'}
         aria-pressed={picked === value} aria-disabled={revealed} onClick={() => {
-          if (!revealed) { setPicked(value); setRevealed(true) }
+          if (!revealed) { setPicked(value); setResult(value === item.answer ? 'correct' : 'weak') }
         }}>{value}</Button>)}
     </div>}
-    {readOnlyWord && <Button size="3" disabled={saving} color="teal" onClick={() => onMark('self')}>
-      读好了 · {remaining === 1 ? '完成' : '下一题'}
-    </Button>}
-    {!revealed && !choice && !readOnlyWord && <div className="space-y-3">
-      {(item.ink || item.write) && <p className="text-sm text-text-secondary">可以在纸上写。这里只保存自评结果，笔迹和草稿留在当前题。</p>}
-      <Button size="3" color="orange" onClick={() => setRevealed(true)}>
-        {item.topic === 'recite' ? '背好了，对照原文' : item.ink || item.write ? '写好了，对照答案' : '说好了，对照答案'}
+    {(item.oral || readOnlyWord) && <ExerciseRecorder key={item.id} finished={revealed}/>}
+    {readOnlyWord && <div className="flex flex-wrap items-center gap-3">
+      <Button size="3" disabled={saving} color="teal" onClick={() => onMark('self')}>读好了 · {next}</Button>
+      <Knowledge item={item}/>
+    </div>}
+    {!revealed && !graded && !readOnlyWord && <div className="space-y-3">
+      {(item.ink || item.write) && <p className="text-sm text-text-secondary">也可以写在纸上。离开本题后，笔迹和草稿会清除。</p>}
+      <Button size="3" color="orange" onClick={() => setResult('self')}>
+        {item.topic === 'recite' && !item.ink ? '背好了，对照原文' : item.ink || item.write ? '写好了，对一对' : '说好了，对一对'}
       </Button>
     </div>}
-    {revealed && <div className="space-y-4" aria-live="polite">
-      <StickerCard tone={choice && !correct ? 'warning' : 'mint'} elevation="flat" className="space-y-2">
-        <h4 className="font-black">{choice ? correct ? '选对了' : '再看一遍' : item.dailySyllables ? '只核对手写格' : '参考答案'}</h4>
-        <p className={item.ink ? 'text-4xl font-black tracking-widest' : 'text-lg leading-8 whitespace-pre-line'}>
+    {revealed && <div ref={feedback} className="space-y-4" aria-live="polite">
+      <StickerCard tone={graded && !correct ? 'warning' : 'mint'} elevation="flat" className="space-y-2">
+        <h4 className="font-black">{graded ? correct ? '答对了！' : '再看一遍，记住这道题。'
+          : item.dailySyllables ? '只核对手写格' : item.topic === 'recite' ? '对照原文' : '参考答案'}</h4>
+        {(!graded || !correct) && <p className={item.ink ? 'text-4xl font-black tracking-widest' : 'text-lg leading-8 whitespace-pre-line'}>
           {item.dailySyllables ? [...item.title].map((c, i) =>
             <span key={i} className={item.outside?.includes(c) ? 'font-normal text-text-secondary' : 'text-teal-800 underline underline-offset-8'}>{c}</span>
           ) : item.answer}
-        </p>
-        {item.study !== item.answer && item.topic !== 'recite' && <p className="leading-7 whitespace-pre-line">{item.study}</p>}
+        </p>}
+        {item.topic === 'writing' && <p className="leading-7">{item.study}</p>}
         <p className="leading-7 text-text-secondary">{item.tip}</p>
+        {!graded && <p className="font-bold leading-7">{checkpoint(item)}</p>}
       </StickerCard>
-      <div className="flex flex-wrap gap-3">
-        {choice
-          ? <Button size="3" disabled={saving} onClick={() => onMark(correct ? 'correct' : 'weak')}>
-              {correct ? '答对' : '记入薄弱项'} · {remaining === 1 ? '完成' : '下一题'}
+      <div className="flex flex-wrap items-center gap-3">
+        {graded
+          ? <Button size="3" color={correct ? 'teal' : 'orange'} disabled={saving} onClick={() => onMark(correct ? 'correct' : 'weak')}>
+              {correct ? next : '留着再练 · ' + next}
             </Button>
           : <>
-            <Button size="3" color="teal" disabled={saving} onClick={() => onMark('self')}>自己核对 · 会了</Button>
-            <Button size="3" color="orange" variant="soft" disabled={saving} onClick={() => onMark('weak')}>还要练</Button>
+            <Button size="3" color="teal" disabled={saving} onClick={() => onMark('self')}>我会了</Button>
+            <Button size="3" color="orange" variant="soft" disabled={saving} onClick={() => onMark('weak')}>再练练</Button>
           </>}
+        <Knowledge item={item}/>
       </div>
     </div>}
   </div>

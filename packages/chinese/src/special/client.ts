@@ -35,6 +35,13 @@ export function loadOverview(owner: string, book: ChineseBookSlug, signal: Abort
   return request<SpecialOverview>(owner, '?book=' + book, undefined, signal)
 }
 
+export type FormalMistake = Pick<SpecialAttempt, 'id' | 'question'> & { indices: number[] }
+export function loadFormalHistory(owner: string, signal: AbortSignal) {
+  return request<{ pendingCount: number; resumeId?: string; completed: number; mistakes: FormalMistake[]; missed: FormalMistake[] }>(
+    owner, '?formalHistory=1', undefined, signal,
+  )
+}
+
 export function loadSpecialPlanProgress(owner: string) {
   return request<Record<string, { completed: number; total: number; lastSubmittedAt?: string | null }>>(owner, '?planProgress=1')
 }

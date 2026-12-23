@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { writingOrigin } from '@rosie/chinese/daily-word-scope'
 import { OptionalWritingHint, useWritingOptions } from '@rosie/chinese/writing-options'
 import { ChevronRight, Eraser, InlineHandwritingPad, StickerCard, type HandwritingStroke } from '@rosie/ui'
 import { Badge, Button, TextArea, TextField } from '@rosie/ui/themes'
@@ -15,24 +16,21 @@ type Props = {
   status: Status
   mode: RecognitionMode
   disabled: boolean
+  givenVisible: (cell: Cell) => boolean
+  onReveal: (cell: Cell) => void
   onActivate: (index: number) => void
   onWrite: (cell: Cell, strokes: readonly HandwritingStroke[]) => void
   onText: (cell: Cell, text: string) => void
   onCheck: () => void
 }
 
-export default function AnswerEditor({ sheet, practice, status, mode, disabled, onActivate, onWrite, onText, onCheck }: Props) {
-  const { autoSkip,allowChallenge,showMarks } = useWritingOptions()
+export default function AnswerEditor({ sheet, practice, status, mode, disabled, givenVisible, onReveal, onActivate, onWrite, onText, onCheck }: Props) {
+  const { allowChallenge,showMarks } = useWritingOptions()
   const { index,active,answers } = practice
   const q = sheet.questions[index]
   const list = cells(q,index)
   const cell = list[active]
-  const [revealed,setRevealed] = useState<Record<number,boolean>>({})
-  const givenVisible = (i: number) => autoSkip || revealed[i]
-  const next = list.findIndex((c,i) => i > active && (!c.given || !givenVisible(i)))
-  function reveal(i: number) {
-    setRevealed(current => ({ ...current, [i]: true }))
-  }
+  const next = list.findIndex((c,i) => i > active && (!c.given || !givenVisible(c)))
   const { kind,options } = cell.field
   const entry = answers[cell.key]
   const text = entry?.text ?? ''
@@ -52,8 +50,8 @@ export default function AnswerEditor({ sheet, practice, status, mode, disabled, 
     {kind !== 'sentence' && <div className="flex flex-wrap items-center justify-center gap-1.5" aria-label="答题格">
       {list.map((c,i) => {
         if (c.given) return <Button key={c.key} size="3" color="teal" variant={i === active ? 'solid' : 'soft'}
-          aria-label={`第${i+1}格 选写 ${givenVisible(i) ? c.given : ''}`} aria-pressed={i === active}
-          disabled={drawing || givenVisible(i)} onClick={() => onActivate(i)}>{givenVisible(i) ? c.given : '○'}</Button>
+          aria-label={`第${i+1}格 选写 ${givenVisible(c) ? c.given : ''}`} aria-pressed={i === active}
+          disabled={drawing || givenVisible(c)} onClick={() => onActivate(i)}>{givenVisible(c) ? c.given : '○'}</Button>
         const a = answers[c.key]
         return <div key={c.key} className="flex items-center gap-1">
           {!c.offset && c.field.before && <span className="text-xl font-bold">{c.field.before}</span>}
@@ -67,18 +65,19 @@ export default function AnswerEditor({ sheet, practice, status, mode, disabled, 
     </div>}
 
     {list.map((c,i) => c.given && <div key={c.key} className="flex flex-wrap items-center justify-center gap-2 text-sm font-bold">
-      <span>第 {i+1} 格{givenVisible(i) && ' · ' + c.given}</span>
-      {showMarks && <Badge color="teal">选写</Badge>}
-      <OptionalWritingHint char={c.given} word={q.daily?.word} position={i} disabled={drawing} onReveal={() => reveal(i)}/>
+      <span>第 {i+1} 格{givenVisible(c) && ' · ' + c.given}</span>
+      {showMarks && <Badge color="teal">{givenVisible(c) ? '已给出' : '选写'}</Badge>}
+      {givenVisible(c) && showMarks && <span className="text-text-secondary">{writingOrigin(c.given)}</span>}
+      <OptionalWritingHint char={c.given} word={q.daily?.word} position={i} disabled={drawing} onReveal={() => onReveal(c)}/>
       {allowChallenge && <OptionalWritingHint char={c.given} word={q.daily?.word} position={i} disabled={drawing} challengeOnly/>}
-      {!givenVisible(i) && <Button type="button" variant="soft" color="gray" disabled={drawing}
-        aria-label={`跳过第${i+1}格`} onClick={() => {
-          reveal(i)
+      {!givenVisible(c) && <Button type="button" variant="soft" color="gray" disabled={drawing}
+        aria-label={`看第${i+1}格的字`} onClick={() => {
+          onReveal(c)
           if (i === active && next >= 0) onActivate(next)
-        }}>跳过</Button>}
+        }}>看这个字</Button>}
     </div>)}
     {cell.given ? <div className="flex flex-wrap items-center justify-center gap-3">
-      <span className="text-text-secondary text-sm">这一格不计入原卷成绩。</span>
+      <span className="text-text-secondary text-sm">{status === '选写' ? '这个词不用写。' : '这一格不计入原卷成绩。'}</span>
       {next >= 0 && <Button variant="soft" onClick={() => onActivate(next)}>下一格 <ChevronRight size={16}/></Button>}
     </div> : kind === 'sentence' ? <div className="space-y-3">
       <p className="text-center text-sm">{mode === 'local' ? '整句在本地识别，写好后对照例句。' : '手写或打字造句，检查时由 AI 评阅。'}</p>

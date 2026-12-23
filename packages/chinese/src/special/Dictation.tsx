@@ -10,7 +10,7 @@ import type { PoemEntry } from '../utils/g1b/types'
 import { speakChinese } from '../utils/speak-chinese'
 import type { SpecialQuestion } from './bank'
 import MultiWritingPads, { type PadOptions } from './MultiWritingPads'
-import { isOptionalWriting, type SpecialCell } from './types'
+import { currentWritingScope, isG2aDictation, type SpecialCell } from './types'
 import type { LessonProgress } from './writingDraft'
 
 type Props = {
@@ -33,13 +33,13 @@ export default function Dictation({ question, poem, cells, locked, onInk, onSkip
   const [speechError, setSpeechError] = useState(false)
   const isWord = kind === 'word' || kind === 'extension'
   const isPoem = kind === 'poem'
-  const unlearned = question.unlearned?.filter(index => isOptionalWriting(question, index))
+  const unlearned = isG2aDictation(question) || isPoem || kind === 'accumulation' ? currentWritingScope(question).unlearned : undefined
   const writtenCount = cells.filter(cell => cell.strokes.length > 0).length
   const skippedCount = cells.filter((cell, index) =>
     unlearned?.includes(index) && cell.skipped && !cell.strokes.length).length
   const progress = <span className="tabular-nums" role="status">
     已写 {writtenCount} / {cells.length} 字
-    {(isPoem ? skippedCount > 0 : !!unlearned?.length) && <> · 已跳过 {skippedCount} 字</>}
+    {(isPoem ? skippedCount > 0 : !!unlearned?.length) && <> · {options ? '已给出' : '已跳过'} {skippedCount} 字</>}
   </span>
   const poemLine = poem && isPoem ? poem.lines.findIndex((line, index) =>
     poem.lines.slice(0, index).join('') === before && line.startsWith(question.answerText ?? answer)) : -1
@@ -93,7 +93,7 @@ export default function Dictation({ question, poem, cells, locked, onInk, onSkip
     </StickerCard>}
     {(!isPoem || options) && !!unlearned?.length && (
       <p className="text-center text-sm font-semibold text-orange-800">
-        {options ? '还没学写的字可以跳过或跟着学写，不计入本题正确率。' :
+        {options ? <>选写字可以{options.allowChallenge && !options.preview ? '跳过、跟着写或挑战' : '跳过或跟着写'}，不计入本题正确率。</> :
           '还没学写的字可以点「学写这个字」跟着写，也可以跳过。这些字不计入正确率。'}
       </p>
     )}

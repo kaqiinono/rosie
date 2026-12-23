@@ -1,5 +1,6 @@
 import type { SpecialQuestion } from './bank'
 import { syncWritingDraft } from './client'
+import { isG2aDictation } from './types'
 import { emptyWriting, parseWritingDraft, type WritingDraft, type WritingState } from './writingDraft'
 
 export type DraftTarget = { owner: string; id: string; draft?: WritingDraft }
@@ -7,12 +8,12 @@ export type DraftStatus = 'empty' | 'local' | 'saving' | 'failed' | 'unsaved' | 
 type Pending = { base: string | null; sending?: string; draft: WritingDraft }
 const storageKey = (owner: string, id: string) => 'rosie:chinese:ink:1:' + owner + ':' + id
 
-function read(key: string, question: SpecialQuestion): Pending | undefined {
+function read(key: string, question: SpecialQuestion, autoSkip: boolean): Pending | undefined {
   try {
     const raw = localStorage.getItem(key)
     if (!raw) return
     const item = JSON.parse(raw)
-    const draft = parseWritingDraft(question, item.draft)
+    const draft = parseWritingDraft(question, item.draft, { autoSkip })
     if (draft && (item.base === null || typeof item.base === 'string')) {
       return { base: item.base, sending: item.sending, draft }
     }
@@ -27,9 +28,10 @@ export function clearWritingDraft(owner: string, id: string) {
 // sends a snapshot. Later edits must never join that request.
 export function writingSession(question: SpecialQuestion, target?: DraftTarget, autoSkip = true) {
   const key = target && storageKey(target.owner, target.id)
-  const remote = target?.draft
-  const local = key ? read(key, question) : undefined
-  let base = remote?.version ?? null
+  const remote = target?.draft && isG2aDictation(question)
+    ? parseWritingDraft(question, target.draft, { autoSkip }) : target?.draft
+  const local = key ? read(key, question, autoSkip) : undefined
+  let base = target?.draft?.version ?? null
   let pending = local && local.draft.version !== base &&
     (local.base === base || local.sending === base) ? local.draft : undefined
   const initial = pending ?? remote ?? emptyWriting(question, autoSkip)

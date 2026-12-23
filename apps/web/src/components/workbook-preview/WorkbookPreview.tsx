@@ -21,7 +21,7 @@ import {
 import { Badge, Button, Progress, SegmentedControl } from '@rosie/ui/themes'
 import AnswerEditor from './AnswerEditor'
 import Paper from './Paper'
-import { cells, graded, summarize } from './practice'
+import { cells, graded, summarize, type Cell } from './practice'
 import { sheets as samples, type Sheet } from './sheets'
 import { SaveIndicator, type Target } from '../workbook/SaveIndicator'
 import PageImages from '../workbook/PageImages'
@@ -38,6 +38,7 @@ export function Session({ owner, target, sheets = samples }: { owner:string; tar
   const [zoom,setZoom] = useState(false)
   const [pan,setPan] = useState(false)
   const [drawer,setDrawer] = useState<'list' | 'editor' | null>(null)
+  const [revealed,setRevealed] = useState<Record<string,boolean>>({})
   const listButton = useRef<HTMLButtonElement>(null)
   const paperView = useRef<HTMLDivElement>(null)
   const sheet = sheets[page]
@@ -46,12 +47,18 @@ export function Session({ owner, target, sheets = samples }: { owner:string; tar
     allowRegion,setAllowRegion,mark,skip,finishGuide,retryQuestion } = usePractice(page,owner,sheets,target?.initial)
   const { index } = stored
   const q = sheet.questions[index]
-  const firstRequired = q.daily?.given.findIndex(c => !c) ?? -1
-  const active = autoSkip && q.daily?.given[stored.active] && firstRequired >= 0 ? firstRequired : stored.active
+  const summary = summarize(sheet,stored)
+  const { statuses,score,complete } = summary
+  const givenVisible = (cell: Cell) => autoSkip || !!revealed[page + ':' + cell.key] ||
+    (!!stored.checked[cell.question] && (graded(statuses[cell.question]) || statuses[cell.question] === '待复核'))
+  const currentCells = cells(q,index)
+  const selected = currentCells[stored.active]
+  const firstRequired = currentCells.findIndex(cell => !cell.given)
+  const active = selected?.given && givenVisible(selected) && firstRequired >= 0 ? firstRequired : stored.active
   // Only adjust the visible selection. Changing settings must not rewrite an old attempt.
   const practice = active === stored.active ? stored : { ...stored, active }
   const hasDaily = sheet.questions.some(item => item.daily)
-  const regionCell = cells(q,index)[0]
+  const regionCell = currentCells[0]
   const lines = regionCell ? practice.answers[regionCell.key]?.strokes ?? [] : []
   const hasRegions = sheet.questions.some(item => item.region)
   const choicesOnly = sheet.questions.every(item => item.fields.length > 0 && item.fields.every(field=>field.kind==='choice'))
@@ -67,8 +74,6 @@ export function Session({ owner, target, sheets = samples }: { owner:string; tar
     })}
   </nav>
   const count = sheet.questions.length
-  const summary = summarize(sheet,practice)
-  const { statuses,score,complete } = summary
   function neighbor(step: number) {
     let i = index + step
     while (autoSkip && statuses[i] === '选写') i += step
@@ -92,13 +97,13 @@ export function Session({ owner, target, sheets = samples }: { owner:string; tar
     setDrawer('list')
   }
 
-  const paperProps = { sheet, practice, statuses, onWrite: write }
+  const paperProps = { sheet, practice, statuses, givenVisible, onWrite: write }
   const prior = practice.priorSummary
   const scoreText = score === null ? '尚未计分' : `已判 ${summary.total} 题 · 答对 ${summary.right} 题 · 正确率 ${score}%`
   const editor = <div className="space-y-4">
     <div className="flex items-center justify-between gap-2">
       <Badge size="2" color={page ? 'indigo' : 'orange'}>第 {index+1} / {count} 题</Badge>
-      <span className="text-text-secondary text-sm">{q.region ? '直接在图上写' : `第 ${active+1} / ${cells(q,index).length} 格`}</span>
+      <span className="text-text-secondary text-sm">{q.region ? '直接在图上写' : statuses[index] === '选写' ? '读一读这个词' : `第 ${active+1} / ${currentCells.length} 格`}</span>
     </div>
     <h2 className="flex flex-wrap items-center justify-center gap-2 text-center text-xl font-bold">
       {q.title}
@@ -107,7 +112,7 @@ export function Session({ owner, target, sheets = samples }: { owner:string; tar
     {q.reviewOnly && statuses[index] !== '选写' && <p className="text-center font-bold text-orange-800">{q.reviewOnly}可以继续作答，暂不计分。</p>}
     {q.selfOnly && <p className="text-center font-bold text-orange-800">{q.selfOnly}对照后可自评。</p>}
     {(q.reviewOnly || q.selfOnly) && statuses[index] === '未做' &&
-      <div className="text-center"><Button variant="soft" disabled={busy || reading} onClick={skip}>跳过，留待复核</Button></div>}
+      <div className="text-center"><Button variant="soft" disabled={busy || reading} onClick={skip}>{q.daily ? '留待复核' : '跳过，留待复核'}</Button></div>}
     {target && practice.checked[index] && statuses[index]==='再想想' &&
       <div className="text-center"><Button color="orange" variant="soft" disabled={busy || reading} onClick={retryQuestion}>
         清空这题重新练
@@ -140,6 +145,7 @@ export function Session({ owner, target, sheets = samples }: { owner:string; tar
         </div>}
       </StickerCard>}
     </div> : <AnswerEditor key={page + '-' + index} sheet={sheet} practice={practice} status={statuses[index]}
+      givenVisible={givenVisible} onReveal={cell => setRevealed(prev => ({ ...prev, [page + ':' + cell.key]: true }))}
       onActivate={i => select(index,i)} onWrite={write} onText={type}
       mode={recognition} disabled={busy || reading} onCheck={() => void check(index)} />}
     <div className="flex items-center justify-between gap-2">
@@ -191,7 +197,7 @@ export function Session({ owner, target, sheets = samples }: { owner:string; tar
         </div>
         {hasDaily && <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
           <span className="min-w-40 flex-1">
-            {autoSkip ? '选写字已给出，整词选写会自动跳过。' : '选写格可以跳过，也可以挑战。'}
+            {autoSkip ? '选写字已给出，整词选写会自动跳过。' : '选写格可以看范字，也可以挑战。'}
             {allowChallenge && autoSkip && '可在题卡里选题挑战。'}选写不计入原卷成绩。
           </span>
           <WritingOptionsButton/>
@@ -261,8 +267,8 @@ export function Session({ owner, target, sheets = samples }: { owner:string; tar
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Button variant="soft" color="blue" onClick={() => setDrawer('editor')}>编辑第 {index+1} 题</Button>
             <span className="text-sm font-bold" aria-live="polite">
-              {cells(q,index).map(c => {
-                if (c.given) return autoSkip ? c.given : '○'
+              {currentCells.map(c => {
+                if (c.given) return givenVisible(c) ? c.given : '○'
                 const a = practice.answers[c.key]
                 return (c.offset ? '' : c.field.before ?? '') + (a?.reading ? '…' : a?.text || (a?.strokes.length ? '?' : '＿'))
               }).join(' ')}

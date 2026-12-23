@@ -6,7 +6,7 @@ import { Button, TextField } from '@rosie/ui/themes'
 import type { ChineseBookSlug } from '../utils/chinese-books'
 import { readAttempt, readReviews, saveReview, specialKindLabels } from './client'
 import { SpecialInk } from './PracticeBoard'
-import { CellResult, CompletedPrompt, outcomeLabels } from './SpecialResult'
+import { CellResult, CompletedPrompt, outcomeLabel } from './SpecialResult'
 import type { GradedCell, SpecialAttempt } from './types'
 
 function editable(cell: GradedCell | undefined) {
@@ -149,7 +149,7 @@ export default function ParentReview({ owner, book, onUpdated }: Props) {
         {cells.map((item, i) => <Button key={i} disabled={busy} variant={index === i ? 'solid' : 'soft'}
           aria-pressed={index === i} onClick={() => setIndex(i)}>
           第 {i + 1} 格 · {selected[i] !== undefined ? selected[i] ? '拟判正确' : '拟判有误' :
-            item.outcome === 'pending' ? '待批' : outcomeLabels[item.outcome]}
+            item.outcome === 'pending' ? '待批' : outcomeLabel(item.outcome, attempt.question)}
         </Button>)}
       </div>
       {cell && <div className="flex flex-wrap items-center gap-5">

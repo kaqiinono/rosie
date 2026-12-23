@@ -6,6 +6,7 @@ import { AppDialog } from '@rosie/ui'
 import { Button, Switch } from '@rosie/ui/themes'
 import CharWriter, { type WritingSummary } from './components/chars/CharWriter'
 import { useChineseWrong } from './hooks/useChineseWrong'
+import { writingOrigin } from './final-review/dailyScope'
 import { optionalWritingReading } from './utils/optional-writing-reading'
 
 const defaults = {
@@ -18,7 +19,7 @@ const defaults = {
 
 type Options = typeof defaults
 const settings: [keyof Options, string][] = [
-  ['autoSkip', '自动跳过选写字'],
+  ['autoSkip', '自动给出选写字'],
   ['showMarks', '显示选写标记'],
   ['allowChallenge', '允许自主挑战'],
   ['scoreChallenge', '单独显示挑战得分'],
@@ -64,7 +65,7 @@ export function WritingOptionsButton() {
   return <AppDialog title="选写字设置" presentation="bottom-drawer" compactBottomDrawer
     trigger={<Button type="button" color="gray" variant="soft">选写设置</Button>}>
     <div className="mx-auto max-w-xl space-y-3 pb-3">
-      <p className="text-sm leading-6 text-text-secondary">二上超出写字表的字可以跳过。诗文按所在单元判断。设置保存在本机当前账号，已保存的作答会保留。</p>
+      <p className="text-sm leading-6 text-text-secondary">字词和诗文按一上、一下、二上的写字表逐字判断。本册后面学写的字也要写。设置保存在本机当前账号，已保存的作答会保留。</p>
       <div className="divide-y divide-orange-100">{settings.map(([field, label]) =>
         <label key={field} className="flex min-h-13 items-center justify-between gap-3 font-bold">
           {label}
@@ -145,6 +146,6 @@ function PracticeCharacter({ char, pinyin, challengeOnly }: HintProps) {
         setResult(undefined); setChallenge(true); setUnavailable(false)
       }}>{challenge ? '再试一次' : '挑战写一写'}</Button>}
     </div>
-    <p className="text-sm text-text-secondary">选写不影响原题成绩。</p>
+    {(!challenge || !!result) && <p className="text-sm text-text-secondary">{writingOrigin(char)}。选写不影响原题成绩。</p>}
   </div>
 }

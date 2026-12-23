@@ -2,7 +2,7 @@ import type { ChineseBookSlug } from '../utils/chinese-books'
 import { getBookAccumulation, getBookPoems, isTextHeld } from '../utils/chinese-book-content'
 import { accumulationItemId } from '../utils/chinese-accumulation-helpers'
 import type { SpecialKind, SpecialQuestion } from './bank'
-import type { RecitationTarget } from './types'
+import { g2aOptionalIndices, type RecitationTarget } from './types'
 
 // 只给原题中完全相同的空位标注出处，不能将原来的局部挖空出处沿用到整行。
 const sampleSheet = 'https://zy.21cnjy.com/27286821'
@@ -113,7 +113,9 @@ export function recitationQuestions(
       // 同一园地诗从两种题型进入时共用原文位置。标点留在题面，不占书写格。
       const key = [book, 'blank', id, start, target.length].join(':')
       const answer = target.replace(/[， ]/g, '')
-      const unlearned = [...answer].flatMap((char, index) => (learnedBy.get(char) ?? Infinity) > unit ? [index] : [])
+      const unlearned = book === 'g2a'
+        ? g2aOptionalIndices(answer)
+        : [...answer].flatMap((char, index) => (learnedBy.get(char) ?? Infinity) > unit ? [index] : [])
       questions.set(key, {
         key, unit, lessonKey, kind, title, before, after, answer, hint, idiom,
         answerText: target === answer ? undefined : target,
