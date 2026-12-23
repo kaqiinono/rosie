@@ -11,6 +11,7 @@ import { buildReview } from './bank'
 import { allUnits, topicKeys } from './guide'
 import { ReviewDirectory, ReviewSources, UnitChecklist } from './ReviewDirectory'
 import { ReviewPractice } from './ReviewPractice'
+import { PictureWritingGroup } from './PictureWriting'
 import { TopicSheet } from './TopicSheet'
 import { WordAudit, covered } from './WordAudit'
 import { topics, type ReviewItem, type ReviewTopic } from './types'
@@ -44,7 +45,7 @@ function mixTopics(items: ReviewItem[], limit: number) {
   return out
 }
 
-function Review({ bank, userId }: { bank: ReviewBank; userId: string }) {
+function Review({ bank, userId, pictureOnly }: { bank: ReviewBank; userId: string; pictureOnly: boolean }) {
   const { items, words, byId } = bank
   const progress = useReviewProgress(userId)
   const { results, ready, saving, error } = progress
@@ -64,13 +65,14 @@ function Review({ bank, userId }: { bank: ReviewBank; userId: string }) {
   const queue = progress.queue.filter(id => byId.has(id) || dailyById.has(id))
   const active = byId.get(queue[0]) ?? dailyById.get(queue[0])
   const isSingle = view !== 'all' && view !== 'overview'
+  const pictures = items.filter(item => item.story)
   const all = items.filter(item => item.priority !== 'extra')
   const practiced = all.filter(item => results[item.id])
-  const weak = items.filter(item => results[item.id] === 'weak')
+  const weak = (pictureOnly ? pictures : items).filter(item => results[item.id] === 'weak')
   const query = search.trim().toLowerCase()
   const daily = mode === '只写学过的字'
   const found = (daily ? words.optional : items).filter(item => units.includes(item.unit) && modes[mode](item, results) &&
-    (!query || [item.title, item.study, item.group, item.tip, item.prompt, item.passage, item.source, item.answer]
+    (!query || [item.title, item.study, item.group, item.tip, item.prompt, item.passage, item.source, item.answer, item.story?.advanced.join('')]
       .some(field => field?.toLowerCase().includes(query))))
   const selected = isSingle ? found.filter(item => item.topic === view) : found
   const dailyWeak = daily ? selected.filter(item => results[item.id] === 'weak') : []
@@ -122,6 +124,26 @@ function Review({ bank, userId }: { bank: ReviewBank; userId: string }) {
   const checked = words.coverage.filter(c => covered(c, results)).length
   const bookWords = words.items.filter(i => i.group === '课本词语表')
   return <>
+    {pictureOnly ? <div className="space-y-4">
+      <ChinesePageHeader title="看图写话 · 四幅图" eyebrow="二年级上册 · 口语与写话"
+        description="先看图，再写一段话。写好后可以对照初阶和高阶两篇范文。"
+        action={<Button asChild variant="soft" color="teal"><Link href="/chinese/g2a/final-review">全部专项</Link></Button>} />
+      <div className="flex flex-wrap items-center gap-3">
+        <Badge color="teal" size="2">已练 {ready ? pictures.filter(i => results[i.id]).length : '…'} / {pictures.length}</Badge>
+        {active?.story && <Button disabled={disabled} color="teal" onClick={e => {
+          returnFocus.current = e.currentTarget; setOpen(true)
+        }}>继续练 · 还剩 {queue.length} 题</Button>}
+        <Button color="orange" disabled={disabled || !pictures.length}
+          onClick={() => practice(pictures, false, pictures.length)}>按顺序练</Button>
+        <label className="flex items-center gap-2 text-sm">
+          <Checkbox checked={skip} onCheckedChange={value => setSkip(value === true)} />跳过已练
+        </label>
+        {!!weak.length && <Button disabled={disabled} variant="soft" color="orange"
+          onClick={() => practice(weak, true, weak.length)}>再练薄弱题 · {weak.length}</Button>}
+      </div>
+      {error && !open && !replacement && retry}
+      <PictureWritingGroup items={pictures} {...actions} />
+    </div> : <>
     <ChinesePageHeader title="期末总复习" eyebrow="统编语文 · 二年级上册"
       description="先读清单，再遮住答案说一遍。点专项名称看全部例子，点「练」只做这一题。"
       action={<div className="flex flex-wrap gap-2 print:hidden">
@@ -144,6 +166,9 @@ function Review({ bank, userId }: { bank: ReviewBank; userId: string }) {
           {!!active && <Button disabled={disabled} color="teal" size="3" onClick={e => {
             returnFocus.current = e.currentTarget; setOpen(true)
           }}>继续练 · 还剩 {queue.length} 题</Button>}
+          <Button asChild color="orange" variant="soft">
+            <Link href="/chinese/g2a/final-review?topic=picture-writing">看图写话</Link>
+          </Button>
           <WordAudit rows={words.rows} coverage={words.coverage} results={results} />
           <UnitChecklist units={units} />
           <Button asChild color="teal" variant="soft"><Link href="/setting/plans/chinese">安排字词诗文专项计划</Link></Button>
@@ -224,7 +249,8 @@ function Review({ bank, userId }: { bank: ReviewBank; userId: string }) {
         </div>
       })}
     </div>
-    <AppDialog title={finished ? '这组练完了' : active?.dailySyllables ? '只写学过的字' : '期末专项自测'} presentation="bottom-drawer"
+    </>}
+    <AppDialog title={finished ? '这组练完了' : active?.story ? '看图写话' : active?.dailySyllables ? '只写学过的字' : '期末专项自测'} presentation="bottom-drawer"
       open={open} returnFocusRef={returnFocus} closeDisabled={saving} onOpenChange={setOpen}
       footer={<div className="flex flex-wrap items-center justify-between gap-2">
         {error ? retry : <span className="text-sm text-text-secondary">{saving ? '正在保存…' : '只记录期末自测进度'}</span>}
@@ -236,7 +262,7 @@ function Review({ bank, userId }: { bank: ReviewBank; userId: string }) {
             setFinished(active.dailySyllables ? 'daily' : 'regular')
           }
         }} /> : <div className="space-y-4 py-5 text-center">
-          {finished === 'daily' ? <p>选练进度已保存。认读和挑战都不计入基础成绩。</p> : <>
+          {pictureOnly ? <p>进度已保存。看图写话还有 {weak.length} 题需要再练。</p> : finished === 'daily' ? <p>选练进度已保存。认读和挑战都不计入基础成绩。</p> : <>
             <p>自测进度已保存。全册还有 {weak.length} 项需要再练。</p>
             {!!weak.length && <Button onClick={() => { setOpen(false); setUnits(allUnits); setSearch(''); changeMode('我的薄弱项') }}>看我的薄弱项</Button>}
           </>}
@@ -259,13 +285,13 @@ function Review({ bank, userId }: { bank: ReviewBank; userId: string }) {
   </>
 }
 
-export function ChineseFinalReviewPage({ dailyWords }: { dailyWords: string[][] }) {
+export function ChineseFinalReviewPage({ dailyWords, pictureOnly = false }: { dailyWords: string[][]; pictureOnly?: boolean }) {
   const { user, bookSlug, lessonGroups, chars, reviewHolds, isCharDataReady, charDataError } = useChineseContext()
   const bank = useMemo(() => isCharDataReady && bookSlug === 'g2a'
     ? buildReview(lessonGroups, chars, reviewHolds, dailyWords) : null,
   [lessonGroups, chars, reviewHolds, dailyWords, isCharDataReady, bookSlug])
   return <ChinesePageShell width="wide">
-    {user && bank ? <Review key={user.id} bank={bank} userId={user.id} /> :
+    {user && bank ? <Review key={user.id} bank={bank} userId={user.id} pictureOnly={pictureOnly} /> :
       <p role="status">{charDataError ?? '正在整理二上复习清单…'}</p>}
   </ChinesePageShell>
 }

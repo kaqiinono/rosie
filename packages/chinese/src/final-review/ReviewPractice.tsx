@@ -6,6 +6,7 @@ import { Badge, Button, TextArea } from '@rosie/ui/themes'
 import { OptionalWritingHint, useWritingOptions, WritingOptionsButton } from '../writing-options'
 import { topics, type ReviewItem } from './types'
 import { PictureStory } from './PictureStory'
+import { StoryPrompt, StoryAnswer } from './PictureWriting'
 import type { Result } from './useReviewProgress'
 
 function shuffled(values: string[]) {
@@ -80,7 +81,8 @@ export function ReviewPractice({ item, saving, remaining, onMark }: {
     {item.topic === 'reading' && <p className="font-bold">{item.group}</p>}
     {item.id === 'picture-story' && <PictureStory />}
     {item.passage && <StickerCard tone="paper" elevation="flat" className="text-lg leading-9 whitespace-pre-line">{item.passage}</StickerCard>}
-    <h3 className="text-xl leading-relaxed font-black whitespace-pre-line sm:text-2xl">{item.prompt}</h3>
+    {item.story ? <StoryPrompt story={item.story} /> :
+      <h3 className="text-xl leading-relaxed font-black whitespace-pre-line sm:text-2xl">{item.prompt}</h3>}
     {item.dailySyllables && <p className="text-text-secondary">
       {readOnlyWord ? '读一读这个词，今天不用写。' : '只核对手写格里的字，其他字可以跳过。'}
       <span className="block text-sm">{item.source}</span>
@@ -92,7 +94,8 @@ export function ReviewPractice({ item, saving, remaining, onMark }: {
       </div>)}
     </div>}
     {(item.ink || item.dailySyllables) && <WritingBoxes item={item} locked={revealed} />}
-    {item.write && <TextArea size="3" rows={5} placeholder="在这里写，也可以写在纸上。" aria-label="我的写话"
+    {item.write && <TextArea size="3" rows={item.story ? 7 : 5}
+      placeholder={item.story ? '开头空两格。写成一个自然段，也可以写在纸上。' : '在这里写，也可以写在纸上。'} aria-label="我的写话"
       readOnly={revealed} value={draft} onChange={e => setDraft(e.target.value)} />}
     {choice && <div className="grid gap-3">
       {choices.map(value => <Button key={value} size="3" className="h-auto! min-h-12 justify-start! py-3! text-left whitespace-normal!"
@@ -108,19 +111,21 @@ export function ReviewPractice({ item, saving, remaining, onMark }: {
     {!revealed && !choice && !readOnlyWord && <div className="space-y-3">
       {(item.ink || item.write) && <p className="text-sm text-text-secondary">可以在纸上写。这里只保存自评结果，笔迹和草稿留在当前题。</p>}
       <Button size="3" color="orange" onClick={() => setRevealed(true)}>
-        {item.topic === 'recite' ? '背好了，对照原文' : item.ink || item.write ? '写好了，对照答案' : '说好了，对照答案'}
+        {item.story ? '写好了，看范文' : item.topic === 'recite' ? '背好了，对照原文' : item.ink || item.write ? '写好了，对照答案' : '说好了，对照答案'}
       </Button>
     </div>}
     {revealed && <div className="space-y-4" aria-live="polite">
       <StickerCard tone={choice && !correct ? 'warning' : 'mint'} elevation="flat" className="space-y-2">
-        <h4 className="font-black">{choice ? correct ? '选对了' : '再看一遍' : item.dailySyllables ? '只核对手写格' : '参考答案'}</h4>
-        <p className={item.ink ? 'text-4xl font-black tracking-widest' : 'text-lg leading-8 whitespace-pre-line'}>
-          {item.dailySyllables ? [...item.title].map((c, i) =>
-            <span key={i} className={item.outside?.includes(c) ? 'font-normal text-text-secondary' : 'text-teal-800 underline underline-offset-8'}>{c}</span>
-          ) : item.answer}
-        </p>
-        {item.study !== item.answer && item.topic !== 'recite' && <p className="leading-7 whitespace-pre-line">{item.study}</p>}
-        <p className="leading-7 text-text-secondary">{item.tip}</p>
+        {item.story ? <StoryAnswer story={item.story} /> : <>
+          <h4 className="font-black">{choice ? correct ? '选对了' : '再看一遍' : item.dailySyllables ? '只核对手写格' : '参考答案'}</h4>
+          <p className={item.ink ? 'text-4xl font-black tracking-widest' : 'text-lg leading-8 whitespace-pre-line'}>
+            {item.dailySyllables ? [...item.title].map((c, i) =>
+              <span key={i} className={item.outside?.includes(c) ? 'font-normal text-text-secondary' : 'text-teal-800 underline underline-offset-8'}>{c}</span>
+            ) : item.answer}
+          </p>
+          {item.study !== item.answer && item.topic !== 'recite' && <p className="leading-7 whitespace-pre-line">{item.study}</p>}
+          <p className="leading-7 text-text-secondary">{item.tip}</p>
+        </>}
       </StickerCard>
       <div className="flex flex-wrap gap-3">
         {choice

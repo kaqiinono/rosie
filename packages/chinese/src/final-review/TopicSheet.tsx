@@ -5,6 +5,7 @@ import { specialPracticeHref, type SpecialScope } from '../special/selection'
 import { useWritingOptions } from '../writing-options'
 import { guide, topicKeys } from './guide'
 import { PictureStory } from './PictureStory'
+import { PictureWritingGroup } from './PictureWriting'
 import { topics, type ReviewItem, type ReviewTopic } from './types'
 import type { Results } from './useReviewProgress'
 
@@ -111,10 +112,12 @@ export function TopicSheet({ topic, items, units, ...actions }: TopicProps) {
           onClick={() => actions.practice(rows)}>只练这组</Button>
       </header>
       {topic === 'reading' && <p className="my-3 text-lg leading-9 whitespace-pre-line">{rows[0].passage}</p>}
-      <ul className={topic === 'recognize' ? 'grid gap-x-4 sm:grid-cols-2 lg:grid-cols-3'
+      {rows[0].story ? <div className="py-3">
+        <PictureWritingGroup items={rows} {...actions} />
+      </div> : <ul className={topic === 'recognize' ? 'grid gap-x-4 sm:grid-cols-2 lg:grid-cols-3'
         : topic === 'words' || topic === 'writing' ? 'grid gap-x-6 sm:grid-cols-2' : 'divide-y divide-orange-100'}>
         {rows.map(item => <Row key={item.id} item={item} {...actions} />)}
-      </ul>
+      </ul>}
       <a href="#review-menu" className="text-sm font-bold text-teal-800 print:hidden">↑ 回到专项目录</a>
     </StickerCard>)}
   </section>

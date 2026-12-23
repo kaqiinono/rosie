@@ -1,4 +1,5 @@
 import type { ReviewItem } from './types'
+import { writingStories } from './picture-writing'
 
 type Task = Pick<ReviewItem, 'id' | 'title' | 'study' | 'prompt' | 'answer' | 'tip' | 'passage' | 'choices' | 'priority'>
 
@@ -176,4 +177,11 @@ export const expressionItems: ReviewItem[] = [
     answer: '我第一次跳绳只能跳两下，后来一口气跳了十下。同桌说：“你每天都来练，跳得越来越稳了！”我听了特别开心，想接着挑战二十下。',
     tip: '“真棒”后面再说一个看得见的进步，别人就知道自己哪里做得好。',
   }], 'u8-l21'),
+  ...writingStories.map((story): ReviewItem => ({
+    id: 'four-pictures-' + story.slug, topic: 'expression', unit: 7, lessonKey: 'u7-garden',
+    group: '看图写话 · 四幅图', source: '原创拓展', priority: 'extra', write: true,
+    title: story.title, prompt: story.prompt, story,
+    study: story.idioms.map(([word]) => word).join('、'),
+    tip: story.actions.join('、'), answer: story.parts.join(''),
+  })),
 ]

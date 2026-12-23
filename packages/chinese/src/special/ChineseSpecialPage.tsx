@@ -329,7 +329,12 @@ function PracticePage({ owner, initialScope, autoStart }: { owner: string; initi
     /> : <div className="mb-5">
       <ChineseHomeHero title="专项练习" eyebrow={meta.label}>
         <div className="flex flex-wrap items-center gap-2">
-          {book === 'g2a' && <WritingOptionsButton />}
+          {book === 'g2a' && <>
+            <Button asChild variant="soft" color="orange" size="3">
+              <Link prefetch={false} href="/chinese/g2a/final-review?topic=picture-writing">看图写话</Link>
+            </Button>
+            <WritingOptionsButton />
+          </>}
           <Button variant="surface" color="orange" className="min-h-11" disabled={busy}
             onClick={() => { setError(''); setReviewing(true) }}>
             <LearningIcon name="learn" /> 家长批改

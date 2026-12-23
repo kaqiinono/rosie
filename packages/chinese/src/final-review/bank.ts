@@ -128,7 +128,9 @@ function characterItems(groups: LessonCharGroup[], chars: ChineseCharProfile[], 
 export function buildReview(groups: LessonCharGroup[], chars: ChineseCharProfile[], holds: string[], dailyWords: string[][]) {
   const words = buildWordReview(holds, dailyWords)
   const extra = [...languageItems, ...readingItems].filter(item => !item.lessonKey ||
-    !isTextHeld(holds, item.lessonKey, [item.study, item.answer, item.passage, item.prompt, item.tip, item.title, ...(item.choices ?? [])].join('\n')))
+    !isTextHeld(holds, item.lessonKey, [item.study, item.answer, item.passage, item.prompt, item.tip, item.title,
+      ...(item.choices ?? []), item.story?.alt, item.story?.advanced.join(''),
+      ...(item.story?.idioms.map(([, example]) => example) ?? [])].join('\n')))
   const items = [...characterItems(groups, chars, holds), ...words.items, ...extra, ...reciteItems(holds)]
   return { items, words, byId: new Map(items.map(item => [item.id, item])) }
 }
