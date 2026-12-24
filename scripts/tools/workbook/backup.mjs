@@ -13,6 +13,20 @@ const files = await readdir(dir,{recursive:true})
 const catalog = await readFile(resolve(base,'packages/workbook/src/catalog.json'))
 const jobs = new Map()
 for (const spec of specs) {
+  // A rendered page can span several originals, and one scan can supply two pages.
+  const originals = new Set()
+  for (const photo of spec.photos ?? []) {
+    for (const scan of [photo.image, photo.answer]) {
+      for (const [file] of scan?.parts ?? []) originals.add(file)
+    }
+  }
+  for (const file of originals) {
+    const matches = files.filter(f => f === file || f.endsWith('/' + file))
+    if (matches.length !== 1 || !/\.jpe?g$/i.test(file)) throw Error('Expected one original JPEG: ' + file)
+    const path = resolve(dir, matches[0])
+    const digest = sha256(await readFile(path)).slice(0,16)
+    jobs.set(spec.id + '-source-' + digest + '.jpg', path)
+  }
   for (const pattern of [spec.file,spec.keyFile].filter(Boolean)) {
     const candidates = files.filter(f => f.endsWith('.pdf') && pattern.split('*').every(part => f.includes(part)))
     if (candidates.length!==1) throw Error('Ambiguous PDF: '+pattern)

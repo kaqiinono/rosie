@@ -6,6 +6,7 @@ import { Badge, Button, TextArea, TextField } from '@rosie/ui/themes'
 import { cells, type Cell, type Practice, type Status } from './practice'
 import type { Sheet } from './sheets'
 import type { RecognitionMode } from './cloudReview'
+import { ReadingControls } from '../workbook/ReadingExercise'
 
 const empty: readonly HandwritingStroke[] = []
 const padSize = { width: 1000, height: 1000 }
@@ -22,9 +23,10 @@ type Props = {
   onWrite: (cell: Cell, strokes: readonly HandwritingStroke[]) => void
   onText: (cell: Cell, text: string) => void
   onCheck: () => void
+  onMark?: (result: '正确' | '错误') => void
 }
 
-export default function AnswerEditor({ sheet, practice, status, mode, disabled, givenVisible, onReveal, onActivate, onWrite, onText, onCheck }: Props) {
+export default function AnswerEditor({ sheet, practice, status, mode, disabled, givenVisible, onReveal, onActivate, onWrite, onText, onCheck, onMark }: Props) {
   const { allowChallenge,showMarks } = useWritingOptions()
   const { index,active,answers } = practice
   const q = sheet.questions[index]
@@ -47,6 +49,8 @@ export default function AnswerEditor({ sheet, practice, status, mode, disabled, 
   }
 
   return <div className="space-y-4">
+    {q.readingControl ? <ReadingControls question={q} practice={practice} status={status}
+      disabled={disabled} onText={onText} onActivate={onActivate}/> : <>
     {kind !== 'sentence' && <div className="flex flex-wrap items-center justify-center gap-1.5" aria-label="答题格">
       {list.map((c,i) => {
         if (c.given) return <Button key={c.key} size="3" color="teal" variant={i === active ? 'solid' : 'soft'}
@@ -80,7 +84,7 @@ export default function AnswerEditor({ sheet, practice, status, mode, disabled, 
       <span className="text-text-secondary text-sm">{status === '选写' ? '这个词不用写。' : '这一格不计入原卷成绩。'}</span>
       {next >= 0 && <Button variant="soft" onClick={() => onActivate(next)}>下一格 <ChevronRight size={16}/></Button>}
     </div> : kind === 'sentence' ? <div className="space-y-3">
-      <p className="text-center text-sm">{mode === 'local' ? '整句在本地识别，写好后对照例句。' : '手写或打字造句，检查时由 AI 评阅。'}</p>
+      <p className="text-center text-sm">{mode === 'local' ? '整句在本地识别，写好后对照例句。' : '手写或打字作答，检查时由 AI 评阅。'}</p>
       {(!text || entry?.strokes.length) && <InlineHandwritingPad label={q.title}
         strokes={entry?.strokes.map(line => line.map(p => ({ x: p.x/5, y: p.y/5 }))) ?? empty}
         readOnly={false} onDrawingChange={setDrawing}
@@ -89,8 +93,15 @@ export default function AnswerEditor({ sheet, practice, status, mode, disabled, 
       {(!entry?.strokes.length || checked || entry.confirmed || entry.ocr) && <TextArea size="3" rows={2} value={text} maxLength={100}
         placeholder={entry?.strokes.length ? '在这里修正识别结果' : '也可以打字…'} aria-label={q.title}
         onChange={event => onText(cell,event.target.value)} />}
-    </div>
-    : <div className="flex flex-wrap items-center justify-center gap-4">
+    </div> : kind === 'pinyin' ? <div className="space-y-2 text-center">
+      <p className="text-sm">输入带声调的拼音，也可以用数字标声调。</p>
+      <TextField.Root size="3" aria-label="填写读音" autoCapitalize="none" autoCorrect="off"
+        value={text} maxLength={12} onChange={event => onText(cell,event.target.value)}/>
+      <div className="flex justify-center gap-2">
+        {['ā','á','ǎ','à'].map(a => <Button key={a} color="blue" variant="soft" size="3"
+          onClick={() => onText(cell, /[aāáǎà]/i.test(text) ? text.replace(/[aāáǎà]/i,a) : text + a)}>{a}</Button>)}
+      </div>
+    </div> : <div className="flex flex-wrap items-center justify-center gap-4">
       {!options && <div className="w-44 max-w-full text-blue-800">
         <InlineHandwritingPad key={cell.key} label={`第${active+1}格`} strokes={entry?.strokes ?? empty}
           readOnly={false} onDrawingChange={setDrawing} onChange={ink => onWrite(cell,ink)}
@@ -101,6 +112,7 @@ export default function AnswerEditor({ sheet, practice, status, mode, disabled, 
           {options ? '点选答案' : entry?.reading ? '正在识别…' : text ? (entry?.strokes.length && !entry.confirmed ? '识别为 ' : '已填 ') + text :
             entry?.strokes.length ? (mode === 'local' || checked || q.reviewOnly ? '请确认、重写或直接输入' : '检查时会用视觉模型补认') :
             cell.field.optionalTens ? '一位数只填一格，另一格可以跳过' :
+            cell.field.variableLength ? '每个词一组，多出的格子可以留空' :
             '一格写一个' + (kind === 'hanzi' ? '字' : kind === 'op' ? '符号' : '数字')}
         </div>
         {kind === 'hanzi' ? <TextField.Root size="3" className="w-36" value={text} aria-label="手动修正这个字"
@@ -162,6 +174,7 @@ export default function AnswerEditor({ sheet, practice, status, mode, disabled, 
         </div>
       })}
     </StickerCard>}
+    </>}
     {status !== '选写' && <div className="flex flex-wrap items-center justify-center gap-3">
       <Button size="3" onClick={onCheck} loading={review?.pending} disabled={drawing || disabled || status === '未做' || practice.reviews[index]?.skipped}>{q.reviewOnly ? '提交本题' : '检查本题'}</Button>
       {checked && <Badge size="3" color={status === '答对了' ? 'green' : status === '再想想' ? 'red' : 'orange'}>{status}</Badge>}
@@ -172,11 +185,16 @@ export default function AnswerEditor({ sheet, practice, status, mode, disabled, 
     </p>}
     {feedback && q.reviewOnly && q.reference && <p className="text-center font-bold">参考写法　{q.reference}</p>}
     {feedback && !q.reviewOnly && <StickerCard variant="soft" tone={status === '答对了' ? 'mint' : 'paper'} size="sm" role="status">
-      <p className="mb-1 text-center text-sm">{reason ? 'AI 评语 · ' + reason : status === '待复核' ? '暂未判定' : '按题目答案规则判分'}</p>
+      <p className="mb-1 text-center text-sm">{review?.self ? '对照答案自评' : reason ? 'AI 评语 · ' + reason : status === '待复核' ? '暂未判定' : '按题目答案规则判分'}</p>
       <p className="text-center font-bold">{q.distinctFrom !== undefined
         ? '两行示例（可交换顺序）　' + sheet.questions[q.distinctFrom].reference + ' 和 ' + q.reference
         : (q.open ? '参考示例　' : '参考答案　') + q.reference}</p>
       {status === '待复核' && <p className="mt-1 text-center text-sm">还有其他答法，这题先不计分。</p>}
+      {q.open && onMark && <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+        对照后自评
+        <Button disabled={disabled} color="green" variant="soft" onClick={() => onMark('正确')}>答对了</Button>
+        <Button disabled={disabled} color="orange" variant="soft" onClick={() => onMark('错误')}>需订正</Button>
+      </div>}
     </StickerCard>}
   </div>
 }

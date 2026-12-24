@@ -6,6 +6,7 @@ import { AppDialog } from '@rosie/ui'
 import { Button } from '@rosie/ui/themes'
 import { pageNotes, type Page } from '@rosie/workbook'
 import { pageURL } from './material'
+import { readingQuestions } from './reading'
 
 function Scan({ owner,page,index }: { owner: string; page: Page; index?: number }) {
   const [url,setUrl] = useState('')
@@ -36,19 +37,28 @@ function Scan({ owner,page,index }: { owner: string; page: Page; index?: number 
   </div>
 }
 
-export default function PageImages({owner,page,admin=false}: {owner:string; page:Page; admin?:boolean}) {
+export default function PageImages({owner,page,admin=false,originalOnly=false}: {
+  owner:string; page:Page; admin?:boolean; originalOnly?:boolean
+}) {
   const [open,setOpen] = useState(false)
-  return <AppDialog presentation="bottom-drawer" size="preview" title={admin ? '原卷和答案' : '对照参考答案'}
-    trigger={<Button variant="soft" color="gray">{admin ? '看原卷和答案' : '对照答案'}</Button>}
+  const reading = readingQuestions(page)
+  return <AppDialog presentation="bottom-drawer" size="preview" title={originalOnly ? '原卷' : admin ? '原卷和答案' : '对照参考答案'}
+    trigger={<Button variant="soft" color="gray">{originalOnly ? '看原卷' : admin ? '看原卷和答案' : '对照答案'}</Button>}
     open={open} onOpenChange={setOpen}>
     {open && <div className="space-y-4">
-      <p className="font-bold">{page.group} · 原书第 {page.page} 页</p>
-      {admin && <Scan owner={owner} page={page}/>}
-      {pageNotes[page.key] && <div className="space-y-1 text-orange-800">
+      <p className="font-bold">{page.group}{!reading && ' · 原书第 ' + page.page + ' 页'}</p>
+      {(admin || originalOnly) && <Scan owner={owner} page={page}/>}
+      {!originalOnly && pageNotes[page.key] && <div className="space-y-1 text-orange-800">
         <p className="font-bold">核对提示 · 与原书答案不同时以这里为准</p>
         <p>{pageNotes[page.key]}</p>
       </div>}
-      {page.refs.map((file,index) => <Scan key={file} owner={owner} page={page} index={index}/>)}
+      {!originalOnly && reading && <>
+        <p className="text-text-secondary text-sm">原卷未附答案。以下根据短文整理，开放题也可以有其他答法。</p>
+        <ol className="list-decimal space-y-3 pl-6">
+          {reading.map((q,i) => <li key={i}><p>{q.title}</p><strong>{q.reference}</strong></li>)}
+        </ol>
+      </>}
+      {!originalOnly && page.refs.map((file,index) => <Scan key={file} owner={owner} page={page} index={index}/>)}
     </div>}
   </AppDialog>
 }

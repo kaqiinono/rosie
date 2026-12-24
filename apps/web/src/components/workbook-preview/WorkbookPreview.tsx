@@ -26,6 +26,7 @@ import { sheets as samples, type Sheet } from './sheets'
 import { SaveIndicator, type Target } from '../workbook/SaveIndicator'
 import { useLibrary } from '../workbook/useLibrary'
 import PageImages from '../workbook/PageImages'
+import { ReadingText } from '../workbook/ReadingExercise'
 import { usePractice } from './usePractice'
 
 export default function WorkbookPreview() {
@@ -96,7 +97,7 @@ export function Session({ owner, target, sheets = samples }: { owner:string; tar
   }
   const previous = neighbor(-1)
   const next = neighbor(1)
-  const focus = mode === 'focus'
+  const focus = !!sheet.readingPage || mode === 'focus'
   const pending = Object.values(practice.reviews).filter(r => r?.pending).length
   const failure = Object.values(practice.reviews).find(r => r?.error)?.error
 
@@ -118,7 +119,7 @@ export function Session({ owner, target, sheets = samples }: { owner:string; tar
   const editor = <div className="space-y-4">
     <div className="flex items-center justify-between gap-2">
       <Badge size="2" color={page ? 'indigo' : 'orange'}>第 {index+1} / {count} 题</Badge>
-      <span className="text-text-secondary text-sm">{q.region ? '直接在图上写' : statuses[index] === '选写' ? '读一读这个词' : `第 ${active+1} / ${currentCells.length} 格`}</span>
+      {!q.readingControl && <span className="text-text-secondary text-sm">{q.region ? '直接在图上写' : statuses[index] === '选写' ? '读一读这个词' : `第 ${active+1} / ${currentCells.length} 格`}</span>}
     </div>
     <h2 className="flex flex-wrap items-center justify-center gap-2 text-center text-xl font-bold">
       {q.title}
@@ -136,11 +137,11 @@ export function Session({ owner, target, sheets = samples }: { owner:string; tar
       <Button variant="soft" color="gray" onClick={() => setZoom(!zoom)}>{zoom ? '适应宽度' : '放大练习区'}</Button>
       <Button variant={pan ? 'solid' : 'soft'} aria-pressed={pan} onClick={() => setPan(!pan)}>{pan ? '恢复书写' : '移动题图'}</Button>
     </div>}
-    <div className="overflow-auto" key={index}>
+    {!sheet.readingPage && <div className="overflow-auto" key={index}>
       <div style={q.region ? {minWidth: zoom ? Math.min(1024,q.crop[2]*2.6) : 0,pointerEvents:pan?'none':'auto'} : undefined}>
         <Paper {...paperProps} focus onSelect={select} />
       </div>
-    </div>
+    </div>}
     {q.region ? <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-center gap-3">
         <Button color="gray" variant="soft" disabled={!lines.length} onClick={() => write(regionCell,lines.slice(0,-1))}>撤销一笔</Button>
@@ -162,6 +163,7 @@ export function Session({ owner, target, sheets = samples }: { owner:string; tar
     </div> : <AnswerEditor key={page + '-' + index} sheet={sheet} practice={practice} status={statuses[index]}
       givenVisible={givenVisible} onReveal={cell => setRevealed(prev => ({ ...prev, [page + ':' + cell.key]: true }))}
       onActivate={i => select(index,i)} onWrite={write} onText={type}
+      onMark={sheet.readingPage ? mark : undefined}
       mode={recognition} disabled={busy || reading} onCheck={() => void check(index)} />}
     <div className="flex items-center justify-between gap-2">
       <Button color="gray" variant="soft" size="3" disabled={previous < 0} onClick={() => select(previous)}>
@@ -187,7 +189,7 @@ export function Session({ owner, target, sheets = samples }: { owner:string; tar
   </PageShell>
 
   return <PageShell title={book ? book.title : '果果的期末练习册'} backHref={target ? shelf : '/demos'} backLabel={target ? '返回书架' : '返回 Demo 总入口'}
-    icon={<LearningIcon name="learn" size={30}/>} width="narrow"
+    icon={<LearningIcon name="learn" size={30}/>} width={sheet.readingPage ? 'wide' : 'narrow'}
     actions={<Button ref={listButton} variant="soft" onClick={() => setDrawer('list')}><Grid2X2 size={16}/> 题卡</Button>}>
     <div className="space-y-4 pb-8">
       {target ? <div className="flex flex-wrap items-center justify-between gap-2">
@@ -205,10 +207,11 @@ export function Session({ owner, target, sheets = samples }: { owner:string; tar
       <StickerCard tone={page ? 'sky' : 'peach'} size="sm" className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-bold">{book?.continuous && target ? '第 '+target.page.page+' / '+book.pages.length+' 页' : sheet.name}</h2>
+          {sheet.readingPage && target ? <PageImages owner={owner} page={target.page} originalOnly/> :
           <SegmentedControl.Root value={mode} onValueChange={setMode} size="2" aria-label="作答模式">
             <SegmentedControl.Item value="paper"><span className="flex items-center gap-1"><FileText size={16}/>原卷</span></SegmentedControl.Item>
             <SegmentedControl.Item value="focus"><span className="flex items-center gap-1"><Scan size={16}/>{hasRegions ? '分区' : '逐题'}</span></SegmentedControl.Item>
-          </SegmentedControl.Root>
+          </SegmentedControl.Root>}
         </div>
         {hasDaily && <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
           <span className="min-w-40 flex-1">
@@ -247,7 +250,7 @@ export function Session({ owner, target, sheets = samples }: { owner:string; tar
         <p className="text-text-secondary text-sm">
           {recognition === 'local' ? '只在设备上识别，不发给模型。' :
             '点击检查或批改时，' + (recognition === 'smart' ? '仅将本地没认出的手写格' : '将未对比过的手写格') +
-            '发给智谱识别。需要判断的组词、量词、造句会另发作答文字。请勿写入个人信息。'}
+            '发给智谱识别。开放题会另发作答文字供评阅。请勿写入个人信息。'}
         </p>
         </>}
         {hasRegions && <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -262,7 +265,11 @@ export function Session({ owner, target, sheets = samples }: { owner:string; tar
         </div>}
       </StickerCard>
 
-      {focus ? <StickerCard>{editor}</StickerCard> :
+      {sheet.readingPage ? <div className="grid items-start gap-4 lg:grid-cols-2">
+        <ReadingText page={sheet.readingPage} question={q} practice={practice} status={statuses[index]}
+          disabled={busy || reading} onText={type} onActivate={i => select(index,i)}/>
+        <StickerCard className="min-w-0">{editor}</StickerCard>
+      </div> : focus ? <StickerCard>{editor}</StickerCard> :
         <StickerCard size="sm" className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-text-secondary text-sm">{choicesOnly ? '点蓝格，放大题目并选择答案。' : pan ? '滑动题图，定位后恢复书写。' : '蓝格内直接写，轻点放大或选答案。'}</span>

@@ -58,7 +58,11 @@ function languageTask(body: Record<string, unknown>) {
   if (typeof task !== 'string' || typeof answer !== 'string' ||
     !/^[\p{Script=Han}，。！？、：“”‘’…,.! ]{1,100}$/u.test(answer)) return null
   let rule: string
-  if (/^造句(那边|已经)$/.test(task)) rule = '用“' + task.slice(2) + '”造一个完整且通顺的句子。'
+  if (/^造句(那边|已经|终于)$/.test(task)) rule = '用“' + task.slice(2) + '”造一个完整且通顺的句子。'
+  else if (task === '阅读小蝴蝶') rule = '续写“如果我是小蝴蝶，我想在花园里……”。接受合乎儿童想象的活动，可以只写续句。'
+  else if (task === '阅读秋天') rule = '续写“秋天到了，……”，描述秋天景物的变化。可以只写续句。'
+  else if (task === '阅读拜师') rule = '原文“梅兰芳小时候特别想唱好戏，于是去拜师学艺。”问小时候的梅兰芳为什么要拜师学艺。意思相符即可。'
+  else if (task === '阅读眼神') rule = '梅兰芳练习眼神后双眼渐渐灵活起来。“眼睛会说话”指眼睛灵活有神或能传达感情，表达一个意思即可。'
   else if (/^量词(小蝌蚪|鲤鱼|青蛙|乌龟|眼睛|尾巴)$/.test(task) && /^\p{Script=Han}$/u.test(answer)) {
     rule = '把作答填入“一（ ）' + task.slice(2) + '”，判断量词搭配是否自然。允许合理的单个和集合量词。'
   }

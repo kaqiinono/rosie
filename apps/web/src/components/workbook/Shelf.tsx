@@ -9,6 +9,7 @@ import { Badge,Button,Progress,SegmentedControl,TextField } from '@rosie/ui/them
 import { books,bookByPage,isGuide,pageChoices,pageByKey,pageLabel,resumePage,schedule,stageLabels,type Book,type Page,type Moderation } from '@rosie/workbook'
 import { useLibrary } from './useLibrary'
 import PageImages from './PageImages'
+import { readingQuestions } from './reading'
 
 const stageOptions = Object.entries(stageLabels).map(([value,label]) => ({
   value,label,disabled:!books.some(book=>book.stage===value),
@@ -20,6 +21,7 @@ function ReviewRow({page,flag,owner,save,busy}: {
 }) {
   const [note,setNote] = useState(flag?.note ?? '')
   const items = pageChoices(page.key)
+  const reading = readingQuestions(page)
   const handwritten = items?.filter(item => !item.options).length ?? 0
   const choices = (items?.length ?? 0) - handwritten
   return <div className="space-y-3">
@@ -28,7 +30,7 @@ function ReviewRow({page,flag,owner,save,busy}: {
       <Badge color={flag?.status==='hold' ? 'red' : flag?.status==='reviewed' ? 'green' : 'orange'}>
         {flag?.status==='hold' ? '已暂停' : flag?.status==='reviewed' ? '已复核' : '已开放 · 待复核'}
       </Badge>
-      {page.sample === null && <span className="text-sm">{isGuide(page) ? '阅读页' : items ?
+      {page.sample === null && <span className="text-sm">{reading ? '阅读理解 · '+reading.length+' 题' : isGuide(page) ? '阅读页' : items ?
         [choices && choices+' 道点选题', handwritten && handwritten+' 道手写题'].filter(Boolean).join(' · ') :
         page.words.length+' 词 · '+page.regions.length+' 区'}</span>}
     </div>
@@ -165,12 +167,14 @@ function Library({owner,admin,initialBook}: {owner:string;admin:boolean;initialB
       {data && showDetails && !visible.length && <p>这一栏暂时没有练习。</p>}
       {data && visible.map((page,i)=>{
         const id=page.key, summary=byKey.get(id), flag=flags.get(id)
+        const reading = readingQuestions(page)
         const focus = filter==='错题' ? summary?.wrong : filter==='待复核' ? summary?.pending : undefined
         return <section className="space-y-3" key={id}>
           {visible[i-1]?.group!==page.group && <h3 className="text-lg font-bold">{page.group}</h3>}
           <StickerCard size="sm" className="space-y-3">
             <div className="flex flex-wrap items-center gap-3">
               <strong>第 {page.page} 页{isGuide(page) ? ' · 考点清单' : ''}</strong>
+              {!admin && reading && <span>{reading.length} 题</span>}
               {admin ? null : <>
                 <Badge color={summary?.done?'green':'gray'}>{summary?.done?'已提交':summary ? '已填 '+summary.complete+'/'+summary.count : '还没练'}</Badge>
                 {!!summary?.assessed && <span className="text-sm">答对 {summary.correct}/{summary.assessed}</span>}

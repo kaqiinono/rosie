@@ -10,7 +10,7 @@ type Change = (practice: Practice) => Practice
 export function usePractice(page: number, owner: string, sheets: Sheet[], initial?: Practice) {
   const [book,setBook] = useState(() => sheets.map((_,i) => i === page && initial ? initial : fresh()))
   const [allowRegion,setAllowRegion] = useState(false)
-  const [mode,setMode] = useState<RecognitionMode>('smart')
+  const [mode,setMode] = useState<RecognitionMode>(sheets[page].readingPage ? 'local' : 'smart')
   const [ocr,setOcr] = useState<OcrStatus>('idle')
   const [paddle] = useState(() => new Paddle(setOcr))
   const jobs = useRef(new Map<string,AbortController>())

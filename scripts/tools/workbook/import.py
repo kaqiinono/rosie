@@ -1,4 +1,4 @@
-"""Import workbook PDFs or paired JPEGs into the private page library and catalog."""
+"""Import workbook PDFs or photographed pages into the private page library and catalog."""
 from pathlib import Path
 from subprocess import check_output
 from hashlib import sha256
@@ -37,6 +37,21 @@ def render(pdf, page, key, scale):
     return name
 
 def photo_file(pattern, page, key):
+    if isinstance(pattern, dict):
+        parts = []
+        sources = []
+        for filename, *bounds in pattern['parts']:
+            path, digest = resolve(filename)
+            parts.append([str(path), *bounds])
+            sources.append([digest, *bounds])
+        # Keep paths out of the key so the same originals can be reimported elsewhere.
+        rotation = pattern.get('rotation', 0)
+        signature = json.dumps(['photo-v1', rotation, sources]).encode()
+        name = f'{key}-{sha256(signature).hexdigest()[:16]}-{page}.jpg'
+        if not (output/name).exists():
+            data = check_output(['node', str(here/'photo.mjs'), str(rotation), json.dumps(parts)])
+            atomic(output/name, data)
+        return name
     path, digest = resolve(pattern)
     data = path.read_bytes()
     if not data.startswith(b'\xff\xd8'):
@@ -49,12 +64,13 @@ def photo_file(pattern, page, key):
 def photo_pages(spec):
     slug = spec['id']
     for page, photo in enumerate(spec['photos'],1):
-        if not photo.get('regions') and photo.get('choices') is not True:
-            raise ValueError(f'{slug} p{page}: supply regions or register choices')
+        reading = photo.get('reading') is True
+        if not (photo.get('regions') or photo.get('words') or reading or photo.get('choices') is True):
+            raise ValueError(f'{slug} p{page}: missing question layout')
         entry = dict(key=f'{slug}-{page}',page=page,group=photo['group'],sample=None,
-                     words=[],regions=photo.get('regions',[]),
+                     words=photo.get('words',[]),regions=photo.get('regions',[]),
                      image=photo_file(photo['image'],page,slug),
-                     refs=[photo_file(photo['answer'],page,slug+'-key')])
+                     refs=[] if reading and 'answer' not in photo else [photo_file(photo['answer'],page,slug+'-key')])
         if 'rotateAnswer' in photo:
             if photo['rotateAnswer'] not in (-90, 90):
                 raise ValueError('Expected a quarter turn (-90 or 90)')

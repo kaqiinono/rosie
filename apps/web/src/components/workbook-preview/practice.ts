@@ -92,7 +92,7 @@ export function assess(sheet: Sheet, index: number, answers: Answers, review?: R
   for (const {key,field} of list) {
     const value = answers[key]?.text.trim()
     if (!value) {
-      if (field.optionalTens) continue
+      if (field.optionalTens || field.variableLength) continue
       return '未写完'
     }
     if ((field.kind === 'hanzi' && !/^[\p{Script=Han}⻊]$/u.test(value)) ||
@@ -102,6 +102,7 @@ export function assess(sheet: Sheet, index: number, answers: Answers, review?: R
   }
   const parts = values(sheet,index,answers)
   if (parts.some(v => !v)) return '未写完'
+  if (sheet.readingPage && q.open && review?.self) return review.result === '正确' ? '答对了' : '再想想'
   if (q.match?.(parts)) {
     if (q.distinctFrom !== undefined) {
       const first = values(sheet,q.distinctFrom,answers)

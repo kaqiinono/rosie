@@ -2,6 +2,7 @@ import { supabase } from '@rosie/core'
 import { dailyWordScope, wordSamples } from '@rosie/chinese/daily-word-scope'
 import { isGuide, pageChoices, pageLabel, regionPolicy, type Page } from '@rosie/workbook'
 import { sheets, type Question, type Sheet } from '../workbook-preview/sheets'
+import { readingQuestions } from './reading'
 
 export async function pageURL(owner: string,page: Page,signal: AbortSignal,ref?: number) {
   const {data:{session}} = await supabase.auth.getSession()
@@ -21,14 +22,14 @@ const homophones: Partial<Record<string,string[]>> = {
   升起:['生起'], 一位:['一味'], 胜地:['圣地'], 世纪:['事迹','试剂'],
   枝叶:['汁液'], 井沿:['井盐'], 智力:['治理','致力','智利'], 艰苦:['坚苦'],
   战士:['战事'], 会师:['绘师'], 寿命:['受命'], 年轻:['年青'],
-  绝迹:['绝技'], 水汽:['水气'], 小河:['小盒'],
+  绝迹:['绝技'], 水汽:['水气'], 小河:['小盒'], 当作:['当做'],
 }
 const readings: Partial<Record<string,string>> = {
   知识:'zhī shi', 镜子:'jìng zi', 名字:'míng zi', 孩子:'hái zi', 爷爷:'yé ye',
   村子:'cūn zi', 被子:'bèi zi', 极了:'jí le',
 }
 
-// 只对每日练的整词格应用。保留原格序号，多解题也只比对必写位置。
+// 保留原格序号，多解题也只比对必写位置。单元卷按期末范围，不按页码推算课次。
 function dailyDictation(q: Question, word: string, day: number): Question {
   const { outside, early } = dailyWordScope(word, day)
   const given = Array.from(word, c => outside.includes(c) ? c : '')
@@ -50,19 +51,27 @@ function dailyDictation(q: Question, word: string, day: number): Question {
 
 function dictation(page: Page, answer: string, box: Question['crop']): Question {
   const daily = /^g2a-cn-\d+$/.test(page.key)
+  const unit = page.key.startsWith('g2a-cn-unit-words-')
+  const above = unit ? 29 : 23
   const reading = daily ? readings[answer] : undefined
   const reviewOnly = daily && answer === '几掌' ? '这个拼音缺少上下文。' :
     reading ? '卷面注音有出入，第二个字读轻声。' : undefined
   const q: Question = {
     title:'根据拼音写词语' + (reading ? ' · ' + reading : ''),
-    crop:[box[0]-6,box[1]-23,box[2]+12,box[3]+25],
+    crop:[box[0]-6,box[1]-above,box[2]+12,box[3]+above+2],
     fields:[{kind:'hanzi',box,count:Array.from(answer).length}], reviewOnly,
     reference: answer, match: reviewOnly ? undefined : ([word]) => word === answer,
   }
+  if (unit) return dailyDictation(q,answer,0)
   return daily ? dailyDictation(q,answer,page.page) : q
 }
 
 export function buildSheet(page: Page,src: string): Sheet {
+  const reading = readingQuestions(page)
+  if (reading) return {
+    pageKey: page.key, readingPage: page.page, tab: page.group, name: page.group,
+    image: { src }, width: 714, questions: reading,
+  }
   if (page.sample !== null) {
     const sheet = sheets[page.sample]
     const questions = page.key === 'g2a-cn-1' ? sheet.questions.map(q =>

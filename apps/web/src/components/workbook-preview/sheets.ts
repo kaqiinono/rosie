@@ -7,13 +7,21 @@ import continuation from './continuation.png'
 export type Rect = [x: number, y: number, width: number, height: number]
 export type Field = {
   box: Rect
-  kind: 'hanzi' | 'digit' | 'op' | 'choice' | 'sentence'
+  kind: 'hanzi' | 'digit' | 'op' | 'choice' | 'sentence' | 'pinyin'
   count: number
   options?: string[]
   before?: string
   optionalTens?: boolean
+  variableLength?: boolean
 }
+export type ReadingControl =
+  | { kind: 'select'; labels: string[]; answer: string; evidence: number[] }
+  | { kind: 'judge'; statements: string[]; answers: string[] }
+  | { kind: 'inline'; tokens: string[]; answers: string[] }
+  | { kind: 'mark'; lines: { label: string; style: 'solid' | 'wavy'; accepted: number[][] }[] }
+
 export type Question = {
+  readingControl?: ReadingControl
   daily?: { word: string; given: string[]; mark: string }
   region?: boolean
   guide?: boolean
@@ -34,6 +42,7 @@ export type Question = {
 
 export type Sheet = {
   pageKey?: string
+  readingPage?: number
   tab: string
   name: string
   image: { src: string }
