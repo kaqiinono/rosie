@@ -54,4 +54,3 @@ export function SavedPhoto({ owner, id }: { owner: string; id: string }) {
     ? <Button variant="soft" onClick={() => { setFailed(false); setRetry(retry + 1) }}>重新读取照片</Button>
     : <p role="status">正在读取照片…</p>
 }
-
