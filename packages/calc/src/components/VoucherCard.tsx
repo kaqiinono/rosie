@@ -1,7 +1,8 @@
 'use client'
 
 import { voucherSolidClass, type Voucher, type VoucherTemplate } from '@rosie/core'
-import { ColoredStar } from '@rosie/rewards'
+import { ColoredStar, STAR_COLORS, voucherPrices } from '@rosie/rewards'
+import { Button } from '@rosie/ui/themes'
 
 interface Props {
   voucher: Voucher
@@ -18,7 +19,7 @@ function formatDate(iso: string): string {
 
 // Light foreground tones for the vibrant gradient background — pale enough
 // to stay readable against any of the saturated voucher gradients.
-const STAR_TEXT = { yellow: '#fef3c7', red: '#fee2e2', blue: '#dbeafe' } as const
+const STAR_TEXT = { yellow: '#fef3c7', red: '#fee2e2', blue: '#dbeafe', cloud: '#ede9fe' } as const
 
 const FALLBACK_GRADIENT = 'from-slate-500 to-zinc-500'
 
@@ -29,13 +30,9 @@ export default function VoucherCard({ voucher, template, onMarkUsed }: Props) {
     gradient: template?.gradient ?? FALLBACK_GRADIENT,
   }
   const used = voucher.usedAt !== null
-  const breakdown = template
-    ? [
-        { color: 'yellow' as const, value: template.priceYellow },
-        { color: 'red' as const, value: template.priceRed },
-        { color: 'blue' as const, value: template.priceBlue },
-      ].filter((c) => c.value > 0)
-    : []
+  const prices = voucherPrices(voucher)
+  const breakdown = voucher.free ? [] : STAR_COLORS.map(color => ({ color, value: prices[color] }))
+    .filter(item => item.value > 0)
 
   return (
     <div
@@ -119,7 +116,7 @@ export default function VoucherCard({ voucher, template, onMarkUsed }: Props) {
                   className="text-[11px] font-extrabold tabular-nums"
                   style={{ color: used ? '#94a3b8' : 'rgba(255,255,255,0.95)' }}
                 >
-                  {voucher.coinsSpent} ⭐
+                  {voucher.free ? '赠送' : voucher.coinsSpent > 0 ? '历史兑换' : '无需元素'}
                 </span>
               )}
             </div>
@@ -153,19 +150,9 @@ export default function VoucherCard({ voucher, template, onMarkUsed }: Props) {
 
         {/* Action button */}
         {!used && onMarkUsed && (
-          <button
-            type="button"
-            onClick={onMarkUsed}
-            className="mt-3 w-full cursor-pointer rounded-xl py-2 text-[13px] font-extrabold transition-all hover:bg-white hover:text-slate-900 active:scale-95"
-            style={{
-              background: 'rgba(255,255,255,0.92)',
-              color: '#0f172a',
-              boxShadow: '0 3px 0 rgba(0,0,0,.3)',
-              border: '1px solid rgba(255,255,255,0.6)',
-            }}
-          >
+          <Button type="button" onClick={onMarkUsed} className="mt-3 w-full" size="3" variant="surface">
             用掉它 ✓
-          </button>
+          </Button>
         )}
       </div>
     </div>

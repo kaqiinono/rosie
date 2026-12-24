@@ -124,6 +124,8 @@ export function loadTimerState(input, isDemo) {
     timer: {
       mode,
       status,
+      focusRound: status !== "idle" && mode === "focus" && typeof timer.focusRound === "string"
+        && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(timer.focusRound) ? timer.focusRound : undefined,
       roundIndex: Math.trunc(number(timer.roundIndex, defaults.timer.roundIndex, 1, 6)),
       totalMs,
       remainingMs: number(timer.remainingMs, totalMs, 0, totalMs),

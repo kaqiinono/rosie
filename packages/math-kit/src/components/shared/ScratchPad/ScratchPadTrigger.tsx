@@ -22,7 +22,7 @@ type ScratchPadTriggerProps = {
   paperId?: string | null
   attemptId?: string | null
   viewAttemptId?: string | null
-  onSolve?: (problemId: string) => void | Promise<void>
+  onSolve?: (problemId: string, attemptId?: string) => void | Promise<void>
   onWrong?: (problemId: string) => void
   onResolved?: (problemId: string) => void | Promise<void>
   readOnly?: boolean
@@ -195,7 +195,7 @@ export function MistakeDraftButton({
   draftLookupIds: string[]
   problems: Problem[]
   problemIndex: number
-  onSolve?: (problemId: string) => void | Promise<void>
+  onSolve?: (problemId: string, attemptId?: string) => void | Promise<void>
   onWrong?: (problemId: string) => void
   onResolved?: (problemId: string) => void | Promise<void>
   className?: string
@@ -262,7 +262,7 @@ export function MistakeScratchButton({
   problem: Problem
   problems: Problem[]
   problemIndex: number
-  onSolve?: (problemId: string) => void | Promise<void>
+  onSolve?: (problemId: string, attemptId?: string) => void | Promise<void>
   onWrong?: (problemId: string) => void
   onResolved?: (problemId: string) => void | Promise<void>
 }) {

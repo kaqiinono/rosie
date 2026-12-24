@@ -151,7 +151,7 @@ export default function StonePanel({
             <LearningIcon name="gift" size={22} />
           </Button>
           <Button size="2" radius="medium" color="green" variant="soft" className="min-w-0 px-0"
-            aria-label="换钱" title="换钱" aria-haspopup="dialog" disabled={busy}
+            aria-label="换元素礼包" title="换元素礼包" aria-haspopup="dialog" disabled={busy}
             onClick={event => onExchangeReward(event.currentTarget)}>
             <LearningIcon name="wallet" size={22} />
           </Button>

@@ -1,10 +1,13 @@
 'use client'
 
+import { PracticeCompanion } from '@rosie/ui'
+
 import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { EnglishPlanQuizType, WordEntry } from '@rosie/core'
 import { todayStr, useAuth, useImmersive, usePracticePendingLifecycle } from '@rosie/core'
 import { StarProgressBar, useStarHud } from '@rosie/rewards'
+import { PracticePetReward } from '@rosie/ui'
 import { createRoundStars } from '../../utils/roundStars'
 import { useAdaptiveWordPlan } from '../../hooks/useAdaptiveWordPlan'
 import { fetchStageVocab, readCachedStageVocab } from '../../hooks/useWordData'
@@ -254,7 +257,7 @@ export default function AdaptivePlanSession({
   const { user } = useAuth()
   const { vocab: selectedStageVocab, masteryMap, practiceButtonStyle } = useWordsContext()
   const { isImmersive, setIsImmersive } = useImmersive()
-  const { awardStars, session: starSession } = useStarHud()
+  const { awardStars } = useStarHud()
   const {
     plans,
     isLoading: plansLoading,
@@ -301,6 +304,7 @@ export default function AdaptivePlanSession({
   const [roundSummary, setRoundSummary] = useState<RoundSummary | null>(null)
   const [selectedTodayWord, setSelectedTodayWord] = useState<WordEntry | null>(null)
   const starsAwardedThisRoundRef = useRef(createRoundStars())
+  const [confirmedMoons, setConfirmedMoons] = useState(0)
   const roundActivateKeysRef = useRef<string[]>([])
   const roundReviewKeysRef = useRef<string[]>([])
 
@@ -312,6 +316,8 @@ export default function AdaptivePlanSession({
   const bossPassWrongKeysRef = useRef<Set<string>>(new Set())
   const bossSinkWrongKeysRef = useRef<Set<string>>(new Set())
   const logSessionIdRef = useRef<string | null>(null)
+  // Each new pass starts at slot zero, including repeated reinforcement rounds.
+  const rewardPassRef = useRef(0)
   const logStartedAtRef = useRef<string | null>(null)
 
   const today = todayStr()
@@ -470,6 +476,7 @@ export default function AdaptivePlanSession({
     setDoneMessage('已保存自适应计划进度。')
     setRoundSummary(null)
     starsAwardedThisRoundRef.current = createRoundStars(snap.starsAwarded)
+    setConfirmedMoons(starsAwardedThisRoundRef.current.total)
     roundActivateKeysRef.current = snap.roundActivateKeys
     roundReviewKeysRef.current = snap.roundReviewKeys
     reviewOutcomesRef.current = snap.reviewOutcomes
@@ -480,6 +487,7 @@ export default function AdaptivePlanSession({
     bossPassWrongKeysRef.current = new Set(snap.bossPassWrongKeys)
     bossSinkWrongKeysRef.current = new Set(snap.bossSinkWrongKeys)
     logSessionIdRef.current = snap.logSessionId ?? newLogSessionId()
+    rewardPassRef.current = snap.rewardPass ?? 0
     logStartedAtRef.current = snap.startedAt ?? new Date().toISOString()
     sessionStartedRef.current = true
     setIsImmersiveRef.current(true)
@@ -498,6 +506,7 @@ export default function AdaptivePlanSession({
       planId: plan.id,
       date: today,
       logSessionId: logSessionIdRef.current ?? undefined,
+      rewardPass: rewardPassRef.current,
       startedAt: logStartedAtRef.current ?? undefined,
       phase: phase as AdaptiveSnapshotPhase,
       quizSlots,
@@ -600,7 +609,11 @@ export default function AdaptivePlanSession({
       finalPassWrongKeysRef.current = new Set()
       bossPassWrongKeysRef.current = new Set()
       bossSinkWrongKeysRef.current = new Set()
+      logSessionIdRef.current = newLogSessionId()
+      logStartedAtRef.current = new Date().toISOString()
+      rewardPassRef.current = 0
       starsAwardedThisRoundRef.current = createRoundStars()
+      setConfirmedMoons(0)
       sessionStartedRef.current = true
       setIsImmersive(true)
       setPhase('study')
@@ -739,6 +752,7 @@ export default function AdaptivePlanSession({
         setDoneMessage('已保存自适应计划进度。')
         setRoundSummary(null)
         starsAwardedThisRoundRef.current = createRoundStars()
+        setConfirmedMoons(0)
         roundActivateKeysRef.current = []
         roundReviewKeysRef.current = []
         reviewOutcomesRef.current = []
@@ -805,7 +819,7 @@ export default function AdaptivePlanSession({
     if (phase === 'hub') return
     const snap = buildCurrentAdaptiveSnapshot()
     if (snap) writeAdaptiveSessionSnapshot(user?.id, snap)
-  }, [buildCurrentAdaptiveSnapshot, phase, plan, settleFailed, user?.id])
+  }, [buildCurrentAdaptiveSnapshot, phase, plan, settleFailed, user?.id, confirmedMoons])
 
   const buildSlots = useCallback(
     (keys: string[], opts?: { boss?: boolean }) => buildAdaptiveQuestions({
@@ -822,6 +836,7 @@ export default function AdaptivePlanSession({
     const reviews = new Set(dayReviewKeys)
     const slots = buildSlots(uniqueKeys([...dayReviewKeys, ...activateKeys]))
     setReviewCursor(dayReviewKeys.length)
+    rewardPassRef.current++
     setQuizSlots(slots.map(slot => reviews.has(slot.key) ? { ...slot, review: true } : slot))
     setCurQ(0)
     setScore(0)
@@ -882,6 +897,7 @@ export default function AdaptivePlanSession({
         assigned.sort((a, b) => Number(PLAN_QUESTION_PROFILES[a.type].phase === 'final') -
           Number(PLAN_QUESTION_PROFILES[b.type].phase === 'final'))
       }
+      rewardPassRef.current++
       setQuizSlots(assigned)
       setCurQ(0)
       setScore(0)
@@ -902,6 +918,7 @@ export default function AdaptivePlanSession({
       } else {
         bossSinkWrongKeysRef.current = new Set()
       }
+      rewardPassRef.current++
       setQuizSlots(slots ?? buildSlots(keys, { boss: true }))
       setCurQ(0)
       setScore(0)
@@ -966,6 +983,7 @@ export default function AdaptivePlanSession({
       bossSinkWrongKeysRef.current = new Set()
       sessionStartedRef.current = false
       starsAwardedThisRoundRef.current = createRoundStars()
+      setConfirmedMoons(0)
       return { modePlan, dailyTask }
     },
     [today],
@@ -1391,9 +1409,11 @@ export default function AdaptivePlanSession({
       return
     }
     logSessionIdRef.current = newLogSessionId()
+    rewardPassRef.current = 0
     logStartedAtRef.current = new Date().toISOString()
     sessionStartedRef.current = true
     starsAwardedThisRoundRef.current = createRoundStars()
+    setConfirmedMoons(0)
     roundActivateKeysRef.current = activateKeys
     roundReviewKeysRef.current = task.mode === 'boss' ? task.bossKeys : dayReviewKeys
     setRoundSummary(null)
@@ -1521,6 +1541,7 @@ export default function AdaptivePlanSession({
       boss: phase === 'boss' || phase === 'boss_sink',
     })
     if (slots.length > 0) {
+      rewardPassRef.current++
       setQuizSlots(slots)
       setCurQ(0)
       return
@@ -1591,7 +1612,13 @@ export default function AdaptivePlanSession({
       if (info.finalCorrect) {
         const reward = adaptiveQuestionReward(q.type, { ...info, usedHelp })
         setScore((prev) => prev + 1)
-        starsAwardedThisRoundRef.current.track(reward, awardStars('red', reward, { soundOnly: true }))
+        const id = logSessionIdRef.current ??= newLogSessionId()
+        const round = starsAwardedThisRoundRef.current
+        round.track(reward, awardStars('red', reward, {
+          soundOnly: true, operationId: `adaptive:${id}:${phase}:${rewardPassRef.current}:${curQ}`,
+        }), total => {
+          if (round === starsAwardedThisRoundRef.current) setConfirmedMoons(total)
+        })
       }
     },
     [awardStars, curQ, currentQuestion, helpClicks, phase, quizSlots],
@@ -2089,18 +2116,24 @@ export default function AdaptivePlanSession({
           </div>
         </div>
         <div className="mb-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-2.5">
+          <div className="flex items-center gap-2">
+            <PracticeCompanion subject="english" pulse={runner.pulse} silent={runner.showHelp || runner.showPassageHint || (currentQuestion.type === 'C' && !runner.answered)} />
+            <div className="min-w-0 flex-1">
           <StarProgressBar
             color="red"
+            value={confirmedMoons}
             target={Math.max(1, possibleStars)}
             label="本次练习红月亮"
             compact
           />
+            </div>
+          </div>
           <div className="mt-1 flex flex-wrap gap-x-3 text-[10px] font-bold text-rose-700/70">
-            <span>本次已得 {starSession.red} 红🌙</span>
+            <span>本次已得 {confirmedMoons} 红🌙</span>
             <span>本轮目标 {possibleStars} 红🌙</span>
             <span>
               题型 {currentQuestion.type}{currentQuestion.spellingLevel ? ` · L${currentQuestion.spellingLevel}` : ''}
-              {isAuxiliaryQuestion(currentQuestion.type) ? ' · 辅助题' : ''} · +{currentReward}⭐/题
+              {isAuxiliaryQuestion(currentQuestion.type) ? ' · 辅助题' : ''} · +{currentReward}🌙/题
             </span>
           </div>
         </div>
@@ -2195,6 +2228,7 @@ export default function AdaptivePlanSession({
                   <div className="font-fredoka text-2xl text-[#fbbf24]">{summary.starsEarned}</div>
                 </div>
               </div>
+              <PracticePetReward subject="english" amount={summary.starsEarned} />
 
               <div className="mb-4 flex flex-wrap justify-center gap-x-4 gap-y-1 text-[.78rem] font-bold text-[var(--wm-text-dim)]">
                 {accuracy != null && <span>正确率 {accuracy}%</span>}

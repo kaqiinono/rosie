@@ -14,6 +14,8 @@ import { isPictureWriting, needsRetry, resultOf, sectionOf, sections, trainingGr
 import type { ReviewItem } from './types'
 import type { useFormalHistory } from './useFormalHistory'
 import { useReviewProgress } from './useReviewProgress'
+import { ExampleButton } from './PictureWriting'
+import { PictureWorks } from './PictureWorks'
 import { useTrainingRound } from './useTrainingRound'
 
 type Props = {
@@ -107,6 +109,7 @@ export default function ReviewControls({ mode, userId, dailyWords, scope, select
           {active.length ? `已选 ${active.length} 组` : '题组可多选'}
         </Badge>}
       </h2>
+      {picture && <><ExampleButton /><PictureWorks owner={userId} /></>}
       {!!categories.length && <Button type="button" color="orange" variant={active.length ? 'soft' : 'solid'}
         className="min-h-11" disabled={disabled} aria-pressed={!active.length} onClick={() => setGroupIds([])}>全部</Button>}
     </div>

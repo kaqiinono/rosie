@@ -8,6 +8,7 @@ import { Button, Checkbox, TextField } from '@rosie/ui/themes'
 import { ChinesePageHeader, ChinesePageShell } from '../components/ChinesePageLayout'
 import { useChineseContext } from '../context/ChineseContext'
 import { buildReview } from './bank'
+import { PictureWorks } from './PictureWorks'
 import { PictureWritingGroup } from './PictureWriting'
 import { Handbook } from './Handbook'
 import { WordHandbook, ScopeLookup } from './WordHandbook'
@@ -41,10 +42,11 @@ function PictureReview({ bank, userId }: ReviewProps) {
           <h2 className="text-lg font-black">已练 {progress.ready ? pictures.length - unpracticed.length : '…'} / {pictures.length}</h2>
           <p className="text-sm leading-6 text-text-secondary">
             {!pictures.length ? '暂时没有可练的题目。' : round.remaining ? `本次已完成 ${round.completed} / ${round.total} 题` :
-              !pending.length ? '取消“跳过已练”就能再练一遍。' : '从两幅图到四幅图，也可以自己选题。'}
+              !pending.length ? '取消“跳过已练”就能再练一遍。' : '按原卷顺序练习，也可以自己选题。'}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
+          <PictureWorks owner={userId} />
           {!round.remaining && <label className="flex min-h-11 items-center gap-2 text-sm">
             <Checkbox checked={skip} onCheckedChange={value => setSkip(value === true)} />跳过已练
           </label>}

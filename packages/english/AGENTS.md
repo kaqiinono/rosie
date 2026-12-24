@@ -10,6 +10,15 @@ audio).
 
 Word cards and admin previews share `HighlightedText` for keyword spans and whole-word examples. Monster artwork is JSX in `components/words/monsters.tsx`.
 
+`OldReviewSession` saves unfinished review answers under `old_review_session:<userId>`
+in the current tab. Ignore unowned legacy snapshots when restoring answers.
+
+Word practice uses a reward operation ID per quiz round and question slot. Review and
+weekly drafts retain the round ID and confirmed count. Adaptive drafts retain the log
+session ID and pass index because reinforcement restarts the slot counter. Start a new
+ID for each fresh quiz. `PracticePetReward` uses the confirmed moon total for the
+completed round, including extra questions, after any required plan save.
+
 ## English writing
 
 `/english/writing` loads `src/writing/WritingRoom.tsx` scoped to the signed-in user.

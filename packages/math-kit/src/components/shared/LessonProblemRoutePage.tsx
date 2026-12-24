@@ -15,7 +15,7 @@ export type ProblemDetailComponentProps = {
   nextHref?: string | null
   positionLabel?: string
   scratchActions?: {
-    onSolve: (problemId: string) => void | Promise<void>
+    onSolve: (problemId: string, attemptId?: string) => void | Promise<void>
     onWrong: (problemId: string) => void
     onResolved: (problemId: string) => void | Promise<void>
   }

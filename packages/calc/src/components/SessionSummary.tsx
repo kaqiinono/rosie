@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { PracticePetReward } from '@rosie/ui'
 import ActualVsTargetBar from './ActualVsTargetBar'
 
 interface Props {
@@ -337,6 +338,8 @@ export default function SessionSummary({
               </div>
             </div>
           </div>
+
+          {!history && <PracticePetReward subject="calc" amount={totalCoins} />}
 
           {/* Timing analysis — live only; history folds avg + trend into the top「平均每题」cell */}
           {!history &&

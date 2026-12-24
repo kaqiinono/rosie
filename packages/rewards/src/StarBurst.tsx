@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef } from 'react'
+import ColoredStar from './ColoredStar'
 import { useStarHud } from './StarHudProvider'
 import { STAR_COLOR_HEX, type BurstEvent, type StarColor } from './star-types'
 
@@ -30,44 +31,6 @@ function makeSparkles(count: number, seed: number): Sparkle[] {
       rotate: rng() * 360,
     }
   })
-}
-
-function BigStar({ color, size = 96 }: { color: StarColor; size?: number }) {
-  const hex = STAR_COLOR_HEX[color]
-  return (
-    <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden>
-      <defs>
-        <radialGradient id={`bg-${color}`} cx="50%" cy="35%" r="65%">
-          <stop offset="0%" stopColor="#ffffff" />
-          <stop offset="35%" stopColor={hex.soft} />
-          <stop offset="80%" stopColor={hex.primary} />
-          <stop offset="100%" stopColor={hex.outline} />
-        </radialGradient>
-      </defs>
-      <path
-        d="M12 1.8l2.9 6.3 6.9.8-5.2 4.6 1.5 6.8L12 16.9l-6.1 3.4 1.5-6.8L2.2 8.9l6.9-.8L12 1.8z"
-        fill={`url(#bg-${color})`}
-        stroke={hex.outline}
-        strokeWidth="1.2"
-        strokeLinejoin="round"
-        filter={`drop-shadow(0 0 14px ${hex.glow})`}
-      />
-      <text
-        x="12"
-        y="14.5"
-        textAnchor="middle"
-        fontFamily="Fredoka, system-ui, sans-serif"
-        fontWeight="900"
-        fontSize="6.5"
-        fill="#ffffff"
-        stroke={hex.outline}
-        strokeWidth="0.35"
-        style={{ textShadow: '0 1px 2px rgba(0,0,0,0.3)' }}
-      >
-        {hex.badge}
-      </text>
-    </svg>
-  )
 }
 
 function SparkleStar({ color, size }: { color: StarColor; size: number }) {
@@ -150,7 +113,7 @@ function BurstView({ event, onDone }: BurstViewProps) {
       {/* Centerpiece: hero star with bounce-in */}
       <div className="relative flex flex-col items-center gap-2">
         <div className="animate-[burst-pop_700ms_cubic-bezier(.34,1.56,.64,1)_forwards]">
-          <BigStar color={event.color} size={event.bonus ? 120 : 96} />
+          <ColoredStar withBadge glow={0} color={event.color} size={event.bonus ? 120 : 96} />
         </div>
 
         {/* +N pill */}
@@ -190,11 +153,11 @@ function BurstView({ event, onDone }: BurstViewProps) {
             </>
           ) : (
             <span className="text-[11px] font-extrabold" style={{ color: hex.primary }}>
-              本次会话 {event.sessionTotal} ⭐
+              本次获得 {event.sessionTotal} {hex.shapeLabel}
             </span>
           )}
           <span className="text-[10px] font-bold" style={{ color: 'rgba(0,0,0,0.4)' }}>
-            总计 {event.total} {hex.cnLabel}⭐
+            总计 {event.total} {hex.shapeLabel}
           </span>
         </div>
       </div>

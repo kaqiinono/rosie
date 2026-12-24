@@ -313,13 +313,17 @@ export function useMathQuiz(user: User | null) {
     score: number,
     answers: Record<string, QuizAnswerRecord>,
   ) => {
-    if (!user) return
+    if (!user) throw new Error('登录后才能交卷')
     const completedAt = new Date().toISOString()
-    await supabase
+    const { data, error } = await supabase
       .from('math_quiz_papers')
       .update({ score, answers, completed_at: completedAt })
       .eq('id', id)
       .eq('user_id', user.id)
+      .is('completed_at', null)
+      .select('id')
+      .maybeSingle()
+    if (error || data?.id !== id) throw error ?? new Error('试卷已提交或不可用')
     mathQuizStore.patchSessionData(user.id, (prev) => ({
       ...prev,
       papers: prev.papers.map((p) =>

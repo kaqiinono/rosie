@@ -1,23 +1,64 @@
 # @rosie/rewards
 
-The shared **gamification** subsystem: stars, coin wallet, vouchers. Used by
-admin/vouchers/today/math/english — it is NOT calc-specific (despite some `useCalc*` names).
+Migration `20261224134536` adds permanent clothing to the same purchase ledger.
+Keep food products and stock separate from clothes and owned SKUs. The general shop
+and clothing switches both gate purchases. The weekly cap and PIN threshold apply
+to both categories. First wear closes the refund lot while retaining ownership.
+
+The shared **gamification** subsystem manages learning elements, voucher prices, redemption
+and the wallet. The historical `useCalc*` hooks serve all subjects.
 
 **Contents:** `StarHud`/`StarHudProvider`/`useStarHud`, `ColoredStar`, `StarBurst`,
 `StarProgressBar`, `star-types`/`star-audio`, and the hooks `useStarEarning`, `useCalcWallet`
-(coin wallet), `useVoucherCatalog`, `useCalcVouchers`.
+(shared wallet), `useVoucherCatalog`, `useCalcVouchers`.
 
 **Depends on:** `@rosie/core` + npm. Never a subject module (the one calc coupling — `levelKey`
 — was inlined to keep it independent).
 
 **Tables:** `calc_sessions`, voucher/wallet tables. Barrel: `import { … } from '@rosie/rewards'`.
 
-`awardStars` resolves to a boolean. Session totals, sounds, bursts and round summaries
-count only confirmed writes. A failed or ambiguous insert shows a notice and refreshes
-the wallet. Do not repeat an ambiguous insert automatically. Wallet fallback reads page
-through the entire ledger and use each non-free voucher's saved price, matching
-`star_wallet_balances`. Failed reads leave spending unavailable on `/vouchers`.
-`markUsed` accepts only an unused owner voucher and requires its returned timestamp.
+## Learning elements
+
+| Source | Display key | Element |
+| --- | --- | --- |
+| calc | yellow | 口算星星 |
+| english | red | 英语月亮 |
+| math | blue | 数学太阳 |
+| chinese | cloud | 语文云朵 |
+
+Use `STAR_COLORS`, `COLOR_TO_SOURCE` and `SOURCE_TO_COLOR` for display and conversion.
+Balances are counts. Voucher templates name the required count of each element.
+Existing Chinese moon awards stay in their original account. Only new settlements receive clouds.
+
+English and math callers pass a stable `operationId` to `awardStars`. The
+`earn_practice_elements` RPC returns true for a new credit. A replay refreshes balances
+without adding to session totals or celebrations. Failed writes display a notice.
+Calc and Chinese use their own settlement RPCs. `StarProgressBar` accepts an explicit
+`value` for exercise-local progress.
+
+`star_wallet_balances` and the paged fallback in `useCalcWallet` use the same sources.
+Sum signed `star_sessions` rows by source. Deduct each non-free voucher's saved
+`price_yellow/red/blue/cloud` once and only the `feed`, `exchange` and `spend` rows in
+`reward_transactions`. Voucher receipts never add a second debit. Missing historic prices
+count as zero. Only positive calc practice and legacy rows contribute to daily calc earnings.
+Incomplete wallet reads disable spending. The activity log uses Shanghai timestamps.
+
+## ROSIE coins
+
+`rosieExchange.ts` reads the per-unit rates from core. `useRosieWallet` owns the
+`rosie_coins` account cache and reloads `calc_wallet` after exchange. The server
+rechecks the original element balances, current quote, Shanghai date, account revision,
+inventory and parent rules. Unknown outcomes are looked up by operation ID. Never persist
+the parent PIN. The seven private tables and service-only RPCs are in migration
+`20261224132611`. Purchases debit coins, food consumes the oldest available lot, and an
+approved reversal credits only a wholly unused paid order. Free apples and grants do not
+count toward spending. Weekly limits use Monday through Sunday in Shanghai.
+
+Manual debits use `spend_learning_elements`. Paid vouchers use `redeem_learning_voucher`
+with the quoted quantities. Keep the operation UUID when confirming an uncertain request.
+Both admin and parent grants pass through `/api/rewards/parent-action`. The server validates
+the administrator or parent PIN, records grants separately and issues free vouchers at zero
+cost. `markUsed` updates only an unused owner voucher and requires the returned timestamp.
 
 Personal draw pools are shared by `/draw`, `/setting/draw-pools` and the life tree.
 The web layer composes the React wheel under `apps/web/src/components/draw-wheel/` in the

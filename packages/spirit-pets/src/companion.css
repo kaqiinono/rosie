@@ -1,0 +1,28 @@
+@media (prefers-reduced-motion: no-preference) {
+  .spirit-rise { animation: spirit-collect .68s ease-in both; }
+  .spirit-pop { animation: spirit-scatter .55s ease-out both; }
+  .spirit-change { animation: spirit-fold .6s ease-in both; }
+  .spirit-reveal { animation: spirit-reveal .7s var(--kid-spring) both; }
+  .spirit-cheer { animation: spirit-cheer .64s ease-out; }
+  .spirit-think { animation: spirit-tilt .78s ease-in-out; }
+  .spirit-nod { animation: spirit-nod .42s ease-in-out; }
+}
+@keyframes spirit-collect {
+  from { transform: translateY(-88px) scale(1.1); }
+  to { transform: translateY(0) scale(.25); opacity: 0; }
+}
+@keyframes spirit-scatter {
+  from { transform: scale(.3); }
+  to { transform: translateY(-94px) scale(1.08); opacity: 0; }
+}
+@keyframes spirit-fold {
+  50% { transform: scale(1.05); }
+  to { transform: scale(.12); opacity: 0; }
+}
+@keyframes spirit-reveal {
+  from { transform: scale(.15); clip-path: polygon(50% 0,61% 36%,99% 36%,68% 58%,80% 99%,50% 75%,20% 99%,32% 58%,1% 36%,39% 36%); }
+  to { transform: scale(1); clip-path: polygon(50% -100%,100% 0,160% 0,100% 60%,150% 160%,50% 105%,-50% 160%,0 60%,-60% 0,0 0); }
+}
+@keyframes spirit-cheer { 35% { transform: translateY(-12%) rotate(7deg); } 70% { transform: translateY(-3%) rotate(-4deg); } }
+@keyframes spirit-tilt { 45% { transform: rotate(-12deg); } }
+@keyframes spirit-nod { 50% { transform: translateY(4%) scale(.96); } }

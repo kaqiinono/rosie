@@ -67,7 +67,7 @@ function Form({ api, initial }: { api: TreeController; initial: Rules }) {
     chinese: '语文每果花数',
     math: '数学每果花数',
     english: '英语每果花数',
-    wish: '换心愿或换钱所需红、黄、蓝宝石（每色）',
+    wish: '换心愿或换元素礼包所需红、黄、蓝宝石（每色）',
   }
   const currentPrices = tomatoPrices(api.tree!.rules)
   const currentDecorationPrices = {
@@ -102,7 +102,7 @@ function Form({ api, initial }: { api: TreeController; initial: Rules }) {
             ))}
             <label className="grid gap-1.5 text-sm font-semibold">
               <span>
-                换心愿或换钱所需绿松石{' '}
+                换心愿或换元素礼包所需绿松石{' '}
                 <small className="text-text-secondary">
                   · 当前 {lifeWishThreshold(api.tree!.rules)} 颗
                 </small>

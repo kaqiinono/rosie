@@ -11,7 +11,7 @@ import {
 } from './rewards'
 import { cycleAvailableFrom, cycleBubbleIds, homeworkCycleKey, isCycleHomework, periodicWindowStart, taskLeafDay } from './cycleHomework'
 import { CORE_SUBJECTS } from '@/components/tree-demo/garden/model'
-import { gemExchangeCost } from './gemExchange'
+import { gemExchangeCost, gemRewardPayout } from './gemExchange'
 import { harvestCompletedLeaves } from './harvest'
 import { boardRepetitions, homeworkBoardUnits } from './homeworkBoardUnits'
 import { editMathQuestion, hasMathQuestions } from './mathQuestions'
@@ -523,6 +523,7 @@ export function applyTreeAction(tree: TreeData, action: TreeAction, now: string)
     })
     tree.stones.life -= cost.life
     if (kind === 'exchange') tree.exchanges.push(day)
+    else remember(tree, '🎁', `换元素礼包，获得 ${gemRewardPayout.calc} 颗星星、${gemRewardPayout.math} 个太阳和 ${gemRewardPayout.english} 个月亮`, now)
     return
   }
   if (kind === 'exchangeTomatoes') {

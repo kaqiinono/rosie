@@ -3,7 +3,7 @@ import type { SpecialCell } from './types'
 import type { LocalReading } from './inkPolicy'
 
 type Ink = SpecialCell['strokes']
-type Job = { result: LocalReading | null; done: Promise<LocalReading | null> }
+type Job = { candidates: string[]; result: LocalReading | null; done: Promise<LocalReading | null> }
 
 // Identity follows the immutable stroke array. Undo, rewriting and compacting replace it.
 // Keep the model warm across questions, never cache an answer by character or cell number.
@@ -43,7 +43,7 @@ function readTrace(strokes: Ink): Promise<string | null> {
   })
 }
 
-async function recognize(strokes: Ink): Promise<LocalReading | null> {
+async function recognize(strokes: Ink, job: Job): Promise<LocalReading | null> {
   clearTimeout(idle)
   idle = setTimeout(() => {
     closeTrace()
@@ -60,6 +60,8 @@ async function recognize(strokes: Ink): Promise<LocalReading | null> {
       readTrace(strokes), engine.read([strokes], false, controller.signal),
     ])
     if (controller.signal.aborted) return null
+    // 自由写话可选候选字。判题仍然只读原来的 LocalReading。
+    if (rows.length === 1) job.candidates = rows[0].map(row => row.text).filter(text => /^[\u3400-\u9fff]$/.test(text)).slice(0, 4)
     const top = rows[0]?.[0]
     const single = rows.length === 1 && top && /^[\u3400-\u9fff]$/.test(top.text)
     return {
@@ -72,10 +74,10 @@ async function recognize(strokes: Ink): Promise<LocalReading | null> {
 export function readInk(strokes: Ink) {
   const existing = jobs.get(strokes)
   if (existing) return existing
-  const job: Job = { result: null, done: Promise.resolve(null) }
+  const job: Job = { candidates: [], result: null, done: Promise.resolve(null) }
   // Yield before rasterization even if the model has loaded and submit was tapped immediately.
   job.done = new Promise<void>(resolve => setTimeout(resolve, 0))
-    .then(() => recognize(strokes)).catch(() => null).then(value => {
+    .then(() => recognize(strokes, job)).catch(() => null).then(value => {
       job.result = value
       return value
     })

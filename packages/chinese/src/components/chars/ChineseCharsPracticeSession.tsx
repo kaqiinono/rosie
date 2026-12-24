@@ -4,11 +4,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { businessDate, notifyPlanCompletion, supabase, todayStr, writeLocalPending, useAuth, useImmersive, usePracticePendingLifecycle } from '@rosie/core'
 import { useStarHud, StarProgressBar, ColoredStar } from '@rosie/rewards'
-import { CandyButton, CANDY_PRESETS, type CandyButtonConfig, StickerCard } from '@rosie/ui'
+import { CandyButton, CANDY_PRESETS, type CandyButtonConfig, PracticePetReward, PracticeCompanion, usePracticePulse, StickerCard } from '@rosie/ui'
 import { useChineseContext } from '../../context/ChineseContext'
 import { chineseRoadmapPlansStore, useChineseRoadmapPlan } from '../../hooks/useChineseRoadmapPlan'
 import {
-  MOON_REWARDS,
+  CLOUD_REWARDS,
   buildPracticeSessionPlan,
   filterLessons,
   parseQuizTypesParam,
@@ -260,6 +260,7 @@ export default function ChineseCharsPracticeSession() {
   const finalRevision = useRef<string | undefined>(undefined)
   const finishedAtRef = useRef<string | undefined>(undefined)
   const [settlement, setSettlement] = useState<'waiting' | 'saved' | 'failed'>('waiting')
+  const [receipt, setReceipt] = useState<{ source: 'chinese' | 'english'; amount: number } | null>(null)
   const sessionStartedAtRef = useRef<string>(new Date().toISOString())
 
   const [phase, setPhase] = useState<PracticePhase>(() => (cardPreviewEnabled ? 'cards' : 'chars'))
@@ -281,7 +282,7 @@ export default function ChineseCharsPracticeSession() {
     correct: string
   } | null>(null)
   const [strokeWrongMistakes, setStrokeWrongMistakes] = useState<number | null>(null)
-  const [earnedMoons, setEarnedMoons] = useState(0)
+  const [pendingReward, setPendingReward] = useState(0)
   const [correctCounts, setCorrectCounts] = useState<ChinesePracticeSnapshot['correctCounts']>({ total: 0, correct: 0 })
   const [byLessonStats, setByLessonStats] = useState<Record<string, LessonTypeStats>>({})
   const [isStashing, setIsStashing] = useState(false)
@@ -294,6 +295,7 @@ export default function ChineseCharsPracticeSession() {
     finishedAtRef.current = undefined
     finalRevision.current = undefined
     setSettlement('waiting')
+    setReceipt(null)
     setPlan(null)
   }, [scopeKey, bookSlug, user?.id])
 
@@ -314,7 +316,7 @@ export default function ChineseCharsPracticeSession() {
     setPassageStep('read')
     setPassageBlankIdx(0)
     setPinyinWriteIdx(0)
-    setEarnedMoons(0)
+    setPendingReward(0)
     setCorrectCounts({ total: 0, correct: 0 })
     setByLessonStats({})
     sessionStartedAtRef.current = new Date().toISOString()
@@ -351,7 +353,7 @@ export default function ChineseCharsPracticeSession() {
       setPassageStep(positions.passageStep)
       setPassageBlankIdx(positions.passageBlankIdx)
       setPinyinWriteIdx(positions.pinyinWriteIdx)
-      setEarnedMoons(snap.earnedMoons)
+      setPendingReward(snap.earnedMoons)
       setCorrectCounts(snap.correctCounts)
       setByLessonStats(snap.byLessonStats ?? {})
       sessionStartedAtRef.current = snap.sessionStartedAt ?? new Date().toISOString()
@@ -390,7 +392,7 @@ export default function ChineseCharsPracticeSession() {
       passageStep,
       passageBlankIdx,
       pinyinWriteIdx,
-      earnedMoons,
+      earnedMoons: pendingReward,
       correctCounts,
       plan,
       reviewHolds,
@@ -414,7 +416,7 @@ export default function ChineseCharsPracticeSession() {
     passageStep,
     passageBlankIdx,
     pinyinWriteIdx,
-    earnedMoons,
+    pendingReward,
     correctCounts,
     reviewHolds,
     planId,
@@ -476,8 +478,10 @@ export default function ChineseCharsPracticeSession() {
     }
   }, [flushCloudNow, router, setIsImmersive, returnHref])
 
+  const { pulse,respond } = usePracticePulse()
   const recordLessonAnswer = useCallback(
     (lessonKey: string | null, phaseName: string, result: boolean | 'practice') => {
+      if (typeof result === 'boolean') respond(result, isCharRetryRound && phase === 'chars')
       if (result === 'practice') {
         setCorrectCounts(prev => ({ ...prev, practice: (prev.practice ?? 0) + 1 }))
       }
@@ -496,17 +500,17 @@ export default function ChineseCharsPracticeSession() {
         }
       })
     },
-    [],
+    [respond, isCharRetryRound, phase],
   )
 
-  const awardMoon = useCallback((amount: number, correct: boolean) => {
+  const recordReward = useCallback((amount: number, correct: boolean) => {
     setCorrectCounts((prev) => ({
       ...prev,
       total: prev.total + 1,
       correct: prev.correct + (correct ? 1 : 0),
     }))
     if (correct && amount > 0) {
-      setEarnedMoons((m) => m + amount)
+      setPendingReward((m) => m + amount)
     }
   }, [])
 
@@ -525,16 +529,21 @@ export default function ChineseCharsPracticeSession() {
     void (async () => {
       const { orderedKeys, runs } = buildChineseSettlement(bookSlug, lessons, filtered, plan, roadmap, byLessonStats)
       const finishedAt = finishedAtRef.current
-      const { error } = await supabase.rpc('settle_chinese_practice', {
+      const { data, error } = await supabase.rpc('settle_chinese_practice_v2', {
         p_owner: user.id, p_plan: planId || null, p_book: bookSlug, p_scope: scopeKey,
         p_started_at: startedAt, p_finished_at: finishedAt,
-        p_stars: earnedMoons, p_ordered: orderedKeys, p_runs: runs,
+        p_stars: pendingReward, p_ordered: orderedKeys, p_runs: runs,
       })
       if (error) throw error
+      if (!data || (data.source !== 'chinese' && data.source !== 'english') ||
+          !Number.isSafeInteger(data.amount) || data.amount < 0) {
+        throw new Error('未收到语文练习结算回执。')
+      }
       if (finishedAt && runs.length && runs.every(run => run.completed)) {
         notifyPlanCompletion(user.id, 'chinese', businessDate(finishedAt))
       }
       if (sessionStartedAtRef.current !== startedAt) return
+      setReceipt({ source: data.source, amount: data.amount })
       setSettlement('saved')
       void clearChinesePendingEverywhere(user.id, scopeKey, revision)
       // A cache error after commit must never replay the award.
@@ -548,7 +557,7 @@ export default function ChineseCharsPracticeSession() {
     })
   }, [
     phase, plan, planId, plans, loadingPlans, user, settlement, scopeKey, bookSlug, lessons,
-    filtered, byLessonStats, earnedMoons, refreshStars, loadRunsForPlan,
+    filtered, byLessonStats, pendingReward, refreshStars, loadRunsForPlan,
   ])
 
   const goNextPhase = useCallback(
@@ -772,21 +781,23 @@ export default function ChineseCharsPracticeSession() {
       track?: { lessonKey: string | null; phaseName: string },
     ) => {
       if (track) recordLessonAnswer(track.lessonKey, track.phaseName, correct)
-      void awardMoon(reward, correct)
+      void recordReward(reward, correct)
       if (correct) {
         advance()
       } else if (wrong) {
         setWrongFeedback(wrong)
       }
     },
-    [awardMoon, recordLessonAnswer],
+    [recordReward, recordLessonAnswer],
   )
 
+  const [lastTeachKey,setLastTeachKey] = useState('')
   const handleCharAnswer = useCallback(
     (correct: boolean, q: CharPracticeQuestion, wrong?: { selected: string; correct: string }, answeredAt?: string) => {
       // 写字表的拼音选择题只记本次答题成绩。它不能证明已经会写，
       // 也不能覆盖同课识字表中另一种读音的掌握情况。
       if (q.kind === 'recognize' && q.readingSource === '识字表') {
+        if (correct) setLastTeachKey(q.charKey + '::pinyin')
         recordBatch([{ charKey: q.charKey, track: 'recognize', correct, answeredAt: new Date().toISOString() }])
       } else if (q.kind === 'stroke') {
         recordBatch([{ charKey: q.charKey, track: 'write', correct, answeredAt }])
@@ -801,14 +812,14 @@ export default function ChineseCharsPracticeSession() {
           correct,
         )
       }
-      void awardMoon(MOON_REWARDS.char, correct)
+      void recordReward(CLOUD_REWARDS.char, correct)
       if (correct) {
         advanceCharQuestion()
       } else if (wrong) {
         setWrongFeedback(wrong)
       }
     },
-    [advanceCharQuestion, awardMoon, isCharRetryRound, plan, recordBatch, recordLessonAnswer],
+    [advanceCharQuestion, recordReward, isCharRetryRound, plan, recordBatch, recordLessonAnswer],
   )
 
   if (isCharDataReady && !plan) return <p role="status">正在恢复练习…</p>
@@ -870,20 +881,26 @@ export default function ChineseCharsPracticeSession() {
           <span className="text-sm font-extrabold text-text-primary">
             {phase === 'chars' ? (isCharRetryRound ? '错题补练' : charPhaseLabel) : PHASE_LABEL[phase]}
           </span>
-          <div className="ml-auto flex items-center gap-1 text-xs font-bold text-rose-700">
-            <ColoredStar color="red" size={16} />
-            {earnedMoons}
-          </div>
+          {phase !== 'done' && (
+            <div className="ml-auto flex items-center gap-1 text-xs font-bold text-orange-800">
+              <ColoredStar color="cloud" size={16} />
+              {pendingReward}
+            </div>
+          )}
         </header>
 
         {phase !== 'done' && (
-          <StickerCard size="sm" radius="md" className="mb-4">
+          <StickerCard size="sm" radius="md" className="mb-4 flex items-center gap-2">
+            <PracticeCompanion subject="chinese" pulse={pulse} silent={phase === 'pinyin-write' || phase === 'poems' || (phase === 'chars' && currentCharQ?.kind === 'stroke')} />
+            <div className="min-w-0 flex-1">
             <StarProgressBar
-              color="red"
-              target={Math.max(1, plan.possibleMoons)}
-              label="本次红月亮"
+              color="cloud"
+              value={pendingReward}
+              target={Math.max(1, plan.possibleClouds)}
+              label="本轮云朵（暂计）"
               compact
             />
+            </div>
           </StickerCard>
         )}
 
@@ -1059,7 +1076,7 @@ export default function ChineseCharsPracticeSession() {
                             'stroke',
                             false,
                           )
-                          await awardMoon(MOON_REWARDS.char, false)
+                          await recordReward(CLOUD_REWARDS.char, false)
                           setStrokeWrongMistakes(totalMistakes)
                         })()
                       }
@@ -1147,7 +1164,7 @@ export default function ChineseCharsPracticeSession() {
                     onClick={() => {
                       void handleChoiceAnswer(
                         opt === currentPhrase.answer,
-                        MOON_REWARDS.phrase,
+                        CLOUD_REWARDS.phrase,
                         advancePhraseQuestion,
                         opt === currentPhrase.answer
                           ? undefined
@@ -1183,7 +1200,7 @@ export default function ChineseCharsPracticeSession() {
                   'poems',
                   result,
                 )
-                if (result !== 'practice') awardMoon(MOON_REWARDS.poem, result)
+                if (result !== 'practice') recordReward(CLOUD_REWARDS.poem, result)
                 if (poemIdx + 1 >= plan.poems.length) {
                   goNextPhase('poems')
                   setPoemIdx(0)
@@ -1206,7 +1223,7 @@ export default function ChineseCharsPracticeSession() {
                 (f) => localLessonKey(f.lesson.lessonKey) === accumulationLessonKey(item),
               )?.lesson.lessonKey ?? null
               recordLessonAnswer(sourceKey, 'accumulation', correct ?? 'practice')
-              if (correct !== null) awardMoon(MOON_REWARDS.accumulation, correct)
+              if (correct !== null) recordReward(CLOUD_REWARDS.accumulation, correct)
               clearQuestionFeedback()
             }}
             onComplete={() => {
@@ -1293,7 +1310,7 @@ export default function ChineseCharsPracticeSession() {
                       onClick={() => {
                         void handleChoiceAnswer(
                           opt === currentPassageBlank.answer,
-                          MOON_REWARDS.blank,
+                          CLOUD_REWARDS.blank,
                           advancePassageBlankQuestion,
                           opt === currentPassageBlank.answer
                             ? undefined
@@ -1343,7 +1360,7 @@ export default function ChineseCharsPracticeSession() {
                       if (locked) return
                       void handleChoiceAnswer(
                         opt === currentBlank.answer,
-                        MOON_REWARDS.blank,
+                        CLOUD_REWARDS.blank,
                         advanceBlankQuestion,
                         opt === currentBlank.answer
                           ? undefined
@@ -1379,7 +1396,7 @@ export default function ChineseCharsPracticeSession() {
               item={currentPinyinWrite}
               onComplete={async (result) => {
                 recordLessonAnswer(currentPinyinWrite.lessonKey, 'pinyin-write', result)
-                if (result !== 'practice') await awardMoon(MOON_REWARDS.pinyinWrite, result)
+                if (result !== 'practice') await recordReward(CLOUD_REWARDS.pinyinWrite, result)
                 if (pinyinWriteIdx + 1 >= plan.pinyinWriteItems.length) {
                   goNextPhase('pinyin-write')
                   setPinyinWriteIdx(0)
@@ -1396,16 +1413,16 @@ export default function ChineseCharsPracticeSession() {
             size="lg"
             className="mx-auto flex max-w-md flex-1 flex-col items-center justify-center text-center"
           >
-            <div className="mb-3 flex items-center gap-2">
-              <ColoredStar color="red" size={36} />
-              <span className="text-4xl font-black text-rose-700">{earnedMoons}</span>
-            </div>
             <h2 className="text-xl font-extrabold text-text-primary">练习完成！</h2>
             <p className="mt-2 text-sm text-text-secondary">
               {correctCounts.total > 0 && <>正确 {correctCounts.correct} / {correctCounts.total} 题 · </>}
-              {settlement === 'saved' ? `获得 ${earnedMoons} 个红月亮` :
+              {settlement === 'saved' ? '已保存' :
                 settlement === 'failed' ? '结算未成功，进度已保留' : '正在保存练习…'}
             </p>
+            {settlement === 'saved' && receipt && (
+              <PracticePetReward subject={receipt.source} amount={receipt.amount} />
+            )}
+            {settlement === 'saved' && lastTeachKey && <PracticeCompanion subject="chinese" teachingTarget={lastTeachKey} />}
             {settlement === 'failed' && (
               <Button type="button" onClick={() => {
                 planSettleDoneRef.current = false

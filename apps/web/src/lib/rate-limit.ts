@@ -26,7 +26,7 @@ export function getRateLimitPolicy(pathname: string): RateLimitPolicy {
   if (pathname === '/api/stories/chapter') return { maxRequests: 120, windowMs: 60_000 }
   if (pathname === '/api/word-enrich') return { maxRequests: 10, windowMs: 60_000 }
   if (pathname === '/api/forgot-password') return { maxRequests: 3, windowMs: 60_000 }
-  if (pathname === '/api/rewards/parent-action') return { maxRequests: 8, windowMs: 60_000 }
+  if (pathname === '/api/rewards/parent-action' || pathname === '/api/spirit-pets/shop/parent') return { maxRequests: 8, windowMs: 60_000 }
   // Whole-book review loads each unit separately and saves subsequent decisions in batches.
   if (pathname === '/api/chinese/special' || pathname === '/api/chinese/unit-summary') return { maxRequests: 90, windowMs: 60_000 }
   if (pathname === '/api/ai/chat') return { maxRequests: 20, windowMs: 60_000 }

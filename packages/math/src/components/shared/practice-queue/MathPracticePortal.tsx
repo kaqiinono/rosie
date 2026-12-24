@@ -9,6 +9,7 @@ import type {
 } from '@rosie/math-kit/utils/practice-queue-types'
 import type { PracticeQueueStartOpts } from '@rosie/math-kit/utils/practice-queue-types'
 import type { DeferCurrentResult } from '@rosie/math-kit/components/shared/practice-queue/practice-queue-context'
+import { MathCompanion } from '@rosie/math-kit/components/shared/MathCompanion'
 import PracticeProblemBody from './PracticeProblemBody'
 import PracticeCelebration from '@rosie/math-kit/components/shared/practice-queue/PracticeCelebration'
 import ScratchPadSession from '@rosie/math-kit/components/shared/ScratchPad/ScratchPadSession'
@@ -197,6 +198,8 @@ export default function MathPracticePortal({
   checkRemaining,
 }: Props) {
   const mounted = useHydrated()
+  const [confirmedSuns, setConfirmedSuns] = useState(0)
+  const handleRewardConfirmed = useCallback(() => setConfirmedSuns(n => n + 1), [])
   const current = items[currentIndex]
   const assignment = current?.planAssignment
   const currentIdentity = assignment
@@ -333,6 +336,7 @@ export default function MathPracticePortal({
   const shell = (
     <div className={`fixed inset-0 z-[200] flex flex-col ${planPractice ? 'bg-kid-paper' : 'bg-[#f8fafc]'}`}>
       {header}
+      {phase === 'answering' && current && !showScratch && <MathCompanion problem={current.problem} />}
 
       {deferMessage && (
         <div className="shadow-sticker pointer-events-none fixed top-20 left-1/2 z-[230] -translate-x-1/2 rounded-full bg-amber-800 px-4 py-2 text-[12px] font-bold text-white">
@@ -340,9 +344,10 @@ export default function MathPracticePortal({
         </div>
       )}
 
-      <main className="relative min-h-0 flex-1 overflow-hidden">
+      <main className={`relative min-h-0 flex-1 ${phase === 'celebration' ? 'overflow-y-auto' : 'overflow-hidden'}`}>
         {phase === 'celebration' ? (
           <PracticeCelebration
+            confirmedSuns={confirmedSuns}
             total={total}
             sessionCorrect={sessionCorrect}
             title={title}
@@ -384,6 +389,7 @@ export default function MathPracticePortal({
                 item={current}
                 onAnswerCorrect={handleCorrect}
                 onAnswerWrong={handleWrong}
+                onRewardConfirmed={handleRewardConfirmed}
                 onAdvance={handleAdvance}
                 onOpenScratch={reviewing ? undefined : () => onSetImmersive(true)}
                 isLast={currentIndex >= total - 1}

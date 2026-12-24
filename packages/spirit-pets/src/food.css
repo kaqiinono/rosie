@@ -1,0 +1,19 @@
+@media (prefers-reduced-motion: no-preference) {
+  .spirit-food-offer {
+    animation: spirit-food-arrive 1.2s ease-in-out both;
+  }
+  .spirit-food-spark {
+    animation: spirit-food-pop 1.65s ease-out both;
+  }
+}
+@keyframes spirit-food-arrive {
+  0% { transform: translateY(40px) rotate(-15deg); opacity: 0; }
+  25% { transform: translateY(0); opacity: 1; }
+  68% { transform: translateY(-94px) rotate(10deg); opacity: 1; }
+  100% { transform: translateY(-102px) scale(.2); opacity: 0; }
+}
+@keyframes spirit-food-pop {
+  0% { transform: scale(.3); opacity: 0; }
+  28% { transform: translateY(-18px) scale(1.24); opacity: 1; }
+  100% { transform: translateY(-80px); opacity: 0; }
+}

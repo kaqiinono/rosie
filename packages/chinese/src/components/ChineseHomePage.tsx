@@ -1,6 +1,7 @@
 'use client'
 
 import Image from 'next/image'
+import type { ReactNode } from 'react'
 import Link from 'next/link'
 import { StickerCard } from '@rosie/ui'
 import { Badge, Button } from '@rosie/ui/themes'
@@ -106,10 +107,11 @@ function UnitCard({ bookSlug, unit }: { bookSlug: ChineseBookSlug; unit: Chinese
 }
 
 type ChineseHomePageProps = {
+  companion?: ReactNode
   bookSlug?: ChineseBookSlug
 }
 
-export default function ChineseHomePage({ bookSlug: bookSlugProp }: ChineseHomePageProps) {
+export default function ChineseHomePage({ bookSlug: bookSlugProp, companion }: ChineseHomePageProps) {
   const { unresolvedWrong, bookSlug: contextBookSlug } = useChineseContext()
   const bookSlug = bookSlugProp ?? contextBookSlug
   const book = getChineseBook(bookSlug)
@@ -126,6 +128,7 @@ export default function ChineseHomePage({ bookSlug: bookSlugProp }: ChineseHomeP
       </ChineseHomeHero>
 
       <ChineseDailyCard illustration="/chinese-adventure/today.webp" />
+      {companion}
 
       <ChineseMasteryStatsBar />
 

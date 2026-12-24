@@ -1,7 +1,7 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { AUTH_DEVICE_SIGN_OUT, AUTH_PASSWORD_SIGN_IN, useAuth } from '@rosie/core'
+import { useEffect, useRef, useState } from 'react'
+import { AUTH_DEVICE_SIGN_OUT, AUTH_PASSWORD_SIGN_IN, isActiveAccount, useAuth } from '@rosie/core'
 import { Button } from '@rosie/ui/themes'
 import { getOfflineOwner, OFFLINE_CHANGED, getOfflineSyncStatus, readOfflineState, setOfflineOwner,
   setOfflineSyncStatus } from '@/lib/offline/store'
@@ -30,39 +30,59 @@ export function useOfflineOwner() {
   return owner && (!userId || owner === userId) ? owner : null
 }
 
+// A successful switch can reload the page before IndexedDB returns. Remember
+// only the requested ID in this tab, never grant offline access from it alone.
+const PENDING_UNLOCK = 'rosie-offline-pending-unlock'
+
 export function OfflineAccount() {
   const { user } = useAuth()
   const userId = user?.id
+  const pending = useRef<string | null>(null)
   useEffect(() => {
-    let revision = 0
+    let active = true
+    function rememberUnlock(owner: string | null) {
+      pending.current = owner
+      try {
+        if (owner) sessionStorage.setItem(PENDING_UNLOCK, owner)
+        else sessionStorage.removeItem(PENDING_UNLOCK)
+      } catch { /* keep the in-memory request */ }
+    }
+    function restore(owner: string) {
+      if (owner !== userId || !isActiveAccount(owner)) return
+      void readOfflineState(owner).then((state) => {
+        if (!active || pending.current !== owner || !isActiveAccount(owner)) return
+        if (state?.pack) setOfflineOwner(owner)
+        rememberUnlock(null)
+      }).catch(() => undefined)
+    }
     const lock = () => {
-      revision++
+      rememberUnlock(null)
       setOfflineOwner(null)
     }
     const unlock = (event: Event) => {
       const owner = (event as CustomEvent<string>).detail
-      const attempt = ++revision
-      void readOfflineState(owner).then((state) => {
-        if (revision === attempt && state?.pack) setOfflineOwner(owner)
-      }).catch(() => undefined)
+      rememberUnlock(owner)
+      restore(owner)
     }
+    try { pending.current ??= sessionStorage.getItem(PENDING_UNLOCK) } catch { /* unavailable */ }
+    if (pending.current) restore(pending.current)
     window.addEventListener(AUTH_DEVICE_SIGN_OUT, lock)
     window.addEventListener(AUTH_PASSWORD_SIGN_IN, unlock)
     return () => {
-      revision++
+      active = false
       window.removeEventListener(AUTH_DEVICE_SIGN_OUT, lock)
       window.removeEventListener(AUTH_PASSWORD_SIGN_IN, unlock)
     }
-  }, [])
+  }, [userId])
 
   useEffect(() => {
-    if (!userId) return
+    if (!userId || !isActiveAccount(userId)) return
     const previous = getOfflineOwner()
     if (previous && previous !== userId) setOfflineOwner(null)
     let active = true
     let syncing = false
     async function flush() {
-      if (!active || syncing || !userId || getOfflineOwner() !== userId || !navigator.onLine) return
+      if (!active || syncing || !userId || !isActiveAccount(userId) || getOfflineOwner() !== userId || !navigator.onLine) return
       syncing = true
       try {
         const state = await readOfflineState(userId)

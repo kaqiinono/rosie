@@ -339,6 +339,8 @@ export interface WeekCompletion {
 
 /** In-progress weekly-plan practice; stored in `progress_data.__rosie_session`. */
 export interface WeeklyPlanSessionStash {
+  rewardRoundId?: string
+  starsAwarded?: number
   version: 3
   savedAt: string
   dailyAssignment?: string
@@ -711,6 +713,7 @@ export interface VoucherTemplate {
   priceYellow: number
   priceRed: number
   priceBlue: number
+  priceCloud?: number
   sortOrder: number
   archived: boolean
   createdAt: string
@@ -723,6 +726,12 @@ export interface Voucher {
   redeemedAt: string
   usedAt: string | null
   coinsSpent: number
+  /** Price at redemption. Missing legacy amounts never use today's template price. */
+  free?: boolean
+  priceYellow?: number
+  priceRed?: number
+  priceBlue?: number
+  priceCloud?: number
 }
 
 export type CalcMode = 'daily' | 'free' | 'mistakes'

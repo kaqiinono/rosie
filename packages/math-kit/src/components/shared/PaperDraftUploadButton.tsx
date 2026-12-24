@@ -73,7 +73,7 @@ export default function PaperDraftUploadButton({
     }
 
     if (archiveNow && scratchCtx?.section) {
-      const { error, correct: archivedCorrect } = await submitPaperWorkingArchive({
+      const { error, correct: archivedCorrect, attemptId } = await submitPaperWorkingArchive({
         userId: user.id,
         problemId: problem.id,
         section: scratchCtx.section,
@@ -87,7 +87,7 @@ export default function PaperDraftUploadButton({
       }
       if (archivedCorrect) {
         if (onArchived) void onArchived(true)
-        else void scratchActions?.onSolve?.(problem.id)
+        else void scratchActions?.onSolve?.(problem.id, attemptId)
       } else {
         if (onArchived) void onArchived(false)
         else scratchActions?.onWrong?.(problem.id)

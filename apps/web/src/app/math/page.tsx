@@ -6,6 +6,7 @@ import { PageAccountRow, StickerCard } from '@rosie/ui'
 import { Button } from '@rosie/ui/themes'
 import GradeCard from '@rosie/math/components/GradeCard'
 import MathDailyCard from '@rosie/math/components/MathDailyCard'
+import { SpiritEntry } from '@/components/spirit-pets/SpiritEntry'
 import MathSeaCard from '@rosie/math/components/MathSeaCard'
 import MathFavoritesCard from '@rosie/math/components/MathFavoritesCard'
 import MathQuizCard from '@rosie/math/components/MathQuizCard'
@@ -81,6 +82,7 @@ export default function MathPage() {
         </StickerCard>
 
         <MathDailyCard illustrated />
+        <SpiritEntry subject="math" />
 
         <section aria-labelledby="math-grades-title">
           <h2

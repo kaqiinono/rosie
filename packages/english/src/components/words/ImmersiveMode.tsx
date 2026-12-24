@@ -12,6 +12,7 @@ import {
   wordKey,
 } from '../../utils/english-helpers'
 import { questionStars } from '../../utils/englishQuestionTypes'
+import { createRoundStars } from '../../utils/roundStars'
 import { getWordSizeClass } from '../../utils/phonics'
 import { getWordImagePublicUrl } from '../../utils/word-image'
 import { findPassage, findSentenceForWord } from '../../utils/reading-data'
@@ -23,7 +24,7 @@ import { vocabularyEvidence, type QuizCommitInfo } from './useQuizRunner'
 import QuizQuestionBody from './QuizQuestionBody'
 import type { SpellButtonStyle } from './SpellTiles'
 import ZoomableWordImage from './ZoomableWordImage'
-import { LearningIcon } from '@rosie/ui'
+import { LearningIcon, PracticePetReward } from '@rosie/ui'
 import { Button, IconButton, Switch } from '@rosie/ui/themes'
 
 type ImmMode = 'vocab' | 'practice'
@@ -71,6 +72,9 @@ export default function ImmersiveMode({
   const [curQ, setCurQ] = useState(0)
   const [qScore, setQScore] = useState(0)
   const [showResults, setShowResults] = useState(false)
+  const [{ round, earnedMoons, settled }, setRewards] = useState(() => ({
+    round: createRoundStars(), earnedMoons: 0, settled: false,
+  }))
   const quizResultBuffer = useRef<WordPracticeResult[]>([])
   const [helpClicks, setHelpClicks] = useState<Record<string, number>>({})
   const [reinforcementAppended, setReinforcementAppended] = useState(false)
@@ -82,6 +86,7 @@ export default function ImmersiveMode({
   }, [])
 
   const startQuiz = useCallback(() => {
+    setRewards({ round: createRoundStars(), earnedMoons: 0, settled: false })
     const raw = practiceTypes.length ? practiceTypes : (['A', 'B'] as QuizType[])
     const types = normalizeQuizTypes(raw)
     const seed = Date.now()
@@ -158,7 +163,7 @@ export default function ImmersiveMode({
     }
   }, [idx, defOnly])
 
-  const { awardStars, session: starSession } = useStarHud()
+  const { awardStars } = useStarHud()
 
   const currentQ = quizQs[curQ] ?? null
 
@@ -167,7 +172,10 @@ export default function ImmersiveMode({
       if (!currentQ) return
       if (info.finalCorrect) {
         setQScore((s) => s + 1)
-        void awardStars('red', questionStars(currentQ.type), { soundOnly: true })
+        const amount = questionStars(currentQ.type)
+        round.track(amount, awardStars('red', amount, {
+          soundOnly: true, operationId: `immersive:${round.id}:${curQ}`,
+        }), total => setRewards(prev => prev.round === round ? { ...prev, earnedMoons: total } : prev))
       }
       quizResultBuffer.current.push({
         entry: currentQ.word,
@@ -176,7 +184,7 @@ export default function ImmersiveMode({
         evidence: vocabularyEvidence(currentQ, info, (helpClicks[wordKey(currentQ.word)] ?? 0) > 0),
       })
     },
-    [currentQ, awardStars, helpClicks],
+    [currentQ, curQ, awardStars, helpClicks, round],
   )
 
   const handleAdvance = useCallback(() => {
@@ -224,8 +232,11 @@ export default function ImmersiveMode({
     }
     onQuizComplete?.(quizResultBuffer.current)
     quizResultBuffer.current = []
+    void round.settled().then(total => {
+      setRewards(prev => prev.round === round ? { round, earnedMoons: total, settled: true } : prev)
+    })
     setShowResults(true)
-  }, [curQ, quizQs, helpClicks, reinforcementAppended, allWords, onQuizComplete])
+  }, [curQ, quizQs, helpClicks, reinforcementAppended, allWords, onQuizComplete, round])
 
   const handleHelpReveal = useCallback(() => {
     if (!currentQ) return
@@ -272,7 +283,7 @@ export default function ImmersiveMode({
   const topVisible = bodyMode !== 'def-only'
 
   const moonProgress = (() => {
-    const earned = starSession.red
+    const earned = earnedMoons
     const goal = Math.max(1, targetStars)
     const pct = Math.min(100, (earned / goal) * 100)
     const reached = earned >= goal
@@ -595,7 +606,7 @@ export default function ImmersiveMode({
       {/* Practice body */}
       {mode === 'practice' && (
         <div
-          className="flex flex-1 flex-col items-center justify-center overflow-auto px-5 py-7"
+          className="flex min-h-0 flex-1 flex-col items-center justify-center-safe overflow-auto px-5 py-7"
           style={{
             background: '#0c0c1d',
           }}
@@ -616,7 +627,7 @@ export default function ImmersiveMode({
           )}
 
           {showResults && (
-            <div className="w-full max-w-[460px] rounded-[20px] border border-white/[.08] bg-white/[.04] px-7 py-11 text-center">
+            <div className="w-full max-w-[460px] shrink-0 rounded-[20px] border border-white/[.08] bg-white/[.04] px-7 py-11 text-center">
               <div className="mb-2.5 text-[3.5rem]">{qEmoji}</div>
               <div className="font-fredoka mb-1.5 text-[3rem] text-[#7c3aed]">
                 {qScore} / {qTotal}
@@ -632,6 +643,7 @@ export default function ImmersiveMode({
                       ? '有进步，再练练吧！'
                       : '继续努力，你可以的！'}
               </div>
+              {settled && <PracticePetReward subject="english" amount={earnedMoons} />}
               <Button onClick={startQuiz} variant="solid" color="violet" size="2" className="mr-2">
                 🔄 再练一次
               </Button>

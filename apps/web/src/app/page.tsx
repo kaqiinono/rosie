@@ -9,6 +9,7 @@ import { useAuth } from '@rosie/core'
 import { useGreeting } from '@/hooks/useGreeting'
 import HomeStatsPanel from '@/components/HomeStatsPanel'
 import HomeModuleMenu from '@/components/home/HomeModuleMenu'
+import { SpiritEntry } from '@/components/spirit-pets/SpiritEntry'
 import { homeIllustrations } from '@/components/home/homeIllustrations'
 
 const AiOverlayChatPanel = dynamic(
@@ -109,6 +110,7 @@ export default function HomePage() {
             </StickerCard>
           )}
 
+          {user && <SpiritEntry />}
           <HomeModuleMenu />
           <HomeStatsPanel />
         </div>

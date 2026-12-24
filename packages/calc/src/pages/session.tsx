@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { notifyPlanCompletion, refreshSessionStore, useAuth } from '@rosie/core'
-import { DarkScope } from '@rosie/ui'
+import { DarkScope, PracticePetReward, PracticeCompanion, usePracticePulse } from '@rosie/ui'
 import {
   calcSettingsStore,
   calcStrategiesStore,
@@ -532,6 +532,7 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
   // is already in flight for the current question; cleared when advancing to the next one.
   const settleLockRef = useRef(false)
   const [attemptsForCurrent, setAttemptsForCurrent] = useState(0)
+  const { pulse,respond,reset:resetCompanion } = usePracticePulse()
   const [feedback, setFeedback] = useState<FeedbackKind>(null)
   const [revealAnswer, setRevealAnswer] = useState<string | null>(null)
 
@@ -1169,6 +1170,7 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
       wasMistake: boolean,
       userAnswer: string,
     ) => {
+      respond(isCorrect, !isFirstTry || wasMistake)
       const errorTag = isCorrect ? null : diagnose(q, userAnswer)
       patchQuestionLogFinallyOk(q, isCorrect, userAnswer, elapsedMs, errorTag)
 
@@ -1251,6 +1253,7 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
       questions,
       idx,
       streak,
+      respond,
       mode,
       settings.soundEnabled,
       settings.sessionCounter,
@@ -1332,6 +1335,7 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
       if (q.selectionReason !== 'carried-mistake' && !isInMakeupPhase(idx, plannedCountRef.current) && attemptsForCurrent === 0) {
         setStreak(0)
         playSfx('retry', settings.soundEnabled)
+        respond(false)
         setFeedback('retry')
         setAttemptsForCurrent(1)
         window.setTimeout(() => setFeedback(null), 900)
@@ -1345,6 +1349,7 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
       unresolved,
       settings,
       settleQuestion,
+      respond,
       withinLimitForQuestion,
       pushQuestionLog,
     ],
@@ -1412,6 +1417,7 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
       // wrong: first miss → retry; second miss → settle as final wrong.
       // makeup is single-pass: no soft retry when idx >= plannedCount.
       if (q.selectionReason !== 'carried-mistake' && !isInMakeupPhase(idx, plannedCountRef.current) && attemptsForCurrent === 0) {
+        respond(false)
         setFeedback('retry')
         setStreak(0)
         playSfx('retry', settings.soundEnabled)
@@ -1433,6 +1439,7 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
       unresolved,
       settings,
       settleQuestion,
+      respond,
       withinLimitForQuestion,
       pushQuestionLog,
     ],
@@ -1559,6 +1566,7 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
     setCoinsTotal(0)
     setStreak(0)
     maxStreakRef.current = 0
+    resetCompanion()
     setMaxStreak(0)
     setStartedTsMs(0)
     setStartedAtIso('')
@@ -1618,6 +1626,7 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
       <DarkScope>
         <main className="calc-practice" aria-label="口算练习">
           <CalcSessionStatusBar
+            companion={!done && <PracticeCompanion subject="calc" pulse={pulse} compact silent={settings.immersiveMode} />}
             onExit={handleSessionExit}
             exitLabel={onReturnToTask ? '收起' : '退出'}
             onStash={done ? undefined : () => void handleStash()}
@@ -1687,6 +1696,7 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
           <div role="status" className="fixed inset-0 z-50 grid place-items-center bg-slate-950 text-white">正在保存口算结果…</div>
         ) : drillParams ? (
           <div className="fixed inset-0 z-50 overflow-y-auto bg-white">
+            <PracticePetReward subject="calc" amount={coinsTotal} />
             <DrillSummary
               {...(drillParams.type === 'coverage' || drillParams.type === 'rules'
                 ? {

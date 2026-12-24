@@ -3,7 +3,6 @@
 import type { ReactNode } from 'react'
 import { AppDialog, LearningIcon, StickerCard } from '@rosie/ui'
 import { Badge, Button, Flex, Heading, Tabs, Text } from '@rosie/ui/themes'
-import { formatYuan, starBalanceValueYuan } from '@rosie/rewards'
 import { CORE_SUBJECTS, flowersForMinutes, SUBJECTS } from '@/components/tree-demo/garden/model'
 import { gemExchangeCost, gemRewardPayout, wishBudgetYuan } from '@/lib/time-tree/gemExchange'
 import { playRewardMs } from '@/lib/time-tree/playTime'
@@ -20,8 +19,6 @@ const chapters = [
 const stoneSubjects = [...CORE_SUBJECTS, 'life'] as const
 const stoneColors = { chinese: 'red', math: 'amber', english: 'blue', life: 'green' } as const
 const flowerBands = [['10 分钟以内', 10], ['11–20 分钟', 20], ['21–40 分钟', 40], ['41–60 分钟', 60]] as const
-const rewardValue = formatYuan(starBalanceValueYuan('yellow', gemRewardPayout.calc) +
-  starBalanceValueYuan('blue', gemRewardPayout.math) + starBalanceValueYuan('red', gemRewardPayout.english))
 
 function KeyPoint({ children }: { children: ReactNode }) {
   return <mark className="rounded bg-[var(--amber-4)] px-1 font-bold text-[var(--amber-12)]">{children}</mark>
@@ -143,7 +140,7 @@ function TreasureChapter({ tree }: { tree: TreeData | null }) {
     </GuideSection>
     <GuideSection title="宝石可以换什么">
       <Text as="p">点<KeyPoint>礼盒</KeyPoint>直接换心愿，可以买一件不超过<KeyPoint>{wishBudgetYuan} 元</KeyPoint>的小物件。每次心愿至少隔 7 天。{tree && nextWish && nextWish > tree.today ? `下次可换日期是 ${nextWish}。` : ''}</Text>
-      <Text as="p">点<KeyPoint>钱包</KeyPoint>先预览。同一套宝石可换 <KeyPoint>{gemRewardPayout.calc} 颗星星、{gemRewardPayout.math} 个太阳、{gemRewardPayout.english} 个月亮</KeyPoint>，面值 {rewardValue}。点确认才兑换。</Text>
+      <Text as="p">点<KeyPoint>钱包</KeyPoint>预览元素礼包。一套宝石可换 <KeyPoint>{gemRewardPayout.calc} 颗星星、{gemRewardPayout.math} 个太阳、{gemRewardPayout.english} 个月亮</KeyPoint>。点确认才兑换。</Text>
     </GuideSection>
     <GuideSection title="怎样抽盲盒">
       <Text as="p">做完一片叶子的固定学科作业可以收彩虹果，每攒 <KeyPoint>12 个学科苹果</KeyPoint>也会出现彩虹果。摘下彩虹果时，如果距上次领普通盲盒已满 7 天，就能拿到普通抽奖机会。</Text>

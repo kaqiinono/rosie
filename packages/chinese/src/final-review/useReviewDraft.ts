@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { HandwritingStroke } from '@rosie/ui'
+import { validPaper, type PaperMark } from './compositionPaper'
 import { exerciseOf } from './exerciseBank'
 import { validSpelling, type SpellingDraft, type SpellingRow } from './spellingDraft'
 import type { ReviewItem } from './types'
@@ -7,6 +8,10 @@ import type { ReviewItem } from './types'
 export type ReviewInk = Record<number, readonly HandwritingStroke[]>
 type Draft = {
   text?: string
+  paper?: PaperMark[]
+  photo?: string
+  workId?: string
+  archived?: boolean
   ink?: ReviewInk
   picked?: string
   values?: string[]
@@ -22,6 +27,15 @@ function restore(item: ReviewItem, key?: string, rows?: SpellingRow[]): Draft {
     if (rows) return saved.spelling && validSpelling(rows, saved.spelling) ? { spelling: saved.spelling } : {}
     const draft: Draft = {}
     if (item.write && typeof saved.text === 'string') draft.text = saved.text
+    if (item.story) {
+      if (validPaper(saved.paper)) draft.paper = saved.paper
+      const photo = localStorage.getItem(key + ':photo')
+      if (photo?.startsWith('data:image/jpeg;base64,') && photo.length <= 2_000_023) draft.photo = photo
+      if (typeof saved.workId === 'string' && /^[0-9a-f-]{36}$/.test(saved.workId)) {
+        draft.workId = saved.workId
+        draft.archived = saved.archived === true
+      }
+    }
     if (item.ink && saved.ink && typeof saved.ink === 'object' &&
       Object.values(saved.ink).every(lines => Array.isArray(lines) && lines.length <= 64 &&
         lines.every(line => Array.isArray(line) && line.length > 0 && line.length <= 2000 &&
@@ -51,9 +65,19 @@ export function useReviewDraft(item: ReviewItem, key?: string, rows?: SpellingRo
     setDraft(next)
     if (!key) return
     try {
-      localStorage.setItem(key, JSON.stringify({ id: item.id, ...next }))
+      // 照片单独存放，输入文字时只更新小份草稿。
+      const { photo, ...fields } = next
+      if (item.story && (photo !== draft.photo || failed)) {
+        if (photo) localStorage.setItem(key + ':photo', photo)
+        else localStorage.removeItem(key + ':photo')
+      }
+      localStorage.setItem(key, JSON.stringify({ id: item.id, ...fields }))
       setFailed(false)
     } catch {
+      // 空间不足时避免恢复上一次的照片与本次文字组合。
+      if (item.story) {
+        try { localStorage.removeItem(key + ':photo'); localStorage.removeItem(key) } catch { /* Storage disabled. */ }
+      }
       setFailed(true)
     }
   }

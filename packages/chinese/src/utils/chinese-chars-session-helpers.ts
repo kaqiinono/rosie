@@ -45,7 +45,7 @@ export const ALL_CHAR_QUIZ_TYPES: CharQuizType[] = [
   'pinyin-write',
 ]
 
-export const MOON_REWARDS = {
+export const CLOUD_REWARDS = {
   char: 1,
   phrase: 2,
   poem: 3,
@@ -151,7 +151,7 @@ export interface PracticeSessionPlan {
   blankItems: PassageQuizItem[]
   readingLessons: ReadingLessonPlan[]
   pinyinWriteItems: PinyinWriteQuizItem[]
-  possibleMoons: number
+  possibleClouds: number
 }
 
 export function getUnitOptions(units: ChineseUnitEntry[]): UnitOption[] {
@@ -415,7 +415,7 @@ export function buildPracticeSessionPlan(
       filtered, charByKey, new Set<CharQuizType>([recognize ? 'recognize' : 'stroke']), allLessons, bookSlug, selected,
     )
     return {
-      cards: selected, charQuestions, possibleMoons: charQuestions.length * MOON_REWARDS.char,
+      cards: selected, charQuestions, possibleClouds: charQuestions.length * CLOUD_REWARDS.char,
       phraseItems: [], poems: [], accumulationItems: [], blankItems: [], readingLessons: [], pinyinWriteItems: [],
     }
   }
@@ -448,13 +448,13 @@ export function buildPracticeSessionPlan(
     ? readingLessons.reduce((n, l) => n + l.blankItems.length, 0)
     : blankItems.length
 
-  const possibleMoons =
-    charQuestions.length * MOON_REWARDS.char +
-    phraseItems.length * MOON_REWARDS.phrase +
-    poems.length * MOON_REWARDS.poem +
-    accumulationItems.length * MOON_REWARDS.accumulation +
-    blankQuestionCount * MOON_REWARDS.blank +
-    pinyinWriteItems.length * MOON_REWARDS.pinyinWrite
+  const possibleClouds =
+    charQuestions.length * CLOUD_REWARDS.char +
+    phraseItems.length * CLOUD_REWARDS.phrase +
+    poems.length * CLOUD_REWARDS.poem +
+    accumulationItems.length * CLOUD_REWARDS.accumulation +
+    blankQuestionCount * CLOUD_REWARDS.blank +
+    pinyinWriteItems.length * CLOUD_REWARDS.pinyinWrite
 
   return {
     cards,
@@ -465,7 +465,7 @@ export function buildPracticeSessionPlan(
     blankItems,
     readingLessons,
     pinyinWriteItems,
-    possibleMoons,
+    possibleClouds,
   }
 }
 

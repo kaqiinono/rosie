@@ -34,7 +34,7 @@ export function sectionOf(topic: ReviewTopic): SectionKey {
 }
 
 export function isPictureWriting(item: ReviewItem) {
-  return item.id === 'picture-story' || !!item.story
+  return !!item.story
 }
 
 export function groupName(item: ReviewItem) {

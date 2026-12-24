@@ -12,6 +12,7 @@ import {
 } from '@rosie/chinese'
 import { canonicalChineseCharKey } from '@/lib/home-study-progress'
 import { lookupMathProblem } from '@rosie/math/utils/math-problem-lookup'
+import type { Mistake } from '@/lib/spirit-pets'
 import type { CalcMistake } from '@rosie/core'
 
 export type MistakeModule = 'math' | 'calc' | 'english' | 'chinese'
@@ -28,6 +29,8 @@ export type UnifiedMistakeItem = {
   href: string
   lastWrongAt: string
   resolvedAt: string | null
+  mastery?: string
+  retest?: boolean
 }
 
 const MODULE_LABEL: Record<MistakeModule, string> = {
@@ -93,7 +96,7 @@ function chineseMistake(row: ChineseWrongRow, lessons: ChineseLessonCharRow[]): 
   return item
 }
 
-export function useUnifiedMistakes() {
+export function useUnifiedMistakes(progress?: Mistake[]) {
   const { user } = useAuth()
   const { rows: mathRows, refetchWrong, isLoading: mathLoading } = useMathWrong(user)
   const { mistakes: calcMistakes, isLoading: calcLoading, refresh: refreshCalc } =
@@ -134,8 +137,11 @@ export function useUnifiedMistakes() {
       }
     })
 
+    const englishKeys = new Map<string, string>()
     const englishItems: UnifiedMistakeItem[] = englishRows.flatMap((row) => {
       const entry = findWordByKey(vocab, row.wordKey)
+      if (entry?.spellingGroupId) englishKeys.set('spelling:' + entry.spellingGroupId, 'english::' + row.wordKey)
+      for (const sense of entry?.verifiedSenseIds ?? []) englishKeys.set('meaning:' + sense, 'english::' + row.wordKey)
       return [
         {
           id: `english::${row.wordKey}`,
@@ -151,10 +157,40 @@ export function useUnifiedMistakes() {
     })
 
     const chineseItems = chineseRows.map(row => chineseMistake(row, lessonChars))
-    return [...mathItems, ...calcItems, ...englishItems, ...chineseItems].sort(
+    const rows = [...mathItems, ...calcItems, ...englishItems, ...chineseItems]
+    const byId = new Map(rows.map(row => [row.id, row]))
+    for (const m of progress ?? []) {
+      const id = m.subject + '::' + m.key
+      const match = byId.get(englishKeys.get(m.key) ?? id)
+        ?? (m.subject === 'chinese' ? byId.get(id.replace('::pinyin', '::recognize::pinyin')) : undefined)
+      const math = m.subject === 'math' ? lookupMathProblem(m.key) : null
+      const href = '/spirit-pets/review?' + new URLSearchParams({ subject: m.subject, target: m.key })
+      const mastery = m.mastered ? '💎 已掌握' : m.due ? '独立复测' : m.corrected ? '已订正' : '待订正'
+      if (match && !match.mastery) {
+        match.mastery = mastery
+        if (m.corrected && Date.parse(m.corrected) >= Date.parse(match.lastWrongAt)) {
+          match.status = 'resolved'
+          match.resolvedAt = m.corrected
+          if (m.due) {
+            match.retest = true
+            match.href = href
+            if (m.subject === 'calc' && m.title) match.title = m.title
+          }
+        }
+        continue
+      }
+      if (!m.title && !math) continue
+      rows.push({
+        id: 'spirit::' + id, module: m.subject, status: m.corrected ? 'resolved' : 'unresolved',
+        title: math?.title ?? (m.subject === 'math' ? '数学题 ' + m.key : m.title ?? '复习题'),
+        subtitle: '貔貅 · 错题巩固', href, lastWrongAt: m.wrong, resolvedAt: m.corrected,
+        mastery, retest: m.due,
+      })
+    }
+    return rows.sort(
       (a, b) => new Date(b.lastWrongAt).getTime() - new Date(a.lastWrongAt).getTime(),
     )
-  }, [mathRows, calcMistakes, englishRows, vocab, chineseRows, lessonChars])
+  }, [mathRows, calcMistakes, englishRows, vocab, chineseRows, lessonChars, progress])
 
   const refetch = () => {
     void refetchWrong()

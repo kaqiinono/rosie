@@ -9,6 +9,7 @@ type Props = {
   onExit: () => void
   exitLabel: string
   onStash?: () => void
+  companion?: ReactNode
   modeSwitch?: ReactNode
   showTimer: boolean
   remainingSec: number | null
@@ -33,6 +34,7 @@ export default function CalcSessionStatusBar({
   onExit,
   exitLabel,
   onStash,
+  companion,
   modeSwitch,
   showTimer,
   remainingSec,
@@ -56,6 +58,7 @@ export default function CalcSessionStatusBar({
             className="m-0 min-h-11 min-w-11">
             {exitLabel}
           </Button>
+          {companion}
           {showTimer && (
             <span role="timer" aria-label="剩余时间" className={timerOvertime ? 'text-rose-200' : 'text-slate-300'}>
               {remainingSec === null ? '∞' : formatTimer(remainingSec)}

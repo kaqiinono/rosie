@@ -7,7 +7,9 @@
   "exports": {
     ".": "./src/index.ts",
     "./plan-assignments": "./src/planAssignments.ts",
+    "./companion": "./src/companion.ts",
     "./calendar": "./src/calendar.ts",
+    "./spirit-feeding": "./src/spiritFeeding.ts",
     "./project-media-url": "./src/projectMediaUrl.ts"
   },
   "scripts": {

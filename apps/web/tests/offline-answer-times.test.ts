@@ -2,13 +2,16 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import type { OfflineOperation, OfflineState } from '@/lib/offline/store'
 import { syncOfflineQueue } from '@/lib/offline/sync'
 
-const { rpc, read, savePlan } = vi.hoisted(() => ({ rpc: vi.fn(), read: vi.fn(), savePlan: vi.fn() }))
+const { rpc, read, savePlan, active, update } = vi.hoisted(() => ({
+  rpc: vi.fn(), read: vi.fn(), savePlan: vi.fn(), active: vi.fn(), update: vi.fn(),
+}))
 vi.mock('@/lib/offline/store', () => ({
-  getOfflineOwner: () => 'child', readOfflineState: read, updateOfflineState: vi.fn(),
+  getOfflineOwner: () => 'child', readOfflineState: read, updateOfflineState: update,
 }))
 vi.mock('@rosie/calc', () => ({ settleOfflineCalc: vi.fn() }))
 vi.mock('@rosie/core', async original => ({
   ...await original<typeof import('@rosie/core')>(),
+  isActiveAccount: active,
   refreshSessionStore: vi.fn(),
   supabase: {
     auth: { getSession: async () => ({ data: { session: { user: { id: 'child' } } } }) },
@@ -41,12 +44,25 @@ const math: Extract<OfflineOperation, { kind: 'math' }> = {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  active.mockReturnValue(true)
   rpc.mockResolvedValue({ error: null })
 })
 
 function load(...queue: OfflineOperation[]) {
   read.mockResolvedValue({ queue, tasks: {} } satisfies OfflineState)
 }
+
+it('keeps the original queue if an account switch interrupts settlement', async () => {
+  load({ ...english, round: { ...english.round, configured: true } }, math)
+  rpc.mockImplementationOnce(async () => {
+    active.mockReturnValue(false)
+    return { error: null }
+  })
+  await syncOfflineQueue('child')
+  expect(rpc).toHaveBeenCalledTimes(1)
+  expect(savePlan).not.toHaveBeenCalled()
+  expect(update).not.toHaveBeenCalled()
+})
 
 it('retains each question time across midnight and replays the identical receipt after failure', async () => {
   load({

@@ -41,6 +41,7 @@ export type ChinesePracticeSnapshot = {
   passageStep: PassageStep
   passageBlankIdx: number
   pinyinWriteIdx: number
+  /** v5 暂存的未结算数量沿用旧字段名，实际币种以结算回执为准。 */
   earnedMoons: number
   correctCounts: ChineseAnswerCounts
   plan: PracticeSessionPlan

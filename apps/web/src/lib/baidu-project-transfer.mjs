@@ -3,11 +3,11 @@ import { createHash } from 'node:crypto'
 export const PROJECT_ROOT = '/airosie/project'
 export const PART_BYTES = 4 * 1024 * 1024
 export const RECORDING_BUCKETS = ['chinese-reading-recordings', 'english-story-recordings', 'exam-recordings']
-export const PROJECT_BUCKETS = ['math', 'grammar-pages', 'word-images', 'exam-image-sources', 'reading', ...RECORDING_BUCKETS]
+export const PROJECT_BUCKETS = ['chinese-picture-works', 'math', 'grammar-pages', 'word-images', 'exam-image-sources', 'reading', ...RECORDING_BUCKETS]
 
 const dragonMastersPictures = '/airosie/english/story/dragon-masters/pics'
 const privateRoots = [
-  ...['exam-image-sources', 'chinese-reading-recordings', 'record', 'reading/stories'].map(folder => `${PROJECT_ROOT}/${folder}`),
+  ...['chinese-picture-works', 'exam-image-sources', 'chinese-reading-recordings', 'record', 'reading/stories'].map(folder => `${PROJECT_ROOT}/${folder}`),
   dragonMastersPictures,
 ]
 

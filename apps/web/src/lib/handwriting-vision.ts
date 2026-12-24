@@ -43,6 +43,8 @@ export function visionTask(body: Record<string, unknown>) {
 }
 
 type ModelTask = {
+  timeoutMs?: number
+  maxTokens?: number
   model: string
   system: string
   content: unknown
@@ -57,9 +59,9 @@ export async function runHandwritingModel(owner: string, task: ModelTask, signal
     const response = await fetch('https://open.bigmodel.cn/api/paas/v4/chat/completions', {
       method: 'POST', cache: 'no-store', redirect: 'error',
       headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
-      signal: AbortSignal.any([signal, AbortSignal.timeout(20_000)]),
+      signal: AbortSignal.any([signal, AbortSignal.timeout(task.timeoutMs ?? 20_000)]),
       body: JSON.stringify({
-        model: task.model, thinking: { type: 'disabled' }, temperature: 0.1, max_tokens: 400,
+        model: task.model, thinking: { type: 'disabled' }, temperature: 0.1, max_tokens: task.maxTokens ?? 400,
         messages: [{ role: 'system', content: task.system }, { role: 'user', content: task.content }],
       }),
     })

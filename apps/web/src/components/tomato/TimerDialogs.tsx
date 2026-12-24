@@ -1,4 +1,6 @@
+import Link from 'next/link'
 import { useState } from 'react'
+import { FocusCompanion } from '../spirit-pets/LearningPartner'
 import { COUPON_ICONS } from './catalog'
 import { TomatoButton, TomatoInput, TomatoSelect } from './TomatoControls'
 import { TomatoMascot } from './TomatoMascot'
@@ -103,7 +105,9 @@ function Celebration({ timer }: Props) {
       </p>
       <div id="celeb-rewards-box" style={{"background": "var(--surface-soft)", "border": "2px solid var(--border-soft)", "borderRadius": "20px", "padding": "14px", "marginBottom": "16px"}}>
         {result.focus ? <>
-          <div style={{ fontSize: 17, fontWeight: 900, marginBottom: 4 }}>🍅 收获一颗小番茄</div>
+          {!timer.preview && <FocusCompanion />}
+          <div style={{ fontSize: 17, fontWeight: 900, marginBottom: 4 }}>{timer.focusNotice || '本轮专注已完成'}</div>
+          {!timer.preview && <Link href="/spirit-pets?pet=jiuweihu" onClick={timer.close}>去投喂墨墨</Link>}
           <div style={{ fontSize: 16, fontWeight: 900, color: '#b7791f' }}>⭐ 获得奖励 +{result.stars} 颗小星星</div>
           {result.badges.length > 0 && <div style={{
             marginTop: 10, paddingTop: 10, borderTop: '1.5px dashed var(--border-soft)', fontWeight: 900, color: '#b7791f',

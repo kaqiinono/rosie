@@ -11,6 +11,9 @@ import { useProblemScratchContext } from '@rosie/math-kit/components/shared/Scra
 import { findInProgressAttempt } from '@rosie/math-kit/utils/math-scratch-db'
 import { submitPracticeAttempt } from '@rosie/math-kit/utils/submitPracticeAttempt'
 import { useProblemWorkspaceRuntime } from '@rosie/math-kit/components/shared/ProblemWorkspaceRuntime'
+import { useLessonScratchActions } from './ScratchPad/LessonScratchActionsContext'
+import { MathCompanion } from './MathCompanion'
+import { PracticePetReward } from '@rosie/ui'
 import { Button } from '@rosie/ui/themes'
 
 type Props = Omit<
@@ -41,6 +44,7 @@ export default function ProblemWorkspace({
   const { user } = useAuth()
   const scratchCtx = useProblemScratchContext()
   const runtime = useProblemWorkspaceRuntime()
+  const lastReward = useLessonScratchActions()?.lastReward
   const [localDontKnow, setLocalDontKnow] = useState(false)
   const [settling, setSettling] = useState(false)
   const [flash, setFlash] = useState<string | null>(null)
@@ -110,6 +114,7 @@ export default function ProblemWorkspace({
 
   return (
     <>
+      {!runtime && <MathCompanion problem={problem} />}
       <QuestionLayout
         {...layoutProps}
         problemId={problem.id}
@@ -121,6 +126,9 @@ export default function ProblemWorkspace({
         }
         answerActions={answerActions}
       />
+      {!runtime && lastReward && lastReward.owner === user?.id && lastReward.problemId === problem.id && (
+        <PracticePetReward key={lastReward.attemptId} subject="math" amount={1} />
+      )}
       {flash && (
         <div className="shadow-sticker pointer-events-none fixed top-16 left-1/2 z-[130] -translate-x-1/2 rounded-full bg-amber-800 px-4 py-2 text-[13px] font-semibold text-white">
           {flash}

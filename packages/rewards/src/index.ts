@@ -1,4 +1,4 @@
-// @rosie/rewards — shared gamification: stars HUD, coin wallet, vouchers.
+// @rosie/rewards — shared gamification: element HUD, learning wallet, vouchers.
 export { default as ColoredStar } from './ColoredStar'
 export { default as StarProgressBar } from './StarProgressBar'
 export { default as StarHud } from './StarHud'
@@ -10,6 +10,9 @@ export * from './star-types'
 export * from './star-audio'
 export * from './useStarEarning'
 export * from './useCalcWallet'
+export * from './rosieExchange'
+export * from './rosieShop'
+export * from './useRosieWallet'
 export * from './useVoucherCatalog'
 export * from './useCalcVouchers'
 export { DrawCard } from './DrawCard'

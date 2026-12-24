@@ -10,6 +10,7 @@ import ScheduledPages from '@/components/workbook/ScheduledPages'
 import { ChineseDailyCard, setActiveChineseBook } from '@rosie/chinese'
 import type { WordEntry } from '@rosie/core'
 import AdaptivePlanTodayCard from './AdaptivePlanTodayCard'
+import { PlanCompanion } from '../spirit-pets/PlanCompanion'
 import { TodayPlanOverviewCards } from './TodayPlanOverview'
 import { useTodayPlanOverview } from './TodayPlanSummary'
 
@@ -248,6 +249,7 @@ export default function TodayDashboard({
   const {
     today,
     isActualToday,
+    planSummary,
     overviewCards,
     homeworkDone,
     loadingDetails,
@@ -685,6 +687,7 @@ export default function TodayDashboard({
           {resetToast}
         </div>
       )}
+      {isActualToday && <PlanCompanion plan={planSummary} />}
       <TodayPlanOverviewCards
         cards={overviewCards}
         linkable={date === undefined}

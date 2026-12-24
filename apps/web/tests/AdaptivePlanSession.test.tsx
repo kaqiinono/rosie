@@ -34,7 +34,8 @@ vi.mock('@rosie/core', async original => ({
   useImmersive: () => ({ isImmersive: true, setIsImmersive: vi.fn() }),
   usePracticePendingLifecycle: () => ({ flushCloudNow: vi.fn() }),
 }))
-vi.mock('@rosie/rewards', () => ({
+vi.mock('@rosie/rewards', async original => ({
+  ...await original<typeof import('@rosie/rewards')>(),
   useStarHud: () => ({ awardStars: async () => true, session: { red: 0 } }),
   StarProgressBar: () => null,
 }))

@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import type { AnswerCheckResult, Problem } from '@rosie/core'
+import { reportMathResult } from '../components/shared/MathCompanion'
 import { useAuth } from '@rosie/core'
 import {
   checkProblemAnswer,
@@ -14,7 +15,7 @@ import { submitPracticeAttempt } from '@rosie/math-kit/utils/submitPracticeAttem
 import { useProblemWorkspaceRuntime } from '@rosie/math-kit/components/shared/ProblemWorkspaceRuntime'
 
 export interface ProblemAnswerContext {
-  handleSolve: (id: string) => void
+  handleSolve: (id: string, attemptId?: string) => void
   addWrong: (id: string) => void
 }
 
@@ -46,7 +47,7 @@ export function useProblemAnswer(
     async (correct: boolean, answerSnapshot: unknown) => {
       if (!user || runtime?.preview) return
       const inProgress = await findInProgressAttempt(user.id, problem.id, null)
-      await submitPracticeAttempt({
+      return submitPracticeAttempt({
         userId: user.id,
         problem,
         section: scratchCtx?.section ?? 'lesson',
@@ -76,8 +77,9 @@ export function useProblemAnswer(
       submittingRef.current = true
 
       void (async () => {
+        let attemptId: string | undefined
         try {
-          await persistAttempt(result.ok, input)
+          attemptId = (await persistAttempt(result.ok, input))?.attemptId
         } catch {
           setFeedback({ ok: false, message: '记录失败，请稍后重试' })
           setHasAttempted(false)
@@ -87,8 +89,9 @@ export function useProblemAnswer(
 
         try {
           setFeedback(result)
+          if (!runtime?.preview) reportMathResult(problem.id,result.ok)
           if (result.ok && !runtime?.preview) {
-            await ctx.handleSolve(problem.id)
+            await ctx.handleSolve(problem.id, attemptId)
             options?.onCorrect?.(result)
           }
           if (runtime) {

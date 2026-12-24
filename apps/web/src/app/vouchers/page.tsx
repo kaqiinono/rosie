@@ -2,31 +2,17 @@
 
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
-import { PageAccountRow, PageBreadcrumb } from '@rosie/ui'
+import { AppDialog, PageAccountRow, PageBreadcrumb, StickerCard } from '@rosie/ui'
 import { Button } from '@rosie/ui/themes'
-import { supabase, todayStr, useAuth, voucherSolidClass } from '@rosie/core'
-import { useCalcWallet } from '@rosie/rewards'
-import { useCalcVouchers } from '@rosie/rewards'
-import { templateTotalPrice, useVoucherCatalog } from '@rosie/rewards'
-import { VoucherCard } from '@rosie/calc'
-import { playSfx } from '@rosie/calc'
-import { launchConfetti } from '@rosie/core'
-import type { VoucherCategory, VoucherTemplate } from '@rosie/core'
-import { ColoredStar } from '@rosie/rewards'
+import { launchConfetti, useAuth, voucherSolidClass, type VoucherCategory, type VoucherTemplate } from '@rosie/core'
+import { VoucherCard, playSfx } from '@rosie/calc'
 import {
-  StarAdjustmentPanel,
-  STAR_COLOR_HEX,
-  STAR_UNIT_PRICE_LABEL,
-  formatYuan,
-  starBalanceValueYuan,
-  templatePriceYuan,
-  type StarColor,
+  ColoredStar, StarAdjustmentPanel, STAR_COLOR_HEX, STAR_COLORS, templateTotalPrice,
+  useCalcWallet, useCalcVouchers, useVoucherCatalog, voucherPrices, type StarColor,
 } from '@rosie/rewards'
 
-const COLOR_TO_SOURCE: Record<StarColor, 'calc' | 'english' | 'math'> = {
-  yellow: 'calc',
-  red: 'english',
-  blue: 'math',
+const PRACTICE_LINKS: Record<StarColor, string> = {
+  yellow: '/calc', red: '/english/words', blue: '/math', cloud: '/chinese',
 }
 
 export default function VouchersPage() {
@@ -34,6 +20,7 @@ export default function VouchersPage() {
   const wallet = useCalcWallet(user)
   const { vouchers, redeem, markUsed, refresh: refreshVouchers, isLoading, error: voucherError } = useCalcVouchers(user)
   const catalog = useVoucherCatalog(user)
+  const [offer, setOffer] = useState<VoucherTemplate | null>(null)
   const [redeeming, setRedeeming] = useState<VoucherCategory | null>(null)
   const [spendNotice, setSpendNotice] = useState<string | null>(null)
   const [marking, setMarking] = useState<string | null>(null)
@@ -55,44 +42,17 @@ export default function VouchersPage() {
     return { available: a, used: u }
   }, [vouchers])
 
-  const canAffordTemplate = (t: VoucherTemplate): boolean =>
-    walletReady &&
-    wallet.yellowBalance >= t.priceYellow &&
-    wallet.redBalance >= t.priceRed &&
-    wallet.blueBalance >= t.priceBlue
-
+  const { balancesByColor } = wallet
+  const canAffordTemplate = (t: VoucherTemplate) => {
+    const prices = voucherPrices(t)
+    return walletReady && STAR_COLORS.every(color => balancesByColor[color] >= prices[color])
+  }
   const affordableCount = shopTemplates.filter(canAffordTemplate).length
 
-  const balancesByColor = useMemo(
-    (): Record<StarColor, number> => ({
-      yellow: wallet.yellowBalance,
-      red: wallet.redBalance,
-      blue: wallet.blueBalance,
-    }),
-    [wallet.yellowBalance, wallet.redBalance, wallet.blueBalance],
-  )
-
-  const valueByColor = useMemo(
-    (): Record<StarColor, number> => ({
-      yellow: starBalanceValueYuan('yellow', balancesByColor.yellow),
-      red: starBalanceValueYuan('red', balancesByColor.red),
-      blue: starBalanceValueYuan('blue', balancesByColor.blue),
-    }),
-    [balancesByColor],
-  )
-
-  const totalValueYuan = useMemo(
-    () => valueByColor.yellow + valueByColor.red + valueByColor.blue,
-    [valueByColor],
-  )
-
   const handleRedeem = async (t: VoucherTemplate) => {
-    if (redeeming) return
-    if (!canAffordTemplate(t)) return
-    const costStr = `口算 ${t.priceYellow}⭐ · 英语 ${t.priceRed}⭐ · 数学 ${t.priceBlue}⭐`
-    const yuanStr = formatYuan(templatePriceYuan(t))
-    if (!window.confirm(`确定花 ${costStr}（${yuanStr}）兑换【${t.label}】？`)) return
+    if (redeeming || !canAffordTemplate(t)) return
     setRedeeming(t.category)
+    setSpendNotice(null)
     try {
       const v = await redeem(t)
       if (v) {
@@ -100,38 +60,20 @@ export default function VouchersPage() {
         playSfx('redeem', true)
         launchConfetti(40)
       } else {
-        alert('兑换失败，请重试')
+        setSpendNotice('未能确认兑换结果，请核对最新的余额、奖券和标价。')
+        await Promise.allSettled([wallet.refresh(), catalog.refresh()])
       }
     } finally {
       setRedeeming(null)
+      setOffer(null)
     }
   }
 
   const handleSpendStars = async (color: StarColor, amount: number) => {
     if (!user || !walletReady || amount <= 0) return
     setSpendNotice(null)
-    const balance = balancesByColor[color]
-    const shapeLabel = STAR_COLOR_HEX[color].shapeLabel
-    if (amount > balance) {
-      setSpendNotice(`余额不足，当前只有 ${balance} 颗${shapeLabel}`)
-      return
-    }
-    try {
-      const { error } = await supabase.from('star_sessions').insert({
-        user_id: user.id,
-        date: todayStr(),
-        source: COLOR_TO_SOURCE[color],
-        coins_earned: -amount,
-      })
-      if (error) throw error
-    } catch (error) {
-      console.error('[star_sessions] vouchers spend failed', { color, amount, error })
-      setSpendNotice('暂时无法确认消费结果，请先核对余额。')
-      await wallet.refresh()
-      return
-    }
-    await wallet.refresh()
-    setSpendNotice(`已消费 ${amount} 颗${shapeLabel}`)
+    const ok = await wallet.spendElements(color, amount)
+    setSpendNotice(ok ? `已消费 ${amount} ${STAR_COLOR_HEX[color].shapeLabel}` : '暂时无法确认消费结果，请先核对余额。')
   }
 
   const handleMarkUsed = async (id: string) => {
@@ -172,6 +114,7 @@ export default function VouchersPage() {
               <ColoredStar color="yellow" size={18} />
               <ColoredStar color="red" size={18} />
               <ColoredStar color="blue" size={18} />
+              <ColoredStar color="cloud" size={18} />
             </div>
             <span
               className="truncate text-[17px] font-extrabold tracking-tight sm:ml-1 sm:text-[19px]"
@@ -186,175 +129,48 @@ export default function VouchersPage() {
       <main className="mx-auto max-w-[640px] space-y-5 px-3 pt-5 pb-16 sm:space-y-6 sm:px-4 sm:pt-6">
         {Boolean(wallet.error) ? (
           <div role="alert" className="flex items-center justify-between gap-3 text-sm font-bold">
-            暂时无法核对星星余额，消费和兑换已暂停。
+            暂时无法核对元素余额，消费和兑换已暂停。
             <Button onClick={() => void wallet.refresh()}>重新读取</Button>
           </div>
         ) : (
           <>
-        {/* ── Star balance hero ── */}
-        <section
-          className="relative overflow-hidden rounded-3xl p-4 sm:p-6"
-          style={{
-            background: 'rgba(244,63,94,0.08)',
-            border: '1.5px solid rgba(245,158,11,0.22)',
-            boxShadow: '0 3px 0 rgba(251,191,36,.3), inset 0 1px 0 rgba(255,255,255,0.6)',
-          }}
-        >
-          {/* Decorative glow orbs */}
-          <div
-            className="pointer-events-none absolute -top-10 -right-10 h-36 w-36 rounded-full"
-            style={{
-              background: 'rgba(251,191,36,0.28)',
-            }}
-          />
-          <div
-            className="pointer-events-none absolute -bottom-8 -left-8 h-28 w-28 rounded-full"
-            style={{
-              background: 'rgba(59,130,246,0.22)',
-            }}
-          />
-
-          <div className="relative text-center">
-            <div className="flex items-end justify-between gap-3">
-              <div className="text-left">
-                <div
-                  className="text-[11px] font-extrabold tracking-[0.22em] uppercase"
-                  style={{ color: '#92400e' }}
-                >
-                  我的星星余额
-                </div>
-                <div className="mt-1 text-[10px] font-bold text-slate-500">
-                  星星 1 毛 · 月亮 2 毛 · 太阳 1 元
-                </div>
-              </div>
-              <div className="text-right">
-                <div className="text-[10px] font-bold text-slate-500">合计面值</div>
-                <div
-                  className="font-fredoka text-[24px] leading-none font-black tabular-nums sm:text-[28px]"
-                  style={{ color: '#92400e' }}
-                >
-                  {formatYuan(totalValueYuan)}
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-3 grid grid-cols-3 gap-2">
-              {[
-                {
-                  color: 'yellow' as const,
-                  label: '口算',
-                  value: wallet.yellowBalance,
-                  bg: 'rgba(245,158,11,0.14)',
-                  border: 'rgba(245,158,11,0.55)',
-                  href: '/calc',
-                  emoji: '🧮',
-                },
-                {
-                  color: 'red' as const,
-                  label: '英语',
-                  value: wallet.redBalance,
-                  bg: 'rgba(239,68,68,0.14)',
-                  border: 'rgba(239,68,68,0.55)',
-                  href: '/english/words',
-                  emoji: '📖',
-                },
-                {
-                  color: 'blue' as const,
-                  label: '数学',
-                  value: wallet.blueBalance,
-                  bg: 'rgba(37,99,235,0.14)',
-                  border: 'rgba(37,99,235,0.55)',
-                  href: '/math',
-                  emoji: '🔢',
-                },
-              ].map((c) => {
-                const hex = STAR_COLOR_HEX[c.color]
-                return (
-                  <Link
-                    key={c.color}
-                    href={c.href}
-                    aria-label={`去${c.label}赚${hex.shapeLabel}`}
-                    className="group relative block cursor-pointer overflow-hidden rounded-2xl px-1.5 py-2.5 no-underline transition-all hover:-translate-y-0.5 sm:px-2 sm:py-3"
-                    style={{
-                      background: `${c.bg}`,
-                      border: `1.5px solid ${c.border}`,
-                      boxShadow: `0 4px 16px ${hex.primary}33, inset 0 1px 0 rgba(255,255,255,0.6)`,
-                    }}
-                  >
-                    {/* corner color flag for unmistakable category tag */}
-                    <div
-                      className="pointer-events-none absolute -top-2 -right-2 h-12 w-12 rounded-full opacity-55"
-                      style={{
-                        background: `${hex.primary}`,
-                      }}
-                      aria-hidden
-                    />
-                    <div className="relative flex justify-center">
-                      <ColoredStar color={c.color} size={30} withBadge glow={10} />
-                    </div>
-                    <div
-                      className="font-fredoka mt-1.5 text-center text-[22px] leading-none font-black tabular-nums sm:text-[26px]"
-                      style={{ color: hex.outline }}
-                    >
-                      {c.value}
-                    </div>
-                    <div
-                      className="mx-auto mt-1 inline-flex rounded-full px-1.5 py-0.5 text-[9px] font-extrabold tabular-nums sm:text-[10px]"
-                      style={{
-                        background: `${hex.primary}18`,
-                        color: hex.outline,
-                        border: `1px solid ${hex.border}`,
-                      }}
-                    >
-                      {STAR_UNIT_PRICE_LABEL[c.color]}
-                    </div>
-                    <div
-                      className="font-fredoka mt-1 text-center text-[13px] font-black tabular-nums sm:text-[14px]"
-                      style={{ color: hex.outline }}
-                    >
-                      {formatYuan(valueByColor[c.color])}
-                    </div>
-                    <div className="mt-1.5 flex justify-center">
-                      <span
-                        className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-extrabold transition-transform group-hover:translate-x-0.5 sm:text-[12px]"
-                        style={{
-                          background: `${hex.primary}2e`,
-                          color: hex.outline,
-                          border: `1px solid ${hex.primary}99`,
-                        }}
-                      >
-                        <span aria-hidden>{c.emoji}</span>
-                        <span>去{c.label}</span>
-                        <span aria-hidden className="font-black">
-                          →
-                        </span>
-                      </span>
-                    </div>
-                  </Link>
-                )
-              })}
-            </div>
-
-            <div className="mt-3 min-h-[22px]">
-              {affordableCount > 0 ? (
-                <p className="text-[13px] font-bold" style={{ color: '#047857' }}>
-                  ✨ 可兑换 {affordableCount} 种奖券，快去选一个吧！
-                </p>
-              ) : (
-                <p className="text-[13px] font-semibold" style={{ color: '#475569' }}>
-                  收集三种颜色的星星，解锁更多奖券
-                </p>
-              )}
-            </div>
+        <StickerCard as="section" tone="paper" size="md">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-bold">我的学习元素</h2>
+            <Button asChild color="teal" variant="soft" size="2">
+              <Link href="/spirit-pets" prefetch={false}>去喂灵宠</Link>
+            </Button>
           </div>
-        </section>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {STAR_COLORS.map(color => {
+              const theme = STAR_COLOR_HEX[color]
+              return (
+                <StickerCard key={color} asChild interactive size="sm" elevation="sm">
+                  <Link href={PRACTICE_LINKS[color]} className="grid justify-items-center gap-1 no-underline">
+                    <div className="flex items-center gap-1 text-sm font-bold">
+                      <ColoredStar color={color} size={22} glow={0} />
+                      {theme.shapeLabel}
+                    </div>
+                    <strong className="text-2xl tabular-nums" style={{ color: theme.outline }}>
+                      {walletReady ? balancesByColor[color] : '…'}
+                    </strong>
+                    <span className="text-text-secondary text-xs">去练{theme.cnLabel} →</span>
+                  </Link>
+                </StickerCard>
+              )
+            })}
+          </div>
+          <p className="text-text-secondary mt-3 text-center text-sm">
+            {affordableCount ? `可以兑换 ${affordableCount} 种奖券` : '练习获得元素，再来换奖券吧！'}
+          </p>
+        </StickerCard>
 
         <StarAdjustmentPanel
           balances={balancesByColor}
           disabled={!walletReady}
           showAdd={false}
-          title="消费星星"
-          helperText="手工扣除当前账户的星星余额"
+          title="消费学习元素"
+          helperText="手工扣除当前账户的元素余额"
           onAdjust={(color, amount) => handleSpendStars(color, amount)}
         />
         {spendNotice && (
@@ -389,30 +205,20 @@ export default function VouchersPage() {
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-2.5">
             {shopTemplates.map((t) => {
               const meta = { emoji: t.emoji, label: t.label, gradient: t.gradient }
-              const [py, pr, pb] = [t.priceYellow, t.priceRed, t.priceBlue]
+              const prices = voucherPrices(t)
               const canAfford = canAffordTemplate(t)
               const isRedeeming = redeeming === t.category
-              const missY = Math.max(0, py - wallet.yellowBalance)
-              const missR = Math.max(0, pr - wallet.redBalance)
-              const missB = Math.max(0, pb - wallet.blueBalance)
-              const priceList = [
-                { color: 'yellow' as const, value: py },
-                { color: 'red' as const, value: pr },
-                { color: 'blue' as const, value: pb },
-              ].filter((c) => c.value > 0)
-              const priceYuan = templatePriceYuan(t)
-              const missList = [
-                { color: 'yellow' as const, miss: missY },
-                { color: 'red' as const, miss: missR },
-                { color: 'blue' as const, miss: missB },
-              ].filter((c) => c.miss > 0)
+              const priceList = STAR_COLORS.map(color => ({ color, value: prices[color] })).filter(item => item.value > 0)
+              const missList = priceList.map(({ color, value }) => ({
+                color, miss: value - balancesByColor[color],
+              })).filter(item => item.miss > 0)
               return (
                 // native-ok: 兑换券卡片是多层叠加（着色底、悬停光、多行内容）的容器按钮，Radix Button 会居中挤压
                 <button
                   key={t.category}
                   type="button"
                   disabled={!canAfford || !!redeeming}
-                  onClick={() => handleRedeem(t)}
+                  onClick={() => setOffer(t)}
                   className="group relative flex min-h-[140px] flex-col overflow-hidden rounded-2xl p-3 text-left transition-all duration-200 sm:min-h-[150px]"
                   style={{
                     background: canAfford ? 'rgba(255,255,255,0.88)' : 'rgba(248,250,252,0.75)',
@@ -494,12 +300,7 @@ export default function VouchersPage() {
                             )
                           })}
                         </div>
-                        <div
-                          className="mt-1 text-[11px] font-extrabold tabular-nums"
-                          style={{ color: '#047857' }}
-                        >
-                          ≈ {formatYuan(priceYuan)}
-                        </div>
+                        {!priceList.length && <span className="text-xs">无需元素</span>}
                       </>
                     ) : (
                       <>
@@ -515,9 +316,6 @@ export default function VouchersPage() {
                               {c.value}
                             </span>
                           ))}
-                        </div>
-                        <div className="mt-0.5 text-[10px] font-bold text-slate-400 tabular-nums">
-                          ≈ {formatYuan(priceYuan)}
                         </div>
                       </>
                     )}
@@ -567,6 +365,34 @@ export default function VouchersPage() {
           </>
         )}
 
+        {offer && (
+          <AppDialog open presentation="bottom-drawer" title={`兑换「${offer.label}」`}
+            closeDisabled={!!redeeming} onOpenChange={open => { if (!open) setOffer(null) }}
+            footer={<div className="flex justify-end gap-2">
+              <Button variant="soft" color="gray" disabled={!!redeeming} onClick={() => setOffer(null)}>取消</Button>
+              <Button loading={!!redeeming} disabled={!canAffordTemplate(offer)} onClick={() => void handleRedeem(offer)}>
+                确认兑换
+              </Button>
+            </div>}>
+            <div className="grid gap-3">
+              {STAR_COLORS.map(color => {
+                const cost = voucherPrices(offer)[color]
+                if (!cost) return null
+                return (
+                  <div key={color} className="flex items-center gap-2 text-sm font-bold">
+                    <ColoredStar color={color} glow={0} />
+                    {STAR_COLOR_HEX[color].shapeLabel} −{cost}
+                    <span className="ml-auto tabular-nums">
+                      {balancesByColor[color] >= cost ? `剩余 ${balancesByColor[color] - cost}` : '余额不足'}
+                    </span>
+                  </div>
+                )
+              })}
+              {!templateTotalPrice(offer) && <p>这张券无需消耗元素。</p>}
+            </div>
+          </AppDialog>
+        )}
+
         {(Boolean(voucherError) || markFailed) && (
           <div role="alert" className="flex items-center justify-between gap-3 text-sm font-bold">
             {voucherError ? '奖券读取失败，请重新读取。' : '未能确认这张奖券的使用状态，请先核对最新记录。'}
@@ -600,7 +426,7 @@ export default function VouchersPage() {
               还没有奖券
             </div>
             <div className="mt-1.5 text-[13px] font-semibold" style={{ color: '#64748b' }}>
-              快去赚星星，兑换你的第一张奖券吧
+              快去收集学习元素，兑换你的第一张奖券吧
             </div>
           </div>
         )}

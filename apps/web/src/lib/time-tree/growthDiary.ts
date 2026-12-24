@@ -65,6 +65,14 @@ export function growthDiary(tree: TreeData) {
   }
 
   for (const spend of tree.tomatoSpends ?? []) {
+    if (spend.kind === 'focus' || spend.kind === 'fox') {
+      const focus = spend.kind === 'focus'
+      const day = dayByDate.get(dayOf(spend.t))
+      if (day && focus) day.tomatoes += spend.amount
+      entries.push({ id: spend.id, t: spend.t, icon: focus ? '🍅' : '🦊',
+        text: focus ? '自由专注收获' : '投喂九尾狐', tomatoChange: focus ? spend.amount : -spend.amount })
+      continue
+    }
     entries.push({
       id: `spend:${spend.id}`,
       t: spend.t,

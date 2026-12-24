@@ -142,7 +142,7 @@ const groups = [
       {
         href: '/vouchers',
         title: '我的奖券',
-        description: '用星星兑换奖券',
+        description: '用学习元素兑换奖券',
         illustration: art.vouchers,
         tone: 'amber',
       },

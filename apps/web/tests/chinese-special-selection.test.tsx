@@ -180,9 +180,10 @@ it('自测平铺各类题组，练习和错题按所选题组并集出题，看�
   click('开始练习')
   await waitFor(() => expect(pictures).toHaveBeenCalledOnce())
   const writing = pictures.mock.calls[0][0]
-  expect(writing).toHaveLength(15)
-  expect(writing[0]).toBe('picture-story')
-  expect(writing.slice(1).every(id => id.startsWith('four-pictures-'))).toBe(true)
+  expect(writing).toHaveLength(14)
+  expect(writing[0]).toBe('four-pictures-red-ball')
+  expect(writing[13]).toBe('four-pictures-paper-plane')
+  expect(writing.every(id => id.startsWith('four-pictures-'))).toBe(true)
   expect(regular).toHaveBeenCalledTimes(4)
   vi.doUnmock('../../../packages/chinese/src/context/ChineseContext')
   vi.doUnmock('../../../packages/chinese/src/final-review/useReviewProgress')

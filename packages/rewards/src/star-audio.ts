@@ -44,7 +44,7 @@ function glide(c: AudioContext, fromHz: number, toHz: number, durMs: number, typ
   osc.stop(t0 + durMs / 1000 + 0.05)
 }
 
-const COLOR_ROOT: Record<StarColor, number> = {
+const COLOR_ROOT = {
   yellow: 988,
   red: 1175,
   blue: 880,
@@ -58,7 +58,7 @@ export function playStarEarn(color: StarColor, amount: number, bonus: number = 0
   if (!c) return
   if (c.state === 'suspended') { try { void c.resume().catch(() => undefined) } catch { /* noop */ } }
 
-  const root = COLOR_ROOT[color]
+  const root = COLOR_ROOT[color === 'cloud' ? 'red' : color]
   glide(c, root, root * 1.5, 110, 'sine', 0.14, 0)
   glide(c, root * 1.25, root * 2, 110, 'sine', 0.10, 50)
   if (amount >= 3) {

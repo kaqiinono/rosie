@@ -119,15 +119,6 @@ export const expressionItems: ReviewItem[] = [
     answer: '　　小老鼠一下子跳下椅子，躲到桌脚后面。它想，猫会不会从屏幕里跳出来呀？',
     tip: '先把动作写清楚，再读读心里话，看它和当时的情景能不能接上。',
   }]),
-  {
-    id: 'picture-story', topic: 'expression', unit: 7, lessonKey: 'u7-garden', group: '园地写话',
-    title: '看图写话：把两幅图连成一个故事', source: '原创练习，联系教材第 93 页', write: true,
-    study: '先看天气和人物的表情，再比较两幅图中伞的位置。想象中间发生了什么，让第二幅图的变化有个原因。',
-    prompt: '仔细观察两幅图。小兔发现了什么？接着它会说什么、做什么？最后小鸡的心情怎样？请把故事写下来。',
-    answer: '　　下雨了，小兔撑着伞往家走。路边的小鸡淋着雨，冷得直发抖。小兔跑过去说：“快来，我们一起走吧！”它把伞往小鸡那边挪了挪。小鸡笑着说：“谢谢你！”',
-    tip: '两幅图之间补一个动作或一句话。别漏了小鸡从发抖到微笑的变化。也可以给故事起个名字。',
-  },
-
   ...practice(4, 44, '课后小练笔', [{
     id: 'stone', title: '黄山奇石：给石头取名，写出相像之处',
     study: '先看石头像什么，再用“好像”或“真像”写出姿势和动作。名字可以从想象出的画面中来。',
@@ -177,9 +168,9 @@ export const expressionItems: ReviewItem[] = [
     answer: '我第一次跳绳只能跳两下，后来一口气跳了十下。同桌说：“你每天都来练，跳得越来越稳了！”我听了特别开心，想接着挑战二十下。',
     tip: '“真棒”后面再说一个看得见的进步，别人就知道自己哪里做得好。',
   }], 'u8-l21'),
-  ...writingStories.map((story): ReviewItem => ({
+  ...writingStories.map((story, index): ReviewItem => ({
     id: 'four-pictures-' + story.slug, topic: 'expression', unit: 7, lessonKey: 'u7-garden',
-    group: '看图写话 · 四幅图', source: '原创拓展', priority: 'extra', write: true,
+    group: '看图写话 · 四幅图', source: `双阶练习第 ${index + 2} 页`, priority: 'extra', write: true,
     title: story.title, prompt: story.prompt, story,
     study: story.idioms.map(([word]) => word).join('、'),
     tip: story.actions.join('、'), answer: story.parts.join(''),

@@ -1,5 +1,7 @@
 'use client'
 
+import { PracticeCompanion } from '@rosie/ui'
+
 import { exchangePracticeCodes, exchangeDayCodes, exchangeSessionCodes } from '../../utils/englishQuizCodec'
 import { questionStars } from '../../utils/englishQuestionTypes'
 import { useState, useMemo, useCallback, useRef, useEffect, type MutableRefObject } from 'react'
@@ -303,11 +305,9 @@ export default function WeeklyPlanSession({
 
   const [curQ, setCurQ] = useState(() => snap0?.curQ ?? 0)
   const [score, setScore] = useState(() => snap0?.quizResults.filter((r) => r.correct).length ?? 0)
-  const [lastStarsEarned, setLastStarsEarned] = useState(0)
-  // Actual ⭐ awarded during the current quiz run (main pass + reinforcement/rescue + 连对加成).
-  // The done-screen "获得 N 颗星星" must equal this, NOT a base-point recompute — otherwise it
-  // is silently capped at the main-round target and never reflects the bonus rounds.
-  const starsAwardedThisRunRef = useRef(createRoundStars())
+  const [lastStarsEarned, setLastStarsEarned] = useState(snap0?.starsAwarded ?? 0)
+  // The result includes confirmed receipts for the main quiz and all its extra questions.
+  const starsAwardedThisRunRef = useRef(createRoundStars(snap0?.starsAwarded, snap0?.rewardRoundId))
   const quizResultBuffer = useRef<PlanPracticeResult[]>([])
   // 🎈 帮助按钮：每揭一个字母 helpClicks[wordKey] += 1；练习结束后按计数追加 Type-C 巩固题。
   const [helpClicks, setHelpClicks] = useState<Record<string, number>>({})
@@ -337,6 +337,8 @@ export default function WeeklyPlanSession({
     if (phase !== 'study' && phase !== 'quiz') return null
     return {
       version: 3,
+      rewardRoundId: starsAwardedThisRunRef.current.id,
+      starsAwarded: starsAwardedThisRunRef.current.total,
       savedAt: new Date().toISOString(),
       ...(dailyAssignment !== undefined ? { dailyAssignment } : {}),
       phase,
@@ -416,7 +418,7 @@ export default function WeeklyPlanSession({
       latestSessionAt.current = stash.savedAt
       writeLocalSessionSnapshot(user?.id, plan.id, stash)
     }
-  }, [user?.id, plan.id, phase, buildCurrentStash])
+  }, [user?.id, plan.id, phase, buildCurrentStash, lastStarsEarned])
 
   const cnDays = useMemo(() => getWeekDayLabels(plan.weekStartDay), [plan.weekStartDay])
 
@@ -437,18 +439,20 @@ export default function WeeklyPlanSession({
 
   const updateDayProgress = useCallback(
     async (date: string, progress: WeekDayProgress) => {
+      if (!user) return false
       const current = planRef.current
       const updated: WeeklyPlan = {
         ...current,
         progress: { ...current.progress, [date]: progress },
       }
+      const saved = await saveProgressToCloud(user.id, updated, { date })
+      if (!saved) return false
       planRef.current = updated
       setPlan(updated)
-      if (!user) return
-      const saved = await saveProgressToCloud(user.id, updated, { date })
-      if (saved && englishPlanDayCompleted(updated, date) && !englishPlanDayCompleted(current, date)) {
+      if (englishPlanDayCompleted(updated, date) && !englishPlanDayCompleted(current, date)) {
         notifyPlanCompletion(user.id, 'english', date)
       }
+      return true
     },
     [user],
   )
@@ -605,6 +609,11 @@ export default function WeeklyPlanSession({
   const resumePendingSession = useCallback(() => {
     const snap = pickBestPendingSnapshot(user?.id, plan.id, plan.pendingSession, dailyAssignment, Boolean(plan.practice))
     if (!snap || (embedded && startDate && snap.selectedDate !== startDate)) return
+    if (starsAwardedThisRunRef.current.id !== snap.rewardRoundId) {
+      starsAwardedThisRunRef.current = createRoundStars(snap.starsAwarded, snap.rewardRoundId)
+    }
+    setSessionError('')
+    setLastStarsEarned(starsAwardedThisRunRef.current.total)
     applySnapshotToState(snap, entriesByKey, {
       setSelectedDate,
       setCurrentSubTask,
@@ -620,6 +629,7 @@ export default function WeeklyPlanSession({
   }, [user?.id, plan.id, plan.pendingSession, plan.practice, entriesByKey, setIsImmersive, embedded, startDate, dailyAssignment])
 
   const startQuiz = useCallback(() => {
+    setSessionError('')
     const seed = Date.now()
     const shuffled = shuffle(words, seed)
     const groups = shuffled.map((w) => {
@@ -693,7 +703,12 @@ export default function WeeklyPlanSession({
       }
       if (info.finalCorrect) {
         const amount = questionStars(q.type)
-        starsAwardedThisRunRef.current.track(amount, awardStars('red', amount, { soundOnly: true }))
+        const round = starsAwardedThisRunRef.current
+        round.track(amount, awardStars('red', amount, {
+          soundOnly: true, operationId: `weekly:${round.id}:${curQ}`,
+        }), total => {
+          if (round === starsAwardedThisRunRef.current && !sessionSettling.current) setLastStarsEarned(total)
+        })
       }
     },
     [quizQs, curQ, awardStars, rescue, helpClicks, plan.practice, assignmentKey],
@@ -785,12 +800,13 @@ export default function WeeklyPlanSession({
       mainPassSnapshot?.score ?? quizResultBuffer.current.filter((r) => r.correct).length
     const baseTotal = mainPassSnapshot?.total ?? quizQs.length
     const pct = baseTotal > 0 ? Math.round((baseScore / baseTotal) * 100) : 0
+    let progressSaved = Promise.resolve(false)
     if (selectedDate) {
       const existing = planRef.current.progress[selectedDate] ?? {}
 
       if (currentSubTask === 'all') {
         // Original behavior: mark the whole day done
-        void updateDayProgress(selectedDate, {
+        progressSaved = updateDayProgress(selectedDate, {
           quizDone: true,
           lastScore: pct,
           completedAt: todayStr(),
@@ -805,7 +821,7 @@ export default function WeeklyPlanSession({
         const hasPreview = session.some((s) => s.kind === 'preview')
         const quizDone = consolidateDone === true && (!hasPreview || previewDone === true)
 
-        void updateDayProgress(selectedDate, {
+        progressSaved = updateDayProgress(selectedDate, {
           ...existing,
           quizDone,
           lastScore: pct,
@@ -841,12 +857,19 @@ export default function WeeklyPlanSession({
         masteryBatch.push({ ...r, correct: r.correct })
       }
     }
-    recordBatch(masteryBatch)
     const round = starsAwardedThisRunRef.current
     sessionSettling.current = true
-    void round.settled().then(total => {
+    setSessionError('')
+    setIsSettling(true)
+    void Promise.all([progressSaved, round.settled()]).then(([saved, total]) => {
       sessionSettling.current = false
+      setIsSettling(false)
       if (round !== starsAwardedThisRunRef.current) return
+      if (!saved) {
+        setSessionError('练习进度暂时无法保存，请重试。')
+        return
+      }
+      recordBatch(masteryBatch)
       setLastStarsEarned(total)
       quizResultBuffer.current = []
       setPhase('done')
@@ -1467,21 +1490,27 @@ export default function WeeklyPlanSession({
           {(currentQuestion.type === 'D' || currentQuestion.type === 'F') && (
             <div className="ml-auto hidden text-[11px] font-bold text-[var(--wm-text-dim)] sm:block">
               题型 {currentQuestion.type} ·{' '}
-              +{questionStars(currentQuestion.type)}⭐/题
+              +{questionStars(currentQuestion.type)}🌙/题
             </div>
           )}
         </div>
 
         {/* Live red star progress for this quiz */}
         <div className="mb-3 rounded-2xl border border-[rgba(244,63,94,.28)] bg-[rgba(244,63,94,.08)] px-4 py-2.5">
+          <div className="flex items-center gap-2">
+            <PracticeCompanion subject="english" pulse={runner.pulse} silent={runner.showHelp || runner.showPassageHint || (currentQuestion.type === 'C' && !runner.answered)} />
+            <div className="min-w-0 flex-1">
           <StarProgressBar
             color="red"
+            value={lastStarsEarned}
             target={Math.max(1, possibleStars)}
             label="本次练习红月亮"
             compact
             appearance="dark"
             layout="inline"
           />
+            </div>
+          </div>
         </div>
 
         {/*<RescueListBadge items={[...rescue.retryList, ...rescue.eatenList]} />*/}
@@ -1524,10 +1553,10 @@ export default function WeeklyPlanSession({
             再试一次
           </div>
         )}
-        {plan.practice && isSettling && <Text role="status" size="2">正在保存练习进度…</Text>}
-        {plan.practice && sessionError && <Flex gap="2" align="center">
+        {isSettling && <Text role="status" size="2">正在保存练习进度…</Text>}
+        {sessionError && <Flex gap="2" align="center">
           <Text role="alert" size="2">{sessionError}</Text>
-          <Button type="button" onClick={() => void finishConfiguredQuiz()}>重试保存</Button>
+          <Button type="button" onClick={nextQ}>重试保存</Button>
         </Flex>}
 
 

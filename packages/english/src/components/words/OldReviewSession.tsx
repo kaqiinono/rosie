@@ -11,6 +11,7 @@ import {
 } from '../../utils/english-helpers'
 import { fromStoredQuizType, toStoredQuizType } from '../../utils/englishQuizCodec'
 import { questionStars } from '../../utils/englishQuestionTypes'
+import { createRoundStars } from '../../utils/roundStars'
 import { getWordMasteryLevel } from '@rosie/core'
 import QuizQuestionBody from './QuizQuestionBody'
 import { useQuizRunner } from './useQuizRunner'
@@ -33,6 +34,8 @@ type Phase = 'study' | 'quiz' | 'done'
 
 interface OldReviewSnapshot<T = QuizType> {
   version: 1
+  rewardRoundId?: string
+  starsAwarded?: number
   phase: 'study' | 'quiz'
   studyIdx: number
   wordKeys: string[]
@@ -41,12 +44,10 @@ interface OldReviewSnapshot<T = QuizType> {
   quizResults: { key: string; correct: boolean; answeredAt?: string; evidence?: VocabularyEvidence }[]
 }
 
-const OLD_REVIEW_STORAGE_KEY = 'old_review_session'
-
-function loadOldReviewSnapshot(): OldReviewSnapshot | null {
-  if (typeof window === 'undefined') return null
+function loadOldReviewSnapshot(storageKey: string | null): OldReviewSnapshot | null {
+  if (!storageKey || typeof window === 'undefined') return null
   try {
-    const raw = sessionStorage.getItem(OLD_REVIEW_STORAGE_KEY)
+    const raw = sessionStorage.getItem(storageKey)
     if (!raw) return null
     const snap = JSON.parse(raw) as OldReviewSnapshot<unknown>
     if (snap.version !== 1) return null
@@ -61,12 +62,16 @@ function loadOldReviewSnapshot(): OldReviewSnapshot | null {
 }
 
 export default function OldReviewSession({ words, vocab, onBack }: OldReviewSessionProps) {
-  const { masteryMap, recordBatch } = useWordsContext()
+  const { user, masteryMap, recordBatch } = useWordsContext()
+  const storageKey = user ? `old_review_session:${user.id}` : null
   const { isImmersive, setIsImmersive } = useImmersive()
   const { awardStars } = useStarHud()
 
   // Read sessionStorage exactly once via a lazy-init state (immutable after mount)
-  const [snap0] = useState(() => loadOldReviewSnapshot())
+  const [snap0] = useState(() => loadOldReviewSnapshot(storageKey))
+  const round = useRef(createRoundStars(snap0?.starsAwarded, snap0?.rewardRoundId))
+  const [confirmed, setConfirmed] = useState(snap0?.starsAwarded ?? 0)
+  const [earned, setEarned] = useState(0)
   const hydrationDone = useRef(false)
 
   const [phase, setPhase] = useState<Phase>(() => snap0?.phase ?? 'study')
@@ -121,10 +126,10 @@ export default function OldReviewSession({ words, vocab, onBack }: OldReviewSess
   // Persist active session to sessionStorage on every relevant state change.
   // Cleared on 'done' or voluntary exit (flushAndBack); accidental exit keeps it.
   useEffect(() => {
-    if (typeof window === 'undefined') return
+    if (!storageKey || typeof window === 'undefined') return
     if (phase === 'done') {
       try {
-        sessionStorage.removeItem(OLD_REVIEW_STORAGE_KEY)
+        sessionStorage.removeItem(storageKey)
       } catch {
         /* noop */
       }
@@ -132,9 +137,11 @@ export default function OldReviewSession({ words, vocab, onBack }: OldReviewSess
     }
     try {
       sessionStorage.setItem(
-        OLD_REVIEW_STORAGE_KEY,
+        storageKey,
         JSON.stringify({
           version: 1,
+          rewardRoundId: round.current.id,
+          starsAwarded: confirmed,
           phase,
           studyIdx,
           wordKeys: sessionWordKeys,
@@ -148,7 +155,7 @@ export default function OldReviewSession({ words, vocab, onBack }: OldReviewSess
     } catch {
       /* noop */
     }
-  }, [phase, studyIdx, sessionWordKeys, quizQKeys, curQ])
+  }, [phase, studyIdx, sessionWordKeys, quizQKeys, curQ, storageKey, confirmed])
 
   // Flush any accumulated quiz results and exit — called on every exit path
   const flushAndBack = useCallback(() => {
@@ -157,16 +164,19 @@ export default function OldReviewSession({ words, vocab, onBack }: OldReviewSess
       quizResultBuffer.current = []
     }
     try {
-      sessionStorage.removeItem(OLD_REVIEW_STORAGE_KEY)
+      if (storageKey) sessionStorage.removeItem(storageKey)
     } catch {
       /* noop */
     }
     setIsImmersive(false)
     onBack()
-  }, [recordBatch, setIsImmersive, onBack])
+  }, [recordBatch, setIsImmersive, onBack, storageKey])
 
   const startQuiz = useCallback(() => {
     const qs = buildQuizQuestions(sessionWords, ['A', 'B', 'C'], Date.now())
+    round.current = createRoundStars()
+    setConfirmed(0)
+    setEarned(0)
     quizResultBuffer.current = []
     setQuizQKeys(qs.map((q) => ({ key: wordKey(q.word), type: q.type })))
     setCurQ(0)
@@ -188,7 +198,13 @@ export default function OldReviewSession({ words, vocab, onBack }: OldReviewSess
           evidence: vocabularyEvidence(q, info, (helpClicks[wordKey(q.word)] ?? 0) > 0),
         })
         if (info.finalCorrect) {
-          void awardStars('red', questionStars(q.type), { soundOnly: true })
+          const amount = questionStars(q.type)
+          const current = round.current
+          current.track(amount, awardStars('red', amount, {
+            soundOnly: true, operationId: `review:${current.id}:${curQ}`,
+          }), total => {
+            if (current === round.current) setConfirmed(total)
+          })
         }
       }
     },
@@ -243,6 +259,10 @@ export default function OldReviewSession({ words, vocab, onBack }: OldReviewSess
     }
     recordBatch(quizResultBuffer.current)
     quizResultBuffer.current = []
+    const completed = round.current
+    void completed.settled().then(total => {
+      if (round.current === completed) setEarned(total)
+    })
     setPhase('done')
   }, [curQ, quizQs, helpClicks, reinforcementAppended, vocab, recordBatch])
 
@@ -356,6 +376,7 @@ export default function OldReviewSession({ words, vocab, onBack }: OldReviewSess
     return (
       <>
         <DoneSummary
+          starsEarned={earned}
           score={score}
           total={totalQs}
           scoreColorClass="text-[#7c3aed]"

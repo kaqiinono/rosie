@@ -1,26 +1,38 @@
 'use client'
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { isAuthError, type User } from '@supabase/supabase-js'
 import { supabase } from './supabase'
-import { STORAGE_KEYS } from './constant'
+import {
+  describeAccount, isAccountListChange, isSessionChange, loginEmail, matchesTab, ownsSession,
+  readAccounts, type SavedAccount,
+} from './accountStorage'
+import {
+  changeSession, clearTabSelections, endSession, forgetAccount,
+  handleExpiredSession, unlockAccount, type AccountResult,
+} from './accountSessions'
+
+export { isActiveAccount, loginEmail, type SavedAccount } from './accountStorage'
+export { AUTH_DEVICE_SIGN_OUT, AUTH_PASSWORD_SIGN_IN, registerAccountCleanup } from './accountSessions'
 
 interface AuthContextType {
   user: User | null
   loading: boolean
-  signIn: (email: string, password: string, username?: string) => Promise<{ error: string | null }>
+  accounts: SavedAccount[]
+  signIn: (email: string, password: string, username?: string) => Promise<AccountResult>
+  switchAccount: (id: string, password?: string, pin?: string) => Promise<AccountResult>
+  removeAccount: (id: string) => Promise<AccountResult>
   signUp: (
     email: string,
     password: string,
     recoveryEmail?: string,
     username?: string,
   ) => Promise<{ error: string | null }>
-  signOut: () => Promise<void>
+  signOut: () => Promise<AccountResult>
+  signOutAll: () => Promise<AccountResult>
 }
 
 const AuthContext = createContext<AuthContextType | null>(null)
-export const AUTH_DEVICE_SIGN_OUT = 'rosie:device-sign-out'
-export const AUTH_PASSWORD_SIGN_IN = 'rosie:password-sign-in'
 
 function formatSignInError(error: unknown): string {
   const authError = isAuthError(error) ? error : undefined
@@ -60,8 +72,24 @@ export function useAuth() {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
+  const [saved, setSaved] = useState<SavedAccount[]>([])
+  const busy = useRef(false)
+  const signingOut = useRef(false)
 
   useEffect(() => {
+    let previousToken: string | null = null
+    let leaving = false
+    function followAccountChange() {
+      if (ownsSession() || leaving) return
+      leaving = true
+      clearTabSelections()
+      setLoading(true)
+      window.location.replace('/')
+    }
+    function onStorage(event: StorageEvent) {
+      if (isSessionChange(event)) followAccountChange()
+      if (isAccountListChange(event)) setSaved(readAccounts())
+    }
     // onAuthStateChange emits an INITIAL_SESSION event on subscribe, so it
     // already delivers the current session — a separate getSession() call is
     // redundant and (because it does a raw setUser) creates a second `user`
@@ -69,6 +97,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!ownsSession()) {
+        followAccountChange()
+        return
+      }
+      // A delayed SDK broadcast from the old account can arrive after navigation.
+      if (!matchesTab(session?.user.id ?? null)) return
+      if (_event === 'SIGNED_OUT' && previousToken && !signingOut.current) {
+        handleExpiredSession(previousToken)
+      }
+      previousToken = session?.access_token ?? null
       const next = session?.user ?? null
       // Preserve the same User object reference when the id is unchanged (e.g.
       // TOKEN_REFRESHED) to avoid re-triggering [user]-dependent effects.
@@ -76,26 +114,64 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoading(false)
     })
 
-    return () => subscription.unsubscribe()
+    setSaved(readAccounts())
+    window.addEventListener('storage', onStorage)
+    window.addEventListener('pageshow', followAccountChange)
+    return () => {
+      subscription.unsubscribe()
+      window.removeEventListener('storage', onStorage)
+      window.removeEventListener('pageshow', followAccountChange)
+    }
   }, [])
 
-  const signIn = async (email: string, password: string, username?: string) => {
+  async function run(action: () => Promise<AccountResult>): Promise<AccountResult> {
+    if (busy.current || loading) return { error: '正在处理账号，请稍候。' }
+    busy.current = true
     try {
-      const { data, error } = await supabase.auth.signInWithPassword({ email, password })
-      if (!error && data.user) {
-        window.dispatchEvent(new CustomEvent(AUTH_PASSWORD_SIGN_IN, { detail: data.user.id }))
-        const savedUsername: unknown = data.user.user_metadata.username
-        const savedLoginName = typeof savedUsername === 'string' ? savedUsername.trim().toLowerCase() : ''
-        if (username && savedLoginName !== username.toLowerCase()) {
-          // Keep a successful login independent of this profile update.
-          void supabase.auth.updateUser({ data: { username } }).catch(() => undefined)
-        }
+      const execute = () => ownsSession() ? action() : Promise.resolve({ error: '账号已变更，请刷新页面。' })
+      // Serialize interactive switches between tabs independently of SDK token refresh.
+      if (navigator.locks) {
+        return await navigator.locks.request('rosie:account-change', { ifAvailable: true }, lock =>
+          lock ? execute() : { error: '另一个页面正在切换账号，请稍候。' })
       }
-      return { error: error ? formatSignInError(error) : null }
+      return await execute()
     } catch (error) {
-      return { error: formatSignInError(error) }
+      return { error: isAuthError(error) ? formatSignInError(error) : '账号操作失败，请检查网络和浏览器存储后重试。' }
+    } finally {
+      busy.current = false
+      setSaved(readAccounts())
     }
   }
+
+  const signIn = (email: string, password: string, username?: string) => run(async () => {
+    if (user || readAccounts().some(account => loginEmail(account.username) === email)) {
+      if (user?.email === email) return { error: '当前已登录此账号。' }
+      return changeSession(user?.id, undefined, { email, password })
+    }
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password })
+    if (error) return { error: formatSignInError(error) }
+    if (data.user) {
+      unlockAccount(data.user.id)
+      const savedUsername: unknown = data.user.user_metadata.username
+      const savedLoginName = typeof savedUsername === 'string' ? savedUsername.trim().toLowerCase() : ''
+      if (username && savedLoginName !== username.toLowerCase()) {
+        // Keep a successful login independent of this profile update.
+        void supabase.auth.updateUser({ data: { username } }).catch(() => undefined)
+      }
+    }
+    return { error: null }
+  })
+
+  const switchAccount = (id: string, password?: string, pin?: string) => run(async () => {
+    const account = readAccounts().find(item => item.id === id)
+    if (!account || user?.id === id) return { error: '请选择其他账号。' }
+    if (password) return changeSession(user?.id, id, { email: loginEmail(account.username), password })
+    if (account.requiresPassword) return { error: '请输入登录密码。', requiresPassword: true }
+    if (account.requiresPin && (!pin || !/^\d{6}$/.test(pin))) {
+      return { error: '请输入六位数字家长 PIN。', requiresPin: true }
+    }
+    return changeSession(user?.id, id, undefined, account.requiresPin ? pin : undefined)
+  })
 
   const signUp = async (email: string, password: string, recoveryEmail?: string, username?: string) => {
     const { error } = await supabase.auth.signUp({
@@ -106,30 +182,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { error: error?.message ?? null }
   }
 
-  const signOut = async () => {
-    window.dispatchEvent(new Event(AUTH_DEVICE_SIGN_OUT))
+  const signOut = (all = false) => run(async () => {
+    signingOut.current = true
     try {
-      // Only reset unscoped selections. User-owned drafts stay available on
-      // the next sign-in, and Supabase needs its session to complete signOut.
-      for (const key of [
-        STORAGE_KEYS.ENGLISH_SEL_STAGE, STORAGE_KEYS.ENGLISH_SEL_UNITS, STORAGE_KEYS.ENGLISH_SEL_LESSONS,
-        STORAGE_KEYS.WEEKLY_PLAN_LAST_LESSONS, STORAGE_KEYS.WEEKLY_PLAN_LAST_STAGES, STORAGE_KEYS.ADMIN_MATH_LESSON_FILTER,
-      ]) localStorage.removeItem(key)
-      for (const key of Object.keys(localStorage)) {
-        if (key.startsWith(`${STORAGE_KEYS.CHINESE_CHARS_FILTER}:`)) localStorage.removeItem(key)
-      }
-      sessionStorage.removeItem(STORAGE_KEYS.AI_CONVERSATION_ID)
-      sessionStorage.removeItem(STORAGE_KEYS.AI_TEACHING_SESSION_ID)
-      sessionStorage.removeItem(STORAGE_KEYS.RESCUE_QUEUE)
-    } catch {
-      /* ignore */
+      return await endSession(all)
+    } finally {
+      signingOut.current = false
     }
-    setUser(null)
-    await supabase.auth.signOut()
-  }
+  })
+
+  const accounts = user
+    ? [describeAccount(user), ...saved.filter(item => item.id !== user.id)]
+    : saved
 
   return (
-    <AuthContext.Provider value={{ user, loading, signIn, signUp, signOut }}>
+    <AuthContext.Provider value={{
+      user, loading, accounts, signIn, signUp, switchAccount,
+      removeAccount: id => run(() => forgetAccount(id)),
+      signOut: () => signOut(), signOutAll: () => signOut(true),
+    }}>
       {children}
     </AuthContext.Provider>
   )

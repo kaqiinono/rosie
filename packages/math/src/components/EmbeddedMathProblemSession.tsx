@@ -7,6 +7,7 @@ import { useMathWrong } from '@rosie/math-kit/hooks/useMathWrong'
 import PracticeProblemBody from '@rosie/math/components/shared/practice-queue/PracticeProblemBody'
 import { SEA_POOL } from '@rosie/math/utils/sea-data'
 import { lookupMathProblem } from '@rosie/math/utils/math-problem-lookup'
+import { PracticePetReward } from '@rosie/ui'
 import { Button } from '@rosie/ui/themes'
 
 type EmbeddedMathProblemSessionProps = {
@@ -14,7 +15,13 @@ type EmbeddedMathProblemSessionProps = {
 }
 
 export default function EmbeddedMathProblemSession({ problemId }: EmbeddedMathProblemSessionProps) {
+  const [round, setRound] = useState(0)
+  return <EmbeddedRound key={problemId + ':' + round} problemId={problemId} restart={() => setRound(n => n + 1)} />
+}
+
+function EmbeddedRound({ problemId, restart }: EmbeddedMathProblemSessionProps & { restart: () => void }) {
   const { user } = useAuth()
+  const [rewardConfirmed, setRewardConfirmed] = useState(false)
   const { correctCount } = useMathPracticeStats(user)
   const { wrongIds } = useMathWrong(user)
   const [finished, setFinished] = useState(false)
@@ -39,9 +46,10 @@ export default function EmbeddedMathProblemSession({ problemId }: EmbeddedMathPr
     return (
       <div className="rounded-2xl bg-emerald-50 p-4 text-center ring-1 ring-emerald-100">
         <p className="font-bold text-emerald-800">本题练习已记录 ✓</p>
+        {rewardConfirmed && <PracticePetReward subject="math" amount={1} />}
         <Button
           type="button"
-          onClick={() => setFinished(false)}
+          onClick={restart}
           variant="outline"
           color="jade"
           size="2"
@@ -71,6 +79,7 @@ export default function EmbeddedMathProblemSession({ problemId }: EmbeddedMathPr
           section: entry.section,
           detailHref: entry.href,
         }}
+        onRewardConfirmed={() => setRewardConfirmed(true)}
         onAnswerCorrect={() => setFinished(true)}
         onAnswerWrong={() => {}}
         onAdvance={() => setFinished(true)}

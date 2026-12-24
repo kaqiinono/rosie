@@ -1,0 +1,262 @@
+'use client'
+
+import Link from 'next/link'
+import { useRef, useState, type MouseEvent } from 'react'
+import { launchConfetti, useAuth } from '@rosie/core'
+import { quoteRosieExchange, useRosieWallet, type FoodProduct, type ShopCommand, type ShopReceipt } from '@rosie/rewards'
+import { AppDialog, PageShell, StickerCard } from '@rosie/ui'
+import { Badge, Button, Progress, Spinner } from '@rosie/ui/themes'
+import {
+  diets, elements, ExchangePanel, feedQuote, fillLevel, flavors, FoodArt, FoodBag, FoodInteraction,
+  FoodShop, ids, resources, SpiritAvatar, type MealGuest, type PetId,
+} from '@rosie/spirit-pets'
+import { useSpiritPets } from '@/hooks/useSpiritPets'
+import { profileFor, type SpiritModel } from './personal'
+import { ParentPin, Quantity } from './ShopControls'
+import { Wardrobe } from './Wardrobe'
+import { ShopHistory } from './ShopHistory'
+
+type Sheet = 'exchange' | 'bag' | 'buy' | 'eat' | 'meal' | 'touch' | 'receipt' | 'history'
+const titles: Record<Sheet,string> = {
+  exchange: '兑换 ROSIE 币', bag: '食物背包', buy: '确认购买', eat: '开饭啦',
+  meal: '谢谢你的款待！', touch: '摸摸它', receipt: '已放进背包', history: '钱包明细',
+}
+const tabs = ['食物小铺','我的背包','订单与明细','装扮与衣橱'] as const
+
+export function SpiritShop({ initial }: { initial?: PetId }) {
+  const model = useSpiritPets()
+  const { user } = useAuth()
+  return <PageShell title="灵宠小铺" tone="mint" backHref="/spirit-pets"
+    actions={<Button asChild variant="soft"><Link href="/setting/spirit-pets">家长设置</Link></Button>}>
+    {user && <ShopPanel key={user.id} model={model} id={initial ?? model.state?.companion ?? 'baize'} layout="shop" />}
+  </PageShell>
+}
+
+export function ShopPanel({ model, id, layout = 'pet', onSheet }: {
+  model: SpiritModel; id: PetId; layout?: 'pet' | 'shop' | 'quick'; onSheet?: (active: boolean) => void
+}) {
+  const coins = useRosieWallet()
+  const { data, owner, busy, unknown } = coins
+  const [sheet, setSheet] = useState<Sheet | null>(null)
+  const [tab, setTab] = useState<number>(0)
+  const [selected, setFood] = useState<FoodProduct>()
+  const food = data?.products.find(p => p.sku === selected?.sku)
+  const newPrice = selected && food && (selected.version !== food.version || selected.price !== food.price)
+  const [pet, setPet] = useState(id)
+  const [quantity, setQuantity] = useState(1)
+  const [pin, setPin] = useState('')
+  const [problem, setProblem] = useState('')
+  const [receipt, setReceipt] = useState<ShopReceipt>()
+  const trigger = useRef<HTMLElement>(null)
+  const { state, wallet } = model
+  const guests: MealGuest[] = ids.flatMap(key => {
+    const { nick, stage, profile } = profileFor(state, key)
+    return profile ? [{ id: key, stage, nick, outfit: profile.outfit }] : []
+  })
+  const { nick, profile, progress } = profileFor(state, id)
+  const guest = guests.find(g => g.id === pet) ?? guests[0]
+  const shopHref = '/spirit-pets/shop?pet=' + id
+  const shop = layout === 'shop'
+  const compact = layout === 'quick'
+  const disabled = !!coins.error || unknown || busy || !state
+  const unavailable = disabled || !!model.error || model.loading || model.busy
+  const stock = food && data ? data.stock[food.sku] ?? 0 : 0
+  const cost = (food?.price ?? 0) * quantity
+  const remaining = data && data.rules.weekLimit !== null ? Math.max(0, data.rules.weekLimit - data.weekly) : null
+  const permission = data && data.rules.threshold !== null && cost >= data.rules.threshold
+  const portions = { ...wallet, tomato: 0 }
+  const saved = fillLevel(diets[id], profile?.xp ?? 0, portions)
+  const reserve = profile && !progress.full && diets[id].some(k => k !== 'tomato') ? {
+    nick, amounts: saved, enough: feedQuote(id, profile.xp, portions, saved)?.gain === progress.remaining,
+  } : undefined
+
+  function remember(e?: MouseEvent<HTMLElement>) {
+    if (!sheet) trigger.current = e?.currentTarget ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null)
+  }
+  function open(next: Sheet | null, e?: MouseEvent<HTMLElement>) {
+    if (busy) return
+    remember(e)
+    onSheet?.(next !== null)
+    setSheet(next)
+    setProblem('')
+    setPin('')
+    setQuantity(1)
+  }
+  function offer(item: FoodProduct) {
+    setFood(item)
+    setPet(id)
+    open('eat')
+  }
+  function purchase(item: FoodProduct) {
+    setFood(item)
+    if (item.sku === 'apple') {
+      remember()
+      void commit({ kind: 'claim', sku: 'apple' })
+    } else open('buy')
+  }
+  async function commit(command: ShopCommand) {
+    if (busy || disabled) return
+    setProblem('')
+    try {
+      const result = await coins.transact(command, pin)
+      setReceipt(result)
+      setPin('')
+      onSheet?.(true)
+      setSheet(command.kind === 'eat' ? 'meal' : 'receipt')
+      if ((command.kind === 'exchange' || (command.kind === 'eat' && ['feast','cake'].includes(command.sku))) &&
+          !window.matchMedia('(prefers-reduced-motion: reduce)').matches) launchConfetti(24)
+    } catch (cause) {
+      setPin('')
+      setProblem(cause instanceof Error ? cause.message : '请刷新后再试。')
+    }
+  }
+
+  if (!owner || !data) return coins.error
+    ? <Button variant="soft" onClick={() => void coins.refresh()}>重新读取 ROSIE 币</Button>
+    : <span role="status"><Spinner /> 读取钱包…</span>
+
+  const bag = <FoodBag products={data.products} stock={data.stock} select={offer} disabled={disabled} />
+  const history = <ShopHistory key={data.revision} owner={owner} initial={data.history} orders />
+  const alerts = <>
+    {problem && <p role="alert" className="text-sm font-bold text-red-800">{problem}</p>}
+    {coins.notice && <p role="status" className="text-sm">{coins.notice}</p>}
+    {(unknown || !!coins.error || !!model.error) && <Button variant="soft" disabled={busy}
+      onClick={() => { setProblem(''); void coins.refresh(); void model.refresh() }}>
+      {unknown ? '核对上次回执' : '重新同步钱包'}
+    </Button>}
+  </>
+  const receiptFood = data.products.find(p => p.sku === receipt?.sku)
+  const exchange = <Button variant="soft" color="amber" disabled={unavailable || !data.rules.exchange}
+    onClick={e => open('exchange',e)}>{data.rules.exchange ? '换 ROSIE 币' : '换币已关闭'}</Button>
+  const visit = <Button asChild variant="soft" color="violet"><Link href={shopHref}>灵宠小铺</Link></Button>
+  return <>
+    {!compact && <StickerCard size="sm" tone="paper" className="mb-4 grid gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge size="3" color="amber">🪙 ROSIE 币 {data.balance}</Badge>
+          {elements.map(k => <strong key={k} aria-label={resources[k].label + wallet[k]}>
+            {resources[k].icon} {model.loading || model.error ? '—' : wallet[k]}</strong>)}
+          <strong>🍅 {state?.tomatoes ?? '—'}</strong>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {exchange}
+          {!shop && <>{visit}
+            <Button variant="soft" color="teal" onClick={e => open('bag',e)}>食物背包</Button>
+            <Button variant="ghost" onClick={e => open('history',e)}>明细</Button>
+          </>}
+        </div>
+      </div>
+      {shop && <div className="flex flex-wrap justify-between gap-2 text-sm">
+        <span>累计兑换 {data.earned} 币 · 实际消费 {data.spent} 币</span>
+        <strong>{remaining === null ? '本周已花 ' + data.weekly + ' 币' :
+          '本周还能花 ' + remaining + ' / ' + data.rules.weekLimit + ' 币'}</strong>
+      </div>}
+      {data.rules.goal !== null && <div className="grid gap-1">
+        <span className="text-sm">储蓄目标　{data.balance} / {data.rules.goal} 币 {data.balance >= data.rules.goal && '· 达成啦！'}</span>
+        <Progress aria-label="储蓄进度" color="jade" value={Math.min(data.balance,data.rules.goal)} max={data.rules.goal} />
+      </div>}
+    </StickerCard>}
+    {!shop && profile && <div className="mb-3 flex flex-wrap items-center gap-2">
+      {!compact && <strong className="max-w-44 truncate">{nick}</strong>}
+      <Button color="jade" variant="soft" onClick={e => open('bag',e)}>给它吃</Button>
+      <Button color="pink" variant="soft" onClick={e => open('touch',e)}>摸摸它</Button>
+      {compact && visit}
+    </div>}
+    {shop && <div className="grid gap-4">
+      <div className="flex flex-wrap gap-2">
+        {tabs.map((label,i) => <Button key={label} variant={tab === i ? 'solid' : 'soft'}
+          aria-pressed={tab === i} disabled={busy} onClick={() => { setTab(i); setProblem('') }}>{label}</Button>)}
+      </div>
+      {tab === 0 ? <FoodShop products={data.products} stock={data.stock} select={purchase}
+        disabled={disabled} claimed={data.claimed} free={data.rules.apple} shopping={data.rules.shopping} />
+        : tab === 1 ? bag : tab === 2 ? history :
+          <Wardrobe model={model} coins={coins} initial={id} />}
+      {tab < 2 && <p className="text-text-secondary text-sm">食物永久保留，满级伙伴也可以吃。喂食不增加经验。</p>}
+      {!state && model.error && <Button onClick={() => void model.refresh()}>重新读取伙伴</Button>}
+    </div>}
+    {!sheet && alerts}
+    <AppDialog presentation="bottom-drawer" centerBottomDrawerOnDesktop size="form"
+      title={sheet === 'receipt' && receipt?.kind === 'exchange' ? '换币成功' : sheet ? titles[sheet] : '我的背包'}
+      open={sheet !== null} returnFocusRef={trigger} closeDisabled={busy}
+      onOpenChange={next => { if (!next) open(null) }}>
+      <div className="mx-auto grid w-full max-w-lg gap-4">
+        {sheet === 'exchange' && data.rules.exchange && <ExchangePanel
+          key={[data.revision,...elements.map(k => wallet[k])].join('/')} balance={data.balance}
+          wallet={wallet} enabled={data.rules} quote={quoteRosieExchange} busy={unavailable} reserve={reserve}
+          confirm={amounts => void commit({ kind: 'exchange', amounts, expected: wallet, rateVersion: data.rateVersion })} />}
+        {sheet === 'exchange' && !data.rules.exchange && <p>兑换已关闭，已持有的币会保留。</p>}
+        {sheet === 'bag' && <>
+          {bag}
+          {shop ? <Button onClick={() => { open(null); setTab(0) }}>去小铺</Button> : visit}
+        </>}
+        {sheet === 'touch' && profile && <FoodInteraction guests={guests.filter(g => g.id === id)} food="touch" />}
+        {sheet === 'history' && <>
+          <p>累计兑换 {data.earned} 币 · 实际消费 {data.spent} 币</p>{history}
+        </>}
+        {sheet === 'buy' && food && <>
+          <div className="grid justify-items-center gap-1">
+            <FoodArt id={food.sku} /><strong>{food.title} · 每份 {food.price} 币</strong>
+            <span>{flavors[food.sku].effect} · 经验不变</span>
+          </div>
+          <Quantity value={quantity} change={n => { setQuantity(n); setPin(''); setProblem('') }} />
+          <StickerCard tone="warning" size="sm">
+            <strong>总价 🪙 {cost}　库存 {stock} → {stock + quantity}</strong>
+            <p>余额 {data.balance} 币{cost <= data.balance && ' → ' + (data.balance - cost) + ' 币'}</p>
+            {remaining !== null && <p>本周还能花 {remaining} 币</p>}
+          </StickerCard>
+          {!food.active || !data.rules.shopping ? <p>此商品暂时无法购买。</p> :
+            newPrice ? <Button onClick={() => { setFood(food); setPin(''); setProblem('') }}>
+              商品已更新，重新核对每份 {food.price} 币
+            </Button> : remaining !== null && cost > remaining ? <p role="alert">超出本周额度，请减少数量。</p> :
+            cost > data.balance ? <>
+              <p>还差 {cost - data.balance} 币，可以先去兑换。</p>{exchange}
+            </> : <>
+              {permission && <ParentPin admin={data.admin} value={pin} change={setPin} />}
+              <Button size="3" color="amber" loading={busy}
+                disabled={!quantity || disabled || !data.rules.shopping || (!!permission && !data.admin && pin.length !== 6)}
+                onClick={() => void commit({ kind: 'buy', sku: food.sku, quantity, price: food.price, version: food.version })}>
+                确认购买 · {cost} 币
+              </Button>
+            </>}
+        </>}
+        {sheet === 'receipt' && receipt && <>
+          <StickerCard tone="warning" className="grid justify-items-center gap-2" role="status">
+            {receiptFood ? <FoodArt id={receiptFood.sku} /> : <span className="text-5xl motion-safe:animate-bounce">🪙</span>}
+            <strong className="text-xl">{receipt.title ? receipt.title + ' × ' + receipt.quantity : '收到 ' + receipt.delta + ' 枚 ROSIE 币'}</strong>
+            <p>余额 {receipt.before} → {receipt.after} 币</p>
+            {receipt.stock !== null && <p>背包还有 {receipt.stock} 份</p>}
+          </StickerCard>
+          {receiptFood && guests.length > 0 && <Button size="3" color="teal" onClick={() => offer(receiptFood)}>现在喂食</Button>}
+          {shop ? <Button variant="soft" onClick={() => { open(null); setTab(0) }}>继续逛逛</Button> : visit}
+          {receiptFood && !guests.length && <Button asChild><Link href="/spirit-pets">去领养伙伴</Link></Button>}
+        </>}
+        {sheet === 'eat' && food && <>
+          <div className="grid justify-items-center gap-1"><FoodArt id={food.sku} />
+            <strong>{food.title} × 1 · {stock ? '喂食后剩 ' + (stock - 1) + ' 份' : '已用完'}</strong>
+            <span>{flavors[food.sku].effect} · 不增加经验</span>
+          </div>
+          {guest ? <>
+            <div className="flex flex-wrap justify-center gap-2">
+              {guests.map(g => food.sku === 'feast'
+                ? <SpiritAvatar key={g.id} id={g.id} stage={g.stage} size={52} />
+                : <Button key={g.id} variant={guest.id === g.id ? 'solid' : 'soft'} size="4" color="teal"
+                  aria-pressed={guest.id === g.id} disabled={busy} onClick={() => setPet(g.id)}>
+                  <SpiritAvatar id={g.id} stage={g.stage} size={36} />{g.nick}
+                </Button>)}
+            </div>
+            <Button size="3" disabled={!stock || disabled} loading={busy} onClick={() =>
+              void commit({ kind: 'eat', sku: food.sku, pet: food.sku === 'feast' ? undefined : guest.id })}>
+              {food.sku === 'feast' ? '邀请全部伙伴聚餐' : '喂给' + guest.nick}
+            </Button>
+          </> : <Button asChild><Link href="/spirit-pets">先去领养一位伙伴</Link></Button>}
+        </>}
+        {sheet === 'meal' && receipt && receiptFood && <>
+          <FoodInteraction key={receipt.id} guests={guests.filter(g => receipt.pets.includes(g.id))} food={receiptFood.sku} />
+          <p className="text-center">{receipt.title}剩余 {receipt.stock} 份 · 经验不变</p>
+          <Button onClick={() => open('bag')}>返回背包</Button>
+        </>}
+        {alerts}
+      </div>
+    </AppDialog>
+  </>
+}

@@ -1,6 +1,7 @@
 'use client'
 
 
+import { PracticePetReward } from '@rosie/ui'
 import { RichText } from '@rosie/ui/RichText'
 import { use, useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
@@ -341,7 +342,7 @@ export default function QuizDetailPage({ params }: { params: Promise<{ id: strin
   }
 
   async function handleSubmit() {
-    if (!paper || !user) return
+    if (!paper || !user || submitting || submitted) return
     setSubmitting(true)
     setSaveMessage(null)
 
@@ -421,8 +422,9 @@ export default function QuizDetailPage({ params }: { params: Promise<{ id: strin
       const bonus = allCorrect ? Math.round(correctN * 0.2) : 0
       if (correctN > 0) {
         const confirmed = await awardStars('blue', correctN, {
+          operationId: `math:paper:${paper.id}`,
           bonus,
-          bonusLabel: bonus > 0 ? `全对加成 +20% (+${bonus}⭐)` : undefined,
+          bonusLabel: bonus > 0 ? `全对加成 +20% (+${bonus}☀️)` : undefined,
         })
         if (confirmed) setStarBreakdown({ base: correctN, bonus })
       }
@@ -552,12 +554,13 @@ export default function QuizDetailPage({ params }: { params: Promise<{ id: strin
           <div className="bg-kid-paper/60 mb-4 rounded-2xl border border-blue-100 px-4 py-3">
             <StarProgressBar
               color="blue"
+              value={0}
               target={paper.problems.length}
               label="本套试卷可得"
               compact
             />
             <p className="mt-1.5 text-[11px] text-blue-700/70">
-              答对 1 题 +1 <span className="font-bold">蓝⭐</span>，全对再加成 +20%！
+              答对 1 题 +1 <span className="font-bold">太阳</span>，全对再加成 +20%！
             </p>
           </div>
         )}
@@ -602,7 +605,7 @@ export default function QuizDetailPage({ params }: { params: Promise<{ id: strin
                     <span className="font-fredoka text-[18px] text-blue-600">
                       {starBreakdown.base + starBreakdown.bonus}
                     </span>{' '}
-                    蓝⭐
+                    太阳
                   </span>
                   <span className="text-slate-500">·</span>
                   <span className="text-slate-600">基础 +{starBreakdown.base}</span>
@@ -615,6 +618,7 @@ export default function QuizDetailPage({ params }: { params: Promise<{ id: strin
                     </>
                   )}
                 </div>
+                <PracticePetReward subject="math" amount={starBreakdown.base + starBreakdown.bonus} />
               </div>
             )}
 

@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef, useState, type RefObject } from 'react'
-import { ColoredStar, formatYuan, STAR_COLOR_HEX, starBalanceValueYuan } from '@rosie/rewards'
+import { ColoredStar, STAR_COLOR_HEX } from '@rosie/rewards'
 import { AppDialog, LearningIcon } from '@rosie/ui'
 import { Button, Flex, Text } from '@rosie/ui/themes'
 import { Gem } from '@/components/tree-demo/garden/StonePanel'
@@ -15,7 +15,6 @@ const rewards = [
   { color: 'blue', amount: gemRewardPayout.math, unit: '个' },
   { color: 'red', amount: gemRewardPayout.english, unit: '个' },
 ] as const
-const rewardValue = rewards.reduce((sum, { color, amount }) => sum + starBalanceValueYuan(color, amount), 0)
 const stones = [...CORE_SUBJECTS, 'life'] as const
 
 export default function GemExchangeDialog({ tree, api, returnFocusRef, onClose, onExchanged }: {
@@ -52,7 +51,7 @@ export default function GemExchangeDialog({ tree, api, returnFocusRef, onClose, 
   }
 
   return (
-    <AppDialog open closeDisabled={saving} title="换钱" icon={<LearningIcon name="wallet" size={24} />} returnFocusRef={returnFocusRef}
+    <AppDialog open presentation="bottom-drawer" closeDisabled={saving} title="换元素礼包" icon={<LearningIcon name="wallet" size={24} />} returnFocusRef={returnFocusRef}
       onOpenChange={open => { if (!open) onClose() }}
       footer={<Flex justify="end" gap="2">
         <Button type="button" variant="soft" color="gray" disabled={saving} onClick={onClose}>取消</Button>
@@ -70,7 +69,7 @@ export default function GemExchangeDialog({ tree, api, returnFocusRef, onClose, 
             </Flex>
           </li>)}
         </ul>
-        <Text weight="bold">到账奖励 · 钱包面值 {formatYuan(rewardValue)}</Text>
+        <Text weight="bold">元素礼包</Text>
         <Flex wrap="wrap" gap="3">
           {rewards.map(({ color, amount, unit }) => <Flex key={color} align="center" gap="1">
             <span aria-hidden="true"><ColoredStar color={color} glow={0} /></span>

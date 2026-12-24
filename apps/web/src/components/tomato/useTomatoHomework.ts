@@ -7,7 +7,7 @@ import { useTimeTree } from '../time-tree/useTimeTree'
 import { previewPractice } from '@/lib/time-tree/practicePreview'
 import { homeworkTomatoRoundCount } from '@/lib/time-tree/rewards'
 import { growthDiary } from '@/lib/time-tree/growthDiary'
-import type { WorkStep } from '@/lib/time-tree/types'
+import { dayOf, type WorkStep } from '@/lib/time-tree/types'
 
 export function useTomatoHomework() {
   const api = useTimeTree()
@@ -27,7 +27,10 @@ export function useTomatoHomework() {
       }
     })
     const diary = growthDiary(tree)
-    return { items, diary, earned: diary.today.tomatoes }
+    // 自由专注已包含在计时器的 dailyStats 内，此处只合计作业收获。
+    const earned = tree.steps.reduce((sum, step) => step.subject !== 'life' && !step.skipped &&
+      step.end && dayOf(step.end) === tree.today ? sum + (step.tomatoes ?? 0) : sum, 0)
+    return { items, diary, earned }
   }, [tree, plans])
 
   function start(step: WorkStep) {

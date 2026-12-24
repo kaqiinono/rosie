@@ -1,6 +1,6 @@
 import { isDistributedRateLimited, isLocallyRateLimited } from './rate-limit'
 
-// Chat, writing coaching and workbook recognition/grading share the per-account GLM allowance.
+// Chat, writing coaching, picture writing and workbook recognition/grading share the per-account GLM allowance.
 export async function reserveModelCall(userId: string) {
   const limit = Number(process.env.AI_CHAT_DAILY_LIMIT ?? 100)
   const maxRequests = Number.isInteger(limit) && limit >= 0 && limit <= 10_000 ? limit : 100

@@ -1,0 +1,7 @@
+@media (prefers-reduced-motion: no-preference) {
+  .spirit-dressed { transform-origin: 50% 95%; animation: dressed-nod 3.6s ease-in-out infinite; }
+  .spirit-glints { animation: spirit-twinkle 1.7s ease-in-out infinite alternate; }
+  .spirit-still .spirit-glints { animation: none; }
+}
+@keyframes dressed-nod { 50% { transform: translateY(-2%) rotate(-2deg); } }
+@keyframes spirit-twinkle { from { opacity: .58; } to { opacity: 1; } }

@@ -20,6 +20,13 @@ The practice queue renders each registered module's actual `ProblemDetail` insid
 `@rosie/math-kit`'s `ProblemWorkspaceRuntimeProvider` adapts correct/wrong/不会/paper-draft outcomes
 to queue progress. Do not build a second generic question body in the practice layer.
 
+## 数学奖励
+
+题海和收藏沿用单题计奖，保存成功后用 `math:attempt:<attemptId>` 领取 1 个太阳。
+队列只累计本轮已确认到账的数量，结束页展示 `PracticePetReward`，续练不根据历史答对数补发。
+组卷在 `math_quiz_papers` 交卷更新成功后用 `math:paper:<paperId>` 统一结算，每道正确题
+1 个太阳，全对额外加答对数的 20%（四舍五入）。试卷题目不再单独计奖。
+
 ## Dependencies (the only things math imports from outside)
 
 - **`@rosie/core`** — Supabase client, `useAuth`/`AuthProvider`, shared types (incl. `Problem`,

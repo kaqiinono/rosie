@@ -306,7 +306,12 @@ export function useTimeTree() {
           setPending({ owner: id, revision: saved.revision, tree })
         }
       }
+      const previousWallet = store.getSessionData(id)?.tree.tomatoWallet
       const next = await request(id, action, revision, operationId)
+      if (previousWallet?.earned !== next.tree.tomatoWallet?.earned ||
+          previousWallet?.spent !== next.tree.tomatoWallet?.spent) {
+        void refreshSessionStore('spirit_pets', id).catch(() => {})
+      }
       if (next.revision !== revision) pollingByUser.get(id)?.channel?.postMessage(next.revision)
       if ((store.getSessionData(id)?.revision ?? 0) <= next.revision)
         store.replaceSessionData(id, next)

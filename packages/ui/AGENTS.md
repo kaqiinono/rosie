@@ -1,5 +1,10 @@
 # @rosie/ui
 
+`PracticeCompanion` renders the optional view supplied by Web through `PracticeCompanionProvider`.
+Use one `usePracticePulse` per practice run and call `respond` when the answer outcome is known.
+Pass `silent` while entering answers or reading hints. `PracticePetReward` receives confirmed
+amounts only. Keep spirit data and HTTP requests in Web.
+
 Shared **presentational** components used across modules. No data fetching, no business logic.
 
 可点击按钮悬停时统一显示 `cursor: pointer`；共享 Button / IconButton 由 `themes.css` 提供，禁用状态保留默认禁用光标。
@@ -22,6 +27,14 @@ actions), `PageBreadcrumb variant="inline" showAccount`, or `PageAccountRow` for
 heading. These slots use header width, not viewport width, to hide the menu on narrow layouts.
 Do not opt in for immersive practice, ongoing exams, or crowded navigation.
 
+`AccountBar` opens the shared account drawer from the home page and page headers.
+`SavedAccountPicker` shows the same drawer on the login page only when this browser
+has saved accounts. Mount it outside the login form. `useAuth` owns the account list,
+credential verification, session changes and removal. Keep tokens out of the UI.
+For a saved administrator, follow the verification method returned by `useAuth`.
+The PIN form submits exactly six digits as text, offers a login password fallback,
+and clears its input when the method changes. Only the server counts failed attempts.
+
 `ProblemSolutionView` and `AnalysisImage` are data-agnostic shared presentation for authoritative
 math solutions. Math-kit resolves `Problem`/Supabase image data; AI passes structured block data.
 The UI package must not query math tables or import a subject package.
@@ -32,6 +45,10 @@ stars HUD) + npm. Never a subject module.
 **Notes:** interactive components need `'use client'` at the top (the barrel is pulled into
 server components like `app/layout.tsx`). Barrel: `import { CandyButton } from '@rosie/ui'`
 (named exports — default-exported components are re-exported as named).
+
+`PracticePetReward` takes a subject and the confirmed reward amount for one round.
+The feeding buttons call `openSpiritFeeding` in core. Storing a reward dismisses the
+prompt because the wallet already holds it.
 
 `PocketMenuButton` is the child-facing 🌼 小口袋 menu trigger: it reuses StickerCard's paper
 tone, warm border, rounded corners and spring motion, forwards the native button ref and

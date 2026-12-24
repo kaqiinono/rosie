@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   ALL_CHAR_QUIZ_TYPES,
-  MOON_REWARDS,
+  CLOUD_REWARDS,
   buildPracticeSessionPlan,
   buildReadingLessons,
   normalizeQuizTypes,
@@ -110,13 +110,13 @@ describe('今日语文单独练字', () => {
     expect(reading.cards.map(card => card.char)).toEqual(first.group.recognize)
     expect(reading.charQuestions).toHaveLength(16)
     expect(reading.charQuestions.every(q => q.kind === 'recognize' && q.readingSource === '识字表')).toBe(true)
-    expect(reading.possibleMoons).toBe(16 * MOON_REWARDS.char)
+    expect(reading.possibleClouds).toBe(16 * CLOUD_REWARDS.char)
 
     const writing = practice({ track: 'write' })
     expect(writing.cards.map(card => card.char)).toEqual([...'两条哪宽那短孩成'])
     expect(writing.charQuestions).toHaveLength(8)
     expect(writing.charQuestions.every(q => q.kind === 'stroke')).toBe(true)
-    expect(writing.possibleMoons).toBe(8 * MOON_REWARDS.char)
+    expect(writing.possibleClouds).toBe(8 * CLOUD_REWARDS.char)
   })
 
   it('指定生字时仅保留本组的字，选中的字全在另一组时不回退到全课', () => {
@@ -127,7 +127,7 @@ describe('今日语文单独练字', () => {
     expect(writing.charQuestions).toMatchObject([{ char: '哪' }, { char: '那' }])
     expect(writing.cards.map(card => card.char)).toEqual(['哪', '那'])
     expect(practice({ track: 'write', chars: '蝌蚪' })).toMatchObject({
-      cards: [], charQuestions: [], possibleMoons: 0,
+      cards: [], charQuestions: [], possibleClouds: 0,
     })
   })
 

@@ -1,7 +1,7 @@
 'use client'
 
 import { settleOfflineCalc } from '@rosie/calc'
-import { refreshSessionStore, supabase, type EnglishPlanAttempt, type VocabularyEvidence } from '@rosie/core'
+import { isActiveAccount, refreshSessionStore, supabase, type EnglishPlanAttempt, type VocabularyEvidence } from '@rosie/core'
 import { isAcceptedSpelling, wordKey } from '@rosie/english/utils/english-helpers'
 import { PLAN_QUESTION_PROFILES } from '@rosie/english/utils/englishQuestionTypes'
 import { configuredQuestionStage } from '@rosie/english/utils/configuredEnglishPlan'
@@ -14,6 +14,10 @@ import { dayOf } from '@/lib/time-tree/types'
 import { requestPlanSync } from '@/lib/time-tree/planSync'
 import { getOfflineOwner, readOfflineState, updateOfflineState, type OfflineOperation } from './store'
 import { OfflineConflict, operationGroup, relatedStores } from './syncPolicy'
+
+function canSync(owner: string) {
+  return getOfflineOwner() === owner && isActiveAccount(owner)
+}
 
 async function settle(owner: string, accessToken: string, item: OfflineOperation) {
   switch (item.kind) {
@@ -78,6 +82,7 @@ async function settle(owner: string, accessToken: string, item: OfflineOperation
       // Reuse stable IDs from the downloaded round so a partial sync can be retried.
       const attemptsPerRequest = 500
       for (let offset = 0; offset < Math.max(1, attempts.length); offset += attemptsPerRequest) {
+        if (!canSync(owner)) throw new Error('登录原账号后可同步本机记录。')
         const batch = attempts.slice(offset, offset + attemptsPerRequest)
         const { error } = await supabase.rpc('settle_offline_english_weekly', {
           p_operation: offset === 0 ? item.id : batch[0].id,
@@ -89,7 +94,10 @@ async function settle(owner: string, accessToken: string, item: OfflineOperation
           throw error
         }
       }
-      if (item.round.configured) await saveConfiguredPlanProgress(owner, item.round.planId, item.day, planAttempts, score)
+      if (item.round.configured) {
+        if (!canSync(owner)) throw new Error('登录原账号后可同步本机记录。')
+        await saveConfiguredPlanProgress(owner, item.round.planId, item.day, planAttempts, score)
+      }
       break
     }
     case 'tree': {
@@ -118,9 +126,9 @@ export function syncOfflineQueue(owner: string, retryConflicts = false): Promise
   const existing = running.get(owner)
   if (existing) return retryConflicts ? existing.then(() => syncOfflineQueue(owner, true)) : existing
   const flush = async () => {
-    if (getOfflineOwner() !== owner || !navigator.onLine) return
+    if (!canSync(owner) || !navigator.onLine) return
     const state = await readOfflineState(owner)
-    if (!state?.queue.length) return
+    if (!state?.queue.length || !canSync(owner)) return
     const { data } = await supabase.auth.getSession()
     if (data.session?.user.id !== owner) return '登录原账号后可同步本机记录。'
     let error: string | undefined
@@ -128,7 +136,7 @@ export function syncOfflineQueue(owner: string, retryConflicts = false): Promise
     const refresh = new Set<string>()
     let saved = false
     for (const item of state.queue) {
-      if (getOfflineOwner() !== owner) return
+      if (!canSync(owner)) return
       const group = operationGroup(item)
       if (blocked.has(group)) continue
       const conflict = state.conflicts?.[item.id]
@@ -139,6 +147,8 @@ export function syncOfflineQueue(owner: string, retryConflicts = false): Promise
       }
       try {
         await settle(owner, data.session.access_token, item)
+        // Leave a receipt for idempotent replay if a switch interrupted settlement.
+        if (!canSync(owner)) return
         saved = true
         for (const store of relatedStores[item.kind]) refresh.add(store)
         await updateOfflineState(owner, (current) => ({
@@ -153,6 +163,7 @@ export function syncOfflineQueue(owner: string, retryConflicts = false): Promise
               task.id === item.stepId ? { ...task, completed: true } : task) } } : current.pack,
         }))
       } catch (reason) {
+        if (!canSync(owner)) return
         blocked.add(group)
         if (reason instanceof OfflineConflict) {
           const message = reason.message + '记录已保留，可手动同步重试。'
@@ -166,6 +177,7 @@ export function syncOfflineQueue(owner: string, retryConflicts = false): Promise
         else error ??= '有记录暂未同步，已保留在本机。'
       }
     }
+    if (!canSync(owner)) return
     if (saved) requestPlanSync(owner)
     await Promise.allSettled(Array.from(refresh, key => refreshSessionStore(key, owner)))
     return error

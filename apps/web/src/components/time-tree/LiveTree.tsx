@@ -7,6 +7,7 @@ import { useLocalStorage } from '@rosie/core'
 import { AppDialog, Gift, LearningIcon, StickerCard, Sun } from '@rosie/ui'
 import { Badge, Button, Flex, IconButton, Text, Theme } from '@rosie/ui/themes'
 import HomeworkFieldGuide from '@/components/homework-guide/HomeworkFieldGuide'
+import { TreeGuardian } from '@/components/spirit-pets/TreeGuardian'
 import TreeScene, { type ItemKind, type TreeSceneHandle } from '@/components/tree-demo/garden/TreeScene'
 import SceneDecorations, { visibleSceneDecorations } from '@/components/tree-demo/garden/SceneDecorations'
 import decorationStyles from '@/components/tree-demo/garden/SceneDecorations.module.css'
@@ -872,8 +873,8 @@ export default function LiveTree() {
           regions={regions}
           fresh={fresh}
           hidden={hiddenTreeItems}
-          decorations={decorations && <SceneDecorations
-            displayed={visibleSceneDecorations(decorations, skyTime.getTime())} night={daypart === 'night'} spread />}
+          decorations={<><TreeGuardian />{decorations && <SceneDecorations
+            displayed={visibleSceneDecorations(decorations, skyTime.getTime())} night={daypart === 'night'} spread />}</>}
           onItem={openItem}
           onRegion={(region) => setTaskDays(region.dateKey ? [region.dateKey] : region.mergedKeys)}
         />
@@ -1133,6 +1134,9 @@ export default function LiveTree() {
             <Text size="4" weight="bold">{rewardStep.name}</Text>
             <Text size="6" weight="bold">🌸 +{rewardStep.stages.length}　☀️ +{rewardStep.sun}　💧 +{rewardStep.water}</Text>
             {rewardStep.tomatoes && <Text size="5" weight="bold" color="tomato">🍅 收获 {rewardStep.tomatoes} 颗番茄</Text>}
+            {!!rewardStep.tomatoes && <Button asChild variant="soft" color="tomato">
+              <Link href="/spirit-pets?pet=jiuweihu">投喂墨墨</Link>
+            </Button>}
             {isEarly(rewardStep) && (
               <Flex direction="column" gap="2" align="center">
                 <Badge color="amber" size="3">提前完成额外奖励</Badge>
@@ -1153,7 +1157,7 @@ export default function LiveTree() {
       {dialog === 'box' && <BlindBoxDrawer api={api} initialDraw={typeof activeDialog === 'string' ? null : activeDialog} close={close} />}
       {gemExchangeOpen && <GemExchangeDialog tree={tree} api={api}
         returnFocusRef={gemExchangeTrigger} onClose={() => setGemExchangeOpen(false)}
-        onExchanged={() => { setGemExchangeOpen(false); notify('兑换成功，奖励已到账。') }} />}
+        onExchanged={() => { setGemExchangeOpen(false); notify('元素礼包已到账。') }} />}
       {dialog === 'decorations' && (
         <DecorationBook
           key={api.user?.id}
@@ -1260,6 +1264,9 @@ export default function LiveTree() {
                 <Badge color="tomato" size="3">可用 {tomatoBalance} 颗</Badge>
                 <Text size="2" color="gray">累计获得 {wallet.earned} 颗</Text>
               </Flex>
+              <Button asChild color="tomato" variant="soft">
+                <Link href="/spirit-pets?pet=jiuweihu">投喂墨墨 · 1 颗换 5 点经验</Link>
+              </Button>
               <Theme accentColor="tomato" hasBackground={false}>
                 <ul className="flex flex-col gap-3">
                   {CORE_SUBJECTS.map(color => {

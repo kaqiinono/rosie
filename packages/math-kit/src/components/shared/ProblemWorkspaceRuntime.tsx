@@ -9,6 +9,7 @@ export type ProblemWorkspaceRuntimeValue = {
   afterQuestion?: React.ReactNode
   /** Local answer feedback only; never write learning records or rewards. */
   preview?: boolean
+  onRewardConfirmed?: () => void
   onCorrect: (answerSnapshot: unknown, result: AnswerCheckResult) => void | Promise<void>
   onWrong: (answerSnapshot: unknown, result: AnswerCheckResult) => void | Promise<void>
   onDontKnow: () => void | Promise<void>

@@ -25,6 +25,7 @@ import {
   orderedPlanLessonKeys,
   formatPlanQuizTypes,
 } from '@rosie/chinese'
+import { PlanCompanion } from '../spirit-pets/PlanCompanion'
 import { buildTodayPlanCards, checkedHomeworkCard, TodayPlanOverviewCards } from './TodayPlanOverview'
 import { useHomeworkCompletions } from '@/lib/time-tree/planSync'
 import TodayProgressBackup from './TodayProgressBackup'
@@ -328,7 +329,17 @@ export function useTodayPlanOverview(date?: string) {
       ? checkedHomeworkCard(card) : card)
 
   const loadingDetails = englishLoading || mathLoading || subjectLoading.chinese || loadingHistory
+  const planSummary = !isActualToday || loadingDetails || reportLoadFailed || Object.values(subjectLoading).some(Boolean)
+    ? null : {
+      day: today,
+      subjects: practiceCards.filter(card => subjectHasPlan[card.key] && (card.key !== 'calc' || calcTargetCount > 0))
+        .map(card => ({
+          subject: card.key,
+          status: card.allDone ? 'practice' as const : homeworkDone[card.key] ? 'checked' as const : 'pending' as const,
+        })),
+    }
   return {
+    planSummary,
     today,
     isActualToday,
     overviewCards,
@@ -372,7 +383,7 @@ export function useTodayPlanOverview(date?: string) {
 
 export default function TodayPlanSummary() {
   const { user } = useAuth()
-  const { today, overviewCards, subjectHasPlan, offlineReady, englishPlan, mathProblems } = useTodayPlanOverview()
+  const { today, planSummary, overviewCards, subjectHasPlan, offlineReady, englishPlan, mathProblems } = useTodayPlanOverview()
   const homeCards = overviewCards.filter((card) => subjectHasPlan[card.key])
   const [resetToast, setResetToast] = useState<string | null>(null)
   const offline = useOfflinePreparation({
@@ -413,6 +424,7 @@ export default function TodayPlanSummary() {
         {resetToast}
       </p>
     )}
+    <PlanCompanion plan={planSummary} />
     <TodayPlanOverviewCards
       cards={homeCards}
       className="grid grid-cols-2 gap-3 max-sm:[&>:last-child:nth-child(odd)]:col-span-full sm:grid-flow-col sm:auto-cols-fr sm:grid-cols-none"

@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { AUTH_DEVICE_SIGN_OUT, supabase, useAuth } from '@rosie/core'
+import { AUTH_DEVICE_SIGN_OUT, isActiveAccount, supabase, useAuth } from '@rosie/core'
 import {
   getOfflineOwner, OFFLINE_CHANGED, prepareOfflineShell, readOfflineState, setOfflineOwner, updateOfflineState,
   type OfflineState,
@@ -19,7 +19,9 @@ function prepare(owner: string, input: PrepareInput) {
       readOfflineState(owner),
       prepareOfflineShell(),
     ])
+    if (!isActiveAccount(owner)) return
     const pack = await prepareOfflinePack(owner, input, existing?.pack)
+    if (!isActiveAccount(owner)) return
     if (!pack.calc && !pack.english && !pack.math?.questions.length && !pack.tree) {
       throw new Error('暂时无法下载练习内容，请联网后重试。')
     }
@@ -58,7 +60,7 @@ export function useOfflinePreparation(input: PrepareInput, ready: boolean) {
   }, [owner])
 
   async function download(manual: boolean) {
-    if (!owner || !ready || (!manual && getOfflineOwner() !== owner)) return
+    if (!owner || !ready || !isActiveAccount(owner) || (!manual && getOfflineOwner() !== owner)) return
     if (!navigator.onLine) {
       if (manual) setError('恢复联网后可同步。')
       return
@@ -72,7 +74,7 @@ export function useOfflinePreparation(input: PrepareInput, ready: boolean) {
       await prepare(owner, input)
       if (manual && !cancelled) {
         const { data } = await supabase.auth.getSession()
-        if (!cancelled && data.session?.user.id === owner) {
+        if (!cancelled && data.session?.user.id === owner && isActiveAccount(owner)) {
           setOfflineOwner(owner)
           const { syncOfflineQueue } = await import('@/lib/offline/sync')
           const message = await syncOfflineQueue(owner, true)

@@ -22,6 +22,7 @@ export type TomatoState = {
     mode: TimerMode
     status: 'idle' | 'running' | 'paused'
     roundIndex: number
+    focusRound?: string
     totalMs: number
     remainingMs: number
     endTimestamp: number | null

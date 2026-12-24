@@ -31,9 +31,13 @@ describe('reward write receipts', () => {
   afterEach(() => { vi.restoreAllMocks() })
 
   it('counts only successfully persisted awards', async () => {
-    const stars = query([])
-    stars.insert.mockRejectedValueOnce(new Error('network')).mockResolvedValueOnce({ error: null })
-    db.from.mockReturnValue(stars)
+    db.from.mockReturnValue(query([]))
+    const credits = vi.fn()
+      .mockRejectedValueOnce(new Error('network'))
+      .mockResolvedValueOnce({ data: true, error: null })
+      .mockResolvedValueOnce({ data: false, error: null })
+    db.rpc.mockImplementation((name, params) => name === 'earn_practice_elements'
+      ? credits(params) : Promise.resolve({ data: null, error: new Error('RPC unavailable') }))
     const { result } = renderHook(() => useStarHud(), { wrapper: StarHudProvider })
     await act(async () => {
       expect(await result.current.awardStars('red', 3)).toBe(false)
@@ -41,7 +45,11 @@ describe('reward write receipts', () => {
     expect(result.current.session.red).toBe(0)
     expect(result.current.bursts).toHaveLength(0)
     await act(async () => {
-      expect(await result.current.awardStars('red', 1)).toBe(true)
+      expect(await result.current.awardStars('red', 1, { operationId: 'review:round:1' })).toBe(true)
+    })
+    expect(credits).toHaveBeenLastCalledWith({ p_source: 'english', p_amount: 1, p_operation: 'review:round:1' })
+    await act(async () => {
+      expect(await result.current.awardStars('red', 1, { operationId: 'review:round:1' })).toBe(false)
     })
     expect(result.current.session.red).toBe(1)
     expect(result.current.bursts).toHaveLength(1)
@@ -77,17 +85,23 @@ describe('reward write receipts', () => {
 
   it('uses frozen prices, skips free vouchers and rejects a partial ledger', async () => {
     const vouchers = query([
-      { free: null, price_yellow: 2, price_red: 1, price_blue: null },
-      { free: true, price_yellow: 99, price_red: 99, price_blue: 99 },
+      { free: null, price_yellow: 2, price_red: 1, price_blue: null, price_cloud: 3 },
+      { free: true, price_yellow: 99, price_red: 99, price_blue: 99, price_cloud: 99 },
     ])
     const stars = query([{ source: 'calc', coins_earned: 10 }])
-    db.from.mockImplementation(table => table === 'calc_vouchers' ? vouchers : stars)
+    const transactions = query([
+      { kind: 'feed', star: 5, moon: 0, sun: 0, cloud: 1 },
+      { kind: 'exchange', star: 0, moon: 0, sun: 1, cloud: 0 },
+      { kind: 'voucher', star: 2, moon: 1, sun: 0, cloud: 3 },
+    ])
+    db.from.mockImplementation(table => table === 'calc_vouchers' ? vouchers :
+      table === 'reward_transactions' ? transactions : stars)
     await calcWalletStore.ensureLoaded('payer')
-    expect(calcWalletStore.getSessionData('payer')?.spent).toEqual([2, 1, 0])
+    expect(calcWalletStore.getSessionData('payer')?.spent).toEqual({ yellow: 7, red: 1, blue: 1, cloud: 4 })
     stars.range.mockResolvedValueOnce({ data: [{ source: 'calc', coins_earned: 42 }], count: 2 })
       .mockResolvedValueOnce({ data: null, error: new Error('page failed') })
     await expect(calcWalletStore.refreshInBackground('payer')).rejects.toThrow('page failed')
-    expect(calcWalletStore.getSessionData('payer')?.yellowEarned).toBe(10)
+    expect(calcWalletStore.getSessionData('payer')?.earned.yellow).toBe(10)
   })
 
   it('keeps the voucher unused until an update returns the saved timestamp', async () => {

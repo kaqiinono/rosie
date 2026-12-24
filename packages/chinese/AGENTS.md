@@ -108,7 +108,10 @@ workspace package.
 - `20261222131225_chinese_final_review`、`20261223075149_chinese_picture_review_queue` 和 `20261223113534_chinese_continuous_review` 已应用至 rosie-tokyo。按账号和册次读写，分项自测与看图写话分别使用 `queue` 和 `picture_queue`，各限 1 MiB。两者分别保留本次已完成题数和练习版本。开始时传入完整题单，之后由 `save_chinese_continuous_review` 校验账号、进度版本与当前题，逐题推进。原题单保留，从迁移时剩下的题开始计数。
 - `practiced` 按原题号记录已练标记。`results` 保留旧结果，只新增不确定（weak）和确定答错（wrong），练会后清除对应复习标记。未提交的笔迹、选项和写话草稿只暂存在本机，按账号、专项、练习版本和题号隔离。成功提交或确认更换题单后清理当前草稿。
 - `special/sharedReview.ts` 按原词、读音和必写位置匹配手写与自测，整词、补字、读词、背诵和默写分别判断。正式手写的必写格全部独立提交后由 `readFormalHistory` 返回等价题号，跳过、仅辅助和只写一部分不计。自测已练标记在手写选题、续练、预取和计划进度中去重。双方只共享已练状态，保留各自成绩、批改与错题。关闭「跳过已练」或主动重练时可再练。
-- 看图写话从原题库选取两幅图和四幅图题，可在 `/chinese/g2a/special?topic=picture-writing` 选图和查看范文。旧版期末复习专题链接重定向到此页。四幅图题仍属第七单元「口语与写话」选练，图片位于 `apps/web/public/chinese/picture-writing/`。为每题保留稳定的 slug、按顺序的四幅图、初阶与高阶各一个自然段以及可选词语和例句。两版共用一个题号，示范不入队列。第一幅用一句话把心情写进动作，后三幅写清动作，互助故事写明谁向谁道谢。
+- 看图写话按《二年级上册看图写话》14 题双阶练习编排。第 1 页为示范，第 2–15 页为 01–14 题，第 16–22 页是初阶和高阶范文。`@rosie/chinese/picture-writing` 供练习与服务端共用。保留第七单元拓展题的 `four-pictures-<slug>` 题号和原顺序，示范不入队。旧双图题已移除，旧续练题单按可见题号过滤。原卷 JPEG 在 `apps/web/public/chinese/picture-writing/`，第 12 题单独提示向爸爸道谢。选图与范文入口为 `/chinese/g2a/special?topic=picture-writing`。
+- `PictureEditor` 默认使用 `HandwritingPaper`。原卷 18 列、初始 8 行，每段开头空两格。标点栏按符号占一格或两格，行首句末标点附在上行末格。手写区限定触笔捕获、防长按选中与触笔优先，键盘区保留原生编辑。停笔时不识别、不跳格。换格落笔、点选其他格、插入标点、换段或点「下一格」「写好了」时，已离开的格子通过 `special/inkReader.ts` 在本机识别。补写后离格重新识别，按笔迹对象核对异步结果，低置信或识别失败保留原稿，需选字、重写或键盘补认。候选字仅供自由写话，不参与专项判分。
+- 手写、键盘与拍照共用正文，草稿按原题键保留逐格笔画。保存时有外部照片优先使用该照片，否则将有笔迹的作文格绘制成 JPEG 使用原作品附件。设备重绘 JPEG 后按当前题暂存。确认保存或批改时上传，每次修改后再次保存会新增作品，重试沿用作品 ID。自评才推进题单。作品集可回看和删除，不影响练习进度。仅服务端访问 `chinese_picture_works`，迁移 `20261224140109_chinese_picture_works` 已应用至 rosie-tokyo。
+- `/api/chinese/picture-writing` 调用智谱 `glm-4.6v-flash`。主动识别只发送作答照片，保留错字，□ 需手动补认。学生确认后主动批改，服务端读取保存的文字和原题图，按四幅图、开头六要素和语言给出建议与润色示例。每次模型调用占 1 次共享额度，已保存的反馈可复用，无自动判分。
 
 ### 单元专项练习
 
@@ -219,7 +222,8 @@ Parent creates/manages plans in admin; child executes from `/today` or `/chinese
 - **Hooks:** `useChineseRoadmapPlan` (CRUD, pause/activate, lesson runs, pointer advance) + `useChineseRoadmapProgress` (mastery roadmap fallback). Session stores: `chinese_roadmap_plans`, `chinese_roadmap_plan_runs`.
 - **One active Chinese plan per user** across roadmap and special plans. The activation RPC switches both tables atomically, and both tables claim the same account key in `private.chinese_active_plan_claims`. Book (`book_slug`) is locked after create; the editor may change title, `lessons_per_batch` (K), `quiz_types`, and `current_lesson_key`.
 - **Quiz types (plan-level subset of 5):** `recognize`, `stroke`, `phrase`, `passage`, `pinyin-write`. Practice URL: `/chinese/chars/practice?lessons=…&types=…&planId=…` via `buildChinesePlanPracticeHref`.
-- **Batching:** K lessons per batch from `current_lesson_key`. The `settle_chinese_practice` RPC locks the plan and merges completed lessons, advances the pointer, writes runs and awards red moons in one transaction. Batch seconds are divided among lesson runs. Red moons retain the existing wallet source `english`.
+- **Batching:** K lessons per batch from `current_lesson_key`. The `settle_chinese_practice_v2` RPC locks the plan, merges completed lessons, advances the pointer, writes runs and awards clouds (`chinese`) in one transaction. Batch seconds are divided among lesson runs. Free practice and individual tracks in `ChineseCharsPracticeSession` use the same receipt. Standalone special exercises keep their own existing grading rules.
+- **Practice rewards:** Version 5 drafts retain the pending count under `earnedMoons`. Only the acknowledged `source` and `amount` drive `PracticePetReward`. Replaying a previously paid moon receipt shows the original `english` currency.
 - **Retry:** A completed draft keeps its start and finish times across midnight until acknowledged. The receipt key combines owner, practice scope and original start time. Free practice uses the same receipt and reward path without roadmap rows.
 - **Garden / 园地:** when a lesson has poems or accumulation content, those phases are always required (`isLessonCompleteForPlan`) even if not in `quiz_types`; pointer cannot advance until done.
 - **Status:** `active` | `paused` | `completed` | `archived`. With no enabled Chinese plan, `/today` uses the roadmap completion or mastery fallback.

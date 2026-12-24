@@ -24,6 +24,10 @@ primitives below. You should not need to read other subject modules (math, engli
 Calc must never depend on another subject-module package, and `core`/`rewards` must never
 depend on calc.
 
+Web uses `@rosie/calc/utils/spirit-questions` to replay existing expressions and generate
+daily challenge questions from the enabled strategy. This server entry has no UI or session
+side effects. Pet challenges never submit a calc session, spend a voucher or issue stars.
+
 口算日历和报告以北京时间划分自然日，一周从周四开始。出题引擎和报告统计用
 `@rosie/core/calendar`，显式传入的练习日保持原值。今日场次和按日汇总缓存使用
 `createTodaySessionStore`，跨日或休眠恢复后重新读取。场次与汇总按稳定顺序分页，
@@ -70,6 +74,8 @@ optional emergency overrides only. Do not drop legacy tables merely because the 
 production observation gate still applies. The emergency compatibility path uses
 `record_calc_session_reward` to save the session and its reward together. Its primary key
 is the original draft UUID, so retrying a lost response cannot duplicate the reward.
+Live practice and drill results pass the settled star total to `PracticePetReward`
+after saving. Historical reports and pending settlements omit the feeding prompt.
 
 Imports within this package are **relative** (`../utils/calc-helpers`, `./NumberPad`). Do not
 introduce a path alias — Next compiles this package via `transpilePackages` and only the app's

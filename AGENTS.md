@@ -38,7 +38,8 @@ packages/
   core/      @rosie/core    — Supabase client, AuthContext, ImmersiveContext, shared types,
                               constants, masteryUtils, getWeekStart, confetti, nav/SW hooks
   ui/        @rosie/ui      — shared presentational components (buttons, chrome, backgrounds)
-  rewards/   @rosie/rewards — gamification: stars HUD, coin wallet, vouchers
+  rewards/   @rosie/rewards — four learning elements, balances, receipts and vouchers
+  spirit-pets/ @rosie/spirit-pets — spirit catalog, growth, artwork, stories and feeding
   player/    @rosie/player  — content-agnostic playback engine + PlayerDock + media types
   calc/      @rosie/calc    — 口算
   math/      @rosie/math    — 人教版 lessons 12–44 + sea + catalog + quiz + weekly plan
@@ -53,7 +54,7 @@ packages/
   workbook/  @rosie/workbook — 练习册目录、版面、排期与进度计算
 ```
 
-**Dependency DAG (no cycles):** everything → `core`. `ui`→rewards; `player` is standalone;
+**Dependency DAG (no cycles):** everything → `core`. `ui`→rewards; `spirit-pets`→core,ui; `player` is standalone;
 `math`→ui,rewards; `math-content`→math-kit,ui; `english`→player,ui,rewards; `chinese`→ui,rewards; `ai`→core,ui,player;
 `audio`→english,player; `exams`→core,ui,player. A package must never import another subject module outside this DAG, and
 `core`/`ui`/`rewards`/`player` never import a subject module.
@@ -213,8 +214,8 @@ AI_EMBED_MODEL=      # optional embedding model（如 text-embedding-v4）
 AI_EMBED_DIMENSIONS=1536
 AI_CHAT_MODEL=       # 填词服务的备用模型配置（默认 qwen-plus）
 AI_STT_MODEL=        # optional, defaults to whisper-1
-ZHIPU_API_KEY=       # 智谱标准 API Key，服务端用于实时对话、英语写作教练、练习册、难词本和故事屋英文查词
-AI_CHAT_DAILY_LIMIT=100  # 实时对话、英语写作教练和练习册共享每账号每日限额，0 关闭这些模型调用
+ZHIPU_API_KEY=       # 智谱标准 API Key，服务端用于实时对话、英语写作教练、练习册、看图写话、难词本和故事屋英文查词
+AI_CHAT_DAILY_LIMIT=100  # 实时对话、英语写作教练、练习册和看图写话共享每账号每日限额，0 关闭这些模型调用
 ```
 
 `/api/ai/chat` 与 `/api/ai/writing-coach` 共用 `apps/web/src/lib/ai-daily-limit.ts`，
@@ -288,7 +289,7 @@ also shows the global configuration section when `app_metadata.role = "admin"`. 
 routes live under `/setting/**` and always operate on the current `user.id`.
 
 `/admin/**` is reserved for global management and remains wrapped by `AdminGuard`. The account
-button in `AccountBar` links to `/setting`; legacy personal `/admin/calc`, `/admin/awards`, and
+button in `AccountBar` opens the account switcher with a link to `/setting`. Legacy personal `/admin/calc`, `/admin/awards`, and
 `/admin/plans/**` URLs redirect to their `/setting/**` equivalents.
 
 Global admin sub-pages include:
@@ -358,6 +359,8 @@ See [story packaging and recovery](scripts/tools/stories/README.md).
 语文各册的「专项练习」支持单元多选、分题型进度、词语和诗文多格默写、设备端识别和家长 PIN 批改。题库、去重和作答存储见 `packages/chinese/AGENTS.md`。
 
 二上「专项练习」在同一「练习内容」区域选择手写、分项自测或看图写话。分项自测和全册总结共用十类目录，自测与看图写话各自连续练习、独立续练。手写与自测按实际书写要求共享已练标记，成绩和批改分开。旧期末入口转到全册总结。Web 路由将每日练词位传给语文包，练习册与语文共用 `@rosie/chinese/daily-word-scope` 逐字判断书写范围。题库、错题与进度见 `packages/chinese/AGENTS.md`。
+
+二上看图写话按双阶练习原卷收录 1 道示范和 14 道四幅图练习。默认作文格逐字本机识别，支持标点快捷栏、拍照和键盘输入。`/api/chinese/picture-writing` 按账号读写作品。照片存共享网盘私有目录，作品文字和批改记录存 Supabase。手写识别和看图批改均由学生主动发起，分别计入共享 AI 额度。
 
 语文「单元总结」中的「整册审核」由管理员直接进入，无需家长 PIN。可跨单元批量通过或移出听写。审核版本、归档范围和学生端过滤见 `packages/chinese/AGENTS.md`。
 
@@ -610,6 +613,41 @@ See `tree.md` for the live rules.
 
 `/demos` is the central menu for standalone UI demos. Add new standalone preview links in `apps/web/src/app/demos/page.tsx`.
 
+`/spirit-pets` and `/dev-preview/spirit-pets` share [@rosie/spirit-pets](packages/spirit-pets/AGENTS.md)
+and the 2.1.0 media under `apps/web/public/pets/spirits/v1/`. The preview keeps its simulations
+in memory. The formal page uses `useSpiritPets` and the authenticated `/api/spirit-pets` route.
+Only the server supplies the owner to `spirit_pet_state` and `change_spirit_pet`. The latter
+updates XP and records the debit in one transaction. All seven pets can grow.
+The fox spends the time-tree tomato balance. Only confirmed free focus rounds earn one
+additional tomato via `/api/spirit-pets/focus`. Homework keeps its original receipt.
+`/spirit-pets/challenge` and `/spirit-pets/review` use `/api/spirit-pets/activity`.
+Web assembles questions, Postgres freezes the deck, grades each first response and
+settles Pixiu XP. Subject triggers enqueue practice evidence for per-account reconciliation
+when spirit state or an activity is read. Daily boundaries use Asia/Shanghai.
+An earned form can be selected independently of XP. The four subject homepages receive a
+`SpiritEntry` from Web. `PracticePetReward` opens the shared drawer from a saved result via
+`openSpiritFeeding`. Subject packages stay independent of the gallery and account code.
+
+The [wallet](packages/rewards/AGENTS.md) tracks 口算星星、英语月亮、数学太阳、语文云朵.
+Prior Chinese moons stay with English. Chinese settlement, calc settlement and English/math
+practice awards use stable receipt IDs. Feeding, voucher redemption and manual spending
+serialize per account in Postgres. Voucher costs come from the saved price only once.
+ROSIE coins are a separate wallet. Only explicit four-element exchanges credit coins.
+The Web shop at `/spirit-pets/shop` and parent controls at `/setting/spirit-pets` share
+`useRosieWallet`. Web authenticates the owner, checks parent approval on the protected
+endpoint and sends validated commands to the service-only shop RPC. Food interactions
+consume inventory only. Never count historic `coins_earned` as ROSIE coins.
+The default spirit page opens the seven partner cards. Pet links keep the existing gallery.
+Outfits and the single Lv.8 tree guardian live on spirit profiles. The album uses frozen
+portraits and owner-scoped milestones. `/spirit-pets/teach` reuses studied questions and
+stores independent lessons via `spirit_teach`, without practice receipts or rewards.
+Web supplies `PracticeCompanionProvider` outside exams, administration and previews.
+Subjects pass local answer signals via `@rosie/ui`. Only settled XP movements enqueue
+automatic evolutions. The authenticated `/api/spirit-pets/celebration` route saves
+preferences, claims those receipts and records one Shanghai-day plan keepsake.
+Manual check-ins remain labelled in keepsakes and never supply practice evidence.
+See [灵宠系统实施方案](docs/spirit-pets.md).
+
 `/dev-preview/homework-content` selects actual owner-scoped saved task content by subject and parameter row, then directly renders the same `HomeworkContentPanel` used by life-tree details. It reads `usePracticeEntries` without creating presets, binding occurrences or writing progress. Detail URLs resolve the selected row's real variables. The preview uses the current catalog; life-tree retains its frozen occurrence snapshot. See `docs/homework-content-demo.md`.
 
 `apps/web/src/app/dev-preview/**` holds visual-only demo pages with static mock data (no Supabase).
@@ -660,6 +698,19 @@ parameters) is stored in Supabase.
 `AuthContext` (in `@rosie/core`) wraps the entire app and exposes `user`. Per-subject state lives in
 its own context (e.g. `WordsContext` for English; per-lesson `LessonNProvider` for math, built by the
 `createLessonProvider` factory in `@rosie/math`). Module-specific details live in each package's AGENTS.md.
+
+One account is active across tabs in a browser profile. The account drawer and the
+`/auth` picker share `useAuth`. `/api/auth/accounts` keeps inactive ordinary accounts'
+refresh tokens in path-scoped HttpOnly cookies for up to 90 days. It checks the verified
+identity and current administrator status before returning a fresh session.
+An administrator first signs in with a password. A custom six-digit parent PIN
+allows switching back on the same browser for up to 90 days. The default PIN
+`666666` never unlocks an administrator. The browser holds a random HttpOnly
+key and `admin_switch_tickets` stores a single-use encrypted refresh token.
+The server verifies the target account's PIN. Five failed attempts, a changed
+PIN or an expired ticket require password login. Removing accounts or
+signing out of this browser leaves other devices and account-owned drafts intact.
+See [the core account lifecycle](packages/core/AGENTS.md#account-switching).
 
 ### Weekly Planning System (cross-cutting)
 

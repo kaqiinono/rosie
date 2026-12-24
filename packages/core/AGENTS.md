@@ -2,6 +2,9 @@
 
 The shared foundation every other package depends on. Keep it small and module-agnostic.
 
+`@rosie/core/companion` defines practice signals and preference defaults. `nextPulse` tracks
+only the local streak, event and serial. Keep answers, rewards and pet rendering outside it.
+
 **Contents:** Supabase client (`supabase`, `Database`), `AuthContext` (`useAuth`/`AuthProvider`),
 `ImmersiveContext`, shared hooks (`useNavigationLoading`, `useServiceWorker`, `useLocalStorage`),
 **`sessionStore`** (`createUserSessionStore`, `invalidateSessionStore`) — in-memory per-user cache for
@@ -70,6 +73,34 @@ Legacy static entries may omit it. Features requiring durable word references mu
 ID rather than invent one from a spelling string or reuse a different stage's entry.
 
 Project media URLs preserve legacy object keys. Browser writes go through the web project-media API.
+
+## Account switching
+
+`AuthProvider` owns account actions. `accountStorage.ts` uses the project's existing
+Supabase session key and keeps the browser's inactive account list to IDs, names
+and verification prompts. Each document's SDK client can read and refresh only its own
+account. A switch publishes a verified session and sends all tabs to the home page.
+Use `isActiveAccount(owner)` before resuming queued writes.
+
+`accountSessions.ts` verifies password logins separately from the active client.
+The web route `/api/auth/accounts` handles inactive refresh credentials and checks
+both administrator claims and server allowlists. The account list is display data.
+Use `switchAccount(id, undefined, pin)` to restore an eligible administrator session
+with that account's six-digit parent PIN. Send the PIN only in the POST body.
+Store only the server's `requiresPin` or `requiresPassword` prompt. A password may
+always be used and is required after five failed PIN attempts or an expired login.
+Application modules register media and parent permission cleanup with
+`registerAccountCleanup`. Switching clears shared selections, locks the old offline
+pack and requests the new owner's pack after navigation. Keep account-owned drafts
+and queued submissions on this device when switching, removing or signing out.
+
+## Spirit feeding
+
+The typed `openSpiritFeeding` / `subscribeSpiritFeeding` event in `spiritFeeding.ts` connects
+confirmed learning results to the Web drawer. It carries the subject, amount, suggested pet
+and a local receipt callback. The event cannot change a wallet or settle a practice. Result previews and feeding
+share the `spiritElementRates` table. The `coins` field quotes ROSIE coins per individual
+element, independent of XP batch sizes. Keep it aligned with the server transaction.
 
 ## Practice drafts
 

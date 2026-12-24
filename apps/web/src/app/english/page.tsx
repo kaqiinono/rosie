@@ -4,6 +4,7 @@ import { PageAccountRow, StickerCard } from '@rosie/ui'
 import { Button } from '@rosie/ui/themes'
 import { EnglishQuickLinkGrid } from '@rosie/english'
 import EnglishStatsPanel from '@/components/EnglishStatsPanel'
+import { SpiritEntry } from '@/components/spirit-pets/SpiritEntry'
 
 export default function EnglishPage() {
   return (
@@ -54,6 +55,7 @@ export default function EnglishPage() {
         </StickerCard>
 
         <EnglishStatsPanel />
+        <SpiritEntry subject="english" />
         <EnglishQuickLinkGrid />
       </div>
     </main>

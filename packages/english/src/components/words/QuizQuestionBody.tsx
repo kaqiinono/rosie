@@ -1,5 +1,7 @@
 'use client'
 
+import { PracticeCompanion } from '@rosie/ui'
+
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { WordEntry } from '@rosie/core'
 import { findPassage, findSentenceForWord, blankWordInSentence } from '../../utils/reading-data'
@@ -220,6 +222,8 @@ function QuestionBody({
           </div>
         </div>
 
+        {!externalFeedback && <PracticeCompanion subject="english" pulse={runner.pulse}
+          silent={runner.showHelp || runner.showPassageHint || eatenSceneActive || (!isMultiChoice && !runner.answered)} />}
         {progressSlot}
 
         {isPassage && contextSentence ? (

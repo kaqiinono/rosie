@@ -1,6 +1,6 @@
 'use client'
 
-import { Suspense, useEffect } from 'react'
+import { Suspense, useEffect, type ReactNode } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -20,10 +20,10 @@ const bookCovers: Record<ChineseBookSlug, string> = {
   g2b: `${ART}/g2b.webp`,
 }
 
-export default function ChineseLandingPage() {
+export default function ChineseLandingPage({ companion }: { companion?: ReactNode }) {
   return (
     <Suspense fallback={<ChineseEntryLoading />}>
-      <ChineseBookPicker />
+      <ChineseBookPicker companion={companion} />
     </Suspense>
   )
 }
@@ -36,7 +36,7 @@ function ChineseEntryLoading() {
   )
 }
 
-function ChineseBookPicker() {
+function ChineseBookPicker({ companion }: { companion?: ReactNode }) {
   const { user, loading } = useAuth()
   const hydrated = useHydrated()
   const router = useRouter()
@@ -68,6 +68,7 @@ function ChineseBookPicker() {
       </ChineseHomeHero>
 
       <ChineseDailyCard illustration={`${ART}/today.webp`} />
+      {companion}
 
       <section aria-labelledby="chinese-books-title">
         <ChineseHomeSectionTitle id="chinese-books-title">选择教材</ChineseHomeSectionTitle>

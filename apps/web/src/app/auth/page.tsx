@@ -3,14 +3,10 @@
 import { useEffect, useState, Suspense } from 'react'
 import Image from 'next/image'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { useAuth } from '@rosie/core'
-import { DarkScope } from '@rosie/ui'
+import { loginEmail, useAuth } from '@rosie/core'
+import { DarkScope, SavedAccountPicker } from '@rosie/ui'
 import { Button, TextField } from '@rosie/ui/themes'
 import { OfflineEntry } from '@/components/offline/OfflineEntry'
-
-function toEmail(username: string) {
-  return `${username.trim().toLowerCase()}@rosie.app`
-}
 
 type View = 'login' | 'signup' | 'forgot'
 
@@ -56,9 +52,8 @@ function AuthContent() {
       return
     }
     setLoading(true)
-    const { error } = await signIn(toEmail(loginName), password, loginName)
+    const { error } = await signIn(loginEmail(loginName), password, loginName)
     if (error) setError(error)
-    else router.replace('/')
     setLoading(false)
   }
 
@@ -71,7 +66,7 @@ function AuthContent() {
       return
     }
     setLoading(true)
-    const { error } = await signUp(toEmail(loginName), password, recoveryEmail, loginName)
+    const { error } = await signUp(loginEmail(loginName), password, recoveryEmail, loginName)
     if (error) {
       setError(error.includes('already') ? '该用户名已被注册' : error)
     } else {
@@ -146,6 +141,7 @@ function AuthContent() {
             )}
 
             {/* LOGIN */}
+            {view === 'login' && <div className="empty:hidden mb-4"><SavedAccountPicker /></div>}
             {view === 'login' && (
               <form onSubmit={handleLogin} className="flex flex-col gap-4">
                 <Field

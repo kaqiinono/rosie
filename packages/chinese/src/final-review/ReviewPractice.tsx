@@ -14,8 +14,9 @@ import { ExerciseRecorder } from './exerciseRecorder'
 import { SpellingPractice } from './SpellingPractice'
 import { topics, type ReviewItem } from './types'
 import { ReadingMarks } from './ReadingMarks'
+import { PictureEditor } from './PictureEditor'
+import { storyNumber } from './picture-writing'
 import { StoryAnswer, StoryPrompt } from './PictureWriting'
-import { PictureStory } from './PictureStory'
 import { useReviewDraft, type ReviewInk } from './useReviewDraft'
 import type { Result } from './useReviewProgress'
 
@@ -26,7 +27,6 @@ const checkpoints: Record<string, string> = {
   'read-express-craft': '作品、材料和做法都说到了吗？别人听完能按顺序做出来吗？',
   'read-express-toy': '有没有写出玩具的样子和喜欢它的理由？每句话都加标点了吗？',
   'read-express-mouse': '写了看见什么、怎么做、后来怎样了吗？句子读得通吗？',
-  'picture-story': '两幅图都写到了吗？能看出小兔做了什么、小鸡的心情怎么变吗？',
 }
 
 function checkpoint(item: ReviewItem) {
@@ -96,6 +96,8 @@ type ReviewPracticeProps = {
   remaining: number
   completed?: number
   draftKey?: string
+  owner?: string
+  onWritingBusy?: (value: boolean) => void
   onMark: (result: Result) => void
   onContinue?: () => void
 }
@@ -108,10 +110,11 @@ export function ReviewPractice(props: ReviewPracticeProps) {
     : <PracticeQuestion key={key} {...props} />
 }
 
-function PracticeQuestion({ item, saving, remaining, completed, draftKey, onMark }: ReviewPracticeProps) {
+function PracticeQuestion({ item, saving, remaining, completed, draftKey, owner, onWritingBusy, onMark }: ReviewPracticeProps) {
   const exercise = exerciseOf(item)
   const [choices] = useState(() => shuffle(item.choices ?? []))
-  const { draft, update, failed } = useReviewDraft(item, draftKey)
+  const editor = useReviewDraft(item, draftKey)
+  const { draft, update, failed } = editor
   const { picked, values } = draft
   const [selfChecked, setSelfChecked] = useState(false)
   const [speechError, setSpeechError] = useState(false)
@@ -124,7 +127,7 @@ function PracticeQuestion({ item, saving, remaining, completed, draftKey, onMark
   useEffect(() => {
     if (revealed) feedback.current?.scrollIntoView?.({ block: 'nearest' })
   }, [revealed])
-  return <div className="mx-auto max-w-2xl space-y-4 pb-4">
+  return <div className={item.story ? 'mx-auto max-w-5xl space-y-4 pb-4' : 'mx-auto max-w-2xl space-y-4 pb-4'}>
     <div className="flex flex-wrap items-center gap-2">
       <Badge size="2" color="teal">{topics[item.topic][0]}</Badge>
       {item.topic === 'words' && !item.id.startsWith('retry-') && <Button color="teal" variant="soft"
@@ -138,9 +141,9 @@ function PracticeQuestion({ item, saving, remaining, completed, draftKey, onMark
         : remaining === 1 ? '最后一题' : `还剩 ${remaining} 题`}</span>
     </div>
     {speechError && <p role="status" className="text-sm text-text-secondary">设备暂时不能朗读，可以看拼音练习。</p>}
-    {(item.topic === 'text' || item.topic === 'expression') && <p className="font-bold">{item.title}</p>}
+    {(item.topic === 'text' || item.topic === 'expression') && <p className="font-bold">
+      {item.story && <Badge size="2" color="teal" className="mr-2">{storyNumber(item.story)}</Badge>}{item.title}</p>}
     {item.topic === 'reading' && <p className="font-bold">{item.group}</p>}
-    {item.id === 'picture-story' && <PictureStory />}
     {item.passage && <StickerCard tone="paper" elevation="flat" className="text-lg leading-9 whitespace-pre-line">
       {item.topic === 'reading' ? <ReadingMarks passage={item.passage} /> : item.passage}
     </StickerCard>}
@@ -156,8 +159,9 @@ function PracticeQuestion({ item, saving, remaining, completed, draftKey, onMark
     </div>}
     {item.ink && <WritingBoxes item={item} locked={revealed}
       ink={draft.ink ?? {}} onChange={ink => update({ ink })} />}
-    {item.write && <TextArea size="3" rows={item.story ? 7 : 5}
-      placeholder={item.story ? '开头空两格。写成一个自然段，也可以写在纸上。' : '在这里写，也可以写在纸上。'} aria-label="我的写话"
+    {item.story ? <PictureEditor owner={owner} story={item.story} editor={editor} locked={revealed}
+      onBusy={onWritingBusy} onReveal={() => setSelfChecked(true)} /> : item.write && <TextArea size="3" rows={5}
+      placeholder="在这里写，也可以写在纸上。" aria-label="我的写话"
       readOnly={revealed} value={draft.text ?? ''} onChange={e => update({ text: e.target.value })} />}
     {exercise && <ExerciseBoard exercise={exercise} checked={revealed} values={values ?? exercise.expected.map(() => '')}
       onChange={values => update({ values })} onCheck={() => update({ checked: true })} />}
@@ -171,12 +175,12 @@ function PracticeQuestion({ item, saving, remaining, completed, draftKey, onMark
     </div>}
     {failed && <p role="alert" className="text-sm text-red-800">本机未能暂存这道题的作答，退出前请先完成本题。</p>}
     {item.oral && <ExerciseRecorder key={item.id} finished={revealed}/>}
-    {!revealed && !graded && <div className="space-y-3">
+    {!revealed && !graded && !item.story && <div className="space-y-3">
       {(item.ink || item.write) && !failed && <p className="text-sm text-text-secondary">
         也可以写在纸上。{draftKey ? '未提交的作答只暂存在这台设备上。' : '离开本题后，笔迹和草稿会清除。'}
       </p>}
       <Button size="3" color="orange" onClick={() => setSelfChecked(true)}>
-        {item.story ? '写好了，看范文' : item.topic === 'recite' && !item.ink ? '背好了，对照原文' : item.ink || item.write ? '写好了，对一对' : '说好了，对一对'}
+        {item.topic === 'recite' && !item.ink ? '背好了，对照原文' : item.ink || item.write ? '写好了，对一对' : '说好了，对一对'}
       </Button>
     </div>}
     {revealed && <div ref={feedback} className="space-y-4" aria-live="polite">
@@ -195,6 +199,7 @@ function PracticeQuestion({ item, saving, remaining, completed, draftKey, onMark
         </>}
       </StickerCard>
       <div className="flex flex-wrap items-center gap-3">
+        {item.story && <Button color="gray" variant="soft" disabled={saving} onClick={() => setSelfChecked(false)}>再改一改</Button>}
         {graded
           ? <Button size="3" color={correct ? 'teal' : 'orange'} disabled={saving} onClick={() => onMark(correct ? 'correct' : 'wrong')}>
               {correct ? next : '留着再练 · ' + next}

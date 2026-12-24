@@ -4,6 +4,8 @@
     "plugins": [{ "name": "next" }],
     "paths": {
       "@/*": ["./src/*"],
+      "@rosie/spirit-pets": ["../../packages/spirit-pets/src/index.ts"],
+      "@rosie/spirit-pets/*": ["../../packages/spirit-pets/src/*"],
       "@rosie/workbook": ["../../packages/workbook/src/index.ts"],
       "@rosie/tasks": ["../../packages/tasks/src/index.ts"],
       "@rosie/exams": ["../../packages/exams/src/index.ts"],

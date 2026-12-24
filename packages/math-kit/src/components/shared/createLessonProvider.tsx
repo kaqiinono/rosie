@@ -15,7 +15,7 @@ interface LessonContextType {
   lastAttemptedAt: Record<string, string>
   lastCorrectAt: Record<string, string>
   solved: Record<string, boolean>
-  handleSolve: (id: string) => void
+  handleSolve: (id: string, attemptId?: string) => void
   wrongIds: Set<string>
   addWrong: (id: string) => void
   removeWrong: (id: string) => void
@@ -46,7 +46,10 @@ export function createLessonProvider(displayName: string): {
 
   function Provider({ children }: { children: ReactNode }): ReactNode {
     const { user: authenticatedUser } = useAuth()
-    const preview = useProblemWorkspaceRuntime()?.preview ?? false
+    const runtime = useProblemWorkspaceRuntime()
+    const preview = runtime?.preview ?? false
+    const onRewardConfirmed = runtime?.onRewardConfirmed
+    const [lastReward, setLastReward] = useState<{ owner: string; problemId: string; attemptId: string }>()
     const user = preview ? null : authenticatedUser
     const {
       practiceCount,
@@ -69,11 +72,17 @@ export function createLessonProvider(displayName: string): {
       return next
     }, [correctCount])
 
-    const handleSolve = useCallback(async (id: string) => {
+    const handleSolve = useCallback(async (id: string, attemptId?: string) => {
       if (preview) return
       const newCount = (correctCount[id] ?? 0) + 1
 
-      void awardStars('blue', 1)
+      if (user && attemptId) {
+        void awardStars('blue', 1, { operationId: `math:attempt:${attemptId}` }).then(confirmed => {
+          if (!confirmed) return
+          if (onRewardConfirmed) onRewardConfirmed()
+          else setLastReward({ owner: user.id, problemId: id, attemptId })
+        })
+      }
 
       if (newCount === 1) {
         setShowCongrats(true)
@@ -84,7 +93,7 @@ export function createLessonProvider(displayName: string): {
       } else {
         setToast(`⭐ 第${newCount}次答对！继续保持！`)
       }
-    }, [correctCount, awardStars, preview])
+    }, [correctCount, awardStars, preview, user, onRewardConfirmed])
 
     const addWrong = useCallback(
       (id: string) => {
@@ -110,11 +119,12 @@ export function createLessonProvider(displayName: string): {
     const scratchActions = useMemo(
       () => ({
         onSolve: handleSolve,
+        lastReward,
         // submitPracticeAttempt owns both math_wrong projections atomically.
         onWrong: () => undefined,
         onResolved: () => undefined,
       }),
-      [handleSolve],
+      [handleSolve, lastReward],
     )
 
     const contextValue = useMemo(

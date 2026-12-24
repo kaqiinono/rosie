@@ -1,10 +1,11 @@
 'use client'
 
-import { useCallback, useEffect } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { createUserSessionStore, supabase } from '@rosie/core'
 import type { Voucher, VoucherCategory, VoucherTemplate } from '@rosie/core'
-import { templateTotalPrice } from './useVoucherCatalog'
+import { voucherPrices } from './useVoucherCatalog'
+import type { StarSource } from './star-types'
 
 interface VoucherRow {
   id: string
@@ -12,6 +13,11 @@ interface VoucherRow {
   redeemed_at: string
   used_at: string | null
   coins_spent: number
+  free: boolean
+  price_yellow: number | null
+  price_red: number | null
+  price_blue: number | null
+  price_cloud: number | null
 }
 
 function rowToVoucher(r: VoucherRow): Voucher {
@@ -21,10 +27,15 @@ function rowToVoucher(r: VoucherRow): Voucher {
     redeemedAt: r.redeemed_at,
     usedAt: r.used_at,
     coinsSpent: r.coins_spent,
+    free: r.free,
+    priceYellow: r.price_yellow ?? 0,
+    priceRed: r.price_red ?? 0,
+    priceBlue: r.price_blue ?? 0,
+    priceCloud: r.price_cloud ?? 0,
   }
 }
 
-const voucherColumns = 'id,category,redeemed_at,used_at,coins_spent'
+const voucherColumns = 'id,category,redeemed_at,used_at,coins_spent,free,price_yellow,price_red,price_blue,price_cloud'
 const voucherStore = createUserSessionStore<Voucher[]>('calc_vouchers', {
   empty: [],
   async fetch(owner) {
@@ -44,6 +55,31 @@ const voucherStore = createUserSessionStore<Voucher[]>('calc_vouchers', {
   },
 })
 
+type ParentReward =
+  | { action: 'add_stars'; source: StarSource; amount: number }
+  | { action: 'grant_voucher'; category: string }
+
+export async function requestParentReward(owner: string, action: ParentReward, operationId: string, pin?: string) {
+  const { data } = await supabase.auth.getSession()
+  const session = data.session
+  if (!session || session.user.id !== owner) throw new Error('登录已失效，请重新登录')
+  const response = await fetch('/api/rewards/parent-action', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...action, operationId, pin }),
+  })
+  const result = await response.json() as { ok?: boolean; error?: string; voucher?: VoucherRow }
+  if (!response.ok || !result.ok) {
+    throw new Error(result.error === 'invalid_parent_pin' ? '家长 PIN 不正确' : '未能确认结果，请核对记录')
+  }
+  if (result.voucher) {
+    const voucher = rowToVoucher(result.voucher)
+    voucherStore.patchSessionData(owner, prev => [voucher, ...prev.filter(item => item.id !== voucher.id)])
+    return voucher
+  }
+  return null
+}
+
 export function useCalcVouchers(user: User | null) {
   const { data: vouchers, isLoading, error } = voucherStore.useSessionData(user)
   const refresh = useCallback(async () => {
@@ -58,67 +94,50 @@ export function useCalcVouchers(user: User | null) {
     if (user && voucherStore.getSnapshot(user.id).status === 'ready') void refresh()
   }, [user, refresh])
 
+  const pending = useRef(new Map<string, string>())
   const redeem = useCallback(
     async (template: VoucherTemplate): Promise<Voucher | null> => {
       if (!user) return null
+      const prices = voucherPrices(template)
+      const key = JSON.stringify([user.id, template.category, prices])
+      const operation = pending.current.get(key) ?? crypto.randomUUID()
+      pending.current.set(key, operation)
       try {
-        const { data, error } = await supabase
-          .from('calc_vouchers')
-          .insert({
-            user_id: user.id,
-            category: template.category,
-            coins_spent: templateTotalPrice(template),
-            // Snapshot the price at redemption (migration 0023) so a later
-            // template reprice can't retroactively change historical balances.
-            price_yellow: template.priceYellow,
-            price_red: template.priceRed,
-            price_blue: template.priceBlue,
-            free: false,
-          })
-          .select(voucherColumns)
-          .single()
-        if (error || !data) {
-          console.error('[calc_vouchers] redeem failed', { category: template.category, error })
+        const { data, error, status } = await supabase.rpc('redeem_learning_voucher', {
+          p_operation: operation,
+          p_category: template.category,
+          p_yellow: prices.yellow,
+          p_red: prices.red,
+          p_blue: prices.blue,
+          p_cloud: prices.cloud,
+        })
+        if (error || !data?.id || data.category !== template.category) {
+          if (status >= 400 && status < 500) pending.current.delete(key)
+          await refresh()
           return null
         }
+        pending.current.delete(key)
         const v = rowToVoucher(data as VoucherRow)
         voucherStore.patchSessionData(user.id, prev => [v, ...prev.filter(item => item.id !== v.id)])
         return v
       } catch (err) {
         console.error('[calc_vouchers] redeem threw', err)
+        await refresh()
         return null
       }
     },
-    [user],
+    [user, refresh],
   )
 
-  /**
-   * Admin grant: create a voucher without deducting any stars from balance.
-   * Persists `free=true` so `useCalcWallet` skips it in spent totals.
-   */
+  /** Compatibility path for existing administrators. The server checks access. */
   const grantFree = useCallback(
     async (template: VoucherTemplate): Promise<Voucher | null> => {
       if (!user) return null
-      const { data, error } = await supabase
-        .from('calc_vouchers')
-        .insert({
-          user_id: user.id,
-          category: template.category,
-          coins_spent: 0,
-          price_yellow: 0,
-          price_red: 0,
-          price_blue: 0,
-          free: true,
-        })
-        .select(voucherColumns)
-        .single()
-      if (error || !data) {
-        console.error('[calc_vouchers] grant failed', error)
+      try {
+        return await requestParentReward(user.id, { action: 'grant_voucher', category: template.category }, crypto.randomUUID())
+      } catch {
         return null
       }
-      const v = rowToVoucher(data as VoucherRow)
-      voucherStore.patchSessionData(user.id, prev => [v, ...prev.filter(item => item.id !== v.id)])
-      return v
     },
     [user],
   )

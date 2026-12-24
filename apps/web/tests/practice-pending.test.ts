@@ -28,7 +28,11 @@ const { from, upsert, through, patchWeekly } = vi.hoisted(() => ({
 vi.mock('../../../packages/core/src/supabase', () => ({ supabase: {
   from,
   auth: {
-    onAuthStateChange: () => ({ data: { subscription: { unsubscribe: vi.fn() } } }),
+    onAuthStateChange: (notify: (event: string, session: null) => void) => {
+      notify('INITIAL_SESSION', null)
+      return { data: { subscription: { unsubscribe: vi.fn() } } }
+    },
+    getSession: async () => ({ data: { session: { access_token: 'child' } } }),
     signOut: async () => ({ error: null }),
   },
 } }))

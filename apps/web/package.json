@@ -31,6 +31,7 @@
     "@rosie/math-kit": "workspace:*",
     "@rosie/player": "workspace:*",
     "@rosie/rewards": "workspace:*",
+    "@rosie/spirit-pets": "workspace:*",
     "@rosie/tasks": "workspace:*",
     "@rosie/ui": "workspace:*",
     "@rosie/workbook": "workspace:*",

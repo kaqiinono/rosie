@@ -111,7 +111,7 @@ export interface DiaryNote {
 }
 
 export type TomatoSpend = { id: string; t: string; amount: number } &
-  ({ kind: 'gem'; color: CoreSubject } | { kind: 'box'; prize: string })
+  ({ kind: 'gem'; color: CoreSubject } | { kind: 'box'; prize: string } | { kind: 'focus' } | { kind: 'fox' })
 
 export interface TomatoPrices {
   gems: Record<CoreSubject, number>

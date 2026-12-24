@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { PageShell } from '@rosie/ui'
 import { Button } from '@rosie/ui/themes'
+import { DailyChallengeCard } from '@/components/spirit-pets/PixiuPanel'
 import TodayDashboard from '@/components/today/TodayDashboard'
 import TodayProgressBackup from '@/components/today/TodayProgressBackup'
 import { useTodayLabel } from '@/components/today/useTodayLabel'
@@ -35,6 +36,7 @@ export default function TodayPage() {
     >
       <div className="pt-5">
         <TodayProgressBackup />
+        <div className="mx-auto mb-4 max-w-3xl px-4"><DailyChallengeCard /></div>
         <TodayDashboard />
       </div>
     </PageShell>

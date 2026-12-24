@@ -59,6 +59,7 @@ export function PracticeQueueProvider({ children }: { children: ReactNode }) {
   const [phase, setPhase] = useState<PracticeQueuePhase>('answering')
   const [items, setItems] = useState<PracticeQueueItem[]>([])
   const [currentIndex, setCurrentIndex] = useState(0)
+  const [practiceRound, setPracticeRound] = useState(0)
   const [sessionCorrect, setSessionCorrect] = useState(0)
   const [immersive, setImmersiveState] = useState(false)
   const [source, setSource] = useState<MathPracticeSource | null>(null)
@@ -188,6 +189,7 @@ export function PracticeQueueProvider({ children }: { children: ReactNode }) {
       setReturnHref(opts.returnHref)
       setTitle(opts.title ?? '练习')
       setImmersiveState(immersivePref)
+      setPracticeRound(n => n + 1)
       setIsActive(true)
       setIsImmersive(true)
       persistSnapshot(
@@ -225,6 +227,7 @@ export function PracticeQueueProvider({ children }: { children: ReactNode }) {
       setReturnHref(opts.returnHref)
       setTitle(opts.title)
       setImmersiveState(opts.immersive)
+      setPracticeRound(n => n + 1)
       setIsActive(true)
       setIsImmersive(true)
       persistSnapshot(
@@ -487,6 +490,7 @@ export function PracticeQueueProvider({ children }: { children: ReactNode }) {
       {children}
       {isActive && user && (
         <MathPracticePortal
+          key={`${user.id}:${practiceRound}`}
           planPractice={source === 'plan'}
           items={items}
           currentIndex={currentIndex}

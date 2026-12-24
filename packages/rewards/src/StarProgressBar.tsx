@@ -9,6 +9,8 @@ interface Props {
   color: StarColor
   /** Target number of stars for the progress bar to fill. */
   target: number
+  /** Optional total from this exercise, independent of earlier sessions. */
+  value?: number
   /** Optional label override. Default uses 中文 label by color. */
   label?: string
   /** Show milestone tick marks at each 25% of target. */
@@ -25,6 +27,7 @@ interface Props {
 export default function StarProgressBar({
   color,
   target,
+  value: roundValue,
   label,
   milestones = true,
   compact = false,
@@ -32,7 +35,7 @@ export default function StarProgressBar({
   layout = 'stacked',
 }: Props) {
   const hud = useStarHud()
-  const value = hud.session[color]
+  const value = roundValue ?? hud.session[color]
   const hex = STAR_COLOR_HEX[color]
   const pct = target > 0 ? Math.min(100, (value / target) * 100) : 0
 
@@ -52,7 +55,7 @@ export default function StarProgressBar({
   const ticks = milestones && target > 0 ? [0.25, 0.5, 0.75].map((f) => Math.round(f * target)) : []
 
   const textColor = appearance === 'dark' ? hex.soft : hex.outline
-  const shapeGlyph = hex.shape === 'moon' ? '🌙' : hex.shape === 'star' ? '⭐' : '☀️'
+  const shapeGlyph = { star: '⭐', moon: '🌙', sun: '☀️', cloud: '☁️' }[hex.shape]
   const badge = (
     <span
       className="font-fredoka inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] leading-none font-black"
@@ -94,7 +97,8 @@ export default function StarProgressBar({
       aria-label={label ?? `${hex.cnLabel}${hex.shapeLabel}`}
       aria-valuemin={0}
       aria-valuemax={target}
-      aria-valuenow={value}
+      aria-valuenow={Math.min(value, target)}
+      aria-valuetext={`${value} / ${target} ${hex.shapeLabel}`}
       className="relative h-3 w-full overflow-hidden rounded-full"
       style={
         appearance === 'dark'
@@ -117,9 +121,9 @@ export default function StarProgressBar({
         }}
       />
       {/* Milestone ticks */}
-      {ticks.map((t) => (
+      {ticks.map((t, index) => (
         <div
-          key={t}
+          key={index}
           className="absolute top-1/2 h-2 w-0.5 -translate-y-1/2 rounded-full"
           style={{
             left: `${(t / target) * 100}%`,

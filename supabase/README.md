@@ -1,5 +1,9 @@
 # Supabase database migrations
 
+- `20261224140109_chinese_picture_works.sql` 已应用至 rosie-tokyo。回读确认作品表初始为空、RLS 已启用、匿名和登录角色均不能直接读取，服务端可保存作品并更新反馈。原有语文进度表未改动。
+
+- `20261224134536_spirit_wardrobe_guardian_memories_teaching.sql` 已应用至 rosie-tokyo。远端已回读装扮和守护字段、14 件装扮、3 个相册触发器及启用 RLS 的 memories 和 teaching 表。灵宠、钱包、相册和教学共 6 个 RPC 仅服务端可执行。迁移前后元素、奖券与番茄摘要一致，灵宠档案和币账户均为空。未写入演示数据。
+
 `supabase/migrations/` follows the hosted project's
 `supabase_migrations.schema_migrations` history. The files through
 `20261018032420_prevent_calc_revision_retry_storm.sql` were recovered from
@@ -23,6 +27,15 @@ The backup job runs in a separate private repository. Its encryption rollout is 
 
 ## Forward migrations
 
+- `20261224140338_spirit_learning_companions_and_celebrations.sql` 已应用至 rosie-tokyo。回读已确认迁移版本、`feed_evolution` 和 `activity_evolution` 触发器。私有表 `companion_settings`、`celebration_receipts` 均启用 RLS，`spirit_celebration`、`spirit_pet_state` 仅服务端可执行。初始庆祝回执为 0，四元素、番茄、奖券、ROSIE 币和成长数据摘要与迁移前一致。
+
+- `20261224132611_rosie_coin_wallet_and_food_shop.sql` 已应用至 rosie-tokyo。回读确认 7 张私有表已启用 RLS，5 件商品已登记，`rosie_shop_state`、`change_rosie_shop` 仅服务端可执行。迁移前后按账号生成的四元素收支、番茄钱包、个人档案经验与历史奖券状态及价格摘要一致。未预建币账户或回填历史收入。换币支出由新版 `spirit_private.wallet` 和前端分页读取共同识别。
+
+- `20261224131027_spirit_companions_focus_and_challenges.sql`、`20261224131539_spirit_activity_sources.sql`、`20261224131914_spirit_independent_review.sql` 已按顺序应用至 rosie-tokyo。回读确认四科作答触发器、专注和挑战服务端函数、错题独立复测日期字段。初始导入 105 条未订正记录，成长事件为零。迁移前后按账号汇总的番茄钱包摘要一致，336 条原收支和 17 张奖券保持原数量。学习回执写入私有队列，读取灵宠状态或开始活动时按账号结算。首答锁科以北京时间为准。
+
+- `20261224125401_spirit_pets_four_element_wallet.sql` 已应用至 rosie-tokyo。回读确认四元素字段、消费流水的 RLS、奖券核销列权限和灵宠服务端函数权限。切换前后 336 条收支按账号和来源汇总一致，17 张历史奖券的价格及免费状态一致。云朵、投喂流水及档案初始为空。旧版语文结算入口转交 v2，旧回执按原来源读取。正式前端须使用新发奖、消费和兑券函数，客户端不可直接写账。
+
+- `20261224125059_admin_switch_tickets.sql` 已应用至 rosie-tokyo。回读确认管理员切换凭据表已启用 RLS，只有服务角色可读写并调用验证函数。凭据绑定家长 PIN 版本，使用成功或连续输错五次后失效。
 - `20261223113534_chinese_continuous_review.sql` 已应用至 rosie-tokyo。回读确认两份续练题单各限 1 MiB，已练标记、分开计数和练习版本已就绪。新增函数按登录账号和版本推进，匿名不可调用。原题单和结果保留。
 - `20261223075149_chinese_picture_review_queue.sql` 已应用至 rosie-tokyo。回读确认看图写话独立题单、长度约束和调用者权限保存函数。账号隔离策略仍启用，匿名用户不可调用，原自测题单和结果保留。
 - `20261222131225_chinese_final_review.sql` 已应用至 rosie-tokyo。回读确认二上期末自测进度表、账号隔离策略及版本化保存函数。匿名用户不可读写，登录用户可保存自己的结果和续练题单。

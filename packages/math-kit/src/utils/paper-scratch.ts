@@ -151,7 +151,7 @@ export async function submitPaperWorkingArchive(input: {
   problemId: string
   section: string
   paperId?: string | null
-}): Promise<{ error: string | null; correct: boolean | null }> {
+}): Promise<{ error: string | null; correct: boolean | null; attemptId?: string }> {
   const attempt = await findInProgressAttempt(
     input.userId,
     input.problemId,
@@ -165,7 +165,7 @@ export async function submitPaperWorkingArchive(input: {
     return { error: '请先标记这次练习做对或做错', correct: null }
   }
 
-  await submitPracticeAttempt({
+  const { attemptId } = await submitPracticeAttempt({
     userId: input.userId,
     problem: { id: input.problemId } as import('@rosie/core').Problem,
     section: input.section,
@@ -176,7 +176,7 @@ export async function submitPaperWorkingArchive(input: {
     attemptId: attempt.id,
   })
 
-  return { error: null, correct: marked }
+  return { error: null, correct: marked, attemptId: input.paperId ? undefined : attemptId }
 }
 
 /** Admin slice matcher: archive paper draft directly (skip working). */

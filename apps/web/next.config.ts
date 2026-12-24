@@ -12,7 +12,7 @@ function getRosiePackages(): string[] {
     return Object.keys(deps).filter((name) => name.startsWith('@rosie/'))
   } catch {
     // Fallback to hardcoded list if dynamic detection fails
-    return ['@rosie/core', '@rosie/rewards', '@rosie/player', '@rosie/ui', '@rosie/calc', '@rosie/math-kit', '@rosie/math-content', '@rosie/math', '@rosie/english', '@rosie/exams', '@rosie/audio', '@rosie/chinese', '@rosie/tasks']
+    return ['@rosie/core', '@rosie/rewards', '@rosie/spirit-pets', '@rosie/player', '@rosie/ui', '@rosie/calc', '@rosie/math-kit', '@rosie/math-content', '@rosie/math', '@rosie/english', '@rosie/exams', '@rosie/audio', '@rosie/chinese', '@rosie/tasks']
   }
 }
 
@@ -25,6 +25,7 @@ const nextConfig: NextConfig = {
 
   // Files are read by slug at runtime. Keep them outside the public static directory.
   outputFileTracingIncludes: {
+    '/api/chinese/picture-writing': ['./public/chinese/picture-writing/*.jpg'],
     '/api/workbook/page': ['./workbook-library/*.jpg'],
     '/stories/**': ['./story-library/**/*.json.gz'],
     '/api/stories/chapter': ['./story-library/**/*.json.gz'],

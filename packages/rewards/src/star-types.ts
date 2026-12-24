@@ -1,5 +1,15 @@
-export type StarColor = 'yellow' | 'red' | 'blue'
-export type StarShape = 'star' | 'moon' | 'sun'
+export const STAR_COLORS = ['yellow', 'red', 'blue', 'cloud'] as const
+export type StarColor = (typeof STAR_COLORS)[number]
+export type StarShape = 'star' | 'moon' | 'sun' | 'cloud'
+export const COLOR_TO_SOURCE = {
+  yellow: 'calc', red: 'english', blue: 'math', cloud: 'chinese',
+} as const
+export type StarSource = (typeof COLOR_TO_SOURCE)[StarColor]
+export const SOURCE_TO_COLOR: Record<StarSource, StarColor> = {
+  calc: 'yellow', english: 'red', math: 'blue', chinese: 'cloud',
+}
+export type ElementAmounts = Record<StarColor, number>
+export const EMPTY_ELEMENTS: Readonly<ElementAmounts> = { yellow: 0, red: 0, blue: 0, cloud: 0 }
 
 export interface BurstEvent {
   id: number
@@ -21,7 +31,7 @@ export interface StarTheme {
   primary: string
   /** Darker shade used for star outline so the silhouette is unmistakable. */
   outline: string
-  /** Light highlight used for the top-half gradient. */
+  /** Light highlight used for the element. */
   soft: string
   /** Glow drop-shadow color (rgba). */
   glow: string
@@ -30,12 +40,12 @@ export interface StarTheme {
   /** Strong border color for chips (used in addition to the colored star). */
   border: string
   label: string
-  /** Single-character Chinese category badge (口/英/数). */
+  /** Single-character Chinese category badge (口/英/数/语). */
   badge: string
   cnLabel: string
   /** Iconographic silhouette rendered for this category. */
   shape: StarShape
-  /** Chinese word for the silhouette (星星/月亮/太阳). */
+  /** Chinese word for the silhouette (星星/月亮/太阳/云朵). */
   shapeLabel: string
 }
 
@@ -81,38 +91,17 @@ export const STAR_COLOR_HEX: Record<StarColor, StarTheme> = {
     shape: 'sun',
     shapeLabel: '太阳',
   },
-}
-
-/** Face value in yuan (CNY) per unit — 星星 1毛, 月亮 2毛, 太阳 1元. */
-export const STAR_UNIT_PRICE_YUAN: Record<StarColor, number> = {
-  yellow: 0.1,
-  red: 0.2,
-  blue: 1,
-}
-
-/** Human-readable unit price label for admin / parent UI. */
-export const STAR_UNIT_PRICE_LABEL: Record<StarColor, string> = {
-  yellow: '1 毛/颗',
-  red: '2 毛/颗',
-  blue: '1 元/颗',
-}
-
-export function starBalanceValueYuan(color: StarColor, balance: number): number {
-  return balance * STAR_UNIT_PRICE_YUAN[color]
-}
-
-export function formatYuan(amount: number): string {
-  return `¥${amount.toFixed(2)}`
-}
-
-export function templatePriceYuan(prices: {
-  priceYellow: number
-  priceRed: number
-  priceBlue: number
-}): number {
-  return (
-    prices.priceYellow * STAR_UNIT_PRICE_YUAN.yellow
-    + prices.priceRed * STAR_UNIT_PRICE_YUAN.red
-    + prices.priceBlue * STAR_UNIT_PRICE_YUAN.blue
-  )
+  cloud: {
+    primary: '#8b5cf6',
+    outline: '#5b21b6',
+    soft: '#ede9fe',
+    glow: 'rgba(139,92,246,0.7)',
+    bg: '#f5f3ff',
+    border: '#c4b5fd',
+    label: 'Cloud',
+    badge: '语',
+    cnLabel: '语文',
+    shape: 'cloud',
+    shapeLabel: '云朵',
+  },
 }

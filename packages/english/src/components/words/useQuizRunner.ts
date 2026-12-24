@@ -1,5 +1,6 @@
 'use client'
 
+import { usePracticePulse } from '@rosie/ui'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { EnglishPlanQuizType, QuizQuestion, VocabularyEvidence } from '@rosie/core'
 import { PLAN_QUESTION_PROFILES } from '../../utils/englishQuestionTypes'
@@ -51,6 +52,7 @@ export interface QuizRunnerOptions {
 }
 
 export interface QuizRunnerState {
+  pulse: ReturnType<typeof usePracticePulse>['pulse']
   attempt: QuizAttempt
   answered: boolean
   selected: string | null
@@ -81,6 +83,7 @@ export function useQuizRunner({
   onMiss,
   onContextHint,
 }: QuizRunnerOptions): QuizRunnerState {
+  const { pulse,respond,reset } = usePracticePulse()
   const initialAttempt = !resumeMiss ? 'first' : resumeMiss.final ? 'done' : 'retry'
   const [attempt, setAttempt] = useState<QuizAttempt>(initialAttempt)
   const [selected, setSelected] = useState<string | null>(resumeMiss?.answer ?? null)
@@ -94,6 +97,7 @@ export function useQuizRunner({
   const [prevQuestion, setPrevQuestion] = useState(question)
   if (prevQuestion !== question) {
     setPrevQuestion(question)
+    if (!question) reset()
     setAttempt(initialAttempt)
     setSelected(resumeMiss?.answer ?? null)
     setSpellOk(null)
@@ -124,9 +128,10 @@ export function useQuizRunner({
 
   const finish = useCallback((finalCorrect: boolean, usedRetry: boolean) => {
     setAttempt('done')
+    respond(finalCorrect,usedRetry)
     setWasCorrect(finalCorrect)
     onCommitRef.current({ finalCorrect, usedRetry, usedContextHint, answeredAt: new Date().toISOString() })
-  }, [usedContextHint])
+  }, [usedContextHint,respond])
 
   const handleMCAnswer = useCallback(
     (chosen: string, answer = question?.word.word) => {
@@ -139,6 +144,7 @@ export function useQuizRunner({
       }
       onMiss?.({ answer: chosen, final: attempt === 'retry' || !allowRetry })
       if (attempt === 'first' && allowRetry) {
+        respond(false)
         setWrongChoices((s) => new Set(s).add(chosen))
         setAttempt('retry')
         return
@@ -146,7 +152,7 @@ export function useQuizRunner({
       setWrongChoices((s) => new Set(s).add(chosen))
       finish(false, attempt === 'retry')
     },
-    [attempt, question, allowRetry, finish, onMiss],
+    [attempt, question, allowRetry, finish, onMiss, respond],
   )
 
   const handleSpellSubmit = useCallback(
@@ -161,12 +167,13 @@ export function useQuizRunner({
       }
       onMiss?.({ answer: val, final: attempt === 'retry' || !allowRetry })
       if (attempt === 'first' && allowRetry) {
+        respond(false)
         setAttempt('retry')
         return
       }
       finish(false, attempt === 'retry')
     },
-    [attempt, question, allowRetry, finish, onMiss],
+    [attempt, question, allowRetry, finish, onMiss, respond],
   )
 
   const acknowledgeSpellRetry = useCallback(() => {
@@ -187,6 +194,7 @@ export function useQuizRunner({
   const closeHelp = useCallback(() => setShowHelp(false), [])
 
   return {
+    pulse,
     attempt,
     answered,
     selected,

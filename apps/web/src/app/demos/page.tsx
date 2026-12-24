@@ -1,10 +1,23 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { ArrowIcon, LearningIcon, PageShell, StickerCard } from '@rosie/ui'
+import { SpiritAvatar } from '@rosie/spirit-pets/SpiritAvatar'
 
 export const metadata: Metadata = { title: 'Demo 总入口 · Rosie' }
 
 const demos = [
+  {
+    href: '/dev-preview/spirit-entry-card',
+    title: '灵宠入口卡',
+    description: '查看首页灵宠卡的新布局，演示领养、经验增长和手机适配。',
+    icon: <SpiritAvatar id="baize" stage={1} size={40} />,
+  },
+  {
+    href: '/dev-preview/spirit-pets',
+    title: '灵宠成长图鉴',
+    description: '认识七只灵宠，体验投喂和进化，回看 56 个成长瞬间。',
+    icon: <SpiritAvatar id="baize" stage={4} size={40} />,
+  },
   {
     href: '/dev-preview/workbook',
     title: '果果的期末练习册',

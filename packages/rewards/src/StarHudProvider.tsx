@@ -5,15 +5,11 @@ import { useAuth } from '@rosie/core'
 import { useStarEarning } from './useStarEarning'
 import { useCalcWallet } from './useCalcWallet'
 import { playStarEarn } from './star-audio'
-import type { BurstEvent, StarColor } from './star-types'
+import { COLOR_TO_SOURCE, EMPTY_ELEMENTS, type BurstEvent, type ElementAmounts, type StarColor } from './star-types'
 
-interface SessionTotals {
-  yellow: number
-  red: number
-  blue: number
-}
-
-interface AwardOptions {
+export interface AwardOptions {
+  /** Reuse the same source attempt ID when a quiz settlement is replayed. */
+  operationId?: string
   /** Optional anchor on the screen to start the burst from (e.g. button bounding rect). */
   origin?: { x: number; y: number }
   /** Bonus stars awarded on top of `amount`. Will be added to the same insert + burst. */
@@ -30,9 +26,10 @@ interface StarHudContextValue {
   yellowBalance: number
   redBalance: number
   blueBalance: number
+  cloudBalance: number
   balanceUnavailable: boolean
   /** Confirmed earnings for the signed-in user since page load. */
-  session: SessionTotals
+  session: ElementAmounts
   bursts: BurstEvent[]
   awardStars: (color: StarColor, amount: number, opts?: AwardOptions) => Promise<boolean>
   consumeBurst: (id: number) => void
@@ -48,19 +45,13 @@ export function useStarHud(): StarHudContextValue {
   return ctx
 }
 
-const COLOR_TO_SOURCE: Record<StarColor, 'english' | 'math' | 'calc'> = {
-  red: 'english',
-  blue: 'math',
-  yellow: 'calc',
-}
-
 let burstIdSeq = 0
 
 export function StarHudProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth()
   const wallet = useCalcWallet(user)
-  const { earnStars } = useStarEarning(user)
-  const [session, setSession] = useState<SessionTotals>({ yellow: 0, red: 0, blue: 0 })
+  const { recordPracticeReward } = useStarEarning(user)
+  const [session, setSession] = useState<ElementAmounts>({ ...EMPTY_ELEMENTS })
   const [bursts, setBursts] = useState<BurstEvent[]>([])
   const [awardError, setAwardError] = useState(0)
   const owner = user?.id
@@ -68,7 +59,7 @@ export function StarHudProvider({ children }: { children: ReactNode }) {
   const [sessionOwner, setSessionOwner] = useState(owner)
   if (sessionOwner !== owner) {
     setSessionOwner(owner)
-    setSession({ yellow: 0, red: 0, blue: 0 })
+    setSession({ ...EMPTY_ELEMENTS })
     setBursts([])
     setAwardError(0)
   }
@@ -80,7 +71,7 @@ export function StarHudProvider({ children }: { children: ReactNode }) {
   const sessionRef = useRef(session)
   sessionRef.current = session
   // Include confirmed awards that have not reached the debounced balance read.
-  const pendingBalance = useRef<SessionTotals>({ yellow: 0, red: 0, blue: 0 })
+  const pendingBalance = useRef<ElementAmounts>({ ...EMPTY_ELEMENTS })
   const balanceRef = useRef(wallet)
   balanceRef.current = wallet
   const walletRefreshRef = useRef(wallet.refresh)
@@ -102,11 +93,11 @@ export function StarHudProvider({ children }: { children: ReactNode }) {
       const safeAmount = Math.max(0, Math.floor(amount))
       const total = safeAmount + bonus
       if (!owner || ownerRef.current !== owner || !Number.isSafeInteger(total) || total <= 0) return false
-      const saved = await earnStars(COLOR_TO_SOURCE[color], total).catch(() => false)
+      const result = await recordPracticeReward(COLOR_TO_SOURCE[color], total, opts?.operationId)
       if (ownerRef.current !== owner) return false
-      if (!saved) {
+      if (result !== 'added') {
         scheduleRefresh()
-        setAwardError(n => n + 1)
+        if (result === 'failed') setAwardError(n => n + 1)
         return false
       }
 
@@ -116,10 +107,7 @@ export function StarHudProvider({ children }: { children: ReactNode }) {
       pendingBalance.current[color] += total
       scheduleRefresh()
       const current = balanceRef.current
-      const nextTotalBalance =
-        (color === 'yellow' ? current.yellowBalance
-          : color === 'red' ? current.redBalance
-            : current.blueBalance) + pendingBalance.current[color]
+      const nextTotalBalance = current.balancesByColor[color] + pendingBalance.current[color]
       if (!opts?.silent) {
         if (!opts?.soundOnly) {
           const ev: BurstEvent = {
@@ -138,7 +126,7 @@ export function StarHudProvider({ children }: { children: ReactNode }) {
       }
       return true
     },
-    [earnStars, scheduleRefresh, owner],
+    [recordPracticeReward, scheduleRefresh, owner],
   )
 
   const consumeBurst = useCallback((id: number) => {
@@ -146,8 +134,8 @@ export function StarHudProvider({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => {
-    pendingBalance.current = { yellow: 0, red: 0, blue: 0 }
-  }, [owner, wallet.yellowBalance, wallet.redBalance, wallet.blueBalance])
+    pendingBalance.current = { ...EMPTY_ELEMENTS }
+  }, [owner, wallet.yellowBalance, wallet.redBalance, wallet.blueBalance, wallet.cloudBalance])
 
   useEffect(() => () => {
     if (pendingRefreshRef.current !== null) window.clearTimeout(pendingRefreshRef.current)
@@ -164,19 +152,20 @@ export function StarHudProvider({ children }: { children: ReactNode }) {
     yellowBalance: wallet.yellowBalance,
     redBalance: wallet.redBalance,
     blueBalance: wallet.blueBalance,
+    cloudBalance: wallet.cloudBalance,
     session,
     bursts,
     awardStars,
     consumeBurst,
     refresh: wallet.refresh,
-  }), [wallet.error, wallet.yellowBalance, wallet.redBalance, wallet.blueBalance, wallet.refresh, session, bursts, awardStars, consumeBurst])
+  }), [wallet.error, wallet.yellowBalance, wallet.redBalance, wallet.blueBalance, wallet.cloudBalance, wallet.refresh, session, bursts, awardStars, consumeBurst])
 
   return (
     <StarHudCtx.Provider value={value}>
       {children}
       {awardError > 0 && (
         <p role="status" className="pointer-events-none fixed inset-x-4 bottom-6 z-[200] mx-auto w-fit rounded-full bg-amber-100 px-4 py-2 text-sm font-bold text-amber-950">
-          星星到账暂时无法确认，请稍后查看余额。
+          元素到账暂时无法确认，请稍后查看余额。
         </p>
       )}
     </StarHudCtx.Provider>

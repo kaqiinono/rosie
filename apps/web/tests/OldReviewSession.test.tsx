@@ -12,7 +12,7 @@ vi.mock('@rosie/english/WordsContext', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@rosie/english/WordsContext')>()
   return {
     ...actual,
-    useWordsContext: () => ({ masteryMap: {}, recordBatch: mockRecordBatch }),
+    useWordsContext: () => ({ user: { id: 'child' }, masteryMap: {}, recordBatch: mockRecordBatch }),
   }
 })
 
@@ -107,7 +107,7 @@ vi.mock('@rosie/english/components/words/MasteryStatusPanel', () => ({
 import { OldReviewSession } from '@rosie/english'
 import { wordKey } from '@rosie/english'
 
-const STORAGE_KEY = 'old_review_session'
+const STORAGE_KEY = 'old_review_session:child'
 
 function makeWord(word: string): WordEntry {
   return { unit: 'U1', lesson: 'L1', word, explanation: `def of ${word}` }
@@ -156,8 +156,12 @@ describe('OldReviewSession — session restore on accidental exit', () => {
     render(<OldReviewSession words={words} vocab={vocab} onBack={onBack} />)
     expect(screen.getByTestId('quiz-type')).toHaveTextContent('E')
     await user.click(screen.getByTestId('quiz-answer-correct'))
-    expect(mockAwardStars).toHaveBeenCalledWith('red', 2, { soundOnly: true })
-    expect(JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? '{}').quizQs).toEqual(quizQs)
+    const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? '{}')
+    expect(saved.rewardRoundId).toEqual(expect.any(String))
+    expect(mockAwardStars).toHaveBeenCalledWith('red', 2, {
+      soundOnly: true, operationId: `review:${saved.rewardRoundId}:0`,
+    })
+    expect(saved.quizQs).toEqual(quizQs)
   })
 
   it('restores to the exact quiz question that was in progress', () => {

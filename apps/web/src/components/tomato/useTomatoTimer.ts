@@ -3,6 +3,7 @@ import { PRESETS, SAMPLE_TASKS } from './catalog'
 import { createTimerAudio } from './timerAudio'
 import { advanceClock, finishClock, initialTimer, resetClock, unlockBadges, type Completion, type Mode } from './timerEngine'
 import { computeCurrentRemainingMs, todayKey, uid } from './timerState'
+import { useFocusReceipt } from './useFocusReceipt'
 import type { TomatoState } from './timerTypes'
 import type { TomatoHomework } from './useTomatoHomework'
 
@@ -75,12 +76,14 @@ export function useTomatoTimer({ initialState, preview = false, onSave, homework
     toastTimers.current.add(timeout)
   }, [])
 
-  const commit = useCallback((next: TomatoState) => {
+  const { transition, notice: focusNotice, flush: retryFocus } = useFocusReceipt(preview)
+  const commit = useCallback((next: TomatoState, finished = false, restoring = false) => {
+    if (!restoring) transition(latest.current.timer, next.timer, finished)
     latest.current = next
     setState(next)
     if (!preview) onSave?.(next)
     audio.current?.syncAmbient()
-  }, [onSave, preview])
+  }, [onSave, preview, transition])
 
   function edit(change: (draft: TomatoState) => void) {
     const draft = structuredClone(latest.current)
@@ -138,7 +141,7 @@ export function useTomatoTimer({ initialState, preview = false, onSave, homework
       }
       const draft = structuredClone(current)
       const result = finishClock(draft, preview, new Date())
-      commit(draft)
+      commit(draft, result.focus)
       setGuard(null)
       setBurst({ count: result.focus ? 90 : 45 })
       audio.current?.playChime()
@@ -190,6 +193,10 @@ export function useTomatoTimer({ initialState, preview = false, onSave, homework
 
   function reset(short = false) {
     if (preview) return
+    if (latest.current.timer.totalMs + 5 * 60000 > 95 * 60000) {
+      toast('🍅', '单轮最长 95 分钟，下一轮再继续吧。')
+      return
+    }
     guarded(short ? '确定要重置当前专注时间吗？' : '确定要重置当前专注时间吗？小番茄就得重新种啦~', () => {
       edit(resetClock)
       pop(380)
@@ -409,7 +416,10 @@ export function useTomatoTimer({ initialState, preview = false, onSave, homework
       if (!data?.settings || !data?.timer) throw new Error('invalid')
       setCompletion(null)
       setGuard(null)
-      commit(initialTimer(data, preview))
+      const restored = initialTimer(data, preview)
+      delete restored.timer.focusRound
+      transition(latest.current.timer, { ...restored.timer, status: 'idle' }, false)
+      commit(restored, false, true)
       toast('📥', '成长记录已成功恢复！')
     } catch {
       if (audio.current) toast('⚠️', '备份文件格式不正确哦~')
@@ -425,7 +435,7 @@ export function useTomatoTimer({ initialState, preview = false, onSave, homework
   }
 
   return {
-    state, preview, tab, modal, guard, parent, completion, burst, starPop, toasts, toast, pop, homework,
+    state, preview, tab, modal, guard, parent, completion, focusNotice, retryFocus, burst, starPop, toasts, toast, pop, homework,
     chime() { audio.current?.playChime() },
     toggle, reset, skip, extend, selectMode, selectPreset, addTask, changeTask, samples, clearDone,
     ambient, addCoupon, redeem, deleteCoupon, fulfill, verify, step, switchSetting,

@@ -259,8 +259,9 @@ export function StatsPanel({ timer }: Props) {
         <div className="metric-box">
           <div className="metric-emoji" style={{"background": "#ede9fe"}}>🌟</div>
           <div>
-            <div className="metric-val" id="stat-total-tomatoes">{metrics.totalTomatoes + (diary?.earned ?? 0)}</div>
-            <div className="metric-lbl">累计总番茄数</div>
+            <div className="metric-val" id="stat-total-tomatoes">{timer.preview ? metrics.totalTomatoes : diary?.earned ?? '—'}</div>
+            <div className="metric-lbl">{timer.preview ? '累计总番茄数' : '钱包累计到账'}</div>
+            {!timer.preview && <div className="text-sub">自由专注共 {metrics.totalTomatoes} 轮</div>}
           </div>
         </div>
       </div>

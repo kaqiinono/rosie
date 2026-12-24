@@ -2,15 +2,7 @@
 
 import { useState } from 'react'
 import ColoredStar from './ColoredStar'
-import {
-  STAR_COLOR_HEX,
-  STAR_UNIT_PRICE_LABEL,
-  STAR_UNIT_PRICE_YUAN,
-  formatYuan,
-  type StarColor,
-} from './star-types'
-
-const COLORS: StarColor[] = ['yellow', 'red', 'blue']
+import { STAR_COLOR_HEX, STAR_COLORS, type StarColor } from './star-types'
 
 export type StarAdjustmentMode = 'add' | 'spend'
 
@@ -36,6 +28,7 @@ export default function StarAdjustmentPanel({
     yellow: 10,
     red: 10,
     blue: 10,
+    cloud: 10,
   })
   const [busyKey, setBusyKey] = useState<string | null>(null)
 
@@ -54,20 +47,19 @@ export default function StarAdjustmentPanel({
     <section>
       <div className="mb-3 flex flex-wrap items-baseline gap-x-2 gap-y-1">
         <h2 className="text-[15px] font-extrabold text-slate-800">{title}</h2>
-        <span className="text-[11px] text-slate-500">{helperText}</span>
+        <span className="text-xs text-text-secondary">{helperText}</span>
       </div>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        {COLORS.map((color) => {
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {STAR_COLORS.map((color) => {
           const theme = STAR_COLOR_HEX[color]
-          const amount = Number(amounts[color]) || 1
-          const draftValue = amount * STAR_UNIT_PRICE_YUAN[color]
+          const amount = Number(amounts[color])
           return (
             <div
               key={color}
-              className="border-kid-line shadow-sticker-sm rounded-3xl border-2 bg-white p-4"
+              className="border-kid-line shadow-sticker-sm rounded-3xl border-2 bg-white p-2 sm:p-4"
               style={{ border: `1.5px solid ${theme.border}` }}
             >
-              <div className="mb-1 flex items-center justify-between gap-2">
+              <div className="mb-1 flex flex-wrap items-center justify-between gap-1">
                 <div className="flex items-center gap-2">
                   <ColoredStar color={color} size={20} glow={6} />
                   <span className="text-[14px] font-extrabold" style={{ color: theme.outline }}>
@@ -75,42 +67,35 @@ export default function StarAdjustmentPanel({
                   </span>
                 </div>
                 <span
-                  className="rounded-full px-2 py-0.5 text-[10px] font-extrabold tabular-nums"
+                  className="rounded-full px-2 py-0.5 text-xs font-extrabold tabular-nums"
                   style={{
                     background: `${theme.primary}14`,
                     color: theme.outline,
                     border: `1px solid ${theme.border}`,
                   }}
                 >
-                  {STAR_UNIT_PRICE_LABEL[color]}
+                  可用 {balances[color]}
                 </span>
               </div>
               {/* native-ok: 该包不能依赖 @rosie/ui */}
               <input
                 type="number"
+                inputMode="numeric"
                 min={1}
+                step={1}
                 aria-label={`${theme.shapeLabel}数量`}
                 value={amounts[color]}
                 onChange={(event) => {
                   const raw = event.target.value
                   setAmounts((previous) => ({
                     ...previous,
-                    [color]: raw === '' ? '' : Math.max(1, Number(raw) || 1),
+                    [color]: raw === '' ? '' : Math.max(1, Math.floor(Number(raw) || 1)),
                   }))
                 }}
-                onBlur={() =>
-                  setAmounts((previous) => ({
-                    ...previous,
-                    [color]: previous[color] === '' ? 1 : previous[color],
-                  }))
-                }
-                className="font-fredoka border-kid-line mb-1 w-full rounded-lg border-2 bg-white px-3 py-1.5 text-center text-[18px] font-black tabular-nums focus:border-amber-400 focus:outline-none"
+                className="font-fredoka border-kid-line mb-1 min-h-11 w-full rounded-lg border-2 bg-white px-3 py-1.5 text-center text-[18px] font-black tabular-nums focus:border-amber-400 focus:outline-none"
                 style={{ color: theme.outline }}
               />
-              <div className="mb-2 text-center text-[11px] font-bold text-slate-500 tabular-nums">
-                本次 {amount} 颗 ≈ {formatYuan(draftValue)}
-              </div>
-              <div className="flex gap-2">
+              <div className="mt-2 flex gap-2">
                 {(showAdd ? (['add', 'spend'] as const) : (['spend'] as const)).map((mode) => {
                   const isBusy = busyKey === `${mode}:${color}`
                   return (
@@ -118,14 +103,15 @@ export default function StarAdjustmentPanel({
                       key={mode}
                       type="button"
                       disabled={
-                        disabled || !!busyKey || (mode === 'spend' && amount > balances[color])
+                        disabled || !!busyKey || amount <= 0 || !Number.isSafeInteger(amount) ||
+                        (mode === 'add' ? amount > 10_000 : amount > balances[color])
                       }
                       onClick={() => void run(color, amount, mode)}
-                      className="min-h-11 flex-1 cursor-pointer rounded-full py-2 text-[13px] font-extrabold transition hover:-translate-y-px disabled:cursor-not-allowed disabled:opacity-50"
+                      className="min-h-11 flex-1 cursor-pointer rounded-full py-2 text-[13px] font-extrabold transition hover:-translate-y-px motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-50"
                       style={
                         mode === 'add'
                           ? {
-                              background: theme.primary,
+                              background: theme.outline,
                               boxShadow: `0 3px 0 ${theme.outline}`,
                               color: '#fff',
                             }

@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { voucherSolidClass, type VoucherTemplate } from '@rosie/core'
 import type { VoucherTemplateDraft } from '@rosie/rewards'
 import { GRADIENT_PRESETS, DEFAULT_GRADIENT } from '@/utils/voucher-gradients'
-import { ColoredStar } from '@rosie/rewards'
+import { ColoredStar, STAR_COLORS as COLORS, STAR_COLOR_HEX, type StarColor as Color } from '@rosie/rewards'
 import { AppDialog } from '@rosie/ui'
 import { Button, TextField } from '@rosie/ui/themes'
 
@@ -15,10 +15,6 @@ interface Props {
   onSubmit: (draft: VoucherTemplateDraft) => Promise<void>
 }
 
-const COLORS = ['yellow', 'red', 'blue'] as const
-type Color = (typeof COLORS)[number]
-const COLOR_LABEL: Record<Color, string> = { yellow: '黄星', red: '红月', blue: '蓝日' }
-
 export default function VoucherTemplateModal({ initial, onCancel, onSubmit }: Props) {
   const [label, setLabel] = useState(initial?.label ?? '')
   const [emoji, setEmoji] = useState(initial?.emoji ?? '🎁')
@@ -26,6 +22,7 @@ export default function VoucherTemplateModal({ initial, onCancel, onSubmit }: Pr
   const [priceYellow, setPriceYellow] = useState(initial?.priceYellow ?? 0)
   const [priceRed, setPriceRed] = useState(initial?.priceRed ?? 0)
   const [priceBlue, setPriceBlue] = useState(initial?.priceBlue ?? 0)
+  const [priceCloud, setPriceCloud] = useState(initial?.priceCloud ?? 0)
   const [submitting, setSubmitting] = useState(false)
 
   const canSubmit = label.trim().length > 0 && emoji.trim().length > 0 && !submitting
@@ -41,6 +38,7 @@ export default function VoucherTemplateModal({ initial, onCancel, onSubmit }: Pr
         priceYellow: Math.max(0, Math.floor(priceYellow)),
         priceRed: Math.max(0, Math.floor(priceRed)),
         priceBlue: Math.max(0, Math.floor(priceBlue)),
+        priceCloud: Math.max(0, Math.floor(priceCloud)),
       })
     } finally {
       setSubmitting(false)
@@ -51,16 +49,19 @@ export default function VoucherTemplateModal({ initial, onCancel, onSubmit }: Pr
     yellow: setPriceYellow,
     red: setPriceRed,
     blue: setPriceBlue,
+    cloud: setPriceCloud,
   }
   const price: Record<Color, number> = {
     yellow: priceYellow,
     red: priceRed,
     blue: priceBlue,
+    cloud: priceCloud,
   }
 
   return (
     <AppDialog
       open
+      presentation="bottom-drawer"
       title={initial ? '编辑兑换券模版' : '新增兑换券模版'}
       description={initial ? `分类：${initial.category}` : undefined}
       closeDisabled={submitting}
@@ -175,20 +176,21 @@ export default function VoucherTemplateModal({ initial, onCancel, onSubmit }: Pr
 
           <div>
             <label className="mb-1 block text-[11px] font-extrabold tracking-wide text-slate-500 uppercase">
-              三色价格
+              兑换所需元素
             </label>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {COLORS.map((c) => (
                 <div key={c} className="rounded-lg bg-slate-50 p-2">
                   <div className="mb-1 flex items-center justify-center gap-1 text-[10px] font-extrabold text-slate-600">
                     <ColoredStar color={c} size={12} glow={3} />
-                    {COLOR_LABEL[c]}
+                    {STAR_COLOR_HEX[c].shapeLabel}
                   </div>
                   <TextField.Root
                     type="number"
                     min={0}
+                    aria-label={`${STAR_COLOR_HEX[c].shapeLabel}数量`}
                     value={price[c]}
-                    onChange={(e) => setPrice[c](Math.max(0, Number(e.target.value) || 0))}
+                    onChange={(e) => setPrice[c](Math.max(0, Math.floor(Number(e.target.value) || 0)))}
                   />
                 </div>
               ))}

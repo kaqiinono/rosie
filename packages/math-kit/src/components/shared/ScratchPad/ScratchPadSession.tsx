@@ -42,7 +42,7 @@ type ScratchPadSessionProps = {
   /** When true, toolbar shows「结束」instead of「完成」(caller owns onClose meaning). */
   closeEndsSession?: boolean
   onClose: () => void
-  onSolve?: (problemId: string) => void | Promise<void>
+  onSolve?: (problemId: string, attemptId?: string) => void | Promise<void>
   onWrong?: (problemId: string) => void
   onResolved?: (problemId: string) => void | Promise<void>
   onAnswerCorrect?: () => void
@@ -268,9 +268,10 @@ function ScratchPadItem({
       // The submission includes the current draft. A delayed save could open a new attempt.
       cancelPendingSave()
       const snapshotObjects = canvasObjects ?? objectsRef.current
+      let savedAttemptId: string
       try {
         const attemptId = await ensureAttemptId()
-        await submitPracticeAttempt({
+        const saved = await submitPracticeAttempt({
           userId: user.id,
           problem,
           section: itemSection,
@@ -280,6 +281,7 @@ function ScratchPadItem({
           paperId,
           attemptId,
         })
+        savedAttemptId = saved.attemptId
       } catch (error) {
         scheduleSave()
         throw error
@@ -294,7 +296,7 @@ function ScratchPadItem({
       }
       setAttemptRefresh((n) => n + 1)
       if (correct) {
-        await onSolve?.(problem.id)
+        await onSolve?.(problem.id, paperId ? undefined : savedAttemptId)
         await onResolved?.(problem.id)
         objectsRef.current = []
         setObjects([])

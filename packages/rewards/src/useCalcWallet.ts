@@ -1,10 +1,14 @@
 'use client'
 
-import { useCallback, useEffect, useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { createUserSessionStore, refreshSessionStore, supabase } from '@rosie/core'
 import type { CalcSession, CalcMode, CalcLevel, VoucherCategory } from '@rosie/core'
 import { useTodayStr } from '@rosie/core'
+import {
+  COLOR_TO_SOURCE, EMPTY_ELEMENTS, SOURCE_TO_COLOR, STAR_COLORS,
+  type ElementAmounts, type StarColor, type StarSource,
+} from './star-types'
 
 const levelKey = (level: CalcLevel): string =>
   typeof level === 'number' ? String(level) : level
@@ -61,23 +65,44 @@ interface VoucherPriceRow {
   price_yellow: number | null
   price_red: number | null
   price_blue: number | null
+  price_cloud: number | null
 }
 
 interface StarSessionRow {
   coins_earned: number
-  source: 'english' | 'math' | 'calc'
+  source: StarSource
+  entry_kind: 'legacy' | 'practice' | 'grant' | 'gift'
   ref_id: string | null
   date: string | null
 }
 
+export interface RewardTransactionRow {
+  id: string
+  kind: string
+  star: number
+  moon: number
+  sun: number
+  cloud: number
+  created_at: string
+}
+
+/** Voucher receipts link to calc_vouchers. Only the original price snapshots count. */
+export function transactionCosts(row: RewardTransactionRow): ElementAmounts {
+  if (row.kind !== 'spend' && row.kind !== 'feed' && row.kind !== 'exchange') return { ...EMPTY_ELEMENTS }
+  return { yellow: row.star, red: row.moon, blue: row.sun, cloud: row.cloud }
+}
+
 /** Fail the whole fallback on a missing page. Partial totals cannot authorize spending. */
-async function fetchWalletRows<T>(userId: string, table: string, columns: string): Promise<T[]> {
+async function fetchWalletRows<T>(userId: string, table: string, columns: string,
+  range?: { column: 'created_at' | 'redeemed_at'; start: string; end: string },
+): Promise<T[]> {
   const rows: T[] = []
   let total: number | null = null
   for (;;) {
     const offset = rows.length
-    const { data, error, count } = await supabase.from(table).select(columns, offset ? {} : { count: 'exact' }).eq('user_id', userId)
-      .order('id').range(offset, offset + 499)
+    let query = supabase.from(table).select(columns, offset ? {} : { count: 'exact' }).eq('user_id', userId)
+    if (range) query = query.gte(range.column, range.start).lt(range.column, range.end)
+    const { data, error, count } = await query.order('id').range(offset, offset + 499)
     if (error) throw error
     if (!Array.isArray(data)) throw new Error('Wallet rows unavailable')
     total ??= count ?? null
@@ -87,16 +112,58 @@ async function fetchWalletRows<T>(userId: string, table: string, columns: string
   }
 }
 
+type ActivityStarRow = StarSessionRow & { id: string; created_at: string }
+type ActivityVoucherRow = VoucherPriceRow & { id: string; category: string; redeemed_at: string }
+
+export type ElementActivity = {
+  id: string
+  time: string
+  kind: 'grant' | 'gift' | 'practice' | 'legacy' | 'spend' | 'feed' | 'exchange' | 'voucher' | 'free'
+  category?: string
+  changes: ElementAmounts
+}
+
+export async function loadElementActivity(userId: string, range: { start: string; end: string }) {
+  const created = { ...range, column: 'created_at' } as const
+  const [stars, vouchers, transactions] = await Promise.all([
+    fetchWalletRows<ActivityStarRow>(userId, 'star_sessions', 'id,created_at,date,source,entry_kind,coins_earned,ref_id', created),
+    fetchWalletRows<ActivityVoucherRow>(userId, 'calc_vouchers',
+      'id,category,free,redeemed_at,price_yellow,price_red,price_blue,price_cloud', { ...range, column: 'redeemed_at' }),
+    fetchWalletRows<RewardTransactionRow>(userId, 'reward_transactions', 'id,kind,star,moon,sun,cloud,created_at', created),
+  ])
+  const entries: ElementActivity[] = []
+  for (const row of stars) {
+    entries.push({
+      id: row.id, kind: row.entry_kind, time: row.created_at,
+      changes: { ...EMPTY_ELEMENTS, [SOURCE_TO_COLOR[row.source]]: row.coins_earned },
+    })
+  }
+  for (const row of vouchers) {
+    entries.push({
+      id: row.id, time: row.redeemed_at, category: row.category, kind: row.free ? 'free' : 'voucher',
+      changes: row.free ? { ...EMPTY_ELEMENTS } : {
+        yellow: -(row.price_yellow ?? 0), red: -(row.price_red ?? 0),
+        blue: -(row.price_blue ?? 0), cloud: -(row.price_cloud ?? 0),
+      },
+    })
+  }
+  for (const row of transactions) {
+    if (row.kind !== 'feed' && row.kind !== 'spend' && row.kind !== 'exchange') continue
+    const changes = transactionCosts(row)
+    for (const color of STAR_COLORS) changes[color] = -changes[color]
+    entries.push({ id: row.id, kind: row.kind, time: row.created_at, changes })
+  }
+  return entries.sort((a, b) => Date.parse(b.time) - Date.parse(a.time))
+}
+
 type WalletData = {
   /** Detail rows (limit 200) — loaded lazily via loadSessions. */
   sessions: CalcSession[]
   sessionsReady: boolean
   /** The lazy detail fetch failed; don't retry-loop, and don't claim to be loading. */
   sessionsFailed: boolean
-  spent: [number, number, number]
-  yellowEarned: number
-  redEarned: number
-  blueEarned: number
+  spent: ElementAmounts
+  earned: ElementAmounts
   /**
    * Calc coins per YYYY-MM-DD from star_sessions (no calc_sessions join needed).
    * Kept per-date rather than pre-summed for today so a PWA left open across
@@ -111,17 +178,15 @@ const EMPTY_WALLET: WalletData = {
   sessions: [],
   sessionsReady: false,
   sessionsFailed: false,
-  spent: [0, 0, 0],
-  yellowEarned: 0,
-  redEarned: 0,
-  blueEarned: 0,
+  spent: { ...EMPTY_ELEMENTS },
+  earned: { ...EMPTY_ELEMENTS },
   calcCoinsByDate: [],
   coinsBySessionId: [],
 }
 
 interface WalletBalancesRpc {
-  earned?: { calc?: number; english?: number; math?: number }
-  spent?: { yellow?: number; red?: number; blue?: number }
+  earned?: Partial<Record<StarSource, number>>
+  spent?: Partial<ElementAmounts>
   calcCoinsByDate?: [string, number][]
   coinsBySessionId?: [string, number][]
 }
@@ -130,15 +195,16 @@ interface WalletBalancesRpc {
 async function fetchWalletData(userId: string): Promise<WalletData> {
   const rpcResult = await supabase.rpc('star_wallet_balances')
   const b = rpcResult.data as WalletBalancesRpc | null
-  if (!rpcResult.error && b?.earned && b.spent) {
+  if (!rpcResult.error && b?.earned && b.spent && typeof b.spent.cloud === 'number') {
     return {
       sessions: [],
       sessionsReady: false,
       sessionsFailed: false,
-      spent: [b.spent.yellow ?? 0, b.spent.red ?? 0, b.spent.blue ?? 0],
-      yellowEarned: b.earned?.calc ?? 0,
-      redEarned: b.earned?.english ?? 0,
-      blueEarned: b.earned?.math ?? 0,
+      spent: { ...EMPTY_ELEMENTS, ...b.spent },
+      earned: {
+        yellow: b.earned.calc ?? 0, red: b.earned.english ?? 0,
+        blue: b.earned.math ?? 0, cloud: b.earned.chinese ?? 0,
+      },
       calcCoinsByDate: (b.calcCoinsByDate ?? []).map(([date, total]) => [String(date), Number(total)]),
       coinsBySessionId: (b.coinsBySessionId ?? []).map(([refId, total]) => [String(refId), Number(total)]),
     }
@@ -147,32 +213,33 @@ async function fetchWalletData(userId: string): Promise<WalletData> {
     console.error('[wallet] star_wallet_balances RPC unavailable, falling back to row fetch', rpcResult.error)
   }
 
-  const [voucherRows, starRows] = await Promise.all([
-    fetchWalletRows<VoucherPriceRow>(userId, 'calc_vouchers', 'free,price_yellow,price_red,price_blue'),
-    fetchWalletRows<StarSessionRow>(userId, 'star_sessions', 'coins_earned,source,ref_id,date'),
+  const [voucherRows, starRows, transactions] = await Promise.all([
+    fetchWalletRows<VoucherPriceRow>(userId, 'calc_vouchers', 'free,price_yellow,price_red,price_blue,price_cloud'),
+    fetchWalletRows<StarSessionRow>(userId, 'star_sessions', 'coins_earned,source,entry_kind,ref_id,date'),
+    fetchWalletRows<RewardTransactionRow>(userId, 'reward_transactions', 'id,kind,star,moon,sun,cloud,created_at'),
   ])
-  const spent: [number, number, number] = [0, 0, 0]
+  const spent = { ...EMPTY_ELEMENTS }
   for (const voucher of voucherRows) {
     if (voucher.free === true) continue
-    spent[0] += voucher.price_yellow ?? 0
-    spent[1] += voucher.price_red ?? 0
-    spent[2] += voucher.price_blue ?? 0
+    spent.yellow += voucher.price_yellow ?? 0
+    spent.red += voucher.price_red ?? 0
+    spent.blue += voucher.price_blue ?? 0
+    spent.cloud += voucher.price_cloud ?? 0
   }
-  let yellowEarned = 0
-  let redEarned = 0
-  let blueEarned = 0
+  for (const transaction of transactions) {
+    const costs = transactionCosts(transaction)
+    for (const color of STAR_COLORS) spent[color] += costs[color]
+  }
+  const earned = { ...EMPTY_ELEMENTS }
   const calcCoinsByDate = new Map<string, number>()
   const coinsBySessionId = new Map<string, number>()
   for (const r of starRows) {
-    const amt = r.coins_earned ?? 0
+    const amt = r.coins_earned
+    earned[SOURCE_TO_COLOR[r.source]] += amt
+    if (r.source !== 'calc') continue
     if (r.ref_id) coinsBySessionId.set(r.ref_id, (coinsBySessionId.get(r.ref_id) ?? 0) + amt)
-    if (r.source === 'calc') {
-      yellowEarned += amt
-      if (r.date) calcCoinsByDate.set(r.date, (calcCoinsByDate.get(r.date) ?? 0) + amt)
-    } else if (r.source === 'english') {
-      redEarned += amt
-    } else if (r.source === 'math') {
-      blueEarned += amt
+    if (r.date && amt > 0 && (r.entry_kind === 'practice' || r.entry_kind === 'legacy')) {
+      calcCoinsByDate.set(r.date, (calcCoinsByDate.get(r.date) ?? 0) + amt)
     }
   }
 
@@ -181,9 +248,7 @@ async function fetchWalletData(userId: string): Promise<WalletData> {
     sessionsReady: false,
     sessionsFailed: false,
     spent,
-    yellowEarned,
-    redEarned,
-    blueEarned,
+    earned,
     calcCoinsByDate: [...calcCoinsByDate.entries()],
     coinsBySessionId: [...coinsBySessionId.entries()],
   }
@@ -314,10 +379,36 @@ export function useCalcWallet(user: User | null, options: UseCalcWalletOptions =
     if (loadSessions) await loadWalletSessions(user.id, true)
   }, [user, loadSessions])
 
-  const [yellowSpent, redSpent, blueSpent] = wallet.spent
-  const yellowBalance = Math.max(0, wallet.yellowEarned - yellowSpent)
-  const redBalance = Math.max(0, wallet.redEarned - redSpent)
-  const blueBalance = Math.max(0, wallet.blueEarned - blueSpent)
+  const balancesByColor = useMemo(() => {
+    const balances = { ...EMPTY_ELEMENTS }
+    for (const key of STAR_COLORS) balances[key] = Math.max(0, wallet.earned[key] - wallet.spent[key])
+    return balances
+  }, [wallet.earned, wallet.spent])
+
+  // Reuse an uncertain receipt until this exact request is acknowledged.
+  const pendingSpends = useRef(new Map<string, string>())
+  const spendElements = useCallback(async (color: StarColor, amount: number) => {
+    if (!user || error || isLoading || !Number.isSafeInteger(amount) || amount < 1) return false
+    const key = JSON.stringify([user.id, color, amount])
+    const operation = pendingSpends.current.get(key) ?? crypto.randomUUID()
+    pendingSpends.current.set(key, operation)
+    try {
+      const result = await supabase.rpc('spend_learning_elements', {
+        p_operation: operation, p_source: COLOR_TO_SOURCE[color], p_amount: amount,
+      })
+      if (result.error) {
+        if (result.status >= 400 && result.status < 500) pendingSpends.current.delete(key)
+        throw result.error
+      }
+      pendingSpends.current.delete(key)
+      return true
+    } catch (cause) {
+      console.error('[wallet] debit unavailable', cause)
+      return false
+    } finally {
+      await refresh()
+    }
+  }, [user, error, isLoading, refresh])
 
   const today = useTodayStr()
   const todaySessions = useMemo(
@@ -383,16 +474,23 @@ export function useCalcWallet(user: User | null, options: UseCalcWalletOptions =
     sessions: wallet.sessions,
     sessionsReady: wallet.sessionsReady,
     sessionsFailed: wallet.sessionsFailed || (loadSessions && Boolean(error)),
-    balance: yellowBalance,
-    yellowBalance,
-    redBalance,
-    blueBalance,
-    yellowEarnedTotal: wallet.yellowEarned,
-    redEarned: wallet.redEarned,
-    blueEarned: wallet.blueEarned,
-    yellowSpent,
-    redSpent,
-    blueSpent,
+    balancesByColor,
+    balance: balancesByColor.yellow,
+    yellowBalance: balancesByColor.yellow,
+    redBalance: balancesByColor.red,
+    blueBalance: balancesByColor.blue,
+    cloudBalance: balancesByColor.cloud,
+    earnedByColor: wallet.earned,
+    spentByColor: wallet.spent,
+    yellowEarnedTotal: wallet.earned.yellow,
+    redEarned: wallet.earned.red,
+    blueEarned: wallet.earned.blue,
+    cloudEarned: wallet.earned.cloud,
+    yellowSpent: wallet.spent.yellow,
+    redSpent: wallet.spent.red,
+    blueSpent: wallet.spent.blue,
+    cloudSpent: wallet.spent.cloud,
+    spendElements,
     todayQuestionsDone,
     todayCorrect,
     todayCoinsEarned,

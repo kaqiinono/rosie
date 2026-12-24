@@ -1,6 +1,8 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import { useSpiritPets } from '@/hooks/useSpiritPets'
+import { PixiuPanel } from '@/components/spirit-pets/PixiuPanel'
 import Image from 'next/image'
 import Link from 'next/link'
 import { businessDate, shiftCalendarDay, useTodayStr } from '@rosie/core'
@@ -50,7 +52,8 @@ function formatWhen(iso: string, today: string): string {
 }
 
 export default function UnifiedMistakesPage() {
-  const { items, isLoading, counts } = useUnifiedMistakes()
+  const { state } = useSpiritPets()
+  const { items, isLoading, counts } = useUnifiedMistakes(state?.mistakes)
   const today = useTodayStr()
   const [statusFilter, setStatusFilter] = useState<MistakeStatusFilter>('unresolved')
   const [moduleFilter, setModuleFilter] = useState<MistakeModuleFilter>('all')
@@ -116,6 +119,8 @@ export default function UnifiedMistakesPage() {
               </div>
             )}
           </StickerCard>
+
+          {state && <StickerCard tone="mint"><PixiuPanel state={state} /></StickerCard>}
 
           <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
             <div role="group" aria-label="按改正状态筛选" className="flex flex-wrap gap-2">
@@ -225,6 +230,7 @@ function MistakeSection({
 function MistakeCard({ item, today }: { item: UnifiedMistakeItem; today: string }) {
   const theme = MODULE_STYLE[item.module]
   const resolved = item.status === 'resolved'
+  const interactive = !resolved || !!item.retest
   const when = formatWhen(resolved ? item.resolvedAt ?? '' : item.lastWrongAt, today)
   const content = (
     <>
@@ -239,7 +245,8 @@ function MistakeCard({ item, today }: { item: UnifiedMistakeItem; today: string 
           {item.subtitle}
         </p>
       </div>
-      <div className="flex items-center gap-2.5 bg-white px-4 py-3 sm:px-5">
+      <div className="flex flex-wrap items-center gap-2.5 bg-white px-4 py-3 sm:px-5">
+        {item.mastery && <Badge color="teal">{item.mastery}</Badge>}
         {resolved ? (
           <Badge radius="full" color="green" size="2">
             <Check aria-hidden size={15} strokeWidth={3} />
@@ -252,9 +259,9 @@ function MistakeCard({ item, today }: { item: UnifiedMistakeItem; today: string 
           </Badge>
         )}
         {when && <span className="text-text-secondary text-xs font-semibold">{when}</span>}
-        {!resolved && (
+        {interactive && (
           <span className={`ml-auto flex items-center gap-1 text-sm font-bold ${theme.accent}`}>
-            去练习
+            {item.retest ? '去复测' : '去练习'}
             <span aria-hidden className="motion-safe:ease-spring motion-safe:transition-transform motion-safe:group-hover:translate-x-1">
               <ArrowIcon size={18} />
             </span>
@@ -267,14 +274,14 @@ function MistakeCard({ item, today }: { item: UnifiedMistakeItem; today: string 
   return (
     <StickerCard
       as="article"
-      asChild={!resolved}
-      interactive={!resolved}
+      asChild={interactive}
+      interactive={interactive}
       tone={theme.tone}
       size="none"
       elevation={resolved ? 'sm' : 'md'}
       className="group flex min-w-0 flex-col overflow-hidden"
     >
-      {resolved ? content : (
+      {!interactive ? content : (
         <Link href={item.href} className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-700">
           {content}
         </Link>

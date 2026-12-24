@@ -1,0 +1,96 @@
+.cn-paper-surface {
+  container-type: inline-size;
+  color: var(--cn-ink);
+}
+
+/* Suppress touch callouts only on paper. Keyboard editing and page scrolling stay native. */
+.cn-paper-surface,
+.cn-paper-surface * {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.cn-paper-surface[data-locked="false"] .cn-paper-grid,
+.cn-paper-surface[data-locked="false"] .cn-paper-big {
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.cn-paper-grid {
+  display: grid;
+  grid-template-columns: repeat(18, minmax(0, 1fr));
+  border-top: 1px solid var(--teal-8);
+  border-left: 1px solid var(--teal-8);
+  background: white;
+}
+
+.cn-paper-cell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  min-width: 0;
+  overflow: hidden;
+  border-right: 1px solid var(--teal-8);
+  border-bottom: 1px solid var(--teal-8);
+  font-size: 3.8cqw;
+  line-height: 1;
+}
+
+.cn-paper-cell[data-active="true"] {
+  background: var(--teal-2);
+  outline: 2px solid var(--teal-10);
+  outline-offset: -2px;
+}
+
+.cn-paper-dot {
+  width: 10%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--teal-7);
+}
+
+.cn-paper-tail,
+.cn-paper-question {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  font-size: .6em;
+}
+
+.cn-paper-question {
+  top: 0;
+  bottom: auto;
+  font-size: min(.55em, 16px);
+  color: var(--orange-12);
+  background: var(--orange-3);
+}
+
+.cn-paper-enlarge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-top: .75rem;
+}
+
+.cn-paper-big {
+  width: min(10rem, 45cqw);
+  border: 2px solid var(--teal-8);
+  font-size: min(6rem, 28cqw);
+}
+
+@container (min-width: 670px) {
+  .cn-paper-enlarge[data-expanded="false"] .cn-paper-big,
+  .cn-paper-enlarge[data-expanded="false"] .cn-paper-large-tip {
+    display: none;
+  }
+}
+
+@container (max-width: 669px) {
+  .cn-paper-enlarge .cn-paper-size-toggle { display: none; }
+}

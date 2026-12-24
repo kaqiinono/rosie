@@ -171,7 +171,7 @@ export default function SpecialScopeFields({ scope, disabled, onChange, pageFoot
             onChange={next => review.onSelect('training', next)}
             pair={{ value: 'expression', left: (
               <Button type="button" radius="large" size="2" aria-label="看图写话" aria-pressed={picture}
-                title="两幅图、四幅图，连起来写一个故事。"
+                title="14 道四幅图写话，支持拍照和 AI 批改。"
                 color={picture ? 'orange' : 'gray'} variant={picture ? 'soft' : 'surface'} disabled={disabled}
                 className="group relative h-auto min-w-0" onClick={() => review.onSelect('picture', [])}>
                 <span className="flex min-w-0 flex-col items-center gap-1.5 py-3 text-center whitespace-normal sm:text-base">

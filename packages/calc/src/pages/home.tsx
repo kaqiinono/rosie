@@ -98,7 +98,7 @@ function compactMixedLabel(operation: MixedOp, name: string, label: string): str
   return shortLabel.length <= 28 ? shortLabel : `${name} · ${labels.length} 种题型`
 }
 
-export default function CalcHomePage() {
+export default function CalcHomePage({ companion }: { companion?: ReactNode }) {
   const { user } = useAuth()
   const router = useRouter()
   const { settings: defaultSettings, isLoading: settingsLoading } = useCalcSettings(user)
@@ -378,6 +378,7 @@ export default function CalcHomePage() {
           />
         </StickerCard>
 
+        {companion}
         <div className="grid items-start gap-4 sm:gap-5 min-[900px]:grid-cols-[1.28fr_1fr]">
           <div className="min-w-0">
             <CalcStartPanel

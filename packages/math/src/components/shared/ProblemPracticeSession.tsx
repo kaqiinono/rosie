@@ -1,8 +1,10 @@
 'use client'
 
 
+import { MathCompanion } from '@rosie/math-kit/components/shared/MathCompanion'
+import { PracticePetReward } from '@rosie/ui'
 import { RichText } from '@rosie/ui/RichText'
-import { useState, useMemo, useCallback, type CSSProperties, type ReactNode } from 'react'
+import { useState, useMemo, useCallback, useRef, type CSSProperties, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useAuth } from '@rosie/core'
 import { useMathWrong } from '@rosie/math-kit/hooks/useMathWrong'
@@ -367,12 +369,14 @@ function PracticeProblem({
   practiceCount,
   solvedAt,
   onSolve,
+  onRewardConfirmed,
   skin,
 }: {
   sp: SeaProblem
   practiceCount: Record<string, number>
   solvedAt: Record<string, string>
   onSolve: (id: string) => Promise<number>
+  onRewardConfirmed: () => void
   skin: PracticeSkin
 }) {
   const { problem, lessonId, section } = sp
@@ -384,35 +388,26 @@ function PracticeProblem({
   const { addWrong } = useMathWrong(user)
   const { awardStars } = useStarHud()
 
-  const awardSeaStar = useCallback(
-    (origin?: HTMLElement) => {
-      const rect = origin?.getBoundingClientRect()
-      void awardStars(
-        'blue',
-        1,
-        rect
-          ? { origin: { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 } }
-          : undefined,
-      )
-    },
-    [awardStars],
-  )
+  const answerOrigin = useRef<HTMLDivElement>(null)
+  const [confirmed, setConfirmed] = useState(false)
 
   const { answer, setAnswer, feedback, submit, check, clearFeedback, hasAttempted } =
-    useProblemAnswer(
-      problem,
-      {
-        handleSolve: (id) => {
-          void onSolve(id)
-        },
-        addWrong,
+    useProblemAnswer(problem, {
+      handleSolve: (id, attemptId) => {
+        void onSolve(id)
+        if (!attemptId) return
+        const rect = answerOrigin.current?.getBoundingClientRect()
+        void awardStars('blue', 1, {
+          operationId: `math:attempt:${attemptId}`,
+          origin: rect ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 } : undefined,
+        }).then(awarded => {
+          if (!awarded) return
+          setConfirmed(true)
+          onRewardConfirmed()
+        })
       },
-      {
-        onCorrect: () => {
-          if (interactive) awardSeaStar()
-        },
-      },
-    )
+      addWrong,
+    })
 
   const figure = useMemo(
     () =>
@@ -428,19 +423,9 @@ function PracticeProblem({
   const displayFeedback = feedback
     ? {
         ok: feedback.ok,
-        text: feedback.ok ? '🎉 完全正确！+1 ☀️ 蓝太阳' : feedback.message,
+        text: feedback.ok ? '🎉 完全正确！' : feedback.message,
       }
     : null
-
-  function checkAnswer(
-    e?: React.MouseEvent<HTMLButtonElement> | React.KeyboardEvent<HTMLInputElement>,
-  ) {
-    const result = check()
-    if (result.ok && !interactive) {
-      const target = e && 'currentTarget' in e ? (e.currentTarget as HTMLElement) : undefined
-      awardSeaStar(target)
-    }
-  }
 
   const question = (
     <div className="flex flex-col gap-1.5">
@@ -470,7 +455,7 @@ function PracticeProblem({
   const solution = <ProblemSolutionPanel problem={problem} variant="amber" />
 
   const masteryRow = (
-    <div className="mt-3 flex items-center gap-2 text-xs text-gray-400">
+    <div ref={answerOrigin} className="mt-3 flex items-center gap-2 text-xs text-gray-400">
       <span
         style={skin.badgeStyle(count)}
         className="flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold"
@@ -503,7 +488,7 @@ function PracticeProblem({
         problem={problem}
         answer={answer}
         onAnswerChange={setAnswer}
-        onCheck={() => checkAnswer()}
+        onCheck={check}
         feedback={
           displayFeedback ? { ok: displayFeedback.ok, message: displayFeedback.text } : null
         }
@@ -526,6 +511,7 @@ function PracticeProblem({
         problemId={problem.id}
         problem={problem}
       />
+      {confirmed && <PracticePetReward subject="math" amount={1} />}
     </div>
   )
 }
@@ -599,6 +585,7 @@ export default function ProblemPracticeSession({
     initialFavoritesIndex(pool, practiceCount),
   )
   const [count, setCount] = useState(0)
+  const [confirmedSuns, setConfirmedSuns] = useState(0)
 
   const current = isFavorites ? (pool[favoritesIndex] ?? null) : seaCurrent
   const canGoPrev = isFavorites && favoritesIndex > 0
@@ -731,6 +718,7 @@ export default function ProblemPracticeSession({
           ) : (
             <StarProgressBar
               color={skin.starColor}
+              value={confirmedSuns}
               target={10}
               label={skin.progressLabel}
               compact
@@ -754,7 +742,10 @@ export default function ProblemPracticeSession({
               <div className="h-px flex-1" style={{ background: 'rgba(0,229,255,0.1)' }} />
             </div>
           )}
+          <MathCompanion problem={current.problem} />
           <PracticeProblem
+            key={`${current.problem.id}:${count}`}
+            onRewardConfirmed={() => setConfirmedSuns(n => n + 1)}
             sp={current}
             practiceCount={practiceCount}
             solvedAt={solvedAt}

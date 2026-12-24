@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import { browserSessionOptions, ownsSession } from './accountStorage'
 
 /**
  * In-memory mutex replacing the default Web Locks-based `lock` — avoids the
@@ -47,7 +48,15 @@ function getSupabaseClient(): SupabaseClient {
     if (!supabaseUrl || !supabaseAnonKey) {
       throw new Error('NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY are required')
     }
-    supabaseClient = createClient(supabaseUrl, supabaseAnonKey, supabaseAuthOptions)
+    supabaseClient = createClient(supabaseUrl, supabaseAnonKey, {
+      auth: { ...supabaseAuthOptions.auth, ...browserSessionOptions(supabaseUrl) },
+      global: {
+        fetch: (input, options) => {
+          if (!ownsSession()) throw new DOMException('账号已切换', 'AbortError')
+          return fetch(input, options)
+        },
+      },
+    })
   }
   return supabaseClient
 }

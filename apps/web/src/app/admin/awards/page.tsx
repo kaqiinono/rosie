@@ -1,53 +1,24 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { isAdminUser, useAuth, voucherSolidClass } from '@rosie/core'
-import { StarAdjustmentPanel, useCalcWallet } from '@rosie/rewards'
-import { useStarEarning } from '@rosie/rewards'
-import { useCalcVouchers } from '@rosie/rewards'
-import { useVoucherCatalog } from '@rosie/rewards'
-import { supabase } from '@rosie/core'
-import { todayStr } from '@rosie/core'
-import { ColoredStar } from '@rosie/rewards'
+import { isAdminUser, supabase, useAuth, useTodayStr, voucherSolidClass, type VoucherTemplate } from '@rosie/core'
+import { businessDayRange } from '@rosie/core/calendar'
 import {
-  STAR_COLOR_HEX,
-  STAR_UNIT_PRICE_LABEL,
-  formatYuan,
-  starBalanceValueYuan,
-  type StarColor,
+  ColoredStar, COLOR_TO_SOURCE, EMPTY_ELEMENTS, loadElementActivity, requestParentReward,
+  StarAdjustmentPanel, useRosieWallet, STAR_COLOR_HEX, STAR_COLORS as COLORS, useCalcWallet, useVoucherCatalog,
+  voucherPrices, type ElementActivity, type StarColor,
 } from '@rosie/rewards'
-import type { VoucherCategory, VoucherTemplate } from '@rosie/core'
 import { AppDialog, PageShell, StickerCard } from '@rosie/ui'
 import { Badge, Button, TextField } from '@rosie/ui/themes'
 import VoucherTemplateModal from '@/components/admin/VoucherTemplateModal'
 import { SettingsArtwork } from '@/components/settings/SettingsArtwork'
 
-const COLOR_TO_SOURCE: Record<StarColor, 'calc' | 'english' | 'math'> = {
-  yellow: 'calc',
-  red: 'english',
-  blue: 'math',
+const ACTIVITY_LABEL = {
+  practice: '学习获得', grant: '家长添加', gift: '元素礼包', legacy: '历史记录',
+  spend: '手工消费', feed: '培养灵宠', exchange: '兑换 ROSIE 币', voucher: '兑换', free: '赠送',
 }
-const COLORS: StarColor[] = ['yellow', 'red', 'blue']
-
-interface TodayStarRow {
-  id: string
-  source: 'english' | 'math' | 'calc'
-  coins_earned: number
-  created_at: string
-}
-
-interface TodayVoucherRow {
-  id: string
-  category: VoucherCategory
-  free: boolean | null
-  redeemed_at: string
-}
-
-/** Unified today-log entry (star ops + voucher ops) sorted by timestamp. */
-type TodayLogEntry =
-  | { kind: 'voucher'; id: string; time: string; category: VoucherCategory; free: boolean | null }
-  | { kind: 'star'; id: string; time: string; color: StarColor; amount: number }
 
 type ParentAction =
   | { kind: 'addStars'; color: StarColor; amount: number }
@@ -55,19 +26,30 @@ type ParentAction =
 
 const LOG_PAGE_SIZE = 10
 
+function RosieBalance() {
+  const { data, error, refresh } = useRosieWallet()
+  return <StickerCard tone="warning" size="sm" className="flex flex-wrap items-center gap-3">
+    <strong className="mr-auto">🪙 ROSIE 币　{error || !data ? '—' : data.balance}</strong>
+    {error ? <Button onClick={() => void refresh()}>同步余额</Button> : null}
+    <Button asChild variant="soft"><Link href="/spirit-pets/shop">灵宠小铺</Link></Button>
+    <Button asChild variant="soft"><Link href="/setting/spirit-pets">消费设置与明细</Link></Button>
+  </StickerCard>
+}
+
 export default function AwardsAdminPage() {
   const pathname = usePathname()
   const isTemplateAdmin = pathname === '/admin/voucher-templates'
   const { user } = useAuth()
   const isAdmin = isAdminUser(user)
   const wallet = useCalcWallet(user)
-  const { earnStars } = useStarEarning(user)
-  const { grantFree } = useCalcVouchers(user)
   const catalog = useVoucherCatalog(user)
 
   const [busy, setBusy] = useState<string | null>(null)
-  const [todayStars, setTodayStars] = useState<TodayStarRow[]>([])
-  const [todayVouchers, setTodayVouchers] = useState<TodayVoucherRow[]>([])
+  const today = useTodayStr()
+  const [todayLog, setTodayLog] = useState<ElementActivity[]>([])
+  const [logFailed, setLogFailed] = useState(false)
+  const logRead = useRef(0)
+  const pendingGrant = useRef(new Map<string, string>())
   const [flash, setFlash] = useState<string | null>(null)
   const [showArchived, setShowArchived] = useState(false)
   const [logPage, setLogPage] = useState(1)
@@ -78,28 +60,26 @@ export default function AwardsAdminPage() {
   const [pinError, setPinError] = useState<string | null>(null)
 
   const loadToday = useCallback(async () => {
-    if (!user) return
-    const today = todayStr()
-    const [{ data: starRows }, { data: vRows }] = await Promise.all([
-      supabase
-        .from('star_sessions')
-        .select('id, source, coins_earned, created_at')
-        .eq('user_id', user.id)
-        .eq('date', today)
-        .order('created_at', { ascending: false }),
-      supabase
-        .from('calc_vouchers')
-        .select('id, category, free, redeemed_at')
-        .eq('user_id', user.id)
-        .gte('redeemed_at', `${today}T00:00:00`)
-        .order('redeemed_at', { ascending: false }),
-    ])
-    setTodayStars((starRows ?? []) as TodayStarRow[])
-    setTodayVouchers((vRows ?? []) as TodayVoucherRow[])
-  }, [user])
+    if (!user || isTemplateAdmin) return
+    const request = ++logRead.current
+    try {
+      const entries = await loadElementActivity(user.id, businessDayRange(today))
+      if (logRead.current === request) {
+        setTodayLog(entries)
+        setLogFailed(false)
+      }
+    } catch {
+      if (logRead.current === request) setLogFailed(true)
+    }
+  }, [user, today, isTemplateAdmin])
 
   useEffect(() => {
+    setTodayLog([])
+    setLogPage(1)
+    setParentAction(null)
+    setParentPin('')
     void loadToday()
+    return () => { logRead.current += 1 }
   }, [loadToday])
 
   const triggerFlash = (msg: string) => {
@@ -107,138 +87,53 @@ export default function AwardsAdminPage() {
     window.setTimeout(() => setFlash(null), 1500)
   }
 
-  const getBalance = useCallback(
-    (color: StarColor) =>
-      color === 'yellow'
-        ? wallet.yellowBalance
-        : color === 'red'
-          ? wallet.redBalance
-          : wallet.blueBalance,
-    [wallet.yellowBalance, wallet.redBalance, wallet.blueBalance],
-  )
-
-  const handleAdjustStars = useCallback(
-    async (color: StarColor, amount: number, mode: 'add' | 'spend') => {
-      if (busy || amount <= 0) return
-      const hex = STAR_COLOR_HEX[color]
-      if (mode === 'spend' && amount > getBalance(color)) {
-        triggerFlash(`余额不足，当前 ${getBalance(color)} 颗${hex.shapeLabel}`)
-        return
-      }
-      const key = `star:${mode}:${color}:${amount}`
-      if (mode === 'add' && !isAdmin) {
-        setParentAction({ kind: 'addStars', color, amount })
-        setParentPin('')
-        setPinError(null)
-        return
-      }
-      setBusy(key)
-      try {
-        if (mode === 'add') {
-          const ok = await earnStars(COLOR_TO_SOURCE[color], amount)
-          if (!ok) {
-            triggerFlash('添加失败，请重试')
-            return
-          }
-        } else {
-          const { error } = await supabase.from('star_sessions').insert({
-            user_id: user!.id,
-            date: todayStr(),
-            source: COLOR_TO_SOURCE[color],
-            coins_earned: -amount,
-          })
-          if (error) {
-            console.error('[star_sessions] spend failed', { color, amount, error })
-            triggerFlash('消费失败，请重试')
-            return
-          }
-        }
-        await wallet.refresh()
-        await loadToday()
-        triggerFlash(
-          mode === 'add'
-            ? `已添加 ${amount} 颗${hex.shapeLabel}`
-            : `已消费 ${amount} 颗${hex.shapeLabel}`,
-        )
-      } finally {
-        setBusy(null)
-      }
-    },
-    [isAdmin, busy, earnStars, wallet, loadToday, getBalance, user],
-  )
-
-  const handleGrantVoucher = useCallback(
-    async (template: VoucherTemplate) => {
-      if (busy) return
-      if (!isAdmin) {
-        setParentAction({ kind: 'grantVoucher', template })
-        setParentPin('')
-        setPinError(null)
-        return
-      }
-      const key = `voucher:${template.category}`
-      setBusy(key)
-      try {
-        const v = await grantFree(template)
-        if (v) {
-          await wallet.refresh()
-          await loadToday()
-          triggerFlash(`已赠送【${template.label}】`)
-        } else {
-          triggerFlash('赠送失败，请重试')
-        }
-      } finally {
-        setBusy(null)
-      }
-    },
-    [busy, grantFree, wallet, loadToday, isAdmin],
-  )
-
-  const submitParentAction = useCallback(async () => {
-    if (!parentAction || parentPin.length !== 6 || busy) return
-    setBusy('parent-action')
+  async function grant(action: ParentAction, pin?: string) {
+    if (!user || busy) return
+    if (!isAdmin && !pin) {
+      setParentAction(action)
+      setParentPin('')
+      setPinError(null)
+      return
+    }
+    const payload = action.kind === 'addStars'
+      ? { action: 'add_stars' as const, source: COLOR_TO_SOURCE[action.color], amount: action.amount }
+      : { action: 'grant_voucher' as const, category: action.template.category }
+    const key = JSON.stringify([user.id, payload])
+    const operation = pendingGrant.current.get(key) ?? crypto.randomUUID()
+    pendingGrant.current.set(key, operation)
+    setBusy(pin ? 'parent-action' : action.kind === 'grantVoucher' ? `voucher:${action.template.category}` : 'add')
     setPinError(null)
     try {
-      const { data } = await supabase.auth.getSession()
-      const token = data.session?.access_token
-      if (!token) {
-        setPinError('登录已失效，请重新登录')
-        return
-      }
-      const payload =
-        parentAction.kind === 'addStars'
-          ? {
-              action: 'add_stars',
-              pin: parentPin,
-              source: COLOR_TO_SOURCE[parentAction.color],
-              amount: parentAction.amount,
-            }
-          : { action: 'grant_voucher', pin: parentPin, category: parentAction.template.category }
-      const response = await fetch('/api/rewards/parent-action', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      })
-      const result = (await response.json().catch(() => ({}))) as { error?: string }
-      if (!response.ok) {
-        setPinError(
-          result.error === 'invalid_parent_pin' ? '家长 PIN 不正确' : '操作失败，请稍后重试',
-        )
-        return
-      }
-      const message =
-        parentAction.kind === 'addStars'
-          ? `已添加 ${parentAction.amount} 颗${STAR_COLOR_HEX[parentAction.color].shapeLabel}`
-          : `已赠送【${parentAction.template.label}】`
+      await requestParentReward(user.id, payload, operation, pin)
+      pendingGrant.current.delete(key)
       setParentAction(null)
       setParentPin('')
-      await wallet.refresh()
+      triggerFlash(action.kind === 'addStars'
+        ? `已添加 ${action.amount} ${STAR_COLOR_HEX[action.color].shapeLabel}`
+        : `已赠送【${action.template.label}】`)
+    } catch (error) {
+      const message = error instanceof Error && error.message === '家长 PIN 不正确'
+        ? error.message : '未能确认结果，请先核对记录'
+      if (pin) setPinError(message)
+      else triggerFlash(message)
+    } finally {
+      await Promise.all([wallet.refresh(), loadToday()])
+      setBusy(null)
+    }
+  }
+
+  async function handleAdjustStars(color: StarColor, amount: number, mode: 'add' | 'spend') {
+    if (busy || amount <= 0 || wallet.error || wallet.isLoading) return
+    if (mode === 'add') return grant({ kind: 'addStars', color, amount })
+    setBusy('spend')
+    try {
+      const ok = await wallet.spendElements(color, amount)
       await loadToday()
-      triggerFlash(message)
+      triggerFlash(ok ? `已消费 ${amount} ${STAR_COLOR_HEX[color].shapeLabel}` : '未能确认消费，请先核对余额。')
     } finally {
       setBusy(null)
     }
-  }, [parentAction, parentPin, busy, wallet, loadToday])
+  }
 
   const handleSaveTemplate = useCallback(
     async (draft: Parameters<typeof catalog.create>[0]) => {
@@ -278,7 +173,7 @@ export default function AwardsAdminPage() {
   /** Admin-only manual trigger for the nightly star_sessions compaction job. */
   const handleCompactStars = useCallback(async () => {
     if (busy) return
-    if (!window.confirm('合并 7 天前的星星记录（按日汇总，总额不变）？')) return
+    if (!window.confirm('合并 7 天前的元素记录（按日汇总，总额不变）？')) return
     setBusy('compact')
     try {
       const { data } = await supabase.auth.getSession()
@@ -313,69 +208,19 @@ export default function AwardsAdminPage() {
     [catalog.archived],
   )
 
-  /** Today's net totals per color — spends (negative rows) are included. */
   const todayTotals = useMemo(() => {
-    const totals: Record<StarColor, number> = { yellow: 0, red: 0, blue: 0 }
-    for (const s of todayStars) {
-      const color: StarColor =
-        s.source === 'calc' ? 'yellow' : s.source === 'english' ? 'red' : 'blue'
-      totals[color] += s.coins_earned
+    const totals = { ...EMPTY_ELEMENTS }
+    for (const entry of todayLog) {
+      for (const color of COLORS) totals[color] += entry.changes[color]
     }
     return totals
-  }, [todayStars])
-
-  /** Star ops + voucher ops interleaved by timestamp (newest first) for paging. */
-  const todayLog = useMemo<TodayLogEntry[]>(() => {
-    const entries: TodayLogEntry[] = [
-      ...todayVouchers.map((v) => ({
-        kind: 'voucher' as const,
-        id: v.id,
-        time: v.redeemed_at,
-        category: v.category,
-        free: v.free,
-      })),
-      ...todayStars.map((s) => ({
-        kind: 'star' as const,
-        id: s.id,
-        time: s.created_at,
-        color: (s.source === 'calc'
-          ? 'yellow'
-          : s.source === 'english'
-            ? 'red'
-            : 'blue') as StarColor,
-        amount: s.coins_earned,
-      })),
-    ]
-    entries.sort((a, b) => b.time.localeCompare(a.time))
-    return entries
-  }, [todayStars, todayVouchers])
+  }, [todayLog])
 
   const rawMaxLogPage = Math.max(1, Math.ceil(todayLog.length / LOG_PAGE_SIZE))
   const currentPage = Math.min(logPage, rawMaxLogPage)
   const pagedLog = todayLog.slice((currentPage - 1) * LOG_PAGE_SIZE, currentPage * LOG_PAGE_SIZE)
 
-  const balancesByColor = useMemo(
-    (): Record<StarColor, number> => ({
-      yellow: wallet.yellowBalance,
-      red: wallet.redBalance,
-      blue: wallet.blueBalance,
-    }),
-    [wallet.yellowBalance, wallet.redBalance, wallet.blueBalance],
-  )
-
-  const valueByColor = useMemo(
-    (): Record<StarColor, number> => ({
-      yellow: starBalanceValueYuan('yellow', balancesByColor.yellow),
-      red: starBalanceValueYuan('red', balancesByColor.red),
-      blue: starBalanceValueYuan('blue', balancesByColor.blue),
-    }),
-    [balancesByColor],
-  )
-
-  const totalValueYuan = useMemo(
-    () => valueByColor.yellow + valueByColor.red + valueByColor.blue,
-    [valueByColor],
-  )
+  const { balancesByColor } = wallet
 
   if (!user) {
     return (
@@ -392,7 +237,7 @@ export default function AwardsAdminPage() {
       backHref={isTemplateAdmin ? '/admin' : '/setting'}
       backLabel={isTemplateAdmin ? '返回管理后台' : '返回个人配置'}
       icon={isTemplateAdmin ? '🛠' : <SettingsArtwork name="awards" />}
-      title={isTemplateAdmin ? '管理 · 奖券模板' : '星星与奖券'}
+      title={isTemplateAdmin ? '管理 · 奖券模板' : '学习元素与奖券'}
       headerFeedback={!isTemplateAdmin && flash && (
         <Badge color="green" variant="soft" radius="full" size="2" role="status">
           {flash}
@@ -411,7 +256,7 @@ export default function AwardsAdminPage() {
             disabled={!!busy}
             loading={busy === 'compact'}
             onClick={() => void handleCompactStars()}
-            title="把 7 天前的逐题星星记录按日合并，总额不变"
+            title="把 7 天前的逐题元素记录按日合并，总额不变"
           >
             压缩历史记录
           </Button>
@@ -421,104 +266,38 @@ export default function AwardsAdminPage() {
       <div className="space-y-6">
         {!isTemplateAdmin && (
           <>
-            {/* Current balances + face value */}
-            <StickerCard as="section" tone="warning" size="md" elevation="sm" aria-label="当前星星余额">
-              <div className="mb-3 flex items-end justify-between gap-3">
-                <div className="text-text-primary text-base font-black">
-                  当前余额
-                </div>
-                <div className="text-right">
-                  <div className="text-[10px] font-bold text-slate-500">合计面值</div>
-                  <div className="font-fredoka text-[28px] leading-none font-black text-amber-900 tabular-nums">
-                    {formatYuan(totalValueYuan)}
-                  </div>
-                </div>
-              </div>
-              <div className="grid grid-cols-3 gap-1.5 sm:gap-3">
-                {COLORS.map((c) => {
-                  const hex = STAR_COLOR_HEX[c]
-                  const balance = balancesByColor[c]
-                  const earned =
-                    c === 'yellow'
-                      ? wallet.yellowEarnedTotal
-                      : c === 'red'
-                        ? wallet.redEarned
-                        : wallet.blueEarned
-                  const spent =
-                    c === 'yellow'
-                      ? wallet.yellowSpent
-                      : c === 'red'
-                        ? wallet.redSpent
-                        : wallet.blueSpent
-                  const faceValue = valueByColor[c]
-                  return (
-                    <div
-                      key={c}
-                      className="min-w-0 rounded-2xl px-1 py-2 text-center sm:p-3"
-                      style={{
-                        background: `${hex.bg}`,
-                        border: `1.5px solid ${hex.border}`,
-                      }}
-                    >
-                      <div className="flex justify-center">
-                        <ColoredStar color={c} size={26} withBadge glow={8} />
-                      </div>
-                      <div
-                        className="font-fredoka mt-1 text-[26px] leading-none font-black tabular-nums"
-                        style={{ color: hex.outline }}
-                      >
-                        {balance}
-                      </div>
-                      <div
-                        className="mx-auto mt-1.5 inline-flex rounded-full px-2 py-0.5 text-[10px] font-extrabold tabular-nums"
-                        style={{
-                          background: `${hex.primary}18`,
-                          color: hex.outline,
-                          border: `1px solid ${hex.border}`,
-                        }}
-                      >
-                        {STAR_UNIT_PRICE_LABEL[c]}
-                      </div>
-                      <div
-                        className="font-fredoka mt-1.5 text-[15px] font-black tabular-nums"
-                        style={{ color: hex.outline }}
-                      >
-                        {formatYuan(faceValue)}
-                      </div>
-                      <div className="mt-1 text-[10px] font-bold text-slate-500">
-                        赚 {earned} · 花 {spent}
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-              <div
-                className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-2xl px-3 py-2 text-[11px] font-bold text-slate-600"
-                style={{
-                  background: 'rgba(255,255,255,0.55)',
-                  border: '1px solid rgba(245,158,11,0.18)',
-                }}
-              >
-                {COLORS.map((c, i) => {
-                  const hex = STAR_COLOR_HEX[c]
-                  return (
-                    <span key={c} className="inline-flex items-center gap-1 tabular-nums">
-                      {i > 0 && <span className="text-slate-300">+</span>}
-                      <ColoredStar color={c} size={11} glow={0} />
-                      <span style={{ color: hex.outline }}>
-                        {balancesByColor[c]}×{STAR_UNIT_PRICE_LABEL[c]}
+            <RosieBalance />
+            {wallet.error ? (
+              <StickerCard tone="warning" role="alert" className="flex flex-wrap items-center justify-between gap-2">
+                暂时无法核对元素余额，消费已暂停。
+                <Button onClick={() => void wallet.refresh()}>重新读取</Button>
+              </StickerCard>
+            ) : (
+              <StickerCard as="section" tone="paper" size="md" aria-label="当前元素余额">
+                <h2 className="mb-3 text-base font-bold">当前余额</h2>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  {COLORS.map(color => (
+                    <StickerCard key={color} size="sm" elevation="flat" className="grid justify-items-center gap-1">
+                      <span className="flex items-center gap-1 text-sm font-bold">
+                        <ColoredStar color={color} size={20} glow={0} />
+                        {STAR_COLOR_HEX[color].shapeLabel}
                       </span>
-                      <span className="text-slate-400">= {formatYuan(valueByColor[c])}</span>
-                    </span>
-                  )
-                })}
-              </div>
-            </StickerCard>
+                      <strong className="text-2xl tabular-nums" style={{ color: STAR_COLOR_HEX[color].outline }}>
+                        {wallet.isLoading ? '…' : balancesByColor[color]}
+                      </strong>
+                      <span className="text-text-secondary text-xs tabular-nums">
+                        入账 {wallet.earnedByColor[color]} · 支出 {wallet.spentByColor[color]}
+                      </span>
+                    </StickerCard>
+                  ))}
+                </div>
+              </StickerCard>
+            )}
 
             <StarAdjustmentPanel
               balances={balancesByColor}
-              disabled={!!busy}
-              helperText="消费无需验证；添加需要管理员权限或家长 PIN"
+              disabled={!!busy || !!wallet.error || wallet.isLoading}
+              helperText="消费无需验证，添加需要管理员权限或家长 PIN"
               onAdjust={handleAdjustStars}
             />
 
@@ -527,12 +306,12 @@ export default function AwardsAdminPage() {
               <div className="mb-3 flex items-baseline gap-2">
                 <h2 className="text-[15px] font-extrabold text-slate-800">赠送兑换券</h2>
                 <span className="text-[11px] text-slate-500">
-                  点击即赠，不扣星星（标记为 free）
+                  赠送不扣学习元素
                 </span>
               </div>
               {activeTemplates.length === 0 ? (
                 <div className="rounded-xl bg-white py-6 text-center text-[12px] text-slate-400">
-                  还没有可用模版，去下方“兑换券模版”创建一个
+                  还没有可用奖券，请管理员在奖券模板中创建。
                 </div>
               ) : (
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -544,7 +323,7 @@ export default function AwardsAdminPage() {
                         key={t.category}
                         type="button"
                         disabled={!!busy}
-                        onClick={() => handleGrantVoucher(t)}
+                        onClick={() => void grant({ kind: 'grantVoucher', template: t })}
                         className="group shadow-sticker-sm hover:shadow-sticker flex cursor-pointer flex-col items-start rounded-2xl bg-white p-3 text-left transition hover:-translate-y-px disabled:cursor-not-allowed disabled:opacity-50"
                         style={{ border: '1.5px solid rgba(15,23,42,0.08)' }}
                       >
@@ -558,13 +337,8 @@ export default function AwardsAdminPage() {
                         </div>
                         <div className="text-[13px] font-extrabold text-slate-800">{t.label}</div>
                         <div className="mt-1 flex flex-wrap gap-1">
-                          {(['yellow', 'red', 'blue'] as const).map((c) => {
-                            const v =
-                              c === 'yellow'
-                                ? t.priceYellow
-                                : c === 'red'
-                                  ? t.priceRed
-                                  : t.priceBlue
+                          {COLORS.map((c) => {
+                            const v = voucherPrices(t)[c]
                             if (v <= 0) return null
                             const hex = STAR_COLOR_HEX[c]
                             return (
@@ -660,7 +434,12 @@ export default function AwardsAdminPage() {
               <h2 className="text-[15px] font-extrabold text-slate-800">今日操作日志</h2>
               <span className="text-[11px] text-slate-500">{todayLog.length} 条</span>
             </div>
-            {todayLog.length === 0 ? (
+            {logFailed ? (
+              <div role="alert" className="flex items-center justify-between text-sm">
+                今日明细读取失败
+                <Button onClick={() => void loadToday()}>重新读取</Button>
+              </div>
+            ) : todayLog.length === 0 ? (
               <div className="rounded-xl bg-white py-6 text-center text-[12px] text-slate-400">
                 今天还没有操作
               </div>
@@ -674,7 +453,7 @@ export default function AwardsAdminPage() {
                     border: '1px solid rgba(245,158,11,0.18)',
                   }}
                 >
-                  <span className="text-[11px] font-extrabold text-slate-500">今日合计</span>
+                  <span className="text-[11px] font-extrabold text-slate-500">今日净变化</span>
                   {COLORS.map((c) => {
                     const hex = STAR_COLOR_HEX[c]
                     const total = todayTotals[c]
@@ -692,56 +471,28 @@ export default function AwardsAdminPage() {
                   })}
                 </div>
                 <div className="space-y-1">
-                  {pagedLog.map((entry) => {
-                    if (entry.kind === 'voucher') {
-                      const t = catalog.getById(entry.category)
-                      return (
-                        <div
-                          key={`v-${entry.id}`}
-                          className="flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-[12px]"
-                        >
-                          <span className="text-[16px]">{t?.emoji ?? '🎫'}</span>
-                          <span className="font-extrabold text-slate-700">
-                            {t?.label ?? entry.category}
+                  {pagedLog.map(entry => (
+                    <div key={`${entry.kind}-${entry.id}`} className="flex flex-wrap items-center gap-2 py-2 text-sm">
+                      <span className="font-bold">{ACTIVITY_LABEL[entry.kind]}</span>
+                      {entry.category && <span>{catalog.getById(entry.category)?.label ?? entry.category}</span>}
+                      {COLORS.map(color => {
+                        const amount = entry.changes[color]
+                        if (!amount) return null
+                        return (
+                          <span key={color} className="inline-flex items-center gap-1 font-bold tabular-nums"
+                            style={{ color: STAR_COLOR_HEX[color].outline }}>
+                            <ColoredStar color={color} size={16} glow={0} />
+                            {amount > 0 ? '+' : ''}{amount}
                           </span>
-                          {entry.free && (
-                            <span
-                              className="rounded px-1.5 py-0.5 text-[10px] font-black"
-                              style={{ background: 'rgba(16,185,129,0.12)', color: '#065f46' }}
-                            >
-                              FREE
-                            </span>
-                          )}
-                          <span className="ml-auto font-mono text-[11px] text-slate-400 tabular-nums">
-                            {new Date(entry.time).toLocaleTimeString('zh-CN', {
-                              hour: '2-digit',
-                              minute: '2-digit',
-                            })}
-                          </span>
-                        </div>
-                      )
-                    }
-                    const hex = STAR_COLOR_HEX[entry.color]
-                    return (
-                      <div
-                        key={`s-${entry.id}`}
-                        className="flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-[12px]"
-                      >
-                        <ColoredStar color={entry.color} size={14} glow={4} />
-                        <span className="font-extrabold" style={{ color: hex.outline }}>
-                          {entry.amount >= 0 ? '+' : ''}
-                          {entry.amount} {hex.cnLabel}
-                          {hex.shapeLabel}
-                        </span>
-                        <span className="ml-auto font-mono text-[11px] text-slate-400 tabular-nums">
-                          {new Date(entry.time).toLocaleTimeString('zh-CN', {
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })}
-                        </span>
-                      </div>
-                    )
-                  })}
+                        )
+                      })}
+                      <time dateTime={entry.time} className="text-text-secondary ml-auto text-xs tabular-nums">
+                        {new Date(entry.time).toLocaleTimeString('zh-CN', {
+                          hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Shanghai',
+                        })}
+                      </time>
+                    </div>
+                  ))}
                 </div>
                 {rawMaxLogPage > 1 && (
                   <div className="mt-2 flex items-center justify-center gap-3">
@@ -786,10 +537,11 @@ export default function AwardsAdminPage() {
       {parentAction && (
         <AppDialog
           open
+          presentation="bottom-drawer"
           title="需要家长确认"
           description={
             parentAction.kind === 'addStars'
-              ? `添加 ${parentAction.amount} 颗${STAR_COLOR_HEX[parentAction.color].shapeLabel}`
+              ? `添加 ${parentAction.amount} ${STAR_COLOR_HEX[parentAction.color].shapeLabel}`
               : `免费赠送【${parentAction.template.label}】`
           }
           closeDisabled={busy === 'parent-action'}
@@ -800,7 +552,7 @@ export default function AwardsAdminPage() {
           <form
             onSubmit={(event) => {
               event.preventDefault()
-              void submitParentAction()
+              if (parentPin.length === 6) void grant(parentAction, parentPin)
             }}
           >
             <label className="mt-2 grid gap-1.5 text-sm font-semibold text-slate-700">
@@ -882,8 +634,8 @@ function TemplateRow({ template: t, onEdit, onToggleArchive }: TemplateRowProps)
       <div className="min-w-0 flex-1">
         <div className="text-[13px] font-extrabold text-slate-800">{t.label}</div>
         <div className="mt-0.5 flex flex-wrap gap-1">
-          {(['yellow', 'red', 'blue'] as const).map((c) => {
-            const v = c === 'yellow' ? t.priceYellow : c === 'red' ? t.priceRed : t.priceBlue
+          {COLORS.map((c) => {
+            const v = voucherPrices(t)[c]
             if (v <= 0) return null
             const hex = STAR_COLOR_HEX[c]
             return (

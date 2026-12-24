@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { useImmersive } from '@rosie/core'
+import { SpiritEntry } from '@/components/spirit-pets/SpiritEntry'
+import { Button } from '@rosie/ui/themes'
 import { FocusPanel, RewardsPanel, StatsPanel, TimerHeader } from './TomatoMarkup'
 import { TomatoDecorations } from './TomatoDecorations'
 import { TimerDialogs } from './TimerDialogs'
@@ -64,6 +66,13 @@ export default function TomatoTimer(props: TimerProps) {
       <TomatoDecorations burst={timer.burst} toasts={timer.toasts} />
       <div className="app-shell">
         <TimerHeader timer={timer} />
+        {!timer.preview && timer.tab === 'timer' && <>
+          <SpiritEntry fox paused={timer.state.timer.status === 'running' || !!timer.homework?.active} />
+          {timer.focusNotice && <div role="status">{timer.focusNotice}
+            {timer.focusNotice.includes('待同步') &&
+              <Button size="1" variant="soft" onClick={() => void timer.retryFocus()}>重试</Button>}
+          </div>}
+        </>}
         <FocusPanel timer={timer} toggleZen={toggleZen} zen={zen} />
         {timer.tab === 'rewards' && <RewardsPanel timer={timer} />}
         {timer.tab === 'stats' && <StatsPanel timer={timer} />}

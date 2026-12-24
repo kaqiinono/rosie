@@ -27,6 +27,7 @@ export interface AdaptiveSessionSnapshot {
   planId: string
   date: string
   logSessionId?: string
+  rewardPass?: number
   startedAt?: string
   phase: AdaptiveSnapshotPhase
   quizSlots: AdaptiveQuizSlotSnapshot[]

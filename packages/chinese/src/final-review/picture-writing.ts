@@ -14,6 +14,36 @@ export type WritingStory = {
   advanced: FourPanels
 }
 
+// 《二年级上册看图写话》双阶练习第 1–15 页，参考写话见第 16–22 页。
+export const firstPanelHint = '用一句话写清什么时候、谁、在哪儿、怎样地做什么，把心情写进动作里。'
+export function laterPanelHint(story: WritingStory) {
+  if (story.slug === 'bicycle') return '按顺序写清爸爸怎样帮小熊学会了骑车。最后，别忘了写小熊怎样道谢。'
+  return story.help
+    ? '写清谁帮了谁、怎样帮的，再写谁向谁道谢。最后可以写他们成了好朋友。'
+    : '按顺序写清谁做了什么。写到最后一个动作或一句话就好，不用讲大道理。'
+}
+
+export function storyNumber(story: WritingStory) {
+  return String(writingStories.findIndex(item => item.slug === story.slug) + 1).padStart(2, '0')
+}
+
+export type PictureFeedback = {
+  panels: string[]
+  opening: string
+  language: string
+  suggestion: string
+  polished: string
+}
+
+export type PictureWork = {
+  id: string
+  story: string
+  answer: string
+  hasPhoto: boolean
+  createdAt: string
+  feedback: PictureFeedback | null
+}
+
 export const writingExample: WritingStory = {
   slug: 'kite', title: '风筝掉进河里了',
   prompt: '风筝掉到了哪里？谁来帮忙了？两只小猴会对它说什么？',

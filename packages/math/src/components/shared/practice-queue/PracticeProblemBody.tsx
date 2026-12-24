@@ -20,6 +20,7 @@ type Props = {
   item: PracticeQueueItem
   planPractice?: boolean
   initialDontKnowUsed?: boolean
+  onRewardConfirmed: () => void
   onAnswerCorrect: () => void | Promise<void>
   onAnswerWrong: () => void
   onAdvance: () => void
@@ -32,6 +33,7 @@ export default function PracticeProblemBody({
   planPractice = false,
   initialDontKnowUsed = false,
   onAnswerCorrect,
+  onRewardConfirmed,
   onAnswerWrong,
   onAdvance,
   onOpenScratch,
@@ -64,6 +66,7 @@ export default function PracticeProblemBody({
 
   const runtime = useMemo(
     () => ({
+      onRewardConfirmed,
       onCorrect: (_answerSnapshot: unknown, _result: AnswerCheckResult) => {
         setCorrectUsed(true)
       },
@@ -85,7 +88,7 @@ export default function PracticeProblemBody({
       },
       onOpenScratch,
     }),
-    [onAnswerWrong, dontKnowUsed, correctUsed, followup, onOpenScratch],
+    [onAnswerWrong, onRewardConfirmed, dontKnowUsed, correctUsed, followup, onOpenScratch],
   )
 
   const scratchContext = useMemo(

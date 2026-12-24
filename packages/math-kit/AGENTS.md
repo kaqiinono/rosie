@@ -8,6 +8,13 @@ blocks that the lesson content depends on — and **nothing that knows about a s
 `BUSINESS_TIME_ZONE`（Asia/Shanghai）。今日作答按上海零点至次日零点的左闭右开
 时间段查询，按作答时间和 ID 分页，跨日由 `createTodaySessionStore` 刷新。
 
+### 数学奖励
+
+`useProblemAnswer`、练习草稿和原有纸质归档回调只传递 `submitPracticeAttempt` 成功返回的
+`attemptId`。有计奖的讲次通过 `createLessonProvider` 使用 `math:attempt:<attemptId>`
+申请 1 个太阳。预览、无回执、试卷内单题均不计。只在首次确认到账后显示
+`PracticePetReward` 或通知队列 `onRewardConfirmed`，重放不重复展示或累计。
+
 ## What's inside (~112 files, ~16.6k LOC)
 
 - `components/shared/**` — lesson UI primitives: `createLessonProvider`, `LessonAppHeader`,

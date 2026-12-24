@@ -60,9 +60,16 @@ const REWARD_TOOLS = [
   {
     href: '/setting/awards',
     artwork: 'awards',
-    title: '星星与奖券',
-    description: '管理三色星星与奖券，查看操作记录',
+    title: '学习元素与奖券',
+    description: '管理四种学习元素与奖券，查看操作记录',
     tone: 'warning',
+  },
+  {
+    href: '/setting/spirit-pets',
+    artwork: 'awards',
+    title: '灵宠消费设置',
+    description: '管理换币、装扮购买、购物额度、食物补发与退款',
+    tone: 'peach',
   },
   {
     href: '/setting/draw-pools',

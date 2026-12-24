@@ -1,0 +1,39 @@
+import { asStage, spiritById } from '@rosie/spirit-pets/catalog'
+import { progressFor, type ElementId, type PetId } from '@rosie/spirit-pets/growth'
+import type { SpiritFeedingRequest } from '@rosie/core'
+import type { SpiritPetId, SpiritState, useSpiritPets } from '@/hooks/useSpiritPets'
+
+export type SpiritModel = ReturnType<typeof useSpiritPets>
+export const partners = {
+  calc: 'suanni', chinese: 'qinglong', math: 'xuanwu', english: 'unicorn',
+} as const satisfies Record<string, SpiritPetId>
+
+export type SpiritSubject = keyof typeof partners
+export const subjectElement = {
+  calc: 'star', chinese: 'cloud', math: 'sun', english: 'moon',
+} as const satisfies Record<SpiritSubject, ElementId>
+export type PracticeGift = SpiritFeedingRequest
+
+export const invitations: Record<SpiritPetId, string> = {
+  jiuweihu: '收获第一颗可用番茄，就能领养墨墨。',
+  pixiu: '首次订正错题或完成每日挑战，金宝就会自动加入。',
+  baize: '朵朵准备好陪你一起学习了。',
+  qinglong: '完成一次语文练习，邀请青青加入。',
+  xuanwu: '完成一次数学练习，邀请圆圆加入。',
+  unicorn: '完成一次英语练习，邀请 Luna 加入。',
+  suanni: '完成一场口算，邀请焰焰加入。',
+}
+
+export function profileFor(state: SpiritState | null, id: PetId) {
+  const profile = state?.pets[id]
+  const pet = spiritById(id)
+  const nick = profile?.nick || pet.nick
+  const progress = progressFor(profile?.xp ?? 0)
+  const shape = asStage(profile?.stage)
+  const stage = profile?.stage && shape <= progress.stage ? shape : progress.stage
+  return { pet, profile, nick, progress, stage }
+}
+
+export const dateLabel = (at: string) => new Date(at).toLocaleDateString('zh-CN', {
+  timeZone: 'Asia/Shanghai', year: 'numeric', month: 'long', day: 'numeric',
+})
