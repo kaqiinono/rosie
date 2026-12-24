@@ -2,7 +2,7 @@ import { recognizeInk } from '@rosie/chinese'
 import type { HandwritingPoint, HandwritingStroke } from '@rosie/ui'
 import type { Field } from './sheets'
 import type { Paddle, Prediction, Rows } from './paddle'
-import type { Entry } from './practice'
+import { resolveReading, type Entry } from './practice'
 
 type Ink = readonly HandwritingStroke[]
 
@@ -93,8 +93,8 @@ function symbol(kind: Field['kind'], text: string) {
 // Only evidence from the handwriting enters this decision. Never consult the answer key.
 function combine(kind: Field['kind'], rows: Rows, trace: string, context?: Prediction) {
   if (kind === 'sentence') {
-    const ocr = rows.map(row => row[0].text).join('')
-    const local = rows.every(row => row[0].score >= 0.80) ? ocr : ''
+    const ocr = rows.map(row => row[0]?.text ?? '').join('')
+    const local = rows.every(row => row[0]?.score >= 0.80) ? ocr : ''
     return { trace, ocr, local, candidates: [] }
   }
   const row = rows.length === 1 ? rows[0] : []
@@ -103,8 +103,11 @@ function combine(kind: Field['kind'], rows: Rows, trace: string, context?: Predi
   const word = context && context.score >= 0.55 ? symbol(kind,context.text) : ''
   const candidates = Array.from(new Set([trace,ocr,word,...row.map(p => symbol(kind,p.text))].filter(Boolean))).slice(0,4)
   let local = ''
-  if (trace && (!ocr || ocr === trace) && (!word || word === trace)) local = trace
-  else if (ocr && !trace && (!word || word === ocr) && top.score >= (word ? 0.60 : 0.90)) local = ocr
+  // For a lone Chinese glyph, cross-check an isolated trace or uncertain OCR at submission.
+  if (trace && (!ocr || ocr === trace) && (!word || word === trace)) {
+    if (kind !== 'hanzi' || ocr || word) local = trace
+  } else if (ocr && !trace && (!word || word === ocr) &&
+      top.score >= (word ? 0.60 : kind === 'hanzi' ? 0.95 : 0.90)) local = ocr
   return { trace,ocr,word,local,candidates }
 }
 
@@ -118,8 +121,7 @@ export async function recognizeField(paddle: Paddle, kind: Field['kind'], entrie
       paddle.read([entry.strokes],kind === 'sentence',signal),
     ])
     const evidence = combine(kind,rows,trace ?? '',word.length === entries.length ? word[i][0] : undefined)
-    const { local } = evidence
-    const text = local && entry.vision && local !== entry.vision ? '' : local || entry.vision || ''
+    const text = resolveReading({ ...evidence, vision: entry.vision })
     return { ...entry, ...evidence, text, reading: false }
   }))
 }

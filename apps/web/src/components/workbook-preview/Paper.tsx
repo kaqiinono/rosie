@@ -1,15 +1,14 @@
 import { useRef, useState, type PointerEvent } from 'react'
 import type { HandwritingPoint } from '@rosie/ui'
 import { cells, type Cell, type Entry, type Practice, type Status } from './practice'
-import type { Rect, Sheet } from './sheets'
+import type { Sheet } from './sheets'
 
 type Props = {
   sheet: Sheet
   practice: Practice
   statuses: Status[]
   givenVisible: (cell: Cell) => boolean
-  focus?: boolean
-  onSelect: (question: number, active: number, open: boolean) => void
+  onSelect: (question: number, active: number) => void
   onWrite: (cell: Cell, strokes: Entry['strokes']) => void
 }
 
@@ -17,15 +16,14 @@ function path(points: readonly HandwritingPoint[]) {
   return points.map((p,i) => (i ? 'L' : 'M') + p.x + ' ' + p.y).join(' ')
 }
 
-function PaperCell({ cell, entry, selected, status, focus, select, write, region, showGiven }: {
+function PaperCell({ cell, entry, selected, status, select, write, region, showGiven }: {
   showGiven: boolean
   region?: boolean
   cell: Cell
   entry?: Entry
   selected: boolean
   status?: Status
-  focus: boolean
-  select: (open: boolean) => void
+  select: () => void
   write: Props['onWrite']
 }) {
   const [x,y,w,h] = cell.box
@@ -35,7 +33,7 @@ function PaperCell({ cell, entry, selected, status, focus, select, write, region
   const pointer = useRef<number | null>(null)
   const stroke = useRef<HandwritingPoint[]>([])
   const [draft,setDraft] = useState<HandwritingPoint[]>([])
-  const writable = !cell.given && (region || !focus) && !cell.field.options
+  const writable = !!region && !cell.given && !cell.field.options
   const color = cell.given ? '#0f766e' : status === '答对了' ? '#047857' : status === '再想想' ? '#be123c' :
     entry?.strokes.length && !entry.text && !entry.reading ? '#b45309' : '#1d4ed8'
   function add(event: PointerEvent<SVGGElement>) {
@@ -59,15 +57,15 @@ function PaperCell({ cell, entry, selected, status, focus, select, write, region
   const label = '第' + (cell.question+1) + '题，' + (cell.given ? '选写格 ' : '') + (text || '空白')
   return <g role="button" aria-label={label} tabIndex={0} style={{ cursor: writable ? 'crosshair' : 'pointer', touchAction: writable ? 'none' : 'auto' }}
     onKeyDown={e => {
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(true) }
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select() }
     }}
-    onClick={writable ? undefined : () => select(true)}
+    onClick={writable ? undefined : select}
     onPointerDown={e => {
       if (!writable || pointer.current !== null || !e.isPrimary || e.button !== 0) return
       e.preventDefault()
       e.currentTarget.setPointerCapture(e.pointerId)
       pointer.current = e.pointerId
-      select(false)
+      select()
       add(e)
     }}
     onPointerMove={e => { if (pointer.current === e.pointerId) add(e) }}
@@ -76,9 +74,9 @@ function PaperCell({ cell, entry, selected, status, focus, select, write, region
       add(e)
       const points = stroke.current
       cancel()
-      if (points.some(p => Math.hypot(p.x-points[0].x,p.y-points[0].y) > (region ? 3 : 40))) {
-        if (ink.length < (region ? 1000 : sentence ? 250 : 36)) write(cell,[...ink,points])
-      } else select(true)
+      if (points.some(p => Math.hypot(p.x-points[0].x,p.y-points[0].y) > 3)) {
+        if (ink.length < 1000) write(cell,[...ink,points])
+      }
     }}
     onPointerCancel={cancel} onLostPointerCapture={cancel}>
     <rect x={x} y={y} width={w} height={h} rx={2} style={{ touchAction: writable ? 'none' : 'auto' }} fill={text || ink.length ? '#fff' : '#bfdbfe'}
@@ -94,16 +92,18 @@ function PaperCell({ cell, entry, selected, status, focus, select, write, region
   </g>
 }
 
-/** The focus view crops the same page and overlays the same answer cells. */
-export default function Paper({ sheet, practice, statuses, focus = false, givenVisible, onSelect, onWrite }: Props) {
-  const crop: Rect = focus ? sheet.questions[practice.index].crop : [0,0,sheet.width,sheet.extra ? 1048 : 1010]
+/** Only the active question is interactive. Guide pages have a full-page crop and no cells. */
+export default function Paper({ sheet, practice, statuses, givenVisible, onSelect, onWrite }: Props) {
+  const i = practice.index
+  const q = sheet.questions[i]
+  const { crop } = q
   return <svg viewBox={crop.join(' ')} className="mx-auto block h-auto w-full select-none bg-white"
-    style={focus && !sheet.questions[practice.index].region ? { maxWidth: Math.max(220,crop[2]*1.55) } : undefined} aria-label={sheet.name}>
+    style={!q.region && !q.guide ? { maxWidth: Math.max(q.daily ? 176 : 220,crop[2]*1.55) } : undefined} aria-label={sheet.name}>
     <image href={sheet.image.src} width={sheet.width} height="1010" preserveAspectRatio="none" />
     {sheet.extra && <image href={sheet.extra.src} y="1010" width="720" height="38" preserveAspectRatio="none" />}
-    {sheet.questions.map((q,i) => (!focus || practice.index === i) && cells(q,i).map((cell,j) =>
-      <PaperCell key={cell.key} cell={cell} entry={practice.answers[cell.key]} selected={practice.index === i && practice.active === j}
-        focus={focus} region={q.region} showGiven={givenVisible(cell)} status={practice.checked[i] ? statuses[i] : undefined}
-        select={open => onSelect(i,j,open)} write={onWrite} />))}
+    {cells(q,i).map((cell,j) =>
+      <PaperCell key={cell.key} cell={cell} entry={practice.answers[cell.key]} selected={practice.active === j}
+        region={q.region} showGiven={givenVisible(cell)} status={practice.checked[i] ? statuses[i] : undefined}
+        select={() => onSelect(i,j)} write={onWrite} />)}
   </svg>
 }

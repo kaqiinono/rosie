@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
-import { cells, fresh, hasCurrentReview, type Cell, type Entry, type Practice } from './practice'
+import { cells, forCheck, fresh, type Cell, type Entry, type Practice } from './practice'
 import { recognizeField } from './recognition'
 import { Paddle, type OcrStatus } from './paddle'
 import type { Sheet } from './sheets'
-import { needsReview, reviewQuestion, type RecognitionMode } from './cloudReview'
+import { needsReview, reviewQuestion } from './cloudReview'
 
 type Change = (practice: Practice) => Practice
 
 export function usePractice(page: number, owner: string, sheets: Sheet[], initial?: Practice) {
   const [book,setBook] = useState(() => sheets.map((_,i) => i === page && initial ? initial : fresh()))
-  const [allowRegion,setAllowRegion] = useState(false)
-  const [mode,setMode] = useState<RecognitionMode>(sheets[page].readingPage ? 'local' : 'smart')
+  // Reading answers and scans of entire regions require separate permission for this page.
+  const [permittedSheet, setPermittedSheet] = useState<Sheet>()
+  const allowPageReview = permittedSheet === sheets[page]
   const [ocr,setOcr] = useState<OcrStatus>('idle')
   const [paddle] = useState(() => new Paddle(setOcr))
   const jobs = useRef(new Map<string,AbortController>())
@@ -80,15 +81,10 @@ export function usePractice(page: number, owner: string, sheets: Sheet[], initia
 
   async function check(only?: number) {
     const sheet = sheets[page]
-    const state = book[page]
-    if (jobs.current.size || Object.values(state.answers).some(a => a?.reading)) return
+    if (jobs.current.size || Object.values(book[page].answers).some(a => a?.reading)) return
     const indexes = only === undefined ? sheet.questions.map((_,i) => i) : [only]
-    const queue = indexes.filter(i => {
-      const q = sheet.questions[i]
-      if (q.reviewOnly || q.selfOnly) return false
-      if (!q.region) return needsReview(sheet,i,state,mode)
-      return allowRegion && mode !== 'local' && !!state.answers[i+'-0-0']?.strokes.length && !hasCurrentReview(state.reviews[i])
-    }).map(i => {
+    const state = forCheck(sheet,book[page],indexes)
+    const queue = indexes.filter(i => needsReview(sheet,i,state,allowPageReview)).map(i => {
       const key = page + ':' + i
       const job = new AbortController()
       jobs.current.set(key,job)
@@ -96,6 +92,7 @@ export function usePractice(page: number, owner: string, sheets: Sheet[], initia
     })
     update(prev => ({
       ...prev,
+      answers: state.answers,
       checked: { ...prev.checked, ...Object.fromEntries(indexes.map(i => [i,true])) },
       reviews: { ...prev.reviews, ...Object.fromEntries(queue.map(({i}) => [i,{ pending: true }])) },
     }))
@@ -104,7 +101,7 @@ export function usePractice(page: number, owner: string, sheets: Sheet[], initia
     for (const { i,key,job } of queue) {
       if (job.signal.aborted) continue
       const { edits,review } = failure ? { edits: {}, review: { error: failure } } :
-        await reviewQuestion(owner,sheet,i,state,mode,job.signal)
+        await reviewQuestion(owner,sheet,i,state,allowPageReview,job.signal)
       if (job.signal.aborted) continue
       jobs.current.delete(key)
       if (review.error && review.error !== '内容不适合自动批改') failure = review.error
@@ -114,8 +111,8 @@ export function usePractice(page: number, owner: string, sheets: Sheet[], initia
 
   const practice = book[page]
   return {
-    practice, mode, check, stop, ocr,
-    allowRegion, setAllowRegion,
+    practice, check, stop, ocr,
+    allowPageReview, setAllowPageReview: (allow: boolean) => setPermittedSheet(allow ? sheets[page] : undefined),
     finishGuide: () => update(prev => ({...prev,checked:{0:true},reviews:{0:{read:true}}})),
     retryQuestion: () => update(prev => {
       const answers = { ...prev.answers }
@@ -150,7 +147,6 @@ export function usePractice(page: number, owner: string, sheets: Sheet[], initia
     },
     busy: Object.values(practice.reviews).some(r => r?.pending),
     reading: Object.values(practice.answers).some(a => a?.reading),
-    changeMode: (next: RecognitionMode) => { stop(); setMode(next) },
     select: (index: number, active = 0) => update(prev => ({ ...prev,index,active })),
     write: (cell: Cell, strokes: Entry['strokes']) => save(cell,strokes.length ? { strokes, text: '' } : undefined),
     type: (cell: Cell, text: string) => {

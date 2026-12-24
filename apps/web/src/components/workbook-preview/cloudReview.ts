@@ -1,9 +1,8 @@
 import { inkImage } from '@rosie/ui/handwriting-ocr'
 import { supabase } from '@rosie/core'
-import { assess, cells, hasCurrentReview, rubric, values, type Answers, type Practice, type Review } from './practice'
+import { assess, cells, hasCurrentReview, needsTranscription, resolveReading, rubric, values,
+  type Answers, type Practice, type Review } from './practice'
 import type { Sheet } from './sheets'
-
-export type RecognitionMode = 'local' | 'smart' | 'compare'
 
 async function request(owner: string, payload: object, signal: AbortSignal) {
   const { data: { session } } = await supabase.auth.getSession()
@@ -18,18 +17,18 @@ async function request(owner: string, payload: object, signal: AbortSignal) {
   return data
 }
 
-function toRead(sheet: Sheet, index: number, answers: Answers, mode: RecognitionMode) {
-  return cells(sheet.questions[index],index).filter(({key,given}) => {
-    if (given) return false
-    const a = answers[key]
-    return a?.strokes.length && !a.confirmed && a.vision == null && (mode === 'compare' || !a.local)
-  })
+function toRead(sheet: Sheet, index: number, answers: Answers) {
+  return cells(sheet.questions[index],index).filter(({key,given,field}) =>
+    !given && field.kind !== 'choice' && field.kind !== 'pinyin' && needsTranscription(answers[key]))
 }
 
-export function needsReview(sheet: Sheet, i: number, state: Practice, mode: RecognitionMode) {
-  if (mode === 'local' || sheet.questions[i].reviewOnly) return false
-  return toRead(sheet,i,state.answers,mode).length > 0 ||
-    (sheet.questions[i].languageTask && !hasCurrentReview(state.reviews[i]) && assess(sheet,i,state.answers) === '待复核')
+export function needsReview(sheet: Sheet, i: number, state: Practice, allowUpload: boolean) {
+  const q = sheet.questions[i]
+  if (q.reviewOnly || q.selfOnly || hasCurrentReview(state.reviews[i])) return false
+  if (q.region) return allowUpload && !!state.answers[i+'-0-0']?.strokes.length
+  if (sheet.readingPage && !allowUpload) return false
+  return toRead(sheet,i,state.answers).length > 0 ||
+    (!!q.languageTask && assess(sheet,i,state.answers) === '待复核')
 }
 
 // Freehand regions need spatial context. Only used after the separate opt-in in the formal reader.
@@ -58,12 +57,12 @@ async function regionImage(sheet: Sheet,index: number,state: Practice) {
 }
 
 export async function reviewQuestion(owner: string, sheet: Sheet, index: number, state: Practice,
-  mode: RecognitionMode, signal: AbortSignal) {
+  allowUpload: boolean, signal: AbortSignal) {
   const edits: Answers = {}
   let review: Review = {}
-  if (sheet.questions[index].reviewOnly || sheet.questions[index].selfOnly) return { edits,review }
+  if (!needsReview(sheet,index,state,allowUpload)) return { edits,review }
   const region = sheet.questions[index].region
-  const selected = region ? [] : toRead(sheet,index,state.answers,mode)
+  const selected = region ? [] : toRead(sheet,index,state.answers)
   try {
     if (region) {
       const image = await regionImage(sheet,index,state)
@@ -84,7 +83,7 @@ export async function reviewQuestion(owner: string, sheet: Sheet, index: number,
         const a = state.answers[key]!
         const vision = readings[i] as string | null
         // Disagreement needs a human choice. Never select by comparing against the answer key.
-        const text = a.local && vision && a.local !== vision ? '' : a.local || vision || ''
+        const text = resolveReading({ ...a, vision })
         edits[key] = { ...a, vision, text, visionFailed: false }
       })
     }
