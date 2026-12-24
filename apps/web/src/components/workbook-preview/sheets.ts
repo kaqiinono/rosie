@@ -10,9 +10,11 @@ export type Field = {
   kind: 'hanzi' | 'digit' | 'op' | 'choice' | 'sentence' | 'pinyin'
   count: number
   options?: string[]
+  syllables?: string[]
   before?: string
   optionalTens?: boolean
   variableLength?: boolean
+  fixedAnswer?: string
 }
 export type ReadingControl =
   | { kind: 'select'; labels: string[]; answer: string; evidence: number[] }

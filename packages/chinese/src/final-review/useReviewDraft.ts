@@ -11,6 +11,7 @@ type Draft = {
   paper?: PaperMark[]
   photo?: string
   workId?: string
+  parentId?: string
   archived?: boolean
   ink?: ReviewInk
   picked?: string
@@ -26,8 +27,9 @@ function restore(item: ReviewItem, key?: string, rows?: SpellingRow[]): Draft {
     if (saved?.id !== item.id) return {}
     if (rows) return saved.spelling && validSpelling(rows, saved.spelling) ? { spelling: saved.spelling } : {}
     const draft: Draft = {}
-    if (item.write && typeof saved.text === 'string') draft.text = saved.text
-    if (item.story) {
+    if ((item.write || item.topic === 'reading') && typeof saved.text === 'string') draft.text = saved.text
+    if (item.story || item.topic === 'reading') {
+      if (typeof saved.parentId === 'string' && /^[0-9a-f-]{36}$/.test(saved.parentId)) draft.parentId = saved.parentId
       if (validPaper(saved.paper)) draft.paper = saved.paper
       const photo = localStorage.getItem(key + ':photo')
       if (photo?.startsWith('data:image/jpeg;base64,') && photo.length <= 2_000_023) draft.photo = photo

@@ -1,64 +1,19 @@
 'use client'
 
-import Image from 'next/image'
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { AppDialog, ImageZoomTarget, StickerCard } from '@rosie/ui'
+import { useCallback, useEffect, useState } from 'react'
+import { AppDialog, StickerCard } from '@rosie/ui'
 import { Button } from '@rosie/ui/themes'
-import { loadPhoto, pictureRequest, reviewWork } from './pictureClient'
-import { storyNumber, writingStories, type PictureFeedback, type PictureWork } from './picture-writing'
+import { pictureRequest, reviewWork } from './pictureClient'
+import { storyNumber, writingStories, type PictureWork } from './picture-writing'
 import { StoryImage } from './PictureWriting'
-
-export function WritingPhoto({ src }: { src: string }) {
-  const [open, setOpen] = useState(false)
-  const trigger = useRef<HTMLButtonElement>(null)
-  return <>
-    <ImageZoomTarget label="放大作答照片" onOpen={event => { trigger.current = event.currentTarget; setOpen(true) }}>
-      <Image src={src} width={800} height={600} unoptimized alt="我的手写作答"
-        className="mx-auto h-auto max-h-64 w-full rounded-xl object-contain" />
-    </ImageZoomTarget>
-    <AppDialog title="我的手写作答" returnFocusRef={trigger} size="preview" presentation="bottom-drawer" open={open} onOpenChange={setOpen}>
-      <Image src={src} width={1600} height={1200} unoptimized alt="作答照片大图" className="h-auto w-full" />
-    </AppDialog>
-  </>
-}
-
-export function Feedback({ value }: { value: PictureFeedback }) {
-  return <StickerCard tone="mint" elevation="flat" className="space-y-3 leading-7">
-    <h4 className="text-lg font-black">AI 批改</h4>
-    <p>{value.suggestion}</p>
-    <ol className="space-y-1">
-      {value.panels.map((note, index) => <li key={index}><strong>第 {index + 1} 幅</strong>　{note}</li>)}
-    </ol>
-    <p><strong>开头六要素</strong>　{value.opening}</p>
-    <p><strong>字词、标点和句子</strong>　{value.language}</p>
-    <h5 className="font-bold">试试这样写</h5>
-    <p className="indent-[2em]">{value.polished}</p>
-    <p className="text-sm text-text-secondary">AI 也可能看错，读一读再决定怎么改。</p>
-  </StickerCard>
-}
-
-function SavedPhoto({ owner, id }: { owner: string; id: string }) {
-  const [src, setSrc] = useState('')
-  const [failed, setFailed] = useState(false)
-  const [retry, setRetry] = useState(0)
-  useEffect(() => {
-    let current = true
-    let objectUrl = ''
-    void loadPhoto(owner, id).then(url => {
-      if (!current) return URL.revokeObjectURL(url)
-      objectUrl = url
-      setSrc(url)
-    }).catch(() => { if (current) setFailed(true) })
-    return () => { current = false; if (objectUrl) URL.revokeObjectURL(objectUrl) }
-  }, [owner, id, retry])
-  return src ? <WritingPhoto src={src} /> : failed
-    ? <Button variant="soft" onClick={() => { setFailed(false); setRetry(retry + 1) }}>重新读取照片</Button>
-    : <p role="status">正在读取照片…</p>
-}
+import { Feedback, SavedPhoto } from './WorkMedia'
+import { sendToParent, StudentReviews } from './ParentReviews'
 
 type Page = { works: PictureWork[]; more: boolean }
 
-function Works({ owner }: { owner: string }) {
+type Props = { owner: string; onUpdated?: () => void }
+
+function Works({ owner, onUpdated }: Props) {
   const [works, setWorks] = useState<PictureWork[]>([])
   const [more, setMore] = useState(true)
   const [busy, setBusy] = useState('')
@@ -81,7 +36,11 @@ function Works({ owner }: { owner: string }) {
   }, [owner, run])
   useEffect(() => { void next(0) }, [next]) // 每次打开抽屉重新加载
   return <div className="mx-auto max-w-2xl space-y-4 pb-4">
-    {!works.length && !more && <p>还没有作品。练习时保存一篇，就能在这里回看。</p>}
+    <div className="flex flex-wrap items-center gap-2">
+      <StudentReviews owner={owner} source="picture" onUpdated={onUpdated} />
+      <span className="text-sm">查看提交给家长的原稿和评语</span>
+    </div>
+    {!works.length && !more && <p>还没有另存的作品。</p>}
     {works.map(work => {
       const story = writingStories.find(s => s.slug === work.story)
       const open = expanded === work.id
@@ -90,7 +49,7 @@ function Works({ owner }: { owner: string }) {
           <div>
             <h4 className="font-bold">{story && storyNumber(story)}　{story?.title ?? work.story}</h4>
             <p className="text-sm text-text-secondary">{new Date(work.createdAt).toLocaleString('zh-CN')}
-              {work.hasPhoto && ' · 照片'}{work.feedback && ' · 已批改'}</p>
+              {work.hasPhoto && ' · 照片'}{work.feedback && ' · AI 已批改'}{work.sentToParent && ' · 已交家长'}</p>
           </div>
           <Button variant="soft" disabled={!!busy} aria-expanded={open} onClick={() => {
             setExpanded(open ? '' : work.id); setRemoveId(''); setError('')
@@ -105,10 +64,19 @@ function Works({ owner }: { owner: string }) {
               <p className="text-sm text-text-secondary">点击后将原题图和文字发给智谱，使用 1 次 AI 额度。</p>
               <Button color="teal" disabled={!!busy} onClick={() => run('正在批改…', async () => {
                 const updated = await reviewWork(owner, work.id)
-                setWorks(rows => rows.map(row => row.id === work.id ? updated : row))
+                setWorks(rows => rows.map(row => row.id === work.id ? { ...row, ...updated } : row))
               })}>AI 批改</Button>
             </div>}
-          {removeId === work.id ? <div className="flex flex-wrap items-center gap-2">
+          {work.sentToParent ? <StudentReviews owner={owner} source="picture" questionKey={work.story} onUpdated={onUpdated} />
+            : story && <Button variant="soft" color="teal" disabled={!!busy} onClick={() => run('正在提交原稿…', async () => {
+              await sendToParent(owner, work.id, {
+                source: 'picture', question_key: work.story, answer: work.answer,
+                work_id: work.hasPhoto ? work.id : undefined, evidence: {},
+              })
+              setWorks(rows => rows.map(row => row.id === work.id ? { ...row, sentToParent: true } : row))
+              onUpdated?.()
+            })}>提交家长批改</Button>}
+          {work.sentToParent && work.hasPhoto ? <p className="text-sm">家长批改记录已保留这份原稿。</p> : removeId === work.id ? <div className="flex flex-wrap items-center gap-2">
             <p>删除这篇作品、照片和批改？练习进度会保留。</p>
             <Button variant="soft" disabled={!!busy} onClick={() => setRemoveId('')}>取消</Button>
             <Button color="red" disabled={!!busy} onClick={() => run('正在删除…', async () => {
@@ -126,9 +94,9 @@ function Works({ owner }: { owner: string }) {
   </div>
 }
 
-export function PictureWorks({ owner }: { owner: string }) {
+export function PictureWorks({ owner, onUpdated }: Props) {
   return <AppDialog title="我的写话作品" presentation="bottom-drawer" size="preview"
     trigger={<Button color="teal" variant="soft">我的作品</Button>}>
-    <Works key={owner} owner={owner} />
+    <Works key={owner} owner={owner} onUpdated={onUpdated} />
   </AppDialog>
 }

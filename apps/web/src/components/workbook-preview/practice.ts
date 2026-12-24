@@ -24,6 +24,7 @@ export type Entry = {
   confirmed?: boolean
 }
 export type Review = {
+  manualId?: string
   skipped?: boolean
   self?: boolean
   rubric?: number
@@ -53,7 +54,7 @@ export function needsTranscription(entry?: Entry) {
 
 export const rubric = 2
 export const selfMarked = (review?: Review) => review?.self || (review?.rubric === undefined && review?.reason === '对照答案自评')
-export const hasCurrentReview = (review?: Review) => !!review?.result && (selfMarked(review) || review.rubric === rubric)
+export const hasCurrentReview = (review?: Review) => !!review?.result && (!!review.manualId || selfMarked(review) || review.rubric === rubric)
 export type Practice = {
   // Missing on pre-correction saves. Snapshot their original score once, never duplicate ink.
   priorSummary?: Summary | null
@@ -86,7 +87,7 @@ export function forCheck(sheet: Sheet, state: Practice, indexes: number[]): Prac
   const answers = { ...state.answers }
   for (const i of indexes) {
     const q = sheet.questions[i]
-    if (q.region || q.reviewOnly || q.selfOnly || selfMarked(state.reviews[i])) continue
+    if (q.region || q.reviewOnly || q.selfOnly || state.reviews[i]?.manualId || selfMarked(state.reviews[i])) continue
     for (const { key, given } of cells(q,i)) {
       const a = answers[key]
       if (given || !a?.strokes.length || a.confirmed || !a.vision || !a.text) continue
@@ -103,8 +104,19 @@ export function values(sheet: Sheet, index: number, answers: Answers) {
       q.daily?.given[offset] ? '' : answers[[index,i,offset].join('-')]?.text.trim() ?? '').join(''))
 }
 
+// 客观空须单独核对，开放部分的自评不能覆盖它。家长批改仍以原稿为准。
+export function fixedFieldResult(q: Question, parts: string[]) {
+  const index = q.fields.findIndex(field => field.fixedAnswer !== undefined)
+  if (index < 0 || !parts[index]) return
+  const field = q.fields[index]
+  return { label: field.before, correct: parts[index] === field.fixedAnswer }
+}
+
 export function assess(sheet: Sheet, index: number, answers: Answers, review?: Review) {
   const q = sheet.questions[index]
+  if (sheet.readingPage && review?.manualId) {
+    return review.result === '正确' ? '答对了' : review.result === '错误' ? '再想想' : '待复核'
+  }
   if (q.guide) return review?.read ? '已读' : '未做'
   const list = cells(q,index).filter(c => !c.given)
   if (q.daily && !list.length) return '选写'
@@ -135,6 +147,7 @@ export function assess(sheet: Sheet, index: number, answers: Answers, review?: R
   }
   const parts = values(sheet,index,answers)
   if (parts.some(v => !v)) return '未写完'
+  if (fixedFieldResult(q, parts)?.correct === false) return '再想想'
   if (sheet.readingPage && q.open && review?.self) return review.result === '正确' ? '答对了' : '再想想'
   if (q.match?.(parts)) {
     if (q.distinctFrom !== undefined) {

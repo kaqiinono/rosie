@@ -79,7 +79,12 @@ async function handle(request: Request) {
       const { data, error } = await db.from(table).select('*').eq('user_id', owner)
         .order('created_at', { ascending: false }).order('id', { ascending: false }).range(offset, offset + 10)
       if (error) throw error
-      return json({ works: data.slice(0, 10).map(toWork), more: data.length > 10 })
+      const works = data.slice(0, 10).map(toWork)
+      if (!works.length) return json({ works, more: false })
+      const sent = await db.from('chinese_parent_reviews').select('id').eq('user_id', owner).in('id', works.map(work => work.id))
+      if (sent.error) throw sent.error
+      const ids = new Set(sent.data.map(row => row.id))
+      return json({ works: works.map(work => ({ ...work, sentToParent: ids.has(work.id) })), more: data.length > 10 })
     }
     const body: Record<string, unknown> | null = get ? { action: 'photo', id: params.get('photo') }
       : await readBody(request).catch(() => null)
@@ -123,6 +128,9 @@ async function handle(request: Request) {
       return new Response(photo.body, { headers: { ...headers, 'Content-Type': 'image/jpeg' } })
     }
     if (action === 'delete') {
+      const linked = await db.from('chinese_parent_reviews').select('id').eq('user_id', owner).eq('work_id', id).limit(1)
+      if (linked.error) throw linked.error
+      if (linked.data.length) return json({ error: '家长批改记录正在使用这份原稿，已保留作品。' }, 409)
       if (work.photo_id) await deleteProjectMedia(bucket, photoPath(owner, work.photo_id))
       const removed = await db.from(table).delete().eq('user_id', owner).eq('id', id)
       if (removed.error) throw removed.error

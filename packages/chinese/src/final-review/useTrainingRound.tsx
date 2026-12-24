@@ -12,15 +12,17 @@ export function useTrainingRound(items: ReviewItem[], progress: ReturnType<typeo
   historyPending: boolean, onSharedProgress?: () => void) {
   const { results, ready, saving, error, save } = progress
   const [writingBusy, setWritingBusy] = useState(false)
+  const [sentToParent, setSentToParent] = useState(false)
   const [open, setOpen] = useState(false)
   // 拼音在点提交时就结算。题单先推进，反馈仍停在原题，直到孩子主动继续。
   const [feedbackId, setFeedbackId] = useState<string>()
-  const changedWords = useRef(false)
+  const sharedProgressChanged = useRef(false)
   function close() {
     setFeedbackId(undefined)
     setOpen(false)
-    if (changedWords.current) {
-      changedWords.current = false
+    setSentToParent(false)
+    if (sharedProgressChanged.current) {
+      sharedProgressChanged.current = false
       onSharedProgress?.()
     }
   }
@@ -100,7 +102,7 @@ export function useTrainingRound(items: ReviewItem[], progress: ReturnType<typeo
       open={open} returnFocusRef={returnFocus} closeDisabled={saving || writingBusy} onOpenChange={value => value ? setOpen(true) : close()}
       footer={<div className="flex flex-wrap items-center justify-between gap-2">
         {error ? retry : <span className="text-sm text-text-secondary">
-          {saving ? '正在保存…' : done ? '已保存本次进度' : submitted ? '已保存本题进度' : '提交后自动保存进度'}
+          {saving ? '正在保存…' : sentToParent ? '已交家长批改，待批不计错' : done ? '已保存本次进度' : submitted ? '已保存本题进度' : '提交后自动保存进度'}
         </span>}
         <Button disabled={saving || writingBusy} color="gray" variant="soft" onClick={close}>{done ? '返回' : '稍后续练'}</Button>
       </div>}>
@@ -109,14 +111,16 @@ export function useTrainingRound(items: ReviewItem[], progress: ReturnType<typeo
           setFeedbackId(undefined)
           if (!queue.length) setFinished(true)
         } : undefined}
-        onMark={async result => {
+        onMark={async (result, manual) => {
           if (submitted) return
           if (active.spelling) setFeedbackId(active.id)
           const id = sourceId(active.id)
           if (await save(queue.slice(1), { [id]: result })) {
             clearDraft()
+            setSentToParent(!!manual)
+            if (manual) sharedProgressChanged.current = true
             if (!active.spelling && id.startsWith('word-')) {
-              changedWords.current = true
+              sharedProgressChanged.current = true
               chineseSpecialPlanProgressStore.invalidate(progress.userId)
             }
             if (!active.spelling && queue.length === 1) setFinished(true)

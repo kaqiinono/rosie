@@ -9,10 +9,18 @@ const messages: Record<string, string> = {
   invalid_output: 'AI 没有给出完整结果，请稍后再试。',
 }
 
-export async function pictureRequest<T>(owner: string, body?: object, query = ''): Promise<T> {
+export function pictureRequest<T>(owner: string, body?: object, query = '') {
+  return writingRequest<T>(owner, '/api/chinese/picture-writing' + query, body)
+}
+
+export function parentRequest<T>(owner: string, body: object) {
+  return writingRequest<T>(owner, '/api/chinese/parent-reviews', body)
+}
+
+async function writingRequest<T>(owner: string, url: string, body?: object): Promise<T> {
   const { data, error } = await supabase.auth.getSession()
   if (error || !data.session || data.session.user.id !== owner) throw new Error('请重新登录后再试。')
-  const response = await fetch('/api/chinese/picture-writing' + query, {
+  const response = await fetch(url, {
     method: body ? 'POST' : 'GET', cache: 'no-store',
     headers: { Authorization: 'Bearer ' + data.session.access_token, 'Content-Type': 'application/json' },
     body: body ? JSON.stringify(body) : undefined,

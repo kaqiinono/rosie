@@ -508,17 +508,19 @@ export async function previewQuestion(db: SupabaseClient, owner: string, id: str
 }
 
 export async function readShelf(db: SupabaseClient, owner: string, book: string) {
-  const [history, pending, holds, ids] = await Promise.all([
+  const [history, pending, holds, ids, manual] = await Promise.all([
     db.from(HISTORY).select(COLUMNS).eq('user_id', owner).eq('book', book)
       .order('created_at', { ascending: false }).limit(15).returns<Stored[]>(),
     db.from(TABLE).select('id', { count: 'exact', head: true }).eq('user_id', owner).eq('book', book).eq('pending', true),
     reviewHolds(db, parseBook(book)),
     practicedReviews(db, owner, book),
+    book === 'g2a' ? db.from('chinese_parent_reviews').select('id', { count: 'exact', head: true })
+      .eq('user_id', owner).eq('outcome', 'pending') : null,
   ])
-  if (history.error || pending.error) throw history.error ?? pending.error
+  if (history.error || pending.error || manual?.error) throw history.error ?? pending.error ?? manual?.error
   const recent = history.data.filter(row => row.cells !== null ||
     (!specialQuestionHeld(row.question, holds) && !reviewed(row.question, ids)))
-  return { recent: recent.map(present), pendingCount: pending.count ?? 0 }
+  return { recent: recent.map(present), pendingCount: (pending.count ?? 0) + (manual?.count ?? 0) }
 }
 
 type AttemptTimes = { id: string; submitted_at: string | null; in_round: boolean; saved: string | null }

@@ -1,3 +1,4 @@
+import { validWorkbookAnswer } from '@/lib/workbook-answer'
 import { getUserFromRequest } from '@/lib/api-auth'
 import { runHandwritingModel, visionTask } from '@/lib/handwriting-vision'
 import { pageByKey, pageNotes, regionPolicy } from '@rosie/workbook'
@@ -55,8 +56,7 @@ function regionTask(body: Record<string,unknown>) {
 
 function languageTask(body: Record<string, unknown>) {
   const { task, answer } = body
-  if (typeof task !== 'string' || typeof answer !== 'string' ||
-    !/^[\p{Script=Han}，。！？、：“”‘’…,.! ]{1,100}$/u.test(answer)) return null
+  if (typeof task !== 'string' || typeof answer !== 'string' || !validWorkbookAnswer(answer)) return null
   let rule: string
   if (/^造句(那边|已经|终于)$/.test(task)) rule = '用“' + task.slice(2) + '”造一个完整且通顺的句子。'
   else if (task === '阅读小蝴蝶') rule = '续写“如果我是小蝴蝶，我想在花园里……”。接受合乎儿童想象的活动，可以只写续句。'

@@ -23,6 +23,7 @@ import { useChoiceQueue } from './useChoiceQueue'
 import SpecialScopeFields, { StartPracticeButton, type ReviewMode } from './SpecialScopeFields'
 import { canPracticeSpecialScope, readSpecialScope, specialQuestionLocation, specialUnitLabel, type SpecialScope, type SpecialScopeParams } from './selection'
 import ParentReview from './ParentReview'
+import { StudentReviews } from '../final-review/ParentReviews'
 import { resultSummary } from './SpecialResult'
 import type { SpecialAttempt, SpecialCell } from './types'
 
@@ -383,6 +384,7 @@ function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords }: 
             onClick={() => { setError(''); setReviewing(true) }}>
             <LearningIcon name="learn" /> 家长批改
           </Button>
+          {book === 'g2a' && <StudentReviews owner={owner} source="all" onUpdated={refresh} />}
           {!!overview?.pendingCount && <Badge color="orange" radius="full" size="2">{overview.pendingCount} 题待批</Badge>}
         </div>
       </ChineseHomeHero>

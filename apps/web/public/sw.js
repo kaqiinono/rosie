@@ -54,6 +54,7 @@ registerRoute(
     url.pathname === '/api/time-tree' ||
     url.pathname === '/api/spirit-pets' || url.pathname.startsWith('/api/spirit-pets/') ||
     url.pathname === '/api/vocabulary-assessment' ||
+    url.pathname === '/api/chinese/parent-reviews' ||
     url.pathname === '/api/chinese/picture-writing' ||
     url.pathname === '/api/chinese/special' || url.pathname === '/api/chinese/unit-summary' ||
     url.pathname === '/api/math/extra-practice' ||

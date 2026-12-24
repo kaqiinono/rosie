@@ -2,23 +2,26 @@
 
 import { useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { Button, SegmentedControl, TextArea } from '@rosie/ui/themes'
+import { sendToParent } from './ParentReviews'
 import { HandwritingPaper } from './HandwritingPaper'
 import { paperFromText, paperImage, paperText, type PaperMark } from './compositionPaper'
-import { Feedback, WritingPhoto } from './PictureWorks'
+import { Feedback, WritingPhoto } from './WorkMedia'
 import { pictureRequest, preparePhoto, reviewWork } from './pictureClient'
 import type { PictureFeedback, PictureWork, WritingStory } from './picture-writing'
 import type { useReviewDraft } from './useReviewDraft'
 
 type Props = {
   owner?: string
-  story: WritingStory
+  story?: WritingStory
+  readingKey?: string
+  onSubmitted: () => void
   editor: ReturnType<typeof useReviewDraft>
   locked: boolean
   onBusy?: (value: boolean) => void
   onReveal: () => void
 }
 
-export function PictureEditor({ owner, story, editor, locked, onBusy, onReveal }: Props) {
+export function PictureEditor({ owner, story, readingKey, editor, locked, onBusy, onReveal, onSubmitted }: Props) {
   const camera = useRef<HTMLInputElement>(null)
   const album = useRef<HTMLInputElement>(null)
   const { draft, update } = editor
@@ -36,14 +39,14 @@ export function PictureEditor({ owner, story, editor, locked, onBusy, onReveal }
   const feedbackRef = useRef<HTMLDivElement>(null)
   const waiting = reading || writing || !!busy
   const hasWork = !!(text.trim() || photo)
-  const needsSave = !!owner && hasWork && !archived
-  const canReview = !!text.trim() && !text.includes('□') && !feedback
+  const needsSave = !!story && !!owner && hasWork && !archived
+  const canReview = !!story && !!text.trim() && !text.includes('□') && !feedback
 
   function edit(change: { photo?: string; text?: string; paper?: PaperMark[] }) {
     if (change.text !== undefined && !change.paper && draft.paper) {
       change.paper = paperFromText(change.text, draft.paper)
     }
-    update({ ...change, workId: undefined, archived: false })
+    update({ ...change, workId: undefined, parentId: undefined, archived: false })
     setFeedback(null)
     setTranscript('')
     setError('')
@@ -76,8 +79,29 @@ export function PictureEditor({ owner, story, editor, locked, onBusy, onReveal }
     })
   }
 
+  function submitToParent() {
+    if (!owner || writing || busy || !hasWork || (!story && !readingKey)) return
+    void run('正在提交原稿…', async () => {
+      // The last square may still be in progress. Keep its ink even when OCR has no result.
+      const id = draft.parentId ?? draft.workId ?? crypto.randomUUID()
+      update({ parentId: id })
+      let workId: string | undefined
+      if (story && (photo || (archived && hasInk))) {
+        workId = id
+        if (!archived) await pictureRequest(owner, {
+          action: 'save', id: workId, story: story.slug, answer: text, image: photo,
+        })
+      }
+      await sendToParent(owner, id, {
+        source: story ? 'picture' : 'reading', question_key: story?.slug ?? readingKey!,
+        answer: text, evidence: { paper: hasInk ? marks : undefined }, work_id: workId,
+      })
+      await onSubmitted()
+    })
+  }
+
   function submit(review: boolean) {
-    if (!owner || waiting) return
+    if (!story || !owner || waiting) return
     void run(archived ? '正在批改…' : '正在保存作品…', async () => {
       const id = draft.workId ?? crypto.randomUUID()
       if (!archived) {
@@ -99,13 +123,13 @@ export function PictureEditor({ owner, story, editor, locked, onBusy, onReveal }
 
   return <div className="space-y-3">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <h4 className="font-black">我的写话</h4>
+      <h4 className="font-black">{story ? '我的写话' : '我的阅读答案'}</h4>
       {archived && <span className="text-sm font-bold text-teal-800">已保存到我的作品</span>}
     </div>
     {!locked && <SegmentedControl.Root aria-label="作答方式" value={mode} onValueChange={setMode}
       disabled={waiting || !!transcript}>
       <SegmentedControl.Item value="paper">手写作文格</SegmentedControl.Item>
-      <SegmentedControl.Item value="photo">拍照上传</SegmentedControl.Item>
+      {story && <SegmentedControl.Item value="photo">拍照上传</SegmentedControl.Item>}
       <SegmentedControl.Item value="keyboard">键盘输入</SegmentedControl.Item>
     </SegmentedControl.Root>}
     {mode === 'paper' && <HandwritingPaper marks={marks} disabled={locked || !!busy} locked={locked} onWriting={setWriting}
@@ -138,23 +162,27 @@ export function PictureEditor({ owner, story, editor, locked, onBusy, onReveal }
         </div>
       </>}
     </div>}
-    {mode !== 'paper' && (!locked || text) && <TextArea size="3" rows={7} maxLength={1600} aria-label="我的写话"
-      placeholder="在这里写，或拍照后识别手写文字。" readOnly={locked || !!busy || !!transcript}
+    {mode !== 'paper' && (!locked || text) && <TextArea size="3" rows={7} maxLength={1600} aria-label={story ? "我的写话" : "我的阅读答案"}
+      placeholder={story ? "在这里写，或拍照后识别手写文字。" : "写下你的回答。"} readOnly={locked || !!busy || !!transcript}
       value={text} onChange={event => edit({ text: event.target.value })} />}
     {feedback && <div ref={feedbackRef} aria-live="polite"><Feedback value={feedback} /></div>}
     {busy && <p role="status" className="font-bold text-teal-800">{busy}</p>}
     {error && <p role="alert" className="text-red-800">{error}</p>}
     {!locked && !transcript && <>
-      <p className="text-sm leading-6 text-text-secondary">写完再读一读，四幅图里的事都写清楚了吗？</p>
+      {story && <p className="text-sm leading-6 text-text-secondary">写完再读一读，四幅图里的事都写清楚了吗？</p>}
+      {owner && hasWork && <div className="space-y-2">
+        <Button size="3" color="teal" disabled={writing || !!busy} onClick={submitToParent}>提交家长批改</Button>
+        <p className="text-sm text-text-secondary">不用等识别。提交原稿后可继续练习，待批不计错。{photo && '照片会保存到家庭共享百度网盘。'}</p>
+      </div>}
       {needsSave && <p className="text-sm text-text-secondary">{!editor.failed && '草稿暂存在本机。'}保存后可在“我的作品”回看。{(photo || hasInk) && (photo ? '已选照片会随文字保存到家庭共享百度网盘，网盘持有人也能查看。' : '手写原稿会随文字保存到家庭共享百度网盘，网盘持有人也能查看。')}</p>}
-      {owner && (canReview || reading) && <p className="text-sm text-text-secondary">批改会把原题图和上面的文字发给智谱，使用 1 次 AI 额度。</p>}
-      {!reading && text.includes('□') && <p className="text-sm text-orange-800">请把 □ 改成原来的字，再请 AI 批改。</p>}
+      {story && owner && (canReview || reading) && <p className="text-sm text-text-secondary">批改会把原题图和上面的文字发给智谱，使用 1 次 AI 额度。</p>}
+      {story && !reading && text.includes('□') && <p className="text-sm text-orange-800">请把 □ 改成原来的字，再请 AI 批改。</p>}
       <div className="flex flex-wrap gap-2">
-        {owner && (canReview || reading) && <Button size="3" color="teal" disabled={waiting} onClick={() => submit(true)}>
+        {story && owner && (canReview || reading) && <Button size="3" color="teal" disabled={waiting} onClick={() => submit(true)}>
           {archived ? 'AI 批改' : '保存并请 AI 批改'}
         </Button>}
         <Button size="3" color="orange" disabled={waiting} onClick={() => needsSave ? submit(false) : onReveal()}>
-          {needsSave ? '保存作品，看范文' : '写好了，看范文'}
+          {!story ? '对照参考答案' : needsSave ? '保存作品，看范文' : '写好了，看范文'}
         </Button>
         {needsSave && <Button color="gray" variant="ghost" disabled={waiting}
           onClick={() => setDiscard(true)}>只看范文</Button>}

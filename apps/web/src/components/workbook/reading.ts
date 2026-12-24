@@ -8,6 +8,16 @@ function field(kind: Field['kind'], count = 1, before?: string): Field {
   return { kind, count, before, box: [0, 0, kind === 'sentence' ? 560 : count * 48, 48] }
 }
 
+// 保留每个词原有的格位键，按实际字数展开，空位无需补写。
+function wordSlots(count: number, labels: string[]): Field[] {
+  return labels.map(label => ({ ...field('hanzi', count, label), variableLength: true }))
+}
+
+// 可同时画出飞舞和对话。提示语和后半句须跟随“我在和花儿跳舞呢”。
+const butterflyActions = [[5], [5,6], [4,5], [4,5,6], [1], [1,5], [1,5,6], [1,4,5], [1,4,5,6]]
+  .flatMap(main => [main, [...main,7], [...main,8], [...main,7,8]])
+const willowParagraphs = String(passages[8].length)
+
 function fill(title: string, fields: Field[], reference: string, match?: Question['match']): Question {
   return { title, fields, reference, crop, match: match ?? (parts => parts.join(' ') === reference) }
 }
@@ -61,12 +71,12 @@ const questions: Record<number, Question[]> = {
     ], '2 1'),
     select('联系上下文，加点字“五颜六色”的意思是（　）。', ['只有五种颜色', '颜色很多，各种各样', '颜色很淡'], 'B', [0]),
     underline(1, '小蝴蝶在花园里做什么？用直线在文中画出相关的句子。',
-      { label: '小蝴蝶做的事', style: 'solid', accepted: [[5], [5,6], [4,5], [4,5,6], [1], [1,5], [1,5,6]] }),
+      { label: '小蝴蝶做的事', style: 'solid', accepted: butterflyActions }),
     open('如果你是小蝴蝶，还想在花园里做什么？如果我是小蝴蝶，我想在花园里＿＿。', '和蜜蜂一起采花蜜。', '阅读小蝴蝶'),
   ],
   2: [
     fill('用部首查字法查“搬”字，先查（　）部，再查（　）画，根据形声字特点，我猜文中加点字“搬饼干”的“搬”读音是（　）。', [
-      field('hanzi', 1, '部首'), field('digit', 2, '再查'), field('pinyin', 1, '读音'),
+      field('hanzi', 1, '部首'), field('digit', 2, '再查'), { ...field('pinyin', 1, '读音'), syllables: ['bān', 'bán', 'bǎn', 'bàn'] },
     ], '扌 10 bān', ([radical, strokes, sound]) =>
       ['扌','手'].includes(radical) && strokes === '10' && ['bān','ban1'].includes(sound.normalize('NFC').toLowerCase())),
     select('小蚂蚁为什么要在夏天搬食物？', ['夏天食物多', '为冬天储存食物', '喜欢搬东西玩'], 'B', [5]),
@@ -119,29 +129,27 @@ const questions: Record<number, Question[]> = {
     ], ['×','×','√']),
   ],
   8: [
-    fill('这篇短文讲了＿＿和＿＿之间的故事。', [
-      { ...field('hanzi', 2, '①'), variableLength: true }, { ...field('hanzi', 2, '②'), variableLength: true },
-    ], '蝉 狐狸', parts => parts.includes('蝉') && parts.includes('狐狸')),
+    fill('这篇短文讲了＿＿和＿＿之间的故事。', wordSlots(2, ['①','②']),
+      '蝉 狐狸', parts => parts.includes('蝉') && parts.includes('狐狸')),
     underline(8, '蝉看穿了狐狸要吃他，想的计策是什么？用直线画出相关的句子。',
       { label: '蝉的计策', style: 'solid', accepted: [[3]] }),
     select('蝉知道狐狸要吃他，是因为（　）。', ['蝉看到过狐狸吃别的蝉', '蝉在狐狸的粪便中看见了别的蝉的翅膀'], 'B', [6]),
     select('这则寓言告诉了我们什么道理？在正确答案后面打“√”。', [
-      '不能光听别人的花言巧语，要善于观察、思考，懂得从别人身上吸取教训。', '要学会赞', '要学会相信别人。',
+      '不能光听别人的花言巧语，要善于观察、思考，懂得从别人身上吸取教训。', '要学会赞美别人。', '要学会相信别人。',
     ], 'A', [2,3,6]),
   ],
   9: [
     { ...fill('短文共有＿＿个自然段。文中表示颜色的词语有＿＿、＿＿、＿＿。', [
-      field('digit', 1, '段数'), ...['①','②','③'].map(label => ({ ...field('hanzi', 3, label), variableLength: true })),
-    ], '6　绿、翠绿、黑油油', ([count, ...colors]) =>
-      count === '6' && new Set(colors).size === 3 && colors.every(word => ['绿','青','翠绿','黑油油'].includes(word))), open: true },
+      { ...field('digit', 1, '段数'), fixedAnswer: willowParagraphs }, ...wordSlots(3, ['①','②','③']),
+    ], willowParagraphs + '　绿、翠绿、黑油油', ([count, ...colors]) =>
+      count === willowParagraphs && new Set(colors).size === 3 && colors.every(word => ['绿','青','翠绿','黑油油'].includes(word))), open: true },
     underline(9, '用直线画出文中的比喻句。',
       { label: '比喻句', style: 'solid', accepted: [[2]] }),
     select('“溪水给映绿了”的意思是＿＿。', ['溪水把柳树映绿了', '溪水被柳树映绿了', '溪水映绿了柳树'], '②', [0,1], '①②③'),
   ],
   10: [
-    fill('小老鼠在云朵里看到了许多东西的形状，有＿＿、＿＿、＿＿，还有＿＿。', [
-      field('hanzi', 2, '①'), field('hanzi', 2, '②'), field('hanzi', 2, '③'), field('hanzi', 1, '④'),
-    ], '城堡 兔子 老鼠 猫', parts => ['城堡','兔子','老鼠','猫'].every(word => parts.includes(word))),
+    fill('小老鼠在云朵里看到了许多东西的形状，有＿＿、＿＿、＿＿，还有＿＿。', wordSlots(2, ['①','②','③','④']),
+      '城堡 兔子 老鼠 猫', parts => ['城堡','兔子','老鼠','猫'].every(word => parts.includes(word))),
     select('小老鼠觉得害怕的原因是（　）。', ['妈妈不在自己的身边', '云朵变成了一只好大的猫'], 'B', [5,6]),
     select('对文中画线句子的理解，正确的一项是（　）。', ['小老鼠不喜欢云朵了', '小老鼠认真地帮助妈妈采花', '小老鼠害怕云朵会再变成猫'], 'C', [5,12]),
   ],

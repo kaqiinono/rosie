@@ -1,5 +1,7 @@
 # Supabase database migrations
 
+- `20261224144008_chinese_parent_reviews.sql` 已应用至 rosie-tokyo。已回读迁移记录、原稿表、RLS、服务端权限和练习册批改触发器 `chinese_reading_review_result`。批改表初始为空，已有 2 页阅读进度保留。
+
 - `20261224140109_chinese_picture_works.sql` 已应用至 rosie-tokyo。回读确认作品表初始为空、RLS 已启用、匿名和登录角色均不能直接读取，服务端可保存作品并更新反馈。原有语文进度表未改动。
 
 - `20261224134536_spirit_wardrobe_guardian_memories_teaching.sql` 已应用至 rosie-tokyo。远端已回读装扮和守护字段、14 件装扮、3 个相册触发器及启用 RLS 的 memories 和 teaching 表。灵宠、钱包、相册和教学共 6 个 RPC 仅服务端可执行。迁移前后元素、奖券与番茄摘要一致，灵宠档案和币账户均为空。未写入演示数据。

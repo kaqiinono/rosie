@@ -5,6 +5,7 @@ import { StickerCard } from '@rosie/ui'
 import { Button, TextField } from '@rosie/ui/themes'
 import type { ChineseBookSlug } from '../utils/chinese-books'
 import { readAttempt, readReviews, saveReview, specialKindLabels } from './client'
+import { ParentReviews } from '../final-review/ParentReviews'
 import { SpecialInk } from './PracticeBoard'
 import { CellResult, CompletedPrompt, outcomeLabel } from './SpecialResult'
 import type { GradedCell, SpecialAttempt } from './types'
@@ -31,6 +32,7 @@ const pageSize = 15
 type Props = { owner: string; book: ChineseBookSlug; onUpdated: () => void }
 
 export default function ParentReview({ owner, book, onUpdated }: Props) {
+  const [category, setCategory] = useState<'formal' | 'picture' | 'reading'>('formal')
   const [pin, setPin] = useState('')
   const [history, setHistory] = useState(false)
   const [verified, setVerified] = useState(false)
@@ -122,6 +124,13 @@ export default function ParentReview({ owner, book, onUpdated }: Props) {
   </StickerCard>
 
   return <div className="space-y-4" aria-busy={busy}>
+    {book === 'g2a' && <div className="flex flex-wrap gap-2" role="group" aria-label="批改分类">
+      {(['formal','picture','reading'] as const).map(key => <Button key={key} disabled={busy} color="orange"
+        variant={category === key ? 'solid' : 'soft'} aria-pressed={category === key} onClick={() => setCategory(key)}>
+        {{ formal: '手写专项', picture: '看图写话', reading: '阅读理解' }[key]}
+      </Button>)}
+    </div>}
+    {category !== 'formal' ? <ParentReviews key={category} source={category} owner={owner} pin={pin} onUpdated={onUpdated} /> : <>
     {warning}
     <div className="flex flex-wrap gap-2" role="group" aria-label="批改范围">
       <Button variant={history ? 'soft' : 'solid'} aria-pressed={!history} disabled={busy}
@@ -169,5 +178,6 @@ export default function ParentReview({ owner, book, onUpdated }: Props) {
       </div>}
       <Button size="3" disabled={busy || !Object.keys(selected).length} onClick={() => void run(save)}>保存本题批改</Button>
     </StickerCard>}
+    </>}
   </div>
 }

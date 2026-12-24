@@ -1,3 +1,4 @@
+import { validWorkbookAnswer } from '@/lib/workbook-answer'
 import { inkImage } from '@rosie/ui/handwriting-ocr'
 import { supabase } from '@rosie/core'
 import { assess, cells, hasCurrentReview, needsTranscription, resolveReading, rubric, values,
@@ -91,7 +92,7 @@ export async function reviewQuestion(owner: string, sheet: Sheet, index: number,
     const task = sheet.questions[index].languageTask
     if (task && assess(sheet,index,answers) === '待复核') {
       const answer = values(sheet,index,answers).join(' ')
-      if (answer.length > 100 || /@|https?:|\d{6}/i.test(answer)) throw new Error('invalid')
+      if (!validWorkbookAnswer(answer)) throw new Error('invalid')
       const { result,reason } = await request(owner,{ action: 'grade',task,answer },signal)
       review = { result,reason,rubric }
     }

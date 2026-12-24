@@ -141,8 +141,29 @@ export function usePractice(page: number, owner: string, sheets: Sheet[], initia
     }
   }
 
+  function markParent(index: number, manualId: string) {
+    cancelAdvance()
+    const prefix = page + ':' + index + '-'
+    for (const [key, job] of localJobs.current) {
+      if (!key.startsWith(prefix)) continue
+      job.abort()
+      localJobs.current.delete(key)
+    }
+    setInkFeedback(undefined)
+    update(prev => {
+      const answers = { ...prev.answers }
+      for (const c of cells(sheets[page].questions[index], index)) {
+        const entry = answers[c.key]
+        if (entry?.reading) answers[c.key] = { ...entry, reading: false }
+      }
+      return { ...prev, answers, checked: { ...prev.checked, [index]: true },
+        reviews: { ...prev.reviews, [index]: { manualId, result: '待复核', reason: '待家长批改' } } }
+    })
+  }
+
   const practice = book[page]
   return {
+    markParent,
     practice, check, stop, ocr, cancelAdvance, inkFeedback,
     allowPageReview, setAllowPageReview: (allow: boolean) => setPermittedSheet(allow ? sheets[page] : undefined),
     finishGuide: () => update(prev => ({...prev,checked:{0:true},reviews:{0:{read:true}}})),

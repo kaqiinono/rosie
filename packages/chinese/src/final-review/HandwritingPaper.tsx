@@ -53,7 +53,7 @@ export function HandwritingPaper({ marks, disabled, locked, onChange, onWriting 
     setDrawing(index)
     onWriting(index != null)
   }, [onWriting])
-  const [original, setOriginal] = useState(false)
+  const [original, setOriginal] = useState(locked)
   const [notice, setNotice] = useState('')
   const [history, setHistory] = useState<Snapshot[]>([])
   const latest = useRef(marks)

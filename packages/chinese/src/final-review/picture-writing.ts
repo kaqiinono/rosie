@@ -40,6 +40,7 @@ export type PictureWork = {
   story: string
   answer: string
   hasPhoto: boolean
+  sentToParent?: boolean
   createdAt: string
   feedback: PictureFeedback | null
 }

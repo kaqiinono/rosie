@@ -8,6 +8,8 @@
     ".": "./src/index.ts",
     "./roadmap-plan": "./src/utils/chineseRoadmapPlanLogic.ts",
     "./special-bank": "./src/special/catalog.ts",
+    "./review-material": "./src/final-review/reviewMaterial.ts",
+    "./parent-reviews": "./src/final-review/ParentReviews.tsx",
     "./picture-writing": "./src/final-review/picture-writing.ts",
     "./final-review": "./src/final-review/ChineseFinalReviewPage.tsx",
     "./daily-word-scope": "./src/final-review/dailyScope.ts",

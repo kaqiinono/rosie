@@ -31,8 +31,9 @@ export default function WorkbookPreview() {
   return <Session key={user?.id} owner={user?.id ?? ''} />
 }
 
-export function Session({ owner, target, sheets = samples }: { owner:string; target?:Target; sheets?:Sheet[] }) {
+export function Session({ owner, target, sheets = samples, onRevision }: { owner:string; onRevision?: () => void; target?:Target; sheets?:Sheet[] }) {
   const [page,setPage] = useState(0)
+  const [sending,setSending] = useState(false)
   const [zoom,setZoom] = useState(false)
   const [pan,setPan] = useState(false)
   const [listOpen,setListOpen] = useState(false)
@@ -41,7 +42,7 @@ export function Session({ owner, target, sheets = samples }: { owner:string; tar
   const sheet = sheets[page]
   const { autoSkip,showMarks } = useWritingOptions()
   const { practice: stored,select,write,type,check,busy,reading,stop,ocr,retryOcr,
-    allowPageReview,setAllowPageReview,mark,skip,finishGuide,retryQuestion,cancelAdvance,inkFeedback } = usePractice(page,owner,sheets,target?.initial,autoSkip)
+    allowPageReview,setAllowPageReview,mark,markParent,skip,finishGuide,retryQuestion,cancelAdvance,inkFeedback } = usePractice(page,owner,sheets,target?.initial,autoSkip)
   const { index } = stored
   const q = sheet.questions[index]
   const summary = summarize(sheet,stored)
@@ -128,6 +129,8 @@ export function Session({ owner, target, sheets = samples }: { owner:string; tar
       <div className="flex items-center gap-2">
         <Badge size="2" color={page ? 'indigo' : 'orange'}>第 {index+1} / {count} 题</Badge>
         {!q.readingControl && <span className="text-text-secondary text-sm">{q.region ? '直接在图上写' : statuses[index] === '选写' ? '选写' :
+          currentCells[active]?.field.variableLength ? `词语${currentCells[active].field.before} · 第 ${currentCells[active].offset+1} 格` :
+          currentCells[active]?.field.fixedAnswer !== undefined ? currentCells[active].field.before :
           currentCells.length > 1 ? `第 ${active+1} / ${currentCells.length} 格` : ''}</span>}
       </div>
       <OriginalSheet sheet={sheet}/>
@@ -172,17 +175,21 @@ export function Session({ owner, target, sheets = samples }: { owner:string; tar
       givenVisible={givenVisible} onReveal={cell => setRevealed(prev => ({ ...prev, [page + ':' + cell.key]: true }))}
       onActivate={i => select(index,i)} onWrite={write} onText={type}
       onMark={sheet.readingPage ? mark : undefined}
+      parent={target && sheet.readingPage && !q.readingControl ? {
+        owner, questionKey: target.page.key + ':' + index, busy, sending, setSending, markParent,
+        synced: synced === stored, onRevision,
+      } : undefined}
       navigation={navigation} disabled={busy || reading} onCheck={() => void check(index)} />}
     {!busy && !reading && !q.region && needsCloud(index) &&
       <p className="text-center text-xs text-text-secondary">{notice}</p>}
     {busy && <div className="flex justify-center">
       <Button variant="soft" color="gray" onClick={stop}><Spinner/>停止批改 · 剩 {pending} 题</Button>
     </div>}
-    {target && practice.checked[index] && statuses[index]==='再想想' &&
+    {target && !practice.reviews[index]?.manualId && practice.checked[index] && statuses[index]==='再想想' &&
       <div className="text-center"><Button color="orange" variant="soft" disabled={busy || reading} onClick={retryQuestion}>
         清空这题重新练
       </Button></div>}
-    {ocr === 'failed' && !q.region && currentCells.some(c => !c.given && practice.answers[c.key]?.strokes.length) &&
+    {ocr === 'failed' && !practice.reviews[index]?.manualId && !q.region && currentCells.some(c => !c.given && practice.answers[c.key]?.strokes.length) &&
       <div className="flex flex-wrap items-center justify-center gap-2 text-sm" role="status">
         本地识别暂不可用，已保留笔迹。
         <Button variant="soft" size="1" disabled={busy || reading} onClick={retryOcr}>重试本题</Button>
@@ -204,8 +211,8 @@ export function Session({ owner, target, sheets = samples }: { owner:string; tar
 
   return <PageShell title={book ? book.title : '果果的期末练习册'} backHref={target ? shelf : '/demos'} backLabel={target ? '返回书架' : '返回 Demo 总入口'}
     icon={<LearningIcon name="learn" size={30}/>} width={sheet.readingPage ? 'wide' : 'narrow'}
-    actions={<Button ref={listButton} variant="soft" onClick={() => setListOpen(true)}><Grid2X2 size={16}/> 题卡</Button>}>
-    <div className="space-y-3 pb-8">
+    actions={<Button ref={listButton} disabled={sending} variant="soft" onClick={() => setListOpen(true)}><Grid2X2 size={16}/> 题卡</Button>}>
+    <div className="space-y-3 pb-8" inert={sending}>
       {sheet.readingPage ? <div className="grid items-start gap-3 lg:grid-cols-2">
         <ReadingText page={sheet.readingPage} question={q} practice={practice} status={statuses[index]}
           disabled={busy || reading} onText={type} onActivate={i => select(index,i)}/>

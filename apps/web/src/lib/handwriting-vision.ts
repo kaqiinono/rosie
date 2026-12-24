@@ -1,4 +1,5 @@
 import 'server-only'
+import { validWorkbookAnswer } from './workbook-answer'
 import { reserveModelCall } from '@/lib/ai-daily-limit'
 
 const reply = (data: unknown, status = 200) =>
@@ -10,7 +11,7 @@ type Kind = keyof typeof kinds
 function parseCell(kind: Kind, raw: unknown) {
   if (typeof raw !== 'string') return null
   const text = raw.trim()
-  if (kind === 'sentence') return /^[\p{Script=Han}a-zA-Z0-9，。！、？“”‘’：；…,.! \-]{1,100}$/u.test(text) ? text : null
+  if (kind === 'sentence') return validWorkbookAnswer(text, true) ? text : null
   if (kind === 'hanzi') return /^\p{Script=Han}$/u.test(text) ? text : null
   const value = text.normalize('NFKC')
   if (kind === 'digit') return /^\d$/.test(value) ? value : null
