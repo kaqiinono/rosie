@@ -154,6 +154,47 @@ export function assess(sheet: Sheet, index: number, answers: Answers, review?: R
 export type Status = ReturnType<typeof assess>
 export const graded = (status: Status) => status === '答对了' || status === '再想想'
 
+// 手写转录只在检查后展示。自己输入的文字始终可见。
+export function visibleText(entry: Entry | undefined, checked: boolean) {
+  return entry?.strokes.length && !entry.confirmed && !checked ? '' : entry?.text ?? ''
+}
+
+export function canAdvanceHanzi(q: Question) {
+  return !!q.match && !q.open && !q.reviewOnly && !q.selfOnly && q.fields.length === 1 &&
+    q.fields[0].kind === 'hanzi' && !q.fields[0].variableLength
+}
+
+// 识别结束后才使用题目规则，限定在有确定答案的单字和词语题。
+export function advanceHanzi(sheet: Sheet, state: Practice, cell: Cell, autoSkip: boolean) {
+  const { index,answers } = state
+  const q = sheet.questions[index]
+  if (index !== cell.question || !canAdvanceHanzi(q)) return state
+  const list = cells(q,index)
+  const required = list.filter(c => !c.given)
+  // 已填的位置必须属于同一个可接受词，避免把两种同音答案拼在一起。
+  const matches = q.reference.split(' / ').some(word => {
+    const chars = Array.from(word)
+    return chars.length === list.length && list.every(c => {
+      const entry = answers[c.key]
+      if (c.given) return chars[c.offset] === c.given
+      if (!entry) return c.key !== cell.key
+      return !entry.reading && entry.text === chars[c.offset]
+    })
+  })
+  if (!matches) return state
+  const empty = required.find(c => c.offset > cell.offset && !answers[c.key]) ?? required.find(c => !answers[c.key])
+  if (empty) return { ...state, active: empty.offset }
+  if (assess(sheet,index,answers) !== '答对了') return state
+  const checked = { ...state.checked, [index]: true }
+  let next = index + 1
+  while (next < sheet.questions.length) {
+    const status = assess(sheet,next,answers,state.reviews[next])
+    if (!(checked[next] && graded(status)) && !(autoSkip && status === '选写')) break
+    next++
+  }
+  return next < sheet.questions.length ? { ...state, checked, index: next, active: 0 } : { ...state, checked }
+}
+
 export function summarize(sheet: Sheet, state: Practice) {
   const statuses = sheet.questions.map((_,i) => assess(sheet,i,state.answers,state.reviews[i]))
   const marked = statuses.filter((_,i) => state.checked[i])

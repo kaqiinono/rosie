@@ -17,7 +17,7 @@ export default function ScheduledPages({today,board=false}:{today:string; board?
   if (!list.length) return null
   return <StickerCard tone="sky" size="sm" className="mb-3 space-y-2">
     <div className="flex items-center gap-2"><LearningIcon name="learn" size={28}/><strong>{board?'练习册作业':'今天的练习册'}</strong>
-      <Button variant="soft" className="ml-auto" asChild><Link href="/workbook">调整排期</Link></Button>
+      <Button variant="soft" className="ml-auto" asChild><Link href="/workbook">我的练习册</Link></Button>
     </div>
     <div className="max-h-56 space-y-2 overflow-auto">
       {list.map(item=>{

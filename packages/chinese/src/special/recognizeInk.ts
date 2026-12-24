@@ -36,6 +36,15 @@ export function preloadInkDictionary() {
   void loadDictionary().catch(() => undefined)
 }
 
+/** 核对已识别字的笔画数。缺少字形时由学生手动确认。 */
+export async function matchesInkStrokeCount(char: string, count: number): Promise<boolean> {
+  try {
+    return (await loadDictionary()).get(count)?.some(glyph => glyph.char === char) ?? false
+  } catch {
+    return false
+  }
+}
+
 /** Interpolate equally spaced points, then scale the whole character without changing its proportions. */
 function normalize(ink: Ink) {
   const points: { x: number; y: number }[] = []

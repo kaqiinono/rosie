@@ -40,7 +40,6 @@ export function useLibrary(owner:string) {
   }
   return {
     data:data?.owner === owner ? data : undefined,error,refresh,busy,
-    assign:(rows:Plan[]) => save(supabase.from('workbook_plan').upsert(rows.map(row=>({...row,user_id:owner})))),
     remove:(keys:string[]) => save(supabase.from('workbook_plan').delete().eq('user_id',owner).in('page_key',keys)),
     moderate:(flag:Moderation) => save(supabase.from('workbook_moderation').upsert({...flag,updated_at:new Date().toISOString()})),
   }

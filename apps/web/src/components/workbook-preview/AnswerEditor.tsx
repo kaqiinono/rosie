@@ -3,7 +3,8 @@ import { writingOrigin } from '@rosie/chinese/daily-word-scope'
 import { OptionalWritingHint, useWritingOptions } from '@rosie/chinese/writing-options'
 import { ChevronRight, Eraser, InlineHandwritingPad, StickerCard, type HandwritingStroke } from '@rosie/ui'
 import { Badge, Button, TextArea, TextField } from '@rosie/ui/themes'
-import { cells, type Cell, type Practice, type Status } from './practice'
+import type { InkFeedback } from './usePractice'
+import { cells, visibleText, type Cell, type Practice, type Status } from './practice'
 import type { Sheet } from './sheets'
 import { ReadingControls } from '../workbook/ReadingExercise'
 
@@ -14,6 +15,7 @@ type Props = {
   sheet: Sheet
   practice: Practice
   status: Status
+  inkFeedback?: InkFeedback
   navigation: (action?: ReactNode) => ReactNode
   disabled: boolean
   givenVisible: (cell: Cell) => boolean
@@ -25,7 +27,7 @@ type Props = {
   onMark?: (result: '正确' | '错误') => void
 }
 
-export default function AnswerEditor({ sheet, practice, status, navigation, disabled, givenVisible, onReveal, onActivate, onWrite, onText, onCheck, onMark }: Props) {
+export default function AnswerEditor({ sheet, practice, status, inkFeedback, navigation, disabled, givenVisible, onReveal, onActivate, onWrite, onText, onCheck, onMark }: Props) {
   const { allowChallenge,showMarks } = useWritingOptions()
   const { index,active,answers } = practice
   const q = sheet.questions[index]
@@ -34,10 +36,11 @@ export default function AnswerEditor({ sheet, practice, status, navigation, disa
   const next = list.findIndex((c,i) => i > active && (!c.given || !givenVisible(c)))
   const { kind,options } = cell.field
   const entry = answers[cell.key]
-  const text = entry?.text ?? ''
   const [drawing,setDrawing] = useState(false)
   const [typing,setTyping] = useState(false)
   const checked = practice.checked[index]
+  const text = visibleText(entry,checked)
+  const result = !checked && !drawing && inkFeedback?.strokes === entry?.strokes ? inkFeedback : undefined
   const review = q.reviewOnly || status === '选写' ? undefined : practice.reviews[index]
   const reason = (review?.result === '正确' && status === '答对了') || (review?.result === '错误' && status === '再想想') ||
     (review?.result === '待复核' && status === '待复核') ? review?.reason : undefined
@@ -64,12 +67,13 @@ export default function AnswerEditor({ sheet, practice, status, navigation, disa
           aria-label={`第${i+1}格 选写 ${givenVisible(c) ? c.given : ''}`} aria-pressed={i === active}
           disabled={drawing || givenVisible(c)} onClick={() => onActivate(i)}>{givenVisible(c) ? c.given : '○'}</Button>
         const a = answers[c.key]
+        const shown = visibleText(a,checked)
         return <div key={c.key} className="flex items-center gap-1">
           {!c.offset && c.field.before && <span className="text-xl font-bold">{c.field.before}</span>}
-          <Button size="3" variant={i === active ? 'solid' : 'soft'} color={i === active ? 'blue' : a?.text ? 'teal' : 'gray'}
-            aria-label={`第${i+1}格 ${a?.text ?? ''}`} aria-pressed={i === active}
+          <Button size="3" variant={i === active ? 'solid' : 'soft'} color={i === active ? 'blue' : shown || a?.strokes.length ? 'teal' : 'gray'}
+            aria-label={`第${i+1}格 ${shown || (a?.strokes.length ? '已书写' : '空白')}`} aria-pressed={i === active}
             disabled={drawing} onClick={() => onActivate(i)}>
-            {a?.reading ? '…' : a?.text || (a?.strokes.length ? '?' : '＿')}
+            {shown || (a?.strokes.length ? '●' : '＿')}
           </Button>
         </div>
       })}
@@ -89,7 +93,7 @@ export default function AnswerEditor({ sheet, practice, status, navigation, disa
         readOnly={false} onDrawingChange={setDrawing}
         onChange={ink => onWrite(cell,ink.map(line => line.map(p => ({ x: p.x*5, y: p.y*5 }))))}
         canvasSize={{ width: 200*cell.box[2]/cell.box[3], height: 200 }} fullWidth />}
-      {(!entry?.strokes.length || checked || entry.confirmed || entry.ocr) && <TextArea size="3" rows={2} value={text} maxLength={100}
+      {(!entry?.strokes.length || checked || entry.confirmed) && <TextArea size="3" rows={2} value={text} maxLength={100}
         placeholder={entry?.strokes.length ? '在这里修正识别结果' : '也可以打字…'} aria-label={q.title}
         onChange={event => onText(cell,event.target.value)} />}
     </div> : kind === 'pinyin' ? <div className="space-y-2 text-center">
@@ -117,7 +121,15 @@ export default function AnswerEditor({ sheet, practice, status, navigation, disa
         </Button>
       </div>}
       <div className="text-blue-800">{pad}</div>
-      <span role="status" className="sr-only">{entry?.reading ? '正在识别' : text ? '第' + (active+1) + '格 ' + text : ''}</span>
+      {!!entry?.strokes.length && <div className="flex min-h-10 flex-wrap items-center justify-center gap-2" role="status">
+        {result ? <Badge size="3" color={result.correct ? 'green' : 'orange'}>
+          识别为 {result.text}{result.correct && ' ✓'}
+        </Badge> : !entry.reading && !drawing && !text && <span className="text-sm">可继续写或重写</span>}
+        {!result?.correct && <Button size="3" variant="soft" color="orange" disabled={drawing}
+          aria-label={'重写第'+(active+1)+'格'} onClick={() => { setTyping(false); onWrite(cell,[]) }}>
+          <Eraser size={16}/> 重写
+        </Button>}
+      </div>}
     </div> : <div className="flex flex-wrap items-center justify-center gap-4">
       {!options && <div className="w-44 max-w-full text-blue-800">{pad}</div>}
       <div className="flex max-w-full flex-col items-center gap-3">
@@ -141,9 +153,9 @@ export default function AnswerEditor({ sheet, practice, status, navigation, disa
       </div>
     </div>}
 
-    {status === '请确认' && list.map((c,i) => {
+    {checked && status === '请确认' && list.map((c,i) => {
       const a = answers[c.key]
-      if (c.given || !a?.strokes.length || a.text.trim() || a.reading || (!checked && a.vision === undefined)) return null
+      if (c.given || !a?.strokes.length || a.text.trim() || a.reading) return null
       if (c.field.kind === 'sentence') return <p key={c.key} role="status" className="text-center text-sm">请在上方补充或修正这句话。</p>
       const candidates = Array.from(new Set([a.vision,a.trace,a.ocr,a.word,...(a.candidates ?? [])]
         .filter((v): v is string => !!v))).slice(0,4)

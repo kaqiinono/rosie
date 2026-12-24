@@ -41,7 +41,7 @@ export function Session({ owner, target, sheets = samples }: { owner:string; tar
   const sheet = sheets[page]
   const { autoSkip,showMarks } = useWritingOptions()
   const { practice: stored,select,write,type,check,busy,reading,stop,ocr,retryOcr,
-    allowPageReview,setAllowPageReview,mark,skip,finishGuide,retryQuestion } = usePractice(page,owner,sheets,target?.initial)
+    allowPageReview,setAllowPageReview,mark,skip,finishGuide,retryQuestion,cancelAdvance,inkFeedback } = usePractice(page,owner,sheets,target?.initial,autoSkip)
   const { index } = stored
   const q = sheet.questions[index]
   const summary = summarize(sheet,stored)
@@ -61,10 +61,10 @@ export function Session({ owner, target, sheets = samples }: { owner:string; tar
   const book = target && bookByPage.get(target.page.key)
   const shelf = book ? shelfHref(book) : '/workbook'
   const [synced,setSynced] = useState(stored)
-  const {data:library,error:libraryError,refresh} = useLibrary(book?.continuous ? owner : '')
+  const {data:library,error:libraryError,refresh} = useLibrary(book ? owner : '')
   const hidden = new Set(library?.flags.filter(flag=>flag.status==='hold').map(flag=>flag.page_key))
   const pages = book?.pages.filter(item=>!hidden.has(item.key)) ?? []
-  const submitted = book?.continuous && !busy && !reading && progress(statuses,stored.checked,[]).done
+  const submitted = !!book && !busy && !reading && progress(statuses,stored.checked,[]).done
   const following = submitted && book && target && library ? resumePage(book,library.records,hidden,target.page) : undefined
   const continueButton = submitted && (
     synced !== stored ? <Button disabled>等待进度同步</Button> :
@@ -79,7 +79,7 @@ export function Session({ owner, target, sheets = samples }: { owner:string; tar
       const to=pages[pages.indexOf(target.page)+step]
       return to ? <Button key={step} variant="soft" color="teal" asChild>
         <Link prefetch={false} href={'/workbook/'+to.key}>{step<0?'上一页':'下一页'} · P{to.page}</Link>
-      </Button> : <Button key={step} asChild variant="soft" color="gray"><Link href={shelf}>{book.continuous?'回到书架':'回到目录'}</Link></Button>
+      </Button> : <Button key={step} asChild variant="soft" color="gray"><Link href={shelf}>回到书架</Link></Button>
     })}
   </nav>
   const count = sheet.questions.length
@@ -123,7 +123,7 @@ export function Session({ owner, target, sheets = samples }: { owner:string; tar
       </Button> : submitted ? null : <Button color="teal" size="3" variant="soft" disabled={!canCheckPage} onClick={checkPage}>批改本页</Button>}
     </div>
   }
-  const editor = <div className="space-y-3">
+  const editor = <div className="space-y-3" onPointerDownCapture={cancelAdvance}>
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div className="flex items-center gap-2">
         <Badge size="2" color={page ? 'indigo' : 'orange'}>第 {index+1} / {count} 题</Badge>
@@ -168,7 +168,7 @@ export function Session({ owner, target, sheets = samples }: { owner:string; tar
         </div>}
       </StickerCard>}
       {navigation()}
-    </div> : <AnswerEditor key={page + '-' + index} sheet={sheet} practice={practice} status={statuses[index]}
+    </div> : <AnswerEditor inkFeedback={inkFeedback} key={page + '-' + index} sheet={sheet} practice={practice} status={statuses[index]}
       givenVisible={givenVisible} onReveal={cell => setRevealed(prev => ({ ...prev, [page + ':' + cell.key]: true }))}
       onActivate={i => select(index,i)} onWrite={write} onText={type}
       onMark={sheet.readingPage ? mark : undefined}
@@ -190,7 +190,7 @@ export function Session({ owner, target, sheets = samples }: { owner:string; tar
   </div>
 
   if (target && q.guide) return <PageShell title={sheet.name} backHref={shelf} width="narrow"
-    actions={<SaveIndicator target={target} practice={stored} statuses={statuses}/>}>
+    actions={<SaveIndicator target={target} practice={stored} statuses={statuses} onSaved={setSynced}/>}>
     <StickerCard className="space-y-3">
       <div className="flex items-center justify-between">
         <strong>考点和例题 · 阅读不计分</strong>
@@ -199,7 +199,7 @@ export function Session({ owner, target, sheets = samples }: { owner:string; tar
       <div className="overflow-auto"><div style={{minWidth:zoom ? 1320 : 0}}><Paper {...paperProps} onSelect={select}/></div></div>
       <Button size="3" disabled={statuses[0]==='已读'} onClick={finishGuide}>{statuses[0]==='已读'?'已读完':'我读完了'}</Button>
     </StickerCard>
-    {neighbors}
+    {submitted ? <div className="mt-4 flex justify-end">{continueButton}</div> : neighbors}
   </PageShell>
 
   return <PageShell title={book ? book.title : '果果的期末练习册'} backHref={target ? shelf : '/demos'} backLabel={target ? '返回书架' : '返回 Demo 总入口'}
@@ -212,7 +212,7 @@ export function Session({ owner, target, sheets = samples }: { owner:string; tar
         <StickerCard size="sm" className="min-w-0">{editor}</StickerCard>
       </div> : <StickerCard size="sm">{editor}</StickerCard>}
       {target ? <div className="flex flex-wrap items-center justify-between gap-2">
-        <SaveIndicator target={target} practice={stored} statuses={statuses} onSaved={book?.continuous ? setSynced : undefined}/>
+        <SaveIndicator target={target} practice={stored} statuses={statuses} onSaved={setSynced}/>
         {Object.values(practice.checked).some(Boolean) && !(q.region && lines.length > 0) &&
           <PageImages owner={owner} page={target.page}/>}
         {continueButton}

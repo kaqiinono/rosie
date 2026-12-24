@@ -1,6 +1,6 @@
 import { useRef, useState, type PointerEvent } from 'react'
 import type { HandwritingPoint } from '@rosie/ui'
-import { cells, type Cell, type Entry, type Practice, type Status } from './practice'
+import { cells, visibleText, type Cell, type Entry, type Practice, type Status } from './practice'
 import type { Sheet } from './sheets'
 
 type Props = {
@@ -35,7 +35,7 @@ function PaperCell({ cell, entry, selected, status, select, write, region, showG
   const [draft,setDraft] = useState<HandwritingPoint[]>([])
   const writable = !!region && !cell.given && !cell.field.options
   const color = cell.given ? '#0f766e' : status === '答对了' ? '#047857' : status === '再想想' ? '#be123c' :
-    entry?.strokes.length && !entry.text && !entry.reading ? '#b45309' : '#1d4ed8'
+    status && entry?.strokes.length && !entry.text && !entry.reading ? '#b45309' : '#1d4ed8'
   function add(event: PointerEvent<SVGGElement>) {
     const matrix = event.currentTarget.getScreenCTM()
     if (!matrix || stroke.current.length >= 1000) return
@@ -52,9 +52,9 @@ function PaperCell({ cell, entry, selected, status, select, write, region, showG
     stroke.current = []
     setDraft([])
   }
-  const text = cell.given ? (showGiven ? cell.given : '○') : entry?.text ?? ''
+  const text = cell.given ? (showGiven ? cell.given : '○') : visibleText(entry,!!status)
   const ink = cell.given ? [] : entry?.strokes ?? []
-  const label = '第' + (cell.question+1) + '题，' + (cell.given ? '选写格 ' : '') + (text || '空白')
+  const label = '第' + (cell.question+1) + '题，' + (cell.given ? '选写格 ' : '') + (text || (ink.length ? '已书写' : '空白'))
   return <g role="button" aria-label={label} tabIndex={0} style={{ cursor: writable ? 'crosshair' : 'pointer', touchAction: writable ? 'none' : 'auto' }}
     onKeyDown={e => {
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select() }

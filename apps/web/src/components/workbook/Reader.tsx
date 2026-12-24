@@ -31,7 +31,7 @@ function Load({owner,page,focus}: {owner:string; page:Page; focus:number}) {
     const controller = new AbortController()
     let src = ''
     async function load() {
-      if (bookByPage.get(page.key)?.continuous) await waitForWorkbookSave(owner)
+      await waitForWorkbookSave(owner)
       if (controller.signal.aborted) return
       const {data,error} = await supabase.from('workbook_progress').select('revision,attempt,summary')
         .eq('user_id',owner).eq('page_key',page.key).abortSignal(controller.signal).maybeSingle()
