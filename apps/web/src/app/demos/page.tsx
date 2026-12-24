@@ -8,7 +8,7 @@ const demos = [
   {
     href: '/dev-preview/workbook',
     title: '果果的期末练习册',
-    description: '语文和数学三页原题，切换原卷与逐题练习，试用手写识别和评分。',
+    description: '语文和数学共三页练习，打开就能逐题作答。检查时自动识别计分，也可以随时查看原卷。',
     icon: <LearningIcon name="learn" size={28} />,
   },
   {

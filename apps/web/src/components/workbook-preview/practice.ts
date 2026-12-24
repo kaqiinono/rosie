@@ -34,6 +34,23 @@ export type Review = {
   reason?: string
 }
 export type Answers = Record<string, Entry | undefined>
+
+// Only use evidence from the ink. In particular, a missing local result can mean
+// disagreement, not just a blank prediction. A word guess never wins on its own.
+export function resolveReading({ local, trace, ocr, word, vision }: Pick<Entry,'local'|'trace'|'ocr'|'word'|'vision'>) {
+  if (trace && ocr && trace !== ocr) return ''
+  if (!vision) return local || ''
+  const single = local || trace || ocr
+  if (single) return single === vision ? vision : ''
+  return word && word !== vision ? '' : vision
+}
+
+export function needsTranscription(entry?: Entry) {
+  if (!entry?.strokes.length || entry.confirmed || entry.reading || entry.local || entry.vision !== undefined) return false
+  // Two conflicting single-cell readings need the writer's confirmation.
+  return !(entry.trace && entry.ocr && entry.trace !== entry.ocr)
+}
+
 export const rubric = 2
 export const selfMarked = (review?: Review) => review?.self || (review?.rubric === undefined && review?.reason === '对照答案自评')
 export const hasCurrentReview = (review?: Review) => !!review?.result && (selfMarked(review) || review.rubric === rubric)
@@ -61,6 +78,22 @@ export function cells(q: Question, question: number): Cell[] {
       box: [x+offset*width,y,width,h],
     }))
   })
+}
+
+// Older attempts could accept a cloud reading even when the local readings
+// conflicted. Revisit those cells only on an explicit check, never on opening.
+export function forCheck(sheet: Sheet, state: Practice, indexes: number[]): Practice {
+  const answers = { ...state.answers }
+  for (const i of indexes) {
+    const q = sheet.questions[i]
+    if (q.region || q.reviewOnly || q.selfOnly || selfMarked(state.reviews[i])) continue
+    for (const { key, given } of cells(q,i)) {
+      const a = answers[key]
+      if (given || !a?.strokes.length || a.confirmed || !a.vision || !a.text) continue
+      if (!resolveReading(a)) answers[key] = { ...a, text: '' }
+    }
+  }
+  return { ...state, answers }
 }
 
 export function values(sheet: Sheet, index: number, answers: Answers) {

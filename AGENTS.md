@@ -223,8 +223,8 @@ AI_CHAT_DAILY_LIMIT=100  # 实时对话、英语写作教练和练习册共享�
 `/dev-preview/workbook` 的三页样板在浏览器内暂存。首笔停顿后通过独立 Worker 加载
 `apps/web/public/workbook-ocr/v1/` 的 PP-OCRv6 Small 与 ONNX Runtime Web。仅缓存模型、
 字典和 WASM。单格、整词和轨迹识别只接收笔迹，判题规则不参与候选生成。资源更新见
-[练习册 OCR 说明](apps/web/src/components/workbook-preview/OCR.md)。仅本地模式不发送作答。智能补认和对比识别
-在点击检查或批改时通过鉴权的 `/api/ai/workbook` 分题发送编号笔迹图给 `glm-4.6v-flash`，
+[练习册 OCR 说明](apps/web/src/components/workbook-preview/OCR.md)。系统自动交叉核验。只有主动检查或批改时，
+需要补认的格子才通过鉴权的 `/api/ai/workbook` 分题发送编号笔迹图给 `glm-4.6v-flash`，
 不附题面、答案或本地转录。开放题另用 `glm-4.7-flash` 评阅作答文字。每次模型请求单独
 占用上述共享额度，不写入对话或正式成绩，无付费后备。识别冲突需确认，未判定的题不计分。
 管理后台的「AI 用量」展示近 7 天对话统计。缓存、限额与失败处理见 `packages/ai/AGENTS.md`。
@@ -384,7 +384,8 @@ Multiple regular plans and one active random plan can share a day. See [the math
 
 `/workbook` 与 `/admin/workbook` 使用 [练习册指南](packages/workbook/AGENTS.md) 和 [导入工具](scripts/tools/workbook/README.md)。
 练习册按年级上下册、学科和专项组织。导入清单配置默认册次和专项例外，重新归类保留页键、进度和排期。
-正式页保存个人进度，与预览复用题面和识别组件。分区批改单独选择开启后才发送对应题区和笔迹给智谱，沿用共享额度。
+正式页与预览直接进入当前题。原卷只读，进度、选写设置与整页批改在题卡内。正式页自动保存个人进度。
+阅读作答和分区题图需要在题卡内按页授权，主动检查时才可能发给智谱，沿用共享额度。
 题图通过 `/api/workbook/page` 鉴权读取部署副本，原件和发布快照存共享网盘。今日计划和作业看板按页显示排期与完成状态。
 二上单元词语按原卷完整收录。阅读理解按篇合并跨页题，使用同一套练习册进度保存选项、笔迹和原文画线。导入清单及参考答案规则见练习册指南。
 

@@ -3,7 +3,7 @@ import division from './division.png'
 import pictures from './pictures.png'
 import continuation from './continuation.png'
 
-// All rectangles use the same PDF coordinates in both modes, at half raster resolution.
+// Question crops and answer cells use PDF coordinates at half raster resolution.
 export type Rect = [x: number, y: number, width: number, height: number]
 export type Field = {
   box: Rect
