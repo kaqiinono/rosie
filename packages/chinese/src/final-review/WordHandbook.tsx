@@ -37,9 +37,9 @@ function Term({ item, masked, inspect }: { item: ReviewItem; masked: boolean; in
   const pinyin = item.study.split('　')[0]
   const hidden = masked && !show
   return <li className="break-inside-avoid py-1">
-    <div className="text-sm text-text-secondary">{cloze ? item.prompt : pinyin}</div>
+    <div className="text-sm text-text-secondary">{masked && item.spelling ? item.title : cloze ? item.prompt : pinyin}</div>
     {masked ? <Button variant="soft" color="teal" onClick={() => setShow(v => !v)} aria-expanded={show}>
-      {hidden ? '看答案' : item.title}
+      {hidden ? '看答案' : item.spelling ? pinyin : item.title}
     </Button> : <>
       <Button variant="ghost" m="0" color="gray" highContrast size="3" className="h-auto! gap-0! p-0! text-xl! font-bold! print:hidden!"
         aria-label={'查看“' + item.title + '”的书写要求'} onClick={e => inspect(item, e.currentTarget)}>

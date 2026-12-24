@@ -12,8 +12,11 @@ export function useTrainingRound(items: ReviewItem[], progress: ReturnType<typeo
   historyPending: boolean, onSharedProgress?: () => void) {
   const { results, ready, saving, error, save } = progress
   const [open, setOpen] = useState(false)
+  // 拼音在点提交时就结算。题单先推进，反馈仍停在原题，直到孩子主动继续。
+  const [feedbackId, setFeedbackId] = useState<string>()
   const changedWords = useRef(false)
   function close() {
+    setFeedbackId(undefined)
     setOpen(false)
     if (changedWords.current) {
       changedWords.current = false
@@ -26,7 +29,10 @@ export function useTrainingRound(items: ReviewItem[], progress: ReturnType<typeo
   // 历史题号继续有效。升级后的同一题按同一个知识点展示进度。
   const byId = useMemo(() => new Map([...items, ...exerciseBank(items)].map(item => [item.id, item])), [items])
   const queue = progress.queue.filter(id => byId.has(id) && (!progress.skip || !resultOf(id, results)))
-  const active = byId.get(queue[0])
+  const feedback = feedbackId ? byId.get(feedbackId) : undefined
+  const active = feedback ?? byId.get(queue[0])
+  const submitted = !!feedback && !progress.queue.includes(feedback.id)
+  const done = finished || (submitted && !queue.length)
   const completed = progress.completed ?? 0
   const waiting = historyPending && (progress.skip || progress.queue.some(id => id.startsWith('retry-')))
   const disabled = saving || !ready || historyPending
@@ -83,22 +89,30 @@ export function useTrainingRound(items: ReviewItem[], progress: ReturnType<typeo
   </div>
 
   const dialogs = <>
-    <AppDialog title={finished ? '练习完成' : active && isPictureWriting(active) ? '看图写话' : '分项自测'} presentation="bottom-drawer"
+    <AppDialog title={finished ? '练习完成' : active?.spelling ? '拼音拼写' : active && isPictureWriting(active) ? '看图写话' : '分项自测'} presentation="bottom-drawer"
       open={open} returnFocusRef={returnFocus} closeDisabled={saving} onOpenChange={value => value ? setOpen(true) : close()}
       footer={<div className="flex flex-wrap items-center justify-between gap-2">
-        {error ? retry : <span className="text-sm text-text-secondary">{saving ? '正在保存…' : '提交后自动保存进度'}</span>}
-        <Button disabled={saving} color="gray" variant="soft" onClick={close}>{finished ? '返回' : '稍后续练'}</Button>
+        {error ? retry : <span className="text-sm text-text-secondary">
+          {saving ? '正在保存…' : done ? '已保存本次进度' : submitted ? '已保存本题进度' : '提交后自动保存进度'}
+        </span>}
+        <Button disabled={saving} color="gray" variant="soft" onClick={close}>{done ? '返回' : '稍后续练'}</Button>
       </div>}>
       {active ? <ReviewPractice key={active.id} item={active} saving={saving} remaining={queue.length} completed={completed} draftKey={draftKey}
+        onContinue={submitted ? () => {
+          setFeedbackId(undefined)
+          if (!queue.length) setFinished(true)
+        } : undefined}
         onMark={async result => {
+          if (submitted) return
+          if (active.spelling) setFeedbackId(active.id)
           const id = sourceId(active.id)
           if (await save(queue.slice(1), { [id]: result })) {
             clearDraft()
-            if (id.startsWith('word-')) {
+            if (!active.spelling && id.startsWith('word-')) {
               changedWords.current = true
               chineseSpecialPlanProgressStore.invalidate(progress.userId)
             }
-            if (queue.length === 1) setFinished(true)
+            if (!active.spelling && queue.length === 1) setFinished(true)
           }
         }} /> : <p className="py-6 text-center">{finished ? '练习已保存。需要巩固的题可以在“错题重练”中找到。' : '题目已调整，请重新选择。'}</p>}
     </AppDialog>

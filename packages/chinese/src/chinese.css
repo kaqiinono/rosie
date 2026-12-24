@@ -325,3 +325,38 @@
     grid-template-columns: repeat(4, max-content);
   }
 }
+
+/* 拼音题只留田字格中线，生字大小不随两侧插图缩放。 */
+.cn-grid-cell.cn-spelling-char {
+  --cn-grid-diagonal: transparent;
+  --cn-grid-line: var(--orange-5);
+  flex: none;
+  width: 5.5rem;
+  height: 5.5rem;
+  font-size: 3.75rem;
+  line-height: 1;
+  background-color: var(--color-kid-paper);
+  background-position: 0 0;
+  border-color: var(--orange-7);
+  border-radius: 1rem;
+  box-shadow: 0 3px 0 var(--kid-edge);
+}
+
+.cn-spelling {
+  container-type: inline-size;
+}
+
+.cn-spelling-keys {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.cn-spelling-keys[data-count="8"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.cn-spelling-keys[data-count="9"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cn-spelling-keys[data-count="10"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+
+@container (width < 20rem) {
+  .cn-spelling-keys[data-count="6"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cn-spelling-slots[data-count="4"] { padding-right: 2.5rem; }
+}

@@ -2,7 +2,7 @@ import type { ReviewItem, ReviewTopic } from './types'
 import type { Results } from './useReviewProgress'
 
 export const sections = {
-  sounds: ['拼音与字音', '多音字、易错音、轻声、全册认读'],
+  sounds: ['拼音与字音', '生字拼音拼写、多音字、易错音、轻声'],
   writing: ['生字与字形', '形近字、同音字、部首、笔顺、写字表'],
   words: ['看拼音写词语', '课本词语、会写字组词、易错词'],
   vocabulary: ['词语积累与运用', '量词、搭配、近反义词、叠词、四字词'],

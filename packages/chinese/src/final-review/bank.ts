@@ -8,6 +8,7 @@ import { localLessonKey } from '../utils/chinese-helpers'
 import { textbookStrokeNames } from '../utils/strokeName'
 import { languageItems } from './language'
 import { readingItems } from './reading'
+import { parseSyllable } from './pinyinSpelling'
 import { buildWordReview } from './wordBank'
 import type { ReviewItem } from './types'
 
@@ -80,31 +81,45 @@ function reciteItems(holds: readonly string[]) {
   return result
 }
 
+// 只在课次、字和读音同时匹配时使用。前三例来自课文，重担取自本课的多音字辨析。
+const readingCues: Record<string, string> = {
+  'recognize-u4-l10-钉-dìng': '里面钉着许多木架子。',
+  'recognize-u5-l11-弄-nòng': '你弄错了。',
+  'recognize-u6-l14-薄-báo': '薄毯子',
+  'recognize-u6-l15-担-dàn': '重担',
+}
+
 function characterItems(groups: LessonCharGroup[], chars: ChineseCharProfile[], holds: readonly string[]) {
   const profiles = new Map(chars.map(profile => [profile.char, profile]))
   const items: ReviewItem[] = []
   const ordered = [...groups].sort((a, b) => a.unit - b.unit || (a.lesson || 99) - (b.lesson || 99))
   for (const lesson of ordered) {
     const lessonKey = localLessonKey(lesson.lessonKey)
-    const words = getLessonReadingWords(lesson.lessonKey, holds)
+    const words = getLessonReadingWords('g2a::' + lessonKey, holds)
+    const opening = lessonKey === 'u1-l1'
+      ? getLessonPassageForBook('g2a', lessonKey)?.paragraphs[0]?.split('，')[0] : undefined
     const unit = lesson.unit
     const group = `第${unit}单元 · ${lesson.lessonTitle}`
     for (const track of ['recognize', 'write'] as const) {
       lesson[track].forEach((char, index) => {
         if (isCharHeld(holds, lessonKey, char)) return
         const profile = profiles.get(char)
-        const pinyin = lesson[`${track}Pinyin`][index] || profile?.pinyin
+        const pinyin = lesson[`${track}Pinyin`][index] || (track === 'write' ? profile?.pinyin : undefined)
         if (!pinyin) return
         const phrases = readingPhrases(char, pinyin, profile?.phrases, words,
           word => !isTextHeld(holds, lessonKey, word))
         const id = `${track}-${lessonKey}-${char}-${pinyin}`
         const examples = phrases.slice(0, 2).join('、')
         if (track === 'recognize') {
+          if (!parseSyllable(pinyin)) return
           const study = [pinyin, examples].filter(Boolean).join('　')
+          const cue = opening?.endsWith('小蝌蚪') && '蝌蚪'.includes(char) ? opening + '。' : readingCues[id]
+          const context = cue && !isTextHeld(holds, lessonKey, cue) ? cue : phrases[0] ?? ''
           items.push({
-            id, topic: 'recognize', group, unit, lessonKey, title: char, study, oral: true,
-            tip: '先读准这课的读音，再把字放回词里。认读字可以只读。',
-            prompt: phrases.length ? `读一读“${phrases[0]}”中的“${char}”。` : `“${char}”在《${lesson.lessonTitle}》里怎么读？`,
+            id, topic: 'recognize', group, unit, lessonKey, title: char, study,
+            spelling: { readings: [pinyin], context, lesson: lesson.lessonTitle },
+            tip: '先读准这课的读音，再把字放回词里。',
+            prompt: context ? `${context}　给“${char}”注音。` : `写出《${lesson.lessonTitle}》识字表中“${char}”的拼音。`,
             answer: study, priority: '号盛铺似冲'.includes(char) ? 'core' : undefined,
           })
         } else {

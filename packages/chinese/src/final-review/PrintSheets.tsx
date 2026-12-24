@@ -144,8 +144,8 @@ function Corrections({ weak }: Pick<Props, 'weak'>) {
           <p className="font-bold">{i + 1}. {item.title}</p>
           <PrintedStoryAnswers story={item.story} />
         </> : <>
-          <p className="font-bold whitespace-pre-wrap">{i + 1}. {item.answer}</p>
-          {!item.answer.includes(item.study) && <p className="whitespace-pre-line">{item.study}</p>}
+          <p className="font-bold whitespace-pre-wrap">{i + 1}. {item.spelling ? item.title + '　' + item.spelling.readings.join(' ') : item.answer}</p>
+          {!item.spelling && !item.answer.includes(item.study) && <p className="whitespace-pre-line">{item.study}</p>}
           <p className="text-text-secondary">{item.tip}</p>
         </>}
       </li>)}</ol>

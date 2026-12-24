@@ -6,6 +6,7 @@ import { appendix } from '../utils/g2a/summary-textbook'
 import { dailyKeys, dailyWordScope, lessonKeys, taughtAt, wordSamples } from './dailyScope'
 import { dailyReadings } from './dailyReadings'
 import { dailyPrompts } from './dailyPrompts'
+import { parseSyllable } from './pinyinSpelling'
 import { characterPrompts, wordNotes, wordPrompts } from './wordPrompts'
 import type { ReviewItem } from './types'
 
@@ -76,10 +77,13 @@ function dailyItem(row: WordAuditRow, holds: readonly string[]): ReviewItem | un
   const { unit, lessonKey } = allowed[0]
   // outside 按字去重，作答仍按原格次保留“无边无际”中的两个“无”。
   const answer = [...word].filter(c => !outside.includes(c)).join('')
+  if (!answer && !dailySyllables.every(parseSyllable)) return
   return {
     id: 'word-daily-' + word, topic: 'words', unit, lessonKey, title: word, priority: 'extra',
     group: answer ? '只写学过的字' : '只认读', ink: !!answer, answer, outside, dailySyllables,
-    study: pinyin + '　' + text, prompt: sentence.replace('□', '（' + pinyin + '）'),
+    spelling: answer ? undefined : { readings: dailySyllables, context: text, lesson: groups.get(lessonKey)!.lessonTitle },
+    study: pinyin + '　' + text,
+    prompt: answer ? sentence.replace('□', '（' + pinyin + '）') : text + '　给“' + word + '”逐字注音。',
     tip: [row.advice, wordNotes[word]].filter(Boolean).join('。'),
     source: '每日练 ' + allowed.map(p => '第 ' + p.day + ' 天第 ' + p.position + ' 题').join('、'),
   }

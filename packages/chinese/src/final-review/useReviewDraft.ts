@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { HandwritingStroke } from '@rosie/ui'
 import { exerciseOf } from './exerciseBank'
+import { validSpelling, type SpellingDraft, type SpellingRow } from './spellingDraft'
 import type { ReviewItem } from './types'
 
 export type ReviewInk = Record<number, readonly HandwritingStroke[]>
@@ -10,13 +11,15 @@ type Draft = {
   picked?: string
   values?: string[]
   checked?: boolean
+  spelling?: SpellingDraft
 }
 
-function restore(item: ReviewItem, key?: string): Draft {
+function restore(item: ReviewItem, key?: string, rows?: SpellingRow[]): Draft {
   if (!key || typeof window === 'undefined') return {}
   try {
     const saved: (Draft & { id: string }) | null = JSON.parse(localStorage.getItem(key) ?? 'null')
     if (saved?.id !== item.id) return {}
+    if (rows) return saved.spelling && validSpelling(rows, saved.spelling) ? { spelling: saved.spelling } : {}
     const draft: Draft = {}
     if (item.write && typeof saved.text === 'string') draft.text = saved.text
     if (item.ink && saved.ink && typeof saved.ink === 'object' &&
@@ -38,8 +41,8 @@ function restore(item: ReviewItem, key?: string): Draft {
   }
 }
 
-export function useReviewDraft(item: ReviewItem, key?: string) {
-  const [draft, setDraft] = useState(() => restore(item, key))
+export function useReviewDraft(item: ReviewItem, key?: string, rows?: SpellingRow[]) {
+  const [draft, setDraft] = useState(() => restore(item, key, rows))
   const [failed, setFailed] = useState(false)
 
   // 只在作答时写入。提交成功清除后，组件卸载不能再回写旧稿。

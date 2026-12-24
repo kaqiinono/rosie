@@ -11,6 +11,7 @@ import { ScopeLookup } from './WordHandbook'
 import { exerciseOf } from './exerciseBank'
 import { ExerciseBoard } from './exerciseBoard'
 import { ExerciseRecorder } from './exerciseRecorder'
+import { SpellingPractice } from './SpellingPractice'
 import { topics, type ReviewItem } from './types'
 import { ReadingMarks } from './ReadingMarks'
 import { StoryAnswer, StoryPrompt } from './PictureWriting'
@@ -31,7 +32,6 @@ const checkpoints: Record<string, string> = {
 function checkpoint(item: ReviewItem) {
   if (checkpoints[item.id]) return checkpoints[item.id]
   if (item.write) return '题目问的都写到了吗？读一遍，看看句子和标点有没有漏。'
-  if (item.topic === 'recognize') return '声母、韵母和声调都读准了吗？'
   if (item.topic === 'recite') return '顺序对吗？有没有漏字、添字或换字？'
   if (item.topic === 'writing') return '笔画、部首和组词都对了吗？'
   if (item.ink) return '从左往右对一对，手写的字都写对了吗？'
@@ -97,10 +97,15 @@ type ReviewPracticeProps = {
   completed?: number
   draftKey?: string
   onMark: (result: Result) => void
+  onContinue?: () => void
 }
 
 export function ReviewPractice(props: ReviewPracticeProps) {
-  return <PracticeQuestion key={`${props.draftKey ?? ''}:${props.item.id}`} {...props} />
+  const key = `${props.draftKey ?? ''}:${props.item.id}`
+  return props.item.spelling
+    ? <SpellingPractice key={key + ':' + props.item.spelling.readings.join(' ')}
+        {...props} spelling={props.item.spelling} knowledge={<Knowledge item={props.item} />} />
+    : <PracticeQuestion key={key} {...props} />
 }
 
 function PracticeQuestion({ item, saving, remaining, completed, draftKey, onMark }: ReviewPracticeProps) {
@@ -112,7 +117,6 @@ function PracticeQuestion({ item, saving, remaining, completed, draftKey, onMark
   const [speechError, setSpeechError] = useState(false)
   const feedback = useRef<HTMLDivElement>(null)
   const { showMarks } = useWritingOptions()
-  const readOnlyWord = !!item.dailySyllables && !item.ink
   const graded = !!choices.length || !!exercise
   const revealed = !!picked || !!draft.checked || selfChecked
   const correct = exercise ? exercise.expected.every((value, i) => values?.[i] === value) : picked === item.answer
@@ -142,9 +146,7 @@ function PracticeQuestion({ item, saving, remaining, completed, draftKey, onMark
     </StickerCard>}
     {item.story ? <StoryPrompt story={item.story} /> :
       <h3 className="text-xl leading-relaxed font-black whitespace-pre-line sm:text-2xl">{item.prompt}</h3>}
-    {item.dailySyllables && <p className="text-text-secondary">
-      {readOnlyWord ? '读一读这个词，今天不用写。' : '只核对手写格里的字。'}
-    </p>}
+    {item.dailySyllables && <p className="text-text-secondary">只核对手写格里的字。</p>}
     {item.outside && !item.dailySyllables && <div className="flex flex-wrap items-center gap-2">
       {[...item.outside].map(char => <div key={char} className="flex items-center gap-2">
         <strong>{char}</strong>{showMarks && <span className="text-sm text-text-secondary">{writingOrigin(char)}</span>}
@@ -152,7 +154,7 @@ function PracticeQuestion({ item, saving, remaining, completed, draftKey, onMark
         <OptionalWritingHint char={char} word={item.title} challengeOnly />
       </div>)}
     </div>}
-    {(item.ink || item.dailySyllables) && <WritingBoxes item={item} locked={revealed}
+    {item.ink && <WritingBoxes item={item} locked={revealed}
       ink={draft.ink ?? {}} onChange={ink => update({ ink })} />}
     {item.write && <TextArea size="3" rows={item.story ? 7 : 5}
       placeholder={item.story ? '开头空两格。写成一个自然段，也可以写在纸上。' : '在这里写，也可以写在纸上。'} aria-label="我的写话"
@@ -168,12 +170,8 @@ function PracticeQuestion({ item, saving, remaining, completed, draftKey, onMark
         }}>{value}</Button>)}
     </div>}
     {failed && <p role="alert" className="text-sm text-red-800">本机未能暂存这道题的作答，退出前请先完成本题。</p>}
-    {(item.oral || readOnlyWord) && <ExerciseRecorder key={item.id} finished={revealed}/>}
-    {readOnlyWord && <div className="flex flex-wrap items-center gap-3">
-      <Button size="3" disabled={saving} color="teal" onClick={() => onMark('self')}>读好了 · {next}</Button>
-      <Knowledge item={item}/>
-    </div>}
-    {!revealed && !graded && !readOnlyWord && <div className="space-y-3">
+    {item.oral && <ExerciseRecorder key={item.id} finished={revealed}/>}
+    {!revealed && !graded && <div className="space-y-3">
       {(item.ink || item.write) && !failed && <p className="text-sm text-text-secondary">
         也可以写在纸上。{draftKey ? '未提交的作答只暂存在这台设备上。' : '离开本题后，笔迹和草稿会清除。'}
       </p>}

@@ -1,7 +1,7 @@
 import type { WritingStory } from './picture-writing'
 
 export const topics = {
-  recognize: ['生字认读', '按课读准字音，放进词里读'],
+  recognize: ['生字认读', '看字拼音，选出声调'],
   words: ['看拼音写词', '词语表、生字组词、缺字补练'],
   writing: ['字形与书写', '部首、笔画、笔顺、组词'],
   polyphone: ['多音字', '都、号、铺、盛、似、冲……'],
@@ -33,6 +33,8 @@ export type ReviewItem = {
   answer: string
   priority?: 'core' | 'extra'
   oral?: boolean
+  /** 直接保留课内音或词内音。题面和例句不参与判分。 */
+  spelling?: { readings: string[]; context: string; lesson: string }
   source?: string
   write?: boolean
   ink?: boolean
