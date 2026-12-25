@@ -1,6 +1,9 @@
+'use client'
+
 import { StickerCard } from '@rosie/ui'
-import { Badge, Button } from '@rosie/ui/themes'
+import { Button } from '@rosie/ui/themes'
 import { FoodArt, flavors, type Food, type FoodId } from './FoodArt'
+import { ShopIcon } from './ShopIcon'
 
 type Props = {
   products: Food[]
@@ -9,26 +12,46 @@ type Props = {
   disabled: boolean
 }
 
-export function FoodShop({ products, stock, select, disabled, claimed, free, shopping }: Props & {
-  free: boolean; shopping: boolean; claimed: boolean
+export function FoodShop({ products, stock, select, disabled, claimed, free, shopping, claiming }: Props & {
+  free: boolean; shopping: boolean; claimed: boolean; claiming?: boolean
 }) {
-  return <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+  return <div className="@container grid min-w-0 grid-cols-2 gap-3 md:grid-cols-4">
     {products.filter(p => p.active).map(p => {
       const apple = p.sku === 'apple'
-      const label = apple ? claimed ? '今天已领取' : free ? '免费领取' : '领取已关闭'
-        : shopping ? '购买' : '购物已关闭'
+      const inventory = <p className="text-[13px] font-bold text-teal-800">背包里有 {stock[p.sku] ?? 0} 份</p>
+      if (apple) return (
+        <StickerCard key={p.sku} as="article" size="sm" tone={flavors.apple.tone}
+          className="col-span-full grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1 @[20rem]:gap-2 sm:gap-4">
+          <div className="w-12 @[20rem]:w-16 @[22rem]:w-20">
+            <FoodArt id={p.sku} size={80} />
+          </div>
+          <div className="grid min-w-0 gap-1">
+            <h3 className="text-lg leading-tight font-black">{p.title}</h3>
+            <p className="text-text-secondary text-[13px] text-balance">每天一份，可以攒着用</p>
+            {inventory}
+          </div>
+          <Button size="3" color="jade" loading={claiming} disabled={disabled || claimed || !free}
+            onClick={() => select(p)}>
+            {claimed ? '今天已领取' : free ? '免费领取' : '领取已关闭'}
+          </Button>
+        </StickerCard>
+      )
       return <StickerCard key={p.sku} as="article" size="sm" tone={flavors[p.sku].tone}
-        className={apple ? 'col-span-full flex flex-wrap items-center gap-3' : 'grid justify-items-center gap-2 text-center'}>
-        <FoodArt id={p.sku} size={apple ? 80 : 112} />
-        <div className="flex-1">
+        className="@container flex min-w-0 flex-col gap-2">
+        <div className="grid justify-items-center gap-1 text-center">
+          <FoodArt id={p.sku} size={108} />
           <h3 className="text-lg font-black">{p.title}</h3>
-          <p className="text-text-secondary text-sm">{apple ? '每天免费领一份，可以攒起来' : flavors[p.sku].effect}</p>
+          <p className="text-text-secondary text-sm text-balance">{flavors[p.sku].effect}</p>
         </div>
-        <Badge size="2" color="teal">背包有 {stock[p.sku] ?? 0} 份</Badge>
-        <Button size="3" color={apple ? 'jade' : 'amber'} onClick={() => select(p)}
-          disabled={disabled || (apple ? claimed || !free : !shopping)}>
-          {!apple && '🪙 ' + p.price + ' · '}{label}
-        </Button>
+        <div className="mt-auto grid grid-cols-1 gap-3 text-center">
+          {inventory}
+          <Button size="3" color="amber" disabled={disabled || !shopping} onClick={() => select(p)}>
+            {shopping ? <span className="inline-flex items-center gap-1 whitespace-nowrap">
+              <span className="hidden @[8rem]:inline-flex"><ShopIcon name="coin" size={20} /></span>
+              {p.price} 币购买
+            </span> : <span className="text-sm whitespace-nowrap">{p.price} 币 · 已关闭</span>}
+          </Button>
+        </div>
       </StickerCard>
     })}
   </div>

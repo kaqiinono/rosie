@@ -4,11 +4,11 @@ import Link from 'next/link'
 import { useRef, useState, type MouseEvent } from 'react'
 import { launchConfetti, useAuth } from '@rosie/core'
 import { quoteRosieExchange, useRosieWallet, type FoodProduct, type ShopCommand, type ShopReceipt } from '@rosie/rewards'
-import { AppDialog, PageShell, StickerCard } from '@rosie/ui'
+import { AppDialog, ArrowRightLeft, ChevronRight, LockKeyhole, PageShell, StickerCard } from '@rosie/ui'
 import { Badge, Button, Progress, Spinner } from '@rosie/ui/themes'
 import {
   diets, elements, ExchangePanel, feedQuote, fillLevel, flavors, FoodArt, FoodBag, FoodInteraction,
-  FoodShop, ids, resources, SpiritAvatar, type MealGuest, type PetId,
+  FoodShop, ids, resources, ShopIcon, SpiritAvatar, type MealGuest, type PetId,
 } from '@rosie/spirit-pets'
 import { useSpiritPets } from '@/hooks/useSpiritPets'
 import { profileFor, type SpiritModel } from './personal'
@@ -19,15 +19,23 @@ import { ShopHistory } from './ShopHistory'
 type Sheet = 'exchange' | 'bag' | 'buy' | 'eat' | 'meal' | 'touch' | 'receipt' | 'history'
 const titles: Record<Sheet,string> = {
   exchange: '兑换 ROSIE 币', bag: '食物背包', buy: '确认购买', eat: '开饭啦',
-  meal: '谢谢你的款待！', touch: '摸摸它', receipt: '已放进背包', history: '钱包明细',
+  meal: '谢谢你的款待！', touch: '摸摸它', receipt: '已放进背包', history: '订单与明细',
 }
-const tabs = ['食物小铺','我的背包','订单与明细','装扮与衣橱'] as const
+const tabs = [
+  { key: 'food', label: '食物小铺' },
+  { key: 'bag', label: '我的背包' },
+  { key: 'wardrobe', label: '装扮衣橱' },
+] as const
+type ShopTab = typeof tabs[number]['key']
 
 export function SpiritShop({ initial }: { initial?: PetId }) {
   const model = useSpiritPets()
   const { user } = useAuth()
-  return <PageShell title="灵宠小铺" tone="mint" backHref="/spirit-pets"
-    actions={<Button asChild variant="soft"><Link href="/setting/spirit-pets">家长设置</Link></Button>}>
+  return <PageShell tone="mint" backHref="/spirit-pets"
+    title={<span className="absolute top-1/2 left-1/2 -translate-1/2 text-xl text-amber-950 max-[22rem]:text-lg">灵宠小铺</span>}
+    actions={<Button asChild variant="ghost" color="gray" mx="2">
+      <Link href="/setting/spirit-pets"><LockKeyhole aria-hidden size={16} /><span className="py-1.5">家长设置</span></Link>
+    </Button>}>
     {user && <ShopPanel key={user.id} model={model} id={initial ?? model.state?.companion ?? 'baize'} layout="shop" />}
   </PageShell>
 }
@@ -38,7 +46,7 @@ export function ShopPanel({ model, id, layout = 'pet', onSheet }: {
   const coins = useRosieWallet()
   const { data, owner, busy, unknown } = coins
   const [sheet, setSheet] = useState<Sheet | null>(null)
-  const [tab, setTab] = useState<number>(0)
+  const [tab, setTab] = useState<ShopTab>('food')
   const [selected, setFood] = useState<FoodProduct>()
   const food = data?.products.find(p => p.sku === selected?.sku)
   const newPrice = selected && food && (selected.version !== food.version || selected.price !== food.price)
@@ -126,30 +134,51 @@ export function ShopPanel({ model, id, layout = 'pet', onSheet }: {
     </Button>}
   </>
   const receiptFood = data.products.find(p => p.sku === receipt?.sku)
-  const exchange = <Button variant="soft" color="amber" disabled={unavailable || !data.rules.exchange}
-    onClick={e => open('exchange',e)}>{data.rules.exchange ? '换 ROSIE 币' : '换币已关闭'}</Button>
+  const exchange = <Button variant="soft" color="amber" size={shop ? '3' : '2'}
+    disabled={unavailable || !data.rules.exchange} onClick={e => open('exchange',e)}>
+    {!data.rules.exchange ? '换币已关闭' : shop ? <><ArrowRightLeft aria-hidden size={17} />换币</> : '换 ROSIE 币'}
+  </Button>
   const visit = <Button asChild variant="soft" color="violet"><Link href={shopHref}>灵宠小铺</Link></Button>
+  const supplies = <>
+    {elements.map(k => <strong key={k} aria-label={resources[k].label + wallet[k]}>
+      {resources[k].icon} {model.loading || model.error ? '—' : wallet[k]}</strong>)}
+    <strong>🍅 {state?.tomatoes ?? '—'}</strong>
+  </>
   return <>
-    {!compact && <StickerCard size="sm" tone="paper" className="mb-4 grid gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    {!compact && <StickerCard size="sm" tone={shop ? 'warning' : 'paper'} className="mb-4 grid gap-3">
+      {shop ? <>
+        <div className="flex flex-wrap items-center justify-end gap-2 sm:px-2">
+          <div className="flex min-w-min flex-1 items-center gap-2 text-amber-950">
+            <ShopIcon name="coin" size={40} />
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+              <strong className={data.balance >= 100000
+                ? 'font-nunito text-xl font-black tabular-nums sm:text-3xl'
+                : 'font-nunito text-3xl font-black tabular-nums'}>{data.balance}</strong>
+              <span className="text-sm font-bold whitespace-nowrap text-amber-900">ROSIE 币</span>
+            </div>
+          </div>
+          {exchange}
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t-2 border-dashed border-amber-200 pt-2 sm:px-2">
+          <p className="text-sm font-bold text-amber-950">
+            {remaining === null ? '本周已花' : '本周还能花'}{' '}
+            <strong className="text-xl text-amber-800 tabular-nums">{remaining ?? data.weekly}</strong> 币
+          </p>
+          <Button variant="ghost" color="bronze" mx="2" disabled={busy} onClick={e => open('history', e)}>
+            <span className="py-1.5 font-bold">订单与明细</span><ChevronRight aria-hidden size={16} />
+          </Button>
+        </div>
+      </> : <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <Badge size="3" color="amber">🪙 ROSIE 币 {data.balance}</Badge>
-          {elements.map(k => <strong key={k} aria-label={resources[k].label + wallet[k]}>
-            {resources[k].icon} {model.loading || model.error ? '—' : wallet[k]}</strong>)}
-          <strong>🍅 {state?.tomatoes ?? '—'}</strong>
+          {supplies}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {exchange}
-          {!shop && <>{visit}
-            <Button variant="soft" color="teal" onClick={e => open('bag',e)}>食物背包</Button>
-            <Button variant="ghost" onClick={e => open('history',e)}>明细</Button>
-          </>}
+          {visit}
+          <Button variant="soft" color="teal" onClick={e => open('bag',e)}>食物背包</Button>
+          <Button variant="ghost" onClick={e => open('history',e)}>明细</Button>
         </div>
-      </div>
-      {shop && <div className="flex flex-wrap justify-between gap-2 text-sm">
-        <span>累计兑换 {data.earned} 币 · 实际消费 {data.spent} 币</span>
-        <strong>{remaining === null ? '本周已花 ' + data.weekly + ' 币' :
-          '本周还能花 ' + remaining + ' / ' + data.rules.weekLimit + ' 币'}</strong>
       </div>}
       {data.rules.goal !== null && <div className="grid gap-1">
         <span className="text-sm">储蓄目标　{data.balance} / {data.rules.goal} 币 {data.balance >= data.rules.goal && '· 达成啦！'}</span>
@@ -162,16 +191,26 @@ export function ShopPanel({ model, id, layout = 'pet', onSheet }: {
       <Button color="pink" variant="soft" onClick={e => open('touch',e)}>摸摸它</Button>
       {compact && visit}
     </div>}
-    {shop && <div className="grid gap-4">
-      <div className="flex flex-wrap gap-2">
-        {tabs.map((label,i) => <Button key={label} variant={tab === i ? 'solid' : 'soft'}
-          aria-pressed={tab === i} disabled={busy} onClick={() => { setTab(i); setProblem('') }}>{label}</Button>)}
-      </div>
-      {tab === 0 ? <FoodShop products={data.products} stock={data.stock} select={purchase}
-        disabled={disabled} claimed={data.claimed} free={data.rules.apple} shopping={data.rules.shopping} />
-        : tab === 1 ? bag : tab === 2 ? history :
-          <Wardrobe model={model} coins={coins} initial={id} />}
-      {tab < 2 && <p className="text-text-secondary text-sm">食物永久保留，满级伙伴也可以吃。喂食不增加经验。</p>}
+    {shop && <div className="grid grid-cols-1 gap-4">
+      <StickerCard size="none" elevation="sm" radius="md" role="group" aria-label="小铺栏目"
+        className="@container grid grid-cols-3 items-center gap-1 p-1">
+        {tabs.map(({ key, label }) => (
+          <Button key={key} size="3" mx={tab === key ? '0' : '3'} radius="large" color={tab === key ? 'amber' : 'gray'}
+            variant={tab === key ? 'solid' : 'ghost'} aria-pressed={tab === key} disabled={busy}
+            onClick={() => { setTab(key); setProblem('') }}>
+            <span className="inline-flex min-h-7 items-center gap-1 text-sm font-bold whitespace-nowrap">
+              <span className="hidden @[20rem]:inline-flex"><ShopIcon name={key} /></span>
+              {label}
+            </span>
+          </Button>
+        ))}
+      </StickerCard>
+      {tab === 'food' && <FoodShop products={data.products} stock={data.stock} select={purchase}
+        disabled={disabled} claimed={data.claimed} claiming={busy && !sheet && selected?.sku === 'apple'}
+        free={data.rules.apple} shopping={data.rules.shopping} />}
+      {tab === 'bag' && bag}
+      {tab === 'wardrobe' && <Wardrobe model={model} coins={coins} initial={id} />}
+      {tab !== 'wardrobe' && <p className="text-text-secondary text-center text-sm">食物永久保留，满级伙伴也可以吃。喂食不增加经验。</p>}
       {!state && model.error && <Button onClick={() => void model.refresh()}>重新读取伙伴</Button>}
     </div>}
     {!sheet && alerts}
@@ -180,6 +219,9 @@ export function ShopPanel({ model, id, layout = 'pet', onSheet }: {
       open={sheet !== null} returnFocusRef={trigger} closeDisabled={busy}
       onOpenChange={next => { if (!next) open(null) }}>
       <div className="mx-auto grid w-full max-w-lg gap-4">
+        {shop && sheet === 'exchange' && <p className="text-text-secondary text-sm">
+          🍅 番茄 {state?.tomatoes ?? '—'} 颗，不能兑换 ROSIE 币。
+        </p>}
         {sheet === 'exchange' && data.rules.exchange && <ExchangePanel
           key={[data.revision,...elements.map(k => wallet[k])].join('/')} balance={data.balance}
           wallet={wallet} enabled={data.rules} quote={quoteRosieExchange} busy={unavailable} reserve={reserve}
@@ -187,11 +229,16 @@ export function ShopPanel({ model, id, layout = 'pet', onSheet }: {
         {sheet === 'exchange' && !data.rules.exchange && <p>兑换已关闭，已持有的币会保留。</p>}
         {sheet === 'bag' && <>
           {bag}
-          {shop ? <Button onClick={() => { open(null); setTab(0) }}>去小铺</Button> : visit}
+          {shop ? <Button onClick={() => { open(null); setTab('food') }}>去小铺</Button> : visit}
         </>}
         {sheet === 'touch' && profile && <FoodInteraction guests={guests.filter(g => g.id === id)} food="touch" />}
         {sheet === 'history' && <>
-          <p>累计兑换 {data.earned} 币 · 实际消费 {data.spent} 币</p>{history}
+          <div className="grid gap-1 text-sm">
+            <p>累计兑换 {data.earned} 币 · 实际消费 {data.spent} 币</p>
+            {shop && <p>本周已花 {data.weekly} 币 · {data.rules.weekLimit === null ? '不限额' : '每周限额 ' + data.rules.weekLimit + ' 币'}</p>}
+            {shop && !data.rules.exchange && <div className="flex flex-wrap gap-2">{supplies}</div>}
+          </div>
+          {history}
         </>}
         {sheet === 'buy' && food && <>
           <div className="grid justify-items-center gap-1">
@@ -227,7 +274,7 @@ export function ShopPanel({ model, id, layout = 'pet', onSheet }: {
             {receipt.stock !== null && <p>背包还有 {receipt.stock} 份</p>}
           </StickerCard>
           {receiptFood && guests.length > 0 && <Button size="3" color="teal" onClick={() => offer(receiptFood)}>现在喂食</Button>}
-          {shop ? <Button variant="soft" onClick={() => { open(null); setTab(0) }}>继续逛逛</Button> : visit}
+          {shop ? <Button variant="soft" onClick={() => { open(null); setTab('food') }}>继续逛逛</Button> : visit}
           {receiptFood && !guests.length && <Button asChild><Link href="/spirit-pets">去领养伙伴</Link></Button>}
         </>}
         {sheet === 'eat' && food && <>

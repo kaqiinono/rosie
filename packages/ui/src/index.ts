@@ -7,6 +7,7 @@ export { default as ProblemSolutionView } from './ProblemSolutionView'
 export type { SolutionPanelVariant } from './ProblemSolutionView'
 export {
   ArrowDownToLine,
+  ArrowRightLeft,
   ArrowUpToLine,
   BookOpen,
   Check,
@@ -29,6 +30,7 @@ export {
   Languages,
   List,
   ListMusic,
+  LockKeyhole,
   Moon,
   PanelRightClose,
   PanelRightOpen,
