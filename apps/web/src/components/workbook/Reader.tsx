@@ -7,7 +7,7 @@ import { PageShell } from '@rosie/ui'
 import { Button } from '@rosie/ui/themes'
 import { bookByPage, pageByKey, shelfHref, type Page } from '@rosie/workbook'
 import { Session } from '../workbook-preview/WorkbookPreview'
-import { cells, fresh, type Practice } from '../workbook-preview/practice'
+import { cells, fresh, nextStrokeQuestion, type Practice } from '../workbook-preview/practice'
 import { buildSheet, pageURL } from './material'
 import { waitForWorkbookSave, type Target } from './SaveIndicator'
 
@@ -45,7 +45,12 @@ function Load({owner,page,focus}: {owner:string; page:Page; focus:number}) {
         initial.priorSummary ??= data?.summary ?? null
         initial.dailyScope = true
       }
+      const current = sheet.questions[initial.index]
       if (focus>=0 && focus<sheet.questions.length) { initial.index=focus; initial.active=0 }
+      else if (current?.stroke && initial.answers[cells(current, initial.index)[0].key]?.text) {
+        const resume = nextStrokeQuestion(sheet, initial)
+        if (resume >= 0) { initial.index=resume; initial.active=0 }
+      }
       else if (skipOnOpen && !data?.attempt) {
         const first = sheet.questions.findIndex(q => !q.daily?.given.every(Boolean))
         if (first >= 0) initial.index=first

@@ -33,6 +33,7 @@ PDF 清单的 file 是相对源目录递归查找的文件名模式，必须唯�
 - single 与 columns 适合扫描件。sections 每行依次为起始页、组名、参考答案页码列表。各组按目录顺序每天一组。columns 默认双栏，从 threeFrom 起按三栏切。分区程序在行间空白中找切线，不保证一道题一个区域。
 - photos 适合逐页配对的 JPEG。见 [字音字形专项清单](g2a-cn-special.json) 和 [易错字、形近字、同音字专项清单](g2a-cn-confusables.json)。按清单中的文件名放好图片，用该清单代替导入命令中的 g2a.json。photos 数组顺序决定页码，每页的 group、image、answer 分别指定专项、空白卷和答案。横向答案可设 `rotateAnswer` 为 `90`（顺时针）或 `-90`（逆时针），仅在显示时旋转。原图直接存入受保护目录，备份脚本按目录上传同一份 JPEG。
 - 照片页可用 regions 分区，或设置 `"choices":true` 并在 `packages/workbook/src/chinese-choices.ts` 等题型文件按作答顺序登记整页题目。点选题填写 options，单字手写题填写 `kind: 'hanzi'` 并省略 options。混合页的两种题都在同一数组登记，逐空判分。
+- [二上笔顺专项](g2a-cn-strokes.json) 的原件为 `笔顺1.jpg` 和 `笔顺1答案.jpg`。答案显示时逆时针旋转 90 度。新增组时按原卷顺序追加照片页，在 `packages/workbook/src/stroke-choices.ts` 登记字、指定笔序和四个不同笔画，并在 Web 的 `workbook/StrokeExercise.tsx` 补齐新增笔形的 SVG 路径。
 - [二上重点词语和阅读理解](g2a-cn-practice.json) 从 `practice/` 导入。词语页的 `words` 按原卷顺序登记 `[答案,[x,y,w,h]]`，坐标使用 714 × 1010，保留全部 50 词。阅读页以 `"reading":true` 标明整篇配套的结构化题目，无答案图时不填 `answer`。按篇编号，第七篇展示名取自文中角色，原卷末两篇均印为「九」，目录按顺序编为九和十。
 - 需要转向、分页或合并照片时，`image` 和 `answer` 可以使用 `{"rotation":-90,"parts":[["甲.jpg",0.6,1],["乙.jpg",0,0.3]]}`。文件名须唯一且不含通配符。正数顺时针，负数逆时针。每段在转正后按起止高度占比截取，省略范围即整张。导入器调用 Node 和 Web 项目中 Next.js 使用的 sharp，把各段按顺序合到同一张受保护的题图中。再次导入相同原件和参数时沿用已生成的图片。单独运行备份脚本时，须传入同一批次清单和原件目录，以便同时备份这些 JPEG 原件和题图。
 - overrides 按自然页字符串键覆盖 refs 或 regions。每个区域形如 `["题目名",[x,y,w,h]]`，题面归一到 714 × 1010，覆盖时要给该页全部题区。samples 只供首批三个原型使用。人工点选题的坐标和答案见 packages/workbook/src/choices.ts，阅读页标记在同包 index.ts。

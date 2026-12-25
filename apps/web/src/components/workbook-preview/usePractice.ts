@@ -58,7 +58,7 @@ export function usePractice(page: number, owner: string, sheets: Sheet[], initia
     })
     const changes = Object.fromEntries(field.map((c,i) => [c.key,entries[i]]))
     update(prev => {
-      const checked = { ...prev.checked, [cell.question]: false }
+      const checked = { ...prev.checked, [cell.question]: !!question.stroke && !!next?.text }
       sheets[page].questions.forEach((q,i) => {
         if (q.distinctFrom === cell.question) checked[i] = false
       })
@@ -206,11 +206,12 @@ export function usePractice(page: number, owner: string, sheets: Sheet[], initia
     },
     write: (cell: Cell, strokes: Entry['strokes']) => save(cell,strokes.length ? { strokes, text: '' } : undefined,
       strokes.length > (practice.answers[cell.key]?.strokes.length ?? 0)),
-    type: (cell: Cell, text: string) => {
+    type: (cell: Cell, text: string, strokeOptions?: string[]) => {
       const current = practice.answers[cell.key]
       // Deleting the transcription to retype it must not erase the underlying pen strokes.
       save(cell,text || current?.strokes.length ? {
         ...current, strokes: current?.strokes ?? [], text, confirmed: true, reading: false,
+        ...(strokeOptions && { strokeOptions }),
       } : undefined)
     },
   }

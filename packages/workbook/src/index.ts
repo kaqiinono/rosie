@@ -1,5 +1,6 @@
 import catalog from './catalog.json'
 export { mathChoices, pageChoices } from './choices'
+export type { WorkbookChoice } from './choices'
 export { pageNotes, regionPolicy } from './corrections'
 
 export type Box = [number, number, number, number]

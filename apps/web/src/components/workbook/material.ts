@@ -1,4 +1,5 @@
 import { supabase } from '@rosie/core'
+import { textbookStrokeNames } from '@rosie/chinese'
 import { dailyWordScope, wordSamples } from '@rosie/chinese/daily-word-scope'
 import { isGuide, pageChoices, pageLabel, regionPolicy, type Page } from '@rosie/workbook'
 import { sheets, type Question, type Sheet } from '../workbook-preview/sheets'
@@ -83,12 +84,17 @@ export function buildSheet(page: Page,src: string): Sheet {
     name:pageLabel(page)+' · 考点清单',tab:page.group,image:{src},width:714,
     questions:[{title:'读一读例题和解题思路',guide:true,crop:[0,0,714,1010],fields:[],reference:''}],
   }
-  const choices = pageChoices(page.key)?.map(({title,crop,box,options,answer,reviewOnly}):Question => ({
-    title,crop,fields:[options ? {kind:'choice',box,options,count:1} : {kind:'hanzi',box,count:1}],
-    reviewOnly:reviewOnly ?? (answer==='?' ? '这道题有不同理解，请对照原卷讨论。' : undefined),
-    reference:answer==='?' ? '' : answer,
-    match:parts=>parts[0]===answer,
-  }))
+  const choices = pageChoices(page.key)?.map(({title,crop,box,options,answer,reviewOnly,stroke}):Question => {
+    if (stroke && textbookStrokeNames(stroke.char)[stroke.number - 1] !== answer) {
+      throw Error(`「${stroke.char}」的第 ${stroke.number} 笔与笔顺表不一致，请联系管理员复核。`)
+    }
+    return {
+      title,crop,stroke,fields:[options ? {kind:'choice',box,options,count:1} : {kind:'hanzi',box,count:1}],
+      reviewOnly:reviewOnly ?? (answer==='?' ? '这道题有不同理解，请对照原卷讨论。' : undefined),
+      reference:answer==='?' ? '' : answer,
+      match:parts=>parts[0]===answer,
+    }
+  })
   const words = page.words.map(([answer,box]) => dictation(page,answer,box))
   const zones: Question[] = page.regions.map(([title,crop],i) => ({
     title:page.key === 'g2a-cn-26' && i === 5 ? '七、找出不同类的词语。' : title,

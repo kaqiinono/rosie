@@ -18,12 +18,13 @@ import { Badge, Button, Progress, Spinner } from '@rosie/ui/themes'
 import AnswerEditor from './AnswerEditor'
 import { needsReview } from './cloudReview'
 import Paper from './Paper'
-import { cells, graded, summarize, type Cell } from './practice'
+import { cells, graded, nextStrokeQuestion, summarize, type Cell } from './practice'
 import { sheets as samples, type Sheet } from './sheets'
 import { SaveIndicator, type Target } from '../workbook/SaveIndicator'
 import { useLibrary } from '../workbook/useLibrary'
 import PageImages, { OriginalSheet } from '../workbook/PageImages'
 import { ReadingText } from '../workbook/ReadingExercise'
+import StrokeExercise from '../workbook/StrokeExercise'
 import { usePractice } from './usePractice'
 
 export default function WorkbookPreview() {
@@ -37,6 +38,8 @@ export function Session({ owner, target, sheets = samples, onRevision }: { owner
   const [zoom,setZoom] = useState(false)
   const [pan,setPan] = useState(false)
   const [listOpen,setListOpen] = useState(false)
+  const [autoStroke,setAutoStroke] = useState(true)
+  const [pendingStroke,setPendingStroke] = useState<number>()
   const [revealed,setRevealed] = useState<Record<string,boolean>>({})
   const listButton = useRef<HTMLButtonElement>(null)
   const sheet = sheets[page]
@@ -91,6 +94,8 @@ export function Session({ owner, target, sheets = samples, onRevision }: { owner
   }
   const previous = neighbor(-1)
   const next = neighbor(1)
+  const nextStroke = q.stroke ? nextStrokeQuestion(sheet, practice) : -1
+  function pauseStroke() { setPendingStroke(undefined) }
   const pending = Object.values(practice.reviews).filter(r => r?.pending).length
   const failure = Object.values(practice.reviews).find(r => r?.error)?.error
   const needsCloud = (i: number) => needsReview(sheet,i,stored,allowPageReview)
@@ -99,6 +104,7 @@ export function Session({ owner, target, sheets = samples, onRevision }: { owner
   const notice = '检查时仅将需要复核的笔迹或开放题作答发给智谱。'
 
   function showQuestion(i: number) {
+    pauseStroke()
     select(i)
     setListOpen(false)
     setPan(false)
@@ -133,12 +139,16 @@ export function Session({ owner, target, sheets = samples, onRevision }: { owner
           currentCells[active]?.field.fixedAnswer !== undefined ? currentCells[active].field.before :
           currentCells.length > 1 ? `第 ${active+1} / ${currentCells.length} 格` : ''}</span>}
       </div>
+      {q.stroke && <Button size="2" variant="soft" color={autoStroke ? 'teal' : 'gray'}
+        aria-pressed={autoStroke} onClick={() => setAutoStroke(!autoStroke)}>
+        自动下一题 · {autoStroke ? '开' : '关'}
+      </Button>}
       <OriginalSheet sheet={sheet}/>
     </div>
-    <h2 className="flex flex-wrap items-center justify-center gap-2 text-center text-xl font-bold">
+    {!q.stroke && <h2 className="flex flex-wrap items-center justify-center gap-2 text-center text-xl font-bold">
       {q.title}
       {showMarks && q.daily?.mark && <Badge color="teal" size="2">{statuses[index] === '选写' ? '全词选写' : q.daily.mark}</Badge>}
-    </h2>
+    </h2>}
     {q.reviewOnly && statuses[index] !== '选写' && <p className="text-center font-bold text-orange-800">{q.reviewOnly}可以继续作答，暂不计分。</p>}
     {q.selfOnly && <p className="text-center font-bold text-orange-800">{q.selfOnly}对照后可自评。</p>}
     {(q.reviewOnly || q.selfOnly) && statuses[index] === '未做' &&
@@ -147,12 +157,21 @@ export function Session({ owner, target, sheets = samples, onRevision }: { owner
       <Button variant="soft" color="gray" onClick={() => setZoom(!zoom)}>{zoom ? '适应宽度' : '放大练习区'}</Button>
       <Button variant={pan ? 'solid' : 'soft'} aria-pressed={pan} onClick={() => setPan(!pan)}>{pan ? '恢复书写' : '移动题图'}</Button>
     </div>}
-    {!sheet.readingPage && <div className="overflow-auto" key={index}>
+    {!sheet.readingPage && !q.stroke && <div className="overflow-auto" key={index}>
       <div style={q.region ? {minWidth: zoom ? Math.min(1024,q.crop[2]*2.6) : 0,pointerEvents:pan?'none':'auto'} : undefined}>
         <Paper {...paperProps} onSelect={select} />
       </div>
     </div>}
-    {q.region ? <div className="space-y-3">
+    {q.stroke ? <>
+      <StrokeExercise key={index} question={q} entry={practice.answers[currentCells[0].key]}
+        disabled={busy || reading} onCompare={pauseStroke} onRetry={retryQuestion}
+        onSubmit={(value, options) => {
+          type(currentCells[0], value, options)
+          if (autoStroke && nextStroke >= 0) setPendingStroke(index)
+        }}
+        onAdvance={pendingStroke === index && nextStroke >= 0 && !listOpen ? () => showQuestion(nextStroke) : undefined}/>
+      {navigation()}
+    </> : q.region ? <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-center gap-3">
         <Button color="gray" variant="soft" disabled={!lines.length} onClick={() => write(regionCell,lines.slice(0,-1))}>撤销一笔</Button>
         <Button color="gray" variant="soft" disabled={!lines.length} onClick={() => write(regionCell,[])}>清空本区</Button>
@@ -185,7 +204,7 @@ export function Session({ owner, target, sheets = samples, onRevision }: { owner
     {busy && <div className="flex justify-center">
       <Button variant="soft" color="gray" onClick={stop}><Spinner/>停止批改 · 剩 {pending} 题</Button>
     </div>}
-    {target && !practice.reviews[index]?.manualId && practice.checked[index] && statuses[index]==='再想想' &&
+    {target && !q.stroke && !practice.reviews[index]?.manualId && practice.checked[index] && statuses[index]==='再想想' &&
       <div className="text-center"><Button color="orange" variant="soft" disabled={busy || reading} onClick={retryQuestion}>
         清空这题重新练
       </Button></div>}
@@ -211,8 +230,8 @@ export function Session({ owner, target, sheets = samples, onRevision }: { owner
 
   return <PageShell title={book ? book.title : '果果的期末练习册'} backHref={target ? shelf : '/demos'} backLabel={target ? '返回书架' : '返回 Demo 总入口'}
     icon={<LearningIcon name="learn" size={30}/>} width={sheet.readingPage ? 'wide' : 'narrow'}
-    actions={<Button ref={listButton} disabled={sending} variant="soft" onClick={() => setListOpen(true)}><Grid2X2 size={16}/> 题卡</Button>}>
-    <div className="space-y-3 pb-8" inert={sending}>
+    actions={<Button ref={listButton} disabled={sending} variant="soft" onClick={() => { pauseStroke(); setListOpen(true) }}><Grid2X2 size={16}/> 题卡</Button>}>
+    <div className="space-y-3 pb-8" inert={sending} onClickCapture={pendingStroke === undefined ? undefined : pauseStroke}>
       {sheet.readingPage ? <div className="grid items-start gap-3 lg:grid-cols-2">
         <ReadingText page={sheet.readingPage} question={q} practice={practice} status={statuses[index]}
           disabled={busy || reading} onText={type} onActivate={i => select(index,i)}/>

@@ -13,6 +13,7 @@ export type Cell = {
 export type Entry = {
   strokes: readonly HandwritingStroke[]
   text: string
+  strokeOptions?: string[]
   reading?: boolean
   local?: string
   trace?: string
@@ -79,6 +80,17 @@ export function cells(q: Question, question: number): Cell[] {
       box: [x+offset*width,y,width,h],
     }))
   })
+}
+
+// 笔顺题点选后立即保存，快照可能仍停在演示中的题目。续练和自动切题都优先向后找，再补漏题。
+export function nextStrokeQuestion(sheet: Sheet, practice: Practice) {
+  const { index, answers } = practice
+  if (!sheet.questions[index]?.stroke) return -1
+  for (let step = 1; step < sheet.questions.length; step++) {
+    const i = (index + step) % sheet.questions.length
+    if (sheet.questions[i].stroke && !answers[cells(sheet.questions[i], i)[0].key]?.text) return i
+  }
+  return -1
 }
 
 // Older attempts could accept a cloud reading even when the local readings

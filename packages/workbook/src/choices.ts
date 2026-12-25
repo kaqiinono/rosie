@@ -1,5 +1,6 @@
 import type { Box } from './index'
 import { chineseChoices } from './chinese-choices'
+import { strokeChoices } from './stroke-choices'
 
 export type WorkbookChoice = {
   title: string
@@ -7,6 +8,7 @@ export type WorkbookChoice = {
   box: Box
   options: string[]
   answer: string
+  stroke?: { char: string; number: number; tip: string }
   reviewOnly?: string
 }
 
@@ -16,7 +18,7 @@ export type WorkbookItem = WorkbookChoice | (Omit<WorkbookChoice, 'options'> & {
 })
 
 export function pageChoices(key: string): WorkbookItem[] | undefined {
-  return chineseChoices(key) ?? mathChoices(key)
+  return strokeChoices(key) ?? chineseChoices(key) ?? mathChoices(key)
 }
 
 // Coordinates from a 714 px high rendering. The first item on pages 24 and 27 continues a stem.

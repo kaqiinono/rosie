@@ -1,6 +1,9 @@
 // @rosie/chinese — 生字认读/会写 + 古诗背诵
 import './chinese.css'
 
+export { CharacterChoiceExercise } from './special/ChoiceBoard'
+export { textbookStrokeNames } from './utils/strokeName'
+
 // Context
 export { ChineseProvider, useChineseContext } from './context/ChineseContext'
 

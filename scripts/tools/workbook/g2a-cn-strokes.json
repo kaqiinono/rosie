@@ -1,0 +1,12 @@
+[
+  {
+    "id": "g2a-cn-strokes",
+    "title": "语文 · 笔顺专项练习",
+    "subject": "语文",
+    "stage": "g2a",
+    "layout": "photos",
+    "photos": [
+      {"group":"笔顺专项练习（一）","image":"笔顺1.jpg","answer":"笔顺1答案.jpg","choices":true,"rotateAnswer":-90}
+    ]
+  }
+]

@@ -5,15 +5,17 @@ import type { CharacterJson } from 'hanzi-writer'
 import { Check, RotateCw, StickerCard } from '@rosie/ui'
 import { Button } from '@rosie/ui/themes'
 import { loadWritingCharacter, WritingGrid, WritingLayers } from '../components/chars/WritingLayers'
+import StrokeDemo from '../components/chars/StrokeDemo'
 import { strokeNames } from '../utils/strokeName'
 import type { CharacterChoice } from './characterChoices'
 
-function ChoiceCharacter({ char, choice, answered, reviewMs, onCompare }: {
+function ChoiceCharacter({ char, choice, answered, reviewMs, onCompare, onSequenceEnd }: {
   char: string
   choice: CharacterChoice
   answered: boolean
   reviewMs?: number
   onCompare: () => void
+  onSequenceEnd?: () => void
 }) {
   const [data, setData] = useState<CharacterJson | null>()
   const [playing, setPlaying] = useState(() => typeof window !== 'undefined' && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
@@ -30,6 +32,15 @@ function ChoiceCharacter({ char, choice, answered, reviewMs, onCompare }: {
   }, [char, choice.correct, index])
 
   const focus = answered ? index : undefined
+  useEffect(() => {
+    if (answered && data === null) onSequenceEnd?.()
+  }, [answered, data, onSequenceEnd])
+  if (data && focus !== undefined && onSequenceEnd) {
+    return <div onClickCapture={onCompare}>
+      <StrokeDemo char={char} data={data} size={128} edgeToEdge={false} startIndex={0}
+        target={focus} onFinish={onSequenceEnd} />
+    </div>
+  }
   return <div className="flex flex-col items-center gap-2">
     <WritingGrid reference width="clamp(7rem, 22dvh, 11rem)">
       {data ? <WritingLayers char={char} characterData={data} label={focus === undefined ? char : `${char}的第${choice.strokeNumber}笔`}
@@ -46,7 +57,7 @@ function ChoiceCharacter({ char, choice, answered, reviewMs, onCompare }: {
   </div>
 }
 
-export default function ChoiceBoard({ char, choice, saved: selection, reviewMs, nextStrokeChar, disabled, onSubmit, onCompare, footer }: {
+type ChoiceProps = {
   char: string
   choice: CharacterChoice
   saved?: string
@@ -56,18 +67,28 @@ export default function ChoiceBoard({ char, choice, saved: selection, reviewMs, 
   onSubmit: (selection: string) => void
   onCompare: () => void
   footer: ReactNode
-}) {
+  renderOption?: (value: string) => ReactNode
+  onSequenceEnd?: () => void
+}
+
+export default function ChoiceBoard(props: ChoiceProps) {
+  return <StickerCard className="mx-auto max-w-xl"><CharacterChoiceExercise {...props} /></StickerCard>
+}
+
+export function CharacterChoiceExercise({ char, choice, saved: selection, reviewMs, nextStrokeChar, disabled,
+  onSubmit, onCompare, footer, renderOption, onSequenceEnd }: ChoiceProps) {
   const answered = selection !== undefined
   const { strokeNumber, correct, options } = choice
   useEffect(() => {
     if (nextStrokeChar) void loadWritingCharacter(nextStrokeChar).catch(() => { /* Retry when displayed. */ })
   }, [nextStrokeChar])
 
-  return <StickerCard className="mx-auto max-w-xl space-y-4">
+  return <div className="space-y-4">
     <h2 className="text-center text-xl font-extrabold text-text-primary">
       「{char}」的{strokeNumber ? <>第 <strong className="text-orange-700">{strokeNumber}</strong> 笔</> : '部首'}是什么？
     </h2>
-    <ChoiceCharacter char={char} choice={choice} answered={answered} reviewMs={reviewMs} onCompare={onCompare} />
+    <ChoiceCharacter char={char} choice={choice} answered={answered} reviewMs={reviewMs} onCompare={onCompare}
+      onSequenceEnd={onSequenceEnd} />
     <div className="grid grid-cols-2 gap-3">
       {options.map(value => {
         const right = answered && value === correct
@@ -77,8 +98,9 @@ export default function ChoiceBoard({ char, choice, saved: selection, reviewMs, 
           color={right ? 'green' : wrong ? 'red' : answered ? 'gray' : 'orange'}
           aria-pressed={selection === value} aria-disabled={answered || disabled}
           onClick={() => { if (!answered && !disabled) onSubmit(value) }}>
-          {right && <Check className="hidden sm:block" size={20} />}
-          <span className={strokeNumber ? 'text-lg font-bold sm:text-xl' : 'text-3xl font-bold'}>{value}</span>
+          {right && !renderOption && <Check className="hidden sm:block" size={20} />}
+          {renderOption ? renderOption(value)
+            : <span className={strokeNumber ? 'text-lg font-bold sm:text-xl' : 'text-3xl font-bold'}>{value}</span>}
         </Button>
       })}
     </div>
@@ -88,5 +110,5 @@ export default function ChoiceBoard({ char, choice, saved: selection, reviewMs, 
       <span className="text-emerald-700"> 正确答案是「{correct}」</span>
     </p>}
     {answered && footer}
-  </StickerCard>
+  </div>
 }

@@ -1,5 +1,6 @@
 // Indexed by the published page key. Keep the original scans and imported catalog intact.
 export const pageNotes: Partial<Record<string,string>> = {
+  'g2a-cn-strokes-1': '批注卷第 24 题未填。“蛇”的第十笔是撇，最后一笔是竖弯钩。',
   'g2a-cn-special-2': '末题的“朝阳”指初升的太阳，“朝”与“朝霞”的“朝”都读 zhāo。',
   'g2a-cn-special-3': '第 4 题原卷选 D。“纸头”也可以成词，A 项缺少语境，本题留待复核，不计分。',
   'g2a-cn-1': '第二题，捕鱼读 bǔ，迎接读 yíng，教室读 jiào，教学生读 jiāo。第五题，“皮”第一笔是横钩。第八题，已印出的“的”不用再填。“跳”可写足字旁“𧾷”，也可写“足”。小蝌蚪可用“只、条、群”等量词。',

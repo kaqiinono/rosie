@@ -9847,5 +9847,26 @@
     "refs": []
    }
   ]
+ },
+ {
+  "id": "g2a-cn-strokes",
+  "title": "语文 · 笔顺专项练习",
+  "subject": "语文",
+  "stage": "g2a",
+  "pages": [
+   {
+    "key": "g2a-cn-strokes-1",
+    "page": 1,
+    "group": "笔顺专项练习（一）",
+    "sample": null,
+    "words": [],
+    "regions": [],
+    "image": "g2a-cn-strokes-1ef15a51433a65f9-1.jpg",
+    "refs": [
+     "g2a-cn-strokes-key-5827ed5252310629-1.jpg"
+    ],
+    "rotateAnswer": -90
+   }
+  ]
  }
 ]

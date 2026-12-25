@@ -1,3 +1,4 @@
+import type { WorkbookChoice } from '@rosie/workbook'
 import day from './day1.png'
 import division from './division.png'
 import pictures from './pictures.png'
@@ -24,6 +25,7 @@ export type ReadingControl =
 
 export type Question = {
   readingControl?: ReadingControl
+  stroke?: WorkbookChoice['stroke']
   daily?: { word: string; given: string[]; mark: string }
   region?: boolean
   guide?: boolean
