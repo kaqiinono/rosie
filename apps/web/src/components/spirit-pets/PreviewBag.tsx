@@ -14,12 +14,14 @@ export type Wallet = Portions & { coins: number; stock: Partial<Record<FoodId, n
 const supplies: Portions = { star: 500, moon: 100, sun: 20, cloud: 100, tomato: 20 }
 const products: Food[] = [
   { sku: 'apple', title: '普通苹果', price: 0, active: true, version: 1 },
+  { sku: 'strawberry', title: '甜甜草莓', price: 5, active: true, version: 1 },
   { sku: 'berry', title: '仙桃', price: 10, active: true, version: 1 },
-  { sku: 'cake', title: '百花蜜', price: 30, active: true, version: 1 },
+  { sku: 'cream_cake', title: '奶油蛋糕', price: 15, active: true, version: 1 },
   { sku: 'rainbow', title: '灵果', price: 20, active: true, version: 1 },
+  { sku: 'cake', title: '百花蜜', price: 30, active: true, version: 1 },
   { sku: 'lotus', title: '天山雪莲', price: 50, active: true, version: 1 },
-  { sku: 'banquet', title: '蟠桃盛宴', price: 150, active: true, version: 1 },
   { sku: 'feast', title: '灵宠盛宴', price: 60, active: true, version: 1 },
+  { sku: 'banquet', title: '蟠桃盛宴', price: 150, active: true, version: 1 },
 ]
 
 function restockWallet(wallet: Wallet): Wallet {

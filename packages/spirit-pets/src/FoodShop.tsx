@@ -2,7 +2,7 @@
 
 import { StickerCard } from '@rosie/ui'
 import { Button } from '@rosie/ui/themes'
-import { FoodArt, flavors, groupFood, type Food, type FoodId } from './FoodArt'
+import { FoodArt, FoodGrade, flavors, groupFood, type Food, type FoodId } from './FoodArt'
 import { ShopIcon } from './ShopIcon'
 
 type Props = {
@@ -26,7 +26,10 @@ export function FoodShop({ products, stock, select, disabled, claimed, free, sho
             <FoodArt id={p.sku} size={80} />
           </div>
           <div className="grid min-w-0 gap-1">
-            <h3 className="text-lg leading-tight font-black">{p.title}</h3>
+            <div className="flex flex-wrap items-center gap-1">
+              <h3 className="text-lg leading-tight font-black">{p.title}</h3>
+              <FoodGrade id={p.sku} />
+            </div>
             <p className="text-text-secondary text-[13px] text-balance">{flavors.apple.effect} · 每天一份，可以攒着用</p>
             {inventory}
           </div>
@@ -39,7 +42,8 @@ export function FoodShop({ products, stock, select, disabled, claimed, free, sho
       return <StickerCard key={p.sku} as="article" size="sm" tone={flavors[p.sku].tone}
         className="@container flex min-w-0 flex-col gap-2">
         <div className="grid justify-items-center gap-1 text-center">
-          <FoodArt id={p.sku} size={108} />
+          <FoodGrade id={p.sku} />
+          <FoodArt id={p.sku} size={96} />
           <h3 className="text-lg font-black">{p.title}</h3>
           <p className="text-text-secondary text-sm text-balance">{flavors[p.sku].effect}</p>
         </div>
@@ -65,8 +69,10 @@ export function FoodBag({ products, stock, select, disabled }: Props) {
   return <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
     {owned.map(p => <StickerCard key={p.sku} size="sm" tone={flavors[p.sku].tone}
       className="grid justify-items-center gap-2 text-center">
-      <FoodArt id={p.sku} size={90} />
+      <FoodGrade id={p.sku} />
+      <FoodArt id={p.sku} size={84} />
       <strong>{p.title} × {stock[p.sku]}</strong>
+      <span className="text-text-secondary text-sm">{flavors[p.sku].effect}</span>
       <Button size="3" disabled={disabled} onClick={() => select(p)}>{groupFood(p.sku) ? '一起聚餐' : '给它吃'}</Button>
     </StickerCard>)}
   </div>

@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server'
 import { createAdminSupabase, isAdminRequestUser, lookupUserFromRequest } from '@/lib/api-auth'
 import { isValidParentPin, verifyParentPin } from '@/lib/parent-pin'
-import type { FoodCode, ShopCommand, ShopRules } from '@rosie/rewards'
+import { foodCodes } from '@rosie/core/spirit-feeding'
+import type { ShopCommand, ShopRules } from '@rosie/rewards'
 
 const uuid = /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i
-const codes: FoodCode[] = ['apple', 'berry', 'cake', 'rainbow', 'feast', 'lotus', 'banquet']
 const labels = ['star', 'moon', 'sun', 'cloud'] as const
 const errors: Record<string, string> = {
   already_full: '已经吃饱啦，食物还在背包里。',
@@ -42,7 +42,7 @@ function normalize(input: ShopCommand): ShopCommand | null {
   if (!input || typeof input !== 'object') return null
   if (input.kind === 'buy') {
     if (typeof input.sku !== 'string' || !/^[a-z_]{1,24}$/.test(input.sku)) return null
-  } else if ('sku' in input && !codes.includes(input.sku)) return null
+  } else if ('sku' in input && !foodCodes.includes(input.sku)) return null
   if ('quantity' in input && !integer(input.quantity, 1, 99)) return null
   const reason = 'reason' in input && typeof input.reason === 'string' ? input.reason.trim() : ''
   if (reason.length > 120) return null
@@ -98,7 +98,9 @@ export async function readShop(req: Request) {
       || (filter !== null && !['buy','eat','exchange','grant','settings','claim','refund'].includes(filter))) {
     return reply({ error: '请检查查询条件。' }, 400)
   }
-  const { data, error } = await createAdminSupabase().rpc('rosie_shop_state', {
+  // Old clients cannot render the two new product codes.
+  const rpc = query.get('catalog') === '3' ? 'rosie_shop_state_v3' : 'rosie_shop_state'
+  const { data, error } = await createAdminSupabase().rpc(rpc, {
     p_owner: user.id, p_before: before ? Number(before) : null, p_filter: filter, p_lookup: lookup,
   })
   if (error || !data) return reply({ error: '钱包暂未同步，请重试。' }, 503)

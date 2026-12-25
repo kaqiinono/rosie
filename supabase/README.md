@@ -1,5 +1,7 @@
 # Supabase database migrations
 
+- `20261225152824_restore_spirit_strawberry_and_cream_cake.sql` 已应用至 rosie-tokyo。新版小铺返回九款食物，旧版保留七款兼容目录。已核对草莓及蛋糕订单剩余量、库存总量、钱包金额、历史回执与两个读取函数的访问权限。
+
 - `20261225152025_spirit_daily_growth.sql` 已应用至 rosie-tokyo。已核对 11 份档案的等级与本阶进度、每日额度、灵力、食物数值和函数权限。迁移未重发学习奖励、扣款或新增成长回执。
 
 - `20261224144008_chinese_parent_reviews.sql` 已应用至 rosie-tokyo。已回读迁移记录、原稿表、RLS、服务端权限和练习册批改触发器 `chinese_reading_review_result`。批改表初始为空，已有 2 页阅读进度保留。

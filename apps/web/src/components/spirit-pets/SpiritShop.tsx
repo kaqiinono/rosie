@@ -106,7 +106,7 @@ export function ShopPanel({ model, id, layout = 'pet', onSheet }: {
       setPin('')
       onSheet?.(true)
       setSheet(command.kind === 'eat' ? 'meal' : 'receipt')
-      if ((command.kind === 'exchange' || (command.kind === 'eat' && ['feast','banquet','cake'].includes(command.sku))) &&
+      if ((command.kind === 'exchange' || (command.kind === 'eat' && ['feast','banquet','cake','cream_cake'].includes(command.sku))) &&
           !state?.preferences.reduce && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) launchConfetti(24)
     } catch (cause) {
       setPin('')
