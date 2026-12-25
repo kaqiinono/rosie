@@ -11,12 +11,14 @@ interface Props {
   owner: string
   date: string
   compact?: boolean
+  /** Align the action with neighboring practice cards when their draft controls are visible. */
+  footerDisplay?: string
 }
 
-export default function WritingToday({ owner, date, compact = false }: Props) {
+export default function WritingToday({ owner, date, compact = false, footerDisplay }: Props) {
   const today = useTodayStr()
   const { week, reload } = useWritingWeek(owner, date, 'dashboard')
-  const spacing = compact ? 'mt-3' : 'mb-6'
+  const spacing = compact ? 'min-w-0' : 'mb-6'
   if (week?.failed) return (
     <StickerCard variant="soft" tone="warning" size="sm"
       className={spacing + ' flex flex-wrap items-center justify-between gap-2'}>
@@ -29,6 +31,31 @@ export default function WritingToday({ owner, date, compact = false }: Props) {
   const { days, scheduled, checked } = writingProgress(week.plan, week.dates)
   const day = days.find(item => item.date === date)
   if (!day?.goal) return null
+
+  if (compact && date === today) {
+    const action = day.done ? '查看作文' : day.count ? '继续写作' : '去写作'
+    return (
+      <StickerCard asChild interactive tone="sky" size="none" radius="md" elevation="sm"
+        className="flex min-w-0 flex-col overflow-hidden">
+        <Link href={'/english/writing?grade=' + grade} className="text-sky-900 no-underline"
+          aria-label={`英语写作 G${grade}，${day.count}/${day.goal} 课，本周已打卡 ${checked}/${scheduled} 天，${action}`}>
+          <div className="flex min-h-14 flex-1 flex-col justify-center gap-1.5 px-2.5 py-2 md:px-3">
+            <div className="flex flex-wrap items-center gap-x-1 text-sm font-black lg:text-base">
+              <LearningIcon name="plan" />英语写作
+              <span className="ml-auto text-xs whitespace-nowrap tabular-nums">
+                <strong className="text-lg leading-none">{day.count}</strong>/{day.goal}
+              </span>
+            </div>
+            <Progress size="1" color="sky" value={Math.min(100, day.count * 100 / day.goal)} aria-label="写作课完成进度" />
+            <span className="text-xs font-semibold">G{grade} · {day.done ? '已打卡' : `本周 ${checked}/${scheduled} 天`}</span>
+          </div>
+          {footerDisplay && <span className={footerDisplay + ' min-h-11 items-center justify-center border-t border-sky-200 bg-white/40 text-[13px] font-bold'}>
+            {action} ›
+          </span>}
+        </Link>
+      </StickerCard>
+    )
+  }
 
   const content = (
     <>

@@ -721,9 +721,10 @@ Both math and English share a weekly plan system with the same Thursday-start we
 - `WeeklyPlan` / `MathWeeklyPlan` — stored in Supabase (`weekly_plans` / `math_weekly_plans` tables); each plan includes `weekStartDay` and `newWordsPerDay`/`problemsPerDay` as dedicated integer columns
 - `useWeeklyPlan` / `useMathWeeklyPlan` — hooks managing plan generation and daily progress
 - The home page asynchronously loads the four daily progress cards (口算、英语、数学、语文)
-  above the menu, with direct practice links. The header offers cloud backup of unfinished practice.
-  Cards with local pending progress offer resume and clear actions. The chevron opens `/today` for plan
-  details and the 「记录」 entry.
+  above the menu, with direct practice links. The home header keeps account and reward controls together.
+  The plan heading opens `/today` and offers manual backup and offline sync. Home cards share a footer
+  only in rows with actionable drafts (two columns on mobile, one row on desktop). Keep clear actions
+  scoped to the confirmed subject and revisions. Preserve newer drafts and unsettled submissions.
 - The Chinese cards open the account's enabled plan, which can be either a daily roadmap or a saved special plan. The database limits both plan types to one enabled plan per account. The plan list also links directly to practice for paused plans.
 
 ### PWA

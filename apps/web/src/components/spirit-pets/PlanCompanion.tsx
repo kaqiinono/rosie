@@ -15,19 +15,19 @@ import { profileFor } from './personal'
 
 type Plan = NonNullable<ReturnType<typeof useTodayPlanOverview>['planSummary']>
 
-export function PlanCompanion({ plan }: { plan: Plan | null }) {
+export function PlanCompanion({ plan, compact = false }: { plan: Plan | null; compact?: boolean }) {
   const { user } = useAuth()
   const model = useSpiritPets()
   const { state } = model
   if (!user || !state) return null
   return <PendingEvolution key={user.id} model={model}>
     {plan && state.companion && state.preferences.mode !== 'off' &&
-      <DailyGreeting key={plan.day} owner={user.id} state={state} id={state.companion} plan={plan} />}
+      <DailyGreeting key={plan.day} owner={user.id} state={state} id={state.companion} plan={plan} compact={compact} />}
   </PendingEvolution>
 }
 
-function DailyGreeting({ owner, state, id, plan }: {
-  owner: string; state: SpiritState; id: PetId; plan: Plan
+function DailyGreeting({ owner, state, id, plan, compact }: {
+  owner: string; state: SpiritState; id: PetId; plan: Plan; compact: boolean
 }) {
   const { nick, profile, stage, progress } = profileFor(state,id)
   const { preferences } = state
@@ -77,7 +77,8 @@ function DailyGreeting({ owner, state, id, plan }: {
     state.mistakes.some(m => m.due) ? '今天有可以再试试的错题，我来陪你。' :
     pending.length ? '今天还有 ' + pending.length + ' 科，一起选一科吧！' : '今天想学点什么？'
   return <>
-    {preferences.speech && <div className="mb-2 flex items-center gap-2 text-sm font-bold text-text-secondary">
+    {preferences.speech && compact && <span className="sr-only">{nick} · {greeting}</span>}
+    {preferences.speech && !compact && <div className="mb-2 flex items-center gap-2 text-sm font-bold text-text-secondary">
       <SpiritSprite id={id} stage={stage} size={40} outfit={profile?.outfit} paused />
       <span>{nick} · {greeting}</span>
     </div>}

@@ -11,6 +11,7 @@ import {
   getTodayPlanSyncStatus,
   isChineseFreePracticeScope,
   isPendingUnsynced,
+  listTodayPendingBySubject,
   markLocalPendingSynced,
   migrateLegacyPlanPending,
   syncAllLocalPendingToCloud,
@@ -239,6 +240,110 @@ describe('clearTodayPlanSubjectPending — local', () => {
     // required: cleared === 0 and we must not treat stale as today-plan pending.
     expect(result.cleared).toBe(0)
     expect(getTodayPlanSyncStatus('user-1').math).toBe('none')
+  })
+})
+
+describe('today plan — confirmed draft resets', () => {
+  const savedAt = '2026-12-24T06:00:00.000Z'
+  const later = '2026-12-24T06:01:00.000Z'
+  const draft = envelope({ answers: [1, 2], idx: 2 }, savedAt)
+
+  function mockBackup(backup: PracticePendingEnvelope) {
+    const read = {
+      eq: vi.fn().mockReturnThis(),
+      maybeSingle: vi.fn().mockResolvedValue({ data: { stash: backup }, error: null }),
+    }
+    const remove = {
+      eq: vi.fn().mockReturnThis(), or: vi.fn().mockReturnThis(), select: vi.fn().mockReturnThis(),
+      maybeSingle: vi.fn().mockResolvedValue({ data: { scope_key: 'daily' }, error: null }),
+    }
+    from.mockReturnValue({ select: () => read, delete: () => remove })
+    return { read, remove }
+  }
+
+  it('groups only the owner’s eligible plans and retains cross-day adaptive and unsettled drafts', () => {
+    const earlier = { ...draft, date: '2020-01-01' }
+    writeLocalPending('u', 'calc', 'daily', earlier)
+    writeLocalPending('other', 'calc', 'daily', draft)
+    writeLocalPending('u', 'english_weekly', 'week', draft)
+    writeLocalPending('u', 'english_adaptive', 'adaptive', earlier)
+    writeLocalPending('u', 'math', 'queue:sea', draft)
+    writeLocalPending('u', 'chinese', 'g1b|p=free', draft)
+    writeLocalPending('u', 'chinese', 'g1b|p=plan', { ...earlier, awaitingSettlement: true })
+
+    const groups = listTodayPendingBySubject('u')
+    expect(groups.calc).toEqual([])
+    expect(groups.math).toEqual([])
+    expect(groups.english.map(item => item.scopeKey).sort()).toEqual(['adaptive', 'week'])
+    expect(groups.chinese).toMatchObject([{ scopeKey: 'g1b|p=plan', envelope: { awaitingSettlement: true } }])
+    expect(listTodayPendingBySubject(null)).toEqual({ calc: [], math: [], english: [], chinese: [] })
+  })
+
+  it.each([savedAt, later])('keeps changed answers saved at %s after the dialog opened', async time => {
+    writeLocalPending('u', 'calc', 'daily', draft)
+    const confirmed = listTodayPendingBySubject('u').calc
+    const changed = envelope({ answers: [1, 2, 3], idx: 3 }, time)
+    writeLocalPending('u', 'calc', 'daily', changed)
+    expect(await clearTodayPlanSubjectPending('u', 'calc', TODAY, confirmed)).toEqual({ cleared: 0, failed: 1 })
+    expect(from).not.toHaveBeenCalled()
+    expect(readLocalPending('u', 'calc', 'daily')).toEqual(changed)
+  })
+
+  it('deletes the matching revision despite JSONB key order and leaves newly added scopes alone', async () => {
+    writeLocalPending('u', 'calc', 'daily', draft)
+    const confirmed = listTodayPendingBySubject('u').calc
+    writeLocalPending('u', 'calc', 'later', draft)
+    const { remove } = mockBackup(envelope({ idx: 2, answers: [1, 2] }, savedAt))
+    expect(await clearTodayPlanSubjectPending('u', 'calc', TODAY, confirmed)).toEqual({ cleared: 1, failed: 0 })
+    expect(remove.eq).toHaveBeenCalledWith('user_id', 'u')
+    expect(remove.eq).toHaveBeenCalledWith('kind', 'calc')
+    expect(remove.eq).toHaveBeenCalledWith('scope_key', 'daily')
+    expect(remove.eq).toHaveBeenCalledWith('saved_at', savedAt)
+    expect(remove.or).toHaveBeenCalledWith(expect.stringContaining('awaitingSettlement'))
+    expect(remove.maybeSingle).toHaveBeenCalledTimes(1)
+    expect(readLocalPending('u', 'calc', 'daily')).toBeNull()
+    expect(readLocalPending('u', 'calc', 'later')).toEqual(draft)
+  })
+
+  it.each([
+    ['newer', { ...draft, savedAt: later }],
+    ['changed at the same time', envelope({ answers: [2, 1], idx: 2 }, savedAt)],
+    ['awaiting settlement', { ...draft, awaitingSettlement: true }],
+  ] as const)('keeps both copies when the cloud draft is %s', async (_reason, backup) => {
+    writeLocalPending('u', 'calc', 'daily', draft)
+    const confirmed = listTodayPendingBySubject('u').calc
+    const { remove } = mockBackup(backup)
+    expect(await clearTodayPlanSubjectPending('u', 'calc', TODAY, confirmed)).toEqual({ cleared: 0, failed: 1 })
+    expect(remove.eq).not.toHaveBeenCalled()
+    expect(readLocalPending('u', 'calc', 'daily')).toEqual(draft)
+  })
+
+  it('protects unsettled work and counts successes separately when a cloud delete loses a race', async () => {
+    const finished = { ...draft, awaitingSettlement: true }
+    writeLocalPending('u', 'english_adaptive', 'completed', finished)
+    writeLocalPending('u', 'english_adaptive', 'changed', draft)
+    writeLocalPending('u', 'english_weekly', 'week', draft)
+    const confirmed = listTodayPendingBySubject('u').english
+    const { read, remove } = mockBackup(draft)
+    remove.maybeSingle.mockResolvedValueOnce({ data: null, error: null })
+    expect(await clearTodayPlanSubjectPending('u', 'english', TODAY, confirmed)).toEqual({ cleared: 1, failed: 2 })
+    expect(read.maybeSingle).toHaveBeenCalledTimes(1)
+    expect(readLocalPending('u', 'english_adaptive', 'completed')).toEqual(finished)
+    expect(readLocalPending('u', 'english_adaptive', 'changed')).toEqual(draft)
+    expect(readLocalPending('u', 'english_weekly', 'week')).toBeNull()
+  })
+
+  it('preserves the local revision written during a cloud deletion', async () => {
+    writeLocalPending('u', 'calc', 'daily', draft)
+    const confirmed = listTodayPendingBySubject('u').calc
+    const changed = { ...draft, savedAt: later }
+    const { remove } = mockBackup(draft)
+    remove.maybeSingle.mockImplementationOnce(async () => {
+      writeLocalPending('u', 'calc', 'daily', changed)
+      return { data: { scope_key: 'daily' }, error: null }
+    })
+    expect(await clearTodayPlanSubjectPending('u', 'calc', TODAY, confirmed)).toEqual({ cleared: 0, failed: 1 })
+    expect(readLocalPending('u', 'calc', 'daily')).toEqual(changed)
   })
 })
 

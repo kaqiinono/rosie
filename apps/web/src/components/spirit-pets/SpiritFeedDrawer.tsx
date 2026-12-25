@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useRef, useState, type RefObject } from 'react'
+import { useRef, useState, type ReactNode, type RefObject } from 'react'
 import { useAuth } from '@rosie/core'
 import { AppDialog, StickerCard } from '@rosie/ui'
 import { Badge, Button, Spinner } from '@rosie/ui/themes'
@@ -17,12 +17,13 @@ type DrawerProps = {
   model: SpiritModel
   id: SpiritPetId
   gift?: PracticeGift
+  petActions?: ReactNode
   onClose: () => void
   returnFocusRef: RefObject<HTMLElement | null>
   onFed?: (notice: string) => void
 }
 
-export function SpiritFeedDrawer({ model, id, gift, onClose, returnFocusRef, onFed }: DrawerProps) {
+export function SpiritFeedDrawer({ model, id, gift, petActions, onClose, returnFocusRef, onFed }: DrawerProps) {
   const { user } = useAuth()
   const [confirming,setConfirming] = useState(false)
   const { state, loading, busy, error, refresh, mutate } = model
@@ -88,6 +89,7 @@ export function SpiritFeedDrawer({ model, id, gift, onClose, returnFocusRef, onF
       onOpenChange={open => { if (!open && !busy && !confirming) finish() }}
     >
       <div className="mx-auto grid w-full max-w-lg gap-3">
+        {profile && !loading && !busy && !confirming && !receipt && !error && petActions}
         {confirming ? <span role="status"><Spinner /> 正在准备成长记录…</span> :
           receipt?.event ? <EvolutionReceipt model={model} event={receipt.event} close={finish} learning={!!gift} /> :
           receipt ? (

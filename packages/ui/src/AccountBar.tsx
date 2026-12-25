@@ -9,19 +9,25 @@ import { Button, IconButton } from './themes'
 
 type AccountBarProps = {
   /** `header` — compact neutral chrome for in-page toolbars (e.g. math lesson nav). */
-  variant?: 'default' | 'header' | 'menu'
+  variant?: 'default' | 'header' | 'menu' | 'home'
   menuIcon?: ReactNode
 }
 
 export default function AccountBar({ variant = 'default', menuIcon }: AccountBarProps) {
   const { user, accounts, loading } = useAuth()
   const { isImmersive } = useImmersive()
+  const home = variant === 'home'
 
   if (loading || isImmersive) return null
   if (!user) {
     if (variant === 'menu') return null
     return (
-      <Button asChild variant="soft" color="gray">
+      <Button
+        asChild
+        variant={home ? 'solid' : 'soft'}
+        color={home ? 'jade' : 'gray'}
+        className={home ? 'min-h-11' : undefined}
+      >
         <Link href="/auth"><UserRound size={16} aria-hidden />登录</Link>
       </Button>
     )
@@ -34,6 +40,22 @@ export default function AccountBar({ variant = 'default', menuIcon }: AccountBar
     <IconButton type="button" size="2" color="gray" variant="soft" aria-label="账号菜单" className="print:hidden">
       {menuIcon ?? <UserRound size={16} aria-hidden />}
     </IconButton>
+  ) : home ? (
+    <Button
+      type="button"
+      size="2"
+      variant="solid"
+      color="jade"
+      title={username}
+      aria-label={`账号菜单，当前账号 ${username}`}
+      className="min-h-11 min-w-0 max-w-[28%] shrink-0 md:max-w-48"
+    >
+      <span className="flex min-w-0 items-center gap-1 md:gap-1.5">
+        <UserRound size={17} aria-hidden className="hidden shrink-0 max-[300px]:block md:block" />
+        <span className="truncate max-[300px]:hidden">{username}</span>
+        <ChevronDown size={14} aria-hidden className="shrink-0 max-[300px]:hidden" />
+      </span>
+    </Button>
   ) : (
     <Button
       type="button"
@@ -51,5 +73,5 @@ export default function AccountBar({ variant = 'default', menuIcon }: AccountBar
     </Button>
   )
 
-  return <AccountDialog trigger={trigger} showHome={variant !== 'default'} />
+  return <AccountDialog trigger={trigger} showHome={variant === 'header' || variant === 'menu'} />
 }

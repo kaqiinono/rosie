@@ -1,9 +1,10 @@
 'use client'
 
+import Image from 'next/image'
 import { usePathname } from 'next/navigation'
 import AccountBar from './AccountBar'
 import { StarHud } from '@rosie/rewards'
-import { useImmersive } from '@rosie/core'
+import { useAuth, useImmersive } from '@rosie/core'
 
 function showsGlobalChrome(pathname: string): boolean {
   return pathname === '/'
@@ -12,16 +13,22 @@ function showsGlobalChrome(pathname: string): boolean {
 export default function TopRightBar() {
   const pathname = usePathname()
   const { isImmersive } = useImmersive()
-  if (isImmersive || !showsGlobalChrome(pathname)) return null
+  const { user, loading } = useAuth()
+  if (loading || isImmersive || !showsGlobalChrome(pathname)) return null
 
   return (
-    <div
-      className="pointer-events-none fixed top-3 left-1/2 z-50 flex w-[calc(100%-2.5rem)] max-w-[1040px] items-center justify-end gap-1.5 -translate-x-1/2"
+    <header
+      aria-label="账号与奖励"
+      className="border-kid-line sticky top-0 z-30 border-b-2 bg-white px-3.5 pt-[env(safe-area-inset-top)] max-[366px]:px-2.5 sm:px-5 print:hidden"
     >
-      <div className="pointer-events-auto flex items-center gap-1.5">
-        <StarHud />
-        <AccountBar />
+      <div className="mx-auto flex min-h-14 max-w-[1040px] items-center justify-end gap-2 py-1.5 md:min-h-16 md:gap-5">
+        <h1 className="mr-auto hidden shrink-0 items-center gap-2 text-xl font-black tracking-wide text-[#602319] md:flex">
+          <Image src="/home-stickers/rosie-star.webp" alt="" width={46} height={38} unoptimized />
+          炸弹乐园
+        </h1>
+        {user && <StarHud layout="home" />}
+        <AccountBar variant="home" />
       </div>
-    </div>
+    </header>
   )
 }

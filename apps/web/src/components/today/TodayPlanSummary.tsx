@@ -2,7 +2,7 @@
 
 import Image from 'next/image'
 import Link from 'next/link'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { businessDate, useTodayStr, useAuth } from '@rosie/core'
 import { useWeeklyPlan } from '@rosie/english/hooks/useWeeklyPlan'
 import { useAdaptiveTodayProgress } from '@rosie/english/hooks/useAdaptiveTodayProgress'
@@ -30,7 +30,7 @@ import { buildTodayPlanCards, checkedHomeworkCard, TodayPlanOverviewCards } from
 import { useHomeworkCompletions } from '@/lib/time-tree/planSync'
 import TodayProgressBackup from './TodayProgressBackup'
 import { useAdaptiveDailyHistory } from './useAdaptiveDailyHistory'
-import { ChevronDown, RotateCw } from '@rosie/ui'
+import { AppDialog, ChevronRight, Ellipsis, RotateCw } from '@rosie/ui'
 import { Button, IconButton } from '@rosie/ui/themes'
 import { useOfflinePreparation } from '@/components/offline/OfflinePreparation'
 import { homeIllustrations } from '@/components/home/homeIllustrations'
@@ -302,6 +302,8 @@ export function useTodayPlanOverview(date?: string) {
         ...card,
         href: card.key !== 'chinese' && subjectHasPlan[card.key] ? card.href : null,
         resumeHref: card.key === 'chinese' ? null : card.resumeHref,
+        loading: true,
+        allDone: false,
         done: null,
         total: null,
         subtitle: '正在读取进度…',
@@ -385,6 +387,9 @@ export default function TodayPlanSummary() {
   const { user } = useAuth()
   const { today, planSummary, overviewCards, subjectHasPlan, offlineReady, englishPlan, mathProblems } = useTodayPlanOverview()
   const homeCards = overviewCards.filter((card) => subjectHasPlan[card.key])
+  const [manage, setManage] = useState(false)
+  const menuButton = useRef<HTMLButtonElement>(null)
+  const remaining = planSummary?.subjects.filter(item => item.status === 'pending').length
   const [resetToast, setResetToast] = useState<string | null>(null)
   const offline = useOfflinePreparation({
     day: today, cards: overviewCards, englishPlan,
@@ -398,25 +403,51 @@ export default function TodayPlanSummary() {
   }, [resetToast])
 
   return <>
-    <TodayProgressBackup renderHeader={(backupButton) => (
-      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <h2 className="text-text-primary flex shrink-0 items-center gap-1.5 text-base leading-tight font-black sm:text-lg">
-          <Image src={homeIllustrations.calendar} alt="" width={27} height={27} unoptimized />
-          今日计划
-        </h2>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          {backupButton}
-          <Button size="1" variant="soft" color="gray" radius="full" disabled={!offline.canSync} onClick={offline.sync}>
-            <RotateCw size={14} aria-hidden="true" className={offline.busy ? 'motion-safe:animate-spin' : undefined} />
-            {offline.busy ? '离线同步中…' : '离线同步'}
-          </Button>
-          <IconButton asChild size="1" variant="soft" color="gray" radius="full">
-            <Link href="/today" aria-label="查看全部计划">
-              <ChevronDown size={16} aria-hidden="true" className="-rotate-90" />
+    <TodayProgressBackup renderHeader={(backupButton, pendingCount, feedback) => (
+      <>
+        <div className="mb-1 flex min-h-11 flex-wrap items-center justify-between gap-x-2">
+          <h2 className="text-text-primary text-lg font-black sm:text-xl">
+            <Link href="/today" aria-label="查看全部今日计划"
+              className="flex min-h-11 items-center gap-1.5 text-inherit no-underline">
+              <Image src={homeIllustrations.calendar} alt="" width={25} height={25} unoptimized />
+              今日计划 <ChevronRight size={16} aria-hidden className="text-text-secondary" />
             </Link>
-          </IconButton>
+          </h2>
+          <div className="flex items-center gap-2">
+            {pendingCount > 0 ? backupButton : planSummary && planSummary.subjects.length > 0 && (
+              <span className="text-text-secondary text-[13px] font-bold">
+                {remaining ? `还有 ${remaining} 科` : '全部完成'}
+              </span>
+            )}
+            <IconButton ref={menuButton} aria-haspopup="dialog" aria-label="计划管理、备份和离线同步"
+              size="3" radius="full" variant="soft" color="gray" onClick={() => setManage(true)}>
+              <Ellipsis size={19} aria-hidden />
+            </IconButton>
+          </div>
         </div>
-      </div>
+        {!manage && feedback}
+        <AppDialog open={manage} onOpenChange={setManage} title="管理今日计划" returnFocusRef={menuButton}
+          presentation="bottom-drawer" compactBottomDrawer centerBottomDrawerOnDesktop>
+          <div className="grid gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <span>将未完成的练习保存到云端</span>
+              {backupButton}
+            </div>
+            {feedback}
+            <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <span>下载今日练习，方便离线使用</span>
+              <Button size="2" variant="soft" color="gray" radius="full" disabled={!offline.canSync} onClick={offline.sync}>
+                <RotateCw size={15} aria-hidden className={offline.busy ? 'motion-safe:animate-spin' : undefined} />
+                {offline.busy ? '离线同步中…' : '离线同步'}
+              </Button>
+            </div>
+            {(offline.saved || offline.error) && <p className="text-text-secondary text-xs" role="status">
+              {[offline.saved, offline.error].filter(Boolean).join(' · ')}
+            </p>}
+            <Button asChild size="3"><Link href="/today">查看完整计划和记录</Link></Button>
+          </div>
+        </AppDialog>
+      </>
     )} />
     {resetToast && (
       <p className="mb-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900"
@@ -424,19 +455,19 @@ export default function TodayPlanSummary() {
         {resetToast}
       </p>
     )}
-    <PlanCompanion plan={planSummary} />
+    <PlanCompanion plan={planSummary} compact />
     <TodayPlanOverviewCards
       cards={homeCards}
-      className="grid grid-cols-2 gap-3 max-sm:[&>:last-child:nth-child(odd)]:col-span-full sm:grid-flow-col sm:auto-cols-fr sm:grid-cols-none"
+      className="grid grid-cols-2 gap-2.5 max-md:[&>:last-child:nth-child(odd)]:col-span-full md:grid-flow-col md:auto-cols-fr md:grid-cols-none md:gap-3 md:max-lg:has-[>:nth-child(5)]:grid-flow-row md:max-lg:has-[>:nth-child(5)]:grid-cols-4 md:max-lg:[&>:nth-child(5)]:col-span-full"
       subjectIllustrations={homeIllustrations}
       linkable
-      showProgressPercent
+      compactHome
+      renderTrailingCard={footerDisplay => user && (
+        <WritingToday owner={user.id} date={today} compact footerDisplay={footerDisplay} />
+      )}
       allowReset
       onResetToast={setResetToast}
     />
-    {user && <WritingToday owner={user.id} date={today} compact />}
-    {(offline.saved || offline.error) && <p className="text-text-secondary mt-2 text-xs" role="status">
-      {[offline.saved, offline.error].filter(Boolean).join(' · ')}
-    </p>}
+    {offline.error && !manage && <p className="mt-2 text-sm text-rose-800" role="status">{offline.error}</p>}
   </>
 }
