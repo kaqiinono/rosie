@@ -1,5 +1,7 @@
 /* The track, silhouettes and captions share the duration set by SpiritAwakening. */
 .awakening-surface,
+.awakening-opening,
+.awakening-arrival-video,
 .awakening-caption,
 .awakening-guardian,
 .awakening-next,
@@ -17,10 +19,14 @@
   opacity: 1;
 }
 
-/* The renderer hands off at the same pose, with only one surface visible. */
+/* Keep the HD portrait under its matching video until the first frame is ready.
+   Both videos contain the sky, so neither can overlap the particle pass. */
 .spirit-awakening[data-engine="particles"]:not([data-state="loading"]) {
-  :is(.awakening-first, .awakening-next) { opacity: 0; }
-  .awakening-surface:not([hidden]) { opacity: 1; }
+  [data-phase="particles"] .awakening-first,
+  [data-phase="arrival"] .awakening-first { opacity: 0; }
+  [data-phase="particles"] .awakening-surface,
+  [data-phase="arrival"] .awakening-next { opacity: 1; }
+  [data-phase="arrival"] .awakening-arrival-video { transition: opacity .12s ease-in-out; }
 }
 
 .spirit-awakening[data-state="playing"] {

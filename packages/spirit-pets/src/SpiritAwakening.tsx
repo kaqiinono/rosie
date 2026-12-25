@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { RotateCw, StickerCard } from '@rosie/ui'
 import { Badge, Button } from '@rosie/ui/themes'
 import { AwakeningEmblem, GuardianCrest, themes } from './AwakeningArt'
-import { awakeningSeconds, prepareAwakening, wakeAt } from './awakeningIdle'
+import { awakeningSeconds, prepareAwakening } from './awakeningIdle'
 import { createAwakeningRenderer } from './awakeningRenderer'
 import { spiritById } from './catalog'
 import { evolutionMessages } from './evolutionMessages'
@@ -64,10 +64,11 @@ function Sequence({ event, nick, reduce, finish, finishText, actions, result, ne
   const [skyReady, setSkyReady] = useState(false)
   const [engine, setEngine] = useState<'waiting' | 'particles' | 'fade'>('waiting')
   const canvas = useRef<HTMLCanvasElement>(null)
-  const idle = useRef<HTMLCanvasElement>(null)
+  const stage = useRef<HTMLDivElement>(null)
+  const opening = useRef<HTMLVideoElement>(null)
+  const arrival = useRef<HTMLVideoElement>(null)
   const track = useRef<HTMLDivElement>(null)
-  const render = useRef<((seconds: number) => boolean) | null>(null)
-  const elapsed = useRef(0)
+  const motion = useRef<ReturnType<typeof prepareAwakening> | null>(null)
   const [finished, setFinished] = useState(false)
   const done = quiet || finished
   const running = !done && skyReady && engine !== 'waiting'
@@ -87,61 +88,56 @@ function Sequence({ event, nick, reduce, finish, finishText, actions, result, ne
 
   useEffect(() => {
     const surface = canvas.current
-    const poses = idle.current
-    if (!surface || !poses || !before || !after || quiet) return
+    const host = stage.current, first = opening.current, last = arrival.current
+    if (!surface || !host || !first || !last || !before || !after || quiet) return
     let scene: ReturnType<typeof createAwakeningRenderer> | undefined
-    let motion: ReturnType<typeof prepareAwakening> | undefined
-    let cancelled = false
     const fallback = () => {
-      cancelled = true
+      motion.current?.dispose()
+      motion.current = null
       setEngine('fade')
     }
     surface.addEventListener('webglcontextlost', fallback)
     const init = requestAnimationFrame(() => {
       try {
-        const first = { image: before, box: pet.stages[from - 1].artBox, loop: asset(event.pet, from).loop }
-        const last = { image: after, box: pet.stages[to - 1].artBox, loop: asset(event.pet, to).loop }
-        scene = createAwakeningRenderer(surface, event.pet, first, last, theme)
+        scene = createAwakeningRenderer(surface, event.pet,
+          { image: before, box: pet.stages[from - 1].artBox },
+          { image: after, box: pet.stages[to - 1].artBox }, theme)
         scene.draw(0)
-        motion = prepareAwakening(poses, surface, first, last, scene.draw)
-        void motion.ready.then(draw => {
-          if (cancelled) return
-          render.current = draw
-          setEngine('particles')
-        })
+        motion.current = prepareAwakening(host, first, last, scene.draw)
+        setEngine('particles')
       } catch { fallback() }
     })
     return () => {
-      cancelled = true
       cancelAnimationFrame(init)
       surface.removeEventListener('webglcontextlost', fallback)
-      motion?.dispose()
+      motion.current?.dispose()
+      motion.current = null
       scene?.dispose()
-      render.current = null
     }
   }, [after, before, event.pet, from, pet, quiet, theme, to])
 
   useLayoutEffect(() => {
-    const paint = render.current
-    if (quiet || (!running && !done) || engine !== 'particles' || !paint) return
-    // The progress bar is the clock until the result takes over at exactly 6s.
-    const clock = track.current?.getAnimations?.()[0]
-    let last = performance.now()
-    let frame = 0
-    const draw = (now: number) => {
-      if (done) {
-        // Skipping before the reveal should start at rest, not 12 frames into the loop.
-        elapsed.current = Math.max(wakeAt, elapsed.current) + Math.max(0, now - last) / 1000
-      } else {
-        const t = clock?.effect?.getComputedTiming().progress
-        if (t == null) { setEngine('fade'); return }
-        elapsed.current = t * awakeningSeconds
-      }
-      last = now
-      const moving = paint(elapsed.current)
-      if (!hidden && (!done || moving)) frame = requestAnimationFrame(draw)
+    const playback = motion.current
+    if (quiet || (!running && !done) || engine !== 'particles' || !playback) return
+    // Native playback continues after the ceremony without a per-frame canvas copy.
+    if (done) {
+      playback.draw(awakeningSeconds, hidden)
+      return
     }
-    draw(last)
+    const clock = track.current?.getAnimations?.()[0]
+    let frame = 0
+    const draw = () => {
+      const t = clock?.effect?.getComputedTiming().progress
+      if (t == null) {
+        playback.dispose()
+        motion.current = null
+        setEngine('fade')
+        return
+      }
+      playback.draw(t * awakeningSeconds, hidden)
+      if (!hidden) frame = requestAnimationFrame(draw)
+    }
+    draw()
     return () => cancelAnimationFrame(frame)
   }, [done, engine, hidden, quiet, running])
 
@@ -156,13 +152,16 @@ function Sequence({ event, nick, reduce, finish, finishText, actions, result, ne
       style={{ '--awakening-time': awakeningSeconds + 's' } as CSSProperties}
       data-state={done ? 'result' : running ? 'playing' : 'loading'} data-engine={quiet ? 'fade' : engine} data-paused={hidden}>
       <StickerCard size="none" tone="sky" elevation="flat" className="relative aspect-video overflow-hidden">
-        <div aria-hidden="true" className="absolute inset-0">
+        <div ref={stage} aria-hidden="true" className="absolute inset-0">
           <Image src="/pets/spirits/awakening-sky.png" alt="" fill unoptimized loading="eager"
             className="object-cover" onLoad={() => setSkyReady(true)} onError={() => setSkyReady(true)} />
           {!quiet && <Form id={event.pet} stage={from} ready={setBefore} />}
           <Form id={event.pet} stage={to} incoming ready={setAfter} />
           {!quiet && <>
-            <canvas ref={idle} className="awakening-surface absolute inset-0 size-full" />
+            <video ref={opening} src={asset(event.pet, from).video} muted playsInline preload="auto"
+              className="awakening-opening pointer-events-none absolute inset-0 size-full object-fill" />
+            <video ref={arrival} src={asset(event.pet, to).video} muted playsInline loop preload="auto"
+              className="awakening-arrival-video pointer-events-none absolute inset-0 size-full object-fill" />
             <canvas ref={canvas} className="awakening-surface absolute inset-0 size-full" />
           </>}
           {guardian && <GuardianCrest />}
@@ -173,7 +172,7 @@ function Sequence({ event, nick, reduce, finish, finishText, actions, result, ne
         <Badge color="gray" size="2">Lv.{from}</Badge>
         <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-amber-100">
           <div ref={track} className="awakening-track size-full rounded-full" style={{ backgroundColor: theme.ink }}
-            onAnimationEnd={() => { elapsed.current = awakeningSeconds; setFinished(true) }} />
+            onAnimationEnd={() => setFinished(true)} />
         </div>
         <Badge color={guardian ? 'amber' : 'teal'} size="2">Lv.{to}</Badge>
       </div>

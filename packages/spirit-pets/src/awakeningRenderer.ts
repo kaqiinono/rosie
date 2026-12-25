@@ -4,7 +4,7 @@ import { ids, type PetId } from './growth'
 
 export type Portrait = { image: HTMLImageElement; box: number[] }
 
-export function place(ctx: CanvasRenderingContext2D, { image, box }: Portrait) {
+function place(ctx: CanvasRenderingContext2D, { image, box }: Portrait) {
   const [cx, cy, w, h] = box
   const { width, height } = ctx.canvas
   const scale = Math.min(w * width / image.naturalWidth, h * height / image.naturalHeight) / 100

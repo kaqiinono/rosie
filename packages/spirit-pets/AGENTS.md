@@ -20,5 +20,5 @@
 - 成长相册从 `/api/spirit-pets/album` 分页读取。拍照与穿戴由 `change_spirit_pet` 保存。教学复用已练题库和手写板，`/api/spirit-pets/teach` 只提交到独立教学表，不写学科成绩或貔貅奖励。
 - `/demos` 进入 `/dev-preview/spirit-pets` 后由 `SpiritPreview` 显式启用 `previewAll`。`previewGrowth.ts` 模拟到账、单次升阶、跨天衰减、连续练习恢复与假期保护。技能重播仅限预览页。预览不访问个人灵宠接口，不持久化进度。
 - 正式升级、恢复形态和相册回放由 `SpiritEvolution` 按需加载 `SpiritAwakening`，与 `CelebrationPreview` 共用六秒粒子进化。只有预览提供「下一阶」。同阶成长保留简短经验反馈。`evolutionSummary` 优先显示回执中的实际经验，旧恢复记录不将恢复的等级折算为经验。守护和回顾成长操作由正式弹窗传入。
-- 进化背景为 `apps/web/public/pets/spirits/awakening-sky.png`。`awakeningIdle.ts` 按首帧轮廓将透明待机动画对齐到原画的 `artBox`，首尾各用 1.2 秒减速和恢复待机，与粒子共用进度条时钟。无法逐帧解码时保留高清原画。`awakeningSamples.ts` 按原画透明轮廓采样，WebGL 与 Canvas 2D 共用点位和溶解顺序，绘制不可用时淡入淡出。减少动画时直达新形态。仪式不叠加试装。
+- `awakeningIdle.ts` 使用 1280×720、30 fps 的场景 MP4。开场取旧形态视频前 0.3 秒往返播放，回到首帧后交给粒子画布。结尾新形态视频从首帧逐渐加速到正常循环，未就绪或播放受阻时保留高清原画。视频自带背景，只在首尾显示。中段使用 `apps/web/public/pets/spirits/awakening-sky.png` 和按 `artBox` 定位的原画。`awakeningSamples.ts` 按原画透明轮廓采样，WebGL 与 Canvas 2D 共用点位和溶解顺序，绘制不可用时淡入淡出。减少动画时直达新形态，不加载视频。仪式不叠加试装。
 - 预览的 `DecorationPreview` 提供七宠八阶通用的脚下、环绕、背景、伙伴装饰，每类四件，按宠物记住搭配。演示用 `preview:` 编号仅在本地传递，四类可叠加，不进入商城和钱包。试装、透明试放、生命树、摸摸和聚餐复用 `DecorationScene.tsx` 的图层，透明图集在 `apps/web/public/pets/spirits/decorations/`。正式灵宝仍按原有商品与互斥规则处理。
