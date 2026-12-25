@@ -2,12 +2,12 @@
 
 import Link from 'next/link'
 import type { PracticePulse } from '@rosie/core'
-import { SpiritCompanion, SpiritSprite, practiceXp, Talent } from '@rosie/spirit-pets'
+import { SpiritCompanion, SpiritSprite, Talent } from '@rosie/spirit-pets'
 import type { CompanionProps } from '@rosie/ui'
 import { Badge, Button, Progress } from '@rosie/ui/themes'
 import { useSpiritPets, useSpiritSnapshot } from '@/hooks/useSpiritPets'
 import { PendingEvolution } from './Celebrations'
-import { partners, profileFor, subjectElement, type SpiritSubject } from './personal'
+import { partners, profileFor, type SpiritSubject } from './personal'
 
 export function FocusCompanion() {
   const state = useSpiritSnapshot()
@@ -54,7 +54,6 @@ function RewardPartner({ subject, amount, talent }: { subject: SpiritSubject; am
   const id = partners[subject]
   const { profile,nick,progress,stage,meter } = profileFor(state,id)
   const prefs = state.preferences
-  const { gain, share } = practiceXp(subjectElement[subject],amount)
   const white = profileFor(state,'baize')
   return <>
     <PendingEvolution model={model} pet={id} />
@@ -66,9 +65,9 @@ function RewardPartner({ subject, amount, talent }: { subject: SpiritSubject; am
       <div className="grid min-w-0 flex-1 gap-1">
         <strong className="truncate text-amber-950">{nick} · Lv.{progress.stage} · {meter.text}</strong>
         <Progress aria-label={nick+'的成长'} value={meter.percent} />
-        {amount > 0 && <div className="flex flex-wrap gap-1">
-          <Badge color="teal">{nick} {progress.full ? '已满级' : '+' + gain + ' EXP'}</Badge>
-          <Badge color="violet">{white.nick} {white.progress.full ? '已满级' : '+' + share + ' EXP'}</Badge>
+        {amount > 0 && profile?.dailyGain !== undefined && <div className="flex flex-wrap gap-1">
+          <Badge color="teal">{nick} {progress.full ? '已满级' : '今日 +' + profile.dailyGain + ' EXP'}</Badge>
+          {white.profile?.dailyGain !== undefined && <Badge color="violet">{white.nick} {white.progress.full ? '已满级' : '今日 +' + white.profile.dailyGain + ' EXP'}</Badge>}
         </div>}
         {prefs.actions && talent && <Talent id={id} outfit={profile?.outfit} reduce={prefs.reduce} />}
       </div>

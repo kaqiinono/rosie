@@ -1,5 +1,7 @@
 # Supabase database migrations
 
+- `20261225152025_spirit_daily_growth.sql` 已应用至 rosie-tokyo。已核对 11 份档案的等级与本阶进度、每日额度、灵力、食物数值和函数权限。迁移未重发学习奖励、扣款或新增成长回执。
+
 - `20261224144008_chinese_parent_reviews.sql` 已应用至 rosie-tokyo。已回读迁移记录、原稿表、RLS、服务端权限和练习册批改触发器 `chinese_reading_review_result`。批改表初始为空，已有 2 页阅读进度保留。
 
 - `20261224140109_chinese_picture_works.sql` 已应用至 rosie-tokyo。回读确认作品表初始为空、RLS 已启用、匿名和登录角色均不能直接读取，服务端可保存作品并更新反馈。原有语文进度表未改动。

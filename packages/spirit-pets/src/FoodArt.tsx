@@ -1,7 +1,7 @@
 export const foodCodes = ['apple','berry','cake','rainbow','feast','banquet','lotus'] as const
 export type FoodId = typeof foodCodes[number]
 export type Food = { sku: FoodId; title: string; price: number; active: boolean; version: number }
-export const nutrition = { apple:10, berry:20, cake:60, rainbow:40, lotus:100, feast:20, banquet:50 } as const
+export const nutrition = { apple:10, berry:20, cake:40, rainbow:30, lotus:60, feast:20, banquet:50 } as const
 export function groupFood(id: FoodId) {
   return id === 'feast' || id === 'banquet'
 }

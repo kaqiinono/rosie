@@ -51,6 +51,7 @@ type SpiritProfile = {
   lost: number
   recovery: number
   energy: number
+  dailyGain?: number
   outfit: Outfit
   nick: string | null
   xp: number

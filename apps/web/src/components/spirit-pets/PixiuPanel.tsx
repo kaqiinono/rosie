@@ -17,9 +17,9 @@ const challenge = '/spirit-pets/challenge'
 const review = '/spirit-pets/review'
 const stages = ['待订正', '已订正', '待巩固', '已掌握'] as const
 const tips = [
-  '第一次改对，金宝就能得到 1 点经验。',
+  '第一次改对，金宝最多得到 1 点经验。',
   '明天再来独立答一次，试试看能不能收集宝石。',
-  '不看提示独立答对，收集知识宝石和 5 点经验。',
+  '不看提示独立答对，收集知识宝石和最多 5 点经验。',
   '每颗知识宝石都记着一道你学会的题。点开看看吧！',
 ]
 function step(m: Mistake) {
@@ -33,7 +33,7 @@ export function DailySummary({ state, home = false, paused }: { state: SpiritSta
     ? subjectNames[daily.subject] + (daily.finished
       ? ' · 独立答对 ' + daily.score + '/' + daily.total + ' · +' + daily.gain + ' EXP'
       : ' · 已完成 ' + daily.position + '/' + daily.total + ' 题')
-    : '四科任选一科，最多得 20 点经验'
+    : '四科任选一科，完成得 10 点基础经验'
   if (home) return (
     <HomeChallenge href={challenge} nick={nick} summary={summary}
       sprite={<SpiritSprite id="pixiu" stage={stage} outfit={profile?.outfit} size={80} paused={paused} />}

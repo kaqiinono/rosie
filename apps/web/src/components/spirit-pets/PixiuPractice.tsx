@@ -1,6 +1,6 @@
 'use client'
 
-import { FormSelect, LearningIcon, StickerCard } from '@rosie/ui'
+import { LearningIcon, StickerCard } from '@rosie/ui'
 import { Badge, Button } from '@rosie/ui/themes'
 
 const subjects = ['口算', '数学', '英语', '语文'] as const
@@ -18,7 +18,6 @@ export const pixiuQuestionCount = examples.length
 export type PixiuState = {
   day: number
   subject: Subject
-  result: 10 | 15 | 20
   settled: boolean
   sample: number
   correctedDay: number | null
@@ -26,29 +25,24 @@ export type PixiuState = {
 }
 
 export const initialPixiu: PixiuState = {
-  day: 1, subject: '口算', result: 10, settled: false,
+  day: 1, subject: '口算', settled: false,
   sample: 0, correctedDay: null, gems: 0,
 }
 
-export function PixiuPractice({ value, onEarn }: {
+export function PixiuPractice({ value, onEarn, quote }: {
+  quote: (base: number) => number
   value: PixiuState
   onEarn: (next: PixiuState, exp: number, label: string) => void
 }) {
-  const { day, subject, result, settled, sample, correctedDay, gems } = value
+  const { day, subject, settled, sample, correctedDay, gems } = value
   const example = examples[sample]!
   const collected = gems > sample
-  const outcomes = [
-    { value: '10', label: '答完，正确率 < 80% · +10 EXP' },
-    ...(subject === '数学' ? [] : [{ value: '15', label: '正确率 80%～99% · +15 EXP' }]),
-    { value: '20', label: '全部答对 · +20 EXP' },
-  ]
-
   function update(patch: Partial<PixiuState>) {
     onEarn({ ...value, ...patch }, 0, '')
   }
 
   function select(next: Subject) {
-    update({ subject: next, result: next === '数学' && result === 15 ? 10 : result })
+    update({ subject: next })
   }
 
   function randomSubject() {
@@ -60,7 +54,7 @@ export function PixiuPractice({ value, onEarn }: {
     <div className="grid min-w-0 gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <strong role="status">模拟第 {day} 天</strong>
-        <Button variant="soft" size="3" onClick={() => update({ day: day + 1, settled: false, result: 10 })}>
+        <Button variant="soft" size="3" onClick={() => update({ day: day + 1, settled: false })}>
           模拟下一天
         </Button>
       </div>
@@ -84,10 +78,8 @@ export function PixiuPractice({ value, onEarn }: {
                 </Button>
               ))}
             </div>
-            <FormSelect ariaLabel="选择模拟成绩" className="min-w-0 w-full" value={String(result)} options={outcomes}
-              onValueChange={next => update({ result: next === '20' ? 20 : next === '15' ? 15 : 10 })} />
-            <Button size="4" onClick={() => onEarn({ ...value, settled: true }, result, subject + '每日挑战')}>
-              模拟挑战一次 · +{result} EXP
+            <Button size="4" onClick={() => onEarn({ ...value, settled: true }, 10, subject + '每日挑战')}>
+              模拟挑战一次 · +{quote(10)} EXP
             </Button>
           </>
         )}
@@ -110,15 +102,15 @@ export function PixiuPractice({ value, onEarn }: {
           </>
         ) : correctedDay === null ? (
           <Button color="violet" size="4" onClick={() => onEarn({ ...value, correctedDay: day }, 1, '首次订正')}>
-            模拟订正 · +1 EXP
+            模拟订正 · +{quote(1)} EXP
           </Button>
         ) : correctedDay === day ? (
           <p role="status" className="text-sm leading-6 text-violet-900">
-            答案是 {example.answer}。今天已订正，明天独立答对就能收下宝石和 5 EXP。
+            答案是 {example.answer}。今天已订正，明天独立答对就能收下宝石和最多 5 EXP。
           </p>
         ) : (
           <Button color="violet" size="4" onClick={() => onEarn({ ...value, gems: gems + 1 }, 5, '独立答对，收获知识宝石')}>
-            模拟独立答对 · +5 EXP
+            模拟独立答对 · +{quote(5)} EXP
           </Button>
         )}
       </StickerCard>

@@ -73,7 +73,7 @@ function DailyGreeting({ owner, state, id, plan, compact }: {
 
   const greeting = complete ? '今天的学科计划都完成啦！' :
     pending.length === 1 ? '还剩' + subjectNames[pending[0].subject] + '，我们一起吧！' :
-    !progress.full && progress.remaining <= 10 ? '再攒 ' + progress.remaining + ' 点经验，我就要长大啦！' :
+    !progress.full && !profile?.lost && progress.remaining <= 10 ? '我快长大啦，陪我一起练习吧！' :
     state.mistakes.some(m => m.due) ? '今天有可以再试试的错题，我来陪你。' :
     pending.length ? '今天还有 ' + pending.length + ' 科，一起选一科吧！' : '今天想学点什么？'
   return <>

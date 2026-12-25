@@ -8,13 +8,13 @@ import { AppDialog, BookOpen, LearningIcon, PageShell, RotateCw, StickerCard } f
 import { Badge, Button, IconButton } from '@rosie/ui/themes'
 import {
   SpiritAvatar, SpiritGallery, SpiritProgress, SpiritResources, SpiritStory,
-  diets, ids, learningProgress, practiceXp, progressFor, resources, spiritById, suggestedOutfit,
+  diets, ids, learningProgress, progressFor, resources, spiritById, suggestedOutfit,
   type ElementId, type Outfit, type PetId, type Resource, type Stage,
 } from '@rosie/spirit-pets'
 import { initialPixiu, pixiuQuestionCount, PixiuPractice, type PixiuState } from './PixiuPractice'
 import { invitations } from './personal'
 import { DecorationPreview } from './DecorationPreview'
-import { advanceDays, energy, frames, movement, practice as settleDemo, sample, type DemoPets } from './previewGrowth'
+import { advanceDays, frames, movement, practice as settleDemo, sample, type DemoPets } from './previewGrowth'
 import { PreviewBag, type Wallet } from './PreviewBag'
 
 const SpiritPlacement = dynamic(() => import('./SpiritPlacement').then(m => m.SpiritPlacement), {
@@ -32,7 +32,7 @@ const demoWallet: Wallet = {
   star: 268, moon: 126, sun: 38, cloud: 156, tomato: 40, coins: 0, stock: { feast:1, berry:2 }, claimed: false,
 }
 const earnings: Record<Resource, number[]> = {
-  star:[3,50,350], moon:[2,10,70], cloud:[5,10,70], sun:[1,2,14], tomato:[1,2,5],
+  star:[3,68,136], moon:[2,20,40], cloud:[5,20,40], sun:[1,5,10], tomato:[1,3,6],
 }
 
 function demoOutfits(): Partial<Record<PetId, Outfit>> {
@@ -92,11 +92,11 @@ export default function SpiritPreview({ initialPet, initialStage, initialTranspa
   }
 
   function advance(days: number) {
-    setPixiu({ ...pixiu, day:pixiu.day+days, settled:false, result:10 })
+    setPixiu({ ...pixiu, day:pixiu.day+days, settled:false })
     setWallet({ ...wallet, claimed:false })
-    if (!holiday) setPets(advanceDays(pets,days,pixiu.gems >= pixiuQuestionCount))
+    setPets(advanceDays(pets,days,pixiu.gems >= pixiuQuestionCount,holiday))
     showCurrent()
-    setNotice(holiday ? '假期保护中，饱腹和活力保持不变。' : '已过去 ' + days + ' 天。')
+    setNotice(holiday ? '假期保护中，饱腹和灵力保持不变。' : '已过去 ' + days + ' 天。')
   }
 
   function earn(source: Resource | 'pixiu', count: number, label: string, reason: EvolutionEvent['reason']) {
@@ -189,7 +189,7 @@ export default function SpiritPreview({ initialPet, initialStage, initialTranspa
             <Badge size="2">第 {pixiu.day} 天</Badge>
             {current && <>
               <Badge size="2" color="amber">饱腹 {current.satiety}</Badge>
-              <Badge size="2" color="teal">活力 {energy[current.idle]}</Badge>
+              <Badge size="2" color="teal">灵力 {current.energy}</Badge>
             </>}
           </div>
           <div className="flex flex-wrap gap-2">
@@ -227,20 +227,20 @@ export default function SpiritPreview({ initialPet, initialStage, initialTranspa
             <strong aria-live="polite">
               Lv.{progress.stage} · {learningProgress(total,current?.points,current?.lost,current?.recovery).text}　{notice}
             </strong>
-            <PixiuPractice value={pixiu} onEarn={practice} />
+            <PixiuPractice value={pixiu} onEarn={practice} quote={amount => movement(pets,settleDemo(pets,pixiu.day,'pixiu',amount),'pixiu').gain} />
           </div>
         ) : (
           <div className="grid gap-4">
-            <p className="text-text-secondary text-sm">选择本次实际所得，奖励存入背包。每次最多升一级，多出的经验会保留。</p>
+            <p className="text-text-secondary text-sm">选择本次实际所得，奖励存入背包。每天前 10 点经验全额获得，之后减半，最多 15 点。</p>
             {diets[id].map(key => <div key={key} className="grid gap-2">
               <strong>{resources[key].icon} {resources[key].label}</strong>
               <div className="grid grid-cols-3 gap-2">
                 {earnings[key].map(count => {
-                  const { gain, share } = practiceXp(key,count)
+                  const { gain } = movement(pets,settleDemo(pets,pixiu.day,key,count),id)
                   return <Button key={count} variant="soft" style={{height:'auto', padding:'8px 0'}}
                     onClick={() => earn(key,count,resources[key].label+' +'+count,key === 'tomato' ? 'tomato' : 'practice')}>
                     <span className="grid gap-1">+{count}
-                      <span className="text-xs">+{id === 'baize' ? share : gain} EXP</span>
+                      <span className="text-xs">+{gain} EXP</span>
                     </span>
                   </Button>
                 })}

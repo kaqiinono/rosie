@@ -396,7 +396,7 @@ Multiple regular plans and one active random plan can share a day. See [the math
 
 ### 灵宠与学习奖励
 
-练习奖励按实际到账自动计入灵宠成长，四科元素保留，白泽额外获得 25% 经验。九尾狐按已结算的专注和计时作业番茄成长。饱腹、灵力和退化在服务端按上海日期处理。小铺与灵宝阁继续使用同一个币钱包，家长在 `/setting/spirit-pets` 设置假期保护和消费规则。详见 [灵宠指南](packages/spirit-pets/AGENTS.md)。
+练习奖励按实际到账自动计入灵宠成长，四科元素保留，白泽分享各科当日折算经验的 25%。每只灵宠每天前 10 EXP 全额、之后减半，最高 15 EXP。结果页读取服务端 dailyGain，禁止按本轮奖励反推实际到账。九尾狐按已结算的专注和计时作业番茄成长。饱腹、灵力和退化在服务端按上海日期处理。小铺与灵宝阁继续使用同一个币钱包，家长在 `/setting/spirit-pets` 设置假期保护和消费规则。详见 [灵宠指南](packages/spirit-pets/AGENTS.md)。
 
 ### English writing
 

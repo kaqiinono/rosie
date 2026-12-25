@@ -72,7 +72,7 @@ export function fillLevel(keys: readonly Resource[], total: number, wallet: Port
 }
 
 // The album keeps a 100-frame index per stage. Never use that index to award EXP.
-export const stageFloors: readonly number[] = [0,10,60,160,360,660,1060,1660]
+export const stageFloors: readonly number[] = [0,50,150,300,550,900,1300,1800]
 export function learningProgress(total: number, points?: number, lost = 0, recovery = 0) {
   const { stage, xp, full } = progressFor(total)
   const start = stageFloors[stage - 1]
@@ -90,11 +90,23 @@ export function learningProgress(total: number, points?: number, lost = 0, recov
   }
 }
 
-/** Convert a confirmed reward, including tenths of EXP and the white beast's share. */
+// Wallet exchange steps stay independent of confirmed practice rewards.
+export const standardReward: Record<Resource, number> = {
+  star: 68, moon: 20, cloud: 20, sun: 5, tomato: 3,
+}
+
+export function dailyExp(base: number) {
+  return Math.round(Math.min(15, base, 5 + base / 2) * 100) / 100
+}
+
+export function practiceBase(key: Resource, count: number) {
+  return count * 10 / standardReward[key]
+}
+
+/** Estimate a single receipt on an empty day. Results use server totals. */
 export function practiceXp(key: Resource, count: number) {
-  const { step, xp } = resources[key]
-  const gain = count * xp / step
-  return { gain, share: key === 'tomato' ? 0 : Math.round(gain * 25) / 100 }
+  const gain = dailyExp(practiceBase(key,count))
+  return { gain, share: key === 'tomato' ? 0 : dailyExp(gain / 4) }
 }
 
 // Normalized frame for the album. Excess points remain stored until the next practice.
