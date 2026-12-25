@@ -11,6 +11,7 @@ import { useSpiritPets } from '@/hooks/useSpiritPets'
 import { subjectNames, type Mistake, type Prompt, type SpiritState, type Subject } from '@/lib/spirit-pets'
 import { spiritRequest } from '@/lib/spirit-pets/request'
 import { dateLabel, profileFor } from './personal'
+import { HomeChallenge } from './SpiritEntryView'
 
 const challenge = '/spirit-pets/challenge'
 const review = '/spirit-pets/review'
@@ -25,17 +26,23 @@ function step(m: Mistake) {
   return m.mastered ? 3 : m.due ? 2 : m.corrected ? 1 : 0
 }
 
-export function DailySummary({ state }: { state: SpiritState }) {
+export function DailySummary({ state, home = false, paused }: { state: SpiritState; home?: boolean; paused?: boolean }) {
   const { daily } = state
-  const { nick } = profileFor(state, 'pixiu')
+  const { nick, profile, stage } = profileFor(state, 'pixiu')
+  const summary = daily
+    ? subjectNames[daily.subject] + (daily.finished
+      ? ' · 独立答对 ' + daily.score + '/' + daily.total + ' · +' + daily.gain + ' EXP'
+      : ' · 已完成 ' + daily.position + '/' + daily.total + ' 题')
+    : '四科任选一科，最多得 20 点经验'
+  if (home) return (
+    <HomeChallenge href={challenge} nick={nick} summary={summary}
+      sprite={<SpiritSprite id="pixiu" stage={stage} outfit={profile?.outfit} size={80} paused={paused} />}
+      action={daily ? daily.finished ? '看成绩' : '继续' : '去挑战'} />
+  )
   return <div className="flex min-w-0 flex-wrap items-center gap-3">
     <div className="grid min-w-0 flex-1 basis-36 gap-1">
       <strong>{nick}的每日挑战</strong>
-      <p className="text-text-secondary text-sm">{daily
-        ? subjectNames[daily.subject] + (daily.finished
-          ? ' · 独立答对 ' + daily.score + '/' + daily.total + ' · +' + daily.gain + ' EXP'
-          : ' · 已完成 ' + daily.position + '/' + daily.total + ' 题')
-        : '四科任选一科，最多得 20 点经验'}</p>
+      <p className="text-text-secondary text-sm">{summary}</p>
       {daily && <Progress aria-label="今日挑战进度" color="amber" max={daily.total} value={daily.position} />}
     </div>
     <Button asChild color="amber" size="4" className="w-full sm:w-auto"><Link href={challenge}>

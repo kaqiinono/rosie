@@ -2,18 +2,24 @@
 
 import Image from 'next/image'
 import Link from 'next/link'
-import { useCallback, useEffect, useState } from 'react'
-import type { CSSProperties, MouseEvent } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import {
   useAuth,
-  getTodayPlanSyncStatus,
+  useTodayStr,
+  todayStr,
+  isActiveAccount,
+  isPendingUnsynced,
+  listTodayPendingBySubject,
+  listTodayPendingForSubject,
   clearTodayPlanSubjectPending,
   PRACTICE_PENDING_CHANGED_EVENT,
   type TodayPlanSubjectKey,
   type TodayPlanSyncStatus,
 } from '@rosie/core'
 import { Button } from '@rosie/ui/themes'
-import { StickerCard } from '@rosie/ui'
+import { AppDialog } from '@rosie/ui'
+import { HomePlanCard } from './HomePlanCard'
 
 export type TodayPlanCardModel = {
   key: 'calc' | 'english' | 'math' | 'chinese'
@@ -27,6 +33,8 @@ export type TodayPlanCardModel = {
   subtitleRepeatsProgress?: boolean
   pct: number
   allDone?: boolean
+  homeworkChecked?: boolean
+  loading?: boolean
   tone: {
     idleBg: string
     idleBorder: string
@@ -49,7 +57,7 @@ const DONE_TONE = {
 }
 
 export function checkedHomeworkCard(card: TodayPlanCardModel): TodayPlanCardModel {
-  return { ...card, done: '✓', total: null, pct: 100, allDone: true, tone: DONE_TONE,
+  return { ...card, done: '✓', total: null, pct: 100, allDone: true, homeworkChecked: true, tone: DONE_TONE,
     subtitle: '作业已打卡', subtitleRepeatsProgress: false }
 }
 
@@ -108,7 +116,7 @@ export function buildTodayPlanCards(input: BuildTodayPlanCardsInput): TodayPlanC
         : calc.done > 0
           ? `正确率 ${calc.accuracy}%`
           : '今日还未练习',
-      subtitleRepeatsProgress: !calc.allDone && calc.done === 0,
+      subtitleRepeatsProgress: calc.allDone ? calc.coins === 0 : calc.done === 0,
       pct: calc.target > 0 ? Math.min(100, (calc.done / calc.target) * 100) : 0,
       tone: calc.allDone
         ? DONE_TONE
@@ -136,7 +144,7 @@ export function buildTodayPlanCards(input: BuildTodayPlanCardsInput): TodayPlanC
           ? `得分 ${english.lastScore}% 🎉`
           : (english.subtitle ?? '今日任务已完成 🎉')
         : (english.subtitle ?? `${english.total} 个词待练`),
-      subtitleRepeatsProgress: !english.allDone && english.subtitle === undefined,
+      subtitleRepeatsProgress: english.subtitle === undefined && (!english.allDone || english.lastScore === undefined),
       pct: english.allDone
         ? 100
         : english.total > 0
@@ -164,7 +172,7 @@ export function buildTodayPlanCards(input: BuildTodayPlanCardsInput): TodayPlanC
       total: math.total,
       allDone: math.allDone,
       subtitle: math.allDone ? '全部完成 🎉' : `还剩 ${Math.max(0, math.total - math.done)} 题`,
-      subtitleRepeatsProgress: !math.allDone,
+      subtitleRepeatsProgress: true,
       pct: math.total > 0 ? (math.done / math.total) * 100 : 0,
       tone: math.allDone
         ? DONE_TONE
@@ -219,6 +227,8 @@ type TodayPlanOverviewCardsProps = {
   cards: TodayPlanCardModel[]
   subjectIllustrations?: Record<TodayPlanSubjectKey, string>
   linkable?: boolean
+  compactHome?: boolean
+  renderTrailingCard?: (footerDisplay?: string) => ReactNode
   showProgressPercent?: boolean
   className?: string
   allowReset?: boolean
@@ -232,11 +242,17 @@ const SUBJECT_LABEL: Record<TodayPlanSubjectKey, string> = {
   chinese: '语文',
 }
 
-const EMPTY_SYNC: Record<TodayPlanSubjectKey, TodayPlanSyncStatus> = {
-  calc: 'none',
-  english: 'none',
-  math: 'none',
-  chinese: 'none',
+type PendingGroups = ReturnType<typeof listTodayPendingBySubject>
+type ResetRequest = {
+  owner: string
+  day: string
+  subject: TodayPlanSubjectKey
+  entries: ReturnType<typeof listTodayPendingForSubject>
+}
+
+const pendingNames = {
+  english_weekly: '英语计划', english_adaptive: '英语自适应',
+  math: '数学计划', calc: '口算日练', chinese: '语文计划',
 }
 
 function SyncStatusChip({ status }: { status: TodayPlanSyncStatus }) {
@@ -260,6 +276,8 @@ export function TodayPlanOverviewCards({
   cards,
   subjectIllustrations,
   linkable = false,
+  compactHome = false,
+  renderTrailingCard,
   showProgressPercent = false,
   className,
   allowReset = false,
@@ -267,15 +285,18 @@ export function TodayPlanOverviewCards({
   offlineActions,
 }: TodayPlanOverviewCardsProps & { offlineActions?: Partial<Record<TodayPlanSubjectKey, () => void>> }) {
   const { user } = useAuth()
-  const [syncBySubject, setSyncBySubject] = useState(EMPTY_SYNC)
+  const day = useTodayStr()
+  const [pending, setPending] = useState<PendingGroups | null>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
   const [resettingKey, setResettingKey] = useState<TodayPlanSubjectKey | null>(null)
-  const [confirmSubject, setConfirmSubject] = useState<TodayPlanSubjectKey | null>(null)
+  const [request, setRequest] = useState<ResetRequest | null>(null)
 
   const refreshSync = useCallback(() => {
-    setSyncBySubject(getTodayPlanSyncStatus(user?.id))
-  }, [user?.id])
+    setPending(listTodayPendingBySubject(user?.id, day))
+  }, [user?.id, day])
 
   useEffect(() => {
+    setRequest(null)
     refreshSync()
     const onVis = () => {
       if (document.visibilityState === 'visible') refreshSync()
@@ -290,46 +311,71 @@ export function TodayPlanOverviewCards({
     }
   }, [refreshSync])
 
-  const openResetConfirm = (subject: TodayPlanSubjectKey, e: MouseEvent) => {
-    e.preventDefault()
-    e.stopPropagation()
-    if (resettingKey) return
-    setConfirmSubject(subject)
-  }
-
-  const closeResetConfirm = () => {
-    if (resettingKey) return
-    setConfirmSubject(null)
+  const openResetConfirm = (subject: TodayPlanSubjectKey, button: HTMLButtonElement) => {
+    if (!user || resettingKey) return
+    const entries = listTodayPendingForSubject(user.id, subject, day)
+    if (!entries.length || entries.some(item => item.envelope.awaitingSettlement)) {
+      refreshSync()
+      onResetToast?.(entries.length ? '成绩待确认，已保留该科暂存' : '暂无中途进度')
+      return
+    }
+    trigger.current = button
+    setRequest({ owner: user.id, day, subject, entries })
   }
 
   const confirmReset = async () => {
-    if (!confirmSubject || resettingKey) return
-    const subject = confirmSubject
+    if (!request || resettingKey) return
+    if (request.day !== todayStr() || request.owner !== user?.id || !isActiveAccount(request.owner)) {
+      setRequest(null)
+      onResetToast?.('账号或日期已变化，请重新查看暂存')
+      return
+    }
+    const { owner, subject, entries } = request
     setResettingKey(subject)
     try {
-      const { cleared, failed } = await clearTodayPlanSubjectPending(user?.id, subject)
-      refreshSync()
-      if (failed > 0) {
-        onResetToast?.('清除失败，请重试')
-      } else if (cleared === 0) {
-        onResetToast?.('暂无中途进度')
-      }
+      const { cleared, failed } = await clearTodayPlanSubjectPending(owner, subject, day, entries)
+      if (!isActiveAccount(owner)) return
+      onResetToast?.(failed
+        ? `已清除 ${cleared} 份，${failed} 份未清除，请检查进度后重试`
+        : `已清除${SUBJECT_LABEL[subject]}的 ${cleared} 份暂存`)
     } catch {
       onResetToast?.('清除失败，请重试')
     } finally {
+      refreshSync()
       setResettingKey(null)
-      setConfirmSubject(null)
+      setRequest(null)
     }
+  }
+
+  const items = cards.map(card => {
+    const entries = offlineActions ? [] : pending?.[card.key] ?? []
+    const waiting = entries.some(item => item.envelope.awaitingSettlement)
+    const sync: TodayPlanSyncStatus = !entries.length ? 'none'
+      : entries.some(item => isPendingUnsynced(item.envelope)) ? 'unsynced' : 'synced'
+    return { card, sync, waiting, showActions: allowReset && !card.loading && !waiting && sync !== 'none' }
+  })
+  const anyActions = items.some(item => item.showActions)
+  // Match only the actual row after filtering plans. On desktop all subjects sit in one row.
+  const footerDisplay = (index: number) => {
+    if (!anyActions) return undefined
+    const paired = items[index % 2 === 0 ? index + 1 : index - 1]?.showActions
+    if (paired) return 'flex'
+    // A fifth card occupies a separate row on small tablets.
+    return index === 4 ? 'hidden lg:flex' : 'hidden md:flex'
   }
 
   return (
     <>
-      <div className={className ?? 'grid grid-cols-2 gap-3 sm:grid-cols-4'}>
-        {cards.map((card) => {
+      <div className={className ?? 'grid grid-cols-2 gap-3 sm:grid-cols-4'}
+        data-short-plan={compactHome && items.length <= 2 && !items.some(item => item.card.loading) ? '' : undefined}>
+        {items.map(({ card, sync, waiting, showActions }, index) => {
           const illustration = subjectIllustrations?.[card.key]
-          const sync = offlineActions ? 'none' : syncBySubject[card.key]
-          const showActions = allowReset && sync !== 'none'
           const resumeHref = card.resumeHref === undefined ? card.href : card.resumeHref
+          if (compactHome) {
+            return <HomePlanCard key={card.key} card={card} illustration={illustration} sync={sync}
+              waiting={waiting} resumeHref={resumeHref} footerDisplay={footerDisplay(index)}
+              onClear={showActions ? button => openResetConfirm(card.key, button) : undefined} />
+          }
           const style = {
             background: card.tone.idleBg,
             border: `1.5px solid ${card.tone.idleBorder}`,
@@ -366,7 +412,8 @@ export function TodayPlanOverviewCards({
                 </div>
               )}
               <div className="absolute top-1.5 right-1.5 z-[1]">
-                <SyncStatusChip status={sync} />
+                {waiting ? <span className="text-xs font-bold text-amber-900">成绩待确认</span>
+                  : <SyncStatusChip status={sync} />}
               </div>
               <div
                 className={`mb-1 text-[11px] font-bold tracking-widest uppercase ${
@@ -445,7 +492,7 @@ export function TodayPlanOverviewCards({
                 title="清除本轮中途进度"
                 aria-label={`清除${card.label}中途进度`}
                 disabled={resettingKey === card.key}
-                onClick={(e) => openResetConfirm(card.key, e)}
+                onClick={(e) => openResetConfirm(card.key, e.currentTarget)}
                 className={`${actionCellClass} cursor-pointer`}
                 style={{
                   color: '#be123c',
@@ -504,60 +551,41 @@ export function TodayPlanOverviewCards({
             </div>
           )
         })}
+        {renderTrailingCard?.(footerDisplay(items.length))}
       </div>
 
-      {confirmSubject && (
-        <div
-          className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-900/40 px-4"
-          role="presentation"
-          onClick={closeResetConfirm}
-        >
-          <StickerCard
-            radius="md"
-            className="w-full max-w-[360px]"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="today-plan-reset-title"
-            aria-describedby="today-plan-reset-desc"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div
-              className="mb-1 text-[15px] font-extrabold tracking-wide text-slate-800"
-              id="today-plan-reset-title"
-            >
-              清除「{SUBJECT_LABEL[confirmSubject]}」中途进度？
-            </div>
-            <p
-              className="mb-5 text-[13px] leading-relaxed font-medium text-slate-500"
-              id="today-plan-reset-desc"
-            >
-              只会丢掉这一轮还没练完的进度，今日已完成的任务不会动。清除后需要重新开始。
-            </p>
-            <div className="flex gap-2.5">
-              <Button
-                type="button"
-                onClick={closeResetConfirm}
-                disabled={!!resettingKey}
-                variant="soft"
-                color="gray"
-                size="2"
-                className="flex-1"
-              >
-                先留着
-              </Button>
-              <Button
-                type="button"
-                onClick={() => void confirmReset()}
-                disabled={!!resettingKey}
-                variant="soft"
-                color="ruby"
-                size="2"
-              >
-                {resettingKey ? '清除中…' : '确认清除'}
-              </Button>
-            </div>
-          </StickerCard>
-        </div>
+      {request && request.owner === user?.id && request.day === day && (
+        <AppDialog open presentation="bottom-drawer" compactBottomDrawer centerBottomDrawerOnDesktop
+          returnFocusRef={trigger} closeDisabled={!!resettingKey}
+          onOpenChange={open => { if (!open && !resettingKey) setRequest(null) }}
+          title={`清除${SUBJECT_LABEL[request.subject]}的 ${request.entries.length} 份暂存？`}
+          description="会删除下列本机暂存和对应的云端备份。已提交的成绩、已完成的任务和其他科目都会保留。">
+          <ul className="divide-y divide-stone-200 text-sm">
+            {request.entries.map(({ kind, scopeKey, envelope }) => (
+              <li key={kind + ':' + scopeKey} className="flex flex-wrap items-center justify-between gap-2 py-3">
+                <div>
+                  <strong>{pendingNames[kind]}</strong>
+                  <time dateTime={envelope.savedAt} className="text-text-secondary ml-2 text-xs">
+                    {new Date(envelope.savedAt).toLocaleString('zh-CN', {
+                      timeZone: 'Asia/Shanghai', month: 'numeric', day: 'numeric',
+                      hour: '2-digit', minute: '2-digit', hour12: false,
+                    })}
+                  </time>
+                </div>
+                {isPendingUnsynced(envelope)
+                  ? <strong className="text-rose-800">未备份，清除后无法恢复</strong>
+                  : <span className="text-emerald-800">已备份</span>}
+              </li>
+            ))}
+          </ul>
+          <div className="mt-4 grid grid-cols-2 gap-3">
+            <Button type="button" disabled={!!resettingKey} color="gray" variant="soft"
+              size="3" onClick={() => setRequest(null)}>保留暂存</Button>
+            <Button type="button" disabled={!!resettingKey} color="ruby" size="3" onClick={() => void confirmReset()}>
+              {resettingKey ? '清除中…' : '确认清除'}
+            </Button>
+          </div>
+        </AppDialog>
       )}
     </>
   )

@@ -428,6 +428,17 @@ export function listTodayPendingForSubject(
   return todayPlanEntries(userId, today).filter(item => kindToSubject(item.kind) === subject)
 }
 
+export function listTodayPendingBySubject(
+  userId: PracticeOwner, today = todayStr(),
+): Record<TodayPlanSubjectKey, PendingRef[]> {
+  const grouped: Record<TodayPlanSubjectKey, PendingRef[]> = { calc: [], english: [], math: [], chinese: [] }
+  for (const entry of todayPlanEntries(userId, today)) {
+    const subject = kindToSubject(entry.kind)
+    if (subject) grouped[subject].push(entry)
+  }
+  return grouped
+}
+
 /** Backups and explicit stashes both update only the session field. The compare
  * runs again inside every optimistic retry, after reading the latest row. */
 export async function patchWeeklyPendingSession(
@@ -450,20 +461,92 @@ export async function patchWeeklyPendingSession(
   return saved
 }
 
+// JSONB can reorder object keys. Equal timestamps alone don't prove the same
+// answers are still present, especially after a cross-device restore.
+function sameDraftData(a: unknown, b: unknown): boolean {
+  if (a === b) return true
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false
+  return Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([key, value]) =>
+    Object.prototype.hasOwnProperty.call(b, key) && sameDraftData(value, (b as Record<string, unknown>)[key]))
+}
+
+/** Only for explicit resets. Automatic settlement clears the acknowledged draft separately. */
+async function clearConfirmedPending(userId: string, { kind, scopeKey, envelope }: PendingRef) {
+  const key = practicePendingLocalKey(userId, kind, scopeKey)
+  const changed = new Error('暂存已更新，请重新确认。')
+  const checkLocal = () => {
+    const local = parseEnvelope(localStorage.getItem(key))
+    if (!local || local.awaitingSettlement || envelope.awaitingSettlement ||
+      local.savedAt !== envelope.savedAt || local.version !== envelope.version || local.date !== envelope.date ||
+      !sameDraftData(local.stash, envelope.stash)) throw changed
+  }
+  const through = Date.parse(envelope.savedAt)
+  checkLocal()
+  if (kind === 'english_weekly') {
+    let firstSession: unknown
+    const saved = await patchWeeklyPlanCloudProgress(userId, scopeKey, progress => {
+      const session = progress[WEEKLY_SESSION_META_KEY] as { savedAt?: string; awaitingSettlement?: boolean } | undefined
+      if (!session) return null
+      // Retry unrelated plan edits only. A replacement session needs a fresh confirmation.
+      firstSession ??= session
+      const at = Date.parse(session.savedAt ?? '')
+      if (session.awaitingSettlement || !sameDraftData(firstSession, session) || !Number.isFinite(at) || at > through ||
+        (at === through && !sameDraftData(session, envelope.stash))) throw changed
+      checkLocal()
+      const next = { ...progress }
+      delete next[WEEKLY_SESSION_META_KEY]
+      return next
+    })
+    if (!saved) throw changed
+  } else {
+    // A missing backup is normal for a local-only draft. A read failure isn't.
+    const { data, error } = await supabase.from('practice_pending_sessions').select('stash')
+      .eq('user_id', userId).eq('kind', kind).eq('scope_key', scopeKey).maybeSingle()
+    if (error) throw error
+    if (data) {
+      const cloud = data.stash as PracticePendingEnvelope | null
+      const at = Date.parse(cloud?.savedAt ?? '')
+      if (!cloud || cloud.awaitingSettlement || !Number.isFinite(at) || at > through ||
+        (at === through && (cloud.date !== envelope.date || cloud.version !== envelope.version ||
+          !sameDraftData(cloud.stash, envelope.stash)))) throw changed
+      checkLocal()
+      const removed = await supabase.from('practice_pending_sessions').delete()
+        .eq('user_id', userId).eq('kind', kind).eq('scope_key', scopeKey)
+        .eq('saved_at', cloud.savedAt)
+        .or('stash->>awaitingSettlement.is.null,stash->>awaitingSettlement.eq.false')
+        .select('scope_key').maybeSingle()
+      if (removed.error || !removed.data) throw changed
+    }
+  }
+  checkLocal()
+  localStorage.removeItem(key)
+  notifyPracticePendingChanged()
+}
+
 export async function clearTodayPlanSubjectPending(
-  userId: PracticeOwner, subject: TodayPlanSubjectKey, today = todayStr(),
+  userId: PracticeOwner, subject: TodayPlanSubjectKey, today = todayStr(), confirmed?: readonly PendingRef[],
 ): Promise<{ cleared: number; failed: number }> {
   let cleared = 0
   let failed = 0
   if (!userId) return { cleared, failed }
-  for (const { kind, scopeKey, envelope } of listTodayPendingForSubject(userId, subject, today)) {
+  const eligible = listTodayPendingForSubject(userId, subject, today)
+  for (const entry of confirmed ?? eligible) {
+    if (entry.envelope.awaitingSettlement || !eligible.some(item => item.kind === entry.kind && item.scopeKey === entry.scopeKey)) {
+      failed += 1
+      continue
+    }
     try {
-      if (kind === 'english_weekly') {
-        await patchWeeklyPendingSession(userId, scopeKey, null, envelope.savedAt)
+      if (confirmed) {
+        await clearConfirmedPending(userId, entry)
       } else {
-        await clearCloudPending(userId, kind, scopeKey, envelope.savedAt)
+        const { kind, scopeKey, envelope } = entry
+        if (kind === 'english_weekly') {
+          await patchWeeklyPendingSession(userId, scopeKey, null, envelope.savedAt)
+        } else {
+          await clearCloudPending(userId, kind, scopeKey, envelope.savedAt)
+        }
+        clearLocalPending(userId, kind, scopeKey, envelope.savedAt)
       }
-      clearLocalPending(userId, kind, scopeKey, envelope.savedAt)
       cleared += 1
     } catch {
       // Retain the local copy so the user can retry a failed reset.

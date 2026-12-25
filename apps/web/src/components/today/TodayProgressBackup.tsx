@@ -11,7 +11,7 @@ import {
 import { Button } from '@rosie/ui/themes'
 
 export default function TodayProgressBackup({ renderHeader }: {
-  renderHeader?: (backupButton: ReactNode) => ReactNode
+  renderHeader?: (backupButton: ReactNode, pendingCount: number, feedback: ReactNode) => ReactNode
 }) {
   const { user } = useAuth()
   const today = useTodayStr()
@@ -93,6 +93,7 @@ export default function TodayProgressBackup({ renderHeader }: {
   const backupButton = (
     <Button
       type="button"
+      className={renderHeader ? 'min-h-9' : undefined}
       onClick={() => void handleSync()}
       disabled={syncing}
       title={title}
@@ -118,7 +119,7 @@ export default function TodayProgressBackup({ renderHeader }: {
       {toast}
     </div>
   )
-  if (renderHeader) return <>{renderHeader(backupButton)}{feedback}</>
+  if (renderHeader) return <>{renderHeader(backupButton, totalPending, feedback)}</>
 
   return (
     <div className="mx-auto mb-3 max-w-[960px] px-4 sm:px-6">
