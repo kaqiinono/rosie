@@ -1,6 +1,6 @@
 import type { RosieAmounts } from './rosieExchange'
 
-export type FoodCode = 'apple' | 'berry' | 'cake' | 'rainbow' | 'feast'
+export type FoodCode = 'apple' | 'berry' | 'cake' | 'rainbow' | 'feast' | 'lotus' | 'banquet'
 export type FoodProduct = { sku: FoodCode; title: string; price: number; active: boolean; version: number }
 export type ClothingProduct = Omit<FoodProduct, 'sku'> & {
   sku: string
@@ -8,7 +8,7 @@ export type ClothingProduct = Omit<FoodProduct, 'sku'> & {
   exclusive_pet: string | null
   unlocked: boolean
 }
-export type ShopRules = Record<keyof RosieAmounts | 'clothes' | 'exchange' | 'shopping' | 'apple', boolean> & {
+export type ShopRules = Record<keyof RosieAmounts | 'holiday' | 'clothes' | 'exchange' | 'shopping' | 'apple', boolean> & {
   weekLimit: number | null
   threshold: number | null
   goal: number | null

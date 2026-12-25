@@ -394,6 +394,10 @@ Multiple regular plans and one active random plan can share a day. See [the math
 题图通过 `/api/workbook/page` 鉴权读取部署副本，原件和发布快照存共享网盘。书架统一直接开始或续练，停止新增排期。今日计划和作业看板按页显示已有排期与完成状态。
 二上单元词语按原卷完整收录。阅读理解按篇合并跨页题，使用同一套练习册进度保存选项、笔迹和原文画线。导入清单及参考答案规则见练习册指南。
 
+### 灵宠与学习奖励
+
+练习奖励按实际到账自动计入灵宠成长，四科元素保留，白泽额外获得 25% 经验。九尾狐按已结算的专注和计时作业番茄成长。饱腹、灵力和退化在服务端按上海日期处理。小铺与灵宝阁继续使用同一个币钱包，家长在 `/setting/spirit-pets` 设置假期保护和消费规则。详见 [灵宠指南](packages/spirit-pets/AGENTS.md)。
+
 ### English writing
 
 `/english/writing` uses the writing workspace in `@rosie/english`. G1 through G6 each have a

@@ -2228,7 +2228,7 @@ export default function AdaptivePlanSession({
                   <div className="font-fredoka text-2xl text-[#fbbf24]">{summary.starsEarned}</div>
                 </div>
               </div>
-              <PracticePetReward subject="english" amount={summary.starsEarned} />
+              <PracticePetReward talent={summary.correctCount > 0 && summary.wrongCount === 0} subject="english" amount={summary.starsEarned} />
 
               <div className="mb-4 flex flex-wrap justify-center gap-x-4 gap-y-1 text-[.78rem] font-bold text-[var(--wm-text-dim)]">
                 {accuracy != null && <span>正确率 {accuracy}%</span>}

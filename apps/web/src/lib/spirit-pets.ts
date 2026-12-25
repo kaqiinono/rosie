@@ -44,6 +44,13 @@ export type Activity = Omit<Daily, 'subject'> & {
 export type SpiritAmounts = Record<ElementId, number>
 
 type SpiritProfile = {
+  points: number
+  peak: number
+  satiety: number
+  rounds: number
+  lost: number
+  recovery: number
+  energy: number
   outfit: Outfit
   nick: string | null
   xp: number
@@ -53,6 +60,7 @@ type SpiritProfile = {
 }
 
 export type SpiritState = {
+  holiday: boolean
   preferences: CompanionPreferences
   pending: EvolutionEvent[]
   celebrated: boolean
@@ -70,7 +78,7 @@ export type SpiritState = {
     id: string
     pet: SpiritPetId
     at: string
-    reason: 'feed' | 'correct' | 'master' | 'challenge' | 'tomato'
+    reason: 'practice' | 'restore' | 'feed' | 'correct' | 'master' | 'challenge' | 'tomato'
     tomatoes: number
     subject: Subject | null
     gain: number
@@ -86,5 +94,3 @@ export type SpiritAction =
   | { kind: 'adopt' | 'companion'; pet: SpiritPetId }
   | { kind: 'rename'; pet: SpiritPetId; nick: string }
   | { kind: 'shape'; pet: SpiritPetId; stage: number | null }
-  | { kind: 'tomato'; pet: 'jiuweihu'; count: number; expectedXp: number }
-  | { kind: 'feed'; pet: SpiritPetId; amounts: SpiritAmounts; expectedXp: number }

@@ -107,7 +107,7 @@ function Celebration({ timer }: Props) {
         {result.focus ? <>
           {!timer.preview && <FocusCompanion />}
           <div style={{ fontSize: 17, fontWeight: 900, marginBottom: 4 }}>{timer.focusNotice || '本轮专注已完成'}</div>
-          {!timer.preview && <Link href="/spirit-pets?pet=jiuweihu" onClick={timer.close}>去投喂墨墨</Link>}
+          {!timer.preview && <Link href="/spirit-pets?pet=jiuweihu" onClick={timer.close}>看看墨墨</Link>}
           <div style={{ fontSize: 16, fontWeight: 900, color: '#b7791f' }}>⭐ 获得奖励 +{result.stars} 颗小星星</div>
           {result.badges.length > 0 && <div style={{
             marginTop: 10, paddingTop: 10, borderTop: '1.5px dashed var(--border-soft)', fontWeight: 900, color: '#b7791f',

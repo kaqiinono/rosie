@@ -7,8 +7,8 @@ import { quoteRosieExchange, useRosieWallet, type FoodProduct, type ShopCommand,
 import { AppDialog, ArrowRightLeft, ChevronRight, LockKeyhole, PageShell, StickerCard } from '@rosie/ui'
 import { Badge, Button, Progress, Spinner } from '@rosie/ui/themes'
 import {
-  diets, elements, ExchangePanel, feedQuote, fillLevel, flavors, FoodArt, FoodBag, FoodInteraction,
-  FoodShop, ids, resources, ShopIcon, SpiritAvatar, type MealGuest, type PetId,
+  elements, ExchangePanel, flavors, groupFood, FoodArt, FoodBag, FoodInteraction,
+  FoodShop, ids, PetTouch, resources, ShopIcon, SpiritAvatar, type MealGuest, type PetId,
 } from '@rosie/spirit-pets'
 import { useSpiritPets } from '@/hooks/useSpiritPets'
 import { profileFor, type SpiritModel } from './personal'
@@ -24,7 +24,7 @@ const titles: Record<Sheet,string> = {
 const tabs = [
   { key: 'food', label: '食物小铺' },
   { key: 'bag', label: '我的背包' },
-  { key: 'wardrobe', label: '装扮衣橱' },
+  { key: 'wardrobe', label: '灵宝阁' },
 ] as const
 type ShopTab = typeof tabs[number]['key']
 
@@ -49,6 +49,7 @@ export function ShopPanel({ model, id, layout = 'pet', onSheet }: {
   const [tab, setTab] = useState<ShopTab>('food')
   const [selected, setFood] = useState<FoodProduct>()
   const food = data?.products.find(p => p.sku === selected?.sku)
+  const groupMeal = food && groupFood(food.sku)
   const newPrice = selected && food && (selected.version !== food.version || selected.price !== food.price)
   const [pet, setPet] = useState(id)
   const [quantity, setQuantity] = useState(1)
@@ -61,7 +62,7 @@ export function ShopPanel({ model, id, layout = 'pet', onSheet }: {
     const { nick, stage, profile } = profileFor(state, key)
     return profile ? [{ id: key, stage, nick, outfit: profile.outfit }] : []
   })
-  const { nick, profile, progress } = profileFor(state, id)
+  const { nick, stage, profile } = profileFor(state, id)
   const guest = guests.find(g => g.id === pet) ?? guests[0]
   const shopHref = '/spirit-pets/shop?pet=' + id
   const shop = layout === 'shop'
@@ -72,12 +73,6 @@ export function ShopPanel({ model, id, layout = 'pet', onSheet }: {
   const cost = (food?.price ?? 0) * quantity
   const remaining = data && data.rules.weekLimit !== null ? Math.max(0, data.rules.weekLimit - data.weekly) : null
   const permission = data && data.rules.threshold !== null && cost >= data.rules.threshold
-  const portions = { ...wallet, tomato: 0 }
-  const saved = fillLevel(diets[id], profile?.xp ?? 0, portions)
-  const reserve = profile && !progress.full && diets[id].some(k => k !== 'tomato') ? {
-    nick, amounts: saved, enough: feedQuote(id, profile.xp, portions, saved)?.gain === progress.remaining,
-  } : undefined
-
   function remember(e?: MouseEvent<HTMLElement>) {
     if (!sheet) trigger.current = e?.currentTarget ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null)
   }
@@ -111,8 +106,8 @@ export function ShopPanel({ model, id, layout = 'pet', onSheet }: {
       setPin('')
       onSheet?.(true)
       setSheet(command.kind === 'eat' ? 'meal' : 'receipt')
-      if ((command.kind === 'exchange' || (command.kind === 'eat' && ['feast','cake'].includes(command.sku))) &&
-          !window.matchMedia('(prefers-reduced-motion: reduce)').matches) launchConfetti(24)
+      if ((command.kind === 'exchange' || (command.kind === 'eat' && ['feast','banquet','cake'].includes(command.sku))) &&
+          !state?.preferences.reduce && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) launchConfetti(24)
     } catch (cause) {
       setPin('')
       setProblem(cause instanceof Error ? cause.message : '请刷新后再试。')
@@ -123,6 +118,8 @@ export function ShopPanel({ model, id, layout = 'pet', onSheet }: {
     ? <Button variant="soft" onClick={() => void coins.refresh()}>重新读取 ROSIE 币</Button>
     : <span role="status"><Spinner /> 读取钱包…</span>
 
+  const hungry = guests.filter(g => (state?.pets[g.id]?.satiety ?? 100) < 100)
+  const feast = data.products.find(p => p.sku === 'feast')
   const bag = <FoodBag products={data.products} stock={data.stock} select={offer} disabled={disabled} />
   const history = <ShopHistory key={data.revision} owner={owner} initial={data.history} orders />
   const alerts = <>
@@ -145,6 +142,13 @@ export function ShopPanel({ model, id, layout = 'pet', onSheet }: {
     <strong>🍅 {state?.tomatoes ?? '—'}</strong>
   </>
   return <>
+    {!compact && guests.length > 0 && <div className="mb-3 flex flex-wrap items-center gap-2">
+      <strong>饱腹值</strong>
+      {guests.map(g => <Badge key={g.id} color={(state?.pets[g.id]?.satiety ?? 100) < 40 ? 'orange' : 'teal'}>
+        {g.nick} {state?.pets[g.id]?.satiety}%
+      </Badge>)}
+      {state?.holiday && <Badge>假期保护中</Badge>}
+    </div>}
     {!compact && <StickerCard size="sm" tone={shop ? 'warning' : 'paper'} className="mb-4 grid gap-3">
       {shop ? <>
         <div className="flex flex-wrap items-center justify-end gap-2 sm:px-2">
@@ -189,6 +193,12 @@ export function ShopPanel({ model, id, layout = 'pet', onSheet }: {
       {!compact && <strong className="max-w-44 truncate">{nick}</strong>}
       <Button color="jade" variant="soft" onClick={e => open('bag',e)}>给它吃</Button>
       <Button color="pink" variant="soft" onClick={e => open('touch',e)}>摸摸它</Button>
+      {compact && hungry.length > 0 && feast && (data.stock.feast ?? 0) > 0 &&
+        <Button color="amber" disabled={disabled} onClick={e => {
+          remember(e)
+          setFood(feast)
+          void commit({ kind: 'eat', sku: 'feast' })
+        }}>一键喂养 · 用 1 份盛宴</Button>}
       {compact && visit}
     </div>}
     {shop && <div className="grid grid-cols-1 gap-4">
@@ -208,14 +218,18 @@ export function ShopPanel({ model, id, layout = 'pet', onSheet }: {
       {tab === 'food' && <FoodShop products={data.products} stock={data.stock} select={purchase}
         disabled={disabled} claimed={data.claimed} claiming={busy && !sheet && selected?.sku === 'apple'}
         free={data.rules.apple} shopping={data.rules.shopping} />}
-      {tab === 'bag' && bag}
+      {tab === 'bag' && <>
+        {profile && <Button color="pink" variant="soft" onClick={e => open('touch',e)}>摸摸{nick}</Button>}
+        {bag}
+      </>}
       {tab === 'wardrobe' && <Wardrobe model={model} coins={coins} initial={id} />}
-      {tab !== 'wardrobe' && <p className="text-text-secondary text-center text-sm">食物永久保留，满级伙伴也可以吃。喂食不增加经验。</p>}
+      {tab !== 'wardrobe' && <p className="text-text-secondary text-center text-sm">每天消耗 20 点饱腹，最多补到 100。饥饿不扣经验。盛宴只需一份，所有伙伴一起吃。</p>}
       {!state && model.error && <Button onClick={() => void model.refresh()}>重新读取伙伴</Button>}
     </div>}
     {!sheet && alerts}
     <AppDialog presentation="bottom-drawer" centerBottomDrawerOnDesktop size="form"
-      title={sheet === 'receipt' && receipt?.kind === 'exchange' ? '换币成功' : sheet ? titles[sheet] : '我的背包'}
+      title={sheet === 'touch' ? '摸摸' + nick :
+        sheet === 'receipt' && receipt?.kind === 'exchange' ? '换币成功' : sheet ? titles[sheet] : '我的背包'}
       open={sheet !== null} returnFocusRef={trigger} closeDisabled={busy}
       onOpenChange={next => { if (!next) open(null) }}>
       <div className="mx-auto grid w-full max-w-lg gap-4">
@@ -224,14 +238,16 @@ export function ShopPanel({ model, id, layout = 'pet', onSheet }: {
         </p>}
         {sheet === 'exchange' && data.rules.exchange && <ExchangePanel
           key={[data.revision,...elements.map(k => wallet[k])].join('/')} balance={data.balance}
-          wallet={wallet} enabled={data.rules} quote={quoteRosieExchange} busy={unavailable} reserve={reserve}
+          wallet={wallet} enabled={data.rules} quote={quoteRosieExchange} busy={unavailable}
           confirm={amounts => void commit({ kind: 'exchange', amounts, expected: wallet, rateVersion: data.rateVersion })} />}
         {sheet === 'exchange' && !data.rules.exchange && <p>兑换已关闭，已持有的币会保留。</p>}
         {sheet === 'bag' && <>
           {bag}
           {shop ? <Button onClick={() => { open(null); setTab('food') }}>去小铺</Button> : visit}
         </>}
-        {sheet === 'touch' && profile && <FoodInteraction guests={guests.filter(g => g.id === id)} food="touch" />}
+        {sheet === 'touch' && profile && (
+          <PetTouch id={id} stage={stage} outfit={profile.outfit} nick={nick} reduce={state?.preferences.reduce} />
+        )}
         {sheet === 'history' && <>
           <div className="grid gap-1 text-sm">
             <p>累计兑换 {data.earned} 币 · 实际消费 {data.spent} 币</p>
@@ -284,21 +300,26 @@ export function ShopPanel({ model, id, layout = 'pet', onSheet }: {
           </div>
           {guest ? <>
             <div className="flex flex-wrap justify-center gap-2">
-              {guests.map(g => food.sku === 'feast'
+              {guests.map(g => groupMeal
                 ? <SpiritAvatar key={g.id} id={g.id} stage={g.stage} size={52} />
                 : <Button key={g.id} variant={guest.id === g.id ? 'solid' : 'soft'} size="4" color="teal"
                   aria-pressed={guest.id === g.id} disabled={busy} onClick={() => setPet(g.id)}>
-                  <SpiritAvatar id={g.id} stage={g.stage} size={36} />{g.nick}
+                  <SpiritAvatar id={g.id} stage={g.stage} size={36} />{g.nick} · {state?.pets[g.id]?.satiety}%
                 </Button>)}
             </div>
             <Button size="3" disabled={!stock || disabled} loading={busy} onClick={() =>
-              void commit({ kind: 'eat', sku: food.sku, pet: food.sku === 'feast' ? undefined : guest.id })}>
-              {food.sku === 'feast' ? '邀请全部伙伴聚餐' : '喂给' + guest.nick}
+              void commit({ kind: 'eat', sku: food.sku, pet: groupMeal ? undefined : guest.id })}>
+              {groupMeal ? '一键喂养全部伙伴' : '喂给' + guest.nick}
             </Button>
           </> : <Button asChild><Link href="/spirit-pets">先去领养一位伙伴</Link></Button>}
         </>}
         {sheet === 'meal' && receipt && receiptFood && <>
-          <FoodInteraction key={receipt.id} guests={guests.filter(g => receipt.pets.includes(g.id))} food={receiptFood.sku} />
+          <FoodInteraction reduce={state?.preferences.reduce} key={receipt.id} guests={guests.filter(g => receipt.pets.includes(g.id))} food={receiptFood.sku} />
+          <div className="flex flex-wrap justify-center gap-2">
+            {guests.filter(g => receipt.pets.includes(g.id)).map(g => <Badge key={g.id} color="jade">
+              {g.nick} · 饱腹 {state?.pets[g.id]?.satiety}
+            </Badge>)}
+          </div>
           <p className="text-center">{receipt.title}剩余 {receipt.stock} 份 · 经验不变</p>
           <Button onClick={() => open('bag')}>返回背包</Button>
         </>}

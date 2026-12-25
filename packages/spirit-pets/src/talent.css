@@ -1,0 +1,73 @@
+.spirit-cast-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .spirit-talent { display: inline-block; animation: spirit-bloom 2.4s ease-in-out; }
+  .spirit-talent-suanni, .spirit-talent-pixiu { animation-name: spirit-roar; }
+  .spirit-talent-jiuweihu, .spirit-talent-xuanwu { animation-name: spirit-seal; }
+  .spirit-talent-unicorn, .spirit-talent-qinglong { animation-name: spirit-sweep; }
+  .spirit-cast-art { display: block; }
+  .spirit-cast-art [class^="cast-"] {
+    transform-origin: 50px 50px;
+    animation-duration: 2.2s;
+    animation-fill-mode: both;
+  }
+  .spirit-cast-art .cast-line { animation-name: spirit-draw; stroke-dasharray: 1; }
+  .spirit-cast-art .cast-rain { animation-name: spirit-rain; animation-duration: 1.5s; }
+  .spirit-cast-art .cast-flower { animation-name: spirit-flower; transform-origin: 0 0; animation-duration: 1.65s; }
+  .spirit-cast-art .cast-shield { animation-name: spirit-shield; }
+  .spirit-cast-art .cast-fire { animation-name: spirit-fire; }
+  .spirit-cast-art .cast-freeze { animation-name: spirit-freeze; transform-origin: 0 0; }
+  .spirit-cast-art .cast-gather { animation-name: spirit-gather; }
+  .spirit-cast-art .cast-gem { animation-name: spirit-gem; }
+}
+@keyframes spirit-bloom { 0% { transform: scale(.25); } 35% { transform: scale(1.25); } }
+@keyframes spirit-roar { 0%, 25% { transform: scale(.8); } 18%, 40% { transform: scale(1.3); } }
+@keyframes spirit-seal { 0% { transform: rotate(-120deg) scale(.25); } 45% { transform: rotate(0) scale(1.15); } }
+@keyframes spirit-sweep { 0% { transform: translate(-18%,20%) rotate(-25deg) scale(.3); } 45% { transform: translate(12%,-15%) rotate(12deg) scale(1.2); } }
+@keyframes spirit-draw {
+  0% { stroke-dashoffset: 1; }
+  45%, 70% { stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dashoffset: -1; opacity: 0; }
+}
+@keyframes spirit-rain {
+  0% { opacity: 0; transform: translateY(-12px); }
+  25% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(45px); }
+}
+@keyframes spirit-flower {
+  0% { opacity: 0; transform: scale(.1); }
+  38% { opacity: 1; transform: scale(1) rotate(30deg); }
+  100% { opacity: 0; transform: translateY(-8px) rotate(80deg); }
+}
+@keyframes spirit-shield {
+  0% { transform: scale(.3); opacity: 0; }
+  30%,65% { transform: scale(.9); opacity: 1; }
+  100% { transform: scale(1.06); opacity: 0; }
+}
+@keyframes spirit-fire {
+  0%, 100% { transform: scale(.45); opacity: 0; }
+  22%, 55% { transform: scale(1); opacity: 1; }
+  38% { transform: scale(.8); }
+}
+@keyframes spirit-freeze {
+  0% { opacity: 0; }
+  30%, 65% { opacity: 1; transform: translate(4px,27px) rotate(90deg); }
+  100% { opacity: 0; transform: translate(-5px,72px) rotate(235deg); }
+}
+@keyframes spirit-gather {
+  0% { opacity: 0; transform: rotate(-65deg); }
+  35% { opacity: 1; transform: rotate(20deg); }
+  75%, 100% { opacity: 0; transform: rotate(90deg) translateY(33px); }
+}
+@keyframes spirit-gem {
+  0% { transform: translateY(30px); opacity: 0; }
+  35%, 60% { transform: translateY(0); opacity: 1; }
+  100% { transform: translateY(14px); opacity: 0; }
+}

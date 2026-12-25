@@ -23,7 +23,7 @@ export function ExchangePanel({ balance, wallet, enabled, reserve, busy, quote, 
   const [check, setCheck] = useState(false)
   const maximum = (id: ElementId) => enabled[id] && !locked.includes(id)
     ? Math.min(1000000, Math.max(0, wallet[id] - (protect ? reserve?.amounts[id] ?? 0 : 0))) : 0
-  const valid = elements.every(id => amounts[id] <= maximum(id))
+  const valid = elements.every(id => amounts[id] <= maximum(id) && amounts[id] % resources[id].step === 0)
   const gain = quote(amounts)
   return <div className="grid gap-4">
     {reserve && !check && <label className="flex items-center gap-2 text-sm font-bold">
@@ -31,25 +31,25 @@ export function ExchangePanel({ balance, wallet, enabled, reserve, busy, quote, 
       {reserve.enough ? '留足' : '尽量保留'}{reserve.nick}升一级的元素
     </label>}
     {elements.map(id => {
-      const { icon, label, coins } = resources[id]
-      const limit = maximum(id)
+      const { icon, label, coins, step } = resources[id]
+      const limit = Math.floor(maximum(id) / step) * step
       const count = amounts[id]
       const select = (value: number) => setAmounts({ ...amounts, [id]: Math.max(0, Math.min(limit, value)) })
       if (check && !count) return null
       return <div key={id} className="grid gap-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <strong>{icon} {label}　{wallet[id]} → {wallet[id] - count}</strong>
-          <Badge color="amber">{count} × {coins} = {count * coins} 币</Badge>
+          <Badge color="amber">{step} 个换 {coins} 币 · {Math.floor(count / step) * coins} 币</Badge>
         </div>
         {!check && (enabled[id] ? <div className="flex flex-wrap items-center gap-2">
           <IconButton variant="soft" size="3" aria-label={'减少' + label} disabled={!count || busy}
-            onClick={() => select(count - 1)}>−</IconButton>
+            onClick={() => select(count - step)}>−</IconButton>
           <TextField.Root size="3" className="w-20" inputMode="numeric" value={count || ''} placeholder="0"
             disabled={busy || !limit} aria-label={label + '兑换数量'} onChange={e => {
               if (/^\d*$/.test(e.target.value)) select(Number(e.target.value))
             }} />
           <IconButton variant="soft" size="3" aria-label={'增加' + label} disabled={count >= limit || busy}
-            onClick={() => select(count + 1)}>＋</IconButton>
+            onClick={() => select(count + step)}>＋</IconButton>
           {[5,10].map(n => <Button key={n} variant="surface" disabled={busy || count + n > limit}
             onClick={() => select(count + n)}>+{n}</Button>)}
           <label className="flex items-center gap-1 text-sm">
@@ -63,7 +63,7 @@ export function ExchangePanel({ balance, wallet, enabled, reserve, busy, quote, 
     })}
     <StickerCard size="sm" tone="warning" className="grid gap-1" aria-live="polite">
       <strong>🪙 ROSIE 币　{balance} → {balance + gain}</strong>
-      <p className="text-sm">{valid ? '换币后不能换回，这些元素也不能再用来培养灵宠或兑换奖券。' : '背包有变化，请重新选择。'}</p>
+      <p className="text-sm">{valid ? '星星每 5 颗换 1 币。换币不影响已获经验，换出的元素不能再兑换奖券。' : '星星请填 5 的倍数，数量不能超过背包余额。'}</p>
     </StickerCard>
     <div className="flex gap-2">
       <Button variant="soft" disabled={busy} onClick={() => check ? setCheck(false) : setAmounts(zero)}>

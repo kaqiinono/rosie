@@ -14,12 +14,13 @@ import './companion.css'
 
 export type EvolutionEvent = {
   id: string; pet: PetId; before: number; after: number
-  reason: 'feed' | 'tomato' | 'correct' | 'master' | 'challenge'
+  gain?: number
+  reason: 'practice' | 'restore' | 'feed' | 'tomato' | 'correct' | 'master' | 'challenge'
   star?: number; moon?: number; sun?: number; cloud?: number; tomato?: number
 }
 const energy = { baize:'⭐🌙☀️☁️', suanni:'🔥⭐', qinglong:'☁️🍃', xuanwu:'☀️💧',
   unicorn:'🌙🌈', jiuweihu:'🍅🔥', pixiu:'💎✨' }
-const sources = { feed:'元素培养', tomato:'专注番茄', correct:'错题订正', master:'独立掌握', challenge:'每日挑战' }
+const sources = { practice:'练习成长', restore:'连续学习 · 恢复形态', feed:'元素培养', tomato:'专注番茄', correct:'错题订正', master:'独立掌握', challenge:'每日挑战' }
 export function evolutionSource(event: EvolutionEvent) {
   const units = ([['star','⭐'],['moon','🌙'],['sun','☀️'],['cloud','☁️'],['tomato','🍅']] as const)
     .flatMap(([key,icon]) => event[key] ? [icon + ' × ' + event[key]] : [])
@@ -42,8 +43,8 @@ function ExperienceGain({ from, to, animate }: { from: number; to: number; anima
   },[animate,from,to])
   const shown = animate ? value : to
   return <div className="grid w-full gap-2">
-    <div className="flex items-center justify-between font-bold"><span>成长经验</span><span>{shown} / 100</span></div>
-    <div className="h-3 overflow-hidden rounded-full bg-amber-100" role="progressbar" aria-label="成长经验"
+    <div className="flex items-center justify-between font-bold"><span>进化进度</span><span>{shown}%</span></div>
+    <div className="h-3 overflow-hidden rounded-full bg-amber-100" role="progressbar" aria-label="进化进度"
       aria-valuenow={shown} aria-valuemax={100}>
       <div className="h-full rounded-full bg-amber-400" style={{width:shown+'%'}} />
     </div>
@@ -77,6 +78,8 @@ function Sequence({ event, nick, outfit, reduce, finish, finishText, guardian, h
   const from = progressFor(event.before)
   const to = progressFor(event.after)
   const grew = to.stage > from.stage
+  const restored = event.reason === 'restore'
+  const gain = event.gain ?? (restored ? 0 : event.after-event.before)
   const [still] = useState(() => reduce ||
     (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches))
   const [phase,setPhase] = useState<'absorb'|'change'|'reveal'|'result'>(still ? 'result' : 'absorb')
@@ -96,10 +99,10 @@ function Sequence({ event, nick, outfit, reduce, finish, finishText, guardian, h
   return <div className="grid min-w-0 gap-3 text-center">
     <div role="status" className="grid justify-items-center gap-2">
       <Badge size="3" color={to.full ? 'amber' : 'teal'}>
-        {grew ? 'Lv.' + from.stage + ' → Lv.' + to.stage : 'Lv.' + to.stage}　+{event.after-event.before} EXP
+        {grew ? 'Lv.' + from.stage + ' → Lv.' + to.stage : 'Lv.' + to.stage}{gain > 0 && '　+' + gain + ' EXP'}
       </Badge>
-      <strong className="text-xl wrap-anywhere">{done && grew ? (to.full ? '👑 满级守护神 · ' : '进化成功 · ') +
-        pet.stages[to.stage-1].name : nick + (grew ? '正在长大！' : '收到能量啦！')}</strong>
+      <strong className="text-xl wrap-anywhere">{done && grew ? (restored ? '恢复形态 · ' : to.full ? '👑 满级守护神 · ' : '进化成功 · ') +
+        pet.stages[to.stage-1].name : nick + (restored ? '正在恢复！' : grew ? '正在长大！' : '收到能量啦！')}</strong>
       <span className="text-text-secondary text-sm">{evolutionSource(event)}</span>
     </div>
     {done && grew ? <>
@@ -118,7 +121,7 @@ function Sequence({ event, nick, outfit, reduce, finish, finishText, guardian, h
       </div>
       {!done && <Burst key={phase} event={event} rising={phase === 'absorb'} />}
     </div>}
-    {to.full && done ? <strong>累计 700 EXP · 八阶形态全部解锁</strong> :
+    {to.full && done ? <strong>八阶形态全部解锁</strong> :
       <ExperienceGain key={done ? 'end' : 'start'} from={from.xp} to={!done && grew ? 100 : to.xp} animate={!done} />}
     <div className="flex flex-wrap justify-center gap-2">
       {done ? <>

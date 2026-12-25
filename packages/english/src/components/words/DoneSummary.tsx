@@ -39,7 +39,7 @@ export default function DoneSummary({
         {score} / {total}
       </div>
       <div className="mb-2.5 text-[.9rem] font-bold text-[var(--wm-text-dim)]">{msg}</div>
-      <PracticePetReward subject="english" amount={starsEarned ?? 0} />
+      <PracticePetReward talent={total > 0 && score === total} subject="english" amount={starsEarned ?? 0} />
       <div className="mb-2 text-[0.875rem] leading-loose text-[var(--wm-text-dim)]">
         {detailLine}
       </div>

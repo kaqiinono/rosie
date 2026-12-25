@@ -1,12 +1,21 @@
-export const foodCodes = ['apple','berry','cake','rainbow','feast'] as const
+export const foodCodes = ['apple','berry','cake','rainbow','feast','banquet','lotus'] as const
 export type FoodId = typeof foodCodes[number]
 export type Food = { sku: FoodId; title: string; price: number; active: boolean; version: number }
+export const nutrition = { apple:10, berry:20, cake:60, rainbow:40, lotus:100, feast:20, banquet:50 } as const
+export function groupFood(id: FoodId) {
+  return id === 'feast' || id === 'banquet'
+}
+function effect(id: FoodId) {
+  return (groupFood(id) ? '全体饱腹 +' : '饱腹 +') + nutrition[id]
+}
 export const flavors = {
-  apple: { tone: 'peach', effect: '送上一颗小爱心', name: '苹果' },
-  berry: { tone: 'peach', effect: '粉色爱心飘起来', name: '草莓' },
-  cake: { tone: 'warning', effect: '一起撒彩带庆祝', name: '蛋糕' },
-  rainbow: { tone: 'sky', effect: '点亮彩色星星', name: '彩虹果' },
-  feast: { tone: 'mint', effect: '邀请所有已领养伙伴聚餐', name: '大餐' },
+  apple: { tone: 'peach', effect: effect('apple'), name: '苹果' },
+  berry: { tone: 'peach', effect: effect('berry'), name: '仙桃' },
+  cake: { tone: 'warning', effect: effect('cake'), name: '百花蜜' },
+  rainbow: { tone: 'sky', effect: effect('rainbow'), name: '灵果' },
+  lotus: { tone: 'sky', effect: effect('lotus'), name: '天山雪莲' },
+  feast: { tone: 'mint', effect: effect('feast'), name: '灵宠盛宴' },
+  banquet: { tone: 'peach', effect: effect('banquet'), name: '蟠桃盛宴' },
 } as const
 
 export function FoodArt({ id, size = 100 }: { id: FoodId; size?: number }) {
@@ -26,18 +35,23 @@ export function FoodArt({ id, size = 100 }: { id: FoodId; size?: number }) {
           <path d="M56 61 L60 71 72 72 63 80 65 90 56 84 46 90 49 80 40 72 52 71Z" fill="#fffde5" />
         </>}
       </>}
-      {id === 'berry' && <>
-        <path d="M56 98 C34 92 5 51 27 33 Q56 17 85 33 C107 51 78 92 56 98Z" fill="#ff5472" />
-        <path d="M54 26 Q46 8 58 9 L62 24 83 17 74 31 90 41 64 40 56 51 47 40 23 42 37 30 29 17Z" fill="#76d078" />
-        {[[35,53],[47,61],[65,60],[78,51],[56,76],[70,71],[41,72]].map(([x,y]) =>
-          <path key={x} d={'M' + x + ' ' + y + ' v3'} stroke="#fff4bd" strokeWidth="4" />)}
+      {id === 'berry' && <Peach />}
+      {id === 'lotus' && <>
+        <ellipse cx="56" cy="88" rx="42" ry="11" fill="#71d9c0" />
+        {[-60,-30,0,30,60].map(angle => <path key={angle} transform={`rotate(${angle} 56 82)`}
+          d="M56 84Q22 57 56 18Q90 57 56 84Z" fill={angle === 0 ? '#fff' : '#c4eeff'} />)}
+        <ellipse cx="56" cy="80" rx="21" ry="12" fill="#ffe181" />
       </>}
       {id === 'cake' && <>
-        <path d="M15 52 92 42 93 85 25 95Z" fill="#ffcc70" />
-        <path d="M19 68 93 59 93 70 22 79Z" fill="#ff818e" />
-        <path d="M15 52 67 23 Q88 22 96 42 L96 54 Q88 64 80 52 Q70 43 62 57 Q53 72 46 58 Q40 51 33 62 Q21 72 15 52Z" fill="#fff9dd" />
-        <circle cx="61" cy="29" r="13" fill="#fa5265" />
-        <path d="M61 22 Q61 10 73 8" fill="none" />
+        <rect x="21" y="28" width="70" height="67" rx="23" fill="#ffbe46" />
+        <path d="M23 28H89V47Q82 58 72 47Q64 70 51 46Q33 56 23 44Z" fill="#ffe989" />
+        <rect x="24" y="15" width="64" height="16" rx="7" fill="#df8a47" />
+        <circle cx="56" cy="71" r="18" fill="#fff8d8" />
+      </>}
+      {id === 'banquet' && <>
+        <ellipse cx="56" cy="78" rx="52" ry="19" fill="#ffcd58" />
+        {[[30,2],[4,28],[51,28]].map(([x,y]) => <g key={x} transform={`translate(${x} ${y}) scale(.5)`}><Peach /></g>)}
+        <path d="M8 78Q56 98 104 78L86 97H26Z" fill="#ff9789" />
       </>}
       {id === 'feast' && <>
         <ellipse cx="56" cy="73" rx="50" ry="21" fill="#95d8e7" />
@@ -48,9 +62,17 @@ export function FoodArt({ id, size = 100 }: { id: FoodId; size?: number }) {
         <path d="M34 70 Q49 37 65 70 L55 80Z" fill="#ff779c" />
         <path d="M11 74 Q55 99 101 74" fill="none" />
       </>}
-      {id !== 'rainbow' && id !== 'berry' && id !== 'feast' && <>
+      {id === 'apple' && <>
         <path d="M42 70 v3 M69 66 v3 M51 76 q6 6 11 -1" fill="none" />
       </>}
     </g>
   </svg>
+}
+
+function Peach() {
+  return <>
+    <path d="M55 91Q8 100 9 60Q35 58 55 91Q75 58 103 60Q103 99 55 91Z" fill="#86d990" />
+    <path d="M54 12C45 32 14 29 18 64C22 98 88 100 94 63C97 34 70 32 54 12Z" fill="#ff99a2" />
+    <path d="M55 26Q78 46 59 72" stroke="#cc4e73" fill="none" />
+  </>
 }

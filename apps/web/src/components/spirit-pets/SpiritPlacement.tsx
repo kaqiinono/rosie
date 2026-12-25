@@ -7,7 +7,7 @@ import { homeIllustrations } from '../home/homeIllustrations'
 import TreeScene from '../tree-demo/garden/TreeScene'
 import { buildRegions } from '../tree-demo/garden/layout'
 import type { GardenState } from '../tree-demo/garden/model'
-import { SpiritSprite, TreeSpirit, type Spirit, type Stage } from '@rosie/spirit-pets'
+import { SpiritSprite, TreeSpirit, type Outfit, type Spirit, type Stage } from '@rosie/spirit-pets'
 
 // 纯预览数据，不挂载 LiveTree 的账号、互动和奖励逻辑。
 const tree: GardenState = {
@@ -43,16 +43,19 @@ const colors = ['bg-emerald-100', 'bg-amber-100', 'bg-slate-900', 'bg-white']
 export function SpiritPlacement({
   pet,
   stage,
+  outfit,
   suspended,
 }: {
   pet: Spirit
   stage: Stage
+  outfit?: Outfit
   suspended: boolean
 }) {
   const [index, select] = useState(0)
   const [still, setStill] = useState(false)
   const pose = {
     id: pet.id,
+    outfit,
     stage,
     paused: suspended || still,
     alt: pet.name + ' · ' + pet.stages[stage - 1].name,

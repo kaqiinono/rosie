@@ -29,6 +29,9 @@ The backup job runs in a separate private repository. Its encryption rollout is 
 
 ## Forward migrations
 
+- `20261225070952_spirit_timed_homework_growth.sql` 已应用至 rosie-tokyo。已回读触发器、队列 RLS 和权限。55 条原有番茄记录保留，新队列为空。计时作业按 step_id 去重，在服务端同步灵宠时按实际番茄数结算。
+- `20261225065841_spirit_learning_care_relics.sql` 已应用至 rosie-tokyo。已回读 6 个结算与练习触发器、服务端权限、35 件灵宝、7 种食物和第二版汇率。6 份档案从满饱腹开始，原币余额合计 81、食物库存合计 5，迁移时无已购旧装扮。旧版元素投喂和番茄扣款入口已停用，需同步更新 Web。
+
 - `20261224140338_spirit_learning_companions_and_celebrations.sql` 已应用至 rosie-tokyo。回读已确认迁移版本、`feed_evolution` 和 `activity_evolution` 触发器。私有表 `companion_settings`、`celebration_receipts` 均启用 RLS，`spirit_celebration`、`spirit_pet_state` 仅服务端可执行。初始庆祝回执为 0，四元素、番茄、奖券、ROSIE 币和成长数据摘要与迁移前一致。
 
 - `20261224132611_rosie_coin_wallet_and_food_shop.sql` 已应用至 rosie-tokyo。回读确认 7 张私有表已启用 RLS，5 件商品已登记，`rosie_shop_state`、`change_rosie_shop` 仅服务端可执行。迁移前后按账号生成的四元素收支、番茄钱包、个人档案经验与历史奖券状态及价格摘要一致。未预建币账户或回填历史收入。换币支出由新版 `spirit_private.wallet` 和前端分页读取共同识别。

@@ -4,12 +4,13 @@ import { isValidParentPin, verifyParentPin } from '@/lib/parent-pin'
 import type { FoodCode, ShopCommand, ShopRules } from '@rosie/rewards'
 
 const uuid = /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i
-const codes: FoodCode[] = ['apple', 'berry', 'cake', 'rainbow', 'feast']
+const codes: FoodCode[] = ['apple', 'berry', 'cake', 'rainbow', 'feast', 'lotus', 'banquet']
 const labels = ['star', 'moon', 'sun', 'cloud'] as const
 const errors: Record<string, string> = {
-  already_owned: '衣橱里已经有这一件了。',
+  already_full: '已经吃饱啦，食物还在背包里。',
+  already_owned: '灵宝阁里已经有这一件了。',
   locked_cosmetic: '完成对应的成长目标后才能购买。',
-  invalid_cosmetic: '装扮每款只能购买一件。',
+  invalid_cosmetic: '灵宝每款只能购买一件。',
   operation_conflict: '操作编号冲突，请刷新。',
   stale_quote: '余额、日期或价格有变化，请核对后重新确认。',
   insufficient_elements: '元素不足，请重新选择。',
@@ -48,11 +49,11 @@ function normalize(input: ShopCommand): ShopCommand | null {
   const { kind } = input
   switch (kind) {
     case 'exchange': {
-      if (input.rateVersion !== 1) return null
+      if (input.rateVersion !== 2) return null
       const { amounts, expected } = input
-      if (!labels.every(key => integer(amounts?.[key], 0, 1000000) && integer(expected?.[key]))) return null
+      if (amounts?.star % 5 !== 0 || !labels.every(key => integer(amounts?.[key], 0, 1000000) && integer(expected?.[key]))) return null
       const pick = ({ star, moon, sun, cloud }: typeof amounts) => ({ star, moon, sun, cloud })
-      return { kind, amounts: pick(amounts), expected: pick(expected), rateVersion: 1 }
+      return { kind, amounts: pick(amounts), expected: pick(expected), rateVersion: 2 }
     }
     case 'claim': return { kind, sku: 'apple' }
     case 'buy': {
@@ -61,7 +62,7 @@ function normalize(input: ShopCommand): ShopCommand | null {
       return { kind, sku, quantity, version, price }
     }
     case 'eat':
-      if (input.sku === 'feast') return { kind, sku: 'feast' }
+      if (input.sku === 'feast' || input.sku === 'banquet') return { kind, sku: input.sku }
       return typeof input.pet === 'string' && input.pet.length <= 20 ? { kind, sku: input.sku, pet: input.pet } : null
     case 'refund':
       return typeof input.orderId === 'string' && uuid.test(input.orderId) && reason
@@ -71,7 +72,7 @@ function normalize(input: ShopCommand): ShopCommand | null {
     case 'settings': {
       if (!reason || !input.rules) return null
       const rules = {} as ShopRules
-      for (const key of [...labels, 'exchange', 'shopping', 'clothes', 'apple'] as const) {
+      for (const key of [...labels, 'exchange', 'shopping', 'clothes', 'apple', 'holiday'] as const) {
         if (typeof input.rules[key] !== 'boolean') return null
         rules[key] = input.rules[key]
       }

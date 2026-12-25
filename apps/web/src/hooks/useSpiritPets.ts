@@ -81,10 +81,6 @@ export function useSpiritPets() {
   const mutate = useCallback(async (action: SpiritAction): Promise<SpiritState> => {
     if (!owner) throw new Error('请先登录。')
     if (writing.current) throw new Error('正在保存，请稍等。')
-    const balance = calcWalletStore.getSnapshot(owner)
-    if (action.kind === 'feed' && (balance.status !== 'ready' || balance.error)) {
-      throw new Error('背包还没有同步，请稍后重试。')
-    }
     const key = JSON.stringify([owner, action])
     const operationId = pending.current?.key === key ? pending.current.id : crypto.randomUUID()
     pending.current = { key, id: operationId }
@@ -94,15 +90,6 @@ export function useSpiritPets() {
       const next = await requestState(owner, { action, operationId })
       spiritStore.replaceSessionData(owner, next)
       pending.current = null
-      if (action.kind === 'feed' && (action.pet === 'baize' || action.pet === 'suanni')) {
-        void refreshSessionStore('rosie_coins', owner).catch(() => undefined)
-      }
-      if (action.kind === 'tomato') {
-        await refreshSessionStore('time_tree', owner).catch(() => undefined)
-      }
-      if (action.kind === 'feed') {
-        await refreshSessionStore(calcWalletStore.storeKey, owner).catch(() => undefined)
-      }
       return next
     } catch (error) {
       // A timed-out POST may have committed. Reload before offering another quote.
@@ -119,7 +106,7 @@ export function useSpiritPets() {
   }
   const error = readError
     ? readError instanceof Error ? readError.message : '暂时无法读取灵宠。'
-    : funds.error ? '背包同步失败，请刷新后再投喂。' : null
+    : funds.error ? '背包同步失败，请刷新后再试。' : null
 
   return { state, wallet, loading: isLoading || funds.isLoading, error, busy, refresh, mutate }
 }

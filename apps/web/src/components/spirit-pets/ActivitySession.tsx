@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAuth } from '@rosie/core'
 import { PendingEvolution } from './Celebrations'
-import { SpiritCompanion, SpiritSprite } from '@rosie/spirit-pets'
+import { SpiritCompanion, SpiritSprite, Talent } from '@rosie/spirit-pets'
 import { PageShell, StickerCard, usePracticePulse } from '@rosie/ui'
 import { RichText } from '@rosie/ui/RichText'
 import { Badge, Button, Progress, Spinner, TextField } from '@rosie/ui/themes'
@@ -38,7 +38,7 @@ function Session({ owner, mode, id, subject, target }: Props & { owner: string }
   const [unavailable, setUnavailable] = useState<string[]>([])
   const pending = useRef(false)
   const opened = useRef('')
-  const { profile, nick, stage, progress } = profileFor(state, 'pixiu')
+  const { profile, nick, stage, progress, meter } = profileFor(state, 'pixiu')
   const daily = state?.daily
   const current = run?.deck[run.position]
   const practice = daily?.finished || (run?.mode === 'challenge' && run.finished) || run?.mode === 'practice'
@@ -123,9 +123,11 @@ function Session({ owner, mode, id, subject, target }: Props & { owner: string }
         <div className="flex flex-wrap items-center gap-2">
           <strong className="wrap-anywhere text-xl">{nick}</strong>
           <Badge color="amber">Lv.{progress.stage}</Badge>
-          <span className="text-sm">{progress.full ? '已满级' : progress.xp + '/100 EXP'}</span>
+          <span className="text-sm">{progress.full ? '已满级' : meter.text}</span>
         </div>
-        <Progress aria-label="貔貅成长进度" value={progress.xp} color="amber" />
+        {run?.finished && run.mode === 'review' && run.results.some(answer => answer.ok) && state.preferences.actions && state.preferences.mode !== 'off' &&
+          <Talent id="pixiu" outfit={profile?.outfit} reduce={state.preferences.reduce} />}
+        <Progress aria-label="貔貅成长进度" value={meter.percent} color="amber" />
         <p className="text-sm">{run?.mode === 'review' || (!run && mode === 'review')
           ? '首次改对 +1，隔天独立答对 +5，再收一颗知识宝石。'
           : practice && !run?.finished ? '今天的挑战奖励已领取，还可以继续练习。'
@@ -194,7 +196,9 @@ function Session({ owner, mode, id, subject, target }: Props & { owner: string }
         <h2 className="text-xl font-bold">{run.mode === 'challenge' ? '挑战完成！' : '练习完成！'}</h2>
         <Badge color="amber" size="3">{nick} +{run.gain} EXP</Badge>
       </div>
-      <PendingEvolution model={model} pixiuOnly />
+      {run.mode === 'challenge' && run.subject === 'math' && state.preferences.actions && state.preferences.mode !== 'off' &&
+        <Talent id="xuanwu" outfit={state.pets.xuanwu?.outfit} reduce={state.preferences.reduce} />}
+      <PendingEvolution model={model} pet="pixiu" />
       <strong>独立答对 {run.score} / {run.total} 题</strong>
       {run.deck.map((q, i) => {
         const result = run.results[i]

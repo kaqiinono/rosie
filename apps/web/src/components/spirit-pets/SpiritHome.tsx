@@ -78,7 +78,7 @@ function HomeGallery({ state, model, initialPet, deepLink, album }: {
   const historyButton = useRef<HTMLButtonElement>(null)
   const { wallet, error, busy, refresh, mutate } = model
   const { pet, profile, nick, progress, stage } = profileFor(state, id)
-  const shown = preview && preview <= progress.stage ? preview : stage
+  const shown = preview && preview <= (profile?.peak ?? progress.stage) ? preview : stage
   const canAdopt = state.unlocked.includes(id)
   const companion = state.companion === id
   const experience: Experience = {
@@ -148,8 +148,9 @@ function HomeGallery({ state, model, initialPet, deepLink, album }: {
         </Button>
       </div>
 
+      {profile && <p className="text-sm font-bold">饱腹 {profile.satiety}/100 · 灵力 {profile.energy}/100 · 累计 {profile.points} EXP</p>}
       <SpiritProgress
-        pet={pet} total={experience[id]} notice={notice}
+        pet={pet} total={experience[id]} points={profile?.points} lost={profile?.lost} recovery={profile?.recovery} notice={notice}
         invitation={canAdopt ? pet.hello : invitations[id]}
       />
       {id === 'pixiu' ? <PixiuPanel state={state} /> :
@@ -179,7 +180,7 @@ function HomeGallery({ state, model, initialPet, deepLink, album }: {
                 void update({ kind: 'companion', pet: id }, `${nick}会陪你一起学习！`)
               }>设为随行</Button>
             )}
-            {!sequence && (shown !== stage || (profile.stage && shown === progress.stage)) && (
+            {!sequence && shown <= progress.stage && (shown !== stage || (profile.stage && shown === progress.stage)) && (
               <Button disabled={busy} variant="soft" onClick={() =>
                 void update({ kind: 'shape', pet: id, stage: shown === progress.stage ? null : shown },
                   shown === progress.stage ? '外观会随着等级变化。' : `已使用 Lv.${shown} 的形态。`)
@@ -187,7 +188,7 @@ function HomeGallery({ state, model, initialPet, deepLink, album }: {
             )}
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button variant="soft" color="violet" ref={dressButton} disabled={busy} onClick={() => setDrawer('dress')}>换装</Button>
+            <Button variant="soft" color="violet" ref={dressButton} disabled={busy} onClick={() => setDrawer('dress')}>灵宝阁</Button>
             <Button asChild variant="soft" color="blue"><Link href={'/spirit-pets/teach?pet=' + id}>教它做题</Link></Button>
             <Button variant="soft" color="pink" onClick={() => switchTo('album', id)}>它的相册</Button>
             {progress.full && <Button variant="soft" color="green" disabled={busy}
@@ -206,7 +207,7 @@ function HomeGallery({ state, model, initialPet, deepLink, album }: {
               if (progress.full) historyButton.current = event.currentTarget
               setDrawer(progress.full ? 'history' : 'feed')
             }}
-          ><span className="truncate">{progress.full ? '回顾成长记录' : `培养升级 · ${nick}`}</span></Button>}
+          ><span className="truncate">{progress.full ? '回顾成长记录' : `成长与喂养 · ${nick}`}</span></Button>}
         </>
       ) : canAdopt ? (
         <Button size="4" disabled={busy} loading={busy} onClick={() =>
@@ -252,6 +253,7 @@ function HomeGallery({ state, model, initialPet, deepLink, album }: {
         <Button size="3" asChild variant="soft"><Link href="/spirit-pets/teach">小老师 · {state.taught} 次</Link></Button>
       </nav>
       {section === 'partners' && <>
+        {state.holiday && <Badge color="teal" mb="3">假期保护中 · 暂停消耗饱腹与灵力</Badge>}
         <PartnerGrid state={state} paused={detail || !!drawer} select={(key,button) => {
           cardTrigger.current = button
           setId(key)
@@ -284,7 +286,7 @@ function HomeGallery({ state, model, initialPet, deepLink, album }: {
       {section === 'gallery' && <>
         <ShopPanel model={model} id={id} onSheet={setShopOpen} />
         <SpiritGallery
-          pet={pet} experience={experience} nicknames={nicknames} stage={shown}
+          pet={pet} peak={profile?.peak} experience={experience} nicknames={nicknames} stage={shown}
           suspended={drawer !== null || shopOpen} sequence={sequence} setSequence={setSequence}
           onPet={next => {
             if (busy) return
@@ -302,7 +304,7 @@ function HomeGallery({ state, model, initialPet, deepLink, album }: {
         </SpiritGallery>
       </>}
       {drawer === 'dress' && <AppDialog presentation="bottom-drawer" size="preview" centerBottomDrawerOnDesktop
-        title={nick + '的衣橱'} open returnFocusRef={dressButton} onOpenChange={v => { if (!v) closeDrawer() }}>
+        title={nick + '的灵宝阁'} open returnFocusRef={dressButton} onOpenChange={v => { if (!v) closeDrawer() }}>
         <Closet model={model} initial={id} />
       </AppDialog>}
 
@@ -311,11 +313,6 @@ function HomeGallery({ state, model, initialPet, deepLink, album }: {
       {profile && drawer === 'feed' && (
         <SpiritFeedDrawer
           model={model} id={id} returnFocusRef={feedButton} onClose={closeDrawer}
-          onFed={result => {
-            closeDrawer()
-            setNotice(result)
-            setPreview(undefined)
-          }}
         />
       )}
       {profile && (

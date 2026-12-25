@@ -70,3 +70,38 @@ export function fillLevel(keys: readonly Resource[], total: number, wallet: Port
   }
   return amounts
 }
+
+// The album keeps a 100-frame index per stage. Never use that index to award EXP.
+export const stageFloors: readonly number[] = [0,10,60,160,360,660,1060,1660]
+export function learningProgress(total: number, points?: number, lost = 0, recovery = 0) {
+  const { stage, xp, full } = progressFor(total)
+  const start = stageFloors[stage - 1]
+  const need = full ? 0 : stageFloors[stage] - start
+  const earned = Math.max(0,Math.round(((points ?? start) - start)*100)/100)
+  const left = Math.max(0,Math.round((need-earned)*100)/100)
+  if (lost) return { percent: recovery*50, text: '恢复 ' + recovery + '/2 天',
+    tip: '最高 Lv.' + (stage+lost) + ' · 再坚持 ' + (2-recovery) + ' 天恢复一级' }
+  if (full) return { percent: 100, text:'已满级', tip:'八个形态已全部解锁' }
+  if (points === undefined) return { percent:xp, text:xp+'%', tip:'再得 '+(100-xp)+' 点经验就能解锁' }
+  return {
+    percent: Math.min(100, earned/need*100),
+    text: Math.min(earned,need) + '/' + need + ' EXP',
+    tip: left ? '还差 ' + left + ' EXP' : '经验已存好，下次练习进化',
+  }
+}
+
+/** Convert a confirmed reward, including tenths of EXP and the white beast's share. */
+export function practiceXp(key: Resource, count: number) {
+  const { step, xp } = resources[key]
+  const gain = count * xp / step
+  return { gain, share: key === 'tomato' ? 0 : Math.round(gain * 25) / 100 }
+}
+
+// Normalized frame for the album. Excess points remain stored until the next practice.
+export function growthFrame(points: number, level: Stage) {
+  if (level === 8) return maxXp
+  const start = stageFloors[level-1]
+  const fraction = Math.floor((Math.round(points * 100) - start * 100) / (stageFloors[level] - start))
+  return (level - 1) * 100 + Math.max(0, Math.min(99, fraction))
+}
+

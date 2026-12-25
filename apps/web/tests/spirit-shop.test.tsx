@@ -24,7 +24,7 @@ vi.mock('@rosie/rewards', async importOriginal => ({
         star: true, moon: true, sun: true, cloud: true },
       products: [
         { sku: 'apple', title: '普通苹果', price: 0, active: true, version: 1 },
-        { sku: 'berry', title: '甜甜草莓', price: 2, active: true, version: 1 },
+        { sku: 'berry', title: '仙桃', price: 10, active: true, version: 1 },
       ],
     },
   }),
@@ -36,7 +36,7 @@ describe('灵宠小铺', () => {
     render(<Theme><SpiritShop /></Theme>)
     const nav = screen.getByRole('group', { name: '小铺栏目' })
     expect(within(nav).getAllByRole('button').map(button => button.textContent))
-      .toEqual(['食物小铺', '我的背包', '装扮衣橱'])
+      .toEqual(['食物小铺', '我的背包', '灵宝阁'])
     await user.click(within(nav).getByRole('button', { name: '我的背包' }))
     const history = screen.getByRole('button', { name: '订单与明细' })
     await user.click(history)
@@ -45,7 +45,7 @@ describe('灵宠小铺', () => {
     expect(sheet).toHaveTextContent('本周已花 39 币 · 每周限额 50 币')
     await user.click(within(sheet).getByRole('button', { name: '关闭' }))
     await waitFor(() => expect(history).toHaveFocus())
-    expect(screen.getByText('甜甜草莓 × 4')).toBeVisible()
+    expect(screen.getByText('仙桃 × 4')).toBeVisible()
   })
 
   it('在换币抽屉查看资源，番茄不能用于兑换', async () => {

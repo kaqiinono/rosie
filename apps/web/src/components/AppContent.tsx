@@ -9,7 +9,6 @@ import { StarBurst, StarHudProvider } from '@rosie/rewards'
 import { DEFAULT_APP_TITLE } from '@/lib/app-title'
 import { useOfflineRouting } from './offline/useOfflineRouting'
 import TimeTreeLauncher from './time-tree/TimeTreeLauncher'
-import { SpiritFeedingHost } from './spirit-pets/SpiritEntry'
 import { usePlanSync } from '@/lib/time-tree/planSync'
 
 const LearningPartner = dynamic(() => import('./spirit-pets/LearningPartner').then(m => m.LearningPartner), { ssr:false })
@@ -54,7 +53,6 @@ export default function AppContent({ children }: { children: ReactNode }) {
         </PracticeCompanionProvider>
       </TimeTreeLauncher>
       <StarBurst />
-      <SpiritFeedingHost key={pathname} />
     </StarHudProvider>
   </AuthGuard>
 }

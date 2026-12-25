@@ -616,7 +616,7 @@ export function StepPanel({
             </Text>
             {step.tomatoes && <Text weight="bold">🍅 收获 {step.tomatoes} 颗番茄</Text>}
             {!!step.tomatoes && <Button asChild color="tomato" variant="soft">
-              <Link href="/spirit-pets?pet=jiuweihu">投喂墨墨</Link>
+              <Link href="/spirit-pets?pet=jiuweihu">看看墨墨</Link>
             </Button>}
             {dayOf(step.end) > step.deadline && <Text>晚于作业截止日完成</Text>}
             <Button onClick={close}>知道了</Button>

@@ -36,6 +36,8 @@ type GalleryProps = {
   experience: Experience
   stage: Stage
   placement?: ReactNode
+  previewTools?: ReactNode
+  peak?: number
   previewAll?: boolean
   nicknames?: Partial<Record<PetId, string>>
   suspended: boolean
@@ -48,12 +50,12 @@ type GalleryProps = {
 }
 
 export function SpiritGallery({
-  pet, experience, stage: selected, placement, previewAll = false, nicknames, suspended, sequence, setSequence,
+  pet, experience, stage: selected, placement, previewTools, peak, previewAll = false, nicknames, suspended, sequence, setSequence,
   onPet, onStage, onMode, children,
 }: GalleryProps) {
   const viewer = useRef<HTMLDivElement>(null)
   const actual = progressFor(experience[pet.id] ?? 0).stage
-  const last = previewAll ? 8 : actual
+  const last = previewAll ? 8 : asStage(peak ?? actual)
   const stage = selected > last ? actual : selected
   const pose = pet.stages[stage - 1]
   const previewing = actual !== stage
@@ -97,9 +99,10 @@ export function SpiritGallery({
         </RadioCards.Root>
       </Rail>
 
+      {previewTools && <div ref={viewer} className="scroll-mt-20">{previewTools}</div>}
       <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1.8fr)_minmax(340px,1fr)]">
         <StickerCard size="none" className="min-w-0 overflow-hidden">
-          <div ref={viewer} className="scroll-mt-20">
+          <div ref={previewTools ? undefined : viewer} className="scroll-mt-20">
             {placement ?? (
               <SpiritMotion
                 key={pet.id + stage} pet={pet} stage={stage} suspended={suspended}
@@ -176,7 +179,7 @@ export function SpiritGallery({
           </RadioCards.Root>
         </Rail>
         <p className="text-text-secondary px-1 pt-1 text-sm">
-          {previewAll ? '点选形态自由试看。' : '可回看已解锁的形态。'}每攒满 100 点经验进化一次，最高 Lv.8。
+          {previewAll ? '点选形态自由试看。' : '可回看已解锁的形态。'}每次练习最多进化一级，最高 Lv.8。
         </p>
       </div>
     </section>

@@ -1,19 +1,23 @@
 import { LearningIcon, StickerCard } from '@rosie/ui'
 import { Badge, Progress } from '@rosie/ui/themes'
 import { asStage, type Spirit } from './catalog'
-import { diets, progressFor, resources, type PetId, type Portions } from './growth'
+import { diets, learningProgress, progressFor, resources, type PetId, type Portions } from './growth'
 import { SpiritAvatar } from './SpiritAvatar'
 
 type ProgressProps = {
   pet: Spirit
   total: number | null
+  points?: number
+  lost?: number
+  recovery?: number
   notice?: string
   invitation?: string
   showNextArt?: boolean
 }
 
-export function SpiritProgress({ pet, total, notice, invitation, showNextArt }: ProgressProps) {
+export function SpiritProgress({ pet, total, points, lost, recovery, notice, invitation, showNextArt }: ProgressProps) {
   const progress = progressFor(total ?? 0)
+  const meter = learningProgress(total ?? 0, points, lost, recovery)
   return (
     <div className="grid gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -22,10 +26,10 @@ export function SpiritProgress({ pet, total, notice, invitation, showNextArt }: 
           {total === null ? '待领养' : `Lv.${progress.stage}`}
         </Badge>
         <span className="text-text-secondary text-sm font-bold">
-          {progress.full ? '守护神 · 已满级' : <>经验 <strong className="text-text-primary text-xl tabular-nums">{progress.xp}</strong> / 100</>}
+          {total !== null && meter.text}
         </span>
       </div>
-      <Progress size="3" color="amber" value={progress.xp} aria-label={`${pet.nick}当前经验`} />
+      <Progress size="3" color="amber" value={meter.percent} aria-label={`${pet.nick}当前经验`} />
       {notice && <div role="status" className="text-sm font-bold text-teal-800">{notice}</div>}
       {total === null ? (
         <p className="text-text-secondary text-sm leading-6">{invitation}</p>
@@ -34,7 +38,7 @@ export function SpiritProgress({ pet, total, notice, invitation, showNextArt }: 
           {showNextArt && <SpiritAvatar id={pet.id} stage={asStage(Math.min(8, progress.stage + 1))} size={60} />}
           <div>
             <p className="text-text-secondary text-sm">
-              {progress.full ? '八个形态已全部解锁' : `再得 ${progress.remaining} 点经验就能解锁`}
+              {meter.tip}
             </p>
             <p className="text-lg font-bold">{pet.stages[progress.stage]?.name ?? '八阶守护神'}</p>
           </div>
@@ -53,7 +57,7 @@ export function SpiritResources({ id, wallet, bells = [] }: {
   return (
     <div className="grid gap-2">
       <div className="flex flex-wrap items-center justify-between gap-1 text-sm font-bold">
-        <span>{primary ? '四元素培养' : '培养所需'}</span>
+        <span>{primary ? '四科奖励' : '学习奖励'}</span>
         {primary && <span className="text-teal-800">星铃 {bells.length}/4</span>}
       </div>
       <div className="flex flex-wrap gap-2">
@@ -69,10 +73,10 @@ export function SpiritResources({ id, wallet, bells = [] }: {
         })}
       </div>
       <p className="text-text-secondary text-sm">
-        {primary ? bells.length === 4 ? '四枚星铃都亮了！' : '每喂一种新元素，就能点亮一枚星铃。'
+        {primary ? bells.length === 4 ? '四枚星铃都亮了！' : '四科经验的 25% 自动分享给白泽，每种元素点亮一枚星铃。'
           : diets[id].map(key => {
             const item = resources[key]
-            return `${item.step} 个${item.label}换 ${item.xp} 点经验`
+            return `${item.step} 个${item.label}自动增加 ${item.xp} 点经验，不扣余额`
           })}
       </p>
     </div>

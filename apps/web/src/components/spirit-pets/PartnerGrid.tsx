@@ -14,7 +14,7 @@ export function PartnerGrid({ state, paused, select }: {
 }) {
   return <section aria-label="我的伙伴" className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
     {ids.map(id => {
-      const { pet, profile, progress, stage, nick } = profileFor(state,id)
+      const { pet, profile, progress, stage, nick, meter } = profileFor(state,id)
       const ready = state.unlocked.includes(id)
       return <StickerCard as="article" key={id} size="sm" interactive tone={profile || ready ? tones[id] : 'white'}
         className="relative flex min-w-0 flex-col gap-2">
@@ -25,7 +25,7 @@ export function PartnerGrid({ state, paused, select }: {
           </Badge>
         </div>
         <div className="flex justify-center">
-          <SpiritSprite id={id} stage={stage} outfit={profile?.outfit} size={148} paused={paused || !profile} />
+          <SpiritSprite id={id} stage={stage} outfit={profile?.outfit} size={148} paused={paused || !profile || profile.satiety < 40} />
         </div>
         <div className="flex flex-wrap items-center gap-1">
           <strong className="truncate">{nick}</strong>
@@ -33,11 +33,17 @@ export function PartnerGrid({ state, paused, select }: {
           {state.guardian === id && <Badge color="violet">守护中</Badge>}
         </div>
         {profile ? <>
-          <Progress color="amber" aria-label={nick+'的经验'} value={progress.xp} />
+          <Progress color="amber" aria-label={nick+'的经验'} value={meter.percent} />
           <div className="text-text-secondary flex flex-wrap justify-between gap-1 text-xs">
-            <strong>{progress.xp} / 100</strong>
-            <span>{progress.full ? '已满级' : '还差 ' + progress.remaining + ' 点'}</span>
+            <strong>{meter.text}</strong>
+            <span>{meter.tip}</span>
           </div>
+          <span className="text-sm">饱腹 {profile.satiety} · 灵力 {profile.energy}</span>
+          <span className="text-sm font-bold text-amber-900">
+            {profile.satiety < 20 ? '睡着啦' : profile.satiety < 40 ? '饿了，正在休息' :
+              profile.satiety < 60 ? '有点饿' : profile.satiety < 80 ? '满足' : '开心'}
+            {profile.energy <= 10 && ' · 明天可能退化'}
+          </span>
         </> : <p className="text-text-secondary text-xs leading-5">{ready ? '准备好一起学习啦！' : invitations[id]}</p>}
         <div className="mt-auto pt-1">
           <Button variant="soft" size="3" style={{ width: '100%', position: 'static' }} aria-haspopup="dialog"

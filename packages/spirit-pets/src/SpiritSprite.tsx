@@ -1,7 +1,7 @@
 'use client'
 import Image from 'next/image'
-import { useEffect, useRef, useState, type RefObject } from 'react'
-import { OutfitLayers, type Outfit } from './Outfit'
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { OutfitLayers, RelicBackdrop, type Outfit } from './Outfit'
 import './outfit.css'
 import { asset } from './media'
 import type { PetId, Stage } from './growth'
@@ -50,18 +50,20 @@ function useMotionSource(ref: RefObject<Element | null>, { id, stage, paused = f
 
 function useDressedSource(ref: RefObject<Element | null>, props: Sprite) {
   const outfit = props.outfit
-  const fitted = !!(outfit?.head || outfit?.neck || outfit?.back || outfit?.effect === 'halo')
+  const fitted = !Object.values(outfit ?? {}).some(sku => sku?.startsWith(props.id + '_')) && !!(outfit?.head || outfit?.neck || outfit?.back || outfit?.effect === 'halo')
   const source = useMotionSource(ref, { ...props, paused: props.paused || fitted })
-  const dressed = outfit && Object.keys(outfit).length > 0
-  return { ...source, fitted, layers: dressed ?
+  const dressed = !!outfit && Object.entries(outfit).some(([slot,sku]) => slot !== 'effect' || !sku?.endsWith('_skill'))
+  const backdrop = outfit && (outfit.neck === props.id + '_circle' || outfit.back === props.id + '_aura')
+    ? <RelicBackdrop id={props.id} stage={props.stage} outfit={outfit} /> : null
+  return { ...source, fitted, backdrop, layers: dressed && outfit ?
     <OutfitLayers id={props.id} stage={props.stage} outfit={outfit} /> : null }
 }
 
 // HTML 头像或首页挂件。尺寸表示外盒，图片等比、底部对齐，不拦截外层交互。
-export function SpiritSprite(props: Sprite) {
+export function SpiritSprite(props: Sprite & { portrait?: ReactNode }) {
   const { size = 112, alt = '' } = props
   const ref = useRef<HTMLSpanElement>(null)
-  const { src, fail, layers, fitted } = useDressedSource(ref, props)
+  const { src, fail, backdrop, layers, fitted } = useDressedSource(ref, props)
   return (
     <span
       ref={ref}
@@ -70,7 +72,8 @@ export function SpiritSprite(props: Sprite) {
     >
       <span className={props.paused ? 'spirit-still' : fitted ? 'spirit-dressed' : undefined}
         style={{ position: 'absolute', inset: layers ? '10%' : 0 }}>
-      <Image
+      {backdrop && <svg aria-hidden className="absolute inset-0 size-full overflow-visible" viewBox="0 0 300 300">{backdrop}</svg>}
+      {props.portrait ?? <Image
         src={src}
         alt={alt}
         fill
@@ -78,7 +81,7 @@ export function SpiritSprite(props: Sprite) {
         draggable={false}
         className="object-contain object-bottom"
         onError={fail}
-      />
+      />}
       {layers && <svg aria-hidden className="absolute inset-0 size-full overflow-visible" viewBox="0 0 300 300">{layers}</svg>}
       </span>
     </span>
@@ -89,7 +92,7 @@ export function SpiritSprite(props: Sprite) {
 export function TreeSpirit(props: Sprite & { x?: number; y?: number }) {
   const { size = 96, x = 184, y = 469, alt = '' } = props
   const ref = useRef<SVGGElement>(null)
-  const { src, fail, layers, fitted } = useDressedSource(ref, props)
+  const { src, fail, backdrop, layers, fitted } = useDressedSource(ref, props)
   return (
     <g
       ref={ref}
@@ -101,6 +104,7 @@ export function TreeSpirit(props: Sprite & { x?: number; y?: number }) {
     >
       <rect width={size} height={size} data-tree-obstacle="decoration" fill="transparent" />
       <g transform={layers ? `translate(${size*.1} ${size*.1}) scale(.8)` : undefined}>
+      {backdrop && <g transform={`scale(${size/300})`}>{backdrop}</g>}
       <image
         href={src}
         width={size}
@@ -108,7 +112,7 @@ export function TreeSpirit(props: Sprite & { x?: number; y?: number }) {
         preserveAspectRatio="xMidYMax meet"
         onError={fail}
       />
-      {layers && <g className={fitted ? undefined : 'spirit-glints'} transform={`scale(${size/300})`}>{layers}</g>}
+      {layers && <g className={fitted || props.paused || props.outfit?.head ? undefined : 'spirit-glints'} transform={`scale(${size/300})`}>{layers}</g>}
       </g>
     </g>
   )

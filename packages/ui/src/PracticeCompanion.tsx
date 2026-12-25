@@ -9,6 +9,7 @@ export type CompanionProps = {
   silent?: boolean
   compact?: boolean
   amount?: number
+  talent?: boolean
   teachingTarget?: string
 }
 

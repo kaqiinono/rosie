@@ -28,9 +28,10 @@ export function SpiritHistory({ state }: { state: SpiritState }) {
                 <Badge color="teal" size="2">+{row.gain} EXP</Badge>
               </div>
               <p className="flex flex-wrap gap-2 text-sm">
+                {row.reason === 'restore' && !row.subject && <span>连续学习 · 恢复形态</span>}
                 {row.reason === 'tomato' && <span>🍅 番茄 × {row.tomatoes}</span>}
                 {row.subject && <span>{subjectNames[row.subject]} · {{
-                  correct: '首次订正', master: '独立掌握', challenge: '每日挑战', feed: '投喂', tomato: '专注',
+                  practice: '练习成长', restore: '形态恢复', correct: '首次订正', master: '独立掌握', challenge: '每日挑战', feed: '投喂', tomato: '专注',
                 }[row.reason]}</span>}
                 {elements.filter(key => row[key] > 0).map(key => (
                   <span key={key}>{resources[key].icon} {resources[key].label} × {row[key]}</span>
@@ -42,7 +43,7 @@ export function SpiritHistory({ state }: { state: SpiritState }) {
                 </p>
               )}
               <p className="text-text-secondary flex flex-wrap justify-between gap-2 text-xs">
-                <span>Lv.{after.stage} · {after.full ? '已满级' : `${after.xp}/100`}</span>
+                <span>Lv.{after.stage} · {after.full ? '已满级' : `${after.xp}%`}</span>
                 <time dateTime={row.at}>{clock.format(new Date(row.at))}</time>
               </p>
             </div>

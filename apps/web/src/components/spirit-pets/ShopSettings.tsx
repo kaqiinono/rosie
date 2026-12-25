@@ -12,7 +12,7 @@ import { ShopHistory } from './ShopHistory'
 
 type Dialog = 'settings' | 'grant' | 'refund'
 const labels = { settings: '保存消费规则', grant: '补发食物', refund: '整单退款' }
-const switches = { exchange: '允许兑换 ROSIE 币', shopping: '允许购物', clothes: '允许购买装扮', apple: '每天免费领一个苹果' }
+const switches = { exchange: '允许兑换 ROSIE 币', shopping: '允许购物', holiday: '假期保护（暂停灵力和饱腹消耗）', clothes: '允许购买灵宝', apple: '每天免费领一个苹果' }
 const limits = { weekLimit: '每周购物上限', threshold: '单笔达到多少币需确认', goal: '储蓄目标' }
 
 export function ShopSettings() {
@@ -85,7 +85,7 @@ function SettingsForm({ owner, model, wallet, onSaved }: {
           {resources[key].icon} {resources[key].label}
         </label>)}
       </div>
-      <p className="text-text-secondary text-sm">关闭购物后，已有食物和装扮仍可使用。免费苹果单独控制。</p>
+      <p className="text-text-secondary text-sm">关闭购物后，已有食物和灵宝仍可使用。免费苹果单独控制。</p>
       {(Object.keys(limits) as (keyof typeof limits)[]).map(key => <label key={key} className="flex flex-wrap items-center justify-between gap-2">
         {limits[key]}
         <TextField.Root size="3" className="w-36" inputMode="numeric" value={rules[key] ?? ''}
@@ -100,7 +100,7 @@ function SettingsForm({ owner, model, wallet, onSaved }: {
     </StickerCard>
     <StickerCard className="grid gap-3">
       <h2 className="text-xl font-bold">消费明细与订单</h2>
-      <p className="text-text-secondary text-sm">先使用最早入库的食物。仅可整单退回未使用的付费订单，装扮首次穿戴后不可退回，退回后恢复原购买周的额度。</p>
+      <p className="text-text-secondary text-sm">先使用最早入库的食物。仅可整单退回未使用的付费订单，灵宝首次装备后不可退回，退回后恢复原购买周的额度。</p>
       <ShopHistory owner={owner} initial={wallet.history} refund={row => open('refund', row)} />
     </StickerCard>
     <AppDialog title={dialog ? labels[dialog] : '家长确认'} presentation="bottom-drawer" centerBottomDrawerOnDesktop
@@ -118,7 +118,7 @@ function SettingsForm({ owner, model, wallet, onSaved }: {
           <p>库存 {wallet.stock[sku] ?? 0} → {(wallet.stock[sku] ?? 0) + quantity} 份，不扣币。</p>
         </>}
         {dialog === 'refund' && order && <p>收回{order.title} × {order.quantity}，余额 {wallet.balance} → {wallet.balance - order.delta} 币。</p>}
-        {dialog === 'settings' && <p>换币{rules.exchange ? '开启' : '关闭'} · 购物{rules.shopping ? '开启' : '关闭'} · 每周限额 {rules.weekLimit ?? '不限'} · 确认门槛 {rules.threshold ?? '关闭'}</p>}
+        {dialog === 'settings' && <p>换币{rules.exchange ? '开启' : '关闭'} · 假期保护{rules.holiday ? '开启' : '关闭'} · 购物{rules.shopping ? '开启' : '关闭'} · 每周限额 {rules.weekLimit ?? '不限'} · 确认门槛 {rules.threshold ?? '关闭'}</p>}
         <TextField.Root aria-label="操作原因" placeholder="请填写操作原因" maxLength={120} size="3" value={reason} onChange={e => setReason(e.target.value)} />
         <ParentPin admin={wallet.admin} value={pin} change={setPin} />
         {error && <p role="alert">{error}</p>}

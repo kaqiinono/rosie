@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { refreshSessionStore, useAuth } from '@rosie/core'
-import { SpiritCompanion, SpiritSprite, type PetId } from '@rosie/spirit-pets'
+import { Talent, SpiritCompanion, SpiritSprite, type PetId } from '@rosie/spirit-pets'
 import { AppDialog } from '@rosie/ui'
 import { Badge, Button } from '@rosie/ui/themes'
 import { useSpiritPets, type SpiritState } from '@/hooks/useSpiritPets'
@@ -87,6 +87,8 @@ function DailyGreeting({ owner, state, id, plan, compact }: {
       <div className="grid justify-items-center gap-4 text-center">
         <SpiritCompanion id={id} stage={stage} nick={nick} outfit={profile?.outfit} prefs={preferences}
           subject={card.subjects[0].subject} pulse={{ signal:'daily_plan_completed',serial:1,streak:0 }} />
+        {preferences.actions && card.subjects.every(item => item.status !== 'checked') &&
+          <Talent id="baize" outfit={state.pets.baize?.outfit} reduce={preferences.reduce} />}
         <div className="flex flex-wrap justify-center gap-2">{card.subjects.map(item =>
           <Badge key={item.subject} color={item.status === 'checked' ? 'amber' : 'teal'}>
             {subjectNames[item.subject]} · {item.status === 'checked' ? '含手动打卡' : '练习完成'}

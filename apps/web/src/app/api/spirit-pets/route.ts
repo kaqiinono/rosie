@@ -9,15 +9,11 @@ const allowed = new Set<SpiritPetId>(['baize', 'suanni', 'unicorn', 'xuanwu', 'q
 const uuid = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 const messages: Record<string, string> = {
   locked_guardian: '满级后就能守护生命树。',
-  invalid_outfit: '请确认已拥有这件装扮，且适合这只伙伴。',
+  invalid_outfit: '请确认已拥有这件灵宝，且适合这只伙伴。',
   locked_pet: '还需要完成一次对应学科的练习。',
   not_adopted: '请先领养这只灵宠。',
   invalid_name: '昵称最多 12 个字，不能包含换行。',
   locked_shape: '还没有解锁这个形态。',
-  insufficient_elements: '背包里的元素不足，请重新选择。',
-  stale_pet: '灵宠已经长大了，请按最新经验重新选择。',
-  invalid_food: '请按整组选择这只灵宠喜欢的元素。',
-  invalid_experience: '投喂量超出剩余经验，请重新选择。',
   operation_conflict: '本次操作已变化，请刷新后重试。',
 }
 
@@ -32,7 +28,7 @@ function count(value: unknown, max: number): value is number {
 // Only persist known fields. The caller cannot set the account, XP gain or unlock status.
 function parseAction(input: unknown): SpiritAction | null {
   if (!input || typeof input !== 'object') return null
-  const { kind, pet, nick, stage, amounts, expectedXp } = input as Record<string, unknown>
+  const { kind, pet, nick, stage } = input as Record<string, unknown>
   if (!allowed.has(pet as SpiritPetId)) return null
   const id = pet as SpiritPetId
   switch (kind) {
@@ -60,18 +56,6 @@ function parseAction(input: unknown): SpiritAction | null {
     case 'shape':
       if (stage !== null && (!count(stage, 8) || stage === 0)) return null
       return { kind, pet: id, stage }
-    case 'tomato': {
-      const amount = (input as Record<string, unknown>).count
-      if (id !== 'jiuweihu' || !count(amount, 140) || !amount || !count(expectedXp, 699)) return null
-      return { kind, pet: id, count: amount, expectedXp }
-    }
-    case 'feed': {
-      if (id === 'jiuweihu' || id === 'pixiu') return null
-      if (!count(expectedXp, 699) || !amounts || typeof amounts !== 'object') return null
-      const { star, moon, sun, cloud } = amounts as Record<string, unknown>
-      if (!count(star, 3500) || !count(moon, 700) || !count(sun, 140) || !count(cloud, 700)) return null
-      return { kind, pet: id, expectedXp, amounts: { star, moon, sun, cloud } }
-    }
     default:
       return null
   }

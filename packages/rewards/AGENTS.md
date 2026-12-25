@@ -45,7 +45,10 @@ Incomplete wallet reads disable spending. The activity log uses Shanghai timesta
 
 ## ROSIE coins
 
-`rosieExchange.ts` reads the per-unit rates from core. `useRosieWallet` owns the
+`rosieExchange.ts` reads rates per group from core. Version 2 exchanges 5 stars, 1 moon or 1 cloud for 1 coin and 1 sun for 5 coins. Whole groups only.
+The shop defaults to 3,000 coins a week with parent verification from 1,000 coins.
+The PIN-protected holiday switch freezes both hunger and energy. The 35 exclusive relics use the
+existing clothing ledger and 7 foods use the original inventory lots. First equip ends refund eligibility. `useRosieWallet` owns the
 `rosie_coins` account cache and reloads `calc_wallet` after exchange. The server
 rechecks the original element balances, current quote, Shanghai date, account revision,
 inventory and parent rules. Unknown outcomes are looked up by operation ID. Never persist

@@ -13,6 +13,8 @@ const examples = [
   { question: '数学 · 3 盒笔，每盒 4 支，共有几支？', answer: '12 支' },
 ]
 
+export const pixiuQuestionCount = examples.length
+
 export type PixiuState = {
   day: number
   subject: Subject

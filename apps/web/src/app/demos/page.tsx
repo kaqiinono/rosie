@@ -9,13 +9,13 @@ const demos = [
   {
     href: '/dev-preview/spirit-entry-card',
     title: '灵宠入口卡',
-    description: '查看首页灵宠卡的新布局，演示领养、经验增长和手机适配。',
+    description: '查看首页灵宠卡的新布局，演示练习后自动领养和进化。',
     icon: <SpiritAvatar id="baize" stage={1} size={40} />,
   },
   {
     href: '/dev-preview/spirit-pets',
     title: '灵宠成长图鉴',
-    description: '认识七只灵宠，体验投喂和进化，回看 56 个成长瞬间。',
+    description: '试穿七只灵宠的专属灵宝，预览技能、练习成长、喂食和跨天恢复。',
     icon: <SpiritAvatar id="baize" stage={4} size={40} />,
   },
   {

@@ -1420,7 +1420,7 @@ export default function ChineseCharsPracticeSession() {
                 settlement === 'failed' ? '结算未成功，进度已保留' : '正在保存练习…'}
             </p>
             {settlement === 'saved' && receipt && (
-              <PracticePetReward subject={receipt.source} amount={receipt.amount} />
+              <PracticePetReward talent={plan.pinyinWriteItems.length > 0} subject={receipt.source} amount={receipt.amount} />
             )}
             {settlement === 'saved' && lastTeachKey && <PracticeCompanion subject="chinese" teachingTarget={lastTeachKey} />}
             {settlement === 'failed' && (

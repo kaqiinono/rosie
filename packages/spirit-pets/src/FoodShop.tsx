@@ -2,7 +2,7 @@
 
 import { StickerCard } from '@rosie/ui'
 import { Button } from '@rosie/ui/themes'
-import { FoodArt, flavors, type Food, type FoodId } from './FoodArt'
+import { FoodArt, flavors, groupFood, type Food, type FoodId } from './FoodArt'
 import { ShopIcon } from './ShopIcon'
 
 type Props = {
@@ -27,7 +27,7 @@ export function FoodShop({ products, stock, select, disabled, claimed, free, sho
           </div>
           <div className="grid min-w-0 gap-1">
             <h3 className="text-lg leading-tight font-black">{p.title}</h3>
-            <p className="text-text-secondary text-[13px] text-balance">每天一份，可以攒着用</p>
+            <p className="text-text-secondary text-[13px] text-balance">{flavors.apple.effect} · 每天一份，可以攒着用</p>
             {inventory}
           </div>
           <Button size="3" color="jade" loading={claiming} disabled={disabled || claimed || !free}
@@ -67,7 +67,7 @@ export function FoodBag({ products, stock, select, disabled }: Props) {
       className="grid justify-items-center gap-2 text-center">
       <FoodArt id={p.sku} size={90} />
       <strong>{p.title} × {stock[p.sku]}</strong>
-      <Button size="3" disabled={disabled} onClick={() => select(p)}>{p.sku === 'feast' ? '一起聚餐' : '给它吃'}</Button>
+      <Button size="3" disabled={disabled} onClick={() => select(p)}>{groupFood(p.sku) ? '一起聚餐' : '给它吃'}</Button>
     </StickerCard>)}
   </div>
 }

@@ -1,7 +1,15 @@
+import { Relic } from './Relic'
 import type { PetId, Stage } from './growth'
 
-export const slots = { head: '头饰', neck: '颈饰', back: '背饰', effect: '特效' }
+export const slots = { head: '法宝', neck: '法阵', back: '灵气', effect: '技能' }
 export type Outfit = Partial<Record<keyof typeof slots, string>>
+
+export function withRelic(outfit: Outfit, slot: keyof Outfit, sku: string): Outfit {
+  const next = { ...outfit, [slot]: sku }
+  if (slot === 'neck') delete next.back
+  if (slot === 'back') delete next.neck
+  return next
+}
 
 // 2.1.0 stills are bottom-aligned in a 300-square view box.
 // Forehead, collar, shoulder and relative scale, in order from Lv.1 to Lv.8.
@@ -43,6 +51,30 @@ const anchors: Record<PetId, Anchor[]> = {
     [205,130,184,225,85,180,.93],[187,103,168,180,105,179,.72],
   ],
 }
+// Match the 10% inset used by SpiritSprite when an outfit is present.
+export function headTarget(id: PetId, stage: Stage, outfit?: Outfit) {
+  const [x, y, , , , , scale] = anchors[id][stage - 1]
+  const inset = outfit && Object.values(outfit).some(sku => sku && !sku.endsWith('_skill')) ? 0.1 : 0
+  const unit = (1 - 2 * inset) / 300
+  return {
+    x: inset + x * unit,
+    y: inset + (y + 28 * scale) * unit,
+    radius: Math.max(0.16, 75 * scale * unit),
+  }
+}
+
+// Portrait coordinates, before the outfit inset. Fade the motion out above the collar.
+export function headRegion(id: PetId, stage: Stage) {
+  // 乘鹤远游：朵朵的下巴紧挨前爪，左下方是鹤头。
+  if (id === 'baize' && stage === 4) return { x: 92, y: 86, width: 76, height: 81, softness: 8 }
+  const [x, y, , collar, , , scale] = anchors[id][stage - 1]
+  const top = y - 96 * scale
+  return {
+    x: x - 78 * scale, y: top, width: 156 * scale,
+    height: collar - 24 * scale - top, softness: 19 * scale,
+  }
+}
+
 function Star({ x, y, scale = 1 }: { x: number; y: number; scale?: number }) {
   return <path transform={`translate(${x} ${y}) scale(${scale})`} fill="#ffcf45"
     d="M0 -18 6 -6 19 -5 10 4 12 17 0 11 -12 17 -10 4 -19 -5 -6 -6Z" />
@@ -54,9 +86,28 @@ function Bow({ pink = false }: { pink?: boolean }) {
   </g>
 }
 
-export function OutfitLayers({ id, stage, outfit }: { id: PetId; stage: Stage; outfit: Outfit }) {
+type LayerProps = { id: PetId; stage: Stage; outfit: Outfit }
+
+export function RelicBackdrop({ id, stage, outfit }: LayerProps) {
+  const [x] = anchors[id][stage-1]
+  if (outfit.neck && outfit.neck === id + '_circle') {
+    return <g transform="translate(-17 227) scale(1 .31)"><Relic sku={outfit.neck} size={334} /></g>
+  }
+  if (outfit.back && outfit.back === id + '_aura') {
+    return <Relic sku={outfit.back} x={x >= 150 ? -26 : 144} y={-26} size={182} />
+  }
+  return null
+}
+
+export function OutfitLayers({ id, stage, outfit }: LayerProps) {
   const [x,y,n,m,b,c,s] = anchors[id][stage-1]
   const { head, neck, back, effect } = outfit
+  if (Object.values(outfit).some(sku => sku?.startsWith(id + '_'))) {
+    const size = Math.round(88 + 16*s)
+    const bottom = Math.min(202,Math.max(110,y+48))
+    return head ? <Relic sku={head} x={x >= 150 ? -24 : 324-size} y={bottom} size={size} /> : null
+  }
+  // Archived portraits still use the original artwork.
   return <g stroke="#693d32" strokeWidth="4" strokeLinejoin="round" strokeLinecap="round">
     <g transform={`translate(${b} ${c}) scale(${b > n ? s : -s} ${s})`}>
       {back === 'satchel' && <>

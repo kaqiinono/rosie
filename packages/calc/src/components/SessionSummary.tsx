@@ -339,7 +339,7 @@ export default function SessionSummary({
             </div>
           </div>
 
-          {!history && <PracticePetReward subject="calc" amount={totalCoins} />}
+          {!history && <PracticePetReward talent={maxStreak >= 10} subject="calc" amount={totalCoins} />}
 
           {/* Timing analysis — live only; history folds avg + trend into the top「平均每题」cell */}
           {!history &&

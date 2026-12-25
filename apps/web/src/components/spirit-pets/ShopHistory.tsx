@@ -57,7 +57,7 @@ export function ShopHistory({ owner, initial, refund, orders = false }: {
       {!!row.delta && <p>币余额　{row.before} → {row.after}</p>}
       {row.stock !== null && <p>库存　{row.stock - row.quantity} → {row.stock}</p>}
       {row.reason && <p>原因　{row.reason}</p>}
-      {row.rules && <p>换币{row.rules.exchange ? '开启' : '关闭'} · 购物{row.rules.shopping ? '开启' : '关闭'}{row.rules.clothes !== undefined && (row.rules.clothes ? ' · 装扮开启' : ' · 装扮关闭')} · 周限额 {row.rules.weekLimit ?? '不限'}</p>}
+      {row.rules && <p>换币{row.rules.exchange ? '开启' : '关闭'} · 购物{row.rules.shopping ? '开启' : '关闭'}{row.rules.clothes !== undefined && (row.rules.clothes ? ' · 灵宝开启' : ' · 灵宝关闭')} · 周限额 {row.rules.weekLimit ?? '不限'}</p>}
       <time className="text-text-secondary text-xs">{format.format(new Date(row.at))} · 北京时间</time>
       <p className="text-text-secondary text-xs">{row.orderId ? '关联订单' : '操作编号'}　{row.orderId ?? row.id}</p>
       {row.refundable && refund && <Button variant="soft" color="orange" onClick={() => refund(row)}>整单退回 · {Math.abs(row.delta)} 币</Button>}

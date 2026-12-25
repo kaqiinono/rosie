@@ -47,7 +47,7 @@ export function useFocusReceipt(preview: boolean) {
         events.current.shift()
         persist()
         if (item.action === 'finish' && result.earned) {
-          setNotice('🍅 可用番茄 +1，可以投喂墨墨啦！')
+          setNotice('🍅 可用番茄 +1，墨墨自动获得成长经验！')
           void Promise.allSettled(['time_tree', 'spirit_pets'].map(k => refreshSessionStore(k, owner)))
         } else if (result.cancelled) setNotice('此轮已取消，未增加可用番茄。')
         else if (item.action === 'start') setNotice('')

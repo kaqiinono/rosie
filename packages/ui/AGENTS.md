@@ -47,8 +47,8 @@ server components like `app/layout.tsx`). Barrel: `import { CandyButton } from '
 (named exports — default-exported components are re-exported as named).
 
 `PracticePetReward` takes a subject and the confirmed reward amount for one round.
-The feeding buttons call `openSpiritFeeding` in core. Storing a reward dismisses the
-prompt because the wallet already holds it.
+It passes the optional visual talent signal through the companion slot at settlement.
+The server credits EXP automatically. The result card never triggers spending.
 
 `PocketMenuButton` is the child-facing 🌼 小口袋 menu trigger: it reuses StickerCard's paper
 tone, warm border, rounded corners and spring motion, forwards the native button ref and

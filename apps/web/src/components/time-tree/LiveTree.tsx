@@ -1135,7 +1135,7 @@ export default function LiveTree() {
             <Text size="6" weight="bold">🌸 +{rewardStep.stages.length}　☀️ +{rewardStep.sun}　💧 +{rewardStep.water}</Text>
             {rewardStep.tomatoes && <Text size="5" weight="bold" color="tomato">🍅 收获 {rewardStep.tomatoes} 颗番茄</Text>}
             {!!rewardStep.tomatoes && <Button asChild variant="soft" color="tomato">
-              <Link href="/spirit-pets?pet=jiuweihu">投喂墨墨</Link>
+              <Link href="/spirit-pets?pet=jiuweihu">看看墨墨</Link>
             </Button>}
             {isEarly(rewardStep) && (
               <Flex direction="column" gap="2" align="center">
@@ -1265,7 +1265,7 @@ export default function LiveTree() {
                 <Text size="2" color="gray">累计获得 {wallet.earned} 颗</Text>
               </Flex>
               <Button asChild color="tomato" variant="soft">
-                <Link href="/spirit-pets?pet=jiuweihu">投喂墨墨 · 1 颗换 5 点经验</Link>
+                <Link href="/spirit-pets?pet=jiuweihu">看看墨墨的成长</Link>
               </Button>
               <Theme accentColor="tomato" hasBackground={false}>
                 <ul className="flex flex-col gap-3">

@@ -1,0 +1,127 @@
+.pet-touch-line {
+  display: grid;
+  /* Reserve two lines so a longer response cannot move the pet below it. */
+  min-height: calc(2.6em + 20px);
+  place-items: center;
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.pet-touch-line > span {
+  position: relative;
+  display: block;
+  padding: 8px 16px;
+  border-radius: 22px;
+  background: white;
+  border: 2px solid var(--kid-line-strong, #d2aa83);
+  line-height: 1.3;
+}
+
+.pet-touch-line > span::after {
+  content: '';
+  position: absolute;
+  bottom: -7px;
+  left: calc(50% - 6px);
+  width: 12px;
+  height: 12px;
+  background: white;
+  border: solid var(--kid-line-strong, #d2aa83);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.pet-touch-hint {
+  display: grid;
+  align-items: center;
+  min-height: 2lh;
+  text-wrap: balance;
+}
+
+/* Only the square containing the sprite owns the drag. The rest of the drawer can scroll. */
+.pet-touch .rt-BaseButton.pet-touch-zone {
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: min(100%, 300px, 43dvh);
+  height: auto;
+  aspect-ratio: 1;
+  padding: 0;
+  margin: 0 0 clamp(12px, 4%, 20px);
+  background: transparent;
+  border: 0;
+  border-radius: 18px;
+  overflow: visible;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  user-select: none;
+  cursor: pointer;
+  transform: none;
+}
+
+.pet-touch-body {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: end center;
+  pointer-events: none;
+}
+
+.pet-touch-contact,
+.pet-touch-reply,
+.pet-touch-spark {
+  pointer-events: none;
+  position: absolute;
+  opacity: 0;
+}
+
+.pet-touch-contact {
+  width: clamp(38px, 20%, 56px);
+  transform: translate(-50%, -50%);
+}
+.pet-touch-contact svg { display: block; width: 100%; }
+.pet-touch-contact[data-contact="touch"] { opacity: .8; }
+.pet-touch-contact[data-contact="hug"] { opacity: 1; }
+.pet-touch-reply {
+  width: 13%;
+  transform: translate(-50%, -50%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pet-touch[data-reduce="false"] .pet-touch-contact {
+    transition: opacity .18s ease-out;
+  }
+  .pet-touch[data-reduce="false"] .pet-touch-contact[data-contact="hug"] svg {
+    animation: pet-touch-hug 1.6s ease-in-out infinite;
+  }
+  .pet-touch[data-reduce="false"] .pet-touch-reply {
+    animation: pet-touch-response .66s ease-out both;
+  }
+  .pet-touch[data-reduce="false"] .pet-touch-spark {
+    animation: pet-touch-float 1s ease-out both;
+  }
+  .pet-touch[data-reduce="false"] .pet-touch-heart[data-filled="true"] {
+    animation: pet-touch-fill .38s ease-out;
+  }
+}
+
+@keyframes pet-touch-hug {
+  50% { transform: scale(1.15); opacity: .55; }
+}
+@keyframes pet-touch-response {
+  0% { opacity: 0; transform: translate(-50%, -44%) scale(.78); }
+  28%, 55% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -62%) scale(1.04); }
+}
+@keyframes pet-touch-float {
+  0% { transform: translate(-50%, -50%) scale(.6); opacity: 0; }
+  18% { opacity: 1; }
+  68% { opacity: 1; }
+  100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(8deg); opacity: 0; }
+}
+@keyframes pet-touch-fill {
+  0% { transform: scale(.65); }
+  45% { transform: scale(1.28) rotate(-8deg); }
+  100% { transform: scale(1); }
+}

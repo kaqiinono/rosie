@@ -121,6 +121,7 @@ export function useRosieWallet() {
     } finally {
       await Promise.allSettled([
         refreshSessionStore(store.storeKey, owner),
+        ...(['eat','settings'].includes(command.kind) ? [refreshSessionStore('spirit_pets', owner)] : []),
         ...(command.kind === 'exchange' ? [refreshSessionStore(calcWalletStore.storeKey, owner)] : []),
       ])
       writing.current = false

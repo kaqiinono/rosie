@@ -7,12 +7,15 @@ import { CelebrationPreview } from './CelebrationPreview'
 import { AppDialog, BookOpen, LearningIcon, PageShell, RotateCw, StickerCard } from '@rosie/ui'
 import { Badge, Button, IconButton } from '@rosie/ui/themes'
 import {
-  FeedPanel, SpiritAvatar, SpiritGallery, SpiritProgress, SpiritResources, SpiritStory,
-  elements, feedQuote, maxXp, progressFor, spiritById,
-  type ElementId, type Experience, type PetId, type Portions, type Stage,
+  SpiritAvatar, SpiritGallery, SpiritProgress, SpiritResources, SpiritStory,
+  diets, learningProgress, practiceXp, progressFor, resources, spiritById,
+  type ElementId, type Outfit, type PetId, type Resource, type Stage,
 } from '@rosie/spirit-pets'
-import { initialPixiu, PixiuPractice, type PixiuState } from './PixiuPractice'
-import { PreviewBag, restockWallet, type Wallet } from './PreviewBag'
+import { initialPixiu, pixiuQuestionCount, PixiuPractice, type PixiuState } from './PixiuPractice'
+import { invitations } from './personal'
+import { RelicPreview } from './RelicPreview'
+import { advanceDays, energy, frames, movement, practice as settleDemo, sample, type DemoPets } from './previewGrowth'
+import { PreviewBag, type Wallet } from './PreviewBag'
 
 const SpiritPlacement = dynamic(() => import('./SpiritPlacement').then(m => m.SpiritPlacement), {
   loading: () => <div className="grid aspect-video place-items-center">正在布置场景…</div>,
@@ -26,21 +29,10 @@ type PreviewProps = {
 
 type Drawer = 'story' | 'grow' | 'bag' | 'reset'
 const demoWallet: Wallet = {
-  star: 268, moon: 126, sun: 38, cloud: 156, tomato: 40, coins: 0, stock: {}, claimed: false,
+  star: 268, moon: 126, sun: 38, cloud: 156, tomato: 40, coins: 0, stock: { feast:1, berry:2 }, claimed: false,
 }
-const unclaimed: Experience = {
-  baize: null, qinglong: null, xuanwu: null, unicorn: null,
-  suanni: null, jiuweihu: null, pixiu: null,
-}
-const sample: Experience = { ...unclaimed, baize: 377 }
-const invitations: Record<PetId, string> = {
-  baize: '第一次见面，给朵朵一个家吧！',
-  qinglong: '完成一次语文练习，青青就会展开画卷来找你。',
-  xuanwu: '做完一道数学题，叫醒小龟和小蛇。',
-  unicorn: '完成一次英语练习，邀请 Luna 到你的花园。',
-  suanni: '完成一场口算，和焰焰一起出发登山。',
-  jiuweihu: '收获第一颗专注番茄，墨墨就来陪你学习。',
-  pixiu: '第一次订正错题或完成任意一科的每日挑战，就能领养金宝。',
+const earnings: Record<Resource, number[]> = {
+  star:[3,50,350], moon:[2,10,70], cloud:[5,10,70], sun:[1,2,14], tomato:[1,2,5],
 }
 
 export default function SpiritPreview({ initialPet, initialStage, initialTransparent }: PreviewProps) {
@@ -48,23 +40,31 @@ export default function SpiritPreview({ initialPet, initialStage, initialTranspa
   const [preview, setPreview] = useState(initialStage)
   const [transparent, setTransparent] = useState(initialTransparent)
   const [sequence, setSequence] = useState(false)
-  const [event,showEvent] = useState<EvolutionEvent>()
+  const [event, showEvent] = useState<EvolutionEvent>()
   const [drawer, setDrawer] = useState<Drawer | null>(null)
-  const [experience, setExperience] = useState(sample)
+  const [pets, setPets] = useState<DemoPets>(sample)
+  const [outfits, setOutfits] = useState<Partial<Record<PetId, Outfit>>>({})
+  const [reduce, setReduce] = useState(false)
+  const [holiday, setHoliday] = useState(false)
   const [wallet, setWallet] = useState(demoWallet)
   const [bells, setBells] = useState<ElementId[]>([])
   const [pixiu, setPixiu] = useState(initialPixiu)
   const [notice, setNotice] = useState('')
   const storyButton = useRef<HTMLButtonElement>(null)
   const growButton = useRef<HTMLButtonElement>(null)
+  const experience = frames(pets)
+  const current = pets[id]
+  const outfit = outfits[id] ?? {}
   const pet = spiritById(id)
-  const adopted = experience[id] !== null
   const total = experience[id] ?? 0
   const progress = progressFor(total)
   const isPixiu = id === 'pixiu'
 
   function reset(fromStart: boolean) {
-    setExperience(fromStart ? unclaimed : sample)
+    setPets(fromStart ? {} : sample)
+    setOutfits({})
+    setHoliday(false)
+    showEvent(undefined)
     setWallet(demoWallet)
     setBells([])
     setPixiu(initialPixiu)
@@ -84,45 +84,41 @@ export default function SpiritPreview({ initialPet, initialStage, initialTranspa
   function openGrowth() {
     showCurrent()
     setNotice('')
-    if (!adopted && !isPixiu) {
-      setExperience({ ...experience, [id]: 0 })
-      setNotice(`领养成功！${pet.nick}从 Lv.1 开始陪你学习。`)
-      return
-    }
     setDrawer('grow')
   }
 
-  function earn(amount: number, label: string, portions?: Portions) {
-    const newTotal = Math.min(maxXp, total + amount)
-    const after = progressFor(newTotal)
-    const evolved = after.stage > progress.stage
-    setExperience({ ...experience, [id]: newTotal })
+  function advance(days: number) {
+    setPixiu({ ...pixiu, day:pixiu.day+days, settled:false, result:10 })
+    setWallet({ ...wallet, claimed:false })
+    if (!holiday) setPets(advanceDays(pets,days,pixiu.gems >= pixiuQuestionCount))
     showCurrent()
-    if (!isPixiu || evolved) setDrawer(null)
-    const result = evolved
-      ? `进化到 Lv.${after.stage} · ${pet.stages[after.stage - 1].name}！`
-      : adopted ? label : `领养了${pet.nick}！`
-    setNotice(newTotal > total ? `${result}  +${newTotal - total} EXP` : '已满级，本次练习不再增加经验。')
-    if (evolved || portions) {
-      setTransparent(false)
-      showEvent({ ...portions,id:'simulation',pet:id,before:total,after:newTotal,
-        reason:isPixiu ? 'challenge' : id === 'jiuweihu' ? 'tomato' : 'feed' })
-    }
+    setNotice(holiday ? '假期保护中，饱腹和活力保持不变。' : '已过去 ' + days + ' 天。')
   }
 
-  function feed(amounts: Portions) {
-    const quote = feedQuote(id, total, wallet, amounts)
-    if (!adopted || !quote) return
-    setWallet({ ...wallet, ...quote.after })
-    if (id === 'baize') {
-      setBells(elements.filter(key => bells.includes(key) || amounts[key] > 0))
+  function earn(source: Resource | 'pixiu', count: number, label: string, reason: EvolutionEvent['reason']) {
+    const next = settleDemo(pets,pixiu.day,source,count)
+    const change = movement(pets,next,id)
+    setPets(next)
+    if (source !== 'pixiu') {
+      setWallet({ ...wallet, [source]:wallet[source]+count })
+      if (source !== 'tomato' && !bells.includes(source)) setBells([...bells,source])
     }
-    earn(quote.gain, `${pet.nick}吃饱啦！`, amounts)
+    showCurrent()
+    if (!isPixiu || change.grew) setDrawer(null)
+    const share = id !== 'baize' ? movement(pets,next,'baize').gain : 0
+    setNotice([label, !current && '领养了' + pet.nick, change.gain && pet.nick + ' +' + change.gain + ' EXP',
+      share && '白泽 +' + share + ' EXP', change.restored && '恢复一级'].filter(Boolean).join(' · '))
+    if (change.grew) {
+      setTransparent(false)
+      showEvent({ id:'simulation', pet:id, before:change.before, after:change.after, gain:change.gain,
+        reason:change.restored ? 'restore' : reason })
+    }
   }
 
   function practice(value: PixiuState, amount: number, label: string) {
+    if (value.day > pixiu.day) return advance(value.day-pixiu.day)
     setPixiu(value)
-    if (amount > 0) earn(amount, label)
+    if (amount > 0) earn('pixiu',amount,label,amount === 1 ? 'correct' : amount === 5 ? 'master' : 'challenge')
     else setNotice('')
   }
 
@@ -138,7 +134,8 @@ export default function SpiritPreview({ initialPet, initialStage, initialTranspa
             open={drawer === 'bag'} onOpenChange={open => setDrawer(open ? 'bag' : null)}
             trigger={<Button variant="soft"><LearningIcon name="wallet" />背包</Button>}
           >
-            <PreviewBag wallet={wallet} onChange={setWallet} id={id} experience={experience} />
+            <PreviewBag wallet={wallet} onChange={setWallet} id={id} experience={experience}
+              pets={pets} onFeed={setPets} outfits={outfits} reduce={reduce} />
           </AppDialog>
           <AppDialog
             title="重置模拟进度" presentation="bottom-drawer" compactBottomDrawer centerBottomDrawerOnDesktop
@@ -154,11 +151,12 @@ export default function SpiritPreview({ initialPet, initialStage, initialTranspa
         </>
       }
     >
-      <CelebrationPreview id={id} stage={preview ?? progress.stage} event={event} open={showEvent} />
       <SpiritGallery
+        previewTools={<RelicPreview key={id} id={id} stage={preview ?? progress.stage} outfit={outfit} reduce={reduce}
+          paused={drawer !== null || !!event} change={value => setOutfits({ ...outfits, [id]:value })} />}
         pet={pet} experience={experience} stage={preview ?? progress.stage}
-        previewAll suspended={drawer !== null || !!event} sequence={sequence} setSequence={setSequence}
-        placement={transparent ? <SpiritPlacement pet={pet} stage={preview ?? progress.stage} suspended={drawer !== null || !!event} /> : null}
+        previewAll suspended={reduce || drawer !== null || !!event} sequence={sequence} setSequence={setSequence}
+        placement={transparent ? <SpiritPlacement pet={pet} outfit={outfit} stage={preview ?? progress.stage} suspended={reduce || drawer !== null || !!event} /> : null}
         onPet={value => {
           setId(value)
           setPreview(undefined)
@@ -181,7 +179,22 @@ export default function SpiritPreview({ initialPet, initialStage, initialTranspa
             </Button>
           </div>
 
-          <SpiritProgress pet={pet} total={experience[id]} notice={notice} invitation={invitations[id]} showNextArt />
+          <SpiritProgress pet={pet} total={experience[id]} points={current?.points} lost={current?.lost}
+            recovery={current?.recovery} notice={notice} invitation={invitations[id]} showNextArt />
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge size="2">第 {pixiu.day} 天</Badge>
+            {current && <>
+              <Badge size="2" color="amber">饱腹 {current.satiety}</Badge>
+              <Badge size="2" color="teal">活力 {energy[current.idle]}</Badge>
+            </>}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="soft" onClick={() => advance(1)}>下一天</Button>
+            <Button variant="soft" onClick={() => advance(7)}>一周后</Button>
+            <Button variant={holiday ? 'solid' : 'soft'} aria-pressed={holiday} onClick={() => setHoliday(!holiday)}>
+              假期保护{holiday ? '开' : '关'}
+            </Button>
+          </div>
 
           {isPixiu ? (
             <div className="flex flex-wrap gap-2">
@@ -191,18 +204,16 @@ export default function SpiritPreview({ initialPet, initialStage, initialTranspa
           ) : (
             <SpiritResources id={id} wallet={wallet} bells={bells} />
           )}
-          <Button
-            ref={growButton} size="4" disabled={progress.full && !isPixiu}
-            onClick={openGrowth}
-          >
-            {isPixiu ? '错题巩固与每日挑战' : !adopted ? `模拟领养${pet.nick}` :
-              progress.full ? '已满级' : id === 'jiuweihu' ? '喂给墨墨番茄' : `模拟投喂 · ${pet.nick}`}
+          <Button ref={growButton} size="4" onClick={openGrowth}>
+            {isPixiu ? '错题巩固与每日挑战' : id === 'jiuweihu' ? '模拟专注' : '模拟练习'}
           </Button>
         </StickerCard>
       </SpiritGallery>
+      <CelebrationPreview outfit={outfit} reduce={reduce} setReduce={setReduce} id={id} stage={preview ?? progress.stage}
+        event={event} open={showEvent} growButton={growButton} />
 
       <AppDialog
-        title={isPixiu ? '金宝的练习场' : `投喂${pet.nick}`}
+        title={isPixiu ? '金宝的练习场' : '模拟学习 · ' + pet.nick}
         icon={<SpiritAvatar id={id} stage={progress.stage} size={36} />}
         presentation="bottom-drawer" compactBottomDrawer centerBottomDrawerOnDesktop
         returnFocusRef={growButton} open={drawer === 'grow'} onOpenChange={open => setDrawer(open ? 'grow' : null)}
@@ -210,14 +221,28 @@ export default function SpiritPreview({ initialPet, initialStage, initialTranspa
         {isPixiu ? (
           <div className="grid gap-3">
             <strong aria-live="polite">
-              Lv.{progress.stage} · {progress.full ? '已满级' : `${progress.xp}/100 EXP`}　{notice}
+              Lv.{progress.stage} · {learningProgress(total,current?.points,current?.lost,current?.recovery).text}　{notice}
             </strong>
             <PixiuPractice value={pixiu} onEarn={practice} />
           </div>
         ) : (
-          <FeedPanel pet={pet} total={total} wallet={wallet} onFeed={feed}>
-            <Button size="2" color="gray" variant="soft" onClick={() => setWallet(restockWallet)}>模拟补给</Button>
-          </FeedPanel>
+          <div className="grid gap-4">
+            <p className="text-text-secondary text-sm">选择本次实际所得，奖励存入背包。每次最多升一级，多出的经验会保留。</p>
+            {diets[id].map(key => <div key={key} className="grid gap-2">
+              <strong>{resources[key].icon} {resources[key].label}</strong>
+              <div className="grid grid-cols-3 gap-2">
+                {earnings[key].map(count => {
+                  const { gain, share } = practiceXp(key,count)
+                  return <Button key={count} variant="soft" style={{height:'auto', padding:'8px 0'}}
+                    onClick={() => earn(key,count,resources[key].label+' +'+count,key === 'tomato' ? 'tomato' : 'practice')}>
+                    <span className="grid gap-1">+{count}
+                      <span className="text-xs">+{id === 'baize' ? share : gain} EXP</span>
+                    </span>
+                  </Button>
+                })}
+              </div>
+            </div>)}
+          </div>
         )}
       </AppDialog>
       <SpiritStory

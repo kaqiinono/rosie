@@ -643,7 +643,7 @@ export default function ImmersiveMode({
                       ? '有进步，再练练吧！'
                       : '继续努力，你可以的！'}
               </div>
-              {settled && <PracticePetReward subject="english" amount={earnedMoons} />}
+              {settled && <PracticePetReward talent={qTotal > 0 && qScore === qTotal} subject="english" amount={earnedMoons} />}
               <Button onClick={startQuiz} variant="solid" color="violet" size="2" className="mr-2">
                 🔄 再练一次
               </Button>

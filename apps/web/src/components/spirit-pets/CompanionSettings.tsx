@@ -38,7 +38,7 @@ function PreferenceForm({ owner, prefs }: { owner: string; prefs: CompanionPrefe
         variant={current.mode === mode ? 'solid' : 'soft'} onClick={() => {
           setDraft({ ...current,mode }); setNotice('')
         }}>{modes[mode]}</Button>)}</div>
-    <p className="text-text-secondary text-sm">安静模式只在连对、订正和完成时庆祝。关闭陪伴仍可主动投喂，升级仪式单独控制。</p>
+    <p className="text-text-secondary text-sm">安静模式只在连对、订正和完成时庆祝。关闭陪伴仍会自动成长，升级仪式单独控制。</p>
     {(Object.keys(labels) as (keyof typeof labels)[]).map(k =>
       <label key={k} className="flex items-center gap-2">
         <Checkbox size="3" checked={current[k]} disabled={busy || (current.mode === 'off' && k !== 'evolution' && k !== 'reduce')}

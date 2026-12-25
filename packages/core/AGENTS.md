@@ -94,13 +94,11 @@ Application modules register media and parent permission cleanup with
 pack and requests the new owner's pack after navigation. Keep account-owned drafts
 and queued submissions on this device when switching, removing or signing out.
 
-## Spirit feeding
+## Spirit growth
 
-The typed `openSpiritFeeding` / `subscribeSpiritFeeding` event in `spiritFeeding.ts` connects
-confirmed learning results to the Web drawer. It carries the subject, amount, suggested pet
-and a local receipt callback. The event cannot change a wallet or settle a practice. Result previews and feeding
-share the `spiritElementRates` table. The `coins` field quotes ROSIE coins per individual
-element, independent of XP batch sizes. Keep it aligned with the server transaction.
+`spiritFeeding.ts` defines learning EXP and coin rates per group of `step` elements.
+XP includes fractional stars. Exchanges require whole groups. Keep rates aligned with the
+database. Practice screens show the credit with no subsequent spending event.
 
 ## Practice drafts
 

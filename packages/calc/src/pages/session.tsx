@@ -1696,7 +1696,7 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
           <div role="status" className="fixed inset-0 z-50 grid place-items-center bg-slate-950 text-white">正在保存口算结果…</div>
         ) : drillParams ? (
           <div className="fixed inset-0 z-50 overflow-y-auto bg-white">
-            <PracticePetReward subject="calc" amount={coinsTotal} />
+            <PracticePetReward talent={maxStreak >= 10} subject="calc" amount={coinsTotal} />
             <DrillSummary
               {...(drillParams.type === 'coverage' || drillParams.type === 'rules'
                 ? {

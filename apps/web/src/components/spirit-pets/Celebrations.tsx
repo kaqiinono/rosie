@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { refreshSessionStore, useAuth } from '@rosie/core'
-import { SpiritEvolution, type EvolutionEvent } from '@rosie/spirit-pets'
+import { SpiritEvolution, type PetId, type EvolutionEvent } from '@rosie/spirit-pets'
 import { AppDialog } from '@rosie/ui'
 import { Button } from '@rosie/ui/themes'
 import { spiritRequest } from '@/lib/spirit-pets/request'
@@ -45,10 +45,10 @@ export function EvolutionReceipt({ model, event, close, learning }: {
 
 // Use the immutable movement UUID, never a difference between two arbitrary page loads.
 // The RPC atomically claims a single presentation across concurrent tabs/devices.
-export function PendingEvolution({ model, pixiuOnly = false, children }: { model: SpiritModel; pixiuOnly?: boolean; children?: ReactNode }) {
+export function PendingEvolution({ model, pet, children }: { model: SpiritModel; pet?: PetId; children?: ReactNode }) {
   const { user } = useAuth()
   const owner = user?.id
-  const candidate = model.state?.pending.find(e => !pixiuOnly || e.pet === 'pixiu')
+  const candidate = model.state?.pending.find(e => !pet || e.pet === pet)
   const [event,setEvent] = useState<EvolutionEvent>()
   const focus = useRef<HTMLElement>(null)
   const claimed = useRef('')
@@ -82,8 +82,8 @@ export function PendingEvolution({ model, pixiuOnly = false, children }: { model
     }
   },[owner,id,event])
   return event ? <AppDialog presentation="bottom-drawer" centerBottomDrawerOnDesktop open
-    title="伙伴进化啦" returnFocusRef={focus} closeDisabled={model.busy}
+    title={event.reason === 'restore' ? '伙伴恢复形态啦' : '伙伴进化啦'} returnFocusRef={focus} closeDisabled={model.busy}
     onOpenChange={v => { if (!v) close() }}>
-    <EvolutionReceipt model={model} event={event} learning={pixiuOnly} close={close} />
+    <EvolutionReceipt model={model} event={event} learning={!!pet} close={close} />
   </AppDialog> : id ? null : children ?? null
 }
