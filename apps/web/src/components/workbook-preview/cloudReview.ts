@@ -5,6 +5,9 @@ import { assess, cells, hasCurrentReview, needsTranscription, resolveReading, ru
   type Answers, type Practice, type Review } from './practice'
 import type { Sheet } from './sheets'
 
+// 仅阅读简答使用新批注，其他练习继续复用已有评语。
+const languageRubric = (sheet: Sheet) => sheet.readingPage ? 3 : rubric
+
 async function request(owner: string, payload: object, signal: AbortSignal) {
   const { data: { session } } = await supabase.auth.getSession()
   if (!session || session.user.id !== owner) throw new Error('unauthorized')
@@ -25,7 +28,7 @@ function toRead(sheet: Sheet, index: number, answers: Answers) {
 
 export function needsReview(sheet: Sheet, i: number, state: Practice, allowUpload: boolean) {
   const q = sheet.questions[i]
-  if (q.reviewOnly || q.selfOnly || hasCurrentReview(state.reviews[i])) return false
+  if (q.reviewOnly || q.selfOnly || hasCurrentReview(state.reviews[i], languageRubric(sheet))) return false
   if (q.region) return allowUpload && !!state.answers[i+'-0-0']?.strokes.length
   if (sheet.readingPage && !allowUpload) return false
   return toRead(sheet,i,state.answers).length > 0 ||
@@ -94,7 +97,7 @@ export async function reviewQuestion(owner: string, sheet: Sheet, index: number,
       const answer = values(sheet,index,answers).join(' ')
       if (!validWorkbookAnswer(answer)) throw new Error('invalid')
       const { result,reason } = await request(owner,{ action: 'grade',task,answer },signal)
-      review = { result,reason,rubric }
+      review = { result,reason,rubric: languageRubric(sheet) }
     }
   } catch (error) {
     for (const {key} of selected) {

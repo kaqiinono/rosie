@@ -8,6 +8,7 @@ import { pageNotes, type Page } from '@rosie/workbook'
 import type { Sheet } from '../workbook-preview/sheets'
 import { pageURL } from './material'
 import { readingQuestions } from './reading'
+import { ReadingSolution } from './ReadingExercise'
 
 function Scan({ owner,page,index }: { owner: string; page: Page; index?: number }) {
   const [url,setUrl] = useState('')
@@ -53,8 +54,8 @@ export function OriginalSheet({sheet}: {sheet: Sheet}) {
   </AppDialog>
 }
 
-export default function PageImages({owner,page,admin=false}: {
-  owner:string; page:Page; admin?:boolean
+export default function PageImages({owner,page,admin=false,visibleAnswers}: {
+  owner:string; page:Page; admin?:boolean; visibleAnswers?:boolean[]
 }) {
   const [open,setOpen] = useState(false)
   const reading = readingQuestions(page)
@@ -69,9 +70,13 @@ export default function PageImages({owner,page,admin=false}: {
         <p>{pageNotes[page.key]}</p>
       </div>}
       {reading && <>
-        <p className="text-text-secondary text-sm">原卷未附答案。以下根据短文整理，开放题也可以有其他答法。</p>
-        <ol className="list-decimal space-y-3 pl-6">
-          {reading.map((q,i) => <li key={i}><p>{q.title}</p><strong>{q.reference}</strong></li>)}
+        <p className="text-text-secondary text-sm">答案和解析根据原文与老师批注整理。开放题也可以有其他答法。</p>
+        <ol className="list-decimal space-y-5 pl-6">
+          {reading.map((q,i) => <li key={i} className="space-y-2">
+            <p className="font-bold">{q.title}</p>
+            {admin || visibleAnswers?.[i] ? <ReadingSolution page={page.page} question={q}/> :
+              <p className="text-sm text-text-secondary">完成作答并检查后可查看解析。</p>}
+          </li>)}
         </ol>
       </>}
       {page.refs.map((file,index) => <Scan key={file} owner={owner} page={page} index={index}/>)}

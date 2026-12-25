@@ -23,7 +23,7 @@ import { sheets as samples, type Sheet } from './sheets'
 import { SaveIndicator, type Target } from '../workbook/SaveIndicator'
 import { useLibrary } from '../workbook/useLibrary'
 import PageImages, { OriginalSheet } from '../workbook/PageImages'
-import { ReadingText } from '../workbook/ReadingExercise'
+import { ReadingText, showReadingSolution } from '../workbook/ReadingExercise'
 import StrokeExercise from '../workbook/StrokeExercise'
 import { usePractice } from './usePractice'
 
@@ -240,7 +240,8 @@ export function Session({ owner, target, sheets = samples, onRevision }: { owner
       {target ? <div className="flex flex-wrap items-center justify-between gap-2">
         <SaveIndicator target={target} practice={stored} statuses={statuses} onSaved={setSynced}/>
         {Object.values(practice.checked).some(Boolean) && !(q.region && lines.length > 0) &&
-          <PageImages owner={owner} page={target.page}/>}
+          <PageImages owner={owner} page={target.page}
+            visibleAnswers={sheet.readingPage ? statuses.map((s,i) => showReadingSolution(practice,i,s)) : undefined}/>}
         {continueButton}
       </div> : <nav className="flex flex-wrap justify-center gap-2" aria-label="切换练习页">
         {sheets.map((item,i) => <Button key={item.tab} size="2" color={i ? 'indigo' : 'orange'}

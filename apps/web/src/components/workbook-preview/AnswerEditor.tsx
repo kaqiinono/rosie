@@ -8,7 +8,7 @@ import { Badge, Button, TextArea, TextField } from '@rosie/ui/themes'
 import type { InkFeedback } from './usePractice'
 import { cells, fixedFieldResult, values, visibleText, type Cell, type Practice, type Status } from './practice'
 import type { Sheet } from './sheets'
-import { ReadingControls } from '../workbook/ReadingExercise'
+import { ReadingControls, ReadingSolution, showReadingSolution } from '../workbook/ReadingExercise'
 
 const empty: readonly HandwritingStroke[] = []
 const padSize = { width: 1000, height: 1000 }
@@ -66,6 +66,8 @@ export default function AnswerEditor({ parent, sheet, practice, status, inkFeedb
     {parent.synced ? <StudentReviews owner={parent.owner} source="reading" questionKey={parent.questionKey}
       onUpdated={parent.onRevision} /> : <p className="text-sm">同步后可查看原稿和订正。</p>}
     {navigation()}
+    {sheet.readingPage && showReadingSolution(practice,index,status) &&
+      <ReadingSolution page={sheet.readingPage} question={q}/>}
   </div>
   const fixed = checked && q.fields.some(field => field.fixedAnswer !== undefined)
     ? fixedFieldResult(q, values(sheet,index,answers)) : undefined
@@ -265,9 +267,10 @@ export default function AnswerEditor({ parent, sheet, practice, status, inkFeedb
     {feedback && q.reviewOnly && q.reference && <p className="text-center font-bold">参考写法　{q.reference}</p>}
     {feedback && !q.reviewOnly && <StickerCard variant="soft" tone={status === '答对了' ? 'mint' : 'paper'} size="sm" role="status">
       <p className="mb-1 text-center text-sm">{fixed?.correct === false ? '先订正段数，再核对颜色词' : review?.self ? '对照答案自评' : reason ? 'AI 评语 · ' + reason : status === '待复核' ? '暂未判定' : '按题目答案规则判分'}</p>
+      {sheet.readingPage ? <ReadingSolution page={sheet.readingPage} question={q}/> :
       <p className="text-center font-bold">{q.distinctFrom !== undefined
         ? '两行示例（可交换顺序）　' + sheet.questions[q.distinctFrom].reference + ' 和 ' + q.reference
-        : (q.open ? '参考示例　' : '参考答案　') + q.reference}</p>
+        : (q.open ? '参考示例　' : '参考答案　') + q.reference}</p>}
       {status === '待复核' && <p className="mt-1 text-center text-sm">还有其他答法，这题先不计分。</p>}
       {q.open && onMark && fixed?.correct !== false && <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
         {fixed ? '对照后自评颜色词' : '对照后自评'}

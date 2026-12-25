@@ -3,6 +3,7 @@ import day from './day1.png'
 import division from './division.png'
 import pictures from './pictures.png'
 import continuation from './continuation.png'
+import type { ReadingExplanation } from '../workbook/reading-explanations'
 
 // Question crops and answer cells use PDF coordinates at half raster resolution.
 export type Rect = [x: number, y: number, width: number, height: number]
@@ -21,11 +22,12 @@ export type ReadingControl =
   | { kind: 'select'; labels: string[]; answer: string; evidence: number[] }
   | { kind: 'judge'; statements: string[]; answers: string[] }
   | { kind: 'inline'; tokens: string[]; answers: string[] }
-  | { kind: 'mark'; lines: { label: string; style: 'solid' | 'wavy'; accepted: number[][] }[] }
+  | { kind: 'mark'; lines: { label: string; style: 'solid' | 'wavy'; expected: number[] }[] }
 
 export type Question = {
-  readingControl?: ReadingControl
   stroke?: WorkbookChoice['stroke']
+  readingControl?: ReadingControl
+  explanation?: ReadingExplanation
   daily?: { word: string; given: string[]; mark: string }
   region?: boolean
   guide?: boolean

@@ -1,4 +1,4 @@
-import { StickerCard } from '@rosie/ui'
+import { AppDialog, StickerCard } from '@rosie/ui'
 import { Button } from '@rosie/ui/themes'
 import { cells, graded, type Cell, type Practice, type Status } from '../workbook-preview/practice'
 import type { Question } from '../workbook-preview/sheets'
@@ -18,15 +18,47 @@ function selectedIds(value?: string) {
   return value ? value.split(',').map(Number) : []
 }
 
+const steps = [
+  ['看', '先读标题和题目，想一想要找什么。'],
+  ['标', '从第一个自然段开始数。段首空两格，换行不一定换段。'],
+  ['审', '圈出题目里的关键词，数数有几问，看清要填、选，还是画线。'],
+  ['括', '回到文中找依据。在纸上可以用括号标出起点和终点，再对照题目作答。'],
+  ['查', '逐题看看有没有漏答。画线时再看一次线型和句子的开头、结尾。'],
+]
+
+export function showReadingSolution(practice: Practice, index: number, status: Status) {
+  return !!practice.checked[index] && (graded(status) ||
+    (status === '待复核' && !practice.reviews[index]?.manualId))
+}
+
+export function ReadingSolution({ question, page }: { question: Question; page: number }) {
+  const { readingControl: control, explanation, reference } = question
+  const text = passages[page - 1].flat()
+  return <div className="space-y-2 text-left leading-7">
+    {control?.kind === 'mark' ? control.lines.map(line => <p key={line.style} className="leading-8">
+      <strong>{line.style === 'wavy' ? '波浪线' : '直线'} · {line.label}　</strong>
+      <span className={line.style === 'wavy' ? 'underline decoration-wavy underline-offset-4' : 'underline underline-offset-4'}>
+        {line.expected.map(id => text[id]).join('')}
+      </span>
+    </p>) : <p className="font-bold">{question.open ? '参考示例' : '参考答案'}　{reference}</p>}
+    {explanation && <>
+      <p><strong className="text-teal-800">解题方法　</strong>{explanation.method}</p>
+      <p><strong>原文依据　</strong>{explanation.clue}</p>
+      <p><strong>解析　</strong>{explanation.reason}</p>
+      <p><strong className="text-orange-800">易错提醒　</strong>{explanation.tip}</p>
+    </>}
+  </div>
+}
+
 export function ReadingText({ page, question, practice, status, disabled, onText, onActivate }: Props & {page: number}) {
-  const { index, active, answers, checked } = practice
+  const { index, active, answers } = practice
   const control = question.readingControl
   const list = cells(question, index)
-  const show = checked[index] && graded(status)
+  const show = showReadingSolution(practice, index, status)
+  const evidence = control?.kind === 'select' ? control.evidence : question.explanation?.evidence
   const marks = control?.kind === 'mark' ? control.lines.map((line,i) => {
     const selected = selectedIds(answers[list[i].key]?.text)
-    const correct = line.accepted.find(ids => ids.join(',') === selected.join(','))
-    return { style: line.style, selected, expected: show ? correct ?? line.accepted[0] : undefined }
+    return { style: line.style, selected, expected: show ? line.expected : undefined }
   }) : undefined
   const blanks = control?.kind === 'inline' ? control.tokens.map((token,i) => ({
     token, options: list[i].field.options!, selected: answers[list[i].key]?.text,
@@ -42,9 +74,20 @@ export function ReadingText({ page, question, practice, status, disabled, onText
   }
 
   return <StickerCard as="article" className="min-w-0 lg:sticky lg:top-20">
+    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+      <strong>{show && evidence?.length ? '原文 · 黄色标出依据' : '阅读原文'}</strong>
+      <AppDialog presentation="bottom-drawer" title="阅读五步法" description="看、标、审、括、查"
+        trigger={<Button variant="soft" color="teal" size="3">阅读五步法</Button>}>
+        <ol className="space-y-3">
+          {steps.map(([name, detail]) => <li key={name} className="flex gap-3 leading-7">
+            <strong className="text-lg text-teal-800">{name}</strong><span>{detail}</span>
+          </li>)}
+        </ol>
+      </AppDialog>
+    </div>
     <div className="max-h-[42dvh] overflow-auto px-1 lg:max-h-[72dvh]" tabIndex={0} aria-label="阅读原文">
       <ReadingPassage page={page} paragraphs={passages[page-1]} pronunciation={pronunciations[page]}
-        evidence={show && control?.kind === 'select' ? control.evidence : undefined}
+        numbered={show} evidence={show ? evidence : undefined}
         marks={marks} active={active} onMark={toggle} blanks={blanks} disabled={disabled}
         onBlank={(i, value) => { onText(list[i], value); onActivate(i) }}/>
     </div>
@@ -92,15 +135,34 @@ export function ReadingControls({ question, practice, status, disabled, onText, 
     <p className="text-lg font-bold" aria-live="polite">{list.map(cell => answers[cell.key]?.text || '＿').join('　')}</p>
   </div>
 
+  const selections = list.map(cell => selectedIds(answers[cell.key]?.text))
   return <div className="space-y-3 text-center">
-    <p>点原文中的句子画线，可以选多句。再点一次就能取消。</p>
+    <p>点原文片段画线，再点一次取消。画完整句时，从句首一直选到句末。</p>
     <div className="flex flex-wrap justify-center gap-2">
       {control.lines.map((line,i) => <Button key={i} size="3" color="teal" variant={i === active ? 'solid' : 'soft'}
         disabled={disabled} aria-pressed={i === active} onClick={() => onActivate(i)}>
-        {line.style === 'wavy' ? '波浪线' : '直线'} · {line.label}（{selectedIds(answers[list[i].key]?.text).length}）
+        {line.style === 'wavy' ? '波浪线' : '直线'} · {line.label}（{selections[i].length}）
       </Button>)}
     </div>
     <Button variant="ghost" color="gray" disabled={disabled || !answers[list[active].key]}
       onClick={() => onText(list[active],'')}>清除当前画线</Button>
+    {checked[index] && (status === '未写完' || status === '再想想') && <div role="status" className="space-y-1 text-orange-800">
+      {control.lines.map((line,i) => {
+        const selected = selections[i]
+        const style = line.style === 'wavy' ? '波浪线' : '直线'
+        if (!selected.length) return <p key={style}>还没画{style}，请找一找{line.label}。</p>
+        if (!show) return null
+        const missing = line.expected.filter(id => !selected.includes(id))
+        const extra = selected.filter(id => !line.expected.includes(id))
+        const wrongStyle = extra.filter(id => control.lines.some(other => other !== line && other.expected.includes(id)))
+        const omitted = missing.filter(id => !selections.some(ids => ids.includes(id)))
+        if (!omitted.length && !extra.length) return null
+        return <p key={style}><strong>{style}　</strong>
+          {wrongStyle.length > 0 && '有地方用错了线型，请对照原文换一种线。'}
+          {omitted.length > 0 && (omitted.length < line.expected.length ? '还没画完整，请补上漏画的部分。' : '漏画了题目要找的内容。')}
+          {extra.length > wrongStyle.length && '多画了内容，点标红的部分取消。'}
+        </p>
+      })}
+    </div>}
   </div>
 }

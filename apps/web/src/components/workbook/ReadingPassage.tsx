@@ -9,6 +9,7 @@ type Props = {
   page: number
   paragraphs: string[][]
   pronunciation: Record<string, string>
+  numbered: boolean
   evidence?: number[]
   marks?: Mark[]
   active: number
@@ -25,13 +26,13 @@ const underlined: Record<number, string> = {
 }
 const dotted: Record<number, string> = { 1: '五颜六色', 2: '搬', 4: '羡慕' }
 
-function markedText(content: ReactNode, mark: Mark, index: number) {
+function markedText(content: ReactNode, mark: Mark, index: number, wrongStyle = false) {
   const selected = mark.selected.includes(index)
   const expected = mark.expected?.includes(index)
   if (!selected && !expected) return content
-  const label = expected === undefined ? '' : !selected ? '漏画' : expected ? '✓' : '×'
+  const label = wrongStyle ? '线型不对' : expected === undefined ? '' : !selected ? '漏画' : expected ? '✓' : '多画'
   const color = expected === undefined ? 'bg-amber-100 decoration-orange-600' :
-    expected === false ? 'bg-rose-100 text-rose-900' :
+    wrongStyle || expected === false ? 'bg-rose-100 text-rose-900' :
       selected ? 'bg-emerald-100 text-emerald-900' : 'bg-sky-100 text-sky-900'
   const line = mark.style === 'wavy' ? 'decoration-wavy underline-offset-8' : 'decoration-solid underline-offset-4'
   return <span className={color}>
@@ -40,7 +41,7 @@ function markedText(content: ReactNode, mark: Mark, index: number) {
   </span>
 }
 
-export default function ReadingPassage({ page, paragraphs, pronunciation, evidence, marks, active, onMark,
+export default function ReadingPassage({ page, paragraphs, pronunciation, numbered, evidence, marks, active, onMark,
   blanks, onBlank, disabled }: Props) {
   const tool = marks?.[active]
   const slots = tool ? [] : blanks ?? []
@@ -81,12 +82,21 @@ export default function ReadingPassage({ page, paragraphs, pronunciation, eviden
 
   let index = 0
   return <div className="space-y-2 text-lg leading-10 text-text-primary">
-    {paragraphs.map((paragraph, p) => <p key={p} className="indent-[2em]">
+    {paragraphs.map((paragraph, p) => <p key={p} className={numbered ? '' : 'indent-[2em]'}>
+      {numbered && <strong className="inline-block w-[2em] text-center text-teal-800" aria-label={`第${p+1}自然段`}>
+        {String.fromCodePoint(0x2460 + p)}
+      </strong>}
       {paragraph.map(sentence => {
         const id = index++
         let content: ReactNode = sentenceText(sentence)
         if (!marks || !tool) return <span key={id} className={evidence?.includes(id) ? 'bg-amber-100' : undefined}>{content}</span>
-        for (const mark of marks) content = markedText(content, mark, id)
+        // 两种线画反时只标一次，避免同一处既报漏画又报多画。
+        const expected = marks.find(mark => mark.expected?.includes(id))
+        if (expected && marks.some(mark => mark !== expected && mark.selected.includes(id))) {
+          content = markedText(content, expected, id, true)
+        } else {
+          for (const mark of marks) content = markedText(content, mark, id)
+        }
         // 行内文本可在同一行接着上一句排，换行处也能点选整句。
         return <Button asChild key={id} variant="ghost" m="0" color="gray" highContrast
           className="inline! h-auto! p-0! text-lg! leading-10! whitespace-normal!">
