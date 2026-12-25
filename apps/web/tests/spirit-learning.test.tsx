@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
-import { ids, PetTouch, practiceXp, Talent, talents } from '@rosie/spirit-pets'
+import { describe, expect, it, vi } from 'vitest'
+import { evolutionSummary, ids, PetTouch, practiceXp, SpiritEvolution, Talent, talents, type EvolutionEvent } from '@rosie/spirit-pets'
 import { Theme } from '@rosie/ui/themes'
 import { advanceDays, frames, practice, sample } from '@/components/spirit-pets/previewGrowth'
 
@@ -31,6 +31,41 @@ describe('灵宠练习成长', () => {
     expect(advanceDays(repeated, 2, false).baize?.recovery).toBe(0)
     const recovered = practice(advanceDays(repeated, 1, false), 9, 'moon', 2)
     expect(recovered.baize).toMatchObject({ points: 315, lost: 0, recovery: 0 })
+  })
+})
+
+describe('正式进化与回放', () => {
+  const event: EvolutionEvent = { id: 'first', pet: 'baize', before: 99, after: 104, gain: 2.5, reason: 'practice' }
+
+  it('跳过与重播保留昵称和实际经验，只有继续学习才关闭', async () => {
+    const finish = vi.fn()
+    render(<Theme><SpiritEvolution event={event} nick="小白" finish={finish} finishText="继续学习" /></Theme>)
+    fireEvent.click(await screen.findByRole('button', { name: '跳过动画' }))
+    expect(screen.getByRole('status')).toHaveTextContent('小白说')
+    expect(screen.getByRole('status')).toHaveTextContent('练习成长 · +2.5 EXP · 本阶进度 4%')
+    expect(screen.queryByRole('button', { name: '下一阶' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '再看一次' }))
+    expect(finish).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: '跳过动画' }))
+    fireEvent.click(screen.getByRole('button', { name: '继续学习' }))
+    expect(finish).toHaveBeenCalledTimes(1)
+  })
+
+  it('减少动画时直接显示历史跨级形态、满级守护和相册入口', async () => {
+    render(<Theme><SpiritEvolution event={{ ...event, before: 599, after: 700 }} nick="小白" reduce
+      guardian="设置守护" history="回顾成长" finish={vi.fn()} /></Theme>)
+    expect(await screen.findByText(/守护神觉醒/)).toBeVisible()
+    expect(screen.getByText(/Lv.7 ·/)).toBeVisible()
+    expect(screen.getByText(/Lv.8 ·/)).toBeVisible()
+    expect(screen.getByText(/设置守护/)).toHaveTextContent('回顾成长')
+    expect(screen.queryByRole('button', { name: '再看一次' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '跳过动画' })).toBeNull()
+  })
+
+  it('恢复形态只显示本次练习所得，不把等级差当经验', () => {
+    const restored = { ...event, reason: 'restore' as const, before: 100, after: 200 }
+    expect(evolutionSummary(restored)).toContain('+2.5 EXP')
+    expect(evolutionSummary({ ...restored, gain: undefined })).not.toContain('EXP')
   })
 })
 

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } fr
 import { StickerCard } from '@rosie/ui'
 import { Button } from '@rosie/ui/themes'
 import { headTarget, type Outfit } from './Outfit'
+import { isDecorated } from './decorations'
 import { TouchPortrait, type HeadMotion } from './TouchPortrait'
 import { TouchArt, TouchMeadow } from './TouchArt'
 import { pickLine, touchProfiles, type TouchSign } from './touchProfiles'
@@ -195,7 +196,7 @@ function TouchSession({ id, stage, nick, outfit, reduce }: Props) {
         <span>{line}</span>
       </div>
       <div className="relative grid w-full place-items-center">
-        <TouchMeadow />
+        {!isDecorated(outfit) && <TouchMeadow />}
         <Button type="button" variant="ghost" className="pet-touch-zone" aria-label={'摸摸' + nick}
           onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end}
           onLostPointerCapture={end} onContextMenu={event => event.preventDefault()}
@@ -208,7 +209,7 @@ function TouchSession({ id, stage, nick, outfit, reduce }: Props) {
             reactToTouch(head, 'tap')
           }}>
           <span className="pet-touch-body">
-            <TouchPortrait id={id} stage={stage} outfit={outfit} motion={motion} />
+            <TouchPortrait id={id} stage={stage} outfit={outfit} motionRef={motion} />
           </span>
           <span ref={fingertip} className="pet-touch-contact" data-contact={contact} aria-hidden="true">
             <svg viewBox="0 0 56 56" fill="none" strokeLinecap="round">

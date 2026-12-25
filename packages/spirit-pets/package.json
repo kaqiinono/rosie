@@ -9,6 +9,7 @@
     "./catalog": "./src/catalog.ts",
     "./growth": "./src/growth.ts",
     "./SpiritAvatar": "./src/SpiritAvatar.tsx",
+    "./SpiritAwakening": "./src/SpiritAwakening.tsx",
     "./SpiritSprite": "./src/SpiritSprite.tsx"
   },
   "scripts": {

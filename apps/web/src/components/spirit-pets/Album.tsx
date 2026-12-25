@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '@rosie/core'
 import { AppDialog, InlineHandwritingPad, StickerCard } from '@rosie/ui'
 import { Badge, Button, Spinner, TextArea, TextField } from '@rosie/ui/themes'
-import { ids, evolutionSource, SpiritEvolution, SpiritSprite, type PetId } from '@rosie/spirit-pets'
+import { ids, evolutionSummary, progressFor, SpiritEvolution, SpiritSprite, type PetId } from '@rosie/spirit-pets'
 import { subjectNames } from '@/lib/spirit-pets'
 import { dateLabel, profileFor, type SpiritModel } from './personal'
 import { spiritRequest } from './spiritRequest'
@@ -40,6 +40,7 @@ export function Album({ model, initial }: { model: SpiritModel; initial?: PetId 
   const [busy,setBusy] = useState(false)
   const [message,setMessage] = useState('')
   const trigger = useRef<HTMLButtonElement>(null)
+  const replayTrigger = useRef<HTMLButtonElement>(null)
   const frame = useRef<HTMLDivElement>(null)
   const owner = user?.id
   const shot = open === 'camera' ? null : open
@@ -111,13 +112,18 @@ export function Album({ model, initial }: { model: SpiritModel; initial?: PetId 
             </StickerCard>
           </div>
           {shot.extra.evolution && <div className="grid gap-2">
-            <p className="text-center">{evolutionSource(shot.extra.evolution)} · 累计经验 {shot.extra.evolution.before} → {shot.extra.evolution.after}
-              （+{shot.extra.evolution.after-shot.extra.evolution.before} EXP）</p>
-            {replay ? <SpiritEvolution event={shot.extra.evolution}
-              nick={shot.cast_list[0].nick || profileFor(null,shot.cast_list[0].id).nick}
-              outfit={shot.cast_list[0].outfit} finish={() => setReplay(false)}
-              finishText="收起回放" reduce={model.state?.preferences.reduce} /> :
-              <Button color="teal" onClick={() => setReplay(true)}>回放这次进化</Button>}
+            <p className="text-center">
+              Lv.{progressFor(shot.extra.evolution.before).stage} → Lv.{progressFor(shot.extra.evolution.after).stage}
+              {' · '}{evolutionSummary(shot.extra.evolution)}
+            </p>
+            <Button ref={replayTrigger} color="teal" onClick={() => setReplay(true)}>回放这次进化</Button>
+            {replay && <AppDialog title="成长回放" presentation="bottom-drawer" size="form" compactBottomDrawer
+              centerBottomDrawerOnDesktop returnFocusRef={replayTrigger} open onOpenChange={setReplay}>
+              <SpiritEvolution event={shot.extra.evolution}
+                nick={shot.cast_list[0]?.nick || profileFor(null,shot.extra.evolution.pet).nick}
+                outfit={shot.cast_list[0]?.outfit} finish={() => setReplay(false)}
+                finishText="收起回放" reduce={model.state?.preferences.reduce} />
+            </AppDialog>}
           </div>}
           {shot.extra.plan && <div className="flex flex-wrap justify-center gap-2">
             {Object.entries(shot.extra.plan).map(([key,method]) => <Badge key={key} color="teal">

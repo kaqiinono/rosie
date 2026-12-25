@@ -23,8 +23,8 @@ function displacement(dx: number, dy: number) {
     0 0 0 0 1`
 }
 
-export function TouchPortrait({ id, stage, outfit, motion }: {
-  id: PetId; stage: Stage; outfit?: Outfit; motion: RefObject<HeadMotion | null>
+export function TouchPortrait({ id, stage, outfit, motionRef }: {
+  id: PetId; stage: Stage; outfit?: Outfit; motionRef: RefObject<HeadMotion | null>
 }) {
   const [failed, setFailed] = useState(false)
   const filterId = useId()
@@ -64,7 +64,7 @@ export function TouchPortrait({ id, stage, outfit, motion }: {
       frame = requestAnimationFrame(animate)
     }
 
-    motion.current = {
+    motionRef.current = {
       follow(horizontal, vertical) {
         // Let even a very quick tap reach the pose before easing back.
         if (!touching) holdUntil = performance.now() + 185
@@ -81,10 +81,10 @@ export function TouchPortrait({ id, stage, outfit, motion }: {
     }
     return () => {
       cancelAnimationFrame(frame)
-      motion.current = null
+      motionRef.current = null
       image.removeAttribute('filter')
     }
-  }, [failed, filterId, motion])
+  }, [failed, filterId, motionRef])
 
   return (
     <SpiritSprite id={id} stage={stage} outfit={outfit} size={300} paused portrait={failed ? undefined : (

@@ -1,0 +1,48 @@
+@media (prefers-reduced-motion: no-preference) {
+  .spirit-particles > [data-above="true"] {
+    --spirit-fall: 7px;
+  }
+  .spirit-particles[data-motion] .spirit-particle {
+    animation-timing-function: ease-in-out;
+    animation-iteration-count: infinite;
+  }
+  .spirit-particles[data-motion="starlight"] .spirit-particle {
+    animation-name: spirit-starlight;
+    animation-duration: 3s;
+  }
+  .spirit-particles[data-motion="fireflies"] .spirit-particle {
+    animation-name: spirit-firefly;
+    animation-duration: 5.4s;
+  }
+  .spirit-particles[data-motion="snow"] .spirit-particle {
+    animation-name: spirit-snowfall;
+    animation-duration: 4.6s;
+  }
+  .spirit-particles[data-motion="sakura"] .spirit-particle {
+    animation-name: spirit-sakura;
+    animation-duration: 6s;
+  }
+}
+
+@keyframes spirit-starlight {
+  0%, 100% { transform: scale(.72) rotate(-8deg); opacity: .5; }
+  50% { transform: scale(1.08) rotate(7deg); opacity: 1; }
+}
+@keyframes spirit-firefly {
+  0%, 100% { transform: translate(-3px, 3px) rotate(-12deg); }
+  35% { transform: translate(4px, -6px) rotate(9deg); }
+  70% { transform: translate(3px, 5px) rotate(-3deg); opacity: .72; }
+}
+@keyframes spirit-snowfall {
+  0% { transform: translate(-3px, -8px) rotate(-30deg); opacity: 0; }
+  19%, 76% { opacity: 1; }
+  45% { transform: translate(3px, 4px) rotate(8deg); }
+  100% { transform: translate(-4px, var(--spirit-fall, 24px)) rotate(48deg); opacity: 0; }
+}
+@keyframes spirit-sakura {
+  0% { transform: translate(4px, -8px) rotate(-26deg); opacity: 0; }
+  18%, 78% { opacity: 1; }
+  36% { transform: translate(-6px, 2px) rotate(20deg); }
+  68% { transform: translate(3px, calc(var(--spirit-fall, 28px) * .48)) rotate(-14deg); }
+  100% { transform: translate(-3px, var(--spirit-fall, 28px)) rotate(36deg); opacity: 0; }
+}

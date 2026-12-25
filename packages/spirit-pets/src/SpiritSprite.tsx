@@ -1,7 +1,9 @@
 'use client'
 import Image from 'next/image'
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { OutfitLayers, RelicBackdrop, type Outfit } from './Outfit'
+import { outfitInset, OutfitLayers, RelicBackdrop, type Outfit } from './Outfit'
+import { isDecorated } from './decorations'
+import { decorationLayers } from './DecorationScene'
 import './outfit.css'
 import { asset } from './media'
 import type { PetId, Stage } from './growth'
@@ -50,12 +52,16 @@ function useMotionSource(ref: RefObject<Element | null>, { id, stage, paused = f
 
 function useDressedSource(ref: RefObject<Element | null>, props: Sprite) {
   const outfit = props.outfit
-  const fitted = !Object.values(outfit ?? {}).some(sku => sku?.startsWith(props.id + '_')) && !!(outfit?.head || outfit?.neck || outfit?.back || outfit?.effect === 'halo')
+  const decorated = isDecorated(outfit)
+  const inset = outfitInset(outfit)
+  const fitted = !decorated && !Object.values(outfit ?? {}).some(sku => sku?.startsWith(props.id + '_')) && !!(outfit?.head || outfit?.neck || outfit?.back || outfit?.effect === 'halo')
   const source = useMotionSource(ref, { ...props, paused: props.paused || fitted })
-  const dressed = !!outfit && Object.entries(outfit).some(([slot,sku]) => slot !== 'effect' || !sku?.endsWith('_skill'))
+  if (decorated && outfit) {
+    return { ...source, fitted, inset, ...decorationLayers(props.id, props.stage, outfit, !!props.paused) }
+  }
   const backdrop = outfit && (outfit.neck === props.id + '_circle' || outfit.back === props.id + '_aura')
     ? <RelicBackdrop id={props.id} stage={props.stage} outfit={outfit} /> : null
-  return { ...source, fitted, backdrop, layers: dressed && outfit ?
+  return { ...source, fitted, inset, backdrop, layers: inset && outfit ?
     <OutfitLayers id={props.id} stage={props.stage} outfit={outfit} /> : null }
 }
 
@@ -63,7 +69,7 @@ function useDressedSource(ref: RefObject<Element | null>, props: Sprite) {
 export function SpiritSprite(props: Sprite & { portrait?: ReactNode }) {
   const { size = 112, alt = '' } = props
   const ref = useRef<HTMLSpanElement>(null)
-  const { src, fail, backdrop, layers, fitted } = useDressedSource(ref, props)
+  const { src, fail, backdrop, layers, fitted, inset } = useDressedSource(ref, props)
   return (
     <span
       ref={ref}
@@ -71,7 +77,7 @@ export function SpiritSprite(props: Sprite & { portrait?: ReactNode }) {
       style={{ width: size, aspectRatio: '1' }}
     >
       <span className={props.paused ? 'spirit-still' : fitted ? 'spirit-dressed' : undefined}
-        style={{ position: 'absolute', inset: layers ? '10%' : 0 }}>
+        style={{ position: 'absolute', inset: inset * 100 + '%' }}>
       {backdrop && <svg aria-hidden className="absolute inset-0 size-full overflow-visible" viewBox="0 0 300 300">{backdrop}</svg>}
       {props.portrait ?? <Image
         src={src}
@@ -92,7 +98,7 @@ export function SpiritSprite(props: Sprite & { portrait?: ReactNode }) {
 export function TreeSpirit(props: Sprite & { x?: number; y?: number }) {
   const { size = 96, x = 184, y = 469, alt = '' } = props
   const ref = useRef<SVGGElement>(null)
-  const { src, fail, backdrop, layers, fitted } = useDressedSource(ref, props)
+  const { src, fail, backdrop, layers, fitted, inset } = useDressedSource(ref, props)
   return (
     <g
       ref={ref}
@@ -103,7 +109,7 @@ export function TreeSpirit(props: Sprite & { x?: number; y?: number }) {
       role={alt ? 'img' : undefined}
     >
       <rect width={size} height={size} data-tree-obstacle="decoration" fill="transparent" />
-      <g transform={layers ? `translate(${size*.1} ${size*.1}) scale(.8)` : undefined}>
+      <g transform={inset ? `translate(${size*inset} ${size*inset}) scale(${1-2*inset})` : undefined}>
       {backdrop && <g transform={`scale(${size/300})`}>{backdrop}</g>}
       <image
         href={src}
@@ -112,7 +118,7 @@ export function TreeSpirit(props: Sprite & { x?: number; y?: number }) {
         preserveAspectRatio="xMidYMax meet"
         onError={fail}
       />
-      {layers && <g className={fitted || props.paused || props.outfit?.head ? undefined : 'spirit-glints'} transform={`scale(${size/300})`}>{layers}</g>}
+      {layers && <g className={fitted || props.paused || props.outfit?.head || isDecorated(props.outfit) ? undefined : 'spirit-glints'} transform={`scale(${size/300})`}>{layers}</g>}
       </g>
     </g>
   )

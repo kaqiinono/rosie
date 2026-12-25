@@ -81,7 +81,7 @@ export function PendingEvolution({ model, pet, children }: { model: SpiritModel;
       document.removeEventListener('visibilitychange',present)
     }
   },[owner,id,event])
-  return event ? <AppDialog presentation="bottom-drawer" centerBottomDrawerOnDesktop open
+  return event ? <AppDialog presentation="bottom-drawer" size="form" compactBottomDrawer centerBottomDrawerOnDesktop open
     title={event.reason === 'restore' ? '伙伴恢复形态啦' : '伙伴进化啦'} returnFocusRef={focus} closeDisabled={model.busy}
     onOpenChange={v => { if (!v) close() }}>
     <EvolutionReceipt model={model} event={event} learning={!!pet} close={close} />

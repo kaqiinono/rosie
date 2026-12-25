@@ -8,12 +8,12 @@ import { AppDialog, BookOpen, LearningIcon, PageShell, RotateCw, StickerCard } f
 import { Badge, Button, IconButton } from '@rosie/ui/themes'
 import {
   SpiritAvatar, SpiritGallery, SpiritProgress, SpiritResources, SpiritStory,
-  diets, learningProgress, practiceXp, progressFor, resources, spiritById,
+  diets, ids, learningProgress, practiceXp, progressFor, resources, spiritById, suggestedOutfit,
   type ElementId, type Outfit, type PetId, type Resource, type Stage,
 } from '@rosie/spirit-pets'
 import { initialPixiu, pixiuQuestionCount, PixiuPractice, type PixiuState } from './PixiuPractice'
 import { invitations } from './personal'
-import { RelicPreview } from './RelicPreview'
+import { DecorationPreview } from './DecorationPreview'
 import { advanceDays, energy, frames, movement, practice as settleDemo, sample, type DemoPets } from './previewGrowth'
 import { PreviewBag, type Wallet } from './PreviewBag'
 
@@ -35,6 +35,10 @@ const earnings: Record<Resource, number[]> = {
   star:[3,50,350], moon:[2,10,70], cloud:[5,10,70], sun:[1,2,14], tomato:[1,2,5],
 }
 
+function demoOutfits(): Partial<Record<PetId, Outfit>> {
+  return Object.fromEntries(ids.map(id => [id, suggestedOutfit(id)]))
+}
+
 export default function SpiritPreview({ initialPet, initialStage, initialTransparent }: PreviewProps) {
   const [id, setId] = useState(initialPet)
   const [preview, setPreview] = useState(initialStage)
@@ -43,7 +47,7 @@ export default function SpiritPreview({ initialPet, initialStage, initialTranspa
   const [event, showEvent] = useState<EvolutionEvent>()
   const [drawer, setDrawer] = useState<Drawer | null>(null)
   const [pets, setPets] = useState<DemoPets>(sample)
-  const [outfits, setOutfits] = useState<Partial<Record<PetId, Outfit>>>({})
+  const [outfits, setOutfits] = useState(demoOutfits)
   const [reduce, setReduce] = useState(false)
   const [holiday, setHoliday] = useState(false)
   const [wallet, setWallet] = useState(demoWallet)
@@ -62,7 +66,7 @@ export default function SpiritPreview({ initialPet, initialStage, initialTranspa
 
   function reset(fromStart: boolean) {
     setPets(fromStart ? {} : sample)
-    setOutfits({})
+    setOutfits(demoOutfits())
     setHoliday(false)
     showEvent(undefined)
     setWallet(demoWallet)
@@ -152,7 +156,7 @@ export default function SpiritPreview({ initialPet, initialStage, initialTranspa
       }
     >
       <SpiritGallery
-        previewTools={<RelicPreview key={id} id={id} stage={preview ?? progress.stage} outfit={outfit} reduce={reduce}
+        previewTools={<DecorationPreview id={id} stage={preview ?? progress.stage} outfit={outfit} reduce={reduce}
           paused={drawer !== null || !!event} change={value => setOutfits({ ...outfits, [id]:value })} />}
         pet={pet} experience={experience} stage={preview ?? progress.stage}
         previewAll suspended={reduce || drawer !== null || !!event} sequence={sequence} setSequence={setSequence}

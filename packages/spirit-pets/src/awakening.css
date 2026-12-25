@@ -1,0 +1,70 @@
+/* The track, silhouettes and captions share the duration set by SpiritAwakening. */
+.awakening-surface,
+.awakening-caption,
+.awakening-guardian,
+.awakening-next,
+.spirit-awakening[data-state="result"] :is(.awakening-first, .awakening-intro) {
+  opacity: 0;
+}
+.awakening-track {
+  transform-origin: left;
+  transform: scaleX(0);
+}
+.spirit-awakening[data-state="result"] .awakening-track {
+  transform: scaleX(1);
+}
+.spirit-awakening[data-state="result"] :is(.awakening-caption, .awakening-next, .awakening-guardian) {
+  opacity: 1;
+}
+
+/* The renderer hands off at the same pose, with only one surface visible. */
+.spirit-awakening[data-engine="particles"]:not([data-state="loading"]) {
+  :is(.awakening-first, .awakening-next) { opacity: 0; }
+  .awakening-surface:not([hidden]) { opacity: 1; }
+}
+
+.spirit-awakening[data-state="playing"] {
+  .awakening-track { animation: awakening-journey var(--awakening-time) linear both; }
+  .awakening-intro { animation: awakening-farewell var(--awakening-time) ease-in-out both; }
+  .awakening-caption { animation: awakening-arrival var(--awakening-time) ease-out both; }
+  .awakening-guardian { animation: awakening-crown var(--awakening-time) ease-out both; }
+  .awakening-wing {
+    transform-origin: 114px 242px;
+    animation: awakening-wings var(--awakening-time) ease-out both;
+  }
+  &[data-engine="fade"] {
+    .awakening-first { animation: awakening-release var(--awakening-time) ease-in-out both; }
+    .awakening-next { animation: awakening-return var(--awakening-time) ease-in-out both; }
+  }
+  &[data-paused="true"] [class] { animation-play-state: paused; }
+}
+
+@keyframes awakening-release {
+  0%, 29% { opacity: 1; }
+  53%, 100% { opacity: 0; }
+}
+@keyframes awakening-return {
+  0%, 47% { opacity: 0; }
+  71%, 100% { opacity: 1; }
+}
+@keyframes awakening-crown {
+  0%, 77% { opacity: 0; }
+  94%, 100% { opacity: 1; }
+}
+@keyframes awakening-wings {
+  0%, 77% { transform: translateY(24px) rotate(21deg); }
+  93% { transform: translateY(-4px) rotate(-3deg); }
+  100% { transform: translateY(0) rotate(0); }
+}
+@keyframes awakening-farewell {
+  0%, 67% { opacity: 1; }
+  77%, 100% { opacity: 0; }
+}
+@keyframes awakening-arrival {
+  0%, 76% { opacity: 0; transform: translateY(7px); }
+  91%, 100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes awakening-journey {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}

@@ -1,4 +1,5 @@
 import { Relic } from './Relic'
+import { isDecorated } from './decorations'
 import type { PetId, Stage } from './growth'
 
 export const slots = { head: '法宝', neck: '法阵', back: '灵气', effect: '技能' }
@@ -51,10 +52,15 @@ const anchors: Record<PetId, Anchor[]> = {
     [205,130,184,225,85,180,.93],[187,103,168,180,105,179,.72],
   ],
 }
-// Match the 10% inset used by SpiritSprite when an outfit is present.
+// Shared by HTML, tree SVG and the touch target.
+export function outfitInset(outfit?: Outfit) {
+  if (isDecorated(outfit)) return 66 / 360
+  return outfit && Object.entries(outfit).some(([slot,sku]) => slot !== 'effect' || !sku?.endsWith('_skill')) ? .1 : 0
+}
+
 export function headTarget(id: PetId, stage: Stage, outfit?: Outfit) {
   const [x, y, , , , , scale] = anchors[id][stage - 1]
-  const inset = outfit && Object.values(outfit).some(sku => sku && !sku.endsWith('_skill')) ? 0.1 : 0
+  const inset = outfitInset(outfit)
   const unit = (1 - 2 * inset) / 300
   return {
     x: inset + x * unit,

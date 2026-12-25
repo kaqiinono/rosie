@@ -1,0 +1,14 @@
+@media (prefers-reduced-motion: no-preference) {
+  .spirit-decoration-friend {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: spirit-friend-flight 5.8s ease-in-out infinite;
+  }
+}
+
+@keyframes spirit-friend-flight {
+  0%, 100% { transform: translate(0, 0) rotate(-3deg); }
+  28% { transform: translate(-6px, -12px) rotate(5deg); }
+  57% { transform: translate(-11px, 4px) rotate(-4deg); }
+  80% { transform: translate(-2px, 12px) rotate(3deg); }
+}

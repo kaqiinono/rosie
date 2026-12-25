@@ -4,7 +4,8 @@ import { useRef, useState, type RefObject } from 'react'
 import { companionDefaults, type CompanionSignal, type PracticePulse } from '@rosie/core'
 import { AppDialog, StickerCard } from '@rosie/ui'
 import { Button } from '@rosie/ui/themes'
-import { PetTouch, SpiritEvolution, SpiritCompanion, spiritById, type EvolutionEvent, type Outfit, type PetId, type Stage } from '@rosie/spirit-pets'
+import { PetTouch, SpiritCompanion, spiritById, type EvolutionEvent, type Outfit, type PetId, type Stage } from '@rosie/spirit-pets'
+import { SpiritAwakening } from '@rosie/spirit-pets/SpiritAwakening'
 import { partners, type SpiritSubject } from './personal'
 
 export function CelebrationPreview({ id,stage,event,open,outfit,reduce,setReduce,growButton }: {
@@ -21,6 +22,12 @@ export function CelebrationPreview({ id,stage,event,open,outfit,reduce,setReduce
   function show(signal: CompanionSignal) {
     setPulse(old => ({ signal,serial:old.serial+1,streak:signal === 'streak_reached' ? 10 : 0 }))
   }
+  function previewStep(level: Stage, restore = false) {
+    // A preview uses the gallery's frame index, never a real reward or an EXP grant.
+    const after = Math.min(level, 7) * 100
+    open({ id: 'demo', pet: id, before: after - (restore ? 100 : 1), after, gain: 0,
+      reason: restore ? 'restore' : id === 'pixiu' ? 'challenge' : id === 'jiuweihu' ? 'tomato' : 'practice' })
+  }
   return <StickerCard tone="mint" size="sm" className="mt-4 grid gap-3">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <strong>模拟进化与陪伴 · {pet.name}</strong>
@@ -35,12 +42,11 @@ export function CelebrationPreview({ id,stage,event,open,outfit,reduce,setReduce
       <Button variant={reduce ? 'solid' : 'soft'} aria-pressed={reduce} onClick={() => setReduce(!reduce)}>
         减少动画
       </Button>
-      {([['进化',395,402,15],['恢复',200,300,0],['满级',698,700,10]] as const).map(([label,before,after,gain]) =>
-        <Button key={label} onClick={e => {
+      {(['进化', '恢复', '满级'] as const).map(label =>
+        <Button key={label} color={label === '进化' ? 'teal' : 'amber'} onClick={e => {
           trigger.current = e.currentTarget
-          open({ id:'demo',pet:id,before,after,gain,
-            reason:label === '恢复' ? 'restore' : id === 'pixiu' ? 'challenge' : id === 'jiuweihu' ? 'tomato' : 'practice' })
-        }}>{label}</Button>)}
+          previewStep(label === '满级' ? 7 : stage, label === '恢复')
+        }}>{label === '进化' ? (stage === 8 ? '重温觉醒' : `进化 · Lv.${stage} → ${stage + 1}`) : label}</Button>)}
       {([['答对','answer_correct'],['答错','answer_wrong'],['连对','streak_reached'],
         ['订正成功','mistake_corrected'],['练习完成','practice_completed'],['专注完成','focus_completed'],
         ['计划完成','daily_plan_completed']] as const).map(([label,type]) =>
@@ -50,9 +56,11 @@ export function CelebrationPreview({ id,stage,event,open,outfit,reduce,setReduce
       compactBottomDrawer returnFocusRef={trigger} open onOpenChange={setTouch}>
       <PetTouch id={id} nick={pet.nick} outfit={outfit} stage={stage} reduce={reduce} />
     </AppDialog>}
-    {event && <AppDialog title="模拟成长 · 不消耗正式奖励" presentation="bottom-drawer"
+    {event && <AppDialog title={event.reason === 'restore' ? '形态恢复 · 预览' : '灵宠觉醒 · 预览'}
+      presentation="bottom-drawer" size="form" compactBottomDrawer
       centerBottomDrawerOnDesktop returnFocusRef={event.id === 'simulation' ? growButton : trigger} open onOpenChange={v => { if (!v) open() }}>
-      <SpiritEvolution event={event} outfit={outfit} reduce={reduce} nick={spiritById(event.pet).nick} finish={() => open()} />
+      <SpiritAwakening event={event} reduce={reduce} finish={() => open()}
+        next={event.id === 'demo' && event.reason !== 'restore' ? previewStep : undefined} />
     </AppDialog>}
   </StickerCard>
 }
