@@ -193,6 +193,8 @@ only after the accordion is opened, then reuses the session cache while mounted.
 Starting from the home or embedded form applies its timing selection to an unfinished daily
 round without replacing questions or progress. Reloads and settlement-only resumes keep the
 saved timing. Bonus mode displays the selected extra 0–120 seconds beside the countdown.
+Strategy settings, start forms and session prep share `BonusSecondsControls`. Each tap adds
+or subtracts 1 or 5 seconds within 0–120 seconds. Reset clears the bonus to zero.
 
 **Session prep (`mode=daily`):** `/calc/session` shows `SessionPrepScreen` before `buildSession`.
 Settings defaults (`timingMode`, `bonusSec`) preload from the selected named strategy; user can

@@ -1,10 +1,9 @@
 'use client'
 
-import { useState } from 'react'
 import type { CalcTimingMode } from '@rosie/core'
 import { DarkScope } from '@rosie/ui'
-import { clampBonusSec, sessionStarMultiplier } from '../utils/calc-session-policy'
-import { BonusSecondsInput } from './SessionTimingControls'
+import { sessionStarMultiplier } from '../utils/calc-session-policy'
+import { BonusSecondsControls } from './SessionTimingControls'
 import CustomCountInput, { COUNT_OPTIONS } from './CustomCountInput'
 import { MAX_SESSION_QUESTION_COUNT } from '../utils/calc-planned-question-count'
 
@@ -25,10 +24,8 @@ type Props = {
 const MODE_META: Record<CalcTimingMode, { label: string; emoji: string; desc: string }> = {
   relaxed: { label: '宽松', emoji: '🌤️', desc: '不显示倒计时，按自己的节奏作答' },
   strict: { label: '严格', emoji: '⏱️', desc: '始终显示倒计时，超时算最终错误' },
-  bonus: { label: '自定义加成', emoji: '➕', desc: '目标时间基础上多给几秒缓冲，超时算最终错误' },
+  bonus: { label: '加时', emoji: '➕', desc: '每题在目标时间上加时，超时算答错' },
 }
-
-const BONUS_PRESETS = [2, 3, 5]
 
 function fmtMultiplier(m: number): string {
   const s = m.toFixed(2)
@@ -57,8 +54,6 @@ export default function SessionPrepScreen({
   onStart,
   onBack,
 }: Props) {
-  const [customOpen, setCustomOpen] = useState(!BONUS_PRESETS.includes(bonusSec))
-
   return (
     <main className="relative mx-auto max-w-[640px] space-y-5 px-4 pt-5 pb-12">
       {/* Session preview */}
@@ -164,57 +159,10 @@ export default function SessionPrepScreen({
         </div>
 
         {timingMode === 'bonus' && (
-          <div
-            className="mt-2 flex flex-wrap items-center gap-1.5 rounded-xl px-3 py-2.5"
-            style={{
-              background: 'rgba(139,92,246,0.08)',
-              border: '1px solid rgba(139,92,246,0.2)',
-            }}
-          >
-            <span
-              className="mr-1 text-[10px] font-extrabold uppercase"
-              style={{ color: 'rgba(196,181,253,0.5)' }}
-            >
-              加成秒数
-            </span>
-            {BONUS_PRESETS.map((n) => {
-              const on = !customOpen && bonusSec === n
-              return (
-                <button
-                  key={n}
-                  type="button"
-                  onClick={() => {
-                    setCustomOpen(false)
-                    onChangeBonus(clampBonusSec(n))
-                  }}
-                  className="rounded-lg px-2.5 py-1 text-[11px] font-extrabold transition-all active:scale-95"
-                  style={{
-                    background: on ? 'rgba(139,92,246,0.22)' : 'rgba(255,255,255,0.04)',
-                    border: `1px solid ${on ? 'rgba(139,92,246,0.6)' : 'rgba(255,255,255,0.1)'}`,
-                    color: on ? '#c4b5fd' : 'rgba(196,181,253,0.5)',
-                  }}
-                >
-                  +{n}秒
-                </button>
-              )
-            })}
-            <button
-              type="button"
-              onClick={() => setCustomOpen(true)}
-              className="rounded-lg px-2.5 py-1 text-[11px] font-extrabold transition-all active:scale-95"
-              style={{
-                background: customOpen ? 'rgba(139,92,246,0.22)' : 'rgba(255,255,255,0.04)',
-                border: `1px solid ${customOpen ? 'rgba(139,92,246,0.6)' : 'rgba(255,255,255,0.1)'}`,
-                color: customOpen ? '#c4b5fd' : 'rgba(196,181,253,0.5)',
-              }}
-            >
-              自定义
-            </button>
-            {customOpen && (
-              <DarkScope>
-                <BonusSecondsInput bonusSec={bonusSec} onChangeBonus={onChangeBonus} />
-              </DarkScope>
-            )}
+          <div className="mt-2">
+            <DarkScope>
+              <BonusSecondsControls bonusSec={bonusSec} onChangeBonus={onChangeBonus} />
+            </DarkScope>
           </div>
         )}
       </section>

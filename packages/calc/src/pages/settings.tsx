@@ -613,7 +613,7 @@ export default function CalcSettingsPage() {
             onChangeBonus={(bonusSec) => update({ bonusSec })}
           />
           <p className="text-text-secondary mt-1 text-[13px] leading-relaxed">
-            这里设置默认计时模式，开始练习前还可以调整。严格和加时模式下，超时算答错。
+            保存后，练习会默认使用这里的计时模式和加成秒数。开始前仍可调整。严格和加时模式下，超时算答错。
           </p>
           <div className="border-kid-line divide-kid-line mt-4 divide-y border-t">
             <ToggleRow
