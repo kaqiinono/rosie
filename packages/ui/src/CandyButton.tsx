@@ -224,8 +224,8 @@ const CandySVG: FC<CandySVGProps> = ({ cfg, size = 80, rotation, popping }) => {
         overflow: 'visible',
         pointerEvents: 'none',
         rotate: rotation ? `${rotation}deg` : undefined,
-        animation: popping ? 'candy-pop 0.26s ease' : undefined,
       }}
+      className={popping ? 'rosie-candy-pop' : undefined}
       aria-hidden="true"
     >
       <defs>
@@ -351,14 +351,15 @@ const CandyButton: FC<CandyButtonProps> = ({
   const triggerBurst = useContext(CandyParticles)
 
   const btnRef = useRef<HTMLButtonElement>(null)
-  const [popping, setPopping] = useState(false)
+  const [pressCount, setPressCount] = useState(0)
 
   const handlePressAnimation = useCallback(() => {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
     if (particleBurst && btnRef.current) {
       const rect = btnRef.current.getBoundingClientRect()
       triggerBurst(rect, particleBurst === 'local')
     }
-    setPopping(true)
+    setPressCount(count => count + 1)
   }, [particleBurst, triggerBurst])
 
   const handleClick = useCallback(() => {
@@ -383,7 +384,6 @@ const CandyButton: FC<CandyButtonProps> = ({
         disabled={disabled}
         aria-label={label ?? cfg.emoji ?? cfg.id}
         onClick={handleClick}
-        onAnimationEnd={() => setPopping(false)}
         style={{
           position: 'relative',
           zIndex: 1,
@@ -406,7 +406,7 @@ const CandyButton: FC<CandyButtonProps> = ({
         }}
         className="rosie-candy-button"
       >
-        <CandySVG cfg={cfg} size={size} rotation={rotation} popping={popping} />
+        <CandySVG key={pressCount} cfg={cfg} size={size} rotation={rotation} popping={pressCount > 0} />
       </button>
       {showLabel && label && (
         <span

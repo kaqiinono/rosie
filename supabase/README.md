@@ -1,5 +1,7 @@
 # Supabase database migrations
 
+- `20261226102008_english_plan_spelling_results.sql` 已应用至 rosie-tokyo。已回读迁移、独立拼写索引、账号约束和执行权限。登录用户可通过只读函数查询自己的最新独立拼写结果，不能读取底表，匿名角色不可执行。未修改历史作答。
+
 - `20261226100925_spirit_english_moon_experience.sql` 已应用至 rosie-tokyo。回读确认 `spirit_private.practice_base` 的英语分支按月亮数除以 10，80 个月亮折算 8 点，150 个月亮当日折算 12.5 点，每日上限仍为 15 点。私有函数权限不变，未重算历史回执。
 
 - `20261226080706_spirit_challenge_question_rewards.sql` 已应用至 rosie-tokyo。已回读迁移记录、进行中题单的唯一索引、每题到账及原因列、逐题计奖与最新一轮查询、成长轮次归并和私有函数权限。历史挑战不补发或回算。

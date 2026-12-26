@@ -5,9 +5,12 @@ import {
 } from '@rosie/calc'
 import { projectMediaUrl, supabase, type MathPlanProblem, type WeeklyPlan } from '@rosie/core'
 import { buildQuizOptions, getDailySessionWords, wordEntriesStore } from '@rosie/english'
+import { wordMasteryStore } from '@rosie/english/hooks/useWordMastery'
 import { orderPlanQuestions } from '@rosie/english/utils/planQuestionOrder'
 import { planLessonMode, planWordKey } from '@rosie/english/utils/english-helpers'
-import { buildConfiguredPlanQuestions, readSharedPlanSkills } from '@rosie/english/utils/configuredEnglishPlan'
+import {
+  buildConfiguredPlanQuestions, configuredPreviewAccess, configuredRoundWords, readSharedPlanSkills,
+} from '@rosie/english/utils/configuredEnglishPlan'
 import { blankWordInSentence, findPassage, findSentenceForWord } from '@rosie/english/utils/reading-data'
 import { SEA_POOL } from '@rosie/math/utils/sea-data'
 import { MATH_IMAGES_BUCKET } from '@rosie/math-kit/constants'
@@ -134,18 +137,30 @@ async function prepareEnglish(owner: string, input: PrepareInput): Promise<Offli
   if (progress?.quizDone && (!plan.practice || progress.previewDone)) return
   const dayIndex = plan.days.findIndex((day) => day.date === input.day)
   if (dayIndex < 0) return
-  await wordEntriesStore.ensureLoaded(owner)
+  const adaptive = plan.practice?.mode === 'adaptive'
+  await Promise.all([
+    wordEntriesStore.ensureLoaded(owner),
+    adaptive && wordMasteryStore.ensureLoaded(owner).catch(() => undefined),
+  ])
   const library = wordEntriesStore.getSnapshot(owner)
   if (library.status !== 'ready') throw library.error ?? new Error('英语词条未下载。')
-  const words = getDailySessionWords(plan, library.data, {}, dayIndex)
+  const mastery = adaptive ? wordMasteryStore.getSessionData(owner) : undefined
+  const words = getDailySessionWords(plan, library.data, mastery ?? {}, dayIndex)
   if (!words.length) return
   const preparedKeys = new Set(words.map(({ entry }) => planWordKey(plan, entry)))
-  const scheduledDays = plan.practice ? plan.days.slice(dayIndex, dayIndex + 1) : plan.days.slice(0, dayIndex + 1)
-  if (scheduledDays.some((day) => day.newWordKeys.some((key) => !preparedKeys.has(key)))) {
+  const access = plan.practice ? configuredPreviewAccess(plan, input.day) : null
+  const scheduled = access
+    ? [...access.required, ...access.unlocked]
+    : plan.days.slice(0, dayIndex + 1).flatMap(day => day.newWordKeys)
+  if (scheduled.some(key => !preparedKeys.has(key))) {
     throw new Error('英语计划有词条尚未下载。')
   }
-  if (plan.practice) {
-    const remaining = words.filter(word => word.kind === 'consolidate' ? !progress?.consolidateDone : !progress?.previewDone)
+  if (plan.practice && access) {
+    if (access.progressive && progress?.consolidateDone && !access.pending.size &&
+      access.unlocked.size === access.limit) return
+    const remaining = access.progressive
+      ? configuredRoundWords(plan, input.day, words, 'all', access)
+      : words.filter(word => word.kind === 'consolidate' ? !progress?.consolidateDone : !progress?.previewDone)
     if (!remaining.length) return
     const shared = plan.practice.mode === 'adaptive'
       ? await readSharedPlanSkills(owner, remaining.map(word => word.entry)).catch(() => undefined)

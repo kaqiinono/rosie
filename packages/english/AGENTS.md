@@ -219,6 +219,16 @@ The editor defaults each quota to the ceiling of preview words divided by plan d
 checks that the schedule can cover the whole preview list, and saves without manual arrangement.
 Plans without `practice` keep their legacy assignment and practice path until explicitly converted.
 
+On configured dates with both groups and independent spelling enabled, `configuredPreviewAccess`
+unlocks one scheduled preview in assignment order per distinct required spelling answered
+correctly without help (C, level 6). Count settled attempts for that plan date only.
+Duplicates and subsequent misses leave the unlock intact. Surplus previews stay locked.
+Preview-only dates, manual formats without required dictation and fixed phonics/mixed
+spelling keep direct access. `configuredRoundWords` keeps weak required words, rotates
+passed words for consolidation and mixes in uncovered previews. Preview-only practice
+uses the unlocked list. Online practice, homework and new offline packs share this
+selection. Preserve existing snapshots, completion criteria and mastery history.
+
 The daily English plan uses the same assignment and practice models. Creation defaults to the
 first date without a daily plan starting today in Beijing. Each account can save one daily plan per date, with every word from the
 selected lessons assigned to that date. Editors can change the date and select multiple
@@ -235,7 +245,12 @@ Daily and multi-day plans share `weekly_plans` with a `plan_kind` discriminator.
 Both support an optional `plan_data.name`. Unnamed plans retain their existing display
 labels. Renaming a plan preserves its saved word assignments and practice progress.
 Configured rounds use one exact date's assignment. Adaptive questions progress from
-recognition to letter completion and full-word spelling. Type C always uses selectable
+recognition to letter completion and full-word spelling. In adaptive daily and weekly plans,
+historical mastery may skip recognition only. For words with a D question, require a correct
+independent gap attempt before spelling unless the latest independent spelling was correct
+today or on one of the previous six Shanghai dates. Merge local results with the owner-only
+`read_plan_spelling_results` RPC by answer time. Smart spelling starts at L4 after a gap,
+then advances to L5 and L6. Existing saved rounds retain their questions. Type C always uses selectable
 letter tiles in both online and offline practice. Manual modes cover every
 selected format available for a word or draw one per word. The manual picker shows
 A–F for required and preview words. D works for any entry that yields a phonics or

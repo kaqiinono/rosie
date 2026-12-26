@@ -149,6 +149,9 @@ function animate(canvas: HTMLCanvasElement, particles: Particle[], done: () => v
 
 function LocalBurst({ burst: { id, rect }, finish }: { burst: Burst; finish: (id: number) => void }) {
   const ref = useRef<HTMLCanvasElement>(null)
+  // Strict size containment needs an explicit display size as well as a drawing buffer.
+  const width = Math.ceil(rect.width + MARGIN * 2)
+  const height = Math.ceil(rect.height + MARGIN * 2)
   useEffect(() => {
     if (!ref.current) return
     const particles: Particle[] = []
@@ -157,8 +160,8 @@ function LocalBurst({ burst: { id, rect }, finish }: { burst: Burst; finish: (id
   }, [id, rect, finish])
   return (
     <canvas ref={ref} aria-hidden data-candy-particle-canvas="local"
-      width={Math.ceil(rect.width + MARGIN * 2)} height={Math.ceil(rect.height + MARGIN * 2)}
-      style={{ position: 'fixed', pointerEvents: 'none', zIndex: 9999, contain: 'strict',
+      width={width} height={height}
+      style={{ position: 'fixed', width, height, pointerEvents: 'none', zIndex: 9999, contain: 'strict',
         left: Math.floor(rect.left - MARGIN), top: Math.floor(rect.top - MARGIN) }} />
   )
 }

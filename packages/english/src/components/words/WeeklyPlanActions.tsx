@@ -9,11 +9,12 @@ type WeeklyPlanActionsProps = {
   daily: boolean
   consolidateCount: number
   previewCount: number
+  mixPreview?: boolean
   onStart: (task: 'all' | 'consolidate' | 'preview') => void
 }
 
 export default function WeeklyPlanActions({
-  progress, configured, daily, consolidateCount, previewCount, onStart,
+  progress, configured, daily, consolidateCount, previewCount, mixPreview, onStart,
 }: WeeklyPlanActionsProps) {
   const requiredFirst = configured && consolidateCount > 0
   const both = consolidateCount > 0 && previewCount > 0
@@ -27,7 +28,7 @@ export default function WeeklyPlanActions({
         color="amber"
         size="2"
       >
-        {requiredFirst ? (done ? '重练必做' : '开始必做') : done ? '🔄 重新练习' : '🚀 开始练习'}
+        {mixPreview ? '巩固和预习' : requiredFirst ? (done ? '重练必做' : '开始必做') : done ? '🔄 重新练习' : '🚀 开始练习'}
       </Button>
       {configured && both && (
         <Button className="min-h-11 w-full sm:w-auto" color="orange" variant="soft" size="2" onClick={() => onStart('preview')}>

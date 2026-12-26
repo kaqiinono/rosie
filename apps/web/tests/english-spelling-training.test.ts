@@ -46,7 +46,7 @@ describe('spelling practice', () => {
         independent: true, correct: true, spellingLevel: q.spellingLevel })
     }
     expect(new Set(attempts.map(a => a.task)).size).toBe(6)
-    if (mode === 'adaptive') expect(attempts[2]).toMatchObject({ task: 'C', spellingLevel: 6 })
+    if (mode === 'adaptive') expect(attempts[2]).toMatchObject({ task: 'C', spellingLevel: 4 })
   })
   it('requires a clean independent check after a guided adaptive round', () => {
     const guided: SessionOutcome = { wordKey: key, quizType: 'C', correct: true, usedHelp: true, guidedSpelling: true }

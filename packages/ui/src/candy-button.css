@@ -6,8 +6,24 @@
   100% { transform: scale(1); }
 }
 
-.rosie-candy-button:enabled:hover > svg {
-  scale: 1.08;
+.rosie-candy-button:enabled:active > svg {
+  opacity: 0.8;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .rosie-candy-button:enabled:hover > svg {
+    scale: 1.08;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rosie-candy-button:enabled:active > svg {
+    scale: 0.9;
+  }
+
+  .rosie-candy-pop {
+    animation: candy-pop 260ms ease;
+  }
 }
 
 .rosie-candy-button:focus-visible {

@@ -66,7 +66,8 @@ import { useStarHud } from '@rosie/rewards'
 import { StarProgressBar } from '@rosie/rewards'
 import { notifyPlanCompletion, patchWeeklyPendingSession, patchWeeklyPlanCloudProgress } from '@rosie/core'
 import {
-  selectedPlanWordTypes, buildConfiguredPlanQuestions, configuredDayWords, configuredPlanProgress, configuredQuestionStage, planAnswerCorrect, readSharedPlanSkills,
+  selectedPlanWordTypes, buildConfiguredPlanQuestions, configuredPreviewAccess, configuredPlanProgress,
+  configuredQuestionStage, configuredRoundWords, planAnswerCorrect, readSharedPlanSkills,
 } from '../../utils/configuredEnglishPlan'
 import { orderPlanQuestions } from '../../utils/planQuestionOrder'
 import { supportsPlanType } from '../../utils/planQuestionMaterials'
@@ -94,6 +95,13 @@ type Phase = 'week-view' | 'study' | 'quiz' | 'done'
 
 type WordKind = 'consolidate' | 'preview'
 type PlanPracticeResult = WordPracticeResult & { planAttempt?: EnglishPlanAttempt }
+
+function PreviewUnlockProgress({ progress }: { progress: ReturnType<typeof configuredPlanProgress> }) {
+  const { previewAccess, previewToday } = progress
+  return <>当日预习已解锁 {previewAccess.unlocked.size}/{previewToday}
+    {previewAccess.limit < previewToday && <>（最多 {previewAccess.limit} 个）</>}
+  </>
+}
 
 type DpQuizQ = EnglishPlanQuestionFormat & {
   spellingLevel?: SpellingLevel
@@ -514,15 +522,19 @@ export default function WeeklyPlanSession({
   const beginConfiguredQuiz = useCallback(async (date: string, subTask: 'all' | WordKind, advance = false) => {
     if (sessionStarting.current || !user) return
     const session = buildSessionWords(date)
-    const words = subTask === 'all' ? session : session.filter(word => word.kind === subTask)
-    const scheduled = configuredDayWords(planRef.current, date)
-    const expected = subTask === 'all' ? scheduled.required.length + scheduled.preview.length
-      : subTask === 'consolidate' ? scheduled.required.length : scheduled.preview.length
-    if (words.length !== expected) {
+    const access = configuredPreviewAccess(planRef.current, date)
+    const available = new Set(session.map(word => assignmentKey(word.entry)))
+    const needsPreview = subTask !== 'consolidate' || access.progressive
+    if ((subTask !== 'preview' && access.required.some(key => !available.has(key))) ||
+      (needsPreview && [...access.unlocked].some(key => !available.has(key)))) {
       setSessionError('词库里缺少计划安排的单词，请修改课程或重新读取词库。')
       return
     }
-    if (!words.length) return
+    const words = configuredRoundWords(planRef.current, date, session, subTask, access)
+    if (!words.length) {
+      setSessionError(subTask === 'preview' ? '先独立默写对一个必记词，就能解锁预习词。' : '这一天暂无可练习的单词。')
+      return
+    }
     sessionStarting.current = true
     setSessionError('')
     try {
@@ -537,7 +549,7 @@ export default function WeeklyPlanSession({
       }
       await clearPendingSession()
       setSelectedDate(date)
-      setCurrentSubTask(subTask)
+      setCurrentSubTask(subTask === 'consolidate' && words.some(word => word.kind === 'preview') ? 'all' : subTask)
       const included = new Set(slots.map(slot => slot.key))
       setWordKeys(words.filter(word => included.has(assignmentKey(word.entry)))
         .map(({ entry, kind }) => ({ key: assignmentKey(entry), kind })))
@@ -960,14 +972,16 @@ export default function WeeklyPlanSession({
         {sessionError && <Text role="alert">{sessionError}</Text>}
         {summary && <Flex align="center" gap="2" wrap="wrap">
           <Text size="2">必做 {summary.requiredPractised}/{summary.requiredToday} 已练 · 预习 {summary.previewCovered}/{summary.previewTotal} 已覆盖</Text>
+          {summary.previewAccess.progressive && <Text size="2"><PreviewUnlockProgress progress={summary} /></Text>}
           <EnglishPlanProgressHelp daily={isDailyPlan} />
         </Flex>}
         <Flex gap="2" wrap="wrap">
           <Button disabled={!available} onClick={() => resume ? resumePendingSession()
             : startStudy(startDate, summary?.requiredToday ? 'consolidate' : 'all')}>
-            {resume ? '继续本次练习' : summary?.requiredToday ? '开始必做' : '开始本次练习'}
+            {resume ? '继续本次练习' : summary?.previewAccess.progressive && summary.previewAccess.pending.size
+              ? '巩固和预习' : summary?.requiredToday ? '开始必做' : '开始本次练习'}
           </Button>
-          {!resume && Boolean(summary?.requiredToday && summary?.previewToday) &&
+          {!resume && Boolean(summary?.requiredToday && summary.previewAccess.unlocked.size) &&
             <Button color="orange" variant="soft" onClick={() => startStudy(startDate, 'preview')}>练习预习词</Button>}
         </Flex>
       </Flex>
@@ -1125,9 +1139,10 @@ export default function WeeklyPlanSession({
               const consolidateList = session.filter((s) => s.kind === 'consolidate').map(word => progress
                 ? { ...word, met: progress.requiredMasteredKeys.has(assignmentKey(word.entry)) }
                 : word)
-              const previewList = session.filter((s) => s.kind === 'preview')
+              const previewList = session.filter(s => s.kind === 'preview' &&
+                (!progress?.previewAccess.progressive || progress.previewAccess.unlocked.has(assignmentKey(s.entry))))
               const metCount = progress?.requiredMastered ?? consolidateList.filter((s) => s.met).length
-              const total = session.length
+              const total = consolidateList.length + previewList.length
               // Mixed lessons use the union of the two sets of formats, once per word.
               const countQuestions = (words: typeof session) => plan.practice?.mode === 'all'
                 ? words.reduce((sum, word) => sum + selectedPlanWordTypes(plan, word)
@@ -1145,16 +1160,17 @@ export default function WeeklyPlanSession({
                       {singleDay ? '练习内容' : `${fmtDate(selectedDate)} ${cnDays[dayIndex]}`}
                     </span>
                     <span className="ml-auto text-sm font-bold text-[var(--wm-text)]">
-                      共 {total} 词{plan.practice && ` · ${requiredQuestions + previewQuestions} 题`}
+                      {progress?.previewAccess.progressive ? '可练' : '共'} {total} 词{plan.practice && !progress?.previewAccess.progressive && ` · ${requiredQuestions + previewQuestions} 题`}
                     </span>
                   </div>
                   <div className="mb-3 flex flex-wrap items-center gap-2">
                     <span className="rounded-full border border-[rgba(96,165,250,.3)] bg-[rgba(96,165,250,.15)] px-2 py-0.5 text-xs font-bold text-[#93c5fd]">
                       {progress ? `必做已练 ${progress.requiredPractised}/${progress.requiredToday}` : `必记 ${consolidateList.length}（已达标 ${metCount}）`}
                     </span>
-                    {previewList.length > 0 && (
+                    {(previewList.length > 0 || progress?.previewAccess.progressive) && (
                       <span className="rounded-full border border-[rgba(249,115,22,.3)] bg-[rgba(249,115,22,.15)] px-2 py-0.5 text-[.65rem] font-bold text-[#fb923c]">
-                        {progress ? `预习已覆盖 ${progress.previewCovered}/${progress.previewTotal}` : `预习 ${previewList.length}`}
+                        {progress?.previewAccess.progressive ? <PreviewUnlockProgress progress={progress} />
+                          : progress ? `预习已覆盖 ${progress.previewCovered}/${progress.previewTotal}` : `预习 ${previewList.length}`}
                       </span>
                     )}
                     {isDone && plan.progress[selectedDate]?.lastScore !== undefined && (
@@ -1242,6 +1258,9 @@ export default function WeeklyPlanSession({
                       </Flex>
                       {progress && !isDailyPlan && <Text size="2">
                         必做默写达标 {progress.requiredMastered}/{progress.requiredTotal}
+                      </Text>}
+                      {progress?.previewAccess.progressive && <Text size="2">
+                        每独立默写对一个不同的必记词，解锁一个当天的预习词。下一轮继续巩固必记词。
                       </Text>}
                       {sessionError && <Text role="alert" size="2">{sessionError}</Text>}
                     </Flex>
@@ -1376,6 +1395,7 @@ export default function WeeklyPlanSession({
                     daily={plan.planKind === 'daily'}
                     consolidateCount={consolidateList.length}
                     previewCount={previewList.length}
+                    mixPreview={Boolean(progress?.previewAccess.progressive && progress.previewAccess.pending.size)}
                     onStart={task => startStudy(selectedDate, task)}
                   />
                 </div>
@@ -1573,7 +1593,9 @@ export default function WeeklyPlanSession({
     const dayIndex2 = selectedDate ? plan.days.findIndex((d) => d.date === selectedDate) : -1
     const sessionForDone =
       isSubTask && dayIndex2 >= 0 ? getDailySessionWords(plan, vocab, masteryMap, dayIndex2) : []
-    const hasOtherWords = sessionForDone.some((s) => s.kind === otherSubTask)
+    const hasOtherWords = otherSubTask === 'preview' && configuredProgress?.previewAccess.progressive
+      ? configuredProgress.previewAccess.pending.size > 0
+      : sessionForDone.some((s) => s.kind === otherSubTask)
     const otherAlreadyDone =
       otherSubTask === 'consolidate'
         ? plan.progress[selectedDate ?? '']?.consolidateDone === true
@@ -1614,7 +1636,10 @@ export default function WeeklyPlanSession({
           actions={
             <>
               <Button onClick={() => plan.practice && selectedDate ? startStudy(selectedDate, currentSubTask) : startQuiz()}
-                variant="solid" color="amber" size="2">🔄 重新测试</Button>
+                variant="solid" color="amber" size="2">
+                {currentSubTask !== 'preview' && configuredProgress?.previewAccess.progressive && configuredProgress.previewAccess.pending.size
+                  ? '继续巩固和预习' : '🔄 重新测试'}
+              </Button>
               {plan.practice?.mode === 'adaptive' && selectedDate && currentSubTask !== 'preview' &&
                 <Button variant="soft" size="2" onClick={() => void beginConfiguredQuiz(selectedDate, 'consolidate', true)}>
                   继续进阶练习
@@ -1649,6 +1674,7 @@ export default function WeeklyPlanSession({
           <Text size="2">{isDailyPlan ? `独立默写 ${configuredProgress.requiredSpelled}/${configuredProgress.requiredToday}`
             : `默写达标 ${configuredProgress.requiredMastered}/${configuredProgress.requiredTotal}`}</Text>
           <Text size="2">预习覆盖 {configuredProgress.previewCovered}/{configuredProgress.previewTotal}</Text>
+          {configuredProgress.previewAccess.progressive && <Text size="2"><PreviewUnlockProgress progress={configuredProgress} /></Text>}
           <EnglishPlanProgressHelp daily={isDailyPlan} />
         </Flex>}
         <RescueCompletionView eatenList={rescue.eatenList} />

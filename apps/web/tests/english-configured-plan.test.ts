@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   buildConfiguredPlanDays,
   buildConfiguredPlanQuestions,
+  configuredPreviewAccess,
+  configuredRoundWords,
   mergeConfiguredPlanDay,
   configuredPlanProgress,
 } from '@rosie/english/utils/configuredEnglishPlan'
@@ -20,6 +22,78 @@ const plan: WeeklyPlan = {
   days, progress: {}, practice: { mode: 'adaptive', consolidateTypes: ['C'], previewTypes: ['A'] },
   wordKinds: Object.fromEntries(preview.map(key => [key, 'preview'])),
 }
+
+describe('preview unlocks by scheduled date', () => {
+  const date = dates[0]
+  const keys = ['u::required::cat', 'u::required::dog']
+  const previews = ['u::preview::sun', 'u::preview::moon', 'u::preview::star']
+  const words = [...keys, ...previews].map(key => {
+    const [unit, lesson, word] = key.split('::')
+    return { entry: { unit, lesson, word, explanation: word } as WordEntry, met: false,
+      kind: keys.includes(key) ? 'consolidate' as const : 'preview' as const }
+  })
+  function fixture(...answers: Partial<EnglishPlanAttempt>[]): WeeklyPlan {
+    const wordAttempts = answers.map((answer, i): EnglishPlanAttempt => ({
+      id: String(i), key: keys[0], task: 'C', independent: true, correct: true, spellingLevel: 6,
+      day: date, at: `${date}T10:00:0${i}Z`, ...answer,
+    }))
+    return {
+      ...plan, days: [{ date, newWordKeys: [...keys, ...previews] }, { date: dates[1], newWordKeys: [...keys, preview[0]] }],
+      wordKinds: Object.fromEntries([...previews, preview[0]].map(key => [key, 'preview'])),
+      progress: { [date]: { quizDone: false, wordAttempts } },
+    }
+  }
+
+  it('blocks mixed and preview-only entry until an independent full spelling succeeds', () => {
+    const current = fixture({ independent: false }, { correct: false }, { task: 'D' }, { task: 'cloze' },
+      { spellingLevel: 4 }, { spellingLevel: 5 }, { key: previews[0] })
+    expect(configuredRoundWords(current, date, words, 'all')).toEqual(words.slice(0, 2))
+    expect(configuredRoundWords(current, date, words, 'preview')).toEqual([])
+  })
+
+  it('keeps the first unlock through repeats and mistakes, and starts another assignment at zero', () => {
+    const current = fixture({}, {}, { correct: false })
+    expect(configuredRoundWords(current, date, words, 'preview')).toEqual([words[2]])
+    expect(configuredRoundWords(current, date, words, 'consolidate')).toEqual(words.slice(0, 3))
+    expect(configuredPreviewAccess(current, dates[1]).unlocked.size).toBe(0)
+    current.progress[dates[1]] = current.progress[date]
+    expect([...configuredPreviewAccess(current, dates[1]).unlocked]).toEqual([preview[0]])
+  })
+
+  it('caps previews one for one and rotates consolidation without dropping passed words', () => {
+    const current = fixture({}, { key: keys[1] })
+    expect(configuredPreviewAccess(current, date).limit).toBe(2)
+    expect(configuredRoundWords(current, date, words, 'preview')).toEqual(words.slice(2, 4))
+    const round = configuredRoundWords(current, date, words, 'all')
+    expect(round).toEqual([words[0], words[2]])
+    const slots = buildConfiguredPlanQuestions(current, round, 42, () => false, undefined, date)
+    expect(slots.filter(slot => slot.kind === 'preview').map(slot => slot.key)).toEqual([previews[0]])
+    const next = fixture({}, { key: keys[1] }, {}, { key: previews[0], task: 'A' })
+    expect(configuredRoundWords(next, date, words, 'all')).toEqual([words[1], words[3]])
+  })
+
+  it('counts the same spelling from different lessons once', () => {
+    const duplicate = 'u::another::Cat'
+    const current = fixture({}, { key: duplicate })
+    current.days[0].newWordKeys.push(duplicate)
+    expect([...configuredPreviewAccess(current, date).unlocked]).toEqual([previews[0]])
+  })
+
+  it('retains unrestricted preview for preview-only days and settings without independent spelling', () => {
+    const current = fixture()
+    current.practice = { mode: 'all', consolidateTypes: ['A'], previewTypes: ['B'] }
+    expect(configuredRoundWords(current, date, words, 'preview')).toEqual(words.slice(2))
+    current.practice.consolidateTypes = ['C']
+    expect(configuredRoundWords(current, date, words, 'preview')).toEqual([])
+    for (const mode of ['phonics', 'mixed'] as const) {
+      current.practice.spellingMode = mode
+      expect(configuredRoundWords(current, date, words, 'preview')).toEqual(words.slice(2))
+    }
+    current.practice.spellingMode = 'letters'
+    current.days[0].newWordKeys = previews
+    expect(configuredRoundWords(current, date, words.slice(2), 'all')).toEqual(words.slice(2))
+  })
+})
 
 describe('configured English plans', () => {
   const empire: WordEntry = {
