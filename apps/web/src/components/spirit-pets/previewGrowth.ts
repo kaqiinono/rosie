@@ -1,4 +1,4 @@
-import { growthFrame, ids, practiceXp, progressFor, stageFloors, type Experience,
+import { dailyExp, growthFrame, ids, practiceBase, progressFor, stageFloors, type Experience,
   type PetId, type Resource, type Stage } from '@rosie/spirit-pets/growth'
 
 export type DemoPet = {
@@ -9,13 +9,14 @@ export type DemoPet = {
   recovery: number
   lastPractice: number
   satiety: number
+  energy: number
+  dailyBase: number
 }
 
 export type DemoPets = Partial<Record<PetId, DemoPet>>
 
-const newborn: DemoPet = { points:0, peak:1, lost:0, idle:0, recovery:0, lastPractice:0, satiety:100 }
+const newborn: DemoPet = { points:0, peak:1, lost:0, idle:0, recovery:0, lastPractice:0, satiety:60, energy:50, dailyBase:0 }
 export const sample: DemoPets = { baize:{ ...newborn, points:314, peak:4, satiety:60 } }
-export const energy = [100,100,85,65,45,25,10]
 
 export function frames(pets: DemoPets): Experience {
   return Object.fromEntries(ids.map(id => {
@@ -24,21 +25,31 @@ export function frames(pets: DemoPets): Experience {
   })) as Experience
 }
 
-export function advanceDays(pets: DemoPets, days: number, pausePixiu: boolean): DemoPets {
+export function advanceDays(pets: DemoPets, days: number, pausePixiu: boolean, holiday = false): DemoPets {
   const next = { ...pets }
   for (const id of ids) {
     const pet = pets[id]
     if (!pet) continue
+    if (holiday) {
+      next[id] = { ...pet, dailyBase:0 }
+      continue
+    }
     const gap = pet.idle + (id === 'pixiu' && pausePixiu ? 0 : days)
-    next[id] = { ...pet, idle:gap%7, satiety:Math.max(0,pet.satiety-20*days),
+    next[id] = { ...pet, idle:gap%7, dailyBase:0, energy:Math.max(0,pet.energy-15*days),
+      satiety:Math.max(0,pet.satiety-20*days),
       lost:Math.min(pet.peak-1,pet.lost+Math.floor(gap/7)), recovery:gap>1 ? 0 : pet.recovery }
   }
   return next
 }
 
-function learn(previous: DemoPet = newborn, day: number, gain: number): DemoPet {
-  const pet = { ...previous, idle:0, lastPractice:day,
-    points:Math.min(stageFloors[7],Math.round((previous.points+gain)*100)/100) }
+function learn(previous: DemoPet = newborn, day: number, base: number): DemoPet {
+  const prior = previous.lastPractice === day ? previous.dailyBase : 0
+  const dailyBase = Math.min(20,Math.round((prior+base)*1e8)/1e8)
+  const before = dailyExp(prior)
+  const after = dailyExp(dailyBase)
+  const pet = { ...previous, idle:0, lastPractice:day, dailyBase,
+    energy:Math.min(100,previous.energy+Math.round(after*2)-Math.round(before*2)),
+    points:Math.min(stageFloors[7],Math.round((previous.points+after-before)*100)/100) }
   if (pet.lost) {
     if (previous.lastPractice !== day) pet.recovery++
     if (pet.recovery >= 2) { pet.lost--; pet.recovery = 0 }
@@ -52,9 +63,13 @@ const partner = { star:'suanni', moon:'unicorn', sun:'xuanwu', cloud:'qinglong',
 
 export function practice(pets: DemoPets, day: number, source: Resource | 'pixiu', count: number) {
   const id = source === 'pixiu' ? source : partner[source]
-  const { gain, share } = source === 'pixiu' ? { gain:count, share:0 } : practiceXp(source,count)
-  const next: DemoPets = { ...pets, [id]: learn(pets[id],day,gain) }
-  if (source !== 'pixiu' && source !== 'tomato') next.baize = learn(pets.baize,day,share)
+  const base = source === 'pixiu' ? count : practiceBase(source,count)
+  const next: DemoPets = { ...pets, [id]: learn(pets[id],day,base) }
+  if (source !== 'pixiu' && source !== 'tomato') {
+    const prior = pets[id]?.lastPractice === day ? pets[id].dailyBase : 0
+    const share = (dailyExp(next[id]!.dailyBase)-dailyExp(prior)) / 4
+    next.baize = learn(pets.baize,day,share)
+  }
   return next
 }
 

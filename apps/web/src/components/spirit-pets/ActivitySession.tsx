@@ -143,9 +143,9 @@ function Session({ owner, mode, id, subject, target }: Props & { owner: string }
           <Talent id="pixiu" outfit={profile?.outfit} reduce={state.preferences.reduce} />}
         <Progress aria-label="貔貅成长进度" value={meter.percent} color="amber" />
         <p className="text-sm">{run?.mode === 'review' || (!run && mode === 'review')
-          ? '首次改对 +1，隔天独立答对 +5，再收一颗知识宝石。'
+          ? '首次改对 +1，隔天独立答对 +5，再收一颗知识宝石。每天超过 10 点后减半，最多 15 点。'
           : practice && !run?.finished ? '今天的挑战奖励已领取，还可以继续练习。'
-          : '完成 +10，独立答对八成共 +15，全对共 +20。'}</p>
+          : '完成挑战得 10 点基础经验，和错题巩固合计每天最多 15 点。'}</p>
       </div>
     </StickerCard>
 

@@ -24,11 +24,11 @@ async function request<T>(owner: string, path: string, body?: object): Promise<T
 }
 
 const store = createUserSessionStore<RosieWallet | null>('rosie_coins', {
-  empty: null, fetch: owner => request<RosieWallet>(owner, 'shop'),
+  empty: null, fetch: owner => request<RosieWallet>(owner, 'shop?catalog=3'),
 })
 
 export async function shopHistory(owner: string, filter: string, before?: number) {
-  const params = new URLSearchParams()
+  const params = new URLSearchParams({ catalog: '3' })
   if (filter) params.set('filter', filter)
   if (before) params.set('before', String(before))
   return (await request<RosieWallet>(owner, 'shop?' + params)).history
@@ -63,7 +63,7 @@ export function useRosieWallet() {
       return
     }
     try {
-      const current = await request<RosieWallet>(owner, 'shop?lookup=' + encodeURIComponent(id))
+      const current = await request<RosieWallet>(owner, 'shop?catalog=3&lookup=' + encodeURIComponent(id))
       if (writing.current) return
       store.replaceSessionData(owner, current)
       setNotice(current.lookup ? '上次操作已完成，请查看明细。' : '暂未查到上次回执，请核对余额后重新选择。')
@@ -109,7 +109,7 @@ export function useRosieWallet() {
           remember(null)
           throw failure
         }
-        const readback = await request<RosieWallet>(owner, 'shop?lookup=' + operation).catch(() => null)
+        const readback = await request<RosieWallet>(owner, 'shop?catalog=3&lookup=' + operation).catch(() => null)
         if (!readback?.lookup) {
           setUnknown(true)
           throw new Error('正在确认上次操作，请先核对回执。')

@@ -80,7 +80,8 @@ is the original draft UUID, so retrying a lost response cannot duplicate the rew
 Live practice and drill results pass the settled star total to `PracticePetReward`
 after saving. Historical reports and pending settlements omit the feeding prompt.
 The practice header passes the running star count as `sessionStars` to `PracticeCompanion`.
-Its EXP badge previews whole points and progress toward the next point before settlement.
+Its EXP badge previews base points before settlement. Every 3 stars fill one of five
+segments, and every 15 stars add one point. Results show the server's daily credit.
 
 Imports within this package are **relative** (`../utils/calc-helpers`, `./NumberPad`). Do not
 introduce a path alias — Next compiles this package via `transpilePackages` and only the app's

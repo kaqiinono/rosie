@@ -1,7 +1,7 @@
 import { LearningIcon, StickerCard } from '@rosie/ui'
 import { Badge, Progress } from '@rosie/ui/themes'
 import { asStage, type Spirit } from './catalog'
-import { diets, learningProgress, progressFor, resources, type PetId, type Portions } from './growth'
+import { diets, learningProgress, progressFor, resources, standardReward, type PetId, type Portions } from './growth'
 import { SpiritAvatar } from './SpiritAvatar'
 
 type ProgressProps = {
@@ -73,11 +73,11 @@ export function SpiritResources({ id, wallet, bells = [] }: {
         })}
       </div>
       <p className="text-text-secondary text-sm">
-        {primary ? bells.length === 4 ? '四枚星铃都亮了！' : '四科经验的 25% 自动分享给白泽，每种元素点亮一枚星铃。'
+        {primary ? bells.length === 4 ? '四枚星铃都亮了！' : '白泽获得四科经验的 25%，每天最多 15 点。每种元素点亮一枚星铃。'
           : diets[id].map(key => {
             const item = resources[key]
-            if ('xpStep' in item) return `每 ${item.xpStep} 颗星星获得 1 点基础经验，不扣星星。每天超过 10 点的部分减半，最多获得 15 点。`
-            return `${item.step} 个${item.label}自动增加 ${item.xp} 点经验，不扣余额`
+            if (key === 'star') return `每 ${resources.star.xpStep} 颗星星积累 1 点基础经验，不扣星星。`
+            return `练习获得 ${standardReward[key]} 个${item.label}可积累 10 点基础经验，不扣余额`
           })}
       </p>
     </div>

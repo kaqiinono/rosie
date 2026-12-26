@@ -1,6 +1,7 @@
 import type { RosieAmounts } from './rosieExchange'
+import type { SpiritFoodCode } from '@rosie/core/spirit-feeding'
 
-export type FoodCode = 'apple' | 'berry' | 'cake' | 'rainbow' | 'feast' | 'lotus' | 'banquet'
+export type FoodCode = SpiritFoodCode
 export type FoodProduct = { sku: FoodCode; title: string; price: number; active: boolean; version: number }
 export type ClothingProduct = Omit<FoodProduct, 'sku'> & {
   sku: string

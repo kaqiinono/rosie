@@ -47,13 +47,13 @@ export type SpiritAmounts = Record<ElementId, number>
 
 type SpiritProfile = {
   points: number
-  dailyGain?: number
   peak: number
   satiety: number
   rounds: number
   lost: number
   recovery: number
   energy: number
+  dailyGain?: number
   outfit: Outfit
   nick: string | null
   xp: number

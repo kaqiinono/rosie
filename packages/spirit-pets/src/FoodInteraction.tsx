@@ -21,6 +21,8 @@ const voices: Record<PetId, string[]> = {
 const treats = {
   apple: ['苹果好脆！', '咔嚓，真清甜！'], berry: ['仙桃甜甜的！', '好香的桃子呀！'],
   cake: ['闻到花蜜的香味啦！', '好甜的百花蜜！'], rainbow: ['尝到彩虹的味道啦！', '七种颜色，七种快乐！'],
+  strawberry: ['草莓酸酸甜甜的！', '好香的小草莓呀！'],
+  cream_cake: ['奶油像小云朵一样软！', '嘴角沾上奶油啦！'],
   lotus: ['雪莲真清香！', '像雪花一样轻！'],
   banquet: ['蟠桃宴开席啦！', '大家一起吃仙桃！'],
   feast: ['大家一起吃最开心！', '谢谢你请我们吃大餐！'],
@@ -38,8 +40,8 @@ export function FoodInteraction({ guests, food, reduce }: { guests: MealGuest[];
   const [voice] = useState(() => Math.floor(Math.random() * 2))
   const main = guests[0]
   if (!main) return null
-  const icons = food === 'rainbow' ? ['⭐','🌟','🌈'] : food === 'cake' || food === 'feast'
-    ? ['🎉','✨','🎊'] : food === 'berry' ? ['💕','💗','💕'] : ['💛','❤️','💛']
+  const icons = food === 'rainbow' ? ['⭐','🌟','🌈'] : ['cake','cream_cake','feast'].includes(food)
+    ? ['🎉','✨','🎊'] : ['berry','strawberry'].includes(food) ? ['💕','💗','💕'] : ['💛','❤️','💛']
   return <StickerCard tone={flavors[food].tone}
     className="relative grid justify-items-center gap-3 overflow-hidden text-center">
     <SpiritParty guests={guests} reduce={reduce} />

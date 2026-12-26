@@ -96,9 +96,9 @@ and queued submissions on this device when switching, removing or signing out.
 
 ## Spirit growth
 
-`spiritFeeding.ts` defines learning EXP and coin rates per group of `step` elements.
-XP includes fractional stars. Exchanges require whole groups. Keep rates aligned with the
-database. Practice screens show the credit with no subsequent spending event.
+`spiritFeeding.ts` keeps coin exchange groups (`step`) separate from the star practice
+rate (`xpStep`). Every 15 stars earn 1 base EXP. Exchange still uses groups of 5 stars.
+The server applies daily limits to accumulated fractional practice credits.
 
 ## Practice drafts
 
