@@ -13,6 +13,7 @@ type Props = {
   modeSwitch?: ReactNode
   showTimer: boolean
   remainingSec: number | null
+  bonusSec: number | null
   timerOvertime: boolean
   idx: number
   planned: number
@@ -38,6 +39,7 @@ export default function CalcSessionStatusBar({
   modeSwitch,
   showTimer,
   remainingSec,
+  bonusSec,
   timerOvertime,
   idx,
   planned,
@@ -60,9 +62,14 @@ export default function CalcSessionStatusBar({
           </Button>
           {companion}
           {showTimer && (
-            <span role="timer" aria-label="剩余时间" className={timerOvertime ? 'text-rose-200' : 'text-slate-300'}>
-              {remainingSec === null ? '∞' : formatTimer(remainingSec)}
-            </span>
+            <div className="flex flex-col items-center whitespace-nowrap leading-tight tabular-nums sm:flex-row sm:gap-1">
+              <span role="timer" aria-label="剩余时间" className={timerOvertime ? 'text-rose-200' : 'text-slate-300'}>
+                {remainingSec === null ? '∞' : formatTimer(remainingSec)}
+              </span>
+              {bonusSec !== null && (
+                <span className="text-xs font-bold text-violet-200">+{bonusSec}秒</span>
+              )}
+            </div>
           )}
         </div>
         <div className="calc-session-position min-w-0 text-center leading-tight" aria-live="polite">

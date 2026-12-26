@@ -19,10 +19,12 @@ describe('maxRetryCeiling', () => {
 })
 
 describe('clampBonusSec', () => {
-  it('clamps 0..15', () => {
+  it('clamps 0..120', () => {
     expect(clampBonusSec(-1)).toBe(0)
     expect(clampBonusSec(3.7)).toBe(3)
-    expect(clampBonusSec(99)).toBe(15)
+    expect(clampBonusSec(99)).toBe(99)
+    expect(clampBonusSec(120)).toBe(120)
+    expect(clampBonusSec(121)).toBe(120)
   })
 })
 
@@ -43,6 +45,10 @@ describe('resolveTargetSec / resolveClockSec', () => {
       mode: 'bonus', targetSec: 5, bonusSec: 3,
       timedAnswerEnabled: false, explicitSeconds: null,
     })).toBe(8)
+    expect(resolveClockSec({
+      mode: 'bonus', targetSec: 5, bonusSec: 120,
+      timedAnswerEnabled: false, explicitSeconds: null,
+    })).toBe(125)
     // Soft clock always at T_target (no auto-advance); ignore timed/explicit gates.
     expect(resolveClockSec({
       mode: 'relaxed', targetSec: 5, bonusSec: 3,

@@ -566,7 +566,9 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
   const bindQuestionClock = useCallback((forIdx: number) => {
     questionStartRef.current = performance.now()
     clockBoundIdxRef.current = forIdx
-    setQuestionStartWall(Date.now())
+    const start = Date.now()
+    setQuestionStartWall(start)
+    setNow(start)
   }, [])
   const [settlementSaved, setSettlementSaved] = useState(false)
   const [done, setDone] = useState(false)
@@ -734,11 +736,7 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
       detail: '按当前策略获取有限范围的候选题',
     })
 
-    // Homepage auto-start / resume: freeze timing.
-    if (pendingSnap) {
-      sessionTimingModeRef.current = pendingSnap.timingMode
-      sessionBonusSecRef.current = clampBonusSec(pendingSnap.bonusSec)
-    } else if (autoStart) {
+    if (!pendingSnap && autoStart) {
       sessionTimingModeRef.current = requestedTimingMode ?? settings.timingMode
       sessionBonusSecRef.current = requestedBonusSec ?? clampBonusSec(settings.bonusSec)
     }
@@ -760,6 +758,12 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
         loadedStatesRef.current = loadedStates
 
         const restored = resumeCalcRound(pendingSnap)
+        // Only an explicit start from the practice form overrides an unfinished round.
+        const useSelection = autoStart && mode === 'daily' && !drillParams && !restored.completed
+        sessionTimingModeRef.current = useSelection && requestedTimingMode != null
+          ? requestedTimingMode : pendingSnap.timingMode
+        sessionBonusSecRef.current = useSelection && requestedBonusSec != null
+          ? requestedBonusSec : clampBonusSec(pendingSnap.bonusSec)
         prepared = true
         setQuestions(restored.questions)
         setIdx(restored.idx)
@@ -1620,6 +1624,7 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
             onStash={done ? undefined : () => void handleStash()}
             showTimer={!isRelaxedClock}
             remainingSec={remainingSec}
+            bonusSec={sessionTimingModeRef.current === 'bonus' ? sessionBonusSecRef.current : null}
             timerOvertime={timerOvertime}
             idx={idx}
             planned={planned}

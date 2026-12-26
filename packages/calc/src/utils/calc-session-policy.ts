@@ -17,8 +17,10 @@ export function maxRetryCeiling(plannedCount: number): number {
   return Math.max(3, Math.floor(Math.max(0, plannedCount) * 0.15))
 }
 
+export const MAX_BONUS_SEC = 120
+
 export function clampBonusSec(n: number): number {
-  return Math.min(15, Math.max(0, Math.floor(n)))
+  return Math.min(MAX_BONUS_SEC, Math.max(0, Math.floor(n)))
 }
 
 export function resolveTargetSec(args: {

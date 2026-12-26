@@ -2,7 +2,9 @@
 
 import { useState } from 'react'
 import type { CalcTimingMode } from '@rosie/core'
+import { DarkScope } from '@rosie/ui'
 import { clampBonusSec, sessionStarMultiplier } from '../utils/calc-session-policy'
+import { BonusSecondsInput } from './SessionTimingControls'
 import CustomCountInput, { COUNT_OPTIONS } from './CustomCountInput'
 import { MAX_SESSION_QUESTION_COUNT } from '../utils/calc-planned-question-count'
 
@@ -209,28 +211,9 @@ export default function SessionPrepScreen({
               自定义
             </button>
             {customOpen && (
-              <span className="inline-flex items-center gap-1">
-                <input
-                  type="number"
-                  min={0}
-                  max={15}
-                  value={bonusSec}
-                  onChange={(e) => {
-                    const v = Number(e.target.value)
-                    if (Number.isFinite(v)) onChangeBonus(clampBonusSec(v))
-                  }}
-                  className="w-14 rounded-md px-2 py-1 text-right text-[12px] font-extrabold tabular-nums"
-                  style={{
-                    background: 'rgba(255,255,255,0.05)',
-                    border: '1px solid rgba(139,92,246,0.4)',
-                    color: '#c4b5fd',
-                    outline: 'none',
-                  }}
-                />
-                <span className="text-[10px]" style={{ color: 'rgba(245,243,255,0.4)' }}>
-                  秒（0–15）
-                </span>
-              </span>
+              <DarkScope>
+                <BonusSecondsInput bonusSec={bonusSec} onChangeBonus={onChangeBonus} />
+              </DarkScope>
             )}
           </div>
         )}

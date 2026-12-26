@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Star } from '@rosie/ui'
 import { Badge, Button, Flex, Grid, Heading, Text, TextField } from '@rosie/ui/themes'
 import type { CalcTimingMode } from '@rosie/core'
-import { clampBonusSec, sessionStarMultiplier } from '../utils/calc-session-policy'
+import { clampBonusSec, MAX_BONUS_SEC, sessionStarMultiplier } from '../utils/calc-session-policy'
 
 type Props = {
   timingMode: CalcTimingMode
@@ -17,10 +17,28 @@ type Props = {
 const MODE_META: Record<CalcTimingMode, { label: string; description: string }> = {
   relaxed: { label: '宽松', description: '按自己的节奏作答' },
   strict: { label: '严格', description: '倒计时结束算错' },
-  bonus: { label: '加时', description: '增加答题缓冲时间' },
+  bonus: { label: '加时', description: '每题在目标时间上加时' },
 }
 
 const BONUS_PRESETS = [2, 3, 5]
+
+export function BonusSecondsInput({ bonusSec, onChangeBonus }: Pick<Props, 'bonusSec' | 'onChangeBonus'>) {
+  const [empty, setEmpty] = useState(false)
+  return (
+    <Flex align="center" gap="1">
+      <TextField.Root type="number" size="3" aria-label="自定义加成秒数" className="w-20"
+        inputMode="numeric" min={0} max={MAX_BONUS_SEC} value={empty ? '' : bonusSec}
+        onFocus={event => event.currentTarget.select()}
+        onBlur={() => setEmpty(false)}
+        onChange={event => {
+          const raw = event.target.value
+          setEmpty(raw === '')
+          if (raw !== '') onChangeBonus(clampBonusSec(Number(raw)))
+        }} />
+      <Text size="2">秒（0–{MAX_BONUS_SEC}）</Text>
+    </Flex>
+  )
+}
 
 function starBonusLine(mode: CalcTimingMode, bonusSec: number): string {
   if (mode === 'relaxed') return '星星 ×1.0'
@@ -36,7 +54,8 @@ export default function SessionTimingControls({
   onChangeBonus,
   compact = false,
 }: Props) {
-  const [customOpen, setCustomOpen] = useState(!BONUS_PRESETS.includes(bonusSec))
+  const [customSelected, setCustomSelected] = useState(false)
+  const customOpen = customSelected || !BONUS_PRESETS.includes(bonusSec)
 
   return (
     <Flex direction="column" gap="2">
@@ -76,17 +95,15 @@ export default function SessionTimingControls({
             <Button key={seconds} type="button" size="3" color="violet"
               variant={!customOpen && bonusSec === seconds ? 'solid' : 'soft'}
               aria-pressed={!customOpen && bonusSec === seconds}
-              onClick={() => { setCustomOpen(false); onChangeBonus(seconds) }}>+{seconds}秒</Button>
+              onClick={() => { setCustomSelected(false); onChangeBonus(seconds) }}>+{seconds}秒</Button>
           ))}
           <Button type="button" size="3" color="violet" variant={customOpen ? 'solid' : 'soft'}
-            aria-pressed={customOpen} onClick={() => setCustomOpen(true)}>自定义</Button>
+            aria-pressed={customOpen} onClick={() => setCustomSelected(true)}>自定义</Button>
           {customOpen && (
-            <Flex align="center" gap="1">
-              <TextField.Root type="number" size="3" aria-label="自定义加成秒数" className="w-20"
-                inputMode="numeric" min={0} max={15} value={bonusSec}
-                onChange={event => onChangeBonus(clampBonusSec(Number(event.target.value)))} />
-              <Text size="2">秒</Text>
-            </Flex>
+            <BonusSecondsInput bonusSec={bonusSec} onChangeBonus={seconds => {
+              setCustomSelected(true)
+              onChangeBonus(seconds)
+            }} />
           )}
         </Flex>
       )}

@@ -190,6 +190,9 @@ strategy for the next session without changing `is_active`. The start card owns 
 count and timing controls; it passes strategy/count/timing via query parameters and starts the session
 directly, bypassing the redundant prep screen. The recent sessions list lazy-loads wallet sessions
 only after the accordion is opened, then reuses the session cache while mounted.
+Starting from the home or embedded form applies its timing selection to an unfinished daily
+round without replacing questions or progress. Reloads and settlement-only resumes keep the
+saved timing. Bonus mode displays the selected extra 0–120 seconds beside the countdown.
 
 **Session prep (`mode=daily`):** `/calc/session` shows `SessionPrepScreen` before `buildSession`.
 Settings defaults (`timingMode`, `bonusSec`) preload from the selected named strategy; user can
