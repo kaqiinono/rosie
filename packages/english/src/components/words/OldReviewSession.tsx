@@ -353,6 +353,7 @@ export default function OldReviewSession({ words, vocab, onBack }: OldReviewSess
         </div>
         <QuizQuestionBody
           question={currentQuestion}
+          sessionMoons={confirmed}
           options={quizOptions}
           score={score}
           total={quizQs.length}

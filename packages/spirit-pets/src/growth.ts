@@ -92,7 +92,7 @@ export function learningProgress(total: number, points?: number, lost = 0, recov
 
 // Wallet exchange steps stay independent of confirmed practice rewards.
 export const standardReward: Record<Resource, number> = {
-  star: spiritElementRates.star.xpStep * 10, moon: 20, cloud: 10, sun: 5, tomato: 3,
+  star: spiritElementRates.star.xpStep * 10, moon: 100, cloud: 10, sun: 5, tomato: 3,
 }
 
 export function dailyExp(base: number, cloud = false) {

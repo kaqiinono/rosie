@@ -1498,7 +1498,8 @@ export default function WeeklyPlanSession({
         {/* Live red star progress for this quiz */}
         <div className="mb-3 rounded-2xl border border-[rgba(244,63,94,.28)] bg-[rgba(244,63,94,.08)] px-4 py-2.5">
           <div className="flex items-center gap-2">
-            <PracticeCompanion subject="english" pulse={runner.pulse} silent={runner.showHelp || runner.showPassageHint || (currentQuestion.type === 'C' && !runner.answered)} />
+            <PracticeCompanion subject="english" pulse={runner.pulse} sessionMoons={lastStarsEarned} compact
+              silent={runner.showHelp || runner.showPassageHint || (currentQuestion.type === 'C' && !runner.answered)} />
             <div className="min-w-0 flex-1">
           <StarProgressBar
             color="red"
@@ -1524,12 +1525,12 @@ export default function WeeklyPlanSession({
               setRescueReview(null)
             }}
           />
-        ) : runner.answered && runner.wasCorrect === false ? (
+        ) : runner.showAnswerCard ? (
           <PlanAnswerCard currentQuestion={currentQuestion} runner={runner} isSettling={isSettling} />
         ) : currentQuestion.type === 'D' || currentQuestion.type === 'F' ? (
           <Flex direction="column" key={curQ} className="mx-auto w-full max-w-2xl rounded-3xl border border-[var(--wm-border)] bg-[var(--wm-surface)]">
             <PlanExtraQuestionView question={currentQuestion} word={currentQuestion.word} owner={user?.id}
-              disabled={runner.answered} buttonStyle={practiceButtonStyle} wrongChoices={runner.wrongChoices}
+              disabled={runner.answered} buttonStyle={practiceButtonStyle} wrongChoices={runner.wrongChoices} selected={runner.selected}
               onAnswer={value => runner.handleMCAnswer(value, currentQuestion.answer)} />
           </Flex>
         ) : (

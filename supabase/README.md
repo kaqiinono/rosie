@@ -1,5 +1,7 @@
 # Supabase database migrations
 
+- `20261226100925_spirit_english_moon_experience.sql` 已应用至 rosie-tokyo。回读确认 `spirit_private.practice_base` 的英语分支按月亮数除以 10，80 个月亮折算 8 点，150 个月亮当日折算 12.5 点，每日上限仍为 15 点。私有函数权限不变，未重算历史回执。
+
 - `20261226080706_spirit_challenge_question_rewards.sql` 已应用至 rosie-tokyo。已回读迁移记录、进行中题单的唯一索引、每题到账及原因列、逐题计奖与最新一轮查询、成长轮次归并和私有函数权限。历史挑战不补发或回算。
 
 - `20261226072338_spirit_challenge_scopes.sql` 已应用至 rosie-tokyo。已回读迁移版本、挑战设置与收藏表的列、RLS 和权限、服务端作答历史函数权限，以及 `spirit_activity` 的范围版本判断。已锁定题单继续按原快照作答。

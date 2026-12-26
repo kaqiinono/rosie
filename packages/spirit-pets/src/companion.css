@@ -7,6 +7,9 @@
 }
 .spirit-exp strong {
   margin: 2px 0 0 -3px;
+  padding: 1px 3px;
+  border-radius: 8px;
+  background: #202838;
   font-size: 14px;
   line-height: 1;
   font-variant-numeric: tabular-nums;

@@ -18,6 +18,10 @@ weekly drafts retain the round ID and confirmed count. Adaptive drafts retain th
 session ID and pass index because reinforcement restarts the slot counter. Start a new
 ID for each fresh quiz. `PracticePetReward` uses the confirmed moon total for the
 completed round, including extra questions, after any required plan save.
+During practice, `sessionMoons` passes the confirmed round total to the EXP badge.
+Each pair of moons lights one segment and ten moons give one base EXP. Results use
+server daily gains. A/B/E/F choices commit immediately and show feedback for 300 ms
+before advancing or showing a plan answer card. C/D keep their spelling timing.
 
 ## English writing
 

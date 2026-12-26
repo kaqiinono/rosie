@@ -11,7 +11,8 @@ describe('灵宠练习成长', () => {
     expect(practiceXp('star', 15)).toEqual({ gain: 1, share: 0.25 })
     expect(practiceXp('star', 68)).toEqual({ gain: 4.53, share: 1.13 })
     expect(quoteRosieExchange({ star: 15, moon: 0, sun: 0, cloud: 0 })).toBe(3)
-    expect(practiceXp('moon', 8)).toEqual({ gain: 4, share: 1 })
+    expect(practiceXp('moon', 10)).toEqual({ gain: 1, share: 0.25 })
+    expect(practiceXp('moon', 80)).toEqual({ gain: 8, share: 2 })
     expect(practiceXp('sun', 2)).toEqual({ gain: 4, share: 1 })
     expect(practiceXp('cloud', 1)).toEqual({ gain: 1, share: 0.25 })
     expect(practiceXp('cloud', 41)).toEqual({ gain: 40.5, share: 10.125 })
@@ -19,7 +20,7 @@ describe('灵宠练习成长', () => {
   })
 
   it('模拟大额练习达到每日上限后不再重复增加经验', () => {
-    const first = practice({}, 1, 'moon', 70)
+    const first = practice({}, 1, 'moon', 200)
     expect(first.unicorn).toMatchObject({ points: 15, peak: 1 })
     expect(frames(first).unicorn).toBe(30)
     expect(first.baize?.points).toBe(3.75)
@@ -34,7 +35,7 @@ describe('灵宠练习成长', () => {
     const repeated = practice(practice(idle, 8, 'star', 15), 8, 'cloud', 2)
     expect(repeated.baize).toMatchObject({ lost: 1, recovery: 1 })
     expect(advanceDays(repeated, 2, false).baize?.recovery).toBe(0)
-    const recovered = practice(advanceDays(repeated, 1, false), 9, 'moon', 4)
+    const recovered = practice(advanceDays(repeated, 1, false), 9, 'moon', 20)
     expect(recovered.baize).toMatchObject({ points: 315.25, lost: 0, recovery: 0 })
   })
 })

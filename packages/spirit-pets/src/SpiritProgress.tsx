@@ -78,6 +78,7 @@ export function SpiritResources({ id, wallet, bells = [] }: {
             const item = resources[key]
             if (key === 'cloud') return '每天前 40 朵云每朵加 1 点经验，之后每朵加 0.5 点。云朵全部保留。'
             if (key === 'star') return `每 ${resources.star.xpStep} 颗星星积累 1 点基础经验，不扣星星。`
+            if (key === 'moon') return `每 ${standardReward.moon / 10} 个月亮积累 1 点基础经验，不扣月亮。`
             return `练习获得 ${standardReward[key]} 个${item.label}可积累 10 点基础经验，不扣余额`
           })}
       </p>

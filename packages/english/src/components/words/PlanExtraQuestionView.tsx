@@ -1,16 +1,18 @@
 import { useEffect } from 'react'
 import type { EnglishPlanExtraQuestion, SpellingLevel, WordEntry } from '@rosie/core'
+import { Check } from '@rosie/ui'
 import { Button, Flex, Text } from '@rosie/ui/themes'
 import SpellTiles, { type SpellButtonStyle } from './SpellTiles'
 import { PLAN_TYPE_LABELS } from '../../utils/planQuestionMaterials'
 import { rememberPhonicsGap } from '../../word-rounds/phonics-gap'
 
-export default function PlanExtraQuestionView({ question, word, owner, disabled, wrongChoices, onAnswer }: {
+export default function PlanExtraQuestionView({ question, word, owner, disabled, wrongChoices, selected, onAnswer }: {
   question: EnglishPlanExtraQuestion & { spellingLevel?: SpellingLevel }
   word: WordEntry
   owner?: string | null
   disabled: boolean
   wrongChoices?: ReadonlySet<string>
+  selected?: string | null
   onAnswer: (answer: string) => void
   buttonStyle?: SpellButtonStyle
 }) {
@@ -35,8 +37,15 @@ export default function PlanExtraQuestionView({ question, word, owner, disabled,
       <Text size="4" className="leading-relaxed [overflow-wrap:anywhere]">{question.prompt}</Text>
       {question.clue && <Text size="2" color="gray">词义：{question.clue}</Text>}
       <Flex gap="2" wrap="wrap" role="group" aria-label="扩展填空选项">
-        {question.options.map(option => <Button key={option} type="button" size="3" variant="soft" color="violet" className="min-h-11"
-          disabled={disabled || wrongChoices?.has(option)} onClick={() => onAnswer(option)}>{option}</Button>)}
+        {question.options.map(option => {
+          const result = selected !== option ? undefined : option === question.answer ? 'correct' : 'wrong'
+          return <Button key={option} type="button" size="3" variant="soft" color="violet"
+            className="word-quiz-choice relative min-h-11" data-result={result}
+            disabled={disabled || wrongChoices?.has(option)} onClick={() => onAnswer(option)}>
+            {option}
+            {result === 'correct' && <Check size={16} strokeWidth={3} className="absolute right-1" aria-label="答对了" />}
+          </Button>
+        })}
       </Flex>
     </>}
   </Flex>

@@ -13,7 +13,7 @@ export function SpiritEntryPrototype() {
   const adopted = xp > 0
   const target = stageFloors[1]
   const completed = xp >= target
-  const grow = () => setXp(current => current >= target ? 0 : current + practiceXp('moon',8).share)
+  const grow = () => setXp(current => current >= target ? 0 : current + practiceXp('moon',80).share)
 
   return (
     <div className="grid gap-4">
@@ -47,7 +47,7 @@ export function SpiritEntryPrototype() {
         </AppDialog>}
       />
       <p className="text-text-secondary text-sm leading-relaxed">
-        每次模拟英语练习获得 8 个月亮，白泽分享 2 点经验。演示进度只保留在本页。
+        每次模拟英语练习获得 80 个月亮，白泽分享 2 点经验。演示进度只保留在本页。
       </p>
     </div>
   )

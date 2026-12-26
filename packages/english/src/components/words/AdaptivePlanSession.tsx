@@ -2117,7 +2117,8 @@ export default function AdaptivePlanSession({
         </div>
         <div className="mb-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-2.5">
           <div className="flex items-center gap-2">
-            <PracticeCompanion subject="english" pulse={runner.pulse} silent={runner.showHelp || runner.showPassageHint || (currentQuestion.type === 'C' && !runner.answered)} />
+            <PracticeCompanion subject="english" pulse={runner.pulse} sessionMoons={confirmedMoons} compact
+              silent={runner.showHelp || runner.showPassageHint || (currentQuestion.type === 'C' && !runner.answered)} />
             <div className="min-w-0 flex-1">
           <StarProgressBar
             color="red"
@@ -2137,7 +2138,7 @@ export default function AdaptivePlanSession({
             </span>
           </div>
         </div>
-        {runner.answered && runner.wasCorrect === false ? (
+        {runner.showAnswerCard ? (
           <PlanAnswerCard currentQuestion={currentQuestion} runner={runner} isSettling={settling} />
         ) : currentQuestion.type === 'D' || currentQuestion.type === 'F' ? (
           <div key={`${phase}-${curQ}`} className="mx-auto w-full max-w-2xl rounded-3xl border border-[var(--wm-border)] bg-[var(--wm-surface)]">
@@ -2147,6 +2148,7 @@ export default function AdaptivePlanSession({
               owner={user?.id}
               disabled={runner.answered}
               wrongChoices={runner.wrongChoices}
+              selected={runner.selected}
               onAnswer={value => runner.handleMCAnswer(value, currentQuestion.answer)}
             />
           </div>

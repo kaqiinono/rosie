@@ -7,6 +7,7 @@ import { PLAN_QUESTION_PROFILES } from '../../utils/englishQuestionTypes'
 import { isAcceptedSpelling } from '../../utils/english-helpers'
 
 export type QuizAttempt = 'first' | 'retry' | 'done'
+const CHOICE_FEEDBACK_MS = 300
 
 export interface QuizCommitInfo {
   finalCorrect: boolean
@@ -37,12 +38,12 @@ export function vocabularyEvidence(
 }
 
 export interface QuizRunnerOptions {
-  question: Pick<QuizQuestion, 'word'> | null
+  question: (Pick<QuizQuestion, 'word'> & { type: EnglishPlanQuizType }) | null
   /** 单次最终结论（含 retry/补练）回传给 session */
   onCommit: (info: QuizCommitInfo) => void
   /** 用户按"下一题"或自动 advance 时调用 */
   onAdvance: () => void
-  /** 答对自动 advance 间隔 */
+  /** 拼写、字母挖空答对后的切题间隔，选择题统一保留短暂反馈。 */
   autoAdvanceMs?: number
   /** 此题是否允许 retry（默认 true；闪现卡等 rescueRole 应传 false） */
   allowRetry?: boolean
@@ -55,6 +56,7 @@ export interface QuizRunnerState {
   pulse: ReturnType<typeof usePracticePulse>['pulse']
   attempt: QuizAttempt
   answered: boolean
+  showAnswerCard: boolean
   selected: string | null
   spellOk: boolean | null
   wasCorrect: boolean | null
@@ -89,6 +91,7 @@ export function useQuizRunner({
   const [selected, setSelected] = useState<string | null>(resumeMiss?.answer ?? null)
   const [spellOk, setSpellOk] = useState<boolean | null>(null)
   const [wasCorrect, setWasCorrect] = useState<boolean | null>(resumeMiss?.final ? false : null)
+  const [showingMiss, setShowingMiss] = useState(false)
   const [wrongChoices, setWrongChoices] = useState<Set<string>>(() => new Set(resumeMiss ? [resumeMiss.answer] : []))
   const [showPassageHint, setShowPassageHint] = useState(false)
   const [usedContextHint, setUsedContextHint] = useState(false)
@@ -102,6 +105,7 @@ export function useQuizRunner({
     setSelected(resumeMiss?.answer ?? null)
     setSpellOk(null)
     setWasCorrect(resumeMiss?.final ? false : null)
+    setShowingMiss(false)
     setWrongChoices(new Set(resumeMiss ? [resumeMiss.answer] : []))
     setShowPassageHint(false)
     setUsedContextHint(false)
@@ -118,13 +122,21 @@ export function useQuizRunner({
   }, [onAdvance])
 
   const answered = attempt === 'done'
+  const choice = question && question.type !== 'C' && question.type !== 'D'
+  const advanceDelay = choice ? CHOICE_FEEDBACK_MS : autoAdvanceMs
 
   useEffect(() => {
     if (answered && wasCorrect === true) {
-      const t = setTimeout(() => onAdvanceRef.current(), autoAdvanceMs)
+      const t = setTimeout(() => onAdvanceRef.current(), advanceDelay)
       return () => clearTimeout(t)
     }
-  }, [answered, wasCorrect, autoAdvanceMs])
+  }, [answered, wasCorrect, advanceDelay])
+
+  useEffect(() => {
+    if (!showingMiss) return
+    const timer = setTimeout(() => setShowingMiss(false), CHOICE_FEEDBACK_MS)
+    return () => clearTimeout(timer)
+  }, [showingMiss])
 
   const finish = useCallback((finalCorrect: boolean, usedRetry: boolean) => {
     setAttempt('done')
@@ -150,9 +162,10 @@ export function useQuizRunner({
         return
       }
       setWrongChoices((s) => new Set(s).add(chosen))
+      if (choice) setShowingMiss(true)
       finish(false, attempt === 'retry')
     },
-    [attempt, question, allowRetry, finish, onMiss, respond],
+    [attempt, question, choice, allowRetry, finish, onMiss, respond],
   )
 
   const handleSpellSubmit = useCallback(
@@ -197,6 +210,7 @@ export function useQuizRunner({
     pulse,
     attempt,
     answered,
+    showAnswerCard: answered && wasCorrect === false && !showingMiss,
     selected,
     spellOk,
     wasCorrect,

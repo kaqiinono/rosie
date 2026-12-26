@@ -614,6 +614,7 @@ export default function ImmersiveMode({
           {!showResults && currentQ && (
             <QuizQuestionBody
               question={currentQ}
+              sessionMoons={earnedMoons}
               options={qOptions}
               score={qScore}
               total={qTotal}

@@ -39,6 +39,45 @@
   --rescue-monster-veil: rgba(20, 12, 50, 0.78);
 }
 
+.word-quiz-choice[data-result='correct']:disabled {
+  color: #bbf7d0;
+  background-color: #124133;
+  outline: 2px solid #4ade80;
+  outline-offset: -2px;
+}
+.word-quiz-choice[data-result='wrong']:disabled {
+  color: #fecdd3;
+  background-color: #502332;
+  outline: 2px solid #fb7185;
+  outline-offset: -2px;
+}
+.word-quiz-choice.rt-Button {
+  padding-inline: 24px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .word-quiz-choice {
+    transition: transform 160ms var(--kid-spring), background-color 100ms, color 100ms;
+  }
+  .word-quiz-choice:enabled:active {
+    transform: translateY(2px) scale(.98);
+    transition-duration: 60ms;
+  }
+  .word-quiz-choice[data-result='correct'] {
+    animation: word-choice-bounce 260ms ease-out;
+  }
+  .word-quiz-choice[data-result='wrong'] {
+    animation: word-choice-shake 260ms ease-out;
+  }
+}
+@keyframes word-choice-bounce {
+  0% { transform: translateY(2px) scale(.98); }
+  45% { transform: translateY(-2px) scale(1.01); }
+}
+@keyframes word-choice-shake {
+  20%, 60% { transform: translateX(-4px); }
+  40%, 80% { transform: translateX(3px); }
+}
+
 .ph-vowel {
   color: var(--ph-vowel);
   font-weight: 900;

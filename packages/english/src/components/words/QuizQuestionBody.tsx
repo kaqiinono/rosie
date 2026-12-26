@@ -1,6 +1,6 @@
 'use client'
 
-import { PracticeCompanion } from '@rosie/ui'
+import { Check, PracticeCompanion } from '@rosie/ui'
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { WordEntry } from '@rosie/core'
@@ -31,6 +31,7 @@ interface QuizQuestionBodyProps {
   score: number
   total: number
   runner: QuizRunnerState
+  sessionMoons?: number
   /** Slot rendered between the badge row and the question stem (e.g. live star progress widget). */
   progressSlot?: ReactNode
   /** Stable key per question instance — used as React key on SpellTiles to force reset. */
@@ -54,7 +55,14 @@ export default function QuizQuestionBody(props: QuizQuestionBodyProps) {
   if (instance.question !== props.question) {
     setInstance({ question: props.question, key: instance.key + 1 })
   }
-  return <QuestionBody key={instance.key} {...props} />
+  // 奖励回执可能在切题后才到达，保持陪伴组件挂载，仅重置题内状态。
+  const { runner } = props
+  return <>
+    {!props.externalFeedback && <PracticeCompanion subject="english" pulse={runner.pulse}
+      sessionMoons={props.sessionMoons}
+      silent={runner.showHelp || runner.showPassageHint || props.eatenSceneActive || (props.question.type === 'C' && !runner.answered)} />}
+    <QuestionBody key={instance.key} {...props} />
+  </>
 }
 
 function QuestionBody({
@@ -169,7 +177,7 @@ function QuestionBody({
         ? 'bg-[rgba(245,158,11,.18)] text-[#fbbf24]'
         : 'bg-[rgba(167,139,250,.15)] text-[#a78bfa]'
   const profile = PLAN_QUESTION_PROFILES[question.type]
-  const badgeText = `${isPassage ? '📖 ' : ''}题型 ${question.type} · ${profile.label} (+${profile.stars}⭐/题)`
+  const badgeText = `${isPassage ? '📖 ' : ''}题型 ${question.type} · ${profile.label} (+${profile.stars}🌙/题)`
 
   const vocabTypeStyle =
     question.word.vocabType === 'Target'
@@ -222,8 +230,6 @@ function QuestionBody({
           </div>
         </div>
 
-        {!externalFeedback && <PracticeCompanion subject="english" pulse={runner.pulse}
-          silent={runner.showHelp || runner.showPassageHint || eatenSceneActive || (!isMultiChoice && !runner.answered)} />}
         {progressSlot}
 
         {isPassage && contextSentence ? (
@@ -362,12 +368,15 @@ function QuestionBody({
             {options.map((o, optIdx) => {
               const isCorrect = o.word === question.word.word
               const isWrongAttempted = runner.wrongChoices.has(o.word)
+              const result = runner.selected !== o.word ? undefined : isCorrect ? 'correct' : 'wrong'
               let cls = 'bg-white/[.04] border-white/[.09] text-[#f0f0ff]'
               let labelCls = 'text-[#a78bfa]/60'
-              if (!externalFeedback && runner.answered && isCorrect) {
-                cls =
-                  'border-[#4ade80] bg-[rgba(74,222,128,.12)] text-[#4ade80] shadow-[0_0_16px_rgba(74,222,128,.18)]'
-                labelCls = 'text-[#4ade80]/70'
+              if (result) {
+                cls = ''
+                labelCls = 'text-current'
+              } else if (!externalFeedback && runner.answered && isCorrect) {
+                cls = 'border-emerald-400 bg-emerald-950 text-emerald-200'
+                labelCls = 'text-emerald-200'
               } else if (magicChoice && isCorrect) {
                 cls =
                   'border-amber-300/70 bg-amber-300/10 text-amber-100 shadow-[0_0_16px_rgba(251,191,36,.15)]'
@@ -382,17 +391,18 @@ function QuestionBody({
                 // native-ok: 测验选项卡，多块内容（字母 + 释义 + 魔法提示），按答题/魔法状态着色并随容器查询缩放，且被魔法棒演示按 data-magic-correct 定位
                 <button
                   key={o.word}
+                  data-result={result}
                   data-magic-correct={isCorrect ? true : undefined}
                   disabled={magicBusy || runner.answered || isWrongAttempted}
                   onClick={() => runner.handleMCAnswer(o.word)}
-                  className={`font-nunito flex cursor-pointer items-start gap-[clamp(.4rem,1.2cqi,.6rem)] rounded-xl border-2 px-[clamp(.6rem,2cqi,.9rem)] py-[clamp(.7rem,2.5cqi,1rem)] text-left text-[clamp(1.2rem,2.2cqi,1rem)] leading-snug font-bold break-words transition-all disabled:cursor-default ${cls} ${
+                  className={`word-quiz-choice font-nunito flex cursor-pointer items-start gap-[clamp(.4rem,1.2cqi,.6rem)] rounded-xl border-2 px-[clamp(.6rem,2cqi,.9rem)] py-[clamp(.7rem,2.5cqi,1rem)] text-left text-[clamp(1.2rem,2.2cqi,1rem)] leading-snug font-bold break-words disabled:cursor-default ${cls} ${
                     !runner.answered && !isWrongAttempted
                       ? 'hover:border-[#a78bfa] hover:bg-[rgba(167,139,250,.1)]'
                       : ''
                   }`}
                 >
-                  <span className={`shrink-0 font-extrabold tabular-nums ${labelCls}`}>
-                    {label}.
+                  <span className={`w-5 shrink-0 font-extrabold tabular-nums ${labelCls}`}>
+                    {result === 'correct' ? <Check size={20} strokeWidth={3} className="mt-0.5" aria-label="答对了" /> : `${label}.`}
                   </span>
                   <span>
                     {isA || isPassage ? o.word : o.explanation}

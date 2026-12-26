@@ -32,7 +32,7 @@ const demoWallet: Wallet = {
   star: 268, moon: 126, sun: 38, cloud: 156, tomato: 40, coins: 0, stock: { feast:1, berry:2 }, claimed: false,
 }
 const earnings: Record<Resource, number[]> = {
-  star:[15,150,300], moon:[2,20,40], cloud:[5,20,40], sun:[1,5,10], tomato:[1,3,6],
+  star:[15,150,300], moon:[10,100,200], cloud:[5,20,40], sun:[1,5,10], tomato:[1,3,6],
 }
 
 function demoOutfits(): Partial<Record<PetId, Outfit>> {

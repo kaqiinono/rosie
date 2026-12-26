@@ -24,7 +24,7 @@ export function FocusCompanion() {
 
 const complete: PracticePulse = { signal:'practice_completed', serial:1, streak:0 }
 
-export function LearningPartner({ subject,pulse,silent,compact,sessionStars,amount,talent,teachingTarget }: CompanionProps) {
+export function LearningPartner({ subject,pulse,silent,compact,sessionStars,sessionMoons,amount,talent,teachingTarget }: CompanionProps) {
   const state = useSpiritSnapshot()
   if (!state) return null
   if (amount !== undefined) return <RewardPartner talent={talent} amount={amount} subject={subject} />
@@ -35,7 +35,8 @@ export function LearningPartner({ subject,pulse,silent,compact,sessionStars,amou
   const { nick,stage,profile } = profileFor(state,id)
   if (!profile) return null
   const companion = pulse && <SpiritCompanion id={id} nick={nick} stage={stage} outfit={profile.outfit}
-    prefs={prefs} subject={subject} pulse={pulse} silent={silent} compact={compact} sessionStars={sessionStars} />
+    prefs={prefs} subject={subject} pulse={pulse} silent={silent} compact={compact}
+    sessionStars={sessionStars} sessionMoons={sessionMoons} />
   if (!teachingTarget) return companion ?? null
   return <div className="flex flex-wrap items-center justify-center gap-2">
     {companion}
