@@ -8,7 +8,8 @@ import CalcKeypad from './CalcKeypad'
 
 interface Props {
   equation?: ReactNode
-  answer: Extract<CalcAnswer, { kind: 'fraction' }>
+  /** Omitted for server grading. The caller owns the submission lock in that case. */
+  answer?: Extract<CalcAnswer, { kind: 'fraction' }>
   autoSubmitOnMatch: boolean
   /** Submits the combined answer as "numerator/denominator". */
   onSubmit: (combined: string) => void
@@ -34,8 +35,10 @@ export default function FractionPad({ equation, answer, autoSubmitOnMatch, onSub
 
   const submit = (num: string, den: string) => {
     if (locked || submitting.current || !num || !den || den === '0') return
-    submitting.current = true
-    setSubmitted(true)
+    if (answer) {
+      submitting.current = true
+      setSubmitted(true)
+    }
     onSubmit(`${num}/${den}`)
   }
 
@@ -51,8 +54,8 @@ export default function FractionPad({ equation, answer, autoSubmitOnMatch, onSub
     const den = active === 'den' ? next : denominator
     setActiveValue(next)
 
-    if (active === 'num' && shouldAdvanceFractionNumerator(num, answer)) focusDenominator()
-    if (autoSubmitOnMatch && checkAnswer(`${num}/${den}`, answer)) submit(num, den)
+    if (answer && active === 'num' && shouldAdvanceFractionNumerator(num, answer)) focusDenominator()
+    if (answer && autoSubmitOnMatch && checkAnswer(`${num}/${den}`, answer)) submit(num, den)
   }
 
   const advance = () => {

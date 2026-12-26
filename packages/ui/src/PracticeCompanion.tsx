@@ -8,6 +8,7 @@ export type CompanionProps = {
   pulse?: PracticePulse
   silent?: boolean
   compact?: boolean
+  sessionStars?: number
   amount?: number
   talent?: boolean
   teachingTarget?: string

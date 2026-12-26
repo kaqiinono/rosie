@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import dynamic from 'next/dynamic'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAuth } from '@rosie/core'
 import { PendingEvolution } from './Celebrations'
@@ -12,6 +13,9 @@ import { useSpiritPets } from '@/hooks/useSpiritPets'
 import { questionCounts, subjectNames, type Activity, type Prompt, type Subject } from '@/lib/spirit-pets'
 import { spiritRequest } from '@/lib/spirit-pets/request'
 import { profileFor } from './personal'
+
+const ChallengeCalc = dynamic(() => import('@rosie/calc/components/ChallengeStage'), { loading: () => <Spinner /> })
+const ChallengeMath = dynamic(() => import('./ChallengeMath'), { loading: () => <Spinner /> })
 
 type Props = { mode: 'challenge' | 'review'; id?: string; subject?: string; target?: string }
 const petPage = '/spirit-pets?pet=pixiu'
@@ -108,9 +112,19 @@ function Session({ owner, mode, id, subject, target }: Props & { owner: string }
     setPicking(true)
     setRun(undefined)
   }
+  function submit(value: string) {
+    if (!run || !value.trim() || busy) return
+    void send({ verb: 'answer', id: run.id, slot: run.position, answer: value })
+  }
 
   if (!state) return <StickerCard>{error ? <Button onClick={() => void refresh()}>重新读取进度</Button> : <Spinner />}</StickerCard>
   const choosing = !run && mode === 'challenge' && (picking || !resume)
+  const slotKey = run && run.id + ':' + run.position
+  const submitLabel = run && run.position + 1 === run.total ? '提交并看成绩' : '提交，下一题'
+  const hintButton = run && <Button variant="soft" color="amber" disabled={busy || run.helped}
+    onClick={() => void send({ verb: 'hint', id: run.id, slot: run.position })}>给我提示</Button>
+  const switchButton = run && !run.position && run.mode !== 'review' &&
+    <Button variant="outline" disabled={busy} onClick={pickAgain}>换一科</Button>
   return <div className="mx-auto grid max-w-2xl gap-4 pb-8">
     <StickerCard tone="warning" className="flex items-center gap-3">
       {run && state.preferences.mode !== 'off' ? <SpiritCompanion id="pixiu" stage={stage} nick={nick}
@@ -160,15 +174,19 @@ function Session({ owner, mode, id, subject, target }: Props & { owner: string }
         <strong>第 {run.position + 1} / {run.total} 题</strong>
       </div>
       <Progress color="teal" value={run.position} max={run.total} aria-label="已完成题数" />
-      <form key={run.id + ':' + run.position} className="grid gap-4" onSubmit={event => {
+      {current.subject === 'math' ? (
+        <ChallengeMath key={slotKey} run={run} question={current} answer={answer} onChange={setAnswer}
+          onSubmit={submit} busy={busy} error={problem} hintButton={hintButton}
+          switchButton={switchButton} submitLabel={submitLabel} />
+      ) : current.subject === 'calc' && current.calcKind ? (
+        <ChallengeCalc key={slotKey} display={current.prompt} kind={current.calcKind}
+          input={answer} onChange={setAnswer} onSubmit={submit} disabled={busy} />
+      ) : <form key={slotKey} className="grid gap-4" onSubmit={event => {
         event.preventDefault()
-        if (!answer.trim() || busy) return
-        void send({ verb: 'answer', id: run.id, slot: run.position, answer })
+        submit(answer)
       }}>
         <div className="text-xl leading-relaxed font-bold wrap-anywhere"><QuestionText question={current} /></div>
-        {current.label && <div className="text-text-secondary">
-          {current.subject === 'math' ? <RichText format="problem" html={current.label} /> : current.label}
-        </div>}
+        {current.label && <div className="text-text-secondary">{current.label}</div>}
         {current.kind === 'choice' ? <div className="grid gap-2 sm:grid-cols-2">
           {current.choices?.map(choice => <Button key={choice} type="button" color="teal" size="3"
             style={{ minHeight: 56, height: 'auto', paddingBlock: 12, whiteSpace: 'normal' }}
@@ -178,15 +196,14 @@ function Session({ owner, mode, id, subject, target }: Props & { owner: string }
           inputMode={current.kind === 'number' ? 'decimal' : 'text'} autoComplete="off"
           autoCapitalize="none" spellCheck={false} placeholder="写下你的答案" disabled={busy}
           onChange={e => setAnswer(e.target.value)} maxLength={160} />}
-        {run.helped && <p role="status" className="font-bold text-amber-900">{current.hint}</p>}
         <Button size="4" type="submit" loading={busy} disabled={!answer.trim() || busy}>
-          {run.position + 1 === run.total ? '提交并看成绩' : '提交，下一题'}
+          {submitLabel}
         </Button>
-      </form>
+      </form>}
+      {run.helped && <p role="status" className="font-bold text-amber-900">{current.hint}</p>}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Button variant="soft" color="amber" disabled={busy || run.helped}
-          onClick={() => void send({ verb: 'hint', id: run.id, slot: run.position })}>给我提示</Button>
-        {!run.position && run.mode !== 'review' && <Button variant="outline" disabled={busy} onClick={pickAgain}>换一科</Button>}
+        {hintButton}
+        {switchButton}
       </div>
       <p className="text-text-secondary text-sm">用了提示也能完成这题，但不计入独立答对。</p>
     </StickerCard>}

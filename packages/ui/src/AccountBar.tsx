@@ -26,6 +26,7 @@ export default function AccountBar({ variant = 'default', menuIcon }: AccountBar
         asChild
         variant={home ? 'solid' : 'soft'}
         color={home ? 'jade' : 'gray'}
+        radius={home ? 'full' : undefined}
         className={home ? 'min-h-11' : undefined}
       >
         <Link href="/auth"><UserRound size={16} aria-hidden />登录</Link>
@@ -46,9 +47,10 @@ export default function AccountBar({ variant = 'default', menuIcon }: AccountBar
       size="2"
       variant="solid"
       color="jade"
+      radius="full"
       title={username}
       aria-label={`账号菜单，当前账号 ${username}`}
-      className="min-h-11 min-w-0 max-w-[28%] shrink-0 md:max-w-48"
+      className="min-h-11 min-w-0 max-w-[26%] shrink-0 md:max-w-48"
     >
       <span className="flex min-w-0 items-center gap-1 md:gap-1.5">
         <UserRound size={17} aria-hidden className="hidden shrink-0 max-[300px]:block md:block" />

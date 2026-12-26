@@ -12,11 +12,16 @@ import NumberPadField from './NumberPadField'
 import { useClaimAnswerActions, useClaimSolutionToggle } from './QuestionLayout'
 import { useProblemWorkspaceRuntime } from './ProblemWorkspaceRuntime'
 
+type NumericPrompt = Pick<Problem, 'id' | 'text' | 'finalQ' | 'finalUnit' | 'answerLabels' | 'additionalQuestions'>
+
 interface NumericAnswerPanelProps {
-  problem: Problem
+  problem: NumericPrompt
   answer: string
   onAnswerChange: (value: string) => void
   onCheck?: () => void
+  /** Server-graded callers control the pending state without supplying local feedback. */
+  submitting?: boolean
+  checkLabel?: string
   feedback: AnswerCheckResult | null
   /** @deprecated 按钮外观由 Radix Button 统一提供，该参数不再生效，仅为兼容调用方保留。 */
   buttonClassName?: string
@@ -26,7 +31,7 @@ interface NumericAnswerPanelProps {
   locked?: boolean
 }
 
-function repeatsQuestion(problem: Problem) {
+function repeatsQuestion(problem: NumericPrompt) {
   const normalize = (text: string) =>
     text.replace(/<\/?(?:p|br|strong|em|b|i|u|span)\b[^>]*>|&nbsp;|\s/gi, '').replace(/[？?。]+$/, '')
   const prompt = normalize(problem.finalQ)
@@ -38,6 +43,8 @@ export default function NumericAnswerPanel({
   answer,
   onAnswerChange,
   onCheck,
+  submitting,
+  checkLabel = '检查答案',
   feedback,
   trailingActions,
   planScratch = false,
@@ -57,8 +64,8 @@ export default function NumericAnswerPanel({
     feedbackAtStart: AnswerCheckResult | null
   } | null>(null)
   const isCorrect = feedback?.ok === true
-  const isChecking =
-    pendingCheck?.problemId === problem.id && pendingCheck.feedbackAtStart === feedback
+  const isChecking = submitting ??
+    (pendingCheck?.problemId === problem.id && pendingCheck.feedbackAtStart === feedback)
   if (pendingCheck && !isChecking) setPendingCheck(null)
 
   const questions = [problem, ...(problem.additionalQuestions ?? [])]
@@ -78,7 +85,7 @@ export default function NumericAnswerPanel({
       }
       return
     }
-    setPendingCheck({ problemId: problem.id, feedbackAtStart: feedback })
+    if (submitting === undefined) setPendingCheck({ problemId: problem.id, feedbackAtStart: feedback })
     onCheck()
   }
 
@@ -189,7 +196,7 @@ export default function NumericAnswerPanel({
                 className={isChecking ? 'col-span-2' : undefined}
               >
                 {!isChecking && <CircleCheck size={20} aria-hidden="true" />}
-                {isChecking ? '检查中…' : '检查答案'}
+                {isChecking ? '检查中…' : checkLabel}
               </Button>
             )}
             {!isChecking ? actions : null}

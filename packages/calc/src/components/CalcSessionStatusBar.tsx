@@ -53,7 +53,7 @@ export default function CalcSessionStatusBar({
   return (
     <header className="calc-session-bar">
       <div className="calc-session-tools">
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1">
           <Button type="button" onClick={onExit} variant="ghost" size="2" color="gray" highContrast
             className="m-0 min-h-11 min-w-11">
             {exitLabel}
@@ -65,7 +65,7 @@ export default function CalcSessionStatusBar({
             </span>
           )}
         </div>
-        <div className="min-w-0 text-center leading-tight" aria-live="polite">
+        <div className="calc-session-position min-w-0 text-center leading-tight" aria-live="polite">
           {hasHint ? (
             <QuestionFeedbackHint feedback={feedback} revealAnswer={revealAnswer} />
           ) : (

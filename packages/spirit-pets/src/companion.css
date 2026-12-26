@@ -1,8 +1,37 @@
+.spirit-exp {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  min-width: 64px;
+  color: #ffd363;
+}
+.spirit-exp strong {
+  margin: 2px 0 0 -3px;
+  font-size: 14px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 @media (prefers-reduced-motion: no-preference) {
+  .spirit-exp-gain circle { animation: spirit-exp-fill .45s ease-out; }
+  .spirit-exp-gain svg { animation: spirit-exp-pop .45s ease-out; }
+  .spirit-exp-gain strong { animation: spirit-exp-jump .5s ease-out; }
   .spirit-rise { animation: spirit-collect .68s ease-in both; }
   .spirit-cheer { animation: spirit-cheer .64s ease-out; }
   .spirit-think { animation: spirit-tilt .78s ease-in-out; }
   .spirit-nod { animation: spirit-nod .42s ease-in-out; }
+}
+@keyframes spirit-exp-fill {
+  0%, 58% { stroke: #ffe08a; }
+}
+@keyframes spirit-exp-pop {
+  35% { transform: scale(1.1); }
+  70% { transform: scale(.97); }
+}
+@keyframes spirit-exp-jump {
+  0% { transform: translateY(4px) scale(.85); }
+  40% { transform: translateY(-4px) scale(1.18); }
+  75% { transform: translateY(1px); }
 }
 @keyframes spirit-collect {
   from { transform: translateY(-88px) scale(1.1); }

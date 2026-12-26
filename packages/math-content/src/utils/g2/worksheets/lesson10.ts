@@ -92,6 +92,14 @@ export default {
       }, ['S4']),
     ]),
     group('transfer', '两类对象迁移', [
+      variant('shared-bread', '两人合吃一个面包', r => {
+        const adults = r.int(5, 35)
+        const pairs = r.int(4, 32)
+        return {
+          text: `一个大人吃2个面包，两个小孩合吃1个面包。大人和小孩共${adults + 2 * pairs}人，正好吃了${2 * adults + pairs}个面包。大人、小孩各有多少人？`,
+          answer: `大人 ${adults} 人，小孩 ${2 * pairs} 人`,
+        }
+      }, [{ id: 'S1', answer: '大人33人，小孩66人' }]),
       variant('wheels', '车辆与轮数', r => {
         const bikes = r.int(4, 20), trikes = r.int(3, 18)
         return { text: `两轮车与三轮车共有 ${bikes+trikes} 辆，共有 ${2*bikes+3*trikes} 个轮子。两种车各有几辆？`, answer: `两轮车 ${bikes} 辆，三轮车 ${trikes} 辆` }

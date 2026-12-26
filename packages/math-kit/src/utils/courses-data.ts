@@ -9,7 +9,7 @@ const RAW_COURSES: CourseCardData[] = [
     description: '根据末位、部分积和余数，把乘法与除法竖式补完整。',
     icon: '🧩',
     lectureNum: '第 16 讲',
-    tags: ['乘法填框', '除法试商', '63 道练习题'],
+    tags: ['乘法填框', '除法试商', '65 道练习题'],
     variant: 'blue',
   },
   {

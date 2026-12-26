@@ -90,10 +90,11 @@ export function learningProgress(total: number, points?: number, lost = 0, recov
   }
 }
 
-/** Convert a confirmed reward, including tenths of EXP and the white beast's share. */
+/** Base EXP for display. The server applies daily limits to cumulative credits. */
 export function practiceXp(key: Resource, count: number) {
-  const { step, xp } = resources[key]
-  const gain = count * xp / step
+  const rate = resources[key]
+  const step = 'xpStep' in rate ? rate.xpStep : rate.step
+  const gain = Math.round(count * rate.xp * 100 / step) / 100
   return { gain, share: key === 'tomato' ? 0 : Math.round(gain * 25) / 100 }
 }
 

@@ -5,7 +5,7 @@ import { homeworkMultiply } from './lesson16-homework-multiply'
 import { homeworkDivide } from './lesson16-homework-divide'
 import { extraHomework } from './lesson16-homework-extra'
 import { lesson16OriginalFigure } from './lesson16-original-figure'
-import { lessons, supplements, type Lesson16Source } from './lesson16-sources'
+import { lessons, pretest, supplements, type Lesson16Source } from './lesson16-sources'
 
 export const LESSON_TIP = '乘法从末位和部分积的位数入手。除法先把每个乘积对准商的那一位，再检查余数。'
 export const PROBLEM_TYPES = [
@@ -31,7 +31,8 @@ function makeProblem(s: Lesson16Source): Problem {
   }))
   const fields = s.fields ?? (s.symbols ? [...s.symbols].map((c): [string, number] => [c, values.get(c)!]) : [])
   const tag = (product ? 'multiply' : 'divide') + (values.size && s.id !== 'L20' ? '-symbols' : '')
-  const label = s.id.startsWith('H') ? '练习' + s.id.slice(1) : s.id.startsWith('S') ? '附加题' + s.id.slice(1) :
+  const label = s.id.startsWith('P') ? '第13次课前测第' + s.id.slice(1) + '题' :
+    s.id.startsWith('H') ? '练习' + s.id.slice(1) : s.id.startsWith('S') ? '附加题' + s.id.slice(1) :
     s.id.endsWith('-1') ? '例题' + s.id.slice(1, -2) + ' · 练一练' : '例题' + s.id.slice(1)
   const n = s.a * s.b + (s.rem ?? 0)
   const steps = product
@@ -66,6 +67,7 @@ function makeProblem(s: Lesson16Source): Problem {
   }
 }
 export const PROBLEMS: ProblemSet = {
-  pretest: [], lesson: lessons.map(makeProblem), homework: [...homeworkMultiply, ...homeworkDivide, ...extraHomework].map(makeProblem),
+  pretest: pretest.map(makeProblem), lesson: lessons.map(makeProblem),
+  homework: [...homeworkMultiply, ...homeworkDivide, ...extraHomework].map(makeProblem),
   workbook: [], supplement: supplements.map(makeProblem),
 }

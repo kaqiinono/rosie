@@ -34,7 +34,7 @@ type ScratchPadQuestionFloatProps = {
 }
 
 // Keep authored markup intact. Plain word problems can emphasize quantities without editing the bank.
-function PlanPrompt({ text }: { text: string }) {
+export function PlanPrompt({ text }: { text: string }) {
   if (/[<&]/.test(text)) {
     return <RichText className="plan-scratch-prompt" format="problem" html={text} />
   }

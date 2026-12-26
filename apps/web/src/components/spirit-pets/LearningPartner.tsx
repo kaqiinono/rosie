@@ -24,7 +24,7 @@ export function FocusCompanion() {
 
 const complete: PracticePulse = { signal:'practice_completed', serial:1, streak:0 }
 
-export function LearningPartner({ subject,pulse,silent,compact,amount,talent,teachingTarget }: CompanionProps) {
+export function LearningPartner({ subject,pulse,silent,compact,sessionStars,amount,talent,teachingTarget }: CompanionProps) {
   const state = useSpiritSnapshot()
   if (!state) return null
   if (amount !== undefined) return <RewardPartner talent={talent} amount={amount} subject={subject} />
@@ -35,7 +35,7 @@ export function LearningPartner({ subject,pulse,silent,compact,amount,talent,tea
   const { nick,stage,profile } = profileFor(state,id)
   if (!profile) return null
   const companion = pulse && <SpiritCompanion id={id} nick={nick} stage={stage} outfit={profile.outfit}
-    prefs={prefs} subject={subject} pulse={pulse} silent={silent} compact={compact} />
+    prefs={prefs} subject={subject} pulse={pulse} silent={silent} compact={compact} sessionStars={sessionStars} />
   if (!teachingTarget) return companion ?? null
   return <div className="flex flex-wrap items-center justify-center gap-2">
     {companion}
@@ -52,10 +52,17 @@ function RewardPartner({ subject, amount, talent }: { subject: SpiritSubject; am
   const { state } = model
   if (!state) return null
   const id = partners[subject]
-  const { profile,nick,progress,stage,meter } = profileFor(state,id)
+  const partner = profileFor(state,id)
+  const { profile,nick,progress,stage,meter } = partner
   const prefs = state.preferences
   const { gain, share } = practiceXp(subjectElement[subject],amount)
   const white = profileFor(state,'baize')
+  function experience(pet: ReturnType<typeof profileFor>, base: number) {
+    if (pet.progress.full) return '已满级'
+    if (subject !== 'calc') return `+${base} EXP`
+    const today = pet.profile?.dailyGain
+    return today == null ? '同步中' : `今日 +${today} EXP`
+  }
   return <>
     <PendingEvolution model={model} pet={id} />
     {prefs.mode !== 'off' && <div className="mb-2 flex items-center gap-3 text-left">
@@ -67,8 +74,8 @@ function RewardPartner({ subject, amount, talent }: { subject: SpiritSubject; am
         <strong className="truncate text-amber-950">{nick} · Lv.{progress.stage} · {meter.text}</strong>
         <Progress aria-label={nick+'的成长'} value={meter.percent} />
         {amount > 0 && <div className="flex flex-wrap gap-1">
-          <Badge color="teal">{nick} {progress.full ? '已满级' : '+' + gain + ' EXP'}</Badge>
-          <Badge color="violet">{white.nick} {white.progress.full ? '已满级' : '+' + share + ' EXP'}</Badge>
+          <Badge color="teal">{nick} {experience(partner,gain)}</Badge>
+          <Badge color="violet">{white.nick} {experience(white,share)}</Badge>
         </div>}
         {prefs.actions && talent && <Talent id={id} outfit={profile?.outfit} reduce={prefs.reduce} />}
       </div>

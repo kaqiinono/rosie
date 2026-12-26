@@ -25,8 +25,11 @@ Calc must never depend on another subject-module package, and `core`/`rewards` m
 depend on calc.
 
 Web uses `@rosie/calc/utils/spirit-questions` to replay existing expressions and generate
-daily challenge questions from the enabled strategy. This server entry has no UI or session
-side effects. Pet challenges never submit a calc session, spend a voucher or issue stars.
+daily challenges. `calc-challenge.ts` targets three weak facts, four correct-but-slow facts
+and three harder new examples from practiced sources, preferring mastered or fluent ones.
+It excludes make-up attempts, deduplicates commutative facts and fills gaps within the learned
+scope. `ChallengeStage` receives the input kind only. Pet challenges never submit a calc
+session, spend a voucher or issue stars.
 
 口算日历和报告以北京时间划分自然日，一周从周四开始。出题引擎和报告统计用
 `@rosie/core/calendar`，显式传入的练习日保持原值。今日场次和按日汇总缓存使用
@@ -76,6 +79,8 @@ production observation gate still applies. The emergency compatibility path uses
 is the original draft UUID, so retrying a lost response cannot duplicate the reward.
 Live practice and drill results pass the settled star total to `PracticePetReward`
 after saving. Historical reports and pending settlements omit the feeding prompt.
+The practice header passes the running star count as `sessionStars` to `PracticeCompanion`.
+Its EXP badge previews whole points and progress toward the next point before settlement.
 
 Imports within this package are **relative** (`../utils/calc-helpers`, `./NumberPad`). Do not
 introduce a path alias — Next compiles this package via `transpilePackages` and only the app's

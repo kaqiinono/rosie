@@ -13,8 +13,11 @@ function visible(row: SavedActivity) {
   const { id, subject, mode, day, position, score, gain, finished, helped, results } = row
   return { id, subject, mode, day, position, score, gain, finished, helped, results,
     total: row.deck.length,
-    deck: row.deck.map(({ subject, prompt, kind, choices, label, hint, answer }, i) => ({
-      subject, prompt, kind, choices, label,
+    deck: row.deck.map(({ subject, prompt, kind, choices, label, hint, answer, math, calcKind }, i) => ({
+      subject, prompt, kind, choices, label, math,
+      // Older saved decks predate input metadata. Never send the expression signature or answer.
+      calcKind: subject === 'calc' ? calcKind ?? (answer.includes('/') ? 'fraction'
+        : answer.includes('…') ? 'remainder' : answer.includes('.') ? 'decimal' : 'int') : undefined,
       hint: helped && i === position ? hint : undefined,
       answer: finished ? answer : undefined,
     })),
@@ -55,6 +58,14 @@ export async function POST(req: Request) {
       }
       const pool: Pool = await run({ verb: 'pool' })
       for (const subject of candidates) {
+        if (!review && subject === 'calc') {
+          const { data, error } = await db.from('calc_problem_state')
+            .select('signature,status,proficiency,appearanceCount:appearance_count,consecutiveWrong:consecutive_wrong,recentResults:recent_results,needsRemediation:needs_remediation')
+            .eq('user_id', user.id).gt('appearance_count', 0)
+            .order('updated_at', { ascending: false }).order('signature').limit(500)
+          if (error) throw new Error(error.message)
+          pool.calcEvidence = data
+        }
         const deck = await prepareDeck(pool, subject, review, target)
         if (verb === 'treasure') {
           if (!target || !pool.mistakes.some(m => m.subject === subject && m.target === target && m.mastered)) return invalid()

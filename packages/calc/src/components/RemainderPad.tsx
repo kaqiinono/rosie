@@ -6,8 +6,9 @@ import CalcKeypad from './CalcKeypad'
 
 interface Props {
   equation?: ReactNode
-  expectedQuotient: number
-  expectedRemainder: number
+  /** Omitted for server grading. The caller owns the submission lock in that case. */
+  expectedQuotient?: number
+  expectedRemainder?: number
   autoSubmitOnMatch: boolean
   /** Submits the combined answer as "quotient…remainder". */
   onSubmit: (combined: string) => void
@@ -39,8 +40,10 @@ export default function RemainderPad({
 
   const submit = (q: string, r: string) => {
     if (locked || submitting.current || !q || !r) return
-    submitting.current = true
-    setSubmitted(true)
+    if (expectedQuotient !== undefined) {
+      submitting.current = true
+      setSubmitted(true)
+    }
     onSubmit(`${q}…${r}`)
   }
 
@@ -52,7 +55,7 @@ export default function RemainderPad({
     setActiveValue(next)
 
     // 只在输入数字时判断，手动切格或删除时保留当前输入位置。
-    if (q !== String(expectedQuotient)) return
+    if (expectedQuotient === undefined || q !== String(expectedQuotient)) return
     if (active === 'q') {
       setActive('r')
       remainderRef.current?.focus({ preventScroll: true })

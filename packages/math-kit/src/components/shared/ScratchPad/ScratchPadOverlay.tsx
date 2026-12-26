@@ -23,7 +23,8 @@ type EdgeNavConfig = {
 }
 
 type ScratchPadOverlayProps = {
-  problem: Problem
+  /** A caller-owned panel uses the paper and tools without creating a practice attempt. */
+  problem: Problem | { id: string; title: string; scratchContent: React.ReactNode }
   initialObjects?: ScratchObject[]
   showCanvas?: boolean
   questionExpandedDefault?: boolean
@@ -71,7 +72,7 @@ export default function ScratchPadOverlay({
   edgeNav,
   readOnly = mode === 'readonly',
 }: ScratchPadOverlayProps) {
-  const planWorkspace = planPractice && embedded && showCanvas && !readOnly && mode === 'practice'
+  const planWorkspace = 'scratchContent' in problem || (planPractice && embedded && showCanvas && !readOnly && mode === 'practice')
   const {
     canvasRef,
     containerRef,
@@ -263,7 +264,7 @@ export default function ScratchPadOverlay({
     />
   )
 
-  const question = !readOnly && showCanvas && (
+  const question = 'scratchContent' in problem ? problem.scratchContent : !readOnly && showCanvas && (
     <ScratchPadQuestionFloat
       problem={problem}
       planPractice={planWorkspace}

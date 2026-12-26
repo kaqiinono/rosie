@@ -53,9 +53,10 @@ export default function HomePage({
       <StickerCard as="section" elevation="sm" radius="md" className="mb-4">
         <h2 className="mb-3 text-base font-bold text-teal-900">知识要点</h2>
         <ul className="text-text-secondary list-disc space-y-2 pl-5 text-sm leading-relaxed">
-          <li>先看乘积的末位，再检查向上一位进了几。</li>
+          <li>先看末位，再看进位。一个数字乘自己，积的个位还是它，这个数字只能是0、1、5或6。</li>
+          <li>看首位和位数，缩小试填范围。两位数乘4仍是两位数，十位最多是2，因为30×4已经是120。</li>
           <li>第二行部分积表示乘几十，向左错开一位。</li>
-          <li>除法每次用除数乘商的一位。商中间出现0时，直接落下一位继续除。</li>
+          <li>除法按“商、乘、减、落”一步步算。落下一位后还不够除，就在商的这一位写0，再落下一位。</li>
           <li>相同符号填同一个数字，不同符号填不同数字。最后检查余数小于除数。</li>
         </ul>
         <details className="my-3 text-sm text-teal-900">
@@ -83,6 +84,12 @@ export default function HomePage({
         </div>
       </StickerCard>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <StickerCard asChild interactive elevation="sm" radius="md">
+          <Link href={`${BASE}/pretest`} className="no-underline">
+            <div className="mb-1 text-sm font-bold">📝 课前测</div>
+            <p className="text-text-muted text-xs">共 {problems.pretest.length} 题</p>
+          </Link>
+        </StickerCard>
         <StickerCard asChild interactive elevation="sm" radius="md">
           <Link href={`${BASE}/lesson`} className="no-underline">
             <div className="mb-1 text-sm font-bold">📖 课堂讲解</div>

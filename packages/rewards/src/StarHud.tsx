@@ -1,12 +1,12 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { useStarHud } from './StarHudProvider'
 import { STAR_COLORS, STAR_COLOR_HEX, type StarColor } from './star-types'
 import ColoredStar from './ColoredStar'
 
-type StarHudProps = { layout?: 'default' | 'home' }
+type StarHudProps = { layout?: 'default' | 'home'; endIcon?: ReactNode }
 
 type HomeBalancesProps = {
   values: Record<StarColor, number>
@@ -14,35 +14,34 @@ type HomeBalancesProps = {
 }
 
 function HomeBalances({ values, bumps }: HomeBalancesProps) {
-  // 以奖励区域的实际宽度为准。空间不足时图标在数字上方，四种余额始终同排。
-  const digits = STAR_COLORS.reduce((sum, color) => sum + String(values[color]).length, 0)
+  // 四列等宽，按最长余额统一切换排列，避免只有一列换行。
+  const digits = Math.max(...STAR_COLORS.map(color => String(values[color]).length))
   let horizontal = ''
-  if (digits <= 12) {
-    horizontal = '@min-[14rem]:flex-row @min-[14rem]:gap-1 @min-[14rem]:text-sm @min-[17rem]:text-base'
-  } else if (digits <= 16) {
-    horizontal = '@min-[16rem]:flex-row @min-[16rem]:gap-1 @min-[16rem]:text-sm @min-[19rem]:text-base'
-  } else if (digits <= 24) {
-    horizontal = '@min-[22rem]:flex-row @min-[22rem]:gap-1 @min-[22rem]:text-sm'
+  if (digits <= 3) {
+    horizontal = '@min-[12.5rem]:flex-row @min-[12.5rem]:text-sm @min-[17rem]:text-base'
+  } else if (digits === 4) {
+    horizontal = '@min-[14.5rem]:flex-row @min-[14.5rem]:text-sm @min-[18rem]:text-base'
+  } else if (digits <= 6) {
+    horizontal = '@min-[21rem]:flex-row @min-[21rem]:text-sm'
   }
 
   return (
-    <>
+    <span className="grid min-w-0 flex-1 grid-cols-4 items-center">
       {STAR_COLORS.map(color => (
         <span
           key={color}
-          className={`font-fredoka flex min-w-0 flex-col items-center gap-0.5 text-xs leading-none font-black tabular-nums ${horizontal}`}
+          className={`font-fredoka flex min-w-0 flex-col items-center justify-center gap-0.5 text-xs leading-none font-black tabular-nums @min-[18rem]:gap-1 ${horizontal}`}
         >
           <ColoredStar
             color={color}
             size={20}
             glow={0}
-            className={`ease-spring shrink-0 motion-safe:transition-transform motion-safe:duration-300 ${bumps[color] ? 'motion-safe:scale-110' : ''}`}
+            className={`ease-spring size-4 shrink-0 motion-safe:transition-transform motion-safe:duration-300 @min-[18rem]:size-5 ${bumps[color] ? 'motion-safe:scale-110' : ''}`}
           />
           <span className="min-w-0 max-w-full wrap-anywhere">{values[color]}</span>
         </span>
       ))}
-      <span aria-hidden className="hidden shrink-0 text-lg leading-none text-amber-800 md:inline">›</span>
-    </>
+    </span>
   )
 }
 
@@ -94,7 +93,7 @@ function useBalanceBump(balance: number) {
   return bumped
 }
 
-export default function StarHud({ layout = 'default' }: StarHudProps) {
+export default function StarHud({ layout = 'default', endIcon }: StarHudProps) {
   const { yellowBalance, redBalance, blueBalance, cloudBalance, balanceUnavailable } = useStarHud()
   const router = useRouter()
   const pathname = usePathname()
@@ -121,7 +120,7 @@ export default function StarHud({ layout = 'default' }: StarHudProps) {
       aria-label={balanceUnavailable ? '查看奖券，元素余额暂不可用' :
         `查看奖券，${STAR_COLORS.map(c => STAR_COLOR_HEX[c].shapeLabel + values[c]).join('，')}`}
       className={home
-        ? '@container mr-auto flex min-h-11 min-w-0 max-w-[425px] flex-1 cursor-pointer items-center justify-between gap-1 rounded-full text-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-700 md:mr-0 md:max-w-[395px] md:border md:border-amber-200 md:bg-amber-50 md:px-3'
+        ? '@container shadow-sticker-sm text-text-primary flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-0.5 rounded-full border border-amber-300 bg-amber-50 px-1.5 shadow-amber-200 hover:bg-amber-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-700 min-[420px]:px-2 md:max-w-[395px]'
         : 'group grid grid-cols-2 items-center gap-0.5 rounded-2xl px-1 py-0.5 transition-all hover:-translate-y-0.5 active:scale-95 motion-reduce:transition-none sm:flex sm:h-10 sm:gap-1.5 sm:rounded-full sm:px-1.5'}
       style={home ? undefined : {
         background: '#fff',
@@ -130,12 +129,13 @@ export default function StarHud({ layout = 'default' }: StarHudProps) {
       }}
     >
       {balanceUnavailable ? (
-        <span className="col-span-2 text-xs font-bold">余额暂不可用</span>
+        <span className={home ? 'flex-1 text-xs font-bold' : 'col-span-2 text-xs font-bold'}>余额暂不可用</span>
       ) : home ? (
         <HomeBalances values={values} bumps={bumps} />
       ) : STAR_COLORS.map((c) => (
         <Chip key={c} color={c} value={values[c]} bumped={bumps[c]} />
       ))}
+      {home && endIcon}
       {!home && (
         <span
           className="mr-1 ml-0.5 hidden text-[11px] font-extrabold sm:inline"

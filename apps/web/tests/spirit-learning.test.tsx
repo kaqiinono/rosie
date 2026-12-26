@@ -2,11 +2,15 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { evolutionSummary, ids, PetTouch, practiceXp, SpiritEvolution, Talent, talents, type EvolutionEvent } from '@rosie/spirit-pets'
 import { Theme } from '@rosie/ui/themes'
+import { quoteRosieExchange } from '@rosie/rewards'
 import { advanceDays, frames, practice, sample } from '@/components/spirit-pets/previewGrowth'
 
 describe('灵宠练习成长', () => {
   it('按实际所得计算经验和白泽分享，番茄仅计入九尾狐', () => {
-    expect(practiceXp('star', 3)).toEqual({ gain: 0.6, share: 0.15 })
+    expect(practiceXp('star', 3)).toEqual({ gain: 0.2, share: 0.05 })
+    expect(practiceXp('star', 15)).toEqual({ gain: 1, share: 0.25 })
+    expect(practiceXp('star', 68)).toEqual({ gain: 4.53, share: 1.13 })
+    expect(quoteRosieExchange({ star: 15, moon: 0, sun: 0, cloud: 0 })).toBe(3)
     expect(practiceXp('moon', 8)).toEqual({ gain: 8, share: 2 })
     expect(practiceXp('sun', 2)).toEqual({ gain: 10, share: 2.5 })
     expect(practiceXp('cloud', 1)).toEqual({ gain: 1, share: 0.25 })
@@ -26,7 +30,7 @@ describe('灵宠练习成长', () => {
   it('模拟一周退化，恢复需要两个连续练习日，同日练习不重复计天', () => {
     const idle = advanceDays(sample, 7, false)
     expect(idle.baize).toMatchObject({ points: 314, peak: 4, lost: 1, satiety: 0 })
-    const repeated = practice(practice(idle, 8, 'star', 5), 8, 'cloud', 1)
+    const repeated = practice(practice(idle, 8, 'star', 15), 8, 'cloud', 1)
     expect(repeated.baize).toMatchObject({ lost: 1, recovery: 1 })
     expect(advanceDays(repeated, 2, false).baize?.recovery).toBe(0)
     const recovered = practice(advanceDays(repeated, 1, false), 9, 'moon', 2)

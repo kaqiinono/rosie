@@ -1,5 +1,5 @@
 import { arithmeticLines, writtenPuzzle } from '../lesson16-arithmetic'
-import { lessons, supplements, type Lesson16Source } from '../lesson16-sources'
+import { lessons, pretest, supplements, type Lesson16Source } from '../lesson16-sources'
 import { homeworkMultiply } from '../lesson16-homework-multiply'
 import { homeworkDivide } from '../lesson16-homework-divide'
 import { extraHomework } from '../lesson16-homework-extra'
@@ -12,6 +12,8 @@ import { group, shuffled, variant, type WorksheetLesson, type WorksheetRandom } 
 // In the two exclusion puzzles the third parameter is the digit forbidden in all empty cells.
 type Seed = readonly [number, number, number?]
 const seeds: Record<string, readonly Seed[]> = {
+  P2: [[569,8],[749,7],[479,9],[659,6],[319,8]],
+  P5: [[13,78],[13,79],[14,78],[14,79],[15,68],[16,67],[16,68],[16,69]],
   L1: [[30672,8],[37399,9],[79668,7],[40825,8],[18186,8],[46040,9]],
   L2: [[47,22],[19,53],[33,32],[13,77],[19,55],[49,22]],
   L3: [[44,82],[24,82],[23,62],[18,63],[12,95],[14,85]],
@@ -39,7 +41,7 @@ const seeds: Record<string, readonly Seed[]> = {
   S3: [[123,284,4],[121,186,2],[122,686,2],[107,295,3],[190,454,6],[314,233,2]],
   S4: [[147,643],[104,411],[120,438],[175,435],[171,144],[191,451]],
 }
-const sources = new Map([...lessons, ...supplements, ...homeworkMultiply, ...homeworkDivide, ...extraHomework].map(source => [source.id, source]))
+const sources = new Map([...pretest, ...lessons, ...supplements, ...homeworkMultiply, ...homeworkDivide, ...extraHomework].map(source => [source.id, source]))
 
 function generated(s: Lesson16Source, r: WorksheetRandom) {
   const [a, b, banned] = r.pick(seeds[s.id])
@@ -60,6 +62,8 @@ function generated(s: Lesson16Source, r: WorksheetRandom) {
     if (d === '/') return '/'
     if (banned !== undefined) return d === String(banned) || (!multiply && i === lines.length - 1) ? d : '?'
     const c = base[i][j]
+    // 乘数十位换成6或7后，补给积的个位以确定唯一解。原题十位为8，无需补给。
+    if (s.id === 'P5' && i === lines.length - 1 && j === digits.length - 1) return d
     if (s.id === 'L10' && i === 0 && (shift <= 3 ? j < shift : j >= shift)) return d
     if (s.id === 'L20' && (c === 'A' || c === 'B')) return c
     return c === '?' ? '?' : /[0-9]/.test(c) ? d : symbol(d)
@@ -104,6 +108,8 @@ export default {
   seq: 16, title: '乘除法数字谜',
   groups: [
     group('multiply', '乘法填框', [
+      item('range-fill', '由积的范围和末位补全竖式', 'P2'),
+      item('partial-widths', '由两行部分积的位数求积', 'P5'),
       item('carry', '从个位追踪进位', 'L1', 'H1'), item('short-parts', '两个两位部分积', 'L2'),
       item('length', '用部分积的位数试乘数', 'L3', 'H2'), item('units', '由两行部分积确定末位', 'L4'),
       item('two-digits', '从积的末两位倒推', 'L4-1'),

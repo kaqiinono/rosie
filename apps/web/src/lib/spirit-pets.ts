@@ -1,4 +1,4 @@
-import type { CompanionPreferences } from '@rosie/core'
+import type { CalcAnswer, CompanionPreferences } from '@rosie/core'
 import type { EvolutionEvent } from '@rosie/spirit-pets'
 import type { ElementId, Outfit, PetId } from '@rosie/spirit-pets'
 
@@ -28,6 +28,8 @@ export type Prompt = {
   subject: Subject
   prompt: string
   kind: 'number' | 'choice' | 'word'
+  calcKind?: CalcAnswer['kind']
+  math?: { title: string; finalQ: string; finalUnit: string }
   choices?: string[]
   label?: string
   hint?: string
@@ -45,6 +47,7 @@ export type SpiritAmounts = Record<ElementId, number>
 
 type SpiritProfile = {
   points: number
+  dailyGain?: number
   peak: number
   satiety: number
   rounds: number

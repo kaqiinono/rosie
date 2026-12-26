@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import type { CompanionPreferences, CompanionSubject, PracticePulse } from '@rosie/core/companion'
+import { spiritElementRates } from '@rosie/core/spirit-feeding'
 import { Badge } from '@rosie/ui/themes'
 import { SpiritSprite } from './SpiritSprite'
 import type { Outfit } from './Outfit'
@@ -11,6 +12,7 @@ import './companion.css'
 type Props = {
   id: PetId; stage: Stage; nick: string; outfit?: Outfit; prefs: CompanionPreferences
   pulse: PracticePulse; subject: CompanionSubject; silent?: boolean; compact?: boolean
+  sessionStars?: number
 }
 const words = {
   calc: ['一起算吧！','算对啦！','慢慢算，我陪你。','这回算对啦！','又爬高了一步！'],
@@ -33,7 +35,31 @@ export function signalText(subject: CompanionSubject, pulse: PracticePulse) {
   }
 }
 
-export function SpiritCompanion({ id, stage, outfit, nick, prefs, pulse, subject, silent, compact }: Props) {
+function StarExperience({ stars, animate }: { stars: number; animate: boolean }) {
+  const { xpStep, xp } = spiritElementRates.star
+  const segments = 5
+  const earned = Math.floor(stars / xpStep) * xp
+  const remainder = stars % xpStep
+  const filled = Math.floor(remainder * segments / xpStep)
+  // 续练时直接显示暂存的进度，后续跨过整圈才播放动画。
+  const [initial] = useState(earned)
+  return <div key={earned} role="img"
+    aria-label={`本场累计 ${earned} 点基础经验，再得 ${xpStep - remainder} 颗星星增加 ${xp} 点`}
+    className={animate && earned > initial ? 'spirit-exp spirit-exp-gain' : 'spirit-exp'}>
+    <svg aria-hidden="true" width="44" height="44" viewBox="0 0 44 44">
+      {Array.from({ length: segments }, (_, i) => (
+        <circle key={i} cx="22" cy="22" r="19.5" fill="none" pathLength={segments}
+          stroke={i < filled ? '#ffd363' : '#505b72'} strokeWidth="3.5" strokeLinecap="round"
+          strokeDasharray={`0.72 ${segments - 0.72}`} transform={`rotate(${(i + 0.14) * 360 / segments - 90} 22 22)`} />
+      ))}
+      <path d="M14 8.5h16L38 22l-8 13.5H14L6 22Z" fill="#ffd363" />
+      <text x="22" y="26" textAnchor="middle" fontSize="12" fontWeight="bold" fill="#4d2b0c">EXP</text>
+    </svg>
+    {earned > 0 && <strong aria-hidden="true">+{earned}</strong>}
+  </div>
+}
+
+export function SpiritCompanion({ id, stage, outfit, nick, prefs, pulse, subject, silent, compact, sessionStars }: Props) {
   const [bubble,setBubble] = useState<{ serial:number; text:string }>()
   const cooldown = useRef(0)
   const last = useRef(-1)
@@ -43,7 +69,7 @@ export function SpiritCompanion({ id, stage, outfit, nick, prefs, pulse, subject
   const enabled = prefs.mode !== 'off' && !silent && (!milestone || prefs.streaks)
   const speak = enabled && prefs.speech && (prefs.mode === 'lively' || important)
   const motion = enabled && prefs.actions && !prefs.reduce && (prefs.mode === 'lively' || important)
-  const text = signalText(subject,pulse)
+  const text = sessionStars !== undefined && milestone ? `连对 ${pulse.streak} 题！` : signalText(subject,pulse)
   useEffect(() => {
     if (!speak) return
     if (signal === 'answer_wrong' && Date.now() < cooldown.current && last.current !== serial) return
@@ -60,8 +86,9 @@ export function SpiritCompanion({ id, stage, outfit, nick, prefs, pulse, subject
     <span key={motion ? serial : 'rest'} className={'relative inline-flex ' + (motion ? action : '')}>
       <SpiritSprite id={id} outfit={outfit} stage={stage} size={compact ? 40 : 54}
         paused={!motion || prefs.mode !== 'lively'} alt={nick} />
-      {motion && important && <span aria-hidden className="absolute -top-1 right-0 text-sm">{accents[subject]}</span>}
+      {sessionStars === undefined && motion && important && <span aria-hidden className="absolute -top-1 right-0 text-sm">{accents[subject]}</span>}
     </span>
+    {sessionStars !== undefined && <StarExperience stars={sessionStars} animate={!silent && prefs.actions && !prefs.reduce} />}
     <div role="status" className={compact ? 'hidden md:inline-flex' : 'min-w-0'}>
       {speak && bubble?.serial === serial && bubble.text === text && <Badge size="2" color="teal">{text}</Badge>}
     </div>

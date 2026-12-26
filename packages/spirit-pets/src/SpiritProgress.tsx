@@ -76,6 +76,7 @@ export function SpiritResources({ id, wallet, bells = [] }: {
         {primary ? bells.length === 4 ? '四枚星铃都亮了！' : '四科经验的 25% 自动分享给白泽，每种元素点亮一枚星铃。'
           : diets[id].map(key => {
             const item = resources[key]
+            if ('xpStep' in item) return `每 ${item.xpStep} 颗星星获得 1 点基础经验，不扣星星。每天超过 10 点的部分减半，最多获得 15 点。`
             return `${item.step} 个${item.label}自动增加 ${item.xp} 点经验，不扣余额`
           })}
       </p>

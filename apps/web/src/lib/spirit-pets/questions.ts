@@ -1,5 +1,5 @@
 import type { CalcAnswer, CalcQuestion, MixedOp } from '@rosie/core'
-import { assembleMixed, blockById, formatAnswer, isMixedOpValid, replayQuestion, restoreInverseDisplay } from '@rosie/calc/utils/spirit-questions'
+import { formatAnswer, replayQuestion, restoreInverseDisplay, selectChallenge, type ChallengeEvidence } from '@rosie/calc/utils/spirit-questions'
 import { canTeachProblem } from '@rosie/math-kit/utils/teachable-problem'
 import { questionCounts, type Prompt, type Subject } from '../spirit-pets'
 
@@ -38,6 +38,7 @@ export type Pool = {
   english: { key: string; word: string; meaning: string | null; example: string | null }[]
   chinese: { key: string; char: string; pinyin: string; phrases: string[] | null }[]
   calc: { key: string; block?: string; mixed?: string; level: number; answer?: CalcAnswer }[]
+  calcEvidence?: ChallengeEvidence[]
   blocks: { id: string }[]
   mixed: MixedOp[]
   math: string[]
@@ -59,49 +60,34 @@ function choices(correct: string, pool: string[]) {
   return shuffle([correct, ...other.slice(0, 3)])
 }
 
-function arithmetic(pool: Pool, review: boolean) {
+function arithmeticPrompt(q: CalcQuestion): Question {
+  const numeric = q.answer.kind === 'int' || q.answer.kind === 'decimal'
+  return { key: q.signature, subject: 'calc', kind: numeric ? 'number' : 'word',
+    prompt: q.display, answer: formatAnswer(q.answer), calcKind: q.answer.kind,
+    label: numeric ? '填写计算结果' : q.answer.kind === 'fraction' ? '分数用 a/b 表示' : '商和余数用 … 隔开',
+    hint: '先找出要算的第一步，算完再用逆运算检查。' }
+}
+
+function arithmeticReview(pool: Pool) {
   const questions: Question[] = []
-  const seen = new Set<string>()
-  const ids = new Set(pool.blocks.map(b => b.id))
-  const mixed = (pool.mixed ?? []).filter(item => item.enabled && isMixedOpValid(item))
-  function append(q: CalcQuestion, advanced: boolean) {
-    const answer = formatAnswer(q.answer)
-    if (!q.signature || !answer || seen.has(q.signature)) return
-    seen.add(q.signature)
-    const numeric = q.answer.kind === 'int' || q.answer.kind === 'decimal'
-    questions.push({ key: q.signature, subject: 'calc', kind: numeric ? 'number' : 'word',
-      prompt: q.display, answer, advanced,
-      label: numeric ? '填写计算结果' : q.answer.kind === 'fraction' ? '分数用 a/b 表示' : '商和余数用 … 隔开',
-      hint: '先找出要算的第一步，算完再用逆运算检查。' })
-  }
   for (const source of pool.calc) {
-    if (!review && (ids.size || mixed.length) && !ids.has(source.block ?? '') &&
-        !mixed.some(item => item.id === source.mixed)) continue
     try {
       const q = replayQuestion({ signature: source.key, level: source.level === 99 ? 'C' : source.level,
         blockId: source.block, mixedOpId: source.mixed })
       if (!q) continue
-      if (review && source.answer) {
+      if (source.answer) {
         const inverse = source.answer.kind === 'int' && restoreInverseDisplay(source.key, source.answer)
         if (inverse) q.display = inverse
         if (inverse || source.answer.kind === q.answer.kind) q.answer = source.answer
       }
-      append(q, false)
+      questions.push(arithmeticPrompt(q))
     } catch { /* Retired expressions stay in their original history. */ }
-  }
-  if (!review) {
-    const generators = [...ids].map(id => blockById(id)).flatMap(b => b ? [() => b.generateSingle()] : [])
-    for (const op of mixed) generators.push(() => assembleMixed(op))
-    for (let i = 0; generators.length && i < 50; i++) {
-      const generate = generators[Math.floor(Math.random() * generators.length)]
-      try { append(generate(), true) } catch { /* Skip retired strategy combinations. */ }
-    }
   }
   return questions
 }
 
 async function questions(pool: Pool, subject: Subject, review: boolean): Promise<Question[]> {
-  if (subject === 'calc') return arithmetic(pool, review)
+  if (subject === 'calc') return arithmeticReview(pool)
   if (subject === 'math') {
     const { SEA_POOL } = await import('@rosie/math/utils/sea-data')
     const practiced = new Set(pool.math)
@@ -110,6 +96,7 @@ async function questions(pool: Pool, subject: Subject, review: boolean): Promise
     for (const { problem: p, lessonId } of SEA_POOL) {
       if (!lessons.has(lessonId) || !canTeachProblem(p)) continue
       items.push({ subject, key: p.id, prompt: p.text, kind: 'number',
+        math: { title: p.title, finalQ: p.finalQ, finalUnit: p.finalUnit },
         label: [p.finalQ, p.finalUnit].filter(Boolean).join(' · '),
         answer: String(p.finalAns), advanced: !practiced.has(p.id),
         hint: '圈出已知条件，想想先求什么，再列式。' })
@@ -191,6 +178,7 @@ export async function prepareDeck(pool: Pool, subject: Subject | 'all', review: 
   const n = questionCounts[subject]
   const weak = new Set(pool.mistakes.filter(m => m.subject === subject && !m.mastered).map(m => m.target))
   const avoid = new Set([...pool.recent, ...pool.mistakes.filter(m => due(m, pool.day)).map(m => m.target)])
+  if (subject === 'calc') return selectChallenge(pool, weak, avoid, n).map(arithmeticPrompt)
   const all = shuffle(await questions(pool, subject, false))
     .sort((a, b) => Number(avoid.has(a.key)) - Number(avoid.has(b.key)))
   const selected = new Map<string, Question>()

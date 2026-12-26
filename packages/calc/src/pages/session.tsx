@@ -1626,7 +1626,8 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
       <DarkScope>
         <main className="calc-practice" aria-label="口算练习">
           <CalcSessionStatusBar
-            companion={!done && <PracticeCompanion subject="calc" pulse={pulse} compact silent={settings.immersiveMode} />}
+            companion={!done && <PracticeCompanion subject="calc" pulse={pulse} sessionStars={coinsTotal}
+              compact silent={settings.immersiveMode} />}
             onExit={handleSessionExit}
             exitLabel={onReturnToTask ? '收起' : '退出'}
             onStash={done ? undefined : () => void handleStash()}

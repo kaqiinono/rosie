@@ -42,6 +42,7 @@ The editor adapters re-export the same image, color and font rules from `@rosie/
 今日计划的沉浸练习通过 `ScratchPadSession` 的 `planPractice` 启用 `PlanScratchWorkspace`。
 它和普通草稿纸复用题干、作答组件与画布。收起题卡时保留作答状态和笔迹坐标，纸张底纹仅用于显示。
 数值题可在 `Problem.answerLabels` 按小问顺序提供填空短标签，完整题干、无障碍名称与判题继续使用原题数据。
+灵宠挑战由 Web 通过 `ScratchPadOverlay` 传入自有题卡和临时笔迹，复用 `PlanPrompt` 与 `NumericAnswerPanel`。服务端判题时由调用方控制 `submitting`，无需提供标准答案或创建数学练习记录。
 「不会做」和检查答案共用当次作答及草稿提交，提交成功后由练习队列接管题解。
 
 - `hooks/**` — `useMathPracticeStats/Wrong/RotatingReview/WeeklyLessonReview/WeeklyPlan`,
