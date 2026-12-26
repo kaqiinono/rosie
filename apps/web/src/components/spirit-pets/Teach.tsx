@@ -130,7 +130,7 @@ function Exercise({ question, mode, busy, submit }: {
   const ready = (!guide || choice === 0) && !!answer.trim() && (mode !== 'explain' || !!note.trim() || !!lines.length)
   return <StickerCard className="grid gap-4">
     <Badge>{subjectNames[question.subject]} · {modes[mode]}</Badge>
-    <LessonPrompt {...question} />
+    <LessonPrompt {...question} selection={answer} />
     {guide && <>
       <strong>第一步，选个方法</strong>
       {order.map(i => <Button key={i} size="3" disabled={busy} variant={choice === i ? 'solid' : 'soft'}

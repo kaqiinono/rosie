@@ -147,14 +147,14 @@ function QuestionBoard({ question, target, onDraftStatus, poem, onSubmit, disabl
   const guided = character && mode !== 'independent'
   const cell = guided ? { ...traceCell, writingAids: cells[0].writingAids } : cells[0]
   useEffect(() => {
-    if (character || review || drawing) return
+    if (guided || review || drawing) return
     const timer = setTimeout(() => {
       cells.forEach((item, index) => {
         if (item.strokes.length && !practiceOutcome(question, index, item.writingAids)) readInk(item.strokes)
       })
     }, 450)
     return () => clearTimeout(timer)
-  }, [cells, character, drawing, review, question])
+  }, [cells, guided, drawing, review, question])
 
   function store(index: number, value: SpecialCell) {
     const next = [...session.current.cells]
@@ -213,7 +213,7 @@ function QuestionBoard({ question, target, onDraftStatus, poem, onSubmit, disabl
       const batch = crypto.randomUUID()
       await onSubmit(async () => snapshot.map((item, index) => {
         const strokes = limit >= 192 ? item.strokes : item.strokes.map(stroke => compactStroke(stroke, limit))
-        if (character || item.skipped || practiceOutcome(question, index, item.writingAids)) return { ...item, strokes }
+        if (guided || item.skipped || practiceOutcome(question, index, item.writingAids)) return { ...item, strokes }
         // No model wait on the save path. Only evidence for this exact final ink is reused.
         return { ...item, strokes, evidence: { batch, local: readInk(strokes).result } }
       }))

@@ -28,21 +28,21 @@ export async function middleware(request: NextRequest) {
   }
 
   const ip = clientIpFromHeaders(request.headers)
-  const started = pathname === '/api/time-tree' ? performance.now() : undefined
+  const timingHeader = pathname === '/api/time-tree' ? 'X-Tree-Rate-Limit-Ms'
+    : pathname === '/api/spirit-pets/activity' ? 'X-Activity-Rate-Limit-Ms' : undefined
+  const started = timingHeader ? performance.now() : 0
   const identity = `${ip}:${pathname}`
   const policy = getRateLimitPolicy(pathname)
   const distributed = await isDistributedRateLimited({ identity, pathname, policy })
   const limited = distributed ?? isLocallyRateLimited(identity, policy)
 
-  if (limited) {
-    return NextResponse.json(
+  const response = limited
+    ? NextResponse.json(
       { error: 'too_many_requests', message: '请求过于频繁，请稍后再试' },
       { status: 429 },
     )
-  }
-
-  const response = NextResponse.next()
-  if (started !== undefined) response.headers.set('X-Tree-Rate-Limit-Ms', String(Math.round(performance.now() - started)))
+    : NextResponse.next()
+  if (timingHeader) response.headers.set(timingHeader, String(Math.round(performance.now() - started)))
   return response
 }
 

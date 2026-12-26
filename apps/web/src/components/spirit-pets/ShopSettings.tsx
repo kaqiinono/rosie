@@ -7,6 +7,7 @@ import { AppDialog, PageShell, StickerCard } from '@rosie/ui'
 import { Badge, Button, Checkbox, Spinner, TextField } from '@rosie/ui/themes'
 import { elements, FoodArt, resources } from '@rosie/spirit-pets'
 import { ParentPin, Quantity } from './ShopControls'
+import { ChallengeSettings } from './ChallengeSettings'
 import { CompanionSettings } from './CompanionSettings'
 import { ShopHistory } from './ShopHistory'
 
@@ -19,10 +20,11 @@ export function ShopSettings() {
   const model = useRosieWallet()
   const { data, owner, error, unknown, refresh, notice } = model
   const [message, setMessage] = useState('')
-  return <PageShell title="灵宠消费设置" backHref="/setting" tone="mint"
+  return <PageShell title="灵宠设置" backHref="/setting" tone="mint"
     actions={<Button asChild variant="soft"><Link href="/spirit-pets/shop">进入小铺</Link></Button>}>
     <div className="mx-auto grid max-w-3xl gap-4 pb-8">
       {owner && <CompanionSettings key={owner} owner={owner} />}
+      {owner && <ChallengeSettings key={owner} owner={owner} />}
       {(message || notice) && <p role="status">{message || notice}</p>}
       {error || unknown ? <Button onClick={() => void refresh()}>同步钱包并核对回执</Button>
         : data && owner ? <SettingsForm key={owner + '/' + data.revision} owner={owner} model={model}

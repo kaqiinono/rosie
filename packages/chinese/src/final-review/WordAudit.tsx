@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useState } from 'react'
 import { AppDialog } from '@rosie/ui'
+import { QuizBlankText } from '../components/chars/QuizBlankSentence'
 import { Badge, Button, TextField } from '@rosie/ui/themes'
 import { wordSamples, type WordAuditRow, type WordCoverage } from './wordBank'
 import type { Results } from './useReviewProgress'
@@ -65,7 +66,7 @@ function AuditContent({ rows, coverage, results }: {
           <strong className="text-xl">{row.word}</strong>{row.pinyin}
           <Badge color={row.outside ? 'red' : 'teal'}>{row.category}</Badge>
           {row.evidence.length > 1 && <Badge color="orange">样题复现</Badge>}
-          <span>{row.advice}</span>
+          <span><QuizBlankText display={row.advice} /></span>
         </div>
         {row.note && <p className={row.outside ? 'text-red-800' : 'text-text-secondary'}>{row.note}</p>}
         <p className="text-sm text-text-secondary">{row.lesson} · {row.sources.join('、')}

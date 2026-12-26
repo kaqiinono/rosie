@@ -2,6 +2,9 @@ import { useMemo, useRef, useState } from 'react'
 import { AppDialog } from '@rosie/ui'
 import { Button } from '@rosie/ui/themes'
 import { chineseSpecialPlanProgressStore } from '../special/plans'
+import { FavoriteButton } from '../favorites/FavoriteButton'
+import { reviewReward } from './reviewReward'
+import { topics } from './types'
 import { ReviewPractice } from './ReviewPractice'
 import { exerciseBank } from './exerciseBank'
 import { chooseRound, isPictureWriting, resultOf, sourceId } from './sections'
@@ -106,16 +109,23 @@ export function useTrainingRound(items: ReviewItem[], progress: ReturnType<typeo
         </span>}
         <Button disabled={saving || writingBusy} color="gray" variant="soft" onClick={close}>{done ? '返回' : '稍后续练'}</Button>
       </div>}>
+      {active && <div className="mb-2 flex justify-end">
+        <FavoriteButton question={{ book:'g2a', question_key:'review:' + active.id,
+          category: active.story ? '看图写话' : topics[active.topic][0], title: active.title + ' · ' + active.prompt,
+          payload:{ type:'review', item:active, ...reviewReward(active) } }} />
+      </div>}
       {active ? <ReviewPractice key={active.id} owner={progress.userId} onWritingBusy={setWritingBusy} item={active} saving={saving} remaining={queue.length} completed={completed} draftKey={draftKey}
         onContinue={submitted ? () => {
           setFeedbackId(undefined)
           if (!queue.length) setFinished(true)
         } : undefined}
-        onMark={async (result, manual) => {
+        onMark={async (result, manual, attempted) => {
           if (submitted) return
           if (active.spelling) setFeedbackId(active.id)
           const id = sourceId(active.id)
-          if (await save(queue.slice(1), { [id]: result })) {
+          const scored = result === 'correct' || (result === 'self' && attempted && !manual &&
+            !active.story && active.topic !== 'reading')
+          if (await save(queue.slice(1), { [id]: result }, progress.skip, scored ? active : undefined)) {
             clearDraft()
             setSentToParent(!!manual)
             if (manual) sharedProgressChanged.current = true

@@ -1,5 +1,6 @@
 import type { CalcAnswer, CalcProblemState, CalcQuestion, MixedOp } from '@rosie/core'
 import { parseSignature } from './calc-ast'
+import { checkAnswer } from './calc-answer'
 import { addHasCarry, hasAnyCarry, needsDivMidRemainder, subHasBorrow } from './calc-block-gens'
 import { blockById } from './calc-blocks'
 import { conceptKeyOf } from './calc-concept-key'
@@ -14,6 +15,33 @@ export type ChallengeEvidence = Pick<CalcProblemState,
 
 type History = { key: string; block?: string; mixed?: string; level: number; answer?: CalcAnswer }
 type Candidate = { question: CalcQuestion; concept: string; priority: number; tie: number }
+
+// An inverse question's original signature contains the hidden operand. Reconstruct
+// the equivalent operation solely from numbers already visible on the card.
+function inverseExpression(display: string) {
+  const match = /^(□|\d+)\s*([+−×÷])\s*(□|\d+)\s*=\s*(\d+)$/.exec(display)
+  if (!match) return
+  const [, left, op, right, result] = match
+  const known = left === '□' ? right : left
+  if (op === '+') return `sub(${result},${known})`
+  if (op === '×') return `div(${result},${known})`
+  if (op === '−') return left === '□' ? `add(${result},${known})` : `sub(${known},${result})`
+  return left === '□' ? `mul(${result},${known})` : `div(${known},${result})`
+}
+
+/** Expose only a replayable expression, including for decks saved before source attribution. */
+export function challengeFormula(key: string, display: string, answer: string, sourceBlockId?: string) {
+  const inverse = display.includes('□')
+  const signature = inverse ? inverseExpression(display) : key
+  if (!signature) return
+  const blockId = sourceBlockId ?? (answer.includes('…') ? 'div:rem'
+    : answer.includes('.') ? (answer.split('.')[1].length === 2 ? 'dec:add2' : 'dec:add1') : undefined)
+  try {
+    const q = replayQuestion({ signature, blockId, level: 0 })
+    if (!q || (!inverse && q.display !== display) || !checkAnswer(answer, q.answer)) return
+    return { signature, blockId }
+  } catch { /* Unsupported historical formats retain manual entry. */ }
+}
 
 // Prefer a harder example within a familiar source, without unlocking another block.
 function difficulty(q: CalcQuestion) {
@@ -62,8 +90,8 @@ export function selectChallenge(
       }
       const status = row && learningStatusFromEvidence(row)
       const source = op?.id ?? block?.id
-      if (op) generators.set(op.id, () => assembleMixed(op))
-      else if (block) generators.set(block.id, () => block.generateSingle())
+      if (op) generators.set(op.id, () => ({ ...assembleMixed(op), sourceMixedOpId: op.id }))
+      else if (block) generators.set(block.id, () => ({ ...block.generateSingle(), sourceBlockId: block.id }))
       if (source && (status === 'mastered' || status === 'fluent')) mastered.add(source)
 
       const base = { question: q, concept, tie: Math.random() }

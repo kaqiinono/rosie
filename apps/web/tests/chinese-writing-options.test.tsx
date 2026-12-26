@@ -4,7 +4,7 @@ import { OptionalWritingHint, WritingOptionsButton, WritingOptionsProvider } fro
 import type { WritingSummary } from '../../../packages/chinese/src/components/chars/CharWriter'
 
 const state = vi.hoisted(() => ({
-  id: 'child', addWrong: vi.fn(), markResolved: vi.fn(),
+  id: 'child', addWrong: vi.fn(), markResolved: vi.fn(), credit: vi.fn().mockResolvedValue(undefined),
   unresolved: [] as { itemKey: string; wrongKind: string }[],
 }))
 vi.mock('@rosie/core', async importOriginal => ({
@@ -12,6 +12,8 @@ vi.mock('@rosie/core', async importOriginal => ({
   useAuth: () => ({ user: { id: state.id } }),
 }))
 vi.mock('../../../packages/chinese/src/hooks/useChineseWrong', () => ({ useChineseWrong: () => state }))
+vi.mock('../../../packages/chinese/src/favorites/FavoriteButton', () => ({ FavoriteButton: () => null }))
+vi.mock('../../../packages/chinese/src/utils/chineseRewards', () => ({ creditCharacters: state.credit }))
 vi.mock('../../../packages/chinese/src/components/chars/CharWriter', () => ({
   default: ({ onQuizComplete }: { onQuizComplete?: (summary: WritingSummary) => void }) =>
     onQuizComplete ? <>
@@ -76,9 +78,11 @@ it('开关按账号保留，主动完成后仅对挑战记录计错、消错', (
   fireEvent.click(screen.getByText('写错一笔'))
   expect(screen.getByText('本次挑战得分 0 / 1')).toBeInTheDocument()
   expect(state.addWrong).toHaveBeenCalledWith('g2a::谢::challenge', 'char', 'stroke')
+  expect(state.credit).not.toHaveBeenCalled()
   state.unresolved = [{ itemKey: 'g2a::谢::challenge', wrongKind: 'stroke' }]
   fireEvent.click(screen.getByText('再试一次'))
   fireEvent.click(screen.getByText('独立写对'))
   expect(screen.getByText('本次挑战得分 1 / 1')).toBeInTheDocument()
   expect(state.markResolved).toHaveBeenCalledWith('g2a::谢::challenge', 'stroke')
+  expect(state.credit).toHaveBeenCalledWith('child', 'g2a', ['write:谢'])
 })

@@ -19,6 +19,7 @@ vi.mock('@/components/workbook-preview/recognition', () => ({
     }),
 }))
 vi.mock('@rosie/core', () => ({
+  refreshSessionStore: vi.fn().mockResolvedValue(undefined),
   supabase: { auth: { getSession: async () => ({ data: { session: { user: { id: 'child' } } } }) }, rpc },
 }))
 
@@ -78,7 +79,7 @@ it('手动切题后不受上一次识别延迟跳转影响', async () => {
 it('落笔、停笔和换格不上传，切题、批改和离开分别提交最新草稿', async () => {
   const initial = fresh()
   const target = {owner:'child',page:pages[0],revision:0,initial,wrong:[]}
-  const view = (practice: typeof initial) => <SaveIndicator target={target} practice={practice} statuses={['未写完','未做']}/>
+  const view = (practice: typeof initial) => <SaveIndicator target={target} sheet={sheet} practice={practice} statuses={['未写完','未做']}/>
   const { rerender,unmount } = render(view(initial))
   const draft = { ...initial, answers: { [first.key]: {strokes:ink(8),text:'非'} } }
   rerender(view(draft))
@@ -105,7 +106,7 @@ it('已交页再次批改后能结束等待同步，纯浏览不重写成绩', a
   const initial = {...fresh(),checked:{0:true,1:true}}
   const target = {owner:'child',page:pages[0],revision:1,initial,wrong:[]}
   const onSaved = vi.fn()
-  const view = (practice: typeof initial) => <SaveIndicator target={target} practice={practice}
+  const view = (practice: typeof initial) => <SaveIndicator target={target} sheet={sheet} practice={practice}
     statuses={['答对了','答对了']} onSaved={onSaved}/>
   const { rerender } = render(view(initial))
   rerender(view({...initial,index:1}))
@@ -114,4 +115,5 @@ it('已交页再次批改后能结束等待同步，纯浏览不重写成绩', a
   rerender(view(rechecked))
   await act(async () => { await waitForWorkbookSave('child') })
   expect(onSaved.mock.calls.at(-1)?.[0]).toBe(rechecked)
+  expect(rpc.mock.calls[0][1].p_attempt.cloudAnswers).toEqual({0:'write',1:'write'})
 })

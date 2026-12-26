@@ -4,7 +4,7 @@ import PracticeBoard from '../../../packages/chinese/src/special/PracticeBoard'
 import RecitationPractice from '../../../packages/chinese/src/special/RecitationPractice'
 import { practiceOutcome, type SpecialCell } from '../../../packages/chinese/src/special/types'
 import { startPractice, submitPractice } from '../../../packages/chinese/src/special/client'
-import { recognizeInk } from '../../../packages/chinese/src/special/recognizeInk'
+import { readInk } from '../../../packages/chinese/src/special/inkReader'
 
 vi.mock('@rosie/core', async importOriginal => ({
   ...await importOriginal<typeof import('@rosie/core')>(),
@@ -14,8 +14,9 @@ vi.mock('../../../packages/chinese/src/special/client', () => ({
   startPractice: vi.fn(), submitPractice: vi.fn(), loadSpecialPlanProgress: vi.fn(),
   previewPractice: vi.fn().mockResolvedValue({ question: null, stamp: 'end' }),
 }))
-vi.mock('../../../packages/chinese/src/special/recognizeInk', () => ({
-  preloadInkDictionary: vi.fn(), recognizeInk: vi.fn().mockResolvedValue('一'),
+vi.mock('../../../packages/chinese/src/favorites/FavoriteButton', () => ({ FavoriteButton: () => null }))
+vi.mock('../../../packages/chinese/src/special/inkReader', () => ({
+  readInk: vi.fn(() => ({ result: { trace: '丨', ocr: null, score: 0, ambiguous: true } })),
 }))
 vi.mock('../../../packages/chinese/src/components/chars/WritingLayers', () => ({
   WritingGrid: () => null, WritingLayers: () => null,
@@ -37,7 +38,7 @@ function writeStroke(pad: HTMLElement) {
 }
 
 describe('专项书写提交', () => {
-  it('独立写接受任意笔迹，保留原笔画且不识别、判错或待批', async () => {
+  it('独立写保留原笔迹和本机识别证据，跟写只记辅助练习', async () => {
     const saved = vi.fn()
     render(<PracticeBoard question={question} onSubmit={async prepare => { saved(await prepare()) }} />)
     const submit = screen.getByRole('button', { name: '写好了' })
@@ -49,8 +50,10 @@ describe('专项书写提交', () => {
     const [cell]: SpecialCell[] = saved.mock.calls[0][0]
     expect(cell.strokes).toEqual([[{ x: 200, y: 100 }, { x: 200, y: 900 }]])
     expect(cell.recognized).toBeNull()
-    expect(recognizeInk).not.toHaveBeenCalled()
-    expect(practiceOutcome(question, 0, cell.writingAids, cell.guided)).toBe('practice')
+    expect(readInk).toHaveBeenCalledWith(cell.strokes)
+    expect(cell.evidence?.local).toEqual({ trace: '丨', ocr: null, score: 0, ambiguous: true })
+    expect(practiceOutcome(question, 0, cell.writingAids, cell.guided)).toBeUndefined()
+    expect(practiceOutcome(question, 0, [], true)).toBe('assisted')
     expect(practiceOutcome(question, 0, ['trace'], true)).toBe('assisted')
   })
 

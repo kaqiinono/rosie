@@ -5,7 +5,7 @@ import { todayStr } from '@rosie/core'
 import { CharQuizRunner, buildTodayQuizItems, useChineseContext } from '@rosie/chinese'
 
 export default function ChineseCharQuizPage() {
-  const { weeklyPlan, recordBatch, updateDayProgress, lessonGroups, charByKey, masteryMap, isCharDataReady } =
+  const { weeklyPlan, recordBatch, rewardChars, updateDayProgress, lessonGroups, charByKey, masteryMap, isCharDataReady } =
     useChineseContext()
   const today = todayStr()
   const todayPlan = weeklyPlan?.days.find((d) => d.date === today)
@@ -61,7 +61,8 @@ export default function ChineseCharQuizPage() {
           const recognized = results.flatMap(({ charKey, correct, answeredAt }, index) =>
             items[index]?.track === 'recognize' ? [{ charKey, correct, answeredAt, track: 'recognize' as const }] : [],
           )
-          if (recognized.length) recordBatch(recognized)
+          if (recognized.length) recordBatch(recognized, 'session')
+          rewardChars(results.map(result => ({ ...result, track: 'recognize' })))
           const prev = weeklyPlan?.progress[today]
           const now = new Date().toISOString()
           void updateDayProgress(today, {

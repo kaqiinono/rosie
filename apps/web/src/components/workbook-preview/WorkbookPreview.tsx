@@ -1,8 +1,9 @@
 'use client'
 
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { bookByPage, progress, resumePage, shelfHref, stageLabels } from '@rosie/workbook'
+import { ChineseFavoriteButton, isChineseBookSlug, type ChineseWorkbookQuestion } from '@rosie/chinese'
 import { useWritingOptions, WritingOptionsButton } from '@rosie/chinese/writing-options'
 import { useAuth } from '@rosie/core'
 import {
@@ -18,9 +19,9 @@ import { Badge, Button, Progress, Spinner } from '@rosie/ui/themes'
 import AnswerEditor from './AnswerEditor'
 import { needsReview } from './cloudReview'
 import Paper from './Paper'
-import { cells, graded, nextStrokeQuestion, summarize, type Cell } from './practice'
+import { cells, fresh, graded, nextStrokeQuestion, summarize, type Cell } from './practice'
 import { sheets as samples, type Sheet } from './sheets'
-import { SaveIndicator, type Target } from '../workbook/SaveIndicator'
+import { chineseAnswers, SaveIndicator, workbookRewardKind, type Target } from '../workbook/SaveIndicator'
 import { useLibrary } from '../workbook/useLibrary'
 import PageImages, { OriginalSheet } from '../workbook/PageImages'
 import { ReadingText, showReadingSolution } from '../workbook/ReadingExercise'
@@ -32,24 +33,40 @@ export default function WorkbookPreview() {
   return <Session key={user?.id} owner={user?.id ?? ''} />
 }
 
-export function Session({ owner, target, sheets = samples, onRevision }: { owner:string; onRevision?: () => void; target?:Target; sheets?:Sheet[] }) {
+type Drill = ChineseWorkbookQuestion & {
+  finish: (correct:boolean, message?:string) => void
+  onBusy: (value:boolean) => void
+}
+
+export function Session({ owner, target, sheets = samples, onRevision, drill }: { owner:string; drill?:Drill; onRevision?: () => void; target?:Target; sheets?:Sheet[] }) {
   const [page,setPage] = useState(0)
   const [sending,setSending] = useState(false)
   const [zoom,setZoom] = useState(false)
   const [pan,setPan] = useState(false)
   const [listOpen,setListOpen] = useState(false)
-  const [autoStroke,setAutoStroke] = useState(true)
+  const [autoStroke,setAutoStroke] = useState(!drill)
   const [pendingStroke,setPendingStroke] = useState<number>()
   const [revealed,setRevealed] = useState<Record<string,boolean>>({})
   const listButton = useRef<HTMLButtonElement>(null)
   const sheet = sheets[page]
   const { autoSkip,showMarks } = useWritingOptions()
   const { practice: stored,select,write,type,check,busy,reading,stop,ocr,retryOcr,
-    allowPageReview,setAllowPageReview,mark,markParent,skip,finishGuide,retryQuestion,cancelAdvance,inkFeedback } = usePractice(page,owner,sheets,target?.initial,autoSkip)
+    allowPageReview,setAllowPageReview,mark,markParent,skip,finishGuide,retryQuestion,cancelAdvance,inkFeedback } = usePractice(
+      page,owner,sheets,target?.initial ?? (drill ? {...fresh(),index:drill.index} : undefined),autoSkip,!!drill,
+    )
   const { index } = stored
   const q = sheet.questions[index]
   const summary = summarize(sheet,stored)
   const { statuses,score,complete } = summary
+  const drillCorrect = !!drill && !busy && !reading && !!chineseAnswers(sheet,stored,statuses).cloudAnswers[index]
+  const submittedToParent = !!stored.reviews[index]?.manualId
+  useEffect(() => {
+    drill?.onBusy(busy || reading || sending)
+  },[drill,busy,reading,sending])
+  useEffect(() => {
+    if (drillCorrect) drill?.finish(true)
+    else if (submittedToParent) drill?.finish(false,'已交家长批改')
+  },[drill,drillCorrect,submittedToParent])
   const givenVisible = (cell: Cell) => autoSkip || !!revealed[page + ':' + cell.key] ||
     (!!stored.checked[cell.question] && (graded(statuses[cell.question]) || statuses[cell.question] === '待复核'))
   const currentCells = cells(q,index)
@@ -94,7 +111,7 @@ export function Session({ owner, target, sheets = samples, onRevision }: { owner
   }
   const previous = neighbor(-1)
   const next = neighbor(1)
-  const nextStroke = q.stroke ? nextStrokeQuestion(sheet, practice) : -1
+  const nextStroke = !drill && q.stroke ? nextStrokeQuestion(sheet, practice) : -1
   function pauseStroke() { setPendingStroke(undefined) }
   const pending = Object.values(practice.reviews).filter(r => r?.pending).length
   const failure = Object.values(practice.reviews).find(r => r?.error)?.error
@@ -120,6 +137,7 @@ export function Session({ owner, target, sheets = samples, onRevision }: { owner
   const prior = practice.priorSummary
   const scoreText = score === null ? '尚未计分' : `已判 ${summary.total} 题 · 答对 ${summary.right} 题 · 正确率 ${score}%`
   function navigation(action?: ReactNode) {
+    if (drill) return <div className="flex justify-center">{action}</div>
     return <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-3">
       <Button aria-label="上一题" color="gray" variant="soft" size="3" disabled={previous < 0} onClick={() => showQuestion(previous)}>
         <ChevronLeft size={18}/> <span className="hidden min-[400px]:inline">上一题</span>
@@ -139,7 +157,14 @@ export function Session({ owner, target, sheets = samples, onRevision }: { owner
           currentCells[active]?.field.fixedAnswer !== undefined ? currentCells[active].field.before :
           currentCells.length > 1 ? `第 ${active+1} / ${currentCells.length} 格` : ''}</span>}
       </div>
-      {q.stroke && <Button size="2" variant="soft" color={autoStroke ? 'teal' : 'gray'}
+      {target && book?.subject === '语文' && isChineseBookSlug(book.stage) && !q.guide &&
+        <ChineseFavoriteButton compact question={{
+          book:book.stage, question_key:'workbook:'+target.page.key+':'+index,
+          title:target.page.group+' · 第'+target.page.page+'页 第'+(index+1)+'题 · '+(q.daily?.word ?? q.title),
+          category:'练习册 · '+(sheet.readingPage ? '阅读' : q.daily ? '练词' : q.stroke ? '笔顺' : target.page.group.slice(0,32)),
+          payload:{type:'workbook',page:target.page.key,index,kind:workbookRewardKind(sheet,index)},
+        }}/>}
+      {!drill && q.stroke && <Button size="2" variant="soft" color={autoStroke ? 'teal' : 'gray'}
         aria-pressed={autoStroke} onClick={() => setAutoStroke(!autoStroke)}>
         自动下一题 · {autoStroke ? '开' : '关'}
       </Button>}
@@ -194,9 +219,9 @@ export function Session({ owner, target, sheets = samples, onRevision }: { owner
       givenVisible={givenVisible} onReveal={cell => setRevealed(prev => ({ ...prev, [page + ':' + cell.key]: true }))}
       onActivate={i => select(index,i)} onWrite={write} onText={type}
       onMark={sheet.readingPage ? mark : undefined}
-      parent={target && sheet.readingPage && !q.readingControl ? {
-        owner, questionKey: target.page.key + ':' + index, busy, sending, setSending, markParent,
-        synced: synced === stored, onRevision,
+      parent={(target || drill) && sheet.readingPage && !q.readingControl ? {
+        owner, questionKey: (target?.page.key ?? drill?.page) + ':' + index, busy, sending, setSending, markParent,
+        synced: !!drill || synced === stored, onRevision,
       } : undefined}
       navigation={navigation} disabled={busy || reading} onCheck={() => void check(index)} />}
     {!busy && !reading && !q.region && needsCloud(index) &&
@@ -204,7 +229,7 @@ export function Session({ owner, target, sheets = samples, onRevision }: { owner
     {busy && <div className="flex justify-center">
       <Button variant="soft" color="gray" onClick={stop}><Spinner/>停止批改 · 剩 {pending} 题</Button>
     </div>}
-    {target && !q.stroke && !practice.reviews[index]?.manualId && practice.checked[index] && statuses[index]==='再想想' &&
+    {(target || drill) && !q.stroke && !practice.reviews[index]?.manualId && practice.checked[index] && statuses[index]==='再想想' &&
       <div className="text-center"><Button color="orange" variant="soft" disabled={busy || reading} onClick={retryQuestion}>
         清空这题重新练
       </Button></div>}
@@ -215,8 +240,21 @@ export function Session({ owner, target, sheets = samples, onRevision }: { owner
       </div>}
   </div>
 
+  if (drill) return <div className="space-y-3" inert={sending}>
+    {(sheet.readingPage || (q.region && !q.selfOnly && !q.reviewOnly)) && <div className="flex flex-wrap items-center gap-2 text-sm">
+      <span>{sheet.readingPage ? '检查时可将本题笔迹和开放题作答发给智谱。' : '批改时可将本题题图和笔迹发给智谱。'}</span>
+      <Button variant="soft" color="gray" aria-pressed={allowPageReview} disabled={busy}
+        onClick={() => setAllowPageReview(!allowPageReview)}>
+        {allowPageReview ? '撤销授权' : '授权发送本题'}
+      </Button>
+    </div>}
+    {sheet.readingPage && <ReadingText page={sheet.readingPage} question={q} practice={practice} status={statuses[index]}
+      disabled={busy || reading} onText={type} onActivate={i => select(index,i)}/>}
+    {editor}
+  </div>
+
   if (target && q.guide) return <PageShell title={sheet.name} backHref={shelf} width="narrow"
-    actions={<SaveIndicator target={target} practice={stored} statuses={statuses} onSaved={setSynced}/>}>
+    actions={<SaveIndicator sheet={sheet} target={target} practice={stored} statuses={statuses} onSaved={setSynced}/>}>
     <StickerCard className="space-y-3">
       <div className="flex items-center justify-between">
         <strong>考点和例题 · 阅读不计分</strong>
@@ -238,7 +276,7 @@ export function Session({ owner, target, sheets = samples, onRevision }: { owner
         <StickerCard size="sm" className="min-w-0">{editor}</StickerCard>
       </div> : <StickerCard size="sm">{editor}</StickerCard>}
       {target ? <div className="flex flex-wrap items-center justify-between gap-2">
-        <SaveIndicator target={target} practice={stored} statuses={statuses} onSaved={setSynced}/>
+        <SaveIndicator sheet={sheet} target={target} practice={stored} statuses={statuses} onSaved={setSynced}/>
         {Object.values(practice.checked).some(Boolean) && !(q.region && lines.length > 0) &&
           <PageImages owner={owner} page={target.page}
             visibleAnswers={sheet.readingPage ? statuses.map((s,i) => showReadingSolution(practice,i,s)) : undefined}/>}

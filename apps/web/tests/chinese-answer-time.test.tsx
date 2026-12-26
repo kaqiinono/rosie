@@ -4,6 +4,8 @@ import CharQuizRunner from '../../../packages/chinese/src/components/chars/CharQ
 import CharWriter, { type CharWriterProps } from '../../../packages/chinese/src/components/chars/CharWriter'
 
 const { writingQuiz } = vi.hoisted(() => ({ writingQuiz: vi.fn() }))
+vi.mock('next/navigation', () => ({ usePathname: () => '/chinese/g1b/chars' }))
+vi.mock('../../../packages/chinese/src/favorites/FavoriteButton', () => ({ FavoriteButton: () => null }))
 vi.mock('../../../packages/chinese/src/components/chars/useWritingQuiz', () => ({ useWritingQuiz: writingQuiz }))
 vi.mock('../../../packages/chinese/src/components/chars/WritingLayers', () => ({
   WritingGrid: () => null, WritingLayers: () => null, startOffset: () => undefined,

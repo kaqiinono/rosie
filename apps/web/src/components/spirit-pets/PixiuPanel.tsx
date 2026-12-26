@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useRef, useState } from 'react'
 import { useAuth } from '@rosie/core'
+import { QuizBlankText } from '@rosie/chinese/quiz-blank'
 import { SpiritSprite } from '@rosie/spirit-pets/SpiritSprite'
 import { AppDialog, StickerCard } from '@rosie/ui'
 import { RichText } from '@rosie/ui/RichText'
@@ -31,13 +32,13 @@ export function DailySummary({ state, home = false, paused }: { state: SpiritSta
   const { nick, profile, stage } = profileFor(state, 'pixiu')
   const summary = daily
     ? subjectNames[daily.subject] + (daily.finished
-      ? ' · 独立答对 ' + daily.score + '/' + daily.total + ' · +' + daily.gain + ' EXP'
-      : ' · 已完成 ' + daily.position + '/' + daily.total + ' 题')
-    : '四科任选一科，完成得 10 点基础经验'
+      ? ' · 上轮独立答对 ' + daily.score + '/' + daily.total + ' · +' + daily.gain + ' EXP'
+      : ' · 已完成 ' + daily.position + '/' + daily.total + ' 题 · +' + daily.gain + ' EXP')
+    : '每天可挑战多轮，独立答对逐题加经验'
   if (home) return (
     <HomeChallenge href={challenge} nick={nick} summary={summary}
       sprite={<SpiritSprite id="pixiu" stage={stage} outfit={profile?.outfit} size={80} paused={paused} />}
-      action={daily ? daily.finished ? '看成绩' : '继续' : '去挑战'} />
+      action={daily ? daily.finished ? '再挑战' : '继续' : '去挑战'} />
   )
   return <div className="flex min-w-0 flex-wrap items-center gap-3">
     <div className="grid min-w-0 flex-1 basis-36 gap-1">
@@ -46,7 +47,7 @@ export function DailySummary({ state, home = false, paused }: { state: SpiritSta
       {daily && <Progress aria-label="今日挑战进度" color="amber" max={daily.total} value={daily.position} />}
     </div>
     <Button asChild color="amber" size="4" className="w-full sm:w-auto"><Link href={challenge}>
-      {daily ? daily.finished ? '看成绩' : '继续挑战' : '挑战一下'}
+      {daily ? daily.finished ? '再挑战' : '继续挑战' : '挑战一下'}
     </Link></Button>
   </div>
 }
@@ -138,7 +139,9 @@ function RecordCard({ item }: { item: Mistake }) {
   const title = question?.prompt ?? item.title ?? item.key
   return <StickerCard size="sm" className="grid min-w-0 gap-2 wrap-anywhere">
     <div><Badge color="amber">{subjectNames[item.subject]}</Badge></div>
-    {item.subject === 'math' ? <RichText format="problem" html={title} /> : <strong>{title}</strong>}
+    {item.subject === 'math' ? <RichText format="problem" html={title} /> : <strong>
+      {item.subject === 'chinese' ? <QuizBlankText display={title} selection={question?.answer} /> : title}
+    </strong>}
     <p className="text-text-secondary text-sm">
       首次答错 {dateLabel(item.wrong)}
       {item.corrected && ' · 订正 ' + dateLabel(item.corrected)}

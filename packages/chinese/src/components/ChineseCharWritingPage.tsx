@@ -12,6 +12,8 @@ import {
   useChineseContext,
 } from '@rosie/chinese'
 import { Button } from '@rosie/ui/themes'
+import { FavoriteButton } from '../favorites/FavoriteButton'
+import { writingFavorite } from '../favorites/questions'
 import type { WritingSummary } from './chars/CharWriter'
 
 export default function ChineseCharWritingPage() {
@@ -124,6 +126,7 @@ export default function ChineseCharWritingPage() {
           {current.char}
           <span className="ml-2 font-normal text-text-secondary">{current.pinyin}</span>
         </p>
+        <FavoriteButton question={writingFavorite(bookSlug, current.char)} />
         {profile?.radicalName && (
           <p className="mt-0.5 text-xs text-indigo-700">部首：{profile.radicalName}</p>
         )}

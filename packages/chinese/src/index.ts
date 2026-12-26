@@ -1,6 +1,10 @@
 // @rosie/chinese — 生字认读/会写 + 古诗背诵
 import './chinese.css'
 
+export { FavoriteButton as ChineseFavoriteButton } from './favorites/FavoriteButton'
+export { ChineseFavoritesPage } from './favorites/FavoritesPage'
+export type { WorkbookQuestion as ChineseWorkbookQuestion } from './favorites/questions'
+
 export { CharacterChoiceExercise } from './special/ChoiceBoard'
 export { textbookStrokeNames } from './utils/strokeName'
 

@@ -35,7 +35,8 @@ it.each([false, true])('分项自测与写话各续自己的题单，练会后�
     const id = picture ? 'story' : 'quiz'
     expect(await result.current.save(queue.slice(1), { [id]: picture ? 'self' : 'correct' })).toBe(true)
   })
-  expect(db.rpc).toHaveBeenCalledWith('save_chinese_continuous_review', {
+  expect(db.rpc).toHaveBeenCalledWith('save_chinese_scored_review', {
+    p_kind: null, p_target: null,
     p_revision: 8, p_picture: picture, p_queue: null, p_id: queue[0], p_mark: 'done', p_skip: !picture,
   })
   expect(result.current).toMatchObject({ queue: queue.slice(1), completed: completed + 1, run, revision: 9 })

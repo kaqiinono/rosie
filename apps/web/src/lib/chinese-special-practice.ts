@@ -50,6 +50,7 @@ type StoredScope = {
   scopeSkipPracticed?: boolean
   scopeGroup?: string
   scopePass?: string
+  favorite?: boolean
 }
 
 type Stored = Pick<SpecialAttempt, 'id' | 'book' | 'cells' | 'created_at'> & {
@@ -510,7 +511,7 @@ export async function previewQuestion(db: SupabaseClient, owner: string, id: str
 export async function readShelf(db: SupabaseClient, owner: string, book: string) {
   const [history, pending, holds, ids, manual] = await Promise.all([
     db.from(HISTORY).select(COLUMNS).eq('user_id', owner).eq('book', book)
-      .order('created_at', { ascending: false }).limit(15).returns<Stored[]>(),
+      .is('question->>favorite', null).order('created_at', { ascending: false }).limit(15).returns<Stored[]>(),
     db.from(TABLE).select('id', { count: 'exact', head: true }).eq('user_id', owner).eq('book', book).eq('pending', true),
     reviewHolds(db, parseBook(book)),
     practicedReviews(db, owner, book),
@@ -583,6 +584,7 @@ export async function readFormalHistory(db: SupabaseClient, owner: string) {
       if (active && at > newest) { newest = at; resumeId = row.id }
       continue
     }
+    if (row.question.favorite) continue
     completed.add(key)
     const question = present(row).question
     const { outside } = dailyWordScope(question.answer, 0)
@@ -777,6 +779,48 @@ async function followingQuestion(db: SupabaseClient, owner: string, row: Stored,
 function continuationId(owner: string, id: string) {
   const h = createHash('sha256').update(`chinese-special/next/${owner}/${id.toLowerCase()}`).digest('hex')
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-8${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`
+}
+
+// Rebuild from the owner's original reservation, keeping its stroke-number seed.
+// An isolated pass can be graded later but never counts towards a roadmap or special plan.
+export async function favoriteSpecial(db: SupabaseClient, owner: string, body: Record<string, unknown>) {
+  const source = typeof body.source === 'string' ? body.source : ''
+  // Older wrong-book entries identify the whole passage, without an attempt UUID.
+  const passage = /^recite\/(g[12][ab])\/([1-8])\/(poem|accumulation)\/([^/]{1,140})$/.exec(source)
+  let bank: SpecialQuestion[]
+  let book: ChineseBookSlug
+  let first: SpecialQuestion | undefined
+  if (passage) {
+    book = parseBook(passage[1])
+    const unit = Number(passage[2])
+    const poem = passage[3] === 'poem'
+    const target = poem ? { poemId:passage[4] } : { accumulationId:passage[4] }
+    if (!hasRecitationTarget(book,unit,target)) throw new SpecialError('找不到这篇课文。')
+    bank = buildSpecialBank(book,[unit],[poem ? 'poem' : 'accumulation'],
+      { ...await cachedCatalog(db,book), holds:await reviewHolds(db,book) },'lesson',undefined,target)
+    first = bank[0]
+  } else {
+    const original = await readStored(db, owner, parseId(source))
+    book = parseBook(original.book)
+    bank = await buildStoredBank(db, book, original.question, await reviewHolds(db,book))
+    first = bank.find(q => q.key === original.question.key)
+  }
+  if (!first) throw new SpecialError('这道题已调整，请重新选择收藏。', 409)
+  const questions = [first, ...bank.filter(q => first.recitationGroup &&
+    q.recitationGroup === first.recitationGroup && q.key !== first.key)]
+    .map(q => resolveCharacterChoice(currentWritingScope(q), source))
+  if (body.action === 'favorite-open') return { questions }
+  const pass = parseId(body.pass)
+  const question = questions.find(q => q.key === body.key)
+  if (!question) throw new SpecialError('题目已更新，请重新打开。', 409)
+  const id = continuationId(owner, 'favorite:' + pass + ':' + source + ':' + question.key)
+  const cells = markCells(question, body.cells)
+  const saved = await db.from(TABLE).insert({
+    user_id: owner, id, book, in_round: false, revision: 1, cells,
+    question: { ...question, scopePass: pass, scopeSkipPracticed: false, favorite: true },
+  })
+  if (saved.error && saved.error.code !== '23505') throw saved.error
+  return { attempt: present(await readStored(db, owner, id)) }
 }
 
 export async function submitQuestion(db: SupabaseClient, owner: string, id: string, input: unknown,

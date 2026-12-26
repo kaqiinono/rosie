@@ -20,7 +20,10 @@ const empty: FormalHistory = { pendingCount: 0, completed: 0, mistakes: [], miss
 /** 进度按作答编号和实际待写位置保存，分次批改增加的错格不会沿用先前的自评。 */
 export function formalRetry({ id, question, indices }: FormalMistake): ReviewItem | undefined {
   const { kind, unit, lessonKey, answer, answerText, before, after, hint, title, choice } = question
-  const base = { id: 'retry-' + id, unit, lessonKey, group: '正式专项 · ' + specialKindLabels[kind] }
+  const rewardTarget = choice ? kind + ':' + answer
+    : kind === 'character' || kind === 'pinyin' ? 'write:' + answer
+    : kind === 'word' || kind === 'extension' ? 'word:' + answer : question.key
+  const base = { id: 'retry-' + id, unit, lessonKey, rewardTarget, group: '正式专项 · ' + specialKindLabels[kind] }
   if (choice) {
     const part = choice.strokeNumber ? '第' + choice.strokeNumber + '笔' : '部首'
     return {

@@ -1,10 +1,11 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { supabase } from '@rosie/core'
+import { refreshSessionStore, supabase } from '@rosie/core'
 import { Badge, Button } from '@rosie/ui/themes'
-import { progress, type Page } from '@rosie/workbook'
-import { type Practice, type Status } from '../workbook-preview/practice'
+import { bookByPage, progress, type Page } from '@rosie/workbook'
+import type { Sheet } from '../workbook-preview/sheets'
+import { selfMarked, type Practice, type Status } from '../workbook-preview/practice'
 
 export type Target = {
   owner: string
@@ -22,7 +23,28 @@ export function waitForWorkbookSave(owner: string) {
   return Promise.all(pending.get(owner) ?? [])
 }
 
-function queue(target: Target, notify:(label:string)=>void, onSaved?: (practice: Practice)=>void) {
+export function workbookRewardKind(sheet: Sheet, i: number) {
+  const q = sheet.questions[i]
+  return q.daily ? 'word:' + q.daily.word
+    : q.stroke || q.readingControl || (sheet.readingPage && !q.open) ||
+      q.fields.some(field => field.options || field.kind === 'choice') ? 'choice'
+    : q.languageTask?.startsWith('组词') ? 'choice'
+    : q.open || q.region ? 'sentence' : 'write'
+}
+
+export function chineseAnswers(sheet: Sheet, practice: Practice, statuses: Status[]) {
+  const answers: Record<number, string> = {}
+  statuses.forEach((status, i) => {
+    const q = sheet.questions[i]
+    const review = practice.reviews[i]
+    if (status !== '答对了' || !practice.checked[i] || review?.manualId || selfMarked(review) ||
+        q.guide || q.reviewOnly || q.selfOnly || review?.skipped) return
+    answers[i] = workbookRewardKind(sheet,i)
+  })
+  return { cloudAnswers: answers }
+}
+
+function queue(target: Target, sheet: Sheet, notify:(label:string)=>void, onSaved?: (practice: Practice)=>void) {
   let revision = target.revision
   let wrong = target.wrong
   let draft: Snapshot | undefined
@@ -59,8 +81,9 @@ function queue(target: Target, notify:(label:string)=>void, onSaved?: (practice:
         const reviews = Object.fromEntries(Object.entries(practice.reviews).filter(([,r])=> !r?.pending))
         const {data:{session}} = await supabase.auth.getSession()
         if (session?.user.id !== target.owner) throw Error('account')
+        const rewards = bookByPage.get(target.page.key)?.subject === '语文' ? chineseAnswers(sheet,practice,statuses) : {}
         const {data,error} = await supabase.rpc('save_workbook_page',{
-          p_page:target.page.key,p_revision:revision,p_attempt:{...practice,answers,reviews},p_summary:summary,
+          p_page:target.page.key,p_revision:revision,p_attempt:{...practice,answers,reviews,...rewards},p_summary:summary,
         })
         if (error || typeof data !== 'number') throw Error('write')
         if (!data) {
@@ -69,6 +92,9 @@ function queue(target: Target, notify:(label:string)=>void, onSaved?: (practice:
           return
         }
         revision=data
+        if ('cloudAnswers' in rewards && rewards.cloudAnswers && Object.keys(rewards.cloudAnswers).length) {
+          void Promise.allSettled(['calc_wallet','spirit_pets'].map(key => refreshSessionStore(key,target.owner)))
+        }
         wrong=summary.wrong
         if (waiting===item) waiting=undefined
       }
@@ -106,9 +132,9 @@ function queue(target: Target, notify:(label:string)=>void, onSaved?: (practice:
   }
 }
 
-export function SaveIndicator({target,practice,statuses,onSaved}: Snapshot & {target:Target;onSaved?:(practice:Practice)=>void}) {
+export function SaveIndicator({target,sheet,practice,statuses,onSaved}: Snapshot & {target:Target;sheet:Sheet;onSaved?:(practice:Practice)=>void}) {
   const [label,setLabel] = useState(target.revision ? '已同步' : '切题时保存')
-  const [writer] = useState(() => queue(target,setLabel,onSaved))
+  const [writer] = useState(() => queue(target,sheet,setLabel,onSaved))
   const latest = useRef(statuses)
   useEffect(() => { latest.current=statuses },[statuses])
   useEffect(() => { writer.stage({practice,statuses:latest.current}) },[writer,practice])

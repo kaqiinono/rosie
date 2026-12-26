@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Check, X } from '@rosie/ui'
 import { Button } from '@rosie/ui/themes'
 import { shuffle } from '../utils/chinese-helpers'
+import { BlankSlot } from '../components/chars/QuizBlankSentence'
 import type { Exercise } from './exerciseBank'
 
 export function ExerciseBoard({ exercise, checked, values, onChange, onCheck }: {
@@ -52,12 +53,15 @@ export function ExerciseBoard({ exercise, checked, values, onChange, onCheck }: 
     return <Button type="button" size="3" key={i}
       className="mx-1! h-auto! min-h-11 min-w-12 max-w-full whitespace-normal! py-1! align-middle!"
       color={checked ? matches(i) ? 'green' : 'red' : values[i] ? 'teal' : 'orange'}
-      variant={!checked && kind !== 'order' && active === i ? 'solid' : 'soft'}
+      variant={kind === 'fill' && !checked ? active === i ? 'soft' : 'ghost'
+        : !checked && kind !== 'order' && active === i ? 'solid' : 'soft'}
       aria-label={`第${i + 1}${position}，${values[i] || '待选'}${checked ? matches(i) ? '，答对' : '，再想想' : ''}`}
       aria-disabled={checked || (kind === 'order' && !values[i])}
       onClick={() => change(i)}>
       {kind === 'order' && values[i] && <span>{i + 1}.</span>}
-      {values[i] || i + 1}
+      {kind === 'fill' && !checked
+        ? <BlankSlot charCount={[...expected[i]].length} value={values[i]} />
+        : values[i] || i + 1}
       {checked && (matches(i) ? <Check size={16}/> : <X size={16}/>)}
     </Button>
   }

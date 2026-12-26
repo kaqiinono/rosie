@@ -1,5 +1,6 @@
 import type { WritingDraft } from './writingDraft'
 import { supabase } from '@rosie/core'
+import { refreshChineseRewards } from '../utils/chineseRewards'
 import type { ChineseBookSlug } from '../utils/chinese-books'
 import type { SpecialScope } from './selection'
 import type { GradedCell, SpecialAttempt, SpecialCell, SpecialStartResult, SpecialNextPreview, SpecialSubmitResult } from './types'
@@ -28,7 +29,16 @@ async function request<T>(owner: string, query: string, body?: object, signal?: 
   if (!response.ok || !result) {
     throw new Error(result?.message || result?.error || '暂时无法读取练习，请重试。')
   }
+  if (body && 'action' in body && ['submit', 'favorite-submit', 'refine-ink', 'grade'].includes(String(body.action))) refreshChineseRewards(owner)
   return result
+}
+
+export function openFavorite(owner: string, source: string, signal: AbortSignal) {
+  return request<{ questions: SpecialAttempt['question'][] }>(owner, '', { action:'favorite-open', source }, signal)
+}
+
+export function submitFavorite(owner: string, source: string, pass: string, key: string, cells: SpecialCell[]) {
+  return request<{ attempt: SpecialAttempt }>(owner, '', { action:'favorite-submit', source, pass, key, cells })
 }
 
 export function loadOverview(owner: string, book: ChineseBookSlug, signal: AbortSignal) {

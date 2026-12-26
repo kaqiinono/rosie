@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { AppDialog, StickerCard } from '@rosie/ui'
 import { Badge, Button } from '@rosie/ui/themes'
 import { writingScope } from './dailyScope'
+import { QuizBlankText } from '../components/chars/QuizBlankSentence'
 import { byGroup } from './sections'
 import type { WordCoverage } from './wordBank'
 import type { ReviewItem } from './types'
@@ -18,8 +19,8 @@ export function ScopeLookup({ word }: { word: string }) {
   const required = letters.filter(c => c.required).length
   const pattern = letters.map(c => c.required ? '□' : c.char).join(' ')
   return <div className="space-y-3">
-    <h3 className="text-lg font-bold">{word}　{required === letters.length ? '全部要求会写' : required ? '只写方框里的字' : '本题只认读'}</h3>
-    {required > 0 && required < letters.length && <p className="text-2xl font-bold text-teal-800">{pattern}</p>}
+    <h3 className="text-lg font-bold">{word}　{required === letters.length ? '全部要求会写' : required ? '只写虚线处的字' : '本题只认读'}</h3>
+    {required > 0 && required < letters.length && <p className="text-2xl font-bold text-teal-800"><QuizBlankText display={pattern} /></p>}
     <ul className="divide-y divide-kid-line">{letters.map(({ char, required, source }, i) =>
       <li key={i} className="flex items-center gap-3 py-2">
         <strong className="text-2xl">{char}</strong>

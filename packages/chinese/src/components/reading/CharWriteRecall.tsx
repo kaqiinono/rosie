@@ -1,5 +1,9 @@
 'use client'
 
+import { FavoriteButton } from '../../favorites/FavoriteButton'
+import { useActiveChineseBook } from '../../hooks/useActiveChineseBook'
+import { writingFavorite } from '../../favorites/questions'
+
 import { useState } from 'react'
 import clsx from 'clsx'
 import CharWriter from '../chars/CharWriter'
@@ -30,6 +34,7 @@ function WriteCard({
   result: WriteRecallResult | undefined
   onAnswer: CharWriteRecallProps['onAnswer']
 }) {
+  const book = useActiveChineseBook()
   const [active, setActive] = useState(false)
   const [attempt, setAttempt] = useState(0)
 
@@ -61,6 +66,7 @@ function WriteCard({
               : '按笔顺默写这个字'}
           </p>
         </div>
+        <FavoriteButton compact question={writingFavorite(book,item.char)} />
         {!active && (
           <Button
             type="button"

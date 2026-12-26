@@ -4,6 +4,7 @@ import {
   isCharHeld, isTextHeld, passageReviewHolds,
 } from '../utils/chinese-book-content'
 import { readingPhrases } from '../utils/chinese-character-reading'
+import { accumulationItemId } from '../utils/chinese-accumulation-helpers'
 import { localLessonKey } from '../utils/chinese-helpers'
 import { textbookStrokeNames } from '../utils/strokeName'
 import { languageItems } from './language'
@@ -62,6 +63,7 @@ function reciteItems(holds: readonly string[]) {
       const start = text.includes('，') ? text.split('，')[0] : text.slice(0, 2)
       result.push({
         id: `memory-${lessonKey}-${start}`, topic: 'recite', group: label, unit, lessonKey,
+        rewardTarget: 'accumulation:' + accumulationItemId(section, i),
         title: source || section.lessonTitle || `语文园地${'一二三四五六七八'[unit - 1]}`,
         study: text, tip: cues[i], oral: true, priority: 'core',
         prompt: `请从“${start}”开始接着背，再说说你读懂了什么。`, answer: text,

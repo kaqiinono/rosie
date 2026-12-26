@@ -1,5 +1,9 @@
 'use client'
 
+import { FavoriteButton } from '../../favorites/FavoriteButton'
+import { useActiveChineseBook } from '../../hooks/useActiveChineseBook'
+import { soundFavorite } from '../../favorites/questions'
+
 import { useMemo, useState } from 'react'
 import clsx from 'clsx'
 import { Button } from '@rosie/ui/themes'
@@ -34,6 +38,7 @@ function RecognizeCard({
   result: boolean | undefined
   onAnswer: (charKey: string, correct: boolean) => void
 }) {
+  const book = useActiveChineseBook()
   const [picked, setPicked] = useState<string | null>(null)
 
   const options = useMemo(() => {
@@ -61,6 +66,7 @@ function RecognizeCard({
       )}
     >
       <div className="flex items-center justify-center gap-1">
+        <FavoriteButton compact question={soundFavorite(book,item,pinyinPool,options)} />
         <span className="cn-grid-cell-sm">{item.char}</span>
         {locked && item.phrases[0] && <CharSpeakButton text={item.phrases[0]} size="sm" />}
       </div>

@@ -5,6 +5,9 @@ import { useAuth } from '@rosie/core'
 import { AppDialog } from '@rosie/ui'
 import { Button, Switch } from '@rosie/ui/themes'
 import CharWriter, { type WritingSummary } from './components/chars/CharWriter'
+import { FavoriteButton } from './favorites/FavoriteButton'
+import { writingFavorite } from './favorites/questions'
+import { creditCharacters } from './utils/chineseRewards'
 import { useChineseWrong } from './hooks/useChineseWrong'
 import { writingOrigin } from './final-review/dailyScope'
 import { optionalWritingReading } from './utils/optional-writing-reading'
@@ -118,13 +121,16 @@ function PracticeCharacter({ char, pinyin, challengeOnly }: HintProps) {
     setResult(summary)
     if (summary.totalMistakes > 0) {
       if (collectWrong) void addWrong(key, 'char', 'stroke')
-    } else if (!summary.assisted && unresolved.some(row => row.itemKey === key && row.wrongKind === 'stroke')) {
-      void markResolved(key, 'stroke')
+    } else if (!summary.assisted) {
+      if (user && challengeOnly) void creditCharacters(user.id, 'g2a', ['write:' + char])
+        .catch(error => console.error('[chinese] 选写挑战奖励保存失败', error))
+      if (unresolved.some(row => row.itemKey === key && row.wrongKind === 'stroke')) void markResolved(key, 'stroke')
     }
   }
 
   return <div className="mx-auto max-w-[340px] space-y-3 pb-3 text-center">
     <div className="flex items-baseline justify-center gap-3">
+      {challenge && <FavoriteButton compact question={writingFavorite('g2a',char)} />}
       {(!challenge || !!result || !pinyin || unavailable) && <strong className="text-4xl">{char}</strong>}
       {pinyin && <span className="text-2xl font-bold">{pinyin}</span>}
     </div>

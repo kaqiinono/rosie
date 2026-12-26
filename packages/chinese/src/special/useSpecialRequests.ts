@@ -13,7 +13,7 @@ import type { SpecialAttempt, SpecialCell, SpecialNextPreview, SpecialStartResul
 
 // Run only after the original ink has been saved. Failure or page exit leaves a
 // reviewable attempt. No cloud upload for conflicting votes, hints or skipped cells.
-async function finishGrading(owner: string, saved: SpecialAttempt, submitted: SpecialCell[]) {
+export async function finishGrading(owner: string, saved: SpecialAttempt, submitted: SpecialCell[]) {
   const cells = saved.cells
   if (!cells) return
   const batch = submitted.find(cell => cell.evidence)?.evidence?.batch
@@ -34,7 +34,8 @@ async function finishGrading(owner: string, saved: SpecialAttempt, submitted: Sp
   const indices = cells.flatMap((cell, i) => active[i] &&
     decideInk(expected[i], cell.strokes, { batch, local: readings[i] }).needsVision ? [i] : [])
   let image: string | undefined
-  if (indices.length && indices.length <= 12) {
+  // Independent single characters stay on device. Ambiguity goes to the parent queue.
+  if (saved.question.kind !== 'character' && indices.length && indices.length <= 12) {
     try { image = inkImage(indices.map(i => ({ strokes: cells[i].strokes }))) }
     catch { /* No canvas: keep the local decisions and send the rest to parent review. */ }
   }

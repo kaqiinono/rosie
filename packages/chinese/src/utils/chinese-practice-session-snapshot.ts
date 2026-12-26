@@ -43,6 +43,8 @@ export type ChinesePracticeSnapshot = {
   pinyinWriteIdx: number
   /** v5 暂存的未结算数量沿用旧字段名，实际币种以结算回执为准。 */
   earnedMoons: number
+  cloudKeys?: string[]
+  legacyClouds?: number
   correctCounts: ChineseAnswerCounts
   plan: PracticeSessionPlan
   /** 记录存档时已暂停的内容，恢复时仅处理新增暂停。 */
@@ -138,6 +140,8 @@ function isValidSnap(snap: unknown): snap is ChinesePracticeSnapshot {
     s.version === CHINESE_PRACTICE_SNAPSHOT_VERSION &&
     !!s.plan &&
     Array.isArray(s.plan.charQuestions) &&
+    (s.cloudKeys === undefined || (Array.isArray(s.cloudKeys) &&
+      s.cloudKeys.every(key => typeof key === 'string' && key.length <= 480))) &&
     (s.phase !== 'done' || (!!s.sessionStartedAt && !!s.settlementFinishedAt))
   )
 }

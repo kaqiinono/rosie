@@ -30,7 +30,7 @@ describe('daily spirit growth', () => {
 
   it('balances subject shares, focus rounds, challenges and corrections', () => {
     let pets = practice({},1,'moon',20)
-    pets = practice(practice(practice(pets,1,'cloud',20),1,'star',150),1,'sun',5)
+    pets = practice(practice(practice(pets,1,'cloud',10),1,'star',150),1,'sun',5)
     for (let i=0;i<3;i++) pets = practice(pets,1,'tomato',1)
     pets = practice(pets,1,'pixiu',10)
     expect(Object.values(pets).map(p => p.points)).toEqual(Array(7).fill(10))

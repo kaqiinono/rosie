@@ -77,8 +77,8 @@ export function learningProgress(total: number, points?: number, lost = 0, recov
   const { stage, xp, full } = progressFor(total)
   const start = stageFloors[stage - 1]
   const need = full ? 0 : stageFloors[stage] - start
-  const earned = Math.max(0,Math.round(((points ?? start) - start)*100)/100)
-  const left = Math.max(0,Math.round((need-earned)*100)/100)
+  const earned = Math.max(0,Math.round(((points ?? start) - start)*10000)/10000)
+  const left = Math.max(0,Math.round((need-earned)*10000)/10000)
   if (lost) return { percent: recovery*50, text: '恢复 ' + recovery + '/2 天',
     tip: '最高 Lv.' + (stage+lost) + ' · 再坚持 ' + (2-recovery) + ' 天恢复一级' }
   if (full) return { percent: 100, text:'已满级', tip:'八个形态已全部解锁' }
@@ -92,10 +92,11 @@ export function learningProgress(total: number, points?: number, lost = 0, recov
 
 // Wallet exchange steps stay independent of confirmed practice rewards.
 export const standardReward: Record<Resource, number> = {
-  star: spiritElementRates.star.xpStep * 10, moon: 20, cloud: 20, sun: 5, tomato: 3,
+  star: spiritElementRates.star.xpStep * 10, moon: 20, cloud: 10, sun: 5, tomato: 3,
 }
 
-export function dailyExp(base: number) {
+export function dailyExp(base: number, cloud = false) {
+  if (cloud) return Math.min(base, 20 + base / 2)
   return Math.round(Math.min(15, base, 5 + base / 2) * 100) / 100
 }
 
@@ -105,7 +106,8 @@ export function practiceBase(key: Resource, count: number) {
 
 /** Estimate a single receipt on an empty day. Results use server totals. */
 export function practiceXp(key: Resource, count: number) {
-  const gain = dailyExp(practiceBase(key,count))
+  const gain = dailyExp(practiceBase(key,count), key === 'cloud')
+  if (key === 'cloud') return { gain, share: gain / 4 }
   return { gain, share: key === 'tomato' ? 0 : dailyExp(gain / 4) }
 }
 

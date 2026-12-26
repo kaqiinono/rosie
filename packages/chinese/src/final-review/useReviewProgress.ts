@@ -2,7 +2,10 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '@rosie/core'
+import { refreshChineseRewards } from '../utils/chineseRewards'
 import { sourceId } from './sections'
+import { reviewReward } from './reviewReward'
+import type { ReviewItem } from './types'
 
 export type Result = 'correct' | 'self' | 'weak' | 'wrong'
 export type Results = Record<string, Result | 'done'>
@@ -65,7 +68,7 @@ export function useReviewProgress(userId: string, pictureOnly = false, sharedIds
     return merged
   }, [progress, sharedIds, pictureOnly])
 
-  async function save(queue: string[], result: Results = {}, skip = true) {
+  async function save(queue: string[], result: Results = {}, skip = true, scored?: ReviewItem) {
     if (lock.current || !progress) return false
     lock.current = true
     setSaving(true)
@@ -76,7 +79,9 @@ export function useReviewProgress(userId: string, pictureOnly = false, sharedIds
       const value = result[id]
       const mark = value === 'weak' || value === 'wrong' ? value : 'done'
       const advance = current && current === progress.queue[0] && queue.length === progress.queue.length - 1
-      const { data, error } = await supabase.rpc('save_chinese_continuous_review', {
+      const { kind, target } = scored ? reviewReward(scored) : { kind: null, target: null }
+      const { data, error } = await supabase.rpc('save_chinese_scored_review', {
+        p_kind: kind, p_target: target,
         p_revision: progress.revision, p_picture: pictureOnly,
         p_queue: advance ? null : queue, p_id: current ?? null,
         p_mark: current ? mark : null, p_skip: current ? progress.skip : !pictureOnly && skip,
@@ -86,6 +91,7 @@ export function useReviewProgress(userId: string, pictureOnly = false, sharedIds
         setError('其他页面已经更新进度。请重新加载，再继续练习。')
         return false
       }
+      if (kind) refreshChineseRewards(userId)
       setProgress({
         results: current ? { ...progress.results, [sourceId(current)]: mark } : progress.results,
         queue, revision: data, completed: current ? progress.completed + 1 : 0,

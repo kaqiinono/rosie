@@ -1,5 +1,8 @@
 'use client'
 
+import { FavoriteButton } from '../favorites/FavoriteButton'
+import { specialFavorite } from '../favorites/questions'
+
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAuth } from '@rosie/core'
 import { ArrowIcon, LoadingOverlay, StickerCard } from '@rosie/ui'
@@ -145,6 +148,7 @@ function RecitationSession({ owner, scope, poem, onComplete, nextLabel = '完成
             max={progress.total} aria-label="默写进度" className="flex-1" />
         </div>
       )}
+      <div className="mb-2 flex justify-end"><FavoriteButton question={specialFavorite(scope.book, attempt)} /></div>
       <PracticeBoard target={{ owner, id: attempt.id, draft: attempt.draft }} question={attempt.question} poem={poem} graded={cells ? attempt : undefined}
         disabled={busy} onSubmit={submit}
         reviewFooter={(

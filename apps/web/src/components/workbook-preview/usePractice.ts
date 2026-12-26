@@ -9,7 +9,7 @@ import { needsReview, reviewQuestion } from './cloudReview'
 type Change = (practice: Practice) => Practice
 export type InkFeedback = { strokes: Entry['strokes']; text: string; correct: boolean }
 
-export function usePractice(page: number, owner: string, sheets: Sheet[], initial?: Practice, autoSkip = true) {
+export function usePractice(page: number, owner: string, sheets: Sheet[], initial?: Practice, autoSkip = true, single = false) {
   const [book,setBook] = useState(() => sheets.map((_,i) => i === page && initial ? initial : fresh()))
   // Reading answers and scans of entire regions require separate permission for this page.
   const [permittedSheet, setPermittedSheet] = useState<Sheet>()
@@ -96,7 +96,8 @@ export function usePractice(page: number, owner: string, sheets: Sheet[], initia
       localJobs.current.delete(key)
       update(prev => {
         const state = { ...prev, answers: { ...prev.answers, ...edits } }
-        return advance ? advanceHanzi(sheets[page],state,cell,autoSkip) : state
+        const next = advance ? advanceHanzi(sheets[page],state,cell,autoSkip) : state
+        return single && next.index !== state.index ? { ...state, checked: next.checked } : next
       })
     },cell.field.kind === 'hanzi' ? 750 : 420)
     job.signal.addEventListener('abort',() => clearTimeout(timer),{ once: true })

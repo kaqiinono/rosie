@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { BookOpen, StickerCard, Volume2, type HandwritingStroke } from '@rosie/ui'
 import { Button } from '@rosie/ui/themes'
 import PoemPrompt from '../components/poems/PoemPrompt'
+import { QuizBlankText } from '../components/chars/QuizBlankSentence'
 import type { WritingAid } from '../types/chineseCharData'
 import { alignWordPinyin } from '../utils/chinese-word-pinyin'
 import type { PoemEntry } from '../utils/g1b/types'
@@ -84,8 +85,8 @@ export default function Dictation({ question, poem, cells, locked, onInk, onSkip
       ) : <>
         {hint && <p className="text-center text-base font-bold">{hint}</p>}
         <p className="text-center text-xl leading-relaxed font-bold whitespace-pre-line sm:text-2xl">
-          {before}<span className="whitespace-nowrap text-orange-700" aria-hidden="true">
-            {(question.answerText ?? answer).replace(/[\u3400-\u9fff]/g, '□')}
+          {before}<span className="text-orange-700" aria-hidden="true">
+            <QuizBlankText display={(question.answerText ?? answer).replace(/[\u3400-\u9fff]/g, '□')} />
           </span>
           <span className="sr-only">请补写 {cells.length} 个字</span>{after}
         </p>

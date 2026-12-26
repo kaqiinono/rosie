@@ -13,7 +13,8 @@ describe('灵宠练习成长', () => {
     expect(quoteRosieExchange({ star: 15, moon: 0, sun: 0, cloud: 0 })).toBe(3)
     expect(practiceXp('moon', 8)).toEqual({ gain: 4, share: 1 })
     expect(practiceXp('sun', 2)).toEqual({ gain: 4, share: 1 })
-    expect(practiceXp('cloud', 1)).toEqual({ gain: 0.5, share: 0.13 })
+    expect(practiceXp('cloud', 1)).toEqual({ gain: 1, share: 0.25 })
+    expect(practiceXp('cloud', 41)).toEqual({ gain: 40.5, share: 10.125 })
     expect(practiceXp('tomato', 1)).toEqual({ gain: 3.33, share: 0 })
   })
 
@@ -34,7 +35,7 @@ describe('灵宠练习成长', () => {
     expect(repeated.baize).toMatchObject({ lost: 1, recovery: 1 })
     expect(advanceDays(repeated, 2, false).baize?.recovery).toBe(0)
     const recovered = practice(advanceDays(repeated, 1, false), 9, 'moon', 4)
-    expect(recovered.baize).toMatchObject({ points: 315, lost: 0, recovery: 0 })
+    expect(recovered.baize).toMatchObject({ points: 315.25, lost: 0, recovery: 0 })
   })
 })
 

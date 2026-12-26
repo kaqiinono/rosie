@@ -101,8 +101,11 @@ function AccumulationPractice({ unitFilter, target, onExplain }: StudyHelpProps 
             onIndexChange={setItemIndex}
             onAnswer={({ id }, correct) => {
               if (correct === null) return
-              if (correct) void markWrongResolved(id, 'accumulation')
-              else void addWrong(id, 'accumulation', 'accumulation')
+              const key = bookSlug + '::' + id
+              if (correct) {
+                void markWrongResolved(key, 'accumulation')
+                void markWrongResolved(id, 'accumulation')
+              } else void addWrong(key, 'accumulation', 'accumulation')
             }}
             onComplete={returnToList}
           />

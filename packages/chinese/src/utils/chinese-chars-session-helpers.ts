@@ -47,12 +47,17 @@ export const ALL_CHAR_QUIZ_TYPES: CharQuizType[] = [
 
 export const CLOUD_REWARDS = {
   char: 1,
-  phrase: 2,
-  poem: 3,
+  stroke: 2,
+  phrase: 1,
+  poem: 5,
   accumulation: 3,
-  blank: 5,
+  blank: 1,
   pinyinWrite: 2,
 } as const
+
+function charClouds(questions: CharPracticeQuestion[]) {
+  return questions.reduce((sum, q) => sum + (q.kind === 'stroke' ? CLOUD_REWARDS.stroke : CLOUD_REWARDS.char), 0)
+}
 
 export type PracticePhase =
   | 'cards'
@@ -415,7 +420,7 @@ export function buildPracticeSessionPlan(
       filtered, charByKey, new Set<CharQuizType>([recognize ? 'recognize' : 'stroke']), allLessons, bookSlug, selected,
     )
     return {
-      cards: selected, charQuestions, possibleClouds: charQuestions.length * CLOUD_REWARDS.char,
+      cards: selected, charQuestions, possibleClouds: charClouds(charQuestions),
       phraseItems: [], poems: [], accumulationItems: [], blankItems: [], readingLessons: [], pinyinWriteItems: [],
     }
   }
@@ -449,10 +454,8 @@ export function buildPracticeSessionPlan(
     : blankItems.length
 
   const possibleClouds =
-    charQuestions.length * CLOUD_REWARDS.char +
+    charClouds(charQuestions) +
     phraseItems.length * CLOUD_REWARDS.phrase +
-    poems.length * CLOUD_REWARDS.poem +
-    accumulationItems.length * CLOUD_REWARDS.accumulation +
     blankQuestionCount * CLOUD_REWARDS.blank +
     pinyinWriteItems.length * CLOUD_REWARDS.pinyinWrite
 

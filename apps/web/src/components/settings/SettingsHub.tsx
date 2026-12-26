@@ -67,8 +67,8 @@ const REWARD_TOOLS = [
   {
     href: '/setting/spirit-pets',
     artwork: 'awards',
-    title: '灵宠消费设置',
-    description: '管理换币、装扮购买、购物额度、食物补发与退款',
+    title: '灵宠设置',
+    description: '设置每日挑战范围、学习陪伴、换币和购物规则',
     tone: 'peach',
   },
   {

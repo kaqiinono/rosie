@@ -3,6 +3,9 @@
 import Link from 'next/link'
 import { useChineseContext } from '../context/ChineseContext'
 import { StickerCard } from '@rosie/ui'
+import { useChineseCharData } from '../hooks/useChineseCharData'
+import { FavoriteButton } from '../favorites/FavoriteButton'
+import { wrongFavorite } from '../favorites/wrongFavorite'
 import { OptionalWritingHint } from '../writing-options'
 
 const KIND_LABEL: Record<string, string> = {
@@ -14,7 +17,8 @@ const KIND_LABEL: Record<string, string> = {
 }
 
 export default function ChineseWrongPage() {
-  const { unresolvedWrong } = useChineseContext()
+  const { unresolvedWrong, bookSlug, user } = useChineseContext()
+  const { charByKey, holds } = useChineseCharData(user)
 
   return (
     <div className="mx-auto max-w-lg px-4 py-6">
@@ -28,13 +32,14 @@ export default function ChineseWrongPage() {
       ) : (
         <ul className="mt-6 space-y-2">
           {unresolvedWrong.map((row) => {
+            const favorite = wrongFavorite(row,bookSlug,charByKey,holds)
             const label =
               row.itemType === 'char'
                 ? (() => {
                     const parts = row.itemKey.split('::')
                     return parts.length >= 2 ? parts[parts.length - 2]! : row.itemKey
                   })()
-                : row.itemKey.split('::').find((p) => /[\u4e00-\u9fff]{2,}/.test(p)) ??
+                : favorite?.title ?? row.itemKey.split('::').find((p) => /[\u4e00-\u9fff]{2,}/.test(p)) ??
                   row.itemKey
             return (
               <StickerCard
@@ -52,6 +57,7 @@ export default function ChineseWrongPage() {
                     {KIND_LABEL[row.wrongKind] ?? row.wrongKind}
                   </span>
                 </div>
+                {favorite && <FavoriteButton compact question={favorite} />}
                 {row.itemType === 'char' && row.wrongKind === 'pinyin' && (
                   <Link
                     href="/chinese/chars/quiz"

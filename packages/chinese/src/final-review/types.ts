@@ -19,6 +19,7 @@ export type ReviewTopic = keyof typeof topics
 
 export type ReviewItem = {
   id: string
+  rewardTarget?: string
   topic: ReviewTopic
   unit: number
   lessonKey?: string

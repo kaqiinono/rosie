@@ -116,7 +116,7 @@ describe('今日语文单独练字', () => {
     expect(writing.cards.map(card => card.char)).toEqual([...'两条哪宽那短孩成'])
     expect(writing.charQuestions).toHaveLength(8)
     expect(writing.charQuestions.every(q => q.kind === 'stroke')).toBe(true)
-    expect(writing.possibleClouds).toBe(8 * CLOUD_REWARDS.char)
+    expect(writing.possibleClouds).toBe(8 * CLOUD_REWARDS.stroke)
   })
 
   it('指定生字时仅保留本组的字，选中的字全在另一组时不回退到全课', () => {

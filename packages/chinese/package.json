@@ -6,8 +6,10 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
+    "./quiz-blank": "./src/components/chars/QuizBlankSentence.tsx",
     "./roadmap-plan": "./src/utils/chineseRoadmapPlanLogic.ts",
     "./special-bank": "./src/special/catalog.ts",
+    "./ink-reader": "./src/special/inkReader.ts",
     "./review-material": "./src/final-review/reviewMaterial.ts",
     "./parent-reviews": "./src/final-review/ParentReviews.tsx",
     "./picture-writing": "./src/final-review/picture-writing.ts",

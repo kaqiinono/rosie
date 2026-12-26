@@ -1,7 +1,7 @@
 import type { CalcAnswer, CalcQuestion, MixedOp } from '@rosie/core'
-import { formatAnswer, replayQuestion, restoreInverseDisplay, selectChallenge, type ChallengeEvidence } from '@rosie/calc/utils/spirit-questions'
+import { formatAnswer, replayQuestion, restoreInverseDisplay } from '@rosie/calc/utils/spirit-questions'
 import { canTeachProblem } from '@rosie/math-kit/utils/teachable-problem'
-import { questionCounts, type Prompt, type Subject } from '../spirit-pets'
+import type { Prompt, Subject } from '../spirit-pets'
 
 // Review mode reconstructs actual attempts instead of generating new problems.
 export async function teachingDeck(pool: Pool, subject: Subject, count: number, mistakesOnly: boolean, target?: string) {
@@ -25,7 +25,9 @@ export async function teachingDeck(pool: Pool, subject: Subject, count: number, 
   return shuffle([...seen.values()]).slice(0,count)
 }
 
-export type Question = Prompt & { key: string; answer: string; hint: string; advanced?: boolean }
+export type Question = Prompt & { key: string; answer: string; hint: string; advanced?: boolean; sourceBlockId?: string; sourceMixedOpId?: string; topic?: string; scopeRevision?: string; identity?: string
+  coinBase?: number; rewardUnits?: number; streakUnits?: number[]
+}
 type MistakeRow = {
   subject: Subject; target: string; corrected: string | null; mastered: string | null
   question: Question | null
@@ -38,7 +40,6 @@ export type Pool = {
   english: { key: string; word: string; meaning: string | null; example: string | null }[]
   chinese: { key: string; char: string; pinyin: string; phrases: string[] | null }[]
   calc: { key: string; block?: string; mixed?: string; level: number; answer?: CalcAnswer }[]
-  calcEvidence?: ChallengeEvidence[]
   blocks: { id: string }[]
   mixed: MixedOp[]
   math: string[]
@@ -55,15 +56,15 @@ export function shuffle<T>(input: T[]) {
   return result
 }
 
-function choices(correct: string, pool: string[]) {
+export function choices(correct: string, pool: string[]) {
   const other = shuffle([...new Set(pool.filter(item => item && item !== correct))])
   return shuffle([correct, ...other.slice(0, 3)])
 }
 
-function arithmeticPrompt(q: CalcQuestion): Question {
+export function arithmeticPrompt(q: CalcQuestion): Question {
   const numeric = q.answer.kind === 'int' || q.answer.kind === 'decimal'
   return { key: q.signature, subject: 'calc', kind: numeric ? 'number' : 'word',
-    prompt: q.display, answer: formatAnswer(q.answer), calcKind: q.answer.kind,
+    prompt: q.display, answer: formatAnswer(q.answer), coinBase: q.coinBase, sourceBlockId: q.sourceBlockId, sourceMixedOpId: q.sourceMixedOpId,
     label: numeric ? '填写计算结果' : q.answer.kind === 'fraction' ? '分数用 a/b 表示' : '商和余数用 … 隔开',
     hint: '先找出要算的第一步，算完再用逆运算检查。' }
 }
@@ -86,7 +87,7 @@ function arithmeticReview(pool: Pool) {
   return questions
 }
 
-async function questions(pool: Pool, subject: Subject, review: boolean): Promise<Question[]> {
+export async function questions(pool: Pool, subject: Subject, review: boolean, savedPhrases?: ReadonlySet<string>): Promise<Question[]> {
   if (subject === 'calc') return arithmeticReview(pool)
   if (subject === 'math') {
     const { SEA_POOL } = await import('@rosie/math/utils/sea-data')
@@ -141,14 +142,20 @@ async function questions(pool: Pool, subject: Subject, review: boolean): Promise
     items.push({ subject, key: item.key, prompt: phrase ? '「' + phrase + '」中的「' + item.char + '」' : item.char,
       label: '选择正确的拼音', kind: 'choice', choices: options, answer: item.pinyin,
       hint: '先读一读，再留意声调。首字母是 ' + item.pinyin[0] + '。' })
-    if (review || !phrase || ![...phrase].every(c => known.has(c))) continue
-    const blank = phrase.replace(item.char, '□')
-    const others = pool.chinese.filter(c => c.char !== item.char && !words.has(blank.replace('□', c.char)))
-    const sameSound = others.filter(c => c.pinyin === item.pinyin)
-    const distractors = (sameSound.length ? sameSound : others.filter(c => c.pinyin !== item.pinyin)).map(c => c.char)
-    if (distractors.length) items.push({ subject, key: item.key.replace('::pinyin', '::phrase:' + phrase),
-      prompt: blank + '（' + item.pinyin + '）', kind: 'choice', label: '选字组词', advanced: true,
-      choices: choices(item.char, distractors), answer: item.char, hint: '读一读整个词，想想它的意思。' })
+    if (review || !phrase) continue
+    // Keep the usual first example, plus saved examples from this same scoped character profile.
+    for (const word of new Set(item.phrases)) {
+      const key = item.key.replace('::pinyin', '::phrase:' + word)
+      if (word !== phrase && !savedPhrases?.has(key)) continue
+      if (word.length < 2 || !word.includes(item.char) || ![...word].every(c => known.has(c))) continue
+      const blank = word.replace(item.char, '□')
+      const others = pool.chinese.filter(c => c.char !== item.char && !words.has(blank.replace('□', c.char)))
+      const sameSound = others.filter(c => c.pinyin === item.pinyin)
+      const distractors = (sameSound.length ? sameSound : others.filter(c => c.pinyin !== item.pinyin)).map(c => c.char)
+      if (distractors.length) items.push({ subject, key,
+        prompt: blank + '（' + item.pinyin + '）', kind: 'choice', label: '选字组词', advanced: true,
+        choices: choices(item.char, distractors), answer: item.char, hint: '读一读整个词，想想它的意思。' })
+    }
   }
   return items
 }
@@ -157,43 +164,19 @@ function due(row: MistakeRow, day: string) {
   return row.corrected && !row.mastered && (!row.last_exposed || row.last_exposed < day) && Date.parse(row.corrected) < Date.parse(day + 'T00:00:00+08:00')
 }
 
-export async function prepareDeck(pool: Pool, subject: Subject | 'all', review: boolean, target?: string) {
-  if (review) {
-    const candidates = pool.mistakes.filter(m => (subject === 'all' || m.subject === subject) &&
-      (target ? m.target === target : !m.mastered && (!m.corrected || due(m, pool.day))))
-      .sort((a, b) => Number(!!due(b, pool.day)) - Number(!!due(a, pool.day)))
-    const cache = new Map<Subject, Map<string, Question>>()
-    const deck: Question[] = []
-    for (const m of candidates) {
-      if (!m.question && !cache.has(m.subject)) {
-        cache.set(m.subject, new Map((await questions(pool, m.subject, true)).map(q => [q.key, q])))
-      }
-      const q = m.question ?? cache.get(m.subject)?.get(m.target)
-      if (q) deck.push(q)
-      if (deck.length === 5) break
+export async function reviewDeck(pool: Pool, subject: Subject | 'all', target?: string) {
+  const candidates = pool.mistakes.filter(m => (subject === 'all' || m.subject === subject) &&
+    (target ? m.target === target : !m.mastered && (!m.corrected || due(m, pool.day))))
+    .sort((a, b) => Number(!!due(b, pool.day)) - Number(!!due(a, pool.day)))
+  const cache = new Map<Subject, Map<string, Question>>()
+  const deck: Question[] = []
+  for (const m of candidates) {
+    if (!m.question && !cache.has(m.subject)) {
+      cache.set(m.subject, new Map((await questions(pool, m.subject, true)).map(q => [q.key, q])))
     }
-    return deck
+    const q = m.question ?? cache.get(m.subject)?.get(m.target)
+    if (q) deck.push(q)
+    if (deck.length === 5) break
   }
-  if (subject === 'all') return []
-  const n = questionCounts[subject]
-  const weak = new Set(pool.mistakes.filter(m => m.subject === subject && !m.mastered).map(m => m.target))
-  const avoid = new Set([...pool.recent, ...pool.mistakes.filter(m => due(m, pool.day)).map(m => m.target)])
-  if (subject === 'calc') return selectChallenge(pool, weak, avoid, n).map(arithmeticPrompt)
-  const all = shuffle(await questions(pool, subject, false))
-    .sort((a, b) => Number(avoid.has(a.key)) - Number(avoid.has(b.key)))
-  const selected = new Map<string, Question>()
-  function take(count: number, matches: (q: Question) => boolean) {
-    for (const q of all) {
-      if (!count) break
-      if (selected.has(q.key) || !matches(q)) continue
-      selected.set(q.key, q)
-      count--
-    }
-  }
-  const part = Math.round(n * 0.4)
-  take(part, q => weak.has(q.key) && !avoid.has(q.key))
-  take(part, q => !weak.has(q.key) && !q.advanced && !avoid.has(q.key))
-  take(n - 2 * part, q => !!q.advanced && !avoid.has(q.key))
-  take(n - selected.size, () => true)
-  return selected.size === n ? [...selected.values()] : []
+  return deck
 }

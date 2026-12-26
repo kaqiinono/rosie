@@ -3,6 +3,7 @@
 import Image from 'next/image'
 import { createContext, useContext, useState } from 'react'
 import { Badge, Button } from '@rosie/ui/themes'
+import { BlankSlot, QuizBlankText } from '../components/chars/QuizBlankSentence'
 import { StoryAnswer, StoryImage } from './PictureWriting'
 import type { WritingStory } from './picture-writing'
 import type { ReviewItem } from './types'
@@ -50,7 +51,7 @@ function Source({ item }: { item: ReviewItem }) {
 }
 
 function Blank() {
-  return <span aria-label="填空" className="inline-block w-10 border-b border-current align-baseline" />
+  return <BlankSlot charCount={2} label="填空" />
 }
 
 export function LetterRow({ item, masked }: RowProps) {
@@ -140,7 +141,7 @@ const relations: Record<string, string> = {
 function Example({ item }: { item: ReviewItem }) {
   return <details className="text-sm leading-6">
     <summary className="cursor-pointer font-bold text-teal-800 print:hidden">看例题和答案</summary>
-    <p className="whitespace-pre-line">{item.prompt}</p>
+    <p className="whitespace-pre-line"><QuizBlankText display={item.prompt} /></p>
     <p className="whitespace-pre-wrap text-teal-900">{item.answer}</p>
   </details>
 }
@@ -150,7 +151,7 @@ function Question({ item }: { item: ReviewItem }) {
   const choices = item.choices ?? []
   const start = choices.length ? item.prompt.length % choices.length : 0
   return <>
-    <p className="whitespace-pre-line">{item.prompt}</p>
+    <p className="whitespace-pre-line"><QuizBlankText display={item.prompt} /></p>
     {!!choices.length && <ol className="flex flex-wrap gap-x-4 text-sm text-text-secondary">
       {[...choices.slice(start), ...choices.slice(0, start)].map((text, i) =>
         <li key={text}>{String.fromCharCode(65 + i)}. {text}</li>)}
@@ -179,7 +180,7 @@ export function HandbookRow({ item, masked }: RowProps) {
     {item.story ? <StoryNotes story={item.story} hidden={hidden} /> : <div className="min-w-0 space-y-1">
       {item.passage && topic !== 'reading' && <p className="whitespace-pre-wrap text-text-secondary">{item.passage}</p>}
       {quantity && <Quantities study={study} hidden={hidden} />}
-      {recite && hidden && <p>{item.prompt}</p>}
+      {recite && hidden && <p><QuizBlankText display={item.prompt} /></p>}
       {showQuestion && <Question item={item} />}
       {!hidden && <>
         {!quantity && <p className={recite

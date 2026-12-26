@@ -20,7 +20,7 @@ function release(take: Take) {
   take.stream?.getTracks().forEach(track => track.stop())
 }
 
-export function ExerciseRecorder({ finished }: { finished: boolean }) {
+export function ExerciseRecorder({ finished, onRecorded }: { finished: boolean; onRecorded?: (ready: boolean) => void }) {
   const current = useRef<Take | null>(null)
   const preview = useRef('')
   const player = useRef<HTMLAudioElement>(null)
@@ -99,6 +99,7 @@ export function ExerciseRecorder({ finished }: { finished: boolean }) {
     if (preview.current) URL.revokeObjectURL(preview.current)
     preview.current = ''
     setUrl('')
+    onRecorded?.(false)
     setError('')
     setSeconds(0)
     function finish(message = '') {
@@ -122,6 +123,7 @@ export function ExerciseRecorder({ finished }: { finished: boolean }) {
         const blob = new Blob(chunks, { type: recorder.mimeType || chunks[0].type })
         preview.current = URL.createObjectURL(blob)
         setUrl(preview.current)
+        onRecorded?.(true)
         finish()
       }
       recorder.start()

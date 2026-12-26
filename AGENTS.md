@@ -356,6 +356,8 @@ See [story packaging and recovery](scripts/tools/stories/README.md).
 
 语文模块各年级、各册统一以最新版统编语文教材为准。新增、导入、修订和筛选教学内容时均不得沿用旧版教材的内容或课次编排。版本核对规则见 [语文模块指南](packages/chinese/AGENTS.md#教材版本)。
 
+语文各册首页的「我的收藏」支持跨册选题加练。语文包管理账号收藏和独立练习，Web 负责接入练习册原题。加练与正式练习共用上海日期下的同题奖励，不推进原计划。见 `packages/chinese/AGENTS.md`。
+
 语文各册的「专项练习」支持单元多选、分题型进度、词语和诗文多格默写、设备端识别和家长 PIN 批改。题库、去重和作答存储见 `packages/chinese/AGENTS.md`。
 
 二上「专项练习」在同一「练习内容」区域选择手写、分项自测或看图写话。分项自测和全册总结共用十类目录，自测与看图写话各自连续练习、独立续练。手写与自测按实际书写要求共享已练标记，成绩和批改分开。旧期末入口转到全册总结。Web 路由将每日练词位传给语文包，练习册与语文共用 `@rosie/chinese/daily-word-scope` 逐字判断书写范围。题库、错题与进度见 `packages/chinese/AGENTS.md`。
@@ -396,7 +398,7 @@ Multiple regular plans and one active random plan can share a day. See [the math
 
 ### 灵宠与学习奖励
 
-练习奖励按实际到账自动计入灵宠成长，四科元素保留，白泽分享各科当日折算经验的 25%。每只灵宠每天前 10 EXP 全额、之后减半，最高 15 EXP。结果页读取服务端 dailyGain，禁止按本轮奖励反推实际到账。九尾狐按已结算的专注和计时作业番茄成长。饱腹、灵力和退化在服务端按上海日期处理。小铺与灵宝阁继续使用同一个币钱包，家长在 `/setting/spirit-pets` 设置假期保护和消费规则。详见 [灵宠指南](packages/spirit-pets/AGENTS.md)。
+练习奖励按实际到账自动计入灵宠成长，四科元素保留，青龙每天前 40 朵云按 1:1 加经验，之后减半，白泽直接分享青龙实际增量的 25%。其他成长和分享仍按每天前 10 EXP 全额、之后减半、最高 15 EXP 处理。结果页读取服务端 dailyGain，禁止按本轮奖励反推实际到账。九尾狐按已结算的专注和计时作业番茄成长。饱腹、灵力和退化在服务端按上海日期处理。小铺与灵宝阁继续使用同一个币钱包，家长在 `/setting/spirit-pets` 设置假期保护和消费规则。详见 [灵宠指南](packages/spirit-pets/AGENTS.md)。
 
 ### English writing
 

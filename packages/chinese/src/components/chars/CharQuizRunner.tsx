@@ -1,5 +1,9 @@
 'use client'
 
+import { FavoriteButton } from '../../favorites/FavoriteButton'
+import { useActiveChineseBook } from '../../hooks/useActiveChineseBook'
+import { soundFavorite } from '../../favorites/questions'
+
 import { useCallback, useMemo, useState } from 'react'
 import { buildPinyinOptions, hashSeed } from '../../utils/chinese-helpers'
 import { Button } from '@rosie/ui/themes'
@@ -25,6 +29,7 @@ interface CharQuizRunnerProps {
 }
 
 export default function CharQuizRunner({ items, pinyinPool, onComplete }: CharQuizRunnerProps) {
+  const book = useActiveChineseBook()
   const pool = pinyinPool ?? items.map((i) => i.pinyin)
   const [idx, setIdx] = useState(0)
   const [selected, setSelected] = useState<string | null>(null)
@@ -82,6 +87,7 @@ export default function CharQuizRunner({ items, pinyinPool, onComplete }: CharQu
 
   return (
     <div className="mx-auto flex w-full max-w-md flex-col gap-5">
+      <div className="flex justify-center"><FavoriteButton question={soundFavorite(book,current,pool,options)} /></div>
       <div className="text-center">
         <p className="text-xs font-semibold tracking-wide text-text-muted">
           第 {idx + 1} / {items.length} 题

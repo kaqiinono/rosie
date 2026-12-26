@@ -1,10 +1,14 @@
 'use client'
 
 import { useCallback, useMemo, useState } from 'react'
+import { useAuth } from '@rosie/core'
+import { FavoriteButton } from '../../favorites/FavoriteButton'
+import { useActiveChineseBook } from '../../hooks/useActiveChineseBook'
+import { creditCharacters } from '../../utils/chineseRewards'
 import type { PhraseQuizItem } from '../../utils/chinese-phrase-helpers'
 import { buildPhraseOptions } from '../../utils/chinese-phrase-helpers'
 import { hashSeed } from '../../utils/chinese-helpers'
-import QuizBlankSentence from '../chars/QuizBlankSentence'
+import QuizBlankSentence, { useBlankPreview } from '../chars/QuizBlankSentence'
 import { Button } from '@rosie/ui/themes'
 import { StickerCard } from '@rosie/ui'
 
@@ -15,6 +19,8 @@ interface PhraseQuizRunnerProps {
 }
 
 export default function PhraseQuizRunner({ items, charPool, onComplete }: PhraseQuizRunnerProps) {
+  const { user } = useAuth()
+  const book = useActiveChineseBook()
   const [idx, setIdx] = useState(0)
   const [wrongFeedback, setWrongFeedback] = useState<{
     selected: string
@@ -29,7 +35,9 @@ export default function PhraseQuizRunner({ items, charPool, onComplete }: Phrase
     return buildPhraseOptions(current, charPool, seed)
   }, [current, charPool])
 
-  const locked = wrongFeedback !== null
+  const { value: preview, show } = useBlankPreview(current?.id)
+  const selected = wrongFeedback?.selected ?? preview
+  const locked = selected !== undefined
   const finished = idx >= items.length
 
   const handleSelect = useCallback(
@@ -39,18 +47,18 @@ export default function PhraseQuizRunner({ items, charPool, onComplete }: Phrase
       const nextResults = [...results, { id: current.id, correct }]
       setResults(nextResults)
       if (correct) {
+        if (user) void creditCharacters(user.id,book,['choice:'+current.id])
+          .catch(error => console.error('[chinese] 组词奖励保存失败',error))
         setWrongFeedback(null)
-        if (idx + 1 >= items.length) {
-          onComplete?.(nextResults)
-          setIdx(items.length)
-        } else {
-          setIdx((i) => i + 1)
-        }
+        show(choice, () => {
+          if (idx + 1 >= items.length) onComplete?.(nextResults)
+          setIdx(idx + 1)
+        })
       } else {
         setWrongFeedback({ selected: choice, correct: current.answer })
       }
     },
-    [current, idx, items.length, locked, onComplete, results],
+    [current, idx, items.length, locked, onComplete, results, show, user, book],
   )
 
   if (items.length === 0) {
@@ -73,6 +81,10 @@ export default function PhraseQuizRunner({ items, charPool, onComplete }: Phrase
 
   return (
     <div className="mx-auto flex w-full max-w-md flex-col gap-5">
+      <div className="flex justify-center">
+        <FavoriteButton question={{book, question_key:'choice:'+current.id, category:'组词', title:current.display,
+          payload:{type:'choice',prompt:current.display,answer:current.answer,lesson:current.lessonKey,options}}}/>
+      </div>
       <div className="text-center">
         <p className="text-xs font-semibold tracking-wide text-text-muted">
           第 {idx + 1} / {items.length} 题
@@ -80,9 +92,9 @@ export default function PhraseQuizRunner({ items, charPool, onComplete }: Phrase
             {current.source === 'recall' ? '读一读记一记' : '组词'}
           </span>
         </p>
-        <p className="mt-3 text-sm font-semibold text-violet-700">选出彩色小空格里应该填的字</p>
+        <p className="mt-3 text-sm font-semibold text-violet-700">选出虚线上应填的字</p>
         <div className="mt-4">
-          <QuizBlankSentence display={current.display} size="lg" />
+          <QuizBlankSentence display={current.display} selection={selected} size="lg" />
         </div>
         <p className="mt-2 text-xs text-text-muted">{current.lessonTitle}</p>
       </div>
@@ -90,7 +102,7 @@ export default function PhraseQuizRunner({ items, charPool, onComplete }: Phrase
       <div className="grid grid-cols-4 gap-3">
         {options.map((opt) => {
           const isCorrect = opt === current.answer
-          const isChosen = wrongFeedback?.selected === opt
+          const isChosen = selected === opt
           return (
             <Button
               key={opt}

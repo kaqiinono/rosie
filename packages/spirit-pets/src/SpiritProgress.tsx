@@ -73,9 +73,10 @@ export function SpiritResources({ id, wallet, bells = [] }: {
         })}
       </div>
       <p className="text-text-secondary text-sm">
-        {primary ? bells.length === 4 ? '四枚星铃都亮了！' : '白泽获得四科经验的 25%，每天最多 15 点。每种元素点亮一枚星铃。'
+        {primary ? bells.length === 4 ? '四枚星铃都亮了！' : '白泽直接分享青龙实际经验的 25%，其他三科的分享每天最多 15 点。'
           : diets[id].map(key => {
             const item = resources[key]
+            if (key === 'cloud') return '每天前 40 朵云每朵加 1 点经验，之后每朵加 0.5 点。云朵全部保留。'
             if (key === 'star') return `每 ${resources.star.xpStep} 颗星星积累 1 点基础经验，不扣星星。`
             return `练习获得 ${standardReward[key]} 个${item.label}可积累 10 点基础经验，不扣余额`
           })}

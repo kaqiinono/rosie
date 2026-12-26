@@ -1,5 +1,8 @@
 'use client'
 
+import { FavoriteButton } from '../favorites/FavoriteButton'
+import { specialFavorite } from '../favorites/questions'
+
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -396,6 +399,7 @@ function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords }: 
     </div>}
     {reviewing ? <ParentReview owner={owner} book={book} onUpdated={refresh} /> : attempt ? (
       <section className="space-y-4">
+        <div className="flex justify-end"><FavoriteButton question={specialFavorite(book, attempt)} /></div>
         {attempt.question.choice ? <ChoiceBoard key={attempt.id} char={attempt.question.answer}
           reviewMs={reviewDelay === 'reading' ? reviewMs : undefined}
           nextStrokeChar={upcoming?.kind === 'stroke-order' ? upcoming.answer : undefined}

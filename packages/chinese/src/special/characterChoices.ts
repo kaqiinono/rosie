@@ -33,7 +33,7 @@ export function characterChoicePool(
 // The reservation RPC compares the complete snapshot to resume unfinished work.
 // Keep that snapshot stable and use the random attempt UUID to draw from its
 // frozen lists. A new round gets a new ID, while retries and history keep theirs.
-export function resolveCharacterChoice(question: SpecialQuestion, attemptId: string): SpecialQuestion {
+export function resolveCharacterChoice(question: SpecialQuestion, attemptId: string, preferredStrokes?: readonly number[]): SpecialQuestion {
   if (!question.choicePool) return question
   const { choicePool: { answers, distractors }, ...prompt } = question
   const seed = attemptId.replaceAll('-', '')
@@ -43,7 +43,9 @@ export function resolveCharacterChoice(question: SpecialQuestion, attemptId: str
     offset += 4
     return value % length
   }
-  const index = draw(answers.length)
+  const saved = prompt.kind === 'stroke-order'
+    ? preferredStrokes?.filter(n => Number.isInteger(n) && n >= 1 && n <= answers.length) : undefined
+  const index = saved?.length ? saved[draw(saved.length)] - 1 : draw(answers.length)
   const correct = answers[index]
   const pool = distractors.filter(value => value !== correct)
   const options: string[] = []

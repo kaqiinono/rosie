@@ -4,6 +4,7 @@ import React, { createContext, useContext, useCallback, useMemo } from 'react'
 import type { User } from '@supabase/supabase-js'
 import type { WordMasteryInfo } from '@rosie/core'
 import { useAuth } from '@rosie/core'
+import { creditCharacters } from '../utils/chineseRewards'
 import { useCharMastery, type CharMasteryMap, type CharMasteryResult } from '../hooks/useCharMastery'
 import { useChineseCharData } from '../hooks/useChineseCharData'
 import { useChineseWeeklyPlan } from '../hooks/useChineseWeeklyPlan'
@@ -19,6 +20,7 @@ import type { CharTrack } from '../utils/chinese-helpers'
 import {
   buildCharProfileMap,
   charKey,
+  charFromKey,
   charKeyLookupAliases,
   masteryKey,
   normalizeMasteryMapForBook,
@@ -35,7 +37,8 @@ interface ChineseContextValue {
   charKeyForBook: (ch: string) => string
   user: User | null
   masteryMap: CharMasteryMap
-  recordBatch: (results: CharMasteryResult[]) => void
+  recordBatch: (results: CharMasteryResult[], reward?: 'session' | 'standalone') => void
+  rewardChars: (results: CharMasteryResult[]) => void
   getMastery: (charKeyValue: string, track: CharTrack) => WordMasteryInfo
   weeklyPlan: ChineseWeeklyPlan | null
   allPlans: ChineseWeeklyPlan[]
@@ -145,8 +148,15 @@ export function ChineseProvider({ children }: { children: React.ReactNode }) {
     [filteredCharByKey, bookSlug],
   )
 
+  const rewardChars = useCallback((results: CharMasteryResult[]) => {
+    const keys = results.filter(r => r.correct).map(r => r.track + ':' + charFromKey(r.charKey))
+    if (!user || !keys.length) return
+    void creditCharacters(user.id, bookSlug, keys).catch(error => console.error('[chinese] 单字奖励保存失败', error))
+  }, [user, bookSlug])
+
   const recordBatch = useCallback(
-    (results: CharMasteryResult[]) => {
+    (results: CharMasteryResult[], reward: 'session' | 'standalone' = 'standalone') => {
+      if (reward === 'standalone') rewardChars(results)
       recordBatchRaw(results)
       for (const r of results) {
         const key = masteryKey(r.charKey, r.track)
@@ -154,7 +164,7 @@ export function ChineseProvider({ children }: { children: React.ReactNode }) {
         else void addWrong(key, 'char', r.track === 'write' ? 'stroke' : 'pinyin')
       }
     },
-    [recordBatchRaw, addWrong, markWrongResolved],
+    [recordBatchRaw, addWrong, markWrongResolved, rewardChars],
   )
 
   return (
@@ -166,7 +176,7 @@ export function ChineseProvider({ children }: { children: React.ReactNode }) {
         charKeyForBook,
         user,
         masteryMap: masteryMapForBook,
-        recordBatch,
+        recordBatch, rewardChars,
         getMastery,
         weeklyPlan,
         allPlans,

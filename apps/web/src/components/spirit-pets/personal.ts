@@ -14,7 +14,7 @@ export const subjectElement = {
 
 export const invitations: Record<SpiritPetId, string> = {
   jiuweihu: '完成一轮专注，墨墨就会加入。',
-  pixiu: '首次订正错题或完成每日挑战，金宝就会自动加入。',
+  pixiu: '首次订正错题或在每日挑战中独立答对一题，金宝就会加入。',
   baize: '朵朵准备好陪你一起学习了。',
   qinglong: '完成一次语文练习，邀请青青加入。',
   xuanwu: '完成一次数学练习，邀请圆圆加入。',

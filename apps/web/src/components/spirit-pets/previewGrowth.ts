@@ -11,6 +11,7 @@ export type DemoPet = {
   satiety: number
   energy: number
   dailyBase: number
+  dailyGain?: number
 }
 
 export type DemoPets = Partial<Record<PetId, DemoPet>>
@@ -31,25 +32,27 @@ export function advanceDays(pets: DemoPets, days: number, pausePixiu: boolean, h
     const pet = pets[id]
     if (!pet) continue
     if (holiday) {
-      next[id] = { ...pet, dailyBase:0 }
+      next[id] = { ...pet, dailyBase:0, dailyGain:0 }
       continue
     }
     const gap = pet.idle + (id === 'pixiu' && pausePixiu ? 0 : days)
-    next[id] = { ...pet, idle:gap%7, dailyBase:0, energy:Math.max(0,pet.energy-15*days),
+    next[id] = { ...pet, idle:gap%7, dailyBase:0, dailyGain:0, energy:Math.max(0,pet.energy-15*days),
       satiety:Math.max(0,pet.satiety-20*days),
       lost:Math.min(pet.peak-1,pet.lost+Math.floor(gap/7)), recovery:gap>1 ? 0 : pet.recovery }
   }
   return next
 }
 
-function learn(previous: DemoPet = newborn, day: number, base: number): DemoPet {
+function learn(previous: DemoPet = newborn, day: number, base: number, cloud = false, directShare = false): DemoPet {
   const prior = previous.lastPractice === day ? previous.dailyBase : 0
-  const dailyBase = Math.min(20,Math.round((prior+base)*1e8)/1e8)
-  const before = dailyExp(prior)
-  const after = dailyExp(dailyBase)
-  const pet = { ...previous, idle:0, lastPractice:day, dailyBase,
-    energy:Math.min(100,previous.energy+Math.round(after*2)-Math.round(before*2)),
-    points:Math.min(stageFloors[7],Math.round((previous.points+after-before)*100)/100) }
+  const dailyBase = directShare ? prior : Math.min(cloud ? 3600 : 20, Math.round((prior+base)*1e8)/1e8)
+  const delta = directShare ? base : dailyExp(dailyBase,cloud) - dailyExp(prior,cloud)
+  const points = Math.min(stageFloors[7],Math.round((previous.points+delta)*1e4)/1e4)
+  const before = previous.lastPractice === day ? previous.dailyGain ?? 0 : 0
+  const dailyGain = before + (points-previous.points)
+  const energy = Math.min(30,Math.round((before+delta)*2)) - Math.min(30,Math.round(before*2))
+  const pet = { ...previous, idle:0, lastPractice:day, dailyBase, dailyGain, points,
+    energy:Math.min(100,previous.energy+energy) }
   if (pet.lost) {
     if (previous.lastPractice !== day) pet.recovery++
     if (pet.recovery >= 2) { pet.lost--; pet.recovery = 0 }
@@ -64,11 +67,12 @@ const partner = { star:'suanni', moon:'unicorn', sun:'xuanwu', cloud:'qinglong',
 export function practice(pets: DemoPets, day: number, source: Resource | 'pixiu', count: number) {
   const id = source === 'pixiu' ? source : partner[source]
   const base = source === 'pixiu' ? count : practiceBase(source,count)
-  const next: DemoPets = { ...pets, [id]: learn(pets[id],day,base) }
+  const next: DemoPets = { ...pets, [id]: learn(pets[id],day,base,source === 'cloud') }
   if (source !== 'pixiu' && source !== 'tomato') {
     const prior = pets[id]?.lastPractice === day ? pets[id].dailyBase : 0
-    const share = (dailyExp(next[id]!.dailyBase)-dailyExp(prior)) / 4
-    next.baize = learn(pets.baize,day,share)
+    const share = source === 'cloud' ? (next[id]!.points - (pets[id]?.points ?? 0)) / 4
+      : (dailyExp(next[id]!.dailyBase)-dailyExp(prior)) / 4
+    next.baize = learn(pets.baize,day,share,false,source === 'cloud')
   }
   return next
 }
@@ -78,7 +82,7 @@ export function movement(before: DemoPets, after: DemoPets, id: PetId) {
   const to = frames(after)[id] ?? 0
   return {
     before:from, after:to,
-    gain:Math.round(((after[id]?.points ?? 0)-(before[id]?.points ?? 0))*100)/100,
+    gain:Math.round(((after[id]?.points ?? 0)-(before[id]?.points ?? 0))*10000)/10000,
     restored:(before[id]?.lost ?? 0) > (after[id]?.lost ?? 0),
     grew:progressFor(to).stage > progressFor(from).stage,
   }

@@ -38,6 +38,7 @@ import {
   strategyMistakes,
   buildSession,
   buildDrillSession,
+  canSwitchAnswerMode,
   coinReward,
   type DrillParams,
 } from '../utils/calc-helpers'
@@ -60,7 +61,6 @@ import { tierOf, TIER_LABEL, suggestedTiers } from '../utils/calc-time-targets'
 import { effectiveLimitSec, sourceIdForLimit } from '../utils/calc-effective-limit'
 import { checkAnswer, formatAnswer, shouldAutoSubmitNumberPad } from '../utils/calc-answer'
 import { diagnose } from '../utils/calc-diagnose'
-import { parseSignature } from '../utils/calc-ast'
 import { presentationKeyOf } from '../utils/calc-concept-key'
 import { blockById } from '../utils/calc-blocks'
 import { coverageUniverse } from '../utils/calc-coverage'
@@ -1585,19 +1585,6 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
   }
 
   const currentQ = questions[idx]
-  const canSwitchAnswerMode = (() => {
-    if (currentQ.answer.kind !== 'int' || currentQ.display.includes('□')) {
-      return false
-    }
-    try {
-      const ast = parseSignature(currentQ.signature)
-      return (
-        typeof ast !== 'number' && typeof ast.left === 'number' && typeof ast.right === 'number'
-      )
-    } catch {
-      return false
-    }
-  })()
   const questionForStage =
     answerModeOverride?.idx === idx
       ? { ...currentQ, answerMode: answerModeOverride.mode }
@@ -1640,7 +1627,7 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
             tag={tag}
             feedback={settings.immersiveMode ? null : feedback}
             revealAnswer={revealAnswer}
-            modeSwitch={canSwitchAnswerMode && (
+            modeSwitch={canSwitchAnswerMode(currentQ) && (
               <AnswerModeButton
                 mode={switchMode}
                 disabled={stageDisabled}

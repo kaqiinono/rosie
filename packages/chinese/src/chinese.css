@@ -252,14 +252,10 @@
   height: 0.875rem;
 }
 
-/* 挖空题：糖果色小空格（替代 □ 字符，避免像「口」） */
+/* 挖空题 */
 .cn-blank-sentence {
   line-height: 2;
-  word-break: keep-all;
-}
-
-.cn-blank-sentence-text {
-  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .cn-blank-sentence--lg {
@@ -273,32 +269,6 @@
   font-weight: 700;
   letter-spacing: 0.03em;
   line-height: 2.25;
-}
-
-.cn-blank-slot {
-  --cn-blank-chars: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  /* Align the slot's visual center with the surrounding glyphs instead of
-     hanging it from the text baseline. */
-  vertical-align: middle;
-  margin: 0 0.1em;
-  min-width: calc(var(--cn-blank-chars) * 1.28em + 0.55rem);
-  height: calc(1.28em + 0.45rem);
-  padding: 0 0.3em;
-  border-radius: 0.7em;
-  border: 2px dashed #fb923c;
-  background: #fff7ed;
-  box-shadow: 0 2px 0 var(--kid-edge);
-}
-
-.cn-blank-slot-mark {
-  font-family: ui-rounded, 'Hiragino Maru Gothic ProN', 'Yuanti SC', 'PingFang SC', sans-serif;
-  font-size: 0.58em;
-  font-weight: 900;
-  line-height: 1;
-  color: #ea580c;
 }
 
 /* Answer choices react to their own available width (not the viewport): exactly

@@ -3,7 +3,7 @@
 import Image from 'next/image'
 import type { ReactNode } from 'react'
 import Link from 'next/link'
-import { StickerCard } from '@rosie/ui'
+import { Star, StickerCard } from '@rosie/ui'
 import { Badge, Button } from '@rosie/ui/themes'
 import { useChineseContext } from '../context/ChineseContext'
 import { getChineseBook, type ChineseBookSlug } from '../utils/chinese-books'
@@ -160,6 +160,13 @@ export default function ChineseHomePage({ bookSlug: bookSlugProp, companion }: C
               </Link>
             </StickerCard>
           ))}
+          <StickerCard asChild interactive size="sm" tone="peach" elevation="sm">
+            <Link href={chineseRoute(bookSlug, 'favorites')} className="col-span-full flex items-center gap-3 no-underline">
+              <Star className="text-orange-700" size={24} fill="currentColor" />
+              <span className="font-black">我的收藏</span>
+              <span className="ml-auto text-sm font-bold text-text-secondary">选题加练 ›</span>
+            </Link>
+          </StickerCard>
           {unresolvedWrong.length > 0 && (
             <StickerCard asChild interactive size="sm" tone="danger" elevation="sm">
               <Link

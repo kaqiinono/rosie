@@ -92,7 +92,7 @@ export default function SpiritPreview({ initialPet, initialStage, initialTranspa
   }
 
   function advance(days: number) {
-    setPixiu({ ...pixiu, day:pixiu.day+days, settled:false })
+    setPixiu({ ...pixiu, day:pixiu.day+days, rounds:0 })
     setWallet({ ...wallet, claimed:false })
     setPets(advanceDays(pets,days,pixiu.gems >= pixiuQuestionCount,holiday))
     showCurrent()
@@ -122,7 +122,7 @@ export default function SpiritPreview({ initialPet, initialStage, initialTranspa
   function practice(value: PixiuState, amount: number, label: string) {
     if (value.day > pixiu.day) return advance(value.day-pixiu.day)
     setPixiu(value)
-    if (amount > 0) earn('pixiu',amount,label,amount === 1 ? 'correct' : amount === 5 ? 'master' : 'challenge')
+    if (amount > 0) earn('pixiu',amount,label,value.rounds > pixiu.rounds ? 'challenge' : amount === 1 ? 'correct' : 'master')
     else setNotice('')
   }
 
@@ -203,7 +203,7 @@ export default function SpiritPreview({ initialPet, initialStage, initialTranspa
           {isPixiu ? (
             <div className="flex flex-wrap gap-2">
               <Badge size="2" color="violet">💎 知识宝石 × {pixiu.gems}</Badge>
-              <Badge size="2" color="teal">{pixiu.settled ? '今天已挑战' : '四科任选一科'}</Badge>
+              <Badge size="2" color="teal">{pixiu.rounds ? '今天已挑战 ' + pixiu.rounds + ' 轮' : '四科任选一科'}</Badge>
             </div>
           ) : (
             <SpiritResources id={id} wallet={wallet} bells={bells} />
@@ -231,7 +231,9 @@ export default function SpiritPreview({ initialPet, initialStage, initialTranspa
           </div>
         ) : (
           <div className="grid gap-4">
-            <p className="text-text-secondary text-sm">选择本次实际所得，奖励存入背包。每天前 10 点经验全额获得，之后减半，最多 15 点。</p>
+            <p className="text-text-secondary text-sm">选择本次实际所得，奖励存入背包。{id === 'qinglong' ? '每天前 40 朵云每朵加 1 点经验，之后每朵加 0.5 点。'
+          : id === 'baize' ? '青龙实际经验的 25% 直接分享，其他三科分享每天最多 15 点。'
+          : '每天前 10 点经验全额获得，之后减半，最多 15 点。'}</p>
             {diets[id].map(key => <div key={key} className="grid gap-2">
               <strong>{resources[key].icon} {resources[key].label}</strong>
               <div className="grid grid-cols-3 gap-2">

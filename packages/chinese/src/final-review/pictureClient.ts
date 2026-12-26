@@ -1,4 +1,5 @@
 import { supabase } from '@rosie/core'
+import { refreshChineseRewards } from '../utils/chineseRewards'
 import type { PictureWork } from './picture-writing'
 
 const messages: Record<string, string> = {
@@ -32,6 +33,7 @@ async function writingRequest<T>(owner: string, url: string, body?: object): Pro
     throw new Error(messages[reason] ?? (typeof reason === 'string' && /[\u4e00-\u9fff]/.test(reason)
       ? reason : '暂时无法处理作品，请稍后重试。'))
   }
+  if (body && 'action' in body && body.action === 'grade') refreshChineseRewards(owner)
   return dataOut
 }
 

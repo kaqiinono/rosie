@@ -1,4 +1,5 @@
 import { firstPanelHint, laterPanelHint } from './picture-writing'
+import { QuizBlankText } from '../components/chars/QuizBlankSentence'
 import { Handbook } from './Handbook'
 import { PrintedStoryAnswers, PrintedStoryImage, PrintingStories } from './HandbookRows'
 import { WordHandbook } from './WordHandbook'
@@ -122,7 +123,7 @@ function Corrections({ weak }: Pick<Props, 'weak'>) {
         </h2>
         {firstPassage && <p className="mb-2 whitespace-pre-wrap">{item.passage}</p>}
         {item.story && <PrintedStoryImage story={item.story} />}
-        <p className="whitespace-pre-line">{item.prompt}</p>
+        <p className="whitespace-pre-line"><QuizBlankText display={item.prompt} /></p>
         {item.story && <>
           <p>第一幅　{firstPanelHint}　后三幅　{laterPanelHint(item.story)}</p>
           <p>四字词语　{item.study}　　动作词　{item.tip}</p>

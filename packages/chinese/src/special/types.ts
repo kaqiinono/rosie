@@ -70,7 +70,7 @@ export function isOptionalWriting(question: SpecialQuestion, index: number) {
 export function practiceOutcome(
   question: SpecialQuestion, index: number, aids?: readonly WritingAid[], guided = false,
 ): 'assisted' | 'practice' | undefined {
-  if (question.kind === 'character' && !guided) return 'practice'
+  if (question.kind === 'character' && guided) return 'assisted'
   const optional = isOptionalWriting(question, index)
   // 老题曾显示范字、现在改为必写的格子，要补写，但不能当作独立完成。
   // 服务端只从原题允许辅助的字位读取 aids；客户端看到的题面可能已经校正。

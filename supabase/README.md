@@ -1,5 +1,11 @@
 # Supabase database migrations
 
+- `20261226080706_spirit_challenge_question_rewards.sql` 已应用至 rosie-tokyo。已回读迁移记录、进行中题单的唯一索引、每题到账及原因列、逐题计奖与最新一轮查询、成长轮次归并和私有函数权限。历史挑战不补发或回算。
+
+- `20261226072338_spirit_challenge_scopes.sql` 已应用至 rosie-tokyo。已回读迁移版本、挑战设置与收藏表的列、RLS 和权限、服务端作答历史函数权限，以及 `spirit_activity` 的范围版本判断。已锁定题单继续按原快照作答。
+
+- `20261226072240_chinese_question_favorites.sql` 已应用至 rosie-tokyo。已回读迁移记录、收藏表、按账号隔离的查询和增删策略、登录用户结算函数权限。匿名角色无权访问，初始收藏为空。
+
 - `20261226070536_spirit_calc_star_experience.sql` 已应用至 rosie-tokyo。回读确认 `spirit_private.practice_base` 的口算分支为星星数除以 15，匿名和登录角色不可执行。每日上限和升级门槛保留，迁移前后档案经验合计 1004.21，口算星星合计 11516。
 
 - `20261225152824_restore_spirit_strawberry_and_cream_cake.sql` 已应用至 rosie-tokyo。新版小铺返回九款食物，旧版保留七款兼容目录。已核对草莓及蛋糕订单剩余量、库存总量、钱包金额、历史回执与两个读取函数的访问权限。
@@ -34,6 +40,8 @@ The backup job runs in a separate private repository. Its encryption rollout is 
 [切换到加密备份](backup.md#切换到加密备份).
 
 ## Forward migrations
+
+- `20261226071526_chinese_question_cloud_rewards.sql` 已应用至 rosie-tokyo。已回读语文结算和自测 RPC、专项与练习册及家长批改触发器、青龙分段经验和白泽分享。私有奖励表启用 RLS，客户端不能直接写入。原 453 条专项、5 份练习册进度和 1 条语文流水保留，未补发历史奖励。
 
 - `20261225070952_spirit_timed_homework_growth.sql` 已应用至 rosie-tokyo。已回读触发器、队列 RLS 和权限。55 条原有番茄记录保留，新队列为空。计时作业按 step_id 去重，在服务端同步灵宠时按实际番茄数结算。
 - `20261225065841_spirit_learning_care_relics.sql` 已应用至 rosie-tokyo。已回读 6 个结算与练习触发器、服务端权限、35 件灵宝、7 种食物和第二版汇率。6 份档案从满饱腹开始，原币余额合计 81、食物库存合计 5，迁移时无已购旧装扮。旧版元素投喂和番茄扣款入口已停用，需同步更新 Web。

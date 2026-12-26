@@ -1,8 +1,11 @@
 // Server-safe selection without creating a session or advancing a strategy.
 export { replayQuestion } from './calc-question-replay'
-export { assembleMixed, isMixedOpValid } from './calc-mixed'
+export { assembleMixed, isMixedOpValid, matchesMixed } from './calc-mixed'
 export { blockById } from './calc-blocks'
 export { signatureToDisplay } from './calc-ast'
 export { formatAnswer } from './calc-answer'
 export { restoreInverseDisplay } from './calc-inverse'
-export { selectChallenge, type ChallengeEvidence } from './calc-challenge'
+export { challengeFormula, selectChallenge, type ChallengeEvidence } from './calc-challenge'
+export { conceptKeyOf } from './calc-concept-key'
+export { storedCalcSources, normalizeMixedOps, normalizeSelectedBlocks } from './calc-settings-normalize'
+export { coinReward } from './calc-helpers'

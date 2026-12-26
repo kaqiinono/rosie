@@ -83,7 +83,7 @@ describe('语文专项互动题', () => {
     expect(screen.getByText(/称呼写给小乐了吗/)).toBeInTheDocument()
     expect(screen.getByText('看知识点')).toBeInTheDocument()
     click('我会了')
-    expect(mark).toHaveBeenCalledWith('self')
+    expect(mark).toHaveBeenCalledWith('self', false, false)
   })
 })
 

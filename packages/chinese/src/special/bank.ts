@@ -34,6 +34,8 @@ export interface SpecialQuestion {
   choice?: CharacterChoice
   /** Original text when the blank also contains punctuation or spaces. */
   answerText?: string
+  recitationGroup?: string
+  recitationSize?: number
   hint?: string
   idiom?: { meaning: string; pinyin: string; showInitial?: boolean }
   /** 零起始选写字位。二上按累计写字表到期末，其他册诗文截至所在单元。 */

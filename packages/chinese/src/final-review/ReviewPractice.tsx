@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { AppDialog, InlineHandwritingPad, StickerCard, Volume2 } from '@rosie/ui'
 import { Badge, Button, TextArea } from '@rosie/ui/themes'
 import { shuffle } from '../utils/chinese-helpers'
+import { QuizBlankText } from '../components/chars/QuizBlankSentence'
 import { speakChinese } from '../utils/speak-chinese'
 import { OptionalWritingHint, useWritingOptions } from '../writing-options'
 import { writingOrigin } from './dailyScope'
@@ -98,7 +99,7 @@ type ReviewPracticeProps = {
   draftKey?: string
   owner?: string
   onWritingBusy?: (value: boolean) => void
-  onMark: (result: Result, submittedToParent?: boolean) => void
+  onMark: (result: Result, submittedToParent?: boolean, attempted?: boolean) => void
   onContinue?: () => void
 }
 
@@ -117,6 +118,12 @@ function PracticeQuestion({ item, saving, remaining, completed, draftKey, owner,
   const { draft, update, failed } = editor
   const { picked, values } = draft
   const [selfChecked, setSelfChecked] = useState(false)
+  const [recorded, setRecorded] = useState(false)
+  // Only work entered before revealing the answer can earn a self-assessment reward.
+  const attempted = item.ink
+    ? Array.from(item.dailySyllables ? item.title : item.answer).every((ch, i) =>
+        (item.dailySyllables && item.outside?.includes(ch)) || !!draft.ink?.[i]?.length)
+    : item.write ? !!draft.text?.trim() : recorded
   const [speechError, setSpeechError] = useState(false)
   const feedback = useRef<HTMLDivElement>(null)
   const { showMarks } = useWritingOptions()
@@ -149,7 +156,9 @@ function PracticeQuestion({ item, saving, remaining, completed, draftKey, owner,
       {item.topic === 'reading' ? <ReadingMarks passage={item.passage} /> : item.passage}
     </StickerCard>}
     {item.story ? <StoryPrompt story={item.story} /> :
-      <h3 className="text-xl leading-relaxed font-black whitespace-pre-line sm:text-2xl">{item.prompt}</h3>}
+      <h3 className="text-xl leading-relaxed font-black whitespace-pre-line sm:text-2xl">
+        <QuizBlankText display={item.prompt} selection={picked} />
+      </h3>}
     {item.dailySyllables && <p className="text-text-secondary">只核对手写格里的字。</p>}
     {item.outside && !item.dailySyllables && <div className="flex flex-wrap items-center gap-2">
       {[...item.outside].map(char => <div key={char} className="flex items-center gap-2">
@@ -176,7 +185,7 @@ function PracticeQuestion({ item, saving, remaining, completed, draftKey, owner,
         }}>{value}</Button>)}
     </div>}
     {failed && <p role="alert" className="text-sm text-red-800">本机未能暂存这道题的作答，退出前请先完成本题。</p>}
-    {item.oral && <ExerciseRecorder key={item.id} finished={revealed}/>}
+    {item.oral && <ExerciseRecorder key={item.id} finished={revealed} onRecorded={setRecorded}/>}
     {!revealed && !graded && !item.story && !readingReply && <div className="space-y-3">
       {(item.ink || item.write) && !failed && <p className="text-sm text-text-secondary">
         也可以写在纸上。{draftKey ? '未提交的作答只暂存在这台设备上。' : '离开本题后，笔迹和草稿会清除。'}
@@ -207,7 +216,7 @@ function PracticeQuestion({ item, saving, remaining, completed, draftKey, owner,
               {correct ? next : '留着再练 · ' + next}
             </Button>
           : <>
-            <Button size="3" color="teal" disabled={saving} onClick={() => onMark('self')}>我会了</Button>
+            <Button size="3" color="teal" disabled={saving} onClick={() => onMark('self', false, attempted)}>我会了</Button>
             <Button size="3" color="orange" variant="soft" disabled={saving} onClick={() => onMark('weak')}>再练练</Button>
           </>}
         <Knowledge item={item}/>

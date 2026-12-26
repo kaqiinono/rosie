@@ -44,7 +44,7 @@ function practiceDay(ctx: Pick<BuildCtx, 'today'>): string {
 }
 
 /** Coin reward including streak bonus. coinBase already accounts for ×2 on challenge questions. */
-export function coinReward(question: CalcQuestion, streak: number): number {
+export function coinReward(question: Pick<CalcQuestion, 'coinBase'>, streak: number): number {
   let bonus = 0
   if (streak >= 10) bonus = 2
   else if (streak >= 5) bonus = 1
@@ -305,8 +305,18 @@ function applyInverseQuota(questions: CalcQuestion[]): void {
   }
 }
 
+export function canSwitchAnswerMode(q: CalcQuestion): boolean {
+  if (q.answer.kind !== 'int' || q.display.includes('□')) return false
+  try {
+    const ast = parseSignature(q.signature)
+    return typeof ast !== 'number' && typeof ast.left === 'number' && typeof ast.right === 'number'
+  } catch {
+    return false
+  }
+}
+
 /** Tag a block-sourced multi-digit drill as 竖式 when its source is in VERTICAL_BLOCK_IDS. */
-function applyVerticalAnswerMode(q: CalcQuestion): CalcQuestion {
+export function applyVerticalAnswerMode(q: CalcQuestion): CalcQuestion {
   if (!q.sourceBlockId || !VERTICAL_BLOCK_IDS.has(q.sourceBlockId)) return q
   if (q.answer.kind !== 'int' && q.answer.kind !== 'decimal') return q
   if (q.display.includes('□')) return q
@@ -335,7 +345,7 @@ function applyVerticalAnswerMode(q: CalcQuestion): CalcQuestion {
  * vertical-capable block id from digit shape. Avoids add/sub-within-100 heuristics
  * so strategy blocks (凑整 / 整百减) stay on the number pad.
  */
-function inferVerticalBlockId(signature: string): string | undefined {
+export function inferVerticalBlockId(signature: string): string | undefined {
   try {
     const ast = parseSignature(signature)
     if (typeof ast === 'number') return undefined

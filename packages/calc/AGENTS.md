@@ -25,11 +25,13 @@ Calc must never depend on another subject-module package, and `core`/`rewards` m
 depend on calc.
 
 Web uses `@rosie/calc/utils/spirit-questions` to replay existing expressions and generate
-daily challenges. `calc-challenge.ts` targets three weak facts, four correct-but-slow facts
-and three harder new examples from practiced sources, preferring mastered or fluent ones.
-It excludes make-up attempts, deduplicates commutative facts and fills gaps within the learned
-scope. `ChallengeStage` receives the input kind only. Pet challenges never submit a calc
-session, spend a voucher or issue stars.
+daily challenges. Web's `challenge-calc.ts` uses stored strategy blocks and mixed operations,
+includes replayable previous questions and sends candidates to the shared challenge selector.
+Equivalent commutative facts share an identity. `ChallengeStage` replays the current visible expression and uses `CalcQuestionStage`
+with the active strategy's auto-submit, vertical layout and carry assistance settings.
+Inverse blanks use an equivalent expression with only the visible numbers. The activity
+server grades the submitted value and confirms progression. Pet challenges never submit
+a calc session, spend a voucher or issue stars.
 
 口算日历和报告以北京时间划分自然日，一周从周四开始。出题引擎和报告统计用
 `@rosie/core/calendar`，显式传入的练习日保持原值。今日场次和按日汇总缓存使用

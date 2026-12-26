@@ -6,6 +6,8 @@ import { businessDate, notifyPlanCompletion, supabase, todayStr, writeLocalPendi
 import { useStarHud, StarProgressBar, ColoredStar } from '@rosie/rewards'
 import { CandyButton, CANDY_PRESETS, type CandyButtonConfig, PracticePetReward, PracticeCompanion, usePracticePulse, StickerCard } from '@rosie/ui'
 import { useChineseContext } from '../../context/ChineseContext'
+import { FavoriteButton } from '../../favorites/FavoriteButton'
+import { soundFavorite, writingFavorite, type Favorite } from '../../favorites/questions'
 import { chineseRoadmapPlansStore, useChineseRoadmapPlan } from '../../hooks/useChineseRoadmapPlan'
 import {
   CLOUD_REWARDS,
@@ -46,7 +48,7 @@ import type { PoemEntry } from '../../utils/g1b/types'
 import CharFlashCard from './CharFlashCard'
 import CharWriter from './CharWriter'
 import PinyinWriteRunner from './PinyinWriteRunner'
-import QuizBlankSentence from './QuizBlankSentence'
+import QuizBlankSentence, { useBlankPreview } from './QuizBlankSentence'
 import PoemRecite from '../poems/PoemRecite'
 import AccumulationQuizRunner from '../accumulation/AccumulationQuizRunner'
 import LessonPassageReader from '../reading/LessonPassageReader'
@@ -282,7 +284,11 @@ export default function ChineseCharsPracticeSession() {
     correct: string
   } | null>(null)
   const [strokeWrongMistakes, setStrokeWrongMistakes] = useState<number | null>(null)
-  const [pendingReward, setPendingReward] = useState(0)
+  const [cloudKeys, setCloudKeys] = useState<string[]>([])
+  const [legacyClouds, setLegacyClouds] = useState(0)
+  const pendingReward = legacyClouds + useMemo(() => cloudKeys.reduce((total, key) =>
+    total + (key.startsWith('write:') ? CLOUD_REWARDS.stroke
+      : key.startsWith('word:') ? CLOUD_REWARDS.pinyinWrite : CLOUD_REWARDS.char), 0), [cloudKeys])
   const [correctCounts, setCorrectCounts] = useState<ChinesePracticeSnapshot['correctCounts']>({ total: 0, correct: 0 })
   const [byLessonStats, setByLessonStats] = useState<Record<string, LessonTypeStats>>({})
   const [isStashing, setIsStashing] = useState(false)
@@ -316,7 +322,8 @@ export default function ChineseCharsPracticeSession() {
     setPassageStep('read')
     setPassageBlankIdx(0)
     setPinyinWriteIdx(0)
-    setPendingReward(0)
+    setCloudKeys([])
+    setLegacyClouds(0)
     setCorrectCounts({ total: 0, correct: 0 })
     setByLessonStats({})
     sessionStartedAtRef.current = new Date().toISOString()
@@ -353,7 +360,8 @@ export default function ChineseCharsPracticeSession() {
       setPassageStep(positions.passageStep)
       setPassageBlankIdx(positions.passageBlankIdx)
       setPinyinWriteIdx(positions.pinyinWriteIdx)
-      setPendingReward(snap.earnedMoons)
+      setCloudKeys(snap.cloudKeys ?? [])
+      setLegacyClouds(snap.legacyClouds ?? (snap.cloudKeys ? 0 : snap.earnedMoons))
       setCorrectCounts(snap.correctCounts)
       setByLessonStats(snap.byLessonStats ?? {})
       sessionStartedAtRef.current = snap.sessionStartedAt ?? new Date().toISOString()
@@ -392,7 +400,7 @@ export default function ChineseCharsPracticeSession() {
       passageStep,
       passageBlankIdx,
       pinyinWriteIdx,
-      earnedMoons: pendingReward,
+      earnedMoons: pendingReward, cloudKeys, legacyClouds,
       correctCounts,
       plan,
       reviewHolds,
@@ -416,7 +424,7 @@ export default function ChineseCharsPracticeSession() {
     passageStep,
     passageBlankIdx,
     pinyinWriteIdx,
-    pendingReward,
+    pendingReward, cloudKeys, legacyClouds,
     correctCounts,
     reviewHolds,
     planId,
@@ -503,15 +511,14 @@ export default function ChineseCharsPracticeSession() {
     [respond, isCharRetryRound, phase],
   )
 
-  const recordReward = useCallback((amount: number, correct: boolean) => {
+  const recordReward = useCallback((key: string | null, correct: boolean) => {
     setCorrectCounts((prev) => ({
       ...prev,
       total: prev.total + 1,
       correct: prev.correct + (correct ? 1 : 0),
     }))
-    if (correct && amount > 0) {
-      setPendingReward((m) => m + amount)
-    }
+    // 整首诗、整条积累由专项作答在判定完成时单独结算。
+    if (correct && key) setCloudKeys(keys => keys.includes(key) ? keys : [...keys, key])
   }, [])
 
   useEffect(() => {
@@ -529,11 +536,15 @@ export default function ChineseCharsPracticeSession() {
     void (async () => {
       const { orderedKeys, runs } = buildChineseSettlement(bookSlug, lessons, filtered, plan, roadmap, byLessonStats)
       const finishedAt = finishedAtRef.current
-      const { data, error } = await supabase.rpc('settle_chinese_practice_v2', {
+      const args = {
         p_owner: user.id, p_plan: planId || null, p_book: bookSlug, p_scope: scopeKey,
         p_started_at: startedAt, p_finished_at: finishedAt,
-        p_stars: pendingReward, p_ordered: orderedKeys, p_runs: runs,
-      })
+        p_ordered: orderedKeys, p_runs: runs,
+      }
+      // Pending pre-upgrade sessions stored a total only. Preserve their original receipt.
+      const { data, error } = legacyClouds > 0
+        ? await supabase.rpc('settle_chinese_practice_v2', { ...args, p_stars: pendingReward })
+        : await supabase.rpc('settle_chinese_practice_v3', { ...args, p_keys: cloudKeys })
       if (error) throw error
       if (!data || (data.source !== 'chinese' && data.source !== 'english') ||
           !Number.isSafeInteger(data.amount) || data.amount < 0) {
@@ -557,7 +568,7 @@ export default function ChineseCharsPracticeSession() {
     })
   }, [
     phase, plan, planId, plans, loadingPlans, user, settlement, scopeKey, bookSlug, lessons,
-    filtered, byLessonStats, pendingReward, refreshStars, loadRunsForPlan,
+    filtered, byLessonStats, cloudKeys, legacyClouds, pendingReward, refreshStars, loadRunsForPlan,
   ])
 
   const goNextPhase = useCallback(
@@ -650,6 +661,10 @@ export default function ChineseCharsPracticeSession() {
   const currentBlank = plan?.blankItems[blankIdx]
   const currentReading = plan?.readingLessons[passageLessonIdx]
   const currentPassageBlank = currentReading?.blankItems[passageBlankIdx]
+  const blankId = phase === 'chars' ? currentCharQ?.id : phase === 'phrases' ? currentPhrase?.id
+    : phase === 'passage' ? currentPassageBlank?.id : currentBlank?.id
+  const { value: preview, show: showBlank } = useBlankPreview(JSON.stringify([user?.id, scopeKey, phase, blankId]))
+  const selection = wrongFeedback?.selected ?? preview
   const currentPinyinWrite = plan?.pinyinWriteItems[pinyinWriteIdx]
 
   const phraseOptions = useMemo(() => {
@@ -683,6 +698,28 @@ export default function ChineseCharsPracticeSession() {
     const seed = hashSeed(currentCharQ.id, 11)
     return buildPhraseOptions(currentCharQ.item, [...new Set(pool)], seed)
   }, [currentCharQ, filtered])
+
+  const favorite = useMemo((): Favorite | undefined => {
+    if (phase === 'chars' && currentCharQ?.kind === 'stroke') return writingFavorite(bookSlug,currentCharQ.char)
+    if (phase === 'chars' && currentCharQ?.kind === 'recognize' && plan) {
+      const pool = [...new Set(plan.cards.map(c => c.pinyin))]
+      return soundFavorite(bookSlug,currentCharQ,pool,buildPinyinOptions(currentCharQ,pool,hashSeed(currentCharQ.id,7)))
+    }
+    if (phase === 'pinyin-write' && currentPinyinWrite) return {
+      book:bookSlug, question_key:'word:' + currentPinyinWrite.word, category:'看拼音写词',
+      title:currentPinyinWrite.word + ' · ' + currentPinyinWrite.lessonTitle, payload:{ type:'word',item:currentPinyinWrite },
+    }
+    const phrase = phase === 'phrases' ? currentPhrase
+      : phase === 'chars' && currentCharQ?.kind === 'phrase-char' ? currentCharQ.item : undefined
+    const blank = phase === 'blank' ? currentBlank
+      : phase === 'passage' && passageStep === 'blank' ? currentPassageBlank : undefined
+    const item = phrase ?? blank
+    if (!item) return
+    const prompt = phrase?.display ?? blank!.prompt
+    return { book:bookSlug, question_key:'choice:' + item.id, title:prompt, category:phrase ? '组词' : '课文填空',
+      payload:{ type:'choice', prompt, answer:item.answer, lesson:item.lessonKey,
+        options:blank?.options ?? (phase === 'chars' ? phraseCharOptions : phraseOptions) } }
+  }, [phase,currentCharQ,bookSlug,plan,currentPinyinWrite,currentPhrase,currentBlank,passageStep,currentPassageBlank,phraseCharOptions,phraseOptions])
 
   const clearQuestionFeedback = useCallback(() => {
     setWrongFeedback(null)
@@ -774,21 +811,22 @@ export default function ChineseCharsPracticeSession() {
 
   const handleChoiceAnswer = useCallback(
     (
-      correct: boolean,
-      reward: number,
+      selected: string,
+      item: { id: string; answer: string },
       advance: () => void,
-      wrong?: { selected: string; correct: string },
-      track?: { lessonKey: string | null; phaseName: string },
+      track: { lessonKey: string | null; phaseName: string },
     ) => {
-      if (track) recordLessonAnswer(track.lessonKey, track.phaseName, correct)
-      void recordReward(reward, correct)
-      if (correct) {
-        advance()
-      } else if (wrong) {
-        setWrongFeedback(wrong)
+      const correct = selected === item.answer
+      const submit = () => {
+        recordLessonAnswer(track.lessonKey, track.phaseName, correct)
+        void recordReward('choice:' + item.id, correct)
+        if (correct) advance()
+        else setWrongFeedback({ selected, correct: item.answer })
       }
+      if (correct) showBlank(selected, submit)
+      else submit()
     },
-    [recordReward, recordLessonAnswer],
+    [recordReward, recordLessonAnswer, showBlank],
   )
 
   const [lastTeachKey,setLastTeachKey] = useState('')
@@ -798,9 +836,9 @@ export default function ChineseCharsPracticeSession() {
       // 也不能覆盖同课识字表中另一种读音的掌握情况。
       if (q.kind === 'recognize' && q.readingSource === '识字表') {
         if (correct) setLastTeachKey(q.charKey + '::pinyin')
-        recordBatch([{ charKey: q.charKey, track: 'recognize', correct, answeredAt: new Date().toISOString() }])
+        recordBatch([{ charKey: q.charKey, track: 'recognize', correct, answeredAt: new Date().toISOString() }], 'session')
       } else if (q.kind === 'stroke') {
-        recordBatch([{ charKey: q.charKey, track: 'write', correct, answeredAt }])
+        recordBatch([{ charKey: q.charKey, track: 'write', correct, answeredAt }], 'session')
       }
       if (!correct && !isCharRetryRound) {
         setCharRetryIds((previous) => (previous.includes(q.id) ? previous : [...previous, q.id]))
@@ -812,7 +850,8 @@ export default function ChineseCharsPracticeSession() {
           correct,
         )
       }
-      void recordReward(CLOUD_REWARDS.char, correct)
+      void recordReward(q.kind === 'phrase-char' ? 'choice:' + q.item.id
+        : (q.kind === 'stroke' ? 'write:' : 'recognize:') + q.char, correct)
       if (correct) {
         advanceCharQuestion()
       } else if (wrong) {
@@ -878,7 +917,8 @@ export default function ChineseCharsPracticeSession() {
               {isStashing ? '暂存中…' : '💾 暂存'}
             </Button>
           )}
-          <span className="text-sm font-extrabold text-text-primary">
+          {favorite && <FavoriteButton compact question={favorite} />}
+          <span className="min-w-0 text-sm font-extrabold text-text-primary">
             {phase === 'chars' ? (isCharRetryRound ? '错题补练' : charPhaseLabel) : PHASE_LABEL[phase]}
           </span>
           {phase !== 'done' && (
@@ -893,13 +933,17 @@ export default function ChineseCharsPracticeSession() {
           <StickerCard size="sm" radius="md" className="mb-4 flex items-center gap-2">
             <PracticeCompanion subject="chinese" pulse={pulse} silent={phase === 'pinyin-write' || phase === 'poems' || (phase === 'chars' && currentCharQ?.kind === 'stroke')} />
             <div className="min-w-0 flex-1">
-            <StarProgressBar
+            {phase === 'poems' || phase === 'accumulation' ? (
+              <span className="text-xs font-bold text-text-secondary">
+                {phase === 'poems' ? '整首通过得 5 朵云' : '整条通过得 3 朵云'}，每天限一次
+              </span>
+            ) : <StarProgressBar
               color="cloud"
               value={pendingReward}
               target={Math.max(1, plan.possibleClouds)}
               label="本轮云朵（暂计）"
               compact
-            />
+            />}
             </div>
           </StickerCard>
         )}
@@ -1076,7 +1120,7 @@ export default function ChineseCharsPracticeSession() {
                             'stroke',
                             false,
                           )
-                          await recordReward(CLOUD_REWARDS.char, false)
+                          recordReward(null, false)
                           setStrokeWrongMistakes(totalMistakes)
                         })()
                       }
@@ -1097,17 +1141,17 @@ export default function ChineseCharsPracticeSession() {
               <>
                 <div className="text-center">
                   <p className="text-sm font-semibold text-amber-800">
-                    词语检测 · 选出彩色小空格里应该填的字
+                    词语检测 · 选出虚线上应填的字
                   </p>
                   <div className="mt-4">
-                    <QuizBlankSentence display={currentCharQ.item.display} size="lg" />
+                    <QuizBlankSentence display={currentCharQ.item.display} selection={selection} size="lg" />
                   </div>
                 </div>
                 <div className="cn-candy-choice-grid cn-candy-choice-grid--compact">
                   {phraseCharOptions.map((opt, optionIdx) => {
-                    const locked = wrongFeedback !== null
+                    const locked = selection !== undefined
                     const isCorrect = opt === currentCharQ.item.answer
-                    const isChosen = wrongFeedback?.selected === opt
+                    const isChosen = selection === opt
                     return (
                       <CandyChoiceButton
                         key={opt}
@@ -1119,14 +1163,8 @@ export default function ChineseCharsPracticeSession() {
                         isChosen={isChosen}
                         compact
                         onClick={() => {
-                          const correct = opt === currentCharQ.item.answer
-                          void handleCharAnswer(
-                            correct,
-                            currentCharQ,
-                            correct
-                              ? undefined
-                              : { selected: opt, correct: currentCharQ.item.answer },
-                          )
+                          if (isCorrect) showBlank(opt, () => handleCharAnswer(true, currentCharQ))
+                          else handleCharAnswer(false, currentCharQ, { selected: opt, correct: currentCharQ.item.answer })
                         }}
                       />
                     )
@@ -1145,12 +1183,12 @@ export default function ChineseCharsPracticeSession() {
             <p className="text-center text-xs font-semibold text-text-secondary">
               词汇练习 {phraseIdx + 1} / {plan.phraseItems.length}
             </p>
-            <QuizBlankSentence display={currentPhrase.display} size="lg" />
+            <QuizBlankSentence display={currentPhrase.display} selection={selection} size="lg" />
             <div className="cn-candy-choice-grid cn-candy-choice-grid--compact">
               {phraseOptions.map((opt, optionIdx) => {
-                const locked = wrongFeedback !== null
+                const locked = selection !== undefined
                 const isCorrect = opt === currentPhrase.answer
-                const isChosen = wrongFeedback?.selected === opt
+                const isChosen = selection === opt
                 return (
                   <CandyChoiceButton
                     key={opt}
@@ -1161,17 +1199,8 @@ export default function ChineseCharsPracticeSession() {
                     isCorrect={isCorrect}
                     isChosen={isChosen}
                     compact
-                    onClick={() => {
-                      void handleChoiceAnswer(
-                        opt === currentPhrase.answer,
-                        CLOUD_REWARDS.phrase,
-                        advancePhraseQuestion,
-                        opt === currentPhrase.answer
-                          ? undefined
-                          : { selected: opt, correct: currentPhrase.answer },
-                        { lessonKey: currentPhrase.lessonKey, phaseName: 'phrase' },
-                      )
-                    }}
+                    onClick={() => handleChoiceAnswer(opt, currentPhrase, advancePhraseQuestion,
+                      { lessonKey: currentPhrase.lessonKey, phaseName: 'phrase' })}
                   />
                 )
               })}
@@ -1200,7 +1229,7 @@ export default function ChineseCharsPracticeSession() {
                   'poems',
                   result,
                 )
-                if (result !== 'practice') recordReward(CLOUD_REWARDS.poem, result)
+                if (result !== 'practice') recordReward(null, result)
                 if (poemIdx + 1 >= plan.poems.length) {
                   goNextPhase('poems')
                   setPoemIdx(0)
@@ -1223,7 +1252,7 @@ export default function ChineseCharsPracticeSession() {
                 (f) => localLessonKey(f.lesson.lessonKey) === accumulationLessonKey(item),
               )?.lesson.lessonKey ?? null
               recordLessonAnswer(sourceKey, 'accumulation', correct ?? 'practice')
-              if (correct !== null) recordReward(CLOUD_REWARDS.accumulation, correct)
+              if (correct !== null) recordReward(null, correct)
               clearQuestionFeedback()
             }}
             onComplete={() => {
@@ -1286,17 +1315,17 @@ export default function ChineseCharsPracticeSession() {
               </p>
               <p className="text-center text-sm font-semibold text-amber-800">
                 {currentPassageBlank.blankKind === 'word'
-                  ? '选出句子里彩色小空格里应该填的词语'
-                  : '选出句子里彩色小空格里应该填的字'}
+                  ? '选出虚线上应填的词语'
+                  : '选出虚线上应填的字'}
               </p>
               <StickerCard elevation="sm" radius="md">
-                <QuizBlankSentence display={currentPassageBlank.prompt} size="md" align="start" />
+                <QuizBlankSentence display={currentPassageBlank.prompt} selection={selection} size="md" align="start" />
               </StickerCard>
               <div className="cn-candy-choice-grid cn-candy-choice-grid--compact">
                 {passageBlankOptions.map((opt, optionIdx) => {
-                  const locked = wrongFeedback !== null
+                  const locked = selection !== undefined
                   const isCorrect = opt === currentPassageBlank.answer
-                  const isChosen = wrongFeedback?.selected === opt
+                  const isChosen = selection === opt
                   return (
                     <CandyChoiceButton
                       key={opt}
@@ -1307,17 +1336,8 @@ export default function ChineseCharsPracticeSession() {
                       isCorrect={isCorrect}
                       isChosen={isChosen}
                       compact
-                      onClick={() => {
-                        void handleChoiceAnswer(
-                          opt === currentPassageBlank.answer,
-                          CLOUD_REWARDS.blank,
-                          advancePassageBlankQuestion,
-                          opt === currentPassageBlank.answer
-                            ? undefined
-                            : { selected: opt, correct: currentPassageBlank.answer },
-                          { lessonKey: currentReading.lessonKey, phaseName: 'passage' },
-                        )
-                      }}
+                      onClick={() => handleChoiceAnswer(opt, currentPassageBlank, advancePassageBlankQuestion,
+                        { lessonKey: currentReading.lessonKey, phaseName: 'passage' })}
                     />
                   )
                 })}
@@ -1338,19 +1358,19 @@ export default function ChineseCharsPracticeSession() {
             </p>
             <p className="text-center text-sm font-semibold text-amber-800">
               {currentBlank.blankKind === 'word'
-                ? '选出句子里彩色小空格里应该填的词语'
-                : '选出句子里彩色小空格里应该填的字'}
+                ? '选出虚线上应填的词语'
+                : '选出虚线上应填的字'}
               {' · '}
               {currentBlank.lessonTitle}
             </p>
             <StickerCard elevation="sm" radius="md">
-              <QuizBlankSentence display={currentBlank.prompt} size="md" align="start" />
+              <QuizBlankSentence display={currentBlank.prompt} selection={selection} size="md" align="start" />
             </StickerCard>
             <div className="grid grid-cols-4 gap-3">
               {blankOptions.map((opt) => {
-                const locked = wrongFeedback !== null
+                const locked = selection !== undefined
                 const isCorrect = opt === currentBlank.answer
-                const isChosen = wrongFeedback?.selected === opt
+                const isChosen = selection === opt
                 return (
                   <Button
                     key={opt}
@@ -1358,15 +1378,8 @@ export default function ChineseCharsPracticeSession() {
                     aria-disabled={locked}
                     onClick={() => {
                       if (locked) return
-                      void handleChoiceAnswer(
-                        opt === currentBlank.answer,
-                        CLOUD_REWARDS.blank,
-                        advanceBlankQuestion,
-                        opt === currentBlank.answer
-                          ? undefined
-                          : { selected: opt, correct: currentBlank.answer },
-                        { lessonKey: currentBlank.lessonKey, phaseName: 'passage' },
-                      )
+                      handleChoiceAnswer(opt, currentBlank, advanceBlankQuestion,
+                        { lessonKey: currentBlank.lessonKey, phaseName: 'passage' })
                     }}
                     variant={!locked ? 'outline' : isCorrect || isChosen ? 'solid' : 'soft'}
                     color={!locked ? 'amber' : isCorrect ? 'jade' : isChosen ? 'red' : 'gray'}
@@ -1396,7 +1409,7 @@ export default function ChineseCharsPracticeSession() {
               item={currentPinyinWrite}
               onComplete={async (result) => {
                 recordLessonAnswer(currentPinyinWrite.lessonKey, 'pinyin-write', result)
-                if (result !== 'practice') await recordReward(CLOUD_REWARDS.pinyinWrite, result)
+                if (result !== 'practice') recordReward('word:' + currentPinyinWrite.word, result)
                 if (pinyinWriteIdx + 1 >= plan.pinyinWriteItems.length) {
                   goNextPhase('pinyin-write')
                   setPinyinWriteIdx(0)
@@ -1419,6 +1432,9 @@ export default function ChineseCharsPracticeSession() {
               {settlement === 'saved' ? '已保存' :
                 settlement === 'failed' ? '结算未成功，进度已保留' : '正在保存练习…'}
             </p>
+            {(plan.poems.length > 0 || plan.accumulationItems.length > 0) && (
+              <p className="text-sm text-text-secondary">古诗和日积月累按整首、整条另计，待批内容在批改通过后到账。</p>
+            )}
             {settlement === 'saved' && receipt && (
               <PracticePetReward talent={plan.pinyinWriteItems.length > 0} subject={receipt.source} amount={receipt.amount} />
             )}

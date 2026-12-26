@@ -11,6 +11,8 @@ import { PrintSheets } from '../../../packages/chinese/src/final-review/PrintShe
 import { findItems } from '../../../packages/chinese/src/final-review/sections'
 import { ReviewPractice } from '../../../packages/chinese/src/final-review/ReviewPractice'
 
+vi.mock('../../../packages/chinese/src/favorites/FavoriteButton', () => ({ FavoriteButton: () => null }))
+
 const items = expressionItems.filter(item => item.story)
 afterEach(cleanup)
 

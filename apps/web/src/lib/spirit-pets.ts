@@ -1,4 +1,4 @@
-import type { CalcAnswer, CompanionPreferences } from '@rosie/core'
+import type { CompanionPreferences } from '@rosie/core'
 import type { EvolutionEvent } from '@rosie/spirit-pets'
 import type { ElementId, Outfit, PetId } from '@rosie/spirit-pets'
 
@@ -28,7 +28,9 @@ export type Prompt = {
   subject: Subject
   prompt: string
   kind: 'number' | 'choice' | 'word'
-  calcKind?: CalcAnswer['kind']
+  image?: { page: string; crop: [number,number,number,number]; box?: [number,number,number,number] }
+  favorite?: boolean
+  calc?: { signature: string; blockId?: string }
   math?: { title: string; finalQ: string; finalUnit: string }
   choices?: string[]
   label?: string
@@ -41,8 +43,19 @@ export type Activity = Omit<Daily, 'subject'> & {
   day: string
   helped: boolean
   deck: Prompt[]
-  results: Array<{ ok: boolean; helped: boolean }>
+  results: Array<{
+    ok: boolean
+    helped: boolean
+    gain?: number
+    credit?: 'paid' | 'wrong' | 'help' | 'duplicate' | 'limit'
+  }>
 }
+
+export function isChallengeChoice(mode: Activity['mode'], question: Prompt) {
+  return mode !== 'review' && question.kind === 'choice' &&
+    (question.subject === 'chinese' || question.subject === 'english')
+}
+
 export type SpiritAmounts = Record<ElementId, number>
 
 type SpiritProfile = {

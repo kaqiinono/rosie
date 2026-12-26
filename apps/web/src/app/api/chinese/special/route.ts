@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createAdminSupabase, lookupUserFromRequest } from '@/lib/api-auth'
 import {
-  refineInk, gradeQuestion, isRecord, parseBook, parseId, previewQuestion, readAttempt, readFormalHistory, readReviews, readShelf, readSpecialPlanProgress,
+  favoriteSpecial, refineInk, gradeQuestion, isRecord, parseBook, parseId, previewQuestion, readAttempt, readFormalHistory, readReviews, readShelf, readSpecialPlanProgress,
   saveWritingDraft, requireParent, SpecialError, startQuestion, submitQuestion,
 } from '@/lib/chinese-special-practice'
 
@@ -29,6 +29,9 @@ async function handle(request: Request) {
     const body: unknown = await request.json().catch(() => null)
     if (!isRecord(body)) throw new SpecialError('请求格式无效。')
     switch (body.action) {
+      case 'favorite-open':
+      case 'favorite-submit':
+        return json(await favoriteSpecial(db, user.id, body))
       case 'start':
         return json(await startQuestion(db, user.id, body))
       case 'draft':

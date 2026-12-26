@@ -100,6 +100,7 @@ export function recitationQuestions(
     if (recitation && ('poemId' in recitation ? id !== recitation.poemId : accumulationId !== recitation.accumulationId)) continue
     if (!units.has(unit) || isTextHeld(holds, lessonKey, text)) continue
     const evidence = evidencedTargets[id]
+    const group: SpecialQuestion[] = []
     let offset = 0
     for (const target of targets) {
       const start = text.indexOf(target, offset)
@@ -118,11 +119,14 @@ export function recitationQuestions(
         : [...answer].flatMap((char, index) => (learnedBy.get(char) ?? Infinity) > unit ? [index] : [])
       questions.set(key, {
         key, unit, lessonKey, kind, title, before, after, answer, hint, idiom,
+        recitationGroup: book + ':' + (accumulationId ? 'accumulation:' + accumulationId : 'poem:' + id),
         answerText: target === answer ? undefined : target,
         unlearned: unlearned.length ? unlearned : undefined,
         source: evidence?.terms.includes(target) ? evidence.source : undefined,
       })
+      group.push(questions.get(key)!)
     }
+    for (const line of group) line.recitationSize = group.length
   }
   return [...questions.values()]
 }
