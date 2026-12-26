@@ -8,7 +8,7 @@ import { Button } from '@rosie/ui/themes'
 import { bookByPage, pageByKey, shelfHref, type Page } from '@rosie/workbook'
 import { Session } from '../workbook-preview/WorkbookPreview'
 import { cells, fresh, nextStrokeQuestion, type Practice } from '../workbook-preview/practice'
-import { buildSheet, pageURL } from './material'
+import { buildSheet, readerImage } from './material'
 import { waitForWorkbookSave, type Target } from './SaveIndicator'
 
 export default function Reader({pageKey,focus}: {pageKey:string; focus:number}) {
@@ -33,11 +33,14 @@ function Load({owner,page,focus}: {owner:string; page:Page; focus:number}) {
     async function load() {
       await waitForWorkbookSave(owner)
       if (controller.signal.aborted) return
-      const {data,error} = await supabase.from('workbook_progress').select('revision,attempt,summary')
-        .eq('user_id',owner).eq('page_key',page.key).abortSignal(controller.signal).maybeSingle()
+      const [{data,error}, image] = await Promise.all([
+        supabase.from('workbook_progress').select('revision,attempt,summary')
+          .eq('user_id',owner).eq('page_key',page.key).abortSignal(controller.signal).maybeSingle(),
+        readerImage(owner,page,controller.signal),
+      ])
+      if (controller.signal.aborted) return
       if (error) throw Error('未能读取进度，已暂停写入')
-      src = await pageURL(owner,page,controller.signal)
-      if (controller.signal.aborted) { URL.revokeObjectURL(src); return }
+      src = URL.createObjectURL(image)
       const sheet = buildSheet(page,src)
       const initial: Practice = data?.attempt ?? fresh()
       if (initial.priorSummary === undefined) initial.priorSummary = data?.summary ?? null

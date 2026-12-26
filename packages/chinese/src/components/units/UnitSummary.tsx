@@ -40,7 +40,7 @@ function SummaryDirectory({ entries }: { entries: { name: string; count: number;
   useLayoutEffect(() => {
     const marker = markerRef.current
     if (!marker) return
-    // 标记与 top-16 对齐，目录自身的展开高度不影响吸顶判断。
+    // 标记与目录的吸顶位置对齐，目录自身的展开高度不影响吸顶判断。
     const update = () => setStuck(marker.getBoundingClientRect().bottom <= 0)
     update()
     window.addEventListener('scroll', update, { passive: true })
@@ -77,8 +77,8 @@ function SummaryDirectory({ entries }: { entries: { name: string; count: number;
   const overflow = stuck ? entries.slice(visibleCount) : []
   return (
     <>
-      <div ref={markerRef} aria-hidden="true" className="pointer-events-none relative -top-16 mt-4 h-px" />
-      <StickerCard as="nav" aria-label="单元总结目录" size="sm" radius="md" className="sticky top-16 z-10 overflow-clip">
+      <div ref={markerRef} aria-hidden="true" className="pointer-events-none relative top-[calc(-4rem-var(--app-top-inset,0px))] mt-4 h-px" />
+      <StickerCard as="nav" aria-label="单元总结目录" size="sm" radius="md" className="sticky top-[calc(4rem+var(--app-top-inset,0px))] z-10 overflow-clip">
         <div ref={rowRef} className={`relative flex items-center gap-2 whitespace-nowrap [&>a]:shrink-0 ${stuck ? '' : 'flex-wrap'}`}>
           {entries.map(({ name, count, href }, index) => (
             <Button asChild key={name} color={color(name)} variant="soft" size="2">

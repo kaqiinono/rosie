@@ -735,6 +735,7 @@ Both math and English share a weekly plan system with the same Thursday-start we
 
 ### PWA
 
+- 仅 iPad 主屏幕独立模式由 AppContent 标记 `data-ipad-standalone`。globals.css 为系统状态栏下方的模糊区统一预留 `--app-top-inset`。普通页面沿用文档留白，脱离文档流的全屏练习单独使用该变量，嵌入式练习不重复预留。
 - Service Worker: `public/sw.js` (Workbox CDN, no npm dependency)
 - Manifest: `public/manifest.json`
 - SW is registered via `ServiceWorkerRegistrar` component mounted in root layout

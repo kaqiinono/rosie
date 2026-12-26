@@ -223,7 +223,7 @@ export default function SpecialScopeFields({ scope, disabled, onChange, pageFoot
   return (
     <div className="grid items-start gap-5 min-[900px]:grid-cols-[minmax(0,1fr)_20rem]">
       <StickerCard className="min-w-0 space-y-4">{selection}</StickerCard>
-      <StickerCard className={review ? 'min-w-0 space-y-4 min-[900px]:sticky min-[900px]:top-20' : 'min-w-0 space-y-4'}>
+      <StickerCard className={review ? 'min-w-0 space-y-4 min-[900px]:sticky min-[900px]:top-[calc(5rem+var(--app-top-inset,0px))]' : 'min-w-0 space-y-4'}>
         {review && review.mode !== 'formal' ? review.controls : settings}
         {pageFooter}
       </StickerCard>

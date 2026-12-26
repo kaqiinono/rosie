@@ -354,6 +354,46 @@ body:has(> .rosieload-screen) .rosieload-content {
   body { background-color: #fffaf0; }
 }
 
+/* iPad 主屏幕应用的系统模糊可能越过状态栏。保留默认状态栏，给下方的模糊留出纯色区域。 */
+@media screen {
+  :root[data-ipad-standalone]:not(:has(:fullscreen)) {
+    --app-top-inset: max(40px, env(safe-area-inset-top, 0px));
+    --page-safe-top: 0px;
+    scroll-padding-top: var(--app-top-inset);
+
+    & body {
+      padding-top: var(--app-top-inset);
+    }
+
+    & [role="dialog"] {
+      --app-top-inset: 0px;
+    }
+
+    & body::before {
+      content: '';
+      position: fixed;
+      inset: 0 0 auto;
+      height: var(--app-top-inset);
+      background: var(--color-surface);
+      pointer-events: none;
+      z-index: 19;
+    }
+
+    /* 只移动页面导航，保留弹窗、表格和局部滚动区的吸顶位置。 */
+    & :is(header.fixed, header.sticky, nav.sticky, div.sticky.z-30, div.sticky.z-20).top-0:not([role="dialog"] *, .fixed *) {
+      top: var(--app-top-inset);
+    }
+
+    & body :is(.min-h-screen, .min-h-dvh):not([role="dialog"] *, .fixed, .fixed *) {
+      min-height: calc(100dvh - var(--app-top-inset));
+    }
+
+    & main.h-dvh:not([role="dialog"] *, .fixed, .fixed *) {
+      height: calc(100dvh - var(--app-top-inset));
+    }
+  }
+}
+
 /* Keep links unadorned across Radix variants and Tailwind hover utilities. */
 a:any-link:where(:not(.line-through)) {
   text-decoration-line: none;

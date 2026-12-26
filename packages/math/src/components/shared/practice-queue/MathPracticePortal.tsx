@@ -334,7 +334,7 @@ export default function MathPracticePortal({
   )
 
   const shell = (
-    <div className={`fixed inset-0 z-[200] flex flex-col ${planPractice ? 'bg-kid-paper' : 'bg-[#f8fafc]'}`}>
+    <div className={`fixed inset-0 z-[200] flex flex-col pt-[var(--app-top-inset,0px)] ${planPractice ? 'bg-kid-paper' : 'bg-[#f8fafc]'}`}>
       {header}
       {phase === 'answering' && current && !showScratch && <MathCompanion problem={current.problem} />}
 

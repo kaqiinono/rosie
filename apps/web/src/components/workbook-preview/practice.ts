@@ -179,6 +179,10 @@ export function assess(sheet: Sheet, index: number, answers: Answers, review?: R
 export type Status = ReturnType<typeof assess>
 export const graded = (status: Status) => status === '答对了' || status === '再想想'
 
+export function questionLabel(status: Status, checked: boolean) {
+  return !checked && (graded(status) || status === '待复核' || status === '换个算式') ? '已填' : status
+}
+
 // 手写转录只在检查后展示。自己输入的文字始终可见。
 export function visibleText(entry: Entry | undefined, checked: boolean) {
   return entry?.strokes.length && !entry.confirmed && !checked ? '' : entry?.text ?? ''

@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { AppDialog, StickerCard } from '@rosie/ui'
 import { Button } from '@rosie/ui/themes'
 import { cells, graded, type Cell, type Practice, type Status } from '../workbook-preview/practice'
@@ -27,8 +28,7 @@ const steps = [
 ]
 
 export function showReadingSolution(practice: Practice, index: number, status: Status) {
-  return !!practice.checked[index] && (graded(status) ||
-    (status === '待复核' && !practice.reviews[index]?.manualId))
+  return !!practice.checked[index] && (graded(status) || status === '待复核')
 }
 
 export function ReadingSolution({ question, page }: { question: Question; page: number }) {
@@ -50,7 +50,31 @@ export function ReadingSolution({ question, page }: { question: Question; page: 
   </div>
 }
 
-export function ReadingText({ page, question, practice, status, disabled, onText, onActivate }: Props & {page: number}) {
+export function ReadingColumns({ children }: { children: ReactNode }) {
+  const grid = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const element = grid.current
+    if (!element) return
+    // 用两栏起点计算吸顶位置，避免滚动和右栏内容变化影响阅读区高度。
+    function measure() {
+      if (!element) return
+      const top = element.getBoundingClientRect().top + window.scrollY
+      element.style.setProperty('--reading-top', top + 'px')
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    const header = element.closest('main')?.previousElementSibling
+    if (header) observer.observe(header)
+    window.addEventListener('resize', measure)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', measure)
+    }
+  }, [])
+  return <div ref={grid} className="grid items-start gap-3 lg:grid-cols-2">{children}</div>
+}
+
+export function ReadingText({ page, question, practice, status, disabled, onText, onActivate, inColumns }: Props & {page: number; inColumns?: boolean}) {
   const { index, active, answers } = practice
   const control = question.readingControl
   const list = cells(question, index)
@@ -73,8 +97,10 @@ export function ReadingText({ page, question, practice, status, disabled, onText
     onText(list[active], [...selected].sort((a,b) => a-b).join(','))
   }
 
-  return <StickerCard as="article" className="min-w-0 lg:sticky lg:top-20">
-    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+  return <StickerCard as="article" className={inColumns
+    ? 'min-w-0 lg:sticky lg:top-[var(--reading-top)] lg:flex lg:h-[calc(100dvh-var(--reading-top)-16px)] lg:flex-col'
+    : 'min-w-0 lg:sticky lg:top-20'}>
+    <div className="mb-2 flex shrink-0 flex-wrap items-center justify-between gap-2">
       <strong>{show && evidence?.length ? '原文 · 黄色标出依据' : '阅读原文'}</strong>
       <AppDialog presentation="bottom-drawer" title="阅读五步法" description="看、标、审、括、查"
         trigger={<Button variant="soft" color="teal" size="3">阅读五步法</Button>}>
@@ -85,7 +111,9 @@ export function ReadingText({ page, question, practice, status, disabled, onText
         </ol>
       </AppDialog>
     </div>
-    <div className="max-h-[42dvh] overflow-auto px-1 lg:max-h-[72dvh]" tabIndex={0} aria-label="阅读原文">
+    <div className={inColumns
+      ? 'max-h-[60dvh] overflow-auto px-2 py-1 lg:min-h-0 lg:max-h-none lg:flex-1'
+      : 'max-h-[60dvh] overflow-auto px-2 py-1 lg:max-h-[82dvh]'} tabIndex={0} aria-label="阅读原文">
       <ReadingPassage page={page} paragraphs={passages[page-1]} pronunciation={pronunciations[page]}
         numbered={show} evidence={show ? evidence : undefined}
         marks={marks} active={active} onMark={toggle} blanks={blanks} disabled={disabled}

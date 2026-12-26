@@ -1615,7 +1615,7 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
   return (
     <>
       <DarkScope>
-        <main className="calc-practice" aria-label="口算练习">
+        <main className="calc-practice" style={onReturnToTask ? undefined : { top: 'var(--app-top-inset, 0px)' }} aria-label="口算练习">
           <CalcSessionStatusBar
             companion={!done && <PracticeCompanion subject="calc" pulse={pulse} sessionStars={coinsTotal}
               compact silent={settings.immersiveMode} />}

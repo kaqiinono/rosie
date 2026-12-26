@@ -20,7 +20,7 @@ export default function TopRightBar() {
   return (
     <header
       aria-label="账号与奖励"
-      className="border-kid-line sticky top-0 z-30 border-b-2 bg-white px-3.5 pt-[env(safe-area-inset-top)] max-[366px]:px-2.5 sm:px-5 print:hidden"
+      className="border-kid-line sticky top-0 z-30 border-b-2 bg-white px-3.5 pt-[var(--page-safe-top,env(safe-area-inset-top))] max-[366px]:px-2.5 sm:px-5 print:hidden"
     >
       <div className="mx-auto flex min-h-14 max-w-[1040px] items-center justify-end gap-2 py-1.5 md:min-h-16 md:gap-3">
         <h1 className="mr-auto hidden shrink-0 items-center gap-2 text-xl font-black tracking-wide text-[#602319] md:flex">

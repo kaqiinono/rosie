@@ -81,7 +81,7 @@ export default function LessonSidebar({ config, problems, useLessonContext }: Pr
 
   return (
     <div
-      className={`border-border-light sticky top-14 z-20 hidden h-[calc(100vh-56px)] shrink-0 self-start overflow-hidden border-r bg-white transition-[width] duration-200 md:block ${
+      className={`border-border-light sticky top-[calc(3.5rem+var(--app-top-inset,0px))] z-20 hidden h-[calc(100vh-56px-var(--app-top-inset,0px))] shrink-0 self-start overflow-hidden border-r bg-white transition-[width] duration-200 md:block ${
         collapsed ? 'w-[48px]' : 'w-[240px]'
       }`}
     >

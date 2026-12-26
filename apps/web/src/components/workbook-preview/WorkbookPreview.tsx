@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { bookByPage, progress, resumePage, shelfHref, stageLabels } from '@rosie/workbook'
 import { ChineseFavoriteButton, isChineseBookSlug, type ChineseWorkbookQuestion } from '@rosie/chinese'
@@ -19,12 +19,13 @@ import { Badge, Button, Progress, Spinner } from '@rosie/ui/themes'
 import AnswerEditor from './AnswerEditor'
 import { needsReview } from './cloudReview'
 import Paper from './Paper'
-import { cells, fresh, graded, nextStrokeQuestion, summarize, type Cell } from './practice'
+import { cells, fresh, graded, nextStrokeQuestion, questionLabel, summarize, type Cell } from './practice'
 import { sheets as samples, type Sheet } from './sheets'
 import { chineseAnswers, SaveIndicator, workbookRewardKind, type Target } from '../workbook/SaveIndicator'
 import { useLibrary } from '../workbook/useLibrary'
 import PageImages, { OriginalSheet } from '../workbook/PageImages'
-import { ReadingText, showReadingSolution } from '../workbook/ReadingExercise'
+import { ReadingColumns, ReadingText, showReadingSolution } from '../workbook/ReadingExercise'
+import ReadingQuestionMenu from '../workbook/ReadingQuestionMenu'
 import StrokeExercise from '../workbook/StrokeExercise'
 import { usePractice } from './usePractice'
 
@@ -83,10 +84,10 @@ export function Session({ owner, target, sheets = samples, onRevision, drill }: 
   const shelf = book ? shelfHref(book) : '/workbook'
   const [synced,setSynced] = useState(stored)
   const {data:library,error:libraryError,refresh} = useLibrary(book ? owner : '')
-  const hidden = new Set(library?.flags.filter(flag=>flag.status==='hold').map(flag=>flag.page_key))
-  const pages = book?.pages.filter(item=>!hidden.has(item.key)) ?? []
+  const hidden = useMemo(() => new Set(library?.flags.filter(flag=>flag.status==='hold').map(flag=>flag.page_key)), [library])
+  const pages = useMemo(() => book?.pages.filter(item=>!hidden.has(item.key)) ?? [], [book,hidden])
   const submitted = !!book && !busy && !reading && progress(statuses,stored.checked,[]).done
-  const following = submitted && book && target && library ? resumePage(book,library.records,hidden,target.page) : undefined
+  const following = (submitted || sheet.readingPage) && book && target && library ? resumePage(book,library.records,hidden,target.page) : undefined
   const continueButton = submitted && (
     synced !== stored ? <Button disabled>等待进度同步</Button> :
     libraryError ? <Button variant="soft" onClick={refresh}>重新读取练习进度</Button> :
@@ -171,7 +172,10 @@ export function Session({ owner, target, sheets = samples, onRevision, drill }: 
       <OriginalSheet sheet={sheet}/>
     </div>
     {!q.stroke && <h2 className="flex flex-wrap items-center justify-center gap-2 text-center text-xl font-bold">
-      {q.title}
+      {sheet.readingPage ? <span lang="zh-CN" className="[line-break:strict]">
+        {q.title.split(/(＿+[、，。]?)/u).map((part,i) => part.startsWith('＿')
+          ? <span key={i} className="whitespace-nowrap">{part}</span> : part)}
+      </span> : q.title}
       {showMarks && q.daily?.mark && <Badge color="teal" size="2">{statuses[index] === '选写' ? '全词选写' : q.daily.mark}</Badge>}
     </h2>}
     {q.reviewOnly && statuses[index] !== '选写' && <p className="text-center font-bold text-orange-800">{q.reviewOnly}可以继续作答，暂不计分。</p>}
@@ -268,13 +272,20 @@ export function Session({ owner, target, sheets = samples, onRevision, drill }: 
 
   return <PageShell title={book ? book.title : '果果的期末练习册'} backHref={target ? shelf : '/demos'} backLabel={target ? '返回书架' : '返回 Demo 总入口'}
     icon={<LearningIcon name="learn" size={30}/>} width={sheet.readingPage ? 'wide' : 'narrow'}
-    actions={<Button ref={listButton} disabled={sending} variant="soft" onClick={() => { pauseStroke(); setListOpen(true) }}><Grid2X2 size={16}/> 题卡</Button>}>
+    actions={<>
+      {target && !!sheet.readingPage && (libraryError ?
+        <Button variant="soft" onClick={refresh}>重试题目列表</Button> :
+        <ReadingQuestionMenu owner={owner} pages={pages} current={target.page} records={library?.records}
+          next={library && (following ?? pages[pages.indexOf(target.page) + 1])}
+          practice={practice} statuses={statuses} disabled={!library || sending || busy || reading} onSelect={showQuestion}/>)}
+      <Button ref={listButton} disabled={sending} variant="soft" onClick={() => { pauseStroke(); setListOpen(true) }}><Grid2X2 size={16}/> 题卡</Button>
+    </>}>
     <div className="space-y-3 pb-8" inert={sending} onClickCapture={pendingStroke === undefined ? undefined : pauseStroke}>
-      {sheet.readingPage ? <div className="grid items-start gap-3 lg:grid-cols-2">
-        <ReadingText page={sheet.readingPage} question={q} practice={practice} status={statuses[index]}
+      {sheet.readingPage ? <ReadingColumns>
+        <ReadingText inColumns page={sheet.readingPage} question={q} practice={practice} status={statuses[index]}
           disabled={busy || reading} onText={type} onActivate={i => select(index,i)}/>
         <StickerCard size="sm" className="min-w-0">{editor}</StickerCard>
-      </div> : <StickerCard size="sm">{editor}</StickerCard>}
+      </ReadingColumns> : <StickerCard size="sm">{editor}</StickerCard>}
       {target ? <div className="flex flex-wrap items-center justify-between gap-2">
         <SaveIndicator sheet={sheet} target={target} practice={stored} statuses={statuses} onSaved={setSynced}/>
         {Object.values(practice.checked).some(Boolean) && !(q.region && lines.length > 0) &&
@@ -328,9 +339,8 @@ export function Session({ owner, target, sheets = samples, onRevision, drill }: 
         </div>
         <div className="grid gap-2 sm:grid-cols-2">
           {statuses.map((status,i) => {
-            const show = practice.checked[i]
             const item = sheet.questions[i]
-            const label = !show && (graded(status) || status === '待复核' || status === '换个算式') ? '已填' : status
+            const label = questionLabel(status, practice.checked[i])
             const color = label === '答对了' ? 'green' : label === '再想想' ? 'red' : label === '未做' ? 'gray' :
               label === '已填' ? 'blue' : label === '选写' ? 'teal' : 'orange'
             return <Button key={i} size="3" variant="soft" color={color} onClick={() => showQuestion(i)}>

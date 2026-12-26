@@ -441,7 +441,7 @@ function GrammarUnitPageInner({ unitNumber, book }: { unitNumber: number; book: 
             )}
           </header>
 
-          <div className="sticky top-16 z-30 mx-auto flex max-w-full flex-col items-center gap-2 sm:top-3 sm:flex-row">
+          <div className="sticky top-[calc(4rem+var(--app-top-inset,0px))] z-30 mx-auto flex max-w-full flex-col items-center gap-2 sm:top-[calc(0.75rem+var(--app-top-inset,0px))] sm:flex-row">
             <div className="bg-surface/95 shadow-sticker ring-border-light flex max-w-full items-center gap-1 rounded-full p-1 ring-1">
               {(
                 [

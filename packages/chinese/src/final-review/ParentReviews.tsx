@@ -25,7 +25,7 @@ type Props = {
 }
 type Page = { items: ReviewSummary[]; more: boolean }
 
-function Evidence({ owner, record }: { owner: string; record: ParentRecord }) {
+function Evidence({ owner, record, parent }: { owner: string; record: ParentRecord; parent: boolean }) {
   const { evidence, source, question_key, title, prompt, passage, reference } = record
   const story = source === 'picture' && writingStories.find(s => s.slug === question_key)
   return <div className="space-y-3 leading-7">
@@ -46,7 +46,7 @@ function Evidence({ owner, record }: { owner: string; record: ParentRecord }) {
       </div>)}
     </div>}
     {record.answer && <p className="whitespace-pre-wrap"><strong>提交文字　</strong>{record.answer}</p>}
-    <details>
+    <details open={parent && source !== 'picture'}>
       <summary className="cursor-pointer font-bold text-teal-800">{story ? '对照双阶范文' : '对照参考答案'}</summary>
       {story ? <StoryAnswer story={story} /> : <p className="whitespace-pre-wrap">{reference}</p>}
     </details>
@@ -168,7 +168,7 @@ export function ParentReviews({ owner, source, questionKey, pin, onUpdated }: Pr
   }
   if (record) return <div className="space-y-3">
     <Button variant="soft" color="gray" onClick={() => setRecord(undefined)}>返回记录</Button>
-    <Evidence record={record} owner={owner} />
+    <Evidence record={record} owner={owner} parent={!!pin} />
     <Decision key={record.id} record={record} owner={owner} pin={pin} onSaved={() => {
       setRecord(undefined); setOffset(0); setVersion(v => v + 1)
       setNotice(pin ? '批改已保存。' : '订正稿已提交，等待家长批改。')

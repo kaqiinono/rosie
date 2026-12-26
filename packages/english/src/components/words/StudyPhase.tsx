@@ -102,7 +102,7 @@ export default function StudyPhase({
   return (
     <div
       className={`flex flex-col overflow-hidden px-4 max-sm:px-3 ${embedded ? 'w-full min-w-0' : 'mx-auto max-w-[1280px]'}`}
-      style={{ height: embedded ? 'max(480px, 65dvh)' : isImmersive ? '100dvh' : 'calc(100dvh - 56px)' }}
+      style={{ height: embedded ? 'max(480px, 65dvh)' : `calc(100dvh - ${isImmersive ? 0 : 56}px - var(--app-top-inset, 0px))` }}
     >
       {useCompactControls ? (
         <div className="flex shrink-0 items-center gap-2 py-2.5">

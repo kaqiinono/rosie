@@ -226,7 +226,7 @@ export default function GrammarToc({
     <>
       {/* 桌面 sticky 侧栏（lg+；md 区间归入抽屉模式，避免挤压内容列） */}
       <aside
-        className={`bg-surface/90 ring-border-light shadow-sticker-sm sticky top-5 z-20 hidden shrink-0 self-start overflow-hidden rounded-2xl ring-1 transition-[width] duration-200 lg:block ${
+        className={`bg-surface/90 ring-border-light shadow-sticker-sm sticky top-[calc(1.25rem+var(--app-top-inset,0px))] z-20 hidden shrink-0 self-start overflow-hidden rounded-2xl ring-1 transition-[width] duration-200 lg:block ${
           collapsed ? 'w-11' : 'w-[248px]'
         }`}
       >
@@ -243,7 +243,7 @@ export default function GrammarToc({
             ☰
           </IconButton>
         ) : (
-          <div className="flex h-[calc(100vh-2.5rem)] flex-col">
+          <div className="flex h-[calc(100vh-2.5rem-var(--app-top-inset,0px))] flex-col">
             <div className="border-border-light flex shrink-0 items-center justify-between border-b px-3 py-2.5">
               <span className="text-text-primary text-sm font-black">📗 目录</span>
               <IconButton

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, type ReactNode } from 'react'
 import { usePathname } from 'next/navigation'
 import { useAuth } from '@rosie/core'
 import dynamic from 'next/dynamic'
@@ -22,6 +22,26 @@ export default function AppContent({ children }: { children: ReactNode }) {
   const username = typeof savedUsername === 'string' ? savedUsername.trim() : ''
   useOfflineRouting(pathname === '/' ? 'home' : null)
   usePlanSync(user?.id, pathname)
+
+  useLayoutEffect(() => {
+    // iPadOS 请求桌面网站时会使用 Mac 的平台标识。
+    const ipad = /iPad/.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+    if (!ipad) return
+
+    const standalone = window.matchMedia('(display-mode: standalone)')
+    const root = document.documentElement
+    function syncDisplayMode() {
+      const homeScreen = standalone.matches || ('standalone' in navigator && navigator.standalone === true)
+      root.toggleAttribute('data-ipad-standalone', homeScreen)
+    }
+    syncDisplayMode()
+    standalone.addEventListener('change', syncDisplayMode)
+    return () => {
+      standalone.removeEventListener('change', syncDisplayMode)
+      root.removeAttribute('data-ipad-standalone')
+    }
+  }, [])
 
   useEffect(() => {
     const suffix = ` 的${DEFAULT_APP_TITLE}`

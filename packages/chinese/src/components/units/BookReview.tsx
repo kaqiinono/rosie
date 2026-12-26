@@ -225,7 +225,7 @@ export default function BookReview({ rows, controls }: { rows: BookReviewRow[]; 
       </StickerCard>
 
       <div ref={listStart} className="mt-4 scroll-mt-20" />
-      <div className="sticky top-16 z-10">
+      <div className="sticky top-[calc(4rem+var(--app-top-inset,0px))] z-10">
         <StickerCard size="sm" radius="md" className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm font-bold" role="status">已选 {chosen.length} / {matched.length} 项</span>

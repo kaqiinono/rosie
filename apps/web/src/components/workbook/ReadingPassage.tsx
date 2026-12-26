@@ -36,8 +36,8 @@ function markedText(content: ReactNode, mark: Mark, index: number, wrongStyle = 
       selected ? 'bg-emerald-100 text-emerald-900' : 'bg-sky-100 text-sky-900'
   const line = mark.style === 'wavy' ? 'decoration-wavy underline-offset-8' : 'decoration-solid underline-offset-4'
   return <span className={color}>
-    <span className={`underline decoration-2 ${line}`}>{content}</span>
-    {label && <strong className="text-sm">〔{label}〕</strong>}
+    <span className={`underline decoration-2 [text-decoration-skip-ink:none] ${line}`}>{content}</span>
+    {label && <strong className="whitespace-nowrap text-sm">〔{label}〕</strong>}
   </span>
 }
 
@@ -55,7 +55,7 @@ export default function ReadingPassage({ page, paragraphs, pronunciation, number
       const slot = slots.findIndex(b => b.token === part)
       if (slot >= 0) {
         const blank = slots[slot]
-        return <span className="inline-flex items-center gap-1 align-middle" key={i}>
+        return <span className="inline-flex items-center gap-1 indent-0 align-middle" key={i}>
           （{blank.options.map(value => {
             const selected = blank.selected === value
             const correct = blank.correct === value
@@ -73,15 +73,15 @@ export default function ReadingPassage({ page, paragraphs, pronunciation, number
       if (!accented && !sounds) return part
       return <span key={i} style={accented ? { textEmphasis: 'filled dot', textEmphasisPosition: 'under right' } : undefined}>
         {!sounds ? part : letters.length === sounds.length
-          ? letters.map((c, j) => <ruby key={j}>{c}<rt className="text-xs">{sounds[j]}</rt></ruby>)
-          : <ruby>{part}<rt className="text-xs">{pronunciation[part]}</rt></ruby>}
+          ? letters.map((c, j) => <ruby key={j}>{c}<rt className="text-[0.6em] leading-none">{sounds[j]}</rt></ruby>)
+          : <ruby>{part}<rt className="text-[0.6em] leading-none">{pronunciation[part]}</rt></ruby>}
       </span>
     })
     return sentence === underlined[page] ? <span className="underline underline-offset-4">{text}</span> : text
   }
 
   let index = 0
-  return <div className="space-y-2 text-lg leading-10 text-text-primary">
+  return <div lang="zh-CN" className="space-y-3 text-xl leading-[2.1] text-text-primary sm:text-[22px] [line-break:strict] [word-break:normal] [text-spacing-trim:space-all]">
     {paragraphs.map((paragraph, p) => <p key={p} className={numbered ? '' : 'indent-[2em]'}>
       {numbered && <strong className="inline-block w-[2em] text-center text-teal-800" aria-label={`第${p+1}自然段`}>
         {String.fromCodePoint(0x2460 + p)}
@@ -97,17 +97,15 @@ export default function ReadingPassage({ page, paragraphs, pronunciation, number
         } else {
           for (const mark of marks) content = markedText(content, mark, id)
         }
-        // 行内文本可在同一行接着上一句排，换行处也能点选整句。
-        return <Button asChild key={id} variant="ghost" m="0" color="gray" highContrast
-          className="inline! h-auto! p-0! text-lg! leading-10! whitespace-normal!">
-          <span role="button" aria-pressed={tool.selected.includes(id)} aria-disabled={disabled}
-            tabIndex={disabled ? -1 : 0} onClick={() => !disabled && onMark(id)}
-            onKeyDown={event => {
-              if (event.key !== ' ' && event.key !== 'Enter') return
-              event.preventDefault()
-              if (!disabled && !event.repeat) onMark(id)
-            }}>{content}</span>
-        </Button>
+        // 保持原文的行内排版，避免按钮的边距和背景覆盖相邻片段的引号、标点。
+        return <span key={id} role="button" aria-pressed={tool.selected.includes(id)} aria-disabled={disabled}
+          className="cursor-pointer select-none hover:bg-amber-50 focus-visible:outline-2 focus-visible:outline-teal-700 aria-disabled:cursor-default"
+          tabIndex={disabled ? -1 : 0} onClick={() => !disabled && onMark(id)}
+          onKeyDown={event => {
+            if (event.key !== ' ' && event.key !== 'Enter') return
+            event.preventDefault()
+            if (!disabled && !event.repeat) onMark(id)
+          }}>{content}</span>
       })}
     </p>)}
   </div>

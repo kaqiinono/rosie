@@ -640,7 +640,7 @@ export default function ProblemPracticeSession({
 
   return (
     <div
-      className={`fixed inset-0 z-50 flex flex-col ${skin.sessionBg.className ?? ''}`}
+      className={`fixed inset-0 z-50 flex flex-col pt-[var(--app-top-inset,0px)] ${skin.sessionBg.className ?? ''}`}
       style={skin.sessionBg.style}
     >
       {/* Decorative particles — ocean-only */}
