@@ -120,7 +120,7 @@ export default function EvaluationWorkspace({ owner }: { owner: string }) {
             </StickerCard>
 
             <div className="grid items-start gap-4 lg:grid-cols-[19rem_minmax(0,1fr)]">
-              <StickerCard as="section" className="min-w-0 space-y-3 lg:sticky lg:top-18">
+              <StickerCard as="section" className="min-w-0 space-y-3 lg:sticky lg:top-[calc(4.5rem+var(--app-top-inset,0px))]">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="font-black">样本 · {visible.length}</h2>
                   <Select.Root value={filter} disabled={locked} onValueChange={value => changeFilters(grade, value as Status)}>

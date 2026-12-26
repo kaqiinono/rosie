@@ -280,7 +280,7 @@ function Editor({ id, userId }: { id: string; userId: string }) {
             editingDisabled={busy || !!pending || rawDirty} onChange={persist} onEditingChange={setBlockEditing}
             onRecrop={slotId => openImage(slotId, true)} /></Tabs.Content>
           <Tabs.Content value="content" className="mt-4"><div className="grid items-start gap-4 xl:grid-cols-[210px_minmax(0,1fr)_minmax(320px,0.85fr)]">
-            <StickerCard as="aside" size="sm" className="xl:sticky xl:top-24 xl:max-h-[calc(100dvh-7rem)] xl:overflow-auto"><Flex direction="column" gap="3">
+            <StickerCard as="aside" size="sm" className="xl:sticky xl:top-[calc(6rem+var(--app-top-inset,0px))] xl:max-h-[calc(100dvh-7rem-var(--app-top-inset,0px))] xl:overflow-auto"><Flex direction="column" gap="3">
               <Text weight="bold">逐题编辑 · {selectedIndex + 1}/{questions.length}</Text>
               {linkedWordCount > 0 && <Text size="2" color="gray">已关联 {linkedWordCount} 个词库词条</Text>}
               {draft.content.groups.map(group => <Flex key={group.id} direction="column" gap="2">
@@ -293,7 +293,7 @@ function Editor({ id, userId }: { id: string; userId: string }) {
               <ExamManagementFields draft={draft} selectedQuestionId={selectedQuestionId || undefined}
                 disabled={busy || !!pending || rawDirty} onChange={edit} />
             </StickerCard>
-            <StickerCard as="aside" size="md" className="xl:sticky xl:top-24 xl:max-h-[calc(100dvh-7rem)] xl:overflow-auto"><Flex direction="column" gap="3">
+            <StickerCard as="aside" size="md" className="xl:sticky xl:top-[calc(6rem+var(--app-top-inset,0px))] xl:max-h-[calc(100dvh-7rem-var(--app-top-inset,0px))] xl:overflow-auto"><Flex direction="column" gap="3">
               <Flex gap="2"><Button size="2" variant={referenceTab === 'source' ? 'solid' : 'soft'} onClick={() => setReferenceTab('source')}>原书对照</Button>
                 <Button size="2" variant={referenceTab === 'preview' ? 'solid' : 'soft'} onClick={() => setReferenceTab('preview')}>实时预览</Button></Flex>
               <ExamImageTools draft={draft} revisionId={id} questionId={selectedQuestion?.id} onChange={edit}

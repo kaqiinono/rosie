@@ -26,7 +26,7 @@ export function ExamReadingColumns({ layout, material, children }: {
   }
   return <div className="@container">
     <div className="grid items-start gap-4 @[52rem]:grid-cols-2">
-      <div className="min-w-0 @[52rem]:sticky @[52rem]:top-18 @[52rem]:max-h-[calc(100dvh-6rem)] @[52rem]:overflow-y-auto">
+      <div className="min-w-0 @[52rem]:sticky @[52rem]:top-[calc(4.5rem+var(--app-top-inset,0px))] @[52rem]:max-h-[calc(100dvh-6rem-var(--app-top-inset,0px))] @[52rem]:overflow-y-auto">
         {material}
       </div>
       <div className="flex min-w-0 flex-col gap-3">{children}</div>

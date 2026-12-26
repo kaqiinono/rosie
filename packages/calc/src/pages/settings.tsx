@@ -420,7 +420,7 @@ export default function CalcSettingsPage() {
           as="section"
           tone="violet"
           size="none"
-          className="sticky top-[calc(-1*var(--name-height)-2px)] z-30 px-4 pb-4 [--name-height:6.25rem] sm:px-5 sm:pb-5 sm:[--name-height:6.5rem]"
+          className="sticky top-[calc(var(--app-top-inset,0px)-var(--name-height)-2px)] z-30 px-4 pb-4 [--name-height:6.25rem] sm:px-5 sm:pb-5 sm:[--name-height:6.5rem]"
         >
           <div className="flex h-[var(--name-height)] flex-col justify-end gap-3">
             <div className="flex items-center justify-between gap-2">
@@ -528,7 +528,7 @@ export default function CalcSettingsPage() {
                   radius="md"
                   size="sm"
                   elevation="sm"
-                  className="sticky top-22 z-20 flex flex-wrap items-center justify-between gap-2"
+                  className="sticky top-[calc(5.5rem+var(--app-top-inset,0px))] z-20 flex flex-wrap items-center justify-between gap-2"
                 >
                   <div className={`flex flex-wrap items-center gap-2 text-sm font-bold ${balanced ? 'text-green-900' : 'text-amber-950'}`}>
                     占比合计
