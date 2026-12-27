@@ -6,6 +6,7 @@ import type { ReadingPassage } from '../../utils/reading-data'
 import { findSentenceForWord, blankWordInSentence } from '../../utils/reading-data'
 import { buildQuizOptions, wordKey } from '../../utils/english-helpers'
 import SpeakButton from '../words/SpeakButton'
+import { PracticeScore } from '@rosie/ui'
 import { Button } from '@rosie/ui/themes'
 import { READING_RETRY_MESSAGE, READING_SECOND_WRONG_TEMPLATE } from '@rosie/core'
 
@@ -207,6 +208,7 @@ export default function RecallQuizStack({
         已答 {answeredCount} / {items.length}
         {allAnswered && ' · 全部完成 🎉'}
       </div>
+      {allAnswered && <PracticeScore correct={Object.values(results).filter(result => result.correct).length} graded={answeredCount} />}
     </div>
   )
 }

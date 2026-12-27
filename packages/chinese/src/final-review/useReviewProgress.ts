@@ -125,7 +125,9 @@ export function useReviewProgress(userId: string, pictureOnly = false, sharedIds
     }
 
     return {
-      ...round, revision: state.revision, userId, pictureOnly: picture, results, ready: !!progress, saving, error, save,
+      ...round, revision: state.revision, userId,
+      logKey: ['rosie:chinese:review-results', userId, slot ?? (picture ? 'picture' : 'custom')].join(':'),
+      pictureOnly: picture, results, ready: !!progress, saving, error, save,
       retry: () => { setProgress(null); setError(''); reload(value => value + 1) },
     }
   }

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
-import { bookByPage, progress, resumePage, shelfHref, stageLabels } from '@rosie/workbook'
+import { bookByPage, bookScore, progress, resumePage, shelfHref, stageLabels } from '@rosie/workbook'
 import { ChineseFavoriteButton, isChineseBookSlug, type ChineseWorkbookQuestion } from '@rosie/chinese'
 import { useWritingOptions, WritingOptionsButton } from '@rosie/chinese/writing-options'
 import { useAuth } from '@rosie/core'
@@ -13,6 +13,7 @@ import {
   Grid2X2,
   LearningIcon,
   PageShell,
+  PracticeScore,
   StickerCard,
 } from '@rosie/ui'
 import { Badge, Button, Progress, Spinner } from '@rosie/ui/themes'
@@ -60,7 +61,7 @@ export function Session({ owner, target, sheets = samples, onRevision, drill }: 
   const { index } = stored
   const q = sheet.questions[index]
   const summary = summarize(sheet,stored)
-  const { statuses,score,complete } = summary
+  const { statuses,complete } = summary
   const drillCorrect = !!drill && !busy && !reading && !!chineseAnswers(sheet,stored,statuses).cloudAnswers[index]
   const submittedToParent = !!stored.reviews[index]?.manualId
   useEffect(() => {
@@ -94,6 +95,23 @@ export function Session({ owner, target, sheets = samples, onRevision, drill }: 
   const pageProgress = progress(statuses,stored.checked,[])
   const submitted = !!book && !busy && !reading && pageProgress.done
   const following = (submitted || sheet.readingPage) && book && target && library ? resumePage(book,library.records,hidden,target.page) : undefined
+  const scorePanel = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (submitted && !listOpen) scorePanel.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [submitted, listOpen])
+  const finalScore = submitted && target && library && !libraryError && !following && pages.length > 1
+    ? bookScore(pages, library.records, target.page, pageProgress) : undefined
+  const results = <>
+    <div className="flex flex-wrap items-center justify-center gap-2">
+      <strong>{sheet.readingPage ? '本篇' : '本页'} · 已判 {summary.total} 题</strong>
+      <PracticeScore correct={summary.right} graded={summary.total} pending={summary.review}
+        unscored={statuses.filter(status => status === '选写').length} />
+    </div>
+    {finalScore && <div className="flex flex-wrap items-center justify-center gap-2 border-t border-kid-line pt-2">
+      <strong>整套 · 已判 {finalScore.graded} 题</strong>
+      <PracticeScore {...finalScore} />
+    </div>}
+  </>
   const continueButton = submitted && (
     synced !== stored ? <Button disabled>等待进度同步</Button> :
     libraryError ? <Button variant="soft" onClick={refresh}>重新读取练习进度</Button> :
@@ -142,7 +160,6 @@ export function Session({ owner, target, sheets = samples, onRevision, drill }: 
 
   const paperProps = { sheet, practice, statuses, givenVisible, onWrite: write }
   const prior = practice.priorSummary
-  const scoreText = score === null ? '尚未计分' : `已判 ${summary.total} 题 · 答对 ${summary.right} 题 · 正确率 ${score}%`
   function navigation(action?: ReactNode, compact = false) {
     if (drill) return <div className="flex flex-wrap justify-center gap-2">{action}</div>
     const arrowLabel = compact ? 'hidden @[29rem]:inline' : 'hidden min-[400px]:inline'
@@ -241,9 +258,9 @@ export function Session({ owner, target, sheets = samples, onRevision, drill }: 
         synced: !!drill || synced === stored, onRevision,
       } : undefined}
       navigation={navigation} disabled={busy || reading} onCheck={() => void check(index)} />}
-    {target && !!sheet.readingPage && index === count - 1 && stored.checked[index] && statuses[index] === '答对了' &&
+    {target && !submitted && !!sheet.readingPage && index === count - 1 && stored.checked[index] && statuses[index] === '答对了' &&
       <p role="status" className="text-center font-bold text-teal-800">
-        {submitted ? '本篇已完成' : '本篇已交 ' + (pageProgress.assessed + pageProgress.pending.length) + ' / ' + count + ' 题，可打开题卡补做'}
+        {'本篇已交 ' + (pageProgress.assessed + pageProgress.pending.length) + ' / ' + count + ' 题，可打开题卡补做'}
       </p>}
     {!busy && !reading && !q.region && needsCloud(index) &&
       <p className="text-center text-xs text-text-secondary">{notice}</p>}
@@ -284,6 +301,7 @@ export function Session({ owner, target, sheets = samples, onRevision, drill }: 
       <div className="overflow-auto"><div style={{minWidth:zoom ? 1320 : 0}}><Paper {...paperProps} onSelect={select}/></div></div>
       <Button size="3" disabled={statuses[0]==='已读'} onClick={finishGuide}>{statuses[0]==='已读'?'已读完':'我读完了'}</Button>
     </StickerCard>
+    {finalScore && <div className="mt-4 text-center"><strong>整套答题情况</strong><PracticeScore {...finalScore} /></div>}
     {submitted ? <div className="mt-4 flex justify-end">{continueButton}</div> : neighbors}
   </PageShell>
 
@@ -299,6 +317,15 @@ export function Session({ owner, target, sheets = samples, onRevision, drill }: 
     </div>}>
     <div className="space-y-3 pb-8" inert={sending} onClickCapture={pendingStroke === undefined ? undefined : pauseStroke}
       onPointerDownCapture={sheet.readingPage ? cancelAdvance : undefined}>
+      {submitted && <StickerCard tone="mint" size="sm" className="space-y-2">
+        <div ref={scorePanel} className="scroll-mt-20 space-y-2">{results}</div>
+        {!!pageProgress.wrong.length && <div className="flex max-h-24 flex-wrap items-center justify-center gap-2 overflow-y-auto">
+          <span className="text-sm font-bold">查看错题</span>
+          {pageProgress.wrong.map(i => <Button key={i} color="red" variant="soft" onClick={() => showQuestion(i)}>
+            第 {i + 1} 题
+          </Button>)}
+        </div>}
+      </StickerCard>}
       {sheet.readingPage ? <ReadingColumns>
         <ReadingText inColumns page={sheet.readingPage} question={q} practice={practice} status={statuses[index]}
           disabled={busy || reading} onText={type} onActivate={i => select(index,i)}/>
@@ -327,14 +354,15 @@ export function Session({ owner, target, sheets = samples, onRevision, drill }: 
       open={listOpen} returnFocusRef={listButton} onOpenChange={setListOpen}>
       <div className="space-y-4">
         <StickerCard tone="mint" variant="soft" className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="font-bold" aria-live="polite">{prior?.assessed ? '按现行规则 · ' : ''}{scoreText}</p>
+          {!!prior?.assessed && <p className="font-bold">按现行规则</p>}
+          {results}
+          <div className="flex flex-wrap items-center justify-end gap-2">
             {busy ? <Button color="gray" variant="soft" onClick={stop}><Spinner/>停止批改 · 剩 {pending} 题</Button> :
               <Button color="teal" disabled={!canCheckPage} onClick={checkPage}>批改本页</Button>}
           </div>
           {!!prior?.assessed && <p className="text-sm">修订前成绩 · 答对 {prior.correct} / {prior.assessed} 题</p>}
           <Progress color="teal" value={100*complete/count} aria-label="作答进度"/>
-          <p className="text-sm">已处理 {complete} / {count}　待确认 {summary.unsure}　待复核 {summary.review}</p>
+          <p className="text-sm">已处理 {complete} / {count}　待确认 {summary.unsure}</p>
           {failure && <p role="status">{failure}，可用本地结果已保留。</p>}
           {continueButton}
         </StickerCard>

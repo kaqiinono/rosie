@@ -2,7 +2,7 @@
 
 import Image from 'next/image'
 import Link from 'next/link'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { ArrowIcon, LearningIcon, StickerCard } from '@rosie/ui'
 import { Badge, Button, Progress } from '@rosie/ui/themes'
 import { useChineseContext } from '../context/ChineseContext'
@@ -31,13 +31,14 @@ type ShelfProps = AdvanceSettings & {
   dailyWords?: string[][]
   history: ReturnType<typeof useFormalHistory>
   busy: boolean
-  onWriting: (book: WritingBook) => void
+  onWriting: (book: WritingBook, retry?: boolean) => void
   onRefresh: () => void
 }
 
-function BookCard({ title, image, completed, total, started, disabled, onOpen }: {
+function BookCard({ title, image, completed, total, started, disabled, onOpen, wrongCount, onRetry }: {
   title: string; image: ReactNode; completed: number; total: number
   started?: boolean; disabled: boolean; onOpen: () => void
+  wrongCount: number; onRetry: () => void
 }) {
   const finished = total > 0 && completed === total
   const action = !total ? '暂无题目' : finished ? '再练一轮' : started || completed ? '继续练习' : '开始练习'
@@ -59,6 +60,11 @@ function BookCard({ title, image, completed, total, started, disabled, onOpen }:
         <Badge color={finished ? 'teal' : 'orange'} size="2" radius="full">{action}<ArrowIcon size={14} /></Badge>
       </Button>
     </div>
+    <div className="relative z-10">
+      <Button color={wrongCount ? 'red' : 'gray'} variant="soft" radius="full" className="min-h-11 w-full"
+        aria-label={title + '，全册错题重练 ' + wrongCount + ' 题'} disabled={disabled || !wrongCount}
+        onClick={onRetry}>错题重练 {wrongCount}</Button>
+    </div>
   </StickerCard>
 }
 
@@ -76,6 +82,7 @@ function reviewBook(section: Section, all: ReviewItem[], state: ProgressView, ra
   const unpracticed = items.filter(item => !done(item))
   return {
     section, items, progress, pending, done, unpracticed, limited,
+    all, mistakes: all.filter(item => needsRetry(item, state.results)),
     started: !!pending.length && (!limited || pending[0] === base.queue[0]),
     extra: limited ? scopedRound(extra, ids) : extra,
     title: section === 'picture' ? '看图写话' : sections[section][0],
@@ -83,13 +90,17 @@ function reviewBook(section: Section, all: ReviewItem[], state: ProgressView, ra
   }
 }
 
-function Reader({ book, state, onClose, onRefresh, autoAdvance, onAutoAdvance, trigger }: AdvanceSettings & {
+function Reader({ book, state, onClose, onRefresh, autoAdvance, onAutoAdvance, trigger, onRetry }: AdvanceSettings & {
+  onRetry: (list: ReviewItem[]) => void
   book: ReturnType<typeof reviewBook>; state: ProgressView; onClose: () => void
   onRefresh: () => void; trigger: HTMLElement | null
 }) {
   const { items, progress, title, completed } = book
   const [menuOpen, setMenuOpen] = useState(false)
-  const extra = useTrainingRound(items, book.extra, false, onRefresh, { autoAdvance })
+  const extra = useTrainingRound(items, book.extra, false, onRefresh, {
+    autoAdvance, retryItems: book.mistakes,
+    onRetry: book.limited ? list => { extra.close(); onRetry(list) } : undefined,
+  })
   async function act(action: BookAction) {
     if (action.type === 'restart') {
       await progress.save(exerciseBank(items).map(item => item.id), {}, false)
@@ -106,7 +117,7 @@ function Reader({ book, state, onClose, onRefresh, autoAdvance, onAutoAdvance, t
     }
   }
   const round = useTrainingRound(items, progress, false, onRefresh, {
-    autoAdvance: autoAdvance && !menuOpen && !extra.open,
+    autoAdvance: autoAdvance && !menuOpen && !extra.open, retryItems: book.mistakes, onRetry,
     workbook: {
       title, completed, onClose, trigger,
       menu: (active, disabled) => <>
@@ -127,10 +138,45 @@ function Reader({ book, state, onClose, onRefresh, autoAdvance, onAutoAdvance, t
 const grid = 'grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 sm:gap-4'
 const icon = 'size-10 shrink-0 object-contain sm:size-12'
 
+type ActiveBook = { section: Section; trigger: HTMLElement | null }
+
+// 目录和完成页共用全册加练。题卡仍只操作当前筛选范围内的加练题。
+function ReviewCard({ book, state, active, disabled, onOpen, onClose, onRefresh, ...advance }: AdvanceSettings & {
+  book: ReturnType<typeof reviewBook>; state: ProgressView; active?: ActiveBook; disabled: boolean
+  onOpen: () => void; onClose: () => void; onRefresh: () => void
+}) {
+  // 读取新历史时目录会卸载。等最外层练习关闭后再刷新，避免切入重练时丢掉弹窗。
+  const refreshPending = useRef(false)
+  function refresh() {
+    if (active) refreshPending.current = true
+    else onRefresh()
+  }
+  function close() {
+    onClose()
+    if (refreshPending.current) {
+      refreshPending.current = false
+      onRefresh()
+    }
+  }
+  const retry = useTrainingRound(book.all, state.workbook(book.section, true), false, refresh, {
+    autoAdvance: advance.autoAdvance, retryItems: book.mistakes,
+  })
+  const practice = (list: ReviewItem[]) => retry.practiceInOrder(list, false)
+  return <>
+    <BookCard title={book.title} image={<ReviewIllustration name={book.section} className={icon} />}
+      completed={book.completed} total={book.items.length} started={book.started}
+      wrongCount={book.mistakes.length} onRetry={() => practice(book.mistakes)}
+      disabled={disabled} onOpen={onOpen} />
+    {active && <Reader book={book} state={state} onClose={close} onRefresh={refresh}
+      trigger={active.trigger} onRetry={practice} {...advance} autoAdvance={advance.autoAdvance && !retry.open} />}
+    {retry.open && retry.dialogs}
+  </>
+}
+
 export default function WorkbookShelf({ owner, range, onRange, history, dailyWords, busy, onWriting, onRefresh, ...advance }: ShelfProps) {
   const { lessonGroups, chars, reviewHolds, isCharDataReady, charDataError } = useChineseContext()
   const state = useReviewProgress(owner, false, history.sharedIds)
-  const [active, setActive] = useState<{ section: Section; trigger: HTMLElement | null }>()
+  const [active, setActive] = useState<ActiveBook>()
   const catalog = useMemo(() => {
     if (!isCharDataReady) return []
     const bank = buildReview(lessonGroups, chars, reviewHolds, dailyWords ?? [])
@@ -160,9 +206,9 @@ export default function WorkbookShelf({ owner, range, onRange, history, dailyWor
     setActive({ section: book.section, trigger })
   }
   function card(book: ReturnType<typeof reviewBook>) {
-    return <BookCard key={book.section} title={book.title} image={<ReviewIllustration name={book.section} className={icon} />}
-      completed={book.completed} total={book.items.length} started={book.started}
-      disabled={blocked} onOpen={() => void open(book)} />
+    return <ReviewCard key={book.section} book={book} state={state} disabled={blocked}
+      active={opened === book ? active : undefined} onOpen={() => void open(book)} onClose={() => setActive(undefined)}
+      onRefresh={onRefresh} {...advance} />
   }
   const ready = isCharDataReady && state.ready && !history.loading && !history.error
   return <>
@@ -174,6 +220,7 @@ export default function WorkbookShelf({ owner, range, onRange, history, dailyWor
       <Button asChild color="orange" variant="soft" size="3"><Link href="/chinese/g2a/special?view=summary" prefetch={false}>全册总结</Link></Button>
     </div>
     <WorkbookRangeFilter owner={owner} range={range} onChange={onRange} disabled={blocked} />
+    <p className="text-sm text-text-secondary">错题重练包含本专项全册的错题和「再练练」。只练选定范围时，请打开题卡。</p>
     {state.error && !opened && !custom.open && <p role="alert" className="flex items-center gap-2 text-red-800">
       {state.error}<Button variant="soft" color="red" onClick={state.retry}>重新加载</Button>
     </p>}
@@ -184,6 +231,7 @@ export default function WorkbookShelf({ owner, range, onRange, history, dailyWor
         {history.books?.map(book => <BookCard key={book.kind} title={specialKindLabels[book.kind]}
           image={<Image src={kindIllustrations[book.kind]} alt="" width={48} height={48} unoptimized className={icon} />}
           completed={book.questions.filter(row => row.done).length} total={book.questions.length} started={!!book.resumeId}
+          wrongCount={book.wrongKeys.length} onRetry={() => onWriting(book, true)}
           disabled={blocked} onOpen={() => onWriting(book)} />)}
       </div>
     </section>
@@ -207,7 +255,5 @@ export default function WorkbookShelf({ owner, range, onRange, history, dailyWor
       <Button color="orange" variant="soft" disabled={blocked} onClick={custom.resume}>继续原题单</Button>
     </StickerCard>}
     {custom.dialogs}
-    {opened && <Reader book={opened} state={state} onClose={() => setActive(undefined)}
-      trigger={active?.trigger ?? null} onRefresh={onRefresh} {...advance} />}
   </>
 }

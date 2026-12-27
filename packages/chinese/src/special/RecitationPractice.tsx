@@ -5,7 +5,7 @@ import { specialFavorite } from '../favorites/questions'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAuth } from '@rosie/core'
-import { ArrowIcon, LoadingOverlay, StickerCard } from '@rosie/ui'
+import { ArrowIcon, LoadingOverlay, PracticeScore, StickerCard } from '@rosie/ui'
 import { Button, Progress } from '@rosie/ui/themes'
 import type { ChineseBookSlug } from '../utils/chinese-books'
 import type { PoemEntry } from '../utils/g1b/types'
@@ -152,6 +152,9 @@ function RecitationSession({ owner, scope, poem, onComplete, nextLabel = '完成
   const writingPoem = poem && !cells
   return (
     <div ref={top} className={`mx-auto w-full scroll-mt-24 space-y-3 ${writingPoem ? '' : 'max-w-5xl'}`}>
+      {finished && <PracticeScore unit="字" correct={outcomes.filter(value => value === 'correct').length}
+        graded={outcomes.filter(value => value === 'correct' || value === 'incorrect').length}
+        pending={outcomes.filter(value => value === 'pending').length} />}
       {!writingPoem && progress && progress.total > 1 && (
         <div className="mx-auto flex max-w-3xl items-center gap-3 text-sm font-bold text-text-secondary">
           <span className="shrink-0 tabular-nums" role="status">

@@ -1,5 +1,6 @@
 // @rosie/ui — shared presentational components (chrome, buttons, backgrounds).
 export { default as AccountBar } from './AccountBar'
+export { PracticeScore } from './PracticeScore'
 export { SavedAccountPicker } from './AccountDialog'
 export { default as AnalysisImage } from './AnalysisImage'
 export { RichText } from './RichText'

@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useAuth } from '@rosie/core'
-import { StickerCard } from '@rosie/ui'
+import { PracticeScore, StickerCard } from '@rosie/ui'
 import { Badge, Button, TextArea, TextField } from '@rosie/ui/themes'
 import { QUIZ_PRINT_STYLE } from '@rosie/math-kit/components/shared/quiz-print-style'
 import NumberPadField from '@rosie/math-kit/components/shared/NumberPadField'
@@ -173,8 +173,9 @@ function AccountPaper({ userId, id }: { userId: string; id: string }) {
       <header className="space-y-2">
         <h1 className="text-2xl font-bold">{paper.title}</h1>
         <p className="text-sm text-text-secondary">共 {paper.questionCount} 题 · 自动判分 {autoGradeCount} 题 · 自评 {paper.questionCount - autoGradeCount} 题</p>
-        {paper.result && <p role="status" className="font-bold">{paper.result.graded
-          ? `自动判分：答对 ${paper.result.correct} / ${paper.result.graded} 题` : '本卷全部使用参考答案自评'}</p>}
+        {paper.result && (paper.result.graded
+          ? <PracticeScore correct={paper.result.correct} graded={paper.result.graded} />
+          : <p role="status" className="font-bold">本卷全部使用参考答案自评</p>)}
         {paper.sections.length > 1 && <nav aria-label="试卷讲次" className="flex flex-wrap gap-2">
           {paper.sections.map(section => <Button asChild key={`${section.grade ?? 2}-${section.seq}`} size="1" variant="soft"><a href={`#extra-lesson-${section.grade ?? 2}-${section.seq}`}>{GRADE_LABEL[section.grade ?? 2]}第 {section.seq} 讲</a></Button>)}
         </nav>}

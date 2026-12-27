@@ -21,7 +21,7 @@ import { chineseRoute } from '../utils/chinese-routes'
 import { useChineseContext } from '../context/ChineseContext'
 import { ChineseHomeSectionTitle, ChinesePageShell } from './ChinesePageLayout'
 import { Badge, Button } from '@rosie/ui/themes'
-import { ArrowIcon, StickerCard } from '@rosie/ui'
+import { ArrowIcon, PracticeScore, StickerCard } from '@rosie/ui'
 
 const kindStickers = {
   idiom_4: '/english-adventure/library.webp',
@@ -63,6 +63,8 @@ function AccumulationPractice({ unitFilter, target, onExplain }: StudyHelpProps 
   const [activeLesson, setActiveLesson] = useState(target)
   const [quizzing, setQuizzing] = useState(unitFilter !== undefined)
   const [itemIndex, setItemIndex] = useState(0)
+  const [answers, setAnswers] = useState<Record<string, boolean | null>>({})
+  const [finished, setFinished] = useState(false)
   const poem = gardenPoems.find((entry) => entry.unit === activeUnit && entry.id === activeLesson)
 
   const items = useMemo(
@@ -72,12 +74,27 @@ function AccumulationPractice({ unitFilter, target, onExplain }: StudyHelpProps 
   )
 
   const returnToList = () => {
+    setAnswers({})
+    setFinished(false)
     setItemIndex(0)
     setQuizzing(false)
   }
 
   if (isCharDataLoading || charDataError) {
     return <p className="p-4 text-center">{charDataError ? '暂时无法读取审核状态，请稍后重试。' : '正在读取积累内容…'}</p>
+  }
+
+  if (finished) {
+    const results = Object.values(answers)
+    const graded = results.filter(result => result !== null)
+    return <ChinesePageShell>
+      <StickerCard tone="mint" className="mx-auto max-w-lg space-y-4 text-center">
+        <h2 className="text-xl font-black">日积月累 · 完成 {results.length} 条</h2>
+        <PracticeScore unit="条" correct={graded.filter(Boolean).length} graded={graded.length} />
+        {results.length > graded.length && <p>另有 {results.length - graded.length} 条待批或仅练写，暂不计分。</p>}
+        <Button color="teal" size="3" onClick={returnToList}>返回列表</Button>
+      </StickerCard>
+    </ChinesePageShell>
   }
 
   if (quizzing) {
@@ -100,6 +117,7 @@ function AccumulationPractice({ unitFilter, target, onExplain }: StudyHelpProps 
             index={itemIndex}
             onIndexChange={setItemIndex}
             onAnswer={({ id }, correct) => {
+              setAnswers(previous => ({ ...previous, [id]: correct }))
               if (correct === null) return
               const key = bookSlug + '::' + id
               if (correct) {
@@ -107,7 +125,7 @@ function AccumulationPractice({ unitFilter, target, onExplain }: StudyHelpProps 
                 void markWrongResolved(id, 'accumulation')
               } else void addWrong(key, 'accumulation', 'accumulation')
             }}
-            onComplete={returnToList}
+            onComplete={() => setFinished(true)}
           />
         )}
       </ChinesePageShell>

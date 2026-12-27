@@ -9,6 +9,7 @@ import type {
 } from '../types'
 import { grammarPageImageUrl } from '../types'
 import { FigureCard } from './FigureCard'
+import { PracticeScore } from '@rosie/ui'
 import { Button, IconButton, TextField } from '@rosie/ui/themes'
 
 const BLANK = '______'
@@ -1380,6 +1381,7 @@ function ExerciseGroup({
           })}
         </div>
       )}
+      {allJudged && <div className="mt-3"><PracticeScore correct={correctCount} graded={graded.length} /></div>}
       {!practice && Object.keys(statuses).length > 0 && (
         <Button onClick={handleReset} variant="ghost" color="gray" size="1" className="mt-3">
           重做本组

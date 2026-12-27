@@ -5,7 +5,7 @@ import type {
   PracticeQueueItem,
   PracticeQueueStartOpts,
 } from '@rosie/math-kit/utils/practice-queue-types'
-import { PracticePetReward } from '@rosie/ui'
+import { PracticePetReward, PracticeScore } from '@rosie/ui'
 import { Button } from '@rosie/ui/themes'
 
 type Props = {
@@ -37,7 +37,7 @@ export default function PracticeCelebration({
       <p className="text-text-secondary mb-1 text-sm">
         {title} · 共 {total} 题
       </p>
-      <p className="text-app-blue mb-8 text-sm font-semibold">本次做对 {sessionCorrect} 题</p>
+      <div className="mb-6"><PracticeScore correct={sessionCorrect} graded={total} wrongLabel="未答对" /></div>
       <PracticePetReward talent={total > 0} subject="math" amount={confirmedSuns} />
       <div className="flex flex-wrap items-center justify-center gap-3">
         <Button type="button" onClick={onExit} variant="solid" color="blue" size="2">

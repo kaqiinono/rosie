@@ -10,7 +10,7 @@ import { buildPhraseOptions } from '../../utils/chinese-phrase-helpers'
 import { hashSeed } from '../../utils/chinese-helpers'
 import QuizBlankSentence, { useBlankPreview } from '../chars/QuizBlankSentence'
 import { Button } from '@rosie/ui/themes'
-import { StickerCard } from '@rosie/ui'
+import { PracticeScore, StickerCard } from '@rosie/ui'
 
 interface PhraseQuizRunnerProps {
   items: PhraseQuizItem[]
@@ -70,9 +70,7 @@ export default function PhraseQuizRunner({ items, charPool, onComplete }: Phrase
     return (
       <StickerCard tone="success" size="lg" radius="md" className="mx-auto max-w-md text-center">
         <p className="text-lg font-bold text-emerald-800">完成！</p>
-        <p className="mt-1 text-sm text-emerald-700">
-          {score} / {items.length} 正确
-        </p>
+        <PracticeScore correct={score} graded={results.length} />
       </StickerCard>
     )
   }

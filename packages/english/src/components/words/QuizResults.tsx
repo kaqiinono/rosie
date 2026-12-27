@@ -1,6 +1,7 @@
 'use client'
 
 import { getResultEmoji, getResultMessage } from '../../utils/english-helpers'
+import { PracticeScore } from '@rosie/ui'
 import { Button } from '@rosie/ui/themes'
 
 interface QuizResultsProps {
@@ -10,7 +11,7 @@ interface QuizResultsProps {
 }
 
 export default function QuizResults({ score, total, onRetry }: QuizResultsProps) {
-  const pct = Math.round((score / total) * 100)
+  const pct = total ? Math.round((score / total) * 100) : 0
   const emoji = getResultEmoji(pct)
   const msg = getResultMessage(pct)
 
@@ -20,6 +21,7 @@ export default function QuizResults({ score, total, onRetry }: QuizResultsProps)
       <div className="font-fredoka mb-1.5 text-[3rem] text-[var(--wm-accent)]">
         {score} / {total}
       </div>
+      <PracticeScore correct={score} graded={total} showRate={false} />
       <div className="mb-5 text-[.92rem] text-[var(--wm-text-dim)]">
         正确率 {pct}%　{msg}
       </div>

@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useEffect, useMemo, useState } from 'react'
 import { useAuth, type WordEntry } from '@rosie/core'
-import { FormSelect, StickerCard } from '@rosie/ui'
+import { FormSelect, PracticeScore, StickerCard } from '@rosie/ui'
 import { Button, Checkbox } from '@rosie/ui/themes'
 import { useWordsContext } from '../WordsContext'
 import PhonicsWord from '../components/words/PhonicsWord'
@@ -251,7 +251,7 @@ function SpellingSession({ prompts, buttonStyle }: { prompts: WordPrompt[]; butt
   if (!question) {
     return (
       <StickerCard tone="white" className="space-y-3 text-text-primary">
-        <p role="status" className="text-xl font-black">答对 {results.filter(Boolean).length} / {questions.length} 题</p>
+        <PracticeScore correct={results.filter(Boolean).length} graded={results.length} />
         <Button
           type="button"
           onClick={() => {

@@ -24,7 +24,7 @@ import { vocabularyEvidence, type QuizCommitInfo } from './useQuizRunner'
 import QuizQuestionBody from './QuizQuestionBody'
 import type { SpellButtonStyle } from './SpellTiles'
 import ZoomableWordImage from './ZoomableWordImage'
-import { LearningIcon, PracticePetReward } from '@rosie/ui'
+import { LearningIcon, PracticePetReward, PracticeScore } from '@rosie/ui'
 import { Button, IconButton, Switch } from '@rosie/ui/themes'
 
 type ImmMode = 'vocab' | 'practice'
@@ -633,6 +633,7 @@ export default function ImmersiveMode({
               <div className="font-fredoka mb-1.5 text-[3rem] text-[#7c3aed]">
                 {qScore} / {qTotal}
               </div>
+              <PracticeScore correct={qScore} graded={qTotal} showRate={false} />
               <div className="mb-6 text-[.9rem] leading-loose text-white/45">
                 正确率 <strong>{qPct}%</strong>
                 <br />

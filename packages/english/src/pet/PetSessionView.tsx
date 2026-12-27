@@ -122,7 +122,7 @@ export default function PetSessionView({ userId, initial, save, complete, refres
 
       {completed && <StickerCard tone="accent">
         <h2 className="text-lg font-bold">本轮完成</h2>
-        <p className="mt-2">首次独立答对 {independent} / {firstAnswers.length} 题。</p>
+        <p className="mt-2">首次独立答对 {independent} / {firstAnswers.length} 题 · 首答错误 {firstAnswers.filter(answer => answer.firstCorrect === false).length} 题</p>
         <p className="mt-1 text-sm">提示和补练单独记录，不覆盖首次结果；音频不可用的题目不计错。</p>
       </StickerCard>}
 

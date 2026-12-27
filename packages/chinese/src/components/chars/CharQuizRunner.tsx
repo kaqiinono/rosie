@@ -7,7 +7,7 @@ import { soundFavorite } from '../../favorites/questions'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { buildPinyinOptions, hashSeed } from '../../utils/chinese-helpers'
 import { Button } from '@rosie/ui/themes'
-import { StickerCard } from '@rosie/ui'
+import { PracticeScore, StickerCard } from '@rosie/ui'
 
 export interface CharQuizItem {
   char: string
@@ -82,9 +82,7 @@ export default function CharQuizRunner({ items, pinyinPool, onComplete }: CharQu
     return (
       <StickerCard tone="success" size="lg" radius="md" className="mx-auto max-w-md text-center">
         <p className="text-lg font-bold text-emerald-800">完成！</p>
-        <p className="mt-1 text-sm text-emerald-700">
-          {score} / {items.length} 正确
-        </p>
+        <PracticeScore correct={score} graded={results.length} />
       </StickerCard>
     )
   }

@@ -8,7 +8,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useImmersive } from '@rosie/core'
-import { AppDialog, ArrowIcon, ChevronDown, LearningIcon, LoadingOverlay, StickerCard } from '@rosie/ui'
+import { AppDialog, ArrowIcon, ChevronDown, LearningIcon, LoadingOverlay, PracticeScore, StickerCard } from '@rosie/ui'
 import { Badge, Button, IconButton, Progress, Switch } from '@rosie/ui/themes'
 import { useChineseContext } from '../context/ChineseContext'
 import { ChineseHomeHero, ChinesePageHeader, ChinesePageShell } from '../components/ChinesePageLayout'
@@ -16,7 +16,9 @@ import { getChineseBook } from '../utils/chinese-books'
 import { WritingOptionsButton } from '../writing-options'
 import { useFormalHistory } from '../final-review/useFormalHistory'
 import type { SectionKey } from '../final-review/sections'
-import { loadOverview, readAttempt, startPractice, specialKindLabels, type SpecialOverview } from './client'
+import { retryKey, workbookKey } from './retryQuestions'
+import { RetryActions } from '../RetryActions'
+import { loadFormalHistory, loadOverview, readAttempt, startPractice, specialKindLabels, type SpecialOverview } from './client'
 import type { DraftStatus } from './writingSession'
 import PracticeBoard, { ChoiceProgress } from './PracticeBoard'
 import ChoiceBoard from './ChoiceBoard'
@@ -27,6 +29,7 @@ import SpecialScopeFields, { StartPracticeButton, type ReviewMode } from './Spec
 import { canPracticeSpecialScope, readSpecialScope, specialQuestionLocation, specialUnitLabel, type SpecialScope, type SpecialScopeParams } from './selection'
 import ParentReview from './ParentReview'
 import { StudentReviews } from '../final-review/ParentReviews'
+import { practiceCounts, writingResult, type WritingResult } from '../practiceResults'
 import { resultSummary } from './SpecialResult'
 import { fullRange, isLimited, readWorkbookRange } from './WorkbookRangeFilter'
 import WorkbookMenu, { type BookAction } from './WorkbookMenu'
@@ -67,6 +70,20 @@ export default function ChineseSpecialPage({ params, dailyWords }: { params?: Sp
     <ChinesePageShell><p role="status">正在读取账号…</p></ChinesePageShell>
 }
 
+// 批改可能分次完成。按全册最新的逐字判定取错题，保留本次作答的原始成绩。
+function WritingRetry({ owner, revision, kind, missed, disabled, onRetry }: {
+  owner: string; revision: number; kind: WritingBook['kind']; missed: string[]; disabled: boolean
+  onRetry: (book: WritingBook, keys: string[]) => void
+}) {
+  const history = useFormalHistory(owner, revision, fullRange)
+  const target = history.books?.find(item => item.kind === kind)
+  if (history.loading) return <p role="status">正在核对专项错题…</p>
+  if (!target) return <Button color="red" variant="soft" onClick={history.retry}>重新读取专项错题</Button>
+  const available = new Set(target.questions.map(row => row.key))
+  return <RetryActions current={missed.filter(key => available.has(workbookKey(key)))} all={target.wrongKeys}
+    disabled={disabled} onRetry={keys => onRetry(target, keys)} />
+}
+
 function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords, shelf }: {
   shelf: boolean
   owner: string; initialScope: SpecialScope; autoStart: boolean; resumeId?: string; dailyWords?: string[][]
@@ -74,7 +91,8 @@ function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords, sh
   const router = useRouter()
   const [scope, setScope] = useState(initialScope)
   const [range, setRange] = useState(() => shelf ? readWorkbookRange(owner) : fullRange)
-  const limited = shelf && isLimited(range)
+  const activeRange = scope.workbook ? { book: scope.book, units: scope.units, lessonKeys: scope.lessonKeys } : range
+  const limited = isLimited(activeRange)
   const { book } = scope
   const meta = getChineseBook(book)!
   const autoAdvanceKey = `rosie:chinese:special:auto-advance:${owner}`
@@ -98,6 +116,7 @@ function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords, sh
   const [attempt, setAttempt] = useState<SpecialAttempt | null>(null)
   const [progressOpen, setProgressOpen] = useState(false)
   const progressId = useId()
+  const summaryHeading = useRef<HTMLHeadingElement>(null)
   const [reviewDelay, setReviewDelay] = useState<'idle' | 'reading' | 'paused' | 'elapsed'>('idle')
   const [pausedId, setPausedId] = useState<string>()
   const [draftStatus, setDraftStatus] = useState<DraftStatus>('empty')
@@ -108,15 +127,20 @@ function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords, sh
   const [openingPlan, setOpeningPlan] = useState(autoStart || !!resumeId)
   const autoStartConsumed = useRef(false)
   const busyRef = useRef(false)
+  // 只收已保存的答案。乐观预览不计数，重试和异步补判覆盖原作答。
+  const [marks, setMarks] = useState<Record<string, { id: string; result: WritingResult; resultKey: string }>>({})
   const requests = useSpecialRequests(owner, scope, attempt, saved => {
-    if (!saved.workbook || !saved.cells) return
-    const wrong = saved.cells.some(cell => cell.outcome === 'incorrect')
-    const correct = saved.cells.every(cell => cell.outcome === 'correct' || cell.outcome === 'skipped')
+    if (!saved.cells) return
+    const result = writingResult(saved.cells)
+    const resultKey = retryKey(saved.question)
+    setMarks(previous => ({ ...previous, [saved.question.key]: { id: saved.id, result, resultKey } }))
+    if (!saved.workbook) return
     setWritingBook(current => current && {
       ...current,
-      questions: current.questions.map(row => row.key !== saved.question.key ? row : {
+      questions: current.questions.map(row => row.key !== workbookKey(saved.question.key) ? row : {
         ...row, done: row.done || !saved.workbook?.only || !current.repeat,
-        wrong: wrong || (!correct && row.wrong),
+        latestId: saved.id, wrong: result === 'wrong' || (result !== 'correct' && row.wrong),
+        ...(!saved.workbook?.only && { result, resultKey, resultId: saved.id }),
       }),
     })
   })
@@ -178,6 +202,7 @@ function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords, sh
     setPausedId(writing && !choices.failure && !scope.recitation && !scope.workbook ? attempt?.id : undefined)
     if (scope.recitation || scope.workbook) setScope(initialScope)
     setWritingBook(undefined)
+    setMarks({})
     setAttempt(null)
     setReviewDelay('idle')
     setDirty(false)
@@ -220,6 +245,7 @@ function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords, sh
       setReviewDelay('idle')
       const next = await reserve(restart, resumePending)
       if (next.attempt) {
+        if (restart) setMarks({})
         if (restart && next.attempt.skipPracticed === false) {
           setScope(current => ({ ...current, skipPracticed: false }))
         }
@@ -236,17 +262,24 @@ function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords, sh
     return () => window.clearTimeout(timer)
   }, [autoAdvance, reviewDelay, reviewMs])
 
+  const complete = !!attempt?.cells && !choices.saving && !busy && !!attempt.progress && attempt.progress.total > 0 &&
+    attempt.progress.completed === attempt.progress.total && marks[attempt.question.key]?.id === attempt.id
   useEffect(() => {
+    if (complete) {
+      setReviewDelay('idle')
+      return
+    }
     if (reviewDelay !== 'elapsed' || !attempt?.cells || busy || saveFailure) return
     if (attempt.question.choice && advanceChoice(attempt) !== 'saved') return
     void start()
-  }, [reviewDelay, attempt, busy, saveFailure, advanceChoice, start])
+  }, [complete, reviewDelay, attempt, busy, saveFailure, advanceChoice, start])
 
   const resume = useCallback((id: string) => {
     return perform(async () => {
       const { attempt: saved } = await readAttempt(owner, id)
       if (saved.book !== book) throw new Error('请选择本册的练习记录。')
       if (!reservedAfter(saved.id)) changeScope()
+      if (!attempt?.workbook || !saved.workbook || attempt.workbook.only || saved.workbook.only) setMarks({})
       if (!saved.workbook) setWritingBook(undefined)
       else if (history.books) {
         const sameRange = saved.units?.join() === range.units.join() && saved.lessonKeys?.join() === range.lessonKeys?.join()
@@ -264,33 +297,46 @@ function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords, sh
       })
       enter(saved)
     })
-  }, [owner, book, enter, perform, reservedAfter, changeScope, history.books, range])
+  }, [owner, book, enter, perform, reservedAfter, changeScope, history.books, range, attempt])
 
-  function openWriting(target: WritingBook, action?: BookAction) {
+  function openWriting(target: WritingBook, action?: BookAction | { type: 'retry'; keys?: string[] }) {
     if (!action && target.resumeId) return resume(target.resumeId)
     if (action?.type === 'jump') {
       const saved = target.questions.find(row => row.key === action.key && !row.done)?.pendingId
       if (saved) return resume(saved)
     }
-    const only = action?.type === 'practice' ? (action.keys.length === target.questions.length ? [] : action.keys) : undefined
-    const restart = action?.type === 'restart' || (!action && target.questions.every(row => row.done))
-    const nextScope: SpecialScope = {
-      ...range, kinds: [target.kind], order: 'lesson',
-      workbook: { start: action?.type === 'jump' ? action.key : undefined, only },
-      skipPracticed: !only && !restart && !target.repeat,
-    }
     return perform(async () => {
-      const result = await startPractice(owner, nextScope, crypto.randomUUID(), restart, !only && !restart && target.repeat)
+      // 目录已筛选时，先读取全册题卡。完成页已经带有全册题卡。
+      const retry = action?.type === 'retry'
+      const selected = retry && !action.keys && limited
+        ? (await loadFormalHistory(owner, new AbortController().signal, fullRange)).books?.find(item => item.kind === target.kind)
+        : target
+      if (!selected) throw new Error('暂时没能读取全册错题，请重试。')
+      const keys = retry ? action.keys ?? selected.wrongKeys : action?.type === 'practice' ? action.keys : undefined
+      if (keys && !keys.length) {
+        refresh()
+        throw new Error('当前专项已没有待重练的错题。')
+      }
+      // 空数组表示整册加练。错题按原题键和笔次指定，数量相同也不能替换成空数组。
+      const only = !retry && keys?.length === selected.questions.length ? [] : keys
+      const restart = action?.type === 'restart' || (!action && selected.questions.every(row => row.done))
+      const nextScope: SpecialScope = {
+        ...(retry ? fullRange : activeRange), kinds: [selected.kind], order: 'lesson',
+        workbook: { start: action?.type === 'jump' ? action.key : undefined, only },
+        skipPracticed: !only && !restart && !selected.repeat,
+      }
+      const result = await startPractice(owner, nextScope, crypto.randomUUID(), restart, !only && !restart && selected.repeat)
       if (!result.attempt) {
         refresh()
         throw new Error('本轮已完成或题目已调整，请返回目录重新选择。')
       }
       changeScope()
+      if (restart || only || scope.workbook?.only) setMarks({})
       setScope(nextScope)
       setWritingBook({
-        ...target, repeat: restart || target.repeat, drillId: only ? undefined : target.drillId,
-        questions: target.questions.map(row => {
-          if (restart) return { ...row, done: false, pendingId: undefined }
+        ...selected, repeat: restart || selected.repeat, drillId: only ? undefined : selected.drillId,
+        questions: selected.questions.map(row => {
+          if (restart) return { ...row, done: false, pendingId: undefined, result: undefined, resultId: undefined }
           if (attempt?.workbook && !attempt.workbook.only && !attempt.cells && row.key === attempt.question.key) {
             return { ...row, pendingId: attempt.id }
           }
@@ -321,6 +367,17 @@ function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords, sh
           saved.cells.every(c => c.outcome === 'correct' || c.outcome === 'skipped')) setReviewDelay('reading')
       void grading.then(cells => {
         if (!cells) return
+        const key = saved.question.key
+        const result = writingResult(cells)
+        setMarks(previous => previous[key]?.id === saved.id
+          ? { ...previous, [key]: { ...previous[key], result } } : previous)
+        if (saved.workbook) setWritingBook(current => current && {
+          ...current,
+          questions: current.questions.map(row => row.latestId !== saved.id ? row : {
+            ...row, wrong: result === 'wrong' || (result !== 'correct' && row.wrong),
+            ...(row.resultId === saved.id && { result }),
+          }),
+        })
         setAttempt(previous => previous?.id === saved.id ? { ...previous, cells } : previous)
         refresh()
       })
@@ -332,6 +389,10 @@ function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords, sh
       throw cause
     } finally { busyRef.current = false; setBusy(false) }
   }
+
+  useEffect(() => {
+    summaryHeading.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [attempt?.id, attempt?.cells, choices.saving, busy, poolState])
 
   if (openingPlan) {
     return <ChinesePageShell><div className="relative min-h-64"><LoadingOverlay visible placement="content" /></div></ChinesePageShell>
@@ -352,15 +413,23 @@ function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords, sh
       </Badge>
     })}
   </span>
-  const poolMessage = poolState && <StickerCard role="status" variant="soft" tone="warning" className="space-y-3">
-    {poolState.exhausted && !attempt && <p className="font-bold">{progressLabel}</p>}
+  const fullBook = writingBook && !scope.workbook?.only ? writingBook : undefined
+  const answers = !attempt || !(complete || poolState?.exhausted) ? [] : fullBook
+    ? fullBook.questions.flatMap(row => {
+      const result = marks[row.key]?.result ?? row.result
+      return result ? [{ key: marks[row.key]?.resultKey ?? row.resultKey ?? row.key, result }] : []
+    })
+    : Object.values(marks).map(mark => ({ key: mark.resultKey, result: mark.result }))
+  const results = answers.map(row => row.result)
+  const poolMessage = (poolState || complete) && <StickerCard role="status" variant="soft" tone="warning" className="space-y-3">
+    {poolState?.exhausted && !attempt && <p className="font-bold">{progressLabel}</p>}
     {!attempt && breakdown}
-    <p>{poolState.exhausted
+    <p>{complete || poolState?.exhausted
       ? progress && progress.completed === progress.total ? `${period}全部完成。` : `${period}已没有新题，尚未提交的题目不计入进度。`
       : '所选范围没有这些题型的题目，请调整选择。'}</p>
     <div className="flex flex-wrap gap-2">
       {attempt && <Button variant="soft" onClick={goHome}>重选练习范围</Button>}
-      {poolState.exhausted && <Button disabled={busy} onClick={() => writingBook && !scope.workbook?.only ? openWriting(writingBook, { type: 'restart' }) : start(true)}>{skipPracticed ? '重新开始一轮' : '再练一次'}</Button>}
+      {(complete || poolState?.exhausted) && <Button disabled={busy} onClick={() => writingBook && !scope.workbook?.only ? openWriting(writingBook, { type: 'restart' }) : start(true)}>{skipPracticed ? '重新开始一轮' : '再练一次'}</Button>}
     </div>
   </StickerCard>
   function leavePractice() {
@@ -369,7 +438,7 @@ function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords, sh
   }
   const location = attempt && <>
     {meta.label} · {specialQuestionLocation(book, attempt.question)}
-    {scope.workbook && limited && <span> · {range.lessonKeys ? '已选 ' + range.lessonKeys.length + ' 课' : '第 ' + range.units.join('、') + ' 单元'}</span>}
+    {scope.workbook && limited && <span> · {activeRange.lessonKeys ? '已选 ' + activeRange.lessonKeys.length + ' 课' : '第 ' + activeRange.units.join('、') + ' 单元'}</span>}
     {scope.workbook?.only && <span> · 加练</span>}
     {!scope.workbook && scope.units.length > 1 && <span> · {period}第 {scope.units.join('、')} 单元</span>}
   </>
@@ -470,11 +539,23 @@ function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords, sh
     </div>}
     {reviewing ? <ParentReview owner={owner} book={book} onUpdated={refresh} /> : attempt ? (
       <section className="space-y-4">
+        {results.length > 0 && <StickerCard tone="mint" size="sm" className="space-y-2 text-center">
+          <h2 ref={summaryHeading} className="scroll-mt-20 font-black">{fullBook ? '本轮' : '本次'}作答 {results.length} 题</h2>
+          <PracticeScore {...practiceCounts(results)} />
+          {book === 'g2a' && scope.kinds.length === 1 && !scope.recitation &&
+            <WritingRetry owner={owner} revision={revision} kind={scope.kinds[0]}
+              missed={answers.filter(row => row.result === 'wrong').map(row => row.key)}
+              disabled={leavingDisabled || !!choices.failure}
+              onRetry={(target, keys) => void openWriting(target, { type: 'retry', keys })} />}
+          {progress && results.length < progress.completed && <p className="text-sm text-text-secondary">
+            仅统计有作答结果的题目，其他已练记录不计入。
+          </p>}
+        </StickerCard>}
         <div className="flex flex-wrap items-center justify-end gap-2">
           {writingBook?.drillId && !scope.workbook?.only && <Button color="teal" variant="soft"
             disabled={leavingDisabled || !!choices.failure || draftStatus === 'saving' || draftStatus === 'unsaved'}
             onClick={() => resume(writingBook.drillId!)}>继续加练</Button>}
-          {writingBook && <WorkbookMenu limited={limited} rows={writingBook.questions} current={attempt.question.key}
+          {writingBook && <WorkbookMenu limited={limited} rows={writingBook.questions} current={workbookKey(attempt.question.key)}
             autoAdvance={autoAdvance} onAutoAdvance={changeAutoAdvance}
             disabled={leavingDisabled || !!choices.failure || draftStatus === 'saving' || draftStatus === 'unsaved'}
             onOpenChange={open => { if (open) pauseReview() }}
@@ -510,7 +591,9 @@ function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords, sh
       </p>}
       {shelf ? <WorkbookShelf range={range} onRange={setRange} owner={owner} history={history} busy={busy} dailyWords={dailyWords}
         onRefresh={refresh} autoAdvance={autoAdvance} onAutoAdvance={changeAutoAdvance}
-        onWriting={target => void openWriting(target)} /> : <SpecialScopeFields scope={scope} disabled={busy} review={book === 'g2a' ? {
+        onWriting={(target, retry) => retry
+          ? void openWriting(target, { type: 'retry' })
+          : void openWriting(target)} /> : <SpecialScopeFields scope={scope} disabled={busy} review={book === 'g2a' ? {
         mode, sections: selectedSections,
         onSelect: (next, sections) => {
           setMode(next)

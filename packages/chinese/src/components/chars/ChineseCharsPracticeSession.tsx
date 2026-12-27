@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { businessDate, notifyPlanCompletion, supabase, todayStr, writeLocalPending, useAuth, useImmersive, usePracticePendingLifecycle } from '@rosie/core'
 import { useStarHud, StarProgressBar, ColoredStar } from '@rosie/rewards'
-import { CandyButton, CANDY_PRESETS, type CandyButtonConfig, PracticePetReward, PracticeCompanion, usePracticePulse, StickerCard } from '@rosie/ui'
+import { CandyButton, CANDY_PRESETS, type CandyButtonConfig, PracticePetReward, PracticeCompanion, usePracticePulse, PracticeScore, StickerCard } from '@rosie/ui'
 import { useChineseContext } from '../../context/ChineseContext'
 import { FavoriteButton } from '../../favorites/FavoriteButton'
 import { soundFavorite, writingFavorite, type Favorite } from '../../favorites/questions'
@@ -1416,8 +1416,8 @@ export default function ChineseCharsPracticeSession() {
             className="mx-auto flex max-w-md flex-1 flex-col items-center justify-center text-center"
           >
             <h2 className="text-xl font-extrabold text-text-primary">练习完成！</h2>
+            {correctCounts.total > 0 && <PracticeScore correct={correctCounts.correct} graded={correctCounts.total} />}
             <p className="mt-2 text-sm text-text-secondary">
-              {correctCounts.total > 0 && <>正确 {correctCounts.correct} / {correctCounts.total} 题 · </>}
               {settlement === 'saved' ? '已保存' :
                 settlement === 'failed' ? '结算未成功，进度已保留' : '正在保存练习…'}
             </p>

@@ -1,7 +1,7 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { PracticePetReward } from '@rosie/ui'
+import { PracticePetReward, PracticeScore } from '@rosie/ui'
 
 interface DoneSummaryProps {
   score: number
@@ -38,6 +38,7 @@ export default function DoneSummary({
       <div className={`font-fredoka mb-1.5 text-[3rem] ${scoreColorClass}`}>
         {score} / {total}
       </div>
+      <PracticeScore correct={score} graded={total} showRate={false} />
       <div className="mb-2.5 text-[.9rem] font-bold text-[var(--wm-text-dim)]">{msg}</div>
       <PracticePetReward talent={total > 0 && score === total} subject="english" amount={starsEarned ?? 0} />
       <div className="mb-2 text-[0.875rem] leading-loose text-[var(--wm-text-dim)]">

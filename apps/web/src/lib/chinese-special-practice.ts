@@ -5,7 +5,8 @@ import { dailyWordScope } from '@rosie/chinese/daily-word-scope'
 import {
   parseWritingDraft, type WritingDraft,
   currentWritingScope, isOptionalWriting, practiceOutcome, resolveCharacterChoice, decideInk, parseReading, type InkEvidence,
-  buildSpecialBank, readSpecialCatalog, sharedReviewIds, specialProgress, specialQuestionHeld, specialKindsForBook, specialWordKind,
+  workbookKey, retryKey, selectWorkbookQuestions,
+  writingResult, buildSpecialBank, readSpecialCatalog, sharedReviewIds, specialProgress, specialQuestionHeld, specialKindsForBook, specialWordKind,
   hasRecitationTarget, specialLessonOptions, specialPracticeHref, WRITING_AIDS, type ChineseBookSlug, type GradedCell, type RecitationTarget,
   type SpecialAttempt, type SpecialKind, type SpecialQuestion, type PracticeOrder, type SpecialStartResult,
   type SpecialNextPreview, type SpecialSubmitResult,
@@ -191,8 +192,7 @@ async function completedIndexes(db: SupabaseClient, owner: string, book: string,
 // Titles, choice pools and scoring always come from the current catalog.
 function workbookOrder(bank: SpecialQuestion[], workbook?: SpecialAttempt['workbook']) {
   if (!workbook) return bank
-  const allowed = workbook.only?.length && new Set(workbook.only)
-  const rows = allowed ? bank.filter(q => allowed.has(q.key)) : bank
+  const rows = workbook.only?.length ? selectWorkbookQuestions(bank, workbook.only) : bank
   const at = rows.findIndex(q => q.key === workbook.start)
   return at > 0 ? [...rows.slice(at), ...rows.slice(0, at)] : rows
 }
@@ -629,7 +629,7 @@ export async function readFormalHistory(db: SupabaseClient, owner: string, withB
     row.cells.forEach(({ outcome }, i) => {
       if (!chars[i] || outside.includes(chars[i])) return
       // 后来的辅助、跳过及待批都不能抵消原错字。同一字的不同笔次分别核对。
-      const position = key + ':' + (question.choice?.strokeNumber ?? '') + ':' + i
+      const position = workbookKey(key) + ':' + (question.choice?.strokeNumber ?? '') + ':' + i
       if (outcome === 'pending') {
         pending = true
         pendingPositions.add(position)
@@ -662,8 +662,18 @@ export async function readFormalHistory(db: SupabaseClient, owner: string, withB
   const lessonKeys = parseLessonKeys('g2a', units, filter?.get('lessonKeys')?.split(','))
   const sameRange = (q: StoredScope) => q.scopeUnits?.join() === units.join() && q.scopeLessonKeys?.join() === lessonKeys?.join()
   const source = { ...await cachedCatalog(db, 'g2a'), holds }
+  // 只取本轮各原题最新的整题判定。等价已练标记没有独立成绩。
+  const marks = new Map<string, { result: ReturnType<typeof writingResult>; resultKey: string }>()
+  for (const { id, cells, question, in_round } of rows) {
+    if (!cells || question.favorite || (!in_round && !question.scopePass)) continue
+    const key = (question.scopePass ?? '') + ':' + question.key
+    if (!marks.has(key)) marks.set(key, {
+      result: writingResult(cells), resultKey: retryKey(resolveCharacterChoice(question, id)),
+    })
+  }
   const inRound = new Set(rows.filter(row => row.in_round && row.cells).map(row => row.question.key))
-  const wrong = new Set(mistakes.map(row => row.question.key))
+  const wrong = new Set(mistakes.map(row => workbookKey(row.question.key)))
+  const retryKeys = mistakes.map(row => retryKey(row.question))
   const books = specialKindsForBook('g2a').map(kind => {
     const group = snapshotScope('g2a', units, [kind], 'lesson', lessonKeys, false, undefined, undefined, {}).scopeGroup!
     const pass = latestPass.get(group)
@@ -673,15 +683,21 @@ export async function readFormalHistory(db: SupabaseClient, owner: string, withB
     for (const { id, question: q } of available) {
       if (!q.scopeWorkbook?.only && q.scopePass === pass && !reserved.has(q.key)) reserved.set(q.key, id)
     }
-    const questions = buildSpecialBank('g2a', units, [kind], source, 'lesson', lessonKeys).map(q => ({
+    const bank = buildSpecialBank('g2a', units, [kind], source, 'lesson', lessonKeys)
+    const questions = bank.map(q => ({
       key: q.key, unit: q.unit, lessonKey: q.lessonKey, wrong: wrong.has(q.key), pendingId: reserved.get(q.key),
+      ...marks.get((pass ?? '') + ':' + q.key),
       done: pass ? submitted.has(pass + ':' + q.key) : inRound.has(q.key) || reviewed(q, ids),
     }))
     const pending = new Set(questions.filter(q => !q.done).map(q => q.key))
     const resume = [...reserved].find(([key]) => pending.has(key))
     const drill = available.find(({ question: q }) => q.scopeWorkbook?.only && q.scopeGroup && q.scopePass &&
       latestPass.get(q.scopeGroup) === q.scopePass && !submitted.has(q.scopePass + ':' + q.key))
-    return { kind, questions, repeat: !!pass, resumeId: resume?.[1], drillId: drill?.id }
+    // 目录错题数始终按全册统计，排除已撤下的题。同题错多个字只算一题。
+    const full = (units.length < 8 || lessonKeys) && mistakes.some(row => row.question.kind === kind)
+      ? buildSpecialBank('g2a', [1, 2, 3, 4, 5, 6, 7, 8], [kind], source, 'lesson') : bank
+    const wrongKeys = selectWorkbookQuestions(full, retryKeys).map(q => q.key)
+    return { kind, questions, wrongKeys, repeat: !!pass, resumeId: resume?.[1], drillId: drill?.id }
   })
   return { ...summary, books }
 }

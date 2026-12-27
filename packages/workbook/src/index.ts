@@ -78,6 +78,21 @@ export function schedule(book: Book, start: string, hidden: Set<string>) {
   })
 }
 
+// 汇总可见页。当前页可能尚未同步，必须覆盖而非叠加书架上的旧成绩。
+export function bookScore(pages: Page[], records: RecordRow[], current: Page, summary: Summary) {
+  const saved = new Map(records.map(row => [row.page_key, row.summary]))
+  saved.set(current.key, summary)
+  const score = { correct: 0, graded: 0, pending: 0 }
+  for (const page of pages) {
+    const row = saved.get(page.key)
+    if (!row?.done) return
+    score.correct += row.correct
+    score.graded += row.assessed
+    score.pending += row.pending.length
+  }
+  return score
+}
+
 // Keep wrong answers during edits. Submitted pending items belong only in review.
 export function progress(statuses: string[], checked: Record<number,boolean>, previous: number[]): Summary {
   const wrong = new Set(previous)
