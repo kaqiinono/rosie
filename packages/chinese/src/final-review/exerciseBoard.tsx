@@ -106,7 +106,7 @@ export function ExerciseBoard({ exercise, checked, values, onChange, onCheck }: 
         </div>
       </div>}
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="button" size="3" disabled={!complete} onClick={onCheck}>检查答案</Button>
+        {complete && <Button type="button" size="3" onClick={onCheck}>检查答案</Button>}
         {values.some(Boolean) && <Button type="button" size="3" color="gray" variant="ghost" onClick={() => {
           onChange(expected.map(() => ''))
           setActive(0)

@@ -306,7 +306,7 @@ function MultiplicationVertical({
     const rowLabel = rowIdx === resultRowIdx ? '得数' : `第 ${rowIdx + 1} 行部分积`
     const cellStyle = editableCellStyle({
       isActive,
-      graded: graded && !immersive,
+      graded: !immersive && (graded || (autoSubmitOnMatch && allFilled)),
       val,
       correctVal: correctDigit,
     })

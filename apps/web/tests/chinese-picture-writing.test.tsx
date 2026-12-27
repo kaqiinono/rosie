@@ -16,6 +16,12 @@ vi.mock('../../../packages/chinese/src/favorites/FavoriteButton', () => ({ Favor
 const items = expressionItems.filter(item => item.story)
 afterEach(cleanup)
 
+function openKeyboard() {
+  fireEvent.click(screen.getByRole('radio', { name: '写字板 / 打字' }))
+  fireEvent.click(screen.getByRole('button', { name: '打字' }))
+  return screen.getByRole('textbox', { name: '我的写话' })
+}
+
 it('示范不入队，每幅图有内容，两档范文共用一个选练题号，不含旧双图题', () => {
   expect(items).toHaveLength(14)
   expect(new Set(items.map(item => item.id)).size).toBe(items.length)
@@ -84,8 +90,7 @@ it('手写格默认打开，长按不留笔画，点标点、撤销和切换输�
   expect(cells[4]).toHaveAttribute('data-active', 'true')
   fireEvent.click(screen.getByRole('button', { name: '插入。' }))
   fireEvent.click(screen.getByRole('button', { name: '撤销' }))
-  fireEvent.click(screen.getByRole('radio', { name: '键盘输入' }))
-  expect(screen.getByLabelText('我的写话')).toHaveValue('　　……')
+  expect(openKeyboard()).toHaveValue('……')
 })
 
 it('停笔不识别或跳格，换格、插入标点、下一格和写好了才识别，补写保留之前的笔画', async () => {
@@ -135,8 +140,7 @@ it('写之前只给题图和选词，按需查看例句，切换范文保留作�
   const story = item.story!
   const mark = vi.fn()
   render(<ReviewPractice item={item} remaining={1} saving={false} onMark={mark} />)
-  fireEvent.click(screen.getByRole('radio', { name: '键盘输入' }))
-  const input = screen.getByLabelText('我的写话')
+  const input = openKeyboard()
   fireEvent.change(input, { target: { value: '周日早上，小明和小狗在院子里高兴地玩球。' } })
   expect(screen.getByAltText(story.alt)).toBeInTheDocument()
   expect(screen.queryByText('参考写话')).toBeNull()
@@ -148,7 +152,7 @@ it('写之前只给题图和选词，按需查看例句，切换范文保留作�
   expect(screen.getByText(story.parts[0]).parentElement).toHaveTextContent(story.parts.join(''))
   fireEvent.click(screen.getByRole('radio', { name: '高阶' }))
   expect(screen.getByText(story.advanced[0]).parentElement).toHaveTextContent(story.advanced.join(''))
-  expect(input).toHaveValue('周日早上，小明和小狗在院子里高兴地玩球。')
+  expect(screen.getByLabelText('我的写话').textContent).toBe('　　周日早上，小明和小狗在院子里高兴地玩球。')
   expect(mark).not.toHaveBeenCalled()
   fireEvent.click(screen.getByText('再练练'))
   expect(mark).toHaveBeenCalledWith('weak')
@@ -179,8 +183,7 @@ it('示范可点开心地查看心情提示，单题入口精确选题', () => {
 it('放大时可逐幅看图，关闭后自己的句子还在', async () => {
   const item = items[0]
   render(<ReviewPractice item={item} remaining={1} saving={false} onMark={vi.fn()} />)
-  fireEvent.click(screen.getByRole('radio', { name: '键盘输入' }))
-  const input = screen.getByLabelText('我的写话')
+  const input = openKeyboard()
   fireEvent.change(input, { target: { value: '我写的开头' } })
   fireEvent.click(screen.getByLabelText('放大看图：' + item.title))
   const dialog = screen.getByRole('dialog')

@@ -235,12 +235,15 @@ narrow layouts put it above the keypad. Only the problem area can scroll when ne
 `shouldAutoSubmitNumberPad` in `calc-answer.ts` accepts complete decimal values with optional
 trailing zeros. Integer entry keeps its existing length check. Vertical surfaces
 (`VerticalCalc` / `MultiplicationVertical` / `DivisionVertical`) auto-submit when answer cells are
-complete and correct. `RemainderPad` advances to 余 when the typed 商 matches exactly,
+complete and correct. When enabled, filled rows outside immersive mode show cell feedback
+without consuming a retry for a mismatch. `RemainderPad` advances to 余 when the typed 商 matches exactly,
 regardless of the setting. Both values must match for automatic submission. `FractionPad`
 advances on the original or reduced numerator, preserving multi-digit prefixes, and uses
 `checkAnswer` for equivalent fractions. `FractionPie` uses the same check on user selection
 changes only, so the initial empty chart never auto-submits.
-Session passes the flag via `CalcQuestionStage`.
+Session passes the flag via `CalcQuestionStage`. In non-immersive relaxed rounds, correct
+answers stay visible for 500 ms. Final misses wait for the child to continue. Strict,
+bonus and immersive rounds retain their separate timing rules.
 
 **Carry assistance:** `calc_settings.carry_assist_enabled` defaults to true. Each vertical
 problem starts with its strategy's setting. Its local toggle never persists. `incomingCarries`

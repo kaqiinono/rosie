@@ -31,7 +31,9 @@ lifecycle through `ProblemWorkspaceRuntimeProvider` while rendering the register
 Numeric answers use `NumericAnswerPanel` for practice or `NumberPadField` for individual blanks
 in papers and diagrams. Both use `NumberPad` with `inputMode="none"` and support physical keyboards.
 Keep drafts as strings (including unfinished decimals and `|`-separated blanks). Only complete
-numbers can be submitted. Editable vertical puzzles already provide their own keypad.
+numbers can be submitted. Local numeric practice checks a new edit when every value matches
+its numeric key. Other values may be unfinished, so manual checking stays available.
+Editable vertical puzzles check the last filled digit in practice. Quiz mode defers grading.
 
 `ProblemSolutionPanel` is the math-data wrapper around `@rosie/ui`'s `ProblemSolutionView`.
 It resolves uploaded/static analysis images and enables sanitized analysis formatting via `@rosie/ui/RichText`; keep the pure

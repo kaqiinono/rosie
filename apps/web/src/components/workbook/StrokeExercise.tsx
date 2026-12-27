@@ -66,8 +66,8 @@ export default function StrokeExercise({ question, entry, disabled, onSubmit, on
   const finish = useCallback(() => setFinished(true), [])
   const correct = question.reference
   useEffect(() => {
-    if (!finished || !selection || !onAdvance || disabled) return
-    const timer = window.setTimeout(onAdvance, selection === correct ? 1000 : 3000)
+    if (!finished || selection !== correct || !onAdvance || disabled) return
+    const timer = window.setTimeout(onAdvance, 500)
     return () => window.clearTimeout(timer)
   }, [finished, selection, correct, onAdvance, disabled])
 

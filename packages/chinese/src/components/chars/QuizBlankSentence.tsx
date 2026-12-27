@@ -52,7 +52,7 @@ export function useBlankPreview(questionId?: string) {
     const timer = window.setTimeout(() => {
       setPreview(undefined)
       preview.advance()
-    }, 400)
+    }, 500)
     return () => window.clearTimeout(timer)
   }, [preview, questionId])
   return { value: preview?.id === questionId ? preview?.value : undefined, show }

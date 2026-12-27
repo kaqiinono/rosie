@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { CircleCheck, Keyboard } from 'lucide-react'
 import clsx from 'clsx'
@@ -13,6 +13,7 @@ import { useClaimAnswerActions, useClaimSolutionToggle } from './QuestionLayout'
 import { useProblemWorkspaceRuntime } from './ProblemWorkspaceRuntime'
 
 type NumericPrompt = Pick<Problem, 'id' | 'text' | 'finalQ' | 'finalUnit' | 'answerLabels' | 'additionalQuestions'>
+  & Partial<Pick<Problem, 'finalAns' | 'selfAssessment' | 'checkAnswer'>>
 
 interface NumericAnswerPanelProps {
   problem: NumericPrompt
@@ -74,6 +75,11 @@ export default function NumericAnswerPanel({
   const shortLabel = single && (!problem.finalQ || repeatsQuestion(problem))
   const values = answer.split('|')
   const incomplete = !isNumericAnswerComplete(answer, questions.length)
+  const edited = useRef<{ id: string; value: string } | null>(null)
+  const change = (value: string) => {
+    edited.current = { id: problem.id, value }
+    onAnswerChange(value)
+  }
 
   const handleCheck = () => {
     if (!onCheck || isChecking || isCorrect || locked) return
@@ -85,9 +91,19 @@ export default function NumericAnswerPanel({
       }
       return
     }
+    edited.current = null
     if (submitting === undefined) setPendingCheck({ problemId: problem.id, feedbackAtStart: feedback })
     onCheck()
   }
+
+  // 只响应本次输入。未匹配的数字仍可能是前缀，保留手动检查和原有错题记录入口。
+  useEffect(() => {
+    const edit = edited.current
+    if (!edit || edit.id !== problem.id || edit.value !== answer) return
+    edited.current = null
+    if (incomplete || !onCheck || submitting !== undefined || problem.selfAssessment || problem.checkAnswer) return
+    if (questions.every((q, i) => Number(values[i]) === q.finalAns)) handleCheck()
+  })
 
   return (
     <div className="@container min-w-0">
@@ -135,7 +151,7 @@ export default function NumericAnswerPanel({
                       onFocus={() => setCollapsedFor(null)}
                       onClick={() => setCollapsedFor(null)}
                       onChange={event => {
-                        if (isNumberDraft(event.currentTarget.value)) onAnswerChange(event.currentTarget.value)
+                        if (isNumberDraft(event.currentTarget.value)) change(event.currentTarget.value)
                       }}
                     >
                       {!showPad && !isCorrect && <TextField.Slot><Keyboard size={18} aria-hidden /></TextField.Slot>}
@@ -143,7 +159,7 @@ export default function NumericAnswerPanel({
                   ) : (
                     <NumberPadField
                       {...field}
-                      onValueChange={value => onAnswerChange(
+                      onValueChange={value => change(
                         questions.map((_, i) => i === index ? value : (values[i] ?? '')).join('|'),
                       )}
                     />
@@ -162,7 +178,7 @@ export default function NumericAnswerPanel({
           <div className="w-full max-w-96 justify-self-center @xl:col-start-2 @xl:row-span-2 @xl:row-start-1">
             <NumberPad
               value={answer}
-              onValueChange={onAnswerChange}
+              onValueChange={change}
               disabled={isChecking || locked}
               onClose={() => setCollapsedFor(problem.id)}
             />

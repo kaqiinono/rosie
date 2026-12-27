@@ -263,34 +263,25 @@ export default function SpellTiles({
     if (magicDemo || answered || allFilled || retryFeedback) return
     const firstEmpty = placed.indexOf(null)
     if (firstEmpty === -1) return
+    const next = [...placed]
     if (letterGap && letterGap.mode !== 'letters') {
       let choiceIndex = 0
-      const next = placed.map((letter) => letter ?? choice[choiceIndex++])
-      setPlaced(next)
-      onSubmit(next.join(''))
-      return
-    }
-    if (spellingLevel && choice.length > 1) {
+      next.forEach((letter, i) => {
+        if (letter === null) next[i] = choice[choiceIndex++]
+      })
+    } else if (spellingLevel && choice.length > 1) {
       const end = firstEmpty + choice.length
       if (end > placed.length || placed.slice(firstEmpty, end).some(letter => letter !== null)) return
-      const next = [...placed]
       next.splice(firstEmpty, choice.length, ...choice.split(''))
-      setPlaced(next)
       setGroups(previous => ({ ...previous, [firstEmpty]: choice.length }))
-      return
-    }
-    if (fillLetters && attempt === 'retry') {
-      const next = [...placed]
+    } else {
       next[firstEmpty] = choice
-      setPlaced(next)
-      if (!next.includes(null)) onSubmit(next.join(''))
-      return
     }
-    setPlaced((prev) => {
-      const next = [...prev]
-      next[firstEmpty] = choice
-      return next
-    })
+    setPlaced(next)
+    const value = next.join('')
+    if (!next.includes(null) || (!letterGap && spellingAnswers.some(
+      answer => normalizeSpelling(answer) === normalizeSpelling(value),
+    ))) onSubmit(value)
   }
 
   const handlePlacedTap = (slotIdx: number) => {
@@ -543,8 +534,8 @@ export default function SpellTiles({
           </div>
         ))}
 
-      {/* Confirm button — warm honey amber, encouraging not alarming */}
-      {!retryFeedback && (fillLetters ? allFilled && attempt === 'first' : !letterGap && canSubmit) && !answered && !magicDemo && (
+      {/* A shorter alternative may be complete before the last slot. */}
+      {!retryFeedback && !allFilled && !letterGap && canSubmit && !answered && !magicDemo && (
         <Button
           type="button"
           onClick={handleConfirm}

@@ -17,7 +17,7 @@ it('keeps the u from au on retry and after resume, then checks tour as soon as o
   )
   const first = render(view())
   await user.click(screen.getByRole('button', { name: 'au' }))
-  await user.click(screen.getByRole('button', { name: /确认答案/ }))
+  expect(onAnswer).toHaveBeenCalledTimes(1)
   expect(onAnswer).toHaveBeenCalledWith('taur')
   first.rerender(view('taur'))
   expect(screen.getAllByText('_')).toHaveLength(1)

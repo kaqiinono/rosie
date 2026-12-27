@@ -4,7 +4,7 @@ import { FavoriteButton } from '../../favorites/FavoriteButton'
 import { useActiveChineseBook } from '../../hooks/useActiveChineseBook'
 import { soundFavorite } from '../../favorites/questions'
 
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { buildPinyinOptions, hashSeed } from '../../utils/chinese-helpers'
 import { Button } from '@rosie/ui/themes'
 import { StickerCard } from '@rosie/ui'
@@ -66,6 +66,12 @@ export default function CharQuizRunner({ items, pinyinPool, onComplete }: CharQu
     setIdx((i) => i + 1)
     setSelected(null)
   }, [idx, items.length, onComplete, results])
+
+  useEffect(() => {
+    if (!current || selected !== current.pinyin) return
+    const timer = window.setTimeout(handleNext, 500)
+    return () => window.clearTimeout(timer)
+  }, [current, selected, handleNext])
 
   if (items.length === 0) {
     return <p className="text-center text-sm text-text-secondary">暂无测验题目</p>

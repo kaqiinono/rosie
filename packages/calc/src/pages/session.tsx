@@ -531,6 +531,9 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
   // Guards NumberPad auto-submit from double-settling while a settle (correct/retry/wrong)
   // is already in flight for the current question; cleared when advancing to the next one.
   const settleLockRef = useRef(false)
+  const advanceTimer = useRef<number | undefined>(undefined)
+  const continueAfterMiss = useRef<(() => void) | null>(null)
+  useEffect(() => () => window.clearTimeout(advanceTimer.current), [])
   const [attemptsForCurrent, setAttemptsForCurrent] = useState(0)
   const { pulse,respond,reset:resetCompanion } = usePracticePulse()
   const [feedback, setFeedback] = useState<FeedbackKind>(null)
@@ -1178,7 +1181,9 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
       const errorTag = isCorrect ? null : diagnose(q, userAnswer)
       patchQuestionLogFinallyOk(q, isCorrect, userAnswer, elapsedMs, errorTag)
 
+      window.clearTimeout(advanceTimer.current)
       const goNext = () => {
+        continueAfterMiss.current = null
         settleLockRef.current = false
         setFeedback(null)
         setInput('')
@@ -1220,7 +1225,12 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
         if (wasMistake && !CALC_FEATURES.unifiedSettlement) {
           void recordCorrect(q.signature, settings.sessionCounter + 1)
         }
-        goNext()
+        if (settings.immersiveMode || sessionTimingModeRef.current !== 'relaxed') {
+          goNext()
+        } else {
+          setFeedback('correct')
+          advanceTimer.current = window.setTimeout(goNext, 500)
+        }
         return
       }
 
@@ -1249,8 +1259,10 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
       }
       if (settings.immersiveMode) {
         goNext()
+      } else if (sessionTimingModeRef.current === 'relaxed') {
+        continueAfterMiss.current = goNext
       } else {
-        window.setTimeout(goNext, 1200)
+        advanceTimer.current = window.setTimeout(goNext, 1200)
       }
     },
     [
@@ -1342,7 +1354,7 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
         respond(false)
         setFeedback('retry')
         setAttemptsForCurrent(1)
-        window.setTimeout(() => setFeedback(null), 900)
+        advanceTimer.current = window.setTimeout(() => setFeedback(null), 900)
       } else {
         settleQuestion(q, false, false, elapsedMs, withinLimit, wasMistake, userAnswer)
       }
@@ -1362,7 +1374,7 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
   // 竖式: VerticalCalc/DivisionVertical self-grade and emit the typed answer.
   const handleVerticalSubmit = useCallback(
     (isCorrect: boolean, userAnswer: string) => {
-      if (!questions || done || feedback === 'wrong') return
+      if (!questions || done || feedback === 'wrong' || feedback === 'correct') return
       settleSelfGraded(questions[idx], isCorrect, userAnswer)
     },
     [questions, done, feedback, idx, settleSelfGraded],
@@ -1425,7 +1437,7 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
         setFeedback('retry')
         setStreak(0)
         playSfx('retry', settings.soundEnabled)
-        window.setTimeout(() => {
+        advanceTimer.current = window.setTimeout(() => {
           setFeedback(null)
           setInput('')
           setAttemptsForCurrent(1)
@@ -1552,6 +1564,8 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
   }
 
   function resetRound() {
+    window.clearTimeout(advanceTimer.current)
+    continueAfterMiss.current = null
     setPendingSnap(null)
     setQuestions(null)
     setIdx(0)
@@ -1597,7 +1611,7 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
   const stageDisabled =
     done ||
     (!settings.immersiveMode &&
-      (questionForStage.answerMode === 'vertical' ? feedback === 'wrong' : !!feedback))
+      (questionForStage.answerMode === 'vertical' ? feedback === 'wrong' || feedback === 'correct' : !!feedback))
   const padKey =
     settings.immersiveMode || questionForStage.answerMode === 'vertical'
       ? String(idx)
@@ -1631,6 +1645,8 @@ export function CalcSession({ params, taskScope, onReturnToTask, exitRef }: {
             total={questions.length}
             tag={tag}
             feedback={settings.immersiveMode ? null : feedback}
+            onContinue={feedback === 'wrong' && isRelaxedClock
+              ? () => continueAfterMiss.current?.() : undefined}
             revealAnswer={revealAnswer}
             modeSwitch={canSwitchAnswerMode(currentQ) && (
               <AnswerModeButton

@@ -89,6 +89,7 @@ export default function ScratchPadAnswerPanel({
       }
       submittingRef.current = true
       setSubmitting(true)
+      if (result.ok) setFeedback(result)
       try {
         await onSubmitResult(result.ok, input)
         setFeedback(result)
@@ -173,7 +174,8 @@ export default function ScratchPadAnswerPanel({
             padSlot={padSlot}
             onStateChange={recordInteractive}
             onSubmit={handleWidgetSubmit}
-            disabled={planPractice && submitting}
+            disabled={submitting}
+            deferGrading={mode === 'quiz'}
           />
         </div>
         {mode === 'practice' && !hasBuiltInCheck && (
@@ -222,7 +224,7 @@ export default function ScratchPadAnswerPanel({
       <NumericAnswerPanel
         problem={problem}
         planScratch={planPractice}
-        locked={planPractice && submitting}
+        locked={submitting}
         trailingActions={dontKnow}
         answer={answer}
         onAnswerChange={handleNumericChange}

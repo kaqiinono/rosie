@@ -232,7 +232,7 @@ function DivisionVertical({
                       width: answerSize,
                       height: answerSize,
                       fontSize: cellFont,
-                      ...editableCellStyle({ isActive, graded: graded && !immersive, val, correctVal: digit }),
+                      ...editableCellStyle({ isActive, graded: !immersive && (graded || (autoSubmitOnMatch && quotientComplete)), val, correctVal: digit }),
                     }}
                   >
                     {val}

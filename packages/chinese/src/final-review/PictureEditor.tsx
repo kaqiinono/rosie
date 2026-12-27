@@ -4,6 +4,7 @@ import { useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { Button, SegmentedControl, TextArea } from '@rosie/ui/themes'
 import { sendToParent } from './ParentReviews'
 import { HandwritingPaper } from './HandwritingPaper'
+import SentenceBoard from './SentenceBoard'
 import { paperFromText, paperImage, paperText, type PaperMark } from './compositionPaper'
 import { Feedback, WritingPhoto } from './WorkMedia'
 import { pictureRequest, preparePhoto, reviewWork } from './pictureClient'
@@ -26,10 +27,14 @@ export function PictureEditor({ owner, story, readingKey, editor, locked, onBusy
   const album = useRef<HTMLInputElement>(null)
   const { draft, update } = editor
   const { photo, text = '', archived } = draft
-  const [mode, setMode] = useState(() => draft.paper ? 'paper' : photo ? 'photo' : text ? 'keyboard' : 'paper')
+  const [mode, setMode] = useState<string>(() => {
+    if (story && photo && !draft.paper) return 'photo'
+    if (draft.inputMode) return draft.inputMode
+    return story ? 'paper' : 'board'
+  })
   const marks = useMemo(() => draft.paper ?? paperFromText(text), [draft.paper, text])
   const hasInk = marks.some(mark => !!mark.ink)
-  const reading = mode === 'paper' && marks.some(mark => !mark.char)
+  const reading = mode !== 'photo' && marks.some(mark => !mark.char && (mode === 'paper' || !mark.choices))
   const [writing, setWriting] = useState(false)
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
@@ -46,7 +51,10 @@ export function PictureEditor({ owner, story, readingKey, editor, locked, onBusy
     if (change.text !== undefined && !change.paper && draft.paper) {
       change.paper = paperFromText(change.text, draft.paper)
     }
-    update({ ...change, workId: undefined, parentId: undefined, archived: false })
+    update({
+      ...change, inputMode: mode === 'board' ? 'board' : 'paper',
+      workId: undefined, parentId: undefined, archived: false,
+    })
     setFeedback(null)
     setTranscript('')
     setError('')
@@ -127,11 +135,14 @@ export function PictureEditor({ owner, story, readingKey, editor, locked, onBusy
       {archived && <span className="text-sm font-bold text-teal-800">已保存到我的作品</span>}
     </div>
     {!locked && <SegmentedControl.Root aria-label="作答方式" value={mode} onValueChange={setMode}
-      disabled={waiting || !!transcript}>
-      <SegmentedControl.Item value="paper">手写作文格</SegmentedControl.Item>
+      disabled={writing || !!busy || !!transcript}>
+      <SegmentedControl.Item value="board">写字板 / 打字</SegmentedControl.Item>
+      <SegmentedControl.Item value="paper">作文格</SegmentedControl.Item>
       {story && <SegmentedControl.Item value="photo">拍照上传</SegmentedControl.Item>}
-      <SegmentedControl.Item value="keyboard">键盘输入</SegmentedControl.Item>
     </SegmentedControl.Root>}
+    {mode === 'board' && <SentenceBoard label={story ? '我的写话' : '我的阅读答案'}
+      entry={{ paper: marks }} paragraphs={!!story} disabled={!!busy} locked={locked}
+      drawing={writing} onDrawing={setWriting} onChange={(paper, text) => edit({ paper, text })} />}
     {mode === 'paper' && <HandwritingPaper marks={marks} disabled={locked || !!busy} locked={locked} onWriting={setWriting}
       onChange={paper => edit({ paper, text: paperText(paper) })} />}
     {!locked && mode === 'photo' && <>
@@ -162,7 +173,7 @@ export function PictureEditor({ owner, story, readingKey, editor, locked, onBusy
         </div>
       </>}
     </div>}
-    {mode !== 'paper' && (!locked || text) && <TextArea size="3" rows={7} maxLength={1600} aria-label={story ? "我的写话" : "我的阅读答案"}
+    {mode === 'photo' && (!locked || text) && <TextArea size="3" rows={7} maxLength={1600} aria-label={story ? "我的写话" : "我的阅读答案"}
       placeholder={story ? "在这里写，或拍照后识别手写文字。" : "写下你的回答。"} readOnly={locked || !!busy || !!transcript}
       value={text} onChange={event => edit({ text: event.target.value })} />}
     {feedback && <div ref={feedbackRef} aria-live="polite"><Feedback value={feedback} /></div>}

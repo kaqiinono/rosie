@@ -13,6 +13,7 @@ const click = (name: string) => fireEvent.click(screen.getByRole('button', { nam
 
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
   vi.unstubAllGlobals()
 })
 
@@ -49,16 +50,18 @@ describe('语文专项互动题', () => {
     })
   })
 
-  it('关联词能重复选，填全才可以核对，确认后只提交一个结果', () => {
+  it('关联词能重复选，填全后自动核对，半秒后只提交一次', () => {
+    vi.useFakeTimers()
     const mark = vi.fn()
     render(<ReviewPractice item={item('ex-lang-sentence-u6-l16-same-time')} remaining={2} saving={false} onMark={mark}/>)
     click('一边')
-    expect(screen.getByRole('button', { name: '检查答案' })).toBeDisabled()
-    click('一边')
-    click('检查答案')
-    expect(screen.getByText('答对了！')).toBeInTheDocument()
+    expect(screen.queryByText('答对了！')).toBeNull()
     expect(mark).not.toHaveBeenCalled()
-    click('下一题')
+    click('一边')
+    expect(screen.getByText('答对了！')).toBeInTheDocument()
+    act(() => { vi.advanceTimersByTime(499) })
+    expect(mark).not.toHaveBeenCalled()
+    act(() => { vi.advanceTimersByTime(1) })
     expect(mark).toHaveBeenCalledWith('correct')
     expect(mark).toHaveBeenCalledTimes(1)
   })
@@ -69,7 +72,6 @@ describe('语文专项互动题', () => {
     click('尾巴不见了')
     click('第1步，尾巴不见了')
     for (const step of ['长出前腿', '长出后腿', '尾巴变短', '尾巴不见了']) click(step)
-    click('检查答案')
     expect(screen.getByText('长出后腿 → 长出前腿 → 尾巴变短 → 尾巴不见了')).toBeInTheDocument()
     click('留着再练 · 完成')
     expect(mark).toHaveBeenCalledWith('wrong')
@@ -100,21 +102,26 @@ describe('分项自测本机草稿', () => {
   it('切换账号或题目不显示原来的写话，回到本题可以续写', () => {
     const props = { item: item('read-express-note'), remaining: 2, completed: 3, saving: false, onMark: vi.fn() }
     const view = render(<ReviewPractice {...props} draftKey="test:a:note" />)
-    const input = () => screen.getByLabelText('我的写话')
+    const input = () => screen.getByRole('textbox', { name: '我的答案' })
+    click('打字')
     expect(screen.getByText('已完成 3 / 5 题')).toBeInTheDocument()
     fireEvent.change(input(), { target: { value: '小乐，明天一起读书。' } })
     view.rerender(<ReviewPractice {...props} draftKey="test:b:note" />)
+    click('打字')
     expect(input()).toHaveValue('')
     fireEvent.change(input(), { target: { value: '我们去操场吧。' } })
     view.rerender(<ReviewPractice {...props} item={item('read-express-note-repair')} draftKey="test:a:note" />)
+    click('打字')
     expect(input()).toHaveValue('')
     view.rerender(<ReviewPractice {...props} draftKey="test:a:note" />)
+    click('打字')
     expect(input()).toHaveValue('小乐，明天一起读书。')
     expect(input()).not.toHaveAttribute('readonly')
     expect(props.onMark).not.toHaveBeenCalled()
   })
 
   it('退出后从未填的空继续，核对后重新进入也不会自动提交', () => {
+    vi.useFakeTimers()
     const props = { item: item('ex-lang-sentence-u6-l16-same-time'), draftKey: 'test:a:fill',
       remaining: 1, saving: false, onMark: vi.fn() }
     const first = render(<ReviewPractice {...props} />)
@@ -123,10 +130,10 @@ describe('分项自测本机草稿', () => {
     const resumed = render(<ReviewPractice {...props} />)
     expect(screen.getByRole('button', { name: '第1空，一边' })).toBeInTheDocument()
     click('一边')
-    click('检查答案')
     resumed.unmount()
     render(<ReviewPractice {...props} />)
     expect(screen.getByText('答对了！')).toBeInTheDocument()
+    act(() => { vi.advanceTimersByTime(1000) })
     expect(props.onMark).not.toHaveBeenCalled()
     click('完成')
     expect(props.onMark).toHaveBeenCalledWith('correct')

@@ -26,6 +26,7 @@ type Props = {
   selected: SectionKey[]
   history: ReturnType<typeof useFormalHistory>
   disabled: boolean
+  autoAdvance?: boolean
   onSharedProgress?: () => void
 }
 
@@ -34,7 +35,7 @@ const poemLessons = new Map(getBookPoems('g2a').map(poem => [
   'poem-' + poem.id, poem.source === 'garden' ? `u${poem.unit}-garden` : `u${poem.unit}-l${poem.lesson}`,
 ]))
 
-export default function ReviewControls({ mode, userId, dailyWords, scope, selected, history, disabled, onSharedProgress }: Props) {
+export default function ReviewControls({ mode, userId, dailyWords, scope, selected, history, disabled, onSharedProgress, autoAdvance }: Props) {
   const picture = mode === 'picture'
   const { lessonGroups, chars, reviewHolds, isCharDataReady, charDataError } = useChineseContext()
   const [skip, setSkip] = useState(true)
@@ -49,7 +50,7 @@ export default function ReviewControls({ mode, userId, dailyWords, scope, select
   // 续练读取完整索引，新练习才应用当前单元、课次和题型。
   const exercises = useMemo(() => picture ? items : [...items, ...history.mistakes, ...history.missed],
     [picture, items, history.mistakes, history.missed])
-  const round = useTrainingRound(exercises, progress, !picture && !!(history.loading || history.error), onSharedProgress)
+  const round = useTrainingRound(exercises, progress, !picture && !!(history.loading || history.error), onSharedProgress, { autoAdvance })
   const { units, lessonKeys } = scope
   function inScope(item: ReviewItem) {
     if (!selected.includes(sectionOf(item.topic)) || !units.includes(item.unit)) return false
@@ -146,14 +147,13 @@ export default function ReviewControls({ mode, userId, dailyWords, scope, select
       {!!pool.length && !!missing.length && <p className="text-sm text-text-secondary">
         所选范围内没有{missing.map(key => sections[key][0]).join('、')}的题目。
       </p>}
-      {!!round.remaining && <p className="text-center text-sm text-text-secondary">
-        本次已完成 {round.completed} / {round.total} 题
-      </p>}
-      <StartPracticeButton disabled={blocked || (!round.remaining && !pool.length)}
-        loading={progress.saving && !round.remaining} resume={!!round.remaining}
-        onClick={round.remaining ? round.resume : start} />
-      {!!round.remaining && !!pool.length && <Button color="orange" variant="soft" size="3" disabled={blocked}
-        onClick={start}>按当前选择开始</Button>}
+      <StartPracticeButton disabled={blocked || !pool.length}
+        loading={progress.saving} onClick={start} />
+      {!!round.remaining && <div className="space-y-2 border-t border-kid-line pt-3 text-center">
+        <p className="text-sm font-bold">上次{picture ? '写话' : '自测'} · {round.nextItem?.title}</p>
+        <p className="text-sm text-text-secondary">本次已完成 {round.completed} / {round.total} 题</p>
+        <Button color="orange" variant="soft" size="3" disabled={blocked} onClick={round.resume}>继续练习</Button>
+      </div>}
       {!!weak.length && <Button color="teal" variant="soft" size="3" disabled={blocked}
         onClick={() => picture ? round.practiceInOrder(weak) : round.practice(weak, false, false)}>错题重练 {weak.length}</Button>}
       <Button variant="ghost" color="gray" className="min-h-11" asChild>

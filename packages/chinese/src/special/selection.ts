@@ -2,9 +2,10 @@ import { getChineseBook, type ChineseBookSlug } from '../utils/chinese-books'
 import { localLessonKey } from '../utils/chinese-helpers'
 import { parseBookLessonNumber, textbookLessonKey } from '../utils/chinese-lesson-display'
 import type { SpecialKind, SpecialQuestion } from './bank'
-import { specialKindsForBook, type PracticeOrder, type RecitationTarget } from './types'
+import { type WorkbookScope, specialKindsForBook, type PracticeOrder, type RecitationTarget } from './types'
 
 export type SpecialScope = {
+  workbook?: WorkbookScope
   book: ChineseBookSlug
   units: number[]
   lessonKeys?: string[]
@@ -13,6 +14,8 @@ export type SpecialScope = {
   order: PracticeOrder
   skipPracticed?: boolean
 }
+
+export type WorkbookRange = Pick<SpecialScope, 'book' | 'units' | 'lessonKeys'>
 
 export type SpecialScopeParams = {
   units?: string | string[]

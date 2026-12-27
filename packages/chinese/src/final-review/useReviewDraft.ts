@@ -9,6 +9,7 @@ export type ReviewInk = Record<number, readonly HandwritingStroke[]>
 type Draft = {
   text?: string
   paper?: PaperMark[]
+  inputMode?: 'board' | 'paper'
   photo?: string
   workId?: string
   parentId?: string
@@ -27,10 +28,13 @@ function restore(item: ReviewItem, key?: string, rows?: SpellingRow[]): Draft {
     if (saved?.id !== item.id) return {}
     if (rows) return saved.spelling && validSpelling(rows, saved.spelling) ? { spelling: saved.spelling } : {}
     const draft: Draft = {}
-    if ((item.write || item.topic === 'reading') && typeof saved.text === 'string') draft.text = saved.text
+    if (item.write || item.topic === 'reading' || item.topic === 'sentence') {
+      if (typeof saved.text === 'string') draft.text = saved.text
+      if (validPaper(saved.paper)) draft.paper = saved.paper
+      if (saved.inputMode === 'board' || saved.inputMode === 'paper') draft.inputMode = saved.inputMode
+    }
     if (item.story || item.topic === 'reading') {
       if (typeof saved.parentId === 'string' && /^[0-9a-f-]{36}$/.test(saved.parentId)) draft.parentId = saved.parentId
-      if (validPaper(saved.paper)) draft.paper = saved.paper
       const photo = localStorage.getItem(key + ':photo')
       if (photo?.startsWith('data:image/jpeg;base64,') && photo.length <= 2_000_023) draft.photo = photo
       if (typeof saved.workId === 'string' && /^[0-9a-f-]{36}$/.test(saved.workId)) {

@@ -17,6 +17,7 @@ import {
 } from '@rosie/ui'
 import { Badge, Button, Progress, Spinner } from '@rosie/ui/themes'
 import AnswerEditor from './AnswerEditor'
+import SentenceBoard from './SentenceBoard'
 import { needsReview } from './cloudReview'
 import Paper from './Paper'
 import { cells, fresh, graded, nextStrokeQuestion, questionLabel, summarize, type Cell } from './practice'
@@ -44,6 +45,7 @@ export function Session({ owner, target, sheets = samples, onRevision, drill }: 
   const [sending,setSending] = useState(false)
   const [zoom,setZoom] = useState(false)
   const [pan,setPan] = useState(false)
+  const [drawingSentence, setDrawingSentence] = useState(false)
   const [listOpen,setListOpen] = useState(false)
   const [autoStroke,setAutoStroke] = useState(!drill)
   const [pendingStroke,setPendingStroke] = useState<number>()
@@ -51,8 +53,8 @@ export function Session({ owner, target, sheets = samples, onRevision, drill }: 
   const listButton = useRef<HTMLButtonElement>(null)
   const sheet = sheets[page]
   const { autoSkip,showMarks } = useWritingOptions()
-  const { practice: stored,select,write,type,check,busy,reading,stop,ocr,retryOcr,
-    allowPageReview,setAllowPageReview,mark,markParent,skip,finishGuide,retryQuestion,cancelAdvance,inkFeedback } = usePractice(
+  const { practice: stored,select,write,writeSentence,type,check,busy,reading,stop,ocr,retryOcr,
+    allowPageReview,setAllowPageReview,mark,markParent,skip,finishGuide,retryQuestion,cancelAdvance } = usePractice(
       page,owner,sheets,target?.initial ?? (drill ? {...fresh(),index:drill.index} : undefined),autoSkip,!!drill,
     )
   const { index } = stored
@@ -78,7 +80,10 @@ export function Session({ owner, target, sheets = samples, onRevision, drill }: 
   const practice = active === stored.active ? stored : { ...stored, active }
   const hasDaily = sheet.questions.some(item => item.daily)
   const regionCell = currentCells[0]
-  const lines = regionCell ? practice.answers[regionCell.key]?.strokes ?? [] : []
+  const regionAnswer = regionCell ? practice.answers[regionCell.key] : undefined
+  const lines = regionAnswer?.strokes ?? []
+  const hasRegionAnswer = !!lines.length || !!(q.sentenceBoard && regionAnswer?.text.trim())
+  const regionReady = hasRegionAnswer && !drawingSentence && statuses[index] !== '请确认'
   const canGradeRegions = sheet.questions.some(item => item.region && !item.reviewOnly && !item.selfOnly)
   const book = target && bookByPage.get(target.page.key)
   const shelf = book ? shelfHref(book) : '/workbook'
@@ -86,7 +91,8 @@ export function Session({ owner, target, sheets = samples, onRevision, drill }: 
   const {data:library,error:libraryError,refresh} = useLibrary(book ? owner : '')
   const hidden = useMemo(() => new Set(library?.flags.filter(flag=>flag.status==='hold').map(flag=>flag.page_key)), [library])
   const pages = useMemo(() => book?.pages.filter(item=>!hidden.has(item.key)) ?? [], [book,hidden])
-  const submitted = !!book && !busy && !reading && progress(statuses,stored.checked,[]).done
+  const pageProgress = progress(statuses,stored.checked,[])
+  const submitted = !!book && !busy && !reading && pageProgress.done
   const following = (submitted || sheet.readingPage) && book && target && library ? resumePage(book,library.records,hidden,target.page) : undefined
   const continueButton = submitted && (
     synced !== stored ? <Button disabled>等待进度同步</Button> :
@@ -118,7 +124,7 @@ export function Session({ owner, target, sheets = samples, onRevision, drill }: 
   const failure = Object.values(practice.reviews).find(r => r?.error)?.error
   const needsCloud = (i: number) => needsReview(sheet,i,stored,allowPageReview)
   const pageHasWork = statuses.some(status => status !== '未做' && status !== '选写')
-  const canCheckPage = pageHasWork && !busy && !reading
+  const canCheckPage = pageHasWork && !busy && !reading && !drawingSentence
   const notice = '检查时仅将需要复核的笔迹或开放题作答发给智谱。'
 
   function showQuestion(i: number) {
@@ -137,15 +143,16 @@ export function Session({ owner, target, sheets = samples, onRevision, drill }: 
   const paperProps = { sheet, practice, statuses, givenVisible, onWrite: write }
   const prior = practice.priorSummary
   const scoreText = score === null ? '尚未计分' : `已判 ${summary.total} 题 · 答对 ${summary.right} 题 · 正确率 ${score}%`
-  function navigation(action?: ReactNode) {
-    if (drill) return <div className="flex justify-center">{action}</div>
+  function navigation(action?: ReactNode, compact = false) {
+    if (drill) return <div className="flex flex-wrap justify-center gap-2">{action}</div>
+    const arrowLabel = compact ? 'hidden @[29rem]:inline' : 'hidden min-[400px]:inline'
     return <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-3">
       <Button aria-label="上一题" color="gray" variant="soft" size="3" disabled={previous < 0} onClick={() => showQuestion(previous)}>
-        <ChevronLeft size={18}/> <span className="hidden min-[400px]:inline">上一题</span>
+        <ChevronLeft size={18}/> <span className={arrowLabel}>上一题</span>
       </Button>
       {action}
       {next < count ? <Button aria-label="下一题" color="teal" variant="soft" size="3" onClick={() => showQuestion(next)}>
-        <span className="hidden min-[400px]:inline">下一题</span> <ChevronRight size={18}/>
+        <span className={arrowLabel}>下一题</span> <ChevronRight size={18}/>
       </Button> : submitted ? null : <Button color="teal" size="3" variant="soft" disabled={!canCheckPage} onClick={checkPage}>批改本页</Button>}
     </div>
   }
@@ -153,7 +160,7 @@ export function Session({ owner, target, sheets = samples, onRevision, drill }: 
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div className="flex items-center gap-2">
         <Badge size="2" color={page ? 'indigo' : 'orange'}>第 {index+1} / {count} 题</Badge>
-        {!q.readingControl && <span className="text-text-secondary text-sm">{q.region ? '直接在图上写' : statuses[index] === '选写' ? '选写' :
+        {!q.readingControl && <span className="text-text-secondary text-sm">{q.sentenceBoard ? '可以在图上标注' : q.region ? '直接在图上写' : statuses[index] === '选写' ? '选写' :
           currentCells[active]?.field.variableLength ? `词语${currentCells[active].field.before} · 第 ${currentCells[active].offset+1} 格` :
           currentCells[active]?.field.fixedAnswer !== undefined ? currentCells[active].field.before :
           currentCells.length > 1 ? `第 ${active+1} / ${currentCells.length} 格` : ''}</span>}
@@ -196,38 +203,48 @@ export function Session({ owner, target, sheets = samples, onRevision, drill }: 
         disabled={busy || reading} onCompare={pauseStroke} onRetry={retryQuestion}
         onSubmit={(value, options) => {
           type(currentCells[0], value, options)
-          if (autoStroke && nextStroke >= 0) setPendingStroke(index)
+          if (autoStroke && value === q.reference && nextStroke >= 0) setPendingStroke(index)
         }}
         onAdvance={pendingStroke === index && nextStroke >= 0 && !listOpen ? () => showQuestion(nextStroke) : undefined}/>
       {navigation()}
     </> : q.region ? <div className="space-y-3">
+      {q.sentenceBoard && <>
+        <p className="text-center text-sm text-text-secondary">按题目顺序写答案，多小题用「换行」分开。</p>
+        <SentenceBoard key={page + '-' + index} label={q.title} entry={regionAnswer}
+          drawing={drawingSentence} onDrawing={setDrawingSentence} disabled={busy || reading}
+          onChange={paper => writeSentence(regionCell, paper)} />
+      </>}
       <div className="flex flex-wrap items-center justify-center gap-3">
-        <Button color="gray" variant="soft" disabled={!lines.length} onClick={() => write(regionCell,lines.slice(0,-1))}>撤销一笔</Button>
-        <Button color="gray" variant="soft" disabled={!lines.length} onClick={() => write(regionCell,[])}>清空本区</Button>
-        <Button loading={practice.reviews[index]?.pending} disabled={!lines.length || busy || reading} onClick={() => void check(index)}>
+        <Button color="gray" variant="soft" disabled={!lines.length} onClick={() => write(regionCell,lines.slice(0,-1))}>{q.sentenceBoard ? '撤销图上一笔' : '撤销一笔'}</Button>
+        <Button color="gray" variant="soft" disabled={!lines.length} onClick={() => write(regionCell,[])}>{q.sentenceBoard ? '清空图上笔迹' : '清空本区'}</Button>
+        <Button loading={practice.reviews[index]?.pending} disabled={!regionReady || busy || reading} onClick={() => void check(index)}>
           {!q.reviewOnly && !q.selfOnly && allowPageReview ? '批改本区' : '提交本区'}
         </Button>
-        {target && lines.length > 0 && <PageImages owner={owner} page={target.page}/>}
+        {target && hasRegionAnswer && <PageImages owner={owner} page={target.page}/>}
       </div>
-      {practice.checked[index] && (!!lines.length || practice.reviews[index]?.skipped) && <StickerCard variant="soft" tone="paper" size="sm">
+      {practice.checked[index] && (regionReady || practice.reviews[index]?.skipped) && <StickerCard variant="soft" tone="paper" size="sm">
         <p role="status">{statuses[index]}　{!q.reviewOnly && !(q.selfOnly && statuses[index] === '待复核') &&
           (practice.reviews[index]?.error ?? practice.reviews[index]?.reason)}</p>
-        {!q.reviewOnly && !!lines.length && <div className="mt-2 flex flex-wrap items-center gap-2">
+        {!q.reviewOnly && regionReady && <div className="mt-2 flex flex-wrap items-center gap-2">
           对照后自评
           <Button disabled={busy} color="green" variant="soft" onClick={() => mark('正确')}>全对</Button>
           <Button disabled={busy} color="orange" variant="soft" onClick={() => mark('错误')}>需订正</Button>
         </div>}
       </StickerCard>}
       {navigation()}
-    </div> : <AnswerEditor inkFeedback={inkFeedback} key={page + '-' + index} sheet={sheet} practice={practice} status={statuses[index]}
+    </div> : <AnswerEditor key={page + '-' + index} sheet={sheet} practice={practice} status={statuses[index]}
       givenVisible={givenVisible} onReveal={cell => setRevealed(prev => ({ ...prev, [page + ':' + cell.key]: true }))}
-      onActivate={i => select(index,i)} onWrite={write} onText={type}
+      onActivate={i => select(index,i)} onWrite={write} onText={type} onSentence={writeSentence}
       onMark={sheet.readingPage ? mark : undefined}
       parent={(target || drill) && sheet.readingPage && !q.readingControl ? {
         owner, questionKey: (target?.page.key ?? drill?.page) + ':' + index, busy, sending, setSending, markParent,
         synced: !!drill || synced === stored, onRevision,
       } : undefined}
       navigation={navigation} disabled={busy || reading} onCheck={() => void check(index)} />}
+    {target && !!sheet.readingPage && index === count - 1 && stored.checked[index] && statuses[index] === '答对了' &&
+      <p role="status" className="text-center font-bold text-teal-800">
+        {submitted ? '本篇已完成' : '本篇已交 ' + (pageProgress.assessed + pageProgress.pending.length) + ' / ' + count + ' 题，可打开题卡补做'}
+      </p>}
     {!busy && !reading && !q.region && needsCloud(index) &&
       <p className="text-center text-xs text-text-secondary">{notice}</p>}
     {busy && <div className="flex justify-center">
@@ -246,7 +263,7 @@ export function Session({ owner, target, sheets = samples, onRevision, drill }: 
 
   if (drill) return <div className="space-y-3" inert={sending}>
     {(sheet.readingPage || (q.region && !q.selfOnly && !q.reviewOnly)) && <div className="flex flex-wrap items-center gap-2 text-sm">
-      <span>{sheet.readingPage ? '检查时可将本题笔迹和开放题作答发给智谱。' : '批改时可将本题题图和笔迹发给智谱。'}</span>
+      <span>{sheet.readingPage ? '检查时可将本题笔迹和开放题作答发给智谱。' : '批改时可将本题题图、笔迹和写字板答案发给智谱。'}</span>
       <Button variant="soft" color="gray" aria-pressed={allowPageReview} disabled={busy}
         onClick={() => setAllowPageReview(!allowPageReview)}>
         {allowPageReview ? '撤销授权' : '授权发送本题'}
@@ -272,15 +289,16 @@ export function Session({ owner, target, sheets = samples, onRevision, drill }: 
 
   return <PageShell title={book ? book.title : '果果的期末练习册'} backHref={target ? shelf : '/demos'} backLabel={target ? '返回书架' : '返回 Demo 总入口'}
     icon={<LearningIcon name="learn" size={30}/>} width={sheet.readingPage ? 'wide' : 'narrow'}
-    actions={<>
+    actions={<div className="contents" onPointerDownCapture={cancelAdvance} onKeyDownCapture={cancelAdvance}>
       {target && !!sheet.readingPage && (libraryError ?
         <Button variant="soft" onClick={refresh}>重试题目列表</Button> :
         <ReadingQuestionMenu owner={owner} pages={pages} current={target.page} records={library?.records}
           next={library && (following ?? pages[pages.indexOf(target.page) + 1])}
           practice={practice} statuses={statuses} disabled={!library || sending || busy || reading} onSelect={showQuestion}/>)}
       <Button ref={listButton} disabled={sending} variant="soft" onClick={() => { pauseStroke(); setListOpen(true) }}><Grid2X2 size={16}/> 题卡</Button>
-    </>}>
-    <div className="space-y-3 pb-8" inert={sending} onClickCapture={pendingStroke === undefined ? undefined : pauseStroke}>
+    </div>}>
+    <div className="space-y-3 pb-8" inert={sending} onClickCapture={pendingStroke === undefined ? undefined : pauseStroke}
+      onPointerDownCapture={sheet.readingPage ? cancelAdvance : undefined}>
       {sheet.readingPage ? <ReadingColumns>
         <ReadingText inColumns page={sheet.readingPage} question={q} practice={practice} status={statuses[index]}
           disabled={busy || reading} onText={type} onActivate={i => select(index,i)}/>
@@ -288,7 +306,7 @@ export function Session({ owner, target, sheets = samples, onRevision, drill }: 
       </ReadingColumns> : <StickerCard size="sm">{editor}</StickerCard>}
       {target ? <div className="flex flex-wrap items-center justify-between gap-2">
         <SaveIndicator sheet={sheet} target={target} practice={stored} statuses={statuses} onSaved={setSynced}/>
-        {Object.values(practice.checked).some(Boolean) && !(q.region && lines.length > 0) &&
+        {Object.values(practice.checked).some(Boolean) && !(q.region && hasRegionAnswer) &&
           <PageImages owner={owner} page={target.page}
             visibleAnswers={sheet.readingPage ? statuses.map((s,i) => showReadingSolution(practice,i,s)) : undefined}/>}
         {continueButton}
@@ -331,7 +349,7 @@ export function Session({ owner, target, sheets = samples, onRevision, drill }: 
           {(canGradeRegions || sheet.readingPage) && <div className="flex flex-wrap items-center gap-2">
             <span className="min-w-44 flex-1">{sheet.readingPage
               ? '授权后，检查时可将需要补认的笔迹和开放题作答发给智谱。'
-              : '授权后，批改时可将本页已作答的分区题图和笔迹发给智谱。自评和暂不计分的区域除外。'}</span>
+              : '授权后，批改时可将本页已作答的分区题图、笔迹和写字板答案发给智谱。自评和暂不计分的区域除外。'}</span>
             <Button variant="soft" color="gray" disabled={busy} onClick={() => setAllowPageReview(!allowPageReview)}>
               {allowPageReview ? '撤销本页授权' : sheet.readingPage ? '授权发送本页作答' : '授权发送本页分区'}
             </Button>

@@ -1,5 +1,6 @@
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
+import { scopedRound } from '../../../packages/chinese/src/final-review/scopedRound'
 import { useReviewProgress } from '../../../packages/chinese/src/final-review/useReviewProgress'
 
 const db = vi.hoisted(() => ({ from: vi.fn(), rpc: vi.fn() }))
@@ -54,4 +55,49 @@ it('保存版本冲突时保留当前题、进度和错题标记', async () => {
   expect(result.current).toMatchObject({
     queue: ['ex-quiz', 'next'], completed: 3, revision: 8, saving: false, results: { quiz: 'wrong' },
   })
+})
+
+it('专项、加练和旧题单分别续练，跳题只调整当前专题的未答顺序', async () => {
+  const { result } = await open()
+  let revision = 8
+  db.rpc.mockImplementation(async () => ({ data: ++revision }))
+  const save = async (section: 'sounds' | 'recite', ids: string[], drill = false, move = false) => {
+    await act(async () => {
+      expect(await result.current.workbook(section, drill).save(ids, {}, !drill, undefined, move)).toBe(true)
+    })
+  }
+  await save('recite', ['poem-mei'])
+  await save('sounds', ['one', 'two'])
+  await save('sounds', ['two', 'one'], false, true)
+  expect(db.rpc).toHaveBeenLastCalledWith('save_chinese_scored_review', expect.objectContaining({
+    p_revision: 10, p_queue: { section: 'sounds', items: ['two', 'one'], move: true, drill: false },
+  }))
+  await save('sounds', ['one'], true)
+  await act(async () => {
+    expect(await result.current.workbook('sounds').save(['one'], { two: 'correct' })).toBe(true)
+  })
+  expect(result.current.workbook('sounds')).toMatchObject({ queue: ['one'], run: 10, completed: 1 })
+  expect(result.current.workbook('sounds', true)).toMatchObject({ queue: ['one'], run: 12, completed: 0 })
+  expect(result.current.workbook('recite')).toMatchObject({ queue: ['poem-mei'], run: 9 })
+  expect(result.current.workbook('picture')).toMatchObject({ queue: ['story', 'picture'], run: 6 })
+  expect(result.current).toMatchObject({ queue: ['ex-quiz', 'next'], run: 2, completed: 3, revision: 13 })
+})
+
+it('筛选课程后跳题和提交保留其他课次的待答位置', async () => {
+  const { result } = await open()
+  let revision = 8
+  db.rpc.mockImplementation(async () => ({ data: ++revision }))
+  const sounds = () => result.current.workbook('sounds')
+  const selected = () => scopedRound(sounds(), new Set(['one', 'three']))
+  await act(async () => { await sounds().save(['ex-one', 'two', 'three', 'four']) })
+  expect(selected().queue).toEqual(['ex-one', 'three'])
+  await act(async () => { await selected().save(['three', 'ex-one'], {}, true, undefined, true) })
+  expect(sounds().queue).toEqual(['three', 'two', 'ex-one', 'four'])
+  await act(async () => { await selected().save(['ex-one'], { three: 'correct' }) })
+  await act(async () => { await selected().save([], { one: 'correct' }) })
+  expect(selected().queue).toEqual([])
+  expect(sounds()).toMatchObject({ queue: ['two', 'four'], completed: 2, run: 9 })
+  expect(db.rpc).toHaveBeenLastCalledWith('save_chinese_scored_review', expect.objectContaining({
+    p_id: 'ex-one', p_queue: expect.objectContaining({ items: ['two', 'four'] }),
+  }))
 })

@@ -1,5 +1,8 @@
 # @rosie/math
 
+Practice queues advance 500 ms after a correct interactive answer. Keep manual navigation
+for wrong answers, paper review and solution walkthroughs.
+
 The **top layer** of the math module (aggregators + entry cards + plan/quiz/海域 sea engine +
 catalog + the public API). The module was split into three packages
 (see `docs/math/math-package-split-design.md`):

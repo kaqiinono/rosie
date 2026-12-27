@@ -11,6 +11,8 @@ import AnswerReview from './AnswerReview'
 import Dictation from './Dictation'
 import type { SpecialQuestion } from './bank'
 import { readInk } from './inkReader'
+import { decideInk } from './inkPolicy'
+import { matchesInkStrokeCount } from './recognizeInk'
 import { isG2aDictation, isOptionalWriting, practiceOutcome, type SpecialAttempt, type SpecialCell } from './types'
 import type { LessonProgress, WritingState } from './writingDraft'
 import { writingSession, type DraftStatus, type DraftTarget } from './writingSession'
@@ -108,6 +110,7 @@ function QuestionBoard({ question, target, onDraftStatus, poem, onSubmit, disabl
   const [drawing, setDrawing] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const submitLock = useRef(false)
+  const editedCells = useRef<SpecialCell[] | undefined>(undefined)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const review = submitting || !!graded
@@ -177,8 +180,10 @@ function QuestionBoard({ question, target, onDraftStatus, poem, onSubmit, disabl
   }
 
   function changeInk(index: number, strokes: readonly HandwritingStroke[]) {
+    const added = strokes.length > session.current.cells[index].strokes.length
     const ink = strokes.map(stroke => compactStroke(stroke, 192))
     store(index, { strokes: ink, recognized: null })
+    editedCells.current = added ? session.current.cells : undefined
   }
 
   function changeSkip(index: number, skipped: boolean) {
@@ -186,6 +191,8 @@ function QuestionBoard({ question, target, onDraftStatus, poem, onSubmit, disabl
     if (locked || !isOptionalWriting(question, index) || item.strokes.length) return
     if (!skipped && g2a && !options.allowChallenge) return
     store(index, { ...item, skipped })
+    editedCells.current = skipped && session.current.cells.some(c => c.strokes.length)
+      ? session.current.cells : undefined
   }
 
   function drawingChanged(value: boolean) {
@@ -201,8 +208,9 @@ function QuestionBoard({ question, target, onDraftStatus, poem, onSubmit, disabl
   const ready = guided ? !!cell.guided : cells.every((item, index) =>
     item.strokes.length > 0 || (item.skipped && isOptionalWriting(question, index)))
 
-  async function submit() {
+  const submit = useCallback(async () => {
     if (locked || drawing || !ready || submitLock.current) return
+    editedCells.current = undefined
     submitLock.current = true
     setSubmitting(true)
     setError('')
@@ -225,7 +233,28 @@ function QuestionBoard({ question, target, onDraftStatus, poem, onSubmit, disabl
       submitLock.current = false
       setSubmitting(false)
     }
-  }
+  }, [locked, drawing, ready, guided, cell, session, onSubmit, question])
+
+  // 只提交刚写完且本机可独立判定的原稿。恢复草稿、看范字和待补认时保留手动提交。
+  useEffect(() => {
+    if (locked || drawing || guided || !ready || status === 'conflict' || editedCells.current !== cells) return
+    let cancelled = false
+    const timer = window.setTimeout(async () => {
+      const expected = Array.from(question.answer)
+      const decisions = await Promise.all(cells.map(async (item, i) => {
+        if (item.skipped) return true
+        if (practiceOutcome(question, i, item.writingAids)) return false
+        const local = await readInk(item.strokes).done
+        if (cancelled || !local) return false
+        const decision = decideInk(expected[i], item.strokes, { batch: '', local })
+        return decision.outcome === 'correct' && matchesInkStrokeCount(expected[i], item.strokes.length)
+      }))
+      if (!cancelled && editedCells.current === cells && session.current.cells === cells && decisions.every(Boolean)) {
+        void submit()
+      }
+    }, 750)
+    return () => { cancelled = true; window.clearTimeout(timer) }
+  }, [cells, drawing, guided, locked, question, ready, session, status, submit])
 
   if (review) {
     return <AnswerReview key={question.key} question={question} cells={graded?.cells ?? (guided ? [cell] : cells)}

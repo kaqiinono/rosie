@@ -19,6 +19,7 @@ type Props = {
   planned: number
   total: number
   tag?: string
+  onContinue?: () => void
   feedback: FeedbackKind
   revealAnswer: string | null
 }
@@ -46,11 +47,12 @@ export default function CalcSessionStatusBar({
   total,
   tag,
   feedback,
+  onContinue,
   revealAnswer,
 }: Props) {
   const makeup = idx >= planned
   const progress = planned > 0 ? Math.min(100, (idx / planned) * 100) : 0
-  const hasHint = feedback === 'wrong' || feedback === 'retry'
+  const hasHint = feedback === 'correct' || feedback === 'wrong' || feedback === 'retry'
 
   return (
     <header className="calc-session-bar">
@@ -87,7 +89,11 @@ export default function CalcSessionStatusBar({
           )}
         </div>
         <div className="flex items-center justify-end gap-1">
-          {modeSwitch}
+          {onContinue ? (
+            <Button type="button" color="teal" size="2" onClick={onContinue}>
+              {idx + 1 === total ? '继续' : '下一题'}
+            </Button>
+          ) : modeSwitch}
           {onStash && (
             <Button type="button" onClick={onStash} variant="ghost" size="2" color="gray"
               highContrast className="m-0 min-h-11 min-w-11">

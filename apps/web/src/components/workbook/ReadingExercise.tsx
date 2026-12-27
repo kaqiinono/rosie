@@ -117,7 +117,7 @@ export function ReadingText({ page, question, practice, status, disabled, onText
       <ReadingPassage page={page} paragraphs={passages[page-1]} pronunciation={pronunciations[page]}
         numbered={show} evidence={show ? evidence : undefined}
         marks={marks} active={active} onMark={toggle} blanks={blanks} disabled={disabled}
-        onBlank={(i, value) => { onText(list[i], value); onActivate(i) }}/>
+        onBlank={(i, value) => { onActivate(i); onText(list[i], value) }}/>
     </div>
   </StickerCard>
 }
@@ -159,7 +159,7 @@ export function ReadingControls({ question, practice, status, disabled, onText, 
     </div>)}
   </div>
   if (control.kind === 'inline') return <div className="space-y-2 text-center">
-    <p>点原文括号里的字词，选好后再检查。</p>
+    <p>点原文括号里的字词，全部选完后自动检查。</p>
     <p className="text-lg font-bold" aria-live="polite">{list.map(cell => answers[cell.key]?.text || '＿').join('　')}</p>
   </div>
 

@@ -9,7 +9,8 @@ import { parentRequest } from './pictureClient'
 import { StoryAnswer, StoryImage } from './PictureWriting'
 import { Feedback, SavedPhoto } from './WorkMedia'
 import { HandwritingPaper } from './HandwritingPaper'
-import { paperText, type PaperMark } from './compositionPaper'
+import type { PaperMark } from './compositionPaper'
+import SentenceBoard from './SentenceBoard'
 
 export function sendToParent(owner: string, id: string, data: Submission) {
   return parentRequest<{ id: string }>(owner, { ...data, action: 'submit', id })
@@ -123,15 +124,12 @@ function Decision({ owner, pin, record, onSaved }: {
     </>}
     {revision && <>
       <h4 className="font-bold">我的订正</h4>
-      <Button color="gray" variant="soft" disabled={busy || writing} onClick={() => {
-        requestId.current = ''
-        setPaper(paper ? undefined : [])
-        setCorrected(paper ? record.corrected ?? record.answer : '')
-      }}>{paper ? '改用文字订正' : '重新手写一份'}</Button>
-      {paper ? <HandwritingPaper marks={paper} onWriting={setWriting} locked={false} disabled={busy}
-        onChange={next => { requestId.current = ''; setPaper(next); setCorrected(paperText(next)) }} />
-        : <TextArea aria-label="我的订正" size="3" rows={5} disabled={busy} maxLength={1600} value={corrected}
-          onChange={event => { requestId.current = ''; setCorrected(event.target.value) }} />}
+      <SentenceBoard label="我的订正" allowRestart entry={{ paper, text: corrected }} disabled={busy}
+        drawing={writing} onDrawing={setWriting} onChange={(marks, text) => {
+          requestId.current = ''
+          setPaper(marks)
+          setCorrected(text)
+        }} />
       <Button color="teal" disabled={busy || writing || !corrected.trim()} onClick={() => save()}>订正后重新提交</Button>
     </>}
     {busy && <p role="status">正在处理…</p>}

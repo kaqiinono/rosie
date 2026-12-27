@@ -239,6 +239,12 @@ function SpellingSession({ prompts, buttonStyle }: { prompts: WordPrompt[]; butt
   const result = results[index] ?? null
 
   useEffect(() => {
+    if (!result) return
+    const timer = window.setTimeout(() => setIndex(index + 1), 500)
+    return () => window.clearTimeout(timer)
+  }, [index, result])
+
+  useEffect(() => {
     if (question?.kind === 'gap' && userId) rememberPhonicsGap(userId, question.answer, question.gap)
   }, [question, userId])
 

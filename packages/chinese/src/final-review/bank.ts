@@ -45,6 +45,7 @@ function reciteItems(holds: readonly string[]) {
     const name = author.startsWith(dynasty) ? author : dynasty + ' · ' + author
     const study = lines.join('\n')
     result.push({
+      lessonKey: poem.source === 'garden' ? `u${unit}-garden` : `u${unit}-l${poem.lesson}`,
       id: 'poem-' + poem.id, topic: 'recite', group: '古诗歌 · 背全诗，说画面', unit,
       title: `《${title}》 · ${name}`, study, source: from,
       tip: poemTips[title], oral: true, priority: 'core',

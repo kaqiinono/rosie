@@ -54,11 +54,13 @@ function RecitationSession({ owner, scope, poem, onComplete, nextLabel = '完成
   const outcomes = Object.values(gradesById).flat()
   const started = useRef(false)
   const locked = useRef(false)
+  const submitted = useRef<string | null>(null)
   const top = useRef<HTMLDivElement>(null)
 
   const open = useCallback(async (restart = false) => {
     if (locked.current) return
     locked.current = true
+    submitted.current = null
     setBusy(true)
     setError('')
     try {
@@ -104,6 +106,7 @@ function RecitationSession({ owner, scope, poem, onComplete, nextLabel = '完成
         setGrades(previous => previous[saved.id] ? { ...previous, [saved.id]: cells.map(cell => cell.outcome) } : previous)
         setAttempt(previous => previous?.id === saved.id ? { ...previous, cells } : previous)
       })
+      submitted.current = saved.id
       setAttempt(saved)
       setFinished(!!saved.progress && saved.progress.total > 0 && saved.progress.completed === saved.progress.total)
     } finally {
@@ -111,6 +114,16 @@ function RecitationSession({ owner, scope, poem, onComplete, nextLabel = '完成
       setBusy(false)
     }
   }
+
+  useEffect(() => {
+    if (!attempt || submitted.current !== attempt.id || busy || error || finished ||
+        !attempt.cells?.some(c => c.outcome === 'correct') ||
+        !attempt.cells.every(c => c.outcome === 'correct' || c.outcome === 'skipped')) return
+    const timer = window.setTimeout(() => {
+      if (submitted.current === attempt.id) void open()
+    }, 500)
+    return () => window.clearTimeout(timer)
+  }, [attempt, busy, error, finished, open])
 
   function advance() {
     if (locked.current || !attempt?.cells) return

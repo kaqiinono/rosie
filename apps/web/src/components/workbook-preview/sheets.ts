@@ -30,6 +30,7 @@ export type Question = {
   explanation?: ReadingExplanation
   daily?: { word: string; given: string[]; mark: string }
   region?: boolean
+  sentenceBoard?: boolean
   guide?: boolean
   title: string
   crop: Rect

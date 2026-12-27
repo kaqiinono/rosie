@@ -303,7 +303,7 @@ function VerticalCalc({
                     fontSize: digitFont,
                     ...editableCellStyle({
                       isActive,
-                      graded: graded && !immersive,
+                      graded: !immersive && (graded || (autoSubmitOnMatch && resultComplete)),
                       val,
                       correctVal: correctResultPad[i] ?? 0,
                     }),

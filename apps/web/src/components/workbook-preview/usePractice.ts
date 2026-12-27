@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { matchesInkStrokeCount } from '@rosie/chinese'
-import { advanceHanzi, canAdvanceHanzi, cells, forCheck, fresh, type Cell, type Entry, type Practice } from './practice'
+import { advanceHanzi, assess, autoCheck, canAutoCheck, canAdvanceHanzi, cells, forCheck, fresh, nextAutoQuestion, nextReadingBlank,
+  type Cell, type Entry, type Practice, type SentencePaper } from './practice'
 import { recognizeField } from './recognition'
 import { Paddle, type OcrStatus } from './paddle'
 import type { Sheet } from './sheets'
 import { needsReview, reviewQuestion } from './cloudReview'
 
 type Change = (practice: Practice) => Practice
-export type InkFeedback = { strokes: Entry['strokes']; text: string; correct: boolean }
 
 export function usePractice(page: number, owner: string, sheets: Sheet[], initial?: Practice, autoSkip = true, single = false) {
   const [book,setBook] = useState(() => sheets.map((_,i) => i === page && initial ? initial : fresh()))
@@ -18,13 +18,19 @@ export function usePractice(page: number, owner: string, sheets: Sheet[], initia
   const [paddle] = useState(() => new Paddle(setOcr))
   const jobs = useRef(new Map<string,AbortController>())
   const localJobs = useRef(new Map<string,AbortController>())
-  const [inkFeedback,setInkFeedback] = useState<InkFeedback>()
   const interaction = useRef(0)
-  function cancelAdvance() { interaction.current++ }
+  const autoRequest = useRef<{ page: number; index: number } | undefined>(undefined)
+  const readingTimer = useRef<number | undefined>(undefined)
+  function cancelAdvance() {
+    interaction.current++
+    autoRequest.current = undefined
+    window.clearTimeout(readingTimer.current)
+  }
   useEffect(() => {
     const pending = localJobs.current
     const requests = jobs.current
     return () => {
+      window.clearTimeout(readingTimer.current)
       pending.forEach(job => job.abort())
       pending.clear()
       paddle.close()
@@ -33,13 +39,31 @@ export function usePractice(page: number, owner: string, sheets: Sheet[], initia
     }
   },[paddle])
 
+  const practice = book[page]
+  const sheet = sheets[page]
+  useEffect(() => {
+    const request = autoRequest.current
+    const { index, checked, answers } = practice
+    if (single || request?.page !== page || request.index !== index || !checked[index] ||
+        assess(sheet,index,answers) !== '答对了') return
+    const next = nextAutoQuestion(sheet,practice,autoSkip)
+    if (next < 0) return
+    const timer = window.setTimeout(() => {
+      if (autoRequest.current !== request) return
+      autoRequest.current = undefined
+      setBook(prev => prev.map((item,i) => i === page && item === practice ? { ...item, index: next, active: 0 } : item))
+      window.scrollTo({ top: 0 })
+    }, 500)
+    return () => window.clearTimeout(timer)
+  }, [practice, page, sheet, autoSkip, single])
+
   function update(change: Change) {
     setBook(prev => prev.map((item,i) => i === page ? change(item) : item))
   }
   function save(cell: Cell, next?: Entry, addedStroke = false) {
     if (cell.given) return
-    setInkFeedback(undefined)
-    const turn = ++interaction.current
+    cancelAdvance()
+    const turn = interaction.current
     const question = sheets[page].questions[cell.question]
     // 混合词只识别本格，避免把不连续的必写字拼成一个假词。
     const field = cell.field.kind === 'hanzi' && !question.daily?.given.some(Boolean)
@@ -57,13 +81,16 @@ export function usePractice(page: number, owner: string, sheets: Sheet[], initia
       return !sheets[page].questions[cell.question].region && a?.strokes.length && !a.confirmed ? { ...a, reading: true } : a
     })
     const changes = Object.fromEntries(field.map((c,i) => [c.key,entries[i]]))
+    const automatic = canAutoCheck(question) && (addedStroke || !!next?.confirmed)
+    if (automatic) autoRequest.current = { page, index: cell.question }
     update(prev => {
       const checked = { ...prev.checked, [cell.question]: !!question.stroke && !!next?.text }
       sheets[page].questions.forEach((q,i) => {
         if (q.distinctFrom === cell.question) checked[i] = false
       })
-      return { ...prev, checked, reviews: { ...prev.reviews, [cell.question]: undefined },
+      const state = { ...prev, checked, reviews: { ...prev.reviews, [cell.question]: undefined },
         answers: { ...prev.answers, ...changes } }
+      return automatic ? autoCheck(sheet,state,cell.question) : state
     })
     if (!entries.some(a => a?.reading)) return
     const job = new AbortController()
@@ -72,33 +99,40 @@ export function usePractice(page: number, owner: string, sheets: Sheet[], initia
       const result = await recognizeField(paddle,cell.field.kind,entries,job.signal)
       if (job.signal.aborted) return
       const edits = Object.fromEntries(field.map((c,i) => [c.key,result[i]]))
-      let advance = false
-      if (addedStroke && canAdvanceHanzi(question) && turn === interaction.current) {
-        const answers = { ...book[page].answers, ...edits }
-        const list = cells(question,cell.question)
-        const counts = await Promise.all(list.map(c => {
-          const a = answers[c.key]
-          if (c.given || !a || a.confirmed) return true
-          return !!a.local && a.local === a.text && matchesInkStrokeCount(a.local,a.strokes.length)
-        }))
-        const current = answers[cell.key]
-        if (!job.signal.aborted && turn === interaction.current && current && counts[cell.offset]) {
-          const state = { ...book[page], answers }
-          advance = counts.every(Boolean) && advanceHanzi(sheets[page],state,cell,autoSkip) !== state
-          setInkFeedback({strokes:current.strokes,text:current.text,correct:advance})
-          if (advance) {
-            await new Promise<void>(resolve => setTimeout(resolve,500))
-            advance = turn === interaction.current
+      if (automatic && !sheet.readingPage && cell.field.kind === 'hanzi') {
+        await Promise.all(field.map(async c => {
+          const a = edits[c.key]
+          if (a?.text && !a.confirmed && !await matchesInkStrokeCount(a.text,a.strokes.length)) {
+            edits[c.key] = { ...a, text: '' }
           }
-        }
+        }))
       }
       if (job.signal.aborted) return
       localJobs.current.delete(key)
       update(prev => {
         const state = { ...prev, answers: { ...prev.answers, ...edits } }
-        const next = advance ? advanceHanzi(sheets[page],state,cell,autoSkip) : state
-        return single && next.index !== state.index ? { ...state, checked: next.checked } : next
+        return automatic ? autoCheck(sheet,state,cell.question) : state
       })
+      // 未完成时只跳格。整题判分后的跳题由同一个定时器处理。
+      const recognized = edits[cell.key]
+      if ((sheet.readingPage || automatic) && addedStroke && turn === interaction.current &&
+          (cell.field.kind === 'hanzi' || cell.field.kind === 'digit') &&
+          recognized?.local && recognized.text === recognized.local) {
+        readingTimer.current = window.setTimeout(() => {
+          if (turn !== interaction.current) return
+          update(prev => {
+            if (prev.index !== cell.question || prev.checked[prev.index] || prev.answers[cell.key] !== recognized) return prev
+            const list = cells(question, prev.index)
+            if (!list[prev.active]?.given && list[prev.active]?.key !== cell.key) return prev
+            if (!sheet.readingPage && canAdvanceHanzi(question)) {
+              const moved = advanceHanzi(sheet,prev,cell,autoSkip)
+              return moved.index === prev.index && moved.checked === prev.checked ? moved : prev
+            }
+            const active = nextReadingBlank(list, prev.answers, list.findIndex(c => c.key === cell.key))
+            return active < 0 ? prev : { ...prev, active }
+          })
+        }, 500)
+      }
     },cell.field.kind === 'hanzi' ? 750 : 420)
     job.signal.addEventListener('abort',() => clearTimeout(timer),{ once: true })
   }
@@ -113,6 +147,7 @@ export function usePractice(page: number, owner: string, sheets: Sheet[], initia
   }
 
   async function check(only?: number) {
+    cancelAdvance()
     const sheet = sheets[page]
     if (jobs.current.size || Object.values(book[page].answers).some(a => a?.reading)) return
     const indexes = only === undefined ? sheet.questions.map((_,i) => i) : [only]
@@ -150,7 +185,6 @@ export function usePractice(page: number, owner: string, sheets: Sheet[], initia
       job.abort()
       localJobs.current.delete(key)
     }
-    setInkFeedback(undefined)
     update(prev => {
       const answers = { ...prev.answers }
       for (const c of cells(sheets[page].questions[index], index)) {
@@ -162,10 +196,9 @@ export function usePractice(page: number, owner: string, sheets: Sheet[], initia
     })
   }
 
-  const practice = book[page]
   return {
     markParent,
-    practice, check, stop, ocr, cancelAdvance, inkFeedback,
+    practice, check, stop, ocr, cancelAdvance,
     allowPageReview, setAllowPageReview: (allow: boolean) => setPermittedSheet(allow ? sheets[page] : undefined),
     finishGuide: () => update(prev => ({...prev,checked:{0:true},reviews:{0:{read:true}}})),
     retryQuestion: () => update(prev => {
@@ -205,8 +238,21 @@ export function usePractice(page: number, owner: string, sheets: Sheet[], initia
       cancelAdvance()
       update(prev => ({ ...prev,index,active }))
     },
-    write: (cell: Cell, strokes: Entry['strokes']) => save(cell,strokes.length ? { strokes, text: '' } : undefined,
-      strokes.length > (practice.answers[cell.key]?.strokes.length ?? 0)),
+    write: (cell: Cell, strokes: Entry['strokes']) => {
+      const entry = practice.answers[cell.key]
+      if (sheet.questions[cell.question].sentenceBoard && entry?.paper?.length) {
+        save(cell, { ...entry, strokes })
+        return
+      }
+      save(cell,strokes.length ? { strokes, text: '' } : undefined, strokes.length > (entry?.strokes.length ?? 0))
+    },
+    writeSentence: (cell: Cell, paper: SentencePaper) => {
+      // 旧版整行原稿仍用于家长对照。逐字笔迹不再走整行识别。
+      const strokes = practice.answers[cell.key]?.strokes ?? []
+      save(cell, paper.length || strokes.length ? {
+        strokes, paper, text: paper.map(mark => mark.char || '□').join(''), confirmed: true,
+      } : undefined)
+    },
     type: (cell: Cell, text: string, strokeOptions?: string[]) => {
       const current = practice.answers[cell.key]
       // Deleting the transcription to retype it must not erase the underlying pen strokes.

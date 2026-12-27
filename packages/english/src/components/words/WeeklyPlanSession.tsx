@@ -917,7 +917,6 @@ export default function WeeklyPlanSession({
     question: currentQuestion,
     onCommit: handleAnswer,
     onAdvance: nextQ,
-    autoAdvanceMs: 0,
   })
 
   const handleHelpReveal = useCallback(() => {

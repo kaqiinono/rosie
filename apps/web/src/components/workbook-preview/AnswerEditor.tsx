@@ -1,14 +1,14 @@
 import { useRef, useState, type ReactNode } from 'react'
-import { validWorkbookAnswer, workbookAnswerLimit } from '@/lib/workbook-answer'
 import { sendToParent, StudentReviews } from '@rosie/chinese/parent-reviews'
 import { writingOrigin } from '@rosie/chinese/daily-word-scope'
 import { OptionalWritingHint, useWritingOptions } from '@rosie/chinese/writing-options'
 import { ChevronRight, Eraser, InlineHandwritingPad, StickerCard, type HandwritingStroke } from '@rosie/ui'
-import { Badge, Button, TextArea, TextField } from '@rosie/ui/themes'
-import type { InkFeedback } from './usePractice'
-import { cells, fixedFieldResult, values, visibleText, type Cell, type Practice, type Status } from './practice'
+import { Badge, Button, TextField } from '@rosie/ui/themes'
+import { canAutoCheck, cells, fixedFieldResult, inkCandidates, nextReadingBlank, values, visibleText,
+  type Cell, type Practice, type SentencePaper, type Status } from './practice'
 import type { Sheet } from './sheets'
 import { ReadingControls, ReadingSolution, showReadingSolution } from '../workbook/ReadingExercise'
+import SentenceBoard from './SentenceBoard'
 
 const empty: readonly HandwritingStroke[] = []
 const padSize = { width: 1000, height: 1000 }
@@ -27,19 +27,19 @@ type Props = {
   sheet: Sheet
   practice: Practice
   status: Status
-  inkFeedback?: InkFeedback
-  navigation: (action?: ReactNode) => ReactNode
+  navigation: (action?: ReactNode, compact?: boolean) => ReactNode
   disabled: boolean
   givenVisible: (cell: Cell) => boolean
   onReveal: (cell: Cell) => void
   onActivate: (index: number) => void
   onWrite: (cell: Cell, strokes: readonly HandwritingStroke[]) => void
+  onSentence: (cell: Cell, paper: SentencePaper) => void
   onText: (cell: Cell, text: string) => void
   onCheck: () => void
   onMark?: (result: '正确' | '错误') => void
 }
 
-export default function AnswerEditor({ parent, sheet, practice, status, inkFeedback, navigation, disabled, givenVisible, onReveal, onActivate, onWrite, onText, onCheck, onMark }: Props) {
+export default function AnswerEditor({ parent, sheet, practice, status, navigation, disabled, givenVisible, onReveal, onActivate, onWrite, onSentence, onText, onCheck, onMark }: Props) {
   const { allowChallenge,showMarks } = useWritingOptions()
   const { index,active,answers } = practice
   const q = sheet.questions[index]
@@ -50,11 +50,17 @@ export default function AnswerEditor({ parent, sheet, practice, status, inkFeedb
   const entry = answers[cell.key]
   const [drawing,setDrawing] = useState(false)
   const [typing,setTyping] = useState(false)
+  const [editing, setEditing] = useState<string>()
   const [error,setError] = useState('')
   const submission = useRef<{ id: string; answers: Practice['answers'] } | undefined>(undefined)
   const checked = practice.checked[index]
-  const text = visibleText(entry,checked)
-  const result = !checked && !drawing && inkFeedback?.strokes === entry?.strokes ? inkFeedback : undefined
+  const automatic = canAutoCheck(q)
+  const sentenceBoard = kind === 'sentence'
+  const pendingChar = entry?.paper?.find(mark => !mark.char || mark.char === '□')
+  const liveFields = automatic || (!!sheet.readingPage && !q.readingControl && kind !== 'sentence')
+  const compactActions = liveFields || sentenceBoard
+  const text = visibleText(entry,checked || liveFields)
+  const canConfirmChar = liveFields ? /^[\p{Script=Han}⻊]$/u.test(text.trim()) : !!text.trim()
   const review = q.reviewOnly || status === '选写' ? undefined : practice.reviews[index]
   const reason = (review?.result === '正确' && status === '答对了') || (review?.result === '错误' && status === '再想想') ||
     (review?.result === '待复核' && status === '待复核') ? review?.reason : undefined
@@ -89,8 +95,10 @@ export default function AnswerEditor({ parent, sheet, practice, status, inkFeedb
       const answer = q.fields.map(field => submitted.filter(c => c.field === field)
         .map(c => answers[c.key]?.text.trim() || '□').join('') || '□').join('　')
       if (submission.current?.answers !== answers) submission.current = { id: crypto.randomUUID(), answers }
+      const paper = entry?.paper?.some(mark => mark.ink?.length) ? entry.paper : undefined
       const { id } = await sendToParent(parent.owner, submission.current.id, {
-        source: 'workbook', question_key: parent.questionKey, answer, evidence: { cells: originals },
+        source: 'workbook', question_key: parent.questionKey, answer,
+        evidence: { paper, cells: paper && !hasInk ? undefined : originals },
       })
       parent.markParent(index, id)
     } catch (e) {
@@ -98,24 +106,43 @@ export default function AnswerEditor({ parent, sheet, practice, status, inkFeedb
     } finally { parent.setSending(false) }
   }
 
-  function choose(value: string) {
-    onText(cell,value)
-    if (next >= 0) onActivate(next)
+  function choose(value: string, from = active) {
+    setEditing(undefined)
+    if (liveFields) setTyping(false)
+    const target = liveFields ? nextReadingBlank(list, answers, from) : next
+    if (target >= 0) onActivate(target)
+    onText(list[from],value)
   }
 
-  const nextCell = next >= 0 && <Button size="3" variant="soft" disabled={drawing} onClick={() => onActivate(next)}>
+  function activate(i: number, correct = false) {
+    if (liveFields) {
+      setTyping(false)
+      setEditing(correct ? list[i].key : undefined)
+    }
+    onActivate(i)
+  }
+
+  const nextCell = next >= 0 && <Button size="3" variant="soft" disabled={drawing} onClick={() => activate(next)}>
     {cell.field.variableLength ? list[next].field === cell.field ? '再写一字' : '下一个词' : '下一格'}
     {kind !== 'hanzi' && <ChevronRight size={16}/>}
   </Button>
   const pad = <InlineHandwritingPad key={cell.key} label={`第${active+1}格`} strokes={entry?.strokes ?? empty}
-    readOnly={false} onDrawingChange={setDrawing} onChange={ink => onWrite(cell,ink)}
+    readOnly={false} onDrawingChange={setDrawing} onChange={ink => {
+      if (liveFields) { setEditing(undefined); setTyping(false) }
+      onWrite(cell,ink)
+    }}
     fullWidth crossGuides compactTools canvasSize={padSize} maxStrokes={36}
     trailingAction={kind === 'hanzi' ? nextCell : undefined} />
-  return <div className="space-y-3">
+  const parentButton = parent && canSend && <Button size="3" variant="soft" color="teal"
+    aria-label="提交家长批改" disabled={drawing || parent.busy || parent.sending || (!!pendingChar && !pendingChar.choices)}
+    loading={parent.sending} onClick={submitParent}>
+    {compactActions ? <><span className="@[22rem]:hidden">交家长</span><span className="hidden @[22rem]:inline">家长批改</span></> : '提交家长批改'}
+  </Button>
+  return <div className={compactActions ? 'space-y-3 @container' : 'space-y-3'}>
     {q.readingControl ? <ReadingControls question={q} practice={practice} status={status}
       disabled={disabled} onText={onText} onActivate={onActivate}/> : <>
     {variable && <p className="text-center text-sm text-text-secondary">
-      每个编号写一个词。点「＋」加一格，写完就点下一个编号的格子，多余的格子可以留空。
+      每个编号写一个词。认准后会自动跳格，词写完了可以直接点下一个编号，多余的格子可以留空。
     </p>}
     {kind !== 'sentence' && <div className="flex flex-wrap items-center justify-center gap-1.5" aria-label="答题格">
       {list.map((c,i) => {
@@ -125,22 +152,30 @@ export default function AnswerEditor({ parent, sheet, practice, status, inkFeedb
         if (c.field.variableLength && c.offset > 0 && active !== i && !filled(c)) {
           if (c.field !== cell.field || !filled(list[i-1])) return null
           return <Button key={c.key} size="2" variant="soft" color="gray" disabled={drawing}
-            aria-label={'给词语' + c.field.before + '加一格'} onClick={() => onActivate(i)}>＋</Button>
+            aria-label={'给词语' + c.field.before + '加一格'} onClick={() => activate(i)}>＋</Button>
         }
         const a = answers[c.key]
-        const shown = visibleText(a,checked)
+        const shown = visibleText(a,checked || liveFields)
+        const handwritten = liveFields && !!a?.strokes.length
+        const uncertain = handwritten && !a?.reading && !shown
+        const inkLabel = handwritten ? (a?.reading ? '识别中' : '待确认') : a?.strokes.length ? '已书写' : '空白'
         return <div key={c.key} className="flex items-center gap-1">
           {!c.offset && c.field.before && <span className="text-xl font-bold">{c.field.before}</span>}
-          <Button size="3" variant={i === active ? 'solid' : 'soft'} color={i === active ? 'blue' : shown || a?.strokes.length ? 'teal' : 'gray'}
+          <Button size="3" variant={i === active ? 'solid' : 'soft'} color={uncertain ? 'orange' : i === active ? 'blue' : shown || a?.strokes.length ? 'teal' : 'gray'}
             aria-label={(c.field.variableLength ? `词语${c.field.before}第${c.offset+1}格` : `第${i+1}格`) +
-              ' ' + (shown || (a?.strokes.length ? '已书写' : '空白'))} aria-pressed={i === active}
-            disabled={drawing} onClick={() => onActivate(i)}>
-            {shown || (a?.strokes.length ? '●' : '＿')}
+              ' ' + (shown || inkLabel) +
+              (handwritten ? '，点选可改字' : '')} aria-pressed={i === active}
+            disabled={drawing} onClick={() => activate(i, handwritten && editing !== c.key)}>
+            {shown || (handwritten ? a?.reading ? '…' : '？' : a?.strokes.length ? '●' : '＿')}
           </Button>
         </div>
       })}
       {kind === 'hanzi' && !cell.given && <Button size="3" color="gray" variant="ghost" disabled={drawing}
-        aria-expanded={typing} onClick={() => setTyping(!typing)}>
+        aria-expanded={typing} onClick={() => {
+          if (liveFields) onActivate(active)
+          setEditing(undefined)
+          setTyping(!typing)
+        }}>
         {typing ? '收起' : entry?.strokes.length ? '改字' : '打字'}
       </Button>}
     </div>}
@@ -148,19 +183,9 @@ export default function AnswerEditor({ parent, sheet, practice, status, inkFeedb
     {cell.given ? <div className="flex flex-wrap items-center justify-center gap-3">
       <span className="text-text-secondary text-sm">{status === '选写' ? '这个词不用写。' : '这一格不计入原卷成绩。'}</span>
       {nextCell}
-    </div> : kind === 'sentence' ? <div className="space-y-3">
-      <p className="text-center text-sm">可以手写，也可以打字。请勿填写个人信息。</p>
-      {(!text || entry?.strokes.length) && <InlineHandwritingPad label={q.title}
-        strokes={entry?.strokes.map(line => line.map(p => ({ x: p.x/5, y: p.y/5 }))) ?? empty}
-        readOnly={false} onDrawingChange={setDrawing}
-        onChange={ink => onWrite(cell,ink.map(line => line.map(p => ({ x: p.x*5, y: p.y*5 }))))}
-        canvasSize={{ width: 200*cell.box[2]/cell.box[3], height: 200 }} fullWidth />}
-      {(!entry?.strokes.length || checked || entry.confirmed) && <TextArea size="3" rows={2} value={text} maxLength={workbookAnswerLimit}
-        placeholder={entry?.strokes.length ? '在这里修正识别结果' : '也可以打字…'} aria-label={q.title}
-        onChange={event => onText(cell,event.target.value)} />}
-      {q.languageTask && text.trim() && !validWorkbookAnswer(text.trim()) &&
-        <p className="text-sm text-orange-800" role="status">AI 批改支持中文、标点和换行，最多 {workbookAnswerLimit} 字。也可以保留原稿自行核对。</p>}
-    </div> : kind === 'pinyin' ? <div className="space-y-2 text-center">
+    </div> : sentenceBoard ? <SentenceBoard entry={entry} originalAspect={cell.box[2] / cell.box[3]} label={q.title} disabled={disabled || !!parent?.sending}
+      drawing={drawing} onDrawing={setDrawing} onChange={paper => onSentence(cell,paper)} />
+    : kind === 'pinyin' ? <div className="space-y-2 text-center">
       <p className="text-sm">选一个完整读音，也可以输入拼音，用数字标声调。</p>
       <TextField.Root size="3" aria-label="填写读音" autoCapitalize="none" autoCorrect="off"
         value={text} maxLength={12} onChange={event => onText(cell,event.target.value)}/>
@@ -172,28 +197,28 @@ export default function AnswerEditor({ parent, sheet, practice, status, inkFeedb
     </div> : kind === 'hanzi' ? <div className="mx-auto w-[clamp(12rem,27svh,16rem)] max-w-full space-y-2 sm:w-72">
       {typing && <div className="flex flex-wrap items-center justify-center gap-2">
         <TextField.Root size="3" className="w-36" value={text} aria-label="手动修正这个字"
-          placeholder="也可以打字" disabled={drawing}
+          placeholder="也可以打字" disabled={drawing} autoFocus={liveFields} onFocus={e => { if (liveFields) e.target.select() }}
           onChange={e => onText(cell,e.target.value)}
           onBlur={e => {
             const char = Array.from(e.target.value.trim())[0] ?? ''
             if (char !== text) onText(cell,char)
           }}
           onKeyDown={e => {
-            if (e.key === 'Enter' && !e.nativeEvent.isComposing && text.trim()) choose(Array.from(text.trim())[0])
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing && canConfirmChar) choose(Array.from(text.trim())[0])
           }} />
-        <Button aria-label="清空本格" variant="soft" color="gray" disabled={drawing || !entry} onClick={() => onWrite(cell,[])}>
+        {liveFields && <Button size="3" variant="soft" color="teal"
+          disabled={drawing || !canConfirmChar} onClick={() => choose(text.trim())}>确认</Button>}
+        {(!liveFields || !entry?.strokes.length) && <Button aria-label="清空本格" variant="soft" color="gray" disabled={drawing || !entry} onClick={() => onWrite(cell,[])}>
           <Eraser size={16}/>
-        </Button>
+        </Button>}
       </div>}
       <div className="text-blue-800">{pad}</div>
-      {!!entry?.strokes.length && <div className="flex min-h-10 flex-wrap items-center justify-center gap-2" role="status">
-        {result ? <Badge size="3" color={result.correct ? 'green' : 'orange'}>
-          识别为 {result.text}{result.correct && ' ✓'}
-        </Badge> : !entry.reading && !drawing && !text && <span className="text-sm">可继续写或重写</span>}
-        {!result?.correct && <Button size="3" variant="soft" color="orange" disabled={drawing}
+      {!liveFields && !!entry?.strokes.length && <div className="flex min-h-10 flex-wrap items-center justify-center gap-2" role="status">
+        {!entry.reading && !drawing && !text && <span className="text-sm">可继续写或重写</span>}
+        <Button size="3" variant="soft" color="orange" disabled={drawing}
           aria-label={'重写第'+(active+1)+'格'} onClick={() => { setTyping(false); onWrite(cell,[]) }}>
           <Eraser size={16}/> 重写
-        </Button>}
+        </Button>
       </div>}
     </div> : <div className="flex flex-wrap items-center justify-center gap-4">
       {!options && <div className="w-44 max-w-full text-blue-800">{pad}</div>}
@@ -209,39 +234,45 @@ export default function AnswerEditor({ parent, sheet, practice, status, inkFeedb
             disabled={drawing} onClick={() => choose(key)}>{key}</Button>)}
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="ghost" color="gray" disabled={drawing || !entry} onClick={() => onWrite(cell,[])}>
+          {(!liveFields || !entry?.strokes.length) && <Button variant="ghost" color="gray" disabled={drawing || !entry} onClick={() => onWrite(cell,[])}>
             <Eraser size={16}/> 清空
-          </Button>
+          </Button>}
           {nextCell}
         </div>
       </div>
     </div>}
 
-    {checked && status === '请确认' && list.map((c,i) => {
+    {!sentenceBoard && (liveFields || (checked && status === '请确认')) && list.map((c,i) => {
       const a = answers[c.key]
-      if (c.given || !a?.strokes.length || a.text.trim() || a.reading) return null
+      if (c.given || !a?.strokes.length || a.reading) return null
+      const correcting = liveFields && editing === c.key && i === active
+      if (a.text.trim() && !correcting) return null
+      if (liveFields && ((i === active && typing) || (i !== active && !checked))) return null
       if (c.field.kind === 'sentence') return <p key={c.key} role="status" className="text-center text-sm">请在上方补充或修正这句话。</p>
-      const candidates = Array.from(new Set([a.vision,a.trace,a.ocr,a.word,...(a.candidates ?? [])]
-        .filter((v): v is string => !!v))).slice(0,4)
+      const candidates = inkCandidates(a)
       return <StickerCard key={c.key} variant="soft" tone="sky" size="sm">
         <div className="flex flex-wrap items-center justify-center gap-2 text-sm">
-          <span>第 {i+1} 格还没认准</span>
-          {candidates.map(value => <Button key={value} size="3" disabled={drawing} onClick={() => onText(c,value)}>{value}</Button>)}
-          <Button variant="soft" color="gray" disabled={drawing} onClick={() => { onActivate(i); onWrite(c,[]) }}>重写</Button>
+          <span role="status">第 {i+1} 格{a.text.trim() ? '，请选择你写的字' : '还没认准'}</span>
+          {candidates.map(value => <Button key={value} size="3" disabled={drawing}
+            variant={a.text === value ? 'solid' : 'soft'} onClick={() => liveFields ? choose(value,i) : onText(c,value)}>
+            {value}
+          </Button>)}
+          {liveFields && c.field.kind === 'hanzi' && <Button variant="soft" color="teal" disabled={drawing}
+            onClick={() => { activate(i); setTyping(true) }}>打字</Button>}
+          <Button variant="soft" color="gray" disabled={drawing} onClick={() => { activate(i); onWrite(c,[]) }}>重写</Button>
         </div>
       </StickerCard>
     })}
     </>}
-    {parent && canSend && <div className="space-y-1 text-center">
-      <Button size="3" variant="soft" color="teal" disabled={drawing || parent.busy || parent.sending}
-        loading={parent.sending} onClick={submitParent}>提交家长批改</Button>
-      {hasInk && <p className="text-sm text-text-secondary">字没认出来也可以提交，家长能看到原笔迹。</p>}
-      {error && <p role="alert" className="text-red-800">{error}</p>}
-    </div>}
-    {navigation(status !== '选写' && <Button size="3" onClick={onCheck} loading={review?.pending}
-      disabled={drawing || disabled || status === '未做' || practice.reviews[index]?.skipped}>
-      {q.reviewOnly ? '提交本题' : '检查本题'}
-    </Button>)}
+    {!compactActions && parentButton && <div className="text-center">{parentButton}</div>}
+    {error && <p role="alert" className="text-center text-red-800">{error}</p>}
+    {navigation(<>
+      {(!automatic || (!checked && (status === '请确认' || status === '答对了' || status === '再想想'))) && status !== '选写' && <Button size="3" onClick={onCheck} loading={review?.pending} aria-label={q.reviewOnly ? '提交本题' : '检查本题'}
+        disabled={drawing || disabled || !!pendingChar || status === '未做' || practice.reviews[index]?.skipped}>
+        {q.reviewOnly ? '提交本题' : compactActions ? <span>检查<span className="hidden @[22rem]:inline">本题</span></span> : '检查本题'}
+      </Button>}
+      {compactActions && parentButton}
+    </>, compactActions)}
     {checked && status !== '选写' && <div className="text-center" role="status">
       <Badge size="3" color={status === '答对了' ? 'green' : status === '再想想' ? 'red' : 'orange'}>{status}</Badge>
     </div>}

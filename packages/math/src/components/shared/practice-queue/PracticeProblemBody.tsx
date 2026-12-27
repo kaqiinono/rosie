@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { AnswerCheckResult } from '@rosie/core'
 import FavoriteHeart from '@rosie/math-kit/components/shared/FavoriteHeart'
 import DifficultyStars from '@rosie/math-kit/components/shared/DifficultyStars'
@@ -44,12 +44,23 @@ export default function PracticeProblemBody({
   const lesson = SEA_LESSON_MAP[lessonId]
   const [dontKnowUsed, setDontKnowUsed] = useState(initialDontKnowUsed)
   const [correctUsed, setCorrectUsed] = useState(false)
+  const autoNext = useRef(false)
+  useEffect(() => {
+    if (!correctUsed || !autoNext.current) return
+    const timer = window.setTimeout(() => {
+      if (!autoNext.current) return
+      autoNext.current = false
+      void onAnswerCorrect()
+    }, 500)
+    return () => window.clearTimeout(timer)
+  }, [correctUsed, onAnswerCorrect])
 
   const followup = useMemo(
     () => (
       <Button
         type="button"
         onClick={() => {
+          autoNext.current = false
           if (correctUsed) void Promise.resolve(onAnswerCorrect())
           else onAdvance()
         }}
@@ -68,6 +79,7 @@ export default function PracticeProblemBody({
     () => ({
       onRewardConfirmed,
       onCorrect: (_answerSnapshot: unknown, _result: AnswerCheckResult) => {
+        autoNext.current = !dontKnowUsed
         setCorrectUsed(true)
       },
       onWrong: async (_answerSnapshot: unknown, _result: AnswerCheckResult) => {

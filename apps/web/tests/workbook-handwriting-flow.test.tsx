@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { pages } from '@rosie/workbook'
 import { SaveIndicator, waitForWorkbookSave } from '@/components/workbook/SaveIndicator'
 import { usePractice } from '@/components/workbook-preview/usePractice'
-import { cells, fresh, visibleText, type Entry } from '@/components/workbook-preview/practice'
+import { assess, cells, fresh, visibleText, type Entry } from '@/components/workbook-preview/practice'
 import type { Sheet } from '@/components/workbook-preview/sheets'
 
 const { read, rpc } = vi.hoisted(() => ({ read: vi.fn(), rpc: vi.fn() }))
@@ -39,32 +39,40 @@ beforeEach(() => {
   read.mockImplementation((n: number) => n === 11 ? '常' : n === 4 ? '丰' : '非')
   rpc.mockResolvedValue({ data: 1, error: null })
 })
-afterEach(() => { cleanup(); vi.useRealTimers(); vi.clearAllMocks() })
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.clearAllMocks() })
 
 it('笔画不够时隐藏猜字，匹配后展示半秒，写错只重写当前格，整词正确才换题', async () => {
+  const scrollTo = vi.fn()
+  vi.stubGlobal('scrollTo', scrollTo)
   const { result } = renderHook(() => usePractice(0,'child',[sheet]))
   act(() => result.current.write(first,ink(6)))
   await tick(1300)
-  expect(result.current.inkFeedback).toBeUndefined()
-  expect(visibleText(result.current.practice.answers[first.key],false)).toBe('')
+  expect(visibleText(result.current.practice.answers[first.key],true)).toBe('')
   expect(result.current.practice.active).toBe(0)
   act(() => result.current.write(first,ink(8)))
   await tick(750)
-  expect(result.current.inkFeedback).toMatchObject({text:'非',correct:true})
+  expect(visibleText(result.current.practice.answers[first.key],true)).toBe('非')
+  expect(result.current.practice.checked[0]).toBe(false)
+  await tick(499)
   expect(result.current.practice.active).toBe(0)
-  await tick(500)
+  await tick(1)
   expect(result.current.practice.active).toBe(1)
   act(() => result.current.write(second,ink(4)))
   await tick(1300)
-  expect(result.current.inkFeedback).toMatchObject({text:'丰',correct:false})
-  expect(result.current.practice).toMatchObject({index:0,active:1})
+  expect(visibleText(result.current.practice.answers[second.key],true)).toBe('丰')
+  expect(assess(sheet,0,result.current.practice.answers)).toBe('再想想')
+  expect(result.current.practice).toMatchObject({index:0,active:1,checked:{0:true}})
   act(() => result.current.write(second,[]))
   expect(result.current.practice.answers[second.key]).toBeUndefined()
   expect(result.current.practice.answers[first.key]?.text).toBe('非')
-  expect(result.current.inkFeedback).toBeUndefined()
+  expect(result.current.practice.checked[0]).toBe(false)
   act(() => result.current.write(second,ink(11)))
-  await tick(1250)
+  await tick(750)
+  expect(assess(sheet,0,result.current.practice.answers)).toBe('答对了')
+  expect(result.current.practice).toMatchObject({index:0,active:1,checked:{0:true}})
+  await tick(500)
   expect(result.current.practice).toMatchObject({index:1,active:0,checked:{0:true}})
+  expect(scrollTo).toHaveBeenCalledExactlyOnceWith({top:0})
 })
 
 it('手动切题后不受上一次识别延迟跳转影响', async () => {

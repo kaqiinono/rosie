@@ -274,7 +274,7 @@ interface ItemCardProps {
   status: ItemStatus
   /** 组内选项已共享渲染时，题卡内不再重复展示 */
   hideOptions?: boolean
-  onChange: (blankIdx: number, value: string) => void
+  onChange: (blankIdx: number, value: string, complete?: boolean) => void
   onCheck: () => void
   /** multiple_choice 点选备选答案（写入第一个空并立即判分） */
   onPick: (value: string) => void
@@ -319,20 +319,16 @@ function sentenceCues(item: GrammarExerciseItem): string[] {
 
 interface SentenceBuilderProps {
   cues: string[]
-  status: ItemStatus
   openEnded: boolean
-  onChange: (value: string) => void
-  onCheck: () => void
+  onChange: (value: string, complete: boolean) => void
   disabled?: boolean
   deferred?: boolean
 }
 
 function SentenceBuilder({
   cues,
-  status,
   openEnded,
   onChange,
-  onCheck,
   disabled,
   deferred,
 }: SentenceBuilderProps) {
@@ -341,7 +337,7 @@ function SentenceBuilder({
 
   const commit = (next: number[]) => {
     setOrder(next)
-    onChange(next.map((index) => cues[index]).join(' '))
+    onChange(next.map((index) => cues[index]).join(' '), !openEnded && !deferred && next.length === cues.length)
   }
 
   const append = (index: number) => {
@@ -440,19 +436,6 @@ function SentenceBuilder({
           点击答案区中的词组可撤回；拖动词组可插入任意位置。
         </p>
       </div>
-
-      {!openEnded && !deferred && status === 'idle' && (
-        <Button
-          type="button"
-          disabled={disabled || order.length !== cues.length}
-          onClick={onCheck}
-          variant="solid"
-          color="blue"
-          size="3"
-        >
-          检查答案
-        </Button>
-      )}
     </div>
   )
 }
@@ -780,12 +763,10 @@ function ItemCard({
       {usesSentenceBuilder && (
         <SentenceBuilder
           cues={cues}
-          status={status}
           openEnded={openEnded}
           disabled={disabled}
           deferred={deferred || revealed}
-          onChange={(value) => onChange(0, value)}
-          onCheck={onCheck}
+          onChange={(value, complete) => onChange(0, value, complete)}
         />
       )}
       {needsWholeAnswer && !usesSentenceBuilder && (
@@ -1221,7 +1202,7 @@ function ExerciseGroup({
     })
   }
 
-  const handleChange = (item: GrammarExerciseItem, blankIdx: number, value: string) => {
+  const handleChange = (item: GrammarExerciseItem, blankIdx: number, value: string, complete = false) => {
     const key = itemKey(item.number)
     if (practice) {
       const state = practice.states[item.number]
@@ -1229,7 +1210,8 @@ function ExerciseGroup({
       const values = Array.from({ length: answerSlotCount(item) }, (_, index) =>
         index === blankIdx ? value : state?.values[index] ?? '',
       )
-      practice.onItemChange(item.number, { ...state, values })
+      if (complete && !isAssessment) recordJudgment(item, values)
+      else practice.onItemChange(item.number, { ...state, values })
       return
     }
     setInputs((prev) => {
@@ -1237,7 +1219,8 @@ function ExerciseGroup({
       next[blankIdx] = value
       return { ...prev, [key]: next }
     })
-    setStatuses((prev) => (prev[item.number] ? { ...prev, [item.number]: 'idle' } : prev))
+    if (complete) recordJudgment(item, [value])
+    else setStatuses((prev) => (prev[item.number] ? { ...prev, [item.number]: 'idle' } : prev))
   }
 
   const handleReveal = (itemNumber: number) => {
@@ -1389,7 +1372,7 @@ function ExerciseGroup({
                     ? () => handleRetry(item.number)
                     : undefined
                 }
-                onChange={(blankIdx, value) => handleChange(item, blankIdx, value)}
+                onChange={(blankIdx, value, complete) => handleChange(item, blankIdx, value, complete)}
                 onCheck={() => handleCheck(item)}
                 onPick={(value) => handlePick(item, value)}
               />

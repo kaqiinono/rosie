@@ -16,7 +16,7 @@ import { getChineseBook } from '../utils/chinese-books'
 import { WritingOptionsButton } from '../writing-options'
 import { useFormalHistory } from '../final-review/useFormalHistory'
 import type { SectionKey } from '../final-review/sections'
-import { loadOverview, readAttempt, specialKindLabels, type SpecialOverview } from './client'
+import { loadOverview, readAttempt, startPractice, specialKindLabels, type SpecialOverview } from './client'
 import type { DraftStatus } from './writingSession'
 import PracticeBoard, { ChoiceProgress } from './PracticeBoard'
 import ChoiceBoard from './ChoiceBoard'
@@ -28,12 +28,19 @@ import { canPracticeSpecialScope, readSpecialScope, specialQuestionLocation, spe
 import ParentReview from './ParentReview'
 import { StudentReviews } from '../final-review/ParentReviews'
 import { resultSummary } from './SpecialResult'
-import type { SpecialAttempt, SpecialCell } from './types'
+import { fullRange, isLimited, readWorkbookRange } from './WorkbookRangeFilter'
+import WorkbookMenu, { type BookAction } from './WorkbookMenu'
+import { chineseSpecialPlanProgressStore } from './plans'
+import type { SpecialAttempt, SpecialCell, WritingBook } from './types'
 
 const progressNames = {
   pinyin: '看拼音写字', character: '会写字', radical: '部首', 'stroke-order': '笔顺',
   word: '会写词', extension: '拓展词', accumulation: '日积月累', poem: '古诗词',
 }
+
+const WorkbookShelf = dynamic(() => import('./WorkbookShelf'), {
+  loading: () => <p role="status">正在读取专项练习册…</p>,
+})
 
 const ReviewControls = dynamic(() => import('../final-review/ReviewControls'), {
   loading: () => <p role="status">正在读取题目…</p>,
@@ -54,16 +61,20 @@ export default function ChineseSpecialPage({ params, dailyWords }: { params?: Sp
   const scope = readSpecialScope(bookSlug, params)
   const resumeId = bookSlug === 'g2a' && typeof params?.resume === 'string' ? params.resume : undefined
   const autoStart = params?.start === '1' && canPracticeSpecialScope(scope)
-  return user ? <PracticePage key={JSON.stringify([user.id, scope, autoStart, resumeId])} resumeId={resumeId}
+  const shelf = bookSlug === 'g2a' && params?.mode !== 'custom' && !params?.units && !params?.kinds && !autoStart && !resumeId
+  return user ? <PracticePage shelf={shelf} key={JSON.stringify([user.id, scope, autoStart, resumeId, shelf])} resumeId={resumeId}
     owner={user.id} initialScope={scope} autoStart={autoStart} dailyWords={dailyWords} /> :
     <ChinesePageShell><p role="status">正在读取账号…</p></ChinesePageShell>
 }
 
-function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords }: {
+function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords, shelf }: {
+  shelf: boolean
   owner: string; initialScope: SpecialScope; autoStart: boolean; resumeId?: string; dailyWords?: string[][]
 }) {
   const router = useRouter()
   const [scope, setScope] = useState(initialScope)
+  const [range, setRange] = useState(() => shelf ? readWorkbookRange(owner) : fullRange)
+  const limited = shelf && isLimited(range)
   const { book } = scope
   const meta = getChineseBook(book)!
   const autoAdvanceKey = `rosie:chinese:special:auto-advance:${owner}`
@@ -78,6 +89,7 @@ function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords }: 
   const [planSaved, setPlanSaved] = useState(false)
   const createPlanButton = useRef<HTMLButtonElement>(null)
   const [overview, setOverview] = useState<SpecialOverview | null>(null)
+  const [writingBook, setWritingBook] = useState<WritingBook>()
   const [mode, setMode] = useState<ReviewMode>('formal')
   const [selectedSections, setSelectedSections] = useState<SectionKey[]>([])
   const [overviewError, setOverviewError] = useState('')
@@ -96,13 +108,24 @@ function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords }: 
   const [openingPlan, setOpeningPlan] = useState(autoStart || !!resumeId)
   const autoStartConsumed = useRef(false)
   const busyRef = useRef(false)
-  const requests = useSpecialRequests(owner, scope, attempt)
+  const requests = useSpecialRequests(owner, scope, attempt, saved => {
+    if (!saved.workbook || !saved.cells) return
+    const wrong = saved.cells.some(cell => cell.outcome === 'incorrect')
+    const correct = saved.cells.every(cell => cell.outcome === 'correct' || cell.outcome === 'skipped')
+    setWritingBook(current => current && {
+      ...current,
+      questions: current.questions.map(row => row.key !== saved.question.key ? row : {
+        ...row, done: row.done || !saved.workbook?.only || !current.repeat,
+        wrong: wrong || (!correct && row.wrong),
+      }),
+    })
+  })
   const { reserve, save, clearReservation, reservedAfter } = requests
   const [error, setError] = useState('')
   const refresh = useCallback(() => setRevision(value => value + 1), [])
 
   const showRecent = book === 'g2a' && !attempt && !reviewing && !openingPlan
-  const history = useFormalHistory(showRecent ? owner : '', revision)
+  const history = useFormalHistory(showRecent ? owner : '', revision, shelf ? range : undefined)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -141,7 +164,7 @@ function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords }: 
   })
   const { advance: advanceChoice, failure: saveFailure } = choices
   const leavingDisabled = busy || (choices.saving && !choices.failure)
-  const reviewMs = attempt?.question.choice && attempt.cells?.[0]?.outcome === 'correct' ? 800 : 3000
+  const reviewMs = 500
   const upcoming = attempt?.upcoming?.[0]?.question
 
   function goHome() {
@@ -152,8 +175,9 @@ function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords }: 
     }
     // A fresh start must respect submissions made on other devices since the preview.
     clearReservation()
-    setPausedId(writing && !choices.failure && !scope.recitation ? attempt?.id : undefined)
-    if (scope.recitation) setScope(initialScope)
+    setPausedId(writing && !choices.failure && !scope.recitation && !scope.workbook ? attempt?.id : undefined)
+    if (scope.recitation || scope.workbook) setScope(initialScope)
+    setWritingBook(undefined)
     setAttempt(null)
     setReviewDelay('idle')
     setDirty(false)
@@ -223,18 +247,60 @@ function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords }: 
       const { attempt: saved } = await readAttempt(owner, id)
       if (saved.book !== book) throw new Error('请选择本册的练习记录。')
       if (!reservedAfter(saved.id)) changeScope()
+      if (!saved.workbook) setWritingBook(undefined)
+      else if (history.books) {
+        const sameRange = saved.units?.join() === range.units.join() && saved.lessonKeys?.join() === range.lessonKeys?.join()
+        setWritingBook(sameRange ? history.books.find(item => item.kind === saved.question.kind) : undefined)
+      }
       setScope({
         book,
         kinds: saved.kinds ?? [saved.question.kind],
         units: saved.units ?? [saved.question.unit],
         lessonKeys: saved.lessonKeys,
         recitation: saved.recitation,
+        workbook: saved.workbook,
         order: saved.order ?? 'lesson',
         skipPracticed: saved.skipPracticed !== false,
       })
       enter(saved)
     })
-  }, [owner, book, enter, perform, reservedAfter, changeScope])
+  }, [owner, book, enter, perform, reservedAfter, changeScope, history.books, range])
+
+  function openWriting(target: WritingBook, action?: BookAction) {
+    if (!action && target.resumeId) return resume(target.resumeId)
+    if (action?.type === 'jump') {
+      const saved = target.questions.find(row => row.key === action.key && !row.done)?.pendingId
+      if (saved) return resume(saved)
+    }
+    const only = action?.type === 'practice' ? (action.keys.length === target.questions.length ? [] : action.keys) : undefined
+    const restart = action?.type === 'restart' || (!action && target.questions.every(row => row.done))
+    const nextScope: SpecialScope = {
+      ...range, kinds: [target.kind], order: 'lesson',
+      workbook: { start: action?.type === 'jump' ? action.key : undefined, only },
+      skipPracticed: !only && !restart && !target.repeat,
+    }
+    return perform(async () => {
+      const result = await startPractice(owner, nextScope, crypto.randomUUID(), restart, !only && !restart && target.repeat)
+      if (!result.attempt) {
+        refresh()
+        throw new Error('本轮已完成或题目已调整，请返回目录重新选择。')
+      }
+      changeScope()
+      setScope(nextScope)
+      setWritingBook({
+        ...target, repeat: restart || target.repeat, drillId: only ? undefined : target.drillId,
+        questions: target.questions.map(row => {
+          if (restart) return { ...row, done: false, pendingId: undefined }
+          if (attempt?.workbook && !attempt.workbook.only && !attempt.cells && row.key === attempt.question.key) {
+            return { ...row, pendingId: attempt.id }
+          }
+          return row
+        }),
+      })
+      if (restart) chineseSpecialPlanProgressStore.invalidate(owner)
+      enter(result.attempt)
+    })
+  }
 
   useEffect(() => {
     if ((!autoStart && !resumeId) || autoStartConsumed.current) return
@@ -247,10 +313,12 @@ function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords }: 
     if (!attempt || busyRef.current) return
     busyRef.current = true
     setBusy(true)
-    setReviewDelay(autoAdvance ? 'reading' : 'paused')
+    setReviewDelay('paused')
     try {
       const { attempt: saved, grading } = await save(attempt, prepareCells)
       setAttempt(previous => previous?.id === attempt.id ? saved : previous)
+      if (autoAdvance && saved.cells?.some(c => c.outcome === 'correct') &&
+          saved.cells.every(c => c.outcome === 'correct' || c.outcome === 'skipped')) setReviewDelay('reading')
       void grading.then(cells => {
         if (!cells) return
         setAttempt(previous => previous?.id === saved.id ? { ...previous, cells } : previous)
@@ -271,7 +339,7 @@ function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords }: 
 
   const progress = poolState?.progress ?? attempt?.progress
   const skipPracticed = scope.skipPracticed !== false
-  const period = skipPracticed ? '本轮' : '本次'
+  const period = skipPracticed || (scope.workbook && !scope.workbook.only) ? '本轮' : '本次'
   const progressLabel = progress ? `${period}已练习 ${progress.completed} / ${progress.total} 题` : `${period}进度暂不可用`
   const counts = progress?.byKind
   const breakdown = counts && <span role="group" className="flex flex-wrap items-center gap-1.5" aria-label="各题型已练习题数和总题数">
@@ -292,7 +360,7 @@ function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords }: 
       : '所选范围没有这些题型的题目，请调整选择。'}</p>
     <div className="flex flex-wrap gap-2">
       {attempt && <Button variant="soft" onClick={goHome}>重选练习范围</Button>}
-      {poolState.exhausted && <Button disabled={busy} onClick={() => start(true)}>{skipPracticed ? '重新开始一轮' : '再练一次'}</Button>}
+      {poolState.exhausted && <Button disabled={busy} onClick={() => writingBook && !scope.workbook?.only ? openWriting(writingBook, { type: 'restart' }) : start(true)}>{skipPracticed ? '重新开始一轮' : '再练一次'}</Button>}
     </div>
   </StickerCard>
   function leavePractice() {
@@ -301,7 +369,9 @@ function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords }: 
   }
   const location = attempt && <>
     {meta.label} · {specialQuestionLocation(book, attempt.question)}
-    {scope.units.length > 1 && <span> · {period}第 {scope.units.join('、')} 单元</span>}
+    {scope.workbook && limited && <span> · {range.lessonKeys ? '已选 ' + range.lessonKeys.length + ' 课' : '第 ' + range.units.join('、') + ' 单元'}</span>}
+    {scope.workbook?.only && <span> · 加练</span>}
+    {!scope.workbook && scope.units.length > 1 && <span> · {period}第 {scope.units.join('、')} 单元</span>}
   </>
   function pauseReview() {
     setReviewDelay(current => current === 'reading' || current === 'elapsed' ? 'paused' : current)
@@ -380,8 +450,9 @@ function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords }: 
       </span> : '家长批改'}
       action={<Button variant="soft" disabled={leavingDisabled} onClick={leavePractice}>返回专项</Button>}
     /> : <div className="mb-5">
-      <ChineseHomeHero title="专项练习" eyebrow={meta.label}>
+      <ChineseHomeHero title={book === 'g2a' && !shelf ? '自定义练习' : '专项练习'} eyebrow={meta.label}>
         <div className="flex flex-wrap items-center gap-2">
+          {book === 'g2a' && !shelf && <Button asChild variant="soft" color="orange"><Link href="/chinese/g2a/special">返回练习册</Link></Button>}
           {book === 'g2a' && <WritingOptionsButton />}
           <Button variant="surface" color="orange" className="min-h-11" disabled={busy}
             onClick={() => { setError(''); setReviewing(true) }}>
@@ -399,13 +470,23 @@ function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords }: 
     </div>}
     {reviewing ? <ParentReview owner={owner} book={book} onUpdated={refresh} /> : attempt ? (
       <section className="space-y-4">
-        <div className="flex justify-end"><FavoriteButton question={specialFavorite(book, attempt)} /></div>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {writingBook?.drillId && !scope.workbook?.only && <Button color="teal" variant="soft"
+            disabled={leavingDisabled || !!choices.failure || draftStatus === 'saving' || draftStatus === 'unsaved'}
+            onClick={() => resume(writingBook.drillId!)}>继续加练</Button>}
+          {writingBook && <WorkbookMenu limited={limited} rows={writingBook.questions} current={attempt.question.key}
+            autoAdvance={autoAdvance} onAutoAdvance={changeAutoAdvance}
+            disabled={leavingDisabled || !!choices.failure || draftStatus === 'saving' || draftStatus === 'unsaved'}
+            onOpenChange={open => { if (open) pauseReview() }}
+            onAction={action => void openWriting(writingBook, action)} />}
+          <FavoriteButton question={specialFavorite(book, attempt)} />
+        </div>
         {attempt.question.choice ? <ChoiceBoard key={attempt.id} char={attempt.question.answer}
           reviewMs={reviewDelay === 'reading' ? reviewMs : undefined}
           nextStrokeChar={upcoming?.kind === 'stroke-order' ? upcoming.answer : undefined}
           choice={attempt.question.choice} saved={attempt.cells?.[0]?.selection} disabled={busy || !!choices.failure}
           onSubmit={selection => {
-            setReviewDelay(autoAdvance ? 'reading' : 'paused')
+            setReviewDelay(autoAdvance && selection === attempt.question.choice?.correct ? 'reading' : 'paused')
             setError('')
             choices.pick(attempt, selection)
           }} onCompare={pauseReview} footer={reviewFooter} /> : <PracticeBoard
@@ -424,32 +505,19 @@ function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords }: 
           disabled={busy || !!choices.failure} />}
       </section>
     ) : <div className="space-y-5">
-      {showRecent && (recent || lastId) && <StickerCard as="section" size="sm" className="flex flex-wrap items-center gap-3">
-        <div className="min-w-32 flex-1">
-          <h2 className="flex items-center gap-2 font-extrabold"><LearningIcon name="focus" size={22} /> 最近练习</h2>
-          <p className="mt-1 text-sm text-text-secondary">
-            {lastQuestion ? specialQuestionLocation(book, lastQuestion) + ' · ' + specialKindLabels[lastQuestion.kind]
-              : !history.loading && !history.error && `已交 ${history.completed} 题`}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          {recent && <AppDialog title="最近练习" presentation="bottom-drawer"
-            trigger={<Button color="gray" variant="soft" disabled={busy}>查看记录</Button>}>{recent}</AppDialog>}
-          {lastId && !(pausedId && mode === 'formal') && <Button color="orange" size="3" disabled={busy}
-            onClick={() => resume(lastId)}>继续手写</Button>}
-        </div>
-      </StickerCard>}
       {showRecent && history.error && <p role="alert" className="flex items-center gap-2 text-red-800">
         {history.error}<Button variant="soft" color="red" onClick={history.retry}>重新读取</Button>
       </p>}
-      <SpecialScopeFields scope={scope} disabled={busy} review={book === 'g2a' ? {
+      {shelf ? <WorkbookShelf range={range} onRange={setRange} owner={owner} history={history} busy={busy} dailyWords={dailyWords}
+        onRefresh={refresh} autoAdvance={autoAdvance} onAutoAdvance={changeAutoAdvance}
+        onWriting={target => void openWriting(target)} /> : <SpecialScopeFields scope={scope} disabled={busy} review={book === 'g2a' ? {
         mode, sections: selectedSections,
         onSelect: (next, sections) => {
           setMode(next)
           setSelectedSections(sections)
         },
         controls: mode !== 'formal' && <ReviewControls key={mode} mode={mode} userId={owner}
-          dailyWords={dailyWords} scope={scope} selected={selectedSections} history={history} disabled={busy}
+          dailyWords={dailyWords} autoAdvance={autoAdvance} scope={scope} selected={selectedSections} history={history} disabled={busy}
           onSharedProgress={() => { changeScope(); refresh() }} />,
       } : undefined} onChange={next => {
         changeScope()
@@ -459,8 +527,7 @@ function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords }: 
           <span className="space-y-1">
             <span className="block text-base font-extrabold" id="special-auto-advance-label">自动切题</span>
             <span className="text-text-secondary block text-sm" id="special-auto-advance-description">
-              {autoAdvance ? book === 'g2a' ? '选择题答对后 0.8 秒切题，答错后 3 秒切题。书写题显示 3 秒并保存后切题。'
-                : '答案显示 3 秒且保存成功后自动进入下一题。' : '提交后停留在答案对照页，点「下一题」继续。'}
+              {autoAdvance ? '答对后显示 0.5 秒再切题。答错或需要核对时停留在本题。' : '提交后停留在答案对照页，点「下一题」继续。'}
             </span>
           </span>
           <Switch size="2" color="orange" checked={autoAdvance} onCheckedChange={changeAutoAdvance} disabled={busy}
@@ -483,7 +550,22 @@ function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords }: 
           <p role="status" className="text-sm text-text-secondary">专项练习计划已保存。</p>
           <Button asChild size="2" variant="soft"><Link href="/setting/plans/chinese">查看计划</Link></Button>
         </div>}
-      </> : null} />
+      </> : null} />}
+      {showRecent && !limited && (recent || lastId) && <StickerCard as="section" size="sm" className="flex flex-wrap items-center gap-3">
+        <div className="min-w-32 flex-1">
+          <h2 className="flex items-center gap-2 font-extrabold"><LearningIcon name="focus" size={22} /> 最近手写</h2>
+          <p className="mt-1 text-sm text-text-secondary">
+            {lastQuestion ? specialQuestionLocation(book, lastQuestion) + ' · ' + specialKindLabels[lastQuestion.kind]
+              : !history.loading && !history.error && `已交 ${history.completed} 题`}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          {recent && <AppDialog title="最近练习" presentation="bottom-drawer"
+            trigger={<Button color="gray" variant="soft" disabled={busy}>查看记录</Button>}>{recent}</AppDialog>}
+          {lastId && (shelf || !(pausedId && mode === 'formal')) && <Button color="orange" size="3" disabled={busy}
+            onClick={() => resume(lastId)}>继续手写</Button>}
+        </div>
+      </StickerCard>}
       {overviewError && <div className="flex items-center gap-2" role="alert">
         <span>{overviewError}</span><Button variant="soft" onClick={refresh}>重读记录</Button>
       </div>}

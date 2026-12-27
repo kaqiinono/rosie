@@ -83,7 +83,18 @@ export type SpecialProgress = QuestionCount & {
   byKind?: Partial<Record<SpecialKind, QuestionCount>>
 }
 
+/** only 缺省为专项正练，空数组为全册加练，其余为指定原题键的加练。 */
+export type WorkbookScope = { start?: string; only?: string[] }
+export type WritingBook = {
+  kind: SpecialKind
+  repeat: boolean
+  resumeId?: string
+  drillId?: string
+  questions: { key: string; unit: number; lessonKey?: string; pendingId?: string; done: boolean; wrong: boolean }[]
+}
+
 export type SpecialAttempt = {
+  workbook?: WorkbookScope
   id: string
   book: string
   units?: number[]

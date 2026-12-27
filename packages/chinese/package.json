@@ -9,6 +9,7 @@
     "./quiz-blank": "./src/components/chars/QuizBlankSentence.tsx",
     "./roadmap-plan": "./src/utils/chineseRoadmapPlanLogic.ts",
     "./special-bank": "./src/special/catalog.ts",
+    "./sentence-board": "./src/final-review/SentenceBoard.tsx",
     "./ink-reader": "./src/special/inkReader.ts",
     "./review-material": "./src/final-review/reviewMaterial.ts",
     "./parent-reviews": "./src/final-review/ParentReviews.tsx",

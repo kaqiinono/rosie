@@ -99,16 +99,9 @@ function lessonKeyForPoem(
 }
 
 function WrongAnswerPanel({ correct, onNext }: { correct: string; onNext: () => void }) {
-  // Show the answer in place, then keep the practice flowing: auto-advance after
-  // 3s (same rule as 专项练习); the button still allows continuing immediately.
-  useEffect(() => {
-    const timer = window.setTimeout(onNext, 3000)
-    return () => window.clearTimeout(timer)
-  }, [onNext])
   return (
     <StickerCard tone="danger" size="sm" radius="md" className="text-center">
       <p className="text-sm font-bold text-rose-700">再想想看～正确答案是「{correct}」</p>
-      <p role="status" className="mt-1 text-xs font-bold text-rose-400">3 秒后自动进入下一题</p>
       <Button
         type="button"
         onClick={onNext}
@@ -1057,9 +1050,9 @@ export default function ChineseCharsPracticeSession() {
                     const seed = hashSeed(currentCharQ.id, 7)
                     const opts = buildPinyinOptions(currentCharQ, pool, seed)
                     return opts.map((opt, optionIdx) => {
-                      const locked = wrongFeedback !== null
+                      const locked = selection !== undefined
                       const isCorrect = opt === currentCharQ.pinyin
-                      const isChosen = wrongFeedback?.selected === opt
+                      const isChosen = selection === opt
                       return (
                         <CandyChoiceButton
                           key={opt}
@@ -1070,12 +1063,8 @@ export default function ChineseCharsPracticeSession() {
                           isCorrect={isCorrect}
                           isChosen={isChosen}
                           onClick={() => {
-                            const correct = opt === currentCharQ.pinyin
-                            void handleCharAnswer(
-                              correct,
-                              currentCharQ,
-                              correct ? undefined : { selected: opt, correct: currentCharQ.pinyin },
-                            )
+                            if (isCorrect) showBlank(opt, () => handleCharAnswer(true, currentCharQ))
+                            else handleCharAnswer(false, currentCharQ, { selected: opt, correct: currentCharQ.pinyin })
                           }}
                         />
                       )
@@ -1107,7 +1096,7 @@ export default function ChineseCharsPracticeSession() {
                         return
                       }
                       if (totalMistakes === 0) {
-                        void handleCharAnswer(true, currentCharQ, undefined, answeredAt)
+                        showBlank(currentCharQ.char, () => handleCharAnswer(true, currentCharQ, undefined, answeredAt))
                       } else {
                         void (async () => {
                           if (currentCharQ.kind === 'stroke') {

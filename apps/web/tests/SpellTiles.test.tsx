@@ -31,10 +31,6 @@ function findSpaceTile(): HTMLButtonElement {
   return space
 }
 
-async function clickConfirm(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole('button', { name: /确认/ }))
-}
-
 describe('SpellTiles', () => {
   it('does not mount a full-screen particle canvas when a spelling letter is tapped', async () => {
     const user = userEvent.setup()
@@ -65,9 +61,6 @@ describe('SpellTiles', () => {
   })
 
   it('REGRESSION: submits the user-placed letters, not the correct answer', async () => {
-    // Bug fixed in c235796: handleConfirm was calling onSubmit(segments.join(''))
-    // which always equals `word` regardless of what the user placed, so every
-    // input was accepted. This test pins the contract.
     const user = userEvent.setup()
     const { onSubmit } = setup('abc')
 
@@ -75,7 +68,6 @@ describe('SpellTiles', () => {
     await clickPoolLetter(user, 'c')
     await clickPoolLetter(user, 'b')
     await clickPoolLetter(user, 'a')
-    await clickConfirm(user)
 
     expect(onSubmit).toHaveBeenCalledTimes(1)
     expect(onSubmit).toHaveBeenCalledWith('cba')
@@ -89,22 +81,21 @@ describe('SpellTiles', () => {
     await clickPoolLetter(user, 'a')
     await clickPoolLetter(user, 'b')
     await clickPoolLetter(user, 'c')
-    await clickConfirm(user)
 
     expect(onSubmit).toHaveBeenCalledWith('abc')
   })
 
-  it('confirm button is not rendered until every slot is filled', async () => {
+  it('submits once on the last letter without a confirmation step', async () => {
     const user = userEvent.setup()
-    setup('abc')
+    const { onSubmit } = setup('abc')
 
-    expect(screen.queryByRole('button', { name: /确认/ })).toBeNull()
     await clickPoolLetter(user, 'a')
-    expect(screen.queryByRole('button', { name: /确认/ })).toBeNull()
+    expect(onSubmit).not.toHaveBeenCalled()
     await clickPoolLetter(user, 'b')
-    expect(screen.queryByRole('button', { name: /确认/ })).toBeNull()
+    expect(onSubmit).not.toHaveBeenCalled()
     await clickPoolLetter(user, 'c')
-    expect(screen.queryByRole('button', { name: /确认/ })).not.toBeNull()
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('button', { name: /确认/ })).toBeNull()
   })
 
   it('handles phrases with the space tile', async () => {
@@ -116,7 +107,6 @@ describe('SpellTiles', () => {
     await user.click(findSpaceTile())
     await clickPoolLetter(user, 'c')
     await clickPoolLetter(user, 'd')
-    await clickConfirm(user)
 
     expect(onSubmit).toHaveBeenCalledWith('ab cd')
   })
@@ -127,7 +117,6 @@ describe('SpellTiles', () => {
 
     await clickPoolLetter(user, 'a')
     await clickPoolLetter(user, 'b')
-    await clickPoolLetter(user, 'c')
 
     // Tap the first filled slot to clear it
     const slots = container.querySelectorAll('[class*="border-2"][class*="text-[#f0f0ff]"]')
@@ -135,8 +124,9 @@ describe('SpellTiles', () => {
     expect(firstFilledSlot).toBeDefined()
     await user.click(firstFilledSlot)
 
-    // Confirm button disappears because slot[0] is empty again
-    expect(screen.queryByRole('button', { name: /确认/ })).toBeNull()
+    await clickPoolLetter(user, 'c')
     expect(onSubmit).not.toHaveBeenCalled()
+    await clickPoolLetter(user, 'a')
+    expect(onSubmit).toHaveBeenCalledWith('cba')
   })
 })

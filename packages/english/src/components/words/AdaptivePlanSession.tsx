@@ -1717,7 +1717,6 @@ export default function AdaptivePlanSession({
     resumeMiss: miss,
     onMiss: setMiss,
     onAdvance: advanceQuiz,
-    autoAdvanceMs: 0,
     allowRetry: phase !== 'boss' && phase !== 'boss_sink',
   })
 

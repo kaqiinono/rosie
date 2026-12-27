@@ -28,7 +28,7 @@ describe('分项自测拼音作答', () => {
     expect(held.items.some(item => item.title === '蝌' && item.topic === 'recognize')).toBe(false)
   })
 
-  it('提交前隐藏答案，按格撤回并补空，没选声调不能提交', () => {
+  it('填齐前隐藏答案，按格撤回并补空，选完声调自动提交', () => {
     const mark = vi.fn()
     const next = vi.fn()
     const props = { item: tadpole, remaining: 1, saving: false, onMark: mark, draftKey }
@@ -45,10 +45,9 @@ describe('分项自测拼音作答', () => {
     click('o')
     click('u')
     expect(button('提交答案').disabled).toBe(true)
-    click('三声')
-    expect(button('撤回第2格 ǒ')).toBeTruthy()
     expect(mark).not.toHaveBeenCalled()
-    click('提交答案')
+    click('三声')
+    expect(mark).toHaveBeenCalledTimes(1)
     expect(mark).toHaveBeenCalledWith('correct')
     view.rerender(<ReviewPractice {...props} remaining={0} onContinue={next} />)
     expect(screen.getByText('拼对啦！')).toBeTruthy()
@@ -56,7 +55,7 @@ describe('分项自测拼音作答', () => {
     expect(next).toHaveBeenCalledTimes(1)
   })
 
-  it('续练保留词内位置和选择，只在整词提交时判分，答错再拼不覆盖首答', () => {
+  it('续练保留词内位置和选择，整词填齐自动判分，答错再拼不覆盖首答', () => {
     const mark = vi.fn()
     const props = { item: turtle, remaining: 2, saving: false, onMark: mark, draftKey }
     const start = render(<ReviewPractice {...props} />)
@@ -64,7 +63,7 @@ describe('分项自测拼音作答', () => {
     click('w')
     click('u')
     click('一声')
-    click('下一个字')
+    expect(mark).not.toHaveBeenCalled()
     click('g')
     click('二声')
     start.unmount()
@@ -72,16 +71,15 @@ describe('分项自测拼音作答', () => {
     expect(button('撤回第1格 g')).toBeTruthy()
     expect(button('二声').getAttribute('aria-pressed')).toBe('true')
     click('u')
-    click('i')
     expect(mark).not.toHaveBeenCalled()
-    click('提交答案')
+    click('i')
     expect(mark).toHaveBeenCalledWith('wrong')
     view.rerender(<ReviewPractice {...props} remaining={1} onContinue={vi.fn()} />)
     expect(screen.getByText('再看看声调')).toBeTruthy()
     expect(screen.getByText('guí')).toBeTruthy()
     expect(screen.getByText('guī')).toBeTruthy()
     click('再拼一次')
-    for (const name of ['w', 'u', '一声', '下一个字', 'g', 'u', 'i', '一声', '核对答案']) click(name)
+    for (const name of ['w', 'u', '一声', 'g', 'u', 'i', '一声']) click(name)
     expect(screen.getByText('拼对啦！')).toBeTruthy()
     expect(mark).toHaveBeenCalledTimes(1)
   })
@@ -90,12 +88,13 @@ describe('分项自测拼音作答', () => {
     const mark = vi.fn()
     const props = { item: tadpole, remaining: 1, saving: false, onMark: mark, draftKey }
     const view = render(<ReviewPractice {...props} />)
-    for (const name of ['d', 'u', 'o', '三声', '提交答案']) click(name)
+    for (const name of ['d', 'u', 'o', '三声']) click(name)
     view.unmount()
     render(<ReviewPractice {...props} />)
     expect(screen.getByText('字母有误')).toBeTruthy()
     expect(screen.getByText('声调正确')).toBeTruthy()
     expect(screen.queryByText('再拼一次')).toBeNull()
+    expect(mark.mock.calls).toEqual([['wrong']])
     click('重新提交')
     expect(mark.mock.calls).toEqual([['wrong'], ['wrong']])
   })

@@ -5,7 +5,7 @@ import { refreshSessionStore, supabase } from '@rosie/core'
 import { Badge, Button } from '@rosie/ui/themes'
 import { bookByPage, progress, type Page } from '@rosie/workbook'
 import type { Sheet } from '../workbook-preview/sheets'
-import { selfMarked, type Practice, type Status } from '../workbook-preview/practice'
+import { canAutoCheck, selfMarked, type Practice, type Status } from '../workbook-preview/practice'
 
 export type Target = {
   owner: string
@@ -117,6 +117,7 @@ function queue(target: Target, sheet: Sheet, notify:(label:string)=>void, onSave
       draft = item
       // 重新批改已交页时所有题都已标记，仍要确认这次批改的最新快照。
       const checked = last.checked !== previous.checked && (
+        (last.checked[last.index] && canAutoCheck(sheet.questions[last.index]) && last.answers !== previous.answers) ||
         Object.keys(last.checked).some(key => last.checked[+key] && !previous.checked[+key]) ||
         item.statuses.every((status,i) => status === '选写' || last.checked[i])
       )

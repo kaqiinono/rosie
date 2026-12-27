@@ -119,6 +119,10 @@ function ScratchPadItem({
 
   const userId = user?.id
   const problemId = problem?.id
+  const activeQuestion = useRef(0)
+  useEffect(() => {
+    activeQuestion.current++
+  }, [problemId, index])
   const needsLoad = !!problemId && !!userId && !blankCanvasOnLoad && (!readOnly || !!viewAttemptId || !!attemptIdProp)
   const loading = needsLoad && loadedAttempt !== attemptIdProp
 
@@ -264,6 +268,8 @@ function ScratchPadItem({
   const handleSubmitResult = useCallback(
     async (correct: boolean | 'dont_know', snapshot: unknown, canvasObjects?: ScratchObject[]) => {
       if (!user || !problem || mode !== 'practice' || submitting.current) return
+      const question = activeQuestion.current
+      const started = Date.now()
       submitting.current = true
       // The submission includes the current draft. A delayed save could open a new attempt.
       cancelPendingSave()
@@ -282,14 +288,18 @@ function ScratchPadItem({
           attemptId,
         })
         savedAttemptId = saved.attemptId
+        if (correct === true && (onAnswerCorrect || (!queueControlled && index < items.length - 1))) {
+          const remaining = 500 - (Date.now() - started)
+          if (remaining > 0) await new Promise(resolve => window.setTimeout(resolve, remaining))
+        }
       } catch (error) {
         scheduleSave()
         throw error
       } finally {
         submitting.current = false
       }
+      if (question !== activeQuestion.current || !mounted.current) return
       activeAttemptIdRef.current = null
-      if (planPractice && !mounted.current) return
       if (correct === 'dont_know') {
         onDontKnow?.()
         return
@@ -322,7 +332,6 @@ function ScratchPadItem({
       onSolve,
       onWrong,
       onDontKnow,
-      planPractice,
       onResolved,
       onAnswerCorrect,
       queueControlled,

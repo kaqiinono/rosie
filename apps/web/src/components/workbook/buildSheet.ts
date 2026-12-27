@@ -3,6 +3,7 @@ import { dailyWordScope, wordSamples } from '@rosie/chinese/daily-word-scope'
 import { isGuide, pageChoices, pageLabel, regionPolicy, type Page } from '@rosie/workbook'
 import { sheets, type Question, type Sheet } from '../workbook-preview/sheets'
 import { readingQuestions } from './reading'
+import { isSentenceRegion } from '@/lib/workbook-answer'
 
 // These prompts give only pinyin, without a sentence that could disambiguate the word.
 const homophones: Partial<Record<string,string[]>> = {
@@ -86,7 +87,7 @@ export function buildSheet(page: Page,src: string): Sheet {
   const zones: Question[] = page.regions.map(([title,crop],i) => ({
     title:page.key === 'g2a-cn-26' && i === 5 ? '七、找出不同类的词语。' : title,
     crop,fields:[{kind:'sentence',box:crop,count:1}],region:true,open:true,reference:'',
-    regionIndex:i,...regionPolicy(page.key,i),
+    regionIndex:i, sentenceBoard:isSentenceRegion(page.key,i), ...regionPolicy(page.key,i),
   }))
   const questions = choices ?? [...words,...zones]
   if (!questions.length) throw Error('本页尚未配置作答区')

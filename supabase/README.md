@@ -45,6 +45,8 @@ The backup job runs in a separate private repository. Its encryption rollout is 
 
 ## Forward migrations
 
+- `20261227034430_chinese_special_workbooks.sql`、`20261227034902_chinese_special_workbook_drills.sql` 已应用至 rosie-tokyo。回读确认两条迁移、专项与加练题单字段、版本化保存函数和账号 RLS。登录用户可执行，匿名不可执行。原 454 条手写记录、2 份自测进度的版本和两组待练题单长度保持不变，新字段初始为空对象。
+
 - `20261226071526_chinese_question_cloud_rewards.sql` 已应用至 rosie-tokyo。已回读语文结算和自测 RPC、专项与练习册及家长批改触发器、青龙分段经验和白泽分享。私有奖励表启用 RLS，客户端不能直接写入。原 453 条专项、5 份练习册进度和 1 条语文流水保留，未补发历史奖励。
 
 - `20261225070952_spirit_timed_homework_growth.sql` 已应用至 rosie-tokyo。已回读触发器、队列 RLS 和权限。55 条原有番茄记录保留，新队列为空。计时作业按 step_id 去重，在服务端同步灵宠时按实际番茄数结算。

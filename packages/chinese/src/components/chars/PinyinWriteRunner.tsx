@@ -54,12 +54,9 @@ function WriteItem({ item, onComplete }: PinyinWriteRunnerProps) {
     completeRef.current(outcome)
   }, [])
 
-  // Wrong answers reveal the word in place and keep flowing: auto-advance after
-  // 3s (same rule as 专项练习); the button still allows continuing immediately.
   useEffect(() => {
-    if (result === null) return
-    if (result !== false) return finish(result)
-    const timer = window.setTimeout(() => finish(false), 3000)
+    if (result === null || result === false) return
+    const timer = window.setTimeout(() => finish(result), 500)
     return () => window.clearTimeout(timer)
   }, [result, finish])
 
@@ -140,7 +137,6 @@ function WriteItem({ item, onComplete }: PinyinWriteRunnerProps) {
       {result === false && (
         <StickerCard tone="danger" size="sm" radius="md" className="text-center">
           <p className="text-sm font-bold text-rose-700">再想想看～正确答案是「{item.word}」</p>
-          <p role="status" className="mt-1 text-xs font-bold text-rose-400">3 秒后自动进入下一题</p>
           <Button
             type="button"
             onClick={() => finish(false)}

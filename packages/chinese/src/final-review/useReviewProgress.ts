@@ -3,21 +3,29 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '@rosie/core'
 import { refreshChineseRewards } from '../utils/chineseRewards'
-import { sourceId } from './sections'
+import { sourceId, type SectionKey } from './sections'
 import { reviewReward } from './reviewReward'
 import type { ReviewItem } from './types'
 
 export type Result = 'correct' | 'self' | 'weak' | 'wrong'
 export type Results = Record<string, Result | 'done'>
-type Progress = {
-  results: Results
+type Round = {
   queue: string[]
-  revision: number
   completed: number
   run: number
   skip: boolean
 }
-const empty: Progress = { queue: [], results: {}, revision: 0, completed: 0, run: 0, skip: true }
+type ShelfSection = SectionKey | 'picture'
+type Slot = SectionKey | `${ShelfSection}:drill`
+type Progress = {
+  results: Results
+  revision: number
+  custom: Round
+  picture: Round
+  workbooks: Partial<Record<Slot, Round>>
+}
+const fresh: Round = { queue: [], completed: 0, run: 0, skip: true }
+const empty: Progress = { results: {}, revision: 0, custom: fresh, picture: { ...fresh, skip: false }, workbooks: {} }
 
 function savedMarks(practiced: Record<string, boolean>, results: Results) {
   const marks: Results = {}
@@ -39,16 +47,15 @@ export function useReviewProgress(userId: string, pictureOnly = false, sharedIds
     async function load() {
       try {
         const { data, error } = await supabase.from('chinese_final_review')
-          .select('results,practiced,queue,picture_queue,revision,completed_count,picture_completed_count,queue_run,picture_run,queue_skip')
+          .select('results,practiced,queue,picture_queue,revision,completed_count,picture_completed_count,queue_run,picture_run,queue_skip,workbooks')
           .eq('book', 'g2a').eq('user_id', userId).maybeSingle()
         if (error) throw error
         if (current) {
           setProgress(data ? {
             results: savedMarks(data.practiced ?? {}, data.results), revision: data.revision,
-            completed: pictureOnly ? data.picture_completed_count : data.completed_count,
-            run: pictureOnly ? data.picture_run : data.queue_run,
-            skip: !pictureOnly && data.queue_skip,
-            queue: pictureOnly ? data.picture_queue : data.queue,
+            custom: { completed: data.completed_count, run: data.queue_run, skip: data.queue_skip, queue: data.queue },
+            picture: { completed: data.picture_completed_count, run: data.picture_run, skip: false, queue: data.picture_queue },
+            workbooks: data.workbooks ?? {},
           } : empty)
           setError('')
         }
@@ -68,48 +75,59 @@ export function useReviewProgress(userId: string, pictureOnly = false, sharedIds
     return merged
   }, [progress, sharedIds, pictureOnly])
 
-  async function save(queue: string[], result: Results = {}, skip = true, scored?: ReviewItem) {
-    if (lock.current || !progress) return false
-    lock.current = true
-    setSaving(true)
-    try {
-      const id = Object.keys(result)[0]
-      const current = id && progress.queue.find(key => sourceId(key) === sourceId(id))
-      if (id && !current) throw new Error('Missing question')
-      const value = result[id]
-      const mark = value === 'weak' || value === 'wrong' ? value : 'done'
-      const advance = current && current === progress.queue[0] && queue.length === progress.queue.length - 1
-      const { kind, target } = scored ? reviewReward(scored) : { kind: null, target: null }
-      const { data, error } = await supabase.rpc('save_chinese_scored_review', {
-        p_kind: kind, p_target: target,
-        p_revision: progress.revision, p_picture: pictureOnly,
-        p_queue: advance ? null : queue, p_id: current ?? null,
-        p_mark: current ? mark : null, p_skip: current ? progress.skip : !pictureOnly && skip,
-      })
-      if (error) throw error
-      if (typeof data !== 'number') {
-        setError('其他页面已经更新进度。请重新加载，再继续练习。')
+  function view(section?: ShelfSection, drill = false) {
+    const slot: Slot | undefined = section && drill ? `${section}:drill` : section === 'picture' ? undefined : section
+    const picture = section ? section === 'picture' : pictureOnly
+    const state = progress ?? empty
+    const round = slot ? state.workbooks[slot] ?? fresh
+      : picture ? state.picture : state.custom
+    async function save(queue: string[], result: Results = {}, skip = true, scored?: ReviewItem, move = false) {
+      if (lock.current || !progress) return false
+      lock.current = true
+      setSaving(true)
+      try {
+        const id = Object.keys(result)[0]
+        const current = id && round.queue.find(key => sourceId(key) === sourceId(id))
+        if (id && !current) throw new Error('Missing question')
+        const value = result[id]
+        const mark = value === 'weak' || value === 'wrong' ? value : 'done'
+        const advance = current && current === round.queue[0] && queue.length === round.queue.length - 1
+        const { kind, target } = scored ? reviewReward(scored) : { kind: null, target: null }
+        const { data, error } = await supabase.rpc('save_chinese_scored_review', {
+          p_kind: kind, p_target: target,
+          p_revision: progress.revision, p_picture: picture,
+          p_queue: section ? { section, items: advance ? null : queue, move, drill } : advance ? null : queue, p_id: current ?? null,
+          p_mark: current ? mark : null, p_skip: current ? round.skip : !picture && skip,
+        })
+        if (error) throw error
+        if (typeof data !== 'number') {
+          setError('其他页面已经更新进度。请重新加载，再继续练习。')
+          return false
+        }
+        if (kind) refreshChineseRewards(userId)
+        const next: Round = current ? { ...round, queue, completed: round.completed + 1 }
+          : move ? { ...round, queue } : { queue, completed: 0, run: data, skip: !picture && skip }
+        setProgress({
+          ...progress, revision: data,
+          results: current ? { ...progress.results, [sourceId(id)]: mark } : progress.results,
+          ...(slot ? { workbooks: { ...progress.workbooks, [slot]: next } }
+            : picture ? { picture: next } : { custom: next }),
+        })
+        setError('')
+        return true
+      } catch {
+        setError('这次没有保存成功，请联网后重试。')
         return false
+      } finally {
+        lock.current = false
+        setSaving(false)
       }
-      if (kind) refreshChineseRewards(userId)
-      setProgress({
-        results: current ? { ...progress.results, [sourceId(current)]: mark } : progress.results,
-        queue, revision: data, completed: current ? progress.completed + 1 : 0,
-        run: current ? progress.run : data, skip: current ? progress.skip : !pictureOnly && skip,
-      })
-      setError('')
-      return true
-    } catch {
-      setError('这次没有保存成功，请联网后重试。')
-      return false
-    } finally {
-      lock.current = false
-      setSaving(false)
+    }
+
+    return {
+      ...round, revision: state.revision, userId, pictureOnly: picture, results, ready: !!progress, saving, error, save,
+      retry: () => { setProgress(null); setError(''); reload(value => value + 1) },
     }
   }
-
-  return {
-    ...(progress ?? empty), userId, pictureOnly, results, ready: !!progress, saving, error, save,
-    retry: () => { setProgress(null); setError(''); reload(value => value + 1) },
-  }
+  return { ...view(), workbook: view }
 }

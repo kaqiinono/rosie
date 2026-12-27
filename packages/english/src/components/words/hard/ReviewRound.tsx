@@ -17,7 +17,7 @@ type Props = {
   onClose: () => void
 }
 
-type Answer = { item: HardReviewItem; independent: boolean }
+type Answer = { item: HardReviewItem; correct: boolean; independent: boolean }
 type SaveState = 'idle' | 'pending' | 'failed' | HardReviewProgress
 
 function Summary({ answers, count }: { answers: Answer[]; count: number }) {
@@ -74,6 +74,15 @@ export default function ReviewRound({ initial, pool, save, onTextbook, onClose }
     top.current?.scrollIntoView({ block: 'start' })
   }, [index, answer])
 
+  useEffect(() => {
+    if (!answer?.correct || saving === 'pending' || saving === 'failed') return
+    const timer = window.setTimeout(() => {
+      setIndex(index + 1)
+      setSaving('idle')
+    }, 500)
+    return () => window.clearTimeout(timer)
+  }, [answer, index, saving])
+
   async function persist({ item, independent }: Answer) {
     setSaving('pending')
     try {
@@ -86,7 +95,7 @@ export default function ReviewRound({ initial, pool, save, onTextbook, onClose }
   function submit(correct: boolean, assisted: boolean, type: HardReviewQuizType) {
     if (answer) return
     const { item } = current
-    const result = { item, independent: correct && !assisted }
+    const result = { item, correct, independent: correct && !assisted }
     setAnswers(previous => [...previous, result])
     // Exactly one reinforcement pass. Seeing the answer must not advance mastery.
     if (retry) return

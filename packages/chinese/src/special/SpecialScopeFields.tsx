@@ -11,7 +11,7 @@ import { getChineseBook } from '../utils/chinese-books'
 import { specialLessonOptions, specialOrderLabels, specialUnitLabel, type SpecialScope } from './selection'
 import { specialKindLabels, specialKindsForBook } from './types'
 
-const kindIllustrations = {
+export const kindIllustrations = {
   pinyin: '/english-adventure/practice.webp',
   character: '/math-adventure/notes.webp',
   radical: '/english-adventure/words.webp',
@@ -97,28 +97,19 @@ function PracticeSelection<T extends string | number>({ title, options, selected
   </fieldset>
 }
 
-export default function SpecialScopeFields({ scope, disabled, onChange, pageFooter, review: reviewOptions }: {
-  scope: SpecialScope
+export function LessonRangeFields<T extends Pick<SpecialScope, 'book' | 'units' | 'lessonKeys'>>({
+  scope, disabled: scopeDisabled, onChange, isPage = true, picture = false,
+}: {
+  scope: T
   disabled: boolean
-  onChange: (scope: SpecialScope) => void
-  pageFooter?: ReactNode
-  review?: ReviewSelection
+  onChange: (scope: T) => void
+  isPage?: boolean
+  picture?: boolean
 }) {
-  const { book, units, lessonKeys, kinds, order } = scope
+  const { book, units, lessonKeys } = scope
   const meta = getChineseBook(book)!
   const lessonOptions = specialLessonOptions(book, units)
-  const kindOptions = specialKindsForBook(book).map(value => ({
-    value, label: specialKindLabels[value],
-    illustration: <Image src={kindIllustrations[value]} alt="" width={48} height={48} unoptimized className={illustrationClass} />,
-  }))
-  const isPage = pageFooter !== undefined
-  const review = isPage && book === 'g2a' ? reviewOptions : undefined
-  const picture = review?.mode === 'picture'
-  const scopeDisabled = disabled || picture
-  const skipPracticed = scope.skipPracticed !== false
-  const skipDescription = useId()
-
-  const selection = (
+  return (
     <>
       <PracticeSelection title="选择单元" grid={isPage ? 'units' : undefined} disabled={scopeDisabled} selected={units}
         options={meta.units.map(unit => ({ value: unit.unit, label: unit.title.split(/[·・]/)[0] }))}
@@ -146,6 +137,32 @@ export default function SpecialScopeFields({ scope, disabled, onChange, pageFoot
           <p className="text-sm text-text-secondary">请至少选一课。</p>
         )}
       </div>
+    </>
+  )
+}
+
+export default function SpecialScopeFields({ scope, disabled, onChange, pageFooter, review: reviewOptions }: {
+  scope: SpecialScope
+  disabled: boolean
+  onChange: (scope: SpecialScope) => void
+  pageFooter?: ReactNode
+  review?: ReviewSelection
+}) {
+  const { book, kinds, order } = scope
+  const kindOptions = specialKindsForBook(book).map(value => ({
+    value, label: specialKindLabels[value],
+    illustration: <Image src={kindIllustrations[value]} alt="" width={48} height={48} unoptimized className={illustrationClass} />,
+  }))
+  const isPage = pageFooter !== undefined
+  const review = isPage && book === 'g2a' ? reviewOptions : undefined
+  const picture = review?.mode === 'picture'
+  const scopeDisabled = disabled || picture
+  const skipPracticed = scope.skipPracticed !== false
+  const skipDescription = useId()
+
+  const selection = (
+    <>
+      <LessonRangeFields scope={scope} disabled={scopeDisabled} onChange={onChange} isPage={isPage} picture={picture} />
       <div className={isPage ? 'space-y-3 border-t border-kid-line pt-4' : 'space-y-2'}>
         {review && <div className="flex items-center justify-between gap-2">
           <div>

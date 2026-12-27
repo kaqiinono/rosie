@@ -29,7 +29,7 @@ function toRead(sheet: Sheet, index: number, answers: Answers) {
 export function needsReview(sheet: Sheet, i: number, state: Practice, allowUpload: boolean) {
   const q = sheet.questions[i]
   if (q.reviewOnly || q.selfOnly || hasCurrentReview(state.reviews[i], languageRubric(sheet))) return false
-  if (q.region) return allowUpload && !!state.answers[i+'-0-0']?.strokes.length
+  if (q.region) return allowUpload && assess(sheet,i,state.answers) === '待复核'
   if (sheet.readingPage && !allowUpload) return false
   return toRead(sheet,i,state.answers).length > 0 ||
     (!!q.languageTask && assess(sheet,i,state.answers) === '待复核')
@@ -69,9 +69,12 @@ export async function reviewQuestion(owner: string, sheet: Sheet, index: number,
   const selected = region ? [] : toRead(sheet,index,state.answers)
   try {
     if (region) {
+      const question = sheet.questions[index]
+      const answer = question.sentenceBoard ? state.answers[index+'-0-0']?.text.trim() || undefined : undefined
+      if (answer && !validWorkbookAnswer(answer, true)) throw new Error('invalid')
       const image = await regionImage(sheet,index,state)
       const { result,reason } = await request(owner,{
-        action:'region',image,pageKey:sheet.pageKey,regionIndex:sheet.questions[index].regionIndex,
+        action:'region',image,answer,pageKey:sheet.pageKey,regionIndex:question.regionIndex,
       },signal)
       return { edits,review: { result,reason,rubric } as Review }
     }
@@ -83,11 +86,12 @@ export async function reviewQuestion(owner: string, sheet: Sheet, index: number,
         }))), types: selected.map(c => c.field.kind),
       },signal)
       if (!Array.isArray(readings) || readings.length !== selected.length) throw new Error('invalid_output')
-      selected.forEach(({ key },i) => {
+      selected.forEach(({ key, field },i) => {
         const a = state.answers[key]!
         const vision = readings[i] as string | null
-        // Disagreement needs a human choice. Never select by comparing against the answer key.
-        const text = resolveReading({ ...a, vision })
+        // 阅读填空中尚未认准的格子只补充候选，等学生确认后再判分。
+        const confirm = sheet.readingPage && (field.kind === 'hanzi' || field.kind === 'digit') && !a.text.trim()
+        const text = confirm ? '' : resolveReading({ ...a, vision })
         edits[key] = { ...a, vision, text, visionFailed: false }
       })
     }

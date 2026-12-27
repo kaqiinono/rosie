@@ -1,4 +1,5 @@
 import type { HandwritingStroke } from '@rosie/ui'
+import type { Evidence } from '@rosie/chinese/review-material'
 import type { Summary } from '@rosie/workbook'
 import type { Field, Question, Rect, Sheet } from './sheets'
 
@@ -10,9 +11,11 @@ export type Cell = {
   offset: number
   given?: string
 }
+export type SentencePaper = NonNullable<Evidence['paper']>
 export type Entry = {
   strokes: readonly HandwritingStroke[]
   text: string
+  paper?: SentencePaper
   strokeOptions?: string[]
   reading?: boolean
   local?: string
@@ -139,8 +142,9 @@ export function assess(sheet: Sheet, index: number, answers: Answers, review?: R
   }
   if (q.reviewOnly) return entries.some(e => e?.strokes.length || e?.text.trim()) ? '待复核' : '未做'
   if (review?.pending || entries.some(e => e?.reading)) return '识别中'
+  if (entries.some(e => e?.paper?.some(m => !m.char || m.char === '□'))) return '请确认'
   if (q.region) {
-    if (!entries[0]?.strokes.length) return '未做'
+    if (!entries[0]?.strokes.length && !(q.sentenceBoard && entries[0]?.text.trim())) return '未做'
     if (q.selfOnly && !selfMarked(review)) return '待复核'
     return review?.result === '正确' ? '答对了' : review?.result === '错误' ? '再想想' : '待复核'
   }
@@ -179,13 +183,56 @@ export function assess(sheet: Sheet, index: number, answers: Answers, review?: R
 export type Status = ReturnType<typeof assess>
 export const graded = (status: Status) => status === '答对了' || status === '再想想'
 
+export function canAutoCheck(q: Question) {
+  return !!q.match && !q.open && !q.guide && !q.region && !q.stroke && !q.reviewOnly && !q.selfOnly &&
+    q.readingControl?.kind !== 'mark' && q.fields.every(field =>
+      field.kind !== 'sentence' && !field.optionalTens && !field.variableLength)
+}
+
+// 只由本次作答触发，恢复进度、切题和预览既有答案都不能触发结算。
+export function autoCheck(sheet: Sheet, state: Practice, index: number) {
+  const q = sheet.questions[index]
+  if (!canAutoCheck(q) || state.reviews[index]?.manualId) return state
+  const checked = forCheck(sheet, state, [index])
+  const status = assess(sheet, index, checked.answers)
+  if (!graded(status) && status !== '换个算式') return checked
+  // 拼音输入仍可能是半个音节。完整带调音节或题目接受的数字声调才可提交。
+  if (status !== '答对了' && cells(q,index).some(({field,key}) => field.kind === 'pinyin' &&
+    !field.syllables?.includes(state.answers[key]?.text ?? '') &&
+    !/^[a-zü]+[1-5]$/i.test(state.answers[key]?.text.trim() ?? ''))) return state
+  return { ...checked, checked: { ...state.checked, [index]: true } }
+}
+
+export function nextAutoQuestion(sheet: Sheet, state: Practice, autoSkip: boolean) {
+  for (let i = state.index + 1; i < sheet.questions.length; i++) {
+    const status = assess(sheet,i,state.answers,state.reviews[i])
+    if (!(state.checked[i] && graded(status)) && !(autoSkip && status === '选写')) return i
+  }
+  return -1
+}
+
 export function questionLabel(status: Status, checked: boolean) {
   return !checked && (graded(status) || status === '待复核' || status === '换个算式') ? '已填' : status
 }
 
-// 手写转录只在检查后展示。自己输入的文字始终可见。
-export function visibleText(entry: Entry | undefined, checked: boolean) {
-  return entry?.strokes.length && !entry.confirmed && !checked ? '' : entry?.text ?? ''
+// 固定格和阅读填空实时展示转录。手动确认的文字始终可见。
+export function visibleText(entry: Entry | undefined, showInk: boolean) {
+  return entry?.strokes.length && !entry.confirmed && !showInk ? '' : entry?.text ?? ''
+}
+
+export function inkCandidates(entry: Entry) {
+  return Array.from(new Set([entry.vision, entry.trace, entry.ocr, entry.word, ...(entry.candidates ?? [])]
+    .filter((value): value is string => !!value))).slice(0, 4)
+}
+
+// 只在本题向后找空格。可变长度的词只展开当前词的续写格。
+export function nextReadingBlank(list: Cell[], answers: Answers, from: number) {
+  return list.findIndex((cell, i) => {
+    if (i <= from || cell.given) return false
+    if (cell.field.variableLength && cell.offset > 0 && cell.field !== list[from].field) return false
+    const entry = answers[cell.key]
+    return !entry?.strokes.length && !entry?.text.trim()
+  })
 }
 
 export function canAdvanceHanzi(q: Question) {
@@ -215,13 +262,8 @@ export function advanceHanzi(sheet: Sheet, state: Practice, cell: Cell, autoSkip
   if (empty) return { ...state, active: empty.offset }
   if (assess(sheet,index,answers) !== '答对了') return state
   const checked = { ...state.checked, [index]: true }
-  let next = index + 1
-  while (next < sheet.questions.length) {
-    const status = assess(sheet,next,answers,state.reviews[next])
-    if (!(checked[next] && graded(status)) && !(autoSkip && status === '选写')) break
-    next++
-  }
-  return next < sheet.questions.length ? { ...state, checked, index: next, active: 0 } : { ...state, checked }
+  const next = nextAutoQuestion(sheet,state,autoSkip)
+  return next >= 0 ? { ...state, checked, index: next, active: 0 } : { ...state, checked }
 }
 
 export function summarize(sheet: Sheet, state: Practice) {

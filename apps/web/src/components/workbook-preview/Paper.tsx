@@ -52,7 +52,7 @@ function PaperCell({ cell, entry, selected, status, select, write, region, showG
     stroke.current = []
     setDraft([])
   }
-  const text = cell.given ? (showGiven ? cell.given : '○') : visibleText(entry,!!status)
+  const text = cell.given ? (showGiven ? cell.given : '○') : region ? '' : visibleText(entry,!!status)
   const ink = cell.given ? [] : entry?.strokes ?? []
   const label = '第' + (cell.question+1) + '题，' + (cell.given ? '选写格 ' : '') + (text || (ink.length ? '已书写' : '空白'))
   return <g role="button" aria-label={label} tabIndex={0} style={{ cursor: writable ? 'crosshair' : 'pointer', touchAction: writable ? 'none' : 'auto' }}

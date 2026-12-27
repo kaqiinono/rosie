@@ -15,6 +15,7 @@ const tones = ['一声', '二声', '三声', '四声', '轻声']
 const strokes = ['M3 10H21', 'M4 15L20 5', 'M3 6L12 14L21 6', 'M4 5L20 15']
 
 type Props = {
+  autoAdvance?: boolean
   item: ReviewItem
   spelling: NonNullable<ReviewItem['spelling']>
   saving: boolean
@@ -140,13 +141,23 @@ export function SpellingPractice(props: Props) {
   return <Attempt key={attempt} {...props} attempt={attempt} repeat={() => setAttempt(n => n + 1)} />
 }
 
-function Attempt({ item, spelling, remaining, completed, draftKey, saving, onMark, onContinue, knowledge,
+function Attempt({ item, autoAdvance = true, spelling, remaining, completed, draftKey, saving, onMark, onContinue, knowledge,
   attempt, repeat }: Props & { attempt: number; repeat: () => void }) {
   const rows = useMemo(() => spellingRows(item, attempt + ':' + (draftKey ?? item.id)), [item, attempt, draftKey])
   const { draft, update, failed } = useReviewDraft(item, attempt ? undefined : draftKey, rows)
   const state = draft.spelling ?? initialSpelling(rows)
   const { active, entries, checked } = state
   const top = useRef<HTMLDivElement>(null)
+  const autoNext = useRef(false)
+  useEffect(() => {
+    if (!autoAdvance || !autoNext.current || !checked || saving || !onContinue) return
+    const timer = window.setTimeout(() => {
+      if (!autoNext.current) return
+      autoNext.current = false
+      onContinue()
+    }, 500)
+    return () => window.clearTimeout(timer)
+  }, [checked, saving, onContinue, autoAdvance])
   useEffect(() => {
     top.current?.scrollIntoView?.({ block: 'start' })
   }, [active, checked])
@@ -154,7 +165,15 @@ function Attempt({ item, spelling, remaining, completed, draftKey, saving, onMar
   if (!row) return <p role="alert">这道题的读音需要核对，请退出后重新选择。</p>
   const missing = rows.findIndex((r, i) => !complete(r, entries[i]))
   function change(entry: Entry) {
-    update({ spelling: { ...state, entries: entries.map((prior, i) => active === i ? entry : prior) } })
+    const next = entries.map((prior, i) => active === i ? entry : prior)
+    const empty = rows.findIndex((r, i) => !complete(r,next[i]))
+    update({ spelling: { ...state, entries: next, checked: empty < 0,
+      active: empty >= 0 && complete(row,entry) ? empty : active } })
+    if (empty < 0 && !attempt && !onContinue && !saving) {
+      const correct = gradeSpelling(rows,next).every(c => c.lettersOK && c.toneOK)
+      autoNext.current = correct
+      onMark(correct ? 'correct' : 'wrong')
+    }
   }
   function focusChar(index: number) {
     update({ spelling: { ...state, active: index } })
@@ -183,7 +202,7 @@ function Attempt({ item, spelling, remaining, completed, draftKey, saving, onMar
         {knowledge}
         {onContinue ? <>
           <Button type="button" color="orange" size="3" variant="soft" onClick={repeat}>再拼一次</Button>
-          <Button type="button" color="orange" size="3" onClick={onContinue}>{advance}</Button>
+          <Button type="button" color="orange" size="3" onClick={() => { autoNext.current = false; onContinue() }}>{advance}</Button>
         </> : <Button type="button" color="orange" size="3" disabled={saving} loading={saving} onClick={submit}>
           {saving ? '保存中' : '重新提交'}
         </Button>}

@@ -50,11 +50,14 @@ describe('剑桥语法练习', () => {
     expect(result).toHaveBeenCalledWith(0, 1, 1)
   })
 
-  it('保留可以用原词组完成的排序题', () => {
+  it('排序题选完最后一个词组时自动判分', () => {
     const result = show({ ...question, prompt: '(a box / I / have)', answer: 'I have a box.' })
-    for (const name of ['I', 'have', 'a box', '检查答案']) {
+    for (const name of ['I', 'have']) {
       fireEvent.click(screen.getByRole('button', { name }))
     }
+    expect(result).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'a box' }))
+    expect(result).toHaveBeenCalledTimes(1)
     expect(result).toHaveBeenCalledWith(0, 1, 1)
   })
 

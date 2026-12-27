@@ -2,10 +2,13 @@
 
 import { useEffect, useState } from 'react'
 import { loadFormalHistory, specialKindLabels, type FormalMistake } from '../special/client'
+import type { WorkbookRange } from '../special/selection'
+import type { WritingBook } from '../special/types'
 import { dailyWordScope } from './dailyScope'
 import type { ReviewItem } from './types'
 
 type FormalHistory = {
+  books?: WritingBook[]
   sharedIds?: string[]
   pendingCount: number
   resumeId?: string
@@ -56,27 +59,27 @@ export function formalRetry({ id, question, indices }: FormalMistake): ReviewIte
   }
 }
 
-export function useFormalHistory(userId: string, revision = 0) {
-  const [snapshot, setSnapshot] = useState<{ owner: string; revision: number; history: FormalHistory }>()
+export function useFormalHistory(userId: string, revision = 0, range?: WorkbookRange) {
+  const [snapshot, setSnapshot] = useState<{ owner: string; revision: number; range?: WorkbookRange; history: FormalHistory }>()
   const [request, reload] = useState(0)
   useEffect(() => {
     if (!userId) return
     const controller = new AbortController()
-    void loadFormalHistory(userId, controller.signal).then(({ mistakes, missed = [], ...summary }) => {
+    void loadFormalHistory(userId, controller.signal, range).then(({ mistakes, missed = [], ...summary }) => {
       if (controller.signal.aborted) return
       const items = mistakes.map(formalRetry).filter((item): item is ReviewItem => !!item)
       const catchUp = missed.flatMap(row => {
         const item = formalRetry({ ...row, id: 'missed-' + row.id })
         return item ? [{ ...item, group: '补写漏练字' }] : []
       })
-      setSnapshot({ owner: userId, revision, history: { ...summary, mistakes: items, missed: catchUp } })
+      setSnapshot({ owner: userId, revision, range, history: { ...summary, mistakes: items, missed: catchUp } })
     }).catch(() => {
       if (!controller.signal.aborted) setSnapshot({
-        owner: userId, revision, history: { ...empty, error: '暂时没能读取正式专项记录。可以先复习清单，稍后再试。' },
+        owner: userId, revision, range, history: { ...empty, error: '暂时没能读取正式专项记录。可以先复习清单，稍后再试。' },
       })
     })
     return () => controller.abort()
-  }, [userId, request, revision])
-  const history = snapshot?.owner === userId && snapshot.revision === revision ? snapshot.history : { ...empty, loading: true }
+  }, [userId, request, revision, range])
+  const history = snapshot?.owner === userId && snapshot.revision === revision && snapshot.range === range ? snapshot.history : { ...empty, loading: true }
   return { ...history, retry: () => { setSnapshot(undefined); reload(n => n + 1) } }
 }

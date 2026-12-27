@@ -45,7 +45,8 @@ export async function finishGrading(owner: string, saved: SpecialAttempt, submit
 type Reservation = { scope: string; id: string; afterId?: string; ready?: SpecialStartResult }
 
 /** Keep the same reservation through a retry, including when a submission already reserved the next question. */
-export function useSpecialRequests(owner: string, scope: SpecialScope, attempt: SpecialAttempt | null) {
+export function useSpecialRequests(owner: string, scope: SpecialScope, attempt: SpecialAttempt | null,
+  onSaved?: (saved: SpecialAttempt) => void) {
   const pending = useRef<Reservation | null>(null)
   const preview = useRef<{ afterId: string; value: SpecialNextPreview } | null>(null)
   const writingId = attempt?.cells === null && !attempt.upcoming ? attempt.id : null
@@ -62,7 +63,7 @@ export function useSpecialRequests(owner: string, scope: SpecialScope, attempt: 
   const clearReservation = useCallback(() => { pending.current = null }, [])
   const requestFor = useCallback((restart: boolean) => {
     const key = JSON.stringify([scope.book, scope.units, scope.kinds, scope.order, scope.lessonKeys,
-      scope.skipPracticed !== false, scope.recitation, restart])
+      scope.skipPracticed !== false, scope.recitation, scope.workbook, restart])
     if (pending.current?.scope !== key) pending.current = { scope: key, id: crypto.randomUUID() }
     return pending.current
   }, [scope])
@@ -86,6 +87,7 @@ export function useSpecialRequests(owner: string, scope: SpecialScope, attempt: 
     const saved = await submitPractice(owner, current.id, cells, request.id, prepared,
       AbortSignal.timeout?.(current.question.choice ? 15_000 : 25_000))
     if (saved.attempt.cells) clearWritingDraft(owner, current.id)
+    onSaved?.(saved.attempt)
     chineseSpecialPlanProgressStore.invalidate(owner)
     const progress = saved.attempt.progress
     if (progress && progress.total > 0 && progress.completed >= progress.total) {

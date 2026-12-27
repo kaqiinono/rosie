@@ -2,8 +2,8 @@ import type { WritingDraft } from './writingDraft'
 import { supabase } from '@rosie/core'
 import { refreshChineseRewards } from '../utils/chineseRewards'
 import type { ChineseBookSlug } from '../utils/chinese-books'
-import type { SpecialScope } from './selection'
-import type { GradedCell, SpecialAttempt, SpecialCell, SpecialStartResult, SpecialNextPreview, SpecialSubmitResult } from './types'
+import type { SpecialScope, WorkbookRange } from './selection'
+import type { WritingBook, GradedCell, SpecialAttempt, SpecialCell, SpecialStartResult, SpecialNextPreview, SpecialSubmitResult } from './types'
 
 export { specialKindLabels } from './types'
 
@@ -46,9 +46,15 @@ export function loadOverview(owner: string, book: ChineseBookSlug, signal: Abort
 }
 
 export type FormalMistake = Pick<SpecialAttempt, 'id' | 'question'> & { indices: number[] }
-export function loadFormalHistory(owner: string, signal: AbortSignal) {
-  return request<{ pendingCount: number; sharedIds?: string[]; resumeId?: string; completed: number; mistakes: FormalMistake[]; missed: FormalMistake[] }>(
-    owner, '?formalHistory=1', undefined, signal,
+export function loadFormalHistory(owner: string, signal: AbortSignal, range?: WorkbookRange) {
+  const query = new URLSearchParams({ formalHistory: '1' })
+  if (range) {
+    query.set('books', '1')
+    query.set('units', range.units.join(','))
+    if (range.lessonKeys) query.set('lessonKeys', range.lessonKeys.join(','))
+  }
+  return request<{ pendingCount: number; books?: WritingBook[]; sharedIds?: string[]; resumeId?: string; completed: number; mistakes: FormalMistake[]; missed: FormalMistake[] }>(
+    owner, '?' + query, undefined, signal,
   )
 }
 

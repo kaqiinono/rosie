@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { AppDialog } from '@rosie/ui'
 import { Button } from '@rosie/ui/themes'
 import { chineseSpecialPlanProgressStore } from '../special/plans'
@@ -11,18 +11,32 @@ import { chooseRound, isPictureWriting, resultOf, sourceId } from './sections'
 import type { ReviewItem } from './types'
 import type { useReviewProgress } from './useReviewProgress'
 
-export function useTrainingRound(items: ReviewItem[], progress: ReturnType<typeof useReviewProgress>,
-  historyPending: boolean, onSharedProgress?: () => void) {
+type RoundOptions = {
+  autoAdvance?: boolean
+  workbook?: {
+    title: string
+    trigger: HTMLElement | null
+    onClose: () => void
+    menu: (active: ReviewItem, disabled: boolean) => ReactNode
+    completed: number
+  }
+}
+
+type RoundProgress = ReturnType<ReturnType<typeof useReviewProgress>['workbook']>
+
+export function useTrainingRound(items: ReviewItem[], progress: RoundProgress,
+  historyPending: boolean, onSharedProgress?: () => void, { workbook, autoAdvance = true }: RoundOptions = {}) {
   const { results, ready, saving, error, save } = progress
   const [writingBusy, setWritingBusy] = useState(false)
   const [sentToParent, setSentToParent] = useState(false)
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(!!workbook)
   // 拼音在点提交时就结算。题单先推进，反馈仍停在原题，直到孩子主动继续。
   const [feedbackId, setFeedbackId] = useState<string>()
   const sharedProgressChanged = useRef(false)
   function close() {
     setFeedbackId(undefined)
     setOpen(false)
+    workbook?.onClose()
     setSentToParent(false)
     if (sharedProgressChanged.current) {
       sharedProgressChanged.current = false
@@ -31,7 +45,7 @@ export function useTrainingRound(items: ReviewItem[], progress: ReturnType<typeo
   }
   const [replacement, setReplacement] = useState<{ ids: string[]; skip: boolean; repeat?: boolean } | null>(null)
   const [finished, setFinished] = useState(false)
-  const returnFocus = useRef<HTMLElement | null>(null)
+  const returnFocus = useRef<HTMLElement | null>(workbook?.trigger ?? null)
   // 历史题号继续有效。升级后的同一题按同一个知识点展示进度。
   const byId = useMemo(() => new Map([...items, ...exerciseBank(items)].map(item => [item.id, item])), [items])
   const queue = progress.queue.filter(id => byId.has(id) && (!progress.skip || !resultOf(id, results)))
@@ -40,7 +54,7 @@ export function useTrainingRound(items: ReviewItem[], progress: ReturnType<typeo
   const submitted = !!feedback && !progress.queue.includes(feedback.id)
   const done = finished || (submitted && !queue.length)
   // 旧轮次可能已完成被移除的双图题，显示总量不超过当前原卷题数。
-  const completed = progress.pictureOnly
+  const completed = workbook ? workbook.completed : progress.pictureOnly
     ? Math.min(progress.completed ?? 0, Math.max(0, items.length - queue.length))
     : progress.completed ?? 0
   const waiting = historyPending && (progress.skip || progress.queue.some(id => id.startsWith('retry-')))
@@ -88,8 +102,9 @@ export function useTrainingRound(items: ReviewItem[], progress: ReturnType<typeo
     if (disabled || !list.length) return
     returnFocus.current = document.activeElement as HTMLElement
     const ids = exerciseBank(list).map(item => item.id)
-    if (queue.length && ids.join('|') !== queue.join('|')) setReplacement({ ids, skip })
-    else if (queue.length) resume()
+    if (queue.length && (ids.join('|') !== queue.join('|') || (!progress.pictureOnly && progress.skip !== skip))) {
+      setReplacement({ ids, skip })
+    } else if (queue.length) resume()
     else void start(ids, skip)
   }
 
@@ -101,7 +116,7 @@ export function useTrainingRound(items: ReviewItem[], progress: ReturnType<typeo
   </div>
 
   const dialogs = <>
-    <AppDialog title={finished ? '练习完成' : active?.spelling ? '拼音拼写' : active && isPictureWriting(active) ? '看图写话' : '分项自测'} presentation="bottom-drawer"
+    <AppDialog title={finished ? '练习完成' : workbook ? workbook.title : active?.spelling ? '拼音拼写' : active && isPictureWriting(active) ? '看图写话' : '分项自测'} presentation="bottom-drawer"
       open={open} returnFocusRef={returnFocus} closeDisabled={saving || writingBusy} onOpenChange={value => value ? setOpen(true) : close()}
       footer={<div className="flex flex-wrap items-center justify-between gap-2">
         {error ? retry : <span className="text-sm text-text-secondary">
@@ -109,12 +124,13 @@ export function useTrainingRound(items: ReviewItem[], progress: ReturnType<typeo
         </span>}
         <Button disabled={saving || writingBusy} color="gray" variant="soft" onClick={close}>{done ? '返回' : '稍后续练'}</Button>
       </div>}>
-      {active && <div className="mb-2 flex justify-end">
+      {active && <div className="mb-2 flex flex-wrap items-center justify-end gap-2">
+        {workbook?.menu(active, saving || writingBusy || !!feedback)}
         <FavoriteButton question={{ book:'g2a', question_key:'review:' + active.id,
           category: active.story ? '看图写话' : topics[active.topic][0], title: active.title + ' · ' + active.prompt,
           payload:{ type:'review', item:active, ...reviewReward(active) } }} />
       </div>}
-      {active ? <ReviewPractice key={active.id} owner={progress.userId} onWritingBusy={setWritingBusy} item={active} saving={saving} remaining={queue.length} completed={completed} draftKey={draftKey}
+      {active ? <ReviewPractice autoAdvance={autoAdvance} key={active.id} owner={progress.userId} onWritingBusy={setWritingBusy} item={active} saving={saving} remaining={queue.length} completed={completed} draftKey={draftKey}
         onContinue={submitted ? () => {
           setFeedbackId(undefined)
           if (!queue.length) setFinished(true)
@@ -135,26 +151,24 @@ export function useTrainingRound(items: ReviewItem[], progress: ReturnType<typeo
             }
             if (!active.spelling && queue.length === 1) setFinished(true)
           }
-        }} /> : <p className="py-6 text-center">{finished ? '练习已保存。需要巩固的题可以在“错题重练”中找到。' : '题目已调整，请重新选择。'}</p>}
+        }} /> : <p className="py-6 text-center">{finished ? '练习已保存。需要巩固的题可以在“错题重练”中找到。' : workbook && !queue.length ? '本轮已练完，返回目录可以再练一轮。' : '题目已调整，请重新选择。'}</p>}
     </AppDialog>
     <AppDialog title={replacement?.repeat ? '这些题已经练过了' : '上次练习还没完成'} presentation="bottom-drawer" compactBottomDrawer
       open={!!replacement} returnFocusRef={returnFocus} closeDisabled={saving} onOpenChange={v => { if (!v) setReplacement(null) }}>
       {queue.length ? <p>上次还剩 {queue.length} 题。换题后会保留已练记录，清除当前题的草稿。</p> :
         <p>所选题目都已完成，可以再练一次。</p>}
       <div className="my-4 flex flex-wrap gap-3">
-        <Button disabled={saving} onClick={() => { setReplacement(null); if (queue.length) setOpen(true) }}>
-          {queue.length ? '继续上次' : '返回'}
-        </Button>
-        <Button disabled={saving} color="orange" variant="soft" onClick={() => replacement && start(replacement.ids, replacement.skip)}>
+        <Button disabled={saving} color="orange" onClick={() => replacement && start(replacement.ids, replacement.skip)}>
           {replacement?.repeat ? '再练一次' : '按新范围开始'}
         </Button>
+        <Button disabled={saving} color="gray" variant="soft" onClick={() => setReplacement(null)}>取消</Button>
       </div>
       {error && retry}
     </AppDialog>
   </>
   return {
-    dialogs, resume, practice, practiceInOrder, disabled,
-    completed, total: completed + queue.length,
+    dialogs, resume, practice, practiceInOrder, disabled, open: open || !!replacement,
+    nextItem: byId.get(queue[0]), completed, total: completed + queue.length,
     remaining: waiting ? 0 : queue.length,
     alert: error && !open && !replacement ? retry : null,
   }

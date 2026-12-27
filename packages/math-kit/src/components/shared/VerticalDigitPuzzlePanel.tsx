@@ -394,12 +394,12 @@ export default function VerticalDigitPuzzlePanel({
   const [locked, setLocked] = useState(false)
 
   const [previous, setPrevious] = useState({ spec, readonly, initialFills })
-  if (
-    previous.spec !== spec ||
-    previous.readonly !== readonly ||
-    previous.initialFills !== initialFills
-  ) {
+  const puzzleChanged = previous.spec !== spec || previous.readonly !== readonly
+  if (puzzleChanged || previous.initialFills !== initialFills) {
     setPrevious({ spec, readonly, initialFills })
+  }
+  // The scratch pad echoes our edit back as its draft. Keep the current focus and grade.
+  if (puzzleChanged || (previous.initialFills !== initialFills && initialFills !== fills)) {
     setFills(initialFills ?? {})
     setGraded(false)
     setLocked(false)
@@ -424,6 +424,10 @@ export default function VerticalDigitPuzzlePanel({
     onFillsChange?.(updated)
     notifyChange()
 
+    if (!deferGrading && allBlanksFilled(spec, updated)) {
+      handleCheck(updated)
+      return
+    }
     const idx = blanks.findIndex((b) => b.id === id)
     const next = blanks[idx + 1]
     if (next) setActive({ rowKey: next.rowKey, col: next.col })
@@ -440,16 +444,16 @@ export default function VerticalDigitPuzzlePanel({
     notifyChange()
   }
 
-  const handleCheck = () => {
-    if (readonly || locked || deferGrading || !complete) return
-    const ok = evaluateVerticalPuzzle(spec, fills)
+  function handleCheck(answer: VerticalPuzzleFills) {
+    if (readonly || disabled || locked || deferGrading) return
+    const ok = evaluateVerticalPuzzle(spec, answer)
     setGraded(true)
-    onSubmit(fills)
+    onSubmit(answer)
     if (ok) setLocked(true)
   }
 
   const handleAction = () => {
-    if (complete) handleCheck()
+    if (complete) handleCheck(fills)
     else {
       const idx = blanks.findIndex((b) => b.rowKey === active?.rowKey && b.col === active?.col)
       for (let i = idx + 1; i < blanks.length; i++) {
@@ -510,7 +514,7 @@ export default function VerticalDigitPuzzlePanel({
         disabled={disabled || locked}
         onDigit={handleDigit}
         onDelete={handleDelete}
-        onAction={deferGrading && complete ? undefined : handleAction}
+        onAction={(deferGrading || graded) && complete ? undefined : handleAction}
       />
     </div>
   )

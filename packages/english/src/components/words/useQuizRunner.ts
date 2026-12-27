@@ -43,7 +43,7 @@ export interface QuizRunnerOptions {
   onCommit: (info: QuizCommitInfo) => void
   /** 用户按"下一题"或自动 advance 时调用 */
   onAdvance: () => void
-  /** 拼写、字母挖空答对后的切题间隔，选择题统一保留短暂反馈。 */
+  /** 答对后的切题间隔。 */
   autoAdvanceMs?: number
   /** 此题是否允许 retry（默认 true；闪现卡等 rescueRole 应传 false） */
   allowRetry?: boolean
@@ -79,7 +79,7 @@ export function useQuizRunner({
   question,
   onCommit,
   onAdvance,
-  autoAdvanceMs = 600,
+  autoAdvanceMs = 500,
   allowRetry = true,
   resumeMiss,
   onMiss,
@@ -114,6 +114,7 @@ export function useQuizRunner({
 
   const onCommitRef = useRef(onCommit)
   const onAdvanceRef = useRef(onAdvance)
+  const advanceTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   useEffect(() => {
     onCommitRef.current = onCommit
   }, [onCommit])
@@ -123,14 +124,13 @@ export function useQuizRunner({
 
   const answered = attempt === 'done'
   const choice = question && question.type !== 'C' && question.type !== 'D'
-  const advanceDelay = choice ? CHOICE_FEEDBACK_MS : autoAdvanceMs
 
   useEffect(() => {
     if (answered && wasCorrect === true) {
-      const t = setTimeout(() => onAdvanceRef.current(), advanceDelay)
-      return () => clearTimeout(t)
+      advanceTimer.current = setTimeout(() => onAdvanceRef.current(), autoAdvanceMs)
+      return () => clearTimeout(advanceTimer.current)
     }
-  }, [answered, wasCorrect, advanceDelay])
+  }, [question, answered, wasCorrect, autoAdvanceMs])
 
   useEffect(() => {
     if (!showingMiss) return
@@ -194,6 +194,7 @@ export function useQuizRunner({
   }, [])
 
   const requestAdvance = useCallback(() => {
+    clearTimeout(advanceTimer.current)
     onAdvanceRef.current()
   }, [])
 

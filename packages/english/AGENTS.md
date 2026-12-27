@@ -20,8 +20,10 @@ ID for each fresh quiz. `PracticePetReward` uses the confirmed moon total for th
 completed round, including extra questions, after any required plan save.
 During practice, `sessionMoons` passes the confirmed round total to the EXP badge.
 Each pair of moons lights one segment and ten moons give one base EXP. Results use
-server daily gains. A/B/E/F choices commit immediately and show feedback for 300 ms
-before advancing or showing a plan answer card. C/D keep their spelling timing.
+server daily gains. A/B/E/F choices commit immediately. C/D commit on a full tile row or an
+accepted shorter spelling. Correct answers advance after 500 ms. Misses keep the retry
+or answer card. Hard words and vocabulary review wait for required saves before advancing.
+Grammar sentence builders grade on the last cue in practice. Assessments retain deferred grading.
 
 ## English writing
 

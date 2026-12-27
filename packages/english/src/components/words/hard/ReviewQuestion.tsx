@@ -44,7 +44,6 @@ function Meaning({ item }: { item: HardReviewItem }) {
 }
 
 export default function ReviewQuestion({ item, choices, retry, onAnswer }: Props) {
-  const [selected, setSelected] = useState('')
   const [initialShown, setInitialShown] = useState(false)
   const [heardHint, setHeardHint] = useState(false)
   const [answer, setAnswer] = useState<{ value: string; correct: boolean }>()
@@ -119,12 +118,10 @@ export default function ReviewQuestion({ item, choices, retry, onAnswer }: Props
     </StickerCard>
     {type === 'C'
       ? <SpellTiles word={term} entry={entry} answered={false} isCorrect={null} onSubmit={submit} buttonStyle="jelly" />
-      : <AnswerChoiceGroup label={prompt} optionLang="en" options={options} value={selected}
-          onValueChange={setSelected} reserveFeedbackSpace={false} layout={options.length === 3 ? 'grid' : 'list'} />}
+      : <AnswerChoiceGroup label={prompt} optionLang="en" options={options} value=""
+          onValueChange={id => submit(options.find(option => option.id === id)?.label ?? '')} reserveFeedbackSpace={false} layout={options.length === 3 ? 'grid' : 'list'} />}
     <div className="flex flex-wrap justify-between gap-3">
       <Button type="button" variant="soft" color="gray" size="3" onClick={() => submit('')}>不知道</Button>
-      {type !== 'C' && <Button type="button" size="3" disabled={!selected}
-        onClick={() => submit(options.find((option) => option.id === selected)?.label ?? '')}>确认答案</Button>}
     </div>
   </div>
 }
