@@ -1,5 +1,5 @@
 import type { CalcProblemState, CalcQuestion, MixedOp } from '@rosie/core'
-import type { CalcBlock } from './calc-blocks'
+import { constrainedSignatures, multiDivisionSampler, type CalcBlock } from './calc-blocks'
 import { parseSignature } from './calc-ast'
 import { addHasCarry, subHasBorrow } from './calc-block-gens'
 import { conceptKeyOf } from './calc-concept-key'
@@ -11,6 +11,7 @@ import { isReorderSkeleton } from './calc-reorder'
 import { replayQuestion } from './calc-question-replay'
 import { mixedStructureModels, structureCoverageModels } from './calc-structure-coverage'
 import type { MixingStage } from './calc-progression'
+import { createVariety } from './calc-variety'
 
 export type Source =
   | { kind: 'block'; block: CalcBlock; adaptiveLane?: 'next' }
@@ -22,6 +23,7 @@ export interface SelectionContext {
   reserved: Set<string>
   recentSignatures: Set<string>
   recentConcepts: Set<string>
+  variety?: ReturnType<typeof createVariety>
   today: string
   structureCells?: Map<string, Set<string>>
 }
@@ -31,14 +33,18 @@ export type RecentRound = { questionLog?: { signature?: string }[] }
 export function recentPractice(sessions: RecentRound[] = []) {
   const recentSignatures = new Set<string>()
   const recentConcepts = new Set<string>()
+  const recentFacts: string[] = []
   for (const session of sessions.slice(0, 3)) {
+    const round = new Set<string>()
     for (const { signature } of session.questionLog ?? []) {
       if (!signature) continue
+      round.add(signature)
       recentSignatures.add(signature)
       recentConcepts.add(conceptKeyOf(signature))
     }
+    recentFacts.push(...round)
   }
-  return { recentSignatures, recentConcepts }
+  return { recentSignatures, recentConcepts, recentFacts }
 }
 
 // New / weak / maintenance / due. Randomized rounding leaves even one-slot
@@ -94,7 +100,10 @@ export function sourceMatches(source: Source, state: CalcProblemState) {
 
 /** Sample several valid proposals and prefer missing or less common structure
  * cells. Re-score after each pick so the whole round fills different gaps. */
-function structureSampler(source: Source, history: CalcProblemState[], context: SelectionContext) {
+function structureSampler(
+  source: Source, history: CalcProblemState[], context: SelectionContext,
+  variety: ReturnType<typeof createVariety>,
+) {
   const model = source.kind === 'block'
     ? structureCoverageModels().find((item) => item.id === source.block.id)
     : mixedStructureModels([source.op])[0]
@@ -113,20 +122,50 @@ function structureSampler(source: Source, history: CalcProblemState[], context: 
       }
     }
   }
+  const block = source.kind === 'block' ? source.block : undefined
+  // Three rounds can span a whole small pool. Keep recent formulas behind
+  // equally varied choices, but below the cost of repeating an answer today.
+  const cooldownWeight = block?.candidatePairs ? 3 : 10
+  function historyCost(signature: string) {
+    return (context.covered.has(signature) ? 1000 : 0) + cooldown(signature, context) * cooldownWeight
+  }
+  // div:multi already restricts each draw to the least-used quotient groups.
+  const signatures = block?.candidatePairs ? constrainedSignatures(block) : undefined
+  const pool = signatures?.map(signature => ({
+    question: replayQuestion({ signature, blockId: block?.id, level: 0 })!,
+    keys: model?.classify(signature) ?? [],
+    cost: historyCost(signature),
+  }))
+  // A two-example factor (e.g. ×9 without carry) must not get the same
+  // repeated coverage pressure as a factor with dozens of possible facts.
+  const capacities = new Map<string, number>()
+  for (const { keys } of pool ?? []) {
+    for (const key of keys) capacities.set(key, (capacities.get(key) ?? 0) + 1)
+  }
+  const draws = block?.group === 'fraction' ? 24 : 12
+  const gapBonus = pool || block?.group === 'fraction' ? 4 : 50
   return (used: Set<string>) => {
+    const generate = source.kind === 'mixed'
+      ? () => assembleMixed(source.op, used)
+      : source.block.id === 'div:multi' ? multiDivisionSampler(used) : source.block.generateSingle
+    if (!generate) return undefined
     let best: CalcQuestion | undefined
     let bestScore = -Infinity
     let bestKeys: string[] = []
-    for (let i = 0; i < 12; i++) {
-      const q = source.kind === 'block'
-        ? { ...source.block.generateSingle(), sourceBlockId: source.block.id }
-        : { ...assembleMixed(source.op, used), sourceMixedOpId: source.op.id }
-      const keys = model?.classify(q.signature) ?? []
-      let score = -(used.has(q.signature) ? 10000 : 0) -
-        (context.covered.has(q.signature) ? 1000 : 0) - cooldown(q.signature, context) * 10
+    for (let i = 0; i < (pool?.length ?? draws); i++) {
+      const candidate = pool?.[i]
+      const q = candidate?.question ?? (source.kind === 'block'
+        ? { ...generate(), sourceBlockId: source.block.id }
+        : { ...generate(), sourceMixedOpId: source.op.id })
+      if (candidate && used.has(q.signature)) continue
+      const keys = candidate?.keys ?? model?.classify(q.signature) ?? []
+      let score = -(used.has(q.signature) ? 10000 : 0) - (candidate?.cost ?? historyCost(q.signature))
+      score -= variety.penalty(q.signature, block?.id)
+      if (pool || block?.group === 'fraction') score += Math.random()
       for (const key of keys) {
         const n = hits.get(key) ?? 0
-        score += n ? (1 + (weakHits?.get(key) ?? 0)) / n : 50
+        const weight = Math.min(1, (capacities.get(key) ?? 12) / 12)
+        score += weight * (n ? (1 + (weakHits?.get(key) ?? 0)) / n : gapBonus)
       }
       if (score > bestScore) {
         best = q
@@ -135,7 +174,7 @@ function structureSampler(source: Source, history: CalcProblemState[], context: 
       }
     }
     for (const key of bestKeys) hits.set(key, (hits.get(key) ?? 0) + 1)
-    return best!
+    return best
   }
 }
 
@@ -149,6 +188,7 @@ export function scheduleSource(
   const blockId = source.kind === 'block' ? source.block.id : undefined
   const universe = blockId ? coverageUniverse(blockId) : null
   const used = new Set(context.reserved)
+  const variety = context.variety ?? createVariety(context.recentSignatures, used)
   const out: CalcQuestion[] = []
   const history = [...context.states.values()].filter((state) =>
     !used.has(state.signature) && sourceMatches(source, state))
@@ -173,6 +213,7 @@ export function scheduleSource(
       const q = replayQuestion(blockId ? { ...state, blockId } : state)
       if (!q) continue
       used.add(q.signature)
+      variety.remember(q.signature)
       out.push({ ...q, selectionReason: reason === 'weak' && state.status === 'lagging' ? 'lagging' : reason })
       quota--
     }
@@ -180,14 +221,15 @@ export function scheduleSource(
 
   const all = universe ? shuffleInPlace(enumerateFinite(universe.blockId)) : []
   const missing = all.filter((signature) => !context.covered.has(signature) && !used.has(signature))
-  const sample = universe ? null : structureSampler(source, history, context)
+  const sample = universe ? null : structureSampler(source, history, context, variety)
   function takeNew(quota: number) {
     while (out.length < count && quota-- > 0) {
-      const signature = missing.pop()
+      const signature = variety.draw(missing, blockId)
       const q = signature ? replayQuestion({ signature, blockId, level: 0 }) : sample?.(used)
       if (!q) break
       if (used.has(q.signature) && signature) continue
       used.add(q.signature)
+      variety.remember(q.signature)
       // Open-ended pools cannot prove a formula is unseen from a bounded history.
       out.push({ ...q, selectionReason: universe ? 'coverage' : 'random-fill' })
     }

@@ -35,21 +35,30 @@ async function readAll(client, table, fields) {
 
 async function audit(client) {
   const positions = await readAll(client, 'vocabulary_positions',
-    'id,headword_id,standard_spelling,stage,unit,lesson,word,verified_sense_ids')
+    'id,headword_id,standard_spelling,stage,unit,lesson,word,verified_sense_ids,practice_sense_id,spelling_group_id')
   const groups = new Map()
+  const levelStages = new Map()
   for (const row of positions) {
     const group = groups.get(row.headword_id) ?? []
     group.push(row)
     groups.set(row.headword_id, group)
+    if (row.practice_sense_id && row.spelling_group_id) {
+      const key = `${row.practice_sense_id}:${row.spelling_group_id}`
+      const stages = levelStages.get(key) ?? new Set()
+      stages.add(row.stage)
+      levelStages.set(key, stages)
+    }
   }
   const overlap = [...groups.values()].filter((group) => new Set(group.map((row) => row.stage)).size > 1)
   return {
     positions: positions.length,
     headwords: groups.size,
     crossListHeadwords: overlap.length,
+    crossListLevelGroups: [...levelStages.values()].filter(stages => stages.size > 1).length,
     ketPetHeadwords: overlap.filter((group) => ['KET', 'PET'].every((stage) => group.some((row) => row.stage === stage))).length,
     overlap,
-    pendingSenseReview: positions.filter((row) => !row.verified_sense_ids.length),
+    pendingSenseReview: positions.filter((row) => !row.verified_sense_ids?.length || !row.practice_sense_id),
+    pendingSpellingReview: positions.filter((row) => !row.spelling_group_id),
   }
 }
 

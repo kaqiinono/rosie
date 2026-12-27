@@ -118,6 +118,7 @@ it('自测平铺各类题组，练习和错题按所选题组并集出题，看�
   }))
   vi.doMock('../../../packages/chinese/src/final-review/useReviewProgress', () => ({
     useReviewProgress: (_userId: string, picture: boolean, shared: string[] = []) => ({
+      logKey: picture ? 'picture' : 'custom', run: 1, pictureOnly: picture,
       ready: true, saving: false, results: picture ? {} : { ...Object.fromEntries(shared.map(id => [id, 'done'])), ...results },
       queue: picture ? [] : queue, completed: 2, skip: true, save: picture ? pictures : regular,
     }),

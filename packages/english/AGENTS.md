@@ -21,7 +21,8 @@ completed round, including extra questions, after any required plan save.
 During practice, `sessionMoons` passes the confirmed round total to the EXP badge.
 Each pair of moons lights one segment and ten moons give one base EXP. Results use
 server daily gains. A/B/E/F choices commit immediately. C/D commit on a full tile row or an
-accepted shorter spelling. Correct answers advance after 500 ms. Misses keep the retry
+accepted shorter spelling, except for daily and multi-day C6, which requires explicit
+confirmation. Correct answers advance after 500 ms. Misses keep the retry
 or answer card. Hard words and vocabulary review wait for required saves before advancing.
 Grammar sentence builders grade on the last cue in practice. Assessments retain deferred grading.
 
@@ -202,34 +203,42 @@ for difficulty, phase, stars and vocabulary evidence. The legacy storage format
 retains D for passages and E for gaps. Convert at the boundary with
 `utils/englishQuizCodec.ts`, including pending sessions and attempt history.
 
-Spelling support lives in `utils/spellingTraining.ts`. The optional spellingMode
-is stored in weekly/daily practice or adaptive scope. Levels select inputs within D
-and C, never additional required questions. Only unaided first-pass single-letter
-dictation qualifies as independent spelling. Planned L4/L5 responses can advance the adaptive stage
-without counting as independent spelling. Stage 5 and Boss always check L6.
+Spelling support lives in `utils/spellingTraining.ts`. Manual plans can use `spellingMode`.
+Daily and multi-day 按掌握度进阶 and the five-box plan fix spelling difficulty by level. Only unaided first-pass single-letter
+dictation qualifies as independent spelling. Built-in letter groups in C4/C5 allow
+advancement without independent spelling credit. Five-box Stage 5 and Boss always check L6.
 Preserve the selected level on saved slots. See `apps/web/tests/english-spelling-training.test.ts`.
 
 For new daily and weekly vocabulary plan questions, register each format's label, difficulty
 and phase in `utils/englishQuestionTypes.ts`. The catalog order is independent of difficulty.
-Within each phase, a word's questions progress from easier to harder. The final phase
-follows all practice questions. Resume saved rounds in their original order.
+Manual and legacy rounds order each word's questions from easier to harder within
+each phase, with the final phase last. Adaptive assignments use the two passes below.
 
 New English plans use `plan_data.practice` for their configured question mode.
-Every day lists all required words. Multi-day preview
-lessons introduce each word once, using the confirmed daily quota for that lesson.
-The editor defaults each quota to the ceiling of preview words divided by plan days,
-checks that the schedule can cover the whole preview list, and saves without manual arrangement.
+Every day lists all required words. Adaptive multi-day plans with both groups register
+the preview pool once on day one. `configuredDayWords` also collects the entire pool
+from older daily batches. Adaptive plans no longer save or confirm per-lesson quotas.
+Preview-only adaptive plans spread words automatically. Manual modes keep the confirmed
+daily quotas and check that the schedule can cover every word.
 Plans without `practice` keep their legacy assignment and practice path until explicitly converted.
 
 On configured dates with both groups and independent spelling enabled, `configuredPreviewAccess`
-unlocks one scheduled preview in assignment order per distinct required spelling answered
-correctly without help (C, level 6). Count settled attempts for that plan date only.
-Duplicates and subsequent misses leave the unlock intact. Surplus previews stay locked.
-Preview-only dates, manual formats without required dictation and fixed phonics/mixed
-spelling keep direct access. `configuredRoundWords` keeps weak required words, rotates
-passed words for consolidation and mixes in uncovered previews. Preview-only practice
+unlocks one preview in assignment order per distinct required spelling answered
+correctly without help (C6). In 按掌握度进阶 this starts at Lv3, even when the other
+question was missed. Count only settled, complete exercises. In adaptive multi-day
+plans, accumulate unlocks from the first plan date through the selected date. Each
+spelling earns at most once per scheduled date. Locked words remain available to
+unlock later in the same plan. Rotate unlocked words by their latest practice
+across these dates, keeping required review local to the selected date.
+Manual plans and single-day tasks retain date-local unlocks.
+Preview-only dates and manual formats without independent dictation keep direct access.
+`configuredRoundWords` keeps weak required words and rotates passed words.
+`previewAccess.mixPreview` mixes in unlocked previews on subsequent rounds,
+including covered words in 按掌握度进阶. Manual plans mix in uncovered previews. Preview-only practice
 uses the unlocked list. Online practice, homework and new offline packs share this
-selection. Preserve existing snapshots, completion criteria and mastery history.
+selection. Offline settlement requires registration by the practice date, so older
+plans omit future-dated keys from offline packs until the plan is saved again.
+Preserve existing snapshots, completion criteria and mastery history.
 
 The daily English plan uses the same assignment and practice models. Creation defaults to the
 first date without a daily plan starting today in Beijing. Each account can save one daily plan per date, with every word from the
@@ -240,24 +249,64 @@ share the same legacy word key. Older plans can omit both fields. Daily edits us
 `updated_at` check when saving the schedule and progress together. Attempts keep their
 actual practice dates when the plan moves. Changing the assigned words recalculates
 completion for the scheduled date.
-A lesson can mix 必记 and 预习 question types. Both
+A lesson marked both uses 必记 in 按掌握度进阶 and combines the two sets of
+question types in manual mode. Both
 online and offline practice preserve each word's question order. Date-based reads prefer the
 daily assignment and explicit homework bindings keep their saved plan ID and date.
 Daily and multi-day plans share `weekly_plans` with a `plan_kind` discriminator.
 Both support an optional `plan_data.name`. Unnamed plans retain their existing display
 labels. Renaming a plan preserves its saved word assignments and practice progress.
-Configured rounds use one exact date's assignment. Adaptive questions progress from
-recognition to letter completion and full-word spelling. In adaptive daily and weekly plans,
-historical mastery may skip recognition only. Required words never return to A/B to fill
-unused formats after dictation. Use D when available until an independent gap pass, then
-progress through C at L4, L5 and L6 in smart mode. A correct independent spelling today
-or on one of the previous six Shanghai dates keeps L6. A recent assisted success in the
-same plan continues guided spelling without granting independent credit. Merge independent
-results with the owner-only `read_plan_spelling_results` RPC by answer time. E/F can follow
-a successful independent dictation in an explicit extra round. Only untouched adaptive
-snapshots offering A/B for a required word already practised in C are rebuilt. Keep
-answered rounds and downloaded offline packs unchanged. Type C always uses selectable
-letter tiles in both online and offline practice. Manual modes cover every
+Configured rounds use one exact date's assignment. Daily and multi-day plans
+with `practice.mode = adaptive` use `utils/planQuestionPairs.ts`. The separate
+five-box plan keeps its own scheduler. Shuffle the two passes separately. Give
+every selected word its first question before starting the second pass.
+
+| Level | Required | Preview |
+| --- | --- | --- |
+| Lv1 | A/B + C4 | A/B |
+| Lv2 | C4 + D3 | C4 |
+| Lv3 | C5 + C6 | C5 |
+| Lv4 | D3 + C6 | D3 |
+| Lv5 | E/F + C6 | C6 |
+| 进阶达标 | C6 | C6 |
+
+Prefer the less practised A/B and available E/F. If neither context source exists,
+use D3. Substitute C5 for unavailable D3. Count retries as first-try misses.
+
+- For required words, two first-try correct answers without an explicit
+  hint advance one level. One correct holds the level. Two misses lower it by one.
+- Preview words receive one question per round (`pair.single = 'preview'`).
+  An unassisted first-try correct answer advances one
+  level and counts toward preview coverage. A miss lowers one level. Using a
+  hint holds the level.
+- Passing Lv5 earns 进阶达标. Subsequent rounds use one C6 with `pair.mastered`
+  and `pair.single` set to the word's kind. A miss returns a required word to
+  the Lv5 pair and a preview word to Lv4. Using a hint keeps this status.
+  The two-date dictation statistic remains independent of 进阶达标.
+
+Store pair IDs, levels, positions, single-question flags and explicit hints with
+the slots and `progress_data` attempts. Count both matching positions of a pair
+or the sole position of a single exercise as practised. Preserve historical
+single-question credit. Only completed, settled exercises update levels, including
+repeat rounds on the same day.
+
+`public.english_plan_levels` shares levels within an account across assignments
+when both verified `practice_sense_id` and `spelling_group_id` match. If either
+is missing, isolate the level by `wordEntryId`. Different senses can still share
+existing spelling progress. Preview unlocks stay local to the assignment and date.
+The one-time migration seeded Lv3 for a correct latest independent C6 and Lv1
+otherwise. New words start at Lv1. When a catalog link is verified later, include
+the formerly isolated entries in the lookup and use the latest settled result.
+Ignore the legacy mastery stage. Read levels for each new round. Resume saved
+rounds and downloaded packs with their original slots
+and order. Generate new offline questions after syncing the completed round.
+
+Type C uses selectable letter tiles online and offline. In daily and multi-day
+plans, including manual modes, C6 starts with one blank and appends another
+after each input. Support spaces and undo. Keep the target length hidden and
+grade only on 「确认拼写」. An online retry clears the row without positional
+feedback. The magic demo still reveals the spelling on request. Offline practice
+records the first submission. Manual modes cover every
 selected format available for a word or draw one per word. The manual picker shows
 A–F for required and preview words. D works for any entry that yields a phonics or
 letter gap. F blanks the actual word or inflected phrase in the entry's own example.
@@ -439,7 +488,7 @@ primitive with a normalized initial region and inline preview. No direct exams/E
 - **计划日期与暂存** — 单日任务、多日排期和复习以北京时间为准。使用
   `weeklyPlanForDate` 选择指定日期优先的单日任务。周计划本地暂存同时绑定用户与计划 ID，
   云端只更新 `progress_data.__rosie_session`，冲突重试保留其他进度。自适应练习按轮次续做。
-  `WeeklyPlanSession` 管理选中日期、练习、暂存恢复与结算。`WeeklyPlanDayGrid` 按排期累计去重后的必记词和预习词，
+  `WeeklyPlanSession` 管理选中日期、练习、暂存恢复与结算。`WeeklyPlanDayGrid` 按排期累计去重后的必记词和预习词，自适应多日混合计划显示累计解锁数，
   再次点选同一天时返回空选择。`WeeklyPlanActions` 根据当天进度与计划类型显示练习入口，只回传所选子任务。
 - **`utils/`** — `english-helpers` (`wordKey`/`shuffle`/`parseWordRows`; re-exports
   `getWeekStart` from `@rosie/core`), `english-data*`, `phonics`, `reading-data`
@@ -471,13 +520,18 @@ primitive with a normalized initial region and inline preview. No direct exams/E
   batch; selection interleaves Boxes 1–5 and prioritizes weak words. Calendar due dates,
   `reviewBatchSize`, `review_only`, `bossStubbornThreshold`, and `bossPackLimit` do not gate V2
   scheduling. `backlogFuse` is retained as the weak-word reminder threshold and never pauses the
-  main line. `adaptivePlanQuizTypes.ts` supplies both previews and live questions. Smart mode
-  uses B + optional context, A + D1, D2 + C4, D3 + C5, then optional context + C6. Pick E/F
-  per plan and word, using complementary formats in Stages 1 and 5 when available. Reuse the only
-  available source with a different sentence where possible. Omit missing materials. E/F answers
-  inform usage evidence only. A core miss, retry or requested hint prevents stage promotion.
-  Schedule the full batch together, with C last. Keep the selected materials and question order
-  in v2 snapshots. Read legacy v1 passage D as E. The existing log storage codes remain unchanged.
+  main line. Boxes 1–5 mirror the required-word levels above. `planQuestionPairs.ts` supplies
+  formats, material fallbacks, rotation and first-attempt grading for both planners. Main-line C6
+  hides length. Keep two C slots separate in previews. Ignore legacy `scope.spellingMode` and SRS
+  stage when selecting exercises. Read `read_adaptive_plan_progress` for each new batch, including
+  list views. Project shared levels onto active rows, leaving new words queued until activation.
+  A shared pass goes straight to Boss waiting. Loss of that pass before freezing returns the word
+  to main-line practice. Preserve graduated rows. Store the frozen cohort in `stats.bossKeys`
+  until Boss passes. Keep roster, issued pairs, selected materials and question order in v2
+  snapshots. Legacy unpaired slots retain their original settlement and never write shared levels.
+  The insert trigger on exact main-line logs feeds complete pairs to `apply_english_plan_rounds`
+  inside settlement. Replayed logs, repairs, Boss and Boss sink never advance a shared level.
+  Read legacy v1 passage D as E. The existing log storage codes remain unchanged.
   Passing Stage 5 writes `LEARNING_PENDING + boxIndex=5 + targetBox=null` (Boss waiting); only Boss
   can mark it `MASTERED`. Boss triggers from `totalActivatedCount - lastBossActivatedCount >=
 bossEveryNNew` once at least one waiting word exists, freezes **all** waiting words, uses formal C
@@ -506,6 +560,12 @@ graded spelling groups. `word_entries.id` identifies the course position for exi
 routes, lessons and immutable exam snapshots. Active catalog reads use `vocabulary_positions`.
 Use the vocabulary write RPCs for admin edits/imports and archive a course position to unlist
 it. Verified spelling, dictation and sense evidence uses owner-scoped shared skill progress.
+KET uses the course's Chinese meaning to determine the English definition and example.
+For new positions, the database matches a unique verified sense by headword, supplied
+definitions and compatible POS, including reviewed course paraphrases. Reuse reviewed
+spelling groups for optional text and variants. Unresolved or ambiguous positions stay
+in the audit queue. Read `practice_sense_id` and `spelling_group_id` from
+`vocabulary_positions` after import. Keep the course text and practice identity separate.
 Single-row corrections include the original ID and expected revision. A change of lexical
 identity archives the original position and saves the corrected one in the same transaction.
 Refresh the catalog after saving to obtain current position and skill IDs. See

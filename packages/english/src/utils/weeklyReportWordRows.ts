@@ -1,5 +1,7 @@
 import type { WordEntry, WordMasteryInfo, WordMasteryMap, WeeklyPlan } from '@rosie/core'
 import { classifyPlanWords, getDailySessionWords, planWordIndex, planWordKey, wordKey } from './english-helpers'
+import { configuredPreviewAccess } from './configuredEnglishPlan'
+import { completedPlanAttempts } from './planQuestionPairs'
 import {
   getWordMasteryLevel,
   MASTERY_ICON,
@@ -14,7 +16,7 @@ export type WeeklyReportWordRow = {
   kind: 'consolidate' | 'preview'
   unit: string
   lesson: string
-  firstScheduledDay: string
+  firstScheduledDay: string | null
   lastQuizDay: string | null
   lastScore: number | null
   didQuiz: boolean
@@ -56,13 +58,23 @@ export function buildWeeklyReportWordRows(
   const keyToEntry = planWordIndex(plan, vocab)
   const cls = classifyPlanWords(plan, vocab)
 
-  const firstDay = new Map<string, string>()
+  const firstDay = new Map<string, string | null>()
   const lastQuiz = new Map<string, { date: string; score: number | null }>()
   for (const [index, day] of plan.days.entries()) {
+    const access = plan.practice?.mode === 'adaptive' && plan.days.length > 1
+      ? configuredPreviewAccess(plan, day.date) : null
     for (const k of day.newWordKeys) {
-      if (!firstDay.has(k)) firstDay.set(k, day.date)
+      if (!firstDay.has(k)) firstDay.set(k, access?.dynamic && cls.get(k) === 'preview' ? null : day.date)
     }
     const progress = plan.progress[day.date]
+    if (access?.dynamic) {
+      for (const key of access.unlocked) if (!firstDay.get(key)) firstDay.set(key, day.date)
+      for (const answer of completedPlanAttempts(progress?.wordAttempts ?? [])) {
+        const score = cls.get(answer.key) === 'preview' ? progress?.previewScore : progress?.consolidateScore
+        lastQuiz.set(answer.key, { date: day.date, score: score ?? null })
+      }
+      continue
+    }
     if (progress?.quizDone) {
       const quiz = { date: day.date, score: progress.lastScore ?? null }
       for (const { entry } of getDailySessionWords(plan, vocab, masteryMap, index)) {
@@ -123,6 +135,9 @@ export function buildWeeklyReportWordRows(
 
   rows.sort((a, b) => {
     if (a.kind !== b.kind) return a.kind === 'consolidate' ? -1 : 1
+    if (!a.firstScheduledDay || !b.firstScheduledDay) {
+      return Number(!a.firstScheduledDay) - Number(!b.firstScheduledDay) || a.word.localeCompare(b.word)
+    }
     return a.firstScheduledDay.localeCompare(b.firstScheduledDay) || a.word.localeCompare(b.word)
   })
 

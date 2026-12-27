@@ -203,6 +203,7 @@ it('从专项练习直达看图写话，只续练原卷四幅图，跳过已练�
   }))
   vi.doMock('../../../packages/chinese/src/final-review/useReviewProgress', () => ({
     useReviewProgress: (_userId: string, pictureOnly = false) => ({
+      logKey: pictureOnly ? 'picture' : 'custom', run: 1, pictureOnly,
       results: { [items[0].id]: 'self' }, ready: true,
       queue: pictureOnly ? pictureQueue : ['read-express-animal'],
       save: pictureOnly ? save : saveReview,

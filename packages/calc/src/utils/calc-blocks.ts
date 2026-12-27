@@ -1,5 +1,5 @@
 import {
-  AstNode, CalcOp, makeQuestion, OP_SYMBOL, parseSignature, randInt, pickOne,
+  AstNode, CalcOp, makeQuestion, OP_SYMBOL, parseSignature, randInt, pickOne, signatureOf,
 } from './calc-ast'
 import type { CalcCategory, CalcQuestion } from '@rosie/core'
 import { decimalAnswer, fractionAnswer, remainderAnswer } from './calc-answer'
@@ -11,8 +11,10 @@ import {
   genMul2d1d,
   genMul3d1d,
   genZerosMul,
-  genDiv2d1d,
   genZerosDiv,
+  divBorrow,
+  mul2NoCarry,
+  mul3NoCarry,
   pairSampler,
   subHasBorrow,
 } from './calc-block-gens'
@@ -23,6 +25,8 @@ export interface CalcBlock {
   label: string
   group: 'add' | 'sub' | 'mul' | 'div' | 'decimal' | 'fraction'
   generateSingle(): CalcQuestion
+  /** Small constrained pools can rank every fact without changing report coverage. */
+  candidatePairs?(): readonly [number, number][]
   sampleTerm(): { ast: AstNode; value: number }
   /** Preserve a selected table when the skeleton only has room for one factor. */
   sampleFactor?(): number
@@ -54,9 +58,12 @@ function subBlock(id: string, label: string, gen: () => [number, number]): CalcB
     },
   }
 }
-function mulBlock(id: string, label: string, gen: () => [number, number]): CalcBlock {
+type PairGenerator = (() => [number, number]) & { pairs?: CalcBlock['candidatePairs'] }
+
+function mulBlock(id: string, label: string, gen: PairGenerator): CalcBlock {
   return {
     id, op: 'mul', label, group: 'mul',
+    candidatePairs: gen.pairs,
     generateSingle() {
       const [a, b] = gen()
       return makeQuestion({ op: 'mul', left: a, right: b }, 0, 'muldiv', 2)
@@ -67,12 +74,16 @@ function mulBlock(id: string, label: string, gen: () => [number, number]): CalcB
     },
   }
 }
-function divBlock(id: string, label: string, gen: () => [number, number]): CalcBlock {
+function divisionQuestion([left, right]: [number, number]) {
+  return makeQuestion({ op: 'div', left, right }, 0, 'muldiv', 2)
+}
+
+function divBlock(id: string, label: string, gen: PairGenerator): CalcBlock {
   return {
     id, op: 'div', label, group: 'div',
+    candidatePairs: gen.pairs,
     generateSingle() {
-      const [a, b] = gen()
-      return makeQuestion({ op: 'div', left: a, right: b }, 0, 'muldiv', 2)
+      return divisionQuestion(gen())
     },
     sampleTerm() {
       const [a, b] = gen()
@@ -80,24 +91,22 @@ function divBlock(id: string, label: string, gen: () => [number, number]): CalcB
     },
   }
 }
-function remainderBlock(
-  id: string,
-  label: string,
-  gen: () => { dividend: number; divisor: number; quotient: number; remainder: number },
-): CalcBlock {
+function remainderBlock(id: string, label: string): CalcBlock {
+  const gen = pairSampler([5, 89], [2, 9], (a, d) => a >= 2 * d && a < 10 * d && a % d !== 0)
   return {
     id,
     op: 'div',
     label,
     group: 'div',
+    candidatePairs: gen.pairs,
     generateSingle(): CalcQuestion {
-      const { dividend, divisor, quotient, remainder } = gen()
+      const [dividend, divisor] = gen()
       return {
         display: `${dividend} ÷ ${divisor} = ?`,
         signature: `div(${dividend},${divisor})`,
         arity: 1,
         level: 0,
-        answer: remainderAnswer(quotient, remainder),
+        answer: remainderAnswer(Math.floor(dividend / divisor), dividend % divisor),
         isChallenge: false,
         category: 'muldiv',
         coinBase: 2,
@@ -230,6 +239,39 @@ function divRange(dMin: number, dMax: number, qMin: number, qMax: number) {
   return (): [number, number] => { const d = randInt(dMin, dMax), q = randInt(qMin, qMax); return [d * q, d] }
 }
 
+// A two-digit quotient has no intermediate remainder iff its ones digit
+// times the divisor fits in one digit. The dividend can then have 2 or 3 digits.
+const multiDivisionGroups: [number, number][][] = []
+for (let quotient = 10; quotient <= 99; quotient++) {
+  const pairs: [number, number][] = []
+  for (let d = 2; d <= 9 && (quotient % 10) * d < 10; d++) {
+    pairs.push([quotient * d, d])
+  }
+  if (pairs.length) multiDivisionGroups.push(pairs)
+}
+
+export function constrainedSignatures(block: CalcBlock) {
+  const pairs = block.id === 'div:multi' ? multiDivisionGroups.flat() : block.candidatePairs?.()
+  return pairs?.map(([left, right]) => signatureOf({ op: block.op, left, right }))
+}
+
+/** Sample quotients equally, even when 10 or 11 has more compatible divisors. */
+export function multiDivisionSampler(used: ReadonlySet<string>) {
+  let fewest = Infinity
+  const choices: [number, number][][] = []
+  for (const group of multiDivisionGroups) {
+    const available = group.filter(([left, right]) => !used.has(signatureOf({ op: 'div', left, right })))
+    if (!available.length) continue
+    const hits = group.length - available.length
+    if (hits < fewest) {
+      fewest = hits
+      choices.length = 0
+    }
+    if (hits === fewest) choices.push(available)
+  }
+  return choices.length ? () => divisionQuestion(pickOne(pickOne(choices))) : undefined
+}
+
 // Keep a fractional dividend so e.g. 5 ÷ 2 belongs only to remainder practice.
 const decimalDivision = pairSampler([11, 89], [2, 9], (q, d) => (q * d) % 10 !== 0)
 
@@ -258,9 +300,9 @@ export const BLOCKS: CalcBlock[] = [
   mulKeyBlock('mul:1012', '×10-12', [10, 11, 12], 12),
   mulKeyBlock('mul:1319', '×13-19', [13, 14, 15, 16, 17, 18, 19], 19),
   mulBlock('mul:219', '2-19 综合', mulBoth(2, 19)),
-  mulBlock('mul:2d1d-nc', '两位数×一位数（不进位）', () => genMul2d1d(false)),
+  mulBlock('mul:2d1d-nc', '两位数×一位数（不进位）', mul2NoCarry),
   mulBlock('mul:2d1d-c', '两位数×一位数（进位）', () => genMul2d1d(true)),
-  mulBlock('mul:3d1d-nc', '三位数×一位数（不进位）', () => genMul3d1d(false)),
+  mulBlock('mul:3d1d-nc', '三位数×一位数（不进位）', mul3NoCarry),
   mulBlock('mul:3d1d-c', '三位数×一位数（进位）', () => genMul3d1d(true, 1)),
   mulBlock('mul:zeros', '整十/整百乘法', genZerosMul),
   mulBlock('mul:2d', '两位数×两位数', mulBoth(10, 99)),
@@ -268,18 +310,14 @@ export const BLOCKS: CalcBlock[] = [
   divBlock('div:34', '÷3、4', divKey([3, 4], 2, 9)),
   divBlock('div:69', '÷6-9', divKey([6, 7, 8, 9], 2, 9)),
   divBlock('div:29', '÷2-9 综合', divRange(2, 9, 2, 9)),
-  divBlock('div:1012', '÷10-12', divKey([10, 11, 12], 2, 12)),
+  divBlock('div:1012', '÷10-12', pairSampler([20, 144], [10, 12], (a, d) =>
+    a % d === 0 && a / d >= 2 && a / d <= 12)),
   divBlock('div:1319', '÷13-19', divKey([13, 14, 15, 16, 17, 18, 19], 2, 19)),
   divBlock('div:219', '÷2-19 综合', divRange(2, 19, 2, 19)),
-  divBlock('div:multi', '多位数÷一位数', () => genDiv2d1d(false)),
-  divBlock('div:2d1d-borrow', '两位数÷一位数（满十）', () => genDiv2d1d(true)),
+  divBlock('div:multi', '多位数÷一位数', () => pickOne(pickOne(multiDivisionGroups))),
+  divBlock('div:2d1d-borrow', '两位数÷一位数（满十）', divBorrow),
   divBlock('div:zeros', '整十/整百除法', genZerosDiv),
-  remainderBlock('div:rem', '有余数除法', () => {
-    const divisor = randInt(2, 9)
-    const quotient = randInt(2, 9)
-    const remainder = randInt(1, divisor - 1)
-    return { dividend: divisor * quotient + remainder, divisor, quotient, remainder }
-  }),
+  remainderBlock('div:rem', '有余数除法'),
   decimalBlock('dec:add1', '一位小数加减', () => {
     const isAdd = Math.random() < 0.5
     const a = randInt(1, 8) * 10 + randInt(1, 9)

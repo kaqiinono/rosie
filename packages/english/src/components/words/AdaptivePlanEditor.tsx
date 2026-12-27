@@ -1,11 +1,10 @@
 'use client'
 
-import SpellingModePicker from './SpellingModePicker'
-import type { SpellingMode } from '@rosie/core'
-import { useMemo, useState, type FormEvent } from 'react'
+import { readEnglishPlanLevels } from '../../utils/englishPlanLevels'
+import type { PlanLevelMap } from '../../utils/planQuestionPairs'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { todayStr, useAuth, type WordEntry } from '@rosie/core'
-import { useWordsContext } from '../../WordsContext'
 import { useAdaptiveWordPlan } from '../../hooks/useAdaptiveWordPlan'
 import { getAllStages, wordKey } from '../../utils/english-helpers'
 import { simulateAdaptivePlan } from '../../utils/adaptivePlanSimulate'
@@ -51,20 +50,28 @@ function buildTitle(stages: string[], lessons: LessonOption[], wordCount: number
 export default function AdaptivePlanEditor({ vocab }: Props) {
   const router = useRouter()
   const { user } = useAuth()
-  const { masteryMap } = useWordsContext()
+  const [snapshot, setSnapshot] = useState<{ owner: string; vocab: WordEntry[]; levels: PlanLevelMap | null }>()
+  const levels = snapshot && snapshot.owner === user?.id && snapshot.vocab === vocab ? snapshot.levels : undefined
+  useEffect(() => {
+    const owner = user?.id
+    if (!owner || !vocab.length) return
+    let cancelled = false
+    void readEnglishPlanLevels(owner, vocab, vocab).then(
+      levels => { if (!cancelled) setSnapshot({ owner, vocab, levels }) },
+      () => { if (!cancelled) setSnapshot({ owner, vocab, levels: null }) },
+    )
+    return () => { cancelled = true }
+  }, [user?.id, vocab])
   const { createPlan, isLoading } = useAdaptiveWordPlan(user)
 
   const allStages = useMemo(() => getAllStages(vocab), [vocab])
 
-  const [spellingMode, setSpellingMode] = useState<SpellingMode>('smart')
   const [title, setTitle] = useState('')
   const [selectedStage, setSelectedStage] = useState('')
   const [selectedUnits, setSelectedUnits] = useState<Set<string>>(new Set())
   const [selectedLessonKeys, setSelectedLessonKeys] = useState<Set<string>>(new Set())
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [createError, setCreateError] = useState<string | null>(null)
-  const [showMasteredDialog, setShowMasteredDialog] = useState(false)
-  const [forceChallenge, setForceChallenge] = useState(false)
   const [newWordsPerDay, setNewWordsPerDay] = useState(5)
   const [reviewCap, setReviewCap] = useState<number>(defaultReviewCap(5))
   const [backlogFuse, setBacklogFuse] = useState<number>(defaultWeakReminderThreshold(5))
@@ -144,15 +151,14 @@ export default function AdaptivePlanEditor({ vocab }: Props) {
 
   const planScope = useMemo<AdaptivePlanScope>(
     () => ({
-      spellingMode,
       ...(selectedStage ? { stages: [selectedStage] } : {}),
       ...(selectedLessonKeys.size > 0 ? { lessonKeys: [...selectedLessonKeys] } : {}),
     }),
-    [selectedStage, selectedLessonKeys, spellingMode],
+    [selectedStage, selectedLessonKeys],
   )
 
   const draftSimulation = useMemo(() => {
-    if (wordKeys.length === 0) return null
+    if (!levels || wordKeys.length === 0) return null
 
     const draftPlan: AdaptiveWordPlan = {
       id: 'draft',
@@ -183,8 +189,7 @@ export default function AdaptivePlanEditor({ vocab }: Props) {
       plan: draftPlan,
       wordKeys,
       vocab: baseWords,
-      masteryMap,
-      forceChallenge,
+      levels,
       startDate: todayStr(),
       maxDays: 500,
     })
@@ -195,8 +200,7 @@ export default function AdaptivePlanEditor({ vocab }: Props) {
     backlogFuse,
     defaultTitle,
     baseWords,
-    masteryMap,
-    forceChallenge,
+    levels,
     newWordsPerDay,
     planScope,
     reviewCap,
@@ -207,8 +211,8 @@ export default function AdaptivePlanEditor({ vocab }: Props) {
 
   const canSubmit = wordKeys.length > 0 && !isSubmitting && !isLoading
 
-  const handleCreate = async (withForceChallenge: boolean) => {
-    if (!canSubmit && !withForceChallenge) return
+  const handleCreate = async () => {
+    if (!canSubmit) return
     if (wordKeys.length === 0) return
 
     setIsSubmitting(true)
@@ -218,8 +222,6 @@ export default function AdaptivePlanEditor({ vocab }: Props) {
         title: title.trim() || defaultTitle,
         scope: planScope,
         wordKeys,
-        masteryMap,
-        forceChallenge: withForceChallenge,
         newWordsPerDay,
         reviewCap,
         backlogFuse,
@@ -227,11 +229,6 @@ export default function AdaptivePlanEditor({ vocab }: Props) {
         bossStubbornThreshold,
         bossPackLimit,
       })
-
-      if (!result.ok && result.reason === 'all_mastered') {
-        setShowMasteredDialog(true)
-        return
-      }
 
       if (result.ok) {
         if (result.status === 'paused') {
@@ -254,7 +251,7 @@ export default function AdaptivePlanEditor({ vocab }: Props) {
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    void handleCreate(false)
+    void handleCreate()
   }
 
   if (isLoading) {
@@ -304,8 +301,10 @@ export default function AdaptivePlanEditor({ vocab }: Props) {
             />
           </div>
 
-          <SpellingModePicker value={spellingMode} onChange={setSpellingMode} />
-          <p className="mb-4 text-sm">辅助拼写后会追加独立检查。正式挑战始终使用单字母糖果。</p>
+          <p className="mb-4 text-sm">
+            五箱对应 Lv1 至 Lv5，与日计划和多日计划共享等级。两题首次答对且未用提示升一级，答对一题留级，两题都错降一级。达标后等待 Boss 验收。
+          </p>
+          {levels === null && <p role="alert">暂时无法读取单词等级，请刷新后查看预估安排。</p>}
           <div className="mb-5">
             <NewWordsPerDayPicker
               value={newWordsPerDay}
@@ -349,7 +348,7 @@ export default function AdaptivePlanEditor({ vocab }: Props) {
             {draftSimulation && draftSimulation.days.length > 0 ? (
               <div className="mt-3 border-t border-[var(--wm-border)] pt-3">
                 <div className="mb-3 text-[.72rem] font-bold text-[var(--wm-text-dim)]">
-                  预计 <span className="text-[#c4b5fd]">{draftSimulation.days.length}</span>{' '}
+                  预计 <span className="text-[#c4b5fd]">{draftSimulation.days.filter(day => day.mode !== 'boss').length}</span>{' '}
                   个主线批次
                   {draftSimulation.days.some((d) => d.mode === 'boss') && (
                     <>
@@ -369,12 +368,12 @@ export default function AdaptivePlanEditor({ vocab }: Props) {
                   onSelectDate={setPreviewSelectedDate}
                 />
                 <p className="mt-3 text-[.65rem] leading-relaxed text-[var(--wm-text-dim)]">
-                  调整参数时日历会即时更新；创建后可在「轨迹预览」页结合真实进度查看。
+                  日历按首次全对估算。创建后可在「轨迹预览」中查看实际进度。
                 </p>
               </div>
-            ) : wordKeys.length > 0 ? (
+            ) : wordKeys.length > 0 && levels === undefined ? (
               <div className="mt-3 border-t border-[var(--wm-border)] pt-3 text-[.72rem] font-bold text-[#86efac]">
-                所选单词均已掌握，可勾选强制挑战后创建。
+                正在读取单词等级…
               </div>
             ) : null}
           </div>
@@ -400,55 +399,6 @@ export default function AdaptivePlanEditor({ vocab }: Props) {
             </p>
           )}
         </form>
-
-        {showMasteredDialog && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(2,6,23,.72)] px-4">
-            <div className="shadow-sticker-lg w-full max-w-[420px] rounded-[20px] border border-[var(--wm-border)] bg-[var(--wm-surface)] p-6">
-              <div className="mb-2 text-[1.1rem] font-extrabold text-[var(--wm-text)]">
-                这些单词都已掌握
-              </div>
-              <p className="mb-4 text-[.82rem] leading-relaxed text-[var(--wm-text-dim)]">
-                当前范围内没有需要重新学习的单词。如果想把已掌握单词也加入挑战，请勾选强制挑战后继续。
-              </p>
-              <label className="mb-5 flex cursor-pointer items-center gap-2 text-[.85rem] font-bold text-[#c4b5fd]">
-                <input
-                  type="checkbox"
-                  checked={forceChallenge}
-                  onChange={(event) => setForceChallenge(event.target.checked)}
-                  className="h-4 w-4 accent-[#8b5cf6]"
-                />
-                强制挑战
-              </label>
-              <div className="flex gap-2.5">
-                <Button
-                  type="button"
-                  onClick={() => {
-                    setShowMasteredDialog(false)
-                    setForceChallenge(false)
-                  }}
-                  variant="outline"
-                  color="gray"
-                  size="2"
-                  className="flex-1"
-                >
-                  返回调整
-                </Button>
-                <Button
-                  type="button"
-                  disabled={!forceChallenge || isSubmitting}
-                  onClick={() => {
-                    void handleCreate(true)
-                  }}
-                  variant="solid"
-                  color="violet"
-                  size="2"
-                >
-                  继续创建
-                </Button>
-              </div>
-            </div>
-          </div>
-        )}
       </div>
     </>
   )

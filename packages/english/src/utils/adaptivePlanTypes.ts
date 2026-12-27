@@ -1,3 +1,4 @@
+import type { WordProgress } from './planQuestionPairs'
 import type { SpellingMode } from '@rosie/core'
 
 export type AdaptivePlanMode = 'normal' | 'review_only' | 'boss'
@@ -15,6 +16,7 @@ export type AdaptivePlanScope = {
 }
 
 export type AdaptivePlanStats = {
+  bossKeys?: string[]
   bossFailStreak: number
   bossQuestionTier: number // 1 hard … 3 floor
   everActivatedCount: number
@@ -47,6 +49,8 @@ export type AdaptivePlanWordProgress = {
   planId: string
   userId: string
   wordKey: string
+  levelState?: WordProgress
+  activationPending?: boolean
   status: AdaptiveWordStatus
   boxIndex: number | null
   targetBox: 1 | 3 | null
@@ -54,10 +58,4 @@ export type AdaptivePlanWordProgress = {
   nextReviewDate: string | null
   introducedOn: string | null
   archivedAt?: string | null
-}
-
-export type PlanWordInit = {
-  word_key: string
-  status: 'NOT_STARTED' | 'LEARNING_PENDING' | 'MASTERED'
-  target_box: 1 | 3 | null
 }

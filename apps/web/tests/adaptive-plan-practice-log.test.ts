@@ -62,3 +62,22 @@ it('preserves old history codes and marks planned spelling as guided for shared 
   expect(session.words[0].outcomes.map(answer => answer.quizType)).toEqual(['D', 'E', 'F', 'C', 'C', null, null])
   expect(session.words[0].outcomes[3]).toMatchObject({ plannedSpelling: true, spellingLevel: 4, usedHelp: true })
 })
+
+it('logs pair identities even on gaps and separates planned support from requested hints', async () => {
+  rpc.mockResolvedValueOnce({ data: {}, error: null })
+  const pair = { id: 'r', level: 2 as const }
+  await settleAdaptivePracticeRound({
+    ...args, progressUpdates: [], masteryPatches: [], newGoal: 0, reviewGoal: 1, allDone: false,
+    outcomes: [
+      { ...base, wordEntryId: 'entry', quizType: 'C', spellingLevel: 4, plannedSpelling: true,
+        usedHelp: true, pair: { ...pair, position: 1 } },
+      { ...base, wordEntryId: 'entry', quizType: 'D', spellingLevel: 3,
+        usedHint: true, pair: { ...pair, position: 2 } },
+      { ...base, quizType: 'C', spellingLevel: 6 },
+    ],
+  })
+  const log = rpc.mock.calls.at(-1)![1].p_word_logs[0].outcomes
+  expect(log[0]).toMatchObject({ wordEntryId: 'entry', pair: { ...pair, position: 1 }, usedHint: false })
+  expect(log[1]).toMatchObject({ wordEntryId: 'entry', pair: { ...pair, position: 2 }, quizType: 'E', usedHint: true })
+  expect(log[2]).not.toHaveProperty('pair')
+})

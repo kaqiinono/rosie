@@ -1,6 +1,6 @@
 'use client'
 
-import type { CalcQuestion, CalcSettings, EnglishPlanQuestionFormat, MathPlanProblem, SpellingLevel, WordEntry } from '@rosie/core'
+import type { CalcQuestion, CalcSettings, EnglishPlanPair, EnglishPlanQuestionFormat, MathPlanProblem, SpellingLevel, WordEntry } from '@rosie/core'
 import { exchangeQuestionCodes } from '@rosie/english/utils/englishQuizCodec'
 import type { CurriculumSnapshotMap } from '@rosie/calc'
 import type { TodayPlanCardModel } from '@/components/today/TodayPlanOverview'
@@ -29,7 +29,7 @@ export type OfflineEnglishRound = {
   configured?: boolean
   questions: (EnglishPlanQuestionFormat & {
     id: string; key?: string; prompt: string; word: WordEntry; answer: string; choices?: string[]
-    revealedHalf?: number; spellingLevel?: SpellingLevel
+    revealedHalf?: number; spellingLevel?: SpellingLevel; pair?: EnglishPlanPair
   })[]
 }
 

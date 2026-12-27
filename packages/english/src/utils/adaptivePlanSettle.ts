@@ -1,10 +1,15 @@
-import type { VocabularyEvidence, EnglishPlanQuizType, SpellingLevel, WordEntry, WordMasteryInfo, WordMasteryMap, WeeklyPlan } from '@rosie/core'
+import { nextStage, type WordProgress } from './planQuestionPairs'
+import { adaptiveLevel, withAdaptiveLevel } from './adaptivePlanInit'
+import type { EnglishPlanPair, VocabularyEvidence, EnglishPlanQuizType, SpellingLevel, WordEntry, WordMasteryInfo, WordMasteryMap, WeeklyPlan } from '@rosie/core'
 import { advanceStage, regressStage } from '@rosie/core'
 import { applyBoxAnswer } from './adaptivePlanBoxes'
 import type { AdaptivePlanStats, AdaptivePlanWordProgress } from './adaptivePlanTypes'
 import { classifyPlanWords } from './english-helpers'
 
 export type SessionOutcome = {
+  pair?: EnglishPlanPair
+  wordEntryId?: string
+  usedHint?: boolean
   guidedSpelling?: boolean
   wordKey: string
   correct: boolean
@@ -135,17 +140,52 @@ export type SettleStep3Args = {
   today: string
 }
 
-// The word-level verdict is shared by the results screen and the scheduler.
-// Context outcomes stay in the question log and never mask a failed core task.
+export function pairAnswer(result: SessionOutcome) {
+  return {
+    pair: result.pair,
+    correct: result.correct && !result.usedRetry,
+    independent: isIndependentCorrectOutcome(result),
+    usedHint: result.usedHint ?? (!!result.usedHelpCount || (!!result.usedHelp && !result.plannedSpelling)),
+  }
+}
+
+// Repairs may follow a pair, but can never replace either first attempt.
+function pairedStages(results: SessionOutcome[], rows: Map<string, AdaptivePlanWordProgress>) {
+  const groups = new Map<string, SessionOutcome[]>()
+  const stages = new Map<string, WordProgress>()
+  for (const result of results) {
+    if (!result.pair) continue
+    const group = groups.get(result.wordKey) ?? []
+    group.push(result)
+    groups.set(result.wordKey, group)
+  }
+  for (const [key, group] of groups) {
+    const first = group.find(answer => answer.pair?.position === 1)
+    const second = group.find(answer => answer.pair?.position === 2)
+    if (group.length !== 2 || !first?.pair || !second?.pair ||
+        first.pair.id !== second.pair.id || first.pair.level !== second.pair.level ||
+        first.wordEntryId !== second.wordEntryId || first.pair.single || second.pair.single) continue
+    if (first.pair.level === 5 && (second.quizType !== 'C' || second.spellingLevel !== 6)) continue
+    const state = { ...adaptiveLevel(rows.get(key)), ...nextStage([pairAnswer(first), pairAnswer(second)]) }
+    const type = first.quizType
+    if (type === 'A' || type === 'B' || type === 'E' || type === 'F') state[type]++
+    if (second.answeredAt) state.at = Date.parse(second.answeredAt)
+    stages.set(key, state)
+  }
+  return { groups, stages }
+}
+
+// Paired rounds include both questions. Preserve legacy and Boss verdicts for unpaired slots.
 export function assessAdaptiveWords(results: SessionOutcome[], progressRows: AdaptivePlanWordProgress[]) {
   const rows = progressMap(progressRows)
+  const { groups, stages } = pairedStages(results, rows)
   const verified = new Set<string>()
   const blocked = new Set<string>()
   const masteryBlocked = new Set<string>()
   const collapsed = new Map<string, boolean>()
   for (const result of results.slice().reverse()) {
     const { wordKey, quizType } = result
-    if (isAuxiliaryQuestion(quizType)) continue
+    if (groups.has(wordKey) || isAuxiliaryQuestion(quizType)) continue
     if (!collapsed.has(wordKey)) collapsed.set(wordKey, result.correct)
     if (quizType === 'C' && isIndependentCorrectOutcome(result)) verified.add(wordKey)
     // Legacy sessions and Boss repair slots can contain a scaffold before a
@@ -159,19 +199,35 @@ export function assessAdaptiveWords(results: SessionOutcome[], progressRows: Ada
     }
     if (!isIndependentCorrectOutcome(result)) blocked.add(wordKey)
   }
+  for (const [key, state] of stages) {
+    const group = groups.get(key)!
+    const passed = state.mastered || state.level > group[0]!.pair!.level
+    // The independent spelling history keeps its own verdict. A missed context
+    // blocks promotion but cannot turn a correct C6 into a spelling regression.
+    const last = group.find(r => r.pair?.position === 2)!
+    collapsed.set(key, last.correct)
+    if (!passed) blocked.add(key)
+    if (!group.some(r => r.quizType === 'C' && isIndependentCorrectOutcome(r))) masteryBlocked.add(key)
+  }
   for (const key of blocked) masteryBlocked.add(key)
-  return { collapsed, blocked, masteryBlocked }
+  return { collapsed, blocked, masteryBlocked, stages }
 }
 
 export function settleStep3(args: SettleStep3Args): SettleResult {
   const { progressRows, results, masteryByKey, consolidateExemptSet, today } = args
-  const { collapsed, blocked, masteryBlocked } = assessAdaptiveWords(results, progressRows)
+  const { collapsed, blocked, masteryBlocked, stages } = assessAdaptiveWords(results, progressRows)
   const byKey = progressMap(progressRows)
 
   for (const wordKey of collapsed.keys()) {
     const row = byKey.get(wordKey)
     if (!row) continue
-    if (blocked.has(wordKey)) {
+    const state = stages.get(wordKey)
+    if (state) {
+      byKey.set(wordKey, withAdaptiveLevel({
+        ...row, status: 'LEARNING', activationPending: false, nextReviewDate: null,
+        streakWrong: blocked.has(wordKey) ? row.streakWrong + 1 : 0,
+      }, state))
+    } else if (blocked.has(wordKey)) {
       byKey.set(wordKey, {
         ...row,
         // V2 keeps a failed word at its current stage. It receives priority in

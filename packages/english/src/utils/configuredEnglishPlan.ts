@@ -1,14 +1,14 @@
 import { expandMask, planLevel } from './spellingTraining'
-import type { SpellingLevel, EnglishPlanAttempt, EnglishPlanQuestionFormat, EnglishPlanQuizType, WeeklyPlan, WeekDayProgress, WordEntry } from '@rosie/core'
-import { supabase } from '@rosie/core'
-import { businessDate, shiftCalendarDay, todayStr } from '@rosie/core/calendar'
-import { orderPlanQuestions, PLAN_QUESTION_PROFILES } from './planQuestionOrder'
-import { planLessonMode, planWordKey, planWordLegacyKey, shuffle, type DailySessionWord } from './english-helpers'
+import type { SpellingLevel, EnglishPlanPair, EnglishPlanAttempt, EnglishPlanQuestionFormat, EnglishPlanQuizType, WeeklyPlan, WeekDayProgress, WordEntry } from '@rosie/core'
+import { buildPlanPairs, completedPlanAttempts, type PlanQuestionOptions } from './planQuestionPairs'
+import { orderPlanQuestions } from './planQuestionOrder'
+import { configuredDayWords, planLessonMode, planWordKey, planWordLegacyKey, shuffle, type DailySessionWord } from './english-helpers'
 import { createExampleQuestionPicker } from '../word-rounds/example-question'
 import { PLAN_TYPES, planLetterGaps, supportsPlanType } from './planQuestionMaterials'
 
 export function buildConfiguredPlanDays(
   dates: string[], requiredKeys: string[], preview: { keys: string[]; perDay: number }[],
+  mode?: NonNullable<WeeklyPlan['practice']>['mode'],
 ) {
   const required = [...new Set(requiredKeys)]
   const assigned = new Set(required)
@@ -17,6 +17,17 @@ export function buildConfiguredPlanDays(
     for (const key of words) assigned.add(key)
     return { words, perDay }
   })
+  if (mode === 'adaptive' && required.length && dates.length > 1) {
+    // Register the shared pool once from day one for offline settlement.
+    // Membership does not unlock a word or add it to the required workload.
+    const pool = groups.flatMap(group => group.words)
+    return {
+      days: dates.map((date, index) => ({
+        date, newWordKeys: index === 0 ? [...required, ...pool] : [...required],
+      })),
+      unassigned: [] as string[],
+    }
+  }
   return {
     days: dates.map((date, index) => ({
       date,
@@ -27,20 +38,20 @@ export function buildConfiguredPlanDays(
   }
 }
 
-export function configuredDayWords(plan: Pick<WeeklyPlan, 'days' | 'wordKinds'>, date: string) {
-  const keys = plan.days.find(day => day.date === date)?.newWordKeys ?? []
-  return {
-    required: keys.filter(key => plan.wordKinds?.[key] !== 'preview'),
-    preview: keys.filter(key => plan.wordKinds?.[key] === 'preview'),
-  }
-}
+export { configuredDayWords }
 
 function attemptsForPlan(plan: WeeklyPlan) {
   return Object.values(plan.progress).flatMap(day => Array.isArray(day?.wordAttempts) ? day.wordAttempts : [])
 }
 
 function independentSpelling(answer: EnglishPlanAttempt) {
-  return answer.task === 'C' && answer.independent && (answer.spellingLevel ?? 6) === 6
+  return answer.task === 'C' && answer.independent && !answer.usedHint && (answer.spellingLevel ?? 6) === 6
+}
+
+function previewCovered(answer: EnglishPlanAttempt) {
+  return answer.correct && !answer.usedHint && (answer.independent ||
+    (answer.pair?.single === 'preview' && answer.task === 'C' &&
+      (answer.spellingLevel === 4 || answer.spellingLevel === 5)))
 }
 
 function spellingFromKey(key: string) {
@@ -48,26 +59,60 @@ function spellingFromKey(key: string) {
   return spelling.trim().toLowerCase().replace(/\s+/g, ' ') || key
 }
 
-// Unlock only from settled answers on this assignment. Cross-plan history
-// determines question difficulty, never how many preview words are available.
-export function configuredPreviewAccess(plan: WeeklyPlan, date: string) {
-  const { required, preview } = configuredDayWords(plan, date)
+type PreviewPlan = Pick<WeeklyPlan, 'days' | 'wordKinds' | 'progress' | 'practice' | 'dailyLessonModes'>
+
+function passedKeys(attempts: EnglishPlanAttempt[], required: string[]) {
+  const keys = new Set(required)
+  return new Set(attempts.filter(a => keys.has(a.key) && independentSpelling(a) && a.correct &&
+    (!a.pair || (a.pair.level >= 3 && a.pair.single !== 'preview'))).map(a => a.key))
+}
+
+function spellingCount(keys: Iterable<string>) {
+  return new Set(Array.from(keys, spellingFromKey)).size
+}
+
+// Only settled pairs earn unlocks. A spelling can earn once per assigned day.
+// Looking back at a date must not expose later answers or change its required review.
+export function configuredPreviewAccess(plan: PreviewPlan, date: string) {
+  const { required, preview, dynamic } = configuredDayWords(plan, date)
   const practice = plan.practice
-  const canSpell = practice && practice.spellingMode !== 'phonics' && practice.spellingMode !== 'mixed' &&
-    (practice.mode === 'adaptive' || practice.consolidateTypes.includes('C') ||
-      (practice.previewTypes.includes('C') && Object.values(plan.dailyLessonModes ?? {}).includes('both')))
+  const canSpell = practice && (practice.mode === 'adaptive' ||
+    (practice.spellingMode !== 'phonics' && practice.spellingMode !== 'mixed' &&
+      (practice.consolidateTypes.includes('C') ||
+        (practice.previewTypes.includes('C') && Object.values(plan.dailyLessonModes ?? {}).includes('both')))))
   const progressive = Boolean(canSpell && required.length && preview.length)
-  const attempts = plan.progress[date]?.wordAttempts ?? []
-  const requiredKeys = new Set(required)
-  const passed = new Set(attempts.filter(a => requiredKeys.has(a.key) && independentSpelling(a) && a.correct)
-    .map(a => a.key))
-  // Two lessons can assign different keys to the same spelling.
-  const limit = progressive ? Math.min(preview.length, new Set(required.map(spellingFromKey)).size) : preview.length
-  const count = progressive ? new Set([...passed].map(spellingFromKey)).size : preview.length
-  const unlocked = new Set(preview.slice(0, count))
-  const covered = new Set(attempts.filter(a => a.independent && a.correct).map(a => a.key))
+  const attempts = completedPlanAttempts(plan.progress[date]?.wordAttempts ?? [])
+  const passed = passedKeys(attempts, required)
+  const unlocked = new Set<string>()
+  let carried = 0
+  if (dynamic) {
+    const pool = new Set(preview)
+    let cursor = 0
+    for (const day of plan.days) {
+      if (day.date > date) continue
+      const current = day.date === date
+      const settled = current ? attempts : completedPlanAttempts(plan.progress[day.date]?.wordAttempts ?? [])
+      const earned = current ? passed : passedKeys(settled,
+        day.newWordKeys.filter(key => plan.wordKinds?.[key] !== 'preview'))
+      if (current) carried = unlocked.size
+      const target = unlocked.size + spellingCount(earned)
+      // Preserve words actually practised under a previous fixed schedule.
+      for (const answer of settled) {
+        if (unlocked.size >= target) break
+        if (pool.has(answer.key)) unlocked.add(answer.key)
+      }
+      while (unlocked.size < target && cursor < preview.length) unlocked.add(preview[cursor++])
+    }
+  } else {
+    const count = progressive ? spellingCount(passed) : preview.length
+    for (const key of preview.slice(0, count)) unlocked.add(key)
+  }
+  const limit = progressive ? Math.min(preview.length, carried + spellingCount(required)) : preview.length
+  const covered = new Set(attempts.filter(previewCovered).map(a => a.key))
   const pending = new Set([...unlocked].filter(key => !covered.has(key)))
-  return { progressive, unlocked, pending, passed, required, limit }
+  // A first correct preview counts as coverage, but it still has spelling stages to practise.
+  const mixPreview = progressive && (practice?.mode === 'adaptive' ? unlocked : pending).size > 0
+  return { progressive, dynamic, carried, unlocked, pending, passed, required, limit, mixPreview }
 }
 
 /** Select a new round only. Saved rounds retain their original slots and order. */
@@ -81,10 +126,13 @@ export function configuredRoundWords(
   const preview = words.filter(word => word.kind === 'preview' && unlocked.has(keyOf(word)))
   if (task === 'preview') return preview
   const required = words.filter(word => word.kind === 'consolidate')
-  if (!pending.size) return required
+  if (!access.mixPreview) return required
 
   const latest = new Map<string, EnglishPlanAttempt>()
-  for (const answer of plan.progress[date]?.wordAttempts ?? []) {
+  const history = access.dynamic
+    ? plan.days.filter(day => day.date <= date).flatMap(day => plan.progress[day.date]?.wordAttempts ?? [])
+    : plan.progress[date]?.wordAttempts ?? []
+  for (const answer of history) {
     if ((latest.get(answer.key)?.at ?? '') <= answer.at) latest.set(answer.key, answer)
   }
   const oldestFirst = (a: DailySessionWord, b: DailySessionWord) =>
@@ -98,26 +146,28 @@ export function configuredRoundWords(
   }
   // Keep every weak word and rotate the least recently practised strong words.
   // Even with just one pass, include both consolidation and a new preview.
-  const additions = preview.filter(word => pending.has(keyOf(word))).sort(oldestFirst)
+  const additions = preview.filter(word => plan.practice?.mode === 'adaptive' || pending.has(keyOf(word))).sort(oldestFirst)
     .slice(0, Math.max(1, Math.floor(review.length / 2)))
   return [...weak, ...review.sort(oldestFirst).slice(0, Math.max(1, review.length - additions.length)), ...additions]
 }
 
 export function configuredPlanProgress(plan: WeeklyPlan, date: string) {
   const day = configuredDayWords(plan, date)
+  const previewAccess = configuredPreviewAccess(plan, date)
+  const available = day.dynamic ? [...previewAccess.unlocked] : day.preview
   const planKeys = new Set(plan.days.flatMap(item => item.newWordKeys))
   const required = [...planKeys].filter(key => plan.wordKinds?.[key] !== 'preview')
   const preview = [...planKeys].filter(key => plan.wordKinds?.[key] === 'preview')
   const pending = plan.pendingSession?.quizResults.flatMap(result => result.planAttempt ? [result.planAttempt] : []) ?? []
-  const attempts = [...attemptsForPlan(plan), ...pending].filter(answer => answer.independent)
-  const todayAttempts = [
+  const attempts = completedPlanAttempts([...attemptsForPlan(plan), ...pending])
+  const todayAttempts = completedPlanAttempts([
     ...(plan.progress[date]?.wordAttempts ?? []),
     ...(plan.pendingSession?.selectedDate === date ? pending : []),
-  ]
+  ])
   const todayPractised = new Set(todayAttempts.map(answer => answer.key))
   const todaySpelling = new Set(todayAttempts
     .filter(answer => independentSpelling(answer) && answer.correct).map(answer => answer.key))
-  const passedPreview = new Set(attempts.filter(answer => answer.correct).map(answer => answer.key))
+  const passedPreview = new Set(attempts.filter(previewCovered).map(answer => answer.key))
   const spellingByKey = new Map<string, EnglishPlanAttempt[]>()
   for (const answer of attempts) {
     if (!independentSpelling(answer)) continue
@@ -132,7 +182,7 @@ export function configuredPlanProgress(plan: WeeklyPlan, date: string) {
     return spellings[0]?.correct && [...dates.values()].filter(Boolean).length >= 2
   })
   return {
-    previewAccess: configuredPreviewAccess(plan, date),
+    previewAccess,
     requiredToday: day.required.length,
     requiredPractised: day.required.filter(key => todayPractised.has(key)).length,
     requiredSpelled: day.required.filter(key => todaySpelling.has(key)).length,
@@ -141,13 +191,13 @@ export function configuredPlanProgress(plan: WeeklyPlan, date: string) {
     requiredMasteredKeys: new Set(mastered),
     previewTotal: preview.length,
     previewCovered: preview.filter(key => passedPreview.has(key)).length,
-    previewToday: day.preview.length,
-    previewPractised: day.preview.filter(key => todayPractised.has(key)).length,
+    previewToday: available.length,
+    previewPractised: available.filter(key => todayPractised.has(key)).length,
   }
 }
 
 export function mergeConfiguredPlanDay(
-  plan: Pick<WeeklyPlan, 'days' | 'wordKinds' | 'progress'>, date: string, attempts: EnglishPlanAttempt[], score: number,
+  plan: PreviewPlan, date: string, attempts: EnglishPlanAttempt[], score: number,
 ): WeekDayProgress {
   const previous = plan.progress[date]
   const day = configuredDayWords(plan, date)
@@ -155,12 +205,15 @@ export function mergeConfiguredPlanDay(
   const byId = new Map((previous?.wordAttempts ?? []).map(attempt => [attempt.id, attempt]))
   for (const attempt of attempts) if (keys.has(attempt.key)) byId.set(attempt.id, attempt)
   const wordAttempts = [...byId.values()]
-  const practised = new Set(wordAttempts.map(answer => answer.key))
+  const practised = new Set(completedPlanAttempts(wordAttempts).map(answer => answer.key))
   const requiredKeys = new Set(day.required)
   const requiredAnswers = attempts.filter(answer => requiredKeys.has(answer.key))
   const previewAnswers = attempts.filter(answer => keys.has(answer.key) && !requiredKeys.has(answer.key))
   const consolidateDone = day.required.every(key => practised.has(key))
-  const previewDone = day.preview.every(key => practised.has(key))
+  const available = day.dynamic ? [...configuredPreviewAccess({
+    ...plan, progress: { ...plan.progress, [date]: { ...previous, quizDone: false, wordAttempts } },
+  }, date).unlocked] : day.preview
+  const previewDone = available.every(key => practised.has(key))
   const quizDone = consolidateDone && (day.required.length ? true : previewDone) && keys.size > 0
   const percent = (answers: EnglishPlanAttempt[]) => Math.round(
     100 * answers.filter(answer => answer.correct).length / answers.length,
@@ -175,33 +228,6 @@ export function mergeConfiguredPlanDay(
   }
 }
 
-type SpellingResult = { at: string; correct: boolean }
-export type SharedPlanSkills = { meaning: ReadonlySet<string>; spelling: ReadonlyMap<string, SpellingResult> }
-
-export async function readSharedPlanSkills(owner: string, words: WordEntry[]): Promise<SharedPlanSkills> {
-  const targetIds = [...new Set(words.flatMap(word => [word.practiceSenseId, word.spellingGroupId])
-    .filter((id): id is string => Boolean(id)))]
-  const meaning = new Set<string>()
-  const spelling = new Map<string, SpellingResult>()
-  if (!targetIds.length) return { meaning, spelling }
-  // Keep the ID filter small enough for a single Data API request.
-  const targetsPerRequest = 100
-  for (let offset = 0; offset < targetIds.length; offset += targetsPerRequest) {
-    const ids = targetIds.slice(offset, offset + targetsPerRequest)
-    const [meanings, results] = await Promise.all([
-      supabase.from('vocabulary_skill_progress').select('target_id').eq('user_id', owner)
-        .eq('skill', 'meaning').in('target_id', ids).gt('stage', 0),
-      supabase.rpc('read_plan_spelling_results', { p_owner: owner, p_targets: ids }),
-    ])
-    if (meanings.error) throw meanings.error
-    for (const row of meanings.data ?? []) meaning.add(row.target_id)
-    for (const row of results.data ?? []) {
-      spelling.set(row.target_id, { at: row.answered_at, correct: row.correct })
-    }
-  }
-  return { meaning, spelling }
-}
-
 export function selectedPlanWordTypes(plan: Pick<WeeklyPlan, 'practice' | 'dailyLessonModes'>, word: DailySessionWord) {
   const { practice } = plan
   if (!practice || practice.mode === 'adaptive') return []
@@ -213,6 +239,7 @@ export function selectedPlanWordTypes(plan: Pick<WeeklyPlan, 'practice' | 'daily
 }
 
 export type ConfiguredPlanQuestion = EnglishPlanQuestionFormat & {
+  pair?: EnglishPlanPair
   spellingLevel?: SpellingLevel
   key: string
   kind: DailySessionWord['kind']
@@ -240,83 +267,17 @@ function leastPractised(types: EnglishPlanQuizType[], history: EnglishPlanAttemp
   return types.reduce((best, type) => (counts.get(type) ?? 0) < (counts.get(best) ?? 0) ? type : best)
 }
 
-// Merge a just-finished local round with cross-plan receipts by answer time.
-function latestSpelling(history: EnglishPlanAttempt[], shared?: SpellingResult) {
-  let latest = shared
-  for (const attempt of history) {
-    if (!independentSpelling(attempt)) continue
-    const time = Date.parse(attempt.at)
-    if (!Number.isFinite(time)) continue
-    if (!latest || time > Date.parse(latest.at) || (time === Date.parse(latest.at) && !attempt.correct)) {
-      latest = attempt
-    }
-  }
-  return latest
-}
-
-function guidedWritingLevel(history: EnglishPlanAttempt[]): SpellingLevel {
-  const last = history.find(a => a.task === 'C' || a.task === 'D' || a.task === 'cloze')
-  if (last?.task === 'C' && last.correct) {
-    if (last.spellingLevel === 4) return 5
-    if (last.spellingLevel === 5) return 6
-  }
-  return 4
-}
-
-function adaptiveType(word: DailySessionWord, history: EnglishPlanAttempt[], shared: SharedPlanSkills | undefined,
-  available: EnglishPlanQuizType[], context: {
-    spelling?: SpellingResult; recentPass: boolean; since: string; today: string; advanceDay?: string
-  }): EnglishPlanQuizType {
-  const { spelling, recentPass, since, today, advanceDay } = context
-  const { entry } = word
-  const choices: EnglishPlanQuizType[] = ['B', 'A']
-  if (word.kind === 'preview') return leastPractised(choices, history)
-  const written = history.find(a => a.task === 'C')
-  const recognised = word.met || spelling || written || (entry.practiceSenseId && shared?.meaning.has(entry.practiceSenseId)) ||
-    history.some(a => a.task === 'D' || a.task === 'cloze' || ((a.task === 'A' || a.task === 'B') && a.correct && a.independent))
-  if (!recognised) {
-    const fresh = choices.find(type => !history.some(a => a.task === type))
-    if (fresh) return fresh
-  }
-  // A required word stays in writing practice. Only an explicit extra round
-  // after today's independent dictation can offer unused context exercises.
-  if (recentPass) {
-    if (advanceDay && history.some(a => a.day === advanceDay && independentSpelling(a) && a.correct)) {
-      const extra = available.find(type => (type === 'E' || type === 'F') && !history.some(a => a.task === type))
-      if (extra) return extra
-    }
-    return 'C'
-  }
-  const gap = history.find(a => a.task === 'D' || a.task === 'cloze')
-  // A guided success continues the local spelling sequence, without granting
-  // independent credit or overriding a newer miss from another plan.
-  if (written?.correct && !independentSpelling(written) &&
-    (!gap || Date.parse(written.at) > Date.parse(gap.at)) &&
-    (!spelling || Date.parse(written.at) > Date.parse(spelling.at))) {
-    const day = businessDate(written.at)
-    if (day >= since && day <= today) return 'C'
-  }
-  const gapPassed = gap?.correct && gap.independent &&
-    (!spelling || Date.parse(gap.at) > Date.parse(spelling.at)) &&
-    (!written || written.correct || Date.parse(gap.at) > Date.parse(written.at))
-  return available.includes('D') && !gapPassed ? 'D' : 'C'
-}
-
-const adaptiveFormats = [...PLAN_TYPES].sort((a, b) =>
-  PLAN_QUESTION_PROFILES[a].difficulty - PLAN_QUESTION_PROFILES[b].difficulty)
-
 export function buildConfiguredPlanQuestions(
   plan: WeeklyPlan, words: DailySessionWord[], seed: number,
-  canUsePassage: (word: WordEntry) => boolean, shared?: SharedPlanSkills,
-  advanceDay?: string, vocabulary?: WordEntry[], owner?: string,
+  canUsePassage: (word: WordEntry) => boolean, options: PlanQuestionOptions = {},
 ): ConfiguredPlanQuestion[] {
-  const recorded = attemptsForPlan(plan)
-  const today = todayStr()
-  const since = shiftCalendarDay(today, -6)
   const practice = plan.practice
-  const pickExample = practice && (practice.mode === 'adaptive' || practice.consolidateTypes.includes('F') || practice.previewTypes.includes('F'))
+  if (practice?.mode === 'adaptive') return buildPlanPairs(plan, words, seed, canUsePassage, options)
+  const { vocabulary, owner } = options
+  const recorded = attemptsForPlan(plan)
+  const pickExample = practice && (practice.consolidateTypes.includes('F') || practice.previewTypes.includes('F'))
     ? createExampleQuestionPicker(vocabulary ?? words.map(word => word.entry), seed) : undefined
-  const gapWords = words.filter(word => practice?.mode === 'adaptive' || selectedPlanWordTypes(plan, word).includes('D')).map(word => word.entry)
+  const gapWords = words.filter(word => selectedPlanWordTypes(plan, word).includes('D')).map(word => word.entry)
   const gaps = gapWords.length ? planLetterGaps(gapWords, seed, owner) : undefined
   const attemptsByKey = new Map<string, EnglishPlanAttempt[]>()
   for (const answer of recorded) {
@@ -328,28 +289,17 @@ export function buildConfiguredPlanQuestions(
   const groups = shuffled.map((word, index): ConfiguredPlanQuestion[] => {
     const key = planWordKey(plan, word.entry)
     const history = attemptsByKey.get(key) ?? []
-    const adaptive = practice?.mode === 'adaptive'
-    if (adaptive) history.sort((a, b) => b.at.localeCompare(a.at))
-    const selected: EnglishPlanQuizType[] = adaptive ? adaptiveFormats : selectedPlanWordTypes(plan, word)
-    const spelling = latestSpelling(history, word.entry.spellingGroupId
-      ? shared?.spelling.get(word.entry.spellingGroupId) : undefined)
-    const spellingDay = spelling && businessDate(spelling.at)
-    const recentPass = Boolean(spelling?.correct && spellingDay && spellingDay >= since && spellingDay <= today)
-    const known = adaptive ? recentPass : word.met ||
+    const selected = selectedPlanWordTypes(plan, word)
+    const known = word.met ||
       history.some(a => (a.task === 'D' || a.task === 'cloze') && a.correct && a.independent)
-    const writingLevel = adaptive && (practice.spellingMode ?? 'smart') === 'smart'
-      ? (recentPass ? 6 : guidedWritingLevel(history))
-      : planLevel(practice?.spellingMode, 'C', history, known)
+    const writingLevel = planLevel(practice?.spellingMode, 'C', history, known)
     const gap = gaps?.get(word.entry)
     const types = selected.filter(type => type === 'D' ? Boolean(gap) : supportsPlanType(word.entry, type, canUsePassage))
     if (!types.length || (plan.practice?.mode === 'all' && selected.includes('E') && !types.includes('E'))) {
       throw new Error(`${word.entry.word} 无法使用计划中勾选的题型，请修改题型或检查课文。`)
     }
-    const chosen = adaptive ? [adaptiveType(word, history, shared, types, { spelling, recentPass, since, today, advanceDay })]
-      : practice?.mode === 'random' ? [leastPractised(shuffle(types, seed + index + 1), history)] : types
-    if (advanceDay && adaptive && word.kind === 'consolidate' && history.some(a =>
-      a.day === advanceDay && a.task === chosen[0] &&
-      (a.task !== 'C' || a.spellingLevel === writingLevel))) return []
+    const chosen = practice?.mode === 'random'
+      ? [leastPractised(shuffle(types, seed + index + 1), history)] : types
     return chosen.map(type => {
       if (type === 'D') {
         if (!gap) throw new Error(`${word.entry.word} 没有可用的挖空题目。`)

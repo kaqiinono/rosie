@@ -1,14 +1,15 @@
 import { exchangeDayCodes } from './englishQuizCodec'
 import { patchWeeklyPlanCloudProgress, type EnglishPlanAttempt } from '@rosie/core'
 import { englishWeeklyPlansStore } from '../hooks/useWeeklyPlan'
-import { mergeConfiguredPlanDay } from './configuredEnglishPlan'
+import { configuredDayWords, mergeConfiguredPlanDay } from './configuredEnglishPlan'
 import { parsePlanDataFromSupabase } from './weeklyPlanPayload'
 import { decodeWeeklyPlanProgress, WEEKLY_PLAN_SESSION_META_KEY } from './weeklyPlanProgress'
 
 export function validateConfiguredPlanAttempts(
   parsed: ReturnType<typeof parsePlanDataFromSupabase>, date: string, attempts: EnglishPlanAttempt[],
 ) {
-  const keys = new Set(parsed.days.find(day => day.date === date)?.newWordKeys)
+  const { required, preview } = configuredDayWords(parsed, date)
+  const keys = new Set([...required, ...preview])
   if (!parsed.practice || attempts.some(attempt => !keys.has(attempt.key) ||
     (parsed.dailyWordEntryIds?.[attempt.key] && parsed.dailyWordEntryIds[attempt.key] !== attempt.wordEntryId))) {
     throw new Error('英语计划已修改，请重新打开练习。')

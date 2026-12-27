@@ -1,6 +1,16 @@
-import { Button, Popover, Text } from '@rosie/ui/themes'
+import { Button, Flex, Popover, Text } from '@rosie/ui/themes'
 
-export default function EnglishPlanProgressHelp({ daily }: { daily: boolean }) {
+export function EnglishPlanLevelRule() {
+  return <Flex direction="column" gap="1">
+    <Text size="2" color="gray">同一账号下，日计划、多日计划的按掌握度进阶和自适应五箱共用单词等级。换教材时，词义和拼写都已确认相同才沿用等级。</Text>
+    <Text size="2" color="gray">每轮按首次作答调整等级，同一天也能升降级。题目自带的字母组合不算提示。</Text>
+    <Text size="2" color="gray">必做词两题全对升一级，对一题保持原级，全错降一级。用提示不能升级。</Text>
+    <Text size="2" color="gray">预习词每轮一题，答对升一级，答错降一级，用提示保持原级。</Text>
+    <Text size="2" color="gray">通过 Lv5 即进阶达标。自适应计划进入 Boss 等待区，日计划和多日计划只练一道独立默写。答错后必做词回到 Lv5 双题，预习词回到 Lv4 挖空。用提示保持达标。</Text>
+  </Flex>
+}
+
+export default function EnglishPlanProgressHelp({ daily, adaptive }: { daily: boolean; adaptive: boolean }) {
   return (
     <Popover.Root>
       <Popover.Trigger>
@@ -12,20 +22,29 @@ export default function EnglishPlanProgressHelp({ daily }: { daily: boolean }) {
         <dl className="m-0 grid gap-3">
           <div>
             <dt><Text size="2" weight="bold">必做已练</Text></dt>
-            <dd className="m-0"><Text size="2" color="gray">当天的必做词里，至少答过一道题的词数。答错也计入已练。</Text></dd>
+            <dd className="m-0"><Text size="2" color="gray">
+              {adaptive ? '答完这个词本轮的题就算已练。未达标词两题，已达标词一题，答错也计入。'
+                : '当天的必做词里，至少答过一道题的词数。答错也计入已练。'}
+            </Text></dd>
           </div>
+          {adaptive && <div>
+            <dt><Text size="2" weight="bold">单词等级与进阶达标</Text></dt>
+            <dd className="m-0"><EnglishPlanLevelRule /></dd>
+          </div>}
           <div>
-            <dt><Text size="2" weight="bold">{daily ? '独立默写' : '默写达标'}</Text></dt>
+            <dt><Text size="2" weight="bold">{daily ? '独立默写' : '两日默写达标'}</Text></dt>
             <dd className="m-0"><Text size="2" color="gray">
               {daily
-                ? '当天的必做词里，首次无提示默写正确的词数。'
-                : '全计划的必做词里，两个不同日期首次无提示默写正确，且最近一次独立默写仍然正确的词数。'}
+                ? '当天的必做词里，逐个字母拼出整词、无提示且首次答对的词数。'
+                : '必做词要在两个不同日期逐个字母默写，均无提示且首次答对，最近一次独立默写也要答对。'}
+              {adaptive && '这项统计与进阶达标分开计算。'}
             </Text></dd>
           </div>
           <div>
             <dt><Text size="2" weight="bold">预习覆盖</Text></dt>
             <dd className="m-0"><Text size="2" color="gray">
-              全计划的预习词里，至少有一道题首次独立答对的词数。
+              {adaptive ? '预习词有一次不用提示、首答正确就算覆盖，之后仍会轮流练习。'
+                : '全计划的预习词里，至少有一道题首次独立答对的词数。'}
             </Text></dd>
           </div>
         </dl>

@@ -1,121 +1,41 @@
-import { describe, it, expect } from 'vitest'
-import {
-  GRADUATED_STAGE_NORMAL,
-  GRADUATED_STAGE_HARD,
-  type WordMasteryInfo,
-} from '@rosie/core'
-import { mapWordToPlanInit, allWordsMastered } from '../../../packages/english/src/utils/adaptivePlanInit'
+import { describe, expect, it } from 'vitest'
+import { withAdaptiveLevel, adaptiveLevel } from '@rosie/english/utils/adaptivePlanInit'
+import { activateWord, isUnfinishedSameDayActivation } from '@rosie/english/utils/adaptivePlanBoxes'
+import type { AdaptivePlanWordProgress } from '@rosie/english/utils/adaptivePlanTypes'
 
-const KEY = 'U1::L1::cat'
+const row: AdaptivePlanWordProgress = {
+  planId: 'p', userId: 'u', wordKey: 'U1::L1::city', status: 'NOT_STARTED',
+  boxIndex: null, targetBox: null, streakWrong: 0, nextReviewDate: null, introducedOn: null,
+}
+const level = { ...adaptiveLevel(), level: 5 as const }
+const today = '2026-12-27'
 
-const mastery = (overrides: Partial<WordMasteryInfo> = {}): WordMasteryInfo => ({
-  correct: 0,
-  incorrect: 0,
-  lastSeen: '',
-  ...overrides,
-})
-
-describe('mapWordToPlanInit', () => {
-  it('maps missing mastery to NOT_STARTED', () => {
-    expect(mapWordToPlanInit(KEY, undefined, false)).toEqual({
-      word_key: KEY,
-      status: 'NOT_STARTED',
-      target_box: null,
-    })
+describe('adaptive shared levels', () => {
+  it('starts at Lv1 without evidence, including legacy landing boxes', () => {
+    expect(withAdaptiveLevel({ ...row, status: 'LEARNING', boxIndex: 4 }).boxIndex).toBe(1)
+    const pending = withAdaptiveLevel({ ...row, status: 'LEARNING_PENDING', targetBox: 3 })
+    expect(activateWord(pending, today).boxIndex).toBe(1)
   })
 
-  it('maps stage 0 to NOT_STARTED', () => {
-    expect(mapWordToPlanInit(KEY, mastery({ stage: 0 }), false)).toEqual({
-      word_key: KEY,
-      status: 'NOT_STARTED',
-      target_box: null,
-    })
+  it('keeps the plan intake independent and can activate directly at any current level', () => {
+    for (const value of [1, 2, 3, 4, 5] as const) {
+      const queued = withAdaptiveLevel(row, { ...level, level: value })
+      expect(queued.status).toBe('NOT_STARTED')
+      const active = activateWord(queued, today)
+      expect(active.boxIndex).toBe(value)
+      expect(isUnfinishedSameDayActivation(active, today)).toBe(true)
+      expect(isUnfinishedSameDayActivation({ ...active, activationPending: false }, today)).toBe(false)
+    }
   })
 
-  it('maps stage 2 to LEARNING_PENDING target_box 1', () => {
-    expect(mapWordToPlanInit(KEY, mastery({ stage: 2 }), false)).toEqual({
-      word_key: KEY,
-      status: 'LEARNING_PENDING',
-      target_box: 1,
-    })
-  })
-
-  it('maps stage 4 to LEARNING_PENDING target_box 3', () => {
-    expect(mapWordToPlanInit(KEY, mastery({ stage: 4 }), false)).toEqual({
-      word_key: KEY,
-      status: 'LEARNING_PENDING',
-      target_box: 3,
-    })
-  })
-
-  it('maps stage 5 to MASTERED', () => {
-    expect(mapWordToPlanInit(KEY, mastery({ stage: 5 }), false)).toEqual({
-      word_key: KEY,
-      status: 'MASTERED',
-      target_box: null,
-    })
-  })
-
-  it('maps graduated (stage 7 normal) to MASTERED', () => {
-    expect(
-      mapWordToPlanInit(KEY, mastery({ stage: GRADUATED_STAGE_NORMAL }), false),
-    ).toEqual({
-      word_key: KEY,
-      status: 'MASTERED',
-      target_box: null,
-    })
-  })
-
-  it('maps graduated hard (stage 8) to MASTERED', () => {
-    expect(
-      mapWordToPlanInit(
-        KEY,
-        mastery({ stage: GRADUATED_STAGE_HARD, isHard: true }),
-        false,
-      ),
-    ).toEqual({
-      word_key: KEY,
-      status: 'MASTERED',
-      target_box: null,
-    })
-  })
-
-  it('forceChallenge remaps MASTERED to LEARNING_PENDING box 3', () => {
-    expect(mapWordToPlanInit(KEY, mastery({ stage: 6 }), true)).toEqual({
-      word_key: KEY,
-      status: 'LEARNING_PENDING',
-      target_box: 3,
-    })
-    expect(
-      mapWordToPlanInit(KEY, mastery({ stage: GRADUATED_STAGE_NORMAL }), true),
-    ).toEqual({
-      word_key: KEY,
-      status: 'LEARNING_PENDING',
-      target_box: 3,
-    })
-  })
-})
-
-describe('allWordsMastered', () => {
-  it('returns false for empty list', () => {
-    expect(allWordsMastered([])).toBe(false)
-  })
-
-  it('returns false when any init is not MASTERED', () => {
-    expect(
-      allWordsMastered([
-        { word_key: 'a', status: 'MASTERED', target_box: null },
-        { word_key: 'b', status: 'NOT_STARTED', target_box: null },
-      ]),
-    ).toBe(false)
-  })
-
-  it('returns true when every init is MASTERED', () => {
-    expect(
-      allWordsMastered([
-        { word_key: 'a', status: 'MASTERED', target_box: null },
-        { word_key: 'b', status: 'MASTERED', target_box: null },
-      ]),
-    ).toBe(true)
+  it('shares qualification, keeps the frozen cohort, and never revokes graduation', () => {
+    const waiting = withAdaptiveLevel(row, { ...level, mastered: true })
+    expect(waiting).toMatchObject({ status: 'LEARNING_PENDING', boxIndex: 5, targetBox: null })
+    expect(withAdaptiveLevel(waiting, level)).toMatchObject({ status: 'LEARNING', boxIndex: 5 })
+    expect(withAdaptiveLevel(waiting, level, true).status).toBe('LEARNING_PENDING')
+    const graduate = { ...row, status: 'MASTERED' as const }
+    expect(withAdaptiveLevel(graduate, level)).toBe(graduate)
+    const archived = { ...row, archivedAt: today }
+    expect(withAdaptiveLevel(archived, level)).toBe(archived)
   })
 })

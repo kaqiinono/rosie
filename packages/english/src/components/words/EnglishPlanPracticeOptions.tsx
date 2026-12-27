@@ -2,6 +2,7 @@ import SpellingModePicker from './SpellingModePicker'
 import type { EnglishPlanPractice } from '@rosie/core'
 import { Button, Flex, Text } from '@rosie/ui/themes'
 import { PLAN_TYPE_LABELS, PLAN_TYPES } from '../../utils/planQuestionMaterials'
+import { EnglishPlanLevelRule } from './EnglishPlanProgressHelp'
 
 export type TypeCoverage = { total: number; D: number; E: number; F: number }
 
@@ -56,11 +57,23 @@ export default function EnglishPlanPracticeOptions({
       <Choice selected={manual}
         onClick={() => onChange({ ...settings, mode: manual ? settings.mode : 'all' })}>手动题型</Choice>
     </Flex>
-    {value?.mode === 'adaptive' && <Text size="2" color="gray">
-      每轮每词一道题。必记词从认读、挖空进阶到默写。近期默写答对的词继续练默写，预习词只练认读。
-    </Text>}
-    {value && (value.mode === 'adaptive' || [...value.consolidateTypes, ...value.previewTypes]
-      .some(type => type === 'C' || type === 'D')) && (
+    {value?.mode === 'adaptive' && <Flex direction="column" gap="2">
+      <Text size="2" weight="bold">必做词 · 进阶达标前每轮两题</Text>
+      <Text as="div" size="2">
+        <div>Lv1 · 认读选择 ＋ 组合拼写</div>
+        <div>Lv2 · 组合拼写 ＋ 字母挖空</div>
+        <div>Lv3 · 混合拼写 ＋ 独立默写</div>
+        <div>Lv4 · 字母挖空 ＋ 独立默写</div>
+        <div>Lv5 · 语境填空 ＋ 独立默写</div>
+      </Text>
+      <Text size="2" weight="bold">预习词 · 每轮一题</Text>
+      <Text size="2">认读选择 → 组合拼写 → 混合拼写 → 字母挖空 → 独立默写</Text>
+      <Text size="1" color="gray">课文和例句都不适用时改练字母挖空，无法挖空时改练混合拼写。</Text>
+      <EnglishPlanLevelRule />
+      <Text size="2" color="gray">独立默写从一格开始，拼好后点「确认拼写」。</Text>
+    </Flex>}
+    {value && manual && [...value.consolidateTypes, ...value.previewTypes]
+      .some(type => type === 'C' || type === 'D') && (
       <SpellingModePicker value={value.spellingMode} onChange={spellingMode => onChange({ ...value, spellingMode })} />
     )}
     {manual && <>

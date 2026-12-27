@@ -121,13 +121,11 @@ function groupTouchesByWord(touches: SimWordTouch[]): DayWordRow[] {
       }
     }
     const quizTypes: EnglishPlanQuizType[] = []
-    const spellingLevels: SimWordTouch['spellingLevels'] = {}
+    const spellingLevels: SimWordTouch['spellingLevels'] = []
     for (const touch of wordTouches) {
       if (touch.phase === 'study') continue
-      Object.assign(spellingLevels, touch.spellingLevels)
-      for (const type of touch.quizTypes) {
-        if (!quizTypes.includes(type)) quizTypes.push(type)
-      }
+      spellingLevels.push(...touch.spellingLevels)
+      quizTypes.push(...touch.quizTypes)
     }
     const questionCount = wordTouches.reduce((sum, t) => sum + t.questionCount, 0)
     return { wordKey, phases, stageLabels, quizTypes, spellingLevels, questionCount }

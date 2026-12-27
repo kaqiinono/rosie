@@ -2,15 +2,25 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { AUTH_DEVICE_SIGN_OUT, isActiveAccount, supabase, useAuth } from '@rosie/core'
+import { englishWeeklyPlansStore } from '@rosie/english/hooks/useWeeklyPlan'
 import {
   getOfflineOwner, OFFLINE_CHANGED, prepareOfflineShell, readOfflineState, setOfflineOwner, updateOfflineState,
   type OfflineState,
 } from '@/lib/offline/store'
 import type { PrepareInput } from '@/lib/offline/prepare'
 
-const inFlight = new Map<string, Promise<void>>()
+const inFlight = new Map<string, Promise<{ message?: string } | undefined>>()
 
-function prepare(owner: string, input: PrepareInput) {
+function hasEnglishQueue(state?: OfflineState) {
+  return state?.queue.some(item => item.kind === 'english') ?? false
+}
+
+async function syncQueue(owner: string, manual: boolean) {
+  const { syncOfflineQueue } = await import('@/lib/offline/sync')
+  return syncOfflineQueue(owner, manual)
+}
+
+function prepare(owner: string, input: PrepareInput, manual: boolean) {
   const current = inFlight.get(owner)
   if (current) return current
   const operation = (async () => {
@@ -20,18 +30,38 @@ function prepare(owner: string, input: PrepareInput) {
       prepareOfflineShell(),
     ])
     if (!isActiveAccount(owner)) return
-    const pack = await prepareOfflinePack(owner, input, existing?.pack)
+    const adaptive = input.englishPlan?.practice?.mode === 'adaptive'
+    let synced: { message?: string } | undefined
+    let englishPlan = input.englishPlan
+    if (adaptive && hasEnglishQueue(existing)) {
+      // Keep the old English pack until the last round's level changes have settled.
+      englishPlan = null
+      try {
+        if (getOfflineOwner() === owner) {
+          synced = { message: await syncQueue(owner, manual) }
+          if (!isActiveAccount(owner)) return
+          if (!hasEnglishQueue(await readOfflineState(owner))) {
+            englishPlan = englishWeeklyPlansStore.getSessionData(owner)?.find(plan => plan.id === input.englishPlan?.id) ?? null
+          }
+        }
+      } catch {
+        synced = { message: '英语记录暂未同步，已保留本机练习。' }
+      }
+    }
+    if (!isActiveAccount(owner)) return
+    const pack = await prepareOfflinePack(owner, { ...input, englishPlan }, existing?.pack)
     if (!isActiveAccount(owner)) return
     if (!pack.calc && !pack.english && !pack.math?.questions.length && !pack.tree) {
-      throw new Error('暂时无法下载练习内容，请联网后重试。')
+      throw new Error(synced?.message || '暂时无法下载练习内容，请联网后重试。')
     }
-    await updateOfflineState(owner, (state) => ({
-      ...state,
-      pack: state.pack?.english && state.english?.roundId === state.pack.english.id &&
+    await updateOfflineState(owner, (state) => {
+      const inProgress = state.pack?.english && state.english?.roundId === state.pack.english.id &&
         state.english.answers.length < state.pack.english.questions.length
-        ? { ...pack, english: state.pack.english }
-        : pack,
-    }))
+      // Another tab can finish a round while this download is in progress.
+      const preserve = inProgress || (adaptive && (!englishPlan || hasEnglishQueue(state)))
+      return { ...state, pack: preserve ? { ...pack, english: state.pack?.english } : pack }
+    })
+    return synced
   })().finally(() => inFlight.delete(owner))
   inFlight.set(owner, operation)
   return operation
@@ -71,13 +101,12 @@ export function useOfflinePreparation(input: PrepareInput, ready: boolean) {
     const cancel = () => { cancelled = true }
     window.addEventListener(AUTH_DEVICE_SIGN_OUT, cancel)
     try {
-      await prepare(owner, input)
+      const synced = await prepare(owner, input, manual)
       if (manual && !cancelled) {
         const { data } = await supabase.auth.getSession()
         if (!cancelled && data.session?.user.id === owner && isActiveAccount(owner)) {
           setOfflineOwner(owner)
-          const { syncOfflineQueue } = await import('@/lib/offline/sync')
-          const message = await syncOfflineQueue(owner, true)
+          const message = synced ? synced.message : await syncQueue(owner, true)
           if (!cancelled && message) setError(message)
         }
       }

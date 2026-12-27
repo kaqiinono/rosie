@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import type { EnglishPlanExtraQuestion, SpellingLevel, WordEntry } from '@rosie/core'
+import type { EnglishPlanExtraQuestion, EnglishPlanPair, SpellingLevel, WordEntry } from '@rosie/core'
 import { Check } from '@rosie/ui'
 import { Button, Flex, Text } from '@rosie/ui/themes'
 import SpellTiles, { type SpellButtonStyle } from './SpellTiles'
@@ -7,7 +7,7 @@ import { PLAN_TYPE_LABELS } from '../../utils/planQuestionMaterials'
 import { rememberPhonicsGap } from '../../word-rounds/phonics-gap'
 
 export default function PlanExtraQuestionView({ question, word, owner, disabled, wrongChoices, selected, onAnswer }: {
-  question: EnglishPlanExtraQuestion & { spellingLevel?: SpellingLevel }
+  question: EnglishPlanExtraQuestion & { spellingLevel?: SpellingLevel; pair?: EnglishPlanPair }
   word: WordEntry
   owner?: string | null
   disabled: boolean
@@ -30,7 +30,7 @@ export default function PlanExtraQuestionView({ question, word, owner, disabled,
         {wrongChoices?.size ? '补齐红色空格后自动检查。' : '点糖果补齐字母，点已填的字母可以撤回。'}
       </Text>
       <SpellTiles key={question.mask} attempt={disabled ? 'done' : wrongChoices?.size ? 'retry' : 'first'} externalFeedback word={question.answer}
-        entry={word} spellingLevel={question.spellingLevel} alternatives={question.options}
+        entry={word} pairId={question.pair?.id} spellingLevel={question.spellingLevel} alternatives={question.options}
         letterGap={{ mask: question.mask, mode: 'letters', previousAnswer: wrongChoices?.values().next().value }}
         answered={disabled} isCorrect={null} buttonStyle="candy" onSubmit={onAnswer} />
     </> : <>

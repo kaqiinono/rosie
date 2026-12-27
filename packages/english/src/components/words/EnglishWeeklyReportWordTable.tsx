@@ -114,7 +114,7 @@ export default function EnglishWeeklyReportWordTable({ rows }: Props) {
                   )}
                 </td>
                 <td className="px-2 py-2.5 text-[.75rem]">
-                  {fmtDate(r.firstScheduledDay)}
+                  {r.firstScheduledDay ? fmtDate(r.firstScheduledDay) : '待解锁'}
                 </td>
               </tr>
             ))}

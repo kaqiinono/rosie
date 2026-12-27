@@ -133,17 +133,11 @@ export function pickBestPendingSnapshot(
   return Date.parse(cloudValid.savedAt) > Date.parse(local.savedAt) ? cloudValid : local
 }
 
-// Older adaptive rounds could offer unused A/B questions after dictation.
-// Rebuild only untouched rounds. Never change the question indices of an answer.
+// Already answered rounds retain their question order, results and reward IDs.
 export function resumablePlanSession(plan: WeeklyPlan, snap: WeeklyPlanSessionStash | null) {
   if (!snap || plan.practice?.mode !== 'adaptive' || snap.phase !== 'quiz' ||
     snap.curQ !== 0 || snap.quizResults.length || snap.starsAwarded) return snap
-  const choices = new Set(snap.quizQs
-    .filter(q => q.kind === 'consolidate' && (q.type === 'A' || q.type === 'B'))
-    .map(q => q.key))
-  if (choices.size && Object.values(plan.progress).some(day =>
-    day.wordAttempts?.some(a => a.task === 'C' && choices.has(a.key)))) return null
-  return snap
+  return snap.quizQs.every(question => question.pair) ? snap : null
 }
 
 function exchangeProgress(progress: Record<string, WeekDayProgress>) {

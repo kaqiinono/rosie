@@ -5,6 +5,7 @@ import type {
   AdaptivePlanWordProgress,
 } from '../../../packages/english/src/utils/adaptivePlanTypes'
 import {
+  type SessionOutcome,
   collapseSessionOutcomes,
   buildConsolidateExemptSet,
   settleStep3,
@@ -378,5 +379,53 @@ describe('settleBossFirstPass', () => {
       bossPassed: true,
     })
     expect(out.planStatsPatch.bossFailStreak).toBe(0)
+  })
+})
+
+describe('shared first-attempt progression', () => {
+  const settle = (results: SessionOutcome[]) => settleStep3({
+    progressRows: [row('a', { boxIndex: 3 })], results,
+    masteryByKey: {}, consolidateExemptSet: new Set(), today: TODAY,
+  }).progressUpdates
+  const pair = (first: boolean, second: boolean): SessionOutcome[] => [
+    { wordKey: 'a', quizType: 'C', spellingLevel: 5, plannedSpelling: true, usedHelp: true,
+      correct: first, pair: { id: 'r', position: 1, level: 3 } },
+    { wordKey: 'a', quizType: 'C', spellingLevel: 6, correct: second,
+      pair: { id: 'r', position: 2, level: 3 } },
+  ]
+
+  it('advances, holds or drops one level on first submissions, ignoring repair successes', () => {
+    expect(settle(pair(true, true))[0].boxIndex).toBe(4)
+    expect(settle(pair(false, true))[0].boxIndex).toBe(3)
+    expect(settle([...pair(false, false), { wordKey: 'a', correct: true, quizType: 'C' }])[0])
+      .toMatchObject({ boxIndex: 2, streakWrong: 1 })
+    const answers = pair(true, true)
+    answers[1].usedRetry = true
+    expect(settle(answers)[0].boxIndex).toBe(3)
+    answers[1].usedRetry = false
+    answers[0].usedHint = true
+    expect(settle(answers)[0].boxIndex).toBe(3)
+  })
+
+  it('ignores partial pairs, duplicates and cross-round results', () => {
+    const [a, b] = pair(true, true)
+    expect(settle([a])).toEqual([])
+    expect(settle([a, a, b])).toEqual([])
+    expect(settle([a, { ...b, pair: { ...b.pair!, id: 'other' } }])).toEqual([])
+  })
+
+  it('counts context at Lv5 and requires unaided C6 to enter Boss waiting', () => {
+    const answers: SessionOutcome[] = [
+      { wordKey: 'a', quizType: 'F', correct: false, pair: { id: 'e', position: 1, level: 5 } },
+      { wordKey: 'a', quizType: 'C', spellingLevel: 6, correct: true, pair: { id: 'e', position: 2, level: 5 } },
+    ]
+    expect(settle(answers)[0]).toMatchObject({ status: 'LEARNING', boxIndex: 5 })
+    answers[0].correct = true
+    answers[1].usedHelp = true
+    expect(settle(answers)[0].status).toBe('LEARNING')
+    answers[1].usedHelp = false
+    expect(settle(answers)[0]).toMatchObject({
+      status: 'LEARNING_PENDING', boxIndex: 5, targetBox: null, levelState: { mastered: true, F: 1 },
+    })
   })
 })

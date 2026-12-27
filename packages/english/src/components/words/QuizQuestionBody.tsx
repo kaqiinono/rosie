@@ -3,7 +3,7 @@
 import { Check, PracticeCompanion } from '@rosie/ui'
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import type { WordEntry } from '@rosie/core'
+import type { EnglishPlanPair, WordEntry } from '@rosie/core'
 import { findPassage, findSentenceForWord, blankWordInSentence } from '../../utils/reading-data'
 import { pickMessage, RETRY_MC_MESSAGES } from '@rosie/core'
 import MagicWand, {
@@ -26,7 +26,7 @@ import type { QuizRunnerState } from './useQuizRunner'
 import { Button } from '@rosie/ui/themes'
 
 interface QuizQuestionBodyProps {
-  question: QuizQuestion & { passageSentence?: string }
+  question: QuizQuestion & { passageSentence?: string; pair?: EnglishPlanPair }
   options: WordEntry[]
   score: number
   total: number
@@ -42,6 +42,8 @@ interface QuizQuestionBodyProps {
   onMagicReveal?: () => void
   /** Type C 拼写题字母池按钮样式：'candy' = SVG 水果（默认），'jelly' = 圆角果冻砖 */
   spellButtonStyle?: SpellButtonStyle
+  /** 日计划和多日计划的独立默写由学生确认提交。 */
+  hideSpellingLength?: boolean
   /** When a monster-eat overlay is taking over advancing (WeeklyPlanSession only), suppress the inline 下一题 button. Optional; defaults false so other callers are unaffected. */
   eatenSceneActive?: boolean
   hideHints?: boolean
@@ -76,6 +78,7 @@ function QuestionBody({
   onHelpReveal,
   onMagicReveal,
   spellButtonStyle,
+  hideSpellingLength,
   eatenSceneActive = false,
   hideHints = false,
   externalFeedback = false,
@@ -429,7 +432,9 @@ function QuestionBody({
         {isC && (
           <SpellTiles
             key={questionKey}
+            pairId={question.pair?.id}
             spellingLevel={question.spellingLevel}
+            hideSpellingLength={hideSpellingLength}
             word={question.word.word}
             entry={question.word}
             onSubmit={runner.handleSpellSubmit}

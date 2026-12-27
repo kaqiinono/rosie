@@ -906,8 +906,19 @@ export function classifyPlanWords(
   return result
 }
 
+/** Adaptive multi-day practice draws from the whole plan, including older
+ * plans whose preview keys were stored in separate daily batches. */
+export function configuredDayWords(plan: Pick<WeeklyPlan, 'days' | 'wordKinds' | 'practice'>, date: string) {
+  const keys = plan.days.find(day => day.date === date)?.newWordKeys ?? []
+  const required = keys.filter(key => plan.wordKinds?.[key] !== 'preview')
+  const pooled = plan.practice?.mode === 'adaptive' && plan.days.length > 1 && required.length > 0
+  const preview = (pooled ? [...new Set(plan.days.flatMap(day => day.newWordKeys))] : keys)
+    .filter(key => plan.wordKinds?.[key] === 'preview')
+  return { required, preview, dynamic: pooled && preview.length > 0 }
+}
+
 /**
- * Returns every word introduced in plan.days[0..dayIndex] (union), tagged with
+ * Returns the candidate words for this date, tagged with
  * consolidate/preview classification and sorted:
  *   1. consolidate & not yet met (stage < 2): stage asc, correct asc, incorrect desc
  *   2. consolidate & met (stage >= 2)
@@ -926,8 +937,10 @@ export function getDailySessionWords(
 
   const seen = new Set<string>()
   const introducedOrder: string[] = []
+  const scope = plan.practice && configuredDayWords(plan, plan.days[dayIndex].date)
   for (let i = plan.practice ? dayIndex : 0; i <= dayIndex; i++) {
-    for (const k of plan.days[i].newWordKeys) {
+    const keys = scope?.dynamic ? [...scope.required, ...scope.preview] : plan.days[i].newWordKeys
+    for (const k of keys) {
       if (!seen.has(k)) {
         seen.add(k)
         introducedOrder.push(k)

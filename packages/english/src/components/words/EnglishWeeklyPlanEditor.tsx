@@ -482,13 +482,14 @@ export default function EnglishWeeklyPlanEditor({ vocab, editPlanId, createDaily
       const lesson = previewLessons[index]
       const key = editorLessonKey(lesson)
       const words = [...new Set(entries.filter(inStage).map(assignmentWordKey))]
+      const quota = practice.mode === 'adaptive' ? undefined : previewOverrides[key]
       return { lesson, key, words, perDay: isDailyPlan ? words.length
-        : previewOverrides[key] ?? Math.max(1, Math.ceil(words.length / planDays)) }
+        : quota ?? Math.max(1, Math.ceil(words.length / planDays)) }
     }).filter(group => group.words.length > 0)
 
     const dates = Array.from({ length: planDays }, (_, index) => addPlanDays(planStartDate, index))
     const result = buildConfiguredPlanDays(dates, required.map(assignmentWordKey),
-      preview.map(({ words, perDay }) => ({ keys: words, perDay })))
+      preview.map(({ words, perDay }) => ({ keys: words, perDay })), practice.mode)
     const configuredWords = [...new Map(lessonWords.filter(inStage).map(entry => [assignmentWordKey(entry), entry])).values()]
     const configuredPlan = { practice, dailyLessonModes: isDailyPlan ? dailyLessonModes : undefined }
     const hasMixed = isDailyPlan && configuredWords.some(entry => dailyLessonModes[dailyLessonKey(entry)] === 'both')
@@ -535,7 +536,8 @@ export default function EnglishWeeklyPlanEditor({ vocab, editPlanId, createDaily
   }, [practice, planDays, planStartDate, planEndDateStr, selectedStage, consolidateGroups,
     previewGroups, previewLessons, isDailyPlan, previewOverrides, lessonWords, assignmentWordKey, lessonKinds, dailyLessonModes])
 
-  const previewConfirmationRequired = Boolean(configured && !isDailyPlan && configured.preview.length)
+  const previewConfirmationRequired = Boolean(configured && !isDailyPlan &&
+    practice?.mode !== 'adaptive' && configured.preview.length)
   const previewConfirmed = !previewConfirmationRequired || confirmedPreview === configured?.previewConfirmation
   const missingManualTypes = Boolean(configured && practice && practice.mode !== 'adaptive' &&
     ((configured.requiredCount && !practice.consolidateTypes.length) ||
@@ -606,15 +608,17 @@ export default function EnglishWeeklyPlanEditor({ vocab, editPlanId, createDaily
         unit: activeLessons.map((l) => l.unit).join(', '),
         lesson: activeLessons.map((l) => l.lesson).join(', '),
         weekStartDay,
-        newWordsPerDay: Math.max(0, ...days.map(day => day.newWordKeys.length)),
+        newWordsPerDay: practice?.mode === 'adaptive' && days.length > 1 && configured?.requiredCount
+          ? configured.requiredCount : Math.max(0, ...days.map(day => day.newWordKeys.length)),
         days,
         progress: wasEditing && editingPlan ? editingPlan.progress : {},
         previewLessonKeys,
-        // Both automatic and custom quotas persist a per-day allocation.
         batchMode: true,
-        ...(practice && configured ? { practice: { ...practice,
-          ...(!isDailyPlan ? { previewDailyCounts: configured.previewDailyCounts } : {}),
-        } } : {}),
+        ...(practice && configured ? { practice: practice.mode === 'adaptive'
+          ? { mode: practice.mode, spellingMode: 'smart' as const,
+              consolidateTypes: practice.consolidateTypes, previewTypes: practice.previewTypes }
+          : { ...practice, ...(!isDailyPlan ? { previewDailyCounts: configured.previewDailyCounts } : {}) }
+        } : {}),
         ...(isDailyPlan ? {
           planKind: 'daily',
           dailySelection,
@@ -933,7 +937,10 @@ export default function EnglishWeeklyPlanEditor({ vocab, editPlanId, createDaily
                       })}
                     </div>
                     <p className="mt-2 text-[.65rem] leading-snug text-[var(--wm-text-dim)]">
-                      {practice
+                      {practice?.mode === 'adaptive'
+                        ? (isDailyPlan ? '同一课同时选中必做和预习时，按必做词练习。'
+                          : '必做词每天练习。有必做词时，预习词随默写表现解锁。只选预习时，系统自动按天分配。')
+                        : practice
                         ? (isDailyPlan ? '同一课可同时选必做和预习。' : '必做词每天练习，预习词按确认的每日词数分配。')
                         : isDailyPlan ? '同时选中必记和预习时，练习会混合两类题型。' : '必记：本周要掌握；预习：先接触；⭐：本周核心课（启用阅读+课文题型）。'}
                     </p>
@@ -960,9 +967,19 @@ export default function EnglishWeeklyPlanEditor({ vocab, editPlanId, createDaily
                   <Text size="2">{configured.wordCount
                     ? `共 ${configured.wordCount} 个词 · 每天必做 ${configured.requiredCount} 个`
                     : '所选课程在当前词库中没有匹配的单词，请调整课程范围。'}</Text>
-                  {configured.requiredCount > 0 && <Text size="2" color="gray">
-                    计划内每天都练全部必做词，每个词至少出现一次。
-                  </Text>}
+                  {practice?.mode === 'adaptive' && configured.wordCount > 0
+                    ? <Text size="2" color="gray">
+                      {configured.requiredCount
+                        ? '必做题量随每个词的等级调整，未达标词两题，已达标词一题。'
+                        : isDailyPlan ? `本轮预习共 ${configured.wordCount} 题。` : '预习词自动按天分配，每词一题。'}
+                      {configured.requiredCount > 0 && configured.preview.length > 0 &&
+                        '从 Lv3 起，每独立默写对一个必做词，就解锁一个预习词。同一拼写每天只算一次。已解锁的词轮流练习。'}
+                      {!isDailyPlan && planDays > 1 && configured.requiredCount > 0 && configured.preview.length > 0 &&
+                        '未解锁的词自动顺延到下一个计划日。'}
+                    </Text>
+                    : configured.requiredCount > 0 && <Text size="2" color="gray">
+                      计划内每天都练全部必做词，每个词至少出现一次。
+                    </Text>}
                   {configured.invalidWord && <Text color="red" role="alert">
                     {configured.invalidWord.word} 用不了当前题型，请调整题型配置。
                   </Text>}

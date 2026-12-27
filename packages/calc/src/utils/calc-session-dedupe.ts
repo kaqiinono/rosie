@@ -7,6 +7,7 @@ import type { CurriculumSnapshotMap } from './calc-curriculum-snapshot'
 import { hasIndependentAttempt } from './calc-evidence'
 import { enumerateFinite, shuffleInPlace } from './calc-finite'
 import { assembleMixed } from './calc-mixed'
+import { createVariety } from './calc-variety'
 
 interface SelectionHistory {
   problemStates: ReadonlyMap<string, CalcProblemState>
@@ -18,6 +19,7 @@ interface DedupeOptions extends SelectionHistory {
   mixedOps?: readonly MixedOp[]
   recentSignatures?: ReadonlySet<string>
   recentConcepts?: ReadonlySet<string>
+  recentFacts?: readonly string[]
 }
 
 /** A fact practised in a subset is also covered in the combined table and vice versa. */
@@ -65,6 +67,7 @@ export function dedupeSessionQuestions(
   const result = questions.slice()
   const covered = coveredSignatures(options)
   const reserved = new Set(options.carriedSignatures)
+  const variety = createVariety(options.recentFacts ?? options.recentSignatures ?? [], reserved)
   const usedConcepts = new Set(Array.from(reserved, conceptKeyOf))
   const openSignatures = new Set<string>()
   const concepts = new Map<string, string>()
@@ -83,6 +86,11 @@ export function dedupeSessionQuestions(
       (options.recentConcepts?.has(key) ? 1 : 0)
     )
   }
+  // Preserve exact-fact cooldown and overlap priorities before breaking ties
+  // by answer, operand and finally the scheduler's original choice.
+  function rank(signature: string, blockId?: string) {
+    return penalty(signature) * 48 + variety.penalty(signature, blockId)
+  }
 
   const pools = new Map<string, string[]>()
   const slots: Slot[] = []
@@ -92,12 +100,16 @@ export function dedupeSessionQuestions(
     const universe = blockId && coverageUniverse(blockId)
     if (!blockId || !universe) {
       open.push(index)
+      if (!openSignatures.has(question.signature) && !reserved.has(question.signature)) {
+        variety.remember(question.signature)
+      }
       openSignatures.add(question.signature)
       return
     }
     // Keep scheduled rule examples outside the v1 denominator (e.g. zero).
     if (universe.indexOf(question.signature) === null && !reserved.has(question.signature)) {
       reserved.add(question.signature)
+      variety.remember(question.signature)
       usedConcepts.add(concept(question.signature))
       return
     }
@@ -117,7 +129,7 @@ export function dedupeSessionQuestions(
     for (const signature of slot.pool) {
       if (owner.has(signature) || reserved.has(signature)) continue
       if (practiced !== undefined && covered.has(signature) !== practiced) continue
-      const score = penalty(signature) * 2 + Number(signature !== questions[slot.index].signature)
+      const score = rank(signature, slot.blockId) + (signature === questions[slot.index].signature ? 0 : 0.1)
       if (score < bestScore) {
         bestScore = score
         best = signature
@@ -134,6 +146,8 @@ export function dedupeSessionQuestions(
       }
     }
     if (!best) return false
+    // An augmenting path can move a fact to another slot without adding it.
+    if (!owner.has(best) && !openSignatures.has(best)) variety.remember(best)
     owner.set(best, slot)
     usedConcepts.add(concept(best))
     return true
@@ -148,6 +162,7 @@ export function dedupeSessionQuestions(
     const { signature, selectionReason } = questions[slot.index]
     if (!reviewPriority(selectionReason) || reserved.has(signature) || owner.has(signature)) return true
     owner.set(signature, slot)
+    if (!openSignatures.has(signature)) variety.remember(signature)
     review.set(signature, selectionReason)
     usedConcepts.add(concept(signature))
     return false
@@ -203,12 +218,13 @@ export function dedupeSessionQuestions(
         const candidate = block ? block.generateSingle() : mixed ? assembleMixed(mixed, reserved) : null
         if (!candidate) break
         if (reserved.has(candidate.signature)) continue
-        const score = penalty(candidate.signature)
+        const score = rank(candidate.signature, original.sourceBlockId)
         if (score < bestScore) {
           bestScore = score
           replacement = candidate
         }
       }
+      if (replacement && !openSignatures.has(replacement.signature)) variety.remember(replacement.signature)
       result[index] = replacement
         ? {
             ...replacement,

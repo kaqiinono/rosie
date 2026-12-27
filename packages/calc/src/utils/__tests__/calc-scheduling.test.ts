@@ -8,6 +8,7 @@ import { calcPreviewQuestionCount } from '../calc-planned-question-count'
 import { replayQuestion } from '../calc-question-replay'
 import { classifyRuleSignature } from '../calc-rule-coverage'
 import { practiceQuotas, recentPractice } from '../calc-scheduling'
+import { createVariety } from '../calc-variety'
 
 function settings(...ids: string[]): CalcSettings {
   return {
@@ -31,6 +32,63 @@ function mistake(signature: string, updatedAt: string): CalcMistake {
     sessionNo: 1, updatedAt,
   }
 }
+
+describe('新题均衡', () => {
+  it.each([
+    ['mul:2d1d-nc', 48], ['mul:3d1d-nc', 186], ['div:2d1d-borrow', 58],
+    ['div:1012', 33], ['div:rem', 288],
+  ] as const)('%s 题库较小时仍能用完全部不同算式', (id, size) => {
+    const round = buildSession(settings(id), { problemStates: new Map() }, [], size + 1)
+    expect(round).toHaveLength(size)
+    expect(new Set(round.map(q => q.signature)).size).toBe(size)
+    expect(calcPreviewQuestionCount(settings(id), 200)).toBe(Math.min(200, size))
+  })
+
+  it.each([['div:1012', 11], ['div:29', 8], ['div:2d1d-borrow', 10]] as const)(
+    '%s 在有足够候选时优先选不同的商', (id, count) => {
+      const round = buildSession(settings(id), { problemStates: new Map() }, [], count)
+      expect(new Set(round.map(q => q.answer.kind === 'int' && q.answer.value)).size).toBe(count)
+    },
+  )
+
+  it('满十除法只剩少数商没有近期记录时，仍优先错开本轮的商', () => {
+    const options = settings('div:2d1d-borrow')
+    const all = buildSession(options, { problemStates: new Map() }, [], 58)
+    const recent = all.filter(q => q.answer.kind === 'int' && q.answer.value > 16)
+    const recentRounds = [{ questionLog: recent.slice(0, 20) }, { questionLog: recent.slice(20) }]
+    const round = buildSession(options, { problemStates: new Map(), recentRounds }, [], 20)
+    const quotients = round.map(q => q.answer.kind === 'int' && q.answer.value)
+    expect(new Set(quotients).size).toBe(20)
+  })
+
+  it('同轮优先换被乘数、被除数和余数，分数按等值结果统计', () => {
+    const { penalty } = createVariety([], [
+      'mul(11,6)', 'div(84,4)', 'div(13,3)', 'frac:add(1/4,1/4)', 'frac:div(1/2,2/4)',
+    ])
+    expect(penalty('mul(11,8)')).toBeGreaterThan(penalty('mul(12,3)'))
+    expect(penalty('div(84,2)')).toBeGreaterThan(penalty('div(86,2)'))
+    expect(penalty('div(16,5)')).toBeGreaterThan(penalty('div(17,5)'))
+    expect(penalty('frac:sub(5/6,2/6)')).toBeGreaterThan(penalty('frac:sub(5/6,1/6)'))
+    expect(penalty('frac:div(1/3,2/6)')).toBeGreaterThan(penalty('frac:div(1/3,1/6)'))
+    const complements = createVariety(['add(31,69)'], ['add(45,55)'])
+    expect(complements.penalty('add(24,76)', 'add:100-comp')).toBe(0)
+  })
+
+  it('近三轮按答案降权，单轮重试只算一次，混合题也参与', () => {
+    const round = { questionLog: [{ signature: 'add(3,4)' }, { signature: 'add(3,4)' }] }
+    const recent = recentPractice([round, round, round, { questionLog: [{ signature: 'add(4,5)' }] }])
+    expect(recent.recentFacts).toHaveLength(3)
+    const { penalty } = createVariety(recent.recentFacts, [])
+    expect(penalty('sub(add(5,6),4)')).toBeGreaterThan(penalty('sub(add(5,6),2)'))
+  })
+
+  it('即使答案重复，也保留带入错题和凑整专项', () => {
+    const carried = [mistake('div(44,4)', '2026-10-05'), mistake('div(88,8)', '2026-10-06')]
+    const round = buildSession(settings('add:100-comp'), { problemStates: new Map() }, carried, 10)
+    expect(round.filter(q => q.selectionReason === 'carried-mistake')).toHaveLength(2)
+    expect(round.filter(q => q.answer.kind === 'int' && q.answer.value === 100)).toHaveLength(10)
+  })
+})
 
 describe('日常选题', () => {
   it('按阶段保留四类题的配额，小题量取整后仍符合总数', () => {
@@ -61,6 +119,29 @@ describe('日常选题', () => {
     expect(questions).toHaveLength(all.length)
     expect(new Set(questions.map((q) => q.signature))).toEqual(new Set(all))
     expect(questions.find((q) => q.signature === all[0])?.selectionReason).toBe('carried-mistake')
+  })
+
+  it('多位数除法先轮换不同的商，并给带入的错题保留商 11', () => {
+    const options = { ...settings('div:multi'), includeInverse: false }
+    const carried = [mistake('div(88,8)', '2026-10-05')]
+    const round = buildSession(options, { problemStates: new Map() }, carried, 44)
+    expect(round).toHaveLength(45)
+    const quotients = round.map(q => q.answer.kind === 'int' ? q.answer.value : null)
+    expect(new Set(quotients).size).toBe(45)
+    expect(round.find(q => q.signature === 'div(88,8)')?.selectionReason).toBe('carried-mistake')
+  })
+
+  it('多位数除法覆盖两、三位被除数，商为两位且中间没有余数', () => {
+    const options = { ...settings('div:multi'), includeInverse: false }
+    const round = buildSession(options, { problemStates: new Map() }, [], 200)
+    const expected = new Set<string>()
+    for (let d = 2; d <= 9; d++) {
+      for (let a = 10 * d; a < 100 * d; a += d) {
+        if (Math.floor(a / 10) % d === 0) expected.add(`div(${a},${d})`)
+      }
+    }
+    expect(round).toHaveLength(198)
+    expect(new Set(round.map(q => q.signature))).toEqual(expected)
   })
 
   it('近期三轮的普通题有足够新题替代时不会挤占新题', () => {

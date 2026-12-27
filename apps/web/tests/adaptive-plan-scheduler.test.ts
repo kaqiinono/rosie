@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AdaptivePlanWordProgress, AdaptiveWordPlan } from '../../../packages/english/src/utils/adaptivePlanTypes'
-import { buildDailyTask, countDueLearning, isBossPending, isDue, isPlanCompletable, pickActivations, resolveMode } from '../../../packages/english/src/utils/adaptivePlanScheduler'
+import { buildDailyTask, countDueLearning, isBossPending, isDue, isPlanCompletable, pickActivations, planForTask, resolveMode } from '../../../packages/english/src/utils/adaptivePlanScheduler'
 
 const TODAY = '2026-07-09'
 const makePlan = (overrides: Partial<AdaptiveWordPlan> = {}): AdaptiveWordPlan => ({
@@ -119,4 +119,12 @@ describe('completion', () => {
     expect(isPlanCompletable([boss('a')], false)).toBe(false)
     expect(isPlanCompletable([makeRow('a', { status: 'MASTERED' })], true)).toBe(false)
   })
+})
+
+it('keeps the frozen Boss roster when another word qualifies in another plan', () => {
+  const plan = makePlan()
+  const frozen = planForTask(plan, buildDailyTask(plan, [boss('a')], TODAY))
+  expect(frozen.stats.bossKeys).toEqual(['a'])
+  const next = buildDailyTask(frozen, [boss('a'), boss('b')], TODAY)
+  expect(next.bossKeys).toEqual(['a'])
 })

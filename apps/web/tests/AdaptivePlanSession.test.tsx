@@ -101,74 +101,81 @@ beforeEach(() => {
 })
 
 describe('adaptive plan practice', () => {
-  it('practises recognition and the first phonics gap in stage 2', async () => {
-    const user = await start(2)
+  it('pairs recognition with guided spelling at Lv1', async () => {
+    const user = await start(1)
     await user.click(await screen.findByRole('button', { name: /tour$/i }))
-    await user.click(await screen.findByRole('button', { name: 'D1' }))
-    const saved = await settlement()
-    expect(saved.outcomes.map(result => result.quizType)).toEqual(['A', 'D'])
-    expect(saved.progressUpdates).toMatchObject([{ boxIndex: 3 }])
-  })
-
-  it.each([[3, 2, 4], [4, 3, 5]])('advances stage %i after two planned answers without adding another dictation', async (box, gap, spelling) => {
-    const user = await start(box)
-    await user.click(await screen.findByRole('button', { name: 'D' + gap }))
-    await user.click(await screen.findByRole('button', { name: 'C' + spelling }))
+    await user.click(await screen.findByRole('button', { name: 'C4' }))
     const saved = await settlement()
     expect(saved.outcomes).toMatchObject([
-      { quizType: 'D', correct: true },
-      { quizType: 'C', correct: true, plannedSpelling: true, evidence: { independent: false } },
+      { quizType: 'A', pair: { position: 1, level: 1 } },
+      { quizType: 'C', pair: { position: 2, level: 1 }, plannedSpelling: true, evidence: { independent: false } },
     ])
-    expect(saved.progressUpdates).toMatchObject([{ boxIndex: box + 1, streakWrong: 0 }])
+    expect(saved.progressUpdates).toMatchObject([{ boxIndex: 2 }])
     expect(saved.masteryPatches).toEqual([])
   })
 
-  it('keeps a corrected gap at its stage even when the subsequent spelling is correct', async () => {
-    const user = await start(3)
-    await user.click(await screen.findByRole('button', { name: 'Miss' }))
-    await user.click(await screen.findByRole('button', { name: 'D2' }))
-    await user.click(await screen.findByRole('button', { name: 'C4' }))
+  it.each([
+    { box: 2, first: 'C4', second: 'D3' },
+    { box: 3, first: 'C5', second: 'C6' },
+    { box: 4, first: 'D3', second: 'C6' },
+  ])('advances Lv$box after a complete pair without extra dictation', async ({ box, first, second }) => {
+    const user = await start(box)
+    await user.click(await screen.findByRole('button', { name: first }))
+    await user.click(await screen.findByRole('button', { name: second }))
     const saved = await settlement()
-    expect(saved.outcomes[0]).toMatchObject({ quizType: 'D', usedRetry: true, correct: true })
-    expect(saved.progressUpdates).toMatchObject([{ boxIndex: 3, streakWrong: 1 }])
+    expect(saved.outcomes).toMatchObject([
+      { quizType: first[0], wordEntryId: entry.id, correct: true, pair: { level: box, position: 1 } },
+      { quizType: second[0], wordEntryId: entry.id, correct: true, pair: { level: box, position: 2 } },
+    ])
+    expect(saved.outcomes[0].pair?.id).toBe(saved.outcomes[1].pair?.id)
+    expect(saved.progressUpdates).toMatchObject([{ boxIndex: box + 1, streakWrong: 0 }])
+    if (box === 2) expect(saved.masteryPatches).toEqual([])
+    else expect(saved.outcomes[1].evidence?.independent).toBe(true)
   })
 
-  it.each([1, 5])('logs a missed extension without blocking the core task at stage %i', async stage => {
-    const user = await start(stage)
-    if (stage === 1) await user.click(await screen.findByRole('button', { name: /a short visit/ }))
+  it('keeps a corrected gap at its stage even when the subsequent spelling is correct', async () => {
+    const user = await start(4)
+    await user.click(await screen.findByRole('button', { name: 'Miss' }))
+    await user.click(await screen.findByRole('button', { name: 'D3' }))
+    await user.click(await screen.findByRole('button', { name: 'C6' }))
+    const saved = await settlement()
+    expect(saved.outcomes[0]).toMatchObject({ quizType: 'D', usedRetry: true, correct: false })
+    expect(saved.progressUpdates).toMatchObject([{ boxIndex: 4, streakWrong: 1 }])
+  })
+
+  it('keeps a word at Lv5 after a missed context question and a correct C6', async () => {
+    const user = await start(5)
     const choices = await screen.findByRole('group', { name: '扩展填空选项' })
     const wrong = within(choices).getAllByRole('button').filter(button => button.textContent !== entry.word)
     await user.click(wrong[0])
     await user.click(wrong[1])
     await user.click(await screen.findByRole('button', { name: '下一题 →' }))
-    if (stage === 5) await user.click(await screen.findByRole('button', { name: 'C6' }))
+    await user.click(await screen.findByRole('button', { name: 'C6' }))
     const saved = await settlement()
-    expect(saved.outcomes.map(result => result.quizType)).toEqual(stage === 1 ? ['B', 'F'] : ['F', 'C'])
+    expect(saved.outcomes.map(result => result.quizType)).toEqual(['F', 'C'])
     expect(saved.outcomes.find(result => result.quizType === 'F')).toMatchObject({
       correct: false, evidence: { skill: 'usage' },
     })
-    expect(saved.progressUpdates).toMatchObject(stage === 1
-      ? [{ status: 'LEARNING', boxIndex: 2, streakWrong: 0 }]
-      : [{ status: 'LEARNING_PENDING', boxIndex: 5, targetBox: null }])
+    expect(saved.progressUpdates).toMatchObject([{ status: 'LEARNING', boxIndex: 5, streakWrong: 1 }])
   })
 
   it('restores an interrupted correction without granting a fresh first attempt', async () => {
-    const user = await start(3)
+    const user = await start(4)
     await user.click(await screen.findByRole('button', { name: 'Miss' }))
     await screen.findByText(/补齐红色空格/)
     cleanup()
     await renderSession()
     await screen.findByText(/补齐红色空格/)
-    await user.click(await screen.findByRole('button', { name: 'D2' }))
-    await user.click(await screen.findByRole('button', { name: 'C4' }))
+    await user.click(await screen.findByRole('button', { name: 'D3' }))
+    await user.click(await screen.findByRole('button', { name: 'C6' }))
     const saved = await settlement()
     expect(saved.outcomes).toHaveLength(2)
-    expect(saved.outcomes[0]).toMatchObject({ quizType: 'D', correct: true, usedRetry: true })
-    expect(saved.progressUpdates).toMatchObject([{ boxIndex: 3, streakWrong: 1 }])
+    expect(saved.outcomes[0]).toMatchObject({ quizType: 'D', correct: false, usedRetry: true })
+    expect(saved.progressUpdates).toMatchObject([{ boxIndex: 4, streakWrong: 1 }])
   })
 
   it('restores the answer card after a second gap error without scoring it twice', async () => {
-    const user = await start(3)
+    const user = await start(4)
     await user.click(await screen.findByRole('button', { name: 'Miss' }))
     await user.click(await screen.findByRole('button', { name: 'Miss' }))
     await screen.findByText('正确答案')
@@ -176,13 +183,13 @@ describe('adaptive plan practice', () => {
     await renderSession()
     await screen.findByText('正确答案')
     await user.click(await screen.findByRole('button', { name: '下一题 →' }))
-    await user.click(await screen.findByRole('button', { name: 'C4' }))
+    await user.click(await screen.findByRole('button', { name: 'C6' }))
     const saved = await settlement()
     expect(saved.outcomes.map(item => item.correct)).toEqual([false, true])
-    expect(saved.progressUpdates).toMatchObject([{ boxIndex: 3, streakWrong: 1 }])
+    expect(saved.progressUpdates).toMatchObject([{ boxIndex: 4, streakWrong: 1 }])
   })
 
-  it('interleaves new words and reviews in one sequence with dictation last', async () => {
+  it('keeps both passes and their sources when mixing new words with reviews', async () => {
     loadProgress.mockResolvedValue(vocab.slice(0, 2).map((item, index) => ({
       wordKey: wordKey(item), planId: plan.id, userId: learner.id, streakWrong: 0, nextReviewDate: null,
       status: index ? 'NOT_STARTED' : 'LEARNING', boxIndex: index ? null : 3, targetBox: null,
@@ -191,13 +198,21 @@ describe('adaptive plan practice', () => {
     const user = userEvent.setup()
     await renderSession()
     await user.click(screen.getByRole('button', { name: 'Start quiz' }))
-    await user.click(await screen.findByRole('button', { name: 'D2' }))
-    await user.click(await screen.findByRole('button', { name: /definition of walk/ }))
-    await user.click(await screen.findByRole('button', { name: 'C4' }))
+    // Both passes shuffle. Each one must cover both words exactly once.
+    const labels: string[] = []
+    for (let i = 0; i < 4; i++) {
+      const name = i < 2 ? /walk$|^C5$/i : /^C[46]$/
+      const button = await screen.findByRole('button', { name })
+      labels.push(button.textContent!.trim())
+      await user.click(button)
+      await waitFor(() => expect(button).not.toBeInTheDocument())
+    }
+    expect(labels.slice(0, 2)).toContain('C5')
+    expect(labels.slice(2).sort()).toEqual(['C4', 'C6'])
     const saved = await settlement()
-    expect(saved.outcomes).toHaveLength(3)
-    expect(saved.outcomes.filter(item => item.phase === 'step1_review').map(item => item.quizType)).toEqual(['D', 'C'])
-    expect(saved.outcomes.filter(item => item.phase === 'step3_final').map(item => item.quizType)).toEqual(['B'])
+    expect(saved.outcomes).toHaveLength(4)
+    expect(saved.outcomes.filter(item => item.phase === 'step1_review').map(item => item.spellingLevel)).toEqual([5, 6])
+    expect(saved.outcomes.filter(item => item.phase === 'step3_final').map(item => item.quizType)).toEqual(['A', 'C'])
     expect(saved.progressUpdates.map(item => item.boxIndex).sort()).toEqual([2, 4])
   })
 

@@ -71,7 +71,7 @@ export function expandMask(answer: string, mask: string, level: SpellingLevel, s
 
 const rules = [...phonicsRulesByInitial.values()].flat()
 export function spellingPool(answers: string[], entry: WordEntry | undefined, level: SpellingLevel,
-  mask?: string, alternatives: string[] = []) {
+  mask?: string, alternatives: string[] = [], variant = 0) {
   const profile = levels[level]
   const required = new Set<string>()
   const distractors = new Set<string>()
@@ -123,14 +123,17 @@ export function spellingPool(answers: string[], entry: WordEntry | undefined, le
   const candidates = [...distractors]
   for (const letter of letters) {
     const peers = /[aeiou]/i.test(letter) ? 'aeiou' : 'bcdfghjklmnpqrstvwxyz'
-    const start = peers.indexOf(letter.toLowerCase()) + 1
+    const start = peers.indexOf(letter.toLowerCase()) + 1 + variant % (peers.length - 1)
     candidates.push(peers[start % peers.length])
   }
   // Avoid giving away a single gap by mixing different-length choices.
   if (!letters.length && mask && required.size === 1) {
     const [target] = required
     for (const rule of rules) if (rule.spelling.length === target.length) candidates.push(rule.spelling)
-  } else candidates.push(...alphabet)
+  } else {
+    const offset = variant % alphabet.length
+    candidates.push(...alphabet.slice(offset), ...alphabet.slice(0, offset))
+  }
   for (const candidate of candidates) {
     if (options.size >= required.size + profile.distractors) break
     if (candidate && !answers.includes(candidate) &&

@@ -12,8 +12,7 @@ import {
   computeAdaptivePlanStageCounts,
   type AdaptivePlanFocusStage,
 } from '../../utils/adaptivePlanStageCounts'
-import { ADAPTIVE_STAGE_TYPES } from '../../utils/adaptivePlanQuizTypes'
-import { PLAN_QUESTION_PROFILES } from '../../utils/englishQuestionTypes'
+import { LEVEL_FORMATS } from '../../utils/planQuestionPairs'
 import type { AdaptivePlanWordProgress } from '../../utils/adaptivePlanTypes'
 import { Button } from '@rosie/ui/themes'
 
@@ -98,9 +97,7 @@ function buildNodes(
       focus: counts.focus === stage.box,
       dimmed: counts.byBox[stage.box] === 0,
       hint: stage.hint,
-      practice: ADAPTIVE_STAGE_TYPES[stage.box].map(type => type === 'context'
-        ? 'E/F 语境填空（有素材时选一题）'
-        : `${type} ${PLAN_QUESTION_PROFILES[type].label}`).join(' · '),
+      practice: `Lv${stage.box} · ${LEVEL_FORMATS[stage.box].join(' + ')}`,
     })
   }
 

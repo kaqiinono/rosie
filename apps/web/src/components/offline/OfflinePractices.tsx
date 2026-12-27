@@ -139,7 +139,10 @@ export function EnglishPractice({ state, change, owner }: Props & { owner: strin
     <h2 className="font-bold">{round.name}</h2>
     {question ? <>
       <p className="text-sm">{answers.length + 1} / {round.questions.length}</p>
-      {question.type !== 'D' && question.type !== 'F' && <p className="text-xl font-bold">{question.prompt}</p>}
+      {question.type === 'A' || question.type === 'C' ? <>
+        <p className="text-xl font-bold">{question.word.explanation || question.prompt}</p>
+        {question.word.explanation && question.word.chineseDef && <p lang="zh-CN" className="text-sm">{question.word.chineseDef}</p>}
+      </> : question.type !== 'D' && question.type !== 'F' && <p className="text-xl font-bold">{question.prompt}</p>}
       {question.type === 'D' || question.type === 'F' ? <DarkScope>
         <div className="rounded-2xl bg-[var(--gray-2)]">
           <PlanExtraQuestionView key={`${question.id}-${saving}`} question={question} word={question.word} owner={owner}
@@ -147,7 +150,8 @@ export function EnglishPractice({ state, change, owner }: Props & { owner: strin
         </div>
       </DarkScope> : question.type === 'C' ? <DarkScope>
         <div className="rounded-2xl bg-[var(--gray-2)] p-4">
-          <SpellTiles key={question.id} word={question.word.word} entry={question.word}
+          <SpellTiles key={question.id} word={question.word.word} entry={question.word} pairId={question.pair?.id}
+            hideSpellingLength={question.spellingLevel === 6}
             revealedHalf={question.revealedHalf} spellingLevel={question.spellingLevel} answered={saving} isCorrect={null}
             onSubmit={value => void submit(value)} />
         </div>

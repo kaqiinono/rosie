@@ -117,6 +117,14 @@ the session override are targets. Fourteen sources can expand a ten-question tar
   Target percentages are 60/25/10/5 initially, 35/35/20/10 when stabilized and 10/30/30/30
   after graduation. Randomized rounding and pool availability affect individual sessions.
   Open-ended sources rank samples by missing and infrequent structure cells.
+- `calc-variety.ts` ranks forward answers and multiplication/division operands across
+  sources before inverse blanks. Repeated results in the last three rounds have a
+  smaller penalty. Equivalent fractions share a result. Remainder facts also track
+  quotient and remainder separately. Complements to 100 and deliberate reviews
+  bypass this ranking. Selection and collision replacement use the same policy.
+  The two no-carry multiplication blocks, 满十 division, ÷10–12 and remainder
+  division rank their full pools and scale structure bonuses by available examples.
+  These local pools inform question-count previews without changing the v1 registry.
 - `as_reorder` (加减巧算) and `md_reorder` (乘除巧算) are independent mixed sources with
   empty `blockIds`. Add them in 口算策略 → 混合运算. Each enabled source gets the usual
   one-question floor, percentage or automatic allocation, and its own timing. Editing
@@ -259,6 +267,10 @@ keypad when vertical space is limited.
 multiplication block calls `genMul3d1d(true, 1)` for any carry, while the public one-argument
 call keeps consecutive carries. Mixed operations require at least two operations and exact
 integer divisions. Decimal division keeps a fractional dividend to avoid remainder signatures.
+`div:multi` uses two- or three-digit dividends, a two-digit quotient and no
+intermediate remainder. New questions sample the least-used available quotients
+within the round before structure scoring. Reviews keep their original formulas.
+`genDiv2d1d` remains a two-digit helper and shares the 满十 pool.
 `calc-settings-normalize` migrates legacy settings keys.
 
 Design/plan: `docs/superpowers/specs/2026-07-09-calc-cognitive-metrics-design.md`,

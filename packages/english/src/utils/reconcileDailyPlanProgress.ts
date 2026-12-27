@@ -1,3 +1,4 @@
+import { completedPlanAttempts } from './planQuestionPairs'
 import { exchangeDayCodes } from './englishQuizCodec'
 import type { EnglishPlanAttempt, WeekDayProgress, WeeklyPlan } from '@rosie/core'
 import { WEEKLY_PLAN_SESSION_META_KEY } from './weeklyPlanProgress'
@@ -30,7 +31,7 @@ export function reconcileDailyPlanProgress(before: WeeklyPlan, after: WeeklyPlan
   const day = after.days[0]
   const current = day && result[day.date] as WeekDayProgress | undefined
   if (!day || !current) return result
-  const answers = new Set(current.wordAttempts?.map(attempt => attempt.key))
+  const answers = new Set(completedPlanAttempts(current.wordAttempts ?? []).map(attempt => attempt.key))
   // Legacy rounds only saved a completion flag. A completed group covers its
   // retained entries, including when the parent removes a lesson from that day.
   if (!before.practice && !after.practice) {

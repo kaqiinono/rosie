@@ -88,9 +88,9 @@ export function pairSampler(
   left: [number, number],
   right: [number, number],
   accepts: (a: number, b: number) => boolean,
-): () => [number, number] {
+) {
   let pool: [number, number][] | undefined
-  return () => {
+  function pairs() {
     if (!pool) {
       pool = []
       for (let a = left[0]; a <= left[1]; a++) {
@@ -99,9 +99,13 @@ export function pairSampler(
         }
       }
     }
-    const [a, b] = pickOne(pool)
+    return pool
+  }
+  function sample(): [number, number] {
+    const [a, b] = pickOne(pairs())
     return [a, b]
   }
+  return Object.assign(sample, { pairs })
 }
 
 export function genAdd100Comp(): [number, number] {
@@ -112,9 +116,9 @@ export function genSubRound(): [number, number] {
   return Math.random() < 0.5 ? [100, randInt(10, 99)] : [1000, randInt(100, 999)]
 }
 
-const mul2NoCarry = pairSampler([10, 99], [2, 9], (a, k) => !hasAnyCarry(a, k))
+export const mul2NoCarry = pairSampler([10, 99], [2, 9], (a, k) => !hasAnyCarry(a, k))
 const mul2Carry = pairSampler([10, 99], [2, 9], hasAnyCarry)
-const mul3NoCarry = pairSampler([100, 999], [2, 9], (a, k) => !hasAnyCarry(a, k))
+export const mul3NoCarry = pairSampler([100, 999], [2, 9], (a, k) => !hasAnyCarry(a, k))
 const mul3Carry = pairSampler([100, 999], [2, 9], hasAnyCarry)
 const mul3Consecutive = pairSampler([100, 999], [2, 9], (a, k) => hasConsecutiveCarries(a, k))
 
@@ -135,7 +139,7 @@ function exactDivision(borrow: boolean) {
 }
 
 const divNoBorrow = exactDivision(false)
-const divBorrow = exactDivision(true)
+export const divBorrow = exactDivision(true)
 
 export function genDiv2d1d(borrow: boolean): [number, number] {
   return borrow ? divBorrow() : divNoBorrow()

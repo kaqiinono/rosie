@@ -1,31 +1,27 @@
-import { isGraduated, type WordMasteryInfo } from '@rosie/core'
-import type { PlanWordInit } from './adaptivePlanTypes'
+import type { AdaptivePlanWordProgress } from './adaptivePlanTypes'
+import { clampAdaptiveBox } from './adaptivePlanStages'
+import type { WordProgress } from './planQuestionPairs'
 
-/** §5.2.1; forceChallenge remaps would-be MASTERED words to PENDING + Box 3. */
-export function mapWordToPlanInit(
-  wordKey: string,
-  mastery: WordMasteryInfo | undefined,
-  forceChallenge: boolean,
-): PlanWordInit {
-  const stage = mastery?.stage ?? 0
-  const graduated = mastery ? isGraduated(mastery) : false
-
-  if (graduated || stage >= 5) {
-    if (forceChallenge) {
-      return { word_key: wordKey, status: 'LEARNING_PENDING', target_box: 3 }
-    }
-    return { word_key: wordKey, status: 'MASTERED', target_box: null }
+export function adaptiveLevel(row?: AdaptivePlanWordProgress): WordProgress {
+  return row?.levelState ?? {
+    level: clampAdaptiveBox(row?.boxIndex), mastered: false, at: -Infinity, A: 0, B: 0, E: 0, F: 0,
   }
-  if (!mastery || stage === 0) {
-    return { word_key: wordKey, status: 'NOT_STARTED', target_box: null }
-  }
-  if (stage <= 2) {
-    return { word_key: wordKey, status: 'LEARNING_PENDING', target_box: 1 }
-  }
-  return { word_key: wordKey, status: 'LEARNING_PENDING', target_box: 3 }
 }
 
-/** True when every init row is MASTERED and the list is non-empty (§4.2.1 guard). */
-export function allWordsMastered(inits: PlanWordInit[]): boolean {
-  return inits.length > 0 && inits.every(init => init.status === 'MASTERED')
+/** Project the shared level without spending a new-word slot or changing a completed plan. */
+export function withAdaptiveLevel(
+  row: AdaptivePlanWordProgress, state = adaptiveLevel(), frozen = false,
+): AdaptivePlanWordProgress {
+  if (row.archivedAt || row.status === 'MASTERED') return row
+  const current = { ...row, levelState: state, targetBox: null }
+  if (frozen || state.mastered) {
+    return { ...current, status: 'LEARNING_PENDING', boxIndex: 5, activationPending: false }
+  }
+  if (row.status === 'LEARNING' || (row.status === 'LEARNING_PENDING' && row.boxIndex === 5)) {
+    return { ...current, status: 'LEARNING', boxIndex: state.level }
+  }
+  // Old target boxes can still order the intake queue. activateWord uses
+  // levelState for placement, regardless of that legacy scheduling priority.
+  if (row.status === 'LEARNING_PENDING' && row.targetBox) return { ...row, levelState: state }
+  return { ...current, status: 'NOT_STARTED', boxIndex: null }
 }

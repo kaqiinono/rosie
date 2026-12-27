@@ -14,6 +14,8 @@ export type SpellButtonStyle = 'candy' | 'jelly'
 
 interface SpellTilesProps {
   spellingLevel?: SpellingLevel
+  hideSpellingLength?: boolean
+  pairId?: string
   alternatives?: string[]
   word: string
   entry?: WordEntry
@@ -62,6 +64,8 @@ export default function SpellTiles({
   entry,
   onSubmit,
   spellingLevel,
+  hideSpellingLength = false,
+  pairId,
   alternatives,
   answered,
   isCorrect,
@@ -74,6 +78,7 @@ export default function SpellTiles({
   externalFeedback = false,
   magicReset = 0,
 }: SpellTilesProps) {
+  const freeSpelling = hideSpellingLength && spellingLevel === 6 && !letterGap
   // The catalog may store a British spelling plus an AmE alternative. Do not
   // make the learner spell the annotation itself; size the board for either
   // real spelling and allow submission as soon as one is complete.
@@ -92,20 +97,8 @@ export default function SpellTiles({
     [spellingAnswers, word],
   )
   const primarySpelling = spellingAnswers[0] ?? word
-  const segments = useMemo(() => slotTemplate.split(''), [slotTemplate])
-
-  const segmentSlots = useMemo(() => {
-    const result: { start: number; end: number }[] = []
-    let offset = 0
-    for (const seg of segments) {
-      result.push({ start: offset, end: offset + seg.length - 1 })
-      offset += seg.length
-    }
-    return result
-  }, [segments])
-
   const lockedCount =
-    magicReset === 0 && revealedHalf && revealedHalf > 0
+    !freeSpelling && magicReset === 0 && revealedHalf && revealedHalf > 0
       ? Math.min(revealedHalf, primarySpelling.length)
       : 0
   const fillLetters = letterGap?.mode === 'letters'
@@ -123,8 +116,10 @@ export default function SpellTiles({
   const [groups, setGroups] = useState<Record<number, number>>({})
   const [poolState] = useState<PoolState>(() => {
     if (spellingLevel) {
-      const options = spellingPool(spellingAnswers, entry, spellingLevel, letterGap?.mask, alternatives)
-      const pool = shuffle(options)
+      // A fresh pair varies the distractors even when the word stays at the same level.
+      const seed = pairId ? Number.parseInt(pairId.slice(0, 8), 16) : undefined
+      const options = spellingPool(spellingAnswers, entry, spellingLevel, letterGap?.mask, alternatives, seed)
+      const pool = shuffle(options, seed)
       return buttonStyle === 'jelly'
         ? { style: 'jelly', pool, tilePresets: pickNonAdjacentJellyPresets(pool.length) }
         : { style: 'candy', pool, tilePresets: pickNonAdjacentCandyPresets(pool.length + 1) }
@@ -224,12 +219,13 @@ export default function SpellTiles({
   })
 
   // A hint or partial correction can split a grapheme.
-  const splitGroups = !!spellingLevel && (attempt === 'retry' || lockedCount > 0)
+  const splitGroups = !freeSpelling && !!spellingLevel && (attempt === 'retry' || lockedCount > 0)
   const pool = useMemo(() => splitGroups
     ? [...new Set(poolState.pool.join('').split(''))].sort()
     : poolState.pool, [poolState, splitGroups])
 
   const [placed, setPlaced] = useState<(string | null)[]>(() => {
+    if (freeSpelling) return []
     if (letterGap) {
       const previous = letterGap.mode === 'letters' && attempt === 'retry' ? letterGap.previousAnswer : undefined
       return letterGap.mask.split('').map((char, i) =>
@@ -241,18 +237,22 @@ export default function SpellTiles({
   })
 
   const enteredSpelling = placed.filter((letter) => letter !== null).join('')
-  const minimumAnswerLength = spellingAnswers.reduce(
-    (minimum, answer) => Math.min(minimum, normalizeSpelling(answer).length),
-    Number.POSITIVE_INFINITY,
-  )
-  const canSubmit = normalizeSpelling(enteredSpelling).length >= minimumAnswerLength
-  const allFilled = placed.length === slotTemplate.length && placed.every((p) => p !== null)
+  const canSubmit = freeSpelling
+    ? enteredSpelling.trim().length > 0
+    : normalizeSpelling(enteredSpelling).length >= spellingAnswers.reduce(
+        (minimum, answer) => Math.min(minimum, normalizeSpelling(answer).length),
+        Number.POSITIVE_INFINITY,
+      )
+  const allFilled = !freeSpelling && placed.length === slotTemplate.length && placed.every((p) => p !== null)
+  // Independent spelling has just one trailing blank, including the wand's next landing spot.
+  const slotCount = !freeSpelling ? slotTemplate.length
+    : magicDemo ? Math.min(magicDemo.count + 1, magicDemo.answer.length)
+    : placed.length + (answered ? 0 : 1)
 
   const tileSizeSmall = fillLetters
     ? 'size-10 text-lg sm:size-14 sm:text-xl'
     : 'w-14 h-14 text-[1.25rem] sm:w-16 sm:h-16 sm:text-[1.4rem] md:w-[4.5rem] md:h-[4.5rem] md:text-[1.6rem]'
 
-  const tileGap = 'gap-2 sm:gap-2.5'
   const placeholderSize = 'text-[.95rem]'
 
   const [correctionSlots, setCorrectionSlots] = useState<Set<number> | null>(() =>
@@ -261,6 +261,11 @@ export default function SpellTiles({
       : null)
   const handlePoolTap = (choice: string) => {
     if (magicDemo || answered || allFilled || retryFeedback) return
+    if (freeSpelling) {
+      setPlaced(previous => choice === ' ' && (!previous.length || previous.at(-1) === ' ')
+        ? previous : [...previous, choice])
+      return
+    }
     const firstEmpty = placed.indexOf(null)
     if (firstEmpty === -1) return
     const next = [...placed]
@@ -286,6 +291,10 @@ export default function SpellTiles({
 
   const handlePlacedTap = (slotIdx: number) => {
     if (magicDemo || answered || retryFeedback || slotIdx < lockedCount) return
+    if (freeSpelling) {
+      setPlaced(previous => previous.filter((_, index) => index !== slotIdx))
+      return
+    }
     const start = Object.keys(groups).map(Number).find(i => i <= slotIdx && slotIdx < i + groups[i])
     if (start !== undefined) {
       const nextGroups = { ...groups }
@@ -302,7 +311,7 @@ export default function SpellTiles({
   }
 
   const handleConfirm = () => {
-    if (magicDemo || answered || retryFeedback || (fillLetters && !allFilled)) return
+    if (magicDemo || answered || retryFeedback || !canSubmit || (fillLetters && !allFilled)) return
     onSubmit(placed.join(''))
   }
 
@@ -315,7 +324,7 @@ export default function SpellTiles({
   if (previousMagicReset !== magicReset) {
     setPreviousMagicReset(magicReset)
     setGroups({})
-    setPlaced(Array(slotTemplate.length).fill(null))
+    setPlaced(freeSpelling ? [] : Array(slotTemplate.length).fill(null))
     setRetryFeedback(null)
   }
 
@@ -326,7 +335,10 @@ export default function SpellTiles({
   if (prevAttempt !== attempt) {
     setPrevAttempt(attempt)
     setGroups({})
-    if (fillLetters && attempt === 'retry') {
+    if (freeSpelling && attempt === 'retry') {
+      // Per-letter corrections would disclose where the answer ends.
+      setPlaced([])
+    } else if (fillLetters && attempt === 'retry') {
       const missed = new Set<number>()
       const corrected = placed.map((letter, index) => {
         if (letterGap?.mask[index] !== '_' || letter === word[index]) return letter
@@ -363,7 +375,12 @@ export default function SpellTiles({
   // Genuine side effect: after briefly showing the feedback, fly the wrong tiles
   // back to the tray. setStates here run inside a timeout (async), not synchronously.
   useEffect(() => {
-    if (attempt !== 'retry' || !retryFeedback) return
+    if (attempt !== 'retry') return
+    if (freeSpelling) {
+      onRetryAcknowledged?.()
+      return
+    }
+    if (!retryFeedback) return
     const wrong = retryFeedback.wrong
     const t = setTimeout(() => {
       setPlaced((prev) => {
@@ -377,7 +394,7 @@ export default function SpellTiles({
       onRetryAcknowledged?.()
     }, 700)
     return () => clearTimeout(t)
-  }, [attempt, retryFeedback, lockedCount, onRetryAcknowledged])
+  }, [attempt, freeSpelling, retryFeedback, lockedCount, onRetryAcknowledged])
 
   const [retryHintSpell] = useState(() => pickMessage(RETRY_SPELL_MESSAGES))
 
@@ -387,79 +404,73 @@ export default function SpellTiles({
         {levels[spellingLevel].label}
         {pool.some(t => t.length > 1) && ' · 点组合可整组撤回'}
       </div>}
-      {/* Answer slots grouped by word segment */}
       <div className="flex w-full flex-wrap items-center justify-center gap-2">
-        {segments.map((seg, si) => (
-          <div key={si} className={`flex flex-wrap items-center justify-center ${tileGap}`}>
-            {Array.from({ length: seg.length }).map((_, ci) => {
-              const slotIdx = segmentSlots[si].start + ci
-              const letter = magicDemo
-                ? slotIdx < magicDemo.count
-                  ? (magicDemo.answer[slotIdx] ?? null)
-                  : null
-                : placed[slotIdx]
+        {Array.from({ length: slotCount }, (_, slotIdx) => {
+          const letter = magicDemo
+            ? slotIdx < magicDemo.count
+              ? (magicDemo.answer[slotIdx] ?? null)
+              : null
+            : placed[slotIdx] ?? null
 
-              const magicLit =
-                !!magicDemo && slotIdx < magicDemo.count && slotIdx < magicDemo.answer.length
-              const grouped = Object.keys(groups).some(key => +key <= slotIdx && slotIdx < +key + groups[+key])
-              const isCorrectSlot = retryFeedback?.correct.has(slotIdx)
-              const isWrongSlot = retryFeedback?.wrong.has(slotIdx)
-              const isLockedSlot = letterGap
-                ? letterGap.mask[slotIdx] !== '_' || (correctionSlots !== null && !correctionSlots.has(slotIdx))
-                : slotIdx < lockedCount
+          const magicLit =
+            !!magicDemo && slotIdx < magicDemo.count && slotIdx < magicDemo.answer.length
+          const grouped = Object.keys(groups).some(key => +key <= slotIdx && slotIdx < +key + groups[+key])
+          const isCorrectSlot = retryFeedback?.correct.has(slotIdx)
+          const isWrongSlot = retryFeedback?.wrong.has(slotIdx)
+          const isLockedSlot = letterGap
+            ? letterGap.mask[slotIdx] !== '_' || (correctionSlots !== null && !correctionSlots.has(slotIdx))
+            : slotIdx < lockedCount
 
-              if (letterGap && isLockedSlot && letter !== null && !/[a-z]/i.test(letter)) {
-                return <span key={ci} className="min-w-2 whitespace-pre font-bold">{letter}</span>
+          if (letterGap && isLockedSlot && letter !== null && !/[a-z]/i.test(letter)) {
+            return <span key={slotIdx} className="min-w-2 whitespace-pre font-bold">{letter}</span>
+          }
+
+          let cls = 'border-white/[.38] bg-white/[.05]'
+          if (answered && isCorrect) {
+            cls = 'border-[#4ade80] bg-[rgba(74,222,128,.08)]'
+          } else if (correctionSlots?.has(slotIdx) && letter === null) {
+            cls = 'border-rose-400 bg-rose-400/15 text-rose-200'
+          } else if (isCorrectSlot) {
+            cls = 'border-[#4ade80] bg-[rgba(74,222,128,.18)]'
+          } else if (isWrongSlot) {
+            cls =
+              'border-[var(--rescue-flash-warn)] bg-[rgba(251,191,36,.12)] animate-[shakeReturn_.3s_ease]'
+          } else if (answered) {
+            // 最终答错（被吃）：保持安静中性，怪兽弹层会接管，不显示可点击态
+            cls = 'border-white/[.18] bg-white/[.04]'
+          } else if (isLockedSlot) {
+            cls = 'border-[#a78bfa]/50 bg-[rgba(167,139,250,.08)]'
+          } else if (letter) {
+            cls = 'border-[#a78bfa] bg-[rgba(167,139,250,.1)] cursor-pointer'
+          }
+
+          return (
+            <div
+              key={slotIdx}
+              data-magic-slot={slotIdx}
+              style={
+                magicLit
+                  ? {
+                      borderColor: MAGIC_STAR_COLOR,
+                      backgroundColor: 'rgba(162,238,255,.1)',
+                      boxShadow: '0 3px 0 rgba(162,238,255,.3)',
+                    }
+                  : undefined
               }
-
-              let cls = 'border-white/[.38] bg-white/[.05]'
-              if (answered && isCorrect) {
-                cls = 'border-[#4ade80] bg-[rgba(74,222,128,.08)]'
-              } else if (correctionSlots?.has(slotIdx) && letter === null) {
-                cls = 'border-rose-400 bg-rose-400/15 text-rose-200'
-              } else if (isCorrectSlot) {
-                cls = 'border-[#4ade80] bg-[rgba(74,222,128,.18)]'
-              } else if (isWrongSlot) {
-                cls =
-                  'border-[var(--rescue-flash-warn)] bg-[rgba(251,191,36,.12)] animate-[shakeReturn_.3s_ease]'
-              } else if (answered) {
-                // 最终答错（被吃）：保持安静中性，怪兽弹层会接管，不显示可点击态
-                cls = 'border-white/[.18] bg-white/[.04]'
-              } else if (isLockedSlot) {
-                cls = 'border-[#a78bfa]/50 bg-[rgba(167,139,250,.08)]'
-              } else if (letter) {
-                cls = 'border-[#a78bfa] bg-[rgba(167,139,250,.1)] cursor-pointer'
-              }
-
-              return (
-                <div
-                  key={ci}
-                  data-magic-slot={slotIdx}
-                  style={
-                    magicLit
-                      ? {
-                          borderColor: MAGIC_STAR_COLOR,
-                          backgroundColor: 'rgba(162,238,255,.1)',
-                          boxShadow: '0 3px 0 rgba(162,238,255,.3)',
-                        }
-                      : undefined
-                  }
-                  onClick={() => {
-                    if (letter && !answered && !isLockedSlot) handlePlacedTap(slotIdx)
-                  }}
-                  className={`${tileSizeSmall} ${grouped ? 'underline decoration-violet-300 decoration-2 underline-offset-4' : ''} font-nunito flex touch-manipulation items-center justify-center rounded-lg border-2 font-black text-[#f0f0ff] transition-[transform,background,border-color] duration-150 ease-out select-none [-webkit-tap-highlight-color:transparent] ${letter && !answered && !isLockedSlot ? 'animate-pop-in cursor-pointer active:scale-90' : ''} ${cls}`}
-                >
-                  <span
-                    style={magicDemo ? { color: MAGIC_STAR_COLOR } : undefined}
-                    className={`transition-opacity duration-200 ${magicDemo?.fading ? 'opacity-0' : 'opacity-100'} `}
-                  >
-                    {letter ?? <span className={`text-white/35 ${placeholderSize}`}>_</span>}
-                  </span>
-                </div>
-              )
-            })}
-          </div>
-        ))}
+              onClick={() => {
+                if (letter && !answered && !isLockedSlot) handlePlacedTap(slotIdx)
+              }}
+              className={`${tileSizeSmall} ${grouped ? 'underline decoration-violet-300 decoration-2 underline-offset-4' : ''} font-nunito flex touch-manipulation items-center justify-center rounded-lg border-2 font-black text-[#f0f0ff] transition-[transform,background,border-color] duration-150 ease-out select-none [-webkit-tap-highlight-color:transparent] ${letter && !answered && !isLockedSlot ? 'animate-pop-in cursor-pointer active:scale-90' : ''} ${cls}`}
+            >
+              <span
+                style={magicDemo ? { color: MAGIC_STAR_COLOR } : undefined}
+                className={`transition-opacity duration-200 ${magicDemo?.fading ? 'opacity-0' : 'opacity-100'} `}
+              >
+                {freeSpelling && letter === ' ' ? '␣' : letter ?? <span className={`text-white/35 ${placeholderSize}`}>_</span>}
+              </span>
+            </div>
+          )
+        })}
       </div>
 
       {magicDemo?.holding && (
@@ -534,8 +545,20 @@ export default function SpellTiles({
           </div>
         ))}
 
+      {freeSpelling && !answered && !magicDemo && (
+        <div className="mt-1 flex flex-wrap justify-center gap-3">
+          <Button type="button" variant="soft" color="gray" size="3" className="min-h-12"
+            disabled={!placed.length} onClick={() => handlePlacedTap(placed.length - 1)}>
+            撤回
+          </Button>
+          <Button type="button" color="amber" size="3" className="min-h-12 flex-1"
+            disabled={!canSubmit} onClick={handleConfirm}>
+            确认拼写
+          </Button>
+        </div>
+      )}
       {/* A shorter alternative may be complete before the last slot. */}
-      {!retryFeedback && !allFilled && !letterGap && canSubmit && !answered && !magicDemo && (
+      {!freeSpelling && !retryFeedback && !allFilled && !letterGap && canSubmit && !answered && !magicDemo && (
         <Button
           type="button"
           onClick={handleConfirm}
@@ -562,7 +585,7 @@ export default function SpellTiles({
           aria-live="polite"
           className="animate-[fade-up_.2s_ease] rounded-2xl border border-[var(--rescue-flash-warn)]/40 bg-[rgba(251,191,36,.08)] px-4 py-3 text-center text-[.88rem] font-bold text-[#fbbf24]"
         >
-          {retryHintSpell}
+          {freeSpelling ? '再试一次，拼好后点「确认拼写」。' : retryHintSpell}
         </div>
       )}
     </div>

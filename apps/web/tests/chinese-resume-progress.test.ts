@@ -9,6 +9,7 @@ vi.mock('../src/lib/parent-pin', () => ({}))
 vi.mock('../src/lib/rate-limit', () => ({}))
 vi.mock('@rosie/chinese/special-bank', async () => ({
   ...await import('../../../packages/chinese/src/special/writingDraft'),
+  ...await import('../../../packages/chinese/src/special/retryQuestions'),
   currentWritingScope: (q: SpecialQuestion) => q,
   specialKindsForBook: () => ['character'],
   specialQuestionHeld: () => false,

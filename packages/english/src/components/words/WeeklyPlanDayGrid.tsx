@@ -2,9 +2,10 @@
 
 import type { WeeklyPlan } from '@rosie/core'
 import { fmtDate, type WordKind } from '../../utils/english-helpers'
+import { configuredPreviewAccess } from '../../utils/configuredEnglishPlan'
 
 type WeeklyPlanDayGridProps = {
-  plan: Pick<WeeklyPlan, 'days' | 'progress'>
+  plan: Pick<WeeklyPlan, 'days' | 'progress' | 'practice' | 'wordKinds' | 'dailyLessonModes'>
   today: string
   cnDays: readonly string[]
   planClassification: ReadonlyMap<string, WordKind>
@@ -48,7 +49,10 @@ export default function WeeklyPlanDayGrid({
         const state = plan.progress[date]?.quizDone === true ? 'done'
           : date === today ? 'today' : date < today ? 'past' : 'future'
         const selected = selectedDate === date
+        const access = plan.practice?.mode === 'adaptive' && plan.days.length > 1
+          ? configuredPreviewAccess(plan, date) : null
         const label = state === 'done' ? '✓ 完成' : state === 'today' ? '今天'
+          : access?.dynamic ? `必记 ${access.required.length} · 已解锁 ${access.unlocked.size}`
           : `必记 ${introduced.size - previewCount} · 预习 ${previewCount}`
         return (
           // native-ok: 周计划日期卡片包含星期、日期和累计词数三行，逐日着色并支持再次点击取消。

@@ -85,6 +85,7 @@ function parseStats(value: unknown): AdaptivePlanStats {
   if (!isRecord(value)) return DEFAULT_STATS
   return {
     bossFailStreak: numberOrDefault(value.bossFailStreak, DEFAULT_STATS.bossFailStreak),
+    ...(stringArrayOrUndefined(value.bossKeys) && { bossKeys: stringArrayOrUndefined(value.bossKeys) }),
     bossQuestionTier: numberOrDefault(value.bossQuestionTier, DEFAULT_STATS.bossQuestionTier),
     everActivatedCount: numberOrDefault(
       value.everActivatedCount,

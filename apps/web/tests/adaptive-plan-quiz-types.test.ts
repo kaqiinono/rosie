@@ -1,50 +1,22 @@
 import { describe, expect, it } from 'vitest'
-import {
-  bossQuizTypesForWord,
-  quizTypesForWord,
-  resolveFamiliarityBox,
-} from '../../../packages/english/src/utils/adaptivePlanQuizTypes'
-import type { AdaptivePlanWordProgress } from '../../../packages/english/src/utils/adaptivePlanTypes'
+import { buildAdaptiveQuestions } from '@rosie/english/utils/adaptivePlanQuestions'
+import { adaptiveLevel } from '@rosie/english/utils/adaptivePlanInit'
+import { levelFormats } from '@rosie/english/utils/planQuestionPairs'
+import { wordKey } from '@rosie/english/utils/english-helpers'
 
-function row(partial: Partial<AdaptivePlanWordProgress>): AdaptivePlanWordProgress {
-  return {
-    planId: 'p',
-    userId: 'u',
-    wordKey: 'w',
-    status: 'LEARNING',
-    boxIndex: 1,
-    targetBox: null,
-    streakWrong: 0,
-    nextReviewDate: '2026-07-10',
-    introducedOn: '2026-07-09',
-    ...partial,
-  }
-}
+const entry = { word: 'city', unit: 'Unit 1', lesson: 'Lesson 1', explanation: 'a large town' }
 
-describe('adaptivePlanQuizTypes', () => {
-  it('schedules the five stages without inventing missing context questions', () => {
-    expect([1, 2, 3, 4, 5].map(boxIndex => quizTypesForWord(row({ boxIndex })))).toEqual([
-      ['B'], ['A', 'D'], ['D', 'C'], ['D', 'C'], ['C'],
+describe('adaptive exercise types', () => {
+  it('uses the required-word formats at all five levels', () => {
+    expect(([1, 2, 3, 4, 5] as const).map(level =>
+      levelFormats({ ...adaptiveLevel(), level }, entry, () => true))).toEqual([
+      ['A', 'C4'], ['C4', 'D3'], ['C5', 'C6'], ['D3', 'C6'], ['E', 'C6'],
     ])
   })
 
-  it('uses the planned stage for a familiar word that skips directly to stage 3', () => {
-    const pending = row({ status: 'LEARNING_PENDING', boxIndex: null, targetBox: 3 })
-    expect(quizTypesForWord(pending)).toEqual(['D', 'C'])
-  })
-
-  it('falls back to mastery stage when no box', () => {
-    expect(resolveFamiliarityBox(undefined, { correct: 0, incorrect: 0, lastSeen: '', stage: 0 })).toBe(1)
-    expect(resolveFamiliarityBox(undefined, { correct: 0, incorrect: 0, lastSeen: '', stage: 3 })).toBe(3)
-    expect(resolveFamiliarityBox(undefined, { correct: 0, incorrect: 0, lastSeen: '', stage: 5 })).toBe(5)
-  })
-})
-
-describe('bossQuizTypesForWord', () => {
-  it('always uses formal spelling and ignores legacy tier', () => {
-    for (const tier of [0, 1, 2, 3, 7]) {
-      expect(bossQuizTypesForWord(row({ boxIndex: 1 }), undefined, tier)).toEqual(['C'])
-      expect(bossQuizTypesForWord(row({ boxIndex: 5 }), undefined, tier)).toEqual(['C'])
-    }
+  it('always issues a standalone C6 for Boss without shared pair metadata', () => {
+    const key = wordKey(entry)
+    expect(buildAdaptiveQuestions({ keys: [key], rows: [], vocab: [entry], seed: 1, boss: true }))
+      .toEqual([{ key, type: 'C', spellingLevel: 6 }])
   })
 })

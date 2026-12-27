@@ -130,10 +130,12 @@ function actualDays(sessions: AdaptivePracticeSessionLog[]): CalendarDay[] {
           nextReviewDate: item.nextReviewAfter,
           projected: false,
           quizTypes: [
-            ...new Set([
-              ...(previous?.quizTypes ?? []),
-              ...item.outcomes.flatMap((outcome) => (outcome.quizType ? [outcome.quizType] : [])),
-            ]),
+            ...(previous?.quizTypes ?? []),
+            ...item.outcomes.flatMap(outcome => outcome.quizType ? [outcome.quizType] : []),
+          ],
+          spellingLevels: [
+            ...(previous?.spellingLevels ?? []),
+            ...item.outcomes.filter(outcome => outcome.quizType).map(outcome => outcome.spellingLevel),
           ],
           phases: [
             ...new Set([
@@ -183,8 +185,8 @@ function projectedDays(days: SimDaySnapshot[]): CalendarDay[] {
         outcomes: previous?.outcomes ?? [],
         nextReviewDate: null,
         projected: true,
-        quizTypes: [...new Set([...(previous?.quizTypes ?? []), ...touch.quizTypes])],
-        spellingLevels: { ...previous?.spellingLevels, ...touch.spellingLevels },
+        quizTypes: [...(previous?.quizTypes ?? []), ...touch.quizTypes],
+        spellingLevels: [...(previous?.spellingLevels ?? []), ...touch.spellingLevels],
         phases: [...new Set([...(previous?.phases ?? []), touch.phase])],
         stageLabels: [
           ...new Set([

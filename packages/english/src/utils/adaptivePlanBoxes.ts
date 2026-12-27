@@ -16,6 +16,7 @@ export function addCalendarDays(isoDate: string, days: number): string {
 }
 
 /**
+ * Legacy unpaired snapshots only. New batches use nextStage in planQuestionPairs.
  * On correct: Stages 1–4 advance; Stage 5 enters Boss waiting.
  * On wrong: stay at the current stage and increment the weak-word counter.
  */
@@ -32,6 +33,7 @@ export function applyBoxAnswer(
       // is the only path to final mastery.
       return {
         ...row,
+        activationPending: false,
         status: 'LEARNING_PENDING',
         boxIndex: 5,
         targetBox: null,
@@ -42,6 +44,7 @@ export function applyBoxAnswer(
     const newBox = (box + 1) as BoxIndex
     return {
       ...row,
+      activationPending: false,
       boxIndex: newBox,
       streakWrong: 0,
       nextReviewDate: null,
@@ -60,12 +63,13 @@ export function activateWord(
   row: AdaptivePlanWordProgress,
   today: string,
 ): AdaptivePlanWordProgress {
-  const box =
+  const box = row.levelState?.level ?? (
     row.status === 'LEARNING_PENDING' && (row.targetBox === 1 || row.targetBox === 3)
       ? row.targetBox
-      : 1
+      : 1)
   return {
     ...row,
+    activationPending: true,
     status: 'LEARNING',
     boxIndex: box,
     targetBox: null,
@@ -79,7 +83,7 @@ export function activateWord(
 }
 
 /**
- * Activated today but not yet settled (still on the landing box, no wrongs).
+ * Exact session logs determine pending activation at every level.
  * Includes the legacy shape where activateWord used to push nextReviewDate to
  * today+interval before any practice happened.
  */
@@ -89,6 +93,7 @@ export function isUnfinishedSameDayActivation(
 ): boolean {
   if (row.status !== 'LEARNING' || row.archivedAt != null) return false
   if (row.introducedOn !== today || row.streakWrong !== 0) return false
+  if (row.activationPending != null) return row.activationPending
   const box = row.boxIndex
   if (box !== 1 && box !== 3) return false
   if (row.nextReviewDate == null || row.nextReviewDate === today) return true

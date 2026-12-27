@@ -1,5 +1,5 @@
 import type { CalcSettings } from '@rosie/core'
-import { blockById } from './calc-blocks'
+import { blockById, constrainedSignatures } from './calc-blocks'
 import { isMixedOpValid } from './calc-mixed'
 import { enumerateFinite } from './calc-finite'
 import { CALC_FEATURES } from './calc-features'
@@ -86,7 +86,7 @@ export function calcPreviewQuestionCount(settings: CalcSettings, requested: numb
   const blocks = settings.selectedBlocks.filter((item) => blockById(item.id))
   const mixed = settings.mixedOps.filter((op) => op.enabled && isMixedOpValid(op))
   if (!blocks.length) return target
-  const pools = blocks.map(({ id }) => enumerateFinite(id))
+  const pools = blocks.map(({ id }) => constrainedSignatures(blockById(id)!) ?? enumerateFinite(id))
   const auto = settings.countMode === 'auto'
   if (auto && (mixed.length || pools.some((pool) => !pool.length) ||
       (settings.adaptiveExpansionEnabled && CALC_FEATURES.adaptiveProgression))) return target

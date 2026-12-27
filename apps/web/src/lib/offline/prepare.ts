@@ -5,11 +5,11 @@ import {
 } from '@rosie/calc'
 import { projectMediaUrl, supabase, type MathPlanProblem, type WeeklyPlan } from '@rosie/core'
 import { buildQuizOptions, getDailySessionWords, wordEntriesStore } from '@rosie/english'
-import { wordMasteryStore } from '@rosie/english/hooks/useWordMastery'
+import { readEnglishPlanLevels } from '@rosie/english/utils/englishPlanLevels'
 import { orderPlanQuestions } from '@rosie/english/utils/planQuestionOrder'
 import { planLessonMode, planWordKey } from '@rosie/english/utils/english-helpers'
 import {
-  buildConfiguredPlanQuestions, configuredPreviewAccess, configuredRoundWords, readSharedPlanSkills,
+  buildConfiguredPlanQuestions, configuredPreviewAccess, configuredRoundWords,
 } from '@rosie/english/utils/configuredEnglishPlan'
 import { blankWordInSentence, findPassage, findSentenceForWord } from '@rosie/english/utils/reading-data'
 import { SEA_POOL } from '@rosie/math/utils/sea-data'
@@ -134,72 +134,72 @@ async function prepareEnglish(owner: string, input: PrepareInput): Promise<Offli
   const plan = input.englishPlan
   if (!plan?.id || input.cards.find((card) => card.key === 'english')?.href?.includes('/adaptive/')) return
   const progress = plan.progress[input.day]
-  if (progress?.quizDone && (!plan.practice || progress.previewDone)) return
+  const adaptive = plan.practice?.mode === 'adaptive'
+  // Daily completion records practice. A later download can still advance the same words.
+  if (!adaptive && progress?.quizDone && (!plan.practice || progress.previewDone)) return
   const dayIndex = plan.days.findIndex((day) => day.date === input.day)
   if (dayIndex < 0) return
-  const adaptive = plan.practice?.mode === 'adaptive'
-  await Promise.all([
-    wordEntriesStore.ensureLoaded(owner),
-    adaptive && wordMasteryStore.ensureLoaded(owner).catch(() => undefined),
-  ])
+  await wordEntriesStore.ensureLoaded(owner)
   const library = wordEntriesStore.getSnapshot(owner)
   if (library.status !== 'ready') throw library.error ?? new Error('英语词条未下载。')
-  const mastery = adaptive ? wordMasteryStore.getSessionData(owner) : undefined
-  const words = getDailySessionWords(plan, library.data, mastery ?? {}, dayIndex)
+  const words = getDailySessionWords(plan, library.data, {}, dayIndex)
   if (!words.length) return
   const preparedKeys = new Set(words.map(({ entry }) => planWordKey(plan, entry)))
   const access = plan.practice ? configuredPreviewAccess(plan, input.day) : null
+  // Older plans can still store preview keys under future dates. The offline
+  // settlement RPC only accepts keys registered through the requested day.
+  const registered = new Set(plan.days.slice(0, dayIndex + 1).flatMap(day => day.newWordKeys))
+  const candidates = access?.dynamic
+    ? words.filter(word => registered.has(planWordKey(plan, word.entry))) : words
   const scheduled = access
-    ? [...access.required, ...access.unlocked]
-    : plan.days.slice(0, dayIndex + 1).flatMap(day => day.newWordKeys)
+    ? [...access.required, ...[...access.unlocked].filter(key => registered.has(key))]
+    : [...registered]
   if (scheduled.some(key => !preparedKeys.has(key))) {
     throw new Error('英语计划有词条尚未下载。')
   }
   if (plan.practice && access) {
-    if (access.progressive && progress?.consolidateDone && !access.pending.size &&
+    if (!adaptive && access.progressive && progress?.consolidateDone && !access.pending.size &&
       access.unlocked.size === access.limit) return
-    const remaining = access.progressive
-      ? configuredRoundWords(plan, input.day, words, 'all', access)
+    const remaining = adaptive || access.progressive
+      ? configuredRoundWords(plan, input.day, candidates, 'all', access)
       : words.filter(word => word.kind === 'consolidate' ? !progress?.consolidateDone : !progress?.previewDone)
     if (!remaining.length) return
-    const shared = plan.practice.mode === 'adaptive'
-      ? await readSharedPlanSkills(owner, remaining.map(word => word.entry)).catch(() => undefined)
-      : undefined
+    const levels = adaptive ? await readEnglishPlanLevels(owner, remaining.map(word => word.entry), library.data) : undefined
     const byKey = new Map(remaining.map(({ entry }) => [planWordKey(plan, entry), entry]))
     const slots = buildConfiguredPlanQuestions(plan, remaining, Date.now(), entry => {
       const passage = findPassage(entry.stage, entry.unit, entry.lesson)
       return Boolean(passage && findSentenceForWord(passage, entry))
-    }, shared, undefined, library.data, owner)
+    }, { vocabulary: library.data, owner, levels })
     const questions = slots.map<OfflineEnglishRound['questions'][number]>((slot, index) => {
       const entry = byKey.get(slot.key)!
       const id = crypto.randomUUID()
       if (slot.type === 'F') return { ...slot, id, word: entry }
-      const meaning = (entry.explanation || entry.chineseDef || '').trim()
+      const meaning = entry.explanation.trim()
       if (slot.type === 'D') return { ...slot, id, word: entry, prompt: meaning }
       const { type } = slot
-      if (!meaning) throw new Error(`${entry.word} 缺少离线练习所需的释义。`)
+      if (!meaning && type !== 'E') throw new Error(`${entry.word} 缺少离线练习所需的英文释义。`)
       if (type === 'C') return { ...slot, id, prompt: meaning, word: entry, answer: entry.word }
 
-      const options = buildQuizOptions(entry, library.data, index + dayIndex)
+      const options = buildQuizOptions(entry, library.data, slot.pair ? Number.parseInt(slot.pair.id.slice(0, 8), 16) : index + dayIndex)
       const choices = [...new Set(type === 'B'
-        ? options.map(option => (option.explanation || option.chineseDef || '').trim()).filter(Boolean)
+        ? options.map(option => option.explanation.trim()).filter(Boolean)
         : options.map(option => option.word))]
       if (choices.length < 2) throw new Error(`${entry.word} 缺少离线练习所需的选项。`)
       const passage = type === 'E' ? findPassage(entry.stage, entry.unit, entry.lesson) : undefined
       const sentence = passage && findSentenceForWord(passage, entry)
       const prompt = type === 'B' ? entry.word : sentence ? blankWordInSentence(sentence.sentence, entry) : meaning
-      return { id, key: slot.key, type, prompt, word: entry, answer: type === 'B' ? meaning : entry.word, choices }
+      return { ...slot, id, prompt, word: entry, answer: type === 'B' ? meaning : entry.word, choices }
     })
     return { id: crypto.randomUUID(), planId: plan.id, day: input.day, configured: true,
       name: plan.name || (plan.planKind === 'daily' ? '英语日计划' : '英语多日计划'), questions }
   }
   const groups: OfflineEnglishRound['questions'][] = []
   for (const [index, { entry, kind }] of words.entries()) {
-    const meaning = (entry.chineseDef || entry.explanation).trim()
+    const meaning = entry.explanation.trim()
     if (!meaning) return
     const options = buildQuizOptions(entry, library.data, index + dayIndex)
     const spellings = options.map((word) => word.word)
-    const meanings = [...new Set(options.map((word) => (word.chineseDef || word.explanation).trim()))].filter(Boolean)
+    const meanings = [...new Set(options.map(word => word.explanation.trim()))].filter(Boolean)
     const questions: OfflineEnglishRound['questions'] = []
     const mixed = planLessonMode(plan, entry) === 'both'
     if (spellings.length < 2 || ((mixed || kind === 'preview') && meanings.length < 2)) return

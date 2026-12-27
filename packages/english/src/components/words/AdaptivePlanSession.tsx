@@ -31,6 +31,7 @@ import {
 import type { AdaptiveDailyTask } from '../../utils/adaptivePlanScheduler'
 import {
   buildDailyTask,
+  planForTask,
   isPlanCompletable,
   summarizeAdaptiveTodayProgress,
 } from '../../utils/adaptivePlanScheduler'
@@ -188,6 +189,8 @@ function buildRoundSummary(args: {
   if (args.kind === 'normal') {
     for (const key of blocked) collapsed.set(key, false)
   }
+  const issuedLevels = new Map(args.outcomes.flatMap(outcome =>
+    outcome.pair ? [[outcome.wordKey, outcome.pair.level] as const] : []))
   const beforeByKey = new Map(args.beforeRows.map((row) => [row.wordKey, row]))
   const afterByKey = new Map(args.afterRows.map((row) => [row.wordKey, row]))
   const touchedKeys = uniqueKeys([...args.activateKeys, ...args.reviewKeys, ...collapsed.keys()])
@@ -201,7 +204,8 @@ function buildRoundSummary(args: {
     if (after?.status === 'MASTERED' && before?.status !== 'MASTERED') {
       masteredCount += 1
     }
-    const beforeBox = before?.boxIndex ?? 0
+    const issued = issuedLevels.get(key)
+    const beforeBox = issued ?? before?.boxIndex ?? 0
     const afterBox = after?.status === 'MASTERED' ? 6 : (after?.boxIndex ?? 0)
     if (afterBox > beforeBox || (before?.status === 'LEARNING' && after?.status === 'LEARNING_PENDING' &&
         after.boxIndex === 5 && after.targetBox == null)) promotedCount += 1
@@ -210,7 +214,9 @@ function buildRoundSummary(args: {
       wordKey: key,
       word: displayWordFromKey(key, args.vocab),
       correct,
-      statusLabel: adaptiveStageLabel(after),
+      statusLabel: issued && after?.boxIndex
+        ? `Lv${issued} → ${after.status === 'LEARNING_PENDING' ? '进阶达标' : 'Lv' + after.boxIndex} · ${adaptiveStageLabel(after)}`
+        : adaptiveStageLabel(after),
       boxIndex: after?.boxIndex ?? null,
       mastered: after?.status === 'MASTERED',
     }
@@ -221,7 +227,7 @@ function buildRoundSummary(args: {
     return a.word.localeCompare(b.word)
   })
 
-  // The per-question score includes context, while per-word status follows the core tasks.
+  // The per-question score includes repairs. Level changes use only the original pair.
   const correctCount = args.outcomes.filter(result => result.correct).length
   const wrongCount = args.outcomes.length - correctCount
 
@@ -509,6 +515,7 @@ export default function AdaptivePlanSession({
       rewardPass: rewardPassRef.current,
       startedAt: logStartedAtRef.current ?? undefined,
       phase: phase as AdaptiveSnapshotPhase,
+      mode: plan.mode === 'boss' ? 'boss' : 'normal',
       quizSlots,
       miss,
       helpClicks,
@@ -560,15 +567,17 @@ export default function AdaptivePlanSession({
   })
 
   const backToHub = useCallback(async () => {
+    pendingSnapshotRef.current = buildCurrentAdaptiveSnapshot()
     await flushCloudNow()
     setIsImmersive(false)
     setPhase('hub')
-  }, [flushCloudNow, setIsImmersive])
+  }, [buildCurrentAdaptiveSnapshot, flushCloudNow, setIsImmersive])
 
   const stashSession = useCallback(async () => {
     if (!plan) return
     setIsStashing(true)
     try {
+      pendingSnapshotRef.current = buildCurrentAdaptiveSnapshot()
       const synced = await flushCloudNow()
       setStashToast(
         synced ? '已暂存到云端，换设备也可继续' : '已暂存在本机，云端备份失败，可稍后在首页重试',
@@ -582,7 +591,7 @@ export default function AdaptivePlanSession({
     } finally {
       setIsStashing(false)
     }
-  }, [plan, flushCloudNow, setIsImmersive, autoStart, onBack])
+  }, [plan, buildCurrentAdaptiveSnapshot, flushCloudNow, setIsImmersive, autoStart, onBack])
 
   const restartCardPreview = useCallback(async () => {
     if (!plan || previewEntries.length === 0 || isRestarting) return
@@ -594,7 +603,7 @@ export default function AdaptivePlanSession({
       setReviewDoneKeys(new Set())
       setStudyIdx(0)
       setMiss(undefined)
-      setQuizSlots([])
+      setQuizSlots(slots => slots.some(slot => slot.pair) ? slots : [])
       setCurQ(0)
       setScore(0)
       setHelpClicks({})
@@ -693,12 +702,6 @@ export default function AdaptivePlanSession({
           return
         }
 
-        const dailyTask = buildDailyTask(planSnapshot, loadedRows, today)
-        const modePlan =
-          dailyTask.mode === planSnapshot.mode
-            ? planSnapshot
-            : { ...planSnapshot, mode: dailyTask.mode }
-
         // Resume an interrupted round from localStorage + cloud. Adaptive rounds
         // are progress-driven and remain resumable across calendar days.
         // Requires vocab to build questions; without it fall back to hub and
@@ -713,6 +716,21 @@ export default function AdaptivePlanSession({
         // Safe now: nothing was committed, so the re-run redoes the whole load.
         if (cancelled || gen !== loadGenRef.current) return
 
+        const dailyTask = buildDailyTask(planSnapshot, loadedRows, today)
+        if (snap) {
+          // A saved batch keeps its roster even if another plan has moved a word.
+          const boss = snap.mode ? snap.mode === 'boss' : snap.phase === 'boss' ||
+            snap.phase === 'boss_sink' || (snap.phase === 'study' && planSnapshot.mode === 'boss')
+          dailyTask.mode = boss ? 'boss' : 'normal'
+          dailyTask.bossKeys = boss ? snap.roundReviewKeys : []
+          dailyTask.reviewKeys = boss ? [] : snap.roundReviewKeys
+          dailyTask.activateKeys = snap.roundActivateKeys
+        }
+        const modePlan = planForTask(planSnapshot, dailyTask)
+        if (modePlan !== planSnapshot) {
+          await updatePlan(modePlan)
+          if (cancelled || gen !== loadGenRef.current) return
+        }
         const vocabNow = vocabRef.current
         loadedPlanIdRef.current = planSnapshot.id
         setPlan(modePlan)
@@ -730,9 +748,6 @@ export default function AdaptivePlanSession({
         if (canResumeSnap && snap) {
           restoreSnapshot(snap)
           setIsLoadingRows(false)
-          if (dailyTask.mode !== planSnapshot.mode) {
-            void updatePlan(modePlan)
-          }
           return
         }
 
@@ -763,10 +778,6 @@ export default function AdaptivePlanSession({
         bossPassWrongKeysRef.current = new Set()
         bossSinkWrongKeysRef.current = new Set()
         setIsLoadingRows(false)
-
-        if (dailyTask.mode !== planSnapshot.mode) {
-          void updatePlan(modePlan)
-        }
       } catch (err) {
         if (cancelled || gen !== loadGenRef.current) return
         console.error('[adaptive_word_plan] session load failed', err)
@@ -823,18 +834,19 @@ export default function AdaptivePlanSession({
 
   const buildSlots = useCallback(
     (keys: string[], opts?: { boss?: boolean }) => buildAdaptiveQuestions({
-      keys, rows, masteryMap, vocab, planId, owner: user?.id, seed: Date.now(),
-      spellingMode: plan?.scope.spellingMode, boss: opts?.boss,
+      keys, rows, vocab, owner: user?.id, seed: Date.now(),
+      boss: opts?.boss,
     }),
-    [masteryMap, plan?.scope.spellingMode, planId, rows, user?.id, vocab],
+    [rows, user?.id, vocab],
   )
 
   const startReview = useCallback(() => {
     // Plan one sequence for the whole batch, including newly activated words.
-    // This lets a recognition task separate a review gap from its final spelling.
+    // The first pass must finish before any second slot appears.
     // Retain the source of each answer for progress and the practice log.
     const reviews = new Set(dayReviewKeys)
-    const slots = buildSlots(uniqueKeys([...dayReviewKeys, ...activateKeys]))
+    const slots = phase === 'study' && quizSlots.some(slot => slot.pair)
+      ? quizSlots : buildSlots(uniqueKeys([...dayReviewKeys, ...activateKeys]))
     setReviewCursor(dayReviewKeys.length)
     rewardPassRef.current++
     setQuizSlots(slots.map(slot => reviews.has(slot.key) ? { ...slot, review: true } : slot))
@@ -843,7 +855,7 @@ export default function AdaptivePlanSession({
     setHelpClicks({})
     setIsImmersive(true)
     setPhase(activateKeys.length ? 'final' : 'review')
-  }, [activateKeys, buildSlots, dayReviewKeys, setIsImmersive])
+  }, [activateKeys, buildSlots, dayReviewKeys, phase, quizSlots, setIsImmersive])
 
   const applyActivations = useCallback(async () => {
     if (!plan || !task || activationApplied || task.activateKeys.length === 0) return
@@ -957,10 +969,12 @@ export default function AdaptivePlanSession({
   )
 
   const resetRoundState = useCallback(
-    (nextPlan: AdaptiveWordPlan, nextRows: AdaptivePlanWordProgress[]) => {
+    async (nextPlan: AdaptiveWordPlan, nextRows: AdaptivePlanWordProgress[]) => {
       const dailyTask = buildDailyTask(nextPlan, nextRows, today)
-      const modePlan =
-        dailyTask.mode === nextPlan.mode ? nextPlan : { ...nextPlan, mode: dailyTask.mode }
+      const modePlan = planForTask(nextPlan, dailyTask)
+      // Preserve the current pair IDs and outcomes until the cohort is durable.
+      if (modePlan !== plan) await updatePlan(modePlan)
+      setRows(nextRows)
       setPlan(modePlan)
       setTask(dailyTask)
       setReviewCursor(dailyTask.reviewKeys.length)
@@ -984,9 +998,9 @@ export default function AdaptivePlanSession({
       sessionStartedRef.current = false
       starsAwardedThisRoundRef.current = createRoundStars()
       setConfirmedMoons(0)
-      return { modePlan, dailyTask }
+      return dailyTask
     },
-    [today],
+    [plan, today, updatePlan],
   )
 
   const hasMoreWorkToday = useCallback((dailyTask: AdaptiveDailyTask) => {
@@ -1063,7 +1077,6 @@ export default function AdaptivePlanSession({
       })
       patchMasteryPatches(user.id, settleResult.masteryPatches)
       void wordMasteryStore.refreshInBackground(user.id)
-      setRows(nextRows)
       setSettleFailed(null)
       setSettleError(null)
 
@@ -1071,6 +1084,7 @@ export default function AdaptivePlanSession({
         const completed = await completePlanIfEligible(plan.id)
         if (completed) {
           nextPlan = { ...nextPlan, status: 'completed' }
+          setRows(nextRows)
           setPlan(nextPlan)
           setRoundSummary(
             buildRoundSummary({
@@ -1093,10 +1107,7 @@ export default function AdaptivePlanSession({
         }
       }
 
-      const { modePlan, dailyTask } = resetRoundState(nextPlan, nextRows)
-      if (modePlan.mode !== plan.mode || hasStatsPatch(settleResult.planStatsPatch)) {
-        await updatePlan(modePlan)
-      }
+      const dailyTask = await resetRoundState(nextPlan, nextRows)
 
       const note = hasMoreWorkToday(dailyTask) ? noteIfMore : noteIfDone
       setRoundSummary(
@@ -1141,7 +1152,6 @@ export default function AdaptivePlanSession({
     setIsImmersive,
     settling,
     today,
-    updatePlan,
     user,
     vocab,
     weeklyPlan,
@@ -1183,6 +1193,7 @@ export default function AdaptivePlanSession({
           stats: {
             ...nextPlan.stats,
             bossFailStreak: 0,
+            bossKeys: undefined,
             lastBossActivatedCount: nextPlan.stats.totalActivatedCount,
           },
         }
@@ -1235,7 +1246,6 @@ export default function AdaptivePlanSession({
       })
       patchMasteryPatches(user.id, settleResult.masteryPatches)
       void wordMasteryStore.refreshInBackground(user.id)
-      setRows(nextRows)
       setSettleFailed(null)
       setSettleError(null)
 
@@ -1243,6 +1253,7 @@ export default function AdaptivePlanSession({
         const completed = await completePlanIfEligible(plan.id)
         if (completed) {
           nextPlan = { ...nextPlan, status: 'completed' }
+          setRows(nextRows)
           setPlan(nextPlan)
           await updatePlan(nextPlan)
           setRoundSummary(
@@ -1266,8 +1277,7 @@ export default function AdaptivePlanSession({
         }
       }
 
-      const { modePlan, dailyTask } = resetRoundState(nextPlan, nextRows)
-      await updatePlan(modePlan)
+      const dailyTask = await resetRoundState(nextPlan, nextRows)
 
       let note: string
       if (passed) {
@@ -1277,8 +1287,8 @@ export default function AdaptivePlanSession({
         setDoneTitle('Boss 已通过')
       } else {
         note = hasMoreWorkToday(dailyTask)
-          ? `首轮正确率 ${Math.round(passPct)}%，已保存本轮箱位变化。今天可以继续挑战。`
-          : `首轮正确率 ${Math.round(passPct)}%，已保存本轮箱位变化，继续留在 Boss 模式。`
+          ? `首轮正确率 ${Math.round(passPct)}%，本轮名单保留，可以继续挑战。`
+          : `首轮正确率 ${Math.round(passPct)}%，本轮名单保留，继续留在 Boss 模式。`
         setDoneTitle('Boss 还没通过')
       }
 
@@ -1418,7 +1428,10 @@ export default function AdaptivePlanSession({
     roundReviewKeysRef.current = task.mode === 'boss' ? task.bossKeys : dayReviewKeys
     setRoundSummary(null)
     if (previewEntries.length > 0 && newStudyDone < previewEntries.length) {
-      if (task.mode !== 'boss') void applyActivations()
+      if (task.mode !== 'boss') {
+        setQuizSlots(buildSlots(uniqueKeys([...dayReviewKeys, ...activateKeys])))
+        void applyActivations()
+      }
       setStudyIdx(0)
       setNewStudyDone(0)
       setIsImmersive(true)
@@ -1512,12 +1525,13 @@ export default function AdaptivePlanSession({
   ])
 
   const currentQuestion = useMemo<(QuizSlot & { word: WordEntry }) | null>(() => {
+    if (phase === 'study') return null
     const slot = quizSlots[curQ]
     if (!slot) return null
     const entry = findWordByKey(vocab, slot.key)
     return entry ? { ...slot, word: entry,
       spellingLevel: slot.spellingLevel ?? (slot.type === 'C' ? 6 : undefined) } : null
-  }, [curQ, quizSlots, vocab])
+  }, [curQ, phase, quizSlots, vocab])
 
   // Recover a race that already entered quiz/final with empty slots (vocab was
   // empty at beginSession). Rebuild when vocab arrives; otherwise return to hub.
@@ -1580,16 +1594,17 @@ export default function AdaptivePlanSession({
       const usedHelp = guided || hinted
       const outcome: SessionOutcome = {
         wordKey: key,
+        ...(q.pair && { pair: q.pair, wordEntryId: q.word.id, usedHint: hinted }),
         spellingLevel: q.spellingLevel,
         plannedSpelling: guided && !hinted && !q.revealedHalf && !q.reinforcement,
         guidedSpelling: guided && !hinted,
-        auxiliary: isAuxiliaryQuestion(q.type),
-        correct: info.finalCorrect,
+        auxiliary: !q.pair && isAuxiliaryQuestion(q.type),
+        correct: info.finalCorrect && !(q.pair && info.usedRetry),
         quizType: q.type,
         usedRetry: info.usedRetry,
         usedHelp,
         usedHelpCount,
-        answeredAt: info.answeredAt,
+        answeredAt: info.answeredAt ?? new Date().toISOString(),
         evidence: vocabularyEvidence(q, info, usedHelp),
       }
 
@@ -1611,7 +1626,7 @@ export default function AdaptivePlanSession({
 
       if (info.finalCorrect) {
         const reward = adaptiveQuestionReward(q.type, { ...info, usedHelp })
-        setScore((prev) => prev + 1)
+        if (outcome.correct) setScore((prev) => prev + 1)
         const id = logSessionIdRef.current ??= newLogSessionId()
         const round = starsAwardedThisRoundRef.current
         round.track(reward, awardStars('red', reward, {
@@ -2002,7 +2017,7 @@ export default function AdaptivePlanSession({
             startBossQuiz(task.bossKeys, 'boss')
             return
           }
-          if (dayReviewKeys.length > 0 && reviewDoneKeys.size < dayReviewKeys.length) {
+          if (quizSlots.some(slot => slot.pair) || (dayReviewKeys.length > 0 && reviewDoneKeys.size < dayReviewKeys.length)) {
             startReview()
             return
           }
@@ -2133,7 +2148,9 @@ export default function AdaptivePlanSession({
             <span>本轮目标 {possibleStars} 红🌙</span>
             <span>
               题型 {currentQuestion.type}{currentQuestion.spellingLevel ? ` · L${currentQuestion.spellingLevel}` : ''}
-              {isAuxiliaryQuestion(currentQuestion.type) ? ' · 辅助题' : ''} · +{currentReward}🌙/题
+              {currentQuestion.pair
+                ? ` · Lv${currentQuestion.pair.level} 第${currentQuestion.pair.position}题`
+                : isAuxiliaryQuestion(currentQuestion.type) ? ' · 辅助题' : ''} · +{currentReward}🌙/题
             </span>
           </div>
         </div>
@@ -2155,6 +2172,7 @@ export default function AdaptivePlanSession({
           <QuizQuestionBody
             externalFeedback
             spellButtonStyle={practiceButtonStyle}
+            hideSpellingLength={!!currentQuestion.pair && currentQuestion.type === 'C' && currentQuestion.spellingLevel === 6}
             hideHints={phase === 'boss'}
             question={currentQuestion}
             options={quizOptions}
@@ -2280,9 +2298,19 @@ export default function AdaptivePlanSession({
             {settleFailed == null && canContinue && (
               <Button
                 type="button"
-                onClick={() => {
-                  setRoundSummary(null)
-                  setPhase('hub')
+                disabled={isLoadingRows}
+                onClick={async () => {
+                  setIsLoadingRows(true)
+                  try {
+                    const fresh = await loadProgress(plan.id)
+                    await resetRoundState(plan, fresh)
+                    setRoundSummary(null)
+                    setPhase('hub')
+                  } catch (error) {
+                    setLoadError(error instanceof Error ? error.message : '读取最新单词等级失败，请重试。')
+                  } finally {
+                    setIsLoadingRows(false)
+                  }
                 }}
                 variant="solid"
                 color="violet"
@@ -2333,7 +2361,7 @@ export default function AdaptivePlanSession({
           <div className="mt-1 text-sm font-bold text-[var(--wm-text-dim)]">
             每批最多新学 {plan.newWordsPerDay} 个词，和复习词穿插练习，默写放在最后。
             <span className="mt-1 block text-[.72rem] font-bold text-[#93c5fd]">
-              🥚 认词义 → 🐛 辨词形 → 🦋 组合拼写 → 🌸 混合拼写 → 🌳 独立默写
+              🥚 Lv1 认词与拼写 → 🐛 Lv2 拼写与挖空 → 🦋 Lv3 拼写与默写 → 🌸 Lv4 挖空与默写 → 🌳 Lv5 语境与默写
             </span>
             <span className="mt-1 block text-[.72rem] font-bold text-[var(--wm-text-dim)]">
               计划内 {rows.filter((r) => r.archivedAt == null).length} 词 · 本批阶段词{' '}

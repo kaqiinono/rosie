@@ -1,5 +1,5 @@
 import { notifyPlanCompletion, todayStr, supabase, type EnglishPlanQuizType, type SpellingLevel } from '@rosie/core'
-import type { SessionOutcome } from './adaptivePlanSettle'
+import { pairAnswer, type SessionOutcome } from './adaptivePlanSettle'
 import type { AdaptiveMasteryPatch } from './adaptivePlanSettle'
 import { mapProgressModelToRow } from './adaptivePlanMappers'
 import type { AdaptivePlanWordProgress } from './adaptivePlanTypes'
@@ -115,25 +115,27 @@ function buildPracticeWordRows(args: SaveAdaptivePracticeLogArgs) {
     return [
       {
         word_key: wordKey,
-        outcomes: outcomes.map(({
-          phase, quizType, correct, usedRetry, usedHelp, evidence, answeredAt,
-          spellingLevel, guidedSpelling, plannedSpelling, auxiliary,
-        }) => ({
-          phase,
-          quizType: exchangeType(quizType),
-          spellingLevel,
-          plannedSpelling,
-          auxiliary,
-          correct,
-          answeredAt: answeredAt ?? evidence?.answeredAt,
-          usedRetry: usedRetry === true,
-          // The shared evidence trigger uses usedHelp to distinguish independent C.
-          usedHelp: usedHelp === true || (quizType === 'C' &&
-            (guidedSpelling === true || plannedSpelling === true || (spellingLevel ?? 6) < 6)),
-          wordEntryId: evidence?.wordEntryId,
-          targetId: evidence?.targetId,
-          skill: evidence?.skill,
-        })),
+        outcomes: outcomes.map(outcome => {
+          const { phase, quizType, correct, usedRetry, usedHelp, evidence, answeredAt,
+            spellingLevel, guidedSpelling, plannedSpelling, auxiliary, pair } = outcome
+          return {
+            phase,
+            ...(pair && { pair, usedHint: pairAnswer(outcome).usedHint }),
+            quizType: exchangeType(quizType),
+            spellingLevel,
+            plannedSpelling,
+            auxiliary,
+            correct,
+            answeredAt: answeredAt ?? evidence?.answeredAt,
+            usedRetry: usedRetry === true,
+            // The shared evidence trigger uses usedHelp to distinguish independent C.
+            usedHelp: usedHelp === true || (quizType === 'C' &&
+              (guidedSpelling === true || plannedSpelling === true || (spellingLevel ?? 6) < 6)),
+            wordEntryId: outcome.wordEntryId ?? evidence?.wordEntryId,
+            targetId: evidence?.targetId,
+            skill: evidence?.skill,
+          }
+        }),
         question_count: outcomes.length,
         correct_count: outcomes.filter((outcome) => outcome.correct).length,
         box_before: before.boxIndex,

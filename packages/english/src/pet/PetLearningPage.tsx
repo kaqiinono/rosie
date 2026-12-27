@@ -8,7 +8,6 @@ import { useAuth, type WordEntry } from '@rosie/core'
 import { AppDialog, FormSelect, LoadingOverlay, StatTile, StickerCard } from '@rosie/ui'
 import { Badge, Button, Spinner, Switch, Tabs, TextField } from '@rosie/ui/themes'
 import { useAdaptiveWordPlan } from '../hooks/useAdaptiveWordPlan'
-import { useWordsContext } from '../WordsContext'
 import { wordKey } from '../utils/english-helpers'
 import { usePetLearning } from './usePetLearning'
 import type { PetItem, PetMode, PetSession, PetStartSessionInput } from './types'
@@ -57,7 +56,6 @@ function PetLearningContent({ user }: { user: User }) {
   const router = useRouter()
   const learning = usePetLearning(user)
   const adaptive = useAdaptiveWordPlan(user)
-  const { masteryMap } = useWordsContext()
   const [topic, setTopic] = useState('')
   const [priority, setPriority] = useState('')
   const [search, setSearch] = useState('')
@@ -155,9 +153,8 @@ function PetLearningContent({ user }: { user: User }) {
     }
     const result = await adaptive.createPlan({
       title: 'PET 每批 5 词', scope: { stages: ['PET'] }, wordKeys: filteredWords.map(wordKey),
-      masteryMap, newWordsPerDay: 5,
+      newWordsPerDay: 5,
     })
-    if (!result.ok) { setNotice('当前 PET 词汇已完成主线，可以继续跨日复习和专项练习。'); return }
     if (result.status === 'paused') setNotice('PET 计划已建立。已有其他学习计划进行中，可在计划管理中切换。')
     else router.push(`/english/words/adaptive/${result.planId}/practice`)
   })

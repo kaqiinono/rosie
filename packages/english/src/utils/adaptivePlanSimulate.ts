@@ -1,8 +1,9 @@
-import type { EnglishPlanQuizType, SpellingLevel, WordEntry, WordMasteryMap } from '@rosie/core'
+import type { EnglishPlanQuizType, SpellingLevel, WordEntry } from '@rosie/core'
 import { wordKey } from './english-helpers'
 import { activateWord } from './adaptivePlanBoxes'
-import { mapWordToPlanInit } from './adaptivePlanInit'
-import { adaptiveQuestionLevel, bossQuizTypesForWord, quizTypesForWord } from './adaptivePlanQuizTypes'
+import { adaptiveLevel, withAdaptiveLevel } from './adaptivePlanInit'
+import { levelFormats, planLevelKey, type PlanLevelMap } from './planQuestionPairs'
+import { adaptivePassageSentence } from './adaptivePlanQuizTypes'
 import { buildDailyTask, summarizeAdaptiveTodayProgress } from './adaptivePlanScheduler'
 import { isAuxiliaryQuestion, settleBossFirstPass, settleStep3, type SessionOutcome } from './adaptivePlanSettle'
 import { adaptiveBoxStage, ADAPTIVE_BOSS_STAGE } from './adaptivePlanStages'
@@ -25,7 +26,7 @@ export type SimWordTouch = {
   statusBefore: AdaptivePlanWordProgress['status']
   statusAfter: AdaptivePlanWordProgress['status']
   quizTypes: EnglishPlanQuizType[]
-  spellingLevels?: Partial<Record<EnglishPlanQuizType, SpellingLevel>>
+  spellingLevels: (SpellingLevel | undefined)[]
   questionCount: number
   stageLabel: string
 }
@@ -72,9 +73,7 @@ export type SimulateAdaptivePlanOptions = {
   plan: AdaptiveWordPlan
   wordKeys: string[]
   vocab?: WordEntry[]
-  /** Draft plans use the same starting stage and exemptions as creation. */
-  masteryMap?: WordMasteryMap
-  forceChallenge?: boolean
+  levels?: PlanLevelMap
   /** Live progress rows — when set, simulation continues from current state. */
   initialRows?: AdaptivePlanWordProgress[]
   startDate?: string
@@ -110,8 +109,8 @@ export function quizTypeLabel(type: EnglishPlanQuizType): string {
 
 export function formatQuizTypes(types: EnglishPlanQuizType[], levels?: SimWordTouch['spellingLevels']): string {
   if (types.length === 0) return '—'
-  return types.map(type => {
-    const level = levels?.[type]
+  return types.map((type, index) => {
+    const level = levels?.[index]
     return `${type} ${quizTypeLabel(type)}${level ? ` L${level}` : ''}`
   }).join(' + ')
 }
@@ -143,23 +142,15 @@ function stageLabelForRow(row: AdaptivePlanWordProgress | undefined): string {
 function initRowsFromKeys(
   plan: AdaptiveWordPlan,
   wordKeys: string[],
-  masteryMap: WordMasteryMap = {},
-  forceChallenge = false,
+  entries: Map<string, WordEntry>,
+  levels?: PlanLevelMap,
 ): AdaptivePlanWordProgress[] {
-  return wordKeys.map((key) => {
-    const init = mapWordToPlanInit(key, masteryMap[key], forceChallenge)
-    return {
-      planId: plan.id,
-      userId: plan.userId,
-      wordKey: key,
-      status: init.status,
-      boxIndex: null,
-      targetBox: init.target_box,
-      streakWrong: 0,
-      nextReviewDate: null,
-      introducedOn: null,
-      archivedAt: null,
-    }
+  return wordKeys.map(key => {
+    const entry = entries.get(key)
+    return withAdaptiveLevel({
+      planId: plan.id, userId: plan.userId, wordKey: key, status: 'NOT_STARTED',
+      boxIndex: null, targetBox: null, streakWrong: 0, nextReviewDate: null, introducedOn: null,
+    }, entry ? levels?.get(planLevelKey(entry)) : undefined)
   })
 }
 
@@ -225,15 +216,10 @@ function buildTouches(args: {
   const touches: SimWordTouch[] = []
   const addTouch = (row: AdaptivePlanWordProgress, phase: SimWordPhase) => {
     const { wordKey, status, boxIndex } = row
-    const quizTypes = phase === 'study' ? [] : phase === 'boss'
-      ? bossQuizTypesForWord(row, undefined, args.plan.stats.bossQuestionTier)
-      : quizTypesForWord(row, undefined, { entry: args.entries.get(wordKey), planId: args.plan.id })
-    const spellingLevels: SimWordTouch['spellingLevels'] = {}
-    for (const type of quizTypes) {
-      const level = phase === 'boss' ? 6
-        : adaptiveQuestionLevel(type, boxIndex ?? 1, args.plan.scope.spellingMode, row.streakWrong)
-      if (level != null) spellingLevels[type] = level
-    }
+    const formats = phase === 'study' ? [] : phase === 'boss' ? ['C6' as const]
+      : levelFormats(adaptiveLevel(row), args.entries.get(wordKey), entry => !!adaptivePassageSentence(entry))
+    const quizTypes = formats.map(format => format[0] as EnglishPlanQuizType)
+    const spellingLevels = formats.map(format => format[1] ? Number(format[1]) as SpellingLevel : undefined)
     touches.push({
       wordKey, phase,
       boxBefore: boxIndex, boxAfter: boxIndex,
@@ -273,11 +259,14 @@ function applyTouchResults(touches: SimWordTouch[], rowsAfter: Map<string, Adapt
 }
 
 function simulatedAnswers(touches: SimWordTouch[], correct: boolean): SessionOutcome[] {
-  return touches.flatMap(touch => touch.quizTypes.map(quizType => {
-    const spellingLevel = touch.spellingLevels?.[quizType]
+  return touches.flatMap(touch => touch.quizTypes.map((quizType, index): SessionOutcome => {
+    const spellingLevel = touch.spellingLevels[index]
     const guided = quizType === 'C' && spellingLevel != null && spellingLevel < 6
     return {
       wordKey: touch.wordKey, quizType, correct, spellingLevel,
+      ...(touch.phase !== 'boss' && { pair: {
+        id: touch.wordKey, level: adaptiveBoxStage(touch.boxBefore).box, position: index === 0 ? 1 as const : 2 as const,
+      } }),
       auxiliary: isAuxiliaryQuestion(quizType),
       ...(guided ? { plannedSpelling: true, guidedSpelling: true, usedHelp: true } : {}),
     }
@@ -408,7 +397,7 @@ export function simulateAdaptivePlan(
   }
   let rows = resumedFromProgress
     ? initialRows.map((row) => ({ ...row }))
-    : initRowsFromKeys(plan, wordKeys, options.masteryMap, options.forceChallenge)
+    : initRowsFromKeys(plan, wordKeys, entries, options.levels)
 
   const days: SimDaySnapshot[] = []
   let forwardStartDate = inputStartDate
@@ -542,6 +531,7 @@ export function simulateAdaptivePlan(
             stats: {
               ...nextPlan.stats,
               bossFailStreak: 0,
+              bossKeys: undefined,
               lastBossActivatedCount: nextPlan.stats.totalActivatedCount,
             },
           }

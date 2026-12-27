@@ -54,6 +54,7 @@ async function settle(owner: string, accessToken: string, item: OfflineOperation
           // Old configured plans still require a sortable time. Keep that fallback out of evidence.
           const at = answeredAt ?? item.finishedAt ?? `${item.day}T04:00:00.000Z`
           planAttempts.push({ id: question.id, key: question.key ?? wordKey(question.word), wordEntryId: question.word.id, task, correct,
+            ...(question.pair && { pair: question.pair }),
             spellingLevel: question.spellingLevel, independent, day: englishPlanToday(new Date(at)), at })
           if (task === 'cloze') continue
         }

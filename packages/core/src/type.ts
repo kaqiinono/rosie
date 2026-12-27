@@ -261,7 +261,20 @@ export type EnglishPlanQuizType = EnglishPlanQuestionFormat['type']
 export type SpellingMode = 'smart' | 'phonics' | 'mixed' | 'letters'
 export type SpellingLevel = 1 | 2 | 3 | 4 | 5 | 6
 
+/** One word's issued exercise. Older adaptive records always have two positions. */
+export interface EnglishPlanPair {
+  id: string
+  level: 1 | 2 | 3 | 4 | 5
+  position: 1 | 2
+  /** A one-question exercise is complete at position 1. */
+  single?: 'preview' | 'consolidate'
+  /** A C6 review after passing level 5. */
+  mastered?: boolean
+}
+
 export interface EnglishPlanAttempt {
+  pair?: EnglishPlanPair
+  usedHint?: boolean
   spellingLevel?: SpellingLevel
   id: string
   key: string
@@ -350,6 +363,7 @@ export interface WeeklyPlanSessionStash {
   studyIdx: number
   words: { key: string; kind: 'consolidate' | 'preview' }[]
   quizQs: (EnglishPlanQuestionFormat & {
+    pair?: EnglishPlanPair
     spellingLevel?: SpellingLevel
     key: string
     kind: 'consolidate' | 'preview'
@@ -357,6 +371,8 @@ export interface WeeklyPlanSessionStash {
     rescueRole?: string
   })[]
   curQ: number
+  /** Assistance or first miss before the current paired question is committed. */
+  currentPairAnswer?: { usedHint?: boolean; firstMiss?: string }
   quizResults: { key: string; correct: boolean; answeredAt?: string; evidence?: VocabularyEvidence; planAttempt?: EnglishPlanAttempt }[]
 }
 

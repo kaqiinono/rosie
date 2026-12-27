@@ -92,7 +92,7 @@ export function resolveMode(
   if (
     (plan.mode === 'boss' && hasBossPending) ||
     ((isQuantitativeBossTrigger(plan) ||
-      !activeRows(rows).some((row) => row.status === 'NOT_STARTED' || row.status === 'LEARNING')) &&
+      !activeRows(rows).some(row => row.status !== 'MASTERED' && !isBossPending(row))) &&
       hasBossPending)
   ) {
     return 'boss'
@@ -146,6 +146,17 @@ function pickBossKeys(rows: AdaptivePlanWordProgress[]): string[] {
   return activeRows(rows).filter(isBossPending).map((row) => row.wordKey)
 }
 
+// Persist the cohort with the mode, including words that qualified in other plans.
+export function planForTask(plan: AdaptiveWordPlan, task: AdaptiveDailyTask): AdaptiveWordPlan {
+  if (task.mode === 'boss') {
+    if (plan.mode === 'boss' && plan.stats.bossKeys?.length &&
+      task.bossKeys.every(key => plan.stats.bossKeys?.includes(key))) return plan
+    return { ...plan, mode: 'boss', stats: { ...plan.stats, bossKeys: task.bossKeys } }
+  }
+  if (plan.mode === task.mode && !plan.stats.bossKeys) return plan
+  return { ...plan, mode: task.mode, stats: { ...plan.stats, bossKeys: undefined } }
+}
+
 export function buildDailyTask(
   plan: AdaptiveWordPlan,
   rows: AdaptivePlanWordProgress[],
@@ -166,7 +177,10 @@ export function buildDailyTask(
   const queuedStageCount = Math.max(0, allStageReviewKeys.length - stageReviewKeys.length)
 
   if (mode === 'boss') {
-    const bossKeys = pickBossKeys(rows)
+    const frozen = plan.mode === 'boss' && plan.stats.bossKeys?.length ? new Set(plan.stats.bossKeys) : null
+    const waiting = pickBossKeys(rows)
+    const cohort = frozen && waiting.filter(key => frozen.has(key))
+    const bossKeys = cohort?.length ? cohort : waiting
     return {
       mode,
       reviewKeys: stageReviewKeys,

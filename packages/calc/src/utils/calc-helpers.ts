@@ -21,6 +21,7 @@ import { allocatePercentages } from './calc-planned-question-count'
 import { shuffleInPlace, enumerateFinite } from './calc-finite'
 import { coveredSignatures, dedupeSessionQuestions } from './calc-session-dedupe'
 import { ruleSignatures } from './calc-rule-coverage'
+import { createVariety } from './calc-variety'
 import { isRecallDue } from './calc-mastery'
 import { replayQuestion } from './calc-question-replay'
 import { isWeakFormula, recentPractice, scheduleSource, sourceMatches, type Source, type RecentRound } from './calc-scheduling'
@@ -225,6 +226,7 @@ export function buildSession(
   const selectionHistory = { problemStates: history, curriculumSnapshots: ctx.curriculumSnapshots }
   const context = {
     ...recent, states: history, reserved, covered: coveredSignatures(selectionHistory),
+    variety: createVariety(recent.recentFacts, reserved),
     today: practiceDay(ctx), structureCells: ctx.structureCells,
   }
   function generate(src: Source, n: number): CalcQuestion[] {
@@ -260,6 +262,7 @@ export function buildSession(
     for (const source of shuffleInPlace(sources.slice())) {
       if (out.length >= count) break
       if (source.kind === 'block' && source.adaptiveLane === 'next') continue
+      context.variety = createVariety(recent.recentFacts, reserved)
       accept(generate(source, count - out.length))
     }
   }
@@ -489,14 +492,22 @@ export function buildDrillSession(
   const block = params.blockId ? blockById(params.blockId) : undefined
   if (!block) return []
   if (params.type === 'coverage') {
-    const missing = enumerateFinite(block.id).filter((sig) => !covered.has(sig))
-    return shuffleInPlace(missing).slice(0, count).map((signature) => present({
-      ...replayQuestion({ signature, blockId: block.id, level: 0 })!, selectionReason: 'coverage',
-    }))
+    const missing = shuffleInPlace(enumerateFinite(block.id).filter((sig) => !covered.has(sig)))
+    const variety = createVariety(recent.recentFacts, [])
+    const out: CalcQuestion[] = []
+    while (missing.length && out.length < count) {
+      const signature = variety.draw(missing, block.id)!
+      variety.remember(signature)
+      out.push(present({
+        ...replayQuestion({ signature, blockId: block.id, level: 0 })!, selectionReason: 'coverage',
+      }))
+    }
+    return shuffleInPlace(out)
   }
   const size = coverageUniverse(block.id)?.size ?? count
   const proposed = scheduleSource({ kind: 'block', block }, Math.min(size, count), 'initial', {
     ...recent, states: problemStates, covered, reserved: new Set(), today: practiceDay(ctx),
+    variety: createVariety(recent.recentFacts, []),
     structureCells: ctx.structureCells,
   }, true)
   const matched = dedupeSessionQuestions(proposed, { ...history, ...recent })

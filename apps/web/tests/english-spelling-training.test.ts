@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { shiftCalendarDay, todayStr } from '@rosie/core/calendar'
 import type { EnglishPlanAttempt, EnglishPlanPractice, WeeklyPlan, WeeklyPlanSessionStash, WordEntry } from '@rosie/core'
-import { buildConfiguredPlanQuestions, configuredPlanProgress } from '../../../packages/english/src/utils/configuredEnglishPlan'
+import {
+  buildConfiguredPlanQuestions, configuredPlanProgress, mergeConfiguredPlanDay,
+} from '../../../packages/english/src/utils/configuredEnglishPlan'
 import { settleStep3, type SessionOutcome } from '../../../packages/english/src/utils/adaptivePlanSettle'
 import { planLevel, spellingPool, writingLevel } from '../../../packages/english/src/utils/spellingTraining'
 import { resumablePlanSession } from '@rosie/english/utils/weeklyPlanProgress'
+import { planLevelKey, planLevelLookup, planPairProgress, type PlanLevelMap, type WordProgress } from '@rosie/english/utils/planQuestionPairs'
 import { wordKey } from '../../../packages/english/src/utils/english-helpers'
 import { parsePlanDataFromSupabase, serializePlanDataForSupabase } from '../../../packages/english/src/utils/weeklyPlanPayload'
 
-const entry: WordEntry = { word: 'tour', ipa: '/tʊr/', unit: 'U5', lesson: 'L3',
+const entry: WordEntry = { id: 'tour-entry', word: 'tour', ipa: '/tʊr/', unit: 'U5', lesson: 'L3',
   explanation: 'a short visit', example: 'We took a tour of the city.' }
 const day = '2026-12-22'
 const key = wordKey(entry)
@@ -17,8 +19,29 @@ function fixture(mode: EnglishPlanPractice['mode'], wordAttempts: EnglishPlanAtt
     days: [{ date: day, newWordKeys: [key] }], progress: { [day]: { quizDone: false, wordAttempts } },
     practice: { mode, consolidateTypes: ['A', 'B', 'C', 'D', 'E', 'F'], previewTypes: ['A'] } }
 }
-function draw(plan: WeeklyPlan) {
-  return buildConfiguredPlanQuestions(plan, [{ entry, kind: 'consolidate', met: false }], 42, () => true)
+function draw(plan: WeeklyPlan, round = 0, target = entry, hasPassage = true) {
+  const kind = plan.wordKinds?.[wordKey(target)] ?? 'consolidate'
+  return buildConfiguredPlanQuestions(plan, [{ entry: target, kind, met: false }], 42 + round, () => hasPassage)
+}
+function progress(plan: WeeklyPlan) {
+  const kind = plan.wordKinds?.[key] ?? 'consolidate'
+  return planPairProgress(plan, [{ entry, kind, met: false }]).get(key)
+}
+function formats(questions: ReturnType<typeof draw>) {
+  return questions.map(q => q.type + (q.spellingLevel ?? ''))
+}
+function record(plan: WeeklyPlan, questions: ReturnType<typeof draw>, round: number, correct = [true, true], hint = false) {
+  const attempts = questions.map((q, i): EnglishPlanAttempt => {
+    const usedHint = hint && i === questions.length - 1
+    return {
+      id: `${round}-${i}`, key: q.key, wordEntryId: entry.id, task: q.type, day,
+      at: `${day}T01:${String(round).padStart(2, '0')}:0${i}Z`,
+      correct: correct[i], independent: !usedHint && (q.type !== 'C' || q.spellingLevel === 6),
+      spellingLevel: q.spellingLevel, pair: q.pair, usedHint,
+    }
+  })
+  const score = 100 * attempts.filter(answer => answer.correct).length / attempts.length
+  plan.progress[day] = mergeConfiguredPlanDay(plan, day, attempts, score)
 }
 
 describe('spelling practice', () => {
@@ -50,75 +73,217 @@ describe('spelling practice', () => {
     expect(new Set(attempts.map(a => a.task)).size).toBe(6)
   })
 
-  it('progresses through spelling levels without filling in unused choices or examples', () => {
-    const attempts: EnglishPlanAttempt[] = []
-    const plan = fixture('adaptive', attempts)
-    const today = todayStr()
-    for (const [i, expected] of ['B', 'D', 4, 5, 6, 6].entries()) {
-      const [q] = draw(plan)
-      expect(q).toMatchObject(typeof expected === 'number' ? { type: 'C', spellingLevel: expected } : { type: expected })
-      attempts.push({ id: String(i), key, task: q.type, day: today, at: today + 'T01:00:0' + i + 'Z',
-        correct: true, independent: q.type !== 'C' || q.spellingLevel === 6, spellingLevel: q.spellingLevel })
+  it('advances on same-day pairs, then reviews a mastered required word with a single C6', () => {
+    const plan = fixture('adaptive', [])
+    for (const [round, expected] of [
+      ['A', 'C4'], ['C4', 'D3'], ['C5', 'C6'], ['D3', 'C6'], ['E', 'C6'],
+    ].entries()) {
+      const questions = draw(plan, round)
+      expect(formats(questions)).toEqual(expected)
+      const level = round + 1
+      expect(questions[0].pair?.id).toBeTruthy()
+      expect(questions.map(q => q.pair)).toMatchObject([
+        { id: questions[0].pair!.id, level, position: 1 },
+        { id: questions[0].pair!.id, level, position: 2 },
+      ])
+      record(plan, questions, round)
+    }
+    expect(progress(plan)).toMatchObject({ level: 5, mastered: true })
+    for (const round of [5, 6]) {
+      const review = draw(plan, round)
+      expect(review).toMatchObject([
+        { type: 'C', spellingLevel: 6, pair: { level: 5, position: 1, single: 'consolidate', mastered: true } },
+      ])
+      record(plan, review, round, [round === 5])
+    }
+    expect(progress(plan)).toMatchObject({ level: 5, mastered: false })
+    const retry = draw(plan, 7)
+    expect(formats(retry)).toEqual(['F', 'C6'])
+    record(plan, retry, 7, [true, true], true)
+    expect(progress(plan)).toMatchObject({ level: 5, mastered: false })
+    expect(formats(draw(plan, 8))).toEqual(['E', 'C6'])
+  })
+
+  it('practises one preview question per round, including after mastery, and returns a miss to D3', () => {
+    const plan = fixture('adaptive', [])
+    plan.wordKinds = { [key]: 'preview' }
+    const rounds = [
+      { level: 1, format: 'A' },
+      { level: 2, format: 'C4', hint: true },
+      { level: 2, format: 'C4' },
+      { level: 3, format: 'C5', miss: true },
+      { level: 2, format: 'C4' },
+      { level: 3, format: 'C5' },
+      { level: 4, format: 'D3' },
+      { level: 5, format: 'C6' },
+      { level: 5, format: 'C6', mastered: true },
+      { level: 5, format: 'C6', mastered: true, miss: true },
+      { level: 4, format: 'D3' },
+    ]
+    for (const [round, expected] of rounds.entries()) {
+      expect(progress(plan)).toMatchObject({ level: expected.level, mastered: !!expected.mastered })
+      const questions = draw(plan, round)
+      expect(formats(questions)).toEqual([expected.format])
+      expect(questions[0].pair).toMatchObject({ single: 'preview', level: expected.level, position: 1 })
+      expect(!!questions[0].pair?.mastered).toBe(!!expected.mastered)
+      record(plan, questions, round, [!expected.miss], expected.hint)
+      expect(plan.progress[day]).toMatchObject({ previewDone: true, quizDone: true })
+      expect(configuredPlanProgress(plan, day).previewPractised).toBe(1)
     }
   })
 
-  it('keeps yesterday’s required words in dictation even when only A was practised', () => {
-    const today = todayStr()
-    const yesterday = shiftCalendarDay(today, -1)
-    const words = ['stump', 'common'].map(word => ({
-      entry: { ...entry, word }, kind: 'consolidate' as const, met: false,
-    }))
-    const keys = words.map(w => wordKey(w.entry))
-    const attempts = keys.flatMap((key, i) => (['A', 'C'] as const).map((task, j): EnglishPlanAttempt => ({
-      key, task, id: key + task, day: yesterday, at: yesterday + 'T10:0' + j + ':00Z',
-      correct: true, independent: task === 'A' || i === 0, spellingLevel: task === 'C' ? 6 : undefined,
-    })))
+  it('holds on one miss or an explicit hint, drops on two misses and rotates the easier choice', () => {
     const plan = fixture('adaptive', [])
-    plan.days = [yesterday, today].map(date => ({ date, newWordKeys: keys }))
-    plan.progress = { [yesterday]: { quizDone: true, wordAttempts: attempts } }
-    const questions = buildConfiguredPlanQuestions(plan, words, 42, () => true)
-    expect(questions).toHaveLength(2)
-    expect(questions).toContainEqual({ key: keys[0], kind: 'consolidate', type: 'C', spellingLevel: 6 })
-    expect(questions).toContainEqual({ key: keys[1], kind: 'consolidate', type: 'C', spellingLevel: 4 })
-    expect(buildConfiguredPlanQuestions(plan, [{ ...words[0], kind: 'preview' }], 42, () => false)[0].type).toBe('B')
-  })
-
-  it('uses a fresh gap after a miss, then returns to guided spelling', () => {
-    const today = todayStr()
-    const attempts: EnglishPlanAttempt[] = [
-      { id: '1', key, task: 'D', day: today, at: today + 'T01:00:00Z', correct: true, independent: true },
-      { id: '2', key, task: 'C', day: today, at: today + 'T02:00:00Z', correct: false, independent: false, spellingLevel: 4 },
+    const rounds = [
+      { level: 1, first: 'A', correct: [false, false] },
+      { level: 1, first: 'B', correct: [true, true], hint: true },
+      { level: 1, first: 'A', correct: [true, true] },
+      { level: 2, first: 'C', correct: [true, false] },
+      { level: 2, first: 'C', correct: [false, true] },
+      { level: 2, first: 'C', correct: [false, false] },
+      { level: 1, first: 'B', correct: [true, true] },
     ]
-    const plan = fixture('adaptive', attempts)
-    expect(draw(plan)[0].type).toBe('D')
-    attempts.push({ ...attempts[0], id: '3', at: today + 'T03:00:00Z' })
-    expect(draw(plan)[0]).toMatchObject({ type: 'C', spellingLevel: 4 })
-  })
-  it('offers context only in an extra round after independent spelling today', () => {
-    const today = todayStr()
-    const plan = fixture('adaptive', [{ id: '1', key, task: 'C', day: today, at: today,
-      correct: true, independent: true, spellingLevel: 6 }])
-    expect(draw(plan)[0]).toMatchObject({ type: 'C', spellingLevel: 6 })
-    const words = [{ entry, kind: 'consolidate' as const, met: true }]
-    expect(buildConfiguredPlanQuestions(plan, words, 42, () => true, undefined, today)[0].type).toBe('E')
+    for (const [round, result] of rounds.entries()) {
+      const questions = draw(plan, round)
+      expect(questions[0]).toMatchObject({ type: result.first, pair: { level: result.level } })
+      record(plan, questions, round, result.correct, result.hint)
+    }
   })
 
-  it('rebuilds only untouched adaptive choices for previously spelled required words', () => {
-    const attempts: EnglishPlanAttempt[] = [{ id: '1', key, task: 'C', day, at: day, correct: true, independent: true }]
-    const plan = fixture('adaptive', attempts)
+  it('shares a saved level across textbooks only when both sense and spelling match', () => {
+    const textbook = { ...entry, stage: '5A', practiceSenseId: 'visit', spellingGroupId: 'tour' }
+    const exam = { ...textbook, stage: 'KET', id: 'exam-entry', unit: 'travel' }
+    expect(planLevelKey(textbook)).toBe('sense:visit:tour')
+    expect(planLevelKey(exam)).toBe(planLevelKey(textbook))
+    const lookup = planLevelLookup([exam], [textbook, exam, { ...textbook, id: 'other', practiceSenseId: 'concerts' }])
+    expect(lookup.get('entry:tour-entry')).toBe(planLevelKey(exam))
+    expect(lookup.has('entry:other')).toBe(false)
+    const saved: WordProgress = { level: 5, mastered: false, at: 1, A: 1, B: 1, E: 1, F: 0 }
+    const levels: PlanLevelMap = new Map([[planLevelKey(textbook), saved]])
+    const plan = fixture('adaptive', [])
+    const questions = (target: WordEntry) => buildConfiguredPlanQuestions(
+      plan, [{ entry: target, kind: 'consolidate', met: true }], 42, () => true, { levels },
+    )
+    expect(formats(questions(exam))).toEqual(['F', 'C6'])
+    expect(formats(questions({ ...exam, practiceSenseId: 'concerts' }))).toEqual(['A', 'C4'])
+    expect(formats(questions({ ...exam, spellingGroupId: 'tours' }))).toEqual(['A', 'C4'])
+  })
+
+  it('uses the entry ID for partial mappings and gives persisted levels priority over assignment history', () => {
+    const plan = fixture('adaptive', [])
+    record(plan, draw(plan), 0)
+    expect(progress(plan)?.level).toBe(2)
+    const saved: WordProgress = { level: 5, mastered: true, at: 1, A: 0, B: 0, E: 0, F: 0 }
+    const levels: PlanLevelMap = new Map([['entry:tour-entry', saved]])
+    for (const target of [entry, { ...entry, practiceSenseId: 'visit' }, { ...entry, spellingGroupId: 'tour' }]) {
+      const words = [{ entry: target, kind: 'consolidate' as const, met: false }]
+      expect(planLevelKey(target)).toBe('entry:tour-entry')
+      expect(planPairProgress(plan, words, levels).get(key)).toEqual(saved)
+      expect(formats(buildConfiguredPlanQuestions(plan, words, 42, () => false, { levels }))).toEqual(['C6'])
+      expect(formats(buildConfiguredPlanQuestions(plan, words, 42, () => false, { levels: new Map() })))
+        .toEqual(['A', 'C4'])
+    }
+    const other = { ...entry, id: 'different-entry' }
+    expect(planPairProgress(plan, [{ entry: other, kind: 'preview', met: false }], levels).get(key)?.level).toBe(1)
+  })
+
+  it('uses only local history for unidentifiable words in a mixed list', () => {
+    const unbound = { ...entry, id: undefined }
+    expect(planLevelKey(unbound)).toBe('')
+    const plan = fixture('adaptive', [{
+      id: 'old', key, day, at: day, correct: true, independent: true, task: 'A',
+      pair: { id: 'preview', level: 1, position: 1, single: 'preview' },
+    }])
+    const mapped = { ...entry, unit: 'other' }
+    const words = [unbound, mapped].map(target => ({ entry: target, kind: 'preview' as const, met: false }))
+    const result = planPairProgress(plan, words, new Map())
+    expect(result.get(key)?.level).toBe(2)
+    expect(result.get(wordKey(mapped))?.level).toBe(1)
+  })
+
+  it('recalculates each word separately on a same-day replay, ignoring incomplete and late older answers', () => {
+    const plan = fixture('adaptive', [])
+    const words = ['tour', 'visit', 'guide'].map(word => ({
+      entry: { ...entry, id: word, word }, kind: 'consolidate' as const, met: false,
+    }))
+    plan.days[0].newWordKeys = words.map(w => wordKey(w.entry))
+    const drawAll = () => buildConfiguredPlanQuestions(plan, words, 42, () => false)
+    const attempts = plan.progress[day].wordAttempts!
+    // Two downloads issued before either settled. The older one arrives last.
+    for (const [round, questions] of [drawAll(), drawAll()].entries()) {
+      for (const q of questions) {
+        const word = words.find(w => wordKey(w.entry) === q.key)!.entry.word
+        if (!round && word === 'tour' && q.pair!.position === 2) continue
+        attempts.unshift({
+          id: q.pair!.id + q.pair!.position, key: q.key, wordEntryId: word, task: q.type,
+          pair: q.pair, spellingLevel: q.spellingLevel, independent: q.type !== 'C',
+          day, at: `${day}T03:0${round}:0${q.pair!.position}Z`,
+          correct: !round || word === 'tour' || (word === 'visit' && q.pair!.position === 1),
+        })
+      }
+    }
+    const next = drawAll()
+    expect(words.map(w => formats(next.filter(q => q.key === wordKey(w.entry)))))
+      .toEqual([['C4', 'D3'], ['B', 'C4'], ['B', 'C4']])
+  })
+
+  it('uses progressively simpler materials when context or a gap is unavailable', () => {
+    const withoutExample = { ...entry, example: '' }
+    const withoutGap = { ...withoutExample, word: '123' }
+    for (const target of [withoutExample, withoutGap]) {
+      const plan = fixture('adaptive', [])
+      plan.days[0].newWordKeys = [wordKey(target)]
+      for (const [round, expected] of [
+        ['A', 'C4'], ['C4', target === withoutGap ? 'C5' : 'D3'], ['C5', 'C6'],
+        [target === withoutGap ? 'C5' : 'D3', 'C6'], [target === withoutGap ? 'C5' : 'D3', 'C6'],
+      ].entries()) {
+        const questions = draw(plan, round, target, false)
+        expect(formats(questions)).toEqual(expected)
+        record(plan, questions, round)
+      }
+    }
+  })
+
+  it('draws one first question for every word before any second question, including previews', () => {
+    const words = ['stump', 'common', 'tour', 'cloud'].map((word, i) => ({
+      entry: { ...entry, id: String(i), word }, kind: i === 0 ? 'preview' as const : 'consolidate' as const, met: true,
+    }))
+    const questions = buildConfiguredPlanQuestions(fixture('adaptive', []), words, 42, () => false)
+    expect(questions.map(q => q.pair?.position)).toEqual([1, 1, 1, 1, 2, 2, 2])
+    expect(new Set(questions.map(q => q.pair?.id)).size).toBe(words.length)
+    for (const word of words) {
+      const pair = questions.filter(q => q.key === wordKey(word.entry))
+      if (word.kind === 'preview') {
+        expect(pair).toMatchObject([{ type: 'A', pair: { single: 'preview', position: 1 } }])
+        continue
+      }
+      expect(formats(pair)).toEqual(['A', 'C4'])
+      expect(pair[1].pair?.id).toBe(pair[0].pair?.id)
+    }
+  })
+
+  it('rebuilds untouched legacy snapshots while preserving current pairs and singles', () => {
+    const plan = fixture('adaptive', [])
     const snap: WeeklyPlanSessionStash = {
       version: 3, savedAt: day, selectedDate: day, phase: 'quiz', subTask: 'consolidate', studyIdx: 0,
       words: [{ key, kind: 'consolidate' }], quizQs: [{ key, kind: 'consolidate', type: 'B' }],
       curQ: 0, quizResults: [],
     }
     expect(resumablePlanSession(plan, snap)).toBeNull()
-    expect(resumablePlanSession(fixture('random', attempts), snap)).toBe(snap)
-    expect(resumablePlanSession(fixture('adaptive', []), snap)).toBe(snap)
+    expect(resumablePlanSession(fixture('random', []), snap)).toBe(snap)
+    expect(resumablePlanSession(plan, { ...snap, quizQs: [{ key, type: 'C', kind: 'preview' }] })).toBeNull()
     for (const saved of [
       { ...snap, curQ: 1 }, { ...snap, quizResults: [{ key, correct: false }] }, { ...snap, starsAwarded: 1 },
-      { ...snap, quizQs: [{ key, type: 'B' as const, kind: 'preview' as const }] },
-      { ...snap, quizQs: [{ key, type: 'C' as const, kind: 'consolidate' as const }] },
+      { ...snap, quizQs: draw(plan) },
     ]) expect(resumablePlanSession(plan, saved)).toBe(saved)
+    for (const kind of ['preview', 'consolidate'] as const) {
+      const saved: WeeklyPlanSessionStash = {
+        ...snap, subTask: kind, words: [{ key, kind }],
+        quizQs: [{ key, type: 'C', spellingLevel: 6, kind,
+          pair: { id: kind, single: kind, position: 1, level: 5, mastered: true } }],
+      }
+      expect(resumablePlanSession(plan, saved)).toBe(saved)
+    }
   })
 
   it('requires a clean independent check after a guided adaptive round', () => {

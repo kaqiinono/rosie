@@ -1,5 +1,11 @@
 # Supabase database migrations
 
+- `20261227071931_adaptive_shared_english_levels.sql` 已应用至 rosie-tokyo。已回读迁移版本、按账号读取的 `read_adaptive_plan_progress` 和主线日志触发器，匿名不可调用，登录用户不能直接执行结算触发函数。保留 22 条原等级，按可匹配的历史主线首次拼写补入 119 条（Lv3 共 111 条，Lv1 共 8 条），无新增达标。保留 5,386 条计划进度和 841 条日志。Boss、补练和推算记录不参与补入。
+
+- `20261227065307_map_shared_vocabulary_senses.sql` 已应用至 rosie-tokyo。回读确认 6,940 个有效词条全部绑定已审核练习义项和拼写组，新增 52 个拼写组，跨教材共享等级 1,686 组。KET 共 1,366 个词条，英文释义和例句无缺失，原教材中文保留。22 条等级均已改用共享键且仍为 Lv3，106 条原始作答、221 条技能进度保留。已核对自动关联触发器和客户端执行权限。
+
+- `20261227063426_shared_english_plan_levels.sql` 已应用至 rosie-tokyo。已回读迁移、等级表、按账号隔离的只读权限和 `weekly_plans` 结算触发器。日计划和多日计划按已确认词义与拼写组共享等级，映射不完整时按词条独立保存。原 106 条作答保留，22 个词条最近一次独立 C6 均正确，已从 Lv3 起步，均未标为达标。
+
 - `20261226102008_english_plan_spelling_results.sql` 已应用至 rosie-tokyo。已回读迁移、独立拼写索引、账号约束和执行权限。登录用户可通过只读函数查询自己的最新独立拼写结果，不能读取底表，匿名角色不可执行。未修改历史作答。
 
 - `20261226100925_spirit_english_moon_experience.sql` 已应用至 rosie-tokyo。回读确认 `spirit_private.practice_base` 的英语分支按月亮数除以 10，80 个月亮折算 8 点，150 个月亮当日折算 12.5 点，每日上限仍为 15 点。私有函数权限不变，未重算历史回执。

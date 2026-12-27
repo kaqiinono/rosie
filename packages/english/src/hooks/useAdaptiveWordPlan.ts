@@ -2,8 +2,8 @@
 
 import { useCallback } from 'react'
 import type { User } from '@supabase/supabase-js'
-import { createUserSessionStore, migrateLegacyPlanPending, supabase, type WordMasteryMap } from '@rosie/core'
-import { allWordsMastered, mapWordToPlanInit } from '../utils/adaptivePlanInit'
+import { createUserSessionStore, migrateLegacyPlanPending, supabase } from '@rosie/core'
+import { withAdaptiveLevel } from '../utils/adaptivePlanInit'
 import {
   ADAPTIVE_PLAN_DEFAULTS,
   clampBacklogFuse,
@@ -34,8 +34,6 @@ type CreatePlanInput = {
   title: string
   scope: AdaptivePlanScope
   wordKeys: string[]
-  masteryMap: WordMasteryMap
-  forceChallenge?: boolean
   /** Daily new-word intake; clamped 1–20, default 10 */
   newWordsPerDay?: number
   /** Quantitative Boss trigger; 0 disables. Default 50 */
@@ -48,15 +46,10 @@ type CreatePlanInput = {
   backlogFuse?: number
 }
 
-type CreatePlanResult =
-  | { ok: true; planId: string; status: 'active' | 'paused' }
-  | { ok: false; reason: 'all_mastered' }
+type CreatePlanResult = { ok: true; planId: string; status: 'active' | 'paused' }
 
 const PLAN_SELECT =
   'id, user_id, title, scope, new_words_per_day, review_cap, review_batch_size, backlog_fuse, boss_every_n_new, boss_stubborn_threshold, boss_pack_limit, mode, status, stats, created_at, updated_at, archived_at'
-
-const PROGRESS_SELECT =
-  'id, plan_id, user_id, word_key, status, box_index, target_box, streak_wrong, next_review_date, introduced_on, archived_at'
 
 const PROGRESS_INSERT_CHUNK_SIZE = 200
 const PROGRESS_FETCH_PAGE_SIZE = 1000
@@ -160,30 +153,7 @@ async function loadProgressRowsFromCloud(
   userId: string,
   planId: string,
 ): Promise<AdaptivePlanWordProgress[]> {
-  const all: AdaptivePlanWordProgress[] = []
-  let from = 0
-
-  while (true) {
-    const { data, error } = await supabase
-      .from('adaptive_plan_word_progress')
-      .select(PROGRESS_SELECT)
-      .eq('user_id', userId)
-      .eq('plan_id', planId)
-      .order('word_key', { ascending: true })
-      .range(from, from + PROGRESS_FETCH_PAGE_SIZE - 1)
-
-    if (error) {
-      console.error('[adaptive_word_plan] loadProgress failed', error)
-      throw error
-    }
-    if (!data || data.length === 0) break
-
-    all.push(...(data as AdaptivePlanProgressRow[]).map(mapProgressRowToModel))
-    if (data.length < PROGRESS_FETCH_PAGE_SIZE) break
-    from += PROGRESS_FETCH_PAGE_SIZE
-  }
-
-  return all
+  return loadProgressRowsForPlansFromCloud(userId, [planId])
 }
 
 async function loadProgressRowsForPlansFromCloud(
@@ -191,26 +161,19 @@ async function loadProgressRowsForPlansFromCloud(
   planIds: string[],
 ): Promise<AdaptivePlanWordProgress[]> {
   const all: AdaptivePlanWordProgress[] = []
-  let from = 0
-
-  while (true) {
-    const { data, error } = await supabase
-      .from('adaptive_plan_word_progress')
-      .select(PROGRESS_SELECT)
-      .eq('user_id', userId)
-      .in('plan_id', planIds)
-      .order('word_key', { ascending: true })
+  for (let from = 0; ; from += PROGRESS_FETCH_PAGE_SIZE) {
+    const { data, error } = await supabase.rpc('read_adaptive_plan_progress', { p_plan_ids: planIds })
+      .order('word_key').order('plan_id')
       .range(from, from + PROGRESS_FETCH_PAGE_SIZE - 1)
-
-    if (error) throw error
-    if (!data || data.length === 0) break
-
-    all.push(...(data as AdaptivePlanProgressRow[]).map(mapProgressRowToModel))
-    if (data.length < PROGRESS_FETCH_PAGE_SIZE) break
-    from += PROGRESS_FETCH_PAGE_SIZE
+    if (error || !data) throw error ?? new Error('暂时无法读取单词练习等级，请重试。')
+    for (const item of data) {
+      const row = mapProgressRowToModel(item.progress as AdaptivePlanProgressRow)
+      if (row.userId !== userId) throw new Error('账号已切换，请重新进入计划。')
+      row.activationPending = item.activation_pending
+      all.push(withAdaptiveLevel(row, item.shared_level ?? undefined, item.frozen))
+    }
+    if (data.length < PROGRESS_FETCH_PAGE_SIZE) return all
   }
-
-  return all
 }
 
 export const adaptiveWordPlansStore = createUserSessionStore<AdaptiveWordPlan[]>(
@@ -315,15 +278,6 @@ export function useAdaptiveWordPlan(user: User | null) {
     async (input: CreatePlanInput): Promise<CreatePlanResult> => {
       if (!user) throw new Error('Cannot create adaptive word plan without a user')
 
-      const forceChallenge = input.forceChallenge === true
-      const initRows = input.wordKeys.map((wordKey) =>
-        mapWordToPlanInit(wordKey, input.masteryMap[wordKey], forceChallenge),
-      )
-
-      if (allWordsMastered(initRows) && !forceChallenge) {
-        return { ok: false, reason: 'all_mastered' }
-      }
-
       const now = new Date().toISOString()
       const newWordsPerDay = clampNewWordsPerDay(
         input.newWordsPerDay ?? PLAN_DEFAULTS.newWordsPerDay,
@@ -371,13 +325,13 @@ export function useAdaptiveWordPlan(user: User | null) {
       }
 
       const savedPlan = await insertPlanToCloud(plan)
-      const progressRows: AdaptivePlanWordProgress[] = initRows.map((row) => ({
+      const progressRows: AdaptivePlanWordProgress[] = input.wordKeys.map((wordKey) => ({
         planId: savedPlan.id,
         userId: user.id,
-        wordKey: row.word_key,
-        status: row.status,
+        wordKey,
+        status: 'NOT_STARTED',
         boxIndex: null,
-        targetBox: row.target_box,
+        targetBox: null,
         streakWrong: 0,
         nextReviewDate: null,
         introducedOn: null,

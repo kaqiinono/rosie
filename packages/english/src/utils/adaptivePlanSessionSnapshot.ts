@@ -30,6 +30,7 @@ export interface AdaptiveSessionSnapshot {
   rewardPass?: number
   startedAt?: string
   phase: AdaptiveSnapshotPhase
+  mode?: 'normal' | 'boss'
   quizSlots: AdaptiveQuizSlotSnapshot[]
   /** Assisted words in the current pass; optional for older snapshots. */
   helpClicks?: Record<string, number>

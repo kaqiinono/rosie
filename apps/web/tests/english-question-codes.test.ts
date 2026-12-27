@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import type { EnglishPlanAttempt, WeeklyPlan, WordEntry } from '@rosie/core'
-import { shiftCalendarDay, todayStr } from '@rosie/core/calendar'
 import { buildConfiguredPlanQuestions, configuredPlanProgress } from '@rosie/english/utils/configuredEnglishPlan'
 import { buildQuizQuestions, wordKey } from '@rosie/english/utils/english-helpers'
 import { parsePrintTypes, serializePrintTypes } from '@rosie/english/utils/english-practice-print-helpers'
@@ -64,52 +63,39 @@ describe('English question codes', () => {
     }
   })
 
-  it('advances from recognition to D then C without treating E as a spelling attempt', () => {
-    const attempts: EnglishPlanAttempt[] = [{ ...legacyAttempts[0], task: 'B' }, { ...legacyAttempts[1], task: 'E' }]
+  it('keeps legacy attempts for reporting without granting a level to an unpaired word', () => {
     const adaptive: WeeklyPlan = { ...plan, practice: { ...plan.practice!, mode: 'adaptive' },
-      progress: { [day]: { quizDone: false, wordAttempts: attempts } } }
-    const draw = () => buildConfiguredPlanQuestions(adaptive, [word], 42, () => true)
-    expect(draw()).toMatchObject([{ type: 'D', spellingLevel: 1 }])
-    attempts.push({ ...legacyAttempts[0], id: 'gap', task: 'D', spellingLevel: 1 })
-    expect(draw()).toMatchObject([{ type: 'C', spellingLevel: 4 }])
+      progress: { [day]: { quizDone: true, wordAttempts: [
+        ...legacyAttempts, { id: 'old', key, wordEntryId: entry.id, task: 'C', day, at: day,
+          correct: true, independent: true, spellingLevel: 6 },
+      ] } } }
+    expect(configuredPlanProgress(adaptive, day)).toMatchObject({ requiredPractised: 1, requiredSpelled: 1 })
+    const slots = buildConfiguredPlanQuestions(adaptive, [{ ...word, met: true }], 42, () => true)
+    expect(slots).toMatchObject([
+      { type: 'A', pair: { level: 1, position: 1 } },
+      { type: 'C', spellingLevel: 4, pair: { level: 1, position: 2 } },
+    ])
   })
 
-  it('requires an independent gap pass for a familiar word, then reduces spelling support', () => {
-    const attempts: EnglishPlanAttempt[] = []
-    const adaptive: WeeklyPlan = { ...plan, practice: { ...plan.practice!, mode: 'adaptive' },
-      progress: { [day]: { quizDone: false, wordAttempts: attempts } } }
-    const draw = () => buildConfiguredPlanQuestions(adaptive, [{ ...word, met: true }], 42, () => false)[0]
-    expect(draw()).toMatchObject({ type: 'D', spellingLevel: 1 })
-    const gap: EnglishPlanAttempt = { id: '1', key, task: 'D', day, at: day, correct: false, independent: true }
-    attempts.push(gap)
-    expect(draw().type).toBe('D')
-    attempts.push({ ...gap, id: '2', at: day + 'T02:00:00Z', correct: true, independent: false })
-    expect(draw().type).toBe('D')
-    attempts.push({ ...gap, id: '3', at: day + 'T03:00:00Z', correct: true })
-    expect(draw()).toMatchObject({ type: 'C', spellingLevel: 4 })
-    for (const task of ['B', 'A', 'F'] as const) attempts.push({ ...gap, id: task, task, correct: true })
-    for (const level of [4, 5] as const) {
-      attempts.push({ ...gap, id: String(level), task: 'C', correct: true, independent: false,
-        spellingLevel: level, at: day + `T0${level}:00:00Z` })
-      expect(draw()).toMatchObject({ type: 'C', spellingLevel: level + 1 })
-    }
-  })
-
-  it('only skips the gap for the latest correct independent spelling within seven Shanghai dates', () => {
-    const attempts: EnglishPlanAttempt[] = []
-    const adaptive: WeeklyPlan = { ...plan, practice: { ...plan.practice!, mode: 'adaptive' },
-      progress: { [day]: { quizDone: false, wordAttempts: attempts } } }
-    const today = todayStr()
-    const draw = (offset: number, correct: boolean) => buildConfiguredPlanQuestions(adaptive,
-      [{ ...word, met: true }], 42, () => true, {
-        meaning: new Set(), spelling: new Map([['spelling', { at: shiftCalendarDay(today, offset) + 'T01:00:00Z', correct }]]),
-      })[0]
-    expect(draw(-7, true).type).toBe('D')
-    expect(draw(-6, true)).toMatchObject({ type: 'C', spellingLevel: 6 })
-    expect(draw(0, false).type).toBe('D')
-    attempts.push({ id: 'miss', key, task: 'C', day: today, at: today + 'T02:00:00Z',
-      spellingLevel: 6, correct: false, independent: true })
-    expect(draw(-1, true).type).toBe('D')
+  it('preserves the pair and hint when exchanging stored question codes in saved and pending results', () => {
+    const pair = { id: 'round', level: 2, position: 2 } as const
+    const gap: EnglishPlanAttempt = { id: 'gap', key, wordEntryId: entry.id, day, at: day,
+      task: 'D', correct: true, independent: false, spellingLevel: 3, usedHint: true, pair }
+    const progress = { [day]: { quizDone: false, wordAttempts: [gap] } }
+    const encoded = encodeWeeklyPlanProgress(progress, undefined, {
+      version: 3, savedAt: day, selectedDate: day, phase: 'quiz', subTask: 'all', studyIdx: 0,
+      words: [{ key, kind: 'consolidate' }], curQ: 1,
+      quizQs: [
+        { key, kind: 'consolidate', type: 'C', spellingLevel: 4, pair: { ...pair, position: 1 } },
+        { key, kind: 'consolidate', type: 'D', spellingLevel: 3, mask: 't__r', answer: 'tour', options: ['ou', 'au'], pair },
+      ],
+      quizResults: [{ key, correct: true, planAttempt: gap }],
+    })
+    expect(encoded).toMatchObject({ [day]: { wordAttempts: [{ task: 'E', pair, usedHint: true }] } })
+    const saved = decodeWeeklyPlanProgress(encoded)
+    expect(saved.progress).toEqual(progress)
+    expect(saved.pendingSession?.quizQs[1]).toMatchObject({ type: 'D', pair })
+    expect(saved.pendingSession?.quizResults[0].planAttempt).toEqual(gap)
   })
 
   it('credits passage use but never scores letter gaps as independent writing', () => {

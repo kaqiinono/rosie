@@ -1,19 +1,14 @@
-import type {
-  EnglishPlanQuestionFormat, SpellingLevel, SpellingMode, WordEntry, WordMasteryMap,
-} from '@rosie/core'
-import { createExampleQuestionPicker } from '../word-rounds/example-question'
-import {
-  adaptivePassageSentence, adaptiveQuestionLevel, bossQuizTypesForWord, quizTypesForWord, resolveFamiliarityBox,
-} from './adaptivePlanQuizTypes'
+import type { EnglishPlanPair, EnglishPlanQuestionFormat, SpellingLevel, WordEntry } from '@rosie/core'
+import { adaptivePassageSentence } from './adaptivePlanQuizTypes'
+import { adaptiveLevel } from './adaptivePlanInit'
 import type { AdaptivePlanWordProgress } from './adaptivePlanTypes'
 import { wordKey } from './english-helpers'
-import { planLetterGaps } from './planQuestionMaterials'
-import { orderPlanQuestions } from './planQuestionOrder'
+import { buildLevelQuestions } from './planQuestionPairs'
 import { shuffle } from './seededShuffle'
-import { expandMask } from './spellingTraining'
 
 export type AdaptiveQuizSlot = EnglishPlanQuestionFormat & {
   key: string
+  pair?: EnglishPlanPair
   spellingLevel?: SpellingLevel
   revealedHalf?: number
   reinforcement?: boolean
@@ -25,18 +20,15 @@ export type AdaptiveQuizSlot = EnglishPlanQuestionFormat & {
 type AdaptiveQuestionArgs = {
   keys: string[]
   rows: AdaptivePlanWordProgress[]
-  masteryMap: WordMasteryMap
   vocab: WordEntry[]
-  planId: string
   seed: number
   owner?: string
-  spellingMode?: SpellingMode
   boss?: boolean
 }
 
 /** Pick materials once per new round; a restored round reuses the exact saved slots. */
 export function buildAdaptiveQuestions({
-  keys, rows, masteryMap, vocab, planId, seed, owner, spellingMode, boss,
+  keys, rows, vocab, seed, owner, boss,
 }: AdaptiveQuestionArgs): AdaptiveQuizSlot[] {
   const byKey = new Map(rows.map(row => [row.wordKey, row]))
   const entries = new Map<string, WordEntry>()
@@ -45,41 +37,14 @@ export function buildAdaptiveQuestions({
     const key = wordKey(entry)
     if (!entries.has(key)) entries.set(key, entry)
   }
-  const words = shuffle(keys, seed).flatMap(key => {
+  const words = keys.flatMap(key => {
     const entry = entries.get(key)
-    if (!entry) return []
-    const row = byKey.get(key)
-    const box = resolveFamiliarityBox(row, masteryMap[key])
-    const types = boss ? bossQuizTypesForWord(row, masteryMap[key], 1)
-      : quizTypesForWord(row, masteryMap[key], { entry, planId })
-    return [{ key, entry, box, types, misses: row?.streakWrong }]
+    return entry ? [{ entry, key, kind: 'consolidate' as const, state: adaptiveLevel(byKey.get(key)) }] : []
   })
-
-  const gapWords = words.filter(word => word.types.includes('D')).map(word => word.entry)
-  const gaps = gapWords.length ? planLetterGaps(gapWords, seed, owner) : undefined
-  const pickExample = words.some(word => word.types.includes('F'))
-    ? createExampleQuestionPicker(vocab, seed) : undefined
-  const groups = words.map(({ key, entry, box, types, misses }, index) => {
-    const slots: AdaptiveQuizSlot[] = []
-    for (const type of types) {
-      if (type === 'D') {
-        const gap = gaps?.get(entry)
-        const spellingLevel = adaptiveQuestionLevel(type, box, spellingMode, misses)
-        if (gap && spellingLevel) slots.push({ ...gap, key, spellingLevel,
-          mask: expandMask(gap.answer, gap.mask, spellingLevel, seed + index) })
-      } else if (type === 'E') {
-        const passageSentence = adaptivePassageSentence(entry, box)
-        if (passageSentence) slots.push({ key, type, passageSentence })
-      } else if (type === 'F') {
-        const question = pickExample?.(entry, index, box === 5 ? 1 : 0)
-        if (question) slots.push({ ...question, key })
-      } else if (type === 'C') {
-        slots.push({ key, type, spellingLevel: boss ? 6 : adaptiveQuestionLevel(type, box, spellingMode, misses) })
-      } else {
-        slots.push({ key, type })
-      }
-    }
-    return slots
-  })
-  return orderPlanQuestions(groups, words, seed + 1)
+  if (boss) return shuffle(words, seed).map(({ key }) => ({ key, type: 'C', spellingLevel: 6 }))
+  return buildLevelQuestions(words, seed, entry => !!adaptivePassageSentence(entry), {
+    vocabulary: vocab, owner,
+  }).map(slot => slot.type === 'E'
+    ? { ...slot, passageSentence: adaptivePassageSentence(entries.get(slot.key)!, byKey.get(slot.key)?.levelState?.E) }
+    : slot)
 }

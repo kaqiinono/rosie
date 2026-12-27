@@ -8,6 +8,7 @@ import {
   configuredPlanProgress,
 } from '@rosie/english/utils/configuredEnglishPlan'
 import type { EnglishPlanAttempt, WeeklyPlan, WordEntry } from '@rosie/core'
+import { getDailySessionWords } from '@rosie/english/utils/english-helpers'
 import { supportsPlanType } from '@rosie/english/utils/planQuestionMaterials'
 import { createExampleQuestionPicker, hasExampleQuestion } from '@rosie/english/word-rounds/example-question'
 import { dictationWords } from '@rosie/english/word-rounds/dictation-scope'
@@ -51,13 +52,62 @@ describe('preview unlocks by scheduled date', () => {
     expect(configuredRoundWords(current, date, words, 'preview')).toEqual([])
   })
 
-  it('keeps the first unlock through repeats and mistakes, and starts another assignment at zero', () => {
+  it('keeps unlocks across dates and counts each spelling once per assigned day', () => {
     const current = fixture({}, {}, { correct: false })
     expect(configuredRoundWords(current, date, words, 'preview')).toEqual([words[2]])
     expect(configuredRoundWords(current, date, words, 'consolidate')).toEqual(words.slice(0, 3))
+    expect([...configuredPreviewAccess(current, dates[1]).unlocked]).toEqual([previews[0]])
+    current.progress[dates[1]] = fixture({ id: 'next', day: dates[1] }).progress[date]
+    expect([...configuredPreviewAccess(current, dates[1]).unlocked]).toEqual(previews.slice(0, 2))
+    expect([...configuredPreviewAccess(current, date).unlocked]).toEqual([previews[0]])
+  })
+
+  it('carries all locked words through a missed day, then rotates previously unlocked words', () => {
+    const current = fixture({ usedHint: true })
+    current.days = buildConfiguredPlanDays(dates, keys, [{ keys: previews, perDay: 1 }], 'adaptive').days
+    expect(current.days.map(day => day.newWordKeys)).toEqual([[...keys, ...previews], keys, keys])
     expect(configuredPreviewAccess(current, dates[1]).unlocked.size).toBe(0)
-    current.progress[dates[1]] = current.progress[date]
-    expect([...configuredPreviewAccess(current, dates[1]).unlocked]).toEqual([preview[0]])
+    current.progress[dates[1]] = fixture(
+      { day: dates[1] }, { day: dates[1], key: keys[1] },
+    ).progress[date]
+    const session = getDailySessionWords(current, words.map(word => word.entry), {}, 1)
+    expect(configuredRoundWords(current, dates[1], session, 'preview')).toEqual(words.slice(2, 4))
+    const answer = fixture({ id: 'sun', day: dates[1], key: previews[0], task: 'A' })
+      .progress[date].wordAttempts![0]
+    current.progress[dates[1]] = mergeConfiguredPlanDay(current, dates[1], [answer], 100)
+    expect(configuredPlanProgress(current, dates[1])).toMatchObject({
+      previewPractised: 1, previewToday: 2, previewTotal: 3, previewCovered: 1,
+    })
+    expect(configuredRoundWords(current, dates[2], session, 'all')).toEqual([...words.slice(0, 2), words[3]])
+    expect(configuredPlanProgress(current, dates[2])).toMatchObject({ previewToday: 2, previewPractised: 0 })
+  })
+
+  it('does not cap adaptive unlocks at an old quota or change manual and preview-only schedules', () => {
+    const current = fixture({}, { key: keys[1] })
+    const groups = [{ keys: previews, perDay: 1 }]
+    current.days = buildConfiguredPlanDays(dates, keys, groups).days
+    current.practice!.previewDailyCounts = { 'u::preview': 1 }
+    expect([...configuredPreviewAccess(current, date).unlocked]).toEqual(previews.slice(0, 2))
+    current.practice!.mode = 'all'
+    expect([...configuredPreviewAccess(current, date).unlocked]).toEqual([previews[0]])
+    expect(configuredPreviewAccess(current, dates[1]).unlocked.size).toBe(0)
+    current.practice!.mode = 'adaptive'
+    current.days = buildConfiguredPlanDays(dates, [], groups, 'adaptive').days
+    expect([...configuredPreviewAccess(current, dates[1]).unlocked]).toEqual([previews[1]])
+  })
+
+  it('unlocks one preview for an independent level-three C6 even when the first answer was wrong', () => {
+    const current = fixture(
+      { spellingLevel: 5, correct: false, independent: false, pair: { id: 'round', level: 3, position: 1 } },
+      { spellingLevel: 6, pair: { id: 'round', level: 3, position: 2 } },
+    )
+    expect([...configuredPreviewAccess(current, date).unlocked]).toEqual([previews[0]])
+    expect(configuredPlanProgress(current, date).requiredSpelled).toBe(1)
+    const questions = buildConfiguredPlanQuestions(current, [words[0]], 42, () => false)
+    expect(questions).toMatchObject([
+      { type: 'C', spellingLevel: 5, pair: { level: 3 } },
+      { type: 'C', spellingLevel: 6, pair: { level: 3 } },
+    ])
   })
 
   it('caps previews one for one and rotates consolidation without dropping passed words', () => {
@@ -66,8 +116,10 @@ describe('preview unlocks by scheduled date', () => {
     expect(configuredRoundWords(current, date, words, 'preview')).toEqual(words.slice(2, 4))
     const round = configuredRoundWords(current, date, words, 'all')
     expect(round).toEqual([words[0], words[2]])
-    const slots = buildConfiguredPlanQuestions(current, round, 42, () => false, undefined, date)
-    expect(slots.filter(slot => slot.kind === 'preview').map(slot => slot.key)).toEqual([previews[0]])
+    const slots = buildConfiguredPlanQuestions(current, round, 42, () => false)
+    expect(slots.filter(slot => slot.kind === 'preview')).toMatchObject([
+      { key: previews[0], type: 'A', pair: { level: 1, position: 1, single: 'preview' } },
+    ])
     const next = fixture({}, { key: keys[1] }, {}, { key: previews[0], task: 'A' })
     expect(configuredRoundWords(next, date, words, 'all')).toEqual([words[1], words[3]])
   })
@@ -77,6 +129,38 @@ describe('preview unlocks by scheduled date', () => {
     const current = fixture({}, { key: duplicate })
     current.days[0].newWordKeys.push(duplicate)
     expect([...configuredPreviewAccess(current, date).unlocked]).toEqual([previews[0]])
+  })
+
+  it('uses the pair levels even if an adaptive plan once used fixed spelling support', () => {
+    for (const spellingMode of ['phonics', 'mixed', 'letters'] as const) {
+      const current = fixture()
+      current.practice!.spellingMode = spellingMode
+      expect(configuredRoundWords(current, date, words, 'preview')).toEqual([])
+      expect(buildConfiguredPlanQuestions(current, [words[0]], 42, () => false))
+        .toMatchObject([{ type: 'A' }, { type: 'C', spellingLevel: 4 }])
+    }
+  })
+
+  it('requires both positions of the same pair per word, even in a partially saved round', () => {
+    const current = fixture()
+    current.days[0].newWordKeys = [keys[0]]
+    const first: EnglishPlanAttempt = {
+      id: 'a', key: keys[0], task: 'A', correct: false, independent: false,
+      day: date, at: date, pair: { id: 'round', level: 1, position: 1 },
+    }
+    const second: EnglishPlanAttempt = {
+      ...first, id: 'b', task: 'C', spellingLevel: 4, pair: { id: 'round', level: 1, position: 2 },
+    }
+    const partial = mergeConfiguredPlanDay(current, date, [
+      first, { ...first, id: 'duplicate' }, { ...second, id: 'other', pair: { ...second.pair!, id: 'other-round' } },
+    ], 0)
+    expect(partial).toMatchObject({ consolidateDone: false, quizDone: false })
+    current.progress[date] = partial
+    expect(configuredPlanProgress(current, date).requiredPractised).toBe(0)
+    const complete = mergeConfiguredPlanDay(current, date, [second], 0)
+    expect(complete).toMatchObject({ consolidateDone: true, quizDone: true })
+    current.progress[date] = complete
+    expect(configuredPlanProgress(current, date)).toMatchObject({ requiredPractised: 1, requiredSpelled: 0 })
   })
 
   it('retains unrestricted preview for preview-only days and settings without independent spelling', () => {
