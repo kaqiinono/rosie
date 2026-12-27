@@ -248,11 +248,15 @@ Both support an optional `plan_data.name`. Unnamed plans retain their existing d
 labels. Renaming a plan preserves its saved word assignments and practice progress.
 Configured rounds use one exact date's assignment. Adaptive questions progress from
 recognition to letter completion and full-word spelling. In adaptive daily and weekly plans,
-historical mastery may skip recognition only. For words with a D question, require a correct
-independent gap attempt before spelling unless the latest independent spelling was correct
-today or on one of the previous six Shanghai dates. Merge local results with the owner-only
-`read_plan_spelling_results` RPC by answer time. Smart spelling starts at L4 after a gap,
-then advances to L5 and L6. Existing saved rounds retain their questions. Type C always uses selectable
+historical mastery may skip recognition only. Required words never return to A/B to fill
+unused formats after dictation. Use D when available until an independent gap pass, then
+progress through C at L4, L5 and L6 in smart mode. A correct independent spelling today
+or on one of the previous six Shanghai dates keeps L6. A recent assisted success in the
+same plan continues guided spelling without granting independent credit. Merge independent
+results with the owner-only `read_plan_spelling_results` RPC by answer time. E/F can follow
+a successful independent dictation in an explicit extra round. Only untouched adaptive
+snapshots offering A/B for a required word already practised in C are rebuilt. Keep
+answered rounds and downloaded offline packs unchanged. Type C always uses selectable
 letter tiles in both online and offline practice. Manual modes cover every
 selected format available for a word or draw one per word. The manual picker shows
 A–F for required and preview words. D works for any entry that yields a phonics or

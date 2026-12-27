@@ -57,7 +57,7 @@ export default function EnglishPlanPracticeOptions({
         onClick={() => onChange({ ...settings, mode: manual ? settings.mode : 'all' })}>手动题型</Choice>
     </Flex>
     {value?.mode === 'adaptive' && <Text size="2" color="gray">
-      每轮每词一道题。熟词可直接默写，后续优先补练没做过的可用题型。预习词只练认读。
+      每轮每词一道题。必记词从认读、挖空进阶到默写。近期默写答对的词继续练默写，预习词只练认读。
     </Text>}
     {value && (value.mode === 'adaptive' || [...value.consolidateTypes, ...value.previewTypes]
       .some(type => type === 'C' || type === 'D')) && (

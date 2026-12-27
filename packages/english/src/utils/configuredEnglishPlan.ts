@@ -264,7 +264,10 @@ function guidedWritingLevel(history: EnglishPlanAttempt[]): SpellingLevel {
 }
 
 function adaptiveType(word: DailySessionWord, history: EnglishPlanAttempt[], shared: SharedPlanSkills | undefined,
-  available: EnglishPlanQuizType[], spelling: SpellingResult | undefined, recentPass: boolean): EnglishPlanQuizType {
+  available: EnglishPlanQuizType[], context: {
+    spelling?: SpellingResult; recentPass: boolean; since: string; today: string; advanceDay?: string
+  }): EnglishPlanQuizType {
+  const { spelling, recentPass, since, today, advanceDay } = context
   const { entry } = word
   const choices: EnglishPlanQuizType[] = ['B', 'A']
   if (word.kind === 'preview') return leastPractised(choices, history)
@@ -275,14 +278,28 @@ function adaptiveType(word: DailySessionWord, history: EnglishPlanAttempt[], sha
     const fresh = choices.find(type => !history.some(a => a.task === type))
     if (fresh) return fresh
   }
+  // A required word stays in writing practice. Only an explicit extra round
+  // after today's independent dictation can offer unused context exercises.
+  if (recentPass) {
+    if (advanceDay && history.some(a => a.day === advanceDay && independentSpelling(a) && a.correct)) {
+      const extra = available.find(type => (type === 'E' || type === 'F') && !history.some(a => a.task === type))
+      if (extra) return extra
+    }
+    return 'C'
+  }
   const gap = history.find(a => a.task === 'D' || a.task === 'cloze')
-  const gapPassed = gap?.correct && gap.independent && (!spelling || Date.parse(gap.at) > Date.parse(spelling.at))
-  if (available.includes('D') && !recentPass && !gapPassed) return 'D'
-  if (!written || (gap && gapPassed && gap.at > written.at)) return 'C'
-  if (!recentPass && !written.correct && available.includes('D')) return 'D'
-  const unseen = available.filter(type => !(recentPass && type === 'D') && !history.some(a => a.task === type))
-  if (unseen.length) return unseen[0]
-  return 'C'
+  // A guided success continues the local spelling sequence, without granting
+  // independent credit or overriding a newer miss from another plan.
+  if (written?.correct && !independentSpelling(written) &&
+    (!gap || Date.parse(written.at) > Date.parse(gap.at)) &&
+    (!spelling || Date.parse(written.at) > Date.parse(spelling.at))) {
+    const day = businessDate(written.at)
+    if (day >= since && day <= today) return 'C'
+  }
+  const gapPassed = gap?.correct && gap.independent &&
+    (!spelling || Date.parse(gap.at) > Date.parse(spelling.at)) &&
+    (!written || written.correct || Date.parse(gap.at) > Date.parse(written.at))
+  return available.includes('D') && !gapPassed ? 'D' : 'C'
 }
 
 const adaptiveFormats = [...PLAN_TYPES].sort((a, b) =>
@@ -328,7 +345,7 @@ export function buildConfiguredPlanQuestions(
     if (!types.length || (plan.practice?.mode === 'all' && selected.includes('E') && !types.includes('E'))) {
       throw new Error(`${word.entry.word} 无法使用计划中勾选的题型，请修改题型或检查课文。`)
     }
-    const chosen = adaptive ? [adaptiveType(word, history, shared, types, spelling, recentPass)]
+    const chosen = adaptive ? [adaptiveType(word, history, shared, types, { spelling, recentPass, since, today, advanceDay })]
       : practice?.mode === 'random' ? [leastPractised(shuffle(types, seed + index + 1), history)] : types
     if (advanceDay && adaptive && word.kind === 'consolidate' && history.some(a =>
       a.day === advanceDay && a.task === chosen[0] &&

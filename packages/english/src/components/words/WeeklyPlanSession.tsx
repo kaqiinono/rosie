@@ -21,6 +21,7 @@ import {
   clearLocalSessionSnapshot,
   decodeWeeklyPlanProgress,
   pickBestPendingSnapshot,
+  resumablePlanSession,
   writeLocalSessionSnapshot,
 } from '../../utils/weeklyPlanProgress'
 import {
@@ -227,7 +228,8 @@ export default function WeeklyPlanSession({
   const otherDatePending = (embedded || (initialPlan.practice && autoStart)) && requestedDate &&
     initialSnapshot && initialSnapshot.selectedDate !== requestedDate
     ? initialSnapshot : null
-  const snap0 = otherDatePending ? null : initialSnapshot
+  const snap0 = useMemo(() => otherDatePending ? null : resumablePlanSession(initialPlan, initialSnapshot),
+    [otherDatePending, initialPlan, initialSnapshot])
   const latestSessionAt = useRef(initialSnapshot?.savedAt)
   const hydrationDone = useRef(false)
   const [isStashing, setIsStashing] = useState(false)
@@ -618,8 +620,12 @@ export default function WeeklyPlanSession({
   }, [autoStart, startDate, snap0, otherDatePending, phase, plan.days, plan.planKind, plan.weekStart,
     plan.practice, plan.progress, user, buildSessionWords, startStudy])
 
+  const getPendingSession = useCallback(() => resumablePlanSession(plan,
+    pickBestPendingSnapshot(user?.id, plan.id, plan.pendingSession, dailyAssignment, Boolean(plan.practice))),
+  [user?.id, plan, dailyAssignment])
+
   const resumePendingSession = useCallback(() => {
-    const snap = pickBestPendingSnapshot(user?.id, plan.id, plan.pendingSession, dailyAssignment, Boolean(plan.practice))
+    const snap = getPendingSession()
     if (!snap || (embedded && startDate && snap.selectedDate !== startDate)) return
     if (starsAwardedThisRunRef.current.id !== snap.rewardRoundId) {
       starsAwardedThisRunRef.current = createRoundStars(snap.starsAwarded, snap.rewardRoundId)
@@ -638,7 +644,7 @@ export default function WeeklyPlanSession({
       quizResultBuffer,
     })
     setIsImmersive(true)
-  }, [user?.id, plan.id, plan.pendingSession, plan.practice, entriesByKey, setIsImmersive, embedded, startDate, dailyAssignment])
+  }, [getPendingSession, entriesByKey, setIsImmersive, embedded, startDate])
 
   const startQuiz = useCallback(() => {
     setSessionError('')
@@ -959,7 +965,7 @@ export default function WeeklyPlanSession({
   // ── WEEK VIEW ────────────────────────────────────────────────────────────
   if (phase === 'week-view') {
     if (embedded && startDate) {
-      const pending = pickBestPendingSnapshot(user?.id, plan.id, plan.pendingSession, dailyAssignment, Boolean(plan.practice))
+      const pending = getPendingSession()
       const resume = pending?.selectedDate === startDate
       const available = buildSessionWords(startDate).length > 0
       const summary = plan.practice ? configuredPlanProgress(plan, startDate) : null
@@ -988,7 +994,7 @@ export default function WeeklyPlanSession({
     const today = todayStr()
     const singleDay = isDailyPlan && plan.days.length === 1 ? plan.days[0] : undefined
     const weeklyTotal = [...planClassification.values()].filter(kind => kind === 'consolidate').length
-    const pendingSessionSnap = pickBestPendingSnapshot(user?.id, plan.id, plan.pendingSession, dailyAssignment, Boolean(plan.practice))
+    const pendingSessionSnap = getPendingSession()
     const hasPendingResume = pendingSessionSnap !== null && !otherDatePending
     const pendingDate = pendingSessionSnap?.selectedDate ?? selectedDate
     const pendingDayIndex = pendingDate ? plan.days.findIndex((d) => d.date === pendingDate) : -1
