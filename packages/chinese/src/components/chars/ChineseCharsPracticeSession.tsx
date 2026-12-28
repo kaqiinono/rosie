@@ -1,5 +1,6 @@
 'use client'
 
+import { creditCharacters } from '../../utils/chineseRewards'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { businessDate, notifyPlanCompletion, supabase, todayStr, writeLocalPending, useAuth, useImmersive, usePracticePendingLifecycle } from '@rosie/core'
@@ -504,6 +505,7 @@ export default function ChineseCharsPracticeSession() {
     [respond, isCharRetryRound, phase],
   )
 
+  const liveCredits = useRef(new Set<Promise<void>>())
   const recordReward = useCallback((key: string | null, correct: boolean) => {
     setCorrectCounts((prev) => ({
       ...prev,
@@ -511,8 +513,17 @@ export default function ChineseCharsPracticeSession() {
       correct: prev.correct + (correct ? 1 : 0),
     }))
     // 整首诗、整条积累由专项作答在判定完成时单独结算。
-    if (correct && key) setCloudKeys(keys => keys.includes(key) ? keys : [...keys, key])
-  }, [])
+    if (!correct || !key) return
+    setCloudKeys(keys => keys.includes(key) ? keys : [...keys, key])
+    if (!user || legacyClouds > 0) return
+    // Unconfirmed keys stay in the snapshot and are retried by the final settlement.
+    const writes = liveCredits.current
+    const write = creditCharacters(user.id, bookSlug, [key], {
+      scope:scopeKey, startedAt:sessionStartedAtRef.current,
+    }).catch(() => undefined)
+    writes.add(write)
+    void write.finally(() => writes.delete(write))
+  }, [user, bookSlug, scopeKey, legacyClouds])
 
   useEffect(() => {
     if (!user || phase !== 'done' || !plan || !hydrateDoneRef.current || planSettleDoneRef.current ||
@@ -534,10 +545,11 @@ export default function ChineseCharsPracticeSession() {
         p_started_at: startedAt, p_finished_at: finishedAt,
         p_ordered: orderedKeys, p_runs: runs,
       }
+      await Promise.all(liveCredits.current)
       // Pending pre-upgrade sessions stored a total only. Preserve their original receipt.
       const { data, error } = legacyClouds > 0
         ? await supabase.rpc('settle_chinese_practice_v2', { ...args, p_stars: pendingReward })
-        : await supabase.rpc('settle_chinese_practice_v3', { ...args, p_keys: cloudKeys })
+        : await supabase.rpc('finish_chinese_live_practice', { ...args, p_keys: cloudKeys })
       if (error) throw error
       if (!data || (data.source !== 'chinese' && data.source !== 'english') ||
           !Number.isSafeInteger(data.amount) || data.amount < 0) {
@@ -922,10 +934,10 @@ export default function ChineseCharsPracticeSession() {
           )}
         </header>
 
+        <PracticeCompanion key={scopeKey} subject="chinese" compact track={['characters','special']} pulse={pulse}
+          summary={phase === 'done'} silent={phase === 'pinyin-write' || phase === 'poems' || (phase === 'chars' && currentCharQ?.kind === 'stroke')} />
         {phase !== 'done' && (
-          <StickerCard size="sm" radius="md" className="mb-4 flex items-center gap-2">
-            <PracticeCompanion subject="chinese" pulse={pulse} silent={phase === 'pinyin-write' || phase === 'poems' || (phase === 'chars' && currentCharQ?.kind === 'stroke')} />
-            <div className="min-w-0 flex-1">
+          <StickerCard size="sm" radius="md" className="mb-4">
             {phase === 'poems' || phase === 'accumulation' ? (
               <span className="text-xs font-bold text-text-secondary">
                 {phase === 'poems' ? '整首通过得 5 朵云' : '整条通过得 3 朵云'}，每天限一次
@@ -937,7 +949,6 @@ export default function ChineseCharsPracticeSession() {
               label="本轮云朵（暂计）"
               compact
             />}
-            </div>
           </StickerCard>
         )}
 
@@ -1205,7 +1216,7 @@ export default function ChineseCharsPracticeSession() {
             <p className="mb-2 text-center text-xs font-semibold text-amber-900">
               古诗词 {poemIdx + 1} / {plan.poems.length}
             </p>
-            <PoemRecite
+            <PoemRecite embedded
               book={bookSlug}
               poem={currentPoem}
               onComplete={(score) => {

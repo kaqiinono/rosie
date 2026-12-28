@@ -1,3 +1,4 @@
+import { capturePracticeGain } from '@rosie/rewards/practice-gains'
 import { supabase } from '@rosie/core'
 import { refreshChineseRewards } from '../utils/chineseRewards'
 import type { PictureWork } from './picture-writing'
@@ -21,6 +22,8 @@ export function parentRequest<T>(owner: string, body: object) {
 async function writingRequest<T>(owner: string, url: string, body?: object): Promise<T> {
   const { data, error } = await supabase.auth.getSession()
   if (error || !data.session || data.session.user.id !== owner) throw new Error('请重新登录后再试。')
+  const receipt = body && 'action' in body && body.action === 'grade' && 'id' in body
+    ? capturePracticeGain(owner,'chinese','parent') : undefined
   const response = await fetch(url, {
     method: body ? 'POST' : 'GET', cache: 'no-store',
     headers: { Authorization: 'Bearer ' + data.session.access_token, 'Content-Type': 'application/json' },
@@ -33,7 +36,10 @@ async function writingRequest<T>(owner: string, url: string, body?: object): Pro
     throw new Error(messages[reason] ?? (typeof reason === 'string' && /[\u4e00-\u9fff]/.test(reason)
       ? reason : '暂时无法处理作品，请稍后重试。'))
   }
-  if (body && 'action' in body && body.action === 'grade') refreshChineseRewards(owner)
+  if (receipt && body && 'id' in body) {
+    receipt('parent:'+body.id)
+    refreshChineseRewards(owner)
+  }
   return dataOut
 }
 

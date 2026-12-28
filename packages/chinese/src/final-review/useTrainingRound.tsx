@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react'
-import { AppDialog, PracticeScore, StickerCard } from '@rosie/ui'
+import { AppDialog, PracticeCompanion, PracticeScore, StickerCard } from '@rosie/ui'
 import { practiceCounts, recordReview, type ReviewLog } from '../practiceResults'
 import { Button } from '@rosie/ui/themes'
 import { chineseSpecialPlanProgressStore } from '../special/plans'
@@ -163,6 +163,7 @@ export function useTrainingRound(items: ReviewItem[], progress: RoundProgress,
         </span>}
         <Button disabled={saving || writingBusy} color="gray" variant="soft" onClick={close}>{done ? '返回' : '稍后续练'}</Button>
       </div>}>
+      {open && <PracticeCompanion key={progress.run} subject="chinese" track="review" compact silent={writingBusy} />}
       {summary}
       {active && <div className="mb-2 flex flex-wrap items-center justify-end gap-2">
         {workbook?.menu(active, saving || writingBusy || !!feedback)}

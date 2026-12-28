@@ -1,5 +1,6 @@
 'use client'
 
+import { usePracticeGains } from './usePracticeGains'
 import Link from 'next/link'
 import type { PracticePulse } from '@rosie/core'
 import { SpiritCompanion, SpiritSprite, Talent } from '@rosie/spirit-pets'
@@ -24,19 +25,28 @@ export function FocusCompanion() {
 
 const complete: PracticePulse = { signal:'practice_completed', serial:1, streak:0 }
 
-export function LearningPartner({ subject,pulse,silent,compact,sessionStars,sessionMoons,amount,talent,teachingTarget }: CompanionProps) {
+export function LearningPartner({ subject,pulse,track,summary,silent,compact,sessionStars,sessionMoons,amount,talent,teachingTarget }: CompanionProps) {
   const state = useSpiritSnapshot()
+  const gains = usePracticeGains(subject, state?.preferences.mode === 'off' ? undefined : track)
   if (!state) return null
   if (amount !== undefined) return <RewardPartner talent={talent} amount={amount} subject={subject} />
   const prefs = state.preferences
   const partner = partners[subject]
-  const id = !prefs.follow && state.pets[partner] ? partner : state.companion
+  const id = prefs.follow && state.companion ? state.companion
+    : track || state.pets[partner] ? partner : state.companion
   if (!id || prefs.mode === 'off') return null
   const { nick,stage,profile } = profileFor(state,id)
-  if (!profile) return null
-  const companion = pulse && <SpiritCompanion id={id} nick={nick} stage={stage} outfit={profile.outfit}
-    prefs={prefs} subject={subject} pulse={pulse} silent={silent} compact={compact}
-    sessionStars={sessionStars} sessionMoons={sessionMoons} />
+  if (!profile && !track) return null
+  const signal = pulse ?? (track ? gains.pulse : undefined)
+  const learner = profileFor(state,partner)
+  if (summary) return gains.total > 0 ? <div role="status" className="flex justify-center py-1">
+    <Badge color="teal">{learner.nick} · 本轮 +{gains.total} EXP</Badge>
+  </div> : null
+  const companion = signal && <SpiritCompanion id={id} nick={nick} stage={stage} outfit={profile?.outfit}
+    prefs={prefs} subject={subject} pulse={signal} silent={silent} compact={compact}
+    sessionStars={sessionStars} sessionMoons={sessionMoons}
+    experience={track ? { learner:learner.nick, level:learner.progress.stage, percent:learner.meter.percent,
+      total:gains.total, last:gains.last } : undefined} />
   if (!teachingTarget) return companion ?? null
   return <div className="flex flex-wrap items-center justify-center gap-2">
     {companion}

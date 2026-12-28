@@ -13,6 +13,7 @@ type Props = {
   pulse: PracticePulse; subject: CompanionSubject; silent?: boolean; compact?: boolean
   sessionStars?: number
   sessionMoons?: number
+  experience?: { learner:string; level:number; percent:number; total:number; last?: { id:string; amount:number; gain:number } }
 }
 const words = {
   calc: ['一起算吧！','算对啦！','慢慢算，我陪你。','这回算对啦！','又爬高了一步！'],
@@ -35,32 +36,42 @@ export function signalText(subject: CompanionSubject, pulse: PracticePulse) {
   }
 }
 
-function PracticeExperience({ element, count, animate }: { element: 'star' | 'moon'; count: number; animate: boolean }) {
+const segments = 5
+
+function PracticeExperience({ element, count, animate }: {
+  element: 'star' | 'moon'; count: number; animate: boolean
+}) {
   const xpStep = standardReward[element] / 10
-  const segments = 5
   const earned = Math.floor(count / xpStep)
   const remainder = count % xpStep
-  const filled = Math.floor(remainder * segments / xpStep)
+  return <ExperienceRing earned={earned} animate={animate} filled={Math.floor(remainder * segments / xpStep)}
+    label={`本场累计 ${earned} 点基础经验，再得 ${xpStep - remainder} ${element === 'moon' ? '个月亮' : '颗星星'}增加 1 点`} />
+}
+
+function ExperienceRing({ earned, animate, filled, label, showTotal = true }: {
+  earned: number; animate: boolean; filled: number; label: string; showTotal?: boolean
+}) {
   // 续练、关闭提示或结束拼写时，不补播已经获得的经验。
   const [baseline, setBaseline] = useState(earned)
   if (earned < baseline || (!animate && earned !== baseline)) setBaseline(earned)
   return <div key={earned} role="img"
-    aria-label={`本场累计 ${earned} 点基础经验，再得 ${xpStep - remainder} ${element === 'moon' ? '个月亮' : '颗星星'}增加 1 点`}
+    aria-label={label}
+    style={showTotal ? undefined : { minWidth:44 }}
     className={animate && earned > baseline ? 'spirit-exp spirit-exp-gain' : 'spirit-exp'}>
     <svg aria-hidden="true" width="44" height="44" viewBox="0 0 44 44">
       {Array.from({ length: segments }, (_, i) => (
         <circle key={i} cx="22" cy="22" r="19.5" fill="none" pathLength={segments}
-          stroke={i < filled ? '#ffd363' : '#505b72'} strokeWidth="3.5" strokeLinecap="round"
+          stroke={i < Math.floor(filled) ? '#ffd363' : '#505b72'} strokeWidth="3.5" strokeLinecap="round"
           strokeDasharray={`0.72 ${segments - 0.72}`} transform={`rotate(${(i + 0.14) * 360 / segments - 90} 22 22)`} />
       ))}
       <path d="M14 8.5h16L38 22l-8 13.5H14L6 22Z" fill="#ffd363" />
       <text x="22" y="26" textAnchor="middle" fontSize="12" fontWeight="bold" fill="#4d2b0c">EXP</text>
     </svg>
-    {earned > 0 && <strong aria-hidden="true">+{earned}</strong>}
+    {showTotal && earned > 0 && <strong aria-hidden="true">+{earned}</strong>}
   </div>
 }
 
-export function SpiritCompanion({ id, stage, outfit, nick, prefs, pulse, subject, silent, compact, sessionStars, sessionMoons }: Props) {
+export function SpiritCompanion({ id, stage, outfit, nick, prefs, pulse, subject, silent, compact, sessionStars, sessionMoons, experience }: Props) {
   const [bubble,setBubble] = useState<{ serial:number; text:string }>()
   const cooldown = useRef(0)
   const last = useRef(-1)
@@ -84,15 +95,26 @@ export function SpiritCompanion({ id, stage, outfit, nick, prefs, pulse, subject
   if (prefs.mode === 'off') return null
   const action = important ? 'spirit-cheer' : signal === 'answer_wrong' ? 'spirit-think' : 'spirit-nod'
   return <div className={'pointer-events-none flex min-w-0 items-center justify-center gap-1 ' +
-      (compact ? 'shrink-0' : 'flex-wrap')} aria-label={nick + '陪你学习'}>
+      (compact && !experience ? 'shrink-0' : 'flex-wrap')} aria-label={nick + '陪你学习'}>
     <span key={motion ? serial : 'rest'} className={'relative inline-flex ' + (motion ? action : '')}>
       <SpiritSprite id={id} outfit={outfit} stage={stage} size={compact ? 40 : 54}
         paused={!motion || prefs.mode !== 'lively'} alt={nick} />
       {count === undefined && motion && important && <span aria-hidden className="absolute -top-1 right-0 text-sm">{accents[subject]}</span>}
     </span>
+    {experience && <>
+      <ExperienceRing earned={experience.total} filled={experience.percent / 100 * segments}
+        animate={prefs.actions && !prefs.reduce} showTotal={false}
+        label={experience.learner+'等级进度 '+Math.floor(experience.percent)+'%'} />
+      <span role="status" className="flex flex-col gap-0.5 text-xs font-bold text-text-secondary">
+        <span>{experience.learner} Lv.{experience.level} · 本轮 +{experience.total} EXP</span>
+        {experience.last && <Badge color="teal">
+          {subject === 'math' ? '太阳' : '云朵'} +{experience.last.amount} · EXP +{experience.last.gain}
+        </Badge>}
+      </span>
+    </>}
     {count !== undefined && <PracticeExperience element={subject === 'english' ? 'moon' : 'star'}
       count={count} animate={!silent && prefs.actions && !prefs.reduce} />}
-    <div role="status" className={compact ? 'hidden md:inline-flex' : 'min-w-0'}>
+    <div role="status" className={experience ? 'hidden lg:inline-flex' : compact ? 'hidden md:inline-flex' : 'min-w-0'}>
       {speak && bubble?.serial === serial && bubble.text === text && <Badge size="2" color="teal">{text}</Badge>}
     </div>
   </div>

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { supabase } from '@rosie/core'
 import { MathTopicIcon } from './art/MathTopicIcon'
 import { WorkbookIcon } from './art/WorkbookIcon'
-import { AppDialog, Check, Grid2X2, PageShell, StickerCard } from '@rosie/ui'
+import { AppDialog, PracticeCompanion, Check, Grid2X2, PageShell, StickerCard } from '@rosie/ui'
 import { Badge, Button, Progress } from '@rosie/ui/themes'
 import { examPages, questionById, variantPages, mathReviewBook, progress, progressKey, type Book, type RecordRow, shelfHref, type Page, type ReviewQuestion } from '@rosie/workbook'
 import { Paddle } from '../workbook-preview/paddle'
@@ -109,6 +109,7 @@ export default function MathReader({owner,page,questions,mode,focus=-1,textBook}
 
 function Exercise({target,initial,replacement,mode,note,textBook}:{target:Target;initial:ReviewQuestion[];replacement?:ReviewQuestion[];mode?:string;note:string;textBook?:TextBook}) {
   const directory=shelfHref(textBook?.book ?? mathReviewBook)
+  const [run,setRun] = useState(0)
   const [questions,setQuestions]=useState(initial)
   const page=target.page
   const exam=examPages.includes(page)
@@ -176,6 +177,7 @@ function Exercise({target,initial,replacement,mode,note,textBook}:{target:Target
   function start(reset:boolean) {
     if(!reset&&unavailable) {window.location.assign(directory);return}
     if (reset) {
+      setRun(n => n+1)
       const cleared=restart(practice,mode==='retry')
       if(!replacement&&mode==='restart'&&mixedIndex(page.key)>=0) cleared.mathReview={...cleared.mathReview,wrong:[],ids:questions.map(q=>q.id!)}
       if(replacement) {
@@ -208,6 +210,7 @@ function Exercise({target,initial,replacement,mode,note,textBook}:{target:Target
   return <PageShell title={target.page.group} backHref={directory} backLabel={textBook?'返回练习册':'返回专项列表'} width="narrow"
     icon={textBook?<WorkbookIcon book={textBook.book}/>:<MathTopicIcon id={page.key}/>}
     actions={<SaveIndicator target={target} practice={practice} statuses={statuses} saveRef={saveRef}/>}>
+    <PracticeCompanion key={run} subject="math" track="workbook" compact />
     {batch?<BatchExercise {...{target,practice,setPractice,questions,paddle,contrast,note,sectionMenu}}
       paused={confirm} switching={sections.open}/>:<>
     <div className="mx-auto max-w-2xl space-y-4">

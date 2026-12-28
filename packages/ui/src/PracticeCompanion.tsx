@@ -1,10 +1,13 @@
 'use client'
 
+import type { GainChannel } from '@rosie/rewards/practice-gains'
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react'
 import { nextPulse, type CompanionSubject, type PracticePulse } from '@rosie/core/companion'
 
 export type CompanionProps = {
   subject: CompanionSubject
+  summary?: boolean
+  track?: GainChannel | readonly GainChannel[]
   pulse?: PracticePulse
   silent?: boolean
   compact?: boolean

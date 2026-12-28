@@ -25,10 +25,11 @@ interface CharQuizRunnerProps {
   items: CharQuizItem[]
   /** Pool of pinyin strings for distractors; defaults to all item pinyins. */
   pinyinPool?: string[]
+  onAnswer?: (result: CharQuizAnswer) => void
   onComplete?: (results: CharQuizAnswer[]) => void
 }
 
-export default function CharQuizRunner({ items, pinyinPool, onComplete }: CharQuizRunnerProps) {
+export default function CharQuizRunner({ items, pinyinPool, onAnswer, onComplete }: CharQuizRunnerProps) {
   const book = useActiveChineseBook()
   const pool = pinyinPool ?? items.map((i) => i.pinyin)
   const [idx, setIdx] = useState(0)
@@ -51,9 +52,11 @@ export default function CharQuizRunner({ items, pinyinPool, onComplete }: CharQu
       setSelected(choice)
       const correct = choice === current.pinyin
       const answeredAt = new Date().toISOString()
-      setResults((prev) => [...prev, { charKey: current.charKey, correct, answeredAt }])
+      const answer = { charKey:current.charKey, correct, answeredAt }
+      onAnswer?.(answer)
+      setResults((prev) => [...prev, answer])
     },
-    [answered, current],
+    [answered, current, onAnswer],
   )
 
   const handleNext = useCallback(() => {

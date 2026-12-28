@@ -10,7 +10,7 @@ import { buildPhraseOptions } from '../../utils/chinese-phrase-helpers'
 import { hashSeed } from '../../utils/chinese-helpers'
 import QuizBlankSentence, { useBlankPreview } from '../chars/QuizBlankSentence'
 import { Button } from '@rosie/ui/themes'
-import { PracticeScore, StickerCard } from '@rosie/ui'
+import { PracticeCompanion, PracticeScore, StickerCard } from '@rosie/ui'
 
 interface PhraseQuizRunnerProps {
   items: PhraseQuizItem[]
@@ -68,10 +68,13 @@ export default function PhraseQuizRunner({ items, charPool, onComplete }: Phrase
   if (finished) {
     const score = results.filter((r) => r.correct).length
     return (
-      <StickerCard tone="success" size="lg" radius="md" className="mx-auto max-w-md text-center">
-        <p className="text-lg font-bold text-emerald-800">完成！</p>
-        <PracticeScore correct={score} graded={results.length} />
-      </StickerCard>
+      <div className="mx-auto max-w-md">
+        <PracticeCompanion subject="chinese" track="characters" compact />
+        <StickerCard tone="success" size="lg" radius="md" className="mx-auto max-w-md text-center">
+          <p className="text-lg font-bold text-emerald-800">完成！</p>
+          <PracticeScore correct={score} graded={results.length} />
+        </StickerCard>
+      </div>
     )
   }
 
@@ -79,6 +82,7 @@ export default function PhraseQuizRunner({ items, charPool, onComplete }: Phrase
 
   return (
     <div className="mx-auto flex w-full max-w-md flex-col gap-5">
+      <PracticeCompanion subject="chinese" track="characters" compact />
       <div className="flex justify-center">
         <FavoriteButton question={{book, question_key:'choice:'+current.id, category:'组词', title:current.display,
           payload:{type:'choice',prompt:current.display,answer:current.answer,lesson:current.lessonKey,options}}}/>

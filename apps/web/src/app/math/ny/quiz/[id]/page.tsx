@@ -1,7 +1,7 @@
 'use client'
 
 
-import { PracticePetReward } from '@rosie/ui'
+import { PracticeCompanion, PracticePetReward } from '@rosie/ui'
 import { RichText } from '@rosie/ui/RichText'
 import { use, useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
@@ -549,6 +549,7 @@ export default function QuizDetailPage({ params }: { params: Promise<{ id: strin
       </div>
 
       <div className="mx-auto max-w-2xl px-4 py-5">
+        <PracticeCompanion subject="math" track="math" compact summary={submitted} />
         {/* ── Star progress (live) ─────────────────────────────────────── */}
         {!submitted && paper.problems.length > 0 && (
           <div className="bg-kid-paper/60 mb-4 rounded-2xl border border-blue-100 px-4 py-3">

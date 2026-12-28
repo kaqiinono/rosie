@@ -21,6 +21,8 @@
 
 语文题卡通过 `ChineseFavoriteButton` 收藏页键和题号。语文「我的收藏」中的 `WorkbookDrill` 鉴权读取原题，复用 `Session`，从空白作答开始并固定在本题。不传保存目标，不更新原页进度或排期。检查和家长批改沿用原题的奖励键。
 
+二上两本数学练习册在有新判对的客观题时通过 `/api/workbook/math` 提交。服务端读取原题，复用 `math-grading.ts` 核对答案，`save_graded_math_page` 按原版本锁一起保存进度和太阳。每题组 1 个太阳，按账号、上海日期和原题号去重，混合练习沿用变体编号。自评不计，整卷交卷后才计。其他保存仍走 `save_workbook_page`。
+
 语文正式页随作答保存 `cloudAnswers`，仅记录已检查并答对的题位和题型。数据库对比新旧结果后按题发云朵。阅读手写转家长批改的题仅在家长通过后结算。预览、自评、待复核、跳过及已给出整词不发奖励。
 
 本包是练习册目录、版面配置、排期和进度计算的纯 TypeScript 层。导入指南见 [workbook tools](../../scripts/tools/workbook/README.md)。Next.js 路由在 apps/web/src/app/workbook、admin/workbook。加载、同步、书架和排期组件在 apps/web/src/components/workbook。正式阅读器与三页预览共用 workbook-preview 的 Session、题面、笔迹和识别服务。预览不传保存目标。

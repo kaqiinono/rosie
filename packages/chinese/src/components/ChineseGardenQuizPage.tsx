@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
-import { FormSelect } from '@rosie/ui'
+import { FormSelect, PracticeCompanion } from '@rosie/ui'
 import {
   CharQuizRunner,
   buildGardenQuizItems,
@@ -15,7 +15,7 @@ import {
 export default function ChineseGardenQuizPage() {
   const searchParams = useSearchParams()
   const lessonParam = searchParams.get('lesson')
-  const { lessonGroups, charByKey, recordBatch, isCharDataReady, bookSlug } = useChineseContext()
+  const { lessonGroups, charByKey, recordBatch, rewardChars, isCharDataReady, bookSlug } = useChineseContext()
 
   const gardenGroups = useMemo(() => getGardenLessonGroups(lessonGroups), [lessonGroups])
   const defaultKey = gardenGroups[0]?.lessonKey ?? 'u1-garden'
@@ -69,11 +69,13 @@ export default function ChineseGardenQuizPage() {
       )}
 
       <div className="mt-6">
+        {!!items.length && <PracticeCompanion key={resolvedKey} subject="chinese" track="characters" compact />}
         {items.length === 0 ? (
           <p className="text-center text-sm text-text-secondary">本园地暂无认读字测验</p>
         ) : (
           <CharQuizRunner
             key={resolvedKey}
+            onAnswer={result => rewardChars([{ ...result, track:'recognize' }])}
             items={items}
             pinyinPool={pinyinPool}
             onComplete={(results) => {
@@ -83,7 +85,7 @@ export default function ChineseGardenQuizPage() {
                   track: 'recognize' as const,
                   correct: r.correct,
                   answeredAt: r.answeredAt,
-                })),
+                })), 'session',
               )
             }}
           />

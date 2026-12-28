@@ -12,6 +12,7 @@ import {
   ChevronRight,
   Grid2X2,
   PageShell,
+  PracticeCompanion,
   PracticeScore,
   StickerCard,
 } from '@rosie/ui'
@@ -341,6 +342,7 @@ export function Session({ owner, target, sheets = samples, onRevision, drill }: 
     </div>}>
     <div className="space-y-3 pb-8" inert={sending} onClickCapture={pendingStroke === undefined ? undefined : pauseStroke}
       onPointerDownCapture={sheet.readingPage ? cancelAdvance : undefined}>
+      {target && book?.subject === '语文' && <PracticeCompanion subject="chinese" track="workbook" compact />}
       {submitted && <StickerCard tone="mint" size="sm" className="space-y-2">
         <div ref={scorePanel} className="scroll-mt-20 space-y-2">{results}</div>
         {!!pageProgress.wrong.length && <div className="flex max-h-24 flex-wrap items-center justify-center gap-2 overflow-y-auto">

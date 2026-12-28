@@ -8,7 +8,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useImmersive } from '@rosie/core'
-import { AppDialog, ArrowIcon, ChevronDown, LearningIcon, LoadingOverlay, PracticeScore, StickerCard } from '@rosie/ui'
+import { AppDialog, ArrowIcon, ChevronDown, LearningIcon, LoadingOverlay, PracticeCompanion, PracticeScore, StickerCard } from '@rosie/ui'
 import { Badge, Button, IconButton, Progress, Switch } from '@rosie/ui/themes'
 import { useChineseContext } from '../context/ChineseContext'
 import { ChineseHomeHero, ChinesePageHeader, ChinesePageShell } from '../components/ChinesePageLayout'
@@ -112,6 +112,7 @@ function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords, sh
   const [selectedSections, setSelectedSections] = useState<SectionKey[]>([])
   const [overviewError, setOverviewError] = useState('')
   const [revision, setRevision] = useState(0)
+  const [gainRun, setGainRun] = useState(0)
   const [reviewing, setReviewing] = useState(false)
   const [attempt, setAttempt] = useState<SpecialAttempt | null>(null)
   const [progressOpen, setProgressOpen] = useState(false)
@@ -245,7 +246,7 @@ function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords, sh
       setReviewDelay('idle')
       const next = await reserve(restart, resumePending)
       if (next.attempt) {
-        if (restart) setMarks({})
+        if (restart) { setMarks({}); setGainRun(n => n+1) }
         if (restart && next.attempt.skipPracticed === false) {
           setScope(current => ({ ...current, skipPracticed: false }))
         }
@@ -331,7 +332,7 @@ function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords, sh
         throw new Error('本轮已完成或题目已调整，请返回目录重新选择。')
       }
       changeScope()
-      if (restart || only || scope.workbook?.only) setMarks({})
+      if (restart || only || scope.workbook?.only) { setMarks({}); setGainRun(n => n+1) }
       setScope(nextScope)
       setWritingBook({
         ...selected, repeat: restart || selected.repeat, drillId: only ? undefined : selected.drillId,
@@ -539,6 +540,7 @@ function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords, sh
     </div>}
     {reviewing ? <ParentReview owner={owner} book={book} onUpdated={refresh} /> : attempt ? (
       <section className="space-y-4">
+        <PracticeCompanion key={gainRun} subject="chinese" track="special" compact silent={writing && !attempt.question.choice} />
         {results.length > 0 && <StickerCard tone="mint" size="sm" className="space-y-2 text-center">
           <h2 ref={summaryHeading} className="scroll-mt-20 font-black">{fullBook ? '本轮' : '本次'}作答 {results.length} 题</h2>
           <PracticeScore {...practiceCounts(results)} />

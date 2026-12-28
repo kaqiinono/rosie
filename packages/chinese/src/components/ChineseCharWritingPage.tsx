@@ -1,5 +1,6 @@
 'use client'
 
+import { PracticeCompanion } from '@rosie/ui'
 import { useCallback, useMemo, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
@@ -135,6 +136,7 @@ export default function ChineseCharWritingPage() {
         )}
       </header>
 
+      <PracticeCompanion subject="chinese" track="characters" compact silent />
       <div className="mx-auto mt-4 w-full max-w-[340px]">
         <CharWriter key={`${idx}-${current.charKey}-${retry}`} char={current.char}
           mode={current.isReview || retry > 0 ? 'quiz' : 'animate'} showOutline={!current.isReview && !retry}

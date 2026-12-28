@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import { StickerCard } from '@rosie/ui'
+import { PracticeCompanion, StickerCard } from '@rosie/ui'
 import { Button, TextField } from '@rosie/ui/themes'
 import type { ChineseBookSlug } from '../utils/chinese-books'
 import { readAttempt, readReviews, saveReview, specialKindLabels } from './client'
@@ -130,6 +130,7 @@ export default function ParentReview({ owner, book, onUpdated }: Props) {
         {{ formal: '手写专项', picture: '看图写话', reading: '阅读理解' }[key]}
       </Button>)}
     </div>}
+    <PracticeCompanion subject="chinese" track="parent" compact />
     {category !== 'formal' ? <ParentReviews key={category} source={category} owner={owner} pin={pin} onUpdated={onUpdated} /> : <>
     {warning}
     <div className="flex flex-wrap gap-2" role="group" aria-label="批改范围">

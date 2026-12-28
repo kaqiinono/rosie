@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useRef, useState } from 'react'
+import { useStarHud } from '@rosie/rewards'
 import { useHydrated } from '@rosie/core'
 import { createPortal } from 'react-dom'
 import type {
@@ -9,7 +10,7 @@ import type {
 } from '@rosie/math-kit/utils/practice-queue-types'
 import type { PracticeQueueStartOpts } from '@rosie/math-kit/utils/practice-queue-types'
 import type { DeferCurrentResult } from '@rosie/math-kit/components/shared/practice-queue/practice-queue-context'
-import { MathCompanion } from '@rosie/math-kit/components/shared/MathCompanion'
+import { MathCompanion, reportMathResult } from '@rosie/math-kit/components/shared/MathCompanion'
 import PracticeProblemBody from './PracticeProblemBody'
 import PracticeCelebration from '@rosie/math-kit/components/shared/practice-queue/PracticeCelebration'
 import ScratchPadSession from '@rosie/math-kit/components/shared/ScratchPad/ScratchPadSession'
@@ -198,6 +199,7 @@ export default function MathPracticePortal({
   checkRemaining,
 }: Props) {
   const mounted = useHydrated()
+  const { awardStars } = useStarHud()
   const [confirmedSuns, setConfirmedSuns] = useState(0)
   const handleRewardConfirmed = useCallback(() => setConfirmedSuns(n => n + 1), [])
   const current = items[currentIndex]
@@ -336,7 +338,8 @@ export default function MathPracticePortal({
   const shell = (
     <div className={`fixed inset-0 z-[200] flex flex-col pt-[var(--app-top-inset,0px)] ${planPractice ? 'bg-kid-paper' : 'bg-[#f8fafc]'}`}>
       {header}
-      {phase === 'answering' && current && !showScratch && <MathCompanion problem={current.problem} />}
+      {items.length > 0 && <MathCompanion problem={(current ?? items[items.length-1]).problem}
+        summary={phase === 'celebration'} silent={showScratch} />}
 
       {deferMessage && (
         <div className="shadow-sticker pointer-events-none fixed top-20 left-1/2 z-[230] -translate-x-1/2 rounded-full bg-amber-800 px-4 py-2 text-[12px] font-bold text-white">
@@ -366,8 +369,13 @@ export default function MathPracticePortal({
             embedded
             planPractice={planPractice}
             closeRef={planPractice ? closeScratchRef : undefined}
+            onSolve={(id,attemptId) => {
+              reportMathResult(id,true)
+              if (attemptId) void awardStars('blue',1,{ operationId:'math:attempt:'+attemptId })
+                .then(confirmed => { if (confirmed) handleRewardConfirmed() })
+            }}
             onAnswerCorrect={handleCorrect}
-            onWrong={handleWrong}
+            onWrong={id => { reportMathResult(id,false); handleWrong() }}
             onDontKnow={planPractice ? handleScratchDontKnow : undefined}
             onClose={() => {
               // 保存草稿后返回详情答题，整场练习仍由顶栏退出。

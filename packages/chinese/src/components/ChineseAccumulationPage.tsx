@@ -21,7 +21,7 @@ import { chineseRoute } from '../utils/chinese-routes'
 import { useChineseContext } from '../context/ChineseContext'
 import { ChineseHomeSectionTitle, ChinesePageShell } from './ChinesePageLayout'
 import { Badge, Button } from '@rosie/ui/themes'
-import { ArrowIcon, PracticeScore, StickerCard } from '@rosie/ui'
+import { PracticeCompanion, ArrowIcon, PracticeScore, StickerCard } from '@rosie/ui'
 
 const kindStickers = {
   idiom_4: '/english-adventure/library.webp',
@@ -110,6 +110,7 @@ function AccumulationPractice({ unitFilter, target, onExplain }: StudyHelpProps 
         >
           <ArrowIcon className="rotate-180" size={16} /> 返回列表
         </Button>
+        {!poem && <PracticeCompanion subject="chinese" track="special" compact />}
         {poem ? <PoemRecite book={bookSlug} poem={poem} onComplete={returnToList} /> : (
           <AccumulationQuizRunner
             book={bookSlug}

@@ -1,3 +1,4 @@
+import { capturePracticeGain } from '@rosie/rewards/practice-gains'
 import type { WritingDraft } from './writingDraft'
 import { supabase } from '@rosie/core'
 import { refreshChineseRewards } from '../utils/chineseRewards'
@@ -13,6 +14,9 @@ export type ParentDecision = { index: number; correct: boolean; previous?: Grade
 async function request<T>(owner: string, query: string, body?: object, signal?: AbortSignal): Promise<T> {
   const { data, error } = await supabase.auth.getSession()
   if (error || !data.session || data.session.user.id !== owner) throw new Error('请重新登录后再试。')
+  const action = body && 'action' in body ? String(body.action) : ''
+  const receipt = ['submit', 'favorite-submit', 'refine-ink', 'grade'].includes(action)
+    ? capturePracticeGain(owner,'chinese',action === 'grade' ? 'parent' : 'special') : undefined
   const payload = body ? JSON.stringify(body) : undefined
   const response = await fetch('/api/chinese/special' + query, {
     method: body ? 'POST' : 'GET',
@@ -29,7 +33,11 @@ async function request<T>(owner: string, query: string, body?: object, signal?: 
   if (!response.ok || !result) {
     throw new Error(result?.message || result?.error || '暂时无法读取练习，请重试。')
   }
-  if (body && 'action' in body && ['submit', 'favorite-submit', 'refine-ink', 'grade'].includes(String(body.action))) refreshChineseRewards(owner)
+  if (receipt) {
+    const id = result.attempt?.id ?? (body && 'id' in body ? body.id : undefined)
+    if (id && !result.attempt?.pending) receipt('special:'+id)
+    refreshChineseRewards(owner)
+  }
   return result
 }
 

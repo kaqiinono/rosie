@@ -1,5 +1,6 @@
 'use client'
 
+import { capturePracticeGain } from '@rosie/rewards/practice-gains'
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import { refreshSessionStore, supabase } from '@rosie/core'
 import { Badge, Button } from '@rosie/ui/themes'
@@ -56,6 +57,7 @@ function queue(target: Target, sheet: Sheet | undefined, notify:(label:string)=>
   let saving = false
   let conflict = false
   let last = target.initial
+  let persisted = target.initial
   let scratchTimer: ReturnType<typeof setTimeout> | undefined
   function flush() {
     clearTimeout(scratchTimer)
@@ -88,17 +90,41 @@ function queue(target: Target, sheet: Sheet | undefined, notify:(label:string)=>
         const {data:{session}} = await supabase.auth.getSession()
         if (session?.user.id !== target.owner) throw Error('account')
         const rewards = sheet && bookByPage.get(target.page.key)?.subject === '语文' ? chineseAnswers(sheet,practice,statuses) : {}
-        const {data,error} = await supabase.rpc('save_workbook_page',{
-          p_page:target.storageKey ?? target.page.key,p_revision:revision,p_attempt:{...practice,answers,reviews,...rewards},p_summary:summary,
-        })
-        if (error || typeof data !== 'number') throw Error('write')
+        const page = target.storageKey ?? target.page.key
+        const attempt = {...practice,answers,reviews,...rewards}
+        const math = !sheet && bookByPage.get(target.page.key)?.subject === '数学'
+        const indices = math ? statuses.flatMap((status,i) =>
+          status === '答对了' && practice.checked[i] && !reviews[i]?.self &&
+          (!persisted.checked[i] || persisted.reviews[i] !== practice.reviews[i]) ? [i] : []) : []
+        const gain = capturePracticeGain(target.owner, math ? 'math' : 'chinese', 'workbook')
+        let data: unknown
+        if (indices.length) {
+          const response = await fetch('/api/workbook/math', {
+            method:'POST', headers:{Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},
+            body:JSON.stringify({page:target.page.key,revision,attempt,summary,indices}),
+          })
+          if (!response.ok) throw Error('grade')
+          data = await response.json()
+        } else {
+          const result = await supabase.rpc('save_workbook_page',{
+            p_page:page,p_revision:revision,p_attempt:attempt,p_summary:summary,
+          })
+          if (result.error) throw result.error
+          data = result.data
+        }
+        if (typeof data !== 'number') throw Error('write')
         if (!data) {
           conflict=true
           notify('其他设备已保存新版。本页未覆盖，请保留笔迹后重新打开。')
           return
         }
         revision=data
-        if ('cloudAnswers' in rewards && rewards.cloudAnswers && Object.keys(rewards.cloudAnswers).length) {
+        const cloud = 'cloudAnswers' in rewards && rewards.cloudAnswers &&
+          Object.keys(rewards.cloudAnswers).some(key => !persisted.checked[+key] ||
+            persisted.reviews[+key] !== practice.reviews[+key] || persisted.answers !== practice.answers)
+        persisted = practice
+        if (indices.length || cloud) {
+          gain('workbook:'+page+':'+revision)
           void Promise.allSettled(['calc_wallet','spirit_pets'].map(key => refreshSessionStore(key,target.owner)))
         }
         wrong=summary.wrong

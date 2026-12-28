@@ -1,7 +1,9 @@
 import { supabase } from '@rosie/core'
 import { workErrors, mathReviewId, mixedPages, questionById, variantPages, variantPool, type ReviewQuestion } from '@rosie/workbook'
 import type { Entry, Practice } from '../workbook-preview/practice'
+import { selfField } from './math-grading'
 import { handwrittenRuler, shapes } from './math-ruler'
+export { selfField } from './math-grading'
 
 export type MathEvent = {
   id:string
@@ -25,10 +27,6 @@ export type MathState = {
   seconds?:number
   sealed?:boolean
   submittedAt?:number
-}
-export function selfField(q:ReviewQuestion,entry?:Entry) {
-  if(q.figure?.kind==='ruler' && !handwrittenRuler(entry)) return undefined
-  return q.fields.find(f=>f.kind==='drawing'||f.kind==='open')
 }
 export function record(p:Practice,q:ReviewQuestion,entries:(Entry|undefined)[],correct:boolean,source:string,at:number):MathEvent {
   const answers=entries.map((e,j)=>{

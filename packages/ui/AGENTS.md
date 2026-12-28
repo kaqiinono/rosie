@@ -2,7 +2,7 @@
 
 `PracticeCompanion` renders the optional view supplied by Web through `PracticeCompanionProvider`.
 Use one `usePracticePulse` per practice run and call `respond` when the answer outcome is known.
-Pass `silent` while entering answers or reading hints. `PracticePetReward` receives confirmed
+Pass `silent` while entering answers or reading hints. Set `track` to the relevant receipt channels for Chinese and math. Keep the slot mounted across questions, key it by run and use `summary` next to a separate result card. `PracticePetReward` receives confirmed
 amounts only. Keep spirit data and HTTP requests in Web.
 
 Shared **presentational** components used across modules. No data fetching, no business logic.

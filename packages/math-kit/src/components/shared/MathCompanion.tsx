@@ -11,7 +11,7 @@ export function reportMathResult(id: string, correct: boolean) {
   for (const notify of listeners) notify(id,correct)
 }
 
-export function MathCompanion({ problem }: { problem: Problem }) {
+export function MathCompanion({ problem, summary, silent }: { problem: Problem; summary?: boolean; silent?: boolean }) {
   const id = problem.id
   const { pulse,respond } = usePracticePulse()
   const missed = useRef(new Set<string>())
@@ -27,6 +27,6 @@ export function MathCompanion({ problem }: { problem: Problem }) {
     listeners.add(receive)
     return () => { listeners.delete(receive) }
   },[id,respond])
-  return <PracticeCompanion subject="math" pulse={pulse}
-    teachingTarget={solved === id && canTeachProblem(problem) ? id : undefined} />
+  return <PracticeCompanion subject="math" compact track="math" pulse={pulse} summary={summary} silent={silent}
+    teachingTarget={!silent && solved === id && canTeachProblem(problem) ? id : undefined} />
 }

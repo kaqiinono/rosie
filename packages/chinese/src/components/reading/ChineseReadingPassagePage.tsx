@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { LoadingOverlay } from '@rosie/ui'
+import { LoadingOverlay, PracticeCompanion, StickerCard } from '@rosie/ui'
 import { useChineseContext } from '../../context/ChineseContext'
 import { findLessonRow, getLessonGroup, localLessonKey } from '../../utils/chinese-helpers'
 import { getBookPinyinWriteWords, isTextHeld } from '../../utils/chinese-book-content'
@@ -15,7 +15,6 @@ import CharWriteRecall, { type WriteRecallChar, type WriteRecallResult } from '.
 import LessonPassageReader from './LessonPassageReader'
 import PassageRecorder from './PassageRecorder'
 import { Button } from '@rosie/ui/themes'
-import { StickerCard } from '@rosie/ui'
 
 interface Props {
   lessonKey: string
@@ -199,6 +198,7 @@ export default function ChineseReadingPassagePage({ lessonKey }: Props) {
                       收起
                     </Button>
                   </div>
+                  <PracticeCompanion subject="chinese" track="characters" compact />
                   <CharRecognizeRecall
                     chars={recognizeChars}
                     pinyinPool={pinyinPool}

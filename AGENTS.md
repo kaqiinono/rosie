@@ -400,6 +400,8 @@ Multiple regular plans and one active random plan can share a day. See [the math
 
 ### 灵宠与学习奖励
 
+语文和数学的 `PracticeCompanion` 接收当前练习的已确认回执，按 `actual_gain` 展示本轮经验。数学练习册的客观题由 `/api/workbook/math` 复核，与保存进度一起结算。见 `packages/workbook/AGENTS.md`。
+
 练习奖励按实际到账自动计入灵宠成长，四科元素保留，青龙每天前 40 朵云按 1:1 加经验，之后减半，白泽直接分享青龙实际增量的 25%。其他成长和分享仍按每天前 10 EXP 全额、之后减半、最高 15 EXP 处理。结果页读取服务端 dailyGain，禁止按本轮奖励反推实际到账。九尾狐按已结算的专注和计时作业番茄成长。饱腹、灵力和退化在服务端按上海日期处理。小铺与灵宝阁继续使用同一个币钱包，家长在 `/setting/spirit-pets` 设置假期保护和消费规则。详见 [灵宠指南](packages/spirit-pets/AGENTS.md)。
 
 ### English writing

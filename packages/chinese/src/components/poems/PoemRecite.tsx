@@ -1,5 +1,6 @@
 'use client'
 
+import { PracticeCompanion } from '@rosie/ui'
 import { useMemo, useState } from 'react'
 import { Button } from '@rosie/ui/themes'
 import PracticeBoard from '../../special/PracticeBoard'
@@ -14,12 +15,16 @@ type PoemReciteProps = {
   poem: PoemEntry
   onComplete?: (score: number | null) => void
   preview?: boolean
+  embedded?: boolean
 }
 
-export default function PoemRecite({ book, poem, onComplete, preview }: PoemReciteProps) {
+export default function PoemRecite({ book, poem, onComplete, preview, embedded }: PoemReciteProps) {
   if (preview) return <PoemPreview key={poem.id} book={book} poem={poem} />
-  return <RecitationPractice book={book} unit={poem.unit} target={{ poemId: poem.id }}
-    poem={poem} onComplete={onComplete} />
+  return <>
+    {!embedded && <PracticeCompanion subject="chinese" track="special" compact />}
+    <RecitationPractice book={book} unit={poem.unit} target={{ poemId: poem.id }}
+      poem={poem} onComplete={onComplete} />
+  </>
 }
 
 // 作业样例只演示手写和对照，不预留正式题目，也不写入学习记录。

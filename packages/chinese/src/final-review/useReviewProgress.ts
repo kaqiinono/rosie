@@ -1,5 +1,6 @@
 'use client'
 
+import { capturePracticeGain } from '@rosie/rewards/practice-gains'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '@rosie/core'
 import { refreshChineseRewards } from '../utils/chineseRewards'
@@ -93,6 +94,7 @@ export function useReviewProgress(userId: string, pictureOnly = false, sharedIds
         const mark = value === 'weak' || value === 'wrong' ? value : 'done'
         const advance = current && current === round.queue[0] && queue.length === round.queue.length - 1
         const { kind, target } = scored ? reviewReward(scored) : { kind: null, target: null }
+        const gain = capturePracticeGain(userId,'chinese','review')
         const { data, error } = await supabase.rpc('save_chinese_scored_review', {
           p_kind: kind, p_target: target,
           p_revision: progress.revision, p_picture: picture,
@@ -104,7 +106,10 @@ export function useReviewProgress(userId: string, pictureOnly = false, sharedIds
           setError('其他页面已经更新进度。请重新加载，再继续练习。')
           return false
         }
-        if (kind) refreshChineseRewards(userId)
+        if (kind) {
+          if (mark === 'done') gain('review:'+data)
+          refreshChineseRewards(userId)
+        }
         const next: Round = current ? { ...round, queue, completed: round.completed + 1 }
           : move ? { ...round, queue } : { queue, completed: 0, run: data, skip: !picture && skip }
         setProgress({

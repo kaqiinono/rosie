@@ -1,8 +1,9 @@
 'use client'
 
+import { capturePracticeGain } from '@rosie/rewards/practice-gains'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { supabase, useAuth } from '@rosie/core'
-import { AppDialog, StickerCard } from '@rosie/ui'
+import { AppDialog, PracticeCompanion, StickerCard } from '@rosie/ui'
 import { Badge, Button, Checkbox, TextField } from '@rosie/ui/themes'
 import { ChinesePageHeader, ChinesePageShell } from '../components/ChinesePageLayout'
 import CharWriter from '../components/chars/CharWriter'
@@ -49,10 +50,12 @@ function Drill({ owner, row, workbook, next, last, onBusy }: ViewProps & {
     setWorking(true)
     setFailed(false)
     try {
+      const gain = capturePracticeGain(owner,'chinese','favorite')
       const {data,error} = await supabase.rpc('credit_chinese_favorite',{
         p_owner:owner,p_book:row.book,p_key:row.question_key,p_operation:operation,
       })
       if (error) throw error
+      if (data) gain('favorite:'+operation)
       refreshChineseRewards(owner)
       setNotice(data ? '答对了！云朵 +' + data : '答对了！今天这题已奖励过。')
     } catch { setFailed(true) }
@@ -195,10 +198,11 @@ function Shelf({ owner, workbook }: ViewProps & {owner:string}) {
       </StickerCard>
     })}
     {limit<visible.length && <Button variant="soft" onClick={() => setLimit(v => v+30)}>查看更多</Button>}
-    {current && <AppDialog key={index} returnFocusRef={returnFocus} open closeDisabled={locked} presentation="bottom-drawer" title={'加练 '+(index+1)+' / '+queue.length+' · '+current.category}
+    {current && <AppDialog returnFocusRef={returnFocus} open closeDisabled={locked} presentation="bottom-drawer" title={'加练 '+(index+1)+' / '+queue.length+' · '+current.category}
       onOpenChange={open => { if (!open && !locked) setQueue([]) }}
       footer={<Button variant="soft" disabled={locked} onClick={() => setRetry(n => n+1)}>重练本题</Button>}>
-      <Drill key={retry} onBusy={setLocked} owner={owner} row={current} workbook={workbook} last={index+1===queue.length}
+      <PracticeCompanion subject="chinese" track={['favorite','special']} compact />
+      <Drill key={index+'-'+retry} onBusy={setLocked} owner={owner} row={current} workbook={workbook} last={index+1===queue.length}
         next={() => index+1===queue.length ? setQueue([]) : setIndex(index+1)} />
     </AppDialog>}
   </ChinesePageShell>

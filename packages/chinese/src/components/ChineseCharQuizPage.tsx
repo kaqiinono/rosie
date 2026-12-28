@@ -1,5 +1,6 @@
 'use client'
 
+import { PracticeCompanion } from '@rosie/ui'
 import { useMemo } from 'react'
 import { todayStr } from '@rosie/core'
 import { CharQuizRunner, buildTodayQuizItems, useChineseContext } from '@rosie/chinese'
@@ -49,7 +50,9 @@ export default function ChineseCharQuizPage() {
         新字 {newCount}
         {reviewCount > 0 ? ` · 复习 ${reviewCount}` : ''}
       </p>
+      <PracticeCompanion subject="chinese" track="characters" compact />
       <CharQuizRunner
+        onAnswer={result => rewardChars([{ ...result, track:'recognize' }])}
         items={items}
         pinyinPool={pinyinPool}
         onComplete={(results) => {
@@ -62,7 +65,6 @@ export default function ChineseCharQuizPage() {
             items[index]?.track === 'recognize' ? [{ charKey, correct, answeredAt, track: 'recognize' as const }] : [],
           )
           if (recognized.length) recordBatch(recognized, 'session')
-          rewardChars(results.map(result => ({ ...result, track: 'recognize' })))
           const prev = weeklyPlan?.progress[today]
           const now = new Date().toISOString()
           void updateDayProgress(today, {

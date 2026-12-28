@@ -7,7 +7,7 @@ import { useMathWrong } from '@rosie/math-kit/hooks/useMathWrong'
 import PracticeProblemBody from '@rosie/math/components/shared/practice-queue/PracticeProblemBody'
 import { SEA_POOL } from '@rosie/math/utils/sea-data'
 import { lookupMathProblem } from '@rosie/math/utils/math-problem-lookup'
-import { PracticePetReward } from '@rosie/ui'
+import { PracticeCompanion, PracticePetReward } from '@rosie/ui'
 import { Button } from '@rosie/ui/themes'
 
 type EmbeddedMathProblemSessionProps = {
@@ -16,7 +16,10 @@ type EmbeddedMathProblemSessionProps = {
 
 export default function EmbeddedMathProblemSession({ problemId }: EmbeddedMathProblemSessionProps) {
   const [round, setRound] = useState(0)
-  return <EmbeddedRound key={problemId + ':' + round} problemId={problemId} restart={() => setRound(n => n + 1)} />
+  return <div key={problemId + ':' + round}>
+    <PracticeCompanion subject="math" track="math" compact />
+    <EmbeddedRound problemId={problemId} restart={() => setRound(n => n + 1)} />
+  </div>
 }
 
 function EmbeddedRound({ problemId, restart }: EmbeddedMathProblemSessionProps & { restart: () => void }) {

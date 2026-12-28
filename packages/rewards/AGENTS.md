@@ -33,7 +33,8 @@ Existing Chinese moon awards stay in their original account. Only new settlement
 English and math callers pass a stable `operationId` to `awardStars`. The
 `earn_practice_elements` RPC returns true for a new credit. A replay refreshes balances
 without adding to session totals or celebrations. Failed writes display a notice.
-Calc and Chinese use their own settlement RPCs. `StarProgressBar` accepts an explicit
+Calc and Chinese use their own settlement RPCs.
+Import receipt helpers from `@rosie/rewards/practice-gains` to avoid initializing the wallet in standalone practice flows. `capturePracticeGain` binds a pending submission to its mounted practice slots. After a successful write it reads the authenticated account's `read_practice_gain` receipt. Display retries never resubmit answers. `StarProgressBar` accepts an explicit
 `value` for exercise-local progress.
 
 `star_wallet_balances` and the paged fallback in `useCalcWallet` use the same sources.
