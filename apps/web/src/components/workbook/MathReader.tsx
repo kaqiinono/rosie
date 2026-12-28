@@ -117,6 +117,7 @@ function Exercise({target,initial,replacement,mode,note,textBook}:{target:Target
   const unavailable=!!replacement&&replacement===initial
   const [practice,setPractice] = useState(target.initial)
   const saveRef = useRef<WorkbookSaveHandle>(null)
+  const reviewRef=useRef<HTMLDivElement>(null)
   const sections = useSectionSwitch(page,saveRef)
   const [paddle] = useState(()=>new Paddle(()=>{}))
   useEffect(()=>()=>paddle.close(),[paddle])
@@ -145,6 +146,9 @@ function Exercise({target,initial,replacement,mode,note,textBook}:{target:Target
   const total = indexes.length
   const finished = indexes.filter(i=>checked[i]).length
   const score = indexes.filter(i=>statuses[i]==='答对了').length
+  const wrong=indexes.filter(i=>checked[i] && statuses[i]==='再想想')
+  const pending=indexes.filter(i=>!checked[i])
+  const nextWrong=wrong.find(i=>i>index)??wrong.find(i=>i!==index)
   const next = indexes.find(i=>i>index && !checked[i]) ?? indexes.find(i=>!checked[i] && i!==index)
   const position = indexes.indexOf(index)
   function go(i:number) {
@@ -153,6 +157,15 @@ function Exercise({target,initial,replacement,mode,note,textBook}:{target:Target
     setEditing(false)
     setPractice(prev=>({...prev,index:i}))
     window.scrollTo({top:0})
+  }
+  function review(i:number) {
+    go(i)
+    requestAnimationFrame(()=>{
+      const root=reviewRef.current
+      const item=root?.querySelector<HTMLElement>('[data-math-mistake]')??root
+      item?.focus({preventScroll:true})
+      item?.scrollIntoView({block:'center'})
+    })
   }
   function submit(selfCorrect?:boolean) {
     setSelfReview(false)
@@ -198,14 +211,30 @@ function Exercise({target,initial,replacement,mode,note,textBook}:{target:Target
     {batch?<BatchExercise {...{target,practice,setPractice,questions,paddle,contrast,note,sectionMenu}}
       paused={confirm} switching={sections.open}/>:<>
     <div className="mx-auto max-w-2xl space-y-4">
-      {exam && !mathReview?.retry && <StickerCard tone="sky" className="space-y-2">
-        <strong>{finished===total?'本卷报告':'已交卷 · 需自评 '+(total-finished)+' 题'}</strong>
-        <p>已判 {finished} 题 · 正确 {score} 题 · 待订正 {finished-score} 题 · 用时约 {Math.ceil((mathReview?.seconds??0)/60)} 分钟</p>
+      {sealedExam && <StickerCard tone="sky" className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <strong className="text-lg">本卷报告</strong>
+          <span className="text-sm text-text-secondary">用时约 {Math.ceil((mathReview?.seconds??0)/60)} 分钟</span>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Badge size="3" color="green">答对 {score} 题</Badge>
+          <Badge size="3" color="orange">错题 {wrong.length} 道</Badge>
+          {!!pending.length && <Badge size="3" color="indigo">待自评 {pending.length} 道</Badge>}
+        </div>
+        {!!wrong.length && <div className="flex flex-wrap items-center gap-2" role="group" aria-label="查看错题">
+          <strong className="text-orange-800">看错题</strong>
+          {wrong.map(i=><Button key={i} size="3" className="min-h-11" color="orange"
+            variant={i===index?'solid':'soft'} aria-current={i===index?'step':undefined} onClick={()=>review(i)}>第 {i+1} 题</Button>)}
+        </div>}
+        {!!pending.length && <div className="flex flex-wrap items-center gap-2" role="group" aria-label="待自评题目">
+          <strong>去自评</strong>
+          {pending.map(i=><Button key={i} size="3" className="min-h-11" color="indigo"
+            variant={i===index?'solid':'soft'} aria-current={i===index?'step':undefined} onClick={()=>go(i)}>第 {i+1} 题</Button>)}
+        </div>}
         {(['基础','变体','提升'] as const).map(level=>{
           const part=indexes.filter(i=>questions[i].level===level&&checked[i])
           return part.length?<Badge key={level} className="mr-2">{level} {part.filter(i=>statuses[i]==='答对了').length}/{part.length}</Badge>:null
         })}
-        {finished<total && <Button onClick={()=>go(indexes.find(i=>!checked[i])!)}>去核对自评题</Button>}
       </StickerCard>}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-x-3">
@@ -232,7 +261,8 @@ function Exercise({target,initial,replacement,mode,note,textBook}:{target:Target
       {note && <p className="text-sm text-orange-800">{note}</p>}
       <StickerCard className="space-y-4">
         <h2 className="text-lg font-bold leading-relaxed">{q.prompt}</h2>
-        <MathAnswer key={index} q={q} entries={entries} locked={showSolution || sealedExam} errors={errors} paddle={paddle}
+        <div ref={reviewRef} tabIndex={-1} className="scroll-mt-20">
+        <MathAnswer key={index} exam={sealedExam} q={q} entries={entries} locked={showSolution || sealedExam} errors={errors} paddle={paddle}
           mapNotes={mathReview?.mapNotes?.[index]} annotate={sealedExam?undefined:strokes=>setPractice(p=>setMapNotes(p,index,strokes))}
           modifyRuler={locked && !sealedExam ? ()=>setEditing(true) : undefined}
           edit={items=>{
@@ -250,9 +280,11 @@ function Exercise({target,initial,replacement,mode,note,textBook}:{target:Target
             const at=Date.now()
             setPractice(prev=>mark(changeAnswer(prev,[{text:letter,strokes:[]}]),q,source,at))
           }}/>
+        </div>
         {locked ? <div className="flex flex-wrap items-center gap-2">
-          <Badge size="3" color={correct?'green':'orange'} role="status">{correct?'答对了':'再想想'}</Badge>
-          {self && <span className="text-sm">{self.kind==='open'?'含自评':'自评'}</span>}
+          <Badge size="3" color={correct?'green':'orange'} role="status">{correct?'答对了':errors.length?'这道题需要订正':'还要练习'}</Badge>
+          {sealedExam && nextWrong!==undefined && <Button variant="soft" color="orange" onClick={()=>review(nextWrong)}>下一道错题</Button>}
+          {self && <span className="text-sm">{!correct && !errors.length?'自评时选了“还要练习”，可以再对照下面的参考答案。':self.kind==='open'?'含自评':'自评'}</span>}
           {(!exam || mathReview?.retry) && <Button variant="soft" color="gray" onClick={()=>setEditing(true)}>修改作答</Button>}
         </div> : checkingSelf ? <div className="space-y-2">
           {errors.length>0 && <p className="font-bold text-orange-800">第 {errors.map(i=>i+1).join('、')} 问需要订正。本组记为错题。</p>}
@@ -271,7 +303,7 @@ function Exercise({target,initial,replacement,mode,note,textBook}:{target:Target
               q.fields.every(f=>f.options)?'点选答案后检查。':'请填完各栏。'}
           </span>}
         </div>}
-        {showSolution && <MathSolution q={q}/>}
+        {showSolution && <MathSolution q={q} entries={entries}/>}
         {checkingSelf && <div className="flex flex-wrap gap-3">
           <Button color="orange" size="3" onClick={()=>submit(false)}>还要练习</Button>
           <Button color="teal" size="3" onClick={()=>submit(true)}>{textBook?'核对无误':self.kind==='drawing'?'画对了':'自编题正确'}</Button>
@@ -289,7 +321,7 @@ function Exercise({target,initial,replacement,mode,note,textBook}:{target:Target
           setPractice(prev=>({...prev,mathReview:{...prev.mathReview,wrong:prev.mathReview?.wrong ?? [],retry:undefined}}))
         }}>查看全部题</Button>}
         {next!==undefined && locked ?
-          <Button size="3" color="teal" onClick={()=>go(next)}>下一道未练题</Button> :
+          <Button size="3" color="teal" onClick={()=>go(next)}>{sealedExam?'下一道自评题':'下一道未练题'}</Button> :
           <Button size="3" variant="soft" disabled={position>=total-1} onClick={()=>go(indexes[position+1])}>下一题</Button>}
       </div>
       {textBook && <div className="flex flex-wrap items-center justify-center gap-3">
@@ -300,10 +332,11 @@ function Exercise({target,initial,replacement,mode,note,textBook}:{target:Target
       </div>}
     </div>
     <AppDialog title="题卡" presentation="bottom-drawer" open={menu} onOpenChange={setMenu}>
-      <p className="mb-3">绿色为答对，橙色为错题，灰色为未提交。</p>
+      <p className="mb-3">绿色为答对，橙色为错题，{sealedExam?'紫色为待自评':'灰色为未提交'}。</p>
       <div className="flex flex-wrap gap-3">{indexes.map(i=>
         <Button key={i} size="4" variant={i===index?'solid':'soft'} aria-current={i===index?'step':undefined}
-          color={!checked[i]?'gray':statuses[i]==='答对了'?'green':'orange'} onClick={()=>go(i)}>{questions[i].number??i+1}</Button>)}</div>
+          color={!checked[i]?(sealedExam?'indigo':'gray'):statuses[i]==='答对了'?'green':'orange'}
+          onClick={()=>sealedExam && wrong.includes(i)?review(i):go(i)}>{questions[i].number??i+1}</Button>)}</div>
     </AppDialog>
     </>}
     {confirmation}

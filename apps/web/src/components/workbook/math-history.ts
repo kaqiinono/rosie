@@ -56,12 +56,25 @@ export function record(p:Practice,q:ReviewQuestion,entries:(Entry|undefined)[],c
       (unitError?'单位遗漏或错误':wrongDivisor?'换购时除数选错':drawing?'画图自评':entries[0]?.ruler?'图形位置错误':'错因待确认')}
 }
 
+function isMathEvent(value:unknown):value is MathEvent {
+  if(!value || typeof value!=='object') return false
+  const e=value as Record<string,unknown>
+  return typeof e.id==='string' && Number.isFinite(e.at) && typeof e.source==='string' &&
+    typeof e.correct==='boolean' && typeof e.self==='boolean' &&
+    Array.isArray(e.answers) && e.answers.every(answer=>typeof answer==='string') &&
+    (e.reason===undefined || typeof e.reason==='string') &&
+    (e.seconds===undefined || Number.isFinite(e.seconds)) &&
+    (e.legacy===undefined || typeof e.legacy==='boolean') &&
+    (e.drawing===undefined || (Array.isArray(e.drawing) && e.drawing.every(stroke=>
+      Array.isArray(stroke) && stroke.every(point=>Number.isFinite(point?.x) && Number.isFinite(point?.y)))))
+}
+
 export async function readHistory(owner:string,signal:AbortSignal) {
   const {data,error}=await supabase.from('workbook_progress').select('log:attempt->mathReview->history')
     .eq('user_id',owner).like('page_key',mathReviewId+'-%').abortSignal(signal)
   if(error) throw error
-  return (data??[]).flatMap(({log})=>Array.isArray(log)?log as MathEvent[]:[])
-    .filter(e=>questionById.has(e.id)).sort((a,b)=>a.at-b.at)
+  return (data??[]).flatMap<unknown>(({log})=>Array.isArray(log)?log:[])
+    .filter(isMathEvent).filter(e=>questionById.has(e.id)).sort((a,b)=>a.at-b.at)
 }
 export function summarize(events:MathEvent[]) {
   const first=new Map<string,MathEvent>(),latest=new Map<string,MathEvent>()

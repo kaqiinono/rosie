@@ -3,6 +3,8 @@ import { Picture, PictureRows, PriceItem } from './art/QuestionArt'
 import { rulerTargets, type Ruler } from './math-ruler'
 import { AppDialog, StickerCard } from '@rosie/ui'
 import { Button } from '@rosie/ui/themes'
+import type { Entry } from '../workbook-preview/practice'
+import { referenceAnswer } from './math-attempt'
 import { workExample, workSteps, type Diagram, type Page, type ReviewFigure, type ReviewQuestion } from '@rosie/workbook'
 
 export function DiagramGuide({figure}: {figure:Diagram}) {
@@ -120,15 +122,25 @@ export function MathFigure({figure,solution=false,paper=false}:{figure?:ReviewFi
   }
 }
 
-export function MathSolution({q}:{q:ReviewQuestion}) {
+type SolutionProps={q:ReviewQuestion;entries?:(Entry|undefined)[]}
+
+export function FieldSolution({q,entries,i}:SolutionProps & {i:number}) {
+  const f=q.fields[i]
+  const answer=entries?referenceAnswer(q,entries,i):f.answer
+  return <>
+    {f.work && f.work!=='free' && workSteps(f.work[0]).map((s,j)=>
+      <p key={j}>{s.label && s.label!==f.label && <span>{s.label}　</span>}<strong>{workExample(s)}</strong></p>)}
+    {(!f.work || f.work==='free' || f.options) && <strong>{answer} {q.choices?.['ABCD'.indexOf(answer)]}</strong>}
+  </>
+}
+
+export function MathSolution({q,entries}:SolutionProps) {
   return <StickerCard tone="paper" variant="soft" className="space-y-2">
     <h3 className="font-bold">参考答案</h3>
     {q.figure?.kind==='ruler' && <MathFigure figure={q.figure} solution/>}
     {q.fields.map((f,i)=><div key={i}>
       {!q.choices && <div className="text-sm text-text-secondary">{f.label}</div>}
-      {f.work && f.work!=='free' && workSteps(f.work[0]).map((s,j)=>
-        <p key={j}>{s.label && s.label!==f.label && <span>{s.label}　</span>}<strong>{workExample(s)}</strong></p>)}
-      {(!f.work || f.work==='free' || f.options) && <strong>{f.answer} {q.choices?.['ABCD'.indexOf(f.answer)]}</strong>}
+      <FieldSolution q={q} entries={entries} i={i}/>
     </div>)}
     <p>{q.explanation}</p>
     {q.reminder && <p className="text-orange-800">易错提醒 · {q.reminder}</p>}

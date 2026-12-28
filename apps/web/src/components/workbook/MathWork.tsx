@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Check, Trash2 } from '@rosie/ui'
 import { Badge, IconButton, TextField } from '@rosie/ui/themes'
 import { workErrors } from '@rosie/workbook'
@@ -14,7 +14,7 @@ export function MathWork(props:MathFillProps) {
   const oldEquation=previous && /[=＝]/.test(entry.text)
   const rows=entry.work?.length?entry.work:[oldEquation?entry.text:'']
   const latest=useRef(rows)
-  latest.current=rows
+  useLayoutEffect(()=>{latest.current=rows})
   const issues=locked && entry.work?workErrors(plan,rows):[]
   const title=free?'我的算式':field.options?'算出带的钱和要付的钱，再判断够不够。':field.label
   const selected=active && !locked?Math.min(current,rows.length-1):-1
@@ -59,12 +59,13 @@ export function MathWork(props:MathFillProps) {
     {rows.map((text,i)=>{
       const highlight=selected===i
       const issue=issues[i]
-      const tone=issue?'orange':locked?'teal':highlight?'indigo':'gray'
+      const tone=issue?'orange':locked?'teal':highlight?'amber':text?'blue':'gray'
       const pick=()=>{if(!locked){setCurrent(i);activate(true)}}
       return <div key={i} className="space-y-1">
         <div className="flex items-center gap-1">
           <TextField.Root ref={el=>{inputs.current[i]=el}} size="3" radius="large" color={tone}
-            variant={highlight||locked?'soft':'surface'} className="min-w-0 flex-1 scroll-mt-24 scroll-mb-80"
+            variant={highlight||locked||text?'soft':'surface'}
+            className={'min-w-0 flex-1 scroll-mt-24 scroll-mb-80 '+(highlight?'outline-2 outline-offset-1 outline-amber-400':'')}
             style={{minHeight:50,fontSize:20,fontWeight:600}}
             aria-label={title+'，第'+(i+1)+'步'} aria-invalid={!!issue} placeholder="列式并选单位"
             readOnly={locked} inputMode="none" value={text} onClick={pick} onFocus={pick}
