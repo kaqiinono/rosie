@@ -31,9 +31,9 @@ export default function PlanExtraQuestionView({ question, word, owner, disabled,
     </div>
     {question.type === 'D' ? <>
       <Text size="4" className="leading-relaxed [overflow-wrap:anywhere]">{word.explanation || word.chineseDef}</Text>
-      {!disabled && <Text size="2" className="text-[var(--wm-text-dim)]">
-        {wrongChoices?.size ? '补齐红色空格后点「提交答案」。' : '逐个点选字母补齐空格，点已填的字母可以撤回。'}
-      </Text>}
+      {!disabled && !!wrongChoices?.size && (
+        <span role="status" className="sr-only">补齐红色空格后点「提交答案」。</span>
+      )}
       <SpellTiles key={question.mask}
         attempt={disabled ? 'done' : wrongChoices?.size ? 'retry' : 'first'} externalFeedback word={question.answer}
         entry={word} pairId={question.pair?.id} spellingLevel={question.spellingLevel}

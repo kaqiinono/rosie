@@ -5,6 +5,7 @@ import { pickMessage, RETRY_SPELL_MESSAGES, type WordEntry } from '@rosie/core'
 import { CandyButton, CANDY_PRESETS, DEFAULT_PRESET_ORDER } from '@rosie/ui'
 import { JellyButton, JELLY_TILE_SIZE_DEFAULT, pickNonAdjacentJellyPresets, type JellyPresetKey } from '@rosie/ui'
 import { MAGIC_STAR_COLOR } from './MagicWand'
+import LetterGapBoard from './LetterGapBoard'
 import WordSubmitButton from './WordSubmitButton'
 import type { SpellingLevel } from '@rosie/core'
 import { avoidCombinationAnswerOrder, combinationTileCounts, levels, spellingPool, writingChunks } from '../../utils/spellingTraining'
@@ -91,14 +92,17 @@ export default function SpellTiles({
   magicReset = 0,
 }: SpellTilesProps) {
   const freeSpelling = hideSpellingLength && spellingLevel === 6 && !letterGap
+  // Only letters are available in the gap tray. Keep separators in the answer
+  // even when restoring a question that marked a space or punctuation as blank.
+  const gapMask = letterGap && word.replace(/[a-z]/gi, (letter, i: number) => letterGap.mask[i] === '_' ? '_' : letter)
   // The catalog may store a British spelling plus an AmE alternative. Do not
   // make the learner spell the annotation itself; size the board for either
   // real spelling and allow submission as soon as one is complete.
   const spellingAnswers = useMemo(
-    () => letterGap
-      ? entry ? gapSpellings(entry, word, letterGap.mask) : [word]
+    () => gapMask !== undefined
+      ? entry ? gapSpellings(entry, word, gapMask) : [word]
       : acceptedSpellings(entry ?? word).filter((answer) => !/[()]/.test(answer)),
-    [entry, letterGap, word],
+    [entry, gapMask, word],
   )
   const slotTemplate = useMemo(
     () =>
@@ -121,7 +125,7 @@ export default function SpellTiles({
       chunks.some(({ positions }) => positions[0] < count && positions.includes(count)))) count--
     return count
   }, [chunkLevel, entry, freeSpelling, letterGap, magicReset, primarySpelling, revealedHalf, spellingAnswers])
-  const fillLetters = !!letterGap
+  const fillLetters = gapMask !== undefined
 
   const tileLimits = useMemo(
     () => chunkLevel === 4 ? combinationTileCounts(spellingAnswers, entry, lockedCount) : null,
@@ -133,7 +137,7 @@ export default function SpellTiles({
     if (poolLevel) {
       // A fresh pair varies the distractors even when the word stays at the same level.
       const seed = pairId ? Number.parseInt(pairId.slice(0, 8), 16) : undefined
-      const options = spellingPool(spellingAnswers, entry, poolLevel, letterGap?.mask, [], seed)
+      const options = spellingPool(spellingAnswers, entry, poolLevel, gapMask, [], seed)
       const shuffled = shuffle(options, seed)
       const pool = chunkLevel === 4
         ? avoidCombinationAnswerOrder(shuffled, spellingAnswers, entry, lockedCount)
@@ -230,10 +234,10 @@ export default function SpellTiles({
   const [placed, setPlaced] = useState<(string | null)[]>(() => {
     if (answered && submittedAnswer) return submittedAnswer.split('')
     if (freeSpelling) return []
-    if (letterGap) {
-      const previous = attempt === 'retry' ? letterGap.previousAnswer : undefined
+    if (fillLetters) {
+      const previous = attempt === 'retry' ? letterGap?.previousAnswer : undefined
       const target = previous ? closestSpelling(spellingAnswers, previous, word) : word
-      return letterGap.mask.split('').map((char, i) =>
+      return gapMask.split('').map((char, i) =>
         char !== '_' ? char : previous?.[i] === target[i] ? target[i] : null)
     }
     const arr: (string | null)[] = Array(slotTemplate.length).fill(null)
@@ -269,9 +273,7 @@ export default function SpellTiles({
     : magicDemo ? Math.min(magicDemo.count + 1, magicDemo.answer.length)
     : placed.length + (answered ? 0 : 1)
 
-  const tileSizeSmall = fillLetters
-    ? 'size-10 text-lg sm:size-14 sm:text-xl'
-    : 'w-14 h-14 text-[1.25rem] sm:w-16 sm:h-16 sm:text-[1.4rem] md:w-[4.5rem] md:h-[4.5rem] md:text-[1.6rem]'
+  const tileSizeSmall = 'w-14 h-14 text-[1.25rem] sm:w-16 sm:h-16 sm:text-[1.4rem] md:w-[4.5rem] md:h-[4.5rem] md:text-[1.6rem]'
 
   const placeholderSize = 'text-[.95rem]'
 
@@ -279,6 +281,17 @@ export default function SpellTiles({
     fillLetters && attempt === 'retry'
       ? new Set(placed.flatMap((char, index) => char === null ? [index] : []))
       : null)
+  const [gapCursor, setGapCursor] = useState(0)
+  // Use the same destination for the pencil and the next tap. After filling
+  // the last gap, wrap to any skipped slots. Full spelling still starts at 0.
+  const nextEmpty = placed.indexOf(null, fillLetters ? gapCursor : 0)
+  const inputSlot = nextEmpty === -1 && gapCursor > 0 ? placed.indexOf(null) : nextEmpty
+
+  const selectGap = (index: number) => {
+    setGapCursor(index)
+    if (placed[index] !== null) setPlaced(prev => prev.map((letter, i) => i === index ? null : letter))
+  }
+
   const handlePoolTap = (choice: string) => {
     if (magicDemo || answered || retryFeedback || isSpent(choice)) return
     if (freeSpelling) {
@@ -286,17 +299,17 @@ export default function SpellTiles({
         ? previous : [...previous, choice])
       return
     }
-    const firstEmpty = placed.indexOf(null)
-    if (firstEmpty === -1) return
+    if (inputSlot === -1) return
     const next = [...placed]
     if (spellingLevel && choice.length > 1) {
-      const end = firstEmpty + choice.length
-      if (end > placed.length || placed.slice(firstEmpty, end).some(letter => letter !== null)) return
-      next.splice(firstEmpty, choice.length, ...choice.split(''))
-      setGroups(previous => ({ ...previous, [firstEmpty]: choice.length }))
+      const end = inputSlot + choice.length
+      if (end > placed.length || placed.slice(inputSlot, end).some(letter => letter !== null)) return
+      next.splice(inputSlot, choice.length, ...choice.split(''))
+      setGroups(previous => ({ ...previous, [inputSlot]: choice.length }))
     } else {
-      next[firstEmpty] = choice
+      next[inputSlot] = choice
     }
+    if (fillLetters) setGapCursor(inputSlot + 1)
     setPlaced(next)
   }
 
@@ -354,10 +367,11 @@ export default function SpellTiles({
       const missed = new Set<number>()
       const target = closestSpelling(spellingAnswers, enteredSpelling, word)
       const corrected = placed.map((letter, index) => {
-        if (letterGap.mask[index] !== '_' || letter === target[index]) return letter
+        if (gapMask[index] !== '_' || letter === target[index]) return letter
         missed.add(index)
         return null
       })
+      setGapCursor(0)
       setCorrectionSlots(missed)
       setPlaced(corrected)
     } else if (attempt === 'retry') {
@@ -419,11 +433,14 @@ export default function SpellTiles({
 
   return (
     <div inert={!!magicDemo} className="flex w-full flex-col gap-2.5">
-      {spellingLevel && <div className="text-center text-sm font-bold text-violet-200">
-        {levels[fillLetters ? 3 : spellingLevel].label}
+      {!fillLetters && spellingLevel && <div className="text-center text-sm font-bold text-violet-200">
+        {levels[spellingLevel].label}
         {pool.some(t => t.length > 1) && ' · 点组合可整组撤回'}
       </div>}
-      <div className="flex w-full flex-wrap items-center justify-center gap-2">
+      {fillLetters ? (
+        <LetterGapBoard mask={gapMask} placed={placed} active={inputSlot} corrections={correctionSlots}
+          answered={answered} isCorrect={isCorrect} onSelect={selectGap} />
+      ) : <div className="flex w-full flex-wrap items-center justify-center gap-2">
         {Array.from({ length: slotCount }, (_, slotIdx) => {
           const letter = magicDemo
             ? slotIdx < magicDemo.count
@@ -436,19 +453,11 @@ export default function SpellTiles({
           const grouped = Object.keys(groups).some(key => +key <= slotIdx && slotIdx < +key + groups[+key])
           const isCorrectSlot = retryFeedback?.correct.has(slotIdx)
           const isWrongSlot = retryFeedback?.wrong.has(slotIdx)
-          const isLockedSlot = letterGap
-            ? letterGap.mask[slotIdx] !== '_' || (correctionSlots !== null && !correctionSlots.has(slotIdx))
-            : slotIdx < lockedCount
-
-          if (letterGap && isLockedSlot && letter !== null && !/[a-z]/i.test(letter)) {
-            return <span key={slotIdx} className="min-w-2 whitespace-pre font-bold">{letter}</span>
-          }
+          const isLockedSlot = slotIdx < lockedCount
 
           let cls = 'border-white/[.38] bg-white/[.05]'
           if (answered && isCorrect) {
             cls = 'border-[#4ade80] bg-[rgba(74,222,128,.08)]'
-          } else if (correctionSlots?.has(slotIdx) && letter === null) {
-            cls = 'border-rose-400 bg-rose-400/15 text-rose-200'
           } else if (isCorrectSlot) {
             cls = 'border-[#4ade80] bg-[rgba(74,222,128,.18)]'
           } else if (isWrongSlot) {
@@ -490,7 +499,7 @@ export default function SpellTiles({
             </div>
           )
         })}
-      </div>
+      </div>}
 
       {magicDemo?.holding && (
         <div className="text-center text-sm font-bold text-amber-200">记住了吗？轮到你啦</div>
