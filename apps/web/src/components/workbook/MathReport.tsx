@@ -56,7 +56,10 @@ function Analysis({events,hidden}:{events:MathEvent[];hidden:Set<string>}) {
     const rows=firsts.filter(e=>keyOf(item(e))===key)
     const covered=visible.some(e=>keyOf(item(e))===key)
     const status=mastery(rows)
-    const again=rows.some(e=>!latest.get(e.id)?.correct&&latest.get(e.id)!.at>e.at)||
+    const again=rows.some(e=>{
+      const last=latest.get(e.id)
+      return last && !last.correct && last.at>e.at
+    })||
       (rows.length>5&&rows.slice(-1).some(e=>!e.correct)&&mastery(rows.slice(0,-1))==='已掌握')
     return {key,name,t,s,rows,status,covered,again}
   }))
@@ -79,11 +82,11 @@ function Analysis({events,hidden}:{events:MathEvent[];hidden:Set<string>}) {
   ] as const
   function dots(questions:ReviewQuestion[]) {
     return <div className="flex flex-wrap gap-2">{questions.map((q,i)=>{
-      const e=first.get(q.id!),last=latest.get(q.id!)
+      const e=first.get(q.id!),corrected=latest.get(q.id!)?.correct
       const seen=reviewed.has(q.id!)
-      const state=!seen?'未练':!e?'无首答记录':e.self?'自评':e.correct?'首次正确':last.correct?'已订正':'待订正'
+      const state=!seen?'未练':!e?'无首答记录':e.self?'自评':e.correct?'首次正确':corrected?'已订正':'待订正'
       return <Button key={q.id} size="3" radius="full" variant="soft" disabled={!seen} aria-label={'第'+(i+1)+'题 '+state}
-        color={!seen||!e?'gray':e.self?'blue':e.correct?'green':last.correct?'orange':'red'} onClick={()=>setDetail(q)}>
+        color={!seen||!e?'gray':e.self?'blue':e.correct?'green':corrected?'orange':'red'} onClick={()=>setDetail(q)}>
         {i+1}
       </Button>
     })}</div>
