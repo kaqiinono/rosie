@@ -102,7 +102,7 @@ function group(v:number,i:number):ReviewQuestion {
     equation('除数是'+size,product,'÷',size),equation('除数是'+b,product,'÷',b)
   ],why,'除法用积除以一个乘数。')
   if(v===4) return choose(i,`哪一个加法可以直接改写为${b}个${size}相加的乘法？`,
-    [sum,sum+'+1',sum.slice(0,-1)+(size-1)],why,tip,['多算一个加数','加数不同'])
+    [sum,sum+'+1',sum.slice(0,-1)+(size-1)],why,tip,undefined,['多算一个加数','加数不同'])
   return ask('看水果图，每个框是一组。填空并写出算式、读法和口诀。',[
     field('几组',b),field('每组几个',size),equation('乘法算式',size,'×',b),
     {label:'读作（汉字）',kind:'reading',answer:digits[size]+'乘'+digits[b]+'等于'+numberName(product),
