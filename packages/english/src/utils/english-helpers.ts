@@ -819,6 +819,8 @@ export function lessonAbbr(lesson: string): string {
 export function unitAbbr(unit: string): string {
   const u = unit.trim()
   if (!u) return ''
+  const numbered = u.match(/^u(?:nit)?\s*(\d+)$/i)
+  if (numbered) return `U${numbered[1]}`
   return (u[0] + u[u.length - 1]).toUpperCase()
 }
 

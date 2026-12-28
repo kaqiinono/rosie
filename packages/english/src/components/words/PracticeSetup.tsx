@@ -5,7 +5,7 @@ import { PLAN_QUESTION_PROFILES } from '../../utils/englishQuestionTypes'
 import { useMemo, useState } from 'react'
 import { PLAN_TYPES, supportsPlanType } from '../../utils/planQuestionMaterials'
 import { hasPracticePassage } from '../../word-rounds/practice-questions'
-import type { SpellButtonStyle } from './SpellTiles'
+import { DEFAULT_SPELL_BUTTON_STYLE, type SpellButtonStyle } from './spellButtonStyle'
 import { Button } from '@rosie/ui/themes'
 
 interface PracticeSetupProps {
@@ -27,7 +27,7 @@ export default function PracticeSetup({
   onPrint,
   words,
   loading = false,
-  initialButtonStyle = 'candy',
+  initialButtonStyle = DEFAULT_SPELL_BUTTON_STYLE,
 }: PracticeSetupProps) {
   const [selected, setSelected] = useState<EnglishPlanQuizType[]>(['A', 'C', 'E'])
   const [preview, setPreview] = useState(false)
@@ -93,7 +93,7 @@ export default function PracticeSetup({
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <span
           className="min-w-[60px] text-[0.875rem] font-bold text-[var(--wm-text-dim)]"
-          title="默写题字母池按钮样式"
+          title="默写和挖空题的字母砖样式"
         >
           字母砖
         </span>

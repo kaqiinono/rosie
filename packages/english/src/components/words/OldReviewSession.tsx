@@ -64,7 +64,7 @@ function loadOldReviewSnapshot(storageKey: string | null): OldReviewSnapshot | n
 }
 
 export default function OldReviewSession({ words, vocab, onBack }: OldReviewSessionProps) {
-  const { user, masteryMap, recordBatch } = useWordsContext()
+  const { user, masteryMap, recordBatch, practiceButtonStyle } = useWordsContext()
   const storageKey = user ? `old_review_session:${user.id}` : null
   const { isImmersive, setIsImmersive } = useImmersive()
   const { awardStars } = useStarHud()
@@ -361,6 +361,7 @@ export default function OldReviewSession({ words, vocab, onBack }: OldReviewSess
         </div>
         <QuizQuestionBody
           question={currentQuestion}
+          spellButtonStyle={practiceButtonStyle}
           sessionMoons={confirmed}
           options={quizOptions}
           score={score}

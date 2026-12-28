@@ -34,6 +34,7 @@ export type TodayPlanCardModel = {
   resumeHref?: string | null
   done: number | string | null
   total: number | null
+  unit?: '题' | '词'
   subtitle: string
   subtitleRepeatsProgress?: boolean
   pct: number
@@ -78,6 +79,7 @@ export type BuildTodayPlanCardsInput = {
   english: {
     doneCount: number
     total: number
+    unit?: '题' | '词'
     lastScore?: number
     allDone: boolean
     href: string
@@ -143,6 +145,7 @@ export function buildTodayPlanCards(input: BuildTodayPlanCardsInput): TodayPlanC
       resumeHref: english.resumeHref,
       done: english.doneCount,
       total: english.total,
+      unit: english.unit,
       allDone: english.allDone,
       subtitle: english.allDone
         ? english.lastScore !== undefined
@@ -507,7 +510,7 @@ export function TodayPlanOverviewCards({
                   >
                     {card.done}
                     {card.total !== null && (
-                      <span className="text-[16px] font-semibold opacity-60">/{card.total}</span>
+                      <span className="text-[16px] font-semibold opacity-60">/{card.total}{card.unit}</span>
                     )}
                   </div>
                 )

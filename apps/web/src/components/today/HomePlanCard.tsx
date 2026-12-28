@@ -69,7 +69,7 @@ export function HomePlanCard({ card, illustration, sync, waiting, resumeHref, on
           </span>
         ) : hasCount ? (
           <span className="ml-auto whitespace-nowrap text-xs font-semibold tabular-nums lg:text-sm">
-            <strong className="text-lg leading-none font-black lg:text-xl">{done}</strong>/{total}
+            <strong className="text-lg leading-none font-black lg:text-xl">{done}</strong>/{total}{card.unit}
           </span>
         ) : allDone ? (
           <Check size={17} className="ml-auto" aria-hidden />

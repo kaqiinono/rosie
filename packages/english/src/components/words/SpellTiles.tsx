@@ -11,8 +11,9 @@ import type { SpellingLevel } from '@rosie/core'
 import { avoidCombinationAnswerOrder, combinationTileCounts, levels, spellingPool, writingChunks } from '../../utils/spellingTraining'
 import { acceptedSpellings, gapSpellings, normalizeSpelling, shuffle } from '../../utils/english-helpers'
 import { Button } from '@rosie/ui/themes'
+import { DEFAULT_SPELL_BUTTON_STYLE, type SpellButtonStyle } from './spellButtonStyle'
 
-export type SpellButtonStyle = 'candy' | 'jelly'
+export type { SpellButtonStyle } from './spellButtonStyle'
 
 interface SpellTilesProps {
   spellingLevel?: SpellingLevel
@@ -82,7 +83,7 @@ export default function SpellTiles({
   answered,
   submittedAnswer,
   isCorrect,
-  buttonStyle = 'candy',
+  buttonStyle = DEFAULT_SPELL_BUTTON_STYLE,
   attempt = 'first',
   onRetryAcknowledged,
   revealedHalf,

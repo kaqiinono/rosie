@@ -1,14 +1,14 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { CandyParticleProvider } from '@rosie/ui'
-import { SpellTiles } from '@rosie/english'
+import { CandyParticleProvider, JELLY_TILE_SIZE_DEFAULT } from '@rosie/ui'
+import { SpellTiles, type SpellButtonStyle } from '@rosie/english'
 
-function setup(word: string) {
+function setup(word: string, buttonStyle?: SpellButtonStyle) {
   const onSubmit = vi.fn<(val: string) => void>()
   const utils = render(
     <CandyParticleProvider>
-      <SpellTiles word={word} onSubmit={onSubmit} answered={false} isCorrect={null} />
+      <SpellTiles word={word} buttonStyle={buttonStyle} onSubmit={onSubmit} answered={false} isCorrect={null} />
     </CandyParticleProvider>,
   )
   return { onSubmit, ...utils }
@@ -32,7 +32,7 @@ function findSpaceTile(): HTMLButtonElement {
 }
 
 describe('SpellTiles', () => {
-  it('does not mount a full-screen particle canvas when a spelling letter is tapped', async () => {
+  it('uses a local particle canvas when a candy letter is tapped', async () => {
     const user = userEvent.setup()
     const context = {} as CanvasRenderingContext2D
     const getContext = vi
@@ -41,7 +41,7 @@ describe('SpellTiles', () => {
     const requestAnimationFrame = vi
       .spyOn(window, 'requestAnimationFrame')
       .mockReturnValue(1)
-    const { unmount } = setup('abc')
+    const { unmount } = setup('abc', 'candy')
 
     expect(document.querySelector('canvas')).toBeNull()
     await clickPoolLetter(user, 'a')
@@ -144,6 +144,11 @@ describe('SpellTiles', () => {
 })
 
 describe('spelling trays', () => {
+  it.each([undefined, 1, 2, 3, 5, 6] as const)('defaults to jelly for spelling level %s', spellingLevel => {
+    render(<SpellTiles word="cat" spellingLevel={spellingLevel} onSubmit={vi.fn()} answered={false} isCorrect={null} />)
+    expect(screen.getByRole('button', { name: 'c' })).toHaveClass(JELLY_TILE_SIZE_DEFAULT)
+  })
+
   it.each(['candy', 'jelly'] as const)('does not show sick in answer order with the %s preference', async buttonStyle => {
     // This pair seed leaves s, i, ck in their original order after the initial shuffle.
     const user = userEvent.setup()
@@ -226,8 +231,8 @@ describe('combination spelling layout', () => {
     }
   })
 
-  it('preserves the candy tray for a letter gap even when a spelling level is supplied', () => {
-    render(<SpellTiles word="book" spellingLevel={4} letterGap={{ mask: 'b__k', mode: 'letters' }}
+  it('preserves explicitly selected candy for a letter gap even when a spelling level is supplied', () => {
+    render(<SpellTiles word="book" spellingLevel={4} buttonStyle="candy" letterGap={{ mask: 'b__k', mode: 'letters' }}
       onSubmit={vi.fn()} answered={false} isCorrect={null} />)
     expect(screen.getByRole('button', { name: 'o' }).querySelector('svg')).not.toBeNull()
   })

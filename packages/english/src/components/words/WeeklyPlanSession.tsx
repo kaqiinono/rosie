@@ -42,7 +42,7 @@ import {
   fmtDate,
   fmtWeekRange,
   englishPlanDisplayName,
-  lessonChipTag,
+  type DailySessionWord,
 } from '../../utils/english-helpers'
 import { getWordMasteryLevel, MASTERY_ICON } from '@rosie/core'
 import { findPassage, findSentenceForWord } from '../../utils/reading-data'
@@ -59,6 +59,7 @@ import MasteryStatusPanel from './MasteryStatusPanel'
 import StudyPhase from './StudyPhase'
 import DoneSummary from './DoneSummary'
 import EnglishPlanProgressHelp from './EnglishPlanProgressHelp'
+import PlanWordList from './PlanWordList'
 import WeeklyPlanDayGrid from './WeeklyPlanDayGrid'
 import WeeklyPlanActions from './WeeklyPlanActions'
 import { useAuth } from '@rosie/core'
@@ -1008,18 +1009,24 @@ export default function WeeklyPlanSession({
 
   const planClassification = useMemo(() => classifyPlanWords(plan, vocab), [plan, vocab])
 
-  const configuredProgress = plan.practice && selectedDate ? configuredPlanProgress(plan, selectedDate) : null
+  const pendingSessionSnap = phase === 'week-view' ? getPendingSession() : null
+  const progressDate = (embedded && startDate) || selectedDate || plan.weekStart
+  const configuredProgress = plan.practice && (phase === 'week-view' || phase === 'done')
+    ? configuredPlanProgress(
+        phase === 'week-view' ? { ...plan, pendingSession: pendingSessionSnap ?? undefined } : plan,
+        progressDate,
+      )
+    : null
 
   const { consolidateTotal, consolidateMet } = useMemo(() => {
     if (configuredProgress) {
-      return { consolidateTotal: configuredProgress.requiredTotal,
-        consolidateMet: isDailyPlan ? configuredProgress.requiredSpelled : configuredProgress.requiredMastered }
+      return { consolidateTotal: configuredProgress.totalCount, consolidateMet: configuredProgress.practisedCount }
     }
     const keys: string[] = []
     for (const [k, kind] of planClassification) if (kind === 'consolidate') keys.push(k)
     const met = keys.filter((k) => (masteryMap[planWordLegacyKey(k)]?.stage ?? 0) >= 2).length
     return { consolidateTotal: keys.length, consolidateMet: met }
-  }, [planClassification, masteryMap, configuredProgress, isDailyPlan])
+  }, [planClassification, masteryMap, configuredProgress])
 
   const isLastDayToday = plan.days[plan.days.length - 1]?.date === todayStr()
   const showSundayBanner = !plan.practice && !isDailyPlan && isLastDayToday && consolidateTotal - consolidateMet > 0
@@ -1037,10 +1044,10 @@ export default function WeeklyPlanSession({
   // ── WEEK VIEW ────────────────────────────────────────────────────────────
   if (phase === 'week-view') {
     if (embedded && startDate) {
-      const pending = getPendingSession()
+      const pending = pendingSessionSnap
       const resume = pending?.selectedDate === startDate
       const available = buildSessionWords(startDate).length > 0
-      const summary = plan.practice ? configuredPlanProgress(plan, startDate) : null
+      const summary = configuredProgress
       return <Flex direction="column" gap="3" p="4" width="100%">
         <Text size="4" weight="bold">{englishPlanDisplayName(plan)} · {fmtDate(startDate)}</Text>
         {stashToast && <Text role="status">{stashToast}</Text>}
@@ -1065,8 +1072,7 @@ export default function WeeklyPlanSession({
     }
     const today = todayStr()
     const singleDay = isDailyPlan && plan.days.length === 1 ? plan.days[0] : undefined
-    const weeklyTotal = [...planClassification.values()].filter(kind => kind === 'consolidate').length
-    const pendingSessionSnap = getPendingSession()
+    const weeklyTotal = consolidateTotal
     const hasPendingResume = pendingSessionSnap !== null && !otherDatePending
     const pendingDate = pendingSessionSnap?.selectedDate ?? selectedDate
     const pendingDayIndex = pendingDate ? plan.days.findIndex((d) => d.date === pendingDate) : -1
@@ -1169,9 +1175,10 @@ export default function WeeklyPlanSession({
             {weeklyTotal > 0 && (
               <div className="mt-3 rounded-[12px] border border-[var(--wm-border)] bg-[var(--wm-surface2)] px-4 py-2.5">
                 <div className="mb-1.5 flex items-center justify-between text-sm font-bold">
-                  <span className="text-[#93c5fd]">{plan.practice
-                    ? (isDailyPlan ? '当天独立默写' : '必做词两日默写达标')
-                    : isDailyPlan ? '日计划必记达标' : '本周必记达标'}</span>
+                  <span className="text-[#93c5fd]">
+                    {configuredProgress ? '计划累计已练' : isDailyPlan ? '日计划必记达标' : '本周必记达标'}
+                    {Boolean(configuredProgress?.startedCount) && ` · ${configuredProgress?.startedCount} 词进行中`}
+                  </span>
                   <span className="text-[var(--wm-text-dim)]">
                     {consolidateMet} / {weeklyTotal}
                   </span>
@@ -1219,7 +1226,7 @@ export default function WeeklyPlanSession({
               ) : <Text role="status">正在读取单词练习等级…</Text>
               const isDone = plan.progress[selectedDate]?.quizDone === true
               const session = getDailySessionWords(plan, vocab, masteryMap, dayIndex)
-              const progress = plan.practice ? configuredPlanProgress(plan, selectedDate) : null
+              const progress = configuredProgress
               const levels = savedLevels ? planPairProgress(plan, session, savedLevels) : null
               const consolidateList = session.filter((s) => s.kind === 'consolidate').map(word => {
                 if (!progress) return word
@@ -1228,6 +1235,12 @@ export default function WeeklyPlanSession({
               })
               const previewList = session.filter(s => s.kind === 'preview' &&
                 (!progress?.previewAccess.progressive || progress.previewAccess.unlocked.has(assignmentKey(s.entry))))
+              const wordItem = (word: DailySessionWord) => {
+                const key = assignmentKey(word.entry)
+                const stage = levels?.get(key)
+                const mastery = getWordMasteryLevel(masteryMap[wordKey(word.entry)]?.correct ?? 0)
+                return { ...word, key, stage, icon: MASTERY_ICON[mastery] }
+              }
               const metCount = consolidateList.filter((s) => s.met).length
               const total = consolidateList.length + previewList.length
               // Mixed lessons use the union of the two sets of formats, once per word.
@@ -1260,6 +1273,9 @@ export default function WeeklyPlanSession({
                     <span className="rounded-full border border-[rgba(96,165,250,.3)] bg-[rgba(96,165,250,.15)] px-2 py-0.5 text-xs font-bold text-[#93c5fd]">
                       {progress ? `必做已练 ${progress.requiredPractised}/${progress.requiredToday}` : `必记 ${consolidateList.length}（已达标 ${metCount}）`}
                     </span>
+                    {paired && consolidateList.length > 0 && (
+                      <Text size="1" color="green" weight="bold">进阶达标 {metCount}</Text>
+                    )}
                     {(previewList.length > 0 || progress?.previewAccess.progressive) && (
                       <span className="rounded-full border border-[rgba(249,115,22,.3)] bg-[rgba(249,115,22,.15)] px-2 py-0.5 text-[.65rem] font-bold text-[#fb923c]">
                         {progress?.previewAccess.progressive ? <PreviewUnlockProgress progress={progress} />
@@ -1273,75 +1289,10 @@ export default function WeeklyPlanSession({
                     )}
                   </div>
 
-                  {consolidateList.length > 0 && (
-                    <div className="mb-3">
-                      <div className="mb-2 text-sm font-bold text-[#93c5fd] uppercase">
-                        必记 · {consolidateList.length} 词{plan.practice && ` · ${requiredQuestions} 题`} ·{' '}
-                        {paired ? `进阶达标 ${metCount}` : progress && isDailyPlan ? `独立默写 ${progress.requiredSpelled}`
-                          : `${progress ? '两日默写达标' : '已达标'} ${metCount}`}
-                      </div>
-                      <div className="flex flex-wrap gap-1.5">
-                        {consolidateList.map((s) => {
-                          const stage = levels?.get(assignmentKey(s.entry))
-                          const level = getWordMasteryLevel(
-                            masteryMap[wordKey(s.entry)]?.correct ?? 0,
-                          )
-                          return (
-                            <span
-                              key={assignmentKey(s.entry)}
-                              className={`inline-flex max-w-full flex-col items-center gap-1 rounded-xl border px-3 py-2 [overflow-wrap:anywhere] ${
-                                s.met
-                                  ? 'border-[rgba(74,222,128,.4)] bg-[rgba(74,222,128,.1)] text-[#86efac]'
-                                  : 'border-[rgba(96,165,250,.35)] bg-[rgba(96,165,250,.08)] text-[#93c5fd]'
-                              }`}
-                            >
-                              <span className="inline-flex items-center text-[0.875rem] leading-tight font-bold">
-                                {stage ? <span className="mr-1 text-xs whitespace-nowrap">{levelLabel(stage)}</span> : level > 0 && (
-                                  <span className="mr-1 text-[.65rem]">{MASTERY_ICON[level]}</span>
-                                )}
-                                {s.entry.word}
-                              </span>
-                              <span className="text-[.68rem] leading-none font-bold opacity-85">
-                                {lessonChipTag(s.entry.unit, s.entry.lesson)}
-                              </span>
-                            </span>
-                          )
-                        })}
-                      </div>
-                    </div>
-                  )}
-
-                  {previewList.length > 0 && (
-                    <div className="mb-3">
-                      <div className="mb-2 text-sm font-bold text-[#fb923c] uppercase">
-                        预习 · {previewList.length} 词{plan.practice && ` · ${previewQuestions} 题`}
-                      </div>
-                      <div className="flex flex-wrap gap-1.5">
-                        {previewList.map((s) => {
-                          const stage = levels?.get(assignmentKey(s.entry))
-                          const level = getWordMasteryLevel(
-                            masteryMap[wordKey(s.entry)]?.correct ?? 0,
-                          )
-                          return (
-                            <span
-                              key={assignmentKey(s.entry)}
-                              className="inline-flex flex-col items-center rounded-2xl border-[1.5px] border-[rgba(249,115,22,.4)] bg-[rgba(249,115,22,.08)] px-2.5 py-1 text-[#fb923c]"
-                            >
-                              <span className="inline-flex items-center text-[0.875rem] leading-tight font-bold">
-                                {stage ? <span className="mr-1 text-xs whitespace-nowrap">{levelLabel(stage)}</span> : level > 0 && (
-                                  <span className="mr-1 text-[.65rem]">{MASTERY_ICON[level]}</span>
-                                )}
-                                {s.entry.word}
-                              </span>
-                              <span className="text-[.68rem] leading-none font-bold opacity-85">
-                                {lessonChipTag(s.entry.unit, s.entry.lesson)}
-                              </span>
-                            </span>
-                          )
-                        })}
-                      </div>
-                    </div>
-                  )}
+                  <PlanWordList groups={[
+                    { items: consolidateList.map(wordItem), questions: plan.practice && requiredQuestions },
+                    { items: previewList.map(wordItem), questions: plan.practice && previewQuestions },
+                  ]} />
 
                   {total === 0 && (
                     <div className="mb-4 text-[1.125rem] text-[var(--wm-text-dim)]">暂无单词</div>
@@ -1353,8 +1304,9 @@ export default function WeeklyPlanSession({
                         <Text size="2">{plan.practice.mode === 'adaptive' ? '按掌握度进阶' : plan.practice.mode === 'all' ? '全覆盖题型' : '每词随机出一种题型'}</Text>
                         <EnglishPlanProgressHelp daily={isDailyPlan} adaptive={paired} />
                       </Flex>
-                      {progress && !isDailyPlan && <Text size="2">
-                        必做词两日默写达标 {progress.requiredMastered}/{progress.requiredTotal}
+                      {progress && progress.requiredTotal > 0 && <Text size="2">
+                        {isDailyPlan ? `当天独立默写 ${progress.requiredSpelled}/${progress.requiredToday}`
+                          : `必做词两日默写达标 ${progress.requiredMastered}/${progress.requiredTotal}`}
                       </Text>}
                       {progress?.previewAccess.progressive && <Text size="2">
                         {progress.previewAccess.dynamic
@@ -1518,6 +1470,7 @@ export default function WeeklyPlanSession({
           vocab={vocab}
           masteryMap={masteryMap}
           orderedWordsInScope={planOrderedVocab}
+          planActivity={configuredProgress?.activity}
           panelTitle={isDailyPlan ? '日计划词汇学习状态' : '本周词汇学习状态'}
         />
       </>
@@ -1790,6 +1743,7 @@ export default function WeeklyPlanSession({
           vocab={vocab}
           masteryMap={masteryMap}
           orderedWordsInScope={planOrderedVocab}
+          planActivity={configuredProgress?.activity}
           panelTitle={isDailyPlan ? '日计划词汇学习状态' : '本周词汇学习状态'}
         />
       </>

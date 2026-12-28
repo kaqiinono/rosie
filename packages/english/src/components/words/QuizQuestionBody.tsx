@@ -41,7 +41,7 @@ interface QuizQuestionBodyProps {
   onHelpReveal?: () => void
   /** Marks assistance without advancing the letter-reveal hint. */
   onMagicReveal?: () => void
-  /** Type C 拼写题字母池按钮样式：'candy' = SVG 水果（默认），'jelly' = 圆角果冻砖 */
+  /** 默写题的字母砖样式，默认使用果冻砖。 */
   spellButtonStyle?: SpellButtonStyle
   /** 日计划和多日计划的独立默写由学生确认提交。 */
   hideSpellingLength?: boolean

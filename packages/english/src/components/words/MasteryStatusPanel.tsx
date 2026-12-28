@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from 'react'
 import type { WordEntry, WordMasteryInfo, WordMasteryMap } from '@rosie/core'
-import { wordKey } from '../../utils/english-helpers'
+import type { PlanActivity } from '../../utils/configuredEnglishPlan'
+import { planWordKey, wordKey } from '../../utils/english-helpers'
 import { useTodayStr, ensureStageInit, isGraduated, MASTERY_ICON, getWordMasteryLevel } from '@rosie/core'
 import { Button } from '@rosie/ui/themes'
 
@@ -21,6 +22,7 @@ interface MasteryStatusPanelProps {
    * When omitted, every word in `vocab` that has a mastery record is listed (global practiced view).
    */
   orderedWordsInScope?: WordEntry[]
+  planActivity?: PlanActivity
   layout?: MasteryStatusPanelLayout
   className?: string
   /** Rows per page when the table is expanded. Default 20. */
@@ -53,6 +55,7 @@ export default function MasteryStatusPanel({
   masteryMap,
   panelTitle = '词汇学习状态',
   orderedWordsInScope,
+  planActivity,
   layout = 'collapsible',
   className,
   pageSize = DEFAULT_PAGE_SIZE,
@@ -120,8 +123,14 @@ export default function MasteryStatusPanel({
   const graduatedCount = rows.filter(
     (r): r is Extract<PanelRow, { unpracticed: false }> => !r.unpracticed && r.graduated,
   ).length
-  const practicedCount = rows.filter((r) => !r.unpracticed).length
-  const pendingInScopeCount = rows.length - practicedCount
+  const status = (word: WordEntry) => {
+    if (!planActivity) return null
+    const key = planWordKey(planActivity, word)
+    return planActivity.practised.has(key) ? '已练' : planActivity.started.has(key) ? '进行中' : '待练'
+  }
+  const practicedCount = rows.filter(r => planActivity ? status(r.w) === '已练' : !r.unpracticed).length
+  const startedCount = planActivity ? rows.filter(r => status(r.w) === '进行中').length : 0
+  const pendingInScopeCount = rows.length - practicedCount - startedCount
 
   const dueTodayCount = rows.filter(
     (r): r is Extract<PanelRow, { unpracticed: false }> =>
@@ -162,16 +171,18 @@ export default function MasteryStatusPanel({
                 复习记录
               </th>
               <th className="px-4 py-2 text-center text-[10px] font-bold tracking-wider text-[var(--wm-text-dim)]">
-                状态
+                {planActivity ? '本计划' : '状态'}
               </th>
             </tr>
           </thead>
           <tbody>
             {pageRows.map((row) => {
+              const key = planActivity ? planWordKey(planActivity, row.w) : wordKey(row.w)
+              const planStatus = status(row.w)
               if (row.unpracticed) {
                 const w = row.w
                 return (
-                  <tr key={wordKey(w)} className="border-t border-[var(--wm-border)]">
+                  <tr key={key} className="border-t border-[var(--wm-border)]">
                     <td className="px-4 py-2 font-bold text-[var(--wm-text)]">{w.word}</td>
                     <td className="px-3 py-2 text-[11px] text-[var(--wm-text-dim)]">
                       {w.unit.replace(/\D+(\d+)/, 'U$1')} {w.lesson.replace(/\D+(\d+)/, 'L$1')}
@@ -184,7 +195,7 @@ export default function MasteryStatusPanel({
                       —
                     </td>
                     <td className="px-4 py-2 text-center text-[10px] text-[var(--wm-text-dim)]">
-                      未练习
+                      {planStatus ?? '未练习'}
                     </td>
                   </tr>
                 )
@@ -193,7 +204,7 @@ export default function MasteryStatusPanel({
               const level = getWordMasteryLevel(m.correct ?? 0)
               return (
                 <tr
-                  key={wordKey(w)}
+                  key={key}
                   className="border-t border-[var(--wm-border)]"
                   style={{ opacity: graduated ? 0.6 : 1 }}
                 >
@@ -244,13 +255,13 @@ export default function MasteryStatusPanel({
                     </div>
                   </td>
                   <td className="px-4 py-2 text-center">
-                    {graduated ? (
+                    {planStatus ?? (graduated ? (
                       <span className="text-[10px] font-bold text-green-400">✓ 毕业</span>
                     ) : m.isHard ? (
                       <span className="text-[10px] font-bold text-red-400">🔥 难</span>
                     ) : (
                       <span className="text-[var(--wm-text-dim)]">—</span>
-                    )}
+                    ))}
                   </td>
                 </tr>
               )
@@ -315,6 +326,10 @@ export default function MasteryStatusPanel({
         已练 <strong className="text-[#93c5fd]">{practicedCount}</strong>
       </span>
       <span className="text-[var(--wm-border)]">·</span>
+      {startedCount > 0 && <>
+        <span>进行中 <strong className="text-[var(--wm-text)]">{startedCount}</strong></span>
+        <span className="text-[var(--wm-border)]">·</span>
+      </>}
       <span>
         待练{' '}
         <strong className={pendingInScopeCount > 0 ? 'text-[#fbbf24]' : 'text-[var(--wm-text)]'}>

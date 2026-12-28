@@ -151,6 +151,11 @@ export function configuredRoundWords(
   return [...weak, ...review.sort(oldestFirst).slice(0, Math.max(1, review.length - additions.length)), ...additions]
 }
 
+export type PlanActivity = Pick<WeeklyPlan, 'dailyWordEntryIds'> & {
+  practised: ReadonlySet<string>
+  started: ReadonlySet<string>
+}
+
 export function configuredPlanProgress(plan: WeeklyPlan, date: string) {
   const day = configuredDayWords(plan, date)
   const previewAccess = configuredPreviewAccess(plan, date)
@@ -158,13 +163,49 @@ export function configuredPlanProgress(plan: WeeklyPlan, date: string) {
   const planKeys = new Set(plan.days.flatMap(item => item.newWordKeys))
   const required = [...planKeys].filter(key => plan.wordKinds?.[key] !== 'preview')
   const preview = [...planKeys].filter(key => plan.wordKinds?.[key] === 'preview')
-  const pending = plan.pendingSession?.quizResults.flatMap(result => result.planAttempt ? [result.planAttempt] : []) ?? []
-  const attempts = completedPlanAttempts([...attemptsForPlan(plan), ...pending])
-  const todayAttempts = completedPlanAttempts([
-    ...(plan.progress[date]?.wordAttempts ?? []),
-    ...(plan.pendingSession?.selectedDate === date ? pending : []),
-  ])
-  const todayPractised = new Set(todayAttempts.map(answer => answer.key))
+  // Keep plan coverage separate from global mastery and independent spelling.
+  // A first pass is visible, but only matching slots on one assignment earn credit.
+  const practised = new Set<string>()
+  const started = new Set<string>()
+  const attempts: EnglishPlanAttempt[] = []
+  const todayPractised = new Set<string>()
+  let todayAttempts: EnglishPlanAttempt[] = []
+  const pending = plan.pendingSession
+  const dates = new Set(Object.keys(plan.progress))
+  if (pending) dates.add(pending.selectedDate)
+  for (const assignedDate of dates) {
+    const saved = plan.progress[assignedDate]
+    const recorded = Array.isArray(saved?.wordAttempts) ? saved.wordAttempts : []
+    const draft = pending?.selectedDate === assignedDate
+      ? pending.quizResults.flatMap(result => result.planAttempt ? [result.planAttempt] : []) : []
+    const answers = [...recorded, ...draft].filter(answer => {
+      const id = plan.dailyWordEntryIds?.[answer.key]
+      return planKeys.has(answer.key) && (!id || !answer.wordEntryId || id === answer.wordEntryId)
+    })
+    const complete = completedPlanAttempts(answers)
+    if (assignedDate === date) todayAttempts = complete
+    for (const answer of answers) started.add(answer.key)
+    for (const answer of complete) {
+      practised.add(answer.key)
+      if (assignedDate === date) todayPractised.add(answer.key)
+    }
+    attempts.push(...complete)
+    // Older submissions only recorded completion of a group. Never infer
+    // dictation, unlocked previews, or a correct answer from that flag.
+    if (!saved?.wordAttempts && (saved?.consolidateDone || saved?.previewDone)) {
+      const scope = configuredDayWords(plan, assignedDate)
+      const covered = [
+        ...(saved.consolidateDone ? scope.required : []),
+        ...(!scope.dynamic && saved.previewDone ? scope.preview : []),
+      ]
+      for (const key of covered) {
+        practised.add(key)
+        if (assignedDate === date) todayPractised.add(key)
+      }
+    }
+  }
+  for (const key of practised) started.delete(key)
+  const activity: PlanActivity = { practised, started, dailyWordEntryIds: plan.dailyWordEntryIds }
   const todaySpelling = new Set(todayAttempts
     .filter(answer => independentSpelling(answer) && answer.correct).map(answer => answer.key))
   const passedPreview = new Set(attempts.filter(previewCovered).map(answer => answer.key))
@@ -183,6 +224,10 @@ export function configuredPlanProgress(plan: WeeklyPlan, date: string) {
   })
   return {
     previewAccess,
+    activity,
+    practisedCount: practised.size,
+    startedCount: started.size,
+    totalCount: planKeys.size,
     requiredToday: day.required.length,
     requiredPractised: day.required.filter(key => todayPractised.has(key)).length,
     requiredSpelled: day.required.filter(key => todaySpelling.has(key)).length,

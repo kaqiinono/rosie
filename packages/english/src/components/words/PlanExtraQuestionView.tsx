@@ -38,7 +38,7 @@ export default function PlanExtraQuestionView({ question, word, owner, disabled,
         attempt={disabled ? 'done' : wrongChoices?.size ? 'retry' : 'first'} externalFeedback word={question.answer}
         entry={word} pairId={question.pair?.id} spellingLevel={question.spellingLevel}
         letterGap={{ mask: question.mask, mode: 'letters', previousAnswer: wrongChoices?.values().next().value }}
-        answered={disabled} submittedAnswer={selected} isCorrect={correct} buttonStyle={showPronunciation ? buttonStyle : 'candy'} onSubmit={onAnswer} />
+        answered={disabled} submittedAnswer={selected} isCorrect={correct} buttonStyle={buttonStyle} onSubmit={onAnswer} />
       {correct && <Text role="status" align="center" color="green" weight="bold">答对了！</Text>}
     </> : <>
       <Text size="4" className="leading-relaxed [overflow-wrap:anywhere]">{question.prompt}</Text>

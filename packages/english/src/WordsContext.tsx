@@ -4,7 +4,7 @@ import React, { createContext, useContext, useState, useMemo, useEffect, useCall
 import type { Dispatch, SetStateAction } from 'react'
 import type { User } from '@supabase/supabase-js'
 import type { EnglishPlanQuizType, WordEntry, WordMasteryMap, WordPracticeResult, WordVocabType } from '@rosie/core'
-import type { SpellButtonStyle } from './components/words/SpellTiles'
+import { DEFAULT_SPELL_BUTTON_STYLE, type SpellButtonStyle } from './components/words/spellButtonStyle'
 import type { MasteryLevel } from '@rosie/core'
 import { getWordMasteryLevel } from '@rosie/core'
 import { useAuth } from '@rosie/core'
@@ -50,7 +50,7 @@ interface WordsContextValue {
   setPracticeTypes: Dispatch<SetStateAction<EnglishPlanQuizType[]>>
   previewCards: boolean
   setPreviewCards: Dispatch<SetStateAction<boolean>>
-  /** Type-C 拼写题字母池按钮样式（共享，跨练习入口） */
+  /** 默写和挖空题共用的字母砖样式。 */
   practiceButtonStyle: SpellButtonStyle
   setPracticeButtonStyle: Dispatch<SetStateAction<SpellButtonStyle>>
 }
@@ -104,7 +104,7 @@ export function WordsProvider({
   const [practiceTypes, setPracticeTypes] = useState<EnglishPlanQuizType[]>(['A', 'B'])
   const [practiceOverride, setPracticeOverride] = useState<WordEntry[] | null>(null)
   const [previewCards, setPreviewCards] = useState(false)
-  const [practiceButtonStyle, setPracticeButtonStyle] = useState<SpellButtonStyle>('candy')
+  const [practiceButtonStyle, setPracticeButtonStyle] = useState<SpellButtonStyle>(DEFAULT_SPELL_BUTTON_STYLE)
 
   const stageIndex = useStageIndex(stageMode ? user : null)
 

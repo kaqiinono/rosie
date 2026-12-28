@@ -21,6 +21,13 @@ export default function EnglishPlanProgressHelp({ daily, adaptive }: { daily: bo
       <Popover.Content align="start" size="1" width="20rem" maxWidth="calc(100vw - 32px)" aria-label="单词计划进度说明">
         <dl className="m-0 grid gap-3">
           <div>
+            <dt><Text size="2" weight="bold">计划累计已练</Text></dt>
+            <dd className="m-0"><Text size="2" color="gray">
+              本计划中练完的必记词和预习词，每词只算一次。{!daily && '换天后保留累计数，当天任务单独计算。'}
+              {adaptive && '双题只答了一题时显示进行中。'}
+            </Text></dd>
+          </div>
+          <div>
             <dt><Text size="2" weight="bold">必做已练</Text></dt>
             <dd className="m-0"><Text size="2" color="gray">
               {adaptive ? '答完这个词本轮的题就算已练。未达标词两题，已达标词一题，答错也计入。'
@@ -29,7 +36,12 @@ export default function EnglishPlanProgressHelp({ daily, adaptive }: { daily: bo
           </div>
           {adaptive && <div>
             <dt><Text size="2" weight="bold">单词等级与进阶达标</Text></dt>
-            <dd className="m-0"><EnglishPlanLevelRule /></dd>
+            <dd className="m-0">
+              <Text as="p" size="2" color="gray" mb="1">
+                词块底部亮几格就是几级，✓ 表示进阶达标。点单词可看等级和课次，切换到「明细」可逐词对照。U6L1 表示第 6 单元第 1 课。
+              </Text>
+              <EnglishPlanLevelRule />
+            </dd>
           </div>}
           <div>
             <dt><Text size="2" weight="bold">{daily ? '独立默写' : '两日默写达标'}</Text></dt>

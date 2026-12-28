@@ -211,8 +211,9 @@ dictation qualifies as independent spelling. Built-in letter groups in C4/C5 all
 advancement without independent spelling credit. Five-box Stage 5 and Boss always check L6.
 Preserve the selected level on saved slots. See `apps/web/tests/english-spelling-training.test.ts`.
 
-C4 组合拼写 uses jelly tiles with a uniform font. Widen each tile to fit its
-whole group and retain its width when spent. Other modes keep their tray preference.
+Spelling and letter gaps default to jelly tiles and honor the selected style.
+C4 组合拼写 always uses jelly tiles with a uniform font. Widen each tile to fit its
+whole group and retain its width when spent.
 C4 consumes each phonics tile according to its count in the accepted spellings.
 Shuffle once per question and avoid showing accepted spellings in answer order,
 including the remaining tiles after a prefilled hint. Keep tile positions stable.

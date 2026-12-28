@@ -2173,6 +2173,7 @@ export default function AdaptivePlanSession({
               question={currentQuestion}
               word={currentQuestion.word}
               owner={user?.id}
+              buttonStyle={practiceButtonStyle}
               disabled={runner.answered}
               wrongChoices={runner.wrongChoices}
               selected={runner.selected}

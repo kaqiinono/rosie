@@ -3,11 +3,11 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { businessDate, useTodayStr, useAuth } from '@rosie/core'
+import { businessDate, PRACTICE_PENDING_CHANGED_EVENT, useTodayStr, useAuth } from '@rosie/core'
 import { useWeeklyPlan } from '@rosie/english/hooks/useWeeklyPlan'
 import { useAdaptiveTodayProgress } from '@rosie/english/hooks/useAdaptiveTodayProgress'
 import { englishPlanDayCompleted, weeklyPlanForDate } from '@rosie/english/utils/englishPlanDate'
-import { configuredPlanProgress } from '@rosie/english/utils/configuredEnglishPlan'
+import { englishCardProgress } from './englishCardProgress'
 import WritingToday from '@rosie/english/writing/planning/WritingToday'
 import { useMathWeeklyPlan } from '@rosie/math-kit/hooks/useMathWeeklyPlan'
 import { mathAssignmentsForDate } from '@rosie/math-kit/utils/math-helpers'
@@ -96,7 +96,21 @@ export function useTodayPlanOverview(date?: string) {
   const englishToday = englishPlan?.days.find((d) => d.date === today)
   const englishProgress = englishPlan?.progress[today]
   const newWordKeys = englishToday?.newWordKeys ?? []
-  const configured = englishPlan?.practice ? configuredPlanProgress(englishPlan, today) : null
+  // Clearing a device-only draft does not change the cloud plan object.
+  const [, refreshDraft] = useState(0)
+  useEffect(() => {
+    if (!englishPlan?.practice || !user?.id) return
+    const refresh = () => refreshDraft(value => value + 1)
+    window.addEventListener('storage', refresh)
+    window.addEventListener(PRACTICE_PENDING_CHANGED_EVENT, refresh)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      window.removeEventListener('storage', refresh)
+      window.removeEventListener(PRACTICE_PENDING_CHANGED_EVENT, refresh)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [englishPlan?.practice, user?.id])
+  const configured = englishPlan?.practice ? englishCardProgress(englishPlan, today, user?.id) : null
   const englishDone = englishPlan ? englishPlanDayCompleted(englishPlan, today) : false
 
   // Math: today's required problems
@@ -224,7 +238,7 @@ export function useTodayPlanOverview(date?: string) {
           ? (adaptiveToday?.done ?? 0)
           : (adaptiveHistoryRow?.newDone ?? 0) + (adaptiveHistoryRow?.reviewDone ?? 0)
         : configured
-          ? (configured.requiredToday ? configured.requiredPractised : configured.previewPractised)
+          ? configured.doneCount
           : englishDone
           ? newWordKeys.length
           : 0,
@@ -233,9 +247,10 @@ export function useTodayPlanOverview(date?: string) {
           ? (adaptiveToday?.total ?? overviewAdaptive.newWordsPerDay)
           : (adaptiveHistoryRow?.newGoal ?? 0) + (adaptiveHistoryRow?.reviewGoal ?? 0)
         : configured
-          ? (configured.requiredToday || configured.previewToday)
+          ? configured.total
           : newWordKeys.length,
-      lastScore: overviewAdaptive ? undefined : englishProgress?.lastScore,
+      unit: configured?.unit,
+      lastScore: overviewAdaptive || configured ? undefined : englishProgress?.lastScore,
       allDone: overviewAdaptive
         ? isActualToday
           ? (adaptiveToday?.allDone ?? false)
@@ -251,15 +266,7 @@ export function useTodayPlanOverview(date?: string) {
           : adaptiveHistoryRow
             ? `自适应 · 新学 ${adaptiveHistoryRow.newDone}/${adaptiveHistoryRow.newGoal} · 复习 ${adaptiveHistoryRow.reviewDone}/${adaptiveHistoryRow.reviewGoal}`
             : undefined
-        : configured
-          ? [
-            englishPlan?.planKind === 'daily' ? '日计划' : '多日计划',
-            ...(configured.requiredTotal ? [englishPlan?.planKind === 'daily'
-              ? `独立默写 ${configured.requiredSpelled}/${configured.requiredToday}`
-              : `必做达标 ${configured.requiredMastered}/${configured.requiredTotal}`] : []),
-            ...(configured.previewTotal ? [`预习覆盖 ${configured.previewCovered}/${configured.previewTotal}`] : []),
-          ].join(' · ')
-          : englishPlan?.planKind === 'daily' ? '日计划' : undefined,
+        : configured?.subtitle ?? (englishPlan?.planKind === 'daily' ? '日计划' : undefined),
     },
     math: {
       done: mathDoneCount,

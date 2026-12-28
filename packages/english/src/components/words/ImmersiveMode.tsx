@@ -37,7 +37,7 @@ interface ImmersiveModeProps {
   mode: ImmMode
   practiceTypes: EnglishPlanQuizType[]
   wholeLessons?: boolean
-  /** Type-C 拼写题字母池样式（默认 'candy'，'jelly' 切换到圆角果冻砖） */
+  /** 默写和挖空题的字母砖样式，默认使用果冻砖。 */
   spellButtonStyle?: SpellButtonStyle
   onClose: () => void
   onStudyComplete?: () => void
