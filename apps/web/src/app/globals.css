@@ -379,7 +379,7 @@ body:has(> .rosieload-screen) .rosieload-content {
       z-index: 19;
     }
 
-    /* 只移动页面导航，保留弹窗、表格和局部滚动区的吸顶位置。 */
+    /* visual-ok: 仅为已有页面导航适配 iPad 安全区，保留弹窗、表格和局部滚动区的吸顶位置。 */
     & :is(header.fixed, header.sticky, nav.sticky, div.sticky.z-30, div.sticky.z-20).top-0:not([role="dialog"] *, .fixed *) {
       top: var(--app-top-inset);
     }
