@@ -292,7 +292,7 @@ export function TodayPlanOverviewCards({
   onResetToast,
   offlineActions,
 }: TodayPlanOverviewCardsProps & { offlineActions?: Partial<Record<TodayPlanSubjectKey, () => void>> }) {
-  const { user } = useAuth()
+  const userId = useAuth().user?.id
   const day = useTodayStr()
   const [pending, setPending] = useState<PendingGroups | null>(null)
   const trigger = useRef<HTMLButtonElement>(null)
@@ -303,11 +303,11 @@ export function TodayPlanOverviewCards({
   const offline = offlineDraft && offlineDraft.planId === planId && offlineDraft.day === day ? offlineDraft : undefined
 
   useEffect(() => {
-    if (!allowReset || !user || !planId) return
+    if (!allowReset || !userId || !planId) return
     let revision = 0
     const reload = () => {
       const read = ++revision
-      void readOfflineState(user.id).then(state => {
+      void readOfflineState(userId).then(state => {
         if (read === revision) setOfflineDraft(offlineEnglishDraft(state, planId, day))
       }).catch(() => undefined)
     }
@@ -319,33 +319,33 @@ export function TodayPlanOverviewCards({
       window.removeEventListener(OFFLINE_CHANGED, reload)
       document.removeEventListener('visibilitychange', reload)
     }
-  }, [allowReset, user, planId, day])
+  }, [allowReset, userId, planId, day])
 
   const readPending = useCallback(() => {
-    const groups = listTodayPendingBySubject(user?.id, day)
+    const groups = listTodayPendingBySubject(userId, day)
     if (weeklyPlan?.id) {
-      groups.english = weeklyPendingForDay(user?.id, weeklyPlan.id, day,
+      groups.english = weeklyPendingForDay(userId, weeklyPlan.id, day,
         weeklyPlan.pendingSession && exchangeSessionCodes(weeklyPlan.pendingSession))
     } else if (weeklyPlan === null) {
       groups.english = groups.english.filter(entry => entry.kind === 'english_adaptive')
     }
     return groups
-  }, [user?.id, day, weeklyPlan])
+  }, [userId, day, weeklyPlan])
 
   const refreshSync = useCallback(() => setPending(readPending()), [readPending])
 
   useEffect(() => {
     setRequest(null)
-    if (!allowReset || !user) return
+    if (!allowReset || !userId) return
     const reload = () => {
-      if (document.visibilityState === 'visible' && englishWeeklyPlansStore.getSessionData(user.id)) {
-        void englishWeeklyPlansStore.refreshInBackground(user.id).catch(() => undefined)
+      if (document.visibilityState === 'visible' && englishWeeklyPlansStore.getSessionData(userId)) {
+        void englishWeeklyPlansStore.refreshInBackground(userId).catch(() => undefined)
       }
     }
     reload()
     document.addEventListener('visibilitychange', reload)
     return () => document.removeEventListener('visibilitychange', reload)
-  }, [allowReset, day, user, planId])
+  }, [allowReset, day, userId, planId])
 
   useEffect(() => {
     refreshSync()
@@ -363,7 +363,7 @@ export function TodayPlanOverviewCards({
   }, [refreshSync])
 
   const openResetConfirm = (subject: TodayPlanSubjectKey, button: HTMLButtonElement) => {
-    if (!user || resettingKey) return
+    if (!userId || resettingKey) return
     const entries = readPending()[subject]
     const draft = subject === 'english' ? offline : undefined
     if ((!entries.length && !draft) || entries.some(item => item.envelope.awaitingSettlement)) {
@@ -372,12 +372,12 @@ export function TodayPlanOverviewCards({
       return
     }
     trigger.current = button
-    setRequest({ owner: user.id, day, subject, entries, offline: draft })
+    setRequest({ owner: userId, day, subject, entries, offline: draft })
   }
 
   const confirmReset = async () => {
     if (!request || resettingKey) return
-    if (request.day !== todayStr() || request.owner !== user?.id || !isActiveAccount(request.owner)) {
+    if (request.day !== todayStr() || request.owner !== userId || !isActiveAccount(request.owner)) {
       setRequest(null)
       onResetToast?.('账号或日期已变化，请重新查看暂存')
       return
@@ -625,7 +625,7 @@ export function TodayPlanOverviewCards({
         {renderTrailingCard?.(footerDisplay(items.length))}
       </div>
 
-      {request && request.owner === user?.id && request.day === day && (
+      {request && request.owner === userId && request.day === day && (
         <AppDialog open presentation="bottom-drawer" compactBottomDrawer centerBottomDrawerOnDesktop
           returnFocusRef={trigger} closeDisabled={!!resettingKey}
           onOpenChange={open => { if (!open && !resettingKey) setRequest(null) }}
