@@ -20,7 +20,8 @@ ID for each fresh quiz. `PracticePetReward` uses the confirmed moon total for th
 completed round, including extra questions, after any required plan save.
 During practice, `sessionMoons` passes the confirmed round total to the EXP badge.
 Each pair of moons lights one segment and ten moons give one base EXP. Results use
-server daily gains. All A–F answers remain editable until 「提交答案」. In the quiz runner,
+server daily gains. A/B/E/F choices are graded on tap. C/D remain editable until
+「提交答案」. In the quiz runner,
 all correct submissions, including successful retries, advance after 500 ms.
 Review and plan snapshots retain completed spelling during feedback. Resume advances
 without recording the answer again. Final misses show the correct answer and 「下一题」. Hard words and vocabulary review
@@ -210,6 +211,8 @@ dictation qualifies as independent spelling. Built-in letter groups in C4/C5 all
 advancement without independent spelling credit. Five-box Stage 5 and Boss always check L6.
 Preserve the selected level on saved slots. See `apps/web/tests/english-spelling-training.test.ts`.
 
+C4 组合拼写 uses jelly tiles with a uniform font. Widen each tile to fit its
+whole group and retain its width when spent. Other modes keep their tray preference.
 C4 consumes each phonics tile according to its count in the accepted spellings.
 Shuffle once per question and avoid showing accepted spellings in answer order,
 including the remaining tiles after a prefilled hint. Keep tile positions stable.
@@ -504,7 +507,8 @@ primitive with a normalized initial region and inline preview. No direct exams/E
   云端只更新 `progress_data.__rosie_session`，冲突重试保留其他进度。自适应练习按轮次续做。
   日计划和多日计划的在线暂存与离线题包共用 `planAssignmentKey`，覆盖每日词表、课程、词条绑定和题型。
   修改范围后移除不匹配的暂存，保留已提交记录及离线结算队列。只改名称不影响续练。
-  首题未作答、首张词卡未翻页时不自动暂存，主动暂存仍可用。今日计划按账号、计划和练习日期清除。
+  首题未作答、首张词卡未翻页时不自动暂存，主动暂存仍可用。已有暂存时，「回到记忆」及重新开测要同步更新暂存阶段。
+  今日计划按账号、计划和练习日期清除。
   `WeeklyPlanSession` 管理选中日期、练习、暂存恢复与结算。`WeeklyPlanDayGrid` 按排期累计去重后的必记词和预习词，自适应多日混合计划显示累计解锁数，
   再次点选同一天时返回空选择。`WeeklyPlanActions` 根据当天进度与计划类型显示练习入口，只回传所选子任务。
 - **`utils/`** — `english-helpers` (`wordKey`/`shuffle`/`parseWordRows`; re-exports

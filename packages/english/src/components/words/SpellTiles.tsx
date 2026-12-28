@@ -23,7 +23,7 @@ interface SpellTilesProps {
   answered: boolean
   submittedAnswer?: string | null
   isCorrect: boolean | null
-  /** 字母池按钮样式：'candy' = SVG 水果造型（默认），'jelly' = 圆角果冻砖 */
+  /** C4 组合拼写使用等字号果冻砖，其他练习沿用所选样式。 */
   buttonStyle?: SpellButtonStyle
   /** 来自 useQuizRunner 的尝试态；默认 'first' */
   attempt?: 'first' | 'retry' | 'done'
@@ -40,6 +40,11 @@ interface SpellTilesProps {
 
 type CandyPresetKey = keyof typeof CANDY_PRESETS
 const CANDY_TILE_SIZE = 96
+// Size a team by its text. The empty slot uses the same font and padding to keep the tray still.
+const TEAM_TILE_SIZE =
+  'w-max min-w-[clamp(3.75rem,17vw,5.5rem)] h-[clamp(3.5rem,15vw,4.5rem)] shrink-0 ' +
+  'sm:min-w-[clamp(4.5rem,14vw,6.5rem)] sm:h-[clamp(4rem,12vw,5rem)] ' +
+  'px-4 font-nunito text-[clamp(1.55rem,5.5vw,2rem)] font-black whitespace-nowrap'
 
 // Subtle scattered rotations — gives a "bag of candies" feel
 const TILE_ROTATIONS = [-2, 1.5, -1, 2.5, -1.5, 0.5, -2, 1]
@@ -133,7 +138,7 @@ export default function SpellTiles({
       const pool = chunkLevel === 4
         ? avoidCombinationAnswerOrder(shuffled, spellingAnswers, entry, lockedCount)
         : shuffled
-      return buttonStyle === 'jelly'
+      return chunkLevel === 4 || buttonStyle === 'jelly'
         ? { style: 'jelly', pool, tilePresets: pickNonAdjacentJellyPresets(pool.length) }
         : { style: 'candy', pool, tilePresets: pickNonAdjacentCandyPresets(pool.length + 1) }
     }
@@ -491,7 +496,7 @@ export default function SpellTiles({
         <div className="text-center text-sm font-bold text-amber-200">记住了吗？轮到你啦</div>
       )}
 
-      {/* Pool tiles — render mode depends on buttonStyle */}
+      {/* C4 keeps one unbroken tile per team. Other modes use the selected style. */}
       {!answered &&
         (poolState.style === 'candy' ? (
           <div
@@ -499,12 +504,6 @@ export default function SpellTiles({
             style={{ gridTemplateColumns: `repeat(auto-fit, ${CANDY_TILE_SIZE}px)` }}
           >
             {(showSpace ? [...pool, ' '] : pool).map((letter, i) => {
-              if (isSpent(letter)) {
-                return <div key={i} aria-hidden="true" className="grid place-items-center"
-                  style={{ width: CANDY_TILE_SIZE, height: CANDY_TILE_SIZE }}>
-                  <span className="size-16 rounded-3xl border-2 border-dashed border-violet-200/20" />
-                </div>
-              }
               const isSpace = letter === ' '
               const label = isSpace ? '␣' : letter
               return (
@@ -531,16 +530,19 @@ export default function SpellTiles({
         ) : (
           <div className="mt-1 flex w-full flex-wrap items-center justify-center gap-2.5 sm:gap-3">
             {pool.map((letter, i) => isSpent(letter) ? (
-              <span key={i} aria-hidden="true" className={`${JELLY_TILE_SIZE_DEFAULT} rounded-3xl border-2 border-dashed border-violet-200/20`} />
+              <span key={i} aria-hidden="true" className={`${TEAM_TILE_SIZE} rounded-3xl border-2 border-dashed border-violet-200/20`}>
+                <span className="invisible">{letter}</span>
+              </span>
             ) : (
               <JellyButton
                 key={i}
                 preset={poolState.tilePresets[i % poolState.tilePresets.length]}
+                sizeClassName={chunkLevel === 4 ? TEAM_TILE_SIZE : undefined}
                 onClick={() => handlePoolTap(letter)}
                 rotation={TILE_ROTATIONS[i % TILE_ROTATIONS.length]}
                 animationDelay={i * 35}
               >
-                <span className={letter.length > 1 ? 'text-base' : undefined}>{letter}</span>
+                {chunkLevel !== 4 && letter.length > 1 ? <span className="text-base">{letter}</span> : letter}
               </JellyButton>
             ))}
             {showSpace && (isSpent(' ') ? (

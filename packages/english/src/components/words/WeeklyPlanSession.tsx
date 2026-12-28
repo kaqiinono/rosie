@@ -425,17 +425,23 @@ export default function WeeklyPlanSession({
     setPhase('week-view')
   }, [flushCloudNow])
 
+  const previousPhase = useRef(phase)
   // Persist active session to localStorage on every relevant state change.
   // Only clear on completion — returning to week-view (e.g. study ← 返回) must
   // keep the snapshot so leaving the page and coming back resumes progress.
   useEffect(() => {
+    const from = previousPhase.current
+    previousPhase.current = phase
     if (!plan.id) return
     if (phase === 'done') {
       clearLocalSessionSnapshot(user?.id, plan.id, latestSessionAt.current)
       return
     }
-    if (phase === 'week-view' || (!hasProgress && !quizResultBuffer.current.length)) return
     if (phase !== 'study' && phase !== 'quiz') return
+    // 回到记忆 and a subsequent restart replace the saved phase even at index zero.
+    // Opening a fresh card or question still creates no draft.
+    const replacePhase = latestSessionAt.current && from !== phase && (from === 'study' || from === 'quiz')
+    if (!hasProgress && !quizResultBuffer.current.length && !replacePhase) return
     const stash = buildCurrentStash()
     if (stash) {
       latestSessionAt.current = stash.savedAt
@@ -1571,7 +1577,14 @@ export default function WeeklyPlanSession({
           <Button
             onClick={() => {
               setQuizQKeys([])
+              setPairAnswer(undefined)
               setCompletedSpelling(undefined)
+              setLastStarsEarned(0)
+              setHelpClicks({})
+              setReinforcementAppended(false)
+              setMainPassSnapshot(null)
+              setRescueReview(null)
+              setSessionError('')
               setCurQ(0)
               setScore(0)
               quizResultBuffer.current = []

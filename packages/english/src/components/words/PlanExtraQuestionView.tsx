@@ -1,9 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import type { EnglishPlanExtraQuestion, EnglishPlanPair, SpellingLevel, WordEntry } from '@rosie/core'
 import { Check } from '@rosie/ui'
 import { Button, Flex, Text } from '@rosie/ui/themes'
 import SpeakButton from './SpeakButton'
-import WordSubmitButton from './WordSubmitButton'
 import SpellTiles, { type SpellButtonStyle } from './SpellTiles'
 import { PLAN_TYPE_LABELS } from '../../utils/planQuestionMaterials'
 import { isPracticeAnswer } from '../../utils/english-helpers'
@@ -20,7 +19,6 @@ export default function PlanExtraQuestionView({ question, word, owner, disabled,
   buttonStyle?: SpellButtonStyle
   showPronunciation?: boolean
 }) {
-  const [choice, setChoice] = useState<string | null>(null)
   const correct = disabled && selected != null && isPracticeAnswer(selected, { ...question, word }, question.answer)
   useEffect(() => {
     if (owner && question.type === 'D') rememberPhonicsGap(owner, question.answer, question)
@@ -48,20 +46,14 @@ export default function PlanExtraQuestionView({ question, word, owner, disabled,
       <Flex gap="2" wrap="wrap" role="group" aria-label="扩展填空选项">
         {question.options.map(option => {
           const result = selected !== option ? undefined : option === question.answer ? 'correct' : 'wrong'
-          return <Button key={option} type="button" size="3" variant={choice === option ? 'solid' : 'soft'} color="violet"
+          return <Button key={option} type="button" size="3" variant="soft" color="violet"
             className="word-quiz-choice relative min-h-11" data-result={result}
-            aria-pressed={choice === option} disabled={disabled || wrongChoices?.has(option)} onClick={() => setChoice(option)}>
+            aria-pressed={selected === option} disabled={disabled || wrongChoices?.has(option)} onClick={() => onAnswer(option)}>
             {option}
             {result === 'correct' && <Check size={16} strokeWidth={3} className="absolute right-1" aria-label="答对了" />}
           </Button>
         })}
       </Flex>
-      {!disabled && <WordSubmitButton disabled={choice === null}
-        onClick={() => {
-          if (choice === null) return
-          onAnswer(choice)
-          setChoice(null)
-        }} />}
     </>}
   </Flex>
 }

@@ -109,8 +109,7 @@ describe('adaptive plan practice', () => {
   it('pairs recognition with guided spelling at Lv1', async () => {
     const user = await start(1)
     await user.click(await screen.findByRole('button', { name: /tour$/i }))
-    expect(screen.queryByText('答对了')).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: '提交答案' }))
+    expect(screen.queryByRole('button', { name: '提交答案' })).not.toBeInTheDocument()
     await completeSpelling(user, 'C4')
     const saved = await settlement()
     expect(saved.outcomes).toMatchObject([
@@ -155,11 +154,8 @@ describe('adaptive plan practice', () => {
     const choices = await screen.findByRole('group', { name: '扩展填空选项' })
     const wrong = within(choices).getAllByRole('button').filter(button => button.textContent !== entry.word)
     await user.click(wrong[0])
-    expect(wrong[0]).toBeEnabled()
-    await user.click(screen.getByRole('button', { name: '提交答案' }))
     expect(wrong[0]).toBeDisabled()
     await user.click(wrong[1])
-    await user.click(screen.getByRole('button', { name: '提交答案' }))
     await user.click(await screen.findByRole('button', { name: '下一题 →' }))
     await completeSpelling(user, 'C6')
     const saved = await settlement()
@@ -230,7 +226,6 @@ describe('adaptive plan practice', () => {
       const button = await screen.findByRole('button', { name })
       labels.push(button.textContent!.trim())
       await user.click(button)
-      if (!/^C\d$/.test(labels[i])) await user.click(screen.getByRole('button', { name: '提交答案' }))
       await waitFor(() => expect(button).not.toBeInTheDocument())
     }
     expect(labels.slice(0, 2)).toContain('C5')

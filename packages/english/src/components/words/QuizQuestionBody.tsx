@@ -22,7 +22,6 @@ import SpellTiles, { type SpellButtonStyle } from './SpellTiles'
 import PassageHintModal from './PassageHintModal'
 import WordHelpModal from './WordHelpModal'
 import PlanAnswerCard from './PlanAnswerCard'
-import WordSubmitButton from './WordSubmitButton'
 import type { QuizQuestion } from '@rosie/core'
 import type { QuizRunnerState } from './useQuizRunner'
 import { Button } from '@rosie/ui/themes'
@@ -95,7 +94,6 @@ function QuestionBody({
   const isC = question.type === 'C'
   const isPassage = question.type === 'E'
   const isMultiChoice = isA || isB || isPassage
-  const [choice, setChoice] = useState<string | null>(null)
 
   const container = useRef<HTMLDivElement>(null)
   const magicLock = useRef(false)
@@ -384,9 +382,6 @@ function QuestionBody({
               if (result) {
                 cls = ''
                 labelCls = 'text-current'
-              } else if (choice === o.word) {
-                cls = 'border-violet-300 bg-violet-500/25 text-violet-100'
-                labelCls = 'text-violet-200'
               } else if (!externalFeedback && runner.answered && isCorrect) {
                 cls = 'border-emerald-400 bg-emerald-950 text-emerald-200'
                 labelCls = 'text-emerald-200'
@@ -405,13 +400,13 @@ function QuestionBody({
                 <button
                   key={o.word}
                   type="button"
-                  aria-pressed={choice === o.word}
+                  aria-pressed={runner.selected === o.word}
                   data-result={result}
                   data-magic-correct={isCorrect ? true : undefined}
                   disabled={magicBusy || runner.answered || isWrongAttempted}
-                  onClick={() => setChoice(o.word)}
+                  onClick={() => runner.handleMCAnswer(o.word)}
                   className={`word-quiz-choice font-nunito flex cursor-pointer items-start gap-[clamp(.4rem,1.2cqi,.6rem)] rounded-xl border-2 px-[clamp(.6rem,2cqi,.9rem)] py-[clamp(.7rem,2.5cqi,1rem)] text-left text-[clamp(1.2rem,2.2cqi,1rem)] leading-snug font-bold break-words disabled:cursor-default ${cls} ${
-                    !runner.answered && !isWrongAttempted && choice !== o.word
+                    !runner.answered && !isWrongAttempted
                       ? 'hover:border-[#a78bfa] hover:bg-[rgba(167,139,250,.1)]'
                       : ''
                   }`}
@@ -439,17 +434,6 @@ function QuestionBody({
           >
             {retryHintMC}
           </div>
-        )}
-
-        {isMultiChoice && !runner.answered && (
-          <WordSubmitButton
-            disabled={magicBusy || choice === null}
-            onClick={() => {
-              if (choice === null) return
-              runner.handleMCAnswer(choice)
-              setChoice(null)
-            }}
-          />
         )}
 
         {isC && (

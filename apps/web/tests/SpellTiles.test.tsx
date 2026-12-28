@@ -144,7 +144,7 @@ describe('SpellTiles', () => {
 })
 
 describe('spelling trays', () => {
-  it.each(['candy', 'jelly'] as const)('does not show sick in answer order on the %s tray', async buttonStyle => {
+  it.each(['candy', 'jelly'] as const)('does not show sick in answer order with the %s preference', async buttonStyle => {
     // This pair seed leaves s, i, ck in their original order after the initial shuffle.
     const user = userEvent.setup()
     const { container } = render(
@@ -164,7 +164,7 @@ describe('spelling trays', () => {
     expect(order()).toEqual(initial)
   })
 
-  it.each(['candy', 'jelly'] as const)('uses whole %s tiles and restores their original slots', async (buttonStyle) => {
+  it.each(['candy', 'jelly'] as const)('uses whole tiles and restores their original slots with the %s preference', async (buttonStyle) => {
     const user = userEvent.setup()
     const onSubmit = vi.fn()
     const { container } = render(
@@ -212,5 +212,23 @@ describe('spelling trays', () => {
     expect(screen.getAllByRole('button')).toEqual(buttons)
     await user.click(screen.getByRole('button', { name: '提交答案' }))
     expect(onSubmit).toHaveBeenCalledWith('book')
+  })
+})
+
+describe('combination spelling layout', () => {
+  it.each([undefined, 'candy', 'jelly'] as const)('gives C4 whole teams full-size jelly tiles with preference %s', buttonStyle => {
+    render(<SpellTiles word="natural selection" spellingLevel={4} buttonStyle={buttonStyle}
+      onSubmit={vi.fn()} answered={false} isCorrect={null} />)
+    for (const name of ['t', 'ur', 'tion']) {
+      const tile = screen.getByRole('button', { name })
+      expect(tile).toHaveClass('w-max', 'whitespace-nowrap')
+      expect(tile.querySelector('svg, .text-base')).toBeNull()
+    }
+  })
+
+  it('preserves the candy tray for a letter gap even when a spelling level is supplied', () => {
+    render(<SpellTiles word="book" spellingLevel={4} letterGap={{ mask: 'b__k', mode: 'letters' }}
+      onSubmit={vi.fn()} answered={false} isCorrect={null} />)
+    expect(screen.getByRole('button', { name: 'o' }).querySelector('svg')).not.toBeNull()
   })
 })

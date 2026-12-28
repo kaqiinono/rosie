@@ -258,6 +258,17 @@ describe('WeeklyPlanSession — session restore on accidental exit', () => {
 })
 
 describe('WeeklyPlanSession — 回到记忆 restarts the quiz', () => {
+  it('does not create a draft on an untouched first card or first question', async () => {
+    const user = userEvent.setup()
+    render(<WeeklyPlanSession initialPlan={makePlan()} vocab={vocab} onBack={onBack}
+      autoStart startDate={SELECTED_DATE} />)
+    expect(screen.getByTestId('study-idx')).toHaveTextContent('0')
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
+    await user.click(screen.getByTestId('study-complete'))
+    expect(screen.getByTestId('quiz-idx')).toHaveTextContent('0')
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
+  })
+
   it('clears quizQs/curQ/score and returns to study word 0', async () => {
     const user = userEvent.setup()
     seedQuizSnapshot(2)
