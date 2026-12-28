@@ -20,10 +20,11 @@ ID for each fresh quiz. `PracticePetReward` uses the confirmed moon total for th
 completed round, including extra questions, after any required plan save.
 During practice, `sessionMoons` passes the confirmed round total to the EXP badge.
 Each pair of moons lights one segment and ten moons give one base EXP. Results use
-server daily gains. A/B/E/F choices commit immediately. C/D commit on a full tile row or an
-accepted shorter spelling, except for daily and multi-day C6, which requires explicit
-confirmation. Correct answers advance after 500 ms. Misses keep the retry
-or answer card. Hard words and vocabulary review wait for required saves before advancing.
+server daily gains. All A–F answers remain editable until 「提交答案」. In the quiz runner,
+correct A/B/E/F choices advance after 500 ms. C/D wait for 「下一题」 even after a
+correct answer. Review and plan snapshots retain the completed spelling and its result
+while waiting. Misses keep the retry or answer card. Hard words and vocabulary review
+wait for required saves before advancing.
 Grammar sentence builders grade on the last cue in practice. Assessments retain deferred grading.
 
 ## English writing
@@ -209,6 +210,11 @@ dictation qualifies as independent spelling. Built-in letter groups in C4/C5 all
 advancement without independent spelling credit. Five-box Stage 5 and Boss always check L6.
 Preserve the selected level on saved slots. See `apps/web/tests/english-spelling-training.test.ts`.
 
+C4 uses only the phonics tiles needed for the accepted spellings. Keep groups intact
+on retries and offer a space only for phrases. C5 keeps one group per spelling.
+Explicit AmE alternatives supplement shared vocabulary answers. D accepts variants
+that fit the printed mask. Online and offline grading use the same spelling rules.
+
 For new daily and weekly vocabulary plan questions, register each format's label, difficulty
 and phase in `utils/englishQuestionTypes.ts`. The catalog order is independent of difficulty.
 Manual and legacy rounds order each word's questions from easier to harder within
@@ -304,7 +310,7 @@ and order. Generate new offline questions after syncing the completed round.
 Type C uses selectable letter tiles online and offline. In daily and multi-day
 plans, including manual modes, C6 starts with one blank and appends another
 after each input. Support spaces and undo. Keep the target length hidden and
-grade only on 「确认拼写」. An online retry clears the row without positional
+grade only on 「提交答案」. An online retry clears the row without positional
 feedback. The magic demo still reveals the spelling on request. Offline practice
 records the first submission. Manual modes cover every
 selected format available for a word or draw one per word. The manual picker shows
@@ -332,7 +338,8 @@ primitive with a normalized initial region and inline preview. No direct exams/E
   lesson on the dedicated 5A page. D generates one gap per eligible spelling.
   It prefers unseen silent-letter patterns, then other phonics groups from the card match.
   If neither can form a choice, it blanks every written vowel together or falls back to one
-  alphabetic slot. `SpellTiles` fills contiguous or split slots with one selection.
+  alphabetic slot. `SpellTiles` offers single letters with distractors for D.
+  Each tap fills one blank, including when adjacent letters are missing.
   Account-scoped browser rotation remembers the gap positions the learner has seen and a session
   prefers unused patterns across its questions.
   The optional C pass uses the selected vocabulary. Whole-lesson 5B U12L3 dictation includes

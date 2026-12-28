@@ -10,6 +10,26 @@ vi.mock('@rosie/core', async original => ({
 
 afterEach(() => { vi.useRealTimers() })
 
+it.each(['A', 'B', 'C', 'D', 'E', 'F'] as const)('advances a correct %s only at the expected time', type => {
+  vi.useFakeTimers()
+  const question = { type, word: { word: 'cat', unit: 'U', lesson: 'L', explanation: '猫' } }
+  const onAdvance = vi.fn()
+  const onCommit = vi.fn()
+  const quiz = renderHook(() => useQuizRunner({ question, onCommit, onAdvance }))
+  act(() => {
+    if (type === 'C') quiz.result.current.handleSpellSubmit('cat')
+    else quiz.result.current.handleMCAnswer('cat')
+  })
+  expect(onCommit).toHaveBeenCalledTimes(1)
+  act(() => { vi.advanceTimersByTime(500) })
+  if (type === 'C' || type === 'D') {
+    expect(onAdvance).not.toHaveBeenCalled()
+    act(() => quiz.result.current.requestAdvance())
+  }
+  expect(onAdvance).toHaveBeenCalledTimes(1)
+  quiz.unmount()
+})
+
 it('stamps a response at the quiz commit and retains that instant in a later adaptive settlement', async () => {
   const answeredAt = '2026-12-12T15:59:00.100Z'
   const finishedAt = '2026-12-13T00:10:00.000Z'

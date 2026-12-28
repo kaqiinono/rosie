@@ -15,14 +15,18 @@ import { parseWordFormsCell } from './word-forms'
  */
 export function acceptedSpellings(entry: WordEntry | string): string[] {
   const word = typeof entry === 'string' ? entry : entry.word
+  const clean = (value: string) => value.replace(/\s+/g, ' ').trim()
   if (typeof entry !== 'string' && entry.acceptedSpellings?.length) {
     const preferred = entry.preferredSpelling
-    const answers = entry.acceptedSpellings
+    // A shared spelling group can omit a variant explicitly taught in this lesson.
+    const ame = /^(.+?)\s*\(AmE\s+([^()]+)\)$/i.exec(clean(word))
+    const answers = ame
+      ? [...new Set([...entry.acceptedSpellings, ame[1].trim(), ame[2].trim()])]
+      : entry.acceptedSpellings
     return preferred && answers.includes(preferred)
       ? [preferred, ...answers.filter((answer) => answer !== preferred)]
       : answers
   }
-  const clean = (value: string) => value.replace(/\s+/g, ' ').trim()
   const parentheticals = Array.from(word.matchAll(/\(([^)]+)\)/g), (match) => match[1].trim())
   const primary = clean(word.replace(/\s*\([^)]+\)\s*/g, ' '))
   const aliases = parentheticals
@@ -44,6 +48,21 @@ export function isAcceptedSpelling(value: string, entry: WordEntry | string): bo
   const caseSensitive = typeof entry !== 'string' && entry.caseSensitiveSpelling === true
   const normalized = normalizeSpelling(value, caseSensitive)
   return acceptedSpellings(entry).some((answer) => normalizeSpelling(answer, caseSensitive) === normalized)
+}
+
+/** A gap can only accept variants that fit the printed letters and spaces. */
+export function gapSpellings(entry: WordEntry, answer: string, mask: string): string[] {
+  const variants = acceptedSpellings(entry).filter(candidate =>
+    candidate.length === mask.length && [...mask].every((ch, i) =>
+      ch === '_' ? /[a-z]/i.test(candidate[i]) : ch === candidate[i]))
+  return [...new Set([answer, ...variants])]
+}
+
+export function isPracticeAnswer(value: string, question: { type: EnglishPlanQuizType; word: WordEntry; mask?: string },
+  answer = question.word.word): boolean {
+  if (question.type === 'C') return isAcceptedSpelling(value, question.word)
+  if (question.type === 'D' && question.mask) return gapSpellings(question.word, answer, question.mask).includes(value)
+  return value === answer
 }
 
 /** 把关键词高亮的颜色值规整成 globals.css 里的 .kw-* 类名 */

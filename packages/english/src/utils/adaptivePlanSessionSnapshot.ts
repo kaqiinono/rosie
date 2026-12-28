@@ -36,6 +36,7 @@ export interface AdaptiveSessionSnapshot {
   helpClicks?: Record<string, number>
   /** An interrupted correction must not turn into an independent first try. */
   miss?: { answer: string; final: boolean }
+  completedSpelling?: string
   curQ: number
   score: number
   reviewCursor: number
@@ -100,6 +101,7 @@ function decodeSnapshot(snap: unknown, planId: string): AdaptiveSessionSnapshot 
     (s.version !== 1 && s.version !== ADAPTIVE_SESSION_SNAPSHOT_VERSION) ||
     s.planId !== planId ||
     !PHASES.includes(s.phase) ||
+    (s.completedSpelling != null && typeof s.completedSpelling !== 'string') ||
     (s.miss != null && (typeof s.miss.answer !== 'string' || typeof s.miss.final !== 'boolean')) ||
     !Array.isArray(s.quizSlots) ||
     !Array.isArray(s.reviewOutcomes) ||

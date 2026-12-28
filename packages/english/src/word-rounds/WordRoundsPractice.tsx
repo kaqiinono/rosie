@@ -12,7 +12,7 @@ import SpellTiles, { type SpellButtonStyle } from '../components/words/SpellTile
 import { ExerciseView } from '../grammar/components/ExerciseView'
 import type { GrammarExerciseGroup } from '../grammar/types'
 import { useWordData } from '../hooks/useWordData'
-import { acceptedSpellings, getOrderedLessons, isAcceptedSpelling } from '../utils/english-helpers'
+import { acceptedSpellings, gapSpellings, getOrderedLessons, isAcceptedSpelling } from '../utils/english-helpers'
 import { rememberPhonicsGap, schedulePhonicsGaps, type PhonicsGap } from './phonics-gap'
 import { findGapPrompts, type GapPrompt } from './practice-questions'
 import { createExampleQuestionPicker, hasExampleQuestion } from './example-question'
@@ -96,6 +96,7 @@ function SessionBody({ session, buttonStyle }: { session: Session; buttonStyle: 
   if (session.kind === 'words') return <SpellingSession prompts={session.questions} buttonStyle={buttonStyle} />
   return (
     <ExerciseView
+      confirmChoices
       groups={session.groups}
       isAdmin={false}
       pageImages={[]}
@@ -226,12 +227,6 @@ function SpellingSession({ prompts, buttonStyle }: { prompts: WordPrompt[]; butt
   const result = results[index] ?? null
 
   useEffect(() => {
-    if (!result) return
-    const timer = window.setTimeout(() => setIndex(index + 1), 500)
-    return () => window.clearTimeout(timer)
-  }, [index, result])
-
-  useEffect(() => {
     if (question?.kind === 'gap' && userId) rememberPhonicsGap(userId, question.answer, question.gap)
   }, [question, userId])
 
@@ -260,7 +255,7 @@ function SpellingSession({ prompts, buttonStyle }: { prompts: WordPrompt[]; butt
     : acceptedSpellings(question.word).find((spelling) => !/[()]/.test(spelling)) ?? question.word.word
 
   function submit(value: string) {
-    const correct = gap ? value === answer : isAcceptedSpelling(value, word)
+    const correct = gap ? gapSpellings(word, answer, gap.mask).includes(value) : isAcceptedSpelling(value, word)
     setResults((previous) => previous.length === index ? [...previous, correct] : previous)
   }
 
@@ -272,7 +267,7 @@ function SpellingSession({ prompts, buttonStyle }: { prompts: WordPrompt[]; butt
       </div>
       {gap && (
         <div className="flex items-center justify-center gap-2 font-semibold text-[var(--gray-12)]">
-          {gap.kind === 'vowels' ? '补上所有缺失的元音' : gap.kind === 'letter' ? '补上缺失的字母' : '补上缺失的拼写组合'}
+          {gap.kind === 'vowels' ? '逐个补上缺失的元音' : '逐个补上缺失的字母'}
           <SpeakButton entry={word} word={answer} label="听单词" />
         </div>
       )}
@@ -284,8 +279,8 @@ function SpellingSession({ prompts, buttonStyle }: { prompts: WordPrompt[]; butt
       <SpellTiles
         key={index}
         word={gap ? answer : word.word}
-        entry={gap ? undefined : word}
-        letterGap={gap}
+        entry={word}
+        letterGap={gap ? { mask: gap.mask, mode: 'letters' } : undefined}
         buttonStyle={buttonStyle}
         onSubmit={submit}
         answered={result !== null}

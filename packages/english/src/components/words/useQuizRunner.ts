@@ -4,13 +4,15 @@ import { usePracticePulse } from '@rosie/ui'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { EnglishPlanQuizType, QuizQuestion, VocabularyEvidence } from '@rosie/core'
 import { PLAN_QUESTION_PROFILES } from '../../utils/englishQuestionTypes'
-import { isAcceptedSpelling } from '../../utils/english-helpers'
+import { isAcceptedSpelling, isPracticeAnswer } from '../../utils/english-helpers'
 
 export type QuizAttempt = 'first' | 'retry' | 'done'
 const CHOICE_FEEDBACK_MS = 300
 
 export interface QuizCommitInfo {
   finalCorrect: boolean
+  /** Correct C/D input retained while waiting for manual advance. */
+  completedSpelling?: string
   usedRetry: boolean
   usedContextHint?: boolean
   answeredAt?: string
@@ -43,10 +45,11 @@ export interface QuizRunnerOptions {
   onCommit: (info: QuizCommitInfo) => void
   /** 用户按"下一题"或自动 advance 时调用 */
   onAdvance: () => void
-  /** 答对后的切题间隔。 */
+  /** 选择题答对后的切题间隔。 */
   autoAdvanceMs?: number
   /** 此题是否允许 retry（默认 true；闪现卡等 rescueRole 应传 false） */
   allowRetry?: boolean
+  resumeSpelling?: string
   resumeMiss?: { answer: string; final: boolean }
   onMiss?: (miss: { answer: string; final: boolean }) => void
   onContextHint?: () => void
@@ -81,16 +84,17 @@ export function useQuizRunner({
   onAdvance,
   autoAdvanceMs = 500,
   allowRetry = true,
+  resumeSpelling,
   resumeMiss,
   onMiss,
   onContextHint,
 }: QuizRunnerOptions): QuizRunnerState {
   const { pulse,respond,reset } = usePracticePulse()
-  const initialAttempt = !resumeMiss ? 'first' : resumeMiss.final ? 'done' : 'retry'
+  const initialAttempt = resumeSpelling || resumeMiss?.final ? 'done' : resumeMiss ? 'retry' : 'first'
   const [attempt, setAttempt] = useState<QuizAttempt>(initialAttempt)
-  const [selected, setSelected] = useState<string | null>(resumeMiss?.answer ?? null)
-  const [spellOk, setSpellOk] = useState<boolean | null>(null)
-  const [wasCorrect, setWasCorrect] = useState<boolean | null>(resumeMiss?.final ? false : null)
+  const [selected, setSelected] = useState<string | null>(resumeSpelling ?? resumeMiss?.answer ?? null)
+  const [spellOk, setSpellOk] = useState<boolean | null>(resumeSpelling ? true : null)
+  const [wasCorrect, setWasCorrect] = useState<boolean | null>(resumeSpelling ? true : resumeMiss?.final ? false : null)
   const [showingMiss, setShowingMiss] = useState(false)
   const [wrongChoices, setWrongChoices] = useState<Set<string>>(() => new Set(resumeMiss ? [resumeMiss.answer] : []))
   const [showPassageHint, setShowPassageHint] = useState(false)
@@ -102,9 +106,9 @@ export function useQuizRunner({
     setPrevQuestion(question)
     if (!question) reset()
     setAttempt(initialAttempt)
-    setSelected(resumeMiss?.answer ?? null)
-    setSpellOk(null)
-    setWasCorrect(resumeMiss?.final ? false : null)
+    setSelected(resumeSpelling ?? resumeMiss?.answer ?? null)
+    setSpellOk(resumeSpelling ? true : null)
+    setWasCorrect(resumeSpelling ? true : resumeMiss?.final ? false : null)
     setShowingMiss(false)
     setWrongChoices(new Set(resumeMiss ? [resumeMiss.answer] : []))
     setShowPassageHint(false)
@@ -126,11 +130,11 @@ export function useQuizRunner({
   const choice = question && question.type !== 'C' && question.type !== 'D'
 
   useEffect(() => {
-    if (answered && wasCorrect === true) {
+    if (choice && answered && wasCorrect === true) {
       advanceTimer.current = setTimeout(() => onAdvanceRef.current(), autoAdvanceMs)
       return () => clearTimeout(advanceTimer.current)
     }
-  }, [question, answered, wasCorrect, autoAdvanceMs])
+  }, [question, choice, answered, wasCorrect, autoAdvanceMs])
 
   useEffect(() => {
     if (!showingMiss) return
@@ -138,20 +142,20 @@ export function useQuizRunner({
     return () => clearTimeout(timer)
   }, [showingMiss])
 
-  const finish = useCallback((finalCorrect: boolean, usedRetry: boolean) => {
+  const finish = useCallback((finalCorrect: boolean, usedRetry: boolean, completedSpelling?: string) => {
     setAttempt('done')
     respond(finalCorrect,usedRetry)
     setWasCorrect(finalCorrect)
-    onCommitRef.current({ finalCorrect, usedRetry, usedContextHint, answeredAt: new Date().toISOString() })
+    onCommitRef.current({ finalCorrect, usedRetry, usedContextHint, completedSpelling, answeredAt: new Date().toISOString() })
   }, [usedContextHint,respond])
 
   const handleMCAnswer = useCallback(
     (chosen: string, answer = question?.word.word) => {
       if (!question || attempt === 'done') return
-      const correct = chosen === answer
+      const correct = isPracticeAnswer(chosen, question, answer)
       setSelected(chosen)
       if (correct) {
-        finish(true, attempt === 'retry')
+        finish(true, attempt === 'retry', question.type === 'D' ? chosen : undefined)
         return
       }
       onMiss?.({ answer: chosen, final: attempt === 'retry' || !allowRetry })
@@ -175,7 +179,7 @@ export function useQuizRunner({
       const correct = isAcceptedSpelling(val, question.word)
       setSpellOk(correct)
       if (correct) {
-        finish(true, attempt === 'retry')
+        finish(true, attempt === 'retry', val)
         return
       }
       onMiss?.({ answer: val, final: attempt === 'retry' || !allowRetry })

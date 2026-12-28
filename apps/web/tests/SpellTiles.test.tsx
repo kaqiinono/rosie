@@ -69,6 +69,8 @@ describe('SpellTiles', () => {
     await clickPoolLetter(user, 'b')
     await clickPoolLetter(user, 'a')
 
+    expect(onSubmit).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: '提交答案' }))
     expect(onSubmit).toHaveBeenCalledTimes(1)
     expect(onSubmit).toHaveBeenCalledWith('cba')
     expect(onSubmit).not.toHaveBeenCalledWith('abc')
@@ -82,20 +84,28 @@ describe('SpellTiles', () => {
     await clickPoolLetter(user, 'b')
     await clickPoolLetter(user, 'c')
 
+    expect(onSubmit).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: '提交答案' }))
     expect(onSubmit).toHaveBeenCalledWith('abc')
   })
 
-  it('submits once on the last letter without a confirmation step', async () => {
+  it('allows editing a full spelling before manual submission', async () => {
     const user = userEvent.setup()
-    const { onSubmit } = setup('abc')
+    const { onSubmit, container } = setup('abc')
+    const submit = screen.getByRole('button', { name: '提交答案' })
 
     await clickPoolLetter(user, 'a')
-    expect(onSubmit).not.toHaveBeenCalled()
     await clickPoolLetter(user, 'b')
-    expect(onSubmit).not.toHaveBeenCalled()
+    expect(submit).toBeDisabled()
+    await clickPoolLetter(user, 'a')
+    expect(submit).toBeEnabled()
+    await user.click(container.querySelector<HTMLElement>('[data-magic-slot="2"]')!)
+    expect(submit).toBeDisabled()
     await clickPoolLetter(user, 'c')
+    expect(onSubmit).not.toHaveBeenCalled()
+    await user.click(submit)
     expect(onSubmit).toHaveBeenCalledTimes(1)
-    expect(screen.queryByRole('button', { name: /确认/ })).toBeNull()
+    expect(onSubmit).toHaveBeenCalledWith('abc')
   })
 
   it('handles phrases with the space tile', async () => {
@@ -108,6 +118,7 @@ describe('SpellTiles', () => {
     await clickPoolLetter(user, 'c')
     await clickPoolLetter(user, 'd')
 
+    await user.click(screen.getByRole('button', { name: '提交答案' }))
     expect(onSubmit).toHaveBeenCalledWith('ab cd')
   })
 
@@ -127,6 +138,7 @@ describe('SpellTiles', () => {
     await clickPoolLetter(user, 'c')
     expect(onSubmit).not.toHaveBeenCalled()
     await clickPoolLetter(user, 'a')
+    await user.click(screen.getByRole('button', { name: '提交答案' }))
     expect(onSubmit).toHaveBeenCalledWith('cba')
   })
 })

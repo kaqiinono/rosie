@@ -320,6 +320,7 @@ export default function WeeklyPlanSession({
 
   const [curQ, setCurQ] = useState(() => snap0?.curQ ?? 0)
   const [pairAnswer, setPairAnswer] = useState<WeeklyPlanSessionStash['currentPairAnswer']>(snap0?.currentPairAnswer)
+  const [completedSpelling, setCompletedSpelling] = useState(snap0?.completedSpelling)
   const [score, setScore] = useState(() => snap0?.quizResults.filter((r) => r.correct).length ?? 0)
   const [lastStarsEarned, setLastStarsEarned] = useState(snap0?.starsAwarded ?? 0)
   // The result includes confirmed receipts for the main quiz and all its extra questions.
@@ -365,13 +366,14 @@ export default function WeeklyPlanSession({
       quizQs: quizQKeys,
       curQ,
       ...(quizQKeys[curQ]?.pair && pairAnswer && { currentPairAnswer: pairAnswer }),
+      completedSpelling,
       quizResults: quizResultBuffer.current
-        .slice(0, curQ)
+        .slice(0, curQ + (completedSpelling ? 1 : 0))
         .map(({ entry, correct, answeredAt, evidence, planAttempt }) => ({
           key: assignmentKey(entry), correct, answeredAt, evidence, planAttempt,
         })),
     }
-  }, [phase, selectedDate, currentSubTask, studyIdx, wordKeys, quizQKeys, curQ, pairAnswer, dailyAssignment, assignmentKey])
+  }, [phase, selectedDate, currentSubTask, studyIdx, wordKeys, quizQKeys, curQ, pairAnswer, completedSpelling, dailyAssignment, assignmentKey])
 
   const cloudUpsertWeekly = useCallback(
     async (env: PracticePendingEnvelope<WeeklyPlanSessionStash>) => {
@@ -594,6 +596,7 @@ export default function WeeklyPlanSession({
         .map(({ entry, kind }) => ({ key: assignmentKey(entry), kind })))
       setQuizQKeys(slots)
       setPairAnswer(undefined)
+      setCompletedSpelling(undefined)
       quizResultBuffer.current = []
       setCurQ(0)
       setScore(0)
@@ -636,6 +639,7 @@ export default function WeeklyPlanSession({
       setPhase('study')
       setIsImmersive(true)
       setQuizQKeys([])
+      setCompletedSpelling(undefined)
       setCurQ(0)
       setScore(0)
       quizResultBuffer.current = []
@@ -669,6 +673,7 @@ export default function WeeklyPlanSession({
       starsAwardedThisRunRef.current = createRoundStars(snap.starsAwarded, snap.rewardRoundId)
     }
     setPairAnswer(snap.currentPairAnswer)
+    setCompletedSpelling(snap.completedSpelling)
     setSessionError('')
     setLastStarsEarned(starsAwardedThisRunRef.current.total)
     applySnapshotToState(snap, entriesByKey, {
@@ -723,6 +728,7 @@ export default function WeeklyPlanSession({
     (info: QuizCommitInfo) => {
       const q = quizQs[curQ]
       if (!q) return
+      setCompletedSpelling(info.completedSpelling)
       const k = assignmentKey(q.word)
       const scoredCorrect = planAnswerCorrect(info, !!plan.practice)
       if (scoredCorrect) setScore((s) => s + 1)
@@ -816,6 +822,7 @@ export default function WeeklyPlanSession({
     const next = curQ + 1
     if (next < quizQs.length) {
       setPairAnswer(undefined)
+      setCompletedSpelling(undefined)
       setCurQ(next)
       return
     }
@@ -854,6 +861,7 @@ export default function WeeklyPlanSession({
         setReinforcementAppended(true)
         // Eaten words get a manual review carousel (回看) before practice begins.
         if (reviewWords.length > 0) setRescueReview(reviewWords)
+        setCompletedSpelling(undefined)
         setCurQ(next)
         return
       }
@@ -979,6 +987,7 @@ export default function WeeklyPlanSession({
     question: currentQuestion,
     onCommit: handleAnswer,
     onAdvance: nextQ,
+    resumeSpelling: completedSpelling,
     resumeMiss: currentQuestion?.pair && pairAnswer?.firstMiss !== undefined
       ? { answer: pairAnswer.firstMiss, final: false } : undefined,
     onMiss: currentQuestion?.pair ? miss => {
@@ -1561,6 +1570,7 @@ export default function WeeklyPlanSession({
           <Button
             onClick={() => {
               setQuizQKeys([])
+              setCompletedSpelling(undefined)
               setCurQ(0)
               setScore(0)
               quizResultBuffer.current = []
@@ -1637,11 +1647,13 @@ export default function WeeklyPlanSession({
           <Flex direction="column" key={curQ} className="mx-auto w-full max-w-2xl rounded-3xl border border-[var(--wm-border)] bg-[var(--wm-surface)]">
             <PlanExtraQuestionView question={currentQuestion} word={currentQuestion.word} owner={user?.id}
               disabled={runner.answered} buttonStyle={practiceButtonStyle} wrongChoices={runner.wrongChoices} selected={runner.selected}
+              onNext={runner.requestAdvance} isSettling={isSettling}
               onAnswer={value => runner.handleMCAnswer(value, currentQuestion.answer)} />
           </Flex>
         ) : (
           <QuizQuestionBody
             fullWidth={embedded}
+            isSettling={isSettling}
             hideSpellingLength={currentQuestion.type === 'C' && currentQuestion.spellingLevel === 6}
             question={currentQuestion}
             options={quizOptions}

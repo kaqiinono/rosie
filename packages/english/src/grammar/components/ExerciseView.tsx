@@ -277,8 +277,9 @@ interface ItemCardProps {
   hideOptions?: boolean
   onChange: (blankIdx: number, value: string, complete?: boolean) => void
   onCheck: () => void
-  /** multiple_choice 点选备选答案（写入第一个空并立即判分） */
+  /** multiple_choice 点选备选答案 */
   onPick: (value: string) => void
+  confirmChoices?: boolean
   disabled?: boolean
   deferred?: boolean
   revealed?: boolean
@@ -529,6 +530,7 @@ function ItemCard({
   onChange,
   onCheck,
   onPick,
+  confirmChoices,
   hideOptions,
   disabled,
   deferred,
@@ -815,8 +817,13 @@ function ItemCard({
           selectedValue={selectedChoice}
           status={status}
           disabled={disabled}
-          onPick={onPick}
+          onPick={confirmChoices ? value => onChange(0, value) : onPick}
         />
+      )}
+      {isChoice && confirmChoices && !deferred && !revealed && status === 'idle' && (
+        <Button type="button" color="blue" size="3" className="mt-3" disabled={disabled || !selectedChoice} onClick={onCheck}>
+          提交答案
+        </Button>
       )}
       {!hideOptions && item.options && item.options.length > 0 && !isChoice && (
         <ReferenceOptions options={item.options} />
@@ -850,6 +857,7 @@ function ItemCard({
 }
 
 interface ExerciseGroupProps {
+  confirmChoices?: boolean
   group: GrammarExerciseGroup
   groupIdx: number
   isAdmin: boolean
@@ -1087,6 +1095,7 @@ function MatchingBoard({ items, options, matches, statuses, onMatch }: MatchingB
 }
 
 function ExerciseGroup({
+  confirmChoices,
   group,
   groupIdx,
   isAdmin,
@@ -1362,6 +1371,7 @@ function ExerciseGroup({
                 hideOptions={shared != null || isAssessment}
                 disabled={readOnly || Boolean(practice && (status !== 'idle' || revealed))}
                 deferred={isAssessment}
+                confirmChoices={confirmChoices}
                 revealed={revealed}
                 onReveal={
                   canUsePracticeActions && status === 'idle' && !revealed
@@ -1392,6 +1402,8 @@ function ExerciseGroup({
 }
 
 export interface ExerciseViewProps {
+  /** 单词专项先选后提交，语法练习沿用点选即判。 */
+  confirmChoices?: boolean
   groups: GrammarExerciseGroup[]
   isAdmin: boolean
   pageImages: GrammarPageImage[]
@@ -1405,6 +1417,7 @@ export interface ExerciseViewProps {
 }
 
 export function ExerciseView({
+  confirmChoices,
   groups,
   isAdmin,
   pageImages,
@@ -1425,6 +1438,7 @@ export function ExerciseView({
             : undefined
         return (
           <ExerciseGroup
+            confirmChoices={confirmChoices}
             key={`${group.section}-${i}`}
             group={group}
             groupIdx={i}

@@ -1,6 +1,6 @@
 import type { EnglishPlanAttempt, SpellingLevel, SpellingMode, WordEntry } from '@rosie/core'
-import { getPhonicsChunks } from './phonics'
-import { phonicsRulesByInitial } from './phonics-rules'
+import { getPhonicsChunks, type PhonicsChunk } from './phonics'
+import { phonicsRulesByInitial, positionFits, type PhonicsClass } from './phonics-rules'
 
 export const spellingModes = {
   smart: '智能进阶', phonics: '基础拼读', mixed: '混合拼写', letters: '独立拼写',
@@ -14,7 +14,7 @@ export const levels = {
   1: { label: '组合辨析', chunks: 'all', distractors: 1 },
   2: { label: '混合挖空', chunks: 'one', distractors: 2 },
   3: { label: '字母挖空', chunks: 'none', distractors: 3 },
-  4: { label: '组合拼写', chunks: 'all', distractors: 2 },
+  4: { label: '组合拼写', chunks: 'all', distractors: 0 },
   5: { label: '混合拼写', chunks: 'one', distractors: 3 },
   6: { label: '单字母拼写', chunks: 'none', distractors: 4 },
 } as const
@@ -70,6 +70,66 @@ export function expandMask(answer: string, mask: string, level: SpellingLevel, s
 }
 
 const rules = [...phonicsRulesByInitial.values()].flat()
+
+// Full-word tiles must cover consecutive letters. Keep a split vowel and its
+// intervening consonant together (make → m + ake).
+export function writingChunks(word: string, entry: WordEntry | undefined, level: 4 | 5) {
+  const chunks = getPhonicsChunks(word, entry?.syllables, entry?.ipa)
+  const result: PhonicsChunk[] = []
+  const syllables = entry?.syllables
+  const boundaries = new Set<number>()
+  if (syllables?.join('').toLowerCase() === word.toLowerCase()) {
+    let end = 0
+    for (const part of syllables.slice(0, -1)) {
+      end += part.length
+      boundaries.add(end)
+    }
+  }
+  function add(start: number, length: number, cls: PhonicsClass, sound = '') {
+    if (length < 2 || length >= word.length) return
+    result.push({ positions: Array.from({ length }, (_, i) => start + i), cls, sound, silentPositions: [] })
+  }
+  for (const match of word.toLowerCase().matchAll(/[a-z]+/g)) {
+    const text = match[0]
+    const offset = match.index
+    const end = offset + text.length
+    const local = chunks.filter(({ positions }) => positions[0] >= offset && positions[0] < end)
+    const before = result.length
+    if (local.some(chunk => chunk.sound || chunk.cls === 'ph-magic')) {
+      for (const { positions, cls, sound } of local) {
+        add(positions[0], positions.at(-1)! - positions[0] + 1, cls, sound)
+      }
+    } else {
+      // Without an IPA alignment, use the same longest-first spelling rules
+      // as the phonics reader, respecting syllable boundaries.
+      for (let i = 0; i < text.length;) {
+        const rule = phonicsRulesByInitial.get(text[i])?.find(r =>
+          r.spelling.length > 1 && r.spelling.length < text.length &&
+          text.startsWith(r.spelling, i) && positionFits(r, text, i) &&
+          ![...boundaries].some(b => b > offset + i && b < offset + i + r.spelling.length))
+        if (rule) add(offset + i, rule.spelling.length, rule.cls)
+        i += rule?.spelling.length ?? 1
+      }
+    }
+    if (result.length !== before) continue
+    // A word with no letter team can still be built from its syllables or
+    // onset and rime (cat → c + at). Never offer the entire answer as a tile.
+    if (boundaries.size) {
+      let start = offset
+      for (const stop of [...boundaries, end]) {
+        if (stop <= start || stop > end) continue
+        add(start, stop - start, 'ph-plain')
+        start = stop
+      }
+    } else {
+      const rime = /^[^aeiou]+([aeiou][^aeiou]+e?)$/.exec(text)?.[1]
+      if (rime) add(end - rime.length, rime.length, 'ph-rime')
+    }
+  }
+  result.sort((a, b) => a.positions[0] - b.positions[0])
+  return level === 5 ? result.slice(0, 1) : result
+}
+
 export function spellingPool(answers: string[], entry: WordEntry | undefined, level: SpellingLevel,
   mask?: string, alternatives: string[] = [], variant = 0) {
   const profile = levels[level]
@@ -78,10 +138,12 @@ export function spellingPool(answers: string[], entry: WordEntry | undefined, le
   for (const word of answers) {
     const open = (i: number) => !mask || mask[i] === '_'
     const pieces = new Map<number, string>()
-    const chunks = getPhonicsChunks(word, entry?.syllables, entry?.ipa)
-      .filter(({ positions: p }) => p.length >= 2 && p.length <= 3 && p.length < word.length &&
-        p.every((pos, i) => pos === p[0] + i && open(pos)))
     if (profile.chunks !== 'none') {
+      const chunks = !mask && (level === 4 || level === 5)
+        ? writingChunks(word, entry, level)
+        : getPhonicsChunks(word, entry?.syllables, entry?.ipa)
+          .filter(({ positions: p }) => p.length >= 2 && p.length <= 3 && p.length < word.length &&
+            p.every((pos, i) => pos === p[0] + i && open(pos)))
       // A contiguous vowel team can be offered even when IPA is unavailable.
       // Never concatenate isolated blanks across the word or phrase.
       if (!chunks.length && mask) {
@@ -98,6 +160,7 @@ export function spellingPool(answers: string[], entry: WordEntry | undefined, le
         const start = chunk.positions[0]
         const part = word.slice(start, start + chunk.positions.length)
         pieces.set(start, part)
+        if (!profile.distractors) continue
         if (mask) for (const alt of alternatives) {
           if (alt.length !== mask.split('_').length - 1) continue
           const offset = mask.slice(0, start).split('_').length - 1
@@ -118,6 +181,7 @@ export function spellingPool(answers: string[], entry: WordEntry | undefined, le
     }
   }
 
+  if (!profile.distractors) return [...required]
   const options = new Set(required)
   const letters = [...required].filter(s => s.length === 1)
   const candidates = [...distractors]

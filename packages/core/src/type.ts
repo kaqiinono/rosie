@@ -373,6 +373,8 @@ export interface WeeklyPlanSessionStash {
   curQ: number
   /** Assistance or first miss before the current paired question is committed. */
   currentPairAnswer?: { usedHint?: boolean; firstMiss?: string }
+  /** Submitted C/D answer awaiting manual advance, already included in quizResults. */
+  completedSpelling?: string
   quizResults: { key: string; correct: boolean; answeredAt?: string; evidence?: VocabularyEvidence; planAttempt?: EnglishPlanAttempt }[]
 }
 

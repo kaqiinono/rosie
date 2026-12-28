@@ -613,7 +613,8 @@ export default function ImmersiveMode({
                 <PlanAnswerCard currentQuestion={currentQ} runner={runner} isSettling={false} />
               ) : (
                 <PlanExtraQuestionView key={curQ} question={currentQ} word={currentQ.word} owner={user?.id}
-                  gapMode="choices" buttonStyle={spellButtonStyle} disabled={runner.answered}
+                  showPronunciation buttonStyle={spellButtonStyle} disabled={runner.answered}
+                  onNext={runner.requestAdvance}
                   wrongChoices={runner.wrongChoices} selected={runner.selected}
                   onAnswer={value => runner.handleMCAnswer(value, currentQ.answer)} />
               )}

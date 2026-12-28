@@ -70,7 +70,7 @@ export default function EnglishPlanPracticeOptions({
       <Text size="2">认读选择 → 组合拼写 → 混合拼写 → 字母挖空 → 独立默写</Text>
       <Text size="1" color="gray">课文和例句都不适用时改练字母挖空，无法挖空时改练混合拼写。</Text>
       <EnglishPlanLevelRule />
-      <Text size="2" color="gray">独立默写从一格开始，拼好后点「确认拼写」。</Text>
+      <Text size="2" color="gray">独立默写从一格开始，拼好后点「提交答案」。</Text>
     </Flex>}
     {value && manual && [...value.consolidateTypes, ...value.previewTypes]
       .some(type => type === 'C' || type === 'D') && (

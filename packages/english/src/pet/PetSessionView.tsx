@@ -160,6 +160,7 @@ export default function PetSessionView({ userId, initial, save, complete, refres
       </StickerCard>}
 
       <ExerciseView
+        confirmChoices={!assessment}
         groups={[group]}
         isAdmin={false}
         pageImages={[]}

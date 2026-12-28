@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { calcPlannedQuestionCount, checkAnswer, formatAnswer } from '@rosie/calc'
 import SpellTiles from '@rosie/english/components/words/SpellTiles'
 import PlanExtraQuestionView from '@rosie/english/components/words/PlanExtraQuestionView'
-import { isAcceptedSpelling } from '@rosie/english/utils/english-helpers'
+import { isAcceptedSpelling, isPracticeAnswer } from '@rosie/english/utils/english-helpers'
 import { planAssignmentId } from '@rosie/math-kit/utils/math-helpers'
 import { isCompleteNumber } from '@rosie/math-kit/utils/numeric-entry'
 import NumberPadField from '@rosie/math-kit/components/shared/NumberPadField'
@@ -39,7 +39,7 @@ function useRecording(change: Props['change']) {
       setSaving(false)
     }
   }
-  return { record, saving, feedback }
+  return { record, saving, feedback, clearFeedback: () => setFeedback('') }
 }
 
 function Feedback({ text }: { text: string }) {
@@ -107,19 +107,28 @@ export function CalcPractice({ state, change }: Props) {
 }
 
 export function EnglishPractice({ state, change, owner }: Props & { owner: string | null }) {
-  const { record, saving, feedback } = useRecording(change)
+  const { record, saving, feedback, clearFeedback } = useRecording(change)
+  const [choice, setChoice] = useState<{ id: string; value: string }>()
+  const [held, setHeld] = useState<{ roundId: string; index: number }>()
   const round = state.pack?.english
   const day = round?.day
   const answers = state.english?.roundId === round?.id ? state.english?.answers ?? [] : []
-  const question = round?.questions[answers.length]
   if (!round || !day) return null
+  // Save at submission time. Only the displayed question waits for 下一题.
+  const reviewing = held?.roundId === round.id && held.index + 1 === answers.length
+  const index = reviewing ? answers.length - 1 : answers.length
+  const question = round.questions[index]
+  const selected = reviewing ? answers[index] : choice?.id === question?.id ? choice?.value : undefined
+  const locked = saving || reviewing
 
   async function submit(value: string) {
     const cleaned = value.trim()
-    if (!round || !question || !day || !cleaned) return
+    if (!round || !question || !day || !cleaned || locked) return
     const answeredAt = new Date().toISOString()
-    const correct = question.type === 'C' ? isAcceptedSpelling(cleaned, question.word) : cleaned === question.answer
-    await record((current) => {
+    const correct = isPracticeAnswer(cleaned, question, question.answer)
+    const waitForNext = !correct || question.type === 'C' || question.type === 'D'
+    if (waitForNext) setHeld({ roundId: round.id, index })
+    const saved = await record((current) => {
       const draft = current.english?.roundId === round.id ? current.english : undefined
       if (current.pack?.english?.id !== round.id || (draft?.answers.length ?? 0) !== answers.length) {
         throw new Error('练习进度已更新。')
@@ -133,34 +142,43 @@ export function EnglishPractice({ state, change, owner }: Props & { owner: strin
           kind: 'english', id: round.id, day, round, answers: next, answeredAtByQuestion, finishedAt: answeredAt,
         }] }
     }, correct ? '答对了！' : '正确答案是 ' + question.answer + '。')
+    if (!saved) setHeld(undefined)
+    else setChoice(undefined)
   }
 
   return <StickerCard className="grid gap-3">
     <h2 className="font-bold">{round.name}</h2>
     {question ? <>
-      <p className="text-sm">{answers.length + 1} / {round.questions.length}</p>
+      <p className="text-sm">{index + 1} / {round.questions.length}</p>
       {question.type === 'A' || question.type === 'C' ? <>
         <p className="text-xl font-bold">{question.word.explanation || question.prompt}</p>
         {question.word.explanation && question.word.chineseDef && <p lang="zh-CN" className="text-sm">{question.word.chineseDef}</p>}
       </> : question.type !== 'D' && question.type !== 'F' && <p className="text-xl font-bold">{question.prompt}</p>}
       {question.type === 'D' || question.type === 'F' ? <DarkScope>
         <div className="rounded-2xl bg-[var(--gray-2)]">
-          <PlanExtraQuestionView key={`${question.id}-${saving}`} question={question} word={question.word} owner={owner}
-            disabled={saving} onAnswer={value => void submit(value)} />
+          <PlanExtraQuestionView key={question.id} question={question} word={question.word} owner={owner}
+            disabled={locked} selected={reviewing ? selected : undefined} onAnswer={value => void submit(value)} />
         </div>
       </DarkScope> : question.type === 'C' ? <DarkScope>
         <div className="rounded-2xl bg-[var(--gray-2)] p-4">
           <SpellTiles key={question.id} word={question.word.word} entry={question.word} pairId={question.pair?.id}
             hideSpellingLength={question.spellingLevel === 6}
-            revealedHalf={question.revealedHalf} spellingLevel={question.spellingLevel} answered={saving} isCorrect={null}
+            revealedHalf={question.revealedHalf} spellingLevel={question.spellingLevel} answered={locked}
+            isCorrect={reviewing ? isAcceptedSpelling(answers[index], question.word) : null}
             onSubmit={value => void submit(value)} />
         </div>
       </DarkScope> : question.choices?.length ? <div className="flex flex-wrap gap-2">
-        {question.choices.map((choice) => <Button key={choice} disabled={saving} variant="soft"
-          onClick={() => void submit(choice)}>{choice}</Button>)}
+        {question.choices.map((option) => <Button key={option} disabled={locked} variant={selected === option ? 'solid' : 'soft'}
+          aria-pressed={selected === option} onClick={() => setChoice({ id: question.id, value: option })}>{option}</Button>)}
+        {!reviewing && <Button type="button" size="3" className="w-full" disabled={saving || !selected}
+          onClick={() => selected && void submit(selected)}>提交答案</Button>}
       </div> : <p role="alert">这道题缺少选项，请联网重新下载。</p>}
     </> : <p>本轮已完成。</p>}
     <Feedback text={feedback} />
+    {reviewing && <Button type="button" size="3" disabled={saving} onClick={() => {
+      setHeld(undefined)
+      clearFeedback()
+    }}>{answers.length === round.questions.length ? '完成本轮' : '下一题'}</Button>}
   </StickerCard>
 }
 

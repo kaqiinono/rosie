@@ -291,6 +291,7 @@ export default function AdaptivePlanSession({
   const [curQ, setCurQ] = useState(0)
   const [score, setScore] = useState(0)
   const [miss, setMiss] = useState<AdaptiveSessionSnapshot['miss']>()
+  const [completedSpelling, setCompletedSpelling] = useState<string>()
   const [helpClicks, setHelpClicks] = useState<Record<string, number>>({})
   const [settling, setSettling] = useState(false)
   const [isStashing, setIsStashing] = useState(false)
@@ -441,6 +442,7 @@ export default function AdaptivePlanSession({
     autoStartDoneRef.current = true
     setPhase(snap.phase)
     setMiss(snap.miss)
+    setCompletedSpelling(snap.completedSpelling)
     setReviewCursor(snap.reviewCursor)
     setReviewDoneKeys(new Set(snap.reviewDoneKeys))
     setStudyIdx(snap.studyIdx)
@@ -518,6 +520,7 @@ export default function AdaptivePlanSession({
       mode: plan.mode === 'boss' ? 'boss' : 'normal',
       quizSlots,
       miss,
+      completedSpelling,
       helpClicks,
       curQ,
       score,
@@ -542,6 +545,7 @@ export default function AdaptivePlanSession({
     activateKeys,
     activationApplied,
     miss,
+    completedSpelling,
     helpClicks,
     curQ,
     newStudyDone,
@@ -603,6 +607,7 @@ export default function AdaptivePlanSession({
       setReviewDoneKeys(new Set())
       setStudyIdx(0)
       setMiss(undefined)
+      setCompletedSpelling(undefined)
       setQuizSlots(slots => slots.some(slot => slot.pair) ? slots : [])
       setCurQ(0)
       setScore(0)
@@ -756,6 +761,7 @@ export default function AdaptivePlanSession({
         setReviewDoneKeys(new Set())
         setStudyIdx(0)
         setMiss(undefined)
+        setCompletedSpelling(undefined)
         setQuizSlots([])
         setCurQ(0)
         setScore(0)
@@ -981,6 +987,7 @@ export default function AdaptivePlanSession({
       setReviewDoneKeys(new Set())
       setStudyIdx(0)
       setMiss(undefined)
+      setCompletedSpelling(undefined)
       setQuizSlots([])
       setCurQ(0)
       setScore(0)
@@ -1587,6 +1594,7 @@ export default function AdaptivePlanSession({
     (info: QuizCommitInfo) => {
       const q = currentQuestion
       if (!q) return
+      setCompletedSpelling(info.completedSpelling)
       const key = wordKey(q.word)
       const usedHelpCount = helpClicks[key] ?? 0
       const guided = q.type === 'C' && ((q.spellingLevel ?? 6) < 6 || !!q.revealedHalf)
@@ -1641,6 +1649,7 @@ export default function AdaptivePlanSession({
 
   const advanceQuiz = useCallback(() => {
     setMiss(undefined)
+    setCompletedSpelling(undefined)
     // A hint belongs to this question only, especially when E precedes C.
     setHelpClicks({})
     const next = curQ + 1
@@ -1730,6 +1739,7 @@ export default function AdaptivePlanSession({
     onCommit: handleQuizCommit,
     onContextHint: handleHelpReveal,
     resumeMiss: miss,
+    resumeSpelling: completedSpelling,
     onMiss: setMiss,
     onAdvance: advanceQuiz,
     allowRetry: phase !== 'boss' && phase !== 'boss_sink',
@@ -2163,6 +2173,7 @@ export default function AdaptivePlanSession({
               word={currentQuestion.word}
               owner={user?.id}
               disabled={runner.answered}
+              onNext={runner.requestAdvance}
               wrongChoices={runner.wrongChoices}
               selected={runner.selected}
               onAnswer={value => runner.handleMCAnswer(value, currentQuestion.answer)}

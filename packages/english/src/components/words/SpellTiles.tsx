@@ -6,8 +6,8 @@ import { CandyButton, CANDY_PRESETS, DEFAULT_PRESET_ORDER } from '@rosie/ui'
 import { JellyButton, pickNonAdjacentJellyPresets, type JellyPresetKey } from '@rosie/ui'
 import { MAGIC_STAR_COLOR } from './MagicWand'
 import type { SpellingLevel } from '@rosie/core'
-import { levels, spellingPool } from '../../utils/spellingTraining'
-import { acceptedSpellings, normalizeSpelling, shuffle } from '../../utils/english-helpers'
+import { levels, spellingPool, writingChunks } from '../../utils/spellingTraining'
+import { acceptedSpellings, gapSpellings, normalizeSpelling, shuffle } from '../../utils/english-helpers'
 import { Button } from '@rosie/ui/themes'
 
 export type SpellButtonStyle = 'candy' | 'jelly'
@@ -16,11 +16,11 @@ interface SpellTilesProps {
   spellingLevel?: SpellingLevel
   hideSpellingLength?: boolean
   pairId?: string
-  alternatives?: string[]
   word: string
   entry?: WordEntry
   onSubmit: (val: string) => void
   answered: boolean
+  submittedAnswer?: string | null
   isCorrect: boolean | null
   /** 字母池按钮样式：'candy' = SVG 水果造型（默认），'jelly' = 圆角果冻砖 */
   buttonStyle?: SpellButtonStyle
@@ -30,9 +30,8 @@ interface SpellTilesProps {
   onRetryAcknowledged?: () => void
   /** 半字母露出提示：预填并锁定前 N 个字母（按 word 顺序） */
   revealedHalf?: number
-  /** 保留原有组合选择模式。计划挖空题只传掩码，逐个填字母。 */
+  /** 挖空题逐个填字母，重试时保留已填对的字母。 */
   letterGap?: { mask: string; mode: 'letters'; previousAnswer?: string }
-    | { mask: string; mode?: 'choices'; options: string[]; preserveOrder?: boolean }
   magicDemo?: { answer: string; count: number; fading: boolean; holding: boolean }
   externalFeedback?: boolean
   magicReset?: number
@@ -59,6 +58,13 @@ type PoolState =
   | { style: 'candy'; pool: string[]; tilePresets: CandyPresetKey[] }
   | { style: 'jelly'; pool: string[]; tilePresets: JellyPresetKey[] }
 
+function closestSpelling(answers: string[], submitted: string, fallback: string) {
+  const matches = (answer: string) => Array.from(answer).filter(
+    (char, i) => submitted[i]?.toLowerCase() === char.toLowerCase(),
+  ).length
+  return answers.reduce((best, answer) => matches(answer) > matches(best) ? answer : best, fallback)
+}
+
 export default function SpellTiles({
   word,
   entry,
@@ -66,8 +72,8 @@ export default function SpellTiles({
   spellingLevel,
   hideSpellingLength = false,
   pairId,
-  alternatives,
   answered,
+  submittedAnswer,
   isCorrect,
   buttonStyle = 'candy',
   attempt = 'first',
@@ -84,7 +90,7 @@ export default function SpellTiles({
   // real spelling and allow submission as soon as one is complete.
   const spellingAnswers = useMemo(
     () => letterGap
-      ? [word]
+      ? entry ? gapSpellings(entry, word, letterGap.mask) : [word]
       : acceptedSpellings(entry ?? word).filter((answer) => !/[()]/.test(answer)),
     [entry, letterGap, word],
   )
@@ -97,43 +103,33 @@ export default function SpellTiles({
     [spellingAnswers, word],
   )
   const primarySpelling = spellingAnswers[0] ?? word
-  const lockedCount =
-    !freeSpelling && magicReset === 0 && revealedHalf && revealedHalf > 0
-      ? Math.min(revealedHalf, primarySpelling.length)
-      : 0
-  const fillLetters = letterGap?.mode === 'letters'
-  const runs = fillLetters ? [] : letterGap?.mask.match(/_+/g) ?? []
-  const optionLabel = (option: string) => {
-    if (runs.length <= 1) return option
-    let start = 0
-    return runs.map(({ length }) => {
-      const part = option.slice(start, start + length)
-      start += length
-      return part
-    }).join('_')
-  }
+  const chunkLevel = !letterGap && (spellingLevel === 4 || spellingLevel === 5) ? spellingLevel : undefined
+  const showSpace = !letterGap && (spellingLevel !== 4 || spellingAnswers.some(answer => answer.includes(' ')))
+  const lockedCount = useMemo(() => {
+    if (freeSpelling || magicReset || !revealedHalf || letterGap) return 0
+    // A hint must leave every spelling possible, even when the catalog title
+    // includes the AmE annotation or the two spellings have different lengths.
+    let count = Math.min(revealedHalf, ...spellingAnswers.map(answer => Math.ceil(answer.length / 2)))
+    const chunks = chunkLevel ? spellingAnswers.flatMap(answer => writingChunks(answer, entry, chunkLevel)) : []
+    while (count > 0 && (spellingAnswers.some(answer => !answer.startsWith(primarySpelling.slice(0, count))) ||
+      chunks.some(({ positions }) => positions[0] < count && positions.includes(count)))) count--
+    return count
+  }, [chunkLevel, entry, freeSpelling, letterGap, magicReset, primarySpelling, revealedHalf, spellingAnswers])
+  const fillLetters = !!letterGap
 
   const [groups, setGroups] = useState<Record<number, number>>({})
   const [poolState] = useState<PoolState>(() => {
-    if (spellingLevel) {
+    const poolLevel = letterGap ? 3 : spellingLevel
+    if (poolLevel) {
       // A fresh pair varies the distractors even when the word stays at the same level.
       const seed = pairId ? Number.parseInt(pairId.slice(0, 8), 16) : undefined
-      const options = spellingPool(spellingAnswers, entry, spellingLevel, letterGap?.mask, alternatives, seed)
+      const options = spellingPool(spellingAnswers, entry, poolLevel, letterGap?.mask, [], seed)
       const pool = shuffle(options, seed)
       return buttonStyle === 'jelly'
         ? { style: 'jelly', pool, tilePresets: pickNonAdjacentJellyPresets(pool.length) }
         : { style: 'candy', pool, tilePresets: pickNonAdjacentCandyPresets(pool.length + 1) }
     }
-    if (letterGap && letterGap.mode !== 'letters') {
-      const pool = letterGap.preserveOrder || Math.random() < 0.5 ? letterGap.options : [...letterGap.options].reverse()
-      return buttonStyle === 'jelly'
-        ? { style: 'jelly', pool, tilePresets: pickNonAdjacentJellyPresets(pool.length) }
-        : { style: 'candy', pool, tilePresets: pickNonAdjacentCandyPresets(pool.length) }
-    }
-
-    const letters = letterGap
-      ? word.split('').filter((_, index) => letterGap.mask[index] === '_')
-      : spellingAnswers.join('').replace(/ /g, '').split('')
+    const letters = spellingAnswers.join('').replace(/ /g, '').split('')
     const uniqueLetters = [...new Set(letters)].sort()
     const wordLetterSet = new Set(uniqueLetters)
     const alphabet = 'abcdefghijklmnopqrstuvwxyz'
@@ -161,11 +157,9 @@ export default function SpellTiles({
       }
     }
 
-    const target = fillLetters
-      ? Math.max(3, 6 - uniqueLetters.length)
-      : letters.length >= 10
-        ? 0
-        : Math.min(Math.ceil(letters.length * 0.5), 10 - uniqueLetters.length)
+    const target = letters.length >= 10
+      ? 0
+      : Math.min(Math.ceil(letters.length * 0.5), 10 - uniqueLetters.length)
 
     if (chosen.size < target) {
       const candidates = alphabet.split('').filter((c) => !wordLetterSet.has(c) && !chosen.has(c))
@@ -218,18 +212,16 @@ export default function SpellTiles({
     }
   })
 
-  // A hint or partial correction can split a grapheme.
-  const splitGroups = !freeSpelling && !!spellingLevel && (attempt === 'retry' || lockedCount > 0)
-  const pool = useMemo(() => splitGroups
-    ? [...new Set(poolState.pool.join('').split(''))].sort()
-    : poolState.pool, [poolState, splitGroups])
+  const pool = poolState.pool
 
   const [placed, setPlaced] = useState<(string | null)[]>(() => {
+    if (answered && submittedAnswer) return submittedAnswer.split('')
     if (freeSpelling) return []
     if (letterGap) {
-      const previous = letterGap.mode === 'letters' && attempt === 'retry' ? letterGap.previousAnswer : undefined
+      const previous = attempt === 'retry' ? letterGap.previousAnswer : undefined
+      const target = previous ? closestSpelling(spellingAnswers, previous, word) : word
       return letterGap.mask.split('').map((char, i) =>
-        char !== '_' ? char : previous?.[i] === word[i] ? word[i] : null)
+        char !== '_' ? char : previous?.[i] === target[i] ? target[i] : null)
     }
     const arr: (string | null)[] = Array(slotTemplate.length).fill(null)
     for (let i = 0; i < lockedCount; i++) arr[i] = primarySpelling[i]
@@ -237,13 +229,13 @@ export default function SpellTiles({
   })
 
   const enteredSpelling = placed.filter((letter) => letter !== null).join('')
-  const canSubmit = freeSpelling
+  const allFilled = !freeSpelling && placed.length === slotTemplate.length && placed.every((p) => p !== null)
+  const canSubmit = letterGap ? allFilled : freeSpelling
     ? enteredSpelling.trim().length > 0
     : normalizeSpelling(enteredSpelling).length >= spellingAnswers.reduce(
         (minimum, answer) => Math.min(minimum, normalizeSpelling(answer).length),
         Number.POSITIVE_INFINITY,
       )
-  const allFilled = !freeSpelling && placed.length === slotTemplate.length && placed.every((p) => p !== null)
   // Independent spelling has just one trailing blank, including the wand's next landing spot.
   const slotCount = !freeSpelling ? slotTemplate.length
     : magicDemo ? Math.min(magicDemo.count + 1, magicDemo.answer.length)
@@ -260,7 +252,7 @@ export default function SpellTiles({
       ? new Set(placed.flatMap((char, index) => char === null ? [index] : []))
       : null)
   const handlePoolTap = (choice: string) => {
-    if (magicDemo || answered || allFilled || retryFeedback) return
+    if (magicDemo || answered || retryFeedback) return
     if (freeSpelling) {
       setPlaced(previous => choice === ' ' && (!previous.length || previous.at(-1) === ' ')
         ? previous : [...previous, choice])
@@ -269,12 +261,7 @@ export default function SpellTiles({
     const firstEmpty = placed.indexOf(null)
     if (firstEmpty === -1) return
     const next = [...placed]
-    if (letterGap && letterGap.mode !== 'letters') {
-      let choiceIndex = 0
-      next.forEach((letter, i) => {
-        if (letter === null) next[i] = choice[choiceIndex++]
-      })
-    } else if (spellingLevel && choice.length > 1) {
+    if (spellingLevel && choice.length > 1) {
       const end = firstEmpty + choice.length
       if (end > placed.length || placed.slice(firstEmpty, end).some(letter => letter !== null)) return
       next.splice(firstEmpty, choice.length, ...choice.split(''))
@@ -283,10 +270,6 @@ export default function SpellTiles({
       next[firstEmpty] = choice
     }
     setPlaced(next)
-    const value = next.join('')
-    if (!next.includes(null) || (!letterGap && spellingAnswers.some(
-      answer => normalizeSpelling(answer) === normalizeSpelling(value),
-    ))) onSubmit(value)
   }
 
   const handlePlacedTap = (slotIdx: number) => {
@@ -311,7 +294,7 @@ export default function SpellTiles({
   }
 
   const handleConfirm = () => {
-    if (magicDemo || answered || retryFeedback || !canSubmit || (fillLetters && !allFilled)) return
+    if (magicDemo || answered || retryFeedback || !canSubmit) return
     onSubmit(placed.join(''))
   }
 
@@ -334,14 +317,15 @@ export default function SpellTiles({
   const [prevAttempt, setPrevAttempt] = useState(attempt)
   if (prevAttempt !== attempt) {
     setPrevAttempt(attempt)
-    setGroups({})
+    if (!chunkLevel || attempt !== 'retry') setGroups({})
     if (freeSpelling && attempt === 'retry') {
       // Per-letter corrections would disclose where the answer ends.
       setPlaced([])
     } else if (fillLetters && attempt === 'retry') {
       const missed = new Set<number>()
+      const target = closestSpelling(spellingAnswers, enteredSpelling, word)
       const corrected = placed.map((letter, index) => {
-        if (letterGap?.mask[index] !== '_' || letter === word[index]) return letter
+        if (letterGap.mask[index] !== '_' || letter === target[index]) return letter
         missed.add(index)
         return null
       })
@@ -350,21 +334,27 @@ export default function SpellTiles({
     } else if (attempt === 'retry') {
       const correct = new Set<number>()
       const wrong = new Set<number>()
-      const submitted = placed.filter((letter) => letter !== null).join('')
-      const comparisonAnswer = spellingAnswers.reduce((best, answer) => {
-        const bestMatches = Array.from(best).filter(
-          (char, index) => submitted[index]?.toLowerCase() === char.toLowerCase(),
-        ).length
-        const answerMatches = Array.from(answer).filter(
-          (char, index) => submitted[index]?.toLowerCase() === char.toLowerCase(),
-        ).length
-        return answerMatches > bestMatches ? answer : best
-      }, spellingAnswers[0] ?? primarySpelling)
+      const comparisonAnswer = closestSpelling(spellingAnswers, enteredSpelling, primarySpelling)
       for (let i = 0; i < slotTemplate.length; i++) {
         const ch = placed[i]
         if (ch == null) continue
         if (ch.toLowerCase() === comparisonAnswer[i]?.toLowerCase()) correct.add(i)
         else wrong.add(i)
+      }
+      if (chunkLevel) {
+        // Keep only complete correct tiles. A partially correct team must be
+        // replaceable using the same candy tray on the second attempt.
+        const retained: Record<number, number> = {}
+        for (const { positions } of writingChunks(comparisonAnswer, entry, chunkLevel)) {
+          if (positions.every(i => correct.has(i))) {
+            retained[positions[0]] = positions.length
+          } else {
+            for (const i of positions) {
+              if (correct.delete(i)) wrong.add(i)
+            }
+          }
+        }
+        setGroups(retained)
       }
       setRetryFeedback({ correct, wrong })
     } else {
@@ -401,7 +391,7 @@ export default function SpellTiles({
   return (
     <div inert={!!magicDemo} className="flex w-full flex-col gap-2.5">
       {spellingLevel && <div className="text-center text-sm font-bold text-violet-200">
-        {levels[spellingLevel].label}
+        {levels[fillLetters ? 3 : spellingLevel].label}
         {pool.some(t => t.length > 1) && ' · 点组合可整组撤回'}
       </div>}
       <div className="flex w-full flex-wrap items-center justify-center gap-2">
@@ -479,22 +469,14 @@ export default function SpellTiles({
 
       {/* Pool tiles — render mode depends on buttonStyle */}
       {!answered &&
-        (letterGap && pool.some((option) => optionLabel(option).length > 5) ? (
-          <div className="mt-1 flex w-full flex-wrap justify-center gap-3">
-            {pool.map((option) => (
-              <Button key={option} type="button" size="3" onClick={() => handlePoolTap(option)}>
-                {optionLabel(option)}
-              </Button>
-            ))}
-          </div>
-        ) : poolState.style === 'candy' ? (
+        (poolState.style === 'candy' ? (
           <div
             className={`mt-6 grid w-full justify-center transition-opacity ${allFilled ? 'opacity-60' : ''}`}
             style={{ gridTemplateColumns: `repeat(auto-fit, ${CANDY_TILE_SIZE}px)` }}
           >
-            {(letterGap ? pool : [...pool, ' ']).map((letter, i) => {
+            {(showSpace ? [...pool, ' '] : pool).map((letter, i) => {
               const isSpace = letter === ' '
-              const label = isSpace ? '␣' : optionLabel(letter)
+              const label = isSpace ? '␣' : letter
               return (
                 <CandyButton
                   key={i}
@@ -526,10 +508,10 @@ export default function SpellTiles({
                 rotation={TILE_ROTATIONS[i % TILE_ROTATIONS.length]}
                 animationDelay={i * 35}
               >
-                <span className={letter.length > 1 ? 'text-base' : undefined}>{optionLabel(letter)}</span>
+                <span className={letter.length > 1 ? 'text-base' : undefined}>{letter}</span>
               </JellyButton>
             ))}
-            {!letterGap && (
+            {showSpace && (
               <JellyButton
                 preset="cyan"
                 onClick={() => handlePoolTap(' ')}
@@ -545,32 +527,17 @@ export default function SpellTiles({
           </div>
         ))}
 
-      {freeSpelling && !answered && !magicDemo && (
+      {!answered && !magicDemo && (
         <div className="mt-1 flex flex-wrap justify-center gap-3">
-          <Button type="button" variant="soft" color="gray" size="3" className="min-h-12"
+          {freeSpelling && <Button type="button" variant="soft" color="gray" size="3" className="min-h-12"
             disabled={!placed.length} onClick={() => handlePlacedTap(placed.length - 1)}>
             撤回
-          </Button>
+          </Button>}
           <Button type="button" color="amber" size="3" className="min-h-12 flex-1"
-            disabled={!canSubmit} onClick={handleConfirm}>
-            确认拼写
+            disabled={!canSubmit || !!retryFeedback} onClick={handleConfirm}>
+            提交答案
           </Button>
         </div>
-      )}
-      {/* A shorter alternative may be complete before the last slot. */}
-      {!freeSpelling && !retryFeedback && !allFilled && !letterGap && canSubmit && !answered && !magicDemo && (
-        <Button
-          type="button"
-          onClick={handleConfirm}
-          variant="outline"
-          color="amber"
-          size="3"
-          className={fillLetters || spellingLevel
-            ? 'relative mt-1 min-h-12 w-full bg-[#ffcf52]! font-bold text-[#422600]!'
-            : 'relative mt-1 min-h-[68px]'}
-        >
-          ✓ 确认答案
-        </Button>
       )}
 
       {/* Feedback */}
@@ -585,7 +552,7 @@ export default function SpellTiles({
           aria-live="polite"
           className="animate-[fade-up_.2s_ease] rounded-2xl border border-[var(--rescue-flash-warn)]/40 bg-[rgba(251,191,36,.08)] px-4 py-3 text-center text-[.88rem] font-bold text-[#fbbf24]"
         >
-          {freeSpelling ? '再试一次，拼好后点「确认拼写」。' : retryHintSpell}
+          {freeSpelling ? '再试一次，拼好后点「提交答案」。' : retryHintSpell}
         </div>
       )}
     </div>

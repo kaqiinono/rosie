@@ -41,6 +41,7 @@ interface OldReviewSnapshot<T = QuizType> {
   wordKeys: string[]
   quizQs: { key: string; type: T }[]
   curQ: number
+  completedSpelling?: string
   quizResults: { key: string; correct: boolean; answeredAt?: string; evidence?: VocabularyEvidence }[]
 }
 
@@ -51,6 +52,7 @@ function loadOldReviewSnapshot(storageKey: string | null): OldReviewSnapshot | n
     if (!raw) return null
     const snap = JSON.parse(raw) as OldReviewSnapshot<unknown>
     if (snap.version !== 1) return null
+    if (snap.completedSpelling !== undefined && typeof snap.completedSpelling !== 'string') return null
     if (snap.phase !== 'study' && snap.phase !== 'quiz') return null
     return {
       ...snap,
@@ -105,6 +107,7 @@ export default function OldReviewSession({ words, vocab, onBack }: OldReviewSess
   )
 
   const [curQ, setCurQ] = useState(() => snap0?.curQ ?? 0)
+  const [completedSpelling, setCompletedSpelling] = useState(snap0?.completedSpelling)
   const [score, setScore] = useState(() => snap0?.quizResults.filter((r) => r.correct).length ?? 0)
   const quizResultBuffer = useRef<WordPracticeResult[]>([])
   const [helpClicks, setHelpClicks] = useState<Record<string, number>>({})
@@ -147,15 +150,16 @@ export default function OldReviewSession({ words, vocab, onBack }: OldReviewSess
           wordKeys: sessionWordKeys,
           quizQs: quizQKeys.map(({ key, type }) => ({ key, type: toStoredQuizType(type) })),
           curQ,
+          completedSpelling,
           quizResults: quizResultBuffer.current
-            .slice(0, curQ)
+            .slice(0, curQ + (completedSpelling ? 1 : 0))
             .map(({ entry, correct, answeredAt, evidence }) => ({ key: wordKey(entry), correct, answeredAt, evidence })),
         } satisfies OldReviewSnapshot<ReturnType<typeof toStoredQuizType>>),
       )
     } catch {
       /* noop */
     }
-  }, [phase, studyIdx, sessionWordKeys, quizQKeys, curQ, storageKey, confirmed])
+  }, [phase, studyIdx, sessionWordKeys, quizQKeys, curQ, completedSpelling, storageKey, confirmed])
 
   // Flush any accumulated quiz results and exit — called on every exit path
   const flushAndBack = useCallback(() => {
@@ -188,6 +192,7 @@ export default function OldReviewSession({ words, vocab, onBack }: OldReviewSess
 
   const handleAnswer = useCallback(
     (info: QuizCommitInfo) => {
+      setCompletedSpelling(info.completedSpelling)
       if (info.finalCorrect) setScore((s) => s + 1)
       const q = quizQs[curQ]
       if (q) {
@@ -212,6 +217,7 @@ export default function OldReviewSession({ words, vocab, onBack }: OldReviewSess
   )
 
   const nextQ = useCallback(() => {
+    setCompletedSpelling(undefined)
     const next = curQ + 1
     if (next < quizQs.length) {
       setCurQ(next)
@@ -285,6 +291,7 @@ export default function OldReviewSession({ words, vocab, onBack }: OldReviewSess
     question: currentQuestion,
     onCommit: handleAnswer,
     onAdvance: nextQ,
+    resumeSpelling: completedSpelling,
   })
 
   const total = sessionWords.length

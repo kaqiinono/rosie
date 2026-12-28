@@ -43,6 +43,7 @@ export function isValidSessionStash(x: unknown): x is WeeklyPlanSessionStash {
     Array.isArray(o.words) &&
     Array.isArray(o.quizQs) &&
     typeof o.curQ === 'number' &&
+    (o.completedSpelling === undefined || typeof o.completedSpelling === 'string') &&
     Array.isArray(o.quizResults)
   )
 }

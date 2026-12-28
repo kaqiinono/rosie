@@ -2,7 +2,7 @@
 
 import { settleOfflineCalc } from '@rosie/calc'
 import { isActiveAccount, refreshSessionStore, supabase, type EnglishPlanAttempt, type VocabularyEvidence } from '@rosie/core'
-import { isAcceptedSpelling, wordKey } from '@rosie/english/utils/english-helpers'
+import { isPracticeAnswer, wordKey } from '@rosie/english/utils/english-helpers'
 import { PLAN_QUESTION_PROFILES } from '@rosie/english/utils/englishQuestionTypes'
 import { configuredQuestionStage } from '@rosie/english/utils/configuredEnglishPlan'
 import { englishPlanToday } from '@rosie/english/utils/englishPlanDate'
@@ -46,7 +46,7 @@ async function settle(owner: string, accessToken: string, item: OfflineOperation
       for (const [index, question] of item.round.questions.entries()) {
         const value = item.answers[index]
         const answeredAt = item.answeredAtByQuestion?.[question.id]
-        const correct = question.type === 'C' ? isAcceptedSpelling(value, question.word) : value === question.answer
+        const correct = isPracticeAnswer(value, question, question.answer)
         if (correct) correctCount++
         const independent = question.type !== 'C' || (!question.revealedHalf && (question.spellingLevel ?? 6) === 6)
         if (item.round.configured) {
