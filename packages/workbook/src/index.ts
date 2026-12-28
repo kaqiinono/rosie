@@ -1,4 +1,5 @@
 import catalog from './catalog.json'
+export { scanFigures } from './math-figures'
 import { mathReviewBook,mathQuestions } from './math-review'
 export { mathReviewBook,mathQuestions } from './math-review'
 export type { ReviewQuestion,ReviewFigure,ReviewField } from './math-review'

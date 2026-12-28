@@ -163,6 +163,8 @@ export function useScratchPad(
     paperBackground?: boolean
     /** Fixed-size paper scaled inside a separate scrolling viewport. */
     paperViewport?: React.RefObject<HTMLDivElement | null>
+    /** Keep stored coordinates relative to a centered prompt when the paper grows. */
+    promptWidth?: number
     /** Resolve local figure references without persisting image bytes or object URLs. */
     loadFigure?: (src: string) => Promise<HTMLImageElement>
   },
@@ -328,7 +330,12 @@ export function useScratchPad(
     let viewOffsetX = 0
     let viewOffsetY = 0
 
-    if (options?.fitContent && objectsRef.current.length > 0) {
+    if (options?.promptWidth) {
+      viewActive = true
+      viewOffsetX = (w - options.promptWidth) / 2
+      ctx.save()
+      ctx.translate(viewOffsetX, 0)
+    } else if (options?.fitContent && objectsRef.current.length > 0) {
       const bounds = allObjectsBounds(objectsRef.current, 16)
       if (bounds) {
         const fit = computeContentFitTransform(bounds, w, h, 12)
@@ -391,7 +398,7 @@ export function useScratchPad(
       const sy = viewActive ? eraserPos.y * viewScale + viewOffsetY : eraserPos.y
       renderEraserPreview(ctx, sx, sy, eraserWidth / 2)
     }
-  }, [colorId, strokeWidth, eraserWidth, ensureImageLoaded, options?.fitContent, options?.paperBackground, shapeFillEnabled, triangleVariant])
+  }, [colorId, strokeWidth, eraserWidth, ensureImageLoaded, options?.fitContent, options?.paperBackground, options?.promptWidth, shapeFillEnabled, triangleVariant])
 
   useEffect(() => {
     paintRef.current = paint

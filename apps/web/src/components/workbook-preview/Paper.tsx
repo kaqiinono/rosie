@@ -102,8 +102,8 @@ function ScanLayers({sheet}:{sheet:Sheet}) {
   </>
 }
 
-export function ScanCrop({sheet,index}:{sheet:Sheet;index:number}) {
-  return <svg viewBox={sheet.questions[index].crop.join(' ')} className="block h-auto w-full" aria-label="原卷题面">
+export function ScanCrop({sheet,index,box}:{sheet:Sheet;index:number;box?:Sheet['questions'][number]['crop']}) {
+  return <svg viewBox={(box ?? sheet.questions[index].crop).join(' ')} className="block h-auto w-full" aria-label={box?'题图':'原卷题面'}>
     <ScanLayers sheet={sheet}/>
   </svg>
 }

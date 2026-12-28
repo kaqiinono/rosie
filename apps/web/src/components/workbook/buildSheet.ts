@@ -66,10 +66,10 @@ export function buildSheet(page: Page,src: string): Sheet {
     const questions = page.key === 'g2a-cn-1' ? sheet.questions.map(q =>
       q.title === '看拼音写词语' ? dailyDictation(q,q.reference,page.page) : q
     ) : sheet.questions
-    return { ...sheet,questions,image:{src},...(page.key === 'g2a-cn-1' && {name:pageLabel(page),tab:page.group}) }
+    return { ...sheet,pageKey:page.key,questions,image:{src},...(page.key === 'g2a-cn-1' && {name:pageLabel(page),tab:page.group}) }
   }
   if (isGuide(page)) return {
-    name:pageLabel(page)+' · 考点清单',tab:page.group,image:{src},width:714,
+    pageKey:page.key,name:pageLabel(page)+' · 考点清单',tab:page.group,image:{src},width:714,
     questions:[{title:'读一读例题和解题思路',guide:true,crop:[0,0,714,1010],fields:[],reference:''}],
   }
   const choices = pageChoices(page.key)?.map(({title,crop,box,options,answer,reviewOnly,stroke}):Question => {
