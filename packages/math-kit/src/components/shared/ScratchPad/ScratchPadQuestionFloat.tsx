@@ -85,7 +85,7 @@ export default function ScratchPadQuestionFloat({
         <Button type="button" variant="soft" color="indigo" className="min-w-0" onClick={()=>setExpanded(true)}>
           <span className="max-w-56 truncate">{problem.title}</span> 展开
         </Button>
-        {hasQuestionFigure && onInsertFigure && <ScratchPadInsertFigureButton
+        {canInsertToCanvas && onInsertFigure && <ScratchPadInsertFigureButton
           key={problem.id} problem={problem} onInsertFigure={onInsertFigure} header/>}
       </div>
     )
@@ -99,8 +99,8 @@ export default function ScratchPadQuestionFloat({
         onInsertFigure?.(src,w,h)
         if (!planPractice) setExpanded(false)
       }}
-      figureHostRef={figureHostRef}
-      answerExportRef={answerExportRef}
+      figureHostRef={hasQuestionFigure ? figureHostRef : undefined}
+      answerExportRef={showAnswerPanel && onAnswerDraftChange ? answerExportRef : undefined}
       header={!planPractice}
     />
   )

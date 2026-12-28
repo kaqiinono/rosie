@@ -133,12 +133,6 @@ export default function ScratchPaper({sheet,index,question,objects,onChange}:Scr
         <Button color="red" variant="soft" onClick={pad.clearAll}><Trash2 size={15}/>清空</Button>
       </div>
     </div>
-    {hasSelection && <div className="flex shrink-0 flex-wrap items-center gap-2 pb-2">
-      <Button color="indigo" onClick={duplicateSelected}>复制选中项</Button>
-      <Button color="red" variant="soft" onClick={deleteSelected}>删除</Button>
-      <Button color="gray" variant="soft" onClick={clearSelection}>取消选择</Button>
-      <span className="text-sm">拖动选区移动，拖角缩放</span>
-    </div>}
     {failed && <p role="alert">题图副本加载失败，请重试。</p>}
     <div ref={viewport} className="min-h-0 flex-1 overflow-auto overscroll-contain bg-kid-paper">
       <div className="relative mx-auto overflow-hidden" style={{width:width*scale,height:paper.height*scale}}>
@@ -147,7 +141,7 @@ export default function ScratchPaper({sheet,index,question,objects,onChange}:Scr
           <div className="space-y-3 px-4 pt-4 text-xl leading-8">
             {question && <p className="font-bold">{question.prompt}</p>}
             <div ref={figure}>
-              {sheet ? <ScanCrop sheet={sheet} index={index}/> : <MathFigure figure={question.figure} paper/>}
+              {sheet ? <ScanCrop sheet={sheet} index={index}/> : <MathFigure figure={question?.figure} paper/>}
             </div>
             {question?.choices?.map((option,i)=><p key={i}>{'ABC'[i]}. {option}</p>)}
             {question && !question.choices && question.fields.filter(f=>f.kind!=='drawing').map(f=>
@@ -164,6 +158,12 @@ export default function ScratchPaper({sheet,index,question,objects,onChange}:Scr
         </div>
       </div>
     </div>
+    {hasSelection && <div className="flex shrink-0 flex-wrap items-center gap-2 pt-2">
+      <Button color="indigo" onClick={duplicateSelected}>复制选中项</Button>
+      <Button color="red" variant="soft" onClick={deleteSelected}>删除</Button>
+      <Button color="gray" variant="soft" onClick={clearSelection}>取消选择</Button>
+      <span className="text-sm">拖动选区移动，拖角缩放</span>
+    </div>}
     <div className="shrink-0 overflow-x-auto pb-2 pt-3">
       <ScratchPadToolbar planPractice tool={pad.tool}
         onToolChange={tool=>{clearSelection();pad.setTool(tool)}}

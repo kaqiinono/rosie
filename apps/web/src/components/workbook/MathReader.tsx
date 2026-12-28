@@ -7,7 +7,8 @@ import { AppDialog, PageShell, StickerCard } from '@rosie/ui'
 import { Badge, Button, Progress } from '@rosie/ui/themes'
 import { mathReviewBook, shelfHref, type Page, type ReviewQuestion } from '@rosie/workbook'
 import { Paddle } from '../workbook-preview/paddle'
-import { fresh, type Practice } from '../workbook-preview/practice'
+import { fresh, setScratch, type Practice } from '../workbook-preview/practice'
+import WorkbookScratch from './WorkbookScratch'
 import { SaveIndicator, waitForWorkbookSave, type Target } from './SaveIndicator'
 import { MathAnswer } from './MathAnswer'
 import { MathSolution } from './MathFigure'
@@ -103,6 +104,8 @@ function Exercise({target,questions,mode,note}:{target:Target;questions:ReviewQu
     <div className="mx-auto max-w-2xl space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <strong>{mathReview?.retry?'错题重练 · ':''}第 {index+1} 题</strong>
+        <WorkbookScratch key={index} question={q} index={index} objects={practice.scratch?.[index]}
+          onChange={items=>setPractice(prev=>setScratch(prev,index,items))}/>
         <span>已练 {finished}/{total} · 答对 {score}</span>
         <SaveIndicator target={target} practice={practice} statuses={statuses}/>
       </div>
@@ -167,8 +170,8 @@ function Exercise({target,questions,mode,note}:{target:Target;questions:ReviewQu
     </AppDialog>
     <AppDialog title={mode==='retry'?'错题重练':'重新练习'} open={confirm} onOpenChange={value=>{if (!value) start(false)}}>
       <p className="mb-4">{mode==='retry'?
-        `只清空本专项 ${target.wrong.length} 道错题的作答，其他题目保持原样。`:
-        '清空本专项的作答和成绩，从第 1 题重新开始。其他专项不受影响。'}</p>
+        `只清空本专项 ${target.wrong.length} 道错题的作答和草稿，其他题目保持原样。`:
+        '清空本专项的作答、草稿和成绩，从第 1 题重新开始。其他专项不受影响。'}</p>
       <div className="flex gap-3">
         <Button variant="soft" color="gray" onClick={()=>start(false)}>保留原练习</Button>
         <Button color="teal" onClick={()=>start(true)}>确认开始</Button>

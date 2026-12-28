@@ -95,6 +95,19 @@ function PaperCell({ cell, position, entry, selected, status, select, write, reg
   </g>
 }
 
+function ScanLayers({sheet}:{sheet:Sheet}) {
+  return <>
+    <image href={sheet.image.src} width={sheet.width} height="1010" preserveAspectRatio="none" />
+    {sheet.extra && <image href={sheet.extra.src} y="1010" width="720" height="38" preserveAspectRatio="none" />}
+  </>
+}
+
+export function ScanCrop({sheet,index}:{sheet:Sheet;index:number}) {
+  return <svg viewBox={sheet.questions[index].crop.join(' ')} className="block h-auto w-full" aria-label="原卷题面">
+    <ScanLayers sheet={sheet}/>
+  </svg>
+}
+
 /** Only the active question is interactive. Guide pages have a full-page crop and no cells. */
 export default function Paper({ sheet, practice, statuses, givenVisible, onSelect, onWrite }: Props) {
   const i = practice.index
@@ -102,8 +115,7 @@ export default function Paper({ sheet, practice, statuses, givenVisible, onSelec
   const { crop } = q
   return <svg viewBox={crop.join(' ')} className="mx-auto block h-auto w-full select-none bg-white"
     style={!q.region && !q.guide ? { maxWidth: Math.max(q.daily ? 176 : 220,crop[2]*1.55) } : undefined} aria-label={sheet.name}>
-    <image href={sheet.image.src} width={sheet.width} height="1010" preserveAspectRatio="none" />
-    {sheet.extra && <image href={sheet.extra.src} y="1010" width="720" height="38" preserveAspectRatio="none" />}
+    <ScanLayers sheet={sheet}/>
     {cells(q,i).map((cell,j) =>
       <PaperCell key={cell.key} cell={cell} position={j} entry={practice.answers[cell.key]} selected={practice.active === j}
         region={q.region} showGiven={givenVisible(cell)} status={practice.checked[i] ? statuses[i] : undefined}

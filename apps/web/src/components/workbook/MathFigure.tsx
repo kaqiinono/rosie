@@ -25,7 +25,7 @@ export function RulerGuide({solution}:{solution?:Ruler}) {
   </g>
 }
 
-export function MathFigure({figure,solution=false}:{figure?:ReviewFigure;solution?:boolean}) {
+export function MathFigure({figure,solution=false,paper=false}:{figure?:ReviewFigure;solution?:boolean;paper?:boolean}) {
   if (!figure) return null
   switch (figure.kind) {
     case 'map':
@@ -62,7 +62,7 @@ export function MathFigure({figure,solution=false}:{figure?:ReviewFigure;solutio
         </StickerCard>)}
       </div>
     case 'prices':
-      return <div className="grid gap-2 sm:grid-cols-2">
+      return <div className={paper?'grid grid-cols-2 gap-2':'grid gap-2 sm:grid-cols-2'}>
         {figure.goods.map(good=><StickerCard key={good} variant="soft" tone="paper" size="sm">{good}</StickerCard>)}
       </div>
     case 'ruler':

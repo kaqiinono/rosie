@@ -29,6 +29,7 @@ import PageImages, { OriginalSheet } from '../workbook/PageImages'
 import { ReadingColumns, ReadingText } from '../workbook/ReadingExercise'
 import ReadingQuestionMenu from '../workbook/ReadingQuestionMenu'
 import StrokeExercise from '../workbook/StrokeExercise'
+import WorkbookScratch from '../workbook/WorkbookScratch'
 import { usePractice } from './usePractice'
 
 export default function WorkbookPreview() {
@@ -57,7 +58,7 @@ export function Session({ owner, target, sheets = samples, onRevision, drill }: 
   const manualNext = !!drill || book?.subject === '数学' || sheet.questions.some(item => !!item.solution)
   const { autoSkip,showMarks } = useWritingOptions()
   const { practice: stored,select,write,writeSentence,type,check,busy,reading,stop,ocr,retryOcr,
-    allowPageReview,setAllowPageReview,mark,markParent,skip,finishGuide,retryQuestion,cancelAdvance } = usePractice(
+    allowPageReview,setAllowPageReview,mark,markParent,skip,finishGuide,retryQuestion,cancelAdvance,writeScratch } = usePractice(
       page,owner,sheets,target?.initial ?? (drill ? {...fresh(),index:drill.index} : undefined),autoSkip,manualNext,
     )
   const { index } = stored
@@ -166,6 +167,8 @@ export function Session({ owner, target, sheets = samples, onRevision, drill }: 
   }
 
   const paperProps = { sheet, practice, statuses, givenVisible, onWrite: write }
+  const scratch = book?.subject==='数学' && <WorkbookScratch key={index} sheet={sheet} index={index}
+    objects={stored.scratch?.[index]} onOpen={cancelAdvance} onChange={writeScratch}/>
   const prior = practice.priorSummary
   function navigation(action?: ReactNode, compact = false) {
     if (drill) return <div className="flex flex-wrap justify-center gap-2">{action}</div>
@@ -200,7 +203,7 @@ export function Session({ owner, target, sheets = samples, onRevision, drill }: 
         aria-pressed={autoStroke} onClick={() => setAutoStroke(!autoStroke)}>
         自动下一题 · {autoStroke ? '开' : '关'}
       </Button>}
-      <OriginalSheet sheet={sheet}/>
+      <div className="flex flex-wrap gap-2">{scratch}<OriginalSheet sheet={sheet}/></div>
     </div>
     {!q.stroke && <h2 className="flex flex-wrap items-center justify-center gap-2 text-center text-xl font-bold">
       {sheet.readingPage ? <span lang="zh-CN" className="[line-break:strict]">
@@ -304,6 +307,7 @@ export function Session({ owner, target, sheets = samples, onRevision, drill }: 
     <StickerCard className="space-y-3">
       <div className="flex items-center justify-between">
         <strong>考点和例题 · 阅读不计分</strong>
+        {scratch}
         <Button variant="soft" onClick={()=>setZoom(!zoom)}>{zoom?'缩小':'放大'}</Button>
       </div>
       <div className="overflow-auto"><div style={{minWidth:zoom ? 1320 : 0}}><Paper {...paperProps} onSelect={select}/></div></div>

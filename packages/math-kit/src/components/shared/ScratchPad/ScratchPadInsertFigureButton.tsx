@@ -4,7 +4,9 @@ import { useRef, useState } from 'react'
 import type { Problem } from '@rosie/core'
 import { Button } from '@rosie/ui/themes'
 import { useProblemImageUrl } from '@rosie/math-kit/hooks/useProblemImageUrl'
+import VerticalDigitPuzzlePanel from '../VerticalDigitPuzzlePanel'
 import {
+  copyPaperFigure,
   findSvgInHosts,
   loadHtmlImage,
   pickExportDomElement,
@@ -39,7 +41,7 @@ export default function ScratchPadInsertFigureButton({
   const hiddenHostRef = useRef<HTMLDivElement>(null)
   const figureUrl = useProblemImageUrl(problem, 'figure')
   const hasFigure = Boolean(figureUrl || problem.figureNode)
-  const hasAnswerExport = Boolean(problem.verticalPuzzle || answerExportRef)
+  const hasAnswerExport = Boolean(problem.verticalPuzzle)
   const canInsert = hasFigure || hasAnswerExport
 
   const handleInsert = async () => {
@@ -53,7 +55,17 @@ export default function ScratchPadInsertFigureButton({
         return
       }
 
-      const hosts = [figureHostRef?.current, hiddenHostRef.current, answerExportRef?.current]
+      const figure = figureHostRef?.current ?? hiddenHostRef.current
+      // A composite figure may have several SVGs, labels or an embedded table.
+      // Copy their layout together, before falling back to a single drawing.
+      if (figure && problem.figureNode && figure.offsetWidth && figure.offsetHeight) {
+        const img = await copyPaperFigure(figure).catch(()=>null)
+        if (img) {
+          onInsertFigure(img.src,figure.offsetWidth,figure.offsetHeight)
+          return
+        }
+      }
+      const hosts = [figure, answerExportRef?.current]
 
       const svg = findSvgInHosts(hosts)
       if (svg) {
@@ -94,13 +106,15 @@ export default function ScratchPadInsertFigureButton({
 
   return (
     <>
-      {!figureUrl && problem.figureNode && !figureHostRef && !answerExportRef && (
+      {!figureUrl && !figureHostRef && !answerExportRef && (
         <div
-          ref={hiddenHostRef}
           className="pointer-events-none fixed top-0 -left-[9999px] w-[420px] opacity-0"
           aria-hidden
+          inert
         >
-          {problem.figureNode}
+          {problem.figureNode ? <div ref={hiddenHostRef}>{problem.figureNode}</div> :
+            problem.verticalPuzzle && <VerticalDigitPuzzlePanel spec={problem.verticalPuzzle} embedded
+              disabled exportGridRef={hiddenHostRef} onSubmit={()=>{}}/>}
         </div>
       )}
       <Button

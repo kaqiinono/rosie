@@ -17,10 +17,11 @@ type Props = {
   children: ReactNode
   surface: ReactNode
   toolbar: ReactNode
+  collapsedAction?: ReactNode
   onClear: () => void
 }
 
-export default function PlanScratchWorkspace({ title, children, surface, toolbar, onClear }: Props) {
+export default function PlanScratchWorkspace({ title, children, surface, toolbar, collapsedAction, onClear }: Props) {
   const [collapsed, setCollapsed] = useState(false)
   const [paper, setPaper] = useState('dots')
   const questionId = useId()
@@ -74,7 +75,7 @@ export default function PlanScratchWorkspace({ title, children, surface, toolbar
         elevation="flat"
         className="plan-scratch-paper relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
       >
-        <div className="plan-scratch-paper-heading flex shrink-0 items-center gap-2" data-collapsed={collapsed}>
+        <div className="plan-scratch-paper-heading flex shrink-0 flex-wrap items-center gap-2" data-collapsed={collapsed}>
           {collapsed && (
             <Button
               type="button"
@@ -90,6 +91,7 @@ export default function PlanScratchWorkspace({ title, children, surface, toolbar
               展开题目
             </Button>
           )}
+          {collapsed && collapsedAction}
           <h2 className="plan-scratch-paper-title flex min-w-0 items-center gap-2 font-bold whitespace-nowrap">
             <span className="plan-scratch-pencil relative mr-2 shrink-0" aria-hidden>
               <Pencil className="fill-amber-300" size={36} strokeWidth={1.8} />

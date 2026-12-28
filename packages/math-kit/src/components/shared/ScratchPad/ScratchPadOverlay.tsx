@@ -7,6 +7,7 @@ import type { ScratchSessionMode } from '@rosie/math-kit/hooks/math-scratch-type
 import ScratchPadQuestionFloat from './ScratchPadQuestionFloat'
 import PlanScratchWorkspace from './PlanScratchWorkspace'
 import ScratchPadSelectionActions from './ScratchPadSelectionActions'
+import ScratchPadInsertFigureButton from './ScratchPadInsertFigureButton'
 import ScratchPadToolbar from './ScratchPadToolbar'
 import ScratchPadEdgeNav from './ScratchPadEdgeNav'
 import type { ScratchObject } from './scratch-pad-types'
@@ -287,6 +288,8 @@ export default function ScratchPadOverlay({
     return (
       <PlanScratchWorkspace
         title={problem.title}
+        collapsedAction={!('scratchContent' in problem) && !readOnly &&
+          <ScratchPadInsertFigureButton key={problem.id} problem={problem} onInsertFigure={insertImage} header/>}
         surface={surface}
         toolbar={toolbar}
         onClear={clearAll}

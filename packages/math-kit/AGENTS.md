@@ -17,6 +17,11 @@ blocks that the lesson content depends on — and **nothing that knows about a s
 
 ## What's inside (~112 files, ~16.6k LOC)
 
+数学草稿纸的「复制题图」支持上传题图、组件配图和竖式。用框选工具点选图片后可复制、
+移动、缩放或删除，橡皮保留图片。课程和计划仍按本次 attempt 读写。
+练习册仅复用画布和工具栏，`useScratchPad` 的 `paperViewport` 处理外层滚动和等比缩放，
+`loadFigure` 从练习册当前题恢复副本。练习册不创建数学练习记录。
+
 - `components/shared/**` — lesson UI primitives: `createLessonProvider`, `LessonAppHeader`,
   `LessonProblemList`, `LessonSidebar`, `ProblemAnswerSection`, `QuestionLayout`, `NumericAnswerPanel`,
   `DifficultyStars`, `RichTextEditor` + `rich-text-*`, `AnalysisImage`, `VerticalDigitPuzzle(Panel)`,
