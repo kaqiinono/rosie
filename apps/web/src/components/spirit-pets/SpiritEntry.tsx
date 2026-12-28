@@ -29,7 +29,7 @@ function EntryCard({ subject, fox, paused }: { subject?: SpiritSubject; fox?: bo
   const model = useSpiritPets()
   const { state, loading, error, refresh } = model
   const id = fox ? 'jiuweihu' : subject ? partners[subject] : state?.companion ?? 'baize'
-  const { pet, profile, nick, progress, stage, meter } = profileFor(state, id)
+  const { pet, profile, nick, progress, stage, meter, countdown } = profileFor(state, id)
   const home = !subject && !fox
   const [drawer, setDrawer] = useState<'pet' | 'touch' | null>(null)
   const pauseSprites = (profile?.satiety ?? 100) < 40 || paused || !!drawer || state?.preferences.reduce || state?.preferences.mode === 'off'
@@ -65,7 +65,7 @@ function EntryCard({ subject, fox, paused }: { subject?: SpiritSubject; fox?: bo
       progress={profile ? {
         value: meter.percent,
         label: `${nick}的经验`,
-        text: meter.text + ' · 饱腹 ' + profile.satiety + ' · 灵力 ' + profile.energy,
+        text: [meter.text, '饱腹 ' + profile.satiety, '灵力 ' + profile.energy, countdown].filter(Boolean).join(' · '),
       } : undefined}
       tomatoes={id === 'jiuweihu' ? state?.tomatoes ?? 0 : undefined}
       primaryLabel={home && profile && hungry ? hungry + ' 只想吃饭' : id === 'pixiu' ? '去巩固' : profile ? progress.full ? '看看它' : '成长与喂养' : canAdopt ? '领养' : '认识它'}

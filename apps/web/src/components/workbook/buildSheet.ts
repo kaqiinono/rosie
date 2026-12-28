@@ -5,6 +5,25 @@ import { sheets, type Question, type Sheet } from '../workbook-preview/sheets'
 import { readingQuestions } from './reading'
 import { isSentenceRegion } from '@/lib/workbook-answer'
 
+// 按已发布的分区下标或选择题下标覆盖印刷错误，保留原卷、作答坐标和题序。
+const printFixes: Record<string, Record<number, Question['printFixes']>> = {
+  'g2a-math-6': { 0: [{ box:[434,165,19,21], text:'积', size:18 }] },
+  'g2a-math-9': { 1: [
+    { box:[157,267,19,22], text:'吃', size:18 },
+    { box:[219,267,18,22], text:'粒', size:18 },
+  ] },
+  'g2a-math-13': { 2: [
+    { box:[241,551,273,25], text:'开始时，学生和老师面对面。', size:18 },
+  ] },
+  'g2a-math-20': { 2: [
+    { box:[39,476,341,24], text:'（1）补充“还写了7个钢笔字”，只算一天。', size:17 },
+  ] },
+  'g2a-math-24': { 5: [{ box:[236,410,59,22], text:'71～79', size:17 }] },
+  'g2a-math-38': { 4: [
+    { box:[40,838,622,27], text:'（2）牛奶每盒5元，面包每个4元。买3盒牛奶和1个面包共需多少钱？', size:19 },
+  ] },
+}
+
 // These prompts give only pinyin, without a sentence that could disambiguate the word.
 const homophones: Partial<Record<string,string[]>> = {
   带我:['待我'], 队旗:['对齐'], 深处:['身处'], 谷粒:['鼓励'],
@@ -72,12 +91,13 @@ export function buildSheet(page: Page,src: string): Sheet {
     pageKey:page.key,name:pageLabel(page)+' · 考点清单',tab:page.group,image:{src},width:714,
     questions:[{title:'读一读例题和解题思路',guide:true,crop:[0,0,714,1010],fields:[],reference:''}],
   }
-  const choices = pageChoices(page.key)?.map(({title,crop,box,options,answer,reviewOnly,stroke}):Question => {
+  const fixes = printFixes[page.key]
+  const choices = pageChoices(page.key)?.map(({title,crop,box,options,answer,reviewOnly,stroke},i):Question => {
     if (stroke && textbookStrokeNames(stroke.char)[stroke.number - 1] !== answer) {
       throw Error(`「${stroke.char}」的第 ${stroke.number} 笔与笔顺表不一致，请联系管理员复核。`)
     }
     return {
-      title,crop,stroke,fields:[options ? {kind:'choice',box,options,count:1} : {kind:'hanzi',box,count:1}],
+      title,crop,stroke,printFixes:fixes?.[i],fields:[options ? {kind:'choice',box,options,count:1} : {kind:'hanzi',box,count:1}],
       reviewOnly:reviewOnly ?? (answer==='?' ? '这道题有不同理解，请对照原卷讨论。' : undefined),
       reference:answer==='?' ? '' : answer,
       match:parts=>parts[0]===answer,
@@ -86,7 +106,7 @@ export function buildSheet(page: Page,src: string): Sheet {
   const words = page.words.map(([answer,box]) => dictation(page,answer,box))
   const zones: Question[] = page.regions.map(([title,crop],i) => ({
     title:page.key === 'g2a-cn-26' && i === 5 ? '七、找出不同类的词语。' : title,
-    crop,fields:[{kind:'sentence',box:crop,count:1}],region:true,open:true,reference:'',
+    crop,printFixes:fixes?.[i],fields:[{kind:'sentence',box:crop,count:1}],region:true,open:true,reference:'',
     regionIndex:i, sentenceBoard:isSentenceRegion(page.key,i), ...regionPolicy(page.key,i),
   }))
   const questions = choices ?? [...words,...zones]

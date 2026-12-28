@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import { refreshSessionStore, supabase } from '@rosie/core'
 import { Badge, Button } from '@rosie/ui/themes'
 import { bookByPage, progress, type Page } from '@rosie/workbook'
@@ -9,6 +9,7 @@ import { canAutoCheck, selfMarked, type Practice, type Status } from '../workboo
 
 export type Target = {
   owner: string
+  storageKey?: string
   page: Page
   revision: number
   initial: Practice
@@ -16,6 +17,9 @@ export type Target = {
 }
 
 type Snapshot = {practice: Practice; statuses: Status[]}
+export type WorkbookSaveHandle = {
+  saveBeforeSwitch: () => Promise<'saved' | 'conflict' | 'failed'>
+}
 
 // 从答题页立即返回书架时，等离开页面触发的最后一次写入结束再读进度。
 const pending = new Map<string, Set<Promise<void>>>()
@@ -85,7 +89,7 @@ function queue(target: Target, sheet: Sheet | undefined, notify:(label:string)=>
         if (session?.user.id !== target.owner) throw Error('account')
         const rewards = sheet && bookByPage.get(target.page.key)?.subject === '语文' ? chineseAnswers(sheet,practice,statuses) : {}
         const {data,error} = await supabase.rpc('save_workbook_page',{
-          p_page:target.page.key,p_revision:revision,p_attempt:{...practice,answers,reviews,...rewards},p_summary:summary,
+          p_page:target.storageKey ?? target.page.key,p_revision:revision,p_attempt:{...practice,answers,reviews,...rewards},p_summary:summary,
         })
         if (error || typeof data !== 'number') throw Error('write')
         if (!data) {
@@ -143,15 +147,24 @@ function queue(target: Target, sheet: Sheet | undefined, notify:(label:string)=>
       else if (!waiting) notify('本题作答中')
     },
     flush,
+    async saveBeforeSwitch(): ReturnType<WorkbookSaveHandle['saveBeforeSwitch']> {
+      flush()
+      await waitForWorkbookSave(target.owner)
+      if (conflict) return 'conflict'
+      return draft || waiting || saving ? 'failed' : 'saved'
+    },
     leaving(e: BeforeUnloadEvent) {
       if (draft || waiting) { flush(); e.preventDefault(); e.returnValue=true }
     },
   }
 }
 
-export function SaveIndicator({target,sheet,practice,statuses,onSaved}: Snapshot & {target:Target;sheet?:Sheet;onSaved?:(practice:Practice)=>void}) {
+export function SaveIndicator({target,sheet,practice,statuses,onSaved,saveRef}: Snapshot & {
+  target:Target; sheet?:Sheet; onSaved?:(practice:Practice)=>void; saveRef?:Ref<WorkbookSaveHandle>
+}) {
   const [label,setLabel] = useState(target.revision ? '已同步' : '切题时保存')
   const [writer] = useState(() => queue(target,sheet,setLabel,onSaved))
+  useImperativeHandle(saveRef, () => writer, [writer])
   const latest = useRef(statuses)
   useEffect(() => { latest.current=statuses },[statuses])
   useEffect(() => { writer.stage({practice,statuses:latest.current}) },[writer,practice])

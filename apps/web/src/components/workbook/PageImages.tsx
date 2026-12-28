@@ -10,7 +10,7 @@ import { pageURL } from './material'
 import { readingQuestions } from './reading'
 import { ReadingSolution } from './ReadingExercise'
 
-function Scan({ owner,page,index }: { owner: string; page: Page; index?: number }) {
+export function Scan({ owner,page,index }: { owner: string; page: Page; index?: number }) {
   const [url,setUrl] = useState('')
   const [error,setError] = useState(false)
   useEffect(() => {

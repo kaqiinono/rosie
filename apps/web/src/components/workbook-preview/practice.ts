@@ -16,6 +16,12 @@ export type SentencePaper = NonNullable<Evidence['paper']>
 export type Entry = {
   strokes: readonly HandwritingStroke[]
   text: string
+  /** Unrecognized math ink appends to text or replaces one character at this index. */
+  mathInk?: 'append' | number
+  /** One complete equation with its unit per line, within the original subquestion. */
+  work?: string[]
+  /** Centimetre marks for ○, □ and △. Null means the shape has not been placed. */
+  ruler?: (number | null)[]
   paper?: SentencePaper
   strokeOptions?: string[]
   reading?: boolean
@@ -62,7 +68,7 @@ export const selfMarked = (review?: Review) => review?.self || (review?.rubric =
 export const hasCurrentReview = (review?: Review, version = rubric) => !!review?.result && (!!review.manualId || selfMarked(review) || review.rubric === version)
 export type Practice = {
   scratch?: Record<number,ScratchObject[]>
-  mathReview?: { wrong: number[]; retry?: number[] }
+  mathReview?: import('../workbook/math-history').MathState
   // Missing on pre-correction saves. Snapshot their original score once, never duplicate ink.
   priorSummary?: Summary | null
   dailyScope?: true

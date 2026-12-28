@@ -14,7 +14,7 @@ export function PartnerGrid({ state, paused, select }: {
 }) {
   return <section aria-label="我的伙伴" className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
     {ids.map(id => {
-      const { pet, profile, progress, stage, nick, meter } = profileFor(state,id)
+      const { pet, profile, progress, stage, nick, meter, countdown } = profileFor(state,id)
       const ready = state.unlocked.includes(id)
       return <StickerCard as="article" key={id} size="sm" interactive tone={profile || ready ? tones[id] : 'white'}
         className="relative flex min-w-0 flex-col gap-2">
@@ -42,7 +42,7 @@ export function PartnerGrid({ state, paused, select }: {
           <span className="text-sm font-bold text-amber-900">
             {profile.satiety < 20 ? '睡着啦' : profile.satiety < 40 ? '饿了，正在休息' :
               profile.satiety < 60 ? '有点饿' : profile.satiety < 80 ? '满足' : '开心'}
-            {profile.energy <= 10 && ' · 一起练习补充灵力吧'}
+            {profile.energy < 30 && <> · {countdown || '一起学习补充灵力吧'}</>}
           </span>
         </> : <p className="text-text-secondary text-xs leading-5">{ready ? '准备好一起学习啦！' : invitations[id]}</p>}
         <div className="mt-auto pt-1">

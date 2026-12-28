@@ -6,18 +6,20 @@ import { supabase, useAuth } from '@rosie/core'
 import { useWritingOptions, WritingOptionsProvider } from '@rosie/chinese/writing-options'
 import { PageShell } from '@rosie/ui'
 import { Button } from '@rosie/ui/themes'
-import { bookByPage, mathQuestions, pageByKey, shelfHref, type Page } from '@rosie/workbook'
+import { bookByPage, isTenPage, mathQuestions, pageByKey, shelfHref, type Page } from '@rosie/workbook'
 import { Session } from '../workbook-preview/WorkbookPreview'
 import { cells, fresh, nextStrokeQuestion, type Practice } from '../workbook-preview/practice'
 import { buildSheet, readerImage } from './material'
 import { waitForWorkbookSave, type Target } from './SaveIndicator'
 
 const MathReader = dynamic(()=>import('./MathReader'))
+const TenReader = dynamic(()=>import('./TenReader'))
 
 export default function Reader({pageKey,focus,mode}: {pageKey:string; focus:number; mode?:string}) {
   const {user} = useAuth()
   const page = pageByKey.get(pageKey)
   if (!page || !user) return null
+  if (isTenPage(page.key)) return <TenReader key={user.id+pageKey+':'+focus} owner={user.id} page={page} focus={focus}/>
   const questions = mathQuestions(page)
   if (questions) return <MathReader key={user.id+pageKey+':'+(mode??'')} owner={user.id} page={page}
     questions={questions} mode={mode}/>

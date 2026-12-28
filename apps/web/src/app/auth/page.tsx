@@ -19,10 +19,11 @@ export default function AuthPage() {
 }
 
 function AuthContent() {
-  const { signIn, signUp, user } = useAuth()
+  const { signIn, signUp, user, accounts, loading: readingAccounts } = useAuth()
   const router = useRouter()
   const searchParams = useSearchParams()
   const [view, setView] = useState<View>('login')
+  const [manualLogin, setManualLogin] = useState(() => searchParams.get('reset') === 'success')
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [recoveryEmail, setRecoveryEmail] = useState('')
@@ -37,6 +38,7 @@ function AuthContent() {
   }, [router, user])
 
   if (user) return null
+  const quickLogin = view === 'login' && accounts.length > 0 && !manualLogin
 
   const reset = () => {
     setError(null)
@@ -71,6 +73,7 @@ function AuthContent() {
       setError(error.includes('already') ? '该用户名已被注册' : error)
     } else {
       setMessage('注册成功！')
+      setManualLogin(true)
       setView('login')
     }
     setLoading(false)
@@ -120,7 +123,7 @@ function AuthContent() {
 
           <div className="rounded-2xl border border-white/[.08] bg-white/[.05] p-6">
             {/* Tabs */}
-            {view !== 'forgot' && (
+            {!readingAccounts && !quickLogin && view !== 'forgot' && (
               <div className="mb-6 flex gap-1.5 rounded-xl bg-white/[.04] p-1">
                 {(['login', 'signup'] as const).map((v) => (
                   <Button
@@ -141,9 +144,27 @@ function AuthContent() {
             )}
 
             {/* LOGIN */}
-            {view === 'login' && <div className="empty:hidden mb-4"><SavedAccountPicker /></div>}
-            {view === 'login' && (
+            {readingAccounts && <p role="status" className="text-center">正在读取本机账号…</p>}
+            {!readingAccounts && quickLogin && (
+              <div className="grid gap-3">
+                <SavedAccountPicker onOtherLogin={() => {
+                  reset()
+                  setManualLogin(true)
+                }} />
+                <OfflineEntry />
+              </div>
+            )}
+            {!readingAccounts && view === 'login' && !quickLogin && (
               <form onSubmit={handleLogin} className="flex flex-col gap-4">
+                {accounts.length > 0 && (
+                  <Button type="button" size="3" variant="soft" disabled={loading} onClick={() => {
+                    reset()
+                    setPassword('')
+                    setManualLogin(false)
+                  }}>
+                    返回快捷登录
+                  </Button>
+                )}
                 <Field
                   label="用户名"
                   value={username}

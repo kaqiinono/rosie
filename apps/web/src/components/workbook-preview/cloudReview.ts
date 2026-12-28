@@ -4,9 +4,13 @@ import { supabase } from '@rosie/core'
 import { assess, cells, hasCurrentReview, needsTranscription, resolveReading, rubric, values,
   type Answers, type Practice, type Review } from './practice'
 import type { Sheet } from './sheets'
+import { drawPrintFixes } from './printFixes'
 
-// 仅阅读简答使用新批注，其他练习继续复用已有评语。
-const languageRubric = (sheet: Sheet) => sheet.readingPage ? 3 : rubric
+// 已改题面的分区下次主动批改时重新评阅，其他分区继续复用已有评语。
+function reviewRubric(sheet: Sheet, index: number) {
+  const q = sheet.questions[index]
+  return sheet.readingPage || (q.region && q.printFixes) ? 3 : rubric
+}
 
 async function request(owner: string, payload: object, signal: AbortSignal) {
   const { data: { session } } = await supabase.auth.getSession()
@@ -28,7 +32,7 @@ function toRead(sheet: Sheet, index: number, answers: Answers) {
 
 export function needsReview(sheet: Sheet, i: number, state: Practice, allowUpload: boolean) {
   const q = sheet.questions[i]
-  if (q.reviewOnly || q.selfOnly || hasCurrentReview(state.reviews[i], languageRubric(sheet))) return false
+  if (q.reviewOnly || q.selfOnly || hasCurrentReview(state.reviews[i], reviewRubric(sheet,i))) return false
   if (q.region) return allowUpload && assess(sheet,i,state.answers) === '待复核'
   if (sheet.readingPage && !allowUpload) return false
   return toRead(sheet,i,state.answers).length > 0 ||
@@ -49,6 +53,7 @@ async function regionImage(sheet: Sheet,index: number,state: Practice) {
   if (!ctx) throw Error('canvas')
   ctx.scale(scale,scale)
   ctx.drawImage(page,-x,-y,sheet.width,1010)
+  drawPrintFixes(ctx,sheet.questions[index],sheet.questions[index].crop)
   ctx.strokeStyle = '#1743cd'
   ctx.lineWidth = 1.85
   ctx.lineCap = ctx.lineJoin = 'round'
@@ -76,7 +81,7 @@ export async function reviewQuestion(owner: string, sheet: Sheet, index: number,
       const { result,reason } = await request(owner,{
         action:'region',image,answer,pageKey:sheet.pageKey,regionIndex:question.regionIndex,
       },signal)
-      return { edits,review: { result,reason,rubric } as Review }
+      return { edits,review: { result,reason,rubric: reviewRubric(sheet,index) } as Review }
     }
     if (selected.length) {
       const { readings } = await request(owner,{
@@ -101,7 +106,7 @@ export async function reviewQuestion(owner: string, sheet: Sheet, index: number,
       const answer = values(sheet,index,answers).join(' ')
       if (!validWorkbookAnswer(answer)) throw new Error('invalid')
       const { result,reason } = await request(owner,{ action: 'grade',task,answer },signal)
-      review = { result,reason,rubric: languageRubric(sheet) }
+      review = { result,reason,rubric: reviewRubric(sheet,index) }
     }
   } catch (error) {
     for (const {key} of selected) {

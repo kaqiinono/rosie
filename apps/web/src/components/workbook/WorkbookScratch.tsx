@@ -2,7 +2,8 @@
 
 import dynamic from 'next/dynamic'
 import { useState } from 'react'
-import { AppDialog, Pencil } from '@rosie/ui'
+import { Picture } from './art/QuestionArt'
+import { AppDialog } from '@rosie/ui'
 import { Button } from '@rosie/ui/themes'
 import type { ScratchObject } from '@rosie/math-kit/components/shared/ScratchPad/scratch-pad-types'
 import type { ReviewQuestion } from '@rosie/workbook'
@@ -20,7 +21,7 @@ export default function WorkbookScratch(props:ScratchProps & {onOpen?:()=>void})
   const [open,setOpen] = useState(false)
   return <AppDialog title={`第 ${props.index+1} 题 · 草稿纸`} presentation="bottom-drawer" size="preview" contentLayout="fill"
     open={open} onOpenChange={show=>{if (show) props.onOpen?.();setOpen(show)}}
-    trigger={<Button size="2" color="indigo" variant="soft"><Pencil size={16}/>草稿{props.objects?.length?' · 已写':''}</Button>}>
+    trigger={<Button size="2" color="indigo" variant="soft"><Picture symbol="✏" size={22} decorative/>草稿{props.objects?.length?' · 已写':''}</Button>}>
     {open && <ScratchPaper {...props}/>}
   </AppDialog>
 }

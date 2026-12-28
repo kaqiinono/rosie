@@ -9,6 +9,7 @@ Shared **presentational** components used across modules. No data fetching, no b
 
 `InlineHandwritingPad` accepts an optional `guide` SVG layer in canvas coordinates.
 It replaces the default guides beneath the ink and stays out of saved strokes.
+When the caller supplies `eraseAt`, the same pointer stream edits existing ink at canvas coordinates instead of adding a stroke.
 
 可点击按钮悬停时统一显示 `cursor: pointer`；共享 Button / IconButton 由 `themes.css` 提供，禁用状态保留默认禁用光标。
 
@@ -31,8 +32,11 @@ heading. These slots use header width, not viewport width, to hide the menu on n
 Do not opt in for immersive practice, ongoing exams, or crowded navigation.
 
 `AccountBar` opens the shared account drawer from the home page and page headers.
-`SavedAccountPicker` shows the same drawer on the login page only when this browser
-has saved accounts. Mount it outside the login form. `useAuth` owns the account list,
+`SavedAccountPicker` shows saved accounts as direct sign-in buttons on the login page.
+Its `onOtherLogin` action opens the regular login and registration forms. Keep the picker
+outside those forms. Verification and management use the shared account drawer.
+The PIN keypad accepts six digits including leading zeros and requires explicit submission.
+`useAuth` owns the account list,
 credential verification, session changes and removal. Keep tokens out of the UI.
 For a saved administrator, follow the verification method returned by `useAuth`.
 The PIN form submits exactly six digits as text, offers a login password fallback,

@@ -35,6 +35,7 @@ export type Question = {
   guide?: boolean
   title: string
   crop: Rect
+  printFixes?: { box: Rect; text: string; size: number }[]
   fields: Field[]
   reference: string
   // An unlisted open answer stays available for review.
@@ -167,9 +168,14 @@ const maths: Question[] = [
     '4 个菱形相加是 12，所以每个菱形代表 12 ÷ 4 = 3。',
     '把菱形换成 3，圆就代表 18 ÷ 3 = 6。',
   ]),
-  { title:'图形谜 · 星星和三角形', crop:row(811,30), fields:[number(535,814,27,2)],
-    reviewOnly:'三个星星之间缺少运算符。', reference:'',
-    solution: { steps: ['只知道星星和三角形加起来是 8，还不能确定它们的积。'], correction: '原题没有写清三个星星之间怎么算，原书的推导不成立。这题暂不计分。' } },
+  {
+    ...mathQuestion('图形谜 · 星星和三角形', row(811,30), [number(535,814,27,2)], '15', [
+      '☆ + ☆ + ☆ 是 3 个 ☆，所以 ☆ × ☆ = 3 × ☆。',
+      '两边都乘了同一个不为 0 的数 ☆，另一个乘数也相同，所以 ☆ = 3。',
+      '△ = 8 − 3 = 5，所以 ☆ × △ = 3 × 5 = 15。',
+    ], '原卷左边的三个星星已改为 ☆ × ☆。'),
+    printFixes: [{ box: [207,815,19,22], text: '×', size: 22 }],
+  },
   mathQuestion('生日礼盒', row(845,60), [number(396,877,25,2)], '16', [
     '有 3 个中礼盒，每个里面有 4 个小礼盒，共有 3 × 4 = 12 个小礼盒。',
     '别漏掉最外面的大礼盒。把大、中、小礼盒加起来，一共有 1 + 3 + 12 = 16 个。',

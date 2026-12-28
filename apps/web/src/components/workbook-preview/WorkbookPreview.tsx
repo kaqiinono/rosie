@@ -11,7 +11,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Grid2X2,
-  LearningIcon,
   PageShell,
   PracticeScore,
   StickerCard,
@@ -23,12 +22,14 @@ import { needsReview } from './cloudReview'
 import Paper from './Paper'
 import { cells, fresh, graded, nextStrokeQuestion, questionLabel, summarize, type Cell } from './practice'
 import { sheets as samples, type Sheet } from './sheets'
-import { chineseAnswers, SaveIndicator, workbookRewardKind, type Target } from '../workbook/SaveIndicator'
+import { chineseAnswers, SaveIndicator, workbookRewardKind, type Target, type WorkbookSaveHandle } from '../workbook/SaveIndicator'
+import WorkbookSectionMenu from '../workbook/WorkbookSectionMenu'
 import { useLibrary } from '../workbook/useLibrary'
 import PageImages, { OriginalSheet } from '../workbook/PageImages'
 import { ReadingColumns, ReadingText } from '../workbook/ReadingExercise'
 import ReadingQuestionMenu from '../workbook/ReadingQuestionMenu'
 import StrokeExercise from '../workbook/StrokeExercise'
+import { WorkbookIcon } from '../workbook/art/WorkbookIcon'
 import WorkbookScratch from '../workbook/WorkbookScratch'
 import { usePractice } from './usePractice'
 
@@ -53,6 +54,7 @@ export function Session({ owner, target, sheets = samples, onRevision, drill }: 
   const [pendingStroke,setPendingStroke] = useState<number>()
   const [revealed,setRevealed] = useState<Record<string,boolean>>({})
   const listButton = useRef<HTMLButtonElement>(null)
+  const saveRef = useRef<WorkbookSaveHandle>(null)
   const sheet = sheets[page]
   const book = target && bookByPage.get(target.page.key)
   const manualNext = !!drill || book?.subject === '数学' || sheet.questions.some(item => !!item.solution)
@@ -302,8 +304,17 @@ export function Session({ owner, target, sheets = samples, onRevision, drill }: 
     {editor}
   </div>
 
+  const sectionMenu = target && book && !sheet.readingPage && book.pages.some(p => p.group !== target.page.group) && (
+    libraryError ? <Button variant="soft" onClick={refresh}>重试专项</Button> :
+    <WorkbookSectionMenu book={book} pages={pages} current={target.page} progress={pageProgress}
+      records={library?.records} saveRef={saveRef} disabled={sending || busy || reading || drawingSentence}
+      onOpen={() => { cancelAdvance(); pauseStroke() }}/>
+  )
+  const saveIndicator = target && <SaveIndicator sheet={sheet} target={target} practice={stored}
+    statuses={statuses} onSaved={setSynced} saveRef={saveRef}/>
+
   if (target && q.guide) return <PageShell title={sheet.name} backHref={shelf} width="narrow"
-    actions={<SaveIndicator sheet={sheet} target={target} practice={stored} statuses={statuses} onSaved={setSynced}/>}>
+    actions={<>{sectionMenu}{saveIndicator}</>}>
     <StickerCard className="space-y-3">
       <div className="flex items-center justify-between">
         <strong>考点和例题 · 阅读不计分</strong>
@@ -318,8 +329,9 @@ export function Session({ owner, target, sheets = samples, onRevision, drill }: 
   </PageShell>
 
   return <PageShell title={book ? book.title : '果果的期末练习册'} backHref={target ? shelf : '/demos'} backLabel={target ? '返回书架' : '返回 Demo 总入口'}
-    icon={<LearningIcon name="learn" size={30}/>} width={sheet.readingPage ? 'wide' : 'narrow'}
+    icon={<WorkbookIcon book={book}/>} width={sheet.readingPage ? 'wide' : 'narrow'}
     actions={<div className="contents" onPointerDownCapture={cancelAdvance} onKeyDownCapture={cancelAdvance}>
+      {sectionMenu}
       {target && !!sheet.readingPage && (libraryError ?
         <Button variant="soft" onClick={refresh}>重试题目列表</Button> :
         <ReadingQuestionMenu owner={owner} pages={pages} current={target.page} records={library?.records}
@@ -345,7 +357,7 @@ export function Session({ owner, target, sheets = samples, onRevision, drill }: 
       </ReadingColumns> : <StickerCard size="sm">{editor}</StickerCard>}
       {target ? <div className="flex flex-wrap items-center justify-center gap-2 py-1 sm:gap-3"
         onPointerDownCapture={cancelAdvance} onKeyDownCapture={cancelAdvance}>
-        <SaveIndicator sheet={sheet} target={target} practice={stored} statuses={statuses} onSaved={setSynced}/>
+        {saveIndicator}
         {pageActions}
       </div> : <nav className="flex flex-wrap justify-center gap-2" aria-label="切换练习页">
         {sheets.map((item,i) => <Button key={item.tab} size="2" color={i ? 'indigo' : 'orange'}

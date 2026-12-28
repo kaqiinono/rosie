@@ -19,7 +19,7 @@ blocks that the lesson content depends on — and **nothing that knows about a s
 
 数学草稿纸的「复制题图」支持上传题图、组件配图和竖式。用框选工具点选图片后可复制、
 移动、缩放或删除，橡皮保留图片。课程和计划仍按本次 attempt 读写。
-练习册仅复用画布和工具栏，`useScratchPad` 的 `paperViewport` 处理外层滚动和等比缩放，
+练习册仅复用画布和工具栏，`useScratchPad` 的 `paperView` 将纸面坐标映射到可视区域，拖动时只更新偏移，输入按同一变换反算，
 `loadFigure` 从练习册当前题恢复副本。练习册不创建数学练习记录。
 
 - `components/shared/**` — lesson UI primitives: `createLessonProvider`, `LessonAppHeader`,
@@ -32,6 +32,9 @@ It owns common answer-adjacent capabilities (`不会`, paper draft upload, solut
 integration). Outer shells keep route navigation or queue/session progress. Practice injects its
 lifecycle through `ProblemWorkspaceRuntimeProvider` while rendering the registered lesson's real
 `ProblemDetail`; never reimplement lesson-specific figures or answer widgets in the queue layer.
+
+The optional `NumberPad.actionKey` slot replaces the tall dismiss key. The caller supplies
+the action, its disabled state and an alternate way to close the keypad.
 
 Numeric answers use `NumericAnswerPanel` for practice or `NumberPadField` for individual blanks
 in papers and diagrams. Both use `NumberPad` with `inputMode="none"` and support physical keyboards.

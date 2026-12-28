@@ -1,9 +1,9 @@
 'use client'
 
-import { useState, type FormEvent, type ReactElement } from 'react'
+import { useRef, useState, type FormEvent, type ReactElement } from 'react'
 import Link from 'next/link'
 import { loginEmail, useAuth, type SavedAccount } from '@rosie/core'
-import { Check, ChevronRight, House, LockKeyhole, Settings, UserRound, UserRoundPlus, UsersRound } from 'lucide-react'
+import { Bird, Cat, Check, ChevronRight, Dog, Fish, House, LockKeyhole, Rabbit, Settings, Squirrel, UserRound, UserRoundPlus, UsersRound } from 'lucide-react'
 import { AppDialog } from './AppDialog'
 import { Badge, Button, Spinner, Text, TextField } from './themes'
 
@@ -21,31 +21,34 @@ const titles = {
   signOutAll: '退出全部账号',
 }
 
-/** On the sign-in page, leave new logins to the page's own form. */
-export function SavedAccountPicker() {
+const avatars = [Rabbit, Cat, Bird, Dog, Squirrel, Fish]
+
+export function SavedAccountPicker({ onOtherLogin }: { onOtherLogin: () => void }) {
   const { user, accounts, loading } = useAuth()
   if (loading || user || !accounts.length) return null
-  return (
-    <AccountDialog trigger={
-      <Button type="button" size="3" variant="soft" className="w-full">
-        <UsersRound size={18} aria-hidden />选择本机账号
-      </Button>
-    } />
-  )
+  return <AccountDialog onOtherLogin={onOtherLogin} />
 }
 
-export function AccountDialog({ trigger, showHome }: { trigger: ReactElement; showHome?: boolean }) {
+export function AccountDialog({ trigger, showHome, onOtherLogin }: {
+  trigger?: ReactElement
+  showHome?: boolean
+  onOtherLogin?: () => void
+}) {
   const { user, accounts, switchAccount, signIn, signOut, removeAccount, signOutAll } = useAuth()
   const [open, setOpen] = useState(false)
   const [view, setView] = useState<View>({ kind: 'list' })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [pin, setPin] = useState('')
+  const returnFocus = useRef<HTMLButtonElement>(null)
   const current = accounts.find((account) => account.id === user?.id)
   const others = accounts.filter((account) => account.id !== user?.id)
 
   function show(next: View) {
+    setPin('')
     setError(null)
     setView(next)
+    if (onOtherLogin) setOpen(next.kind !== 'list')
   }
 
   async function run(action: () => ReturnType<typeof switchAccount>, target?: SavedAccount) {
@@ -55,9 +58,9 @@ export function AccountDialog({ trigger, showHome }: { trigger: ReactElement; sh
     try {
       const result = await action()
       if (target && (result.requiresPassword || result.requiresPin)) {
-        setView({ kind: result.requiresPassword ? 'verify' : 'pin', account: target })
+        show({ kind: result.requiresPassword ? 'verify' : 'pin', account: target })
       } else if (!result.error && view.kind === 'remove') {
-        setView({ kind: others.length > 1 ? 'manage' : 'list' })
+        show({ kind: others.length > 1 ? 'manage' : 'list' })
       }
       setError(result.error)
     } catch {
@@ -70,14 +73,13 @@ export function AccountDialog({ trigger, showHome }: { trigger: ReactElement; sh
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     event.stopPropagation()
-    const form = new FormData(event.currentTarget)
     if (view.kind === 'pin') {
-      const pin = String(form.get('parentPin') ?? '')
       if (!/^[0-9]{6}$/.test(pin)) return setError('请输入 6 位数字家长 PIN。')
-      event.currentTarget.reset()
+      setPin('')
       void run(() => switchAccount(view.account.id, undefined, pin), view.account)
       return
     }
+    const form = new FormData(event.currentTarget)
     const password = String(form.get('password') ?? '')
     if (view.kind === 'verify') {
       void run(() => switchAccount(view.account.id, password), view.account)
@@ -94,7 +96,43 @@ export function AccountDialog({ trigger, showHome }: { trigger: ReactElement; sh
     else void run(() => switchAccount(account.id), account)
   }
 
-  return (
+  return <>
+    {onOtherLogin && (
+      <section aria-busy={busy} className="grid min-w-0 gap-3">
+        <h1 className="text-center text-xl font-bold">快捷登录</h1>
+        {others.map(account => {
+          const Avatar = avatars[(parseInt(account.id.slice(0, 8), 16) || 0) % avatars.length]
+          const locked = account.requiresPassword || account.requiresPin
+          return (
+            <Button key={account.id} type="button" size="4" color={locked ? 'gray' : 'blue'}
+              variant={locked ? 'soft' : 'solid'} disabled={busy}
+              style={{ height: 'auto', minHeight: 88, paddingBlock: 14, justifyContent: 'start' }}
+              onClick={event => {
+                returnFocus.current = event.currentTarget
+                select(account)
+              }}>
+              <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-950">
+                <Avatar size={36} aria-hidden />
+              </span>
+              <span className="grid min-w-0 flex-1 gap-1 text-left">
+                <strong className="truncate text-xl">{account.username}</strong>
+                <span className="text-sm">{account.requiresPassword ? '使用密码登录' : account.requiresPin ? '输入家长 PIN' : '点我进入学习'}</span>
+              </span>
+              {locked ? <LockKeyhole size={20} aria-hidden /> : <ChevronRight size={24} aria-hidden />}
+            </Button>
+          )
+        })}
+        {!open && busy && <Text role="status" align="center">正在登录…</Text>}
+        {!open && error && <Text role="alert" color="red" className="wrap-anywhere">{error}</Text>}
+        <Button type="button" size="3" variant="soft" disabled={busy} onClick={onOtherLogin}>其他账号登录 / 注册</Button>
+        <Button type="button" size="3" variant="ghost" color="gray" disabled={busy} onClick={event => {
+          returnFocus.current = event.currentTarget
+          show({ kind: 'manage' })
+        }}>
+          <Settings size={16} aria-hidden />管理账号
+        </Button>
+      </section>
+    )}
     <AppDialog
       title={titles[view.kind]}
       icon={<UsersRound size={20} />}
@@ -103,10 +141,12 @@ export function AccountDialog({ trigger, showHome }: { trigger: ReactElement; sh
       compactBottomDrawer
       centerBottomDrawerOnDesktop
       trigger={trigger}
+      returnFocusRef={onOtherLogin ? returnFocus : undefined}
       open={open}
       closeDisabled={busy}
       onOpenChange={(next) => {
-        if (next) show({ kind: 'list' })
+        if (next || onOtherLogin) show({ kind: 'list' })
+        else setPin('')
         setOpen(next)
       }}
     >
@@ -225,7 +265,9 @@ export function AccountDialog({ trigger, showHome }: { trigger: ReactElement; sh
                 name={view.kind === 'pin' ? 'parentPin' : 'password'}
                 type="password"
                 autoComplete={view.kind === 'pin' ? 'off' : 'current-password'}
-                inputMode={view.kind === 'pin' ? 'numeric' : undefined}
+                inputMode={view.kind === 'pin' ? 'none' : undefined}
+                value={view.kind === 'pin' ? pin : undefined}
+                onChange={view.kind === 'pin' ? event => setPin(event.target.value.replace(/[^0-9]/g, '').slice(0, 6)) : undefined}
                 maxLength={view.kind === 'pin' ? 6 : undefined}
                 pattern={view.kind === 'pin' ? '[0-9]{6}' : undefined}
                 placeholder={view.kind === 'pin' ? '输入 6 位数字' : undefined}
@@ -237,16 +279,27 @@ export function AccountDialog({ trigger, showHome }: { trigger: ReactElement; sh
               />
             </label>
             {view.kind === 'pin' && (
-              <Button type="button" size="3" variant="soft" disabled={busy} onClick={() => show({ kind: 'verify', account: view.account })}>
-                改用登录密码
-              </Button>
+              <>
+                <div role="group" aria-label="家长 PIN 数字键盘" className="grid grid-cols-3 gap-2">
+                  {['1','2','3','4','5','6','7','8','9','清空','0','删除'].map(key => (
+                    <Button key={key} type="button" size="4" color="gray" variant="soft"
+                      disabled={busy || (key.length === 1 ? pin.length === 6 : !pin.length)}
+                      onClick={() => setPin(value => key === '清空' ? '' : key === '删除' ? value.slice(0, -1) : (value + key).slice(0, 6))}>
+                      {key}
+                    </Button>
+                  ))}
+                </div>
+                <Button type="button" size="3" variant="soft" disabled={busy} onClick={() => show({ kind: 'verify', account: view.account })}>
+                  改用登录密码
+                </Button>
+              </>
             )}
             <div className="flex gap-2">
               <Button type="button" size="3" color="gray" variant="soft" disabled={busy} onClick={() => show({ kind: 'list' })}>
                 取消
               </Button>
-              <Button type="submit" size="3" className="flex-1" loading={busy}>
-                {view.kind === 'add' ? '登录并切换' : '验证并切换'}
+              <Button type="submit" size="3" className="flex-1" loading={busy} disabled={view.kind === 'pin' && pin.length !== 6}>
+                {onOtherLogin ? '登录' : view.kind === 'add' ? '登录并切换' : '验证并切换'}
               </Button>
             </div>
           </form>
@@ -276,5 +329,5 @@ export function AccountDialog({ trigger, showHome }: { trigger: ReactElement; sh
         )}
       </div>
     </AppDialog>
-  )
+  </>
 }

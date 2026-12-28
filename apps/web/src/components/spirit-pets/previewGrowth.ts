@@ -7,16 +7,18 @@ export type DemoPet = {
   lost: number
   idle: number
   recovery: number
+  careDay: number
   lastPractice: number
   satiety: number
   energy: number
   dailyBase: number
-  dailyGain?: number
+  dailyEnergyExp: number
 }
 
 export type DemoPets = Partial<Record<PetId, DemoPet>>
 
-const newborn: DemoPet = { points:0, peak:1, lost:0, idle:0, recovery:0, lastPractice:0, satiety:60, energy:50, dailyBase:0 }
+const newborn: DemoPet = { points:0, peak:1, lost:0, idle:0, recovery:0, careDay:1, lastPractice:0,
+  satiety:60, energy:50, dailyBase:0, dailyEnergyExp:0 }
 export const sample: DemoPets = { baize:{ ...newborn, points:314, peak:4, satiety:60 } }
 
 export function frames(pets: DemoPets): Experience {
@@ -31,30 +33,30 @@ export function advanceDays(pets: DemoPets, days: number, pausePixiu: boolean, h
   for (const id of ids) {
     const pet = pets[id]
     if (!pet) continue
-    if (holiday) {
-      next[id] = { ...pet, dailyBase:0, dailyGain:0 }
-      continue
-    }
-    const gap = pet.idle + (id === 'pixiu' && pausePixiu ? 0 : days)
-    next[id] = { ...pet, idle:gap%7, dailyBase:0, dailyGain:0, energy:Math.max(0,pet.energy-15*days),
-      satiety:Math.max(0,pet.satiety-20*days),
-      lost:Math.min(pet.peak-1,pet.lost+Math.floor(gap/7)), recovery:gap>1 ? 0 : pet.recovery }
+    const elapsed = holiday ? 0 : days
+    const emptyDays = pet.idle + (id === 'pixiu' && pausePixiu ? 0 : Math.max(0,elapsed-Math.ceil(pet.energy/15)))
+    const careDay = pet.careDay + days
+    next[id] = { ...pet, careDay, idle:emptyDays%3, dailyBase:0, dailyEnergyExp:0,
+      energy:Math.max(0,pet.energy-15*elapsed), satiety:Math.max(0,pet.satiety-20*elapsed),
+      lost:Math.min(pet.peak-1,pet.lost+Math.floor(emptyDays/3)),
+      recovery:pet.lastPractice === careDay-1 ? pet.recovery : 0 }
   }
   return next
 }
 
 function learn(previous: DemoPet = newborn, day: number, base: number, cloud = false, directShare = false): DemoPet {
-  const prior = previous.lastPractice === day ? previous.dailyBase : 0
+  const first = previous.lastPractice !== day
+  const prior = first ? 0 : previous.dailyBase
   const dailyBase = directShare ? prior : Math.min(cloud ? 3600 : 20, Math.round((prior+base)*1e8)/1e8)
   const delta = directShare ? base : dailyExp(dailyBase,cloud) - dailyExp(prior,cloud)
   const points = Math.min(stageFloors[7],Math.round((previous.points+delta)*1e4)/1e4)
-  const before = previous.lastPractice === day ? previous.dailyGain ?? 0 : 0
-  const dailyGain = before + (points-previous.points)
-  const energy = Math.min(30,Math.round((before+delta)*2)) - Math.min(30,Math.round(before*2))
-  const pet = { ...previous, idle:0, lastPractice:day, dailyBase, dailyGain, points,
+  const before = first ? 0 : previous.dailyEnergyExp
+  const dailyEnergyExp = Math.round((before+delta)*1e4)/1e4
+  const energy = (first ? 10 : 0) + Math.round(dailyEnergyExp*2) - Math.round(before*2)
+  const pet = { ...previous, idle:0, careDay:day, lastPractice:day, dailyBase, dailyEnergyExp, points,
     energy:Math.min(100,previous.energy+energy) }
   if (pet.lost) {
-    if (previous.lastPractice !== day) pet.recovery++
+    if (first) pet.recovery = previous.lastPractice === day-1 ? previous.recovery+1 : 1
     if (pet.recovery >= 2) { pet.lost--; pet.recovery = 0 }
   } else if (pet.peak < 8 && pet.points >= stageFloors[pet.peak]) {
     pet.peak = (pet.peak+1) as Stage

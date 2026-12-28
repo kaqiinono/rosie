@@ -1,10 +1,9 @@
 'use client'
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Trash2, ZoomIn, ZoomOut } from '@rosie/ui'
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { ChevronDown, Target, Trash2, ZoomIn, ZoomOut } from '@rosie/ui'
 import { Button, IconButton, Popover } from '@rosie/ui/themes'
 import { scanFigures, type Box } from '@rosie/workbook'
-import { allObjectsBounds } from '@rosie/math-kit/components/shared/ScratchPad/scratch-pad-geometry'
 import ScratchPadToolbar from '@rosie/math-kit/components/shared/ScratchPad/ScratchPadToolbar'
 import { useScratchPad } from '@rosie/math-kit/components/shared/ScratchPad/useScratchPad'
 import { copyPaperFigure, loadHtmlImage } from '@rosie/math-kit/components/shared/ScratchPad/scratch-pad-figure'
@@ -12,15 +11,17 @@ import type { ScratchObject } from '@rosie/math-kit/components/shared/ScratchPad
 import '@rosie/math-kit/components/shared/ScratchPad/scratch-pad.css'
 import type { Sheet } from '../workbook-preview/sheets'
 import { ScanCrop } from '../workbook-preview/Paper'
+import { drawPrintFixes } from '../workbook-preview/printFixes'
 import { MathFigure } from './MathFigure'
 import type { ScratchProps } from './WorkbookScratch'
 
 // The original 540-unit question remains the coordinate origin for saved marks.
 const promptWidth = 540
-const blankHeight = 720
+const origin = {centerX:promptWidth/2,top:0}
 const figureKey = 'workbook-figure'
 
-async function copyScan(sheet:Sheet,[x,y,w,h]:Box) {
+async function copyScan(sheet:Sheet,index:number,box:Box) {
+  const [x,y,w,h] = box
   const canvas = document.createElement('canvas')
   canvas.width = Math.ceil(w*2)
   canvas.height = Math.ceil(h*2)
@@ -29,6 +30,7 @@ async function copyScan(sheet:Sheet,[x,y,w,h]:Box) {
   ctx.scale(2,2)
   ctx.drawImage(await loadHtmlImage(sheet.image.src),-x,-y,sheet.width,1010)
   if (sheet.extra && y+h>1010) ctx.drawImage(await loadHtmlImage(sheet.extra.src),-x,1010-y,720,38)
+  drawPrintFixes(ctx,sheet.questions[index],box)
   return loadHtmlImage(canvas.toDataURL('image/png'))
 }
 
@@ -41,14 +43,24 @@ function compact(objects:ScratchObject[]):ScratchObject[] {
 }
 
 export default function ScratchPaper({sheet,index,question,objects,onChange}:ScratchProps) {
-  const viewport = useRef<HTMLDivElement>(null)
+  const prompt = useRef<HTMLDivElement>(null)
+  const gridId = useId()
   const figure = useRef<HTMLDivElement>(null)
   const cached = useRef(new Map<string,Promise<HTMLImageElement>>())
   const figures = useMemo(()=>sheet ? scanFigures(sheet.pageKey,sheet.questions[index].crop)
     .map(box=>({key:'workbook-crop-'+box.map(Math.round).join('-'),box})) : [],[sheet,index])
   const [initial] = useState(objects)
   const [zoom,setZoom] = useState(1)
-  const [paper,setPaper] = useState({width:promptWidth,height:0,fit:1})
+  const [width,setWidth] = useState(promptWidth)
+  const [position,setPosition] = useState(origin)
+  const [collapsed,setCollapsed] = useState(false)
+  const scale = zoom*Math.min(width/promptWidth,1.4)
+  const panBy = useCallback((dx:number,dy:number)=>{
+    setPosition(prev=>({centerX:prev.centerX-dx/scale,top:prev.top-dy/scale}))
+  },[scale])
+  const paperView = useMemo(()=>({
+    scale,offsetX:width/2-position.centerX*scale,offsetY:-position.top*scale,panBy,
+  }),[scale,width,position,panBy])
   const [copying,setCopying] = useState(false)
   const [failed,setFailed] = useState(false)
   const loadFigure = useCallback(async (key:string)=>{
@@ -60,7 +72,7 @@ export default function ScratchPaper({sheet,index,question,objects,onChange}:Scr
           // Old whole-question copies must still line up with their original ink.
           const box = key===figureKey ? sheet.questions[index].crop : figures.find(f=>f.key===key)?.box
           if (!box) throw Error('Unknown scan figure')
-          request = copyScan(sheet,box)
+          request = copyScan(sheet,index,box)
         } else request = copyPaperFigure(figure.current)
         cached.current.set(key,request)
       }
@@ -74,31 +86,38 @@ export default function ScratchPaper({sheet,index,question,objects,onChange}:Scr
     }
   },[sheet,index,figures])
   const pad = useScratchPad('workbook-'+index,{
-    initialObjects:initial,paperBackground:true,paperViewport:viewport,promptWidth,loadFigure,
+    initialObjects:initial,paperBackground:true,paperView,loadFigure,
     onObjectsChange:items=>onChange(compact(items)),
   })
-  const {containerRef,getObjects} = pad
+  const {containerRef} = pad
   useLayoutEffect(()=>{
-    const host = viewport.current, page = containerRef.current
-    if (!host || !page) return
-    const measure = (objects:ScratchObject[])=>{
-      if (!host.clientWidth) return
-      const bounds = allObjectsBounds(objects)
-      const margin = bounds ? Math.ceil(Math.max(0,-bounds.minX,bounds.maxX-promptWidth)) : 0
-      // Add writable space on either side instead of stretching the prompt on wide screens.
-      const width = Math.max(promptWidth+2*margin,Math.ceil(host.clientWidth/1.4))
-      const fit = host.clientWidth/width
-      const height = page.offsetHeight
-      setPaper(prev=>prev.fit===fit && prev.height===height && prev.width===width ? prev : {width,fit,height})
-    }
-    measure(initial ?? [])
-    const observer = new ResizeObserver(()=>measure(getObjects()))
+    const host = containerRef.current
+    if (!host) return
+    const measure = ()=>{if (host.clientWidth) setWidth(host.clientWidth)}
+    measure()
+    const observer = new ResizeObserver(measure)
     observer.observe(host)
-    observer.observe(page)
     return ()=>observer.disconnect()
-  },[containerRef,getObjects,initial])
+  },[containerRef])
 
-  const scale = zoom*paper.fit
+  useEffect(()=>{
+    const host = containerRef.current
+    if (!host) return
+    function wheel(event:WheelEvent) {
+      if (event.ctrlKey || event.metaKey) return
+      event.preventDefault()
+      const unit = event.deltaMode===1 ? 16 : event.deltaMode===2 ? host!.clientHeight : 1
+      panBy(-event.deltaX*unit,-event.deltaY*unit)
+    }
+    host.addEventListener('wheel',wheel,{passive:false})
+    return ()=>host.removeEventListener('wheel',wheel)
+  },[containerRef,panBy])
+
+  function showPrompt(expanded:boolean) {
+    setCollapsed(!expanded)
+    setPosition(expanded ? origin : {...origin,top:prompt.current?.offsetHeight ?? 0})
+  }
+  const spacing = 24*scale
   const selecting = pad.tool==='select-box' || pad.tool==='select-lasso'
   const {hasSelection,duplicateSelected,deleteSelected,clearSelection} = pad
   useEffect(()=>{
@@ -120,15 +139,14 @@ export default function ScratchPaper({sheet,index,question,objects,onChange}:Scr
     setCopying(true)
     try {
       const img = await loadFigure(key)
-      const page = containerRef.current, host = viewport.current
-      if (!page || !host) return
+      if (!prompt.current) return
       const ratio = Math.min(380/img.naturalWidth,320/img.naturalHeight)
       const w = img.naturalWidth*ratio, h = img.naturalHeight*ratio
       const number = pad.getObjects().filter(obj=>obj.kind==='image').length
       const x = (promptWidth-w)/2 + (number%3)*16
-      const y = page.offsetHeight-blankHeight+32+(number%5)*68
+      const y = prompt.current.offsetHeight+32+(number%5)*68
       pad.insertImage(key,img.naturalWidth,img.naturalHeight,{x,y,w,h})
-      host.scrollTo({top:(y-26)*scale,left:Math.max(0,(paper.width*scale-host.clientWidth)/2)})
+      setPosition({centerX:x+w/2,top:y-26})
     } catch {
       setFailed(true)
     } finally { setCopying(false) }
@@ -136,6 +154,9 @@ export default function ScratchPaper({sheet,index,question,objects,onChange}:Scr
 
   return <>
     <div className="flex shrink-0 flex-wrap items-center gap-2 pb-2">
+      <Button color="indigo" variant="soft" aria-expanded={!collapsed} onClick={()=>showPrompt(collapsed)}>
+        <ChevronDown size={15} className={collapsed?'':'rotate-180'}/>{collapsed?'展开题干':'收起题干'}
+      </Button>
       {sheet && figures.length>1 ? <Popover.Root>
         <Popover.Trigger>
           <Button color="indigo" variant="soft" loading={copying} disabled={copying}>复制题图 · {figures.length}</Button>
@@ -160,6 +181,9 @@ export default function ScratchPaper({sheet,index,question,objects,onChange}:Scr
         onClick={()=>pad.setTool('select-box')}>选择</Button>
       <Button color="indigo" variant={pad.tool==='pan'?'solid':'soft'} aria-pressed={pad.tool==='pan'}
         onClick={()=>{clearSelection();pad.setTool('pan')}}>移动纸张</Button>
+      <Button color="gray" variant="soft" onClick={()=>{setZoom(1);showPrompt(true)}}>
+        <Target size={15}/>回到原点
+      </Button>
       <div className="ml-auto flex items-center gap-1">
         <IconButton aria-label="缩小" variant="soft" disabled={zoom<=0.75} onClick={()=>setZoom(zoom-0.25)}><ZoomOut size={18}/></IconButton>
         <Button variant="ghost" color="gray" aria-label="适应宽度" onClick={()=>setZoom(1)}>{zoom*100}%</Button>
@@ -168,29 +192,38 @@ export default function ScratchPaper({sheet,index,question,objects,onChange}:Scr
       </div>
     </div>
     {failed && <p role="alert">题图副本加载失败，请重试。</p>}
-    <div ref={viewport} className="min-h-0 flex-1 overflow-auto overscroll-contain bg-kid-paper">
-      <div className="relative mx-auto overflow-hidden" style={{width:paper.width*scale,height:paper.height*scale}}>
-        <div className="scratch-pad-draw-surface absolute left-0 top-0 origin-top-left bg-white"
-          style={{width:paper.width,transform:`scale(${scale})`}} ref={containerRef}>
-          <div className="mx-auto space-y-3 px-4 pt-4 text-xl leading-8" style={{width:promptWidth}}>
+    <div ref={containerRef} className="scratch-pad-draw-surface relative min-h-0 flex-1 overflow-clip bg-white">
+      <svg aria-hidden className="pointer-events-none absolute inset-0 h-full w-full">
+        <defs>
+          <pattern id={gridId} patternUnits="userSpaceOnUse" width={spacing} height={spacing}
+            x={paperView.offsetX%spacing} y={paperView.offsetY%spacing}>
+            <circle cx={spacing/2} cy={spacing/2} r={1} fill="#e5e1d9"/>
+          </pattern>
+        </defs>
+        <rect width="100%" height="100%" fill={`url(#${gridId})`}/>
+      </svg>
+      <div className="pointer-events-none absolute left-0 top-0 origin-top-left"
+        style={{width:promptWidth,transform:`translate(${paperView.offsetX}px,${paperView.offsetY}px) scale(${scale})`}}>
+          <div ref={prompt} aria-hidden={collapsed} className="space-y-3 bg-white px-4 pt-4 text-xl leading-8"
+            style={{opacity:collapsed?0:1}}>
             {question && <p className="font-bold">{question.prompt}</p>}
             <div ref={figure}>
               {sheet ? <ScanCrop sheet={sheet} index={index}/> : <MathFigure figure={question?.figure} paper/>}
             </div>
-            {question?.choices?.map((option,i)=><p key={i}>{'ABC'[i]}. {option}</p>)}
-            {question && !question.choices && question.fields.filter(f=>f.kind!=='drawing').map(f=>
-              <p key={f.label}>{f.label}　{!f.label.startsWith('（') && '＿＿＿'}</p>)}
+            {question?.choices?.map((option,i)=><p key={i}>{'ABCD'[i]}. {option}</p>)}
+            {question && !question.choices && question.fields.filter(f=>f.kind!=='drawing'||f.guide).map((f,i)=>
+              <div key={i}>{f.label}　{f.options?.join('　')??(!f.label.startsWith('（') && '＿＿＿')}
+                {f.guide && <MathFigure figure={f.guide} paper/>}</div>)}
           </div>
-          <div className="px-4 pt-5" style={{height:blankHeight}}>
+          <div className="px-4 pt-5">
             <div className="border-t-2 border-dashed border-kid-line pt-1 text-sm text-text-secondary">演算区</div>
           </div>
-          <canvas ref={pad.canvasRef} className="absolute inset-0 touch-none select-none" aria-label="数学草稿纸"
-            style={{cursor:pad.tool==='pan'?'grab':selecting?'default':'crosshair'}}
-            onPointerDown={pad.handlePointerDown} onPointerMove={pad.handlePointerMove}
-            onPointerUp={pad.handlePointerUp} onPointerCancel={pad.handlePointerUp}
-            onLostPointerCapture={pad.handleLostPointerCapture} onPointerLeave={pad.handlePointerLeave}/>
-        </div>
       </div>
+      <canvas ref={pad.canvasRef} className="absolute inset-0 touch-none select-none" aria-label="数学草稿纸"
+        style={{cursor:pad.tool==='pan'?'grab':selecting?'default':'crosshair'}}
+        onPointerDown={pad.handlePointerDown} onPointerMove={pad.handlePointerMove}
+        onPointerUp={pad.handlePointerUp} onPointerCancel={pad.handlePointerUp}
+        onLostPointerCapture={pad.handleLostPointerCapture} onPointerLeave={pad.handlePointerLeave}/>
     </div>
     {hasSelection && <div className="flex shrink-0 flex-wrap items-center gap-2 pt-2">
       <Button color="indigo" onClick={duplicateSelected}>复制选中项</Button>

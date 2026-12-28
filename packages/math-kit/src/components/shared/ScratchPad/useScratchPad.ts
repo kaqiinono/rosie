@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type {
   ScratchBounds,
   ScratchColorId,
@@ -161,16 +161,15 @@ export function useScratchPad(
     scrollableSurface?: boolean
     /** The plan workspace supplies the paper beneath the transparent drawing layer. */
     paperBackground?: boolean
-    /** Fixed-size paper scaled inside a separate scrolling viewport. */
-    paperViewport?: React.RefObject<HTMLDivElement | null>
-    /** Keep stored coordinates relative to a centered prompt when the paper grows. */
-    promptWidth?: number
+    /** A viewport-sized canvas onto unbounded paper. Offsets and drag deltas are CSS pixels. */
+    paperView?: { scale: number; offsetX: number; offsetY: number; panBy: (dx: number, dy: number) => void }
     /** Resolve local figure references without persisting image bytes or object URLs. */
     loadFigure?: (src: string) => Promise<HTMLImageElement>
   },
 ) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const viewportRef = options?.paperViewport
+  const paperView = options?.paperView
+  const paperViewRef = useRef(paperView)
   const loadFigure = options?.loadFigure ?? loadHtmlImage
   const containerRef = useRef<HTMLDivElement>(null)
   const imageCacheRef = useRef<Map<string, HTMLImageElement>>(new Map())
@@ -330,11 +329,15 @@ export function useScratchPad(
     let viewOffsetX = 0
     let viewOffsetY = 0
 
-    if (options?.promptWidth) {
+    const view = paperViewRef.current
+    if (view) {
       viewActive = true
-      viewOffsetX = (w - options.promptWidth) / 2
+      viewScale = view.scale
+      viewOffsetX = view.offsetX
+      viewOffsetY = view.offsetY
       ctx.save()
-      ctx.translate(viewOffsetX, 0)
+      ctx.translate(viewOffsetX, viewOffsetY)
+      ctx.scale(viewScale, viewScale)
     } else if (options?.fitContent && objectsRef.current.length > 0) {
       const bounds = allObjectsBounds(objectsRef.current, 16)
       if (bounds) {
@@ -396,9 +399,16 @@ export function useScratchPad(
     if (eraserPos) {
       const sx = viewActive ? eraserPos.x * viewScale + viewOffsetX : eraserPos.x
       const sy = viewActive ? eraserPos.y * viewScale + viewOffsetY : eraserPos.y
-      renderEraserPreview(ctx, sx, sy, eraserWidth / 2)
+      renderEraserPreview(ctx, sx, sy, eraserWidth * (view?.scale ?? 1) / 2)
     }
-  }, [colorId, strokeWidth, eraserWidth, ensureImageLoaded, options?.fitContent, options?.paperBackground, options?.promptWidth, shapeFillEnabled, triangleVariant])
+  }, [colorId, strokeWidth, eraserWidth, ensureImageLoaded, options?.fitContent, options?.paperBackground, shapeFillEnabled, triangleVariant])
+
+  // Moving the paper only changes the transform. Keep the backing bitmap and observer stable.
+  useLayoutEffect(() => {
+    if (paperViewRef.current === paperView) return
+    paperViewRef.current = paperView
+    paint()
+  }, [paperView, paint])
 
   useEffect(() => {
     paintRef.current = paint
@@ -409,8 +419,8 @@ export function useScratchPad(
     const container = containerRef.current
     if (!canvas || !container) return
     const viewport = container.getBoundingClientRect()
-    let surfaceW = viewportRef ? container.clientWidth : viewport.width
-    let surfaceH = viewportRef ? container.clientHeight : viewport.height
+    let surfaceW = viewport.width
+    let surfaceH = viewport.height
     if (options?.scrollableSurface && viewport.width > 0 && viewport.height > 0) {
       const expanded = computeScratchSurfaceSize(viewport.width, viewport.height)
       // Reopening the question narrows the paper. Keep ink outside the new viewport reachable.
@@ -437,7 +447,7 @@ export function useScratchPad(
     canvas.style.width = `${surfaceW}px`
     canvas.style.height = `${surfaceH}px`
     paint()
-  }, [paint, options?.scrollableSurface, options?.paperBackground, viewportRef])
+  }, [paint, options?.scrollableSurface, options?.paperBackground])
 
   useEffect(() => {
     resizeCanvas()
@@ -504,15 +514,15 @@ export function useScratchPad(
     const canvas = canvasRef.current
     if (!canvas) return { x: 0, y: 0 }
     const rect = canvas.getBoundingClientRect()
-    const sx = (e.clientX - rect.left) * (viewportRef && rect.width ? canvas.clientWidth / rect.width : 1)
-    const sy = (e.clientY - rect.top) * (viewportRef && rect.height ? canvas.clientHeight / rect.height : 1)
+    const sx = e.clientX - rect.left
+    const sy = e.clientY - rect.top
     const v = viewTransformRef.current
     if (!v.active || v.scale === 0) return { x: sx, y: sy }
     return {
       x: (sx - v.offsetX) / v.scale,
       y: (sy - v.offsetY) / v.scale,
     }
-  }, [viewportRef])
+  }, [])
 
   const findTopmostHit = useCallback((x: number, y: number): ScratchObject | null => {
     for (let i = objectsRef.current.length - 1; i >= 0; i--) {
@@ -701,7 +711,7 @@ export function useScratchPad(
     activePointerIdRef.current = e.pointerId
 
     if (tool === 'pan') {
-      const container = viewportRef?.current ?? containerRef.current
+      const container = containerRef.current
       if (!container) return
       dragRef.current = {
         kind: 'pan-view',
@@ -809,7 +819,7 @@ export function useScratchPad(
       forceRender()
       return
     }
-  }, [colorId, strokeWidth, highlightColorId, highlightWidth, tool, findTopmostHit, getCanvasPoint, pushHistory, setSelection, forceRender, applyEraser, viewportRef])
+  }, [colorId, strokeWidth, highlightColorId, highlightWidth, tool, findTopmostHit, getCanvasPoint, pushHistory, setSelection, forceRender, applyEraser])
 
   const handlePointerMove = useCallback((e: React.PointerEvent<HTMLCanvasElement>) => {
     if (activePointerIdRef.current !== null && e.pointerId !== activePointerIdRef.current) {
@@ -822,7 +832,13 @@ export function useScratchPad(
 
     const drag = dragRef.current
     if (drag.kind === 'pan-view') {
-      const container = viewportRef?.current ?? containerRef.current
+      if (paperViewRef.current) {
+        paperViewRef.current.panBy(e.clientX - drag.startX, e.clientY - drag.startY)
+        drag.startX = e.clientX
+        drag.startY = e.clientY
+        return
+      }
+      const container = containerRef.current
       if (container) {
         container.scrollLeft = drag.startScrollLeft - (e.clientX - drag.startX)
         container.scrollTop = drag.startScrollTop - (e.clientY - drag.startY)
@@ -921,7 +937,7 @@ export function useScratchPad(
       )
       paint()
     }
-  }, [getCanvasPoint, paint, tool, eraserWidth, viewportRef])
+  }, [getCanvasPoint, paint, tool, eraserWidth])
 
   const finishPointer = useCallback((e?: React.PointerEvent<HTMLCanvasElement>) => {
     if (e && activePointerIdRef.current !== null && e.pointerId !== activePointerIdRef.current) {

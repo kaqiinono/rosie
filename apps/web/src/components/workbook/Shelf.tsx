@@ -2,16 +2,21 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
+import dynamic from 'next/dynamic'
+import { isTenPage } from '@rosie/workbook'
 import Image from 'next/image'
 import { useAuth } from '@rosie/core'
-import { FormSelect,LearningIcon,PageShell,StickerCard } from '@rosie/ui'
+import { WorkbookIcon } from './art/WorkbookIcon'
+import { FormSelect,PageShell,StickerCard } from '@rosie/ui'
 import { Badge,Button,Progress,SegmentedControl,TextField } from '@rosie/ui/themes'
-import { books,bookByPage,isGuide,mathQuestions,mathReviewBook,pageChoices,pageLabel,resumePage,shelfHref,stageLabels,type Book,type Page,type Moderation } from '@rosie/workbook'
+import { books,bookByPage,isGuide,mathQuestions,mathReviewBook,mixedPages,pageChoices,pageLabel,resumePage,shelfHref,stageLabels,type Book,type Page,type Moderation } from '@rosie/workbook'
 import MathDirectory from './MathDirectory'
 import { MathPreview } from './MathFigure'
 import { useLibrary } from './useLibrary'
 import PageImages from './PageImages'
 import { readingQuestions } from './reading'
+
+const TenPreview = dynamic(()=>import('./TenReader').then(m=>m.TenPreview))
 
 const stageOptions = Object.entries(stageLabels).map(([value,label]) => ({
   value,label,disabled:!books.some(book=>book.stage===value),
@@ -30,10 +35,11 @@ function ReviewRow({page,flag,owner,save,busy}: {
   return <div className="space-y-3">
     <div className="flex flex-wrap items-center gap-2">
       {math ? <MathPreview page={page} questions={math}/> : <PageImages page={page} owner={owner} admin/>}
+      {isTenPage(page.key) && <TenPreview page={page}/>}
       <Badge color={flag?.status==='hold' ? 'red' : flag?.status==='reviewed' ? 'green' : 'orange'}>
         {flag?.status==='hold' ? '已暂停' : flag?.status==='reviewed' ? '已复核' : '已开放 · 待复核'}
       </Badge>
-      {page.sample === null && <span className="text-sm">{math ? math.length+' 题组' : reading ? '阅读理解 · '+reading.length+' 题' : isGuide(page) ? '阅读页' : items ?
+      {!isTenPage(page.key) && page.sample === null && <span className="text-sm">{math ? mixedPages.includes(page)?'按练习记录组题':math.length+' 题组' : reading ? '阅读理解 · '+reading.length+' 题' : isGuide(page) ? '阅读页' : items ?
         [choices && choices+' 道点选题', handwritten && handwritten+' 道手写题'].filter(Boolean).join(' · ') :
         page.words.length+' 词 · '+page.regions.length+' 区'}</span>}
     </div>
@@ -90,7 +96,7 @@ function Library({owner,admin,initialBook}: {owner:string;admin:boolean;initialB
     if (activeFilter==='已排期') return dates.has(p.key)
     return byKey.has(p.key) || dates.has(p.key)
   })
-  return <PageShell title={admin ? '练习册审核' : '我的练习册'} icon={<LearningIcon name="learn" size={28}/>}
+  return <PageShell title={admin ? '练习册审核' : '我的练习册'} icon={<WorkbookIcon/>}
     backHref={admin ? '/admin' : '/'} width="default">
     <div className="space-y-5">
       {error && <p role="alert">{error} <Button onClick={refresh}>重新读取</Button></p>}
@@ -121,7 +127,7 @@ function Library({owner,admin,initialBook}: {owner:string;admin:boolean;initialB
       </StickerCard>}
       <div className="grid gap-3 sm:grid-cols-2">
         {shown.map(item=>{
-          const pages = admin ? item.pages : item.pages.filter(p=>!hidden.has(p.key))
+          const pages = admin ? item.pages : item.pages.filter(p=>!hidden.has(p.key)&&!mixedPages.includes(p))
           const done = pages.filter(p=>byKey.get(p.key)?.done).length
           const wrong = pages.reduce((n,p)=>n+(byKey.get(p.key)?.wrong.length ?? 0),0)
           const resume = resumes.get(item)
@@ -130,11 +136,11 @@ function Library({owner,admin,initialBook}: {owner:string;admin:boolean;initialB
           const entry = resume ?? pages[0]
           const special = item===mathReviewBook
           return <StickerCard key={item.id} tone={item.subject==='语文'?'peach':'sky'} className="space-y-3">
-            <div className="flex items-center gap-2"><LearningIcon name={item.subject==='语文'?'wordCards':'calculator'} size={32}/>
+            <div className="flex items-center gap-2"><WorkbookIcon book={item} size={48}/>
               <h2 className="font-bold">{special && !admin ? <Link href={shelfHref(item)}>{item.title}</Link> : item.title}</h2></div>
             {!admin && <Progress aria-label={item.title+'完成进度'} color="teal" value={100*done/(pages.length || 1)}/>}
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-sm">{admin ? pages.length+(special?' 个专项':' 页') : done+'/'+pages.length+(special?' 个专项':' 页')+' · '+wrong+' 错题'}
+              <span className="text-sm">{admin ? pages.length+(special?' 组练习':' 页') : done+'/'+pages.length+(special?' 组练习':' 页')+' · '+wrong+' 错题'}
                 {!admin && current && !special && <span className="block text-text-secondary">本页已填 {current.complete}/{current.count} 题</span>}
               </span>
               {!admin ? data && <div className="flex flex-wrap items-center gap-2">

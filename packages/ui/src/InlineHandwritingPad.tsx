@@ -7,7 +7,9 @@ import type { HandwritingStroke } from './HandwritingField'
 import { Button, Flex, IconButton } from './themes'
 
 /** Original ink shared by previews and exams. A completed stroke commits without a confirmation popover. */
-export function InlineHandwritingPad({ label, strokes, onChange, readOnly, word = false, onDrawingChange, canvasSize, onKeyboardRequest, landscape = false, fullWidth = false, crossGuides = false, maxStrokes = 250, trailingAction, compactTools = false, guide }: {
+export function InlineHandwritingPad({ label, strokes, onChange, readOnly, word = false, onDrawingChange, canvasSize, onKeyboardRequest, landscape = false, fullWidth = false, crossGuides = false, maxStrokes = 250, trailingAction, compactTools = false, guide, eraseAt }: {
+  /** Optional local eraser in canvas coordinates. Only commit the resulting strokes on release. */
+  eraseAt?: (ink:readonly HandwritingStroke[], x:number, y:number)=>readonly HandwritingStroke[]
   /** Static SVG under the ink, in canvas coordinates. */
   guide?: ReactNode
   label: string; strokes: readonly HandwritingStroke[]; onChange: (strokes: readonly HandwritingStroke[]) => void
@@ -75,6 +77,11 @@ export function InlineHandwritingPad({ label, strokes, onChange, readOnly, word 
     }
     if (movedAt !== undefined) lastMove.current = movedAt
     if (canRecover) setCanRecover(false)
+    if (eraseAt) {
+      const {x,y}=point(event)
+      show(eraseAt(ink.current,x,y))
+      return
+    }
     const last = ink.current.at(-1)
     if (last && last.length < 2000 && ink.current.reduce((count, stroke) => count + stroke.length, 0) < 10000) show([...ink.current.slice(0, -1), [...last, point(event)]])
   }
@@ -89,7 +96,7 @@ export function InlineHandwritingPad({ label, strokes, onChange, readOnly, word 
     callback.current(false)
     // Drop a cancelled tap, but preserve an interrupted visible line on a writing grid.
     const keepLine = crossGuides && (ink.current.at(-1)?.length ?? 0) > 1
-    const next = cancel && !keepLine ? ink.current.slice(0, -1) : ink.current
+    const next = cancel && !keepLine && !eraseAt ? ink.current.slice(0, -1) : ink.current
     show(next)
     if (!latest.current.readOnly) latest.current.onChange(next)
   }
@@ -144,13 +151,15 @@ export function InlineHandwritingPad({ label, strokes, onChange, readOnly, word 
           className={fullWidth ? 'block h-auto w-full' : landscape ? 'absolute inset-0 block h-full w-full' : 'block h-20 w-full'} style={{ touchAction: readOnly ? 'auto' : 'none', userSelect: 'none' }}
           onPointerDown={event => {
             if (crossGuides && !event.currentTarget.getBoundingClientRect().width) return
-            if (readOnly || pointer.current !== null || !event.isPrimary || event.button !== 0 || ink.current.length >= maxStrokes || ink.current.reduce((count, stroke) => count + stroke.length, 0) >= 10000) return
+            if (readOnly || pointer.current !== null || !event.isPrimary || event.button !== 0) return
+            if (!eraseAt && (ink.current.length >= maxStrokes || ink.current.reduce((count, stroke) => count + stroke.length, 0) >= 10000)) return
             event.preventDefault()
             try { event.currentTarget.setPointerCapture(event.pointerId) }
             catch { if (!crossGuides) return }
             pointer.current = event.pointerId; setDrawing(true); callback.current(true)
             if (crossGuides) watchStroke(event.currentTarget, event.pointerId, event.pointerType)
-            show([...ink.current, [point(event)]])
+            const p=point(event)
+            show(eraseAt ? eraseAt(ink.current,p.x,p.y) : [...ink.current, [p]])
           }} onPointerMove={event => move(event, Date.now())} onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={finish}>
           {guide ?? (crossGuides
             ? <path d={`M0 ${height / 2}H${width} M${width / 2} 0V${height}`} stroke="var(--gray-6)" strokeWidth={compact ? 4 : 2} strokeDasharray="14 10" />

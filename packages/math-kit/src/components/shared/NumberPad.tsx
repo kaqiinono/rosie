@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { ChevronDown, Delete } from 'lucide-react'
 import { Button } from '@rosie/ui/themes'
 
@@ -10,6 +10,8 @@ interface NumberPadProps {
   value: string
   onValueChange: (value: string) => void
   onClose: () => void
+  /** Optional two-row action in place of the standard dismiss key. */
+  actionKey?: ReactNode
   mode?: NumberPadMode
   /** One tap replaces a single Sudoku or weekday cell. */
   maxDigit?: number
@@ -17,7 +19,7 @@ interface NumberPadProps {
 }
 
 export default function NumberPad({
-  value, onValueChange, onClose, mode = 'number', maxDigit, disabled,
+  value, onValueChange, onClose, actionKey, mode = 'number', maxDigit, disabled,
 }: NumberPadProps) {
   const [letters, setLetters] = useState(false)
   const list = mode === 'list' || mode === 'set'
@@ -111,7 +113,7 @@ export default function NumberPad({
             onClick={() => onValueChange('')}><span className="text-sm">清空</span></Button>
           {['7', '8', '9'].map(digitKey)}
           {list ? separator : (
-            <div className="row-span-2 grid [&>button]:h-full">{hide}</div>
+            <div className="row-span-2 grid [&>button]:h-full">{actionKey ?? hide}</div>
           )}
           {digitsOnly ? (
             <div className="col-span-3 grid">{digitKey('0')}</div>

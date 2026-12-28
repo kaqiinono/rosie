@@ -1,8 +1,9 @@
 import catalog from './catalog.json'
 export { scanFigures } from './math-figures'
 import { mathReviewBook,mathQuestions } from './math-review'
-export { mathReviewBook,mathQuestions } from './math-review'
-export type { ReviewQuestion,ReviewFigure,ReviewField } from './math-review'
+export * from './math-review'
+export * from './math-work'
+export { skillNames } from './math-variants'
 export { mathChoices, pageChoices } from './choices'
 export type { WorkbookChoice } from './choices'
 export { pageNotes, regionPolicy } from './corrections'
@@ -37,6 +38,13 @@ export type Summary = {
   done: boolean
 }
 export type RecordRow = { page_key: string; updated_at: string; summary: Summary }
+// Keep the published page URL, plan and moderation key. Never read scan-era field indices as text answers.
+export const isTenPage = (key:string) => /^g2a-math-\d+$/.test(key)
+export const progressKey = (key:string) => isTenPage(key) ? key.replace('math-','math-text-') : key
+export function currentRecords(records:RecordRow[]) {
+  return records.filter(row=>!isTenPage(row.page_key)).map(row=>
+    /^g2a-math-text-\d+$/.test(row.page_key) ? {...row,page_key:row.page_key.replace('math-text-','math-')} : row)
+}
 export type Plan = { page_key: string; planned_on: string }
 export type Moderation = { page_key: string; status: 'published' | 'reviewed' | 'hold'; note: string }
 

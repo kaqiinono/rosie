@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '@rosie/core'
-import type { Plan, Moderation, RecordRow } from '@rosie/workbook'
+import { currentRecords, isTenPage, type Plan, type Moderation, type RecordRow } from '@rosie/workbook'
 import { waitForWorkbookSave } from './SaveIndicator'
 
-type Data = { owner: string; records:RecordRow[]; plan:Plan[]; flags:Moderation[] }
+type Data = { owner: string; records:RecordRow[]; archived:RecordRow[]; plan:Plan[]; flags:Moderation[] }
 
 export function useLibrary(owner:string) {
   const [data,setData] = useState<Data>()
@@ -24,7 +24,7 @@ export function useLibrary(owner:string) {
     ] as const)).then(([records,plan,flags]) => {
       if (signal.aborted) return
       if (!records.data || !plan.data || !flags.data) { setError('练习册同步失败'); return }
-      setData({ owner,records:records.data,plan:plan.data,flags:flags.data })
+      setData({ owner,records:currentRecords(records.data),archived:records.data.filter(r=>isTenPage(r.page_key)),plan:plan.data,flags:flags.data })
     }).catch(() => { if (!signal.aborted) setError('暂时无法读取练习册') })
     window.addEventListener('focus',refresh)
     return () => { controller.abort(); window.removeEventListener('focus',refresh) }

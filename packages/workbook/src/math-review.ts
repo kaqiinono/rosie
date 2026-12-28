@@ -1,25 +1,60 @@
+import { priceMethods, problem, step, type WorkPlan } from './math-work'
+import { variants, exams } from './math-variants'
 import type { Book, Page } from './index'
 
 export type ReviewField = {
+  work?: WorkPlan
+  options?: string[]
+  multiple?: boolean
+  accept?: (value:string, values:string[])=>boolean
+  guide?: Diagram
   label: string
   answer: string
   alternatives?: string[]
   kind?: 'equation' | 'open' | 'drawing' | 'category' | 'reading'
 }
+export type Diagram = {
+  kind:'diagram'
+  rows?:string[]
+  width:number
+  height:number
+  paths?:string[]
+  balloons?:string[]
+  labels?:[number,number,string][]
+}
 export type ReviewFigure =
+  | Diagram
   | { kind: 'map'; places: string[] }
   | { kind: 'grid'; width: number; rows: number; tail: number }
+  | { kind:'cells'; cells:string[] }
+  | { kind:'panels'; sets:string[][] }
+  | { kind:'strip'; from:number; to:number }
   | { kind: 'animals'; animals: string[] }
   | { kind: 'packs'; count: number; size: number; icon: string }
-  | { kind: 'ruler'; circle: number; box: number; triangle: number }
+  | { kind: 'ruler'; origin?: number; circle: number; box: number; triangle: number }
   | { kind: 'prices'; goods: string[] }
 export type ReviewQuestion = {
+  number?:string
+  id?:string
+  topic?:number
+  skill?:number
+  sample?:number
+  source?:'基础'|'变体'|'试卷'
+  level?:'基础'|'变体'|'提升'
+  reasons?:string[]
+  traps?:Record<string,string>
   prompt: string
   figure?: ReviewFigure
   choices?: string[]
   fields: ReviewField[]
   explanation: string
   reminder: string
+}
+
+function withAnswer(index:number,reasons:string[]) {
+  const result=[...reasons]
+  result.splice(index,0,'')
+  return result
 }
 
 function choice(prompt: string, right: string, wrong: string[], position: number,
@@ -42,10 +77,10 @@ const maps = [
   const a = direction(start,mid), b = direction(mid,end)
   const route = (first:number,second:number) =>
     `先往${directions[first]}走到${places[mid]}，再往${directions[second]}走到${places[end]}。`
-  return choice(`从${places[start]}出发，经过${places[mid]}去${places[end]}。下面哪条路线说得对？`,
+  return {...choice(`从${places[start]}出发，经过${places[mid]}去${places[end]}。下面哪条路线说得对？`,
     route(a,b), [route((a+2)%4,b),route(a,(b+2)%4)], positions[i],
     `从${places[start]}出发，${route(a,b)}`, '看清指北箭头。走完第一段，把手指移到途经点再判断。',
-    { kind:'map',places })
+    { kind:'map',places }),reasons:withAnswer(positions[i],['第一段方向相反','第二段方向相反'])}
 })
 
 const lengths = [
@@ -105,7 +140,7 @@ const facing = [
 ].map(([s,side]): ReviewQuestion => {
   const face = s.split('面朝')[1][0]
   const answer = directions[(directions.indexOf(face)+(side==='右'?1:3))%4]
-  return { prompt:`${s}，这时${side}边是什么方向？`,fields:[{label:side+'边',answer,alternatives:[answer+'方',answer+'边',answer+'面']}],
+  return { traps:{[directions[(directions.indexOf(answer)+2)%4]]:'左右方向相反'},prompt:`${s}，这时${side}边是什么方向？`,fields:[{label:side+'边',answer,options:directions,alternatives:[answer+'方',answer+'边',answer+'面']}],
     explanation:`面朝${face}，向${side}转个身，正前方就是${answer}方。`,reminder:'先让自己面向题目中的方向，再伸出对应的手。' }
 })
 
@@ -142,8 +177,9 @@ const sharing = [[2,6,4],[3,4,3],[4,5,5],[3,6,6],[2,8,4],[4,6,3],[3,5,5],[2,9,3]
     const [name,unit,icon,pack] = packs[(i+1)%packs.length]
     const total = count*size
     const who = ['小天','小丽','乐乐','小明'][i%4]
-    return { prompt:`${who}买了${count}${pack}${name}，每${pack}${size}${unit}，平均分给自己和${people-1}个${i%2?'同学':'家人'}，每人能分到多少${unit}？`,
-      figure:{kind:'packs',count,size,icon},fields:[{label:'每人分到几'+unit,answer:String(total/people),alternatives:[total/people+unit]}],
+    return { traps:total%(people-1)===0?{[total/(people-1)]:'漏算自己'}:undefined,prompt:`${who}买了${count}${pack}${name}，每${pack}${size}${unit}，平均分给自己和${people-1}个${i%2?'同学':'家人'}，每人能分到多少${unit}？`,
+      figure:{kind:'packs',count,size,icon},fields:[problem(step('每人分到几'+unit,unit,
+        step(name+'一共有多少'+unit,unit,count,'×',size),'÷',step('一共分给几人','人',people-1,'+',1)))],
       explanation:`一共有${count}×${size}＝${total}（${unit}）。加上${who}自己，有${people-1}＋1＝${people}（人）。${total}÷${people}＝${total/people}（${unit}）。`,
       reminder:'自己也分一份，别漏掉这个人。' }
   })
@@ -159,7 +195,7 @@ const drawing = [[3,5,2],[2,6,3],[4,7,1],[1,4,3],[5,3,3],[6,2,2],[2,5,4],[4,6,2]
 
 function equation(label:string, a:number, op:'×'|'÷', b:number, unit:string):ReviewField {
   const result = op==='×' ? a*b : a/b
-  return { kind:'equation',label,answer:`${a}${op}${b}=${result}（${unit}）`,
+  return { kind:'equation',label,work:priceMethods(step(label,unit,a,op,b)),answer:`${a}${op}${b}=${result}（${unit}）`,
     alternatives:op==='×'?[`${b}×${a}=${result}（${unit}）`]:undefined }
 }
 const purchases = [
@@ -174,18 +210,21 @@ const purchases = [
 ] as const
 const exchange = purchases.map(([a,b,unit,price,n,next],i):ReviewQuestion => {
   const who = ['小明','小红','乐乐','天天','小林'][i%5]
+  const first=equation('（1）一共带了多少钱？',price,'×',n,'元')
+  const second=equation(`（2）用这些钱买${b}，能买几${unit}？`,price*n,'÷',next,unit)
+  second.work=[...priceMethods(step(second.label,unit,price*n,'÷',next)),step(second.label,unit,step(first.label,'元',price,'×',n),'÷',next)]
   return { prompt:`${a}${price}元一${unit}，${b}${next}元一${unit}。${who}带的钱正好能买${n}${unit}${a}。`,
-    fields:[equation('（1）一共带了多少钱？',price,'×',n,'元'),equation(`（2）用这些钱买${b}，能买几${unit}？`,price*n,'÷',next,unit)],
+    fields:[first,second],
     explanation:`先算买${n}${unit}${a}要${price*n}元。总钱数不变，每${unit}${b}要${next}元，求${price*n}元里有几个${next}。`,
     reminder:`第二步要除以${b}的单价，最后的单位是“${unit}”。` }
 })
 
 const shops = [
-  ['🖌️毛笔','支','墨条','根','宣纸','份','砚台','方'],
-  ['✏️铅笔','支','📏直尺','把','📒本子','本','笔袋','个'],
-  ['🌷郁金香','枝','🌻向日葵','枝','🌹玫瑰','枝','花束','束'],
-  ['🥛牛奶','杯','🍮布丁','个','🍰蛋糕','块','面包礼盒','盒'],
-  ['🪁风筝','个','🎈气球','个','🪀悠悠球','个','玩具车','辆'],
+  ['毛笔','支','墨条','根','宣纸','份','砚台','方'],
+  ['铅笔','支','直尺','把','本子','本','笔袋','个'],
+  ['郁金香','枝','向日葵','枝','玫瑰','枝','花束','束'],
+  ['牛奶','杯','布丁','个','蛋糕','块','面包礼盒','盒'],
+  ['风筝','个','气球','个','悠悠球','个','玩具车','辆'],
 ]
 const prices = [[6,9,8,5,6],[2,3,4,8,7],[5,3,6,4,8],[4,6,8,3,5],[8,2,5,7,4],
   [5,8,6,7,8],[3,4,5,6,5],[4,5,8,6,7],[6,5,9,4,6],[9,3,7,5,6]]
@@ -196,7 +235,7 @@ const prices = [[6,9,8,5,6],[2,3,4,8,7],[5,3,6,4,8],[4,6,8,3,5],[8,2,5,7,4],
     return { prompt:'看价目表，列式解答，写清单位。',figure:{kind:'prices',goods},fields:[
       equation(`（1）有${c*n}元，能买多少${zu}${z}？`,c*n,'÷',c,zu),
       equation(`（2）买${m}${xu}${x}的钱正好能买一${tu}${t}，一${tu}${t}多少钱？`,a,'×',m,'元'),
-      {kind:'open',label:'（3）请提出一个新的乘法或除法问题，并列式解答。',answer:`例如，买${extra}${yu}${y}要多少钱？${b}×${extra}＝${b*extra}（元）。`},
+      {kind:'open',work:'free',label:'（3）请提出一个新的乘法或除法问题，并列式解答。',answer:`例如，买${extra}${yu}${y}要多少钱？${b}×${extra}＝${b*extra}（元）。`},
     ], explanation:`先看${z}的单价，用${c*n}元除以${c}。再用${x}的单价${a}元乘${m}，得到一${tu}${t}的价钱。`,
       reminder:`第一问求数量，单位是“${zu}”。自编题要能用表里的条件解答，问题、算式和单位要对应。` }
   })
@@ -210,12 +249,26 @@ export const reviewSections = [
 ] as const
 
 export const mathReviewBook: Book = {
-  id:mathReviewId,title:'数学错题专项巩固',subject:'数学',stage:'g2a',continuous:true,
-  pages:reviewSections.map(([id,group],i):Page => ({
-    key:mathReviewId+'-'+id,group,page:i+1,image:'',refs:[],sample:null,words:[],regions:[],
-  })),
+  id:mathReviewId,title:'数学错题专项巩固',subject:'数学',stage:'g2a',continuous:true,pages:[],
 }
-const questions = new Map(mathReviewBook.pages.map((page,i) => [page.key, reviewSections[i][2]] as const))
-export function mathQuestions(page:Page): ReviewQuestion[] | undefined {
+const questions = new Map<string,ReviewQuestion[]>()
+export const questionById = new Map<string,ReviewQuestion>()
+function register(id:string,group:string,list:ReviewQuestion[],source?:ReviewQuestion['source'],topic?:number):Page {
+  const page:Page={key:mathReviewId+'-'+id,group,page:mathReviewBook.pages.length+1,image:'',refs:[],sample:null,words:[],regions:[]}
+  mathReviewBook.pages.push(page)
+  questions.set(page.key,source?list.map((q,i)=>{
+    const item:ReviewQuestion & {id:string}={...q,id:id+':'+i,source,topic:topic??q.topic,level:q.level??(source==='基础'?'基础':'变体')}
+    questionById.set(item.id,item)
+    return item
+  }):list)
+  return page
+}
+export const basicPages=reviewSections.map(([id,title,list],i)=>register(id,title,list,'基础',i))
+export const variantPages=reviewSections.map(([id,title],i)=>register('v-'+id,title+' · 变体',variants[i],'变体',i))
+export const examPages=exams.map((list,i)=>register('exam-'+(i+1),'综合试卷（'+'一二三四五六七八九十'[i]+'）',list,'试卷'))
+export const variantPool=Array.from(questionById.values()).filter(q=>q.source==='变体')
+export const mixedPages=['随机混合练习','薄弱题型加强','易错对比练习','推荐练习'].map((title,i)=>
+  register('mix-'+i,title,variantPool))
+export function mathQuestions(page:Page):ReviewQuestion[]|undefined {
   return questions.get(page.key)
 }

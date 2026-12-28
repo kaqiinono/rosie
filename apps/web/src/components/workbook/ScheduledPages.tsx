@@ -2,7 +2,8 @@
 
 import Link from 'next/link'
 import { useAuth } from '@rosie/core'
-import { StickerCard,LearningIcon } from '@rosie/ui'
+import { WorkbookIcon } from './art/WorkbookIcon'
+import { StickerCard } from '@rosie/ui'
 import { Button } from '@rosie/ui/themes'
 import { bookByPage,pageByKey,pageLabel,stageLabels } from '@rosie/workbook'
 import { useLibrary } from './useLibrary'
@@ -16,7 +17,7 @@ export default function ScheduledPages({today,board=false}:{today:string; board?
     !data.flags.some(f=>f.page_key===p.page_key && f.status==='hold'))
   if (!list.length) return null
   return <StickerCard tone="sky" size="sm" className="mb-3 space-y-2">
-    <div className="flex items-center gap-2"><LearningIcon name="learn" size={28}/><strong>{board?'练习册作业':'今天的练习册'}</strong>
+    <div className="flex items-center gap-2"><WorkbookIcon/><strong>{board?'练习册作业':'今天的练习册'}</strong>
       <Button variant="soft" className="ml-auto" asChild><Link href="/workbook">我的练习册</Link></Button>
     </div>
     <div className="max-h-56 space-y-2 overflow-auto">

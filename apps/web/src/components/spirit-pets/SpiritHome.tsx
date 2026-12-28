@@ -13,7 +13,7 @@ import { useSpiritPets, type SpiritAction, type SpiritState } from '@/hooks/useS
 import Link from 'next/link'
 import { ShopPanel } from './SpiritShop'
 import { PixiuPanel } from './PixiuPanel'
-import { dateLabel, invitations, profileFor, type SpiritModel } from './personal'
+import { dateLabel, energyRule, invitations, profileFor, recoveryRule, type SpiritModel } from './personal'
 import { SpiritFeedDrawer } from './SpiritFeedDrawer'
 import { SpiritHistory } from './SpiritHistory'
 import { PendingEvolution } from './Celebrations'
@@ -77,7 +77,7 @@ function HomeGallery({ state, model, initialPet, deepLink, album }: {
   const renameButton = useRef<HTMLButtonElement>(null)
   const historyButton = useRef<HTMLButtonElement>(null)
   const { wallet, error, busy, refresh, mutate } = model
-  const { pet, profile, nick, progress, stage } = profileFor(state, id)
+  const { pet, profile, nick, progress, stage, countdown } = profileFor(state, id)
   const shown = preview && preview <= (profile?.peak ?? progress.stage) ? preview : stage
   const canAdopt = state.unlocked.includes(id)
   const companion = state.companion === id
@@ -148,7 +148,11 @@ function HomeGallery({ state, model, initialPet, deepLink, album }: {
         </Button>
       </div>
 
-      {profile && <p className="text-sm font-bold">饱腹 {profile.satiety}/100 · 灵力 {profile.energy}/100 · 累计 {profile.points} EXP</p>}
+      {profile && <div className="grid gap-1 text-sm">
+        <strong>饱腹 {profile.satiety}/100 · 灵力 {profile.energy}/100 · 累计 {profile.points} EXP</strong>
+        {countdown && <strong className="text-amber-900">{countdown}</strong>}
+        <p className="text-text-secondary">{energyRule}{recoveryRule}{id === 'pixiu' && '没有待掌握的错题时暂停退化。'}</p>
+      </div>}
       <SpiritProgress
         pet={pet} total={experience[id]} points={profile?.points} lost={profile?.lost} recovery={profile?.recovery} notice={notice}
         invitation={canAdopt ? pet.hello : invitations[id]}
