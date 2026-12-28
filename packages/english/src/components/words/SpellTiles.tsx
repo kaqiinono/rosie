@@ -5,6 +5,7 @@ import { pickMessage, RETRY_SPELL_MESSAGES, type WordEntry } from '@rosie/core'
 import { CandyButton, CANDY_PRESETS, DEFAULT_PRESET_ORDER } from '@rosie/ui'
 import { JellyButton, pickNonAdjacentJellyPresets, type JellyPresetKey } from '@rosie/ui'
 import { MAGIC_STAR_COLOR } from './MagicWand'
+import WordSubmitButton from './WordSubmitButton'
 import type { SpellingLevel } from '@rosie/core'
 import { levels, spellingPool, writingChunks } from '../../utils/spellingTraining'
 import { acceptedSpellings, gapSpellings, normalizeSpelling, shuffle } from '../../utils/english-helpers'
@@ -533,10 +534,7 @@ export default function SpellTiles({
             disabled={!placed.length} onClick={() => handlePlacedTap(placed.length - 1)}>
             撤回
           </Button>}
-          <Button type="button" color="amber" size="3" className="min-h-12 flex-1"
-            disabled={!canSubmit || !!retryFeedback} onClick={handleConfirm}>
-            提交答案
-          </Button>
+          <WordSubmitButton className="flex-1" disabled={!canSubmit || !!retryFeedback} onClick={handleConfirm} />
         </div>
       )}
 

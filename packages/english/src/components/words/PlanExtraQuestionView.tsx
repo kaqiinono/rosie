@@ -3,6 +3,7 @@ import type { EnglishPlanExtraQuestion, EnglishPlanPair, SpellingLevel, WordEntr
 import { Check } from '@rosie/ui'
 import { Button, Flex, Text } from '@rosie/ui/themes'
 import SpeakButton from './SpeakButton'
+import WordSubmitButton from './WordSubmitButton'
 import SpellTiles, { type SpellButtonStyle } from './SpellTiles'
 import { PLAN_TYPE_LABELS } from '../../utils/planQuestionMaterials'
 import { isPracticeAnswer } from '../../utils/english-helpers'
@@ -60,12 +61,12 @@ export default function PlanExtraQuestionView({ question, word, owner, disabled,
           </Button>
         })}
       </Flex>
-      {!disabled && <Button type="button" size="3" color="amber" className="min-h-12" disabled={choice === null}
+      {!disabled && <WordSubmitButton disabled={choice === null}
         onClick={() => {
           if (choice === null) return
           onAnswer(choice)
           setChoice(null)
-        }}>提交答案</Button>}
+        }} />}
     </>}
   </Flex>
 }

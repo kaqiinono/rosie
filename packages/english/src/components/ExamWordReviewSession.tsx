@@ -5,6 +5,7 @@ import type { WordEntry } from '@rosie/core'
 import { AnswerChoiceGroup, StickerCard } from '@rosie/ui'
 import { Badge, Button, Flex, Spinner, Text } from '@rosie/ui/themes'
 import SpellTiles from './words/SpellTiles'
+import WordSubmitButton from './words/WordSubmitButton'
 
 type Progress = { attempts: number; helpClicks: number; lastAnswer: string | null; lastCorrect: boolean | null }
 export type ExamWordReviewSessionProps = {
@@ -52,7 +53,7 @@ export function ExamWordReviewSession({ word, phase, options, progress, position
     {answered && <Text role="status">{progress.lastCorrect ? '答对了！' : '再想一想，可以查看词卡后重试。'}</Text>}
     <Flex gap="3" wrap="wrap">
       {!answered && <Button variant="soft" size="3" disabled={busy} onClick={onHelp}>查看词卡</Button>}
-      {!answered && phase === 'meaning' && <Button type="button" size="3" disabled={busy || !choice} onClick={() => submit(choice)}>提交答案</Button>}
+      {!answered && phase === 'meaning' && <WordSubmitButton disabled={busy || !choice} onClick={() => submit(choice)} />}
       {progress.lastCorrect === false && <Button size="3" disabled={busy} onClick={() => { setChoice(''); onRetry() }}>再试一次</Button>}
       {progress.lastCorrect === true && <Button size="3" loading={busy} onClick={next}>{position === total ? '保存并完成补练' : '下一题'}</Button>}
     </Flex>

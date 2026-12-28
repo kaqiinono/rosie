@@ -21,6 +21,7 @@ import SpeakButton from './SpeakButton'
 import SpellTiles, { type SpellButtonStyle } from './SpellTiles'
 import PassageHintModal from './PassageHintModal'
 import WordHelpModal from './WordHelpModal'
+import WordSubmitButton from './WordSubmitButton'
 import type { QuizQuestion } from '@rosie/core'
 import type { QuizRunnerState } from './useQuizRunner'
 import { Button } from '@rosie/ui/themes'
@@ -438,15 +439,14 @@ function QuestionBody({
         )}
 
         {isMultiChoice && !runner.answered && (
-          <Button type="button" color="amber" size="3" className="min-h-12"
+          <WordSubmitButton
             disabled={magicBusy || choice === null}
             onClick={() => {
               if (choice === null) return
               runner.handleMCAnswer(choice)
               setChoice(null)
-            }}>
-            提交答案
-          </Button>
+            }}
+          />
         )}
 
         {isC && (

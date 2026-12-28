@@ -9,6 +9,7 @@ import { createHardWordMatcher } from '../../../utils/hard-words'
 import { useHardWordDefinition } from '../../../hooks/useHardWordDefinition'
 import SpeakButton from '../SpeakButton'
 import SpellTiles from '../SpellTiles'
+import WordSubmitButton from '../WordSubmitButton'
 
 export type HardReviewQuizType = 'A' | 'C' | 'E'
 
@@ -124,8 +125,7 @@ export default function ReviewQuestion({ item, choices, retry, onAnswer }: Props
           onValueChange={setChoice} reserveFeedbackSpace={false} layout={options.length === 3 ? 'grid' : 'list'} />}
     <div className="flex flex-wrap justify-between gap-3">
       <Button type="button" variant="soft" color="gray" size="3" onClick={() => submit('')}>不知道</Button>
-      {type !== 'C' && <Button type="button" size="3" disabled={!selected}
-        onClick={() => selected && submit(selected.label)}>提交答案</Button>}
+      {type !== 'C' && <WordSubmitButton disabled={!selected} onClick={() => selected && submit(selected.label)} />}
     </div>
   </div>
 }

@@ -9,6 +9,7 @@ import type {
 } from '../types'
 import { grammarPageImageUrl } from '../types'
 import { FigureCard } from './FigureCard'
+import WordSubmitButton from '../../components/words/WordSubmitButton'
 import { PracticeScore } from '@rosie/ui'
 import { Button, IconButton, TextField } from '@rosie/ui/themes'
 
@@ -821,9 +822,7 @@ function ItemCard({
         />
       )}
       {isChoice && confirmChoices && !deferred && !revealed && status === 'idle' && (
-        <Button type="button" color="blue" size="3" className="mt-3" disabled={disabled || !selectedChoice} onClick={onCheck}>
-          提交答案
-        </Button>
+        <WordSubmitButton className="mt-3" disabled={disabled || !selectedChoice} onClick={onCheck} />
       )}
       {!hideOptions && item.options && item.options.length > 0 && !isChoice && (
         <ReferenceOptions options={item.options} />

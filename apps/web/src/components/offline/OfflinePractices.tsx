@@ -4,6 +4,7 @@ import { RichText } from '@rosie/ui/RichText'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { calcPlannedQuestionCount, checkAnswer, formatAnswer } from '@rosie/calc'
 import SpellTiles from '@rosie/english/components/words/SpellTiles'
+import WordSubmitButton from '@rosie/english/components/words/WordSubmitButton'
 import PlanExtraQuestionView from '@rosie/english/components/words/PlanExtraQuestionView'
 import { isAcceptedSpelling, isPracticeAnswer } from '@rosie/english/utils/english-helpers'
 import { planAssignmentId } from '@rosie/math-kit/utils/math-helpers'
@@ -170,8 +171,8 @@ export function EnglishPractice({ state, change, owner }: Props & { owner: strin
       </DarkScope> : question.choices?.length ? <div className="flex flex-wrap gap-2">
         {question.choices.map((option) => <Button key={option} disabled={locked} variant={selected === option ? 'solid' : 'soft'}
           aria-pressed={selected === option} onClick={() => setChoice({ id: question.id, value: option })}>{option}</Button>)}
-        {!reviewing && <Button type="button" size="3" className="w-full" disabled={saving || !selected}
-          onClick={() => selected && void submit(selected)}>提交答案</Button>}
+        {!reviewing && <WordSubmitButton className="w-full" disabled={saving || !selected}
+          onClick={() => selected && void submit(selected)} />}
       </div> : <p role="alert">这道题缺少选项，请联网重新下载。</p>}
     </> : <p>本轮已完成。</p>}
     <Feedback text={feedback} />
