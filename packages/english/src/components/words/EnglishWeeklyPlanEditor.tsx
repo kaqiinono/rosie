@@ -75,11 +75,12 @@ function editorLessonKey(lesson: PlanLesson) {
 interface Props {
   vocab: WordEntry[]
   editPlanId?: string
+  onPlanSaved?: (owner: string, plan: WeeklyPlan) => Promise<void>
   createDailyPlan?: boolean
   chooseDailyDate?: boolean
 }
 
-export default function EnglishWeeklyPlanEditor({ vocab, editPlanId, createDailyPlan = false, chooseDailyDate = false }: Props) {
+export default function EnglishWeeklyPlanEditor({ vocab, editPlanId, onPlanSaved, createDailyPlan = false, chooseDailyDate = false }: Props) {
   const router = useRouter()
   const { user, loading: authLoading } = useAuth()
   const { masteryMap, entryScopeReady: vocabReady, entryScopeError: vocabError } = useWordsContext()
@@ -643,7 +644,15 @@ export default function EnglishWeeklyPlanEditor({ vocab, editPlanId, createDaily
       setSaveError('')
       setSaving(true)
       try {
-        await savePlan(plan)
+        const saved = await savePlan(plan)
+        if (onPlanSaved) {
+          try {
+            await onPlanSaved(user.id, saved)
+          } catch {
+            setSaveError('计划已保存，离线题包未更新，请联网同步后再使用离线练习。')
+            return
+          }
+        }
       } catch (error) {
         setSaveError(isDailyPlan && (error as { code?: string } | null)?.code === '23505'
           ? '该日期已有日计划，请选择其他日期。'
@@ -668,6 +677,7 @@ export default function EnglishWeeklyPlanEditor({ vocab, editPlanId, createDaily
       customName,
       planStartDate,
       savePlan,
+      onPlanSaved,
       practice,
       configured,
       canSaveConfigured,

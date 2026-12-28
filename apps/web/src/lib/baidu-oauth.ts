@@ -23,6 +23,47 @@ export type BaiduOAuthTokens = {
   scope: string
 }
 
+export type BaiduOAuthFailure =
+  | 'code_invalid'
+  | 'client_rejected'
+  | 'redirect_mismatch'
+  | 'scope_missing'
+  | 'exchange_timeout'
+  | 'exchange_network'
+  | 'provider_unavailable'
+  | 'response_invalid'
+  | 'exchange_failed'
+
+export class BaiduExchangeError extends Error {
+  constructor(readonly reason: BaiduOAuthFailure) {
+    super(reason)
+  }
+}
+
+// Only these local categories may leave the server, never the provider's error text.
+export function baiduOAuthFailure(error: unknown): BaiduOAuthFailure {
+  switch (error) {
+    case 'invalid_grant':
+    case 'invalid_code':
+    case 'expired_token':
+      return 'code_invalid'
+    case 'invalid_client':
+    case 'unauthorized_client':
+      return 'client_rejected'
+    case 'redirect_uri_mismatch':
+    case 'invalid_redirect_uri':
+      return 'redirect_mismatch'
+    case 'invalid_scope':
+    case 'insufficient_scope':
+      return 'scope_missing'
+    case 'server_error':
+    case 'temporarily_unavailable':
+      return 'provider_unavailable'
+    default:
+      return 'exchange_failed'
+  }
+}
+
 export function getBaiduOAuthConfig(): BaiduOAuthConfig {
   const appKey = process.env.BAIDU_APP_KEY?.trim()
   const secretKey = process.env.BAIDU_SECRET_KEY?.trim()
@@ -76,29 +117,38 @@ async function requestBaiduTokens(
     client_id: config.appKey,
     client_secret: config.secretKey,
   }).toString()
-  const response = await fetch(url, {
-    cache: 'no-store',
-    redirect: 'error',
-    signal: AbortSignal.timeout(15_000),
-  })
-  const payload: unknown = await response.json()
-  if (!payload || typeof payload !== 'object') {
-    throw new Error('exchange_failed')
+  const signal = AbortSignal.timeout(15_000)
+  let response: Response
+  let payload: unknown
+  try {
+    response = await fetch(url, { cache: 'no-store', redirect: 'error', signal })
+    if (parameters.grant_type === 'authorization_code' && (response.status === 429 || response.status >= 500)) {
+      throw new BaiduExchangeError('provider_unavailable')
+    }
+    payload = await response.json()
+  } catch (error) {
+    if (error instanceof BaiduExchangeError) throw error
+    if (signal.aborted) throw new BaiduExchangeError('exchange_timeout')
+    throw new BaiduExchangeError(error instanceof SyntaxError ? 'response_invalid' : 'exchange_network')
+  }
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    throw new BaiduExchangeError('response_invalid')
   }
   const data = payload as Record<string, unknown>
   if (parameters.grant_type === 'refresh_token' && ['invalid_grant', 'expired_token', 'invalid_token'].includes(String(data.error))) {
     throw new Error('baidu_reauthorize')
   }
+  if (!response.ok || data.error) throw new BaiduExchangeError(baiduOAuthFailure(data.error))
   if (
-    !response.ok || data.error ||
     typeof data.access_token !== 'string' || !data.access_token.trim() ||
     typeof data.refresh_token !== 'string' || !data.refresh_token.trim() ||
     typeof data.expires_in !== 'number' || !Number.isFinite(data.expires_in) ||
     data.expires_in <= 0 || data.expires_in > 366 * 24 * 60 * 60
-  ) throw new Error('exchange_failed')
+  ) throw new BaiduExchangeError('response_invalid')
 
-  const scope = typeof data.scope === 'string' ? data.scope : ''
-  if (!scope.split(/[\s,]+/).includes('netdisk')) throw new Error('exchange_failed')
+  const scope = data.scope
+  if (typeof scope !== 'string' || !scope.trim()) throw new BaiduExchangeError('response_invalid')
+  if (!scope.split(/[\s,]+/).includes('netdisk')) throw new BaiduExchangeError('scope_missing')
 
   return {
     accessToken: data.access_token,

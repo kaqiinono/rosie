@@ -2,7 +2,7 @@
 
 import { PracticeCompanion } from '@rosie/ui'
 
-import { exchangePracticeCodes, exchangeDayCodes, exchangeSessionCodes } from '../../utils/englishQuizCodec'
+import { exchangeDayCodes, exchangeSessionCodes } from '../../utils/englishQuizCodec'
 import { questionStars } from '../../utils/englishQuestionTypes'
 import { useState, useMemo, useCallback, useRef, useEffect, type MutableRefObject } from 'react'
 import type {
@@ -22,6 +22,7 @@ import {
   clearLocalSessionSnapshot,
   decodeWeeklyPlanProgress,
   pickBestPendingSnapshot,
+  planAssignmentKey,
   resumablePlanSession,
   writeLocalSessionSnapshot,
 } from '../../utils/weeklyPlanProgress'
@@ -211,20 +212,7 @@ export default function WeeklyPlanSession({
   const { dailyWordEntryIds } = initialPlan
   const assignmentKey = useCallback((entry: WordEntry) => planWordKey({ dailyWordEntryIds }, entry), [dailyWordEntryIds])
   const entriesByKey = useMemo(() => planWordIndex({ dailyWordEntryIds }, vocab), [dailyWordEntryIds, vocab])
-  const dailyAssignment = useMemo(() => {
-    if (initialPlan.practice) return JSON.stringify([
-      initialPlan.days.map(day => [day.date, day.newWordKeys.filter(key => initialPlan.wordKinds?.[key] === 'preview')]),
-      exchangePracticeCodes(initialPlan.practice), initialPlan.wordKinds, initialPlan.dailyLessonModes,
-      ...(initialPlan.dailyWordEntryIds ? [initialPlan.dailyWordEntryIds] : []),
-    ])
-    if (isDailyPlan) return JSON.stringify([
-      initialPlan.weekStart,
-      [...(initialPlan.days[0]?.newWordKeys ?? [])].sort(),
-      Object.entries(initialPlan.dailyLessonModes ?? {}).sort(([a], [b]) => a.localeCompare(b)),
-      ...(initialPlan.dailyWordEntryIds ? [initialPlan.dailyWordEntryIds] : []),
-    ])
-    return undefined
-  }, [initialPlan, isDailyPlan])
+  const dailyAssignment = useMemo(() => planAssignmentKey(initialPlan), [initialPlan])
   const { masteryMap, recordBatch, practiceButtonStyle, setPracticeButtonStyle } = useWordsContext()
   const { isImmersive, setIsImmersive } = useImmersive()
   const { awardStars } = useStarHud()
@@ -238,7 +226,7 @@ export default function WeeklyPlanSession({
 
   // Read localStorage exactly once via a lazy-init state (immutable after mount, not a ref)
   const [initialSnapshot] = useState(() =>
-    pickBestPendingSnapshot(user?.id, initialPlan.id, initialPlan.pendingSession, dailyAssignment, Boolean(initialPlan.practice)),
+    pickBestPendingSnapshot(user?.id, initialPlan.id, initialPlan.pendingSession, initialPlan),
   )
   const requestedDate = startDate ?? (initialPlan.practice && autoStart
     ? (isDailyPlan ? initialPlan.weekStart : englishPlanToday()) : null)
@@ -368,7 +356,7 @@ export default function WeeklyPlanSession({
       rewardRoundId: starsAwardedThisRunRef.current.id,
       starsAwarded: starsAwardedThisRunRef.current.total,
       savedAt: new Date().toISOString(),
-      ...(dailyAssignment !== undefined ? { dailyAssignment } : {}),
+      dailyAssignment,
       phase,
       selectedDate: selectedDate ?? '',
       subTask: currentSubTask,
@@ -402,12 +390,14 @@ export default function WeeklyPlanSession({
     [user, plan.id],
   )
 
+  const hasProgress = phase === 'study' ? studyIdx > 0 : curQ > 0 || Boolean(pairAnswer || lastStarsEarned)
   const { flushCloudNow } = usePracticePendingLifecycle({
     enabled: (phase === 'study' || phase === 'quiz') && Boolean(plan.id),
     userId: user?.id,
     kind: 'english_weekly',
     scopeKey: plan.id ?? '',
     getEnvelope: () => {
+      if (!hasProgress && !quizResultBuffer.current.length) return null
       const stash = buildCurrentStash()
       if (!stash) return null
       latestSessionAt.current = stash.savedAt
@@ -440,14 +430,14 @@ export default function WeeklyPlanSession({
       clearLocalSessionSnapshot(user?.id, plan.id, latestSessionAt.current)
       return
     }
-    if (phase === 'week-view') return
+    if (phase === 'week-view' || (!hasProgress && !quizResultBuffer.current.length)) return
     if (phase !== 'study' && phase !== 'quiz') return
     const stash = buildCurrentStash()
     if (stash) {
       latestSessionAt.current = stash.savedAt
       writeLocalSessionSnapshot(user?.id, plan.id, stash)
     }
-  }, [user?.id, plan.id, phase, buildCurrentStash, lastStarsEarned])
+  }, [user?.id, plan.id, phase, buildCurrentStash, lastStarsEarned, hasProgress])
 
   const cnDays = useMemo(() => getWeekDayLabels(plan.weekStartDay), [plan.weekStartDay])
 
@@ -531,6 +521,11 @@ export default function WeeklyPlanSession({
     if (!stash) return
     setIsStashing(true)
     try {
+      // Explicitly saving the first card is allowed even before the first answer.
+      if (!hasProgress) {
+        latestSessionAt.current = stash.savedAt
+        writeLocalSessionSnapshot(user.id, plan.id, stash)
+      }
       const synced = await flushCloudNow()
       setStashToast(
         synced ? '已暂存到云端，换设备也可继续' : '已暂存在本机，云端备份失败，可稍后在首页重试',
@@ -540,7 +535,7 @@ export default function WeeklyPlanSession({
     } finally {
       setIsStashing(false)
     }
-  }, [user, plan.id, buildCurrentStash, flushCloudNow, exitImmersive])
+  }, [user, plan.id, buildCurrentStash, flushCloudNow, exitImmersive, hasProgress])
 
   useEffect(() => {
     if (!stashToast) return
@@ -660,8 +655,8 @@ export default function WeeklyPlanSession({
     plan.practice, plan.progress, user, buildSessionWords, startStudy])
 
   const getPendingSession = useCallback(() => resumablePlanSession(plan,
-    pickBestPendingSnapshot(user?.id, plan.id, plan.pendingSession, dailyAssignment, Boolean(plan.practice))),
-  [user?.id, plan, dailyAssignment])
+    pickBestPendingSnapshot(user?.id, plan.id, plan.pendingSession, plan)),
+  [user?.id, plan])
 
   const resumePendingSession = useCallback(() => {
     const snap = getPendingSession()

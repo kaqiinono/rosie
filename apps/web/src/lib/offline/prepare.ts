@@ -6,6 +6,8 @@ import {
 import { projectMediaUrl, supabase, type MathPlanProblem, type WeeklyPlan } from '@rosie/core'
 import { buildQuizOptions, getDailySessionWords, wordEntriesStore } from '@rosie/english'
 import { readEnglishPlanLevels } from '@rosie/english/utils/englishPlanLevels'
+import { planAssignmentKey } from '@rosie/english/utils/weeklyPlanProgress'
+import { matchesOfflinePlan } from './englishAssignment'
 import { orderPlanQuestions } from '@rosie/english/utils/planQuestionOrder'
 import { planLessonMode, planWordKey } from '@rosie/english/utils/english-helpers'
 import {
@@ -190,7 +192,7 @@ async function prepareEnglish(owner: string, input: PrepareInput): Promise<Offli
       const prompt = type === 'B' ? entry.word : sentence ? blankWordInSentence(sentence.sentence, entry) : meaning
       return { ...slot, id, prompt, word: entry, answer: type === 'B' ? meaning : entry.word, choices }
     })
-    return { id: crypto.randomUUID(), planId: plan.id, day: input.day, configured: true,
+    return { id: crypto.randomUUID(), planId: plan.id, day: input.day, assignmentKey: planAssignmentKey(plan), configured: true,
       name: plan.name || (plan.planKind === 'daily' ? '英语日计划' : '英语多日计划'), questions }
   }
   const groups: OfflineEnglishRound['questions'][] = []
@@ -218,7 +220,7 @@ async function prepareEnglish(owner: string, input: PrepareInput): Promise<Offli
   }
   const questions = orderPlanQuestions(groups, words, dayIndex + 1)
   if (questions.length > 500) throw new Error('当天英语题量超出离线范围。')
-  return { id: crypto.randomUUID(), planId: plan.id, day: input.day,
+  return { id: crypto.randomUUID(), planId: plan.id, day: input.day, assignmentKey: planAssignmentKey(plan),
     name: plan.name || (plan.planKind === 'daily' ? '英语日计划' : '英语周计划'), questions }
 }
 
@@ -269,7 +271,8 @@ export async function prepareOfflinePack(owner: string, input: PrepareInput, pri
     cards: input.cards.map((card) => ({ ...card, href: null })),
     calc: calc.status === 'fulfilled' ? calc.value : prior?.calc,
     calcHistory: calcHistory.status === 'fulfilled' ? calcHistory.value : prior?.calcHistory,
-    english: english.status === 'fulfilled' ? english.value : sameDay?.english,
+    english: english.status === 'fulfilled' ? english.value :
+      sameDay?.english && matchesOfflinePlan(sameDay.english, input.englishPlan, input.day) ? sameDay.english : undefined,
     math: math.status === 'fulfilled' ? math.value : sameDay?.math,
     tree: tree.status === 'fulfilled' ? tree.value : sameDay?.tree,
   }

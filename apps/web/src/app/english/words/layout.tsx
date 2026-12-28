@@ -15,6 +15,7 @@ function LayoutInner({ children }: { children: React.ReactNode }) {
   const {
     vocab,
     filteredWords,
+    selWords, masteryFilter, selVocabTypes,
     practiceOverride,
     setPracticeOverride,
     practiceTypes,
@@ -63,6 +64,7 @@ function LayoutInner({ children }: { children: React.ReactNode }) {
           allWords={vocab}
           mode={immersiveMode}
           practiceTypes={practiceTypes}
+          wholeLessons={!selWords.size && masteryFilter === null && selVocabTypes.size === 3}
           spellButtonStyle={practiceButtonStyle}
           onClose={() => {
             if (isPracticePage && previewCards) {

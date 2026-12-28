@@ -324,6 +324,10 @@ primitive with a normalized initial region and inline preview. No direct exams/E
 - **Vocabulary (`components/words/`)** — flash cards, quiz runner, spelling tiles, study/practice
   phases, daily + weekly-plan sessions, mastery panels, monster-eat error feedback, xlsx import.
   Mastery uses the spaced-repetition stage system (logic in `@rosie/core`'s `masteryUtils`).
+- **Ordinary vocabulary practice** and reading lesson/unit practice share `PracticeSetup` and
+  `ImmersiveMode`. A–F can be selected together. `word-rounds/practice-questions.ts` skips
+  unavailable formats per word and keeps the original D/F material for retries.
+  Printing continues to use A/B/C/E only.
 - **Word rounds** use the filtered vocabulary in ordinary practice and the selected
   lesson on the dedicated 5A page. D generates one gap per eligible spelling.
   It prefers unseen silent-letter patterns, then other phonics groups from the card match.

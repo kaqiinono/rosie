@@ -11,12 +11,17 @@ import {
   isActiveAccount,
   isPendingUnsynced,
   listTodayPendingBySubject,
-  listTodayPendingForSubject,
+  weeklyPendingForDay,
+  type WeeklyPlan,
   clearTodayPlanSubjectPending,
   PRACTICE_PENDING_CHANGED_EVENT,
   type TodayPlanSubjectKey,
   type TodayPlanSyncStatus,
 } from '@rosie/core'
+import { englishWeeklyPlansStore } from '@rosie/english/hooks/useWeeklyPlan'
+import { exchangeSessionCodes } from '@rosie/english/utils/englishQuizCodec'
+import { clearOfflineEnglishDraft, offlineEnglishDraft } from '@/lib/offline/englishAssignment'
+import { OFFLINE_CHANGED, readOfflineState } from '@/lib/offline/store'
 import { Button } from '@rosie/ui/themes'
 import { AppDialog } from '@rosie/ui'
 import { HomePlanCard } from './HomePlanCard'
@@ -225,6 +230,7 @@ function shimmerStyle(color: string): CSSProperties {
 
 type TodayPlanOverviewCardsProps = {
   cards: TodayPlanCardModel[]
+  weeklyPlan?: WeeklyPlan | null
   subjectIllustrations?: Record<TodayPlanSubjectKey, string>
   linkable?: boolean
   compactHome?: boolean
@@ -247,7 +253,8 @@ type ResetRequest = {
   owner: string
   day: string
   subject: TodayPlanSubjectKey
-  entries: ReturnType<typeof listTodayPendingForSubject>
+  entries: PendingGroups[TodayPlanSubjectKey]
+  offline?: ReturnType<typeof offlineEnglishDraft>
 }
 
 const pendingNames = {
@@ -274,6 +281,7 @@ function SyncStatusChip({ status }: { status: TodayPlanSyncStatus }) {
 
 export function TodayPlanOverviewCards({
   cards,
+  weeklyPlan,
   subjectIllustrations,
   linkable = false,
   compactHome = false,
@@ -290,13 +298,56 @@ export function TodayPlanOverviewCards({
   const trigger = useRef<HTMLButtonElement>(null)
   const [resettingKey, setResettingKey] = useState<TodayPlanSubjectKey | null>(null)
   const [request, setRequest] = useState<ResetRequest | null>(null)
+  const [offlineDraft, setOfflineDraft] = useState<ResetRequest['offline']>()
+  const planId = weeklyPlan?.id
+  const offline = offlineDraft && offlineDraft.planId === planId && offlineDraft.day === day ? offlineDraft : undefined
 
-  const refreshSync = useCallback(() => {
-    setPending(listTodayPendingBySubject(user?.id, day))
-  }, [user?.id, day])
+  useEffect(() => {
+    if (!allowReset || !user || !planId) return
+    let revision = 0
+    const reload = () => {
+      const read = ++revision
+      void readOfflineState(user.id).then(state => {
+        if (read === revision) setOfflineDraft(offlineEnglishDraft(state, planId, day))
+      }).catch(() => undefined)
+    }
+    reload()
+    window.addEventListener(OFFLINE_CHANGED, reload)
+    document.addEventListener('visibilitychange', reload)
+    return () => {
+      revision++
+      window.removeEventListener(OFFLINE_CHANGED, reload)
+      document.removeEventListener('visibilitychange', reload)
+    }
+  }, [allowReset, user, planId, day])
+
+  const readPending = useCallback(() => {
+    const groups = listTodayPendingBySubject(user?.id, day)
+    if (weeklyPlan?.id) {
+      groups.english = weeklyPendingForDay(user?.id, weeklyPlan.id, day,
+        weeklyPlan.pendingSession && exchangeSessionCodes(weeklyPlan.pendingSession))
+    } else if (weeklyPlan === null) {
+      groups.english = groups.english.filter(entry => entry.kind === 'english_adaptive')
+    }
+    return groups
+  }, [user?.id, day, weeklyPlan])
+
+  const refreshSync = useCallback(() => setPending(readPending()), [readPending])
 
   useEffect(() => {
     setRequest(null)
+    if (!allowReset || !user) return
+    const reload = () => {
+      if (document.visibilityState === 'visible' && englishWeeklyPlansStore.getSessionData(user.id)) {
+        void englishWeeklyPlansStore.refreshInBackground(user.id).catch(() => undefined)
+      }
+    }
+    reload()
+    document.addEventListener('visibilitychange', reload)
+    return () => document.removeEventListener('visibilitychange', reload)
+  }, [allowReset, day, user, planId])
+
+  useEffect(() => {
     refreshSync()
     const onVis = () => {
       if (document.visibilityState === 'visible') refreshSync()
@@ -313,14 +364,15 @@ export function TodayPlanOverviewCards({
 
   const openResetConfirm = (subject: TodayPlanSubjectKey, button: HTMLButtonElement) => {
     if (!user || resettingKey) return
-    const entries = listTodayPendingForSubject(user.id, subject, day)
-    if (!entries.length || entries.some(item => item.envelope.awaitingSettlement)) {
+    const entries = readPending()[subject]
+    const draft = subject === 'english' ? offline : undefined
+    if ((!entries.length && !draft) || entries.some(item => item.envelope.awaitingSettlement)) {
       refreshSync()
       onResetToast?.(entries.length ? '成绩待确认，已保留该科暂存' : '暂无中途进度')
       return
     }
     trigger.current = button
-    setRequest({ owner: user.id, day, subject, entries })
+    setRequest({ owner: user.id, day, subject, entries, offline: draft })
   }
 
   const confirmReset = async () => {
@@ -333,8 +385,27 @@ export function TodayPlanOverviewCards({
     const { owner, subject, entries } = request
     setResettingKey(subject)
     try {
-      const { cleared, failed } = await clearTodayPlanSubjectPending(owner, subject, day, entries)
+      const result = await clearTodayPlanSubjectPending(owner, subject, day, entries)
       if (!isActiveAccount(owner)) return
+      if (subject === 'english' && entries[0]?.weekly) {
+        const { scopeKey, weekly } = entries[0]
+        if (!result.failed) {
+          englishWeeklyPlansStore.patchSessionData(owner, plans => plans.map(plan =>
+            plan.id === scopeKey && plan.pendingSession?.selectedDate === day &&
+              plan.pendingSession.savedAt === weekly.cloud?.savedAt
+              ? { ...plan, pendingSession: undefined } : plan))
+        }
+        void englishWeeklyPlansStore.refreshInBackground(owner).catch(() => undefined)
+      }
+      if (request.offline) {
+        try {
+          await clearOfflineEnglishDraft(owner, request.offline)
+          result.cleared++
+        } catch {
+          result.failed++
+        }
+      }
+      const { cleared, failed } = result
       onResetToast?.(failed
         ? `已清除 ${cleared} 份，${failed} 份未清除，请检查进度后重试`
         : `已清除${SUBJECT_LABEL[subject]}的 ${cleared} 份暂存`)
@@ -350,7 +421,7 @@ export function TodayPlanOverviewCards({
   const items = cards.map(card => {
     const entries = offlineActions ? [] : pending?.[card.key] ?? []
     const waiting = entries.some(item => item.envelope.awaitingSettlement)
-    const sync: TodayPlanSyncStatus = !entries.length ? 'none'
+    const sync: TodayPlanSyncStatus = card.key === 'english' && offline ? 'unsynced' : !entries.length ? 'none'
       : entries.some(item => isPendingUnsynced(item.envelope)) ? 'unsynced' : 'synced'
     return { card, sync, waiting, showActions: allowReset && !card.loading && !waiting && sync !== 'none' }
   })
@@ -558,9 +629,13 @@ export function TodayPlanOverviewCards({
         <AppDialog open presentation="bottom-drawer" compactBottomDrawer centerBottomDrawerOnDesktop
           returnFocusRef={trigger} closeDisabled={!!resettingKey}
           onOpenChange={open => { if (!open && !resettingKey) setRequest(null) }}
-          title={`清除${SUBJECT_LABEL[request.subject]}的 ${request.entries.length} 份暂存？`}
-          description="会删除下列本机暂存和对应的云端备份。已提交的成绩、已完成的任务和其他科目都会保留。">
+          title={`清除${SUBJECT_LABEL[request.subject]}的 ${request.entries.length + Number(!!request.offline)} 份暂存？`}
+          description="会清除下列练习的本机暂存和云端备份。已提交的成绩、已完成的任务和其他科目都会保留。">
           <ul className="divide-y divide-stone-200 text-sm">
+            {request.offline && <li className="flex flex-wrap justify-between gap-2 py-3">
+              <strong>英语离线练习 · 已答 {request.offline.count} 题</strong>
+              <strong className="text-rose-800">未备份，清除后无法恢复</strong>
+            </li>}
             {request.entries.map(({ kind, scopeKey, envelope }) => (
               <li key={kind + ':' + scopeKey} className="flex flex-wrap items-center justify-between gap-2 py-3">
                 <div>

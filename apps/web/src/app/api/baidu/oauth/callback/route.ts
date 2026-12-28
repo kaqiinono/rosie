@@ -6,9 +6,12 @@ import {
   BAIDU_COOKIE_PATH,
   BAIDU_PERSONAL_STATE_PREFIX,
   BAIDU_STATE_COOKIE,
+  BaiduExchangeError,
+  baiduOAuthFailure,
   exchangeBaiduCode,
   getBaiduOAuthConfig,
   type BaiduOAuthConfig,
+  type BaiduOAuthFailure,
   type BaiduOAuthTokens,
 } from '@/lib/baidu-oauth'
 
@@ -23,7 +26,7 @@ type OAuthResult =
   | 'forbidden'
   | 'config_error'
   | 'storage_error'
-  | 'exchange_failed'
+  | BaiduOAuthFailure
   | 'identity_failed'
 
 export async function GET(req: NextRequest) {
@@ -89,16 +92,19 @@ export async function GET(req: NextRequest) {
     return finish('storage_error')
   }
 
-  if (req.nextUrl.searchParams.has('error')) return finish('cancelled')
+  const providerError = req.nextUrl.searchParams.get('error')
+  if (providerError !== null) {
+    return finish(providerError === 'access_denied' ? 'cancelled' : baiduOAuthFailure(providerError))
+  }
   const code = req.nextUrl.searchParams.get('code')
-  if (!code || code.length > 4096) return finish('exchange_failed')
+  if (!code?.trim() || code.length > 4096) return finish('code_invalid')
 
   let tokens: BaiduOAuthTokens
   try {
     tokens = await exchangeBaiduCode(config, code)
-  } catch {
+  } catch (error) {
     // Never return or log upstream responses: they can contain credentials.
-    return finish('exchange_failed')
+    return finish(error instanceof BaiduExchangeError ? error.reason : 'exchange_failed')
   }
 
   let accountId: string

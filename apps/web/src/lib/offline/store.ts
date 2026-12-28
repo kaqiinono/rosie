@@ -24,6 +24,7 @@ export type OfflineMathQuestion = {
 export type OfflineEnglishRound = {
   id: string
   planId: string
+  assignmentKey?: string
   day: string
   name: string
   configured?: boolean

@@ -9,6 +9,7 @@ import { patchWeeklyPlanCloudProgress } from './weeklyPlanCloudProgress'
 import { useCallback, useEffect, useRef } from 'react'
 import { supabase } from './supabase'
 import { businessDate, todayStr } from './constant'
+import type { WeeklyPlanSessionStash } from './type'
 
 export type PracticePendingKind =
   | 'calc'
@@ -375,7 +376,28 @@ export type SyncLocalPendingResult = {
   kinds: PracticePendingKind[]
 }
 
-type PendingRef = { kind: PracticePendingKind; scopeKey: string; envelope: PracticePendingEnvelope }
+type PendingRef = {
+  kind: PracticePendingKind
+  scopeKey: string
+  envelope: PracticePendingEnvelope
+  weekly?: { day: string; local: PracticePendingEnvelope | null; cloud?: WeeklyPlanSessionStash }
+}
+
+/** The weekly plan has a single cloud slot, even when the device has no copy. */
+export function weeklyPendingForDay(
+  userId: PracticeOwner, planId: string, day: string, stored?: WeeklyPlanSessionStash,
+): PendingRef[] {
+  if (!userId) return []
+  const cached = readLocalPending<WeeklyPlanSessionStash>(userId, 'english_weekly', planId, day, true)
+  const local = cached?.stash.selectedDate === day ? cached : null
+  const cloud = stored?.selectedDate === day ? stored : undefined
+  const envelope = pickBestPending(local, cloud ? {
+    version: 1, date: day, savedAt: cloud.savedAt, syncedAt: cloud.savedAt, stash: cloud,
+  } : null)
+  if (!envelope) return []
+  return [{ kind: 'english_weekly', scopeKey: planId, envelope: local?.awaitingSettlement ? local : envelope,
+    weekly: { day, local, cloud } }]
+}
 
 function activePending(userId: PracticeOwner, today: string): PendingRef[] {
   if (!userId || typeof window === 'undefined') return []
@@ -439,6 +461,16 @@ export function listTodayPendingBySubject(
   return grouped
 }
 
+/** Compare the persisted schedule, excluding display-only edits and JSONB key order. */
+export function weeklyAssignmentKey(raw: unknown): string {
+  const data = (Array.isArray(raw) ? { days: raw } : raw ?? {}) as Record<string, unknown>
+  const { days, practice, wordKinds, dailyLessonModes, dailyWordEntryIds, previewLessonKeys } = data
+  return JSON.stringify({ days, practice, wordKinds, dailyLessonModes, dailyWordEntryIds, previewLessonKeys },
+    (_key, value: unknown) => value && typeof value === 'object' && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0))
+      : value)
+}
+
 /** Backups and explicit stashes both update only the session field. The compare
  * runs again inside every optimistic retry, after reading the latest row. */
 export async function patchWeeklyPendingSession(
@@ -446,7 +478,11 @@ export async function patchWeeklyPendingSession(
 ): Promise<Record<string, unknown>> {
   const incoming = Date.parse(through)
   if (!Number.isFinite(incoming)) throw new Error('无效的备份时间。')
-  const saved = await patchWeeklyPlanCloudProgress(userId, planId, progress => {
+  const saved = await patchWeeklyPlanCloudProgress(userId, planId, (progress, planData) => {
+    const assignment = (stash as WeeklyPlanSessionStash | null)?.dailyAssignment
+    if (assignment?.startsWith('{') && assignment !== weeklyAssignmentKey(planData)) {
+      throw new Error('英语计划已修改，请重新打开练习。')
+    }
     const current = progress[WEEKLY_SESSION_META_KEY] as { savedAt?: string } | undefined
     if (current?.savedAt && Date.parse(current.savedAt) > incoming) {
       throw new Error('另一台设备已有更新的练习进度。')
@@ -471,14 +507,19 @@ function sameDraftData(a: unknown, b: unknown): boolean {
 }
 
 /** Only for explicit resets. Automatic settlement clears the acknowledged draft separately. */
-async function clearConfirmedPending(userId: string, { kind, scopeKey, envelope }: PendingRef) {
+async function clearConfirmedPending(userId: string, { kind, scopeKey, envelope, weekly }: PendingRef) {
   const key = practicePendingLocalKey(userId, kind, scopeKey)
   const changed = new Error('暂存已更新，请重新确认。')
   const checkLocal = () => {
     const local = parseEnvelope(localStorage.getItem(key))
-    if (!local || local.awaitingSettlement || envelope.awaitingSettlement ||
-      local.savedAt !== envelope.savedAt || local.version !== envelope.version || local.date !== envelope.date ||
-      !sameDraftData(local.stash, envelope.stash)) throw changed
+    if (weekly && !weekly.local) {
+      if ((local?.stash as WeeklyPlanSessionStash | undefined)?.selectedDate === weekly.day) throw changed
+      return
+    }
+    const expected = weekly?.local ?? envelope
+    if (!local || local.awaitingSettlement || expected.awaitingSettlement ||
+      local.savedAt !== expected.savedAt || local.version !== expected.version || local.date !== expected.date ||
+      !sameDraftData(local.stash, expected.stash)) throw changed
   }
   const through = Date.parse(envelope.savedAt)
   checkLocal()
@@ -487,11 +528,13 @@ async function clearConfirmedPending(userId: string, { kind, scopeKey, envelope 
     const saved = await patchWeeklyPlanCloudProgress(userId, scopeKey, progress => {
       const session = progress[WEEKLY_SESSION_META_KEY] as { savedAt?: string; awaitingSettlement?: boolean } | undefined
       if (!session) return null
+      if (weekly && (session as WeeklyPlanSessionStash).selectedDate !== weekly.day) return null
+      if (weekly?.cloud && !sameDraftData(weekly.cloud, session)) throw changed
       // Retry unrelated plan edits only. A replacement session needs a fresh confirmation.
       firstSession ??= session
       const at = Date.parse(session.savedAt ?? '')
       if (session.awaitingSettlement || !sameDraftData(firstSession, session) || !Number.isFinite(at) || at > through ||
-        (at === through && !sameDraftData(session, envelope.stash))) throw changed
+        (!weekly?.cloud && at === through && !sameDraftData(session, envelope.stash))) throw changed
       checkLocal()
       const next = { ...progress }
       delete next[WEEKLY_SESSION_META_KEY]
@@ -519,7 +562,7 @@ async function clearConfirmedPending(userId: string, { kind, scopeKey, envelope 
     }
   }
   checkLocal()
-  localStorage.removeItem(key)
+  if (!weekly || weekly.local) localStorage.removeItem(key)
   notifyPracticePendingChanged()
 }
 
@@ -531,7 +574,8 @@ export async function clearTodayPlanSubjectPending(
   if (!userId) return { cleared, failed }
   const eligible = listTodayPendingForSubject(userId, subject, today)
   for (const entry of confirmed ?? eligible) {
-    if (entry.envelope.awaitingSettlement || !eligible.some(item => item.kind === entry.kind && item.scopeKey === entry.scopeKey)) {
+    const weekly = subject === 'english' && entry.kind === 'english_weekly' && entry.weekly?.day === today
+    if (entry.envelope.awaitingSettlement || (!weekly && !eligible.some(item => item.kind === entry.kind && item.scopeKey === entry.scopeKey))) {
       failed += 1
       continue
     }

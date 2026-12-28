@@ -7,19 +7,18 @@ import { FormSelect, PracticeScore, StickerCard } from '@rosie/ui'
 import { Button, Checkbox } from '@rosie/ui/themes'
 import { useWordsContext } from '../WordsContext'
 import PhonicsWord from '../components/words/PhonicsWord'
-import type { WordRoundsPracticeType } from '../components/words/PracticeSetup'
 import SpeakButton from '../components/words/SpeakButton'
 import SpellTiles, { type SpellButtonStyle } from '../components/words/SpellTiles'
 import { ExerciseView } from '../grammar/components/ExerciseView'
 import type { GrammarExerciseGroup } from '../grammar/types'
 import { useWordData } from '../hooks/useWordData'
-import { acceptedSpellings, getOrderedLessons, isAcceptedSpelling, normalizeSpelling } from '../utils/english-helpers'
+import { acceptedSpellings, getOrderedLessons, isAcceptedSpelling } from '../utils/english-helpers'
 import { rememberPhonicsGap, schedulePhonicsGaps, type PhonicsGap } from './phonics-gap'
-import { wordGapSource } from '../utils/planQuestionMaterials'
+import { findGapPrompts, type GapPrompt } from './practice-questions'
 import { createExampleQuestionPicker, hasExampleQuestion } from './example-question'
 import { dictationWords } from './dictation-scope'
 
-type GapPrompt = { lesson: string; kind: 'gap'; word: WordEntry; answer: string; gaps: PhonicsGap[] }
+type WordRoundsPracticeType = 'gap' | 'extensions'
 type DictationQuestion = { lesson: string; kind: 'spelling'; word: WordEntry }
 type WordPrompt = GapPrompt | DictationQuestion
 type WordQuestion = (GapPrompt & { gap: PhonicsGap }) | DictationQuestion
@@ -29,18 +28,6 @@ type Session =
   | { kind: 'extensions'; groups: GrammarExerciseGroup[] }
 
 const lessonLabel = (word: { unit: string; lesson: string }) => `${word.unit} · ${word.lesson}`
-
-function findGapPrompts(words: WordEntry[]): GapPrompt[] {
-  const seen = new Set<string>()
-  return words.flatMap(word => {
-    const source = wordGapSource(word)
-    if (!source?.gaps.length) return []
-    const key = JSON.stringify([word.stage, word.unit, word.lesson, normalizeSpelling(source.answer)])
-    if (seen.has(key)) return []
-    seen.add(key)
-    return [{ lesson: lessonLabel(word), kind: 'gap' as const, word, ...source }]
-  })
-}
 
 function spellingPrompts(words: WordEntry[]): DictationQuestion[] {
   return words.filter(word => word.explanation?.trim() || word.chineseDef?.trim())

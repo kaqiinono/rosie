@@ -3,13 +3,20 @@
 import { useEffect, useRef, useState } from 'react'
 import { AUTH_DEVICE_SIGN_OUT, isActiveAccount, supabase, useAuth } from '@rosie/core'
 import { englishWeeklyPlansStore } from '@rosie/english/hooks/useWeeklyPlan'
+import { planAssignmentKey } from '@rosie/english/utils/weeklyPlanProgress'
+import { matchesOfflinePlan } from '@/lib/offline/englishAssignment'
 import {
   getOfflineOwner, OFFLINE_CHANGED, prepareOfflineShell, readOfflineState, setOfflineOwner, updateOfflineState,
   type OfflineState,
 } from '@/lib/offline/store'
 import type { PrepareInput } from '@/lib/offline/prepare'
 
-const inFlight = new Map<string, Promise<{ message?: string } | undefined>>()
+const inFlight = new Map<string, { key: string; operation: Promise<{ message?: string } | undefined> }>()
+
+function englishKey(input: PrepareInput) {
+  const plan = input.englishPlan
+  return JSON.stringify([input.day, plan?.id, plan && planAssignmentKey(plan)])
+}
 
 function hasEnglishQueue(state?: OfflineState) {
   return state?.queue.some(item => item.kind === 'english') ?? false
@@ -22,7 +29,8 @@ async function syncQueue(owner: string, manual: boolean) {
 
 function prepare(owner: string, input: PrepareInput, manual: boolean) {
   const current = inFlight.get(owner)
-  if (current) return current
+  const key = englishKey(input)
+  if (current?.key === key) return current.operation
   const operation = (async () => {
     const [{ prepareOfflinePack }, existing] = await Promise.all([
       import('@/lib/offline/prepare'),
@@ -55,15 +63,24 @@ function prepare(owner: string, input: PrepareInput, manual: boolean) {
       throw new Error(synced?.message || '暂时无法下载练习内容，请联网后重试。')
     }
     await updateOfflineState(owner, (state) => {
-      const inProgress = state.pack?.english && state.english?.roundId === state.pack.english.id &&
-        state.english.answers.length < state.pack.english.questions.length
+      if (inFlight.get(owner)?.key !== key) return state
+      if (input.englishPlan) {
+        const latest = englishWeeklyPlansStore.getSessionData(owner)?.find(plan => plan.id === input.englishPlan?.id)
+        if (latest && planAssignmentKey(latest) !== planAssignmentKey(input.englishPlan)) return state
+      }
+      const prior = state.pack?.english
+      const inProgress = prior && state.english?.roundId === prior.id && state.english.answers.length < prior.questions.length
       // Another tab can finish a round while this download is in progress.
-      const preserve = inProgress || (adaptive && (!englishPlan || hasEnglishQueue(state)))
-      return { ...state, pack: preserve ? { ...pack, english: state.pack?.english } : pack }
+      const blocked = adaptive && (!englishPlan || hasEnglishQueue(state))
+      const preserve = prior && matchesOfflinePlan(prior, input.englishPlan, input.day) && (inProgress || blocked)
+      const english = preserve ? prior : blocked ? undefined : pack.english
+      return { ...state, pack: { ...pack, english }, english: state.english?.roundId === english?.id ? state.english : undefined }
     })
     return synced
-  })().finally(() => inFlight.delete(owner))
-  inFlight.set(owner, operation)
+  })().finally(() => {
+    if (inFlight.get(owner)?.operation === operation) inFlight.delete(owner)
+  })
+  inFlight.set(owner, { key, operation })
   return operation
 }
 
@@ -73,7 +90,7 @@ export function useOfflinePreparation(input: PrepareInput, ready: boolean) {
   const [state, setState] = useState<OfflineState>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const signature = JSON.stringify([input.day, input.cards, input.math.map((row) => row.assignmentId ?? row.key)])
+  const signature = JSON.stringify([englishKey(input), input.cards, input.math.map((row) => row.assignmentId ?? row.key)])
 
   useEffect(() => {
     if (!owner) return

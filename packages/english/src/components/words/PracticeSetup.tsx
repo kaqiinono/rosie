@@ -1,100 +1,52 @@
 'use client'
 
-import type { QuizType } from '@rosie/core'
+import type { EnglishPlanQuizType, QuizType, WordEntry } from '@rosie/core'
 import { PLAN_QUESTION_PROFILES } from '../../utils/englishQuestionTypes'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
+import { PLAN_TYPES, supportsPlanType } from '../../utils/planQuestionMaterials'
+import { hasPracticePassage } from '../../word-rounds/practice-questions'
 import type { SpellButtonStyle } from './SpellTiles'
 import { Button } from '@rosie/ui/themes'
-
-export type WordRoundsPracticeType = 'gap' | 'extensions'
 
 interface PracticeSetupProps {
   scopeLabel: string
   onStart: (
-    types: QuizType[],
+    types: EnglishPlanQuizType[],
     preview: boolean,
     buttonStyle: SpellButtonStyle,
   ) => void
   onPrint?: (types: QuizType[]) => void
-  /** When true, the Type E toggle (课文语境填空) is shown — set when at least one
-   *  filtered word comes from the focus lesson and has a passage sentence. */
-  passageAvailable?: boolean
-  /** Initial button style (typically from context). Defaults to 'candy'. */
+  words: WordEntry[]
+  loading?: boolean
   initialButtonStyle?: SpellButtonStyle
-  wordRounds?: {
-    available: Record<WordRoundsPracticeType, boolean>
-    loading: boolean
-    onStart: (type: WordRoundsPracticeType, includeSpelling: boolean, style: SpellButtonStyle) => void
-  }
 }
 
 export default function PracticeSetup({
   scopeLabel,
   onStart,
   onPrint,
-  passageAvailable,
+  words,
+  loading = false,
   initialButtonStyle = 'candy',
-  wordRounds,
 }: PracticeSetupProps) {
-  const [typeA, setTypeA] = useState(true)
-  const [typeB, setTypeB] = useState(false)
-  const [typeC, setTypeC] = useState(true)
-  const [passageSelected, setPassageSelected] = useState(true)
+  const [selected, setSelected] = useState<EnglishPlanQuizType[]>(['A', 'C', 'E'])
   const [preview, setPreview] = useState(false)
   const [buttonStyle, setButtonStyle] = useState<SpellButtonStyle>(initialButtonStyle)
-  const [wordRoundsType, setWordRoundsType] = useState<WordRoundsPracticeType | null>(null)
-  const activeWordRoundsType = wordRounds ? wordRoundsType : null
+  const available = useMemo(() => PLAN_TYPES.filter(type =>
+    words.some(word => supportsPlanType(word, type, hasPracticePassage)),
+  ), [words])
+  const types = available.filter(type => selected.includes(type))
+  const printable = types.filter((type): type is QuizType => type !== 'D' && type !== 'F')
+  const canPrint = printable.length > 0 && printable.length === types.length
 
-  const collectTypes = (): QuizType[] => {
-    const types: QuizType[] = []
-    if (typeA) types.push('A')
-    if (typeB) types.push('B')
-    if (typeC) types.push('C')
-    if (passageSelected && passageAvailable) types.push('E')
-    return types
+  const labels = {
+    A: '释义→选单词',
+    B: '单词→选释义',
+    C: '释义→默写',
+    D: PLAN_QUESTION_PROFILES.D.label,
+    E: PLAN_QUESTION_PROFILES.E.label,
+    F: PLAN_QUESTION_PROFILES.F.label,
   }
-
-  const handleStart = () => {
-    if (activeWordRoundsType && wordRounds) {
-      wordRounds.onStart(activeWordRoundsType, activeWordRoundsType === 'gap' && typeC, buttonStyle)
-      return
-    }
-    const types = collectTypes()
-    if (!types.length) {
-      alert('请至少选一种题型！')
-      return
-    }
-    onStart(types, preview, buttonStyle)
-  }
-
-  const handlePrint = () => {
-    const types = collectTypes()
-    if (!types.length) {
-      alert('请至少选一种题型！')
-      return
-    }
-    onPrint?.(types)
-  }
-
-  const roundButton = (type: WordRoundsPracticeType, code: 'D' | 'F') => wordRounds && (
-    <Button
-      type="button"
-      onClick={() => setWordRoundsType(activeWordRoundsType === type ? null : type)}
-      disabled={wordRounds.loading || !wordRounds.available[type]}
-      aria-pressed={activeWordRoundsType === type}
-      variant={activeWordRoundsType === type ? 'solid' : 'soft'}
-      color={activeWordRoundsType === type ? 'red' : 'gray'}
-      size="2"
-    >
-      {code}. {PLAN_QUESTION_PROFILES[code].label}
-    </Button>
-  )
-
-  const baseTypes = [
-    { key: 'A', label: 'A. 释义→选单词', checked: typeA, toggle: setTypeA },
-    { key: 'B', label: 'B. 单词→选释义', checked: typeB, toggle: setTypeB },
-    { key: 'C', label: 'C. 释义→默写', checked: typeC, toggle: setTypeC },
-  ] as const
 
   return (
     <div className="mb-5 rounded-[var(--wm-radius)] border border-[var(--wm-border)] bg-[var(--wm-surface)] p-6">
@@ -102,62 +54,43 @@ export default function PracticeSetup({
 
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <span className="min-w-[60px] text-[0.875rem] font-bold text-[var(--wm-text-dim)]">
-          题型
+          题型（可多选）
         </span>
-        <div className="flex flex-wrap gap-2">
-          {baseTypes.map((t) => {
-            const combinesWithGap = activeWordRoundsType === 'gap' && t.key === 'C'
-            const checked = (!activeWordRoundsType || combinesWithGap) && t.checked
+        <div className="flex flex-wrap gap-2" role="group" aria-label="练习题型">
+          {PLAN_TYPES.map(type => {
+            const checked = types.includes(type)
             return (
               <Button
-                key={t.key}
-                onClick={() => {
-                  if (activeWordRoundsType && !combinesWithGap) setWordRoundsType(null)
-                  t.toggle(!checked)
-                }}
+                key={type}
+                type="button"
+                disabled={loading || !available.includes(type)}
+                onClick={() => setSelected(prev => prev.includes(type)
+                  ? prev.filter(item => item !== type) : [...prev, type])}
                 aria-pressed={checked}
                 variant={checked ? 'solid' : 'soft'}
                 color={checked ? 'red' : 'gray'}
                 size="2"
               >
-                {t.label}
+                {type}. {labels[type]}
               </Button>
             )
           })}
-          {roundButton('gap', 'D')}
-          {passageAvailable && (
-            <Button
-              key="E"
-              onClick={() => {
-                setWordRoundsType(null)
-                setPassageSelected(activeWordRoundsType ? true : !passageSelected)
-              }}
-              title="本周重点课的词，挖空课文原句作答"
-              aria-pressed={!activeWordRoundsType && passageSelected}
-              variant={!activeWordRoundsType && passageSelected ? 'solid' : 'soft'}
-              color={!activeWordRoundsType && passageSelected ? 'red' : 'gray'}
-              size="2"
-            >
-              📖 E. {PLAN_QUESTION_PROFILES.E.label}
-            </Button>
-          )}
-          {roundButton('extensions', 'F')}
         </div>
       </div>
-      {wordRounds && (wordRounds.loading ? <p role="status">正在加载词库…</p> : <>
-        {!wordRounds.available.gap && <p className="mb-3 text-sm text-[var(--wm-text-dim)]">D · 当前范围没有可挖空的单词。</p>}
-        {!wordRounds.available.extensions && <p className="mb-3 text-sm text-[var(--wm-text-dim)]">F · 当前范围没有含目标词或其词形的例句。</p>}
-      </>)}
-      {activeWordRoundsType && (
-        <p className="mb-3 text-sm text-[var(--wm-text-dim)]">
-          {activeWordRoundsType === 'gap' ? '按自然拼读补全字母组合，可搭配 C. 释义→默写。' : '根据词条例句，选出空位处的单词或词形。'}
-          按当前筛选的单词出题。
-        </p>
+      <p className="mb-3 text-sm text-[var(--wm-text-dim)]" role="status">
+        {loading ? '正在加载词库…' : !words.length ? '请先选择单词范围。'
+          : !types.length ? '请至少选择一种可用题型。'
+          : '每个单词按勾选的题型出题，自动跳过不适用的题型。'}
+      </p>
+      {!loading && words.length > 0 && (
+        <div className="mb-3 text-sm text-[var(--wm-text-dim)]">
+          {!available.includes('D') && <p>D · 当前范围没有可挖空的单词。</p>}
+          {!available.includes('E') && <p>E · 当前范围没有匹配的课文原句。</p>}
+          {!available.includes('F') && <p>F · 当前范围没有含目标词或其词形的例句。</p>}
+        </div>
       )}
 
-      {/* Spell tile style — only matters when Type C is in the mix, but we always show
-          it here so the choice is visible at the entry. */}
-      <div className={activeWordRoundsType === 'extensions' ? 'hidden' : 'mb-3 flex flex-wrap items-center gap-2'}>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
         <span
           className="min-w-[60px] text-[0.875rem] font-bold text-[var(--wm-text-dim)]"
           title="默写题字母池按钮样式"
@@ -188,7 +121,7 @@ export default function PracticeSetup({
         </div>
       </div>
 
-      <div className={activeWordRoundsType ? 'hidden' : 'mb-3 flex flex-wrap items-center gap-2'}>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
         <span className="min-w-[60px] text-[0.875rem] font-bold text-[var(--wm-text-dim)]">
           预览卡片
         </span>
@@ -218,11 +151,11 @@ export default function PracticeSetup({
       </div>
 
       <div className="flex flex-wrap gap-3">
-        <Button onClick={handleStart} loading={Boolean(activeWordRoundsType && wordRounds?.loading)} disabled={Boolean(activeWordRoundsType && !wordRounds?.available[activeWordRoundsType])} variant="solid" color="red" size="3">
+        <Button onClick={() => onStart(types, preview, buttonStyle)} loading={loading} disabled={loading || !types.length} variant="solid" color="red" size="3">
           🚀 开始练习
         </Button>
-        {onPrint && !activeWordRoundsType && (
-          <Button type="button" onClick={handlePrint} variant="outline" color="gray" size="3">
+        {onPrint && canPrint && !loading && (
+          <Button type="button" onClick={() => onPrint(printable)} variant="outline" color="gray" size="3">
             🖨️ 打印
           </Button>
         )}

@@ -4,7 +4,10 @@ import { useCallback, useMemo, useRef, useEffect } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { createUserSessionStore, useTodayStr, migrateLegacyPlanPending, patchWeeklyPlanCloudProgress, supabase } from '@rosie/core'
 import { getWeekStart } from '../utils/english-helpers'
-import { decodeWeeklyPlanProgress, encodeWeeklyPlanProgress } from '../utils/weeklyPlanProgress'
+import {
+  decodeWeeklyPlanProgress, discardChangedPlanDraft, encodeWeeklyPlanProgress, planAssignmentKey,
+  sessionMatchesPlan, WEEKLY_PLAN_SESSION_META_KEY,
+} from '../utils/weeklyPlanProgress'
 import { parsePlanDataFromSupabase, serializePlanDataForSupabase } from '../utils/weeklyPlanPayload'
 import { reconcileDailyPlanProgress } from '../utils/reconcileDailyPlanProgress'
 import type { WeeklyPlan, WeekDayProgress } from '@rosie/core'
@@ -25,7 +28,7 @@ function planFromRow(row: {
   progress_data: unknown
   plan_kind: string
 }): WeeklyPlan {
-  return {
+  const plan: WeeklyPlan = {
     id: row.id,
     weekStart: row.week_start,
     unit: row.unit,
@@ -36,6 +39,8 @@ function planFromRow(row: {
     ...decodeWeeklyPlanProgress(row.progress_data),
     ...(row.plan_kind === 'daily' ? { planKind: 'daily' } : {}),
   }
+  if (plan.pendingSession && !sessionMatchesPlan(plan, plan.pendingSession)) delete plan.pendingSession
+  return plan
 }
 
 async function loadAllPlansFromCloud(userId: string): Promise<WeeklyPlan[]> {
@@ -140,7 +145,7 @@ export function useWeeklyPlan(user: User | null) {
         plan_data: serializePlanDataForSupabase(plan),
         updated_at: timestamp,
       }
-      if (plan.id && plan.planKind === 'daily' && !saveProgress) {
+      if (plan.id) {
         for (let attempt = 0; attempt < 4; attempt++) {
           const { data: row, error } = await table.select(`${planColumns}, updated_at`)
             .eq('id', plan.id).eq('user_id', user.id).single()
@@ -151,29 +156,30 @@ export function useWeeklyPlan(user: User | null) {
           // weekly_plans.updated_at is a UTC timestamp without a time zone.
           const previousTime = Date.parse(`${row.updated_at}Z`)
           const updatedAt = new Date(Math.max(Date.now(), Number.isFinite(previousTime) ? previousTime + 1 : 0)).toISOString()
+          const progress = plan.planKind === 'daily' ? reconcileDailyPlanProgress(previous, plan, raw) : raw
+          const progressData = { ...progress }
+          if (planAssignmentKey(previous) !== planAssignmentKey(plan)) delete progressData[WEEKLY_PLAN_SESSION_META_KEY]
           const write = table.update({ ...fields, updated_at: updatedAt,
-            progress_data: reconcileDailyPlanProgress(previous, plan, raw),
+            progress_data: progressData,
           }).eq('id', plan.id).eq('user_id', user.id)
           const guarded = row.updated_at == null ? write.is('updated_at', null) : write.eq('updated_at', row.updated_at)
           const result = await guarded.select(planColumns).maybeSingle()
           if (result.error) throw result.error
           if (!result.data) continue
           const saved = planFromRow(result.data)
+          discardChangedPlanDraft(user.id, saved)
           englishWeeklyPlansPatch(user.id, plans =>
             [saved, ...plans.filter(item => item.id !== saved.id)].sort((a, b) => b.weekStart.localeCompare(a.weekStart)))
           return saved
         }
         throw new Error('计划进度刚刚更新，请重试。')
       }
-      const write = plan.id
-        ? table.update(fields)
-            .eq('id', plan.id).eq('user_id', user.id)
-        : table.insert({
-            ...fields,
-            user_id: user.id,
-            plan_kind: plan.planKind ?? 'multi',
-            progress_data: planProgressData(plan),
-          })
+      const write = table.insert({
+        ...fields,
+        user_id: user.id,
+        plan_kind: plan.planKind ?? 'multi',
+        progress_data: planProgressData(plan),
+      })
       const { data, error } = await write.select(planColumns).single()
       if (error) throw error
       const saved = planFromRow(data)

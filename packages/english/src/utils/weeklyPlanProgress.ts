@@ -1,4 +1,5 @@
-import { exchangeDayCodes, exchangeSessionCodes } from './englishQuizCodec'
+import { exchangeDayCodes, exchangePracticeCodes, exchangeSessionCodes } from './englishQuizCodec'
+import { serializePlanDataForSupabase } from './weeklyPlanPayload'
 import type {
   WeekDayProgress,
   WeekCompletion,
@@ -6,7 +7,7 @@ import type {
   WeeklyPlanSessionStash,
   WeeklyPlan,
 } from '@rosie/core'
-import { clearLocalPending, businessDate, practicePendingLocalKey, readLocalPending, todayStr, writeLocalPending } from '@rosie/core'
+import { clearLocalPending, businessDate, practicePendingLocalKey, readLocalPending, todayStr, weeklyAssignmentKey, writeLocalPending } from '@rosie/core'
 
 /** Embedded in `weekly_plans.progress_data` JSON; never a valid YYYY-MM-DD date. */
 export const WEEKLY_PLAN_STORAGE_META_KEY = '__rosie_wk' as const
@@ -90,6 +91,48 @@ export function clearLocalSessionSnapshot(
   if (planId) clearLocalPending(userId, 'english_weekly', planId, expectedSavedAt)
 }
 
+export function planAssignmentKey(plan: WeeklyPlan) {
+  return weeklyAssignmentKey(serializePlanDataForSupabase(plan))
+}
+
+export function planSessionKeys(plan: WeeklyPlan, date: string) {
+  const index = plan.days.findIndex(day => day.date === date)
+  if (index < 0) return new Set<string>()
+  const keys = new Set(plan.practice ? plan.days[index].newWordKeys
+    : plan.days.slice(0, index + 1).flatMap(day => day.newWordKeys))
+  if (plan.practice?.mode === 'adaptive' && [...keys].some(key => plan.wordKinds?.[key] !== 'preview')) {
+    for (const day of plan.days) {
+      for (const key of day.newWordKeys) if (plan.wordKinds?.[key] === 'preview') keys.add(key)
+    }
+  }
+  return keys
+}
+
+/** Older configured rounds recorded only the preview schedule. Check their actual slots too. */
+export function sessionMatchesPlan(plan: WeeklyPlan, snap: WeeklyPlanSessionStash) {
+  const keys = planSessionKeys(plan, snap.selectedDate)
+  if (!keys.size || [...snap.words, ...snap.quizQs, ...snap.quizResults].some(item => !keys.has(item?.key))) return false
+  if (snap.dailyAssignment?.startsWith('{')) return snap.dailyAssignment === planAssignmentKey(plan)
+  const ids = plan.dailyWordEntryIds ? [plan.dailyWordEntryIds] : []
+  if (plan.practice) return matchesAssignment(snap.dailyAssignment, JSON.stringify([
+    plan.days.map(day => [day.date, day.newWordKeys.filter(key => plan.wordKinds?.[key] === 'preview')]),
+    exchangePracticeCodes(plan.practice), plan.wordKinds, plan.dailyLessonModes, ...ids,
+  ]))
+  if (plan.planKind === 'daily') return matchesAssignment(snap.dailyAssignment, JSON.stringify([
+    plan.weekStart, [...keys].sort(),
+    Object.entries(plan.dailyLessonModes ?? {}).sort(([a], [b]) => a.localeCompare(b)), ...ids,
+  ]))
+  return !snap.dailyAssignment
+}
+
+export function discardChangedPlanDraft(userId: string, plan: WeeklyPlan) {
+  if (!plan.id) return
+  const local = readLocalPending(userId, 'english_weekly', plan.id, todayStr(), true)
+  if (local && !local.awaitingSettlement && isValidSessionStash(local.stash) && !sessionMatchesPlan(plan, local.stash)) {
+    clearLocalSessionSnapshot(userId, plan.id, local.savedAt)
+  }
+}
+
 // JSONB may reorder wordKinds and dailyWordEntryIds after a correction.
 // Keep the order of days and questions, but compare lookup maps by content.
 function matchesAssignment(saved: string | undefined, current: string | undefined) {
@@ -118,15 +161,16 @@ export function pickBestPendingSnapshot(
   userId: string | null | undefined,
   planId: string | undefined,
   cloud?: WeeklyPlanSessionStash | null,
-  dailyAssignment?: string,
-  allowEarlier = false,
+  plan?: WeeklyPlan,
 ): WeeklyPlanSessionStash | null {
   if (!userId) return null
+  const allowEarlier = Boolean(plan?.practice)
   const cached = loadLocalSessionSnapshot(userId, planId, allowEarlier)
-  const local = cached && matchesAssignment(cached.dailyAssignment, dailyAssignment) ? cached : null
+  const valid = (snap: WeeklyPlanSessionStash) => !plan || sessionMatchesPlan(plan, snap)
+  const local = cached && valid(cached) ? cached : null
   const cloudValid =
     cloud && isValidSessionStash(cloud) && (allowEarlier || isStashFromToday(cloud)) &&
-    matchesAssignment(cloud.dailyAssignment, dailyAssignment) ? cloud : null
+    valid(cloud) ? cloud : null
   if (!local && !cloudValid) return null
   if (!local) return cloudValid
   if (!cloudValid) return local
@@ -135,6 +179,8 @@ export function pickBestPendingSnapshot(
 
 // Already answered rounds retain their question order, results and reward IDs.
 export function resumablePlanSession(plan: WeeklyPlan, snap: WeeklyPlanSessionStash | null) {
+  if (plan.practice && snap?.phase === 'study' && !snap.dailyAssignment?.startsWith('{') &&
+    !snap.studyIdx && !snap.quizResults.length && !snap.starsAwarded) return null
   if (!snap || plan.practice?.mode !== 'adaptive' || snap.phase !== 'quiz' ||
     snap.curQ !== 0 || snap.quizResults.length || snap.starsAwarded) return snap
   return snap.quizQs.every(question => question.pair) ? snap : null

@@ -2,20 +2,20 @@
 
 import { HighlightedText } from './HighlightedText'
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
-import type { WordEntry, WordPracticeResult, QuizQuestion, QuizType } from '@rosie/core'
+import { useAuth, type WordEntry, type WordPracticeResult, type EnglishPlanQuizType } from '@rosie/core'
 import {
   buildQuizOptions,
-  buildQuizQuestions,
   buildReinforcementQuestions,
-  buildWrongAnswerReinforcement,
-  normalizeQuizTypes,
+  interleaveOrderedQuizSlots,
   wordKey,
 } from '../../utils/english-helpers'
 import { questionStars } from '../../utils/englishQuestionTypes'
 import { createRoundStars } from '../../utils/roundStars'
 import { getWordSizeClass } from '../../utils/phonics'
 import { getWordImagePublicUrl } from '../../utils/word-image'
-import { findPassage, findSentenceForWord } from '../../utils/reading-data'
+import { buildPracticeQuestions, type PracticeQuestion } from '../../word-rounds/practice-questions'
+import PlanExtraQuestionView from './PlanExtraQuestionView'
+import PlanAnswerCard from './PlanAnswerCard'
 import PhonicsWord from './PhonicsWord'
 import { useStarHud } from '@rosie/rewards'
 import { ColoredStar } from '@rosie/rewards'
@@ -24,7 +24,7 @@ import { vocabularyEvidence, type QuizCommitInfo } from './useQuizRunner'
 import QuizQuestionBody from './QuizQuestionBody'
 import type { SpellButtonStyle } from './SpellTiles'
 import ZoomableWordImage from './ZoomableWordImage'
-import { LearningIcon, PracticePetReward, PracticeScore } from '@rosie/ui'
+import { LearningIcon, PracticeCompanion, PracticePetReward, PracticeScore } from '@rosie/ui'
 import { Button, IconButton, Switch } from '@rosie/ui/themes'
 
 type ImmMode = 'vocab' | 'practice'
@@ -35,7 +35,8 @@ interface ImmersiveModeProps {
   words: WordEntry[]
   allWords: WordEntry[]
   mode: ImmMode
-  practiceTypes: QuizType[]
+  practiceTypes: EnglishPlanQuizType[]
+  wholeLessons?: boolean
   /** Type-C 拼写题字母池样式（默认 'candy'，'jelly' 切换到圆角果冻砖） */
   spellButtonStyle?: SpellButtonStyle
   onClose: () => void
@@ -50,11 +51,13 @@ export default function ImmersiveMode({
   allWords,
   mode,
   practiceTypes,
+  wholeLessons = false,
   spellButtonStyle,
   onClose,
   onStudyComplete,
   onQuizComplete,
 }: ImmersiveModeProps) {
+  const { user } = useAuth()
   const [idx, setIdx] = useState(0)
   const [defOnly, setDefOnly] = useState(false)
   const [wordShown, setWordShown] = useState(true)
@@ -68,7 +71,7 @@ export default function ImmersiveMode({
     return () => mq.removeEventListener('change', handler)
   }, [])
 
-  const [quizQs, setQuizQs] = useState<QuizQuestion[]>([])
+  const [quizQs, setQuizQs] = useState<PracticeQuestion[]>([])
   const [curQ, setCurQ] = useState(0)
   const [qScore, setQScore] = useState(0)
   const [showResults, setShowResults] = useState(false)
@@ -80,24 +83,18 @@ export default function ImmersiveMode({
   const [reinforcementAppended, setReinforcementAppended] = useState(false)
   const [mainPassTotal, setMainPassTotal] = useState<number | null>(null)
 
-  const hasPassageSentence = useCallback((entry: WordEntry) => {
-    const p = findPassage(entry.stage, entry.unit, entry.lesson)
-    return p !== undefined && findSentenceForWord(p, entry) !== null
-  }, [])
-
   const startQuiz = useCallback(() => {
     setRewards({ round: createRoundStars(), earnedMoons: 0, settled: false })
-    const raw = practiceTypes.length ? practiceTypes : (['A', 'B'] as QuizType[])
-    const types = normalizeQuizTypes(raw)
-    const seed = Date.now()
-    setQuizQs(buildQuizQuestions(words, types, seed, hasPassageSentence))
+    setQuizQs(buildPracticeQuestions(
+      words, allWords, practiceTypes.length ? practiceTypes : ['A', 'B'], Date.now(), user?.id, wholeLessons,
+    ))
     setCurQ(0)
     setQScore(0)
     setShowResults(false)
     setHelpClicks({})
     setReinforcementAppended(false)
     setMainPassTotal(null)
-  }, [words, practiceTypes, hasPassageSentence])
+  }, [words, allWords, practiceTypes, user?.id, wholeLessons])
 
   useEffect(() => {
     if (open && mode === 'practice') quizResultBuffer.current = []
@@ -201,25 +198,21 @@ export default function ImmersiveMode({
       const helpExtras = Object.values(helpClicks).some((c) => c > 0)
         ? buildReinforcementQuestions(helpClicks, allWords, wordKey, Date.now())
         : []
-      const typeByKey = new Map<string, QuizType>()
-      for (const q of quizQs) {
-        const k = wordKey(q.word)
-        if (!typeByKey.has(k)) typeByKey.set(k, q.type)
-      }
       const seen = new Set<string>()
-      const wrongItems: { entry: WordEntry; type: QuizType }[] = []
-      for (const r of quizResultBuffer.current) {
-        if (r.correct) continue
-        const k = wordKey(r.entry)
-        if (seen.has(k) || (helpClicks[k] ?? 0) > 0) continue
-        const t = typeByKey.get(k)
-        if (!t) continue
-        seen.add(k)
-        wrongItems.push({ entry: r.entry, type: t })
+      const wrongItems: PracticeQuestion[][] = []
+      if (!reinforcementAppended) {
+        quizResultBuffer.current.forEach((result, index) => {
+          if (result.correct) return
+          const original = quizQs[index]
+          const key = wordKey(result.entry)
+          if (!original || seen.has(key) || helpClicks[key]) return
+          seen.add(key)
+          wrongItems.push([original.type === 'C'
+            ? { ...original, revealedHalf: Math.ceil(original.word.word.length / 2) }
+            : { ...original }])
+        })
       }
-      const wrongExtras = reinforcementAppended
-        ? []
-        : buildWrongAnswerReinforcement(wrongItems, Date.now() + 7)
+      const wrongExtras = interleaveOrderedQuizSlots(wrongItems, Date.now() + 7)
       const extras = [...helpExtras, ...wrongExtras]
       if (extras.length > 0) {
         if (!reinforcementAppended) setMainPassTotal(quizQs.length)
@@ -257,7 +250,7 @@ export default function ImmersiveMode({
   const qEmoji = qPct >= 90 ? '🏆' : qPct >= 70 ? '🎉' : qPct >= 50 ? '💪' : '😅'
 
   const qOptions = useMemo(() => {
-    if (!currentQ) return []
+    if (!currentQ || currentQ.type === 'D' || currentQ.type === 'F') return []
     const seed = curQ * 997 + quizQs.length
     return buildQuizOptions(currentQ.word, allWords, seed)
   }, [currentQ, curQ, quizQs.length, allWords])
@@ -611,7 +604,21 @@ export default function ImmersiveMode({
             background: '#0c0c1d',
           }}
         >
-          {!showResults && currentQ && (
+          {!showResults && !currentQ && <p role="status">当前范围没有适用的题目，请退出后重新选择。</p>}
+          {!showResults && currentQ && (currentQ.type === 'D' || currentQ.type === 'F' ? (
+            <div className="mx-auto w-full max-w-2xl space-y-3">
+              <PracticeCompanion subject="english" pulse={runner.pulse} sessionMoons={earnedMoons} />
+              {moonProgress}
+              {runner.showAnswerCard ? (
+                <PlanAnswerCard currentQuestion={currentQ} runner={runner} isSettling={false} />
+              ) : (
+                <PlanExtraQuestionView key={curQ} question={currentQ} word={currentQ.word} owner={user?.id}
+                  gapMode="choices" buttonStyle={spellButtonStyle} disabled={runner.answered}
+                  wrongChoices={runner.wrongChoices} selected={runner.selected}
+                  onAnswer={value => runner.handleMCAnswer(value, currentQ.answer)} />
+              )}
+            </div>
+          ) : (
             <QuizQuestionBody
               question={currentQ}
               sessionMoons={earnedMoons}
@@ -625,7 +632,7 @@ export default function ImmersiveMode({
               onMagicReveal={handleHelpReveal}
               spellButtonStyle={spellButtonStyle}
             />
-          )}
+          ))}
 
           {showResults && (
             <div className="w-full max-w-[460px] shrink-0 rounded-[20px] border border-white/[.08] bg-white/[.04] px-7 py-11 text-center">

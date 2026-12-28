@@ -1,12 +1,11 @@
 'use client'
 
 import { useRef, useState, type MouseEvent, type ReactNode } from 'react'
-import type { QuizType, WordEntry } from '@rosie/core'
+import type { EnglishPlanQuizType, WordEntry } from '@rosie/core'
 import { AppDialog, DarkScope } from '@rosie/ui'
 import { Button, Tabs } from '@rosie/ui/themes'
 import { useWordsContext } from '../../WordsContext'
 import { wordKey } from '../../utils/english-helpers'
-import { findPassage, findSentenceForWord } from '../../utils/reading-data'
 import CardsGrid from '../words/CardsGrid'
 import ImmersiveMode from '../words/ImmersiveMode'
 import PracticeSetup from '../words/PracticeSetup'
@@ -22,7 +21,7 @@ interface Props {
 
 type VocabularyDialog = { title: string; words: WordEntry[] } & (
   | { phase: 'study' | 'setup' }
-  | { phase: 'preview' | 'practice'; types: QuizType[]; buttonStyle: SpellButtonStyle }
+  | { phase: 'preview' | 'practice'; types: EnglishPlanQuizType[]; buttonStyle: SpellButtonStyle }
 )
 
 export default function ReadingLessonVocabulary({
@@ -132,10 +131,7 @@ export default function ReadingLessonVocabulary({
               onStart={(types, preview, buttonStyle) => setDialog({
                 ...dialog, phase: preview ? 'preview' : 'practice', types, buttonStyle,
               })}
-              passageAvailable={dialog.words.some((entry) => {
-                const passage = findPassage(entry.stage, entry.unit, entry.lesson)
-                return passage !== undefined && findSentenceForWord(passage, entry) !== null
-              })}
+              words={dialog.words}
               initialButtonStyle={practiceButtonStyle}
             />
           )}

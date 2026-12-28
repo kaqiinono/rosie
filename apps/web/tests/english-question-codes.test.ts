@@ -10,6 +10,7 @@ import {
   writeLocalSessionSnapshot,
 } from '@rosie/english/utils/weeklyPlanProgress'
 import { vocabularyEvidence } from '@rosie/english/components/words/useQuizRunner'
+import { buildPracticeQuestions } from '@rosie/english/word-rounds/practice-questions'
 
 const day = '2026-12-22'
 const entry: WordEntry = { id: 'word', unit: 'U5', lesson: 'L3', word: 'tour', explanation: 'a short visit',
@@ -24,6 +25,28 @@ const legacyAttempts = (['E', 'D', 'cloze'] as const).map((task, i): EnglishPlan
 }))
 
 describe('English question codes', () => {
+  it('combines A and D without adding dictation or dropping words without a gap', () => {
+    const noGap = { ...entry, word: '123' }
+    const words = [entry, noGap]
+    const questions = buildPracticeQuestions(words, words, ['D', 'A'], 42)
+    expect(questions.filter(q => q.word === entry)).toMatchObject([
+      { type: 'A' }, { type: 'D', mask: 't__r', answer: 'tour' },
+    ])
+    expect(questions.filter(q => q.word === noGap).map(q => q.type)).toEqual(['A'])
+  })
+
+  it('mixes all six formats and skips missing passages and examples independently', () => {
+    const city = { stage: '5A', unit: 'Unit 1', lesson: 'Lesson 1', word: 'city',
+      explanation: 'a large town', example: 'We live in a city.' }
+    const words = [city, entry]
+    const questions = buildPracticeQuestions(words, words, ['A', 'B', 'C', 'D', 'E', 'F'], 42)
+    expect(questions.filter(q => q.word === city).map(q => q.type)).toEqual(['B', 'A', 'D', 'E', 'F', 'C'])
+    expect(questions.filter(q => q.word === entry).map(q => q.type)).toEqual(['B', 'A', 'D', 'C'])
+    expect(questions.find(q => q.type === 'F')).toMatchObject({
+      prompt: 'We live in a ______.', answer: 'city', options: expect.arrayContaining(['city']),
+    })
+  })
+
   it('opens old gap selections as D and requires a passage only for E', () => {
     const raw = { days, practice: { mode: 'all', consolidateTypes: ['E'], previewTypes: ['D'] } }
     const loaded = { ...plan, ...parsePlanDataFromSupabase(raw) }

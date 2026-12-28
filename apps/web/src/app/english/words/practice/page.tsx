@@ -5,27 +5,15 @@ import { usePracticeEntryScope } from '@rosie/english'
 
 import { useMemo, useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
-import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { Button } from '@rosie/ui/themes'
 import { useWordsContext } from '@rosie/english'
-import { supabase, useImmersive, type WordEntry, type QuizType } from '@rosie/core'
-import { findPassage, findPassageByKey, findSentenceForWord, findWordByKey, wordKey } from '@rosie/english'
+import { supabase, useImmersive, type WordEntry, type EnglishPlanQuizType, type QuizType } from '@rosie/core'
+import { findPassageByKey, findWordByKey, wordKey } from '@rosie/english'
 import { FilterBar } from '@rosie/english'
 import { PracticeSetup } from '@rosie/english'
 import { serializePrintTypes } from '@rosie/english'
 import type { SpellButtonStyle } from '@rosie/english'
-import { wordGapSource } from '@rosie/english/utils/planQuestionMaterials'
-import { hasExampleQuestion } from '@rosie/english/word-rounds/example-question'
-import type { ScopedWordRoundsPracticeProps } from '@rosie/english/word-rounds/WordRoundsPractice'
-
-const renderPracticeLoading = () => (
-  <div className="relative min-h-[60dvh]"><LoadingOverlay visible placement="content" /></div>
-)
-const ScopedPractice = dynamic(
-  () => import('@rosie/english/word-rounds/WordRoundsPractice').then(module => module.ScopedWordRoundsPractice),
-  { loading: renderPracticeLoading },
-)
 
 export default function PracticePage() {
   const entryScope = usePracticeEntryScope()
@@ -58,13 +46,6 @@ export default function PracticePage() {
   const senseQueueRequest = useRef<AbortController | null>(null)
   const [senseQueueLoading, setSenseQueueLoading] = useState(false)
   const [senseQueueMessage, setSenseQueueMessage] = useState('')
-  const [wordRoundsPractice, setWordRoundsPractice] = useState<
-    Omit<ScopedWordRoundsPracticeProps, 'onClose'> | null
-  >(null)
-  const roundAvailability = useMemo(() => ({
-    gap: filteredWords.some(word => Boolean(wordGapSource(word)?.gaps.length)),
-    extensions: filteredWords.some(hasExampleQuestion),
-  }), [filteredWords])
   useEffect(() => () => senseQueueRequest.current?.abort(), [])
 
   // Hard-word book: ?focus=<wordKey> → filter to one word and launch quiz.
@@ -130,17 +111,6 @@ export default function PracticePage() {
     router.replace('/english/words/practice')
   }, [contextPassageKey, isVocabLoading, lessonStage, selStage, setSelStage, setSelUnits, setSelLessons, setSelWords, setSelVocabTypes, setMasteryFilter, setPracticeTypes, setPreviewCards, setIsImmersive, router])
 
-  // Passage practice is available whenever any filtered word's lesson has a passage
-  // sentence for it — completely independent of the week-plan's ⭐ focus marker.
-  const passageAvailable = useMemo(
-    () =>
-      filteredWords.some((w) => {
-        const passage = findPassage(w.stage, w.unit, w.lesson)
-        return passage !== undefined && findSentenceForWord(passage, w) !== null
-      }),
-    [filteredWords],
-  )
-
   const scopeLabel = useMemo(() => {
     const units = selUnits.size ? [...selUnits].join(', ') : '全部Unit'
     const lessons = selLessons.size
@@ -150,7 +120,7 @@ export default function PracticePage() {
   }, [selUnits, selLessons, filteredWords.length])
 
   const startPractice = useCallback(
-    (types: QuizType[], preview: boolean, buttonStyle: SpellButtonStyle) => {
+    (types: EnglishPlanQuizType[], preview: boolean, buttonStyle: SpellButtonStyle) => {
       if (!filteredWords.length) {
         alert('请先选择单词范围！')
         return
@@ -281,28 +251,24 @@ export default function PracticePage() {
 
   return (
     <>
-      {wordRoundsPractice ? (
-        <ScopedPractice {...wordRoundsPractice} onClose={() => setWordRoundsPractice(null)} />
-      ) : (
-        <FilterBar
-          vocab={vocab}
-          showStageFilter={false}
-          selUnits={selUnits}
-          selLessons={selLessons}
-          selWords={selWords}
-          filteredCount={filteredWords.length}
-          onToggleUnit={toggleUnit}
-          onToggleLesson={toggleLesson}
-          onToggleWord={toggleWord}
-          onClearWords={() => setSelWords(new Set())}
-          masteryFilter={masteryFilter}
-          onMasteryFilter={setMasteryFilter}
-          masteryMap={masteryMap}
-          selectedVocabTypes={selVocabTypes}
-          onToggleVocabType={toggleVocabType}
-        />
-      )}
-      <div className="max-w-[1280px] mx-auto px-4 py-5 relative z-[1]" hidden={wordRoundsPractice !== null}>
+      <FilterBar
+        vocab={vocab}
+        showStageFilter={false}
+        selUnits={selUnits}
+        selLessons={selLessons}
+        selWords={selWords}
+        filteredCount={filteredWords.length}
+        onToggleUnit={toggleUnit}
+        onToggleLesson={toggleLesson}
+        onToggleWord={toggleWord}
+        onClearWords={() => setSelWords(new Set())}
+        masteryFilter={masteryFilter}
+        onMasteryFilter={setMasteryFilter}
+        masteryMap={masteryMap}
+        selectedVocabTypes={selVocabTypes}
+        onToggleVocabType={toggleVocabType}
+      />
+      <div className="max-w-[1280px] mx-auto px-4 py-5 relative z-[1]">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-[var(--wm-text-dim)]">识词与字母砖练习，或进入 PET 语境应用。</p>
           <div className="flex flex-wrap gap-2">
@@ -323,24 +289,9 @@ export default function PracticePage() {
           scopeLabel={scopeLabel}
           onStart={startPractice}
           onPrint={openPrint}
-          passageAvailable={passageAvailable}
+          words={filteredWords}
+          loading={isVocabLoading}
           initialButtonStyle={practiceButtonStyle}
-          wordRounds={{
-            available: roundAvailability,
-            loading: isVocabLoading,
-            onStart: (type, includeSpelling, buttonStyle) => {
-              if (isVocabLoading || !roundAvailability[type]) return
-              setPracticeButtonStyle(buttonStyle)
-              setWordRoundsPractice({
-                type,
-                includeSpelling,
-                buttonStyle,
-                words: filteredWords,
-                vocabulary: vocab,
-                wholeLessons: !selWords.size && masteryFilter === null && selVocabTypes.size === 3,
-              })
-            },
-          }}
         />
       </div>
     </>

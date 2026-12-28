@@ -385,7 +385,7 @@ export function useTodayPlanOverview(date?: string) {
 
 export default function TodayPlanSummary() {
   const { user } = useAuth()
-  const { today, planSummary, overviewCards, subjectHasPlan, offlineReady, englishPlan, mathProblems } = useTodayPlanOverview()
+  const { today, planSummary, overviewCards, subjectHasPlan, offlineReady, englishPlan, overviewAdaptive, mathProblems } = useTodayPlanOverview()
   const homeCards = overviewCards.filter((card) => subjectHasPlan[card.key])
   const [manage, setManage] = useState(false)
   const menuButton = useRef<HTMLButtonElement>(null)
@@ -458,6 +458,7 @@ export default function TodayPlanSummary() {
     <PlanCompanion plan={planSummary} compact />
     <TodayPlanOverviewCards
       cards={homeCards}
+      weeklyPlan={overviewAdaptive ? null : englishPlan}
       className="grid grid-cols-2 gap-2.5 max-md:[&>:last-child:nth-child(odd)]:col-span-full md:grid-flow-col md:auto-cols-fr md:grid-cols-none md:gap-3 md:max-lg:has-[>:nth-child(5)]:grid-flow-row md:max-lg:has-[>:nth-child(5)]:grid-cols-4 md:max-lg:[&>:nth-child(5)]:col-span-full"
       subjectIllustrations={homeIllustrations}
       linkable

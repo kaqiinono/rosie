@@ -3,9 +3,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { isAdminUser, supabase, useAuth } from '@rosie/core'
 import { Button, Card, Flex, Heading, Text } from '@rosie/ui/themes'
+import type { BaiduOAuthFailure } from '@/lib/baidu-oauth'
 import BaiduOAuthStatus, { type useSyncAuthorization } from './BaiduOAuthStatus'
 
-const ERROR_MESSAGES: Record<string, string> = {
+const ERROR_MESSAGES: Record<string, string> & Record<BaiduOAuthFailure, string> = {
   unauthorized: '当前登录凭证未通过验证，请退出后重新登录。',
   auth_config_error: '服务端缺少登录验证配置，请检查 Supabase 环境变量。',
   auth_unavailable: '服务端暂时无法连接登录验证服务，请检查服务端网络后重试。',
@@ -15,7 +16,15 @@ const ERROR_MESSAGES: Record<string, string> = {
   storage_error: '授权记录暂时无法保存，请确认数据库迁移和服务端配置已完成后重试。',
   invalid_state: '本次授权已过期或失效，请重新点击授权百度网盘。',
   cancelled: '百度授权未完成，可以重新发起授权。',
-  exchange_failed: '未能取得网盘授权，请确认应用权限和密钥后重新授权。',
+  code_invalid: '百度授权码缺失或无效。请点击「重新登录百度并授权」，登录原网盘账号后完成授权。',
+  client_rejected: '百度拒绝了应用授权请求。请核对服务端 AppKey、SecretKey 和应用的授权方式。',
+  redirect_mismatch: '百度未接受回调地址。请核对服务端 BAIDU_REDIRECT_URI 与百度应用登记的地址是否完全一致。',
+  scope_missing: '未获得网盘权限。请确认百度应用已开通 netdisk 权限，并在授权时允许访问网盘。',
+  exchange_timeout: '服务端向百度换取凭证超时，请稍后重新发起授权。',
+  exchange_network: '服务端与百度授权接口通信失败，请检查服务端网络后重新授权。',
+  provider_unavailable: '百度授权服务暂时不可用或请求过于频繁，请稍后重新授权。',
+  response_invalid: '百度返回的授权数据格式异常或缺少必要字段，本次授权未保存。',
+  exchange_failed: '百度未完成授权，暂时无法确定原因。请稍后重新发起授权。',
   identity_failed: '未能获取百度网盘账户信息，请重新授权。',
 }
 
@@ -45,7 +54,9 @@ export default function BaiduOAuthConnect({ target, children, authorization }: P
         ? personal
           ? '你的百度网盘已绑定。'
           : '百度网盘授权已保存。'
-        : (ERROR_MESSAGES[result] ?? '授权未完成，请重新发起授权。'),
+        : Object.prototype.hasOwnProperty.call(ERROR_MESSAGES, result)
+          ? ERROR_MESSAGES[result]
+          : '授权未完成，请重新发起授权。',
     )
     url.searchParams.delete('baidu_oauth')
     window.history.replaceState(window.history.state, '', url.toString())

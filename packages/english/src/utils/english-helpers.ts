@@ -2,7 +2,7 @@ import { rng, shuffle } from './seededShuffle'
 import { orderPlanQuestions } from './planQuestionOrder'
 import { PLAN_QUESTION_PROFILES } from './englishQuestionTypes'
 export { shuffle } from './seededShuffle'
-import type { WordEntry, WordMasteryMap, WeeklyPlanDay, WeeklyPlan, QuizType, QuizQuestion } from '@rosie/core'
+import type { WordEntry, WordMasteryMap, WeeklyPlanDay, WeeklyPlan, EnglishPlanQuizType, QuizType, QuizQuestion } from '@rosie/core'
 import { calendarDayCount, shiftCalendarDay, todayStr, getWordMasteryLevel, ensureStageInit, isGraduated, CONSOLIDATE_PASS_STAGE } from '@rosie/core'
 import { parseWordFormsCell } from './word-forms'
 
@@ -307,6 +307,14 @@ export function buildQuizQuestions(
 ): QuizQuestion[] {
   const orderedTypes = normalizeQuizTypes(types)
   if (!orderedTypes.length || !words.length) return []
+  return orderVocabularyQuestions(words, seed, word => orderedTypes
+    .filter(type => type !== 'E' || eligibleForPassage?.(word))
+    .map(type => ({ word, type })))
+}
+
+export function orderVocabularyQuestions<T extends { type: EnglishPlanQuizType }>(
+  words: WordEntry[], seed: number, questionsFor: (word: WordEntry) => T[],
+): T[] {
   const orderedWords = sortWordsByVocabType(words)
   const typeGroups: WordEntry[][] = []
   for (const word of orderedWords) {
@@ -318,11 +326,7 @@ export function buildQuizQuestions(
   const sessions = typeGroups.flatMap((typeGroup, groupIndex) => {
     const groupSeed = seed + groupIndex * 10_007
     const entries = shuffle(typeGroup, groupSeed)
-    const questionGroups: QuizQuestion[][] = entries.map(w =>
-      orderedTypes
-        .filter(type => type !== 'E' || (eligibleForPassage ? eligibleForPassage(w) : false))
-        .map(type => ({ word: w, type })),
-    )
+    const questionGroups = entries.map(questionsFor)
     return orderPlanQuestions(questionGroups, entries.map(entry => ({ entry })), groupSeed + 1)
   })
   return [

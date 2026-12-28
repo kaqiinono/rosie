@@ -254,6 +254,7 @@ export default function TodayDashboard({
     homeworkDone,
     loadingDetails,
     englishPlan,
+    overviewAdaptive,
     englishProgress,
     englishDone,
     newWordKeys,
@@ -690,6 +691,7 @@ export default function TodayDashboard({
       {isActualToday && <PlanCompanion plan={planSummary} />}
       <TodayPlanOverviewCards
         cards={overviewCards}
+        weeklyPlan={overviewAdaptive ? null : englishPlan}
         linkable={date === undefined}
         allowReset={isActualToday}
         onResetToast={setResetToast}
