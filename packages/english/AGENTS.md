@@ -21,9 +21,9 @@ completed round, including extra questions, after any required plan save.
 During practice, `sessionMoons` passes the confirmed round total to the EXP badge.
 Each pair of moons lights one segment and ten moons give one base EXP. Results use
 server daily gains. All A–F answers remain editable until 「提交答案」. In the quiz runner,
-correct A/B/E/F choices advance after 500 ms. C/D wait for 「下一题」 even after a
-correct answer. Review and plan snapshots retain the completed spelling and its result
-while waiting. Misses keep the retry or answer card. Hard words and vocabulary review
+all correct submissions, including successful retries, advance after 500 ms.
+Review and plan snapshots retain completed spelling during feedback. Resume advances
+without recording the answer again. Final misses show the correct answer and 「下一题」. Hard words and vocabulary review
 wait for required saves before advancing.
 Grammar sentence builders grade on the last cue in practice. Assessments retain deferred grading.
 
@@ -210,8 +210,11 @@ dictation qualifies as independent spelling. Built-in letter groups in C4/C5 all
 advancement without independent spelling credit. Five-box Stage 5 and Boss always check L6.
 Preserve the selected level on saved slots. See `apps/web/tests/english-spelling-training.test.ts`.
 
-C4 uses only the phonics tiles needed for the accepted spellings. Keep groups intact
-on retries and offer a space only for phrases. C5 keeps one group per spelling.
+C4 consumes each phonics tile according to its count in the accepted spellings.
+Shuffle once per question and avoid showing accepted spellings in answer order,
+including the remaining tiles after a prefilled hint. Keep tile positions stable.
+Return removed tiles to their original slots. Keep groups intact on retries and offer
+a space only for phrases. D letters and distractors remain reusable. C5 keeps one group per spelling.
 Explicit AmE alternatives supplement shared vocabulary answers. D accepts variants
 that fit the printed mask. Online and offline grading use the same spelling rules.
 

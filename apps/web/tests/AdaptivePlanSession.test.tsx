@@ -92,7 +92,7 @@ async function start(stage: number | 'boss') {
 
 async function completeSpelling(user: ReturnType<typeof userEvent.setup>, name: string) {
   await user.click(await screen.findByRole('button', { name }))
-  await user.click(await screen.findByRole('button', { name: '下一题 →' }))
+  expect(screen.queryByRole('button', { name: '下一题 →' })).not.toBeInTheDocument()
 }
 
 async function settlement() {
@@ -185,13 +185,12 @@ describe('adaptive plan practice', () => {
     expect(saved.progressUpdates).toMatchObject([{ boxIndex: 4, streakWrong: 1 }])
   })
 
-  it('resumes a correct gap at the next button without recording it twice', async () => {
+  it('automatically advances a restored correct gap without recording it twice', async () => {
     const user = await start(4)
     await user.click(await screen.findByRole('button', { name: 'D3' }))
-    await screen.findByRole('button', { name: '下一题 →' })
     cleanup()
     await renderSession()
-    await user.click(await screen.findByRole('button', { name: '下一题 →' }))
+    expect(screen.queryByRole('button', { name: '下一题 →' })).not.toBeInTheDocument()
     await completeSpelling(user, 'C6')
     expect((await settlement()).outcomes.map(item => item.quizType)).toEqual(['D', 'C'])
   })
@@ -201,9 +200,13 @@ describe('adaptive plan practice', () => {
     await user.click(await screen.findByRole('button', { name: 'Miss' }))
     await user.click(await screen.findByRole('button', { name: 'Miss' }))
     await screen.findByText('正确答案')
+    expect(screen.getByText('你的答案').nextElementSibling).toHaveTextContent('taur')
+    expect(screen.getByText('正确答案').nextElementSibling).toHaveTextContent('tour')
     cleanup()
     await renderSession()
     await screen.findByText('正确答案')
+    expect(screen.getByText('你的答案').nextElementSibling).toHaveTextContent('taur')
+    expect(screen.getByText('正确答案').nextElementSibling).toHaveTextContent('tour')
     await user.click(await screen.findByRole('button', { name: '下一题 →' }))
     await completeSpelling(user, 'C6')
     const saved = await settlement()
@@ -227,9 +230,7 @@ describe('adaptive plan practice', () => {
       const button = await screen.findByRole('button', { name })
       labels.push(button.textContent!.trim())
       await user.click(button)
-      await user.click(screen.getByRole('button', {
-        name: /^C\d$/.test(labels[i]) ? '下一题 →' : '提交答案',
-      }))
+      if (!/^C\d$/.test(labels[i])) await user.click(screen.getByRole('button', { name: '提交答案' }))
       await waitFor(() => expect(button).not.toBeInTheDocument())
     }
     expect(labels.slice(0, 2)).toContain('C5')

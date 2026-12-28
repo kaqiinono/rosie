@@ -3,10 +3,11 @@
 import { RichText } from '@rosie/ui/RichText'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { calcPlannedQuestionCount, checkAnswer, formatAnswer } from '@rosie/calc'
+import SpellingComparison from '@rosie/english/components/words/SpellingComparison'
 import SpellTiles from '@rosie/english/components/words/SpellTiles'
 import WordSubmitButton from '@rosie/english/components/words/WordSubmitButton'
 import PlanExtraQuestionView from '@rosie/english/components/words/PlanExtraQuestionView'
-import { isAcceptedSpelling, isPracticeAnswer } from '@rosie/english/utils/english-helpers'
+import { isPracticeAnswer } from '@rosie/english/utils/english-helpers'
 import { planAssignmentId } from '@rosie/math-kit/utils/math-helpers'
 import { isCompleteNumber } from '@rosie/math-kit/utils/numeric-entry'
 import NumberPadField from '@rosie/math-kit/components/shared/NumberPadField'
@@ -115,7 +116,7 @@ export function EnglishPractice({ state, change, owner }: Props & { owner: strin
   const day = round?.day
   const answers = state.english?.roundId === round?.id ? state.english?.answers ?? [] : []
   if (!round || !day) return null
-  // Save at submission time. Only the displayed question waits for 下一题.
+  // Save at submission time. Only misses stay on screen for review.
   const reviewing = held?.roundId === round.id && held.index + 1 === answers.length
   const index = reviewing ? answers.length - 1 : answers.length
   const question = round.questions[index]
@@ -127,8 +128,7 @@ export function EnglishPractice({ state, change, owner }: Props & { owner: strin
     if (!round || !question || !day || !cleaned || locked) return
     const answeredAt = new Date().toISOString()
     const correct = isPracticeAnswer(cleaned, question, question.answer)
-    const waitForNext = !correct || question.type === 'C' || question.type === 'D'
-    if (waitForNext) setHeld({ roundId: round.id, index })
+    if (!correct) setHeld({ roundId: round.id, index })
     const saved = await record((current) => {
       const draft = current.english?.roundId === round.id ? current.english : undefined
       if (current.pack?.english?.id !== round.id || (draft?.answers.length ?? 0) !== answers.length) {
@@ -142,7 +142,7 @@ export function EnglishPractice({ state, change, owner }: Props & { owner: strin
         queue: [...current.queue, {
           kind: 'english', id: round.id, day, round, answers: next, answeredAtByQuestion, finishedAt: answeredAt,
         }] }
-    }, correct ? '答对了！' : '正确答案是 ' + question.answer + '。')
+    }, correct ? '答对了！' : question.type === 'C' || question.type === 'D' ? '' : '正确答案是 ' + question.answer + '。')
     if (!saved) setHeld(undefined)
     else setChoice(undefined)
   }
@@ -155,7 +155,12 @@ export function EnglishPractice({ state, change, owner }: Props & { owner: strin
         <p className="text-xl font-bold">{question.word.explanation || question.prompt}</p>
         {question.word.explanation && question.word.chineseDef && <p lang="zh-CN" className="text-sm">{question.word.chineseDef}</p>}
       </> : question.type !== 'D' && question.type !== 'F' && <p className="text-xl font-bold">{question.prompt}</p>}
-      {question.type === 'D' || question.type === 'F' ? <DarkScope>
+      {reviewing && (question.type === 'C' || question.type === 'D') ? <DarkScope>
+        <div role="status" className="rounded-2xl bg-[var(--gray-2)] p-4">
+          <SpellingComparison word={question.word} submitted={answers[index]}
+            gapAnswer={question.type === 'D' ? question.answer : undefined} />
+        </div>
+      </DarkScope> : question.type === 'D' || question.type === 'F' ? <DarkScope>
         <div className="rounded-2xl bg-[var(--gray-2)]">
           <PlanExtraQuestionView key={question.id} question={question} word={question.word} owner={owner}
             disabled={locked} selected={reviewing ? selected : undefined} onAnswer={value => void submit(value)} />
@@ -165,7 +170,7 @@ export function EnglishPractice({ state, change, owner }: Props & { owner: strin
           <SpellTiles key={question.id} word={question.word.word} entry={question.word} pairId={question.pair?.id}
             hideSpellingLength={question.spellingLevel === 6}
             revealedHalf={question.revealedHalf} spellingLevel={question.spellingLevel} answered={locked}
-            isCorrect={reviewing ? isAcceptedSpelling(answers[index], question.word) : null}
+            isCorrect={null}
             onSubmit={value => void submit(value)} />
         </div>
       </DarkScope> : question.choices?.length ? <div className="flex flex-wrap gap-2">

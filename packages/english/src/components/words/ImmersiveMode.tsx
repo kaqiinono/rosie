@@ -614,7 +614,6 @@ export default function ImmersiveMode({
               ) : (
                 <PlanExtraQuestionView key={curQ} question={currentQ} word={currentQ.word} owner={user?.id}
                   showPronunciation buttonStyle={spellButtonStyle} disabled={runner.answered}
-                  onNext={runner.requestAdvance}
                   wrongChoices={runner.wrongChoices} selected={runner.selected}
                   onAnswer={value => runner.handleMCAnswer(value, currentQ.answer)} />
               )}

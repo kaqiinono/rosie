@@ -1736,6 +1736,7 @@ export default function AdaptivePlanSession({
 
   const runner = useQuizRunner({
     question: currentQuestion,
+    pauseAutoAdvance: isStashing || isRestarting || phase === 'hub' || phase === 'done',
     onCommit: handleQuizCommit,
     onContextHint: handleHelpReveal,
     resumeMiss: miss,
@@ -2173,7 +2174,6 @@ export default function AdaptivePlanSession({
               word={currentQuestion.word}
               owner={user?.id}
               disabled={runner.answered}
-              onNext={runner.requestAdvance}
               wrongChoices={runner.wrongChoices}
               selected={runner.selected}
               onAnswer={value => runner.handleMCAnswer(value, currentQuestion.answer)}

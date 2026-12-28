@@ -11,7 +11,7 @@ const CHOICE_FEEDBACK_MS = 300
 
 export interface QuizCommitInfo {
   finalCorrect: boolean
-  /** Correct C/D input retained while waiting for manual advance. */
+  /** Retain a correct C/D submission so a restored quiz can advance without scoring twice. */
   completedSpelling?: string
   usedRetry: boolean
   usedContextHint?: boolean
@@ -45,8 +45,9 @@ export interface QuizRunnerOptions {
   onCommit: (info: QuizCommitInfo) => void
   /** 用户按"下一题"或自动 advance 时调用 */
   onAdvance: () => void
-  /** 选择题答对后的切题间隔。 */
+  /** 答对后的自动切题间隔。 */
   autoAdvanceMs?: number
+  pauseAutoAdvance?: boolean
   /** 此题是否允许 retry（默认 true；闪现卡等 rescueRole 应传 false） */
   allowRetry?: boolean
   resumeSpelling?: string
@@ -83,6 +84,7 @@ export function useQuizRunner({
   onCommit,
   onAdvance,
   autoAdvanceMs = 500,
+  pauseAutoAdvance = false,
   allowRetry = true,
   resumeSpelling,
   resumeMiss,
@@ -130,11 +132,11 @@ export function useQuizRunner({
   const choice = question && question.type !== 'C' && question.type !== 'D'
 
   useEffect(() => {
-    if (choice && answered && wasCorrect === true) {
+    if (question && answered && wasCorrect === true && !pauseAutoAdvance) {
       advanceTimer.current = setTimeout(() => onAdvanceRef.current(), autoAdvanceMs)
       return () => clearTimeout(advanceTimer.current)
     }
-  }, [question, choice, answered, wasCorrect, autoAdvanceMs])
+  }, [question, answered, wasCorrect, autoAdvanceMs, pauseAutoAdvance])
 
   useEffect(() => {
     if (!showingMiss) return

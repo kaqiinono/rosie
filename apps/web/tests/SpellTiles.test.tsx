@@ -142,3 +142,75 @@ describe('SpellTiles', () => {
     expect(onSubmit).toHaveBeenCalledWith('cba')
   })
 })
+
+describe('spelling trays', () => {
+  it.each(['candy', 'jelly'] as const)('does not show sick in answer order on the %s tray', async buttonStyle => {
+    // This pair seed leaves s, i, ck in their original order after the initial shuffle.
+    const user = userEvent.setup()
+    const { container } = render(
+      <CandyParticleProvider>
+        <SpellTiles word="sick" spellingLevel={4} pairId="000004d6" buttonStyle={buttonStyle}
+          onSubmit={vi.fn()} answered={false} isCorrect={null} />
+      </CandyParticleProvider>,
+    )
+    const order = () => screen.getAllByRole('button', { name: /^(s|i|ck)$/ })
+      .map(button => button.getAttribute('aria-label') ?? button.textContent)
+    const initial = order()
+    expect([...initial].sort()).toEqual(['ck', 'i', 's'])
+    expect(initial.join('')).not.toBe('sick')
+    await clickPoolLetter(user, 'i')
+    expect(order()).toEqual(initial.filter(tile => tile !== 'i'))
+    await user.click(container.querySelector<HTMLElement>('[data-magic-slot="0"]')!)
+    expect(order()).toEqual(initial)
+  })
+
+  it.each(['candy', 'jelly'] as const)('uses whole %s tiles and restores their original slots', async (buttonStyle) => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn()
+    const { container } = render(
+      <CandyParticleProvider>
+        <SpellTiles word="natural selection" spellingLevel={4} buttonStyle={buttonStyle}
+          onSubmit={onSubmit} answered={false} isCorrect={null} />
+      </CandyParticleProvider>,
+    )
+    const button = (name: string) => screen.queryByRole('button', { name })
+    const trayOrder = () => screen.getAllByRole('button').map(b => b.getAttribute('aria-label') ?? b.textContent)
+    const original = trayOrder()
+    await clickPoolLetter(user, 'tion')
+    expect(button('tion')).toBeNull()
+    expect(button('t')).toBeEnabled()
+    expect(button('n')).toBeEnabled()
+    await user.click(container.querySelector<HTMLElement>('[data-magic-slot="2"]')!)
+    expect(trayOrder()).toEqual(original)
+
+    for (const tile of ['n', 'a', 't', 'ur', 'al']) await clickPoolLetter(user, tile)
+    await user.click(findSpaceTile())
+    expect(button('空格')).toBeNull()
+    await clickPoolLetter(user, 's')
+    await clickPoolLetter(user, 'e')
+    expect(button('e')).toBeEnabled()
+    await clickPoolLetter(user, 'l')
+    await clickPoolLetter(user, 'e')
+    expect(button('e')).toBeNull()
+    await clickPoolLetter(user, 'c')
+    await clickPoolLetter(user, 'tion')
+    expect(screen.getAllByRole('button')).toEqual([screen.getByRole('button', { name: '提交答案' })])
+    expect(onSubmit).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: '提交答案' }))
+    expect(onSubmit).toHaveBeenCalledWith('natural selection')
+  })
+
+  it('keeps the entire gap tray reusable, including distractors', async () => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn()
+    render(<SpellTiles word="book" spellingLevel={4} buttonStyle="jelly"
+      letterGap={{ mask: 'b__k', mode: 'letters' }} onSubmit={onSubmit} answered={false} isCorrect={null} />)
+    const buttons = screen.getAllByRole('button')
+    expect(buttons.length).toBeGreaterThan(2)
+    await clickPoolLetter(user, 'o')
+    await clickPoolLetter(user, 'o')
+    expect(screen.getAllByRole('button')).toEqual(buttons)
+    await user.click(screen.getByRole('button', { name: '提交答案' }))
+    expect(onSubmit).toHaveBeenCalledWith('book')
+  })
+})

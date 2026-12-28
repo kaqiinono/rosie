@@ -9,7 +9,7 @@ import { PLAN_TYPE_LABELS } from '../../utils/planQuestionMaterials'
 import { isPracticeAnswer } from '../../utils/english-helpers'
 import { rememberPhonicsGap } from '../../word-rounds/phonics-gap'
 
-export default function PlanExtraQuestionView({ question, word, owner, disabled, wrongChoices, selected, onAnswer, onNext, isSettling, buttonStyle, showPronunciation }: {
+export default function PlanExtraQuestionView({ question, word, owner, disabled, wrongChoices, selected, onAnswer, buttonStyle, showPronunciation }: {
   question: EnglishPlanExtraQuestion & { spellingLevel?: SpellingLevel; pair?: EnglishPlanPair }
   word: WordEntry
   owner?: string | null
@@ -17,8 +17,6 @@ export default function PlanExtraQuestionView({ question, word, owner, disabled,
   wrongChoices?: ReadonlySet<string>
   selected?: string | null
   onAnswer: (answer: string) => void
-  onNext?: () => void
-  isSettling?: boolean
   buttonStyle?: SpellButtonStyle
   showPronunciation?: boolean
 }) {
@@ -43,10 +41,7 @@ export default function PlanExtraQuestionView({ question, word, owner, disabled,
         entry={word} pairId={question.pair?.id} spellingLevel={question.spellingLevel}
         letterGap={{ mask: question.mask, mode: 'letters', previousAnswer: wrongChoices?.values().next().value }}
         answered={disabled} submittedAnswer={selected} isCorrect={correct} buttonStyle={showPronunciation ? buttonStyle : 'candy'} onSubmit={onAnswer} />
-      {correct && onNext && <Flex justify="center" align="center" gap="3">
-        <Text role="status" color="green" weight="bold">答对了！</Text>
-        <Button type="button" size="3" color="violet" disabled={isSettling} onClick={onNext}>下一题 →</Button>
-      </Flex>}
+      {correct && <Text role="status" align="center" color="green" weight="bold">答对了！</Text>}
     </> : <>
       <Text size="4" className="leading-relaxed [overflow-wrap:anywhere]">{question.prompt}</Text>
       {question.clue && <Text size="2" color="gray">词义：{question.clue}</Text>}

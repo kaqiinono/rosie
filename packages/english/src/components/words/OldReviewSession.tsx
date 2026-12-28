@@ -289,6 +289,7 @@ export default function OldReviewSession({ words, vocab, onBack }: OldReviewSess
 
   const runner = useQuizRunner({
     question: currentQuestion,
+    pauseAutoAdvance: phase !== 'quiz',
     onCommit: handleAnswer,
     onAdvance: nextQ,
     resumeSpelling: completedSpelling,

@@ -21,11 +21,9 @@ it.each(['A', 'B', 'C', 'D', 'E', 'F'] as const)('advances a correct %s only at 
     else quiz.result.current.handleMCAnswer('cat')
   })
   expect(onCommit).toHaveBeenCalledTimes(1)
-  act(() => { vi.advanceTimersByTime(500) })
-  if (type === 'C' || type === 'D') {
-    expect(onAdvance).not.toHaveBeenCalled()
-    act(() => quiz.result.current.requestAdvance())
-  }
+  act(() => { vi.advanceTimersByTime(499) })
+  expect(onAdvance).not.toHaveBeenCalled()
+  act(() => { vi.advanceTimersByTime(1) })
   expect(onAdvance).toHaveBeenCalledTimes(1)
   quiz.unmount()
 })
@@ -63,4 +61,27 @@ it('stamps a response at the quiz commit and retains that instant in a later ada
   expect(logs[0].answeredAt).toBe(answeredAt)
   expect(logs[1].answeredAt).toBe(answeredAt)
   expect(logs[2].answeredAt).toBeUndefined()
+})
+
+it.each(['C', 'D'] as const)('waits on a final %s miss until the answer card is dismissed', type => {
+  vi.useFakeTimers()
+  const question = { type, word: { word: 'cat', unit: 'U', lesson: 'L', explanation: '猫' } }
+  const onAdvance = vi.fn()
+  const onCommit = vi.fn()
+  const quiz = renderHook(() => useQuizRunner({ question, onCommit, onAdvance }))
+  const miss = () => act(() => {
+    if (type === 'C') quiz.result.current.handleSpellSubmit('cot')
+    else quiz.result.current.handleMCAnswer('cot')
+  })
+  miss()
+  expect(quiz.result.current.attempt).toBe('retry')
+  expect(onCommit).not.toHaveBeenCalled()
+  miss()
+  act(() => { vi.advanceTimersByTime(2000) })
+  expect(quiz.result.current.showAnswerCard).toBe(true)
+  expect(onAdvance).not.toHaveBeenCalled()
+  act(() => quiz.result.current.requestAdvance())
+  expect(onAdvance).toHaveBeenCalledTimes(1)
+  expect(onCommit).toHaveBeenCalledTimes(1)
+  quiz.unmount()
 })

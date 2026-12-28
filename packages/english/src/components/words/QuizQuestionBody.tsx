@@ -21,6 +21,7 @@ import SpeakButton from './SpeakButton'
 import SpellTiles, { type SpellButtonStyle } from './SpellTiles'
 import PassageHintModal from './PassageHintModal'
 import WordHelpModal from './WordHelpModal'
+import PlanAnswerCard from './PlanAnswerCard'
 import WordSubmitButton from './WordSubmitButton'
 import type { QuizQuestion } from '@rosie/core'
 import type { QuizRunnerState } from './useQuizRunner'
@@ -65,7 +66,11 @@ export default function QuizQuestionBody(props: QuizQuestionBodyProps) {
     {!props.externalFeedback && <PracticeCompanion subject="english" pulse={runner.pulse}
       sessionMoons={props.sessionMoons}
       silent={runner.showHelp || runner.showPassageHint || props.eatenSceneActive || (props.question.type === 'C' && !runner.answered)} />}
-    <QuestionBody key={instance.key} {...props} />
+    {runner.showAnswerCard && !props.externalFeedback && !props.eatenSceneActive ? (
+      <PlanAnswerCard currentQuestion={props.question} runner={runner} isSettling={!!props.isSettling} />
+    ) : (
+      <QuestionBody key={instance.key} {...props} />
+    )}
   </>
 }
 
@@ -81,10 +86,8 @@ function QuestionBody({
   onMagicReveal,
   spellButtonStyle,
   hideSpellingLength,
-  eatenSceneActive = false,
   hideHints = false,
   externalFeedback = false,
-  isSettling = false,
   fullWidth = false,
 }: QuizQuestionBodyProps) {
   const isA = question.type === 'A'
@@ -480,13 +483,8 @@ function QuestionBody({
           />
         )}
 
-        {runner.answered && !eatenSceneActive && (runner.wasCorrect ? isC : !externalFeedback) && (
-          <div className="flex flex-wrap justify-center gap-2">
-            {externalFeedback && <span role="status" className="self-center font-bold text-emerald-300">答对了！</span>}
-            <Button type="button" disabled={isSettling} onClick={runner.requestAdvance} variant="solid" color="violet" size="3">
-              下一题 →
-            </Button>
-          </div>
+        {isC && externalFeedback && runner.wasCorrect && (
+          <span role="status" className="self-center font-bold text-emerald-300">答对了！</span>
         )}
       </div>
 

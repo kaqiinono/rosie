@@ -4,7 +4,7 @@ import {
   buildConfiguredPlanQuestions, configuredPlanProgress, mergeConfiguredPlanDay,
 } from '../../../packages/english/src/utils/configuredEnglishPlan'
 import { settleStep3, type SessionOutcome } from '../../../packages/english/src/utils/adaptivePlanSettle'
-import { planLevel, spellingPool, writingLevel } from '../../../packages/english/src/utils/spellingTraining'
+import { avoidCombinationAnswerOrder, planLevel, spellingPool, writingLevel } from '../../../packages/english/src/utils/spellingTraining'
 import { resumablePlanSession } from '@rosie/english/utils/weeklyPlanProgress'
 import { planLevelKey, planLevelLookup, planPairProgress, type PlanLevelMap, type WordProgress } from '@rosie/english/utils/planQuestionPairs'
 import { wordKey } from '../../../packages/english/src/utils/english-helpers'
@@ -45,6 +45,19 @@ function record(plan: WeeklyPlan, questions: ReturnType<typeof draw>, round: num
 }
 
 describe('spelling practice', () => {
+  it('changes only revealing combination layouts and keeps the same whole tiles', () => {
+    const safe = ['i', 's', 'ck']
+    expect(avoidCombinationAnswerOrder(safe, ['sick'])).toEqual(safe)
+    expect(avoidCombinationAnswerOrder(['s', 'i', 'ck'], ['sick']).join('')).not.toBe('sick')
+    expect(avoidCombinationAnswerOrder(['c', 'at'], ['cat'])).toEqual(['at', 'c'])
+    expect(avoidCombinationAnswerOrder(['a'], ['a'])).toEqual(['a'])
+    const hint = avoidCombinationAnswerOrder(['i', 'ck', 's'], ['sick'], undefined, 1)
+    expect(hint.filter(tile => tile !== 's')).toEqual(['ck', 'i'])
+    const variants = avoidCombinationAnswerOrder(['gr', 'ay', 'ey'], ['gray', 'grey'])
+    expect(variants.filter(tile => tile !== 'ey').join('')).not.toBe('gray')
+    expect(variants.filter(tile => tile !== 'ay').join('')).not.toBe('grey')
+  })
+
   it('keeps adjacent teams together but never bundles separate gaps', () => {
     expect(spellingPool(['tour'], entry, 1, 't__r', ['ou', 'au'])).toEqual(['ou', 'au'])
     expect(spellingPool(['tour'], undefined, 1, 't__r', ['au', 'ou'])).toContain('ou')

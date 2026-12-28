@@ -985,6 +985,7 @@ export default function WeeklyPlanSession({
 
   const runner = useQuizRunner({
     question: currentQuestion,
+    pauseAutoAdvance: isStashing || phase !== 'quiz',
     onCommit: handleAnswer,
     onAdvance: nextQ,
     resumeSpelling: completedSpelling,
@@ -1647,7 +1648,6 @@ export default function WeeklyPlanSession({
           <Flex direction="column" key={curQ} className="mx-auto w-full max-w-2xl rounded-3xl border border-[var(--wm-border)] bg-[var(--wm-surface)]">
             <PlanExtraQuestionView question={currentQuestion} word={currentQuestion.word} owner={user?.id}
               disabled={runner.answered} buttonStyle={practiceButtonStyle} wrongChoices={runner.wrongChoices} selected={runner.selected}
-              onNext={runner.requestAdvance} isSettling={isSettling}
               onAnswer={value => runner.handleMCAnswer(value, currentQuestion.answer)} />
           </Flex>
         ) : (

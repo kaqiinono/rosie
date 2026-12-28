@@ -3,11 +3,11 @@
 import { useState, useMemo, useEffect } from 'react'
 import { pickMessage, RETRY_SPELL_MESSAGES, type WordEntry } from '@rosie/core'
 import { CandyButton, CANDY_PRESETS, DEFAULT_PRESET_ORDER } from '@rosie/ui'
-import { JellyButton, pickNonAdjacentJellyPresets, type JellyPresetKey } from '@rosie/ui'
+import { JellyButton, JELLY_TILE_SIZE_DEFAULT, pickNonAdjacentJellyPresets, type JellyPresetKey } from '@rosie/ui'
 import { MAGIC_STAR_COLOR } from './MagicWand'
 import WordSubmitButton from './WordSubmitButton'
 import type { SpellingLevel } from '@rosie/core'
-import { levels, spellingPool, writingChunks } from '../../utils/spellingTraining'
+import { avoidCombinationAnswerOrder, combinationTileCounts, levels, spellingPool, writingChunks } from '../../utils/spellingTraining'
 import { acceptedSpellings, gapSpellings, normalizeSpelling, shuffle } from '../../utils/english-helpers'
 import { Button } from '@rosie/ui/themes'
 
@@ -118,6 +118,10 @@ export default function SpellTiles({
   }, [chunkLevel, entry, freeSpelling, letterGap, magicReset, primarySpelling, revealedHalf, spellingAnswers])
   const fillLetters = !!letterGap
 
+  const tileLimits = useMemo(
+    () => chunkLevel === 4 ? combinationTileCounts(spellingAnswers, entry, lockedCount) : null,
+    [chunkLevel, spellingAnswers, entry, lockedCount],
+  )
   const [groups, setGroups] = useState<Record<number, number>>({})
   const [poolState] = useState<PoolState>(() => {
     const poolLevel = letterGap ? 3 : spellingLevel
@@ -125,7 +129,10 @@ export default function SpellTiles({
       // A fresh pair varies the distractors even when the word stays at the same level.
       const seed = pairId ? Number.parseInt(pairId.slice(0, 8), 16) : undefined
       const options = spellingPool(spellingAnswers, entry, poolLevel, letterGap?.mask, [], seed)
-      const pool = shuffle(options, seed)
+      const shuffled = shuffle(options, seed)
+      const pool = chunkLevel === 4
+        ? avoidCombinationAnswerOrder(shuffled, spellingAnswers, entry, lockedCount)
+        : shuffled
       return buttonStyle === 'jelly'
         ? { style: 'jelly', pool, tilePresets: pickNonAdjacentJellyPresets(pool.length) }
         : { style: 'candy', pool, tilePresets: pickNonAdjacentCandyPresets(pool.length + 1) }
@@ -229,6 +236,21 @@ export default function SpellTiles({
     return arr
   })
 
+  // Derive stock from the board so undo, retries and wand resets cannot drift.
+  // A placed "tion" uses one tile, never the separate t, i, o or n tiles.
+  const remaining = tileLimits && new Map(tileLimits)
+  if (remaining) {
+    for (let i = lockedCount; i < placed.length;) {
+      const length = groups[i] ?? 1
+      if (placed[i] !== null) {
+        const tile = placed.slice(i, i + length).join('')
+        remaining.set(tile, (remaining.get(tile) ?? 0) - 1)
+      }
+      i += length
+    }
+  }
+  const isSpent = (tile: string) => remaining !== null && (remaining.get(tile) ?? 0) <= 0
+
   const enteredSpelling = placed.filter((letter) => letter !== null).join('')
   const allFilled = !freeSpelling && placed.length === slotTemplate.length && placed.every((p) => p !== null)
   const canSubmit = letterGap ? allFilled : freeSpelling
@@ -253,7 +275,7 @@ export default function SpellTiles({
       ? new Set(placed.flatMap((char, index) => char === null ? [index] : []))
       : null)
   const handlePoolTap = (choice: string) => {
-    if (magicDemo || answered || retryFeedback) return
+    if (magicDemo || answered || retryFeedback || isSpent(choice)) return
     if (freeSpelling) {
       setPlaced(previous => choice === ' ' && (!previous.length || previous.at(-1) === ' ')
         ? previous : [...previous, choice])
@@ -302,6 +324,7 @@ export default function SpellTiles({
   const [retryFeedback, setRetryFeedback] = useState<{
     correct: Set<number>
     wrong: Set<number>
+    retained: Record<number, number>
   } | null>(null)
 
   const [previousMagicReset, setPreviousMagicReset] = useState(magicReset)
@@ -342,10 +365,10 @@ export default function SpellTiles({
         if (ch.toLowerCase() === comparisonAnswer[i]?.toLowerCase()) correct.add(i)
         else wrong.add(i)
       }
+      const retained: Record<number, number> = {}
       if (chunkLevel) {
         // Keep only complete correct tiles. A partially correct team must be
         // replaceable using the same candy tray on the second attempt.
-        const retained: Record<number, number> = {}
         for (const { positions } of writingChunks(comparisonAnswer, entry, chunkLevel)) {
           if (positions.every(i => correct.has(i))) {
             retained[positions[0]] = positions.length
@@ -355,9 +378,8 @@ export default function SpellTiles({
             }
           }
         }
-        setGroups(retained)
       }
-      setRetryFeedback({ correct, wrong })
+      setRetryFeedback({ correct, wrong, retained })
     } else {
       setRetryFeedback(null)
     }
@@ -374,6 +396,7 @@ export default function SpellTiles({
     if (!retryFeedback) return
     const wrong = retryFeedback.wrong
     const t = setTimeout(() => {
+      setGroups(retryFeedback.retained)
       setPlaced((prev) => {
         const next = [...prev]
         wrong.forEach((i) => {
@@ -476,6 +499,12 @@ export default function SpellTiles({
             style={{ gridTemplateColumns: `repeat(auto-fit, ${CANDY_TILE_SIZE}px)` }}
           >
             {(showSpace ? [...pool, ' '] : pool).map((letter, i) => {
+              if (isSpent(letter)) {
+                return <div key={i} aria-hidden="true" className="grid place-items-center"
+                  style={{ width: CANDY_TILE_SIZE, height: CANDY_TILE_SIZE }}>
+                  <span className="size-16 rounded-3xl border-2 border-dashed border-violet-200/20" />
+                </div>
+              }
               const isSpace = letter === ' '
               const label = isSpace ? '␣' : letter
               return (
@@ -501,7 +530,9 @@ export default function SpellTiles({
           </div>
         ) : (
           <div className="mt-1 flex w-full flex-wrap items-center justify-center gap-2.5 sm:gap-3">
-            {pool.map((letter, i) => (
+            {pool.map((letter, i) => isSpent(letter) ? (
+              <span key={i} aria-hidden="true" className={`${JELLY_TILE_SIZE_DEFAULT} rounded-3xl border-2 border-dashed border-violet-200/20`} />
+            ) : (
               <JellyButton
                 key={i}
                 preset={poolState.tilePresets[i % poolState.tilePresets.length]}
@@ -512,7 +543,9 @@ export default function SpellTiles({
                 <span className={letter.length > 1 ? 'text-base' : undefined}>{letter}</span>
               </JellyButton>
             ))}
-            {showSpace && (
+            {showSpace && (isSpent(' ') ? (
+              <span aria-hidden="true" className={`${JELLY_TILE_SIZE_DEFAULT} rounded-3xl border-2 border-dashed border-violet-200/20`} />
+            ) : (
               <JellyButton
                 preset="cyan"
                 onClick={() => handlePoolTap(' ')}
@@ -524,7 +557,7 @@ export default function SpellTiles({
                   ␣
                 </span>
               </JellyButton>
-            )}
+            ))}
           </div>
         ))}
 

@@ -6,7 +6,7 @@ import { useAuth, type WordEntry } from '@rosie/core'
 import { FormSelect, PracticeScore, StickerCard } from '@rosie/ui'
 import { Button, Checkbox } from '@rosie/ui/themes'
 import { useWordsContext } from '../WordsContext'
-import PhonicsWord from '../components/words/PhonicsWord'
+import SpellingComparison from '../components/words/SpellingComparison'
 import SpeakButton from '../components/words/SpeakButton'
 import SpellTiles, { type SpellButtonStyle } from '../components/words/SpellTiles'
 import { ExerciseView } from '../grammar/components/ExerciseView'
@@ -222,9 +222,15 @@ function SpellingSession({ prompts, buttonStyle }: { prompts: WordPrompt[]; butt
   const userId = user?.id
   const [questions, setQuestions] = useState(() => makeWordQuestions(prompts, userId))
   const [index, setIndex] = useState(0)
-  const [results, setResults] = useState<boolean[]>([])
+  const [results, setResults] = useState<{ correct: boolean; submitted: string }[]>([])
   const question = questions[index]
-  const result = results[index] ?? null
+  const result = results[index]?.correct ?? null
+
+  useEffect(() => {
+    if (result !== true) return
+    const timer = setTimeout(() => setIndex(index + 1), 500)
+    return () => clearTimeout(timer)
+  }, [index, result])
 
   useEffect(() => {
     if (question?.kind === 'gap' && userId) rememberPhonicsGap(userId, question.answer, question.gap)
@@ -233,7 +239,7 @@ function SpellingSession({ prompts, buttonStyle }: { prompts: WordPrompt[]; butt
   if (!question) {
     return (
       <StickerCard tone="white" className="space-y-3 text-text-primary">
-        <PracticeScore correct={results.filter(Boolean).length} graded={results.length} />
+        <PracticeScore correct={results.filter(item => item.correct).length} graded={results.length} />
         <Button
           type="button"
           onClick={() => {
@@ -256,7 +262,7 @@ function SpellingSession({ prompts, buttonStyle }: { prompts: WordPrompt[]; butt
 
   function submit(value: string) {
     const correct = gap ? gapSpellings(word, answer, gap.mask).includes(value) : isAcceptedSpelling(value, word)
-    setResults((previous) => previous.length === index ? [...previous, correct] : previous)
+    setResults((previous) => previous.length === index ? [...previous, { correct, submitted: value }] : previous)
   }
 
   return (
@@ -276,25 +282,24 @@ function SpellingSession({ prompts, buttonStyle }: { prompts: WordPrompt[]; butt
           {word.explanation || word.chineseDef}
         </p>
       )}
-      <SpellTiles
-        key={index}
-        word={gap ? answer : word.word}
-        entry={word}
-        letterGap={gap ? { mask: gap.mask, mode: 'letters' } : undefined}
-        buttonStyle={buttonStyle}
-        onSubmit={submit}
-        answered={result !== null}
-        isCorrect={result}
-        attempt={result === null ? 'first' : 'done'}
-      />
-      {gap && result !== null && (
-        <p role="status" className="text-center text-[var(--gray-12)]">
-          {result ? '答对了' : '正确拼写'}{' '}
-          <PhonicsWord text={answer} syllables={word.syllables} ipa={word.ipa} className="text-xl font-black" />
-        </p>
+      {result === false ? (
+        <div role="status" className="rounded-2xl bg-slate-950 p-4">
+          <SpellingComparison word={word} submitted={results[index].submitted} gapAnswer={gap ? answer : undefined} />
+        </div>
+      ) : (
+        <SpellTiles
+          key={index}
+          word={gap ? answer : word.word}
+          entry={word}
+          letterGap={gap ? { mask: gap.mask, mode: 'letters' } : undefined}
+          buttonStyle={buttonStyle}
+          onSubmit={submit}
+          answered={result !== null}
+          isCorrect={result}
+          attempt={result === null ? 'first' : 'done'}
+        />
       )}
-      {!gap && result === false && <p role="status" className="text-center text-[var(--gray-12)]">正确拼写为 <strong lang="en">{answer}</strong></p>}
-      {result !== null && (
+      {result === false && (
         <div className="flex justify-end">
           <Button type="button" onClick={() => setIndex(index + 1)}>
             {index + 1 === questions.length ? '查看结果' : '下一题'}
