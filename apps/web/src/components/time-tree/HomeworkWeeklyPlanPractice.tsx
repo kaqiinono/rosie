@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { ImmersiveProvider, useAuth } from '@rosie/core'
-import { englishWeeklyPlansStore, WeeklyPlanSession, WordsProvider, useWordsContext } from '@rosie/english'
+import { englishWeeklyPlansStore, planAssignmentKey, WeeklyPlanSession, WordsProvider, useWordsContext } from '@rosie/english'
 import type { PracticeEntryRow } from '@rosie/tasks'
 import { DarkScope, LoadingOverlay } from '@rosie/ui'
 import { Button, Flex, Select, Text } from '@rosie/ui/themes'
@@ -30,7 +30,8 @@ function PlanPractice({ planId, date }: { planId?: string; date: string }) {
   if (!day) return <Text role="alert">计划中已没有作业绑定的日期（{date}），请在作业设置中更新内容。</Text>
   if (!day.newWordKeys.length) return <Text>这一天没有安排单词。</Text>
   if (entryScopeError) return <Text role="alert">词库读取失败，请关闭后重试。</Text>
-  return <WeeklyPlanSession key={plan.id} initialPlan={plan} vocab={vocab} startDate={date} autoStart embedded onBack={() => {}} />
+  return <WeeklyPlanSession key={plan.id + ':' + planAssignmentKey(plan)} initialPlan={plan} vocab={vocab}
+    startDate={date} autoStart embedded onBack={() => {}} />
 }
 
 type PracticeItem = { row?: PracticeEntryRow | null; href?: string | null }

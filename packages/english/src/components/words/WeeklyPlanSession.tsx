@@ -397,6 +397,8 @@ export default function WeeklyPlanSession({
     kind: 'english_weekly',
     scopeKey: plan.id ?? '',
     getEnvelope: () => {
+      // A missing local revision after an earlier save may have been cleared in another tab.
+      if (latestSessionAt.current) return null
       if (!hasProgress && !quizResultBuffer.current.length) return null
       const stash = buildCurrentStash()
       if (!stash) return null
@@ -507,12 +509,14 @@ export default function WeeklyPlanSession({
 
   const clearPendingSession = useCallback(async () => {
     if (!plan.id) return
-    clearLocalSessionSnapshot(user?.id, plan.id, latestSessionAt.current)
+    const through = latestSessionAt.current ?? planRef.current.pendingSession?.savedAt
+    if (through) clearLocalSessionSnapshot(user?.id, plan.id, through)
+    latestSessionAt.current = undefined
     if (!planRef.current.pendingSession) return
     const updated: WeeklyPlan = { ...planRef.current, pendingSession: undefined }
     planRef.current = updated
     setPlan(updated)
-    if (user) await saveProgressToCloud(user.id, updated, { session: null, through: latestSessionAt.current ?? new Date().toISOString() })
+    if (user && through) await saveProgressToCloud(user.id, updated, { session: null, through })
   }, [user, plan.id])
 
   const stashSession = useCallback(async () => {

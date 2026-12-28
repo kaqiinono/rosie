@@ -392,7 +392,7 @@ export function TodayPlanOverviewCards({
         if (!result.failed) {
           englishWeeklyPlansStore.patchSessionData(owner, plans => plans.map(plan =>
             plan.id === scopeKey && plan.pendingSession?.selectedDate === day &&
-              plan.pendingSession.savedAt === weekly.cloud?.savedAt
+              plan.pendingSession.savedAt === weekly?.cloud?.savedAt
               ? { ...plan, pendingSession: undefined } : plan))
         }
         void englishWeeklyPlansStore.refreshInBackground(owner).catch(() => undefined)

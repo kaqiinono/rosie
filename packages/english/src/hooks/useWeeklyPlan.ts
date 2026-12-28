@@ -17,7 +17,7 @@ const SYSTEM_DEFAULTS = { weekStartDay: 4, newWordsPerDay: 3 }
 const planColumns =
   'id, week_start, unit, lesson, week_start_day, new_words_per_day, plan_data, progress_data, plan_kind'
 
-function planFromRow(row: {
+export function planFromRow(row: {
   id: string
   week_start: string
   unit: string
@@ -44,11 +44,14 @@ function planFromRow(row: {
 }
 
 async function loadAllPlansFromCloud(userId: string): Promise<WeeklyPlan[]> {
+  const readStarted = Date.now()
   const { data, error } = await supabase.from('weekly_plans').select(planColumns)
     .eq('user_id', userId).order('week_start', { ascending: false })
   if (error) throw error
   migrateLegacyPlanPending(userId, 'english_weekly', (data ?? []).map(row => row.id))
-  return (data ?? []).map(planFromRow)
+  const plans = (data ?? []).map(planFromRow)
+  for (const plan of plans) discardChangedPlanDraft(userId, plan, readStarted)
+  return plans
 }
 
 function planProgressData(plan: WeeklyPlan) {
@@ -157,7 +160,7 @@ export function useWeeklyPlan(user: User | null) {
           const previousTime = Date.parse(`${row.updated_at}Z`)
           const updatedAt = new Date(Math.max(Date.now(), Number.isFinite(previousTime) ? previousTime + 1 : 0)).toISOString()
           const progress = plan.planKind === 'daily' ? reconcileDailyPlanProgress(previous, plan, raw) : raw
-          const progressData = { ...progress }
+          const progressData: Record<string, unknown> = { ...progress }
           if (planAssignmentKey(previous) !== planAssignmentKey(plan)) delete progressData[WEEKLY_PLAN_SESSION_META_KEY]
           const write = table.update({ ...fields, updated_at: updatedAt,
             progress_data: progressData,

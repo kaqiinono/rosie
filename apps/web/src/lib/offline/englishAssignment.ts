@@ -32,6 +32,7 @@ export async function clearOfflineEnglishDraft(owner: string, draft: NonNullable
 }
 
 export async function discardReplacedEnglishPack(owner: string, plan: WeeklyPlan) {
+  if (typeof indexedDB === 'undefined') return
   const round = (await readOfflineState(owner))?.pack?.english
   if (!round || round.planId !== plan.id || matchesOfflinePlan(round, plan, round.day)) return
   await updateOfflineState(owner, state => {

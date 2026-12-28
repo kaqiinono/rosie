@@ -108,5 +108,8 @@ A successful server plan-list read may migrate only legacy drafts whose plan IDs
 to the reader. Unowned drafts are ignored. English weekly drafts share the local envelope
 and update only the weekly plan's session metadata using the current plan revision.
 Cloud uploads retain the answer's saved time and rejected uploads remain unsynced.
+For a scheduled English plan, `weeklyPendingForDay` captures the local and cloud revisions
+for the selected date. A reset rechecks both revisions and can remove a cloud-only draft.
+Weekly uploads compare the stored assignment key with the latest schedule on every retry.
 Completed drafts with `awaitingSettlement` survive midnight. Pass the acknowledged
 `savedAt` when clearing so an older response cannot erase a newer local revision.

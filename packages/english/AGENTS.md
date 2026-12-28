@@ -492,6 +492,9 @@ primitive with a normalized initial region and inline preview. No direct exams/E
 - **计划日期与暂存** — 单日任务、多日排期和复习以北京时间为准。使用
   `weeklyPlanForDate` 选择指定日期优先的单日任务。周计划本地暂存同时绑定用户与计划 ID，
   云端只更新 `progress_data.__rosie_session`，冲突重试保留其他进度。自适应练习按轮次续做。
+  日计划和多日计划的在线暂存与离线题包共用 `planAssignmentKey`，覆盖每日词表、课程、词条绑定和题型。
+  修改范围后移除不匹配的暂存，保留已提交记录及离线结算队列。只改名称不影响续练。
+  首题未作答、首张词卡未翻页时不自动暂存，主动暂存仍可用。今日计划按账号、计划和练习日期清除。
   `WeeklyPlanSession` 管理选中日期、练习、暂存恢复与结算。`WeeklyPlanDayGrid` 按排期累计去重后的必记词和预习词，自适应多日混合计划显示累计解锁数，
   再次点选同一天时返回空选择。`WeeklyPlanActions` 根据当天进度与计划类型显示练习入口，只回传所选子任务。
 - **`utils/`** — `english-helpers` (`wordKey`/`shuffle`/`parseWordRows`; re-exports

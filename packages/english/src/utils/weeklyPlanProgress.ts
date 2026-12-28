@@ -1,5 +1,6 @@
 import { exchangeDayCodes, exchangePracticeCodes, exchangeSessionCodes } from './englishQuizCodec'
 import { serializePlanDataForSupabase } from './weeklyPlanPayload'
+import { configuredDayWords } from './english-helpers'
 import type {
   WeekDayProgress,
   WeekCompletion,
@@ -33,6 +34,8 @@ export function isValidSessionStash(x: unknown): x is WeeklyPlanSessionStash {
   return (
     o.version === 3 &&
     typeof o.savedAt === 'string' &&
+    Number.isFinite(Date.parse(o.savedAt)) &&
+    (o.dailyAssignment === undefined || typeof o.dailyAssignment === 'string') &&
     (o.phase === 'study' || o.phase === 'quiz') &&
     typeof o.selectedDate === 'string' &&
     typeof o.subTask === 'string' &&
@@ -98,14 +101,9 @@ export function planAssignmentKey(plan: WeeklyPlan) {
 export function planSessionKeys(plan: WeeklyPlan, date: string) {
   const index = plan.days.findIndex(day => day.date === date)
   if (index < 0) return new Set<string>()
-  const keys = new Set(plan.practice ? plan.days[index].newWordKeys
-    : plan.days.slice(0, index + 1).flatMap(day => day.newWordKeys))
-  if (plan.practice?.mode === 'adaptive' && [...keys].some(key => plan.wordKinds?.[key] !== 'preview')) {
-    for (const day of plan.days) {
-      for (const key of day.newWordKeys) if (plan.wordKinds?.[key] === 'preview') keys.add(key)
-    }
-  }
-  return keys
+  if (!plan.practice) return new Set(plan.days.slice(0, index + 1).flatMap(day => day.newWordKeys))
+  const { required, preview } = configuredDayWords(plan, date)
+  return new Set([...required, ...preview])
 }
 
 /** Older configured rounds recorded only the preview schedule. Check their actual slots too. */
@@ -125,10 +123,12 @@ export function sessionMatchesPlan(plan: WeeklyPlan, snap: WeeklyPlanSessionStas
   return !snap.dailyAssignment
 }
 
-export function discardChangedPlanDraft(userId: string, plan: WeeklyPlan) {
+export function discardChangedPlanDraft(userId: string, plan: WeeklyPlan, readStarted = Date.now()) {
   if (!plan.id) return
   const local = readLocalPending(userId, 'english_weekly', plan.id, todayStr(), true)
-  if (local && !local.awaitingSettlement && isValidSessionStash(local.stash) && !sessionMatchesPlan(plan, local.stash)) {
+  if (!local || local.awaitingSettlement || Date.parse(local.savedAt) > readStarted || !isValidSessionStash(local.stash)) return
+  // A previously acknowledged copy can have been cleared or settled on another device.
+  if ((!plan.pendingSession && local.syncedAt === local.savedAt) || !sessionMatchesPlan(plan, local.stash)) {
     clearLocalSessionSnapshot(userId, plan.id, local.savedAt)
   }
 }
@@ -161,12 +161,13 @@ export function pickBestPendingSnapshot(
   userId: string | null | undefined,
   planId: string | undefined,
   cloud?: WeeklyPlanSessionStash | null,
-  plan?: WeeklyPlan,
+  plan?: WeeklyPlan | string,
+  allowEarlier = typeof plan === 'object' && Boolean(plan.practice),
 ): WeeklyPlanSessionStash | null {
   if (!userId) return null
-  const allowEarlier = Boolean(plan?.practice)
   const cached = loadLocalSessionSnapshot(userId, planId, allowEarlier)
-  const valid = (snap: WeeklyPlanSessionStash) => !plan || sessionMatchesPlan(plan, snap)
+  const valid = (snap: WeeklyPlanSessionStash) => typeof plan === 'object'
+    ? sessionMatchesPlan(plan, snap) : matchesAssignment(snap.dailyAssignment, plan)
   const local = cached && valid(cached) ? cached : null
   const cloudValid =
     cloud && isValidSessionStash(cloud) && (allowEarlier || isStashFromToday(cloud)) &&

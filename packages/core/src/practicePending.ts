@@ -465,7 +465,8 @@ export function listTodayPendingBySubject(
 export function weeklyAssignmentKey(raw: unknown): string {
   const data = (Array.isArray(raw) ? { days: raw } : raw ?? {}) as Record<string, unknown>
   const { days, practice, wordKinds, dailyLessonModes, dailyWordEntryIds, previewLessonKeys } = data
-  return JSON.stringify({ days, practice, wordKinds, dailyLessonModes, dailyWordEntryIds, previewLessonKeys },
+  const lessons = (data.dailySelection as { lessons?: unknown } | undefined)?.lessons
+  return JSON.stringify({ days, lessons, practice, wordKinds, dailyLessonModes, dailyWordEntryIds, previewLessonKeys },
     (_key, value: unknown) => value && typeof value === 'object' && !Array.isArray(value)
       ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0))
       : value)
@@ -480,6 +481,9 @@ export async function patchWeeklyPendingSession(
   if (!Number.isFinite(incoming)) throw new Error('无效的备份时间。')
   const saved = await patchWeeklyPlanCloudProgress(userId, planId, (progress, planData) => {
     const assignment = (stash as WeeklyPlanSessionStash | null)?.dailyAssignment
+    if (stash && readLocalPending(userId, 'english_weekly', planId, todayStr(), true)?.savedAt !== through) {
+      throw new Error('本机暂存已清除或更新。')
+    }
     if (assignment?.startsWith('{') && assignment !== weeklyAssignmentKey(planData)) {
       throw new Error('英语计划已修改，请重新打开练习。')
     }
@@ -526,9 +530,9 @@ async function clearConfirmedPending(userId: string, { kind, scopeKey, envelope,
   if (kind === 'english_weekly') {
     let firstSession: unknown
     const saved = await patchWeeklyPlanCloudProgress(userId, scopeKey, progress => {
-      const session = progress[WEEKLY_SESSION_META_KEY] as { savedAt?: string; awaitingSettlement?: boolean } | undefined
+      const session = progress[WEEKLY_SESSION_META_KEY] as { savedAt?: string; selectedDate?: string; awaitingSettlement?: boolean } | undefined
       if (!session) return null
-      if (weekly && (session as WeeklyPlanSessionStash).selectedDate !== weekly.day) return null
+      if (weekly && session.selectedDate !== weekly.day) return null
       if (weekly?.cloud && !sameDraftData(weekly.cloud, session)) throw changed
       // Retry unrelated plan edits only. A replacement session needs a fresh confirmation.
       firstSession ??= session
