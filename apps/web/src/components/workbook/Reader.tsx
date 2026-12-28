@@ -1,20 +1,26 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import dynamic from 'next/dynamic'
 import { supabase, useAuth } from '@rosie/core'
 import { useWritingOptions, WritingOptionsProvider } from '@rosie/chinese/writing-options'
 import { PageShell } from '@rosie/ui'
 import { Button } from '@rosie/ui/themes'
-import { bookByPage, pageByKey, shelfHref, type Page } from '@rosie/workbook'
+import { bookByPage, mathQuestions, pageByKey, shelfHref, type Page } from '@rosie/workbook'
 import { Session } from '../workbook-preview/WorkbookPreview'
 import { cells, fresh, nextStrokeQuestion, type Practice } from '../workbook-preview/practice'
 import { buildSheet, readerImage } from './material'
 import { waitForWorkbookSave, type Target } from './SaveIndicator'
 
-export default function Reader({pageKey,focus}: {pageKey:string; focus:number}) {
+const MathReader = dynamic(()=>import('./MathReader'))
+
+export default function Reader({pageKey,focus,mode}: {pageKey:string; focus:number; mode?:string}) {
   const {user} = useAuth()
   const page = pageByKey.get(pageKey)
   if (!page || !user) return null
+  const questions = mathQuestions(page)
+  if (questions) return <MathReader key={user.id+pageKey+':'+(mode??'')} owner={user.id} page={page}
+    questions={questions} mode={mode}/>
   return <WritingOptionsProvider>
     <Load key={user.id+pageKey+':'+focus} owner={user.id} page={page} focus={focus}/>
   </WritingOptionsProvider>

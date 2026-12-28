@@ -7,7 +7,9 @@ import type { HandwritingStroke } from './HandwritingField'
 import { Button, Flex, IconButton } from './themes'
 
 /** Original ink shared by previews and exams. A completed stroke commits without a confirmation popover. */
-export function InlineHandwritingPad({ label, strokes, onChange, readOnly, word = false, onDrawingChange, canvasSize, onKeyboardRequest, landscape = false, fullWidth = false, crossGuides = false, maxStrokes = 250, trailingAction, compactTools = false }: {
+export function InlineHandwritingPad({ label, strokes, onChange, readOnly, word = false, onDrawingChange, canvasSize, onKeyboardRequest, landscape = false, fullWidth = false, crossGuides = false, maxStrokes = 250, trailingAction, compactTools = false, guide }: {
+  /** Static SVG under the ink, in canvas coordinates. */
+  guide?: ReactNode
   label: string; strokes: readonly HandwritingStroke[]; onChange: (strokes: readonly HandwritingStroke[]) => void
   readOnly: boolean; word?: boolean; onDrawingChange: (drawing: boolean) => void
   canvasSize?: { width: number; height: number }
@@ -150,9 +152,9 @@ export function InlineHandwritingPad({ label, strokes, onChange, readOnly, word 
             if (crossGuides) watchStroke(event.currentTarget, event.pointerId, event.pointerType)
             show([...ink.current, [point(event)]])
           }} onPointerMove={event => move(event, Date.now())} onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={finish}>
-          {crossGuides
+          {guide ?? (crossGuides
             ? <path d={`M0 ${height / 2}H${width} M${width / 2} 0V${height}`} stroke="var(--gray-6)" strokeWidth={compact ? 4 : 2} strokeDasharray="14 10" />
-            : <line x1="8" y1={height * 0.775} x2={width - 8} y2={height * 0.775} stroke="var(--gray-5)" strokeDasharray="6 6" />}
+            : <line x1="8" y1={height * 0.775} x2={width - 8} y2={height * 0.775} stroke="var(--gray-5)" strokeDasharray="6 6" />)}
           <g fill="none" stroke="currentColor" strokeWidth={crossGuides ? 12 : 7} strokeLinecap="round" strokeLinejoin="round">
             {draft.map((stroke, index) => stroke.length === 1
               ? <circle key={index} cx={stroke[0].x} cy={stroke[0].y} r="3.5" fill="currentColor" stroke="none" />

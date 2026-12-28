@@ -1,4 +1,7 @@
 import catalog from './catalog.json'
+import { mathReviewBook,mathQuestions } from './math-review'
+export { mathReviewBook,mathQuestions } from './math-review'
+export type { ReviewQuestion,ReviewFigure,ReviewField } from './math-review'
 export { mathChoices, pageChoices } from './choices'
 export type { WorkbookChoice } from './choices'
 export { pageNotes, regionPolicy } from './corrections'
@@ -49,12 +52,12 @@ function splitByStage({groupStages,...book}: CatalogBook): Book[] {
   return Array.from(groups,([stage,pages])=>({...book,stage,pages}))
 }
 
-export const books = (catalog as CatalogBook[]).flatMap(splitByStage)
+export const books = [...(catalog as CatalogBook[]).flatMap(splitByStage),mathReviewBook]
 export const pages = books.flatMap(book => book.pages)
 export const pageByKey = new Map(pages.map(page => [page.key,page]))
 export const bookByPage = new Map(books.flatMap(book => book.pages.map(page => [page.key,book] as const)))
 export const shelfHref = (book: Book) => '/workbook?book='+book.id+'&stage='+book.stage
-export const pageLabel = (page: Page) => page.group + ' · P' + page.page
+export const pageLabel = (page: Page) => mathQuestions(page) ? page.group : page.group + ' · P' + page.page
 export const isGuide = (page:Page) => ['g2a-sprint-3','g2a-sprint-5','g2a-sprint-7','g2a-sprint-9','g2a-sprint-13','g2a-sprint-15'].includes(page.key)
 
 // records 按最近保存时间倒序。续练时保留上次未交的页，交完再顺序找下一页，最后补前面的漏页。

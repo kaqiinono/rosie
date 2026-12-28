@@ -44,7 +44,7 @@ export function chineseAnswers(sheet: Sheet, practice: Practice, statuses: Statu
   return { cloudAnswers: answers }
 }
 
-function queue(target: Target, sheet: Sheet, notify:(label:string)=>void, onSaved?: (practice: Practice)=>void) {
+function queue(target: Target, sheet: Sheet | undefined, notify:(label:string)=>void, onSaved?: (practice: Practice)=>void) {
   let revision = target.revision
   let wrong = target.wrong
   let draft: Snapshot | undefined
@@ -52,7 +52,9 @@ function queue(target: Target, sheet: Sheet, notify:(label:string)=>void, onSave
   let saving = false
   let conflict = false
   let last = target.initial
+  let scratchTimer: ReturnType<typeof setTimeout> | undefined
   function flush() {
+    clearTimeout(scratchTimer)
     if (conflict) return
     if (draft) {
       waiting = draft
@@ -75,13 +77,13 @@ function queue(target: Target, sheet: Sheet, notify:(label:string)=>void, onSave
       while (waiting) {
         const item: Snapshot = waiting
         const {practice,statuses} = item
-        const summary = progress(statuses,practice.checked,wrong)
+        const summary = progress(statuses,practice.checked,practice.mathReview?.wrong ?? wrong)
         // 离开时仍在运行的识别任务不能随笔迹恢复。
         const answers = Object.fromEntries(Object.entries(practice.answers).map(([key,a]) => [key,a?.reading ? {...a,reading:false} : a]))
         const reviews = Object.fromEntries(Object.entries(practice.reviews).filter(([,r])=> !r?.pending))
         const {data:{session}} = await supabase.auth.getSession()
         if (session?.user.id !== target.owner) throw Error('account')
-        const rewards = bookByPage.get(target.page.key)?.subject === '语文' ? chineseAnswers(sheet,practice,statuses) : {}
+        const rewards = sheet && bookByPage.get(target.page.key)?.subject === '语文' ? chineseAnswers(sheet,practice,statuses) : {}
         const {data,error} = await supabase.rpc('save_workbook_page',{
           p_page:target.page.key,p_revision:revision,p_attempt:{...practice,answers,reviews,...rewards},p_summary:summary,
         })
@@ -109,6 +111,20 @@ function queue(target: Target, sheet: Sheet, notify:(label:string)=>void, onSave
       if (conflict || last===item.practice) return
       const previous = last
       last = item.practice
+      if (last.scratch !== previous.scratch && last.answers === previous.answers && last.checked === previous.checked) {
+        draft = item
+        clearTimeout(scratchTimer)
+        scratchTimer = setTimeout(flush,1500)
+        if (!waiting) notify('草稿待同步')
+        return
+      }
+      if (!sheet) {
+        draft = item
+        if (last.index !== previous.index || last.checked !== previous.checked ||
+          last.mathReview !== previous.mathReview) flush()
+        else if (!waiting) notify('本题作答中')
+        return
+      }
       // 只浏览题目不重写成绩。笔迹和本地识别结果只替换内存草稿。
       if (!draft && last.answers === previous.answers && last.checked === previous.checked && last.reviews === previous.reviews) {
         if (!waiting) onSaved?.(last)
@@ -133,7 +149,7 @@ function queue(target: Target, sheet: Sheet, notify:(label:string)=>void, onSave
   }
 }
 
-export function SaveIndicator({target,sheet,practice,statuses,onSaved}: Snapshot & {target:Target;sheet:Sheet;onSaved?:(practice:Practice)=>void}) {
+export function SaveIndicator({target,sheet,practice,statuses,onSaved}: Snapshot & {target:Target;sheet?:Sheet;onSaved?:(practice:Practice)=>void}) {
   const [label,setLabel] = useState(target.revision ? '已同步' : '切题时保存')
   const [writer] = useState(() => queue(target,sheet,setLabel,onSaved))
   const latest = useRef(statuses)

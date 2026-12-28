@@ -637,7 +637,10 @@ export function applyEraserAt(
 ): ScratchObject[] {
   const result: ScratchObject[] = []
   for (const obj of objects) {
-    if (isFreehandObject(obj)) {
+    // 题图上可以擦掉笔迹。要移除图片，用选区的删除操作。
+    if (obj.kind === 'image') {
+      result.push(obj)
+    } else if (isFreehandObject(obj)) {
       result.push(...eraseFreehandAt(obj, cx, cy, radius, createId))
     } else if (shapeHitByEraser(obj, cx, cy, radius)) {
       // 图形整块擦除

@@ -36,10 +36,11 @@ type Props = {
   onSentence: (cell: Cell, paper: SentencePaper) => void
   onText: (cell: Cell, text: string) => void
   onCheck: () => void
+  onRetry?: () => void
   onMark?: (result: '正确' | '错误') => void
 }
 
-export default function AnswerEditor({ parent, sheet, practice, status, navigation, disabled, givenVisible, onReveal, onActivate, onWrite, onSentence, onText, onCheck, onMark }: Props) {
+export default function AnswerEditor({ parent, sheet, practice, status, navigation, disabled, givenVisible, onReveal, onActivate, onWrite, onSentence, onText, onCheck, onRetry, onMark }: Props) {
   const { allowChallenge,showMarks } = useWritingOptions()
   const { index,active,answers } = practice
   const q = sheet.questions[index]
@@ -65,6 +66,11 @@ export default function AnswerEditor({ parent, sheet, practice, status, navigati
   const reason = (review?.result === '正确' && status === '答对了') || (review?.result === '错误' && status === '再想想') ||
     (review?.result === '待复核' && status === '待复核') ? review?.reason : undefined
   const feedback = checked && (status === '答对了' || status === '再想想' || status === '待复核')
+  const showFeedback = feedback && (!q.reviewOnly || !!q.solution)
+  const inlineCells = !sheet.readingPage && q.fields.every(field => field.kind === 'digit' || field.kind === 'op' || field.kind === 'choice')
+  const resultBadge = checked && status !== '选写' && <Badge size="3"
+    color={status === '答对了' ? 'green' : status === '再想想' ? 'red' : 'orange'}>{status}</Badge>
+  const comment = review?.self ? '对照答案自评' : reason ? 'AI 评语 · ' + reason : undefined
   const keys = options ?? (kind === 'op' ? ['+','−','×','÷'] : '1234567890'.split(''))
   if (parent && review?.manualId) return <div className="space-y-3 text-center">
     <p role="status" className="font-bold">{review.reason || status}</p>
@@ -144,7 +150,7 @@ export default function AnswerEditor({ parent, sheet, practice, status, navigati
     {variable && <p className="text-center text-sm text-text-secondary">
       每个编号写一个词。认准后会自动跳格，词写完了可以直接点下一个编号，多余的格子可以留空。
     </p>}
-    {kind !== 'sentence' && <div className="flex flex-wrap items-center justify-center gap-1.5" aria-label="答题格">
+    {!inlineCells && kind !== 'sentence' && <div className="flex flex-wrap items-center justify-center gap-1.5" aria-label="答题格">
       {list.map((c,i) => {
         if (c.given) return <Button key={c.key} size="3" color="teal" variant={i === active ? 'solid' : 'soft'}
           aria-label={`第${i+1}格 选写 ${givenVisible(c) ? c.given : ''}`} aria-pressed={i === active}
@@ -223,17 +229,21 @@ export default function AnswerEditor({ parent, sheet, practice, status, navigati
     </div> : <div className="flex flex-wrap items-center justify-center gap-4">
       {!options && <div className="w-44 max-w-full text-blue-800">{pad}</div>}
       <div className="flex max-w-full flex-col items-center gap-3">
-        <div className="text-text-secondary text-sm font-bold" aria-live="polite">
+        <div className={inlineCells && text && (entry?.confirmed || !entry?.strokes.length) ? 'sr-only' : 'text-text-secondary text-sm font-bold'} aria-live="polite">
           {options ? '点选答案' : entry?.reading ? '正在识别…' : text ? (entry?.strokes.length && !entry.confirmed ? '识别为 ' : '已填 ') + text :
             entry?.strokes.length ? '可以检查、重写或直接输入' :
             cell.field.optionalTens ? '一位数只填一格，另一格可以跳过' :
             '一格写一个' + (kind === 'op' ? '符号' : '数字')}
         </div>
         <div className={options ? 'flex flex-wrap justify-center gap-2' : 'grid grid-cols-4 gap-2'}>
-          {keys.map(key => <Button key={key} size="3" variant={text === key ? 'solid' : 'soft'} color="blue"
+          {keys.map(key => <Button key={key} size="3" variant={text === key ? 'solid' : 'soft'} color="blue" aria-pressed={text === key}
             disabled={drawing} onClick={() => choose(key)}>{key}</Button>)}
         </div>
         <div className="flex items-center gap-2">
+          {inlineCells && liveFields && !!entry?.strokes.length && text && <Button variant="soft" color="gray"
+            disabled={drawing} aria-expanded={editing === cell.key} onClick={() => activate(active, editing !== cell.key)}>
+            {editing === cell.key ? '收起候选' : '改选'}
+          </Button>}
           {(!liveFields || !entry?.strokes.length) && <Button variant="ghost" color="gray" disabled={drawing || !entry} onClick={() => onWrite(cell,[])}>
             <Eraser size={16}/> 清空
           </Button>}
@@ -273,9 +283,7 @@ export default function AnswerEditor({ parent, sheet, practice, status, navigati
       </Button>}
       {compactActions && parentButton}
     </>, compactActions)}
-    {checked && status !== '选写' && <div className="text-center" role="status">
-      <Badge size="3" color={status === '答对了' ? 'green' : status === '再想想' ? 'red' : 'orange'}>{status}</Badge>
-    </div>}
+    {resultBadge && !showFeedback && <div className="text-center" role="status">{resultBadge}</div>}
     {list.map((c,i) => c.given && <div key={c.key} className="flex flex-wrap items-center justify-center gap-2 text-sm font-bold">
       <span>第 {i+1} 格{givenVisible(c) && ' · ' + c.given}</span>
       {showMarks && <Badge color="teal">{givenVisible(c) ? '已给出' : '选写'}</Badge>}
@@ -295,14 +303,37 @@ export default function AnswerEditor({ parent, sheet, practice, status, navigati
     {checked && status === '换个算式' && <p className="text-center font-bold text-orange-800">
       {q.distinctMethod ? '试试先补齐再减，或者先分组再加。只交换数字的位置还是同一种方法。' : '这道算式写过了，试试交换两个乘数。'}
     </p>}
-    {feedback && q.reviewOnly && q.reference && <p className="text-center font-bold">参考写法　{q.reference}</p>}
-    {feedback && !q.reviewOnly && <StickerCard variant="soft" tone={status === '答对了' ? 'mint' : 'paper'} size="sm" role="status">
-      <p className="mb-1 text-center text-sm">{fixed?.correct === false ? '先订正段数，再核对颜色词' : review?.self ? '对照答案自评' : reason ? 'AI 评语 · ' + reason : status === '待复核' ? '暂未判定' : '按题目答案规则判分'}</p>
-      {sheet.readingPage ? <ReadingSolution page={sheet.readingPage} question={q}/> :
-      <p className="text-center font-bold">{q.distinctFrom !== undefined
-        ? '两行示例（可交换顺序）　' + sheet.questions[q.distinctFrom].reference + ' 和 ' + q.reference
-        : (q.open ? '参考示例　' : '参考答案　') + q.reference}</p>}
-      {status === '待复核' && <p className="mt-1 text-center text-sm">还有其他答法，这题先不计分。</p>}
+    {feedback && !showFeedback && q.reference && <p className="text-center font-bold">参考写法　{q.reference}</p>}
+    {showFeedback && <StickerCard variant="soft" tone={status === '答对了' ? 'mint' : 'paper'} size="sm"
+      className={q.solution ? 'mx-auto max-w-2xl space-y-3' : 'mx-auto w-fit max-w-full space-y-2'}>
+      <div className="flex flex-wrap items-center justify-center gap-3">
+        <div role="status" className="flex min-w-0 flex-wrap items-center justify-center gap-x-3 gap-y-1">
+          {resultBadge}
+          {!sheet.readingPage && q.reference && <p className="min-w-0 text-center">
+            <span className="mr-2 text-sm text-text-secondary">
+              {q.distinctFrom !== undefined ? '两行示例（可交换顺序）' : q.open ? '参考示例' : '参考答案'}
+            </span>
+            <strong>{q.distinctFrom !== undefined && sheet.questions[q.distinctFrom].reference + ' 和 '}{q.solution?.answer ?? q.reference}</strong>
+          </p>}
+        </div>
+        {status === '再想想' && onRetry && <Button color="orange" variant="soft" disabled={drawing || disabled}
+          aria-label="清空这题重新练" onClick={onRetry}><Eraser size={15}/>重新练习</Button>}
+      </div>
+      {q.solution && <section className="space-y-2 border-t-2 border-kid-line pt-3 text-left">
+        <h3 className="font-bold">解题思路</h3>
+        <ol className="space-y-2">
+          {q.solution.steps.map((step,i) => <li key={i} className="flex items-baseline gap-2 leading-7">
+            <Badge size="2" color="blue">{i+1}</Badge>
+            <span>{step}</span>
+          </li>)}
+        </ol>
+        {q.solution.correction && <p className="text-sm leading-6 text-orange-800">
+          <strong>核对提示　</strong>{q.solution.correction}
+        </p>}
+      </section>}
+      {comment && <p className="text-center text-sm">{comment}</p>}
+      {sheet.readingPage && <ReadingSolution page={sheet.readingPage} question={q}/>}
+      {status === '待复核' && !q.reviewOnly && <p className="mt-1 text-center text-sm">还有其他答法，这题先不计分。</p>}
       {q.open && onMark && fixed?.correct !== false && <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
         {fixed ? '对照后自评颜色词' : '对照后自评'}
         <Button disabled={disabled} color="green" variant="soft" onClick={() => onMark('正确')}>答对了</Button>

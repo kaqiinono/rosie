@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { matchesInkStrokeCount } from '@rosie/chinese'
-import { advanceHanzi, assess, autoCheck, canAutoCheck, canAdvanceHanzi, cells, forCheck, fresh, nextAutoQuestion, nextReadingBlank,
+import { advanceHanzi, assess, autoCheck, canAutoCheck, canAdvanceHanzi, cells, clearScratch, forCheck, fresh, nextAutoQuestion, nextReadingBlank, setScratch,
   type Cell, type Entry, type Practice, type SentencePaper } from './practice'
 import { recognizeField } from './recognition'
 import { Paddle, type OcrStatus } from './paddle'
@@ -9,7 +9,7 @@ import { needsReview, reviewQuestion } from './cloudReview'
 
 type Change = (practice: Practice) => Practice
 
-export function usePractice(page: number, owner: string, sheets: Sheet[], initial?: Practice, autoSkip = true, single = false) {
+export function usePractice(page: number, owner: string, sheets: Sheet[], initial?: Practice, autoSkip = true, manualNext = false) {
   const [book,setBook] = useState(() => sheets.map((_,i) => i === page && initial ? initial : fresh()))
   // Reading answers and scans of entire regions require separate permission for this page.
   const [permittedSheet, setPermittedSheet] = useState<Sheet>()
@@ -44,7 +44,7 @@ export function usePractice(page: number, owner: string, sheets: Sheet[], initia
   useEffect(() => {
     const request = autoRequest.current
     const { index, checked, answers } = practice
-    if (single || request?.page !== page || request.index !== index || !checked[index] ||
+    if (manualNext || request?.page !== page || request.index !== index || !checked[index] ||
         assess(sheet,index,answers) !== '答对了') return
     const next = nextAutoQuestion(sheet,practice,autoSkip)
     if (next < 0) return
@@ -55,7 +55,7 @@ export function usePractice(page: number, owner: string, sheets: Sheet[], initia
       window.scrollTo({ top: 0 })
     }, 500)
     return () => window.clearTimeout(timer)
-  }, [practice, page, sheet, autoSkip, single])
+  }, [practice, page, sheet, autoSkip, manualNext])
 
   function update(change: Change) {
     setBook(prev => prev.map((item,i) => i === page ? change(item) : item))
@@ -82,7 +82,7 @@ export function usePractice(page: number, owner: string, sheets: Sheet[], initia
     })
     const changes = Object.fromEntries(field.map((c,i) => [c.key,entries[i]]))
     const automatic = canAutoCheck(question) && (addedStroke || !!next?.confirmed)
-    if (automatic) autoRequest.current = { page, index: cell.question }
+    if (automatic && !manualNext) autoRequest.current = { page, index: cell.question }
     update(prev => {
       const checked = { ...prev.checked, [cell.question]: !!question.stroke && !!next?.text }
       sheets[page].questions.forEach((q,i) => {
@@ -198,6 +198,8 @@ export function usePractice(page: number, owner: string, sheets: Sheet[], initia
 
   return {
     markParent,
+    writeScratch: (objects: NonNullable<Practice['scratch']>[number]) =>
+      update(prev=>setScratch(prev,practice.index,objects)),
     practice, check, stop, ocr, cancelAdvance,
     allowPageReview, setAllowPageReview: (allow: boolean) => setPermittedSheet(allow ? sheets[page] : undefined),
     finishGuide: () => update(prev => ({...prev,checked:{0:true},reviews:{0:{read:true}}})),
@@ -207,7 +209,7 @@ export function usePractice(page: number, owner: string, sheets: Sheet[], initia
       const questions = sheets[page].questions
       for (const c of cells(questions[prev.index],prev.index)) if (!c.given) delete answers[c.key]
       questions.forEach((q,i) => { if (q.distinctFrom === prev.index) checked[i]=false })
-      return { ...prev,active:0,answers,checked,reviews:{...prev.reviews,[prev.index]:undefined} }
+      return { ...clearScratch(prev,[prev.index]),active:0,answers,checked,reviews:{...prev.reviews,[prev.index]:undefined} }
     }),
     mark: (result: '正确' | '错误') => update(prev => sheets[page].questions[prev.index].reviewOnly ? prev : ({
       ...prev, checked: { ...prev.checked, [prev.index]: true },

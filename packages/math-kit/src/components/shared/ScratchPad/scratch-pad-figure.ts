@@ -30,6 +30,15 @@ export function loadHtmlImage(src: string): Promise<HTMLImageElement> {
   })
 }
 
+/** Copy a laid-out figure at paper scale, independent of the viewport's CSS zoom. */
+export async function copyPaperFigure(element: HTMLElement) {
+  const src = await toPng(element, {
+    width: element.offsetWidth, height: element.offsetHeight,
+    backgroundColor: '#ffffff', pixelRatio: 2, skipFonts: true,
+  })
+  return loadHtmlImage(src)
+}
+
 export async function rasterizeSvgElement(
   svg: SVGSVGElement,
 ): Promise<{ src: string; width: number; height: number } | null> {

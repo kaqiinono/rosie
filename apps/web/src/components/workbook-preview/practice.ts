@@ -1,6 +1,7 @@
 import type { HandwritingStroke } from '@rosie/ui'
 import type { Evidence } from '@rosie/chinese/review-material'
 import type { Summary } from '@rosie/workbook'
+import type { ScratchObject } from '@rosie/math-kit/components/shared/ScratchPad/scratch-pad-types'
 import type { Field, Question, Rect, Sheet } from './sheets'
 
 export type Cell = {
@@ -60,6 +61,8 @@ export const rubric = 2
 export const selfMarked = (review?: Review) => review?.self || (review?.rubric === undefined && review?.reason === '对照答案自评')
 export const hasCurrentReview = (review?: Review, version = rubric) => !!review?.result && (!!review.manualId || selfMarked(review) || review.rubric === version)
 export type Practice = {
+  scratch?: Record<number,ScratchObject[]>
+  mathReview?: { wrong: number[]; retry?: number[] }
   // Missing on pre-correction saves. Snapshot their original score once, never duplicate ink.
   priorSummary?: Summary | null
   dailyScope?: true
@@ -71,6 +74,20 @@ export type Practice = {
 }
 export function fresh(): Practice {
   return { answers: {}, checked: {}, reviews: {}, index: 0, active: 0, priorSummary: null }
+}
+
+export function setScratch(p:Practice,index:number,objects:ScratchObject[]):Practice {
+  const scratch = {...p.scratch}
+  if (objects.length) scratch[index]=objects
+  else delete scratch[index]
+  return {...p,scratch}
+}
+
+export function clearScratch(p:Practice,questions:number[]):Practice {
+  if (!questions.some(i=>p.scratch?.[i])) return p
+  const scratch = {...p.scratch}
+  for (const i of questions) delete scratch[i]
+  return {...p,scratch}
 }
 
 export function cells(q: Question, question: number): Cell[] {

@@ -161,9 +161,15 @@ export function useScratchPad(
     scrollableSurface?: boolean
     /** The plan workspace supplies the paper beneath the transparent drawing layer. */
     paperBackground?: boolean
+    /** Fixed-size paper scaled inside a separate scrolling viewport. */
+    paperViewport?: React.RefObject<HTMLDivElement | null>
+    /** Resolve local figure references without persisting image bytes or object URLs. */
+    loadFigure?: (src: string) => Promise<HTMLImageElement>
   },
 ) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const viewportRef = options?.paperViewport
+  const loadFigure = options?.loadFigure ?? loadHtmlImage
   const containerRef = useRef<HTMLDivElement>(null)
   const imageCacheRef = useRef<Map<string, HTMLImageElement>>(new Map())
   const pendingImageLoadsRef = useRef<Set<string>>(new Set())
@@ -289,7 +295,7 @@ export function useScratchPad(
     if (cached?.complete && cached.naturalWidth > 0) return
     if (pendingImageLoadsRef.current.has(src)) return
     pendingImageLoadsRef.current.add(src)
-    void loadHtmlImage(src)
+    void loadFigure(src)
       .then((img) => {
         imageCacheRef.current.set(src, img)
         onReady()
@@ -298,7 +304,7 @@ export function useScratchPad(
       .finally(() => {
         pendingImageLoadsRef.current.delete(src)
       })
-  }, [])
+  }, [loadFigure])
 
   const paint = useCallback(() => {
     const canvas = canvasRef.current
@@ -396,8 +402,8 @@ export function useScratchPad(
     const container = containerRef.current
     if (!canvas || !container) return
     const viewport = container.getBoundingClientRect()
-    let surfaceW = viewport.width
-    let surfaceH = viewport.height
+    let surfaceW = viewportRef ? container.clientWidth : viewport.width
+    let surfaceH = viewportRef ? container.clientHeight : viewport.height
     if (options?.scrollableSurface && viewport.width > 0 && viewport.height > 0) {
       const expanded = computeScratchSurfaceSize(viewport.width, viewport.height)
       // Reopening the question narrows the paper. Keep ink outside the new viewport reachable.
@@ -424,7 +430,7 @@ export function useScratchPad(
     canvas.style.width = `${surfaceW}px`
     canvas.style.height = `${surfaceH}px`
     paint()
-  }, [paint, options?.scrollableSurface, options?.paperBackground])
+  }, [paint, options?.scrollableSurface, options?.paperBackground, viewportRef])
 
   useEffect(() => {
     resizeCanvas()
@@ -491,15 +497,15 @@ export function useScratchPad(
     const canvas = canvasRef.current
     if (!canvas) return { x: 0, y: 0 }
     const rect = canvas.getBoundingClientRect()
-    const sx = e.clientX - rect.left
-    const sy = e.clientY - rect.top
+    const sx = (e.clientX - rect.left) * (viewportRef && rect.width ? canvas.clientWidth / rect.width : 1)
+    const sy = (e.clientY - rect.top) * (viewportRef && rect.height ? canvas.clientHeight / rect.height : 1)
     const v = viewTransformRef.current
     if (!v.active || v.scale === 0) return { x: sx, y: sy }
     return {
       x: (sx - v.offsetX) / v.scale,
       y: (sy - v.offsetY) / v.scale,
     }
-  }, [])
+  }, [viewportRef])
 
   const findTopmostHit = useCallback((x: number, y: number): ScratchObject | null => {
     for (let i = objectsRef.current.length - 1; i >= 0; i--) {
@@ -517,7 +523,8 @@ export function useScratchPad(
     forceRender()
   }, [forceRender])
 
-  const insertImage = useCallback((src: string, naturalW: number, naturalH: number) => {
+  const insertImage = useCallback((src: string, naturalW: number, naturalH: number,
+    placement?: Pick<ScratchImageObject,'x'|'y'|'w'|'h'>) => {
     const container = containerRef.current
     if (!container) return
     const rect = container.getBoundingClientRect()
@@ -532,10 +539,11 @@ export function useScratchPad(
       id: nextScratchId(),
       kind: 'image',
       src,
-      x: layout.x + offset + (options?.paperBackground ? container.scrollLeft : 0),
-      y: layout.y + offset + (options?.paperBackground ? container.scrollTop : 0),
+      x: layout.x + Math.min(offset,layout.x) + container.scrollLeft,
+      y: layout.y + Math.min(offset,Math.max(0,rect.height-layout.h-layout.y)) + container.scrollTop,
       w: layout.w,
       h: layout.h,
+      ...placement,
     }
     objectsRef.current = [...objectsRef.current, imageObj]
     ensureImageLoaded(src, () => paintRef.current())
@@ -543,7 +551,7 @@ export function useScratchPad(
     setSelection([imageObj.id])
     paint()
     notifyChange()
-  }, [pushHistory, ensureImageLoaded, setSelection, paint, notifyChange, options?.paperBackground])
+  }, [pushHistory, ensureImageLoaded, setSelection, paint, notifyChange])
 
   const clearSelection = useCallback(() => {
     if (selectedIdsRef.current.size === 0) return
@@ -686,7 +694,7 @@ export function useScratchPad(
     activePointerIdRef.current = e.pointerId
 
     if (tool === 'pan') {
-      const container = containerRef.current
+      const container = viewportRef?.current ?? containerRef.current
       if (!container) return
       dragRef.current = {
         kind: 'pan-view',
@@ -737,7 +745,7 @@ export function useScratchPad(
       }
 
       const hit = findTopmostHit(x, y)
-      if (hit && hit.kind !== 'image') {
+      if (hit && (hit.kind !== 'image' || tool === 'select-box')) {
         setSelection([hit.id])
         pushHistory()
         dragRef.current = {
@@ -794,7 +802,7 @@ export function useScratchPad(
       forceRender()
       return
     }
-  }, [colorId, strokeWidth, highlightColorId, highlightWidth, tool, findTopmostHit, getCanvasPoint, pushHistory, setSelection, forceRender, applyEraser])
+  }, [colorId, strokeWidth, highlightColorId, highlightWidth, tool, findTopmostHit, getCanvasPoint, pushHistory, setSelection, forceRender, applyEraser, viewportRef])
 
   const handlePointerMove = useCallback((e: React.PointerEvent<HTMLCanvasElement>) => {
     if (activePointerIdRef.current !== null && e.pointerId !== activePointerIdRef.current) {
@@ -807,7 +815,7 @@ export function useScratchPad(
 
     const drag = dragRef.current
     if (drag.kind === 'pan-view') {
-      const container = containerRef.current
+      const container = viewportRef?.current ?? containerRef.current
       if (container) {
         container.scrollLeft = drag.startScrollLeft - (e.clientX - drag.startX)
         container.scrollTop = drag.startScrollTop - (e.clientY - drag.startY)
@@ -906,7 +914,7 @@ export function useScratchPad(
       )
       paint()
     }
-  }, [getCanvasPoint, paint, tool, eraserWidth])
+  }, [getCanvasPoint, paint, tool, eraserWidth, viewportRef])
 
   const finishPointer = useCallback((e?: React.PointerEvent<HTMLCanvasElement>) => {
     if (e && activePointerIdRef.current !== null && e.pointerId !== activePointerIdRef.current) {

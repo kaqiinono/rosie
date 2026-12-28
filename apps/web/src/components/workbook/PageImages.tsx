@@ -54,11 +54,11 @@ export function OriginalSheet({sheet}: {sheet: Sheet}) {
   </AppDialog>
 }
 
-export default function PageImages({owner,page,admin=false,visibleAnswers}: {
-  owner:string; page:Page; admin?:boolean; visibleAnswers?:boolean[]
+export default function PageImages({owner,page,admin=false}: {
+  owner:string; page:Page; admin?:boolean
 }) {
   const [open,setOpen] = useState(false)
-  const reading = readingQuestions(page)
+  const reading = admin && readingQuestions(page)
   return <AppDialog presentation="bottom-drawer" size="preview" title={admin ? '原卷和答案' : '对照参考答案'}
     trigger={<Button variant="soft" color="gray">{admin ? '看原卷和答案' : '对照答案'}</Button>}
     open={open} onOpenChange={setOpen}>
@@ -74,8 +74,7 @@ export default function PageImages({owner,page,admin=false,visibleAnswers}: {
         <ol className="list-decimal space-y-5 pl-6">
           {reading.map((q,i) => <li key={i} className="space-y-2">
             <p className="font-bold">{q.title}</p>
-            {admin || visibleAnswers?.[i] ? <ReadingSolution page={page.page} question={q}/> :
-              <p className="text-sm text-text-secondary">完成作答并检查后可查看解析。</p>}
+            <ReadingSolution page={page.page} question={q}/>
           </li>)}
         </ol>
       </>}

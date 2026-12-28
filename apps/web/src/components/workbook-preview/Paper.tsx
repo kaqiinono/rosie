@@ -16,7 +16,8 @@ function path(points: readonly HandwritingPoint[]) {
   return points.map((p,i) => (i ? 'L' : 'M') + p.x + ' ' + p.y).join(' ')
 }
 
-function PaperCell({ cell, entry, selected, status, select, write, region, showGiven }: {
+function PaperCell({ cell, position, entry, selected, status, select, write, region, showGiven }: {
+  position: number
   showGiven: boolean
   region?: boolean
   cell: Cell
@@ -53,9 +54,11 @@ function PaperCell({ cell, entry, selected, status, select, write, region, showG
     setDraft([])
   }
   const text = cell.given ? (showGiven ? cell.given : '○') : region ? '' : visibleText(entry,!!status)
-  const ink = cell.given ? [] : entry?.strokes ?? []
-  const label = '第' + (cell.question+1) + '题，' + (cell.given ? '选写格 ' : '') + (text || (ink.length ? '已书写' : '空白'))
-  return <g role="button" aria-label={label} tabIndex={0} style={{ cursor: writable ? 'crosshair' : 'pointer', touchAction: writable ? 'none' : 'auto' }}
+  // A keypad correction supersedes the ink on the sheet. The pad keeps the original strokes.
+  const corrected = entry?.confirmed && text && (cell.field.kind === 'digit' || cell.field.kind === 'op')
+  const ink = cell.given || corrected ? [] : entry?.strokes ?? []
+  const label = `第${cell.question+1}题，第${position+1}格，` + (cell.given ? '选写格 ' : '') + (text || (ink.length ? '已书写' : '空白'))
+  return <g role="button" aria-label={label} aria-pressed={selected} tabIndex={0} style={{ cursor: writable ? 'crosshair' : 'pointer', touchAction: writable ? 'none' : 'auto' }}
     onKeyDown={e => {
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select() }
     }}
@@ -102,7 +105,7 @@ export default function Paper({ sheet, practice, statuses, givenVisible, onSelec
     <image href={sheet.image.src} width={sheet.width} height="1010" preserveAspectRatio="none" />
     {sheet.extra && <image href={sheet.extra.src} y="1010" width="720" height="38" preserveAspectRatio="none" />}
     {cells(q,i).map((cell,j) =>
-      <PaperCell key={cell.key} cell={cell} entry={practice.answers[cell.key]} selected={practice.active === j}
+      <PaperCell key={cell.key} cell={cell} position={j} entry={practice.answers[cell.key]} selected={practice.active === j}
         region={q.region} showGiven={givenVisible(cell)} status={practice.checked[i] ? statuses[i] : undefined}
         select={() => onSelect(i,j)} write={onWrite} />)}
   </svg>

@@ -21,7 +21,7 @@ export function isCustomAnswerWidget(problem: Problem): boolean {
   return getProblemAnswerMode(problem) === 'custom-widget'
 }
 
-/** 草稿纸「加入画布」：题面图或答题区组件均可导出 */
+/** 草稿纸「复制题图」：题面图或答题区组件均可导出 */
 export function hasScratchExportableVisual(problem: Problem): boolean {
   return Boolean(problem.figureNode || problem.verticalPuzzle)
 }

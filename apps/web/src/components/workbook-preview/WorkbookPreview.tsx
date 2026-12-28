@@ -26,7 +26,7 @@ import { sheets as samples, type Sheet } from './sheets'
 import { chineseAnswers, SaveIndicator, workbookRewardKind, type Target } from '../workbook/SaveIndicator'
 import { useLibrary } from '../workbook/useLibrary'
 import PageImages, { OriginalSheet } from '../workbook/PageImages'
-import { ReadingColumns, ReadingText, showReadingSolution } from '../workbook/ReadingExercise'
+import { ReadingColumns, ReadingText } from '../workbook/ReadingExercise'
 import ReadingQuestionMenu from '../workbook/ReadingQuestionMenu'
 import StrokeExercise from '../workbook/StrokeExercise'
 import { usePractice } from './usePractice'
@@ -53,10 +53,12 @@ export function Session({ owner, target, sheets = samples, onRevision, drill }: 
   const [revealed,setRevealed] = useState<Record<string,boolean>>({})
   const listButton = useRef<HTMLButtonElement>(null)
   const sheet = sheets[page]
+  const book = target && bookByPage.get(target.page.key)
+  const manualNext = !!drill || book?.subject === '数学' || sheet.questions.some(item => !!item.solution)
   const { autoSkip,showMarks } = useWritingOptions()
   const { practice: stored,select,write,writeSentence,type,check,busy,reading,stop,ocr,retryOcr,
     allowPageReview,setAllowPageReview,mark,markParent,skip,finishGuide,retryQuestion,cancelAdvance } = usePractice(
-      page,owner,sheets,target?.initial ?? (drill ? {...fresh(),index:drill.index} : undefined),autoSkip,!!drill,
+      page,owner,sheets,target?.initial ?? (drill ? {...fresh(),index:drill.index} : undefined),autoSkip,manualNext,
     )
   const { index } = stored
   const q = sheet.questions[index]
@@ -86,7 +88,6 @@ export function Session({ owner, target, sheets = samples, onRevision, drill }: 
   const hasRegionAnswer = !!lines.length || !!(q.sentenceBoard && regionAnswer?.text.trim())
   const regionReady = hasRegionAnswer && !drawingSentence && statuses[index] !== '请确认'
   const canGradeRegions = sheet.questions.some(item => item.region && !item.reviewOnly && !item.selfOnly)
-  const book = target && bookByPage.get(target.page.key)
   const shelf = book ? shelfHref(book) : '/workbook'
   const [synced,setSynced] = useState(stored)
   const {data:library,error:libraryError,refresh} = useLibrary(book ? owner : '')
@@ -120,13 +121,19 @@ export function Session({ owner, target, sheets = samples, onRevision, drill }: 
       {following ? '继续练习 · 第 '+following.page+' 页' : '整套已完成，回到书架'}
     </Link></Button>
   )
-  const neighbors = book && target && <nav aria-label="练习册翻页" className="mt-4 flex items-center justify-between">
-    {[-1,1].map(step=>{
-      const to=pages[pages.indexOf(target.page)+step]
-      return to ? <Button key={step} variant="soft" color="teal" asChild>
-        <Link prefetch={false} href={'/workbook/'+to.key}>{step<0?'上一页':'下一页'} · P{to.page}</Link>
-      </Button> : <Button key={step} asChild variant="soft" color="gray"><Link href={shelf}>回到书架</Link></Button>
-    })}
+  function pageLink(step: -1 | 1) {
+    if (!book || !target || submitted) return null
+    const to = pages[pages.indexOf(target.page)+step]
+    if (!to) return step === 1 && pages.length <= 1 ? null :
+      <Button asChild variant="soft" color="gray"><Link href={shelf}>回到书架</Link></Button>
+    return <Button variant="soft" color="teal" asChild>
+      <Link prefetch={false} href={'/workbook/'+to.key}>{step<0?'上一页':'下一页'} · P{to.page}</Link>
+    </Button>
+  }
+  const pageActions = <nav aria-label="练习册翻页" className="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
+    {pageLink(-1)}
+    {pageLink(1)}
+    {continueButton}
   </nav>
   const count = sheet.questions.length
   function neighbor(step: number) {
@@ -163,7 +170,7 @@ export function Session({ owner, target, sheets = samples, onRevision, drill }: 
   function navigation(action?: ReactNode, compact = false) {
     if (drill) return <div className="flex flex-wrap justify-center gap-2">{action}</div>
     const arrowLabel = compact ? 'hidden @[29rem]:inline' : 'hidden min-[400px]:inline'
-    return <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-3">
+    return <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
       <Button aria-label="上一题" color="gray" variant="soft" size="3" disabled={previous < 0} onClick={() => showQuestion(previous)}>
         <ChevronLeft size={18}/> <span className={arrowLabel}>上一题</span>
       </Button>
@@ -250,6 +257,7 @@ export function Session({ owner, target, sheets = samples, onRevision, drill }: 
       </StickerCard>}
       {navigation()}
     </div> : <AnswerEditor key={page + '-' + index} sheet={sheet} practice={practice} status={statuses[index]}
+      onRetry={(target || drill) && !practice.reviews[index]?.manualId ? retryQuestion : undefined}
       givenVisible={givenVisible} onReveal={cell => setRevealed(prev => ({ ...prev, [page + ':' + cell.key]: true }))}
       onActivate={i => select(index,i)} onWrite={write} onText={type} onSentence={writeSentence}
       onMark={sheet.readingPage ? mark : undefined}
@@ -267,7 +275,7 @@ export function Session({ owner, target, sheets = samples, onRevision, drill }: 
     {busy && <div className="flex justify-center">
       <Button variant="soft" color="gray" onClick={stop}><Spinner/>停止批改 · 剩 {pending} 题</Button>
     </div>}
-    {(target || drill) && !q.stroke && !practice.reviews[index]?.manualId && practice.checked[index] && statuses[index]==='再想想' &&
+    {(target || drill) && q.region && !practice.reviews[index]?.manualId && practice.checked[index] && statuses[index]==='再想想' &&
       <div className="text-center"><Button color="orange" variant="soft" disabled={busy || reading} onClick={retryQuestion}>
         清空这题重新练
       </Button></div>}
@@ -302,7 +310,7 @@ export function Session({ owner, target, sheets = samples, onRevision, drill }: 
       <Button size="3" disabled={statuses[0]==='已读'} onClick={finishGuide}>{statuses[0]==='已读'?'已读完':'我读完了'}</Button>
     </StickerCard>
     {finalScore && <div className="mt-4 text-center"><strong>整套答题情况</strong><PracticeScore {...finalScore} /></div>}
-    {submitted ? <div className="mt-4 flex justify-end">{continueButton}</div> : neighbors}
+    <div className="mt-4">{pageActions}</div>
   </PageShell>
 
   return <PageShell title={book ? book.title : '果果的期末练习册'} backHref={target ? shelf : '/demos'} backLabel={target ? '返回书架' : '返回 Demo 总入口'}
@@ -331,12 +339,10 @@ export function Session({ owner, target, sheets = samples, onRevision, drill }: 
           disabled={busy || reading} onText={type} onActivate={i => select(index,i)}/>
         <StickerCard size="sm" className="min-w-0">{editor}</StickerCard>
       </ReadingColumns> : <StickerCard size="sm">{editor}</StickerCard>}
-      {target ? <div className="flex flex-wrap items-center justify-between gap-2">
+      {target ? <div className="flex flex-wrap items-center justify-center gap-2 py-1 sm:gap-3"
+        onPointerDownCapture={cancelAdvance} onKeyDownCapture={cancelAdvance}>
         <SaveIndicator sheet={sheet} target={target} practice={stored} statuses={statuses} onSaved={setSynced}/>
-        {Object.values(practice.checked).some(Boolean) && !(q.region && hasRegionAnswer) &&
-          <PageImages owner={owner} page={target.page}
-            visibleAnswers={sheet.readingPage ? statuses.map((s,i) => showReadingSolution(practice,i,s)) : undefined}/>}
-        {continueButton}
+        {pageActions}
       </div> : <nav className="flex flex-wrap justify-center gap-2" aria-label="切换练习页">
         {sheets.map((item,i) => <Button key={item.tab} size="2" color={i ? 'indigo' : 'orange'}
           variant={page === i ? 'solid' : 'soft'} aria-pressed={page === i} onClick={() => {
@@ -345,7 +351,6 @@ export function Session({ owner, target, sheets = samples, onRevision, drill }: 
           {item.tab}
         </Button>)}
       </nav>}
-      {!submitted && neighbors}
       {!target && <p className="text-text-secondary text-center text-sm">样板仅在本页暂存，刷新后清空。切换练习页会停止正在进行的批改。</p>}
     </div>
 

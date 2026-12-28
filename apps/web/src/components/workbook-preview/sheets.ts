@@ -28,6 +28,7 @@ export type Question = {
   stroke?: WorkbookChoice['stroke']
   readingControl?: ReadingControl
   explanation?: ReadingExplanation
+  solution?: { steps: string[]; correction?: string; answer?: string }
   daily?: { word: string; given: string[]; mark: string }
   region?: boolean
   sentenceBoard?: boolean
@@ -116,23 +117,63 @@ const chinese: Question[] = [
 ]
 
 const row = (y: number, height = 32): Rect => [33,y,654,height]
+function mathQuestion(title: string, crop: Rect, fields: Field[], reference: string | string[], steps: string[], correction?: string): Question {
+  const key = Array.isArray(reference) ? reference.join(' ') : reference
+  const answer = Array.isArray(reference) ? reference.join('。') + '。' :
+    reference.split(' / ').map(group => group.split(' ').join('、')).join(' 或 ')
+  return { ...question(title,crop,fields,key), solution: { steps, correction, answer } }
+}
+
 const maths: Question[] = [
-  question('说说 42 ÷ 7 的意思', row(161,60), [
+  mathQuestion('说说 42 ÷ 7 的意思', row(161,60), [
     choice([177,163,144,23], ['均分 6 份，每份 7','均分 7 份，每份 6']),
     choice([417,163,200,23], ['42 里有 6 个 7','42 里有 7 个 6']),
     choice([40,194,228,23], ['42 是 7 的 6 倍','42 是 6 的 7 倍']),
-  ], '均分 7 份，每份 6 42 里有 6 个 7 42 是 7 的 6 倍'),
-  question('平均分和包含', row(227,61), [number(337,230,51),number(509,230,54),number(155,263,55),number(251,263,55)], '6 3 3 6'),
-  question('蜗牛爬树', row(294,59), [number(435,327,52)], '7'),
-  question('对折绳子', row(358,60), [number(648,360,35),number(222,393,54)], '4 4'),
-  question('小动物各代表几', row(421,128), [number(309,523,53),number(460,523,53),number(599,523,54)], '5 3 7'),
-  question('分苹果 · 补上和去掉', row(553,94), [number(175,587,55),number(175,620,55)], '1 4'),
-  question('苹果可能有多少个', row(651,60), [number(551,652,27,2),number(636,652,28,2)], '33 34 / 34 33'),
-  question('李老师分书', row(717,60), [number(635,717,28),number(185,749,26)], '2 3'),
-  question('图形谜 · 菱形和圆', row(780,28), [number(443,782,27),number(529,782,27)], '3 6'),
+  ], ['均分 7 份，每份 6','42 里有 6 个 7','42 是 7 的 6 倍'], [
+    '把 42 个小球平均放进 7 个盒子，每盒有 6 个。',
+    '换一种分法，每盒放 7 个，正好装满 6 盒。所以 42 里有 6 个 7，42 是 7 的 6 倍。',
+  ]),
+  mathQuestion('平均分和包含', row(227,61), [number(337,230,51),number(509,230,54),number(155,263,55),number(251,263,55)], '6 3 3 6', [
+    '把 18 平均分成 6 份，每份有 3 个。',
+    '如果每 6 个圈成一组，可以圈出 3 组，所以 18 里有 3 个 6。',
+  ], '原书把 6 和 3 的位置写反了。请按题目中的 18 ÷ 6 = 3 填空。'),
+  mathQuestion('蜗牛爬树', row(294,59), [number(435,327,52)], '7', [
+    '前 5 天，蜗牛白天爬 2 米，晚上滑下 1 米，每天实际爬了 2 − 1 = 1 米。',
+    '第 5 天晚上滑下来后，蜗牛离地面 5 × 1 = 5 米。',
+    '第 6 天白天再爬 2 米就到了树梢，不用再减 1 米。树高 5 + 2 = 7 米。',
+  ]),
+  mathQuestion('对折绳子', row(358,60), [number(648,360,35),number(222,393,54)], '4 4', [
+    '第一次对折分成 2 段，再对折一次，每段又分成 2 段，一共有 2 × 2 = 4 段。',
+    '把 16 厘米平均分成 4 段，每段长 16 ÷ 4 = 4 厘米。',
+  ]),
+  mathQuestion('小动物各代表几', row(421,128), [number(309,523,53),number(460,523,53),number(599,523,54)], '5 3 7', [
+    '4 只相同的小动物合起来是 20，第一种代表 20 ÷ 4 = 5。',
+    '5 只相同的小动物合起来是 15，第二种代表 15 ÷ 5 = 3。',
+    '从总数 15 里减去前两种，第三种代表 15 − 5 − 3 = 7。',
+  ], '最后一行有三种不同的小动物，不能像原书答案那样把 15 平均分成 3 份。'),
+  mathQuestion('分苹果 · 补上和去掉', row(553,94), [number(175,587,55),number(175,620,55)], '1 4', [
+    '每人分 5 个，需要 5 × 5 = 25 个。最少补上 25 − 24 = 1 个。',
+    '每人分 4 个，需要 5 × 4 = 20 个。最少去掉 24 − 20 = 4 个。',
+  ]),
+  mathQuestion('苹果可能有多少个', row(651,60), [number(551,652,27,2),number(636,652,28,2)], '33 34 / 34 33', [
+    '7 个 5 是 7 × 5 = 35，8 个 4 是 8 × 4 = 32。',
+    '比 32 多，又比 35 少，只有 33 和 34 这两个数。两个空可以交换顺序。',
+  ]),
+  mathQuestion('李老师分书', row(717,60), [number(635,717,28),number(185,749,26)], '2 3', [
+    '5 个小朋友每人分 5 本，分掉 5 × 5 = 25 本，还剩 27 − 25 = 2 本。',
+    '要把 27 本书都平均分给 6 人，每人 4 本会有剩余。每人 5 本需要 6 × 5 = 30 本，至少再加 30 − 27 = 3 本。',
+  ]),
+  mathQuestion('图形谜 · 菱形和圆', row(780,28), [number(443,782,27),number(529,782,27)], '3 6', [
+    '4 个菱形相加是 12，所以每个菱形代表 12 ÷ 4 = 3。',
+    '把菱形换成 3，圆就代表 18 ÷ 3 = 6。',
+  ]),
   { title:'图形谜 · 星星和三角形', crop:row(811,30), fields:[number(535,814,27,2)],
-    reviewOnly:'三个星星之间缺少运算符。', reference:'' },
-  question('生日礼盒', row(845,60), [number(396,877,25,2)], '16'),
+    reviewOnly:'三个星星之间缺少运算符。', reference:'',
+    solution: { steps: ['只知道星星和三角形加起来是 8，还不能确定它们的积。'], correction: '原题没有写清三个星星之间怎么算，原书的推导不成立。这题暂不计分。' } },
+  mathQuestion('生日礼盒', row(845,60), [number(396,877,25,2)], '16', [
+    '有 3 个中礼盒，每个里面有 4 个小礼盒，共有 3 × 4 = 12 个小礼盒。',
+    '别漏掉最外面的大礼盒。把大、中、小礼盒加起来，一共有 1 + 3 + 12 = 16 个。',
+  ]),
   {
     title: '写出四道不同的除法算式', crop: row(910,138),
     fields: [80,150,236,305,421,462,576,618].map((x,i) => ({
@@ -140,6 +181,11 @@ const maths: Question[] = [
       before: [undefined,'÷6=','　','÷6=','　6÷','=','　6÷','='][i],
     })),
     reference: '例如 36÷6=6、48÷6=8、6÷2=3、6÷3=2',
+    solution: { steps: [
+      '前两道都要除以 6。先选两个不同的商，再分别乘 6，就能找到两个被除数。',
+      '后两道都要用 6 去除以一个数。想一想 2 × 3 = 6，就能写出两道不同的除法算式。',
+      '答案不唯一，最后检查四道算式有没有重复。',
+    ] },
     match: values => {
       const [a,b,c,d,e,f,g,h] = values.map(Number)
       return values.every(v => /^(0|[1-9]\d?)$/.test(v)) && a === 6*b && c === 6*d && e*f === 6 && g*h === 6 &&

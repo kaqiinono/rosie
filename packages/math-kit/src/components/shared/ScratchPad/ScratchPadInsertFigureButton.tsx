@@ -53,7 +53,7 @@ export default function ScratchPadInsertFigureButton({
         return
       }
 
-      const hosts = [answerExportRef?.current, figureHostRef?.current, hiddenHostRef.current]
+      const hosts = [figureHostRef?.current, hiddenHostRef.current, answerExportRef?.current]
 
       const svg = findSvgInHosts(hosts)
       if (svg) {
@@ -83,7 +83,7 @@ export default function ScratchPadInsertFigureButton({
 
   if (!canInsert) return null
 
-  const label = inserting ? '加入中' : failed ? '重试' : '加入画布'
+  const label = inserting ? '复制中' : failed ? '重试复制' : '复制题图'
 
   const buttonProps = header
     ? ({ size: '1', variant: 'soft' } as const)

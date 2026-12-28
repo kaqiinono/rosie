@@ -7,6 +7,9 @@ amounts only. Keep spirit data and HTTP requests in Web.
 
 Shared **presentational** components used across modules. No data fetching, no business logic.
 
+`InlineHandwritingPad` accepts an optional `guide` SVG layer in canvas coordinates.
+It replaces the default guides beneath the ink and stays out of saved strokes.
+
 可点击按钮悬停时统一显示 `cursor: pointer`；共享 Button / IconButton 由 `themes.css` 提供，禁用状态保留默认禁用光标。
 
 `AppDialog presentation="bottom-drawer"` opens a full-width, 92dvh bottom sheet with rounded

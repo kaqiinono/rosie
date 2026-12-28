@@ -81,26 +81,24 @@ export default function ScratchPadQuestionFloat({
 
   if (!expanded) {
     return (
-      // native-ok: 画布左上角的题目悬浮胶囊，多段内容（图标 + 截断标题 + 展开提示）绝对定位，Radix Button 会挤压截断
-      <button
-        type="button"
-        onClick={() => setExpanded(true)}
-        className="shadow-sticker absolute top-3 left-3 z-20 flex max-w-[min(72vw,280px)] cursor-pointer items-center gap-2 rounded-2xl border border-white/60 bg-white px-3 py-2 text-left transition-transform active:scale-[0.98]"
-        style={{ top: floatTop }}
-      >
-        <span className="text-base leading-none">📋</span>
-        <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-slate-700">
-          {problem.title}
-        </span>
-        <span className="shrink-0 text-[11px] font-medium text-indigo-500">展开</span>
-      </button>
+      <div className="absolute left-3 z-20 flex max-w-[calc(100%_-_24px)] items-center gap-2" style={{top:floatTop}}>
+        <Button type="button" variant="soft" color="indigo" className="min-w-0" onClick={()=>setExpanded(true)}>
+          <span className="max-w-56 truncate">{problem.title}</span> 展开
+        </Button>
+        {hasQuestionFigure && onInsertFigure && <ScratchPadInsertFigureButton
+          key={problem.id} problem={problem} onInsertFigure={onInsertFigure} header/>}
+      </div>
     )
   }
 
   const insertButton = canInsertToCanvas && (
     <ScratchPadInsertFigureButton
       problem={problem}
-      onInsertFigure={onInsertFigure!}
+      key={problem.id}
+      onInsertFigure={(src,w,h)=>{
+        onInsertFigure?.(src,w,h)
+        if (!planPractice) setExpanded(false)
+      }}
       figureHostRef={figureHostRef}
       answerExportRef={answerExportRef}
       header={!planPractice}

@@ -6,7 +6,9 @@ import Image from 'next/image'
 import { useAuth } from '@rosie/core'
 import { FormSelect,LearningIcon,PageShell,StickerCard } from '@rosie/ui'
 import { Badge,Button,Progress,SegmentedControl,TextField } from '@rosie/ui/themes'
-import { books,bookByPage,isGuide,pageChoices,pageLabel,resumePage,stageLabels,type Book,type Page,type Moderation } from '@rosie/workbook'
+import { books,bookByPage,isGuide,mathQuestions,mathReviewBook,pageChoices,pageLabel,resumePage,shelfHref,stageLabels,type Book,type Page,type Moderation } from '@rosie/workbook'
+import MathDirectory from './MathDirectory'
+import { MathPreview } from './MathFigure'
 import { useLibrary } from './useLibrary'
 import PageImages from './PageImages'
 import { readingQuestions } from './reading'
@@ -21,16 +23,17 @@ function ReviewRow({page,flag,owner,save,busy}: {
 }) {
   const [note,setNote] = useState(flag?.note ?? '')
   const items = pageChoices(page.key)
+  const math = mathQuestions(page)
   const reading = readingQuestions(page)
   const handwritten = items?.filter(item => !item.options).length ?? 0
   const choices = (items?.length ?? 0) - handwritten
   return <div className="space-y-3">
     <div className="flex flex-wrap items-center gap-2">
-      <PageImages page={page} owner={owner} admin/>
+      {math ? <MathPreview page={page} questions={math}/> : <PageImages page={page} owner={owner} admin/>}
       <Badge color={flag?.status==='hold' ? 'red' : flag?.status==='reviewed' ? 'green' : 'orange'}>
         {flag?.status==='hold' ? '已暂停' : flag?.status==='reviewed' ? '已复核' : '已开放 · 待复核'}
       </Badge>
-      {page.sample === null && <span className="text-sm">{reading ? '阅读理解 · '+reading.length+' 题' : isGuide(page) ? '阅读页' : items ?
+      {page.sample === null && <span className="text-sm">{math ? math.length+' 题组' : reading ? '阅读理解 · '+reading.length+' 题' : isGuide(page) ? '阅读页' : items ?
         [choices && choices+' 道点选题', handwritten && handwritten+' 道手写题'].filter(Boolean).join(' · ') :
         page.words.length+' 词 · '+page.regions.length+' 区'}</span>}
     </div>
@@ -48,6 +51,7 @@ export default function Shelf({admin=false,initialBook,initialStage}: {admin?:bo
   if (!user) return null
   const selected = books.find(b=>b.id===initialBook && b.stage===initialStage)
     ?? books.find(b=>b.id===initialBook) ?? books.find(b=>b.stage===initialStage) ?? books[0]
+  if (!admin && selected===mathReviewBook) return <MathDirectory key={user.id} owner={user.id}/>
   return <Library key={[user.id,selected.stage,selected.id].join(':')} owner={user.id} admin={admin} initialBook={selected}/>
 }
 
@@ -124,19 +128,21 @@ function Library({owner,admin,initialBook}: {owner:string;admin:boolean;initialB
           const current = resume && byKey.get(resume.key)
           const started = pages.some(p=>byKey.has(p.key))
           const entry = resume ?? pages[0]
+          const special = item===mathReviewBook
           return <StickerCard key={item.id} tone={item.subject==='语文'?'peach':'sky'} className="space-y-3">
             <div className="flex items-center gap-2"><LearningIcon name={item.subject==='语文'?'wordCards':'calculator'} size={32}/>
-              <h2 className="font-bold">{item.title}</h2></div>
+              <h2 className="font-bold">{special && !admin ? <Link href={shelfHref(item)}>{item.title}</Link> : item.title}</h2></div>
             {!admin && <Progress aria-label={item.title+'完成进度'} color="teal" value={100*done/(pages.length || 1)}/>}
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-sm">{admin ? pages.length+' 页' : done+'/'+pages.length+' 页 · '+wrong+' 错题'}
-                {!admin && current && <span className="block text-text-secondary">本页已填 {current.complete}/{current.count} 题</span>}
+              <span className="text-sm">{admin ? pages.length+(special?' 个专项':' 页') : done+'/'+pages.length+(special?' 个专项':' 页')+' · '+wrong+' 错题'}
+                {!admin && current && !special && <span className="block text-text-secondary">本页已填 {current.complete}/{current.count} 题</span>}
               </span>
               {!admin ? data && <div className="flex flex-wrap items-center gap-2">
-                {(started || pages.some(p=>dates.has(p.key))) &&
+                {!special && (started || pages.some(p=>dates.has(p.key))) &&
                   <Button variant="soft" aria-expanded={book===item && showDetails}
                     onClick={()=>openBook(item,book===item && showDetails ? null : '练习记录')}>练习记录</Button>}
-                {entry ? <Button asChild color="teal"><Link prefetch={false} href={'/workbook/'+entry.key}>
+                {entry && special ? <Button asChild color="teal"><Link href={shelfHref(item)}>选择专项</Link></Button> :
+                entry ? <Button asChild color="teal"><Link prefetch={false} href={'/workbook/'+entry.key}>
                   {!resume ? '回顾练习' : started ? '继续练习 · 第 '+resume.page+' 页' : '开始练习'}
                 </Link></Button> : <Badge color="gray">暂未开放</Badge>}
               </div> : <Button variant={book===item?'solid':'soft'} aria-pressed={book===item} onClick={()=>openBook(item)}>
@@ -160,7 +166,7 @@ function Library({owner,admin,initialBook}: {owner:string;admin:boolean;initialB
           {visible[i-1]?.group!==page.group && <h3 className="text-lg font-bold">{page.group}</h3>}
           <StickerCard size="sm" className="space-y-3">
             <div className="flex flex-wrap items-center gap-3">
-              <strong>第 {page.page} 页{isGuide(page) ? ' · 考点清单' : ''}</strong>
+              <strong>第 {page.page} {mathQuestions(page)?'专项':'页'}{isGuide(page) ? ' · 考点清单' : ''}</strong>
               {!admin && reading && <span>{reading.length} 题</span>}
               {admin ? null : <>
                 <Badge color={summary?.done?'green':'gray'}>{summary?.done?'已提交':summary ? '已填 '+summary.complete+'/'+summary.count : '还没练'}</Badge>
