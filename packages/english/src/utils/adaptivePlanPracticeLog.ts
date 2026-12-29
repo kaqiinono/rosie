@@ -204,15 +204,17 @@ export async function settleAdaptivePracticeRound(
 export async function loadAdaptivePracticeLogs(
   userId: string,
   planId: string,
+  practiceDate?: string,
 ): Promise<AdaptivePracticeSessionLog[]> {
-  const { data: sessions, error: sessionsError } = await supabase
+  const query = supabase
     .from('adaptive_practice_sessions')
     .select(
       'id,practice_date,mode,started_at,finished_at,new_word_count,review_word_count,question_count,correct_count,stars_earned,boss_passed,record_kind,inference_basis',
     )
     .eq('user_id', userId)
     .eq('plan_id', planId)
-    .order('started_at', { ascending: true })
+  if (practiceDate) query.eq('practice_date', practiceDate)
+  const { data: sessions, error: sessionsError } = await query.order('started_at', { ascending: true })
   if (sessionsError) throw sessionsError
   if (!sessions || sessions.length === 0) return []
 

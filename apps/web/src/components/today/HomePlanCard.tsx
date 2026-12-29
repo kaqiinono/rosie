@@ -2,7 +2,7 @@
 
 import Image from 'next/image'
 import Link from 'next/link'
-import { useRef, useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { AppDialog, Check, ChevronRight, Info, Play, StickerCard, Trash2 } from '@rosie/ui'
 import { Button } from '@rosie/ui/themes'
 import type { TodayPlanSyncStatus } from '@rosie/core'
@@ -10,6 +10,7 @@ import type { TodayPlanCardModel } from './TodayPlanOverview'
 
 type Props = {
   card: TodayPlanCardModel
+  details?: ReactNode
   illustration?: string
   sync: TodayPlanSyncStatus
   waiting: boolean
@@ -21,7 +22,7 @@ type Props = {
 const tones = { calc: 'violet', english: 'mint', math: 'peach', chinese: 'warning' } as const
 const cell = 'flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1 px-1 text-[13px] font-bold no-underline'
 
-function LessonNote({ card }: { card: TodayPlanCardModel }) {
+function LessonNote({ card, caption, details }: Pick<Props, 'card' | 'details'> & { caption: string }) {
   const [open, setOpen] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
   return (
@@ -29,28 +30,32 @@ function LessonNote({ card }: { card: TodayPlanCardModel }) {
       <Button
         ref={trigger} type="button" variant="ghost" size="1" color="gray"
         className="m-0! h-auto! min-h-8 min-w-0 flex-1 justify-start! gap-1! px-1! py-0!"
-        onClick={() => setOpen(true)} aria-label={`查看${card.label}计划详情，${card.subtitle}`}
+        onClick={() => setOpen(true)} aria-haspopup="dialog" aria-expanded={open}
+        aria-label={`查看${card.label}计划详情，${caption}`}
       >
-        <span className="truncate text-xs">{card.subtitle}</span>
+        <span className="truncate text-xs">{caption}</span>
         <Info size={13} aria-hidden className="shrink-0" />
       </Button>
       <AppDialog title={card.label + ' · 今日计划'} open={open} onOpenChange={setOpen}
-        returnFocusRef={trigger} presentation="bottom-drawer" compactBottomDrawer centerBottomDrawerOnDesktop>
+        returnFocusRef={trigger} presentation="bottom-drawer" compactBottomDrawer centerBottomDrawerOnDesktop
+        footer={card.href && <div><Button asChild><Link href={card.href}>进入{card.label}</Link></Button></div>}>
         <p className="text-text-primary text-sm leading-relaxed wrap-anywhere">{card.subtitle}</p>
-        {card.href && <Button asChild className="mt-4"><Link href={card.href}>进入{card.label}</Link></Button>}
+        {open && details && <div className="mt-3">{details}</div>}
       </AppDialog>
     </>
   )
 }
 
-export function HomePlanCard({ card, illustration, sync, waiting, resumeHref, onClear, footerDisplay }: Props) {
+export function HomePlanCard({ card, details, illustration, sync, waiting, resumeHref, onClear, footerDisplay }: Props) {
   const { label, done, total, allDone, tone } = card
   const loading = card.loading
   const hasCount = typeof done === 'number' && total !== null && total > 0
   const pct = Math.min(100, Math.max(0, card.pct))
   const checkIn = card.homeworkChecked
   const showNote = card.subtitle && !loading && !checkIn && !(hasCount && card.subtitleRepeatsProgress)
-  const longNote = showNote && card.subtitle.length > (sync === 'none' ? 9 : 5)
+  // Use the same detail trigger even when a short or redundant note would normally be hidden.
+  const drawer = !loading && Boolean(details || (showNote && card.subtitle.length > (sync === 'none' ? 9 : 5)))
+  const noteCaption = showNote ? card.subtitle : card.key === 'math' ? '题目列表' : '单词列表'
   // The stretched link covers the matching caption without a duplicate focus target.
   const match = !onClear && footerDisplay
   const repeated = match ? match === 'flex' ? 'sr-only' : 'md:sr-only' : ''
@@ -82,9 +87,9 @@ export function HomePlanCard({ card, illustration, sync, waiting, resumeHref, on
             style={{ background: tone.bar, width: loading ? '0%' : pct + '%' }} />
         </div>
       )}
-      {((showNote && !longNote) || sync !== 'none' || allDone) && (
+      {((showNote && !drawer) || sync !== 'none' || allDone) && (
         <div className="flex flex-wrap items-center justify-between gap-x-1 text-[11px] leading-4 font-semibold lg:text-xs">
-          {showNote && !longNote && <span className="wrap-anywhere">{card.subtitle}</span>}
+          {showNote && !drawer && <span className="wrap-anywhere">{card.subtitle}</span>}
           {allDone && !waiting && <span className={repeated}>{note}</span>}
           {sync !== 'none' && <span className={waiting ? repeated : sync === 'unsynced' ? 'text-amber-900' : 'text-emerald-800'}>
             {waiting ? '成绩待确认' : sync === 'unsynced' ? '未备份' : '已备份'}
@@ -112,7 +117,9 @@ export function HomePlanCard({ card, illustration, sync, waiting, resumeHref, on
           {summary}
         </Link>
       ) : <div className={bodyClass}>{summary}</div>}
-      {longNote && <div className="relative flex min-w-0 px-1.5"><LessonNote card={card} /></div>}
+      {drawer && <div className="relative flex min-w-0 px-1.5">
+        <LessonNote card={card} caption={noteCaption} details={details} />
+      </div>}
       {caption}
       {onClear && (
         <div className="relative flex items-stretch border-t bg-white/50" style={{ borderColor: tone.idleBorder }}>

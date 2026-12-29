@@ -11,9 +11,10 @@ type Props = {
   isPreview?: (entry: WordEntry) => boolean
   levels: PlanLevelMap | null | undefined
   retry: () => void
+  inDrawer?: boolean
 }
 
-export default memo(function PlanWordPreview({ words, isPreview, levels, retry }: Props) {
+export default memo(function PlanWordPreview({ words, isPreview, levels, retry, inDrawer }: Props) {
   const groups = useMemo(() => {
     const items = Array.from(words, ([key, entry]) => {
       const stage = levels ? levels.get(planLevelKey(entry)) ?? { level: 1 as const, mastered: false } : undefined
@@ -28,7 +29,7 @@ export default memo(function PlanWordPreview({ words, isPreview, levels, retry }
 
   if (!words.size) return null
   return (
-    <section aria-label="计划内单词" className="mx-auto w-full max-w-[800px] px-4 pt-3">
+    <section aria-label="计划内单词" className={inDrawer ? undefined : 'mx-auto w-full max-w-[800px] px-4 pt-3'}>
       {groups.every(group => group.items.length > 0) && (
         <Text as="p" size="2" weight="bold" mb="2" aria-live="polite">计划内单词 · {words.size} 词</Text>
       )}
@@ -43,7 +44,7 @@ export default memo(function PlanWordPreview({ words, isPreview, levels, retry }
           <Button type="button" size="1" variant="soft" onClick={retry}>重试</Button>
         </Flex>
       )}
-      <div className="max-h-[min(40dvh,22rem)] overflow-y-auto p-1">
+      <div className={inDrawer ? 'py-1' : 'max-h-[min(40dvh,22rem)] overflow-y-auto p-1'}>
         <PlanWordList groups={groups} batchSize={48} />
       </div>
     </section>

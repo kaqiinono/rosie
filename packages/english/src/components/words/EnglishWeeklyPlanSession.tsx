@@ -29,7 +29,9 @@ import { planDayCount, planEndDate, daysUntilExpiry } from './english-weekly-pla
 import AdaptivePlanCardCalendar from './AdaptivePlanCardCalendar'
 import AdaptivePlanUnitProgress from './AdaptivePlanUnitProgress'
 import { simulateAdaptivePlan } from '../../utils/adaptivePlanSimulate'
+import { AppDialog, List } from '@rosie/ui'
 import { Button, IconButton } from '@rosie/ui/themes'
+import SavedPlanWords from './SavedPlanWords'
 
 interface Props {
   vocab: WordEntry[]
@@ -378,6 +380,7 @@ export default function EnglishWeeklyPlanSession({ vocab, stage }: Props) {
                     <WeeklyPlanCard
                       key={card.key}
                       plan={card.weekly}
+                      vocab={vocab}
                       isCurrent={isCurrent}
                       onOpen={() => {
                         if (card.weekly?.id) router.push(`/english/words/weekly/${card.weekly.id}`)
@@ -414,12 +417,35 @@ export default function EnglishWeeklyPlanSession({ vocab, stage }: Props) {
   )
 }
 
+function PlanWordsButton({ plan, vocab, rows }: {
+  plan: WeeklyPlan | AdaptiveWordPlan
+  vocab: WordEntry[]
+  rows?: AdaptivePlanWordProgress[]
+}) {
+  const weekly = 'days' in plan
+  const label = weekly ? englishPlanDisplayName(plan) : plan.title
+  return (
+    <AppDialog title="单词列表" description={label} presentation="bottom-drawer"
+      compactBottomDrawer centerBottomDrawerOnDesktop
+      trigger={
+        <Button type="button" size="3" color={weekly ? 'blue' : 'violet'} variant="soft"
+          aria-label={`${label}的单词列表`}>
+          <List size={16} aria-hidden className="hidden @min-[16rem]:block" />单词列表
+        </Button>
+      }>
+      <SavedPlanWords plan={plan} stageVocab={vocab} rows={rows} />
+    </AppDialog>
+  )
+}
+
 function WeeklyPlanCard({
   plan,
+  vocab,
   isCurrent,
   onOpen,
 }: {
   plan: WeeklyPlan
+  vocab: WordEntry[]
   isCurrent: boolean
   onOpen: () => void
 }) {
@@ -471,26 +497,19 @@ function WeeklyPlanCard({
           </span>
         </div>
       </button>
-      <div className="mt-auto flex flex-wrap items-center justify-end gap-1.5 px-4 pb-4">
+      <div className="@container mt-auto grid grid-cols-2 items-center gap-2 px-4 pb-4">
         {plan.weekCompletion && plan.id && (
-          <Link
-            href={`/english/words/weekly/${plan.id}/report`}
-            className="font-nunito inline-flex cursor-pointer items-center justify-center rounded-[10px] border border-[var(--wm-border)] bg-[var(--wm-surface)] px-2.5 py-2 text-center text-[.72rem] font-extrabold whitespace-nowrap text-[#c4b5fd] transition-all hover:border-[#a78bfa] hover:bg-[rgba(167,139,250,.12)]"
-          >
-            结课报告
-          </Link>
+          <Button asChild color="gray" variant="soft" className="col-span-2">
+            <Link href={`/english/words/weekly/${plan.id}/report`}>结课报告</Link>
+          </Button>
         )}
+        <PlanWordsButton plan={plan} vocab={vocab} />
         {plan.id && (
-          <Link
-            href={`/english/words/weekly/${plan.id}`}
-            className={`font-nunito rounded-[10px] border px-2.5 py-2 text-[.72rem] font-extrabold whitespace-nowrap no-underline ${
-              isCurrent
-                ? 'border-[rgba(245,158,11,.55)] bg-[rgba(245,158,11,.2)] text-[#fcd34d]'
-                : 'border-[rgba(245,158,11,.35)] bg-[rgba(245,158,11,.1)] text-[#fbbf24]'
-            }`}
-          >
-            开始练习 →
-          </Link>
+          <Button asChild size="3" color="amber" variant="soft">
+            <Link href={`/english/words/weekly/${plan.id}`}>
+              开始练习 <span aria-hidden className="hidden @min-[16rem]:inline">→</span>
+            </Link>
+          </Button>
         )}
       </div>
     </div>
@@ -645,7 +664,7 @@ function AdaptivePlanCard({
           </div>
         )}
       </button>
-      <div className="mt-auto grid grid-cols-2 gap-2 px-4 pb-4">
+      <div className="@container mt-auto grid grid-cols-2 gap-2 px-4 pb-4">
         <Button
           type="button"
           aria-expanded={calendarOpen}
@@ -677,9 +696,10 @@ function AdaptivePlanCard({
         >
           单元进度
         </Button>
-        <Button asChild variant="solid" color="violet" size="3" className="col-span-2">
+        <PlanWordsButton plan={plan} vocab={vocab} rows={effectiveCalendarRows ?? undefined} />
+        <Button asChild variant="solid" color="violet" size="3">
           <Link href={`/english/words/adaptive/${plan.id}`}>
-            开始练习 <span aria-hidden>→</span>
+            开始练习 <span aria-hidden className="hidden @min-[16rem]:inline">→</span>
           </Link>
         </Button>
       </div>

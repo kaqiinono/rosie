@@ -1,6 +1,7 @@
 'use client'
 
 import Image from 'next/image'
+import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { businessDate, PRACTICE_PENDING_CHANGED_EVENT, useTodayStr, useAuth } from '@rosie/core'
@@ -8,6 +9,7 @@ import { useWeeklyPlan } from '@rosie/english/hooks/useWeeklyPlan'
 import { useAdaptiveTodayProgress } from '@rosie/english/hooks/useAdaptiveTodayProgress'
 import { englishPlanDayCompleted, weeklyPlanForDate } from '@rosie/english/utils/englishPlanDate'
 import { englishCardProgress } from './englishCardProgress'
+import TodayMathList from './TodayMathList'
 import WritingToday from '@rosie/english/writing/planning/WritingToday'
 import { useMathWeeklyPlan } from '@rosie/math-kit/hooks/useMathWeeklyPlan'
 import { mathAssignmentsForDate } from '@rosie/math-kit/utils/math-helpers'
@@ -31,10 +33,14 @@ import { useHomeworkCompletions } from '@/lib/time-tree/planSync'
 import TodayProgressBackup from './TodayProgressBackup'
 import { useAdaptiveDailyHistory } from './useAdaptiveDailyHistory'
 import { AppDialog, ChevronRight, Ellipsis, RotateCw } from '@rosie/ui'
-import { Button, IconButton } from '@rosie/ui/themes'
+import { Button, IconButton, Spinner } from '@rosie/ui/themes'
 import { useOfflinePreparation } from '@/components/offline/OfflinePreparation'
 import { homeIllustrations } from '@/components/home/homeIllustrations'
 import { completedChineseBatch } from '@/lib/home-study-progress'
+
+const SavedPlanWords = dynamic(() => import('@rosie/english/components/words/SavedPlanWords'), {
+  loading: () => <span role="status" className="flex items-center gap-2"><Spinner />正在读取单词…</span>,
+})
 
 export function useTodayPlanOverview(date?: string) {
   const { user } = useAuth()
@@ -42,9 +48,10 @@ export function useTodayPlanOverview(date?: string) {
   const {
     activePlan: activeAdaptive,
     summary: adaptiveToday,
+    rows: adaptiveRows,
     isLoading: adaptiveLoading,
   } = useAdaptiveTodayProgress(user)
-  const { allPlans: mathPlans, isLoading: mathLoading } = useMathWeeklyPlan(user)
+  const { allPlans: mathPlans, activePlans: activeMathPlans, isLoading: mathLoading } = useMathWeeklyPlan(user)
   // `today` may be a historical date picked on the plan-calendar page; calc
   // stats are per-date, but live coins / adaptive summary are today-only.
   const businessToday = useTodayStr()
@@ -114,7 +121,7 @@ export function useTodayPlanOverview(date?: string) {
   const englishDone = englishPlan ? englishPlanDayCompleted(englishPlan, today) : false
 
   // Math: today's required problems
-  const mathProblems = mathAssignmentsForDate(mathPlans, today)
+  const mathProblems = mathAssignmentsForDate(isActualToday ? activeMathPlans ?? mathPlans : mathPlans, today)
   const mathDoneCount = mathProblems.filter((p) => p.done).length
   const mathAllDone = mathProblems.length > 0 && mathDoneCount >= mathProblems.length
 
@@ -361,6 +368,8 @@ export function useTodayPlanOverview(date?: string) {
     englishProgress,
     englishDone,
     overviewAdaptive,
+    adaptiveRows,
+    adaptiveDayDone: adaptiveToday?.allDone,
     configured,
     newWordKeys,
     hasWeeklyEnglish,
@@ -392,7 +401,9 @@ export function useTodayPlanOverview(date?: string) {
 
 export default function TodayPlanSummary() {
   const { user } = useAuth()
-  const { today, planSummary, overviewCards, subjectHasPlan, offlineReady, englishPlan, overviewAdaptive, mathProblems } = useTodayPlanOverview()
+  const { today, planSummary, overviewCards, subjectHasPlan, offlineReady, englishPlan,
+    overviewAdaptive, adaptiveRows, adaptiveDayDone, mathProblems } = useTodayPlanOverview()
+  const wordPlan = overviewAdaptive ?? englishPlan
   const homeCards = overviewCards.filter((card) => subjectHasPlan[card.key])
   const [manage, setManage] = useState(false)
   const menuButton = useRef<HTMLButtonElement>(null)
@@ -466,6 +477,11 @@ export default function TodayPlanSummary() {
     <TodayPlanOverviewCards
       cards={homeCards}
       weeklyPlan={overviewAdaptive ? null : englishPlan}
+      homeDetails={{
+        english: wordPlan && <SavedPlanWords plan={wordPlan} date={today}
+          rows={adaptiveRows ?? undefined} dayDone={adaptiveDayDone} />,
+        math: mathProblems.length > 0 && <TodayMathList problems={mathProblems} />,
+      }}
       className="grid grid-cols-2 gap-2.5 max-md:[&>:last-child:nth-child(odd)]:col-span-full md:grid-flow-col md:auto-cols-fr md:grid-cols-none md:gap-3 md:max-lg:has-[>:nth-child(5)]:grid-flow-row md:max-lg:has-[>:nth-child(5)]:grid-cols-4 md:max-lg:[&>:nth-child(5)]:col-span-full"
       subjectIllustrations={homeIllustrations}
       linkable

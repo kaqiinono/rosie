@@ -161,9 +161,10 @@ export function readAdaptiveSessionSnapshot(
 export async function resolveAdaptiveSessionSnapshot(
   userId: string | null | undefined,
   planId: string,
+  options?: { readOnly?: boolean },
 ): Promise<AdaptiveSessionSnapshot | null> {
   const env = await resolvePending<unknown>(userId, ADAPTIVE_PENDING_KIND, planId)
   const snapshot = decodeSnapshot(env?.stash, planId)
-  if (env && snapshot) mirrorResolvedPending(userId, ADAPTIVE_PENDING_KIND, planId, env)
+  if (!options?.readOnly && env && snapshot) mirrorResolvedPending(userId, ADAPTIVE_PENDING_KIND, planId, env)
   return snapshot
 }

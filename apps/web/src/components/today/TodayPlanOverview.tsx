@@ -237,6 +237,7 @@ type TodayPlanOverviewCardsProps = {
   subjectIllustrations?: Record<TodayPlanSubjectKey, string>
   linkable?: boolean
   compactHome?: boolean
+  homeDetails?: Partial<Record<TodayPlanSubjectKey, ReactNode>>
   renderTrailingCard?: (footerDisplay?: string) => ReactNode
   showProgressPercent?: boolean
   className?: string
@@ -288,6 +289,7 @@ export function TodayPlanOverviewCards({
   subjectIllustrations,
   linkable = false,
   compactHome = false,
+  homeDetails,
   renderTrailingCard,
   showProgressPercent = false,
   className,
@@ -447,6 +449,7 @@ export function TodayPlanOverviewCards({
           const resumeHref = card.resumeHref === undefined ? card.href : card.resumeHref
           if (compactHome) {
             return <HomePlanCard key={card.key} card={card} illustration={illustration} sync={sync}
+              details={homeDetails?.[card.key]}
               waiting={waiting} resumeHref={resumeHref} footerDisplay={footerDisplay(index)}
               onClear={showActions ? button => openResetConfirm(card.key, button) : undefined} />
           }

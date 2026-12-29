@@ -24,6 +24,7 @@ export type AdaptiveTodayProgressSummary = ReturnType<typeof summarizeAdaptiveTo
 export function useAdaptiveTodayProgress(user: User | null): {
   activePlan: AdaptiveWordPlan | null
   summary: AdaptiveTodayProgressSummary | null
+  rows: AdaptivePlanWordProgress[] | null
   isLoading: boolean
 } {
   const { plans, isLoading: plansLoading, loadProgress } = useAdaptiveWordPlan(user)
@@ -32,6 +33,7 @@ export function useAdaptiveTodayProgress(user: User | null): {
   const [progress, setProgress] = useState<{
     request: object
     rows: AdaptivePlanWordProgress[]
+    failed?: boolean
     daily: AdaptiveDailyProgress | null
   } | null>(null)
   const [reloadToken, setReloadToken] = useState(0)
@@ -93,7 +95,7 @@ export function useAdaptiveTodayProgress(user: User | null): {
       })
       .catch(() => {
         if (cancelled) return
-        setProgress({ request, rows: [], daily: null })
+        setProgress({ request, rows: [], daily: null, failed: true })
       })
 
     return () => {
@@ -112,6 +114,7 @@ export function useAdaptiveTodayProgress(user: User | null): {
   return {
     activePlan,
     summary,
+    rows: progress?.failed ? null : rows,
     isLoading: plansLoading || (!!activePlan && rows == null),
   }
 }
