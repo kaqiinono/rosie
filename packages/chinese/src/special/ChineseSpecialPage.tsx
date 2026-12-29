@@ -23,7 +23,7 @@ import type { DraftStatus } from './writingSession'
 import PracticeBoard, { ChoiceProgress } from './PracticeBoard'
 import ChoiceBoard from './ChoiceBoard'
 import SpecialPlanDialog from './SpecialPlanDialog'
-import { useSpecialRequests } from './useSpecialRequests'
+import { advanceKey, canAdvanceWriting, readAutoAdvance, useSpecialRequests } from './useSpecialRequests'
 import { useChoiceQueue } from './useChoiceQueue'
 import SpecialScopeFields, { StartPracticeButton, type ReviewMode } from './SpecialScopeFields'
 import { canPracticeSpecialScope, readSpecialScope, specialQuestionLocation, specialUnitLabel, type SpecialScope, type SpecialScopeParams } from './selection'
@@ -95,14 +95,7 @@ function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords, sh
   const limited = isLimited(activeRange)
   const { book } = scope
   const meta = getChineseBook(book)!
-  const autoAdvanceKey = `rosie:chinese:special:auto-advance:${owner}`
-  const [autoAdvance, setAutoAdvance] = useState(() => {
-    try {
-      return localStorage.getItem(autoAdvanceKey) !== 'off'
-    } catch {
-      return true
-    }
-  })
+  const [autoAdvance, setAutoAdvance] = useState(() => readAutoAdvance(owner))
   const [planDialogOpen, setPlanDialogOpen] = useState(false)
   const [planSaved, setPlanSaved] = useState(false)
   const createPlanButton = useRef<HTMLButtonElement>(null)
@@ -119,6 +112,8 @@ function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords, sh
   const progressId = useId()
   const summaryHeading = useRef<HTMLHeadingElement>(null)
   const [reviewDelay, setReviewDelay] = useState<'idle' | 'reading' | 'paused' | 'elapsed'>('idle')
+  const [refiningId, setRefiningId] = useState<string>()
+  const autoReview = useRef<string | undefined>(undefined)
   const [pausedId, setPausedId] = useState<string>()
   const [draftStatus, setDraftStatus] = useState<DraftStatus>('empty')
   const [dirty, setDirty] = useState(false)
@@ -172,6 +167,7 @@ function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords, sh
   }, [practicing, setIsImmersive])
 
   const enter = useCallback((next: SpecialAttempt) => {
+    autoReview.current = undefined
     setPausedId(undefined)
     setMode('formal')
     setDraftStatus('empty')
@@ -193,6 +189,7 @@ function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords, sh
   const upcoming = attempt?.upcoming?.[0]?.question
 
   function goHome() {
+    autoReview.current = undefined
     if (choices.failure) choices.discard()
     if (book === 'g2a' && !reviewing && (autoStart || resumeId)) {
       router.replace('/chinese/g2a/special')
@@ -225,7 +222,7 @@ function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords, sh
   function changeAutoAdvance(enabled: boolean) {
     setAutoAdvance(enabled)
     try {
-      localStorage.setItem(autoAdvanceKey, enabled ? 'on' : 'off')
+      localStorage.setItem(advanceKey(owner), enabled ? 'on' : 'off')
     } catch {
       // Keep the current setting usable when browser storage is unavailable.
     }
@@ -242,6 +239,7 @@ function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords, sh
   }, [])
 
   const start = useCallback((restart = false, resumePending = false) => {
+    autoReview.current = undefined
     return perform(async () => {
       setReviewDelay('idle')
       const next = await reserve(restart, resumePending)
@@ -360,14 +358,17 @@ function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords, sh
     if (!attempt || busyRef.current) return
     busyRef.current = true
     setBusy(true)
+    autoReview.current = autoAdvance ? attempt.id : undefined
     setReviewDelay('paused')
     try {
       const { attempt: saved, grading } = await save(attempt, prepareCells)
       setAttempt(previous => previous?.id === attempt.id ? saved : previous)
-      if (autoAdvance && saved.cells?.some(c => c.outcome === 'correct') &&
-          saved.cells.every(c => c.outcome === 'correct' || c.outcome === 'skipped')) setReviewDelay('reading')
+      if (saved.cells?.some(c => c.outcome === 'pending' && c.evidence && !c.evidence.complete)) setRefiningId(saved.id)
+      if (autoReview.current === saved.id && canAdvanceWriting(saved.cells)) setReviewDelay('reading')
       void grading.then(cells => {
+        setRefiningId(id => id === saved.id ? undefined : id)
         if (!cells) return
+        if (autoReview.current === saved.id && canAdvanceWriting(cells)) setReviewDelay('reading')
         const key = saved.question.key
         const result = writingResult(cells)
         setMarks(previous => previous[key]?.id === saved.id
@@ -444,10 +445,11 @@ function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords, sh
     {!scope.workbook && scope.units.length > 1 && <span> · {period}第 {scope.units.join('、')} 单元</span>}
   </>
   function pauseReview() {
+    autoReview.current = undefined
     setReviewDelay(current => current === 'reading' || current === 'elapsed' ? 'paused' : current)
   }
   const saving = attempt?.question.choice ? '正在保存答案' : '正在保存笔迹'
-  const reviewStatus = choices.failure ? '等待重新保存'
+  const reviewStatus = refiningId && attempt?.id === refiningId ? '正在核对笔迹…' : choices.failure ? '等待重新保存'
     : reviewDelay === 'reading' ? `${reviewMs / 1000} 秒后自动进入下一题`
     : reviewDelay === 'paused' ? (writing || choices.saving ? saving + '…' : autoAdvance ? '已暂停自动切题' : null)
     : reviewDelay === 'elapsed' ? (writing || choices.saving ? saving + '并准备下一题…' : '正在进入下一题…')
@@ -576,6 +578,7 @@ function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords, sh
           target={{ owner, id: attempt.id, draft: attempt.draft }}
           onDraftStatus={setDraftStatus}
           question={attempt.question}
+          refining={refiningId === attempt.id}
           graded={attempt.cells !== null ? attempt : undefined}
           onSubmit={submit}
           disabled={busy}

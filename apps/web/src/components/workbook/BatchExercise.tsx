@@ -17,7 +17,7 @@ import { setScratch } from '../workbook-preview/practice'
 type Props={
   questions:ReviewQuestion[]; target:Target; practice:Practice; setPractice:Dispatch<SetStateAction<Practice>>
   contrast:boolean; paddle:Paddle; note:string; paused:boolean
-  sectionMenu:ReactNode; switching:boolean
+  sectionMenu:ReactNode; restartButton:ReactNode; switching:boolean
 }
 
 function HandInButton({onHandIn,disabled,children}:{
@@ -27,7 +27,7 @@ function HandInButton({onHandIn,disabled,children}:{
     onClick={()=>onHandIn(Date.now())}>{children}</Button>
 }
 
-export function BatchExercise({questions,target,practice,setPractice,contrast,paddle,note,paused,sectionMenu,switching}:Props) {
+export function BatchExercise({questions,target,practice,setPractice,contrast,paddle,note,paused,sectionMenu,restartButton,switching}:Props) {
   const {index,checked}=practice
   const [confirm,setConfirm]=useState<'top'|'bottom'>()
   const [showMissing,setShowMissing]=useState(false)
@@ -191,6 +191,7 @@ export function BatchExercise({questions,target,practice,setPractice,contrast,pa
       })}
       {contrast&&indexes.every(i=>checked[i])&&<StickerCard tone="success">
         <p>本轮对比练习已完成，共答对 {statuses.filter(s=>s==='答对了').length} / {questions.length} 题。</p>
+        {restartButton}
         <Button onClick={()=>setPractice(p=>({...p,mathReview:{...p.mathReview,wrong:p.mathReview?.wrong??[],sealed:true}}))}>逐题回顾</Button>
       </StickerCard>}
       {contrast && <div className="flex flex-wrap justify-between gap-2">

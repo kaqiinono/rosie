@@ -12,9 +12,11 @@ import { speakChinese } from '../utils/speak-chinese'
 import type { SpecialQuestion } from './bank'
 import MultiWritingPads, { type PadOptions } from './MultiWritingPads'
 import { currentWritingScope, isG2aDictation, type SpecialCell } from './types'
+import type { InkFeedback } from './InkFeedback'
 import type { LessonProgress } from './writingDraft'
 
 type Props = {
+  feedback: InkFeedback
   options?: PadOptions
   lessons?: (LessonProgress | null)[]
   onLessonChange?: (index: number, progress: LessonProgress) => void
@@ -28,7 +30,7 @@ type Props = {
   onAidShown: (index: number, aid: WritingAid) => void
 }
 
-export default function Dictation({ question, poem, cells, locked, onInk, onSkipChange, onDrawingChange, lessons, onLessonChange, onAidShown, options }: Props) {
+export default function Dictation({ feedback, question, poem, cells, locked, onInk, onSkipChange, onDrawingChange, lessons, onLessonChange, onAidShown, options }: Props) {
   const { idiom, answer, before, after, hint, kind } = question
   const [hintLevel, setHintLevel] = useState(idiom?.showInitial ? 1 : 0)
   const [speechError, setSpeechError] = useState(false)
@@ -98,7 +100,7 @@ export default function Dictation({ question, poem, cells, locked, onInk, onSkip
           '还没学写的字可以点「学写这个字」跟着写，也可以跳过。这些字不计入正确率。'}
       </p>
     )}
-    <MultiWritingPads options={options} lessons={lessons} onLessonChange={onLessonChange} cells={cells} syllables={syllables} answer={answer} unlearned={unlearned} compact={isPoem}
+    <MultiWritingPads feedback={feedback} options={options} lessons={lessons} onLessonChange={onLessonChange} cells={cells} syllables={syllables} answer={answer} unlearned={unlearned} compact={isPoem}
       locked={locked} onInk={onInk} onSkipChange={onSkipChange} onDrawingChange={onDrawingChange} onAidShown={onAidShown} />
   </>
 }

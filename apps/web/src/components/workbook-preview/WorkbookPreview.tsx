@@ -24,6 +24,7 @@ import Paper from './Paper'
 import { cells, fresh, graded, nextStrokeQuestion, questionLabel, summarize, type Cell } from './practice'
 import { sheets as samples, type Sheet } from './sheets'
 import { chineseAnswers, SaveIndicator, workbookRewardKind, type Target, type WorkbookSaveHandle } from '../workbook/SaveIndicator'
+import RestartSection from '../workbook/RestartSection'
 import WorkbookSectionMenu from '../workbook/WorkbookSectionMenu'
 import { useLibrary } from '../workbook/useLibrary'
 import PageImages, { OriginalSheet } from '../workbook/PageImages'
@@ -117,6 +118,13 @@ export function Session({ owner, target, sheets = samples, onRevision, drill }: 
       <PracticeScore {...finalScore} />
     </div>}
   </>
+  const section = pages.filter(p => p.group === target?.page.group)
+  const restartButton = submitted && target && library && !libraryError && <>
+    {section.length > 1 && <RestartSection current={target.page} pages={[target.page]} singlePage
+      saveRef={saveRef} disabled={sending || drawingSentence}/>}
+    <RestartSection current={target.page} pages={section} records={library.records}
+      saveRef={saveRef} disabled={sending || drawingSentence}/>
+  </>
   const continueButton = submitted && (
     synced !== stored ? <Button disabled>等待进度同步</Button> :
     libraryError ? <Button variant="soft" onClick={refresh}>重新读取练习进度</Button> :
@@ -138,6 +146,7 @@ export function Session({ owner, target, sheets = samples, onRevision, drill }: 
     {pageLink(-1)}
     {pageLink(1)}
     {continueButton}
+    {restartButton}
   </nav>
   const count = sheet.questions.length
   function neighbor(step: number) {
@@ -388,6 +397,7 @@ export function Session({ owner, target, sheets = samples, onRevision, drill }: 
           <p className="text-sm">已处理 {complete} / {count}　待确认 {summary.unsure}</p>
           {failure && <p role="status">{failure}，可用本地结果已保留。</p>}
           {continueButton}
+          {restartButton}
         </StickerCard>
         <div className="space-y-2 text-sm text-text-secondary">
           {hasDaily && <div className="flex flex-wrap items-center justify-between gap-2">

@@ -12,6 +12,7 @@ import { Paddle } from '../workbook-preview/paddle'
 import { fresh, setScratch, type Practice } from '../workbook-preview/practice'
 import WorkbookScratch from './WorkbookScratch'
 import { SaveIndicator, waitForWorkbookSave, type Target, type WorkbookSaveHandle } from './SaveIndicator'
+import RestartSection from './RestartSection'
 import WorkbookSectionMenu, { useSectionSwitch } from './WorkbookSectionMenu'
 import { MathSectionMenu } from './MathSectionMenu'
 import { MathAnswer } from './MathAnswer'
@@ -206,12 +207,17 @@ function Exercise({target,initial,replacement,mode,note,textBook}:{target:Target
     records={textBook.records} saveRef={saveRef} disabled={sections.busy} onOpen={()=>setMenu(false)}
     progress={progress(statuses,checked,mathReview?.wrong??[])}/> : <MathSectionMenu owner={target.owner} current={page} menu={sections}
     started={practice!==target.initial || !!target.revision} done={questions.every((_,i)=>checked[i])}/>
+  const group = textBook ? textBook.pages.filter(p=>p.group===page.group) : [page]
+  const restartButton = questions.every((_,i)=>checked[i]) && (!textBook || textBook.records) && <>
+    {group.length > 1 && <RestartSection current={page} pages={[page]} singlePage saveRef={saveRef} disabled={sections.busy}/>}
+    <RestartSection current={page} pages={group} records={textBook?.records} saveRef={saveRef} disabled={sections.busy}/>
+  </>
   const back=textBook?.back
   return <PageShell title={target.page.group} backHref={directory} backLabel={textBook?'返回练习册':'返回专项列表'} width="narrow"
     icon={textBook?<WorkbookIcon book={textBook.book}/>:<MathTopicIcon id={page.key}/>}
     actions={<SaveIndicator target={target} practice={practice} statuses={statuses} saveRef={saveRef}/>}>
     <PracticeCompanion key={run} subject="math" track="workbook" compact />
-    {batch?<BatchExercise {...{target,practice,setPractice,questions,paddle,contrast,note,sectionMenu}}
+    {batch?<BatchExercise {...{target,practice,setPractice,questions,paddle,contrast,note,sectionMenu,restartButton}}
       paused={confirm} switching={sections.open}/>:<>
     <div className="mx-auto max-w-2xl space-y-4">
       {sealedExam && <StickerCard tone="sky" className="space-y-3">
@@ -316,6 +322,7 @@ function Exercise({target,initial,replacement,mode,note,textBook}:{target:Target
       {finished===total && <StickerCard tone="success" className="space-y-2">
         <strong>{mathReview?.retry?'本轮错题已练完':textBook?'本页已完成':'本专项已完成'} · 正确率 {Math.round(100*score/total)}%</strong>
         <p>答对 {score} 题，{total-score} 题需巩固。</p>
+        {restartButton}
         <Button asChild color="teal"><Link href={directory}>{textBook?'返回练习册':'返回专项列表'}</Link></Button>
       </StickerCard>}
       <div className="flex flex-wrap items-center justify-between gap-2">

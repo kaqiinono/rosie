@@ -17,7 +17,7 @@ export function useLibrary(owner:string) {
     const {signal} = controller
     setError('')
     waitForWorkbookSave(owner).then(() => Promise.all([
-      supabase.from('workbook_progress').select('page_key,summary,updated_at').eq('user_id',owner)
+      supabase.from('workbook_progress').select('page_key,revision,summary,updated_at').eq('user_id',owner)
         .order('updated_at',{ascending:false}).abortSignal(signal),
       supabase.from('workbook_plan').select('page_key,planned_on').eq('user_id',owner).order('planned_on').abortSignal(signal),
       supabase.from('workbook_moderation').select('page_key,status,note').abortSignal(signal),

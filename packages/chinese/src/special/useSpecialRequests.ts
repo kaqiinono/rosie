@@ -11,6 +11,18 @@ import { chineseSpecialPlanProgressStore } from './plans'
 import type { SpecialScope } from './selection'
 import type { SpecialAttempt, SpecialCell, SpecialNextPreview, SpecialStartResult } from './types'
 
+export const advanceKey = (owner: string) => 'rosie:chinese:special:auto-advance:' + owner
+
+export function readAutoAdvance(owner: string) {
+  try { return localStorage.getItem(advanceKey(owner)) !== 'off' }
+  catch { return true }
+}
+
+export function canAdvanceWriting(cells: SpecialAttempt['cells']) {
+  return !!cells?.some(cell => cell.outcome === 'correct') &&
+    cells.every(cell => cell.outcome === 'correct' || cell.outcome === 'skipped')
+}
+
 // Run only after the original ink has been saved. Failure or page exit leaves a
 // reviewable attempt. No cloud upload for conflicting votes, hints or skipped cells.
 export async function finishGrading(owner: string, saved: SpecialAttempt, submitted: SpecialCell[]) {
@@ -34,8 +46,7 @@ export async function finishGrading(owner: string, saved: SpecialAttempt, submit
   const indices = cells.flatMap((cell, i) => active[i] &&
     decideInk(expected[i], cell.strokes, { batch, local: readings[i] }).needsVision ? [i] : [])
   let image: string | undefined
-  // Independent single characters stay on device. Ambiguity goes to the parent queue.
-  if (saved.question.kind !== 'character' && indices.length && indices.length <= 12) {
+  if (indices.length && indices.length <= 12) {
     try { image = inkImage(indices.map(i => ({ strokes: cells[i].strokes }))) }
     catch { /* No canvas: keep the local decisions and send the rest to parent review. */ }
   }

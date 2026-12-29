@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { AppDialog, ChevronDown, ChevronRight, List, StickerCard } from '@rosie/ui'
 import { Badge, Button } from '@rosie/ui/themes'
 import { resumePage, type Book, type Page, type RecordRow, type Summary } from '@rosie/workbook'
+import RestartSection from './RestartSection'
 import type { WorkbookSaveHandle } from './SaveIndicator'
 
 type Props = {
@@ -110,6 +111,8 @@ export default function WorkbookSectionMenu({book,pages,current,progress,records
               选页 {showPages ? <ChevronDown size={15}/> : <ChevronRight size={15}/>}
             </Button>}
           </div>
+          {done === items.length && <RestartSection current={current} pages={items} records={records}
+            saveRef={saveRef} disabled={busy || disabled}/>}
           {items.length > 1 && showPages && <div className="flex flex-wrap gap-2">
             {items.map(p => {
               const here = p.key === current.key

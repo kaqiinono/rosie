@@ -108,3 +108,7 @@ export function refineSubmission(owner: string, id: string, batch: string, readi
     action: 'refine-ink', id, batch, readings, indices, image,
   }, AbortSignal.timeout?.(27_000))
 }
+
+export function sendReviewInk(owner: string, source: string, id: string, cells: SpecialCell[]) {
+  return request<{ id: string }>(owner, '', { action: 'review-ink', id, source, cells }, AbortSignal.timeout(20_000))
+}

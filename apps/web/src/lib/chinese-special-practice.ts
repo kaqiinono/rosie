@@ -6,7 +6,7 @@ import {
   parseWritingDraft, type WritingDraft,
   currentWritingScope, isOptionalWriting, practiceOutcome, resolveCharacterChoice, decideInk, parseReading, type InkEvidence,
   workbookKey, retryKey, selectWorkbookQuestions,
-  writingResult, buildSpecialBank, readSpecialCatalog, sharedReviewIds, specialProgress, specialQuestionHeld, specialKindsForBook, specialWordKind,
+  writingResult, buildWordReview, buildSpecialBank, readSpecialCatalog, sharedReviewIds, specialProgress, specialQuestionHeld, specialKindsForBook, specialWordKind,
   hasRecitationTarget, specialLessonOptions, specialPracticeHref, WRITING_AIDS, type ChineseBookSlug, type GradedCell, type RecitationTarget,
   type SpecialAttempt, type SpecialKind, type SpecialQuestion, type PracticeOrder, type SpecialStartResult,
   type SpecialNextPreview, type SpecialSubmitResult,
@@ -53,6 +53,7 @@ type StoredScope = {
   scopeGroup?: string
   scopePass?: string
   favorite?: boolean
+  reviewInk?: string
 }
 
 type Stored = Pick<SpecialAttempt, 'id' | 'book' | 'cells' | 'created_at'> & {
@@ -540,7 +541,7 @@ export async function previewQuestion(db: SupabaseClient, owner: string, id: str
 export async function readShelf(db: SupabaseClient, owner: string, book: string) {
   const [history, pending, holds, ids, manual] = await Promise.all([
     db.from(HISTORY).select(COLUMNS).eq('user_id', owner).eq('book', book)
-      .is('question->>favorite', null).order('created_at', { ascending: false }).limit(15).returns<Stored[]>(),
+      .is('question->>favorite', null).is('question->>reviewInk', null).order('created_at', { ascending: false }).limit(15).returns<Stored[]>(),
     db.from(TABLE).select('id', { count: 'exact', head: true }).eq('user_id', owner).eq('book', book).eq('pending', true),
     reviewHolds(db, parseBook(book)),
     practicedReviews(db, owner, book),
@@ -603,6 +604,10 @@ export async function readFormalHistory(db: SupabaseClient, owner: string, withB
   rows.reverse().sort((a, b) => (b.submitted_at ?? '').localeCompare(a.submitted_at ?? ''))
   for (const row of rows) {
     const { key, scopeGroup, scopePass } = row.question
+    if (row.question.reviewInk) {
+      if (row.cells?.some(cell => cell.outcome === 'pending')) pendingCount++
+      continue
+    }
     if (specialQuestionHeld(row.question, holds)) continue
     if (!row.cells) {
       if (reviewed(row.question, ids)) continue
@@ -981,7 +986,7 @@ export async function readReviews(db: SupabaseClient, owner: string, book: strin
   if (typeof offset !== 'number' || !Number.isSafeInteger(offset) || offset < 0) throw new SpecialError('页码无效。')
   const query = db.from(TABLE).select('id').eq('user_id', owner).eq('book', book)
   if (history) {
-    query.in('question->>kind', ['pinyin', 'word', 'extension', 'poem', 'accumulation'])
+    query.in('question->>kind', ['pinyin', 'character', 'word', 'extension', 'poem', 'accumulation'])
       .or('cells.cs.[{"outcome":"correct"}],cells.cs.[{"outcome":"incorrect"}]')
   } else query.eq('pending', true)
   const { data: pending, error } = await query.order('created_at', { ascending: !history })
@@ -1022,4 +1027,57 @@ export async function gradeQuestion(db: SupabaseClient, owner: string, id: strin
   if (error) throw error
   if (!data) throw new SpecialError('这次练习已在其他页面更新，请重新打开。', 409)
   return { attempt: present(data) }
+}
+
+// 综合练习只把无法判定、主动送批的原稿存入手写队列。按来源还原答案和同题奖励键。
+async function reviewInkQuestion(db: SupabaseClient, owner: string, source: string): Promise<SpecialQuestion | undefined> {
+  const retry = /^retry-(?:missed-)?([a-f0-9-]{36})-(\d+(?:-\d+)*)$/.exec(source)
+  if (retry) {
+    const original = await readStored(db, owner, parseId(retry[1]))
+    const q = original.question
+    if (original.book !== 'g2a' || !original.cells || q.choice || q.reviewInk || q.favorite) return
+    const positions = retry[2].split('-').map(Number)
+    const { outside } = dailyWordScope(q.answer, 0)
+    if (positions.some((n, i) => !q.answer[n] || outside.includes(q.answer[n]) || (i > 0 && positions[i-1] >= n))) return
+    const answer = positions.map(n => q.answer[n]).join('')
+    const key = q.kind === 'character' || q.kind === 'pinyin' ? 'g2a:write:' + q.answer
+      : q.kind === 'word' || q.kind === 'extension' ? 'g2a:word:' + q.answer : 'g2a:review:' + source
+    return { key, kind: 'word', title: '综合练习 · 补写 · ' + q.title, unit: q.unit, lessonKey: q.lessonKey,
+      before: q.answer + ' 中第 ' + positions.map(n => n + 1).join('、') + ' 格', after: '', answer }
+  }
+  const data = await catalog(db, 'g2a')
+  if (source.startsWith('write-')) {
+    for (const lesson of data.lessonGroups) {
+      const key = lesson.lessonKey.replace(/^g2a::/, '')
+      const char = lesson.write.find((ch, i) => source === 'write-' + key + '-' + ch + '-' +
+        (lesson.writePinyin[i] || data.chars.find(c => c.char === ch)?.pinyin))
+      if (char) return { key: 'g2a:write:' + char, unit: lesson.unit, lessonKey: key,
+        title: '综合练习 · ' + lesson.lessonTitle, kind: 'character', before: '', after: '', answer: char }
+    }
+    return
+  }
+  if (!source.startsWith('word-')) return
+  const { chineseDailyWords } = await import('./chinese-daily-words')
+  const { items, optional } = buildWordReview(data.holds, chineseDailyWords())
+  const item = [...items, ...optional].find(row => row.id === source && row.ink)
+  if (!item) return
+  const key = item.dailySyllables || item.answer.length > 1 ? 'g2a:word:' + item.title : 'g2a:write:' + item.answer
+  return { key, unit: item.unit, lessonKey: item.lessonKey, title: '综合练习 · ' + item.group, kind: 'word',
+    before: item.prompt, after: '', answer: item.answer }
+}
+
+export async function submitReviewInk(db: SupabaseClient, owner: string, body: Record<string, unknown>) {
+  const source = body.source
+  if (typeof source !== 'string' || source.length > 200) throw new SpecialError('练习题号无效。')
+  const question = await reviewInkQuestion(db, owner, source)
+  if (!question) throw new SpecialError('题目已调整，请重新选择。', 409)
+  const cells = markCells(question, body.cells)
+  if (!cells.some(cell => cell.outcome === 'pending')) throw new SpecialError('本题没有待核对的字。')
+  // 自测已经完成补认。这份副本只供家长核对，不能再次发起自动补判。
+  for (const cell of cells) if (cell.evidence) cell.evidence.complete = true
+  const id = continuationId(owner, 'review-ink:' + parseId(body.id) + ':' + source)
+  const saved = await db.from(TABLE).insert({ user_id: owner, id, book: 'g2a', in_round: false, revision: 1,
+    question: { ...question, reviewInk: source }, cells })
+  if (saved.error && saved.error.code !== '23505') throw saved.error
+  return { id }
 }

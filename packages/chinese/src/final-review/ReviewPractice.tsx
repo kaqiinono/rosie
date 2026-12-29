@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { AppDialog, InlineHandwritingPad, StickerCard, Volume2 } from '@rosie/ui'
+import { AppDialog, StickerCard, Volume2 } from '@rosie/ui'
 import { Badge, Button } from '@rosie/ui/themes'
 import { shuffle } from '../utils/chinese-helpers'
 import { QuizBlankText } from '../components/chars/QuizBlankSentence'
@@ -19,7 +19,8 @@ import SentenceBoard from './SentenceBoard'
 import { PictureEditor } from './PictureEditor'
 import { storyNumber } from './picture-writing'
 import { StoryAnswer, StoryPrompt } from './PictureWriting'
-import { useReviewDraft, type ReviewInk } from './useReviewDraft'
+import { ReviewInkExercise } from './ReviewInkExercise'
+import { useReviewDraft } from './useReviewDraft'
 import type { Result } from './useReviewProgress'
 
 const checkpoints: Record<string, string> = {
@@ -55,43 +56,6 @@ function Knowledge({ item }: { item: ReviewItem }) {
   </AppDialog>
 }
 
-function OptionalBox({ char, pinyin, reading, disabled }: {
-  char: string; pinyin: string; reading: boolean; disabled: boolean
-}) {
-  const { autoSkip, allowChallenge, showMarks } = useWritingOptions()
-  const [shown, setShown] = useState(false)
-  const visible = reading || autoSkip || shown
-  return <StickerCard tone="paper" elevation="flat" className="flex h-full flex-col items-center justify-center gap-3 px-1!">
-    {showMarks && <Badge color="violet">{reading ? '认读' : visible ? '已给出' : '选写'}</Badge>}
-    {visible && <strong className="text-5xl">{char}</strong>}
-    {visible && showMarks && <p className="text-center text-sm text-text-secondary">{writingOrigin(char)}</p>}
-    <div className="flex flex-wrap justify-center gap-2">
-      <OptionalWritingHint char={char} pinyin={pinyin} disabled={disabled} onReveal={() => setShown(true)} />
-      {allowChallenge && <OptionalWritingHint char={char} pinyin={pinyin} disabled={disabled} challengeOnly />}
-      {!visible && <Button color="gray" variant="soft" disabled={disabled} onClick={() => setShown(true)}>看这个字</Button>}
-    </div>
-  </StickerCard>
-}
-
-function WritingBoxes({ item, locked, ink, onChange }: {
-  item: ReviewItem; locked: boolean; ink: ReviewInk; onChange: (ink: ReviewInk) => void
-}) {
-  const [drawing, setDrawing] = useState<number | null>(null)
-  const characters = Array.from(item.dailySyllables ? item.title : item.answer)
-  return <div className={characters.length === 1 ? 'mx-auto max-w-64' : 'mx-auto grid max-w-xl grid-cols-2 gap-3'}>
-    {characters.map((char, i) => <div key={i} className="flex min-w-0 flex-col gap-2">
-      {item.dailySyllables && <span className="text-center text-xl font-bold">{item.dailySyllables[i]}</span>}
-      {item.dailySyllables && item.outside?.includes(char)
-        ? <OptionalBox char={char} pinyin={item.dailySyllables[i]} reading={!item.ink || locked} disabled={drawing !== null} />
-        : <InlineHandwritingPad fullWidth crossGuides compactTools
-            canvasSize={{ width: 1000, height: 1000 }} maxStrokes={64} label={`第${i + 1}个字`}
-            readOnly={locked || (drawing !== null && drawing !== i)} strokes={ink[i] ?? []}
-            onDrawingChange={active => setDrawing(prev => active ? i : prev === i ? null : prev)}
-            onChange={value => onChange({ ...ink, [i]: value })} />}
-    </div>)}
-  </div>
-}
-
 type ReviewPracticeProps = {
   autoAdvance?: boolean
   item: ReviewItem
@@ -123,6 +87,7 @@ function PracticeQuestion({ item, autoAdvance = true, saving, remaining, complet
   const [recorded, setRecorded] = useState(false)
   const [drawing, setDrawing] = useState(false)
   const graded = !!choices.length || !!exercise
+  const hasInk = !!item.ink && Object.values(draft.ink ?? {}).some(lines => lines.length)
   const readingReply = !!owner && item.topic === 'reading' && !graded
   const sentence = !graded && !item.story && !readingReply && !item.ink &&
     (item.write || item.topic === 'sentence' || item.topic === 'reading')
@@ -186,8 +151,9 @@ function PracticeQuestion({ item, autoAdvance = true, saving, remaining, complet
         <OptionalWritingHint char={char} word={item.title} challengeOnly />
       </div>)}
     </div>}
-    {item.ink && <WritingBoxes item={item} locked={revealed}
-      ink={draft.ink ?? {}} onChange={ink => update({ ink })} />}
+    {item.ink && !revealed && <ReviewInkExercise item={item} owner={owner} ink={draft.ink}
+      onChange={ink => update({ ink })} onMark={onMark} saving={saving} next={next}
+      autoAdvance={autoAdvance} onWritingBusy={onWritingBusy} onDrawing={setDrawing} />}
     {item.story || readingReply ? <PictureEditor owner={owner} story={item.story} readingKey={readingReply ? item.id : undefined}
       editor={editor} locked={revealed} onSubmitted={() => onMark('self', true)}
       onBusy={onWritingBusy} onReveal={() => setSelfChecked(true)} /> : sentence && <SentenceBoard label="我的答案" entry={draft}
@@ -211,13 +177,13 @@ function PracticeQuestion({ item, autoAdvance = true, saving, remaining, complet
     </div>}
     {failed && <p role="alert" className="text-sm text-red-800">本机未能暂存这道题的作答，退出前请先完成本题。</p>}
     {item.oral && <ExerciseRecorder key={item.id} finished={revealed} onRecorded={setRecorded}/>}
-    {!revealed && !graded && !item.story && !readingReply && <div className="space-y-3">
+    {!hasInk && !revealed && !graded && !item.story && !readingReply && <div className="space-y-3">
       {(item.ink || sentence) && !failed && <p className="text-sm text-text-secondary">
         也可以写在纸上。{draftKey ? '未提交的作答只暂存在这台设备上。' : '离开本题后，笔迹和草稿会清除。'}
       </p>}
       <Button size="3" color="orange" disabled={drawing || saving || draft.paper?.some(m => !m.char && !m.choices)}
         onClick={() => setSelfChecked(true)}>
-        {item.topic === 'recite' && !item.ink ? '背好了，对照原文' : sentence && item.oral ? '对照参考答案' : item.ink || sentence ? '写好了，对一对' : '说好了，对一对'}
+        {item.ink ? '写在纸上了，对一对' : item.topic === 'recite' ? '背好了，对照原文' : sentence && item.oral ? '对照参考答案' : sentence ? '写好了，对一对' : '说好了，对一对'}
       </Button>
     </div>}
     {revealed && <div ref={feedback} className="space-y-4" aria-live="polite">

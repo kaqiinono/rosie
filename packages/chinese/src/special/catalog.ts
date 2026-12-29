@@ -49,3 +49,5 @@ export { parseWritingDraft, type WritingDraft } from './writingDraft'
 export { specialKindLabels } from './types'
 export { isCharHeld, isTextHeld } from '../utils/chinese-book-content'
 export { textbookStrokeNames } from '../utils/strokeName'
+
+export { buildWordReview } from '../final-review/wordBank'

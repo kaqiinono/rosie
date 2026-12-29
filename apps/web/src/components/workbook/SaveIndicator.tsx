@@ -19,6 +19,8 @@ export type Target = {
 
 type Snapshot = {practice: Practice; statuses: Status[]}
 export type WorkbookSaveHandle = {
+  readonly owner: string
+  readonly revision: number
   saveBeforeSwitch: () => Promise<'saved' | 'conflict' | 'failed'>
 }
 
@@ -140,6 +142,8 @@ function queue(target: Target, sheet: Sheet | undefined, notify:(label:string)=>
     } finally { saving=false }
   }
   return {
+    owner: target.owner,
+    get revision() { return revision },
     stage(item: Snapshot) {
       if (conflict || last===item.practice) return
       const previous = last

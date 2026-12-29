@@ -41,7 +41,7 @@ export type Summary = {
   pending: number[]
   done: boolean
 }
-export type RecordRow = { page_key: string; updated_at: string; summary: Summary }
+export type RecordRow = { page_key: string; revision?: number; updated_at: string; summary: Summary }
 // Keep the published page URL, plan and moderation key. Never read scan-era field indices as text answers.
 export const isTenPage = (key:string) => /^g2a-math-\d+$/.test(key)
 export const progressKey = (key:string) => isTenPage(key) ? key.replace('math-','math-text-') : key

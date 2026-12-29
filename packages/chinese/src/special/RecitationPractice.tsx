@@ -12,7 +12,7 @@ import type { PoemEntry } from '../utils/g1b/types'
 import PracticeBoard from './PracticeBoard'
 import type { SpecialScope } from './selection'
 import type { GradedCell, RecitationTarget, SpecialAttempt, SpecialCell } from './types'
-import { useSpecialRequests } from './useSpecialRequests'
+import { canAdvanceWriting, readAutoAdvance, useSpecialRequests } from './useSpecialRequests'
 
 type Props = {
   book: ChineseBookSlug
@@ -49,6 +49,8 @@ function RecitationSession({ owner, scope, poem, onComplete, nextLabel = '完成
   const { reserve, save } = useSpecialRequests(owner, scope, attempt)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [refiningId, setRefiningId] = useState<string>()
+  const [paused, setPaused] = useState(false)
   const [finished, setFinished] = useState(false)
   const [gradesById, setGrades] = useState<Record<string, Outcome[]>>({})
   const outcomes = Object.values(gradesById).flat()
@@ -61,6 +63,7 @@ function RecitationSession({ owner, scope, poem, onComplete, nextLabel = '完成
     if (locked.current) return
     locked.current = true
     submitted.current = null
+    setPaused(false)
     setBusy(true)
     setError('')
     try {
@@ -101,7 +104,9 @@ function RecitationSession({ owner, scope, poem, onComplete, nextLabel = '完成
       const { attempt: saved, grading } = await save(attempt, prepareCells)
       const grades = saved.cells?.map(cell => cell.outcome) ?? []
       setGrades(previous => ({ ...previous, [saved.id]: grades }))
+      if (grades.includes('pending')) setRefiningId(saved.id)
       void grading.then(cells => {
+        setRefiningId(id => id === saved.id ? undefined : id)
         if (!cells) return
         setGrades(previous => previous[saved.id] ? { ...previous, [saved.id]: cells.map(cell => cell.outcome) } : previous)
         setAttempt(previous => previous?.id === saved.id ? { ...previous, cells } : previous)
@@ -116,14 +121,13 @@ function RecitationSession({ owner, scope, poem, onComplete, nextLabel = '完成
   }
 
   useEffect(() => {
-    if (!attempt || submitted.current !== attempt.id || busy || error || finished ||
-        !attempt.cells?.some(c => c.outcome === 'correct') ||
-        !attempt.cells.every(c => c.outcome === 'correct' || c.outcome === 'skipped')) return
+    if (paused || !attempt || submitted.current !== attempt.id || busy || error || finished ||
+        !readAutoAdvance(owner) || !canAdvanceWriting(attempt.cells)) return
     const timer = window.setTimeout(() => {
       if (submitted.current === attempt.id) void open()
     }, 500)
     return () => window.clearTimeout(timer)
-  }, [attempt, busy, error, finished, open])
+  }, [attempt, busy, error, finished, open, owner, paused])
 
   function advance() {
     if (locked.current || !attempt?.cells) return
@@ -145,8 +149,9 @@ function RecitationSession({ owner, scope, poem, onComplete, nextLabel = '完成
   }
 
   const { progress, cells } = attempt
-  const pending = !poem && (finished ? outcomes : cells?.map(cell => cell.outcome) ?? []).includes('pending')
-  const status = error || (!cells ? '正在保存笔迹…' : finished ? '本次默写完成' : '')
+  const refining = refiningId === attempt.id
+  const pending = !refining && !poem && (finished ? outcomes : cells?.map(cell => cell.outcome) ?? []).includes('pending')
+  const status = error || (!cells ? '正在保存笔迹…' : refining ? '正在核对笔迹…' : finished ? '本次默写完成' : '')
   const measure = poem ? '行' : '题'
   const next = finished ? onComplete ? nextLabel : '再练一次' : poem ? '下一行' : '下一题'
   const writingPoem = poem && !cells
@@ -166,14 +171,14 @@ function RecitationSession({ owner, scope, poem, onComplete, nextLabel = '完成
       )}
       <div className="mb-2 flex justify-end"><FavoriteButton question={specialFavorite(scope.book, attempt)} /></div>
       <PracticeBoard target={{ owner, id: attempt.id, draft: attempt.draft }} question={attempt.question} poem={poem} graded={cells ? attempt : undefined}
-        disabled={busy} onSubmit={submit}
+        refining={refining} onCompare={() => setPaused(true)} disabled={busy} onSubmit={submit}
         reviewFooter={(
           <div className={poem ? 'ml-auto flex flex-wrap items-center gap-3' : 'flex flex-wrap items-center gap-3 border-t border-kid-line pt-3'}>
             {(status || pending) && <div className="text-sm font-bold text-text-secondary" role="status">
               {status}
               {pending && <p>有字待批，可在「专项 → 家长批改」中查看。</p>}
             </div>}
-            <Button color="orange" size="3" className="ml-auto min-h-11 shrink-0" disabled={!cells || busy}
+            <Button color="orange" size="3" className="ml-auto min-h-11 shrink-0" disabled={!cells || busy || (!!onComplete && refining)}
               loading={busy} onClick={advance}>
               {error ? '重试' : next} <ArrowIcon size={18} />
             </Button>

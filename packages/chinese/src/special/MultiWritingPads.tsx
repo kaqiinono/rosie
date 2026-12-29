@@ -11,11 +11,13 @@ import { writingOrigin } from '../final-review/dailyScope'
 import { optionalWritingReading } from '../utils/optional-writing-reading'
 import { OptionalWritingHint } from '../writing-options'
 import type { SpecialCell } from './types'
+import { InkStatus, type InkFeedback } from './InkFeedback'
 import type { LessonProgress } from './writingDraft'
 
 export type PadOptions = { showMarks: boolean; allowChallenge: boolean; preview?: boolean }
 
 type Props = {
+  feedback: InkFeedback
   options?: PadOptions
   lessons?: (LessonProgress | null)[]
   onLessonChange?: (index: number, progress: LessonProgress) => void
@@ -167,7 +169,7 @@ function CharacterLesson({ char, pinyin, description, label, locked, hasInk, com
   </AppDialog>
 }
 
-export default function MultiWritingPads({ cells, syllables, locked, onInk, onSkipChange, onDrawingChange, lessons, onLessonChange, onAidShown, answer, unlearned, compact = false, options }: Props) {
+export default function MultiWritingPads({ feedback, cells, syllables, locked, onInk, onSkipChange, onDrawingChange, lessons, onLessonChange, onAidShown, answer, unlearned, compact = false, options }: Props) {
   const chars = Array.from(answer)
   const g2a = !!options
   const markScope = options?.showMarks && !!unlearned?.length
@@ -235,6 +237,8 @@ export default function MultiWritingPads({ cells, syllables, locked, onInk, onSk
                   active={demoIndex === index} onDemo={() => onAidShown(index, 'demo')}
                   onActiveChange={active => setDemoIndex(current => active ? index : current === index ? null : current)} />}
               </div>
+              {!optional && !cell.writingAids?.length && <InkStatus feedback={feedback} index={index}
+                hasInk={hasInk} onClear={() => onInk(index, [])} />}
               {markScope && skipped && <span className="text-center text-xs text-text-secondary">{writingOrigin(chars[index])}</span>}
               {!compact && skipped && canWrite && !locked && <Button type="button" size="4" color="gray" variant="soft"
                 aria-label={`继续写${label}`} onClick={() => onSkipChange(index, false)}>继续写</Button>}

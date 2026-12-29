@@ -3,16 +3,18 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { BookOpen, StickerCard } from '@rosie/ui'
-import { Button } from '@rosie/ui/themes'
+import { RewriteCharacter } from './InkFeedback'
+import { Badge, Button } from '@rosie/ui/themes'
 import { WritingGrid, WritingLayers } from '../components/chars/WritingLayers'
 import type { SpecialQuestion } from './bank'
 import { isG2aDictation, practiceOutcome, type GradedCell, type SpecialCell } from './types'
 
-type ReviewCell = SpecialCell & { outcome?: GradedCell['outcome'] }
+type ReviewCell = SpecialCell & Partial<Pick<GradedCell, 'outcome' | 'manual'>>
 
-function WritingComparison({ chars, cells, overlay, heading, poem, g2a }: {
+function WritingComparison({ chars, cells, overlay, heading, poem, g2a, refining }: {
+  refining?: boolean
   chars: string[]
-  cells: readonly SpecialCell[]
+  cells: readonly ReviewCell[]
   overlay: boolean
   heading: ReactNode
   poem: boolean
@@ -52,16 +54,26 @@ function WritingComparison({ chars, cells, overlay, heading, poem, g2a }: {
           <p className="text-text-secondary text-center text-sm font-bold sm:text-base">你的笔迹</p>
           <div className={grid}>
             {entries.map(({ index, char, cell, strokes }) => (
-              <WritingGrid key={index}>
-                {strokes.length > 0 ? (
-                  <WritingLayers char={char} strokes={strokes} view={overlay ? 'overlay' : 'ink'}
-                    label={`第 ${index + 1} 格原笔迹`} />
-                ) : (
-                  <span className="text-text-secondary absolute inset-0 grid place-items-center px-2 text-center text-sm">
-                    {cell?.skipped ? g2a ? '已给出' : '已跳过' : cell?.recognized ? `识别记录：${cell.recognized}` : '未书写'}
-                  </span>
-                )}
-              </WritingGrid>
+              <div key={index} className="min-w-0 space-y-1 text-center">
+                <WritingGrid>
+                  {strokes.length > 0 ? (
+                    <WritingLayers char={char} strokes={strokes} view={overlay ? 'overlay' : 'ink'}
+                      label={`第 ${index + 1} 格原笔迹`} />
+                  ) : (
+                    <span className="text-text-secondary absolute inset-0 grid place-items-center px-2 text-center text-sm">
+                      {cell?.skipped ? g2a ? '已给出' : '已跳过' : cell?.recognized ? `识别记录：${cell.recognized}` : '未书写'}
+                    </span>
+                  )}
+                </WritingGrid>
+                {cell?.outcome === 'correct' && <Badge color="green">答对了</Badge>}
+                {cell?.outcome === 'incorrect' && <div className="flex flex-wrap justify-center gap-1">
+                  <Badge color="red">{cell.recognized && !cell.manual ? `写成了「${cell.recognized}」` : '再想想'}</Badge>
+                  <RewriteCharacter char={char} index={index} />
+                </div>}
+                {cell?.outcome === 'pending' && <Badge color="orange">
+                  {refining && !cell.evidence?.complete ? '核对中…' : '待家长核对'}
+                </Badge>}
+              </div>
             ))}
           </div>
         </div>
@@ -76,7 +88,8 @@ function WritingComparison({ chars, cells, overlay, heading, poem, g2a }: {
   )
 }
 
-export default function AnswerReview({ question, cells, onCompare, footer, inlinePoem = false }: {
+export default function AnswerReview({ question, cells, onCompare, footer, refining, inlinePoem = false }: {
+  refining?: boolean
   question: SpecialQuestion
   cells: readonly ReviewCell[]
   onCompare?: () => void
@@ -97,7 +110,7 @@ export default function AnswerReview({ question, cells, onCompare, footer, inlin
   const skippedCount = outcomes.filter(value => value === 'skipped').length
   const hasInk = cells.some(cell => cell.strokes.length > 0)
   const showOverlay = hasInk && (overlay ?? (followed || cells.some(cell => cell.guided)))
-  const pauseOnOpen = useRef(followed || skippedCount > 0)
+  const pauseOnOpen = useRef(followed)
 
   useEffect(() => {
     heading.current?.focus({ preventScroll: true })
@@ -140,7 +153,7 @@ export default function AnswerReview({ question, cells, onCompare, footer, inlin
           </div>}
         </div>
 
-        <WritingComparison chars={chars} cells={cells} overlay={showOverlay} poem={poem} g2a={g2a} heading={
+        <WritingComparison refining={refining} chars={chars} cells={cells} overlay={showOverlay} poem={poem} g2a={g2a} heading={
             <h2 ref={heading} tabIndex={-1} className="text-center text-sm font-black text-orange-800 sm:text-base">
               正确答案<span className="sr-only">，{question.answer}</span>
             </h2>

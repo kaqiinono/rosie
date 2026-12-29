@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createAdminSupabase, lookupUserFromRequest } from '@/lib/api-auth'
 import {
-  favoriteSpecial, refineInk, gradeQuestion, isRecord, parseBook, parseId, previewQuestion, readAttempt, readFormalHistory, readReviews, readShelf, readSpecialPlanProgress,
+  favoriteSpecial, submitReviewInk, refineInk, gradeQuestion, isRecord, parseBook, parseId, previewQuestion, readAttempt, readFormalHistory, readReviews, readShelf, readSpecialPlanProgress,
   saveWritingDraft, requireParent, SpecialError, startQuestion, submitQuestion,
 } from '@/lib/chinese-special-practice'
 
@@ -38,6 +38,8 @@ async function handle(request: Request) {
         return json(await saveWritingDraft(db, user.id, body))
       case 'submit':
         return json(await submitQuestion(db, user.id, parseId(body.id), body.cells, body.next))
+      case 'review-ink':
+        return json(await submitReviewInk(db, user.id, body))
       case 'refine-ink':
         return json(await refineInk(db, user.id, body, request.signal))
       case 'reviews':

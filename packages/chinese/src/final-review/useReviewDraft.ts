@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import type { HandwritingStroke } from '@rosie/ui'
+import type { SpecialCell } from '../special/types'
 import { validPaper, type PaperMark } from './compositionPaper'
 import { exerciseOf } from './exerciseBank'
 import { validSpelling, type SpellingDraft, type SpellingRow } from './spellingDraft'
 import type { ReviewItem } from './types'
 
-export type ReviewInk = Record<number, readonly HandwritingStroke[]>
+export type ReviewInk = Record<number, SpecialCell['strokes']>
 type Draft = {
   text?: string
   paper?: PaperMark[]

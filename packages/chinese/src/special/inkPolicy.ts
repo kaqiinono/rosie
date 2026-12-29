@@ -6,6 +6,9 @@ export type LocalReading = {
   ocr: string | null
   score: number
   ambiguous: boolean
+  /** A writer's selection is a transcription hint, never an independent model vote. */
+  confirmed?: string
+  candidates?: string[]
 }
 
 export type InkEvidence = {
@@ -21,11 +24,13 @@ function hanzi(value: unknown): value is string {
 
 export function parseReading(value: unknown): LocalReading | null {
   if (!value || typeof value !== 'object') return null
-  const { trace, ocr, score, ambiguous } = value as Record<string, unknown>
+  const { trace, ocr, score, ambiguous, confirmed } = value as Record<string, unknown>
   if ((trace !== null && !hanzi(trace)) || (ocr !== null && !hanzi(ocr)) ||
       typeof ambiguous !== 'boolean' || typeof score !== 'number' ||
       !Number.isFinite(score) || score < 0 || score > 1 || (!ocr && score !== 0)) return null
-  return { trace, ocr, score, ambiguous }
+  const alternatives = (value as Record<string, unknown>).candidates
+  const candidates = Array.isArray(alternatives) ? alternatives.slice(0, 4).filter(hanzi) : []
+  return { trace, ocr, score, ambiguous, ...(hanzi(confirmed) && { confirmed, candidates }) }
 }
 
 // Provisional cutoffs, intentionally stricter for a negative decision.
@@ -80,17 +85,20 @@ type Decision = {
 export function decideInk(expected: string, ink: SpecialCell['strokes'], evidence: InkEvidence): Decision {
   const hold: Decision = { outcome: 'pending', recognized: null, needsVision: false }
   const { local, vision } = evidence
-  if (!local || local.ambiguous || !ink.length || ink.some(line => !line.length)) return hold
-  const { trace, ocr, score } = local
+  if (!local || !ink.length || ink.some(line => !line.length)) return hold
+  const { trace, ocr, score, confirmed } = local
   // A conflicting candidate cannot be overruled by majority voting.
   if (trace && ocr && trace !== ocr) return hold
-  const candidate = trace ?? (score >= confident ? ocr : null)
+  if (confirmed && ((trace && confirmed !== trace) || (score >= confident && confirmed !== ocr) ||
+      (confirmed !== ocr && confirmed !== trace && !local.candidates?.includes(confirmed)))) return hold
+  if (local.ambiguous && !confirmed) return hold
+  const candidate = trace ?? confirmed ?? (score >= confident ? ocr : null)
   if (!candidate || (vision != null && vision !== candidate)) return hold
   if (!distinct(candidate, ink)) return hold
   const match = candidate === expected
   if (!match && (!trace || !ocr || score < negative ||
       similar.some(group => group.includes(expected)))) return hold
-  const both = !!trace && !!ocr && score >= confident
+  const both = !!trace && !!ocr && score >= confident && !local.ambiguous
   if (!(both && match) && !vision) return { ...hold, needsVision: vision === undefined }
   return { recognized: candidate, outcome: match ? 'correct' : 'incorrect', needsVision: false }
 }
