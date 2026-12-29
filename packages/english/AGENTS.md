@@ -235,6 +235,13 @@ Preview-only adaptive plans spread words automatically. Manual modes keep the co
 daily quotas and check that the schedule can cover every word.
 Plans without `practice` keep their legacy assignment and practice path until explicitly converted.
 
+Daily, multi-day and five-box editors show `PlanWordPreview` only while at least one
+Lesson is selected. The preview uses the full plan's assignment keys and includes
+locked preview words. It shares `PlanWordList` with practice and batches long lists
+without changing word counts or assignments. `usePlanEditorLevels` reads levels for
+selected lessons, or reuses the five-box simulation's catalog snapshot. Only a
+successful read with no saved level defaults to Lv1.
+
 On configured dates with both groups and independent spelling enabled, `configuredPreviewAccess`
 unlocks one preview in assignment order per distinct required spelling answered
 correctly without help (C6). In 按掌握度进阶 this starts at Lv3, even when the other

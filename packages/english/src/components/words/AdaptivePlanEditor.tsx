@@ -1,11 +1,10 @@
 'use client'
 
-import { readEnglishPlanLevels } from '../../utils/englishPlanLevels'
-import type { PlanLevelMap } from '../../utils/planQuestionPairs'
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useMemo, useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { todayStr, useAuth, type WordEntry } from '@rosie/core'
 import { useAdaptiveWordPlan } from '../../hooks/useAdaptiveWordPlan'
+import { usePlanEditorLevels } from '../../hooks/usePlanEditorLevels'
 import { getAllStages, wordKey } from '../../utils/english-helpers'
 import { simulateAdaptivePlan } from '../../utils/adaptivePlanSimulate'
 import {
@@ -28,6 +27,7 @@ import BossThresholdPicker from './BossThresholdPicker'
 import NewWordsPerDayPicker from './NewWordsPerDayPicker'
 import ReviewSchedulePicker from './ReviewSchedulePicker'
 import AdaptivePlanPreviewCalendar from './AdaptivePlanPreviewCalendar'
+import PlanWordPreview from './PlanWordPreview'
 import { Button, TextField } from '@rosie/ui/themes'
 
 type Props = {
@@ -50,18 +50,7 @@ function buildTitle(stages: string[], lessons: LessonOption[], wordCount: number
 export default function AdaptivePlanEditor({ vocab }: Props) {
   const router = useRouter()
   const { user } = useAuth()
-  const [snapshot, setSnapshot] = useState<{ owner: string; vocab: WordEntry[]; levels: PlanLevelMap | null }>()
-  const levels = snapshot && snapshot.owner === user?.id && snapshot.vocab === vocab ? snapshot.levels : undefined
-  useEffect(() => {
-    const owner = user?.id
-    if (!owner || !vocab.length) return
-    let cancelled = false
-    void readEnglishPlanLevels(owner, vocab, vocab).then(
-      levels => { if (!cancelled) setSnapshot({ owner, vocab, levels }) },
-      () => { if (!cancelled) setSnapshot({ owner, vocab, levels: null }) },
-    )
-    return () => { cancelled = true }
-  }, [user?.id, vocab])
+  const { levels, retry } = usePlanEditorLevels(user?.id, vocab)
   const { createPlan, isLoading } = useAdaptiveWordPlan(user)
 
   const allStages = useMemo(() => getAllStages(vocab), [vocab])
@@ -139,10 +128,18 @@ export default function AdaptivePlanEditor({ vocab }: Props) {
     [orderedLessons, selectedLessonKeys],
   )
 
-  const wordKeys = useMemo(() => {
-    if (!selectedStage) return []
-    return [...new Set(baseWords.map((entry) => wordKey(entry)))]
+  const planWords = useMemo(() => {
+    const words = new Map<string, WordEntry>()
+    if (!selectedStage) return words
+    // The simulator and the live session use the first entry for each key.
+    for (const entry of baseWords) {
+      const key = wordKey(entry)
+      if (!words.has(key)) words.set(key, entry)
+    }
+    return words
   }, [baseWords, selectedStage])
+  const wordKeys = useMemo(() => [...planWords.keys()], [planWords])
+  const showWords = selectedLessonKeys.size > 0 && planWords.size > 0
 
   const defaultTitle = useMemo(
     () => buildTitle(selectedStage ? [selectedStage] : [], selectedLessons, wordKeys.length),
@@ -281,6 +278,8 @@ export default function AdaptivePlanEditor({ vocab }: Props) {
         hint="单选词库；不选 Unit/Lesson 时，会把该词库全部单词加入计划。"
       />
 
+      {showWords && <PlanWordPreview words={planWords} levels={levels} retry={retry} />}
+
       <div className="mx-auto w-full max-w-[1200px] px-3 py-4 sm:px-5 sm:py-6">
         <form
           onSubmit={handleSubmit}
@@ -304,7 +303,12 @@ export default function AdaptivePlanEditor({ vocab }: Props) {
           <p className="mb-4 text-sm">
             五箱对应 Lv1 至 Lv5，与日计划和多日计划共享等级。两题首次答对且未用提示升一级，答对一题留级，两题都错降一级。达标后等待 Boss 验收。
           </p>
-          {levels === null && <p role="alert">暂时无法读取单词等级，请刷新后查看预估安排。</p>}
+          {levels === null && !showWords && (
+            <div className="mb-4 flex flex-wrap items-center gap-2">
+              <span role="alert">暂时无法读取单词等级，无法预估安排。</span>
+              <Button type="button" size="1" variant="soft" onClick={retry}>重试</Button>
+            </div>
+          )}
           <div className="mb-5">
             <NewWordsPerDayPicker
               value={newWordsPerDay}

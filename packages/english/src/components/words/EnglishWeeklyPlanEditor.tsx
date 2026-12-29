@@ -22,6 +22,7 @@ import { CONSOLIDATE_PASS_STAGE } from '@rosie/core'
 import { useAuth } from '@rosie/core'
 import { useWordsContext } from '../../WordsContext'
 import { wordEntriesStore } from '../../hooks/useWordData'
+import { usePlanEditorLevels } from '../../hooks/usePlanEditorLevels'
 import { englishWeeklyPlansStore, useWeeklyPlan } from '../../hooks/useWeeklyPlan'
 import { englishPlanToday } from '../../utils/englishPlanDate'
 import { buildConfiguredPlanDays, selectedPlanWordTypes } from '../../utils/configuredEnglishPlan'
@@ -52,6 +53,7 @@ import {
   inferBatchModeFromPlan,
 } from './english-weekly-plan-shared'
 import PlanDateRangePicker from './PlanDateRangePicker'
+import PlanWordPreview from './PlanWordPreview'
 import DailyPlanRangeFilter from './vocab-range-filter/DailyPlanRangeFilter'
 import { parsePlanLessons } from '../../utils/weeklyPlanPayload'
 import { dailySelectionFromPlan } from '../../utils/dailyPlanSelection'
@@ -300,6 +302,20 @@ export default function EnglishWeeklyPlanEditor({ vocab, editPlanId, onPlanSaved
   )
   const assignmentWordKey = useCallback((entry: WordEntry) => planWordKey({ dailyWordEntryIds }, entry), [dailyWordEntryIds])
 
+  const inStage = useCallback((entry: WordEntry) => isDailyPlan || !selectedStage || entry.stage === selectedStage,
+    [isDailyPlan, selectedStage])
+  // Keep the level request independent of lesson goals, dates and daily quotas.
+  const selectedEntries = useMemo(() => displayLessons
+    .flatMap(lesson => wordsByLesson.get(editorLessonKey(lesson)) ?? [])
+    .filter(inStage), [displayLessons, wordsByLesson, inStage])
+  const { levels, retry: retryLevels } = usePlanEditorLevels(
+    practice && initializedForm === formKey ? user?.id : undefined, vocab, selectedEntries,
+  )
+  const planWords = useMemo(() => new Map(lessonWords.filter(inStage).map(entry => [assignmentWordKey(entry), entry])),
+    [lessonWords, inStage, assignmentWordKey])
+  const isPreview = useCallback((entry: WordEntry) =>
+    lessonKinds[isDailyPlan ? dailyLessonKey(entry) : lessonKey(entry)] === 'preview', [isDailyPlan, lessonKinds])
+
   const planDays = useMemo(
     () => countPlanDays(planStartDate, planEndDateStr),
     [planStartDate, planEndDateStr],
@@ -477,7 +493,6 @@ export default function EnglishWeeklyPlanEditor({ vocab, editPlanId, onPlanSaved
 
   const configured = useMemo(() => {
     if (!practice || !planDays) return null
-    const inStage = (entry: WordEntry) => isDailyPlan || !selectedStage || entry.stage === selectedStage
     const required = consolidateGroups.flat().filter(inStage)
     const preview = previewGroups.map((entries, index) => {
       const lesson = previewLessons[index]
@@ -491,7 +506,7 @@ export default function EnglishWeeklyPlanEditor({ vocab, editPlanId, onPlanSaved
     const dates = Array.from({ length: planDays }, (_, index) => addPlanDays(planStartDate, index))
     const result = buildConfiguredPlanDays(dates, required.map(assignmentWordKey),
       preview.map(({ words, perDay }) => ({ keys: words, perDay })), practice.mode)
-    const configuredWords = [...new Map(lessonWords.filter(inStage).map(entry => [assignmentWordKey(entry), entry])).values()]
+    const configuredWords = [...planWords.values()]
     const configuredPlan = { practice, dailyLessonModes: isDailyPlan ? dailyLessonModes : undefined }
     const hasMixed = isDailyPlan && configuredWords.some(entry => dailyLessonModes[dailyLessonKey(entry)] === 'both')
     const coverage = {
@@ -534,8 +549,8 @@ export default function EnglishWeeklyPlanEditor({ vocab, editPlanId, onPlanSaved
       previewConfirmation: JSON.stringify([planStartDate, planEndDateStr, preview]),
       previewDailyCounts: Object.fromEntries(preview.map(({ key, perDay }) => [key, perDay])),
     }
-  }, [practice, planDays, planStartDate, planEndDateStr, selectedStage, consolidateGroups,
-    previewGroups, previewLessons, isDailyPlan, previewOverrides, lessonWords, assignmentWordKey, lessonKinds, dailyLessonModes])
+  }, [practice, planDays, planStartDate, planEndDateStr, inStage, consolidateGroups,
+    previewGroups, previewLessons, isDailyPlan, previewOverrides, planWords, assignmentWordKey, lessonKinds, dailyLessonModes])
 
   const previewConfirmationRequired = Boolean(configured && !isDailyPlan &&
     practice?.mode !== 'adaptive' && configured.preview.length)
@@ -801,6 +816,10 @@ export default function EnglishWeeklyPlanEditor({ vocab, editPlanId, onPlanSaved
           onLessonsChange={handlePlanLessonsChange}
           hint="单选 Stage，再选 Unit / Lesson；下方可设置必记、预习与本周重点。"
         />}
+
+        {practice && activeLesson && (
+          <PlanWordPreview words={planWords} isPreview={isPreview} levels={levels} retry={retryLevels} />
+        )}
 
         <div className="mx-auto max-w-[560px] px-4 py-6">
           <div className="rounded-[20px] border border-[var(--wm-border)] bg-[var(--wm-surface)] p-7">

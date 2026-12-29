@@ -29,17 +29,20 @@ function LevelMark({ stage, icon }: Pick<Item, 'stage' | 'icon'>) {
   )
 }
 
-export default function PlanWordList({ groups }: { groups: WordGroup[] }) {
+export default function PlanWordList({ groups, batchSize }: { groups: WordGroup[]; batchSize?: number }) {
   const [view, setView] = useState<'levels' | 'details'>('levels')
+  const [batches, setBatches] = useState({ consolidate: 1, preview: 1 })
   const visible = groups.filter(group => group.items.length)
   if (!visible.length) return null
   const firstBook = visible[0].items[0].entry.stage
   const multiBook = visible.some(group => group.items.some(item => item.entry.stage !== firstBook))
 
   return visible.map(({ items, questions }, index) => {
-    const preview = items[0].kind === 'preview'
+    const kind = items[0].kind
+    const preview = kind === 'preview'
     const title = preview ? '预习' : '必记'
-    const rows = items.map(item => {
+    const shown = batchSize ? items.slice(0, batchSize * batches[kind]) : items
+    const rows = shown.map(item => {
       const { entry, stage, met, icon } = item
       const lesson = [multiBook && entry.stage, lessonChipTag(entry.unit, entry.lesson)].filter(Boolean).join(' ')
       const level = stage ? (stage.mastered ? '已达标' : `Lv${stage.level}`) : icon
@@ -104,6 +107,14 @@ export default function PlanWordList({ groups }: { groups: WordGroup[] }) {
               ))}
             </Table.Body>
           </Table.Root>
+        )}
+        {shown.length < items.length && (
+          <div className="mt-2 flex justify-center">
+            <Button type="button" size="2" color="gray" variant="soft"
+              onClick={() => setBatches(prev => ({ ...prev, [kind]: prev[kind] + 1 }))}>
+              查看更多{title}词（剩余 {items.length - shown.length} 词）
+            </Button>
+          </div>
         )}
       </section>
     )

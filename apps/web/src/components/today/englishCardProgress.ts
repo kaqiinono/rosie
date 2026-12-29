@@ -29,6 +29,11 @@ export function englishCardProgress(plan: WeeklyPlan, date: string, owner?: stri
     progress.previewTotal > 0 && `预习覆盖 ${progress.previewCovered}/${progress.previewTotal}`,
   ]
   return {
+    // Today's report still counts distinct words when the card shows draft questions.
+    requiredToday: progress.requiredToday,
+    requiredPractised: progress.requiredPractised,
+    previewToday: progress.previewToday,
+    previewPractised: progress.previewPractised,
     doneCount: round ? round.quizResults.length : completed,
     total: round ? round.quizQs.length : assigned,
     unit: round ? '题' as const : '词' as const,

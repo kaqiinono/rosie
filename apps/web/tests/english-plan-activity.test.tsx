@@ -88,7 +88,10 @@ describe('English plan activity', () => {
     const plan = fixture()
     const snap = draft(plan, keys.map((_, i) => answer(i, 1)))
     writeLocalSessionSnapshot('owner', plan.id!, snap)
-    expect(englishCardProgress(plan, days[0], 'owner')).toMatchObject({ doneCount: 3, total: 6, unit: '题' })
+    expect(englishCardProgress(plan, days[0], 'owner')).toMatchObject({
+      doneCount: 3, total: 6, unit: '题',
+      requiredToday: 3, requiredPractised: 0, previewToday: 0, previewPractised: 0,
+    })
     expect(englishCardProgress(plan, days[0], 'other')).toMatchObject({ doneCount: 0, total: 3 })
     expect(englishCardProgress(plan, days[1], 'owner')).toMatchObject({ doneCount: 0, total: 3 })
     expect(englishPlanDayCompleted(plan, days[0])).toBe(false)
@@ -97,6 +100,16 @@ describe('English plan activity', () => {
     })
     const changed = { ...plan, days: [{ date: days[0], newWordKeys: keys.slice(1) }] }
     expect(englishCardProgress(changed, days[0], 'owner')).toMatchObject({ doneCount: 0, total: 2 })
+  })
+
+  it('keeps the daily report’s required and preview word counts separate', () => {
+    const plan = fixture(answer(0, 1), answer(0, 2), answer(2, 1), answer(2, 2))
+    plan.planKind = 'daily'
+    plan.days = plan.days.slice(0, 1)
+    plan.wordKinds = { [keys[2]]: 'preview' }
+    expect(englishCardProgress(plan, days[0])).toMatchObject({
+      requiredToday: 2, requiredPractised: 1, previewToday: 1, previewPractised: 1,
+    })
   })
 
   it('renders first-pass progress on the home card and switches back to words after settlement', () => {
