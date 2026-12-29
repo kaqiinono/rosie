@@ -9,7 +9,11 @@ import type { SpecialCell } from '../../../packages/chinese/src/special/types'
 vi.mock('../../../packages/chinese/src/special/client', () => ({
   syncWritingDraft: vi.fn(),
 }))
-vi.mock('../../../packages/chinese/src/special/inkReader', () => ({ readInk: () => ({ result: null }) }))
+vi.mock('../../../packages/chinese/src/special/inkReader', async importOriginal => ({
+  ...await importOriginal<typeof import('../../../packages/chinese/src/special/inkReader')>(),
+  prepareInkReader: vi.fn(),
+  readInk: () => ({ result: null, done: Promise.resolve(null), candidates: [] }),
+}))
 vi.mock('../../../packages/chinese/src/special/AnswerReview', () => ({ default: () => <p>已对照</p> }))
 vi.mock('../../../packages/chinese/src/special/Dictation', () => ({ default: () => null }))
 vi.mock('../../../packages/chinese/src/components/chars/CharWriter', () => ({

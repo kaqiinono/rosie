@@ -15,8 +15,16 @@ vi.mock('../../../packages/chinese/src/special/client', () => ({
   previewPractice: vi.fn().mockResolvedValue({ question: null, stamp: 'end' }),
 }))
 vi.mock('../../../packages/chinese/src/favorites/FavoriteButton', () => ({ FavoriteButton: () => null }))
-vi.mock('../../../packages/chinese/src/special/inkReader', () => ({
-  readInk: vi.fn(() => ({ result: { trace: '丨', ocr: null, score: 0, ambiguous: true } })),
+vi.mock('../../../packages/chinese/src/special/inkReader', async importOriginal => ({
+  ...await importOriginal<typeof import('../../../packages/chinese/src/special/inkReader')>(),
+  prepareInkReader: vi.fn(),
+  readInk: vi.fn(() => {
+    const result = { trace: '丨', ocr: null, score: 0, ambiguous: true }
+    return { result, done: Promise.resolve(result), candidates: ['丨'] }
+  }),
+}))
+vi.mock('../../../packages/chinese/src/special/recognizeInk', () => ({
+  matchesInkStrokeCount: vi.fn(async (char: string, count: number) => char === '一' && count === 1),
 }))
 vi.mock('../../../packages/chinese/src/components/chars/WritingLayers', () => ({
   WritingGrid: () => null, WritingLayers: () => null,
@@ -27,17 +35,27 @@ const question = { key: 'character:一', kind: 'character', unit: 1, title: '练
 // jsdom has no scrolling, layout or pointer capture.
 HTMLElement.prototype.scrollIntoView ??= vi.fn()
 
-// Draw a vertical stroke for the horizontal character.
-function writeStroke(pad: HTMLElement) {
+function writeStroke(pad: HTMLElement, horizontal = false) {
   pad.getBoundingClientRect = () => new DOMRect(0, 0, 100, 100)
   pad.setPointerCapture = vi.fn()
   pad.hasPointerCapture = () => false
   const pointer = { pointerId: 1, button: 0, isPrimary: true, clientX: 20 }
   fireEvent.pointerDown(pad, { ...pointer, clientY: 10 })
-  fireEvent.pointerUp(pad, { ...pointer, clientY: 90 })
+  fireEvent.pointerUp(pad, { ...pointer, clientX: horizontal ? 80 : 20, clientY: horizontal ? 10 : 90 })
 }
 
 describe('专项书写提交', () => {
+  it('停笔后提交本机认准的字，复用本次笔迹的识别结果', async () => {
+    const result = { trace: '一', ocr: '一', score: 0.99, ambiguous: false }
+    vi.mocked(readInk).mockReturnValueOnce({ result, done: Promise.resolve(result), candidates: ['一'] })
+    const saved = vi.fn()
+    render(<PracticeBoard question={question} onSubmit={async prepare => { saved(await prepare()) }} />)
+    writeStroke(screen.getByLabelText(/直接手写区域/), true)
+    expect(saved).not.toHaveBeenCalled()
+    await waitFor(() => expect(saved).toHaveBeenCalledOnce(), { timeout: 2500 })
+    expect(saved.mock.calls[0][0][0].evidence.local).toEqual(result)
+  })
+
   it('独立写保留原笔迹和本机识别证据，跟写只记辅助练习', async () => {
     const saved = vi.fn()
     render(<PracticeBoard question={question} onSubmit={async prepare => { saved(await prepare()) }} />)

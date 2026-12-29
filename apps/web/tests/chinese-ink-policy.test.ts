@@ -8,6 +8,15 @@ function decide(expected: string, change: Partial<LocalReading> = {}, vision?: s
 }
 
 describe('默写只采用互相印证的识别结果', () => {
+  it('选字需要独立补认，不接受候选以外的字，也不覆盖轨迹分歧', () => {
+    const pick = { trace: null, ocr: '二', score: 0.55, ambiguous: true, confirmed: '一', candidates: ['二', '一'] }
+    expect(decide('一', pick)).toMatchObject({ outcome: 'pending', needsVision: true })
+    expect(decide('一', pick, '一').outcome).toBe('correct')
+    expect(decide('一', pick, '二').outcome).toBe('pending')
+    expect(decide('一', { ...pick, candidates: ['二'] }, '一').outcome).toBe('pending')
+    expect(decide('一', { ...pick, trace: '二' }, '一').outcome).toBe('pending')
+  })
+
   it('本地一致时可直接判对，判错还要云端确认', () => {
     expect(decide('一')).toMatchObject({ outcome: 'correct', needsVision: false })
     expect(decide('二')).toMatchObject({ outcome: 'pending', needsVision: true })
