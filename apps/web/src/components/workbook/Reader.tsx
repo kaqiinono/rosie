@@ -14,11 +14,14 @@ import { waitForWorkbookSave, type Target } from './SaveIndicator'
 
 const MathReader = dynamic(()=>import('./MathReader'))
 const TenReader = dynamic(()=>import('./TenReader'))
+const AccumulationReader = dynamic(()=>import('./accumulation/Reader'))
 
 export default function Reader({pageKey,focus,mode}: {pageKey:string; focus:number; mode?:string}) {
   const {user} = useAuth()
   const page = pageByKey.get(pageKey)
   if (!page || !user) return null
+  if (page.accumulation) return <AccumulationReader key={user.id+pageKey+':'+focus+':'+mode}
+    owner={user.id} page={page} focus={focus} review={mode === 'review'}/>
   if (isTenPage(page.key)) return <TenReader key={user.id+pageKey+':'+focus} owner={user.id} page={page} focus={focus}/>
   const questions = mathQuestions(page)
   if (questions) return <MathReader key={user.id+pageKey+':'+(mode??'')} owner={user.id} page={page}

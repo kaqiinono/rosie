@@ -9868,5 +9868,37 @@
     "rotateAnswer": -90
    }
   ]
+ },
+ {
+  "id": "g2a-cn-accumulation",
+  "title": "语文 · 日积月累专项训练",
+  "subject": "语文",
+  "stage": "g2a",
+  "pages": [
+   {
+    "key": "g2a-cn-accumulation-1",
+    "page": 1,
+    "group": "原题 · 第1～5题",
+    "sample": null,
+    "words": [],
+    "regions": [],
+    "image": "g2a-cn-accumulation-60c24db8d95ab8cb-1.jpg",
+    "refs": [
+     "g2a-cn-accumulation-key-1e8dfbd82725152b-1.jpg"
+    ]
+   },
+   {
+    "key": "g2a-cn-accumulation-2",
+    "page": 2,
+    "group": "原题 · 第6～8题",
+    "sample": null,
+    "words": [],
+    "regions": [],
+    "image": "g2a-cn-accumulation-4406b0dd7e0ef1e0-2.jpg",
+    "refs": [
+     "g2a-cn-accumulation-key-a24d1a3967a60346-2.jpg"
+    ]
+   }
+  ]
  }
 ]

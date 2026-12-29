@@ -67,6 +67,7 @@ export const rubric = 2
 export const selfMarked = (review?: Review) => review?.self || (review?.rubric === undefined && review?.reason === '对照答案自评')
 export const hasCurrentReview = (review?: Review, version = rubric) => !!review?.result && (!!review.manualId || selfMarked(review) || review.rubric === version)
 export type Practice = {
+  accumulation?: import('../workbook/accumulation/attempt').Round
   scratch?: Record<number,ScratchObject[]>
   mathReview?: import('../workbook/math-history').MathState
   // Missing on pre-correction saves. Snapshot their original score once, never duplicate ink.

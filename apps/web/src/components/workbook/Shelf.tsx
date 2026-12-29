@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
-import { isTenPage } from '@rosie/workbook'
+import { accumulationId, isTenPage } from '@rosie/workbook'
 import Image from 'next/image'
 import { useAuth } from '@rosie/core'
 import { WorkbookIcon } from './art/WorkbookIcon'
@@ -17,6 +17,8 @@ import PageImages from './PageImages'
 import { readingQuestions } from './reading'
 
 const TenPreview = dynamic(()=>import('./TenReader').then(m=>m.TenPreview))
+const AccumulationDirectory = dynamic(()=>import('./accumulation/Directory'))
+const AccumulationPreview = dynamic(()=>import('./accumulation/Preview'))
 
 const stageOptions = Object.entries(stageLabels).map(([value,label]) => ({
   value,label,disabled:!books.some(book=>book.stage===value),
@@ -34,12 +36,13 @@ function ReviewRow({page,flag,owner,save,busy}: {
   const choices = (items?.length ?? 0) - handwritten
   return <div className="space-y-3">
     <div className="flex flex-wrap items-center gap-2">
-      {math ? <MathPreview page={page} questions={math}/> : <PageImages page={page} owner={owner} admin/>}
+      {page.accumulation && <AccumulationPreview section={page.accumulation}/>}
+      {math ? <MathPreview page={page} questions={math}/> : page.image && <PageImages page={page} owner={owner} admin/>}
       {isTenPage(page.key) && <TenPreview page={page}/>}
       <Badge color={flag?.status==='hold' ? 'red' : flag?.status==='reviewed' ? 'green' : 'orange'}>
         {flag?.status==='hold' ? '已暂停' : flag?.status==='reviewed' ? '已复核' : '已开放 · 待复核'}
       </Badge>
-      {!isTenPage(page.key) && page.sample === null && <span className="text-sm">{math ? mixedPages.includes(page)?'按练习记录组题':math.length+' 题组' : reading ? '阅读理解 · '+reading.length+' 题' : isGuide(page) ? '阅读页' : items ?
+      {!page.accumulation && !isTenPage(page.key) && page.sample === null && <span className="text-sm">{math ? mixedPages.includes(page)?'按练习记录组题':math.length+' 题组' : reading ? '阅读理解 · '+reading.length+' 题' : isGuide(page) ? '阅读页' : items ?
         [choices && choices+' 道点选题', handwritten && handwritten+' 道手写题'].filter(Boolean).join(' · ') :
         page.words.length+' 词 · '+page.regions.length+' 区'}</span>}
     </div>
@@ -58,6 +61,7 @@ export default function Shelf({admin=false,initialBook,initialStage}: {admin?:bo
   const selected = books.find(b=>b.id===initialBook && b.stage===initialStage)
     ?? books.find(b=>b.id===initialBook) ?? books.find(b=>b.stage===initialStage) ?? books[0]
   if (!admin && selected===mathReviewBook) return <MathDirectory key={user.id} owner={user.id}/>
+  if (!admin && selected.id===accumulationId) return <AccumulationDirectory key={user.id} owner={user.id} book={selected}/>
   return <Library key={[user.id,selected.stage,selected.id].join(':')} owner={user.id} admin={admin} initialBook={selected}/>
 }
 
@@ -134,7 +138,7 @@ function Library({owner,admin,initialBook}: {owner:string;admin:boolean;initialB
           const current = resume && byKey.get(resume.key)
           const started = pages.some(p=>byKey.has(p.key))
           const entry = resume ?? pages[0]
-          const special = item===mathReviewBook
+          const special = item===mathReviewBook || item.id===accumulationId
           return <StickerCard key={item.id} tone={item.subject==='语文'?'peach':'sky'} className="space-y-3">
             <div className="flex items-center gap-2"><WorkbookIcon book={item} size={48}/>
               <h2 className="font-bold">{special && !admin ? <Link href={shelfHref(item)}>{item.title}</Link> : item.title}</h2></div>
@@ -172,7 +176,7 @@ function Library({owner,admin,initialBook}: {owner:string;admin:boolean;initialB
           {visible[i-1]?.group!==page.group && <h3 className="text-lg font-bold">{page.group}</h3>}
           <StickerCard size="sm" className="space-y-3">
             <div className="flex flex-wrap items-center gap-3">
-              <strong>第 {page.page} {mathQuestions(page)?'专项':'页'}{isGuide(page) ? ' · 考点清单' : ''}</strong>
+              {!page.accumulation && <strong>第 {page.page} {mathQuestions(page)?'专项':'页'}{isGuide(page) ? ' · 考点清单' : ''}</strong>}
               {!admin && reading && <span>{reading.length} 题</span>}
               {admin ? null : <>
                 <Badge color={summary?.done?'green':'gray'}>{summary?.done?'已提交':summary ? '已填 '+summary.complete+'/'+summary.count : '还没练'}</Badge>

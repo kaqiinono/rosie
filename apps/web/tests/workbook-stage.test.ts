@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { bookByPage, books, schedule, shelfHref, type Book } from '@rosie/workbook'
+import { accumulationId, bookByPage, books, schedule, shelfHref, type Book } from '@rosie/workbook'
+import { questionsFor } from '@rosie/workbook/accumulation'
 import { buildSheet } from '@/components/workbook/material'
 import { cells, fresh, summarize } from '@/components/workbook-preview/practice'
 
@@ -17,7 +18,18 @@ describe('练习册分册与点选题', () => {
     const { default: catalog } = await vi.importActual<{ default: Book[] }>('../../../packages/workbook/src/catalog.json')
     for (const book of catalog) {
       for (const page of book.pages) {
-        expect(buildSheet(page, page.image).questions.length, page.key).toBeGreaterThan(0)
+        if (book.id === accumulationId) {
+          // 两张原卷是按需查看的资料。实际路由以单元为题组，使用独立的文字题阅读器。
+          const groups = books.find(b => b.id === book.id)!.pages.filter(p => p.image === page.image)
+          expect(groups.map(p => p.accumulation?.number)).toEqual(page.page === 1 ? [1, 2, 3, 4, 5] : [6, 7, 8])
+          for (const group of groups) {
+            expect(group.refs).toEqual(page.refs)
+            expect(group.accumulation?.kind).toBe('original')
+            expect(questionsFor(group.accumulation!).length, group.key).toBeGreaterThan(0)
+          }
+        } else {
+          expect(buildSheet(page, page.image).questions.length, page.key).toBeGreaterThan(0)
+        }
       }
     }
   })

@@ -84,12 +84,15 @@ function queue(target: Target, sheet: Sheet | undefined, notify:(label:string)=>
         const item: Snapshot = waiting
         const {practice,statuses} = item
         const summary = progress(statuses,practice.checked,practice.mathReview?.wrong ?? wrong)
+        if (practice.accumulation) summary.accumulation = practice.accumulation.scores
         // 离开时仍在运行的识别任务不能随笔迹恢复。
         const answers = Object.fromEntries(Object.entries(practice.answers).map(([key,a]) => [key,a?.reading ? {...a,reading:false} : a]))
         const reviews = Object.fromEntries(Object.entries(practice.reviews).filter(([,r])=> !r?.pending))
         const {data:{session}} = await supabase.auth.getSession()
         if (session?.user.id !== target.owner) throw Error('account')
-        const rewards = sheet && bookByPage.get(target.page.key)?.subject === '语文' ? chineseAnswers(sheet,practice,statuses) : {}
+        const rewards = target.page.accumulation && practice.accumulation
+          ? { cloudAnswers: practice.accumulation.cloudAnswers }
+          : sheet && bookByPage.get(target.page.key)?.subject === '语文' ? chineseAnswers(sheet,practice,statuses) : {}
         const page = target.storageKey ?? target.page.key
         const attempt = {...practice,answers,reviews,...rewards}
         const math = !sheet && bookByPage.get(target.page.key)?.subject === '数学'

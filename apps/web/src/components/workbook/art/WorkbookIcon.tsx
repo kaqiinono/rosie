@@ -7,6 +7,7 @@ const covers:Record<string,[string,string]>={
   'g2a-cn-unit-words':['#9ad5a8','词'],
   'g2a-cn-reading':['#94c9f9','读'],
   'g2a-cn-strokes':['#cfabf1','笔'],
+  'g2a-cn-accumulation':['#ffb58e','诗'],
   'g2a-math':['#8ab9ff','×'],
   'g2a-sprint':['#ffd464','15'],
   'g2a-math-review':['#69cfc4','✓'],

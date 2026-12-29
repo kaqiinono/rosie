@@ -2,6 +2,6 @@
   "name": "@rosie/workbook",
   "private": true,
   "version": "0.1.0",
-  "exports": { ".": "./src/index.ts", "./ten": "./src/ten/index.ts" },
+  "exports": { ".": "./src/index.ts", "./ten": "./src/ten/index.ts", "./accumulation": "./src/accumulation/index.ts" },
   "types": "./src/index.ts"
 }

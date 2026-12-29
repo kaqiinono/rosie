@@ -1,4 +1,6 @@
 import catalog from './catalog.json'
+import { accumulationCatalog, accumulationId, type AccumulationScores, type Section } from './accumulation/catalog'
+export { accumulationId, topics as accumulationTopics, modes as accumulationModes, type Section as AccumulationSection, type AccumulationScores } from './accumulation/catalog'
 export { scanFigures } from './math-figures'
 import { mathReviewBook,mathQuestions } from './math-review'
 export * from './math-review'
@@ -10,6 +12,7 @@ export { pageNotes, regionPolicy } from './corrections'
 
 export type Box = [number, number, number, number]
 export type Page = {
+  accumulation?: Section
   key: string
   group: string
   page: number
@@ -29,6 +32,7 @@ type Stage = keyof typeof stageLabels
 export type Book = { id: string; title: string; subject: '语文' | '数学'; stage: Stage; pages: Page[]; continuous?: boolean }
 type CatalogBook = Book & { groupStages?: Record<string, Stage> }
 export type Summary = {
+  accumulation?: AccumulationScores
   count: number
   complete: number
   correct: number
@@ -50,6 +54,7 @@ export type Moderation = { page_key: string; status: 'published' | 'reviewed' | 
 
 // A mixed book has one shelf entry per stage. Keep the original page objects and keys.
 function splitByStage({groupStages,...book}: CatalogBook): Book[] {
+  if (book.id === accumulationId) return [accumulationCatalog(book)]
   if (!groupStages) return [book]
   const groups = new Map<Stage,Page[]>()
   for (const page of book.pages) {
@@ -66,7 +71,7 @@ export const pages = books.flatMap(book => book.pages)
 export const pageByKey = new Map(pages.map(page => [page.key,page]))
 export const bookByPage = new Map(books.flatMap(book => book.pages.map(page => [page.key,book] as const)))
 export const shelfHref = (book: Book) => '/workbook?book='+book.id+'&stage='+book.stage
-export const pageLabel = (page: Page) => mathQuestions(page) ? page.group : page.group + ' · P' + page.page
+export const pageLabel = (page: Page) => page.accumulation || mathQuestions(page) ? page.group : page.group + ' · P' + page.page
 export const isGuide = (page:Page) => ['g2a-sprint-3','g2a-sprint-5','g2a-sprint-7','g2a-sprint-9','g2a-sprint-13','g2a-sprint-15'].includes(page.key)
 
 // records 按最近保存时间倒序。续练时保留上次未交的页，交完再顺序找下一页，最后补前面的漏页。

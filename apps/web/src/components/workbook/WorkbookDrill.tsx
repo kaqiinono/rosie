@@ -1,12 +1,15 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import dynamic from 'next/dynamic'
 import type { ChineseWorkbookQuestion } from '@rosie/chinese'
 import { useAuth } from '@rosie/core'
 import { Button } from '@rosie/ui/themes'
 import { bookByPage, pageByKey } from '@rosie/workbook'
 import { Session } from '../workbook-preview/WorkbookPreview'
 import { buildSheet, pageURL } from './material'
+
+const AccumulationReader = dynamic(()=>import('./accumulation/Reader'))
 
 export default function WorkbookDrill({ item, finish, onBusy }: {
   item: ChineseWorkbookQuestion
@@ -20,7 +23,7 @@ export default function WorkbookDrill({ item, finish, onBusy }: {
   const [error,setError] = useState('')
   const [retry,setRetry] = useState(0)
   useEffect(() => {
-    if (!owner || !page) return
+    if (!owner || !page || page.accumulation) return
     const request = new AbortController()
     let src = ''
     pageURL(owner,page,request.signal).then(url => {
@@ -34,6 +37,8 @@ export default function WorkbookDrill({ item, finish, onBusy }: {
     return () => { request.abort(); if (src) URL.revokeObjectURL(src) }
   },[owner,page,item.index,retry])
   if (!owner || !page) return <div role="alert">这道题暂时无法打开。</div>
+  if (page.accumulation) return <AccumulationReader key={owner+page.key+':'+item.index} owner={owner}
+    page={page} focus={item.index} drill={{ finish, onBusy }}/>
   if (error) return <div role="alert">{error} <Button variant="soft" onClick={() => {
     setError('')
     setRetry(v => v+1)

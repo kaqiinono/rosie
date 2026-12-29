@@ -1,0 +1,23 @@
+[
+  {
+    "id": "g2a-cn-accumulation",
+    "title": "语文 · 日积月累专项训练",
+    "subject": "语文",
+    "stage": "g2a",
+    "layout": "photos",
+    "photos": [
+      {
+        "group": "原题 · 第1～5题",
+        "image": {"rotation": -90, "parts": [["日积月累1.jpg"]]},
+        "answer": {"rotation": -90, "parts": [["日积月累1答案.jpg"]]},
+        "choices": true
+      },
+      {
+        "group": "原题 · 第6～8题",
+        "image": {"parts": [["日积月累2.jpg"]]},
+        "answer": {"parts": [["日积月累2答案.jpg"]]},
+        "choices": true
+      }
+    ]
+  }
+]

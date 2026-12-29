@@ -35,6 +35,7 @@ PDF 清单的 file 是相对源目录递归查找的文件名模式，必须唯�
 - 照片页可用 regions 分区，或设置 `"choices":true` 并在 `packages/workbook/src/chinese-choices.ts` 等题型文件按作答顺序登记整页题目。点选题填写 options，单字手写题填写 `kind: 'hanzi'` 并省略 options。混合页的两种题都在同一数组登记，逐空判分。
 - [二上笔顺专项](g2a-cn-strokes.json) 的原件为 `笔顺1.jpg` 和 `笔顺1答案.jpg`。答案显示时逆时针旋转 90 度。新增组时按原卷顺序追加照片页，在 `packages/workbook/src/stroke-choices.ts` 登记字、指定笔序和四个不同笔画，并在 Web 的 `workbook/StrokeExercise.tsx` 补齐新增笔形的 SVG 路径。
 - [二上重点词语和阅读理解](g2a-cn-practice.json) 从 `practice/` 导入。词语页的 `words` 按原卷顺序登记 `[答案,[x,y,w,h]]`，坐标使用 714 × 1010，保留全部 50 词。阅读页以 `"reading":true` 标明整篇配套的结构化题目，无答案图时不填 `answer`。按篇编号，第七篇展示名取自文中角色，原卷末两篇均印为「九」，目录按顺序编为九和十。
+- [二上日积月累](g2a-cn-accumulation.json) 使用 `日积月累1.jpg`、`日积月累1答案.jpg`、`日积月累2.jpg`、`日积月累2答案.jpg`。第一组照片按清单逆时针转正。目录只存两组原卷与答案图，正式题组和文字题见 [日积月累专项训练](../../../packages/workbook/AGENTS.md#二上语文日积月累专项训练)。
 - 需要转向、分页或合并照片时，`image` 和 `answer` 可以使用 `{"rotation":-90,"parts":[["甲.jpg",0.6,1],["乙.jpg",0,0.3]]}`。文件名须唯一且不含通配符。正数顺时针，负数逆时针。每段在转正后按起止高度占比截取，省略范围即整张。导入器调用 Node 和 Web 项目中 Next.js 使用的 sharp，把各段按顺序合到同一张受保护的题图中。再次导入相同原件和参数时沿用已生成的图片。单独运行备份脚本时，须传入同一批次清单和原件目录，以便同时备份这些 JPEG 原件和题图。
 - overrides 按自然页字符串键覆盖 refs 或 regions。每个区域形如 `["题目名",[x,y,w,h]]`，题面归一到 714 × 1010，覆盖时要给该页全部题区。samples 只供首批三个原型使用。人工点选题的坐标和答案见 packages/workbook/src/choices.ts，阅读页标记在同包 index.ts。
 - 空白 PDF 的隐形文字层可能含错误答案。只发布栅格图，逐题判分需要检查图示、题号和答案是否对应。分区切断或题意存疑时可在 /admin/workbook 写勘误或暂停开放。
