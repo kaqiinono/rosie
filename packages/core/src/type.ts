@@ -264,11 +264,11 @@ export type SpellingLevel = 1 | 2 | 3 | 4 | 5 | 6
 /** One word's issued exercise. Older adaptive records always have two positions. */
 export interface EnglishPlanPair {
   id: string
-  level: 1 | 2 | 3 | 4 | 5
+  level: 0 | 1 | 2 | 3 | 4 | 5
   position: 1 | 2
   /** A one-question exercise is complete at position 1. */
   single?: 'preview' | 'consolidate'
-  /** A C6 review after passing level 5. */
+  /** A C6 review at level 5. */
   mastered?: boolean
 }
 
@@ -375,6 +375,8 @@ export interface WeeklyPlanSessionStash {
   currentPairAnswer?: { usedHint?: boolean; firstMiss?: string }
   /** Submitted C/D answer awaiting manual advance, already included in quizResults. */
   completedSpelling?: string
+  /** Final feedback while awaiting advance. First-try scoring stays in quizResults. */
+  completedAnswer?: boolean
   quizResults: { key: string; correct: boolean; answeredAt?: string; evidence?: VocabularyEvidence; planAttempt?: EnglishPlanAttempt }[]
 }
 

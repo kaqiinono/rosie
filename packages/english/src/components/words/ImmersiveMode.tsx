@@ -14,6 +14,10 @@ import { createRoundStars } from '../../utils/roundStars'
 import { getWordSizeClass } from '../../utils/phonics'
 import { getWordImagePublicUrl } from '../../utils/word-image'
 import { buildPracticeQuestions, type PracticeQuestion } from '../../word-rounds/practice-questions'
+import {
+  levelPracticeAnswer, loadLevelPractice, settleLevelPractice,
+  type LevelPractice, type LevelPracticeAnswer,
+} from '../../word-rounds/level-practice'
 import PlanExtraQuestionView from './PlanExtraQuestionView'
 import PlanAnswerCard from './PlanAnswerCard'
 import PhonicsWord from './PhonicsWord'
@@ -35,7 +39,7 @@ interface ImmersiveModeProps {
   words: WordEntry[]
   allWords: WordEntry[]
   mode: ImmMode
-  practiceTypes: EnglishPlanQuizType[]
+  practiceTypes: EnglishPlanQuizType[] | LevelPractice
   wholeLessons?: boolean
   /** 默写和挖空题的字母砖样式，默认使用果冻砖。 */
   spellButtonStyle?: SpellButtonStyle
@@ -79,15 +83,22 @@ export default function ImmersiveMode({
     round: createRoundStars(), earnedMoons: 0, settled: false,
   }))
   const quizResultBuffer = useRef<WordPracticeResult[]>([])
+  const levelPractice = Array.isArray(practiceTypes) ? null : practiceTypes
+  const levelAnswers = useRef<LevelPracticeAnswer[]>([])
+  const hintedSlot = useRef<PracticeQuestion | null>(null)
+  const [levelStatus, setLevelStatus] = useState<'ready' | 'saving' | 'failed' | 'loading' | 'loadFailed'>('ready')
+  const activeRound = useRef(round)
+  useEffect(() => { activeRound.current = round }, [round])
   const [helpClicks, setHelpClicks] = useState<Record<string, number>>({})
   const [reinforcementAppended, setReinforcementAppended] = useState(false)
   const [mainPassTotal, setMainPassTotal] = useState<number | null>(null)
 
-  const startQuiz = useCallback(() => {
+  const startQuiz = useCallback((prepared?: PracticeQuestion[]) => {
     setRewards({ round: createRoundStars(), earnedMoons: 0, settled: false })
-    setQuizQs(buildPracticeQuestions(
+    setLevelStatus('ready')
+    setQuizQs(prepared ?? (Array.isArray(practiceTypes) ? buildPracticeQuestions(
       words, allWords, practiceTypes.length ? practiceTypes : ['A', 'B'], Date.now(), user?.id, wholeLessons,
-    ))
+    ) : practiceTypes.questions))
     setCurQ(0)
     setQScore(0)
     setShowResults(false)
@@ -97,8 +108,10 @@ export default function ImmersiveMode({
   }, [words, allWords, practiceTypes, user?.id, wholeLessons])
 
   useEffect(() => {
-    if (open && mode === 'practice') quizResultBuffer.current = []
-  }, [open, mode])
+    quizResultBuffer.current = []
+    levelAnswers.current = []
+    hintedSlot.current = null
+  }, [round])
 
   const [prevOpen, setPrevOpen] = useState(false)
   if (prevOpen !== open) {
@@ -163,10 +176,39 @@ export default function ImmersiveMode({
   const { awardStars } = useStarHud()
 
   const currentQ = quizQs[curQ] ?? null
+  const inReinforcement = reinforcementAppended && mainPassTotal !== null && curQ >= mainPassTotal
+
+  const saveLevels = useCallback(async () => {
+    if (!levelPractice) return
+    setLevelStatus('saving')
+    try {
+      if (levelAnswers.current.length !== (mainPassTotal ?? quizQs.length)) throw new Error('Incomplete round')
+      await settleLevelPractice(levelPractice, round.id, levelAnswers.current)
+      if (activeRound.current === round) setLevelStatus('ready')
+    } catch {
+      if (activeRound.current === round) setLevelStatus('failed')
+    }
+  }, [levelPractice, round, mainPassTotal, quizQs.length])
+
+  const replay = async () => {
+    if (!levelPractice) return startQuiz()
+    setLevelStatus('loading')
+    try {
+      const next = await loadLevelPractice(levelPractice.owner, words, allWords, levelPractice.level)
+      if (activeRound.current === round) startQuiz(next.questions)
+    } catch {
+      if (activeRound.current === round) setLevelStatus('loadFailed')
+    }
+  }
 
   const handleCommit = useCallback(
     (info: QuizCommitInfo) => {
-      if (!currentQ) return
+      if (!currentQ || quizResultBuffer.current.length !== curQ) return
+      const helped = levelPractice ? hintedSlot.current === currentQ : !!helpClicks[wordKey(currentQ.word)]
+      const guided = currentQ.type === 'C' && (currentQ.spellingLevel ?? 6) < 6
+      if (levelPractice && !inReinforcement) {
+        levelAnswers.current.push(levelPracticeAnswer(currentQ, info, helped))
+      }
       if (info.finalCorrect) {
         setQScore((s) => s + 1)
         const amount = questionStars(currentQ.type)
@@ -178,13 +220,14 @@ export default function ImmersiveMode({
         entry: currentQ.word,
         correct: info.finalCorrect,
         answeredAt: info.answeredAt,
-        evidence: vocabularyEvidence(currentQ, info, (helpClicks[wordKey(currentQ.word)] ?? 0) > 0),
+        evidence: vocabularyEvidence(currentQ, info, helped || guided),
       })
     },
-    [currentQ, curQ, awardStars, helpClicks, round],
+    [currentQ, curQ, awardStars, helpClicks, round, levelPractice, inReinforcement],
   )
 
   const handleAdvance = useCallback(() => {
+    if (quizResultBuffer.current.length !== curQ + 1) return
     const next = curQ + 1
     if (next < quizQs.length) {
       setCurQ(next)
@@ -208,8 +251,8 @@ export default function ImmersiveMode({
           if (!original || seen.has(key) || helpClicks[key]) return
           seen.add(key)
           wrongItems.push([original.type === 'C'
-            ? { ...original, revealedHalf: Math.ceil(original.word.word.length / 2) }
-            : { ...original }])
+            ? { ...original, pair: undefined, spellingLevel: undefined, revealedHalf: Math.ceil(original.word.word.length / 2) }
+            : { ...original, pair: undefined }])
         })
       }
       const wrongExtras = interleaveOrderedQuizSlots(wrongItems, Date.now() + 7)
@@ -223,21 +266,29 @@ export default function ImmersiveMode({
         return
       }
     }
-    onQuizComplete?.(quizResultBuffer.current)
+    if (levelPractice) {
+      void saveLevels()
+      // Assisted tiles and letter gaps do not count as independent vocabulary evidence.
+      onQuizComplete?.(quizResultBuffer.current.slice(0, mainPassTotal ?? quizQs.length)
+        .filter((_, i) => quizQs[i].type !== 'D' &&
+          (quizQs[i].type !== 'C' || levelAnswers.current[i]?.independent)))
+    } else {
+      onQuizComplete?.(quizResultBuffer.current)
+    }
     quizResultBuffer.current = []
     void round.settled().then(total => {
       setRewards(prev => prev.round === round ? { round, earnedMoons: total, settled: true } : prev)
     })
     setShowResults(true)
-  }, [curQ, quizQs, helpClicks, reinforcementAppended, allWords, onQuizComplete, round])
+  }, [curQ, quizQs, helpClicks, reinforcementAppended, allWords, onQuizComplete, round,
+    levelPractice, mainPassTotal, saveLevels])
 
   const handleHelpReveal = useCallback(() => {
     if (!currentQ) return
+    hintedSlot.current = currentQ
     const k = wordKey(currentQ.word)
     setHelpClicks((prev) => ({ ...prev, [k]: 1 }))
   }, [currentQ])
-
-  const inReinforcement = reinforcementAppended && mainPassTotal !== null && curQ >= mainPassTotal
 
   const runner = useQuizRunner({
     question: currentQ,
@@ -260,7 +311,7 @@ export default function ImmersiveMode({
     [quizQs],
   )
 
-  if (!open || !words.length) return null
+  if (!open || !words.length || (levelPractice && mode === 'practice' && levelPractice.owner !== user?.id)) return null
 
   const v = words[idx]
   const total = words.length
@@ -353,6 +404,12 @@ export default function ImmersiveMode({
               仅看释义
               <Switch checked={defOnly} onCheckedChange={toggleDefOnly} color="violet" size="2" />
             </label>
+          )}
+          {mode === 'practice' && !showResults && !inReinforcement && currentQ?.pair && (
+            <span className="text-xs font-bold text-white/80">
+              {levelPractice?.level === 'auto' ? 'Auto' : '指定等级'}
+              {currentQ.pair.level > 0 && ` · Lv${currentQ.pair.level}`}
+            </span>
           )}
           {mode === 'practice' && inReinforcement && (
             <span className="inline-flex items-center gap-1 rounded-full bg-teal-600 px-2.5 py-1.5 text-[10px] font-black tracking-wide text-white shadow-[0_2px_0_rgba(0,0,0,.25)]">
@@ -630,6 +687,7 @@ export default function ImmersiveMode({
               progressSlot={moonProgress}
               onHelpReveal={handleHelpReveal}
               onMagicReveal={handleHelpReveal}
+              hideSpellingLength={!!levelPractice && !inReinforcement && currentQ.spellingLevel === 6}
               spellButtonStyle={spellButtonStyle}
             />
           ))}
@@ -653,9 +711,18 @@ export default function ImmersiveMode({
                       : '继续努力，你可以的！'}
               </div>
               {settled && <PracticePetReward talent={qTotal > 0 && qScore === qTotal} subject="english" amount={earnedMoons} />}
-              <Button onClick={startQuiz} variant="solid" color="violet" size="2" className="mr-2">
-                🔄 再练一次
-              </Button>
+              {levelStatus === 'failed' && <p role="alert">本轮等级未能同步，请重试。</p>}
+              {levelStatus === 'loadFailed' && <p role="alert">未能读取最新等级，请重试。</p>}
+              {levelStatus === 'failed' ? (
+                <Button onClick={saveLevels} variant="solid" color="violet" size="2" className="mr-2">
+                  重试同步
+                </Button>
+              ) : (
+                <Button onClick={replay} disabled={levelStatus === 'saving' || levelStatus === 'loading'}
+                  variant="solid" color="violet" size="2" className="mr-2">
+                  {levelStatus === 'saving' ? '正在同步等级…' : levelStatus === 'loading' ? '正在读取等级…' : '🔄 再练一次'}
+                </Button>
+              )}
               <Button onClick={onClose} variant="outline" color="gray" size="2">
                 退出沉浸模式
               </Button>

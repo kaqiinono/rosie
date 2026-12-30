@@ -240,11 +240,11 @@ Lesson is selected. The preview uses the full plan's assignment keys and include
 locked preview words. It shares `PlanWordList` with practice and batches long lists
 without changing word counts or assignments. `usePlanEditorLevels` reads levels for
 selected lessons, or reuses the five-box simulation's catalog snapshot. Only a
-successful read with no saved level defaults to Lv1.
+successful read with no saved level defaults to Lv0.
 
 On configured dates with both groups and independent spelling enabled, `configuredPreviewAccess`
 unlocks one preview in assignment order per distinct required spelling answered
-correctly without help (C6). In 按掌握度进阶 this starts at Lv3, even when the other
+correctly without help (C6). In 按掌握度进阶 this starts at Lv2, even when the other
 question was missed. Count only settled, complete exercises. In adaptive multi-day
 plans, accumulate unlocks from the first plan date through the selected date. Each
 spelling earns at most once per scheduled date. Locked words remain available to
@@ -283,12 +283,12 @@ every selected word its first question before starting the second pass.
 
 | Level | Required | Preview |
 | --- | --- | --- |
-| Lv1 | A/B + C4 | A/B |
-| Lv2 | C4 + D3 | C4 |
-| Lv3 | C5 + C6 | C5 |
-| Lv4 | D3 + C6 | D3 |
-| Lv5 | E/F + C6 | C6 |
-| 进阶达标 | C6 | C6 |
+| Lv0 | A/B + C4 | A/B |
+| Lv1 | C4 + D3 | C4 |
+| Lv2 | C5 + C6 | C5 |
+| Lv3 | D3 + C6 | D3 |
+| Lv4 | E/F + C6 | E/F |
+| Lv5 进阶达标 | C6 | C6 |
 
 Prefer the less practised A/B and available E/F. If neither context source exists,
 use D3. Substitute C5 for unavailable D3. Count retries as first-try misses.
@@ -299,9 +299,9 @@ use D3. Substitute C5 for unavailable D3. Count retries as first-try misses.
   An unassisted first-try correct answer advances one
   level and counts toward preview coverage. A miss lowers one level. Using a
   hint holds the level.
-- Passing Lv5 earns 进阶达标. Subsequent rounds use one C6 with `pair.mastered`
-  and `pair.single` set to the word's kind. A miss returns a required word to
-  the Lv5 pair and a preview word to Lv4. Using a hint keeps this status.
+- Reaching Lv5 earns 进阶达标. Required words need an independent C6 on the
+  Lv4 pair. Lv5 rounds use one C6 with `pair.mastered` and `pair.single` set
+  to the word's kind. A miss returns either kind to Lv4. A hint holds Lv5.
   The two-date dictation statistic remains independent of 进阶达标.
 
 Store pair IDs, levels, positions, single-question flags and explicit hints with
@@ -315,7 +315,7 @@ when both verified `practice_sense_id` and `spelling_group_id` match. If either
 is missing, isolate the level by `wordEntryId`. Different senses can still share
 existing spelling progress. Preview unlocks stay local to the assignment and date.
 The one-time migration seeded Lv3 for a correct latest independent C6 and Lv1
-otherwise. New words start at Lv1. When a catalog link is verified later, include
+otherwise. Saved levels retain their values. New words start at Lv0. When a catalog link is verified later, include
 the formerly isolated entries in the lookup and use the latest settled result.
 Ignore the legacy mastery stage. Read levels for each new round. Resume saved
 rounds and downloaded packs with their original slots
@@ -348,6 +348,16 @@ primitive with a normalized initial region and inline preview. No direct exams/E
   `ImmersiveMode`. A–F can be selected together. `word-rounds/practice-questions.ts` skips
   unavailable formats per word and keeps the original D/F material for retries.
   Printing continues to use A/B/C/E only.
+- At `/english/words/practice` the optional 按等级出题 switch defaults off. Enabling it
+  defaults to Auto. `word-rounds/level-practice.ts` loads fresh shared levels on start and
+  replay and issues one required exercise per verified identity. Hide individual Lv0
+  labels and use 入门 for the introductory format. Fixed levels select materials for
+  every word. Preserve the manual A–F selection and show print only in that mode.
+  Submit original slots once per round to `settle_english_level_practice`. A retry
+  reuses the same user and round ID. Auto applies the plan rules to unchanged levels.
+  A fixed-level pass adds one to the actual shared level, capped at Lv5. Fixed-level
+  misses never demote. Repairs, card preview and manual A–F practice do not settle
+  shared levels. Ordinary practice never marks a scheduled assignment complete.
 - **Word rounds** use the filtered vocabulary in ordinary practice and the selected
   lesson on the dedicated 5A page. D generates one gap per eligible spelling.
   It prefers unseen silent-letter patterns, then other phonics groups from the card match.
@@ -516,6 +526,8 @@ primitive with a normalized initial region and inline preview. No direct exams/E
   日计划和多日计划的在线暂存与离线题包共用 `planAssignmentKey`，覆盖每日词表、课程、词条绑定和题型。
   修改范围后移除不匹配的暂存，保留已提交记录及离线结算队列。只改名称不影响续练。
   首题未作答、首张词卡未翻页时不自动暂存，主动暂存仍可用。已有暂存时，「回到记忆」及重新开测要同步更新暂存阶段。
+  续练按词键同步恢复题号和答案，词库加载中或题目缺词时不覆盖暂存。配置题型的计划按本轮已答题数和已练词数分别展示进度。
+  判题后切题前用 `completedAnswer` 保存最终反馈，首答成绩仍取原作答。同轮本机和云端暂存优先恢复完整记录，答案与题序不符时不结算。
   今日计划按账号、计划和练习日期清除。
   `WeeklyPlanSession` 管理选中日期、练习、暂存恢复与结算。`WeeklyPlanDayGrid` 按排期累计去重后的必记词和预习词，自适应多日混合计划显示累计解锁数，
   再次点选同一天时返回空选择。`WeeklyPlanActions` 根据当天进度与计划类型显示练习入口，只回传所选子任务。
@@ -549,7 +561,7 @@ primitive with a normalized initial region and inline preview. No direct exams/E
   batch; selection interleaves Boxes 1–5 and prioritizes weak words. Calendar due dates,
   `reviewBatchSize`, `review_only`, `bossStubbornThreshold`, and `bossPackLimit` do not gate V2
   scheduling. `backlogFuse` is retained as the weak-word reminder threshold and never pauses the
-  main line. Boxes 1–5 mirror the required-word levels above. `planQuestionPairs.ts` supplies
+  main line. Boxes 1–5 correspond to Lv0–Lv4 respectively. Lv5 enters Boss waiting. `planQuestionPairs.ts` supplies
   formats, material fallbacks, rotation and first-attempt grading for both planners. Main-line C6
   hides length. Keep two C slots separate in previews. Ignore legacy `scope.spellingMode` and SRS
   stage when selecting exercises. Read `read_adaptive_plan_progress` for each new batch, including

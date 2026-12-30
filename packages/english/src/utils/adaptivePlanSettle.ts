@@ -165,7 +165,7 @@ function pairedStages(results: SessionOutcome[], rows: Map<string, AdaptivePlanW
     if (group.length !== 2 || !first?.pair || !second?.pair ||
         first.pair.id !== second.pair.id || first.pair.level !== second.pair.level ||
         first.wordEntryId !== second.wordEntryId || first.pair.single || second.pair.single) continue
-    if (first.pair.level === 5 && (second.quizType !== 'C' || second.spellingLevel !== 6)) continue
+    if (first.pair.level >= 4 && (second.quizType !== 'C' || second.spellingLevel !== 6)) continue
     const state = { ...adaptiveLevel(rows.get(key)), ...nextStage([pairAnswer(first), pairAnswer(second)]) }
     const type = first.quizType
     if (type === 'A' || type === 'B' || type === 'E' || type === 'F') state[type]++

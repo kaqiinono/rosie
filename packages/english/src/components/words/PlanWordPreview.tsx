@@ -3,7 +3,7 @@
 import { memo, useMemo } from 'react'
 import type { WordEntry } from '@rosie/core'
 import { Button, Flex, Spinner, Text } from '@rosie/ui/themes'
-import { planLevelKey, type PlanLevelMap } from '../../utils/planQuestionPairs'
+import { initialPlanProgress, planLevelKey, type PlanLevelMap } from '../../utils/planQuestionPairs'
 import PlanWordList from './PlanWordList'
 
 type Props = {
@@ -17,7 +17,7 @@ type Props = {
 export default memo(function PlanWordPreview({ words, isPreview, levels, retry, inDrawer }: Props) {
   const groups = useMemo(() => {
     const items = Array.from(words, ([key, entry]) => {
-      const stage = levels ? levels.get(planLevelKey(entry)) ?? { level: 1 as const, mastered: false } : undefined
+      const stage = levels ? levels.get(planLevelKey(entry)) ?? initialPlanProgress() : undefined
       const kind = isPreview?.(entry) ? 'preview' : 'consolidate'
       return { key, entry, stage, kind, met: !!stage?.mastered } as const
     })

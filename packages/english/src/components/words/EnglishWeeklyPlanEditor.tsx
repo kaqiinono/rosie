@@ -1002,7 +1002,7 @@ export default function EnglishWeeklyPlanEditor({ vocab, editPlanId, onPlanSaved
                         ? '必做题量随每个词的等级调整，未达标词两题，已达标词一题。'
                         : isDailyPlan ? `本轮预习共 ${configured.wordCount} 题。` : '预习词自动按天分配，每词一题。'}
                       {configured.requiredCount > 0 && configured.preview.length > 0 &&
-                        '从 Lv3 起，每独立默写对一个必做词，就解锁一个预习词。同一拼写每天只算一次。已解锁的词轮流练习。'}
+                        '从 Lv2 起，每独立默写对一个必做词，就解锁一个预习词。同一拼写每天只算一次。已解锁的词轮流练习。'}
                       {!isDailyPlan && planDays > 1 && configured.requiredCount > 0 && configured.preview.length > 0 &&
                         '未解锁的词自动顺延到下一个计划日。'}
                     </Text>

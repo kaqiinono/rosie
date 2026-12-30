@@ -93,7 +93,7 @@ describe('spelling practice', () => {
     ].entries()) {
       const questions = draw(plan, round)
       expect(formats(questions)).toEqual(expected)
-      const level = round + 1
+      const level = round
       expect(questions[0].pair?.id).toBeTruthy()
       expect(questions.map(q => q.pair)).toMatchObject([
         { id: questions[0].pair!.id, level, position: 1 },
@@ -109,29 +109,29 @@ describe('spelling practice', () => {
       ])
       record(plan, review, round, [round === 5])
     }
-    expect(progress(plan)).toMatchObject({ level: 5, mastered: false })
+    expect(progress(plan)).toMatchObject({ level: 4, mastered: false })
     const retry = draw(plan, 7)
     expect(formats(retry)).toEqual(['F', 'C6'])
     record(plan, retry, 7, [true, true], true)
-    expect(progress(plan)).toMatchObject({ level: 5, mastered: false })
+    expect(progress(plan)).toMatchObject({ level: 4, mastered: false })
     expect(formats(draw(plan, 8))).toEqual(['E', 'C6'])
   })
 
-  it('practises one preview question per round, including after mastery, and returns a miss to D3', () => {
+  it('practises one preview question per round, including after mastery, and returns a miss to context practice', () => {
     const plan = fixture('adaptive', [])
     plan.wordKinds = { [key]: 'preview' }
     const rounds = [
-      { level: 1, format: 'A' },
-      { level: 2, format: 'C4', hint: true },
-      { level: 2, format: 'C4' },
-      { level: 3, format: 'C5', miss: true },
-      { level: 2, format: 'C4' },
-      { level: 3, format: 'C5' },
-      { level: 4, format: 'D3' },
-      { level: 5, format: 'C6' },
+      { level: 0, format: 'A' },
+      { level: 1, format: 'C4', hint: true },
+      { level: 1, format: 'C4' },
+      { level: 2, format: 'C5', miss: true },
+      { level: 1, format: 'C4' },
+      { level: 2, format: 'C5' },
+      { level: 3, format: 'D3' },
+      { level: 4, format: 'E' },
       { level: 5, format: 'C6', mastered: true },
       { level: 5, format: 'C6', mastered: true, miss: true },
-      { level: 4, format: 'D3' },
+      { level: 4, format: 'F' },
     ]
     for (const [round, expected] of rounds.entries()) {
       expect(progress(plan)).toMatchObject({ level: expected.level, mastered: !!expected.mastered })
@@ -148,19 +148,27 @@ describe('spelling practice', () => {
   it('holds on one miss or an explicit hint, drops on two misses and rotates the easier choice', () => {
     const plan = fixture('adaptive', [])
     const rounds = [
-      { level: 1, first: 'A', correct: [false, false] },
-      { level: 1, first: 'B', correct: [true, true], hint: true },
-      { level: 1, first: 'A', correct: [true, true] },
-      { level: 2, first: 'C', correct: [true, false] },
-      { level: 2, first: 'C', correct: [false, true] },
-      { level: 2, first: 'C', correct: [false, false] },
-      { level: 1, first: 'B', correct: [true, true] },
+      { level: 0, first: 'A', correct: [false, false] },
+      { level: 0, first: 'B', correct: [true, true], hint: true },
+      { level: 0, first: 'A', correct: [true, true] },
+      { level: 1, first: 'C', correct: [true, false] },
+      { level: 1, first: 'C', correct: [false, true] },
+      { level: 1, first: 'C', correct: [false, false] },
+      { level: 0, first: 'B', correct: [true, true] },
     ]
     for (const [round, result] of rounds.entries()) {
       const questions = draw(plan, round)
       expect(questions[0]).toMatchObject({ type: result.first, pair: { level: result.level } })
       record(plan, questions, round, result.correct, result.hint)
     }
+  })
+
+  it('uses spelling and gaps for a saved Lv1 even without local history', () => {
+    const plan = fixture('adaptive', [])
+    const words = [{ entry, kind: 'consolidate' as const, met: false }]
+    const levels: PlanLevelMap = new Map([[planLevelKey(entry),
+      { level: 1, mastered: false, at: 1, A: 0, B: 0, E: 0, F: 0 }]])
+    expect(formats(buildConfiguredPlanQuestions(plan, words, 42, () => true, { levels }))).toEqual(['C4', 'D3'])
   })
 
   it('shares a saved level across textbooks only when both sense and spelling match', () => {
@@ -171,7 +179,7 @@ describe('spelling practice', () => {
     const lookup = planLevelLookup([exam], [textbook, exam, { ...textbook, id: 'other', practiceSenseId: 'concerts' }])
     expect(lookup.get('entry:tour-entry')).toBe(planLevelKey(exam))
     expect(lookup.has('entry:other')).toBe(false)
-    const saved: WordProgress = { level: 5, mastered: false, at: 1, A: 1, B: 1, E: 1, F: 0 }
+    const saved: WordProgress = { level: 4, mastered: false, at: 1, A: 1, B: 1, E: 1, F: 0 }
     const levels: PlanLevelMap = new Map([[planLevelKey(textbook), saved]])
     const plan = fixture('adaptive', [])
     const questions = (target: WordEntry) => buildConfiguredPlanQuestions(
@@ -185,7 +193,7 @@ describe('spelling practice', () => {
   it('uses the entry ID for partial mappings and gives persisted levels priority over assignment history', () => {
     const plan = fixture('adaptive', [])
     record(plan, draw(plan), 0)
-    expect(progress(plan)?.level).toBe(2)
+    expect(progress(plan)?.level).toBe(1)
     const saved: WordProgress = { level: 5, mastered: true, at: 1, A: 0, B: 0, E: 0, F: 0 }
     const levels: PlanLevelMap = new Map([['entry:tour-entry', saved]])
     for (const target of [entry, { ...entry, practiceSenseId: 'visit' }, { ...entry, spellingGroupId: 'tour' }]) {
@@ -197,7 +205,7 @@ describe('spelling practice', () => {
         .toEqual(['A', 'C4'])
     }
     const other = { ...entry, id: 'different-entry' }
-    expect(planPairProgress(plan, [{ entry: other, kind: 'preview', met: false }], levels).get(key)?.level).toBe(1)
+    expect(planPairProgress(plan, [{ entry: other, kind: 'preview', met: false }], levels).get(key)?.level).toBe(0)
   })
 
   it('uses only local history for unidentifiable words in a mixed list', () => {
@@ -211,7 +219,7 @@ describe('spelling practice', () => {
     const words = [unbound, mapped].map(target => ({ entry: target, kind: 'preview' as const, met: false }))
     const result = planPairProgress(plan, words, new Map())
     expect(result.get(key)?.level).toBe(2)
-    expect(result.get(wordKey(mapped))?.level).toBe(1)
+    expect(result.get(wordKey(mapped))?.level).toBe(0)
   })
 
   it('recalculates each word separately on a same-day replay, ignoring incomplete and late older answers', () => {

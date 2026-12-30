@@ -51,6 +51,7 @@ export interface QuizRunnerOptions {
   /** 此题是否允许 retry（默认 true；闪现卡等 rescueRole 应传 false） */
   allowRetry?: boolean
   resumeSpelling?: string
+  resumeOutcome?: boolean
   resumeMiss?: { answer: string; final: boolean }
   onMiss?: (miss: { answer: string; final: boolean }) => void
   onContextHint?: () => void
@@ -87,16 +88,18 @@ export function useQuizRunner({
   pauseAutoAdvance = false,
   allowRetry = true,
   resumeSpelling,
+  resumeOutcome,
   resumeMiss,
   onMiss,
   onContextHint,
 }: QuizRunnerOptions): QuizRunnerState {
   const { pulse,respond,reset } = usePracticePulse()
-  const initialAttempt = resumeSpelling || resumeMiss?.final ? 'done' : resumeMiss ? 'retry' : 'first'
+  const outcome = resumeOutcome ?? (resumeSpelling ? true : resumeMiss?.final ? false : null)
+  const initialAttempt = outcome !== null ? 'done' : resumeMiss ? 'retry' : 'first'
   const [attempt, setAttempt] = useState<QuizAttempt>(initialAttempt)
   const [selected, setSelected] = useState<string | null>(resumeSpelling ?? resumeMiss?.answer ?? null)
   const [spellOk, setSpellOk] = useState<boolean | null>(resumeSpelling ? true : null)
-  const [wasCorrect, setWasCorrect] = useState<boolean | null>(resumeSpelling ? true : resumeMiss?.final ? false : null)
+  const [wasCorrect, setWasCorrect] = useState<boolean | null>(outcome)
   const [showingMiss, setShowingMiss] = useState(false)
   const [wrongChoices, setWrongChoices] = useState<Set<string>>(() => new Set(resumeMiss ? [resumeMiss.answer] : []))
   const [showPassageHint, setShowPassageHint] = useState(false)
@@ -110,7 +113,7 @@ export function useQuizRunner({
     setAttempt(initialAttempt)
     setSelected(resumeSpelling ?? resumeMiss?.answer ?? null)
     setSpellOk(resumeSpelling ? true : null)
-    setWasCorrect(resumeSpelling ? true : resumeMiss?.final ? false : null)
+    setWasCorrect(outcome)
     setShowingMiss(false)
     setWrongChoices(new Set(resumeMiss ? [resumeMiss.answer] : []))
     setShowPassageHint(false)

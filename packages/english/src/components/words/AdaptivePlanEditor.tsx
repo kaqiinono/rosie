@@ -301,7 +301,7 @@ export default function AdaptivePlanEditor({ vocab }: Props) {
           </div>
 
           <p className="mb-4 text-sm">
-            五箱对应 Lv1 至 Lv5，与日计划和多日计划共享等级。两题首次答对且未用提示升一级，答对一题留级，两题都错降一级。达标后等待 Boss 验收。
+            五箱对应入门和 Lv1 至 Lv4，与日计划和多日计划共享等级。两题首次答对且未用提示升一级，答对一题留级，两题都错降一级。升到 Lv5 后等待 Boss 验收。
           </p>
           {levels === null && !showWords && (
             <div className="mb-4 flex flex-wrap items-center gap-2">

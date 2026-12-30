@@ -106,15 +106,15 @@ beforeEach(() => {
 })
 
 describe('adaptive plan practice', () => {
-  it('pairs recognition with guided spelling at Lv1', async () => {
+  it('pairs recognition with guided spelling at Lv0', async () => {
     const user = await start(1)
     await user.click(await screen.findByRole('button', { name: /tour$/i }))
     expect(screen.queryByRole('button', { name: '提交答案' })).not.toBeInTheDocument()
     await completeSpelling(user, 'C4')
     const saved = await settlement()
     expect(saved.outcomes).toMatchObject([
-      { quizType: 'A', pair: { position: 1, level: 1 } },
-      { quizType: 'C', pair: { position: 2, level: 1 }, plannedSpelling: true, evidence: { independent: false } },
+      { quizType: 'A', pair: { position: 1, level: 0 } },
+      { quizType: 'C', pair: { position: 2, level: 0 }, plannedSpelling: true, evidence: { independent: false } },
     ])
     expect(saved.progressUpdates).toMatchObject([{ boxIndex: 2 }])
     expect(saved.masteryPatches).toEqual([])
@@ -124,14 +124,14 @@ describe('adaptive plan practice', () => {
     { box: 2, first: 'C4', second: 'D3' },
     { box: 3, first: 'C5', second: 'C6' },
     { box: 4, first: 'D3', second: 'C6' },
-  ])('advances Lv$box after a complete pair without extra dictation', async ({ box, first, second }) => {
+  ])('advances box $box after a complete pair without extra dictation', async ({ box, first, second }) => {
     const user = await start(box)
     await completeSpelling(user, first)
     await completeSpelling(user, second)
     const saved = await settlement()
     expect(saved.outcomes).toMatchObject([
-      { quizType: first[0], wordEntryId: entry.id, correct: true, pair: { level: box, position: 1 } },
-      { quizType: second[0], wordEntryId: entry.id, correct: true, pair: { level: box, position: 2 } },
+      { quizType: first[0], wordEntryId: entry.id, correct: true, pair: { level: box - 1, position: 1 } },
+      { quizType: second[0], wordEntryId: entry.id, correct: true, pair: { level: box - 1, position: 2 } },
     ])
     expect(saved.outcomes[0].pair?.id).toBe(saved.outcomes[1].pair?.id)
     expect(saved.progressUpdates).toMatchObject([{ boxIndex: box + 1, streakWrong: 0 }])
@@ -149,7 +149,7 @@ describe('adaptive plan practice', () => {
     expect(saved.progressUpdates).toMatchObject([{ boxIndex: 4, streakWrong: 1 }])
   })
 
-  it('keeps a word at Lv5 after a missed context question and a correct C6', async () => {
+  it('keeps a word at Lv4 after a missed context question and a correct C6', async () => {
     const user = await start(5)
     const choices = await screen.findByRole('group', { name: '扩展填空选项' })
     const wrong = within(choices).getAllByRole('button').filter(button => button.textContent !== entry.word)

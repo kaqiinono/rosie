@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { WordEntry, WeeklyPlan } from '@rosie/core'
@@ -139,7 +139,9 @@ vi.mock('@rosie/english/components/words/MasteryStatusPanel', () => ({
 }))
 
 // Import after mocks
-import { WeeklyPlanSession } from '@rosie/english'
+import { WeeklyPlanSession, wordEntriesStore } from '@rosie/english'
+import { matchesPlanAnswers, planAssignmentKey, writeLocalSessionSnapshot } from '@rosie/english/utils/weeklyPlanProgress'
+import * as planSave from '@rosie/english/utils/saveConfiguredPlanProgress'
 import { wordKey } from '@rosie/english'
 
 function makeWord(word: string): WordEntry {
@@ -219,6 +221,106 @@ function makeQuizSnapshot(curQ: number) {
     quizResults,
   }
 }
+
+describe('Configured daily plan resume', () => {
+  afterEach(() => { vi.restoreAllMocks() })
+
+  function dailyRound() {
+    const plan: WeeklyPlan = {
+      ...makePlan(), planKind: 'daily', days: makePlan().days.slice(0, 1),
+      practice: { mode: 'all', consolidateTypes: ['A'], previewTypes: ['A'] },
+    }
+    const snap = makeQuizSnapshot(2)
+    const draft = {
+      ...snap, version: 3 as const, dailyAssignment: planAssignmentKey(plan), rewardRoundId: 'round',
+      quizResults: snap.quizResults.map((result, index) => ({
+        ...result, planAttempt: {
+          ...result, id: String(index), task: 'A' as const, at: snap.savedAt, day: SELECTED_DATE, independent: true,
+        },
+      })),
+    }
+    writeLocalSessionSnapshot(mockUser.id, plan.id!, draft)
+    return { plan, draft }
+  }
+
+  it('keeps all answers across a reload before the vocabulary arrives', async () => {
+    const { plan, draft } = dailyRound()
+    const library = vi.spyOn(wordEntriesStore, 'useSessionData')
+      .mockReturnValue({ data: [], isLoading: true, error: null })
+    const page = <WeeklyPlanSession initialPlan={plan} vocab={[]} onBack={onBack} />
+    const loading = render(page)
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!).stash).toEqual(draft)
+    loading.unmount()
+    library.mockReturnValue({ data: vocab, isLoading: false, error: null })
+    render(page)
+    expect(screen.getByTestId('quiz-word')).toHaveTextContent('gamma')
+    await userEvent.click(screen.getByRole('button', { name: /暂存/ }))
+    expect(await screen.findByText(/本轮已答 2\/3 题/)).toBeInTheDocument()
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!).stash.quizResults).toEqual(draft.quizResults)
+  })
+
+  it('uses the intact cloud answers when a newer local copy lost them in the same round', () => {
+    const { plan, draft } = dailyRound()
+    plan.pendingSession = draft
+    writeLocalSessionSnapshot(mockUser.id, plan.id!, {
+      ...draft, savedAt: new Date(Date.parse(draft.savedAt) + 10).toISOString(), quizResults: [],
+    })
+    vi.spyOn(wordEntriesStore, 'useSessionData').mockReturnValue({ data: vocab, isLoading: false, error: null })
+    render(<WeeklyPlanSession initialPlan={plan} vocab={[]} onBack={onBack} />)
+    expect(screen.getByTestId('quiz-idx')).toHaveTextContent('2')
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!).stash.quizResults).toEqual(draft.quizResults)
+  })
+
+  it('does not score a round with missing answers or silently start over', () => {
+    const { plan, draft } = dailyRound()
+    writeLocalSessionSnapshot(mockUser.id, plan.id!, { ...draft, quizResults: [] })
+    vi.spyOn(wordEntriesStore, 'useSessionData').mockReturnValue({ data: vocab, isLoading: false, error: null })
+    render(<WeeklyPlanSession initialPlan={plan} vocab={[]} onBack={onBack} autoStart />)
+    expect(screen.getByText(/暂存的答题记录不完整/)).toBeInTheDocument()
+    expect(screen.queryByTestId('quiz-card')).toBeNull()
+    expect(screen.queryByTestId('done-summary')).toBeNull()
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!).stash.curQ).toBe(2)
+    expect(mockRecordBatch).not.toHaveBeenCalled()
+  })
+
+  it('resumes the final answer during feedback and scores every slot once', async () => {
+    const { plan, draft } = dailyRound()
+    vi.spyOn(wordEntriesStore, 'useSessionData').mockReturnValue({ data: vocab, isLoading: false, error: null })
+    const save = vi.spyOn(planSave, 'saveConfiguredPlanProgress').mockResolvedValue({
+      progress: {}, pendingSession: undefined, weekCompletion: undefined,
+    })
+    const page = <WeeklyPlanSession initialPlan={plan} vocab={[]} onBack={onBack} />
+    const first = render(page)
+    await userEvent.click(screen.getByTestId('quiz-answer-correct'))
+    first.unmount()
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!).stash.quizResults).toHaveLength(3)
+    render(page)
+    await userEvent.click(screen.getByTestId('quiz-next'))
+    expect(await screen.findByTestId('done-score')).toHaveTextContent('2')
+    expect(screen.getByTestId('done-total')).toHaveTextContent('3')
+    expect(save).toHaveBeenCalledTimes(1)
+    const attempts = save.mock.calls[0][3]
+    expect(attempts.slice(0, 2)).toEqual(draft.quizResults.map(result => result.planAttempt))
+    expect(attempts).toHaveLength(3)
+    expect(mockAwardStars).toHaveBeenCalledTimes(1)
+  })
+
+  it('rejects a partial or mismatched 42-question settlement even if all remaining answers are correct', () => {
+    const slots = Array.from({ length: 42 }, (_, i) => ({
+      key: String(i % 21), type: 'C' as const, kind: 'consolidate' as const,
+      pair: { id: String(i % 21), level: 3 as const, position: i < 21 ? 1 as const : 2 as const },
+    }))
+    const results = slots.map(({ key, pair }, index) => ({
+      key, correct: true, planAttempt: {
+        key, pair, id: String(index), task: 'C' as const, day: SELECTED_DATE,
+        at: new Date().toISOString(), correct: true, independent: true,
+      },
+    }))
+    expect(matchesPlanAnswers(slots, results.slice(35))).toBe(false)
+    expect(matchesPlanAnswers(slots, results)).toBe(true)
+    expect(matchesPlanAnswers(slots, [...results.slice(21), ...results.slice(0, 21)])).toBe(false)
+  })
+})
 
 describe('WeeklyPlanSession — session restore on accidental exit', () => {
   it('restores to the exact quiz question that was in progress', () => {

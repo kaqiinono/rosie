@@ -96,17 +96,17 @@ describe('preview unlocks by scheduled date', () => {
     expect([...configuredPreviewAccess(current, dates[1]).unlocked]).toEqual([previews[1]])
   })
 
-  it('unlocks one preview for an independent level-three C6 even when the first answer was wrong', () => {
+  it('unlocks one preview for an independent level-two C6 even when the first answer was wrong', () => {
     const current = fixture(
-      { spellingLevel: 5, correct: false, independent: false, pair: { id: 'round', level: 3, position: 1 } },
-      { spellingLevel: 6, pair: { id: 'round', level: 3, position: 2 } },
+      { spellingLevel: 5, correct: false, independent: false, pair: { id: 'round', level: 2, position: 1 } },
+      { spellingLevel: 6, pair: { id: 'round', level: 2, position: 2 } },
     )
     expect([...configuredPreviewAccess(current, date).unlocked]).toEqual([previews[0]])
     expect(configuredPlanProgress(current, date).requiredSpelled).toBe(1)
     const questions = buildConfiguredPlanQuestions(current, [words[0]], 42, () => false)
     expect(questions).toMatchObject([
-      { type: 'C', spellingLevel: 5, pair: { level: 3 } },
-      { type: 'C', spellingLevel: 6, pair: { level: 3 } },
+      { type: 'C', spellingLevel: 5, pair: { level: 2 } },
+      { type: 'C', spellingLevel: 6, pair: { level: 2 } },
     ])
   })
 
@@ -118,7 +118,7 @@ describe('preview unlocks by scheduled date', () => {
     expect(round).toEqual([words[0], words[2]])
     const slots = buildConfiguredPlanQuestions(current, round, 42, () => false)
     expect(slots.filter(slot => slot.kind === 'preview')).toMatchObject([
-      { key: previews[0], type: 'A', pair: { level: 1, position: 1, single: 'preview' } },
+      { key: previews[0], type: 'A', pair: { level: 0, position: 1, single: 'preview' } },
     ])
     const next = fixture({}, { key: keys[1] }, {}, { key: previews[0], task: 'A' })
     expect(configuredRoundWords(next, date, words, 'all')).toEqual([words[1], words[3]])
@@ -146,10 +146,10 @@ describe('preview unlocks by scheduled date', () => {
     current.days[0].newWordKeys = [keys[0]]
     const first: EnglishPlanAttempt = {
       id: 'a', key: keys[0], task: 'A', correct: false, independent: false,
-      day: date, at: date, pair: { id: 'round', level: 1, position: 1 },
+      day: date, at: date, pair: { id: 'round', level: 0, position: 1 },
     }
     const second: EnglishPlanAttempt = {
-      ...first, id: 'b', task: 'C', spellingLevel: 4, pair: { id: 'round', level: 1, position: 2 },
+      ...first, id: 'b', task: 'C', spellingLevel: 4, pair: { id: 'round', level: 0, position: 2 },
     }
     const partial = mergeConfiguredPlanDay(current, date, [
       first, { ...first, id: 'duplicate' }, { ...second, id: 'other', pair: { ...second.pair!, id: 'other-round' } },

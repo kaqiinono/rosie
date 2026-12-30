@@ -63,7 +63,8 @@ export function activateWord(
   row: AdaptivePlanWordProgress,
   today: string,
 ): AdaptivePlanWordProgress {
-  const box = row.levelState?.level ?? (
+  if (row.levelState?.level === 5) return row // Qualified words wait for Boss.
+  const box = row.levelState ? row.levelState.level + 1 : (
     row.status === 'LEARNING_PENDING' && (row.targetBox === 1 || row.targetBox === 3)
       ? row.targetBox
       : 1)

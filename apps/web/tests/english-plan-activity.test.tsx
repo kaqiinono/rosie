@@ -155,6 +155,17 @@ describe('Plan word views', () => {
     stage: { level: 5 as const, mastered: true } }
   const groups = [{ items: [adapt, marine], questions: 4 }, { items: [voyage], questions: 1 }]
 
+  it('shows only the lesson until the word reaches its first level', async () => {
+    const user = userEvent.setup()
+    render(<PlanWordList groups={[{ items: [{ ...adapt, stage: { level: 0 }, icon: '⭐' }] }]} />)
+    const chip = screen.getByRole('button', { name: 'adapt，U6L1' })
+    expect(chip.querySelector('[aria-hidden="true"]')).toBeNull()
+    await user.click(chip)
+    expect(screen.getByRole('dialog')).toHaveTextContent(/^U6L1$/)
+    await user.click(screen.getByRole('radio', { name: '明细' }))
+    expect(screen.getByRole('row', { name: 'adapt — U6L1' })).toBeInTheDocument()
+  })
+
   it('defaults to ticks without permanent labels and reveals the tapped word’s exact level and lesson', async () => {
     const user = userEvent.setup()
     render(<PlanWordList groups={groups} />)
@@ -191,18 +202,18 @@ describe('Plan word views', () => {
     expect(screen.getAllByRole('button')).toHaveLength(3)
   })
 
-  it('distinguishes Lv5 from passing it and disambiguates the same lesson across books', async () => {
+  it('distinguishes Lv4 from a qualified word and disambiguates the same lesson across books', async () => {
     const user = userEvent.setup()
-    const review = { ...adapt, stage: { level: 5 as const }, entry: { ...adapt.entry, stage: '5A' } }
+    const review = { ...adapt, stage: { level: 4 as const }, entry: { ...adapt.entry, stage: '5A' } }
     const passed = { ...voyage, entry: { ...voyage.entry, stage: '5B' } }
     render(<PlanWordList groups={[{ items: [review] }, { items: [passed] }]} />)
-    const chip = screen.getByRole('button', { name: 'adapt，Lv5 · 5A U6L1' })
+    const chip = screen.getByRole('button', { name: 'adapt，Lv4 · 5A U6L1' })
     expect(chip).not.toHaveTextContent('✓')
     await user.click(chip)
-    expect(screen.getByRole('dialog')).toHaveTextContent('Lv5 · 5A U6L1')
+    expect(screen.getByRole('dialog')).toHaveTextContent('Lv4 · 5A U6L1')
     await user.click(screen.getByRole('radio', { name: '明细' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(screen.getByRole('row', { name: 'adapt Lv5 5A U6L1' })).toBeInTheDocument()
+    expect(screen.getByRole('row', { name: 'adapt Lv4 5A U6L1' })).toBeInTheDocument()
     expect(screen.getByRole('row', { name: 'voyage 已达标 5B U6L1' })).toBeInTheDocument()
   })
 

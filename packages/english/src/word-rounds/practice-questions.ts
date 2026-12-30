@@ -1,4 +1,4 @@
-import type { EnglishPlanExtraQuestion, EnglishPlanQuizType, QuizQuestion, WordEntry } from '@rosie/core'
+import type { EnglishPlanExtraQuestion, EnglishPlanPair, EnglishPlanQuizType, QuizQuestion, SpellingLevel, WordEntry } from '@rosie/core'
 import { normalizeSpelling, orderVocabularyQuestions } from '../utils/english-helpers'
 import { PLAN_TYPES, planLetterGaps, wordGapSource } from '../utils/planQuestionMaterials'
 import { findPassage, findSentenceForWord } from '../utils/reading-data'
@@ -6,7 +6,10 @@ import { dictationWords } from './dictation-scope'
 import { createExampleQuestionPicker } from './example-question'
 import type { PhonicsGap } from './phonics-gap'
 
-export type PracticeQuestion = QuizQuestion | (EnglishPlanExtraQuestion & { word: WordEntry })
+export type PracticeQuestion = (QuizQuestion | (EnglishPlanExtraQuestion & { word: WordEntry })) & {
+  pair?: EnglishPlanPair
+  spellingLevel?: SpellingLevel
+}
 export type GapPrompt = { lesson: string; kind: 'gap'; word: WordEntry; answer: string; gaps: PhonicsGap[] }
 
 export function hasPracticePassage(word: WordEntry) {

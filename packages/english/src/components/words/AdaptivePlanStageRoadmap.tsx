@@ -97,7 +97,7 @@ function buildNodes(
       focus: counts.focus === stage.box,
       dimmed: counts.byBox[stage.box] === 0,
       hint: stage.hint,
-      practice: `Lv${stage.box} · ${LEVEL_FORMATS[stage.box].join(' + ')}`,
+      practice: `${stage.level === 0 ? '入门' : 'Lv' + stage.level} · ${LEVEL_FORMATS[stage.level].join(' + ')}`,
     })
   }
 
@@ -109,7 +109,7 @@ function buildNodes(
     focus: counts.focus === 'boss',
     dimmed: counts.bossPending === 0,
     hint: ADAPTIVE_BOSS_STAGE.hint,
-    practice: 'C 独立默写 L6',
+    practice: 'Lv5 · C6 独立默写',
   })
 
   nodes.push({

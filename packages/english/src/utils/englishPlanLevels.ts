@@ -2,7 +2,7 @@ import { supabase, type WordEntry } from '@rosie/core'
 import { planLevelLookup, type PlanLevelMap, type WordProgress } from './planQuestionPairs'
 
 /** Read a fresh, owner-scoped snapshot for a new round or the visible day.
- * Only a successful lookup with no row means Lv1. */
+ * Only a successful lookup with no row means Lv0. */
 export async function readEnglishPlanLevels(owner: string, entries: WordEntry[], vocabulary: WordEntry[]): Promise<PlanLevelMap> {
   const lookup = planLevelLookup(entries, vocabulary)
   const keys = [...lookup.keys()]

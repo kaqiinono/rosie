@@ -265,7 +265,7 @@ function simulatedAnswers(touches: SimWordTouch[], correct: boolean): SessionOut
     return {
       wordKey: touch.wordKey, quizType, correct, spellingLevel,
       ...(touch.phase !== 'boss' && { pair: {
-        id: touch.wordKey, level: adaptiveBoxStage(touch.boxBefore).box, position: index === 0 ? 1 as const : 2 as const,
+        id: touch.wordKey, level: adaptiveBoxStage(touch.boxBefore).level, position: index === 0 ? 1 as const : 2 as const,
       } }),
       auxiliary: isAuxiliaryQuestion(quizType),
       ...(guided ? { plannedSpelling: true, guidedSpelling: true, usedHelp: true } : {}),

@@ -2,6 +2,7 @@ import SpellingModePicker from './SpellingModePicker'
 import type { EnglishPlanPractice } from '@rosie/core'
 import { Button, Flex, Text } from '@rosie/ui/themes'
 import { PLAN_TYPE_LABELS, PLAN_TYPES } from '../../utils/planQuestionMaterials'
+import { levelFormatLabel } from '../../utils/planQuestionPairs'
 import { EnglishPlanLevelRule } from './EnglishPlanProgressHelp'
 
 export type TypeCoverage = { total: number; D: number; E: number; F: number }
@@ -60,14 +61,14 @@ export default function EnglishPlanPracticeOptions({
     {value?.mode === 'adaptive' && <Flex direction="column" gap="2">
       <Text size="2" weight="bold">必做词 · 进阶达标前每轮两题</Text>
       <Text as="div" size="2">
-        <div>Lv1 · 认读选择 ＋ 组合拼写</div>
-        <div>Lv2 · 组合拼写 ＋ 字母挖空</div>
-        <div>Lv3 · 混合拼写 ＋ 独立默写</div>
-        <div>Lv4 · 字母挖空 ＋ 独立默写</div>
-        <div>Lv5 · 语境填空 ＋ 独立默写</div>
+        {([0, 1, 2, 3, 4, 5] as const).map(level => (
+          <div key={level}>
+            {level === 0 ? '入门' : `Lv${level}`} · {levelFormatLabel(level)}{level === 5 && '（进阶达标）'}
+          </div>
+        ))}
       </Text>
       <Text size="2" weight="bold">预习词 · 每轮一题</Text>
-      <Text size="2">认读选择 → 组合拼写 → 混合拼写 → 字母挖空 → 独立默写</Text>
+      <Text size="2">认读选择 → 组合拼写 → 混合拼写 → 字母挖空 → 语境填空 → 独立默写</Text>
       <Text size="1" color="gray">课文和例句都不适用时改练字母挖空，无法挖空时改练混合拼写。</Text>
       <EnglishPlanLevelRule />
       <Text size="2" color="gray">独立默写从一格开始，拼好后点「提交答案」。</Text>

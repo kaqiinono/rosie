@@ -389,9 +389,9 @@ describe('shared first-attempt progression', () => {
   }).progressUpdates
   const pair = (first: boolean, second: boolean): SessionOutcome[] => [
     { wordKey: 'a', quizType: 'C', spellingLevel: 5, plannedSpelling: true, usedHelp: true,
-      correct: first, pair: { id: 'r', position: 1, level: 3 } },
+      correct: first, pair: { id: 'r', position: 1, level: 2 } },
     { wordKey: 'a', quizType: 'C', spellingLevel: 6, correct: second,
-      pair: { id: 'r', position: 2, level: 3 } },
+      pair: { id: 'r', position: 2, level: 2 } },
   ]
 
   it('advances, holds or drops one level on first submissions, ignoring repair successes', () => {
@@ -414,10 +414,10 @@ describe('shared first-attempt progression', () => {
     expect(settle([a, { ...b, pair: { ...b.pair!, id: 'other' } }])).toEqual([])
   })
 
-  it('counts context at Lv5 and requires unaided C6 to enter Boss waiting', () => {
+  it('counts context at Lv4 and requires unaided C6 to enter Boss waiting', () => {
     const answers: SessionOutcome[] = [
-      { wordKey: 'a', quizType: 'F', correct: false, pair: { id: 'e', position: 1, level: 5 } },
-      { wordKey: 'a', quizType: 'C', spellingLevel: 6, correct: true, pair: { id: 'e', position: 2, level: 5 } },
+      { wordKey: 'a', quizType: 'F', correct: false, pair: { id: 'e', position: 1, level: 4 } },
+      { wordKey: 'a', quizType: 'C', spellingLevel: 6, correct: true, pair: { id: 'e', position: 2, level: 4 } },
     ]
     expect(settle(answers)[0]).toMatchObject({ status: 'LEARNING', boxIndex: 5 })
     answers[0].correct = true

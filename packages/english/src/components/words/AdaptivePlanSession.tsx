@@ -205,18 +205,22 @@ function buildRoundSummary(args: {
       masteredCount += 1
     }
     const issued = issuedLevels.get(key)
-    const beforeBox = issued ?? before?.boxIndex ?? 0
+    const beforeBox = issued != null ? issued + 1 : before?.boxIndex ?? 0
     const afterBox = after?.status === 'MASTERED' ? 6 : (after?.boxIndex ?? 0)
     if (afterBox > beforeBox || (before?.status === 'LEARNING' && after?.status === 'LEARNING_PENDING' &&
         after.boxIndex === 5 && after.targetBox == null)) promotedCount += 1
 
+    let statusLabel = adaptiveStageLabel(after)
+    if (issued != null && after?.boxIndex && after.boxIndex > 1) {
+      const current = after.status === 'LEARNING_PENDING' ? '进阶达标' : `Lv${after.boxIndex - 1}`
+      const change = issued === 0 ? current : `Lv${issued} → ${current}`
+      statusLabel = `${change} · ${statusLabel}`
+    }
     return {
       wordKey: key,
       word: displayWordFromKey(key, args.vocab),
       correct,
-      statusLabel: issued && after?.boxIndex
-        ? `Lv${issued} → ${after.status === 'LEARNING_PENDING' ? '进阶达标' : 'Lv' + after.boxIndex} · ${adaptiveStageLabel(after)}`
-        : adaptiveStageLabel(after),
+      statusLabel,
       boxIndex: after?.boxIndex ?? null,
       mastered: after?.status === 'MASTERED',
     }
@@ -2160,7 +2164,7 @@ export default function AdaptivePlanSession({
             <span>
               题型 {currentQuestion.type}{currentQuestion.spellingLevel ? ` · L${currentQuestion.spellingLevel}` : ''}
               {currentQuestion.pair
-                ? ` · Lv${currentQuestion.pair.level} 第${currentQuestion.pair.position}题`
+                ? ` · ${currentQuestion.pair.level === 0 ? '' : 'Lv' + currentQuestion.pair.level + ' '}第${currentQuestion.pair.position}题`
                 : isAuxiliaryQuestion(currentQuestion.type) ? ' · 辅助题' : ''} · +{currentReward}🌙/题
             </span>
           </div>
@@ -2373,7 +2377,7 @@ export default function AdaptivePlanSession({
           <div className="mt-1 text-sm font-bold text-[var(--wm-text-dim)]">
             每批最多新学 {plan.newWordsPerDay} 个词，和复习词穿插练习，默写放在最后。
             <span className="mt-1 block text-[.72rem] font-bold text-[#93c5fd]">
-              🥚 Lv1 认词与拼写 → 🐛 Lv2 拼写与挖空 → 🦋 Lv3 拼写与默写 → 🌸 Lv4 挖空与默写 → 🌳 Lv5 语境与默写
+              🥚 入门 认词与拼写 → 🐛 Lv1 拼写与挖空 → 🦋 Lv2 拼写与默写 → 🌸 Lv3 挖空与默写 → 🌳 Lv4 语境与默写 → Lv5 进阶达标
             </span>
             <span className="mt-1 block text-[.72rem] font-bold text-[var(--wm-text-dim)]">
               计划内 {rows.filter((r) => r.archivedAt == null).length} 词 · 本批阶段词{' '}

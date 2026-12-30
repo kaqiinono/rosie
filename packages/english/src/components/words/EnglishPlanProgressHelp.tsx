@@ -2,11 +2,11 @@ import { Button, Flex, Popover, Text } from '@rosie/ui/themes'
 
 export function EnglishPlanLevelRule() {
   return <Flex direction="column" gap="1">
-    <Text size="2" color="gray">同一账号下，日计划、多日计划的按掌握度进阶和自适应五箱共用单词等级。换教材时，词义和拼写都已确认相同才沿用等级。</Text>
-    <Text size="2" color="gray">每轮按首次作答调整等级，同一天也能升降级。题目自带的字母组合不算提示。</Text>
+    <Text size="2" color="gray">同一账号下，按等级出题的练习、按掌握度进阶的日计划和多日计划、自适应五箱共用单词等级。换教材时，词义和拼写都已确认相同才沿用等级。</Text>
+    <Text size="2" color="gray">新词从入门开始，升到 Lv1 后显示等级。每轮按首次作答调整等级，同一天也能升降级。题目自带的字母组合不算提示。</Text>
     <Text size="2" color="gray">必做词两题全对升一级，对一题保持原级，全错降一级。用提示不能升级。</Text>
     <Text size="2" color="gray">预习词每轮一题，答对升一级，答错降一级，用提示保持原级。</Text>
-    <Text size="2" color="gray">通过 Lv5 即进阶达标。自适应计划进入 Boss 等待区，日计划和多日计划只练一道独立默写。答错后必做词回到 Lv5 双题，预习词回到 Lv4 挖空。用提示保持达标。</Text>
+    <Text size="2" color="gray">升到 Lv5 即进阶达标。自适应计划进入 Boss 等待区，日计划和多日计划只练一道独立默写。答错回到 Lv4。用提示保持达标。</Text>
   </Flex>
 }
 

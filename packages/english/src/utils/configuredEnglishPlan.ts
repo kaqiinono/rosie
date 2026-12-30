@@ -64,7 +64,7 @@ type PreviewPlan = Pick<WeeklyPlan, 'days' | 'wordKinds' | 'progress' | 'practic
 function passedKeys(attempts: EnglishPlanAttempt[], required: string[]) {
   const keys = new Set(required)
   return new Set(attempts.filter(a => keys.has(a.key) && independentSpelling(a) && a.correct &&
-    (!a.pair || (a.pair.level >= 3 && a.pair.single !== 'preview'))).map(a => a.key))
+    (!a.pair || (a.pair.level >= 2 && a.pair.single !== 'preview'))).map(a => a.key))
 }
 
 function spellingCount(keys: Iterable<string>) {

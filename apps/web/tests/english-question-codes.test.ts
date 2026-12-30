@@ -95,8 +95,8 @@ describe('English question codes', () => {
     expect(configuredPlanProgress(adaptive, day)).toMatchObject({ requiredPractised: 1, requiredSpelled: 1 })
     const slots = buildConfiguredPlanQuestions(adaptive, [{ ...word, met: true }], 42, () => true)
     expect(slots).toMatchObject([
-      { type: 'A', pair: { level: 1, position: 1 } },
-      { type: 'C', spellingLevel: 4, pair: { level: 1, position: 2 } },
+      { type: 'A', pair: { level: 0, position: 1 } },
+      { type: 'C', spellingLevel: 4, pair: { level: 0, position: 2 } },
     ])
   })
 

@@ -110,9 +110,9 @@ describe('simulateAdaptivePlan', () => {
   it('uses shared progress for drafts and requires Boss even for qualified words', () => {
     const entry = { id: 'a', stage: 'other', unit: 'U1', lesson: 'L1', word: 'alpha', explanation: 'the first' }
     const options = { plan: PLAN, wordKeys: [wordKey(entry)], vocab: [entry] }
-    const level = { level: 5 as const, mastered: false, at: 0, A: 1, B: 0, E: 0, F: 0 }
+    const level = { at: 0, A: 1, B: 0, E: 0, F: 0 }
     const project = (mastered: boolean) => simulateAdaptivePlan({
-      ...options, levels: new Map([['entry:a', { ...level, mastered }]]),
+      ...options, levels: new Map([['entry:a', { ...level, level: mastered ? 5 : 4, mastered }]]),
     }).days.map(day => day.totalQuestions)
     expect(project(false)).toEqual([2, 1])
     expect(project(true)).toEqual([1])

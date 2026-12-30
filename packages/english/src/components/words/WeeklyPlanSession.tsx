@@ -21,6 +21,8 @@ import type {
 import {
   clearLocalSessionSnapshot,
   decodeWeeklyPlanProgress,
+  incompletePlanDraft,
+  matchesPlanAnswers,
   pickBestPendingSnapshot,
   planAssignmentKey,
   resumablePlanSession,
@@ -100,7 +102,7 @@ type WeeklyPlanSessionProps = {
 type Phase = 'week-view' | 'study' | 'quiz' | 'done'
 
 type WordKind = 'consolidate' | 'preview'
-type PlanPracticeResult = WordPracticeResult & { planAttempt?: EnglishPlanAttempt }
+type PlanResults = WeeklyPlanSessionStash['quizResults']
 
 function PreviewUnlockProgress({ progress }: { progress: ReturnType<typeof configuredPlanProgress> }) {
   const { previewAccess, previewToday } = progress
@@ -118,7 +120,7 @@ function levelLabel({ level, mastered }: Pick<EnglishPlanPair, 'level' | 'master
 function questionStage(pair: EnglishPlanPair) {
   const activity = pair.single === 'preview' ? '预习'
     : pair.single === 'consolidate' ? '必做复习' : pair.position === 1 ? '巩固' : '挑战'
-  return `${levelLabel(pair)} · ${activity}`
+  return pair.level === 0 ? activity : `${levelLabel(pair)} · ${activity}`
 }
 
 type DpQuizQ = EnglishPlanQuestionFormat & {
@@ -137,7 +139,6 @@ function getWeekDayLabels(startDay: number): string[] {
 
 function applySnapshotToState(
   snap: WeeklyPlanSessionStash,
-  entriesByKey: ReadonlyMap<string, WordEntry>,
   handlers: {
     setSelectedDate: (d: string | null) => void
     setCurrentSubTask: (t: 'all' | 'consolidate' | 'preview') => void
@@ -147,7 +148,7 @@ function applySnapshotToState(
     setCurQ: (n: number) => void
     setScore: (n: number) => void
     setPhase: (p: Phase) => void
-    quizResultBuffer: MutableRefObject<PlanPracticeResult[]>
+    quizResultBuffer: MutableRefObject<PlanResults>
   },
 ): void {
   handlers.setSelectedDate(snap.selectedDate || null)
@@ -163,11 +164,6 @@ function applySnapshotToState(
   handlers.setCurQ(snap.curQ)
   handlers.setScore(snap.quizResults.filter((r) => r.correct).length)
   handlers.quizResultBuffer.current = snap.quizResults
-    .map<PlanPracticeResult | null>(({ key, correct, answeredAt, evidence, planAttempt }) => {
-      const entry = entriesByKey.get(key)
-      return entry ? { entry, correct, answeredAt, evidence, planAttempt } : null
-    })
-    .filter((r): r is PlanPracticeResult => r !== null)
   handlers.setPhase(snap.phase)
 }
 
@@ -209,6 +205,7 @@ export default function WeeklyPlanSession({
   const paired = initialPlan.practice?.mode === 'adaptive'
   const usesFullVocabulary = isDailyPlan || Boolean(initialPlan.practice)
   const fullVocabulary = wordEntriesStore.useSessionData(usesFullVocabulary ? user : null)
+  const vocabularyPending = usesFullVocabulary && (fullVocabulary.isLoading || Boolean(fullVocabulary.error))
   const vocab = usesFullVocabulary ? fullVocabulary.data : suppliedVocab
   const { dailyWordEntryIds } = initialPlan
   const assignmentKey = useCallback((entry: WordEntry) => planWordKey({ dailyWordEntryIds }, entry), [dailyWordEntryIds])
@@ -234,12 +231,13 @@ export default function WeeklyPlanSession({
   const otherDatePending = (embedded || (initialPlan.practice && autoStart)) && requestedDate &&
     initialSnapshot && initialSnapshot.selectedDate !== requestedDate
     ? initialSnapshot : null
-  const snap0 = useMemo(() => otherDatePending ? null : resumablePlanSession(initialPlan, initialSnapshot),
-    [otherDatePending, initialPlan, initialSnapshot])
+  const brokenDraft = useMemo(() => incompletePlanDraft(initialPlan, initialSnapshot), [initialPlan, initialSnapshot])
+  const snap0 = useMemo(() => otherDatePending || brokenDraft ? null : resumablePlanSession(initialPlan, initialSnapshot),
+    [otherDatePending, brokenDraft, initialPlan, initialSnapshot])
   const latestSessionAt = useRef(initialSnapshot?.savedAt)
-  const hydrationDone = useRef(false)
   const [isStashing, setIsStashing] = useState(false)
-  const [sessionError, setSessionError] = useState('')
+  const [sessionError, setSessionError] = useState(brokenDraft && !otherDatePending
+    ? '暂存的答题记录不完整，本轮未计分。请在原设备继续，或重新开始本轮练习。' : '')
   const [isSettling, setIsSettling] = useState(false)
   const sessionStarting = useRef(false)
   const sessionSettling = useRef(false)
@@ -321,12 +319,17 @@ export default function WeeklyPlanSession({
 
   const [curQ, setCurQ] = useState(() => snap0?.curQ ?? 0)
   const [pairAnswer, setPairAnswer] = useState<WeeklyPlanSessionStash['currentPairAnswer']>(snap0?.currentPairAnswer)
-  const [completedSpelling, setCompletedSpelling] = useState(snap0?.completedSpelling)
+  const [feedback, setFeedback] = useState<Pick<WeeklyPlanSessionStash, 'completedSpelling' | 'completedAnswer'>>(() => ({
+    completedSpelling: snap0?.completedSpelling, completedAnswer: snap0?.completedAnswer,
+  }))
+  const { completedSpelling, completedAnswer } = feedback
+  const committed = Boolean(completedSpelling) || completedAnswer !== undefined
   const [score, setScore] = useState(() => snap0?.quizResults.filter((r) => r.correct).length ?? 0)
   const [lastStarsEarned, setLastStarsEarned] = useState(snap0?.starsAwarded ?? 0)
   // The result includes confirmed receipts for the main quiz and all its extra questions.
   const starsAwardedThisRunRef = useRef(createRoundStars(snap0?.starsAwarded, snap0?.rewardRoundId))
-  const quizResultBuffer = useRef<PlanPracticeResult[]>([])
+  // Restore answers together with the cursor. Only mastery recording needs live word entries.
+  const quizResultBuffer = useRef<PlanResults>(snap0?.quizResults ?? [])
   // 🎈 帮助按钮：每揭一个字母 helpClicks[wordKey] += 1；练习结束后按计数追加 Type-C 巩固题。
   const [helpClicks, setHelpClicks] = useState<Record<string, number>>({})
   const [reinforcementAppended, setReinforcementAppended] = useState(false)
@@ -338,20 +341,13 @@ export default function WeeklyPlanSession({
   // Eaten words to review in the manual carousel before the practice round begins.
   const [rescueReview, setRescueReview] = useState<WordEntry[] | null>(null)
 
-  // One-time: hydrate quizResultBuffer (ref write — no setState) and activate immersive mode
   useEffect(() => {
-    if (hydrationDone.current || !snap0 || !entriesByKey.size) return
-    hydrationDone.current = true
-    quizResultBuffer.current = snap0.quizResults
-      .map<PlanPracticeResult | null>(({ key, correct, answeredAt, evidence, planAttempt }) => {
-        const entry = entriesByKey.get(key)
-        return entry ? { entry, correct, answeredAt, evidence, planAttempt } : null
-      })
-      .filter((r): r is PlanPracticeResult => r !== null)
-    setIsImmersive(true)
-  }, [snap0, entriesByKey, setIsImmersive])
+    if (snap0) setIsImmersive(true)
+  }, [snap0, setIsImmersive])
 
+  const missingQuestions = phase === 'quiz' && quizQs.length !== quizQKeys.length
   const buildCurrentStash = useCallback((): WeeklyPlanSessionStash | null => {
+    if (vocabularyPending || missingQuestions) return null
     if (phase !== 'study' && phase !== 'quiz') return null
     return {
       version: 3,
@@ -368,13 +364,11 @@ export default function WeeklyPlanSession({
       curQ,
       ...(quizQKeys[curQ]?.pair && pairAnswer && { currentPairAnswer: pairAnswer }),
       completedSpelling,
-      quizResults: quizResultBuffer.current
-        .slice(0, curQ + (completedSpelling ? 1 : 0))
-        .map(({ entry, correct, answeredAt, evidence, planAttempt }) => ({
-          key: assignmentKey(entry), correct, answeredAt, evidence, planAttempt,
-        })),
+      completedAnswer,
+      quizResults: quizResultBuffer.current.slice(0, curQ + (committed ? 1 : 0)),
     }
-  }, [phase, selectedDate, currentSubTask, studyIdx, wordKeys, quizQKeys, curQ, pairAnswer, completedSpelling, dailyAssignment, assignmentKey])
+  }, [phase, selectedDate, currentSubTask, studyIdx, wordKeys, quizQKeys, curQ, pairAnswer, completedSpelling, completedAnswer,
+    committed, dailyAssignment, vocabularyPending, missingQuestions])
 
   const cloudUpsertWeekly = useCallback(
     async (env: PracticePendingEnvelope<WeeklyPlanSessionStash>) => {
@@ -393,9 +387,9 @@ export default function WeeklyPlanSession({
     [user, plan.id],
   )
 
-  const hasProgress = phase === 'study' ? studyIdx > 0 : curQ > 0 || Boolean(pairAnswer || lastStarsEarned)
+  const hasProgress = phase === 'study' ? studyIdx > 0 : curQ > 0 || committed || Boolean(pairAnswer || lastStarsEarned)
   const { flushCloudNow } = usePracticePendingLifecycle({
-    enabled: (phase === 'study' || phase === 'quiz') && Boolean(plan.id),
+    enabled: !vocabularyPending && !missingQuestions && (phase === 'study' || phase === 'quiz') && Boolean(plan.id),
     userId: user?.id,
     kind: 'english_weekly',
     scopeKey: plan.id ?? '',
@@ -603,7 +597,7 @@ export default function WeeklyPlanSession({
         .map(({ entry, kind }) => ({ key: assignmentKey(entry), kind })))
       setQuizQKeys(slots)
       setPairAnswer(undefined)
-      setCompletedSpelling(undefined)
+      setFeedback({})
       quizResultBuffer.current = []
       setCurQ(0)
       setScore(0)
@@ -646,7 +640,7 @@ export default function WeeklyPlanSession({
       setPhase('study')
       setIsImmersive(true)
       setQuizQKeys([])
-      setCompletedSpelling(undefined)
+      setFeedback({})
       setCurQ(0)
       setScore(0)
       quizResultBuffer.current = []
@@ -657,7 +651,7 @@ export default function WeeklyPlanSession({
   // Homepage today-plan card: jump straight into today's study (unless a pending session is restoring).
   const autoStartDoneRef = useRef(false)
   useEffect(() => {
-    if (!autoStart || autoStartDoneRef.current || snap0 || otherDatePending) return
+    if (!autoStart || autoStartDoneRef.current || snap0 || otherDatePending || brokenDraft || vocabularyPending) return
     if (phase !== 'week-view') return
     const target = startDate ?? (plan.planKind === 'daily' ? plan.weekStart : todayStr())
     if (!plan.days.some((d) => d.date === target)) return
@@ -666,12 +660,13 @@ export default function WeeklyPlanSession({
     if (plan.practice && plan.progress[target]?.consolidateDone && words.some(word => word.kind === 'consolidate')) return
     autoStartDoneRef.current = true
     startStudy(target, plan.practice && words.some(word => word.kind === 'consolidate') ? 'consolidate' : 'all')
-  }, [autoStart, startDate, snap0, otherDatePending, phase, plan.days, plan.planKind, plan.weekStart,
+  }, [autoStart, startDate, snap0, otherDatePending, brokenDraft, vocabularyPending, phase, plan.days, plan.planKind, plan.weekStart,
     plan.practice, plan.progress, user, buildSessionWords, startStudy])
 
-  const getPendingSession = useCallback(() => resumablePlanSession(plan,
-    pickBestPendingSnapshot(user?.id, plan.id, plan.pendingSession, plan)),
-  [user?.id, plan])
+  const getPendingSession = useCallback(() => {
+    const snap = pickBestPendingSnapshot(user?.id, plan.id, plan.pendingSession, plan)
+    return incompletePlanDraft(plan, snap) ? null : resumablePlanSession(plan, snap)
+  }, [user?.id, plan])
 
   const resumePendingSession = useCallback(() => {
     const snap = getPendingSession()
@@ -680,10 +675,10 @@ export default function WeeklyPlanSession({
       starsAwardedThisRunRef.current = createRoundStars(snap.starsAwarded, snap.rewardRoundId)
     }
     setPairAnswer(snap.currentPairAnswer)
-    setCompletedSpelling(snap.completedSpelling)
+    setFeedback({ completedSpelling: snap.completedSpelling, completedAnswer: snap.completedAnswer })
     setSessionError('')
     setLastStarsEarned(starsAwardedThisRunRef.current.total)
-    applySnapshotToState(snap, entriesByKey, {
+    applySnapshotToState(snap, {
       setSelectedDate,
       setCurrentSubTask,
       setWordKeys,
@@ -695,7 +690,7 @@ export default function WeeklyPlanSession({
       quizResultBuffer,
     })
     setIsImmersive(true)
-  }, [getPendingSession, entriesByKey, setIsImmersive, embedded, startDate])
+  }, [getPendingSession, setIsImmersive, embedded, startDate])
 
   const startQuiz = useCallback(() => {
     if (plan.practice && selectedDate) {
@@ -735,7 +730,7 @@ export default function WeeklyPlanSession({
     (info: QuizCommitInfo) => {
       const q = quizQs[curQ]
       if (!q) return
-      setCompletedSpelling(info.completedSpelling)
+      setFeedback({ completedSpelling: info.completedSpelling, completedAnswer: plan.practice ? info.finalCorrect : undefined })
       const k = assignmentKey(q.word)
       const scoredCorrect = planAnswerCorrect(info, !!plan.practice)
       if (scoredCorrect) setScore((s) => s + 1)
@@ -753,8 +748,8 @@ export default function WeeklyPlanSession({
           ...(q.pair && { pair: q.pair, usedHint }),
           correct: scoredCorrect, independent: !usedHelp && !info.usedRetry,
         }
-        quizResultBuffer.current.push({
-          entry: q.word,
+        quizResultBuffer.current = quizResultBuffer.current.concat({
+          key: k,
           correct: planAttempt.correct,
           answeredAt,
           planAttempt,
@@ -767,8 +762,8 @@ export default function WeeklyPlanSession({
         } else if (!info.finalCorrect) {
           rescue.enqueueEaten(q.word, q.type, k)
         }
-        quizResultBuffer.current.push({
-          entry: q.word,
+        quizResultBuffer.current = quizResultBuffer.current.concat({
+          key: k,
           correct: info.finalCorrect,
           answeredAt: info.answeredAt,
           evidence: vocabularyEvidence(q, info, (helpClicks[k] ?? 0) > 0),
@@ -793,9 +788,12 @@ export default function WeeklyPlanSession({
   const finishConfiguredQuiz = useCallback(async () => {
     const current = planRef.current
     if (!user || !current.id || !selectedDate || sessionSettling.current) return
-    const results = [...quizResultBuffer.current]
+    const results = quizResultBuffer.current
+    if (missingQuestions || !matchesPlanAnswers(quizQKeys, results)) {
+      setSessionError('答题记录不完整，本轮未计分。请返回计划重新打开练习。')
+      return
+    }
     const answers = results.flatMap(result => result.planAttempt ? [result.planAttempt] : [])
-    if (!answers.length) return
     sessionSettling.current = true
     setSessionError('')
     setIsSettling(true)
@@ -810,8 +808,11 @@ export default function WeeklyPlanSession({
       planRef.current = updated
       setPlan(updated)
       setScore(firstCorrect)
-      recordBatch(results.filter(({ planAttempt }) => planAttempt && planAttempt.task !== 'cloze' &&
-        planAttempt.task !== 'D' && (planAttempt.task !== 'C' || planAttempt.independent)))
+      recordBatch(results.flatMap(({ key, planAttempt, ...result }) => {
+        const entry = entriesByKey.get(key)
+        return entry && planAttempt && planAttempt.task !== 'cloze' && planAttempt.task !== 'D' &&
+          (planAttempt.task !== 'C' || planAttempt.independent) ? [{ ...result, entry }] : []
+      }))
       setLastStarsEarned(await starsAwardedThisRunRef.current.settled())
       quizResultBuffer.current = []
       clearLocalSessionSnapshot(user.id, current.id, latestSessionAt.current)
@@ -822,14 +823,14 @@ export default function WeeklyPlanSession({
       sessionSettling.current = false
       setIsSettling(false)
     }
-  }, [user, selectedDate, recordBatch])
+  }, [user, selectedDate, recordBatch, entriesByKey, quizQKeys, missingQuestions])
 
   const nextQ = useCallback(() => {
     if (sessionSettling.current) return
     const next = curQ + 1
     if (next < quizQs.length) {
       setPairAnswer(undefined)
-      setCompletedSpelling(undefined)
+      setFeedback({})
       setCurQ(next)
       return
     }
@@ -868,7 +869,7 @@ export default function WeeklyPlanSession({
         setReinforcementAppended(true)
         // Eaten words get a manual review carousel (回看) before practice begins.
         if (reviewWords.length > 0) setRescueReview(reviewWords)
-        setCompletedSpelling(undefined)
+        setFeedback({})
         setCurQ(next)
         return
       }
@@ -913,9 +914,11 @@ export default function WeeklyPlanSession({
     }
     const allRescue = [...rescue.retryList, ...rescue.eatenList]
     const masteryBatch: WordPracticeResult[] = []
-    for (const r of quizResultBuffer.current) {
-      const k = assignmentKey(r.entry)
-      const queueItem = allRescue.find((i) => i.wordKey === k)
+    for (const { key, ...result } of quizResultBuffer.current) {
+      const entry = entriesByKey.get(key)
+      if (!entry) continue
+      const r = { ...result, entry }
+      const queueItem = allRescue.find((i) => i.wordKey === key)
       if (queueItem) {
         // Record each rescued/half word's FINAL demonstrated outcome as one result.
         // recordBatch aggregates per word: all-correct advances the stage, majority-wrong
@@ -958,6 +961,7 @@ export default function WeeklyPlanSession({
     quizQs,
     plan.practice,
     finishConfiguredQuiz,
+    entriesByKey,
     assignmentKey,
     planOrderedVocab,
     helpClicks,
@@ -972,7 +976,7 @@ export default function WeeklyPlanSession({
     rescue,
   ])
 
-  const currentQuestion = quizQs[curQ] ?? null
+  const currentQuestion = vocabularyPending || missingQuestions ? null : quizQs[curQ] ?? null
 
   const quizOptions = useMemo(() => {
     if (!currentQuestion || currentQuestion.type === 'D' || currentQuestion.type === 'F') return []
@@ -992,11 +996,12 @@ export default function WeeklyPlanSession({
 
   const runner = useQuizRunner({
     question: currentQuestion,
-    pauseAutoAdvance: isStashing || phase !== 'quiz',
+    pauseAutoAdvance: isStashing || phase !== 'quiz' || Boolean(sessionError),
     onCommit: handleAnswer,
     onAdvance: nextQ,
     resumeSpelling: completedSpelling,
-    resumeMiss: currentQuestion?.pair && pairAnswer?.firstMiss !== undefined
+    resumeOutcome: completedAnswer,
+    resumeMiss: !committed && currentQuestion?.pair && pairAnswer?.firstMiss !== undefined
       ? { answer: pairAnswer.firstMiss, final: false } : undefined,
     onMiss: currentQuestion?.pair ? miss => {
       if (!miss.final) setPairAnswer(previous => ({ ...previous, firstMiss: miss.answer }))
@@ -1031,7 +1036,7 @@ export default function WeeklyPlanSession({
   const isLastDayToday = plan.days[plan.days.length - 1]?.date === todayStr()
   const showSundayBanner = !plan.practice && !isDailyPlan && isLastDayToday && consolidateTotal - consolidateMet > 0
 
-  if (usesFullVocabulary && (fullVocabulary.isLoading || fullVocabulary.error)) {
+  if (vocabularyPending) {
     return (
       <SessionLoadingState
         error={Boolean(fullVocabulary.error)}
@@ -1039,6 +1044,9 @@ export default function WeeklyPlanSession({
         hint={fullVocabulary.error ? '请检查网络后刷新页面重试。' : '正在准备今天的单词和进度，马上就好。'}
       />
     )
+  }
+  if (missingQuestions) {
+    return <SessionLoadingState error title="暂存练习中的单词未加载完整" hint="已保留原进度，请刷新后再试。" />
   }
 
   // ── WEEK VIEW ────────────────────────────────────────────────────────────
@@ -1051,6 +1059,8 @@ export default function WeeklyPlanSession({
       return <Flex direction="column" gap="3" p="4" width="100%">
         <Text size="4" weight="bold">{englishPlanDisplayName(plan)} · {fmtDate(startDate)}</Text>
         {stashToast && <Text role="status">{stashToast}</Text>}
+        {resume && pending?.phase === 'quiz' && summary &&
+          <Text size="2">本轮已答 {pending.quizResults.length}/{pending.quizQs.length} 题</Text>}
         {pending && !resume && <Text>该计划还有 {fmtDate(pending.selectedDate)} 的未完成练习。开始本次练习会替换那次暂存进度。</Text>}
         {!available && <Text>这一天暂无可练习的单词，请检查计划及词库。</Text>}
         {sessionError && <Text role="alert">{sessionError}</Text>}
@@ -1079,6 +1089,7 @@ export default function WeeklyPlanSession({
     const pendingProgressLine = (() => {
       if (pendingSessionSnap?.phase === 'quiz') {
         const total = pendingSessionSnap.quizQs.length
+        if (plan.practice) return `本轮已答 ${pendingSessionSnap.quizResults.length}/${total} 题`
         return `测试阶段 · 第 ${pendingSessionSnap.curQ + 1}/${total} 题`
       }
       if (pendingSessionSnap?.phase === 'study') {
@@ -1138,6 +1149,7 @@ export default function WeeklyPlanSession({
               </div>
             </div>
 
+            {sessionError && <Text role="alert" size="2">{sessionError}</Text>}
             {stashToast && (
               <div className="mt-4 rounded-[12px] border border-[rgba(74,222,128,.45)] bg-[rgba(74,222,128,.1)] px-4 py-2.5 text-[.8rem] font-bold text-[#86efac]">
                 ✓ {stashToast}
@@ -1310,11 +1322,10 @@ export default function WeeklyPlanSession({
                       </Text>}
                       {progress?.previewAccess.progressive && <Text size="2">
                         {progress.previewAccess.dynamic
-                          ? '从 Lv3 起，每独立默写对一个必记词，就解锁一个预习词。同一拼写每天只算一次。已解锁的词轮流练习，未解锁的词顺延到下一个计划日。'
-                          : paired ? '从 Lv3 起，每独立默写对一个必记词，解锁一个当天的预习词。相同拼写只算一次。已解锁的预习词会在后续轮次轮流出现。'
+                          ? '从 Lv2 起，每独立默写对一个必记词，就解锁一个预习词。同一拼写每天只算一次。已解锁的词轮流练习，未解锁的词顺延到下一个计划日。'
+                          : paired ? '从 Lv2 起，每独立默写对一个必记词，解锁一个当天的预习词。相同拼写只算一次。已解锁的预习词会在后续轮次轮流出现。'
                           : '每独立默写对一个不同的必记词，解锁一个当天的预习词。下一轮继续巩固必记词。'}
                       </Text>}
-                      {sessionError && <Text role="alert" size="2">{sessionError}</Text>}
                     </Flex>
                   ) : <div className="mb-4 space-y-2">
                     <div className="mb-2.5 text-[.68rem] font-extrabold tracking-widest text-[var(--wm-text-dim)] uppercase">
@@ -1531,7 +1542,7 @@ export default function WeeklyPlanSession({
             onClick={() => {
               setQuizQKeys([])
               setPairAnswer(undefined)
-              setCompletedSpelling(undefined)
+              setFeedback({})
               setLastStarsEarned(0)
               setHelpClicks({})
               setReinforcementAppended(false)
@@ -1554,7 +1565,7 @@ export default function WeeklyPlanSession({
           <Button
             type="button"
             onClick={() => void stashSession()}
-            disabled={isStashing}
+            disabled={isStashing || isSettling}
             variant="soft"
             color="amber"
             size="2"

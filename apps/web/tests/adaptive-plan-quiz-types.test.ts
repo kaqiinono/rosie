@@ -7,10 +7,10 @@ import { wordKey } from '@rosie/english/utils/english-helpers'
 const entry = { word: 'city', unit: 'Unit 1', lesson: 'Lesson 1', explanation: 'a large town' }
 
 describe('adaptive exercise types', () => {
-  it('uses the required-word formats at all five levels', () => {
-    expect(([1, 2, 3, 4, 5] as const).map(level =>
+  it('uses the required-word formats at all six levels', () => {
+    expect(([0, 1, 2, 3, 4, 5] as const).map(level =>
       levelFormats({ ...adaptiveLevel(), level }, entry, () => true))).toEqual([
-      ['A', 'C4'], ['C4', 'D3'], ['C5', 'C6'], ['D3', 'C6'], ['E', 'C6'],
+      ['A', 'C4'], ['C4', 'D3'], ['C5', 'C6'], ['D3', 'C6'], ['E', 'C6'], ['C6'],
     ])
   })
 

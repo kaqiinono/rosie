@@ -13,6 +13,7 @@ import { useWordData, useStageIndex } from './hooks/useWordData'
 import { useWordMastery } from './hooks/useWordMastery'
 import { useEnglishWrong } from './hooks/useEnglishWrong'
 import { getFilteredWords, getAllStages, getAllUnits, wordKey } from './utils/english-helpers'
+import type { LevelPractice } from './word-rounds/level-practice'
 
 interface WordsContextValue {
   user: User | null
@@ -46,8 +47,8 @@ interface WordsContextValue {
   practiceOverride: WordEntry[] | null
   setPracticeOverride: Dispatch<SetStateAction<WordEntry[] | null>>
   // practice types (shared for immersive mode)
-  practiceTypes: EnglishPlanQuizType[]
-  setPracticeTypes: Dispatch<SetStateAction<EnglishPlanQuizType[]>>
+  practiceTypes: EnglishPlanQuizType[] | LevelPractice
+  setPracticeTypes: Dispatch<SetStateAction<EnglishPlanQuizType[] | LevelPractice>>
   previewCards: boolean
   setPreviewCards: Dispatch<SetStateAction<boolean>>
   /** 默写和挖空题共用的字母砖样式。 */
@@ -101,7 +102,7 @@ export function WordsProvider({
   const [selVocabTypes, setSelVocabTypes] = useState<Set<WordVocabType>>(
     () => new Set(ALL_VOCAB_TYPES),
   )
-  const [practiceTypes, setPracticeTypes] = useState<EnglishPlanQuizType[]>(['A', 'B'])
+  const [practiceTypes, setPracticeTypes] = useState<EnglishPlanQuizType[] | LevelPractice>(['A', 'B'])
   const [practiceOverride, setPracticeOverride] = useState<WordEntry[] | null>(null)
   const [previewCards, setPreviewCards] = useState(false)
   const [practiceButtonStyle, setPracticeButtonStyle] = useState<SpellButtonStyle>(DEFAULT_SPELL_BUTTON_STYLE)

@@ -44,25 +44,29 @@ type Stage = { level: Level; mastered: boolean }
 
 type LevelAnswer = Pick<EnglishPlanAttempt, 'pair' | 'correct' | 'independent' | 'usedHint'>
 export function nextStage([first, second]: [LevelAnswer, LevelAnswer?]): Stage {
-  const { level, single, mastered = false } = first.pair!
-  const keep = { level, mastered }
-  const down = { level: Math.max(1, level - 1) as Level, mastered: false }
-  const up = { level: Math.min(5, level + 1) as Level, mastered: level === 5 }
+  const { level } = first.pair!
+  const keep = { level, mastered: level === 5 }
+  const down = { level: Math.max(0, level - 1) as Level, mastered: false }
+  const up = { level: Math.min(5, level + 1) as Level, mastered: level >= 4 }
   if (!second) {
     if (first.usedHint) return keep
-    if (!first.correct) return mastered && single === 'consolidate' ? { level: 5, mastered: false } : down
+    if (!first.correct) return down
     if (level === 5 && !first.independent) return keep
     return up
   }
   if (!first.correct && !second.correct) return down
   // Letter teams in C4/C5 are part of the exercise. An explicit hint prevents promotion.
   if (!first.correct || !second.correct || first.usedHint || second.usedHint) return keep
-  if (level === 5 && !second.independent) return keep
+  if (level >= 4 && !second.independent) return keep
   return up
 }
 
 export type WordProgress = Stage & { at: number; A: number; B: number; E: number; F: number }
 export type PlanLevelMap = ReadonlyMap<string, WordProgress>
+
+export function initialPlanProgress(): WordProgress {
+  return { level: 0, mastered: false, at: -Infinity, A: 0, B: 0, E: 0, F: 0 }
+}
 
 export function planLevelKey(entry: WordEntry): string {
   if (entry.practiceSenseId && entry.spellingGroupId) {
@@ -113,7 +117,7 @@ export function planPairProgress(plan: WeeklyPlan, words: DailySessionWord[], le
     const key = planWordKey(plan, entry)
     const identity = planLevelKey(entry)
     const saved = identity ? levels?.get(identity) : undefined
-    const progress: WordProgress = saved ?? { level: 1, mastered: false, at: -Infinity, A: 0, B: 0, E: 0, F: 0 }
+    const progress: WordProgress = saved ?? initialPlanProgress()
     byKey.set(key, progress)
     if (levels && identity) continue
     local.set(key, progress)
@@ -136,8 +140,16 @@ export function planPairProgress(plan: WeeklyPlan, words: DailySessionWord[], le
 }
 
 export const LEVEL_FORMATS = {
-  1: ['A/B', 'C4'], 2: ['C4', 'D3'], 3: ['C5', 'C6'], 4: ['D3', 'C6'], 5: ['E/F', 'C6'],
+  0: ['A/B', 'C4'], 1: ['C4', 'D3'], 2: ['C5', 'C6'], 3: ['D3', 'C6'], 4: ['E/F', 'C6'], 5: ['C6'],
 } as const
+
+const formatNames = {
+  'A/B': '认读选择', C4: '组合拼写', C5: '混合拼写', C6: '独立默写', D3: '字母挖空', 'E/F': '语境填空',
+}
+
+export function levelFormatLabel(level: Level) {
+  return LEVEL_FORMATS[level].map(format => formatNames[format]).join(' ＋ ')
+}
 
 type Format = 'A' | 'B' | 'C4' | 'C5' | 'C6' | 'D3' | 'E' | 'F'
 
@@ -146,7 +158,6 @@ export function levelFormats(
   state: WordProgress, entry: WordEntry | undefined, canUsePassage: (word: WordEntry) => boolean,
   kind: DailySessionWord['kind'] = 'consolidate',
 ): Format[] {
-  if (state.mastered || (kind === 'preview' && state.level === 5)) return ['C6']
   const formats = LEVEL_FORMATS[state.level]
   return (kind === 'preview' ? formats.slice(0, 1) : formats).map((format): Format => {
     if (format === 'A/B') return state.A <= state.B ? 'A' : 'B'
@@ -200,7 +211,7 @@ export function buildLevelQuestions(
       return { ...base, type: 'C', spellingLevel: format === 'C4' ? 4 : format === 'C6' ? 6 : 5 }
     }
     first.push({ ...make(formats[0]!), pair: { id, level, position: 1,
-      ...(formats.length === 1 && { single: kind }), ...(state.mastered && { mastered: true }) } })
+      ...(formats.length === 1 && { single: kind }), ...(level === 5 && { mastered: true }) } })
     if (formats[1]) second.push({ ...make(formats[1]), pair: { id, level, position: 2 } })
   })
   const challenges = shuffle(second, seed + 1)

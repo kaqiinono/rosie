@@ -54,7 +54,7 @@ describe('adaptive stage materials', () => {
     expect(slots[3].key).not.toBe(slots[4].key)
     for (const first of slots.slice(0, 4)) {
       const second = slots.slice(4).find(s => s.key === first.key)!
-      expect(first.pair).toMatchObject({ level: 3, position: 1 })
+      expect(first.pair).toMatchObject({ level: 2, position: 1 })
       expect(second.pair).toEqual({ ...first.pair, position: 2 })
     }
   })

@@ -1,6 +1,7 @@
 import { exchangeDayCodes, exchangePracticeCodes, exchangeSessionCodes } from './englishQuizCodec'
 import { serializePlanDataForSupabase } from './weeklyPlanPayload'
 import { configuredDayWords } from './english-helpers'
+import { configuredQuestionStage } from './configuredEnglishPlan'
 import type {
   WeekDayProgress,
   WeekCompletion,
@@ -44,6 +45,7 @@ export function isValidSessionStash(x: unknown): x is WeeklyPlanSessionStash {
     Array.isArray(o.quizQs) &&
     typeof o.curQ === 'number' &&
     (o.completedSpelling === undefined || typeof o.completedSpelling === 'string') &&
+    (o.completedAnswer === undefined || typeof o.completedAnswer === 'boolean') &&
     Array.isArray(o.quizResults)
   )
 }
@@ -158,6 +160,31 @@ function matchesAssignment(saved: string | undefined, current: string | undefine
   }
 }
 
+/** Configured rounds commit exactly one attempt per slot, in question order. */
+export function matchesPlanAnswers(
+  questions: WeeklyPlanSessionStash['quizQs'],
+  results: WeeklyPlanSessionStash['quizResults'],
+  expected = questions.length,
+) {
+  if (!questions.length || results.length !== expected || expected > questions.length) return false
+  const ids = new Set<string>()
+  return results.every(({ key, correct, planAttempt }, index) => {
+    const slot = questions[index]
+    if (!planAttempt?.id || ids.has(planAttempt.id) || typeof correct !== 'boolean') return false
+    ids.add(planAttempt.id)
+    return key === slot.key && planAttempt.key === key && planAttempt.correct === correct &&
+      planAttempt.task === configuredQuestionStage(slot) &&
+      planAttempt.pair?.id === slot.pair?.id && planAttempt.pair?.position === slot.pair?.position
+  })
+}
+
+export function incompletePlanDraft(plan: WeeklyPlan, snap: WeeklyPlanSessionStash | null) {
+  if (!plan.practice || snap?.phase !== 'quiz') return false
+  const committed = Boolean(snap.completedSpelling) || snap.completedAnswer !== undefined
+  return !Number.isInteger(snap.curQ) || snap.curQ < 0 || snap.curQ >= snap.quizQs.length ||
+    !matchesPlanAnswers(snap.quizQs, snap.quizResults, snap.curQ + (committed ? 1 : 0))
+}
+
 export function pickBestPendingSnapshot(
   userId: string | null | undefined,
   planId: string | undefined,
@@ -176,6 +203,13 @@ export function pickBestPendingSnapshot(
   if (!local && !cloudValid) return null
   if (!local) return cloudValid
   if (!cloudValid) return local
+  // An older client could save the cursor before restoring its answers.
+  // Never resurrect another round or a deliberate return to study.
+  if (typeof plan === 'object' && local.rewardRoundId && local.rewardRoundId === cloudValid.rewardRoundId &&
+    local.selectedDate === cloudValid.selectedDate && local.phase === 'quiz' && cloudValid.phase === 'quiz') {
+    const localBroken = incompletePlanDraft(plan, local)
+    if (localBroken !== incompletePlanDraft(plan, cloudValid)) return localBroken ? cloudValid : local
+  }
   return Date.parse(cloudValid.savedAt) > Date.parse(local.savedAt) ? cloudValid : local
 }
 

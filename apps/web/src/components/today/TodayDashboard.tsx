@@ -256,6 +256,7 @@ export default function TodayDashboard({
     englishPlan,
     overviewAdaptive,
     englishProgress,
+    configured,
     englishDone,
     newWordKeys,
     hasWeeklyEnglish,
@@ -364,6 +365,9 @@ export default function TodayDashboard({
 
           {hasEnglish ? (
             <>
+              {configured?.unit === '题' && (
+                <p className="text-text-secondary mb-3 text-sm">{configured.subtitle}</p>
+              )}
               {/* Three-step task flow ①②③ (design 1A + 计划页三步式) */}
               <div className="mb-3 space-y-2">
                 {todayHasFocusWords && suggestedPassage && (

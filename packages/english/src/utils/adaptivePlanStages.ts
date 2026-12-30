@@ -2,11 +2,11 @@ import type { AdaptivePlanWordProgress } from './adaptivePlanTypes'
 
 /** Kid-friendly growth stages for the 5 Leitner boxes. */
 export const ADAPTIVE_BOX_STAGES = [
-  { box: 1, emoji: '🥚', name: '蛋', shortLabel: '🥚 蛋', hint: '刚认识' },
-  { box: 2, emoji: '🐛', name: '虫', shortLabel: '🐛 虫', hint: '开始熟悉' },
-  { box: 3, emoji: '🦋', name: '蝴蝶', shortLabel: '🦋 蝴蝶', hint: '巩固中' },
-  { box: 4, emoji: '🌸', name: '花', shortLabel: '🌸 花', hint: '较熟练' },
-  { box: 5, emoji: '🌳', name: '树', shortLabel: '🌳 树', hint: '精通考核' },
+  { box: 1, level: 0, emoji: '🥚', name: '蛋', shortLabel: '🥚 蛋', hint: '刚认识' },
+  { box: 2, level: 1, emoji: '🐛', name: '虫', shortLabel: '🐛 虫', hint: '开始熟悉' },
+  { box: 3, level: 2, emoji: '🦋', name: '蝴蝶', shortLabel: '🦋 蝴蝶', hint: '巩固中' },
+  { box: 4, level: 3, emoji: '🌸', name: '花', shortLabel: '🌸 花', hint: '较熟练' },
+  { box: 5, level: 4, emoji: '🌳', name: '树', shortLabel: '🌳 树', hint: '精通考核' },
 ] as const
 
 export type AdaptiveBoxStage = (typeof ADAPTIVE_BOX_STAGES)[number]

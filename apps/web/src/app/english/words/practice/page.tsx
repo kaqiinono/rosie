@@ -14,11 +14,12 @@ import { FilterBar } from '@rosie/english'
 import { PracticeSetup } from '@rosie/english'
 import { serializePrintTypes } from '@rosie/english'
 import type { SpellButtonStyle } from '@rosie/english'
+import { loadLevelPractice, type PracticeLevel } from '@rosie/english/word-rounds/level-practice'
 
 export default function PracticePage() {
   const entryScope = usePracticeEntryScope()
   const {
-    vocab, filteredWords, isVocabLoading, lessonStage,
+    user, vocab, filteredWords, isVocabLoading, lessonStage,
     selStage, setSelStage,
     selUnits, setSelUnits,
     selLessons, setSelLessons,
@@ -46,6 +47,10 @@ export default function PracticePage() {
   const senseQueueRequest = useRef<AbortController | null>(null)
   const [senseQueueLoading, setSenseQueueLoading] = useState(false)
   const [senseQueueMessage, setSenseQueueMessage] = useState('')
+  const [levelLoading, setLevelLoading] = useState(false)
+  const [levelError, setLevelError] = useState('')
+  const levelRequest = useRef<AbortController | null>(null)
+  useEffect(() => () => levelRequest.current?.abort(), [filteredWords, user?.id])
   useEffect(() => () => senseQueueRequest.current?.abort(), [])
 
   // Hard-word book: ?focus=<wordKey> → filter to one word and launch quiz.
@@ -133,6 +138,28 @@ export default function PracticePage() {
     },
     [filteredWords.length, setPracticeOverride, setPracticeTypes, setPreviewCards, setPracticeButtonStyle, setIsImmersive],
   )
+
+  const startByLevel = async (preview: boolean, buttonStyle: SpellButtonStyle, level: PracticeLevel) => {
+    if (!user || !filteredWords.length) return
+    const request = new AbortController()
+    levelRequest.current?.abort()
+    levelRequest.current = request
+    setLevelLoading(true)
+    setLevelError('')
+    try {
+      const practice = await loadLevelPractice(user.id, filteredWords, vocab, level)
+      if (request.signal.aborted) return
+      setPracticeOverride(filteredWords)
+      setPracticeTypes(practice)
+      setPreviewCards(preview)
+      setPracticeButtonStyle(buttonStyle)
+      setIsImmersive(true)
+    } catch {
+      if (!request.signal.aborted) setLevelError('单词等级读取失败，请重新开始练习。')
+    } finally {
+      if (levelRequest.current === request) setLevelLoading(false)
+    }
+  }
 
   const startSensePractice = async () => {
     const request = new AbortController()
@@ -276,7 +303,7 @@ export default function PracticePage() {
               <Link href="/english/words/practice/ww5a">厚海 5A 专项</Link>
             </Button>
             <Button type="button" variant="soft" color="green" loading={senseQueueLoading}
-              disabled={!filteredWords.length} onClick={() => void startSensePractice()}>
+              disabled={levelLoading || !filteredWords.length} onClick={() => void startSensePractice()}>
               按义项复习
             </Button>
             <Button asChild variant="soft" color="green">
@@ -288,9 +315,11 @@ export default function PracticePage() {
         <PracticeSetup
           scopeLabel={scopeLabel}
           onStart={startPractice}
+          onStartByLevel={startByLevel}
+          levelError={levelError}
           onPrint={openPrint}
           words={filteredWords}
-          loading={isVocabLoading}
+          loading={isVocabLoading || levelLoading || senseQueueLoading}
           initialButtonStyle={practiceButtonStyle}
         />
       </div>

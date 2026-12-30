@@ -14,7 +14,7 @@ type Item = DailySessionWord & {
 type WordGroup = { items: Item[]; questions?: number }
 
 function LevelMark({ stage, icon }: Pick<Item, 'stage' | 'icon'>) {
-  if (!stage && !icon) return null
+  if (stage?.level === 0 || (!stage && !icon)) return null
   if (!stage || stage.mastered) {
     return <span aria-hidden="true" className="absolute -right-1.5 bottom-0.5 text-[11px] leading-none">
       {stage?.mastered ? '✓' : icon}
@@ -45,7 +45,7 @@ export default function PlanWordList({ groups, batchSize }: { groups: WordGroup[
     const rows = shown.map(item => {
       const { entry, stage, met, icon } = item
       const lesson = [multiBook && entry.stage, lessonChipTag(entry.unit, entry.lesson)].filter(Boolean).join(' ')
-      const level = stage ? (stage.mastered ? '已达标' : `Lv${stage.level}`) : icon
+      const level = !stage ? icon : stage.level === 0 ? undefined : stage.mastered ? '已达标' : `Lv${stage.level}`
       const passed = stage ? stage.mastered : !preview && met
       const color = passed ? 'green' : preview ? 'orange' : 'blue'
       return { item, level, lesson, color } as const

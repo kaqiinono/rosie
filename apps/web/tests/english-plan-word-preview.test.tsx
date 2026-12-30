@@ -63,7 +63,7 @@ describe('English plan word preview', () => {
     await user.click(button('Lesson 2'))
     expect(planWords().getByRole('region', { name: '预习词' })).toHaveTextContent('adapt')
     expect(planWords().getByRole('row', { name: 'adapt Lv3 U6L1' })).toBeInTheDocument()
-    expect(await planWords().findByRole('row', { name: 'marine Lv1 U6L2' })).toBeInTheDocument()
+    expect(await planWords().findByRole('row', { name: 'marine — U6L2' })).toBeInTheDocument()
     expect(planWords().getAllByRole('table')).toHaveLength(2)
 
     await user.click(button('Lesson 1'))
@@ -80,7 +80,7 @@ describe('English plan word preview', () => {
     expectNoPreview()
     await user.click(button('全选 Lesson'))
     expect(await planWords().findByRole('button', { name: 'adapt，Lv3 · 5A U6L1' })).toBeInTheDocument()
-    expect(planWords().getByRole('button', { name: 'adapt，Lv1 · 5B U6L1' })).toBeInTheDocument()
+    expect(planWords().getByRole('button', { name: 'adapt，5B U6L1' })).toBeInTheDocument()
     expect(planWords().getAllByText('adapt')).toHaveLength(2)
     await user.click(button('5B · Unit 6'))
     expect(planWords().getAllByText('adapt')).toHaveLength(1)
@@ -108,7 +108,7 @@ describe('English plan word preview', () => {
     expectNoPreview()
   })
 
-  it('keeps words visible without inventing Lv1 when levels fail, then retries in place', async () => {
+  it('keeps words visible without inventing Lv0 when levels fail, then retries in place', async () => {
     const user = userEvent.setup()
     vi.mocked(readEnglishPlanLevels).mockRejectedValueOnce(new Error('offline'))
     render(<EnglishWeeklyPlanEditor vocab={vocab} />)
@@ -116,7 +116,7 @@ describe('English plan word preview', () => {
     await user.click(button('Lesson 1'))
     const retry = await planWords().findByRole('button', { name: /重试/ })
     expect(planWords().getByText('adapt')).toBeInTheDocument()
-    expect(planWords().queryByRole('button', { name: /Lv1/ })).not.toBeInTheDocument()
+    expect(planWords().queryByRole('button', { name: /Lv0/ })).not.toBeInTheDocument()
     await user.click(retry)
     expect(await planWords().findByRole('button', { name: 'adapt，Lv3 · U6L1' })).toBeInTheDocument()
   })
@@ -131,7 +131,7 @@ describe('English plan word preview', () => {
     await user.click(button('Unit 6'))
     await user.click(button('Lesson 1'))
     expect(planWords().getByRole('status')).toHaveTextContent('正在读取等级')
-    expect(planWords().queryByRole('button', { name: /Lv1/ })).not.toBeInTheDocument()
+    expect(planWords().queryByRole('button', { name: /Lv0/ })).not.toBeInTheDocument()
     await user.click(button('Lesson 2'))
     const adapt = { name: 'adapt，Lv3 · U6L1' }
     expect(await planWords().findByRole('button', adapt)).toBeInTheDocument()
