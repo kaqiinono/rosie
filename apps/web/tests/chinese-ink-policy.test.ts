@@ -7,14 +7,13 @@ function decide(expected: string, change: Partial<LocalReading> = {}, vision?: s
   return decideInk(expected, ink, { batch: 'test', local: { ...local, ...change }, vision })
 }
 
-describe('默写只采用互相印证的识别结果', () => {
-  it('选字需要独立补认，不接受候选以外的字，也不覆盖轨迹分歧', () => {
+describe('默写选字与自动判分', () => {
+  it('按已确认候选字直接判分，不接受候选以外的字', () => {
     const pick = { trace: null, ocr: '二', score: 0.55, ambiguous: true, confirmed: '一', candidates: ['二', '一'] }
-    expect(decide('一', pick)).toMatchObject({ outcome: 'pending', needsVision: true })
-    expect(decide('一', pick, '一').outcome).toBe('correct')
-    expect(decide('一', pick, '二').outcome).toBe('pending')
+    expect(decide('一', pick)).toEqual({ outcome: 'correct', recognized: '一', needsVision: false })
+    expect(decide('二', pick)).toEqual({ outcome: 'incorrect', recognized: '一', needsVision: false })
+    expect(decide('一', { ...pick, trace: '二' }).outcome).toBe('correct')
     expect(decide('一', { ...pick, candidates: ['二'] }, '一').outcome).toBe('pending')
-    expect(decide('一', { ...pick, trace: '二' }, '一').outcome).toBe('pending')
   })
 
   it('本地一致时可直接判对，判错还要云端确认', () => {

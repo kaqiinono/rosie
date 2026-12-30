@@ -24,6 +24,8 @@ vi.mock('@rosie/ui/themes', () => ({
     <button disabled={disabled} onClick={onClick}>{children}</button>,
 }))
 vi.mock('@rosie/ui', () => ({
+  HandwritingCell: () => null,
+  HandwritingCandidates: ({ children }: { children: ReactNode }) => <>{children}</>,
   Check: () => null, StickerCard: ({ children }: { children: ReactNode }) => <div>{children}</div>, LearningIcon: () => null,
   InlineHandwritingPad: ({ strokes, onChange, trailingAction }: {
     strokes: SpecialCell['strokes']; onChange: (ink: SpecialCell['strokes']) => void; trailingAction: ReactNode
@@ -44,9 +46,12 @@ it('reopens the same reservation after unmount, survives a failed submit and cle
   first.unmount()
   const second = render(<PracticeBoard {...props} />)
   fireEvent.click(screen.getByText('笔画 1'))
+  fireEvent.click(await screen.findByText('保留笔迹', {}, { timeout: 2500 }))
   fireEvent.click(screen.getByText('写好了'))
   expect(await screen.findByText('请重试')).toBeTruthy()
   expect(screen.getByText('笔画 2')).toBeTruthy()
+  expect(localStorage.length).toBe(1)
+  second.rerender(<PracticeBoard {...props} pendingSave graded={{ cells: [] }} />)
   expect(localStorage.length).toBe(1)
   second.rerender(<PracticeBoard {...props} graded={{ cells: [] }} />)
   expect(localStorage.length).toBe(0)

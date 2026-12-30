@@ -22,6 +22,7 @@ import {
   clearLocalSessionSnapshot,
   decodeWeeklyPlanProgress,
   incompletePlanDraft,
+  loadLocalSessionSnapshot,
   matchesPlanAnswers,
   pickBestPendingSnapshot,
   planAssignmentKey,
@@ -235,6 +236,16 @@ export default function WeeklyPlanSession({
   const snap0 = useMemo(() => otherDatePending || brokenDraft ? null : resumablePlanSession(initialPlan, initialSnapshot),
     [otherDatePending, brokenDraft, initialPlan, initialSnapshot])
   const latestSessionAt = useRef(initialSnapshot?.savedAt)
+  // A damaged same-round copy can be newer than both the cloud repair and the local clock.
+  useEffect(() => {
+    if (!snap0?.rewardRoundId || snap0 !== initialPlan.pendingSession || snap0.phase !== 'quiz') return
+    const local = loadLocalSessionSnapshot(user?.id, initialPlan.id, true)
+    if (local?.rewardRoundId === snap0.rewardRoundId && local.selectedDate === snap0.selectedDate &&
+        local.dailyAssignment === snap0.dailyAssignment && incompletePlanDraft(initialPlan, local) &&
+        Date.parse(local.savedAt) > Date.parse(snap0.savedAt)) {
+      latestSessionAt.current = local.savedAt
+    }
+  }, [initialPlan, snap0, user?.id])
   const [isStashing, setIsStashing] = useState(false)
   const [sessionError, setSessionError] = useState(brokenDraft && !otherDatePending
     ? '暂存的答题记录不完整，本轮未计分。请在原设备继续，或重新开始本轮练习。' : '')
@@ -353,7 +364,7 @@ export default function WeeklyPlanSession({
       version: 3,
       rewardRoundId: starsAwardedThisRunRef.current.id,
       starsAwarded: starsAwardedThisRunRef.current.total,
-      savedAt: new Date().toISOString(),
+      savedAt: new Date(Math.max(Date.now(), (Date.parse(latestSessionAt.current ?? '') || 0) + 1)).toISOString(),
       dailyAssignment,
       phase,
       selectedDate: selectedDate ?? '',

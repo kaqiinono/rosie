@@ -20,7 +20,7 @@ export function readAutoAdvance(owner: string) {
 
 export function canAdvanceWriting(cells: SpecialAttempt['cells']) {
   return !!cells?.some(cell => cell.outcome === 'correct') &&
-    cells.every(cell => cell.outcome === 'correct' || cell.outcome === 'skipped')
+    cells.every(cell => !cell.evidence?.local?.confirmed && (cell.outcome === 'correct' || cell.outcome === 'skipped'))
 }
 
 // Run only after the original ink has been saved. Failure or page exit leaves a

@@ -83,7 +83,7 @@ async function recognize(strokes: Ink, job: Job): Promise<LocalReading | null> {
       ]),
     ])
     if (controller.signal.aborted && !trace) return null
-    // 只从笔迹中取候选字。选字后的判分仍需独立核对。
+    // 只从笔迹中取候选字，不向候选列表补入标准答案。
     if (rows.length === 1) job.candidates = rows[0].map(row => row.text).filter(text => /^[\u3400-\u9fff]$/.test(text)).slice(0, 4)
     const top = rows[0]?.[0]
     const single = rows.length === 1 && top && /^[\u3400-\u9fff]$/.test(top.text)

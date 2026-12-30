@@ -125,6 +125,7 @@ export type { SentenceRange } from './SentenceHighlightText'
 
 export { FloatingLauncherCloseButton } from './FloatingLauncherCloseButton'
 
+export { HandwritingCell, HandwritingCandidates } from './HandwritingControls'
 export { InlineHandwritingPad } from './InlineHandwritingPad'
 export { ImageZoomTarget } from './ImageZoomTarget'
 

@@ -34,7 +34,7 @@ import { resultSummary } from './SpecialResult'
 import { fullRange, isLimited, readWorkbookRange } from './WorkbookRangeFilter'
 import WorkbookMenu, { type BookAction } from './WorkbookMenu'
 import { chineseSpecialPlanProgressStore } from './plans'
-import type { SpecialAttempt, SpecialCell, WritingBook } from './types'
+import type { GradedCell, SpecialAttempt, SpecialCell, WritingBook } from './types'
 
 const progressNames = {
   pinyin: '看拼音写字', character: '会写字', radical: '部首', 'stroke-order': '笔顺',
@@ -140,7 +140,7 @@ function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords, sh
       }),
     })
   })
-  const { reserve, save, clearReservation, reservedAfter } = requests
+  const { reserve, clearReservation, reservedAfter } = requests
   const [error, setError] = useState('')
   const refresh = useCallback(() => setRevision(value => value + 1), [])
 
@@ -182,8 +182,8 @@ function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords, sh
   const choices = useChoiceQueue(requests, setAttempt, enter, message => {
     setReviewDelay('idle')
     setError(message)
-  })
-  const { advance: advanceChoice, failure: saveFailure } = choices
+  }, onWritingSaved)
+  const { advance: advanceQueued, failure: saveFailure } = choices
   const leavingDisabled = busy || (choices.saving && !choices.failure)
   const reviewMs = 500
   const upcoming = attempt?.upcoming?.[0]?.question
@@ -269,9 +269,9 @@ function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords, sh
       return
     }
     if (reviewDelay !== 'elapsed' || !attempt?.cells || busy || saveFailure) return
-    if (attempt.question.choice && advanceChoice(attempt) !== 'saved') return
+    if (advanceQueued(attempt) !== 'saved') return
     void start()
-  }, [complete, reviewDelay, attempt, busy, saveFailure, advanceChoice, start])
+  }, [complete, reviewDelay, attempt, busy, saveFailure, advanceQueued, start])
 
   const resume = useCallback((id: string) => {
     return perform(async () => {
@@ -354,6 +354,28 @@ function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords, sh
     else void start(false, true).finally(() => setOpeningPlan(false))
   }, [autoStart, start, resumeId, resume])
 
+  function onWritingSaved(saved: SpecialAttempt, grading: Promise<GradedCell[] | undefined>) {
+    if (saved.cells?.some(c => c.outcome === 'pending' && c.evidence && !c.evidence.complete)) setRefiningId(saved.id)
+    void grading.then(cells => {
+      setRefiningId(id => id === saved.id ? undefined : id)
+      if (!cells) return
+      if (autoReview.current === saved.id && canAdvanceWriting(cells)) setReviewDelay('reading')
+      const key = saved.question.key
+      const result = writingResult(cells)
+      setMarks(previous => previous[key]?.id === saved.id
+        ? { ...previous, [key]: { ...previous[key], result } } : previous)
+      if (saved.workbook) setWritingBook(current => current && {
+        ...current,
+        questions: current.questions.map(row => row.latestId !== saved.id ? row : {
+          ...row, wrong: result === 'wrong' || (result !== 'correct' && row.wrong),
+          ...(row.resultId === saved.id && { result }),
+        }),
+      })
+      setAttempt(previous => previous?.id === saved.id ? { ...previous, cells } : previous)
+      refresh()
+    })
+  }
+
   async function submit(prepareCells: () => Promise<SpecialCell[]>) {
     if (!attempt || busyRef.current) return
     busyRef.current = true
@@ -361,28 +383,9 @@ function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords, sh
     autoReview.current = autoAdvance ? attempt.id : undefined
     setReviewDelay('paused')
     try {
-      const { attempt: saved, grading } = await save(attempt, prepareCells)
-      setAttempt(previous => previous?.id === attempt.id ? saved : previous)
-      if (saved.cells?.some(c => c.outcome === 'pending' && c.evidence && !c.evidence.complete)) setRefiningId(saved.id)
-      if (autoReview.current === saved.id && canAdvanceWriting(saved.cells)) setReviewDelay('reading')
-      void grading.then(cells => {
-        setRefiningId(id => id === saved.id ? undefined : id)
-        if (!cells) return
-        if (autoReview.current === saved.id && canAdvanceWriting(cells)) setReviewDelay('reading')
-        const key = saved.question.key
-        const result = writingResult(cells)
-        setMarks(previous => previous[key]?.id === saved.id
-          ? { ...previous, [key]: { ...previous[key], result } } : previous)
-        if (saved.workbook) setWritingBook(current => current && {
-          ...current,
-          questions: current.questions.map(row => row.latestId !== saved.id ? row : {
-            ...row, wrong: result === 'wrong' || (result !== 'correct' && row.wrong),
-            ...(row.resultId === saved.id && { result }),
-          }),
-        })
-        setAttempt(previous => previous?.id === saved.id ? { ...previous, cells } : previous)
-        refresh()
-      })
+      const prepared = await prepareCells()
+      const graded = choices.write(attempt, prepared)
+      if (autoReview.current === attempt.id && graded && canAdvanceWriting(graded)) setReviewDelay('reading')
       setDirty(false)
       setPoolState(null)
       setError('')
@@ -451,7 +454,7 @@ function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords, sh
   const saving = attempt?.question.choice ? '正在保存答案' : '正在保存笔迹'
   const reviewStatus = refiningId && attempt?.id === refiningId ? '正在核对笔迹…' : choices.failure ? '等待重新保存'
     : reviewDelay === 'reading' ? `${reviewMs / 1000} 秒后自动进入下一题`
-    : reviewDelay === 'paused' ? (writing || choices.saving ? saving + '…' : autoAdvance ? '已暂停自动切题' : null)
+    : reviewDelay === 'paused' ? (writing ? saving + '…' : choices.saving ? '后台保存中，可直接下一题' : autoAdvance ? '已暂停自动切题' : null)
     : reviewDelay === 'elapsed' ? (writing || choices.saving ? saving + '并准备下一题…' : '正在进入下一题…')
     : null
   const reviewFooter = poolMessage || (
@@ -459,7 +462,7 @@ function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords, sh
       {reviewStatus && <p role="status" className="text-sm text-text-secondary">{reviewStatus}</p>}
       <div className="ml-auto">
         <Button size="3" color="orange" disabled={busy || writing || !!choices.failure} loading={busy}
-          onClick={() => attempt?.question.choice ? setReviewDelay('elapsed') : void start()}>
+          onClick={() => { autoReview.current = undefined; setReviewDelay('elapsed') }}>
           下一题
         </Button>
       </div>
@@ -536,6 +539,7 @@ function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords, sh
       </ChineseHomeHero>
     </div>}
     {error && <p role="alert" className="mb-3 text-sm text-red-700">{error}</p>}
+    {choices.saving && !choices.failure && writing && <p role="status" className="mb-2 text-center text-sm text-text-secondary">上一题正在后台保存，可以继续作答。</p>}
     {choices.failure && <div role="alert" className="mx-auto mb-3 flex max-w-xl items-center justify-between gap-2">
       <span className="text-rose-700">{choices.failure}</span>
       <Button color="orange" onClick={() => void choices.retry()}>重新保存</Button>
@@ -581,7 +585,8 @@ function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords, sh
           refining={refiningId === attempt.id}
           graded={attempt.cells !== null ? attempt : undefined}
           onSubmit={submit}
-          disabled={busy}
+          pendingSave={choices.saving}
+          disabled={busy || !!choices.failure}
           onDirtyChange={attempt.cells !== null ? undefined : setDirty}
           onCompare={pauseReview}
           reviewFooter={reviewFooter}

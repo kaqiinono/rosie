@@ -318,7 +318,7 @@ async function practiceResult(db: SupabaseClient, owner: string, row: Stored, re
     reviewIds ??= await practicedReviews(db, owner, book, attempt.skipPracticed)
     const done = await completedIndexes(db, owner, book, bank, row.question.scopePass, reviewIds)
     attempt.progress = specialProgress(bank, done)
-    prepareChoices(owner, attempt, row, bank, done, holds)
+    prepareUpcoming(owner, attempt, row, bank, done, holds)
   } catch {
     // A counter outage must not turn a saved answer into a submission failure.
     console.warn('[chinese-special] round progress unavailable')
@@ -357,7 +357,7 @@ async function resumeCheckpoint(db: SupabaseClient, owner: string, book: Chinese
   const done = await completedIndexes(db, owner, book, bank, row.question.scopePass, reviewIds)
   if (done.includes(index)) return
   const attempt = { ...present(row), progress: specialProgress(bank, done) }
-  prepareChoices(owner, attempt, row, bank, done, holds)
+  prepareUpcoming(owner, attempt, row, bank, done, holds)
   return attempt
 }
 
@@ -435,7 +435,7 @@ export async function startQuestion(db: SupabaseClient, owner: string, body: Rec
   requireMatchingRecitation(scope, saved)
   if (!saved.cells && specialQuestionHeld(saved.question, source.holds)) throw new SpecialError('这道题正在核对，请重新进入练习。', 409)
   const attempt = { ...present(saved), progress }
-  prepareChoices(owner, attempt, saved, candidates, done, source.holds)
+  prepareUpcoming(owner, attempt, saved, candidates, done, source.holds)
   return { attempt }
 }
 
@@ -485,9 +485,9 @@ function cachePreview(owner: string, context: PreviewContext) {
 }
 
 // Use the same ordered bank and completed indexes as the reservation RPC. No future rows are written.
-function prepareChoices(owner: string, attempt: SpecialAttempt, row: Stored, bank: SpecialQuestion[],
+function prepareUpcoming(owner: string, attempt: SpecialAttempt, row: Stored, bank: SpecialQuestion[],
   completed: number[], holds: string[]) {
-  if (!attempt.question.choice || attempt.cells) return
+  if (attempt.cells) return
   cachePreview(owner, { row, bank, holds, until: Date.now() + 60_000 })
   const done = new Set(completed)
   let id = attempt.id
@@ -495,9 +495,9 @@ function prepareChoices(owner: string, attempt: SpecialAttempt, row: Stored, ban
   for (const [index, candidate] of bank.entries()) {
     if (done.has(index) || candidate.key === attempt.question.key) continue
     id = continuationId(owner, id)
-    const question = resolveCharacterChoice(candidate, id)
+    const question = resolveCharacterChoice(currentWritingScope(candidate), id)
     attempt.upcoming.push({ id, question, stamp: questionStamp(question) })
-    if (!question.choice || attempt.upcoming.length === 6) return
+    if (attempt.upcoming.length === 6) return
   }
   attempt.upcoming.push({ id: continuationId(owner, id), question: null, stamp: questionStamp(null) })
 }
@@ -765,8 +765,7 @@ function markCells(question: SpecialQuestion, input: unknown): GradedCell[] {
     if (!strokes.length) throw new SpecialError(optional ? '请练写或选择跳过。' : '请写完必写字。')
     const outcome = practiceOutcome(question, index, aids, guided)
     if (outcome) return { strokes, recognized, outcome, ...writing, ...(guided && { guided, mistakes: Number(cell.mistakes) }) }
-    // Old clients and incomplete model results can still submit. A single transcription
-    // is never a grade. Never accept client-supplied outcomes or cloud confirmations.
+    // Grade against the reserved answer, never a client-supplied outcome.
     const raw = cell.evidence
     if (!isRecord(raw) || typeof raw.batch !== 'string' || !/^[a-f0-9-]{36}$/i.test(raw.batch)) {
       return { strokes, recognized: null, outcome: 'pending' }
@@ -952,7 +951,7 @@ export async function submitQuestion(db: SupabaseClient, owner: string, id: stri
           reviewed(result.next_row.question, ids) || specialQuestionHeld(reserved.question, holds)) {
         return recover({ ...row, cells: current.cells }, replacementId)
       }
-      prepareChoices(owner, reserved, result.next_row, bank, done, holds)
+      prepareUpcoming(owner, reserved, result.next_row, bank, done, holds)
       if (reserved.question.key === next.key && questionStamp(reserved.question) === next.stamp) {
         return { attempt: current, nextRequestId: reserved.id, confirmed: {
           id: reserved.id, created_at: reserved.created_at, upcoming: reserved.upcoming, draft: reserved.draft,

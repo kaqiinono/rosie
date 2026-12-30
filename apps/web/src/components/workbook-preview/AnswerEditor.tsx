@@ -2,7 +2,7 @@ import { useRef, useState, type ReactNode } from 'react'
 import { sendToParent, StudentReviews } from '@rosie/chinese/parent-reviews'
 import { writingOrigin } from '@rosie/chinese/daily-word-scope'
 import { OptionalWritingHint, useWritingOptions } from '@rosie/chinese/writing-options'
-import { ChevronRight, Eraser, InlineHandwritingPad, StickerCard, type HandwritingStroke } from '@rosie/ui'
+import { ChevronRight, Eraser, HandwritingCell, HandwritingCandidates, InlineHandwritingPad, StickerCard, type HandwritingStroke } from '@rosie/ui'
 import { Badge, Button, TextField } from '@rosie/ui/themes'
 import { canAutoCheck, cells, fixedFieldResult, inkCandidates, nextReadingBlank, values, visibleText,
   type Cell, type Practice, type SentencePaper, type Status } from './practice'
@@ -167,13 +167,11 @@ export default function AnswerEditor({ parent, sheet, practice, status, navigati
         const inkLabel = handwritten ? (a?.reading ? '识别中' : '待确认') : a?.strokes.length ? '已书写' : '空白'
         return <div key={c.key} className="flex items-center gap-1">
           {!c.offset && c.field.before && <span className="text-xl font-bold">{c.field.before}</span>}
-          <Button size="3" variant={i === active ? 'solid' : 'soft'} color={uncertain ? 'orange' : i === active ? 'blue' : shown || a?.strokes.length ? 'teal' : 'gray'}
-            aria-label={(c.field.variableLength ? `词语${c.field.before}第${c.offset+1}格` : `第${i+1}格`) +
-              ' ' + (shown || inkLabel) +
-              (handwritten ? '，点选可改字' : '')} aria-pressed={i === active}
-            disabled={drawing} onClick={() => activate(i, handwritten && editing !== c.key)}>
-            {shown || (handwritten ? a?.reading ? '…' : '？' : a?.strokes.length ? '●' : '＿')}
-          </Button>
+          <HandwritingCell active={i === active} value={shown} hasInk={!!a?.strokes.length}
+            reading={handwritten && a?.reading} uncertain={uncertain} disabled={drawing}
+            label={(c.field.variableLength ? `词语${c.field.before}第${c.offset+1}格` : `第${i+1}格`) +
+              ' ' + (shown || inkLabel) + (handwritten ? '，点选可改字' : '')}
+            onSelect={() => activate(i, handwritten && editing !== c.key)} />
         </div>
       })}
       {kind === 'hanzi' && !cell.given && <Button size="3" color="gray" variant="ghost" disabled={drawing}
@@ -260,18 +258,12 @@ export default function AnswerEditor({ parent, sheet, practice, status, navigati
       if (liveFields && ((i === active && typing) || (i !== active && !checked))) return null
       if (c.field.kind === 'sentence') return <p key={c.key} role="status" className="text-center text-sm">请在上方补充或修正这句话。</p>
       const candidates = inkCandidates(a)
-      return <StickerCard key={c.key} variant="soft" tone="sky" size="sm">
-        <div className="flex flex-wrap items-center justify-center gap-2 text-sm">
-          <span role="status">第 {i+1} 格{a.text.trim() ? '，请选择你写的字' : '还没认准'}</span>
-          {candidates.map(value => <Button key={value} size="3" disabled={drawing}
-            variant={a.text === value ? 'solid' : 'soft'} onClick={() => liveFields ? choose(value,i) : onText(c,value)}>
-            {value}
-          </Button>)}
-          {liveFields && c.field.kind === 'hanzi' && <Button variant="soft" color="teal" disabled={drawing}
-            onClick={() => { activate(i); setTyping(true) }}>打字</Button>}
-          <Button variant="soft" color="gray" disabled={drawing} onClick={() => { activate(i); onWrite(c,[]) }}>重写</Button>
-        </div>
-      </StickerCard>
+      return <HandwritingCandidates key={c.key} index={i} candidates={candidates} value={a.text} disabled={drawing}
+        onChoose={value => liveFields ? choose(value,i) : onText(c,value)}
+        onClear={() => { activate(i); onWrite(c,[]) }}>
+        {liveFields && c.field.kind === 'hanzi' && <Button variant="soft" color="teal" disabled={drawing}
+          onClick={() => { activate(i); setTyping(true) }}>打字</Button>}
+      </HandwritingCandidates>
     })}
     </>}
     {!compactActions && parentButton && <div className="text-center">{parentButton}</div>}

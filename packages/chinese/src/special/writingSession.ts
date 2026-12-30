@@ -13,6 +13,8 @@ function read(key: string, question: SpecialQuestion, autoSkip: boolean): Pendin
     const raw = localStorage.getItem(key)
     if (!raw) return
     const item = JSON.parse(raw)
+    // A predicted reservation can be reassigned when another device advances.
+    if (item.questionKey !== undefined && item.questionKey !== question.key) return
     const draft = parseWritingDraft(question, item.draft, { autoSkip })
     if (draft && (item.base === null || typeof item.base === 'string')) {
       return { base: item.base, sending: item.sending, draft }
@@ -53,7 +55,7 @@ export function writingSession(question: SpecialQuestion, target?: DraftTarget, 
   function persist() {
     if (!key || !pending) return
     try {
-      localStorage.setItem(key, JSON.stringify({ base, sending, draft: pending }))
+      localStorage.setItem(key, JSON.stringify({ questionKey: question.key, base, sending, draft: pending }))
       stored = true
     } catch { stored = false }
     report(saving ? 'saving' : !stored ? 'unsaved' : conflict ? 'conflict' : 'local')

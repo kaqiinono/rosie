@@ -11,6 +11,7 @@ import { FormSelect,PageShell,StickerCard } from '@rosie/ui'
 import { Badge,Button,Progress,SegmentedControl,TextField } from '@rosie/ui/themes'
 import { books,bookByPage,isGuide,mathQuestions,mathReviewBook,mixedPages,pageChoices,pageLabel,resumePage,shelfHref,stageLabels,type Book,type Page,type Moderation } from '@rosie/workbook'
 import MathDirectory from './MathDirectory'
+import RestartSection from './RestartSection'
 import { MathPreview } from './MathFigure'
 import { useLibrary } from './useLibrary'
 import PageImages from './PageImages'
@@ -139,22 +140,24 @@ function Library({owner,admin,initialBook}: {owner:string;admin:boolean;initialB
           const started = pages.some(p=>byKey.has(p.key))
           const entry = resume ?? pages[0]
           const special = item===mathReviewBook || item.id===accumulationId
-          return <StickerCard key={item.id} tone={item.subject==='语文'?'peach':'sky'} className="space-y-3">
+          return <StickerCard key={item.id} tone={item.subject==='语文'?'peach':'sky'} className="flex min-w-0 flex-col gap-3">
             <div className="flex items-center gap-2"><WorkbookIcon book={item} size={48}/>
               <h2 className="font-bold">{special && !admin ? <Link href={shelfHref(item)}>{item.title}</Link> : item.title}</h2></div>
             {!admin && <Progress aria-label={item.title+'完成进度'} color="teal" value={100*done/(pages.length || 1)}/>}
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-1 flex-col justify-between gap-3">
               <span className="text-sm">{admin ? pages.length+(special?' 组练习':' 页') : done+'/'+pages.length+(special?' 组练习':' 页')+' · '+wrong+' 错题'}
-                {!admin && current && !special && <span className="block text-text-secondary">本页已填 {current.complete}/{current.count} 题</span>}
+                {!admin && current && !special && <span className="ml-3 inline-block text-text-secondary">本页已填 {current.complete}/{current.count} 题</span>}
               </span>
-              {!admin ? data && <div className="flex flex-wrap items-center gap-2">
+              {!admin ? data && <div className="flex flex-wrap items-center gap-2 border-t-2 border-kid-line pt-3 [&>*]:min-h-10 [&>*]:grow">
                 {!special && (started || pages.some(p=>dates.has(p.key))) &&
                   <Button variant="soft" aria-expanded={book===item && showDetails}
                     onClick={()=>openBook(item,book===item && showDetails ? null : '练习记录')}>练习记录</Button>}
                 {entry && special ? <Button asChild color="teal"><Link href={shelfHref(item)}>选择专项</Link></Button> :
-                entry ? <Button asChild color="teal"><Link prefetch={false} href={'/workbook/'+entry.key}>
+                entry ? <Button asChild color="teal" variant={resume ? 'solid' : 'soft'}><Link prefetch={false} href={'/workbook/'+entry.key}>
                   {!resume ? '回顾练习' : started ? '继续练习 · 第 '+resume.page+' 页' : '开始练习'}
                 </Link></Button> : <Badge color="gray">暂未开放</Badge>}
+                {!special && entry && !resume && <RestartSection shelf={{owner}}
+                  pages={pages} records={data.records} disabled={busy || !!error}/>}
               </div> : <Button variant={book===item?'solid':'soft'} aria-pressed={book===item} onClick={()=>openBook(item)}>
                 {item===book?'当前练习册':'打开'}
               </Button>}

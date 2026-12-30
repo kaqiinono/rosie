@@ -11,7 +11,7 @@ import AnswerReview from './AnswerReview'
 import Dictation from './Dictation'
 import type { SpecialQuestion } from './bank'
 import { compactStroke, readInk } from './inkReader'
-import { InkStatus, useInkFeedback } from './InkFeedback'
+import { InkCell, InkStatus, useInkFeedback } from './InkFeedback'
 import { isG2aDictation, isOptionalWriting, practiceOutcome, type SpecialAttempt, type SpecialCell } from './types'
 import type { LessonProgress, WritingState } from './writingDraft'
 import { writingSession, type DraftStatus, type DraftTarget } from './writingSession'
@@ -73,8 +73,8 @@ type BoardProps = {
   onSubmit: (prepareCells: () => Promise<SpecialCell[]>) => Promise<void>
   disabled?: boolean
   onDirtyChange?: (dirty: boolean) => void
-  /** Graded attempt from the server. Once it arrives it replaces the local in-place
-   *  review so the child keeps flowing into the next question on one page. */
+  /** The current answer or its preceding reservation is still in the queue. */
+  pendingSave?: boolean
   refining?: boolean
   graded?: Pick<SpecialAttempt, 'cells'>
   onCompare?: () => void
@@ -87,7 +87,7 @@ export default function PracticeBoard(props: BoardProps) {
   return <QuestionBoard {...props} />
 }
 
-function QuestionBoard({ question, target, onDraftStatus, poem, onSubmit, disabled, onDirtyChange, graded, refining, onCompare, reviewFooter }: BoardProps) {
+function QuestionBoard({ question, target, onDraftStatus, poem, onSubmit, disabled, onDirtyChange, graded, pendingSave, refining, onCompare, reviewFooter }: BoardProps) {
   const chars = [...question.answer]
   const targetId = target?.id
   const owner = target?.owner
@@ -121,9 +121,12 @@ function QuestionBoard({ question, target, onDraftStatus, poem, onSubmit, disabl
 
   useEffect(() => {
     if (!targetId) return
-    if (graded) session.finish()
-    else return session.attach(setStatus)
-  }, [session, targetId, graded])
+    if (graded) {
+      if (!pendingSave) session.finish()
+      return
+    }
+    return session.attach(setStatus)
+  }, [session, targetId, graded, pendingSave])
   useEffect(() => {
     if (!graded) onDraftStatus?.(status)
   }, [graded, onDraftStatus, status])
@@ -141,7 +144,7 @@ function QuestionBoard({ question, target, onDraftStatus, poem, onSubmit, disabl
   const cell = guided ? { ...traceCell, writingAids: cells[0].writingAids } : cells[0]
   const inputs = useMemo(() => cells.map((item, i) =>
     item.skipped || practiceOutcome(question, i, item.writingAids) ? null : item.strokes), [cells, question])
-  const feedback = useInkFeedback(inputs, question.answer, locked || drawing || guided)
+  const feedback = useInkFeedback(inputs, question.answer, locked || drawing || guided, true)
 
   function store(index: number, value: SpecialCell) {
     const next = [...session.current.cells]
@@ -188,11 +191,14 @@ function QuestionBoard({ question, target, onDraftStatus, poem, onSubmit, disabl
     setNotice('笔顺数据暂不可用，可以在田字格中自由书写。')
   }, [update])
 
-  const ready = guided ? !!cell.guided : cells.every((item, index) =>
+  const filled = guided ? !!cell.guided : cells.every((item, index) =>
     item.strokes.length > 0 || (item.skipped && isOptionalWriting(question, index)))
+  const prompt = !guided && filled && (feedback.waiting ? '识别中…' :
+    feedback.needsChoice.some(Boolean) ? '请先选字或重写' : null)
+  const ready = filled && !prompt
 
   const submit = useCallback(async () => {
-    if (locked || drawing || !ready || submitLock.current) return
+    if (locked || drawing || !ready || submitLock.current || session.current.cells !== cells) return
     feedback.edited(undefined)
     submitLock.current = true
     setSubmitting(true)
@@ -202,14 +208,15 @@ function QuestionBoard({ question, target, onDraftStatus, poem, onSubmit, disabl
       const strokeCount = snapshot.reduce((total, item) => total + item.strokes.length, 0)
       const limit = Math.max(2, Math.floor(32000 / Math.max(1, strokeCount)))
       const batch = crypto.randomUUID()
-      await onSubmit(async () => snapshot.map((item, index) => {
+      await onSubmit(async () => Promise.all(snapshot.map(async (item, index) => {
         const strokes = limit >= 192 ? item.strokes : item.strokes.map(stroke => compactStroke(stroke, limit))
         if (guided || item.skipped || practiceOutcome(question, index, item.writingAids)) return { ...item, strokes }
-        // No model wait on the save path. Only evidence for this exact final ink is reused.
+        // 压缩只改变采样密度，同一份笔迹上已确认的选字仍然有效。
         const reading = feedback.rows[index]
-        const local = reading?.ink === strokes ? reading.local : readInk(strokes).result
+        const local = reading?.ink === item.strokes && (reading.local?.confirmed || strokes === item.strokes)
+          ? reading.local : await readInk(strokes).done
         return { ...item, strokes, evidence: { batch, local } }
-      }))
+      })))
     } catch (cause) {
       // Submission failed: fall back to the writing state with the ink intact so the
       // child can try again without losing anything.
@@ -218,13 +225,15 @@ function QuestionBoard({ question, target, onDraftStatus, poem, onSubmit, disabl
       submitLock.current = false
       setSubmitting(false)
     }
-  }, [locked, drawing, ready, guided, cell, session, onSubmit, question, feedback.rows, feedback.edited])
+  }, [locked, drawing, ready, guided, cell, cells, session, onSubmit, question, feedback.rows, feedback.edited])
 
-  // Only submit fresh, complete handwriting. Conflicts stay editable until explicitly submitted.
+  // Leave time to reopen candidates or add a stroke before committing the final cell.
   useEffect(() => {
     if (!feedback.ready || !ready || status === 'conflict' || status === 'saving' ||
         session.current.cells !== cells) return
-    if (cells.every((item, i) => item.skipped || inputs[i])) void submit()
+    if (!cells.every((item, i) => item.skipped || inputs[i])) return
+    const timer = window.setTimeout(() => void submit(), 500)
+    return () => window.clearTimeout(timer)
   }, [cells, feedback.ready, inputs, ready, session, status, submit])
 
   if (review) {
@@ -235,11 +244,11 @@ function QuestionBoard({ question, target, onDraftStatus, poem, onSubmit, disabl
   const submitButton = (
     <Button type="button" color="orange" radius="full" size="4" loading={submitting}
       disabled={locked || drawing || !ready} onClick={() => void submit()}>
-      <Check size={guided ? 20 : 24} aria-hidden="true" />{cells.every(item => item.skipped) ? '看答案' : '写好了'}
+      {!prompt && <Check size={guided ? 20 : 24} aria-hidden="true" />}{prompt || (cells.every(item => item.skipped) ? '看答案' : '写好了')}
     </Button>
   )
 
-  const saveButton = target && <SaveProgress status={status} large={dictation}
+  const saveButton = target && !pendingSave && <SaveProgress status={status} large={dictation}
     disabled={locked || drawing} onSave={session.saveToCloud} />
   const draftNotice = <DraftWarning status={status} />
 
@@ -259,7 +268,7 @@ function QuestionBoard({ question, target, onDraftStatus, poem, onSubmit, disabl
 
   const shortPrompt = question.before.length + question.after.length <= 4
   return (
-    <div className="mx-auto grid w-full max-w-xl grid-cols-1 items-center gap-3 md:max-w-4xl md:grid-cols-2 md:gap-x-8">
+    <div className="mx-auto grid w-full max-w-xl grid-cols-1 items-center gap-3">
       {draftNotice}
       <StickerCard tone="peach" size="sm" radius="lg" elevation="flat" className="min-w-0 space-y-1.5">
         <div className="flex items-center justify-between gap-2">
@@ -283,6 +292,9 @@ function QuestionBoard({ question, target, onDraftStatus, poem, onSubmit, disabl
       <div className={character ? 'cn-special-writing mx-auto w-full max-w-[340px] space-y-2' : 'mx-auto w-full max-w-[420px]'}>
         {character && <WritingModePicker current={mode} disabled={locked || drawing}
           onChange={next => { feedback.edited(undefined); setNotice(''); update({ mode: next }) }} />}
+        {!guided && inputs[0] && <div className="mb-2 flex justify-center">
+          <InkCell feedback={feedback} index={0} active hasInk={!!cell.strokes.length} />
+        </div>}
         {guided
           ? <CharWriter key={(targetId ?? question.key) + mode} char={chars[0]} mode={mode === 'animate' ? 'animate' : 'quiz'} edgeToEdge
             completionAction={submitButton}
@@ -294,7 +306,7 @@ function QuestionBoard({ question, target, onDraftStatus, poem, onSubmit, disabl
                 recognized: complete ? chars[0] : null, guided: complete, mistakes,
               } })
             }} />
-          : <InlineHandwritingPad key={targetId ?? question.key} label="第 1 个字" fullWidth crossGuides trailingAction={submitButton}
+          : <InlineHandwritingPad key={targetId ?? question.key} label="第 1 个字" fullWidth crossGuides compactTools trailingAction={submitButton}
             readOnly={locked} canvasSize={canvasSize} maxStrokes={64} strokes={cell.strokes}
             onChange={strokes => changeInk(0, strokes)} onDrawingChange={drawingChanged} />}
         {!guided && inputs[0] && <InkStatus feedback={feedback} index={0} hasInk={!!cell.strokes.length}

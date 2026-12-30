@@ -6,7 +6,7 @@ export type LocalReading = {
   ocr: string | null
   score: number
   ambiguous: boolean
-  /** A writer's selection is a transcription hint, never an independent model vote. */
+  /** Explicit choice from the candidates shown for this ink. */
   confirmed?: string
   candidates?: string[]
 }
@@ -87,12 +87,14 @@ export function decideInk(expected: string, ink: SpecialCell['strokes'], evidenc
   const { local, vision } = evidence
   if (!local || !ink.length || ink.some(line => !line.length)) return hold
   const { trace, ocr, score, confirmed } = local
+  if (confirmed) {
+    if (!hanzi(confirmed) || !local.candidates?.includes(confirmed)) return hold
+    return { outcome: confirmed === expected ? 'correct' : 'incorrect', recognized: confirmed, needsVision: false }
+  }
   // A conflicting candidate cannot be overruled by majority voting.
   if (trace && ocr && trace !== ocr) return hold
-  if (confirmed && ((trace && confirmed !== trace) || (score >= confident && confirmed !== ocr) ||
-      (confirmed !== ocr && confirmed !== trace && !local.candidates?.includes(confirmed)))) return hold
-  if (local.ambiguous && !confirmed) return hold
-  const candidate = trace ?? confirmed ?? (score >= confident ? ocr : null)
+  if (local.ambiguous) return hold
+  const candidate = trace ?? (score >= confident ? ocr : null)
   if (!candidate || (vision != null && vision !== candidate)) return hold
   if (!distinct(candidate, ink)) return hold
   const match = candidate === expected

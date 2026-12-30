@@ -7,6 +7,8 @@ amounts only. Keep spirit data and HTTP requests in Web.
 
 Shared **presentational** components used across modules. No data fetching, no business logic.
 
+`HandwritingCell` and `HandwritingCandidates` display recognized characters and candidate choices for workbook and Chinese exercises. Callers handle recognition, navigation and grading.
+
 `InlineHandwritingPad` accepts an optional `guide` SVG layer in canvas coordinates.
 It replaces the default guides beneath the ink and stays out of saved strokes.
 When the caller supplies `eraseAt`, the same pointer stream edits existing ink at canvas coordinates instead of adding a stroke.
