@@ -108,7 +108,7 @@ function combine(kind: Field['kind'], rows: Rows, trace: string, context?: Predi
     if (kind !== 'hanzi' || ocr || word) local = trace
   } else if (ocr && !trace && (!word || word === ocr) &&
       top.score >= (word ? 0.60 : kind === 'hanzi' ? 0.95 : 0.90)) local = ocr
-  return { trace,ocr,word,local,candidates }
+  return { trace,ocr,word,local,candidates, ...(kind === 'hanzi' && ocr && { ocrScore: top.score }) }
 }
 
 export async function recognizeField(paddle: Paddle, kind: Field['kind'], entries: (Entry | undefined)[], signal: AbortSignal) {

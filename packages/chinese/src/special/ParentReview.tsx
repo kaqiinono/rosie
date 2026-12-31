@@ -127,7 +127,7 @@ export default function ParentReview({ owner, book, onUpdated }: Props) {
     {book === 'g2a' && <div className="flex flex-wrap gap-2" role="group" aria-label="批改分类">
       {(['formal','picture','reading'] as const).map(key => <Button key={key} disabled={busy} color="orange"
         variant={category === key ? 'solid' : 'soft'} aria-pressed={category === key} onClick={() => setCategory(key)}>
-        {{ formal: '手写专项', picture: '看图写话', reading: '阅读理解' }[key]}
+        {{ formal: '手写专项', picture: '看图写话', reading: '阅读与练习册' }[key]}
       </Button>)}
     </div>}
     <PracticeCompanion subject="chinese" track="parent" compact />

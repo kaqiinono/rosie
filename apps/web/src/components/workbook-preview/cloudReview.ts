@@ -4,6 +4,7 @@ import { supabase } from '@rosie/core'
 import { assess, cells, hasCurrentReview, needsTranscription, resolveReading, rubric, values,
   type Answers, type Practice, type Review } from './practice'
 import type { Sheet } from './sheets'
+import { checkHanziInk, uncheckedInk } from './inkCheck'
 import { drawPrintFixes } from './printFixes'
 
 // 已改题面的分区下次主动批改时重新评阅，其他分区继续复用已有评语。
@@ -66,10 +67,15 @@ async function regionImage(sheet: Sheet,index: number,state: Practice) {
 }
 
 export async function reviewQuestion(owner: string, sheet: Sheet, index: number, state: Practice,
-  allowUpload: boolean, signal: AbortSignal) {
+  allowUpload: boolean, signal: AbortSignal, previousFailure?: string) {
   const edits: Answers = {}
   let review: Review = {}
-  if (!needsReview(sheet,index,state,allowUpload)) return { edits,review }
+  await Promise.all(uncheckedInk(sheet,index,state).map(async cell => {
+    edits[cell.key] = await checkHanziInk(sheet,cell,state.answers[cell.key])
+  }))
+  state = { ...state, answers: { ...state.answers, ...edits } }
+  if (signal.aborted || !needsReview(sheet,index,state,allowUpload)) return { edits,review }
+  if (previousFailure) return { edits, review: { error: previousFailure } }
   const region = sheet.questions[index].region
   const selected = region ? [] : toRead(sheet,index,state.answers)
   try {
@@ -91,14 +97,15 @@ export async function reviewQuestion(owner: string, sheet: Sheet, index: number,
         }))), types: selected.map(c => c.field.kind),
       },signal)
       if (!Array.isArray(readings) || readings.length !== selected.length) throw new Error('invalid_output')
-      selected.forEach(({ key, field },i) => {
+      await Promise.all(selected.map(async (cell,i) => {
+        const { key, field } = cell
         const a = state.answers[key]!
         const vision = readings[i] as string | null
         // 阅读填空中尚未认准的格子只补充候选，等学生确认后再判分。
         const confirm = sheet.readingPage && (field.kind === 'hanzi' || field.kind === 'digit') && !a.text.trim()
         const text = confirm ? '' : resolveReading({ ...a, vision })
-        edits[key] = { ...a, vision, text, visionFailed: false }
-      })
+        edits[key] = await checkHanziInk(sheet,cell,{ ...a, vision, text, visionFailed: false })
+      }))
     }
     const answers = { ...state.answers, ...edits }
     const task = sheet.questions[index].languageTask
@@ -110,7 +117,7 @@ export async function reviewQuestion(owner: string, sheet: Sheet, index: number,
     }
   } catch (error) {
     for (const {key} of selected) {
-      if (!edits[key]) edits[key] = { ...state.answers[key]!, visionFailed: true }
+      if (edits[key]?.vision === undefined) edits[key] = { ...state.answers[key]!, visionFailed: true }
     }
     const code = error instanceof Error ? error.message : ''
     review.error = code === 'daily_limit' ? '今日 AI 次数已用完' :

@@ -3,7 +3,7 @@ import type { PaperMark } from './compositionPaper'
 
 export type ReviewSource = 'picture' | 'reading' | 'workbook'
 export type ParentGrade = 'excellent' | 'pass' | 'revise'
-export type ReadingCell = { text: string; strokes: readonly HandwritingStroke[]; width: number }
+export type ReadingCell = { hint?: string; text: string; strokes: readonly HandwritingStroke[]; width: number }
 export type Evidence = { paper?: PaperMark[]; cells?: ReadingCell[] }
 export type Submission = {
   source: ReviewSource

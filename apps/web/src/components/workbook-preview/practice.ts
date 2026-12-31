@@ -1,3 +1,4 @@
+import type { InkInspection } from '@rosie/chinese'
 import type { HandwritingStroke } from '@rosie/ui'
 import type { Evidence } from '@rosie/chinese/review-material'
 import type { Summary } from '@rosie/workbook'
@@ -28,10 +29,13 @@ export type Entry = {
   local?: string
   trace?: string
   ocr?: string
+  ocrScore?: number
   word?: string
   candidates?: string[]
   vision?: string | null
   visionFailed?: boolean
+  inkCheck?: 'match' | 'order' | 'count' | 'conflict' | 'unverified'
+  inkIssue?: Exclude<InkInspection, { result: 'match' }>
   confirmed?: boolean
 }
 export type Review = {
@@ -59,6 +63,7 @@ export function resolveReading({ local, trace, ocr, word, vision }: Pick<Entry,'
 
 export function needsTranscription(entry?: Entry) {
   if (!entry?.strokes.length || entry.confirmed || entry.reading || entry.local || entry.vision !== undefined) return false
+  if (entry.inkCheck && entry.inkCheck !== 'unverified') return false
   // Two conflicting single-cell readings need the writer's confirmation.
   return !(entry.trace && entry.ocr && entry.trace !== entry.ocr)
 }
@@ -153,7 +158,7 @@ export function fixedFieldResult(q: Question, parts: string[]) {
 
 export function assess(sheet: Sheet, index: number, answers: Answers, review?: Review) {
   const q = sheet.questions[index]
-  if (sheet.readingPage && review?.manualId) {
+  if (review?.manualId) {
     return review.result === '正确' ? '答对了' : review.result === '错误' ? '再想想' : '待复核'
   }
   if (q.guide) return review?.read ? '已读' : '未做'
@@ -206,6 +211,13 @@ export function assess(sheet: Sheet, index: number, answers: Answers, review?: R
 
 export type Status = ReturnType<typeof assess>
 export const graded = (status: Status) => status === '答对了' || status === '再想想'
+
+// The same gate is applied to the published question on the server.
+export function supportsParentReview(q: Question, readingPage?: number) {
+  if (q.guide || q.region || q.stroke || q.readingControl || !q.fields.length ||
+      q.fields.some(field => field.kind === 'choice' || field.options) || q.daily?.given.every(Boolean)) return false
+  return !!readingPage || q.fields.some(field => field.kind === 'hanzi' || field.kind === 'sentence')
+}
 
 export function canAutoCheck(q: Question) {
   return !!q.match && !q.open && !q.guide && !q.region && !q.stroke && !q.reviewOnly && !q.selfOnly &&

@@ -1,3 +1,4 @@
+import type { HandwritingStroke } from '@rosie/ui'
 import type { SpecialCell } from './types'
 
 // Readings contain no prompt or expected answer. Only the grading step knows the key.
@@ -41,7 +42,7 @@ const similar = ['未末', '土士', '晴睛情清请精蜻', '日目曰白自',
 
 // Check the left 日/目 component independently of the shared 青. Count the vertical,
 // the folded top/right, and the separate horizontal bars. Don't assume stroke order.
-function eyeOrSun(char: string, ink: SpecialCell['strokes']) {
+function eyeOrSun(char: string, ink: readonly HandwritingStroke[]) {
   const count = char === '晴' ? 4 : 5
   if (ink.length !== count + 8) return false
   const bounds = ink.map(line => {
@@ -62,7 +63,7 @@ function eyeOrSun(char: string, ink: SpecialCell['strokes']) {
 
 // For 未/末 and 土/士 the relative lengths of the horizontal strokes are decisive.
 // Abstain on joined, extra, missing, slanted or nearly equal bars.
-function distinct(char: string, ink: SpecialCell['strokes']) {
+export function distinct(char: string, ink: readonly HandwritingStroke[]) {
   if (!similar.some(group => group.includes(char))) return true
   if (char === '晴' || char === '睛') return eyeOrSun(char, ink)
   if (!'未末土士'.includes(char) || ink.length !== ('未末'.includes(char) ? 5 : 3)) return false
