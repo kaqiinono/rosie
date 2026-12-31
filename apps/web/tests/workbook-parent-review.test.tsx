@@ -11,7 +11,6 @@ import { needsReview } from '@/components/workbook-preview/cloudReview'
 vi.mock('@rosie/chinese/parent-reviews', () => ({ sendToParent: vi.fn(), StudentReviews: () => null }))
 vi.mock('@rosie/chinese/writing-options', () => ({ useWritingOptions: () => ({}) }))
 vi.mock('@rosie/chinese', () => import('../../../packages/chinese/src/special/recognizeInk'))
-vi.mock('@rosie/core', () => ({ supabase: {} }))
 vi.mock('@/components/workbook-preview/SentenceBoard', () => ({ default: () => null }))
 vi.mock('@/components/workbook/ReadingExercise', () => ({}))
 
