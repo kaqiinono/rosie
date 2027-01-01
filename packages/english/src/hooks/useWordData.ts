@@ -413,6 +413,29 @@ export function useWordData(user: User | null, opts?: { stage: string | null }) 
     [user, stageRequest],
   )
 
+  const saveWordKeywords = useCallback(async (changes: WordEntry[]) => {
+    if (!user || !changes.length) return
+    if (changes.length > UPSERT_CHUNK) throw new Error('一次最多保存 500 条释义')
+    const rows = changes.map(word => {
+      if (!word.id || word.catalogRevision == null) throw new Error('请刷新词库后重试')
+      return { id: word.id, expected_revision: word.catalogRevision, keywords: word.keywords ?? null }
+    })
+    // Patch only the keywords, leaving the underlying course definition and spelling intact.
+    await writePositions('save', rows)
+    clearCacheForStages(user.id, [...new Set(changes.map(word => stageKey(word.stage)))])
+    wordEntriesStore.invalidate(user.id)
+    try {
+      if (stageRequest) {
+        const words = await fetchStageVocab(user.id, stageRequest.stage)
+        setStageResult(prev => prev?.request === stageRequest ? { request: stageRequest, words } : prev)
+      } else {
+        await wordEntriesStore.ensureLoaded(user.id)
+      }
+    } catch {
+      throw Object.assign(new Error('已保存，请刷新页面'), { code: 'CATALOG_RELOAD' })
+    }
+  }, [user, stageRequest])
+
   const addWords = useCallback(
     async (words: WordEntry[]) => {
       if (!user || !words.length) return
@@ -510,5 +533,5 @@ export function useWordData(user: User | null, opts?: { stage: string | null }) 
 
   const error = isStageScoped ? current?.error ?? null : fullError
   const ready = !!user && !isLoading && !error && (!isStageScoped || !!current?.words)
-  return { vocab, upsertByStage, addWords, updateWord, deleteWord, deleteStage, renameStage, isLoading, ready, error }
+  return { vocab, upsertByStage, saveWordKeywords, addWords, updateWord, deleteWord, deleteStage, renameStage, isLoading, ready, error }
 }

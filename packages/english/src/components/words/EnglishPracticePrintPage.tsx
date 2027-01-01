@@ -1,13 +1,18 @@
 'use client'
 
 import Link from 'next/link'
+import Image from 'next/image'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { getWordMasteryLevel } from '@rosie/core'
+import { getWordMasteryLevel, type WordEntry } from '@rosie/core'
 import { useWordsContext } from '../../WordsContext'
 import {
   buildPracticePrintTitle,
   buildPrintSections,
+  buildPrintPapers,
+  orderWordsForPrint,
+  reorderPrintSections,
+  type PrintPaper,
   parsePrintLessons,
   parsePrintMastery,
   parsePrintTypes,
@@ -18,8 +23,12 @@ import {
   nextPrintSeed,
 } from '../../utils/english-practice-print-helpers'
 import { getFilteredWords, lessonChipTag, letterCount, wordKey } from '../../utils/english-helpers'
+import { usePrintHighlights } from '../../hooks/usePrintHighlights'
+import { definitionId, sizes, type PrintSettings } from '../../utils/print-highlights'
+import { PrintDefinition, type EditDefinition } from './PrintDefinition'
+import { PrintToolbar } from './PrintToolbar'
 import { LinkButton } from '@rosie/ui'
-import { Button } from '@rosie/ui/themes'
+import { Button, TextField } from '@rosie/ui/themes'
 
 /** Minimum width ≈ three short English words; grows for longer phrases. */
 function printFourLineWidthRem(word: string): number {
@@ -36,14 +45,45 @@ function PrintFourLineGrid() {
 }
 
 function PrintQuestionBlock({
-  question,
+  question, settings, edit, illustrations,
 }: {
+  settings: PrintSettings
+  illustrations: ReturnType<typeof usePrintHighlights>['illustrations']
+  edit?: EditDefinition
   question: ReturnType<typeof buildPrintSections>[number]['questions'][number]
 }) {
   const isC = question.type === 'C'
   const isPassage = question.type === 'E'
   const lessonTag = lessonChipTag(question.word.unit, question.word.lesson)
   const vocabType = question.word.vocabType
+
+  function definition(word: WordEntry) {
+    const id = definitionId(word)
+    const marks = settings.marks.get(id) ?? []
+    const picture = settings.pictures.get(id)
+    return (
+      <span className="en-print-definition" style={{ fontSize: `${sizes[settings.size]}pt` }}
+        tabIndex={edit ? undefined : 0}
+        onPaste={event => illustrations.paste(id, event)}>
+        {edit && <span className="en-no-print"><PrintDefinition word={word} marks={marks} edit={edit} /></span>}
+        <span className={edit ? 'hidden print:inline' : undefined}><PrintDefinition word={word} marks={marks} /></span>
+        {picture && (
+          <Image src={picture.image.src} unoptimized alt="释义配图"
+            width={picture.image.naturalWidth} height={picture.image.naturalHeight}
+            className="mt-2 block max-w-full" style={{ width: `${picture.width}pt`, height: 'auto' }} />
+        )}
+        {illustrations.adding && (
+          <span className="en-no-print mt-2 flex flex-wrap items-center gap-2">
+            <TextField.Root size="1" className="max-w-full" aria-label="粘贴释义配图"
+              placeholder={picture ? '粘贴新图替换' : '在此粘贴图片'}
+              value="" onChange={() => {}} autoComplete="off" />
+            {picture && <Button size="1" color="red" variant="soft"
+              onClick={() => illustrations.remove(id)}>移除图片</Button>}
+          </span>
+        )}
+      </span>
+    )
+  }
 
   if (isC) {
     const gridWidthRem = printFourLineWidthRem(question.word.word)
@@ -52,7 +92,7 @@ function PrintQuestionBlock({
         <div className="en-print-spell-row">
           <div className="en-print-spell-def">
             <span className="en-print-qnum">{question.num}.</span>
-            <span className="en-print-spell-prompt">{question.prompt}</span>
+            <span className="en-print-spell-prompt">{definition(question.word)}</span>
             {vocabType && (
               <span
                 className={`en-print-vocab-type en-print-vocab-type-${vocabType.toLowerCase()}`}
@@ -79,7 +119,7 @@ function PrintQuestionBlock({
       <div className="en-print-question-stem">
         <span className="en-print-qnum">{question.num}.</span>
         <span className={`en-print-prompt ${isPassage ? 'en-print-prompt-passage' : ''}`}>
-          {isPassage ? `“${question.prompt}”` : question.prompt}
+          {question.type === 'A' ? definition(question.word) : isPassage ? `“${question.prompt}”` : question.prompt}
         </span>
         {vocabType && (
           <span className={`en-print-vocab-type en-print-vocab-type-${vocabType.toLowerCase()}`}>
@@ -95,7 +135,7 @@ function PrintQuestionBlock({
         {question.options.map((opt) => (
           <div key={opt.label} className="en-print-option">
             <span className="en-print-option-label">{opt.label}.</span>
-            <span className="en-print-option-text">{opt.text}</span>
+            <span className="en-print-option-text">{opt.definition ? definition(opt.definition) : opt.text}</span>
           </div>
         ))}
       </div>
@@ -103,16 +143,18 @@ function PrintQuestionBlock({
   )
 }
 
-function SavePracticePdf({ title, sections }: {
+function SavePracticePdf({ title, papers, settings, zip = false }: {
   title: string
-  sections: ReturnType<typeof buildPrintSections>
+  papers: PrintPaper[]
+  settings: PrintSettings
+  zip?: boolean
 }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
-  const [download, setDownload] = useState<{ url: string; sections: typeof sections } | null>(null)
-  const url = download?.sections === sections ? download.url : ''
+  const [download, setDownload] = useState<{ url: string; papers: PrintPaper[]; settings: PrintSettings } | null>(null)
+  const url = download?.papers === papers && download.settings === settings ? download.url : ''
   const request = useRef(0)
-  const filename = `${sanitizePrintDocumentTitle(title)}.pdf`
+  const filename = `${sanitizePrintDocumentTitle(title)}.${zip ? 'zip' : 'pdf'}`
 
   useEffect(() => {
     setBusy(false)
@@ -121,7 +163,7 @@ function SavePracticePdf({ title, sections }: {
     // cancels in-flight saves when sections change or the page unmounts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     return () => { request.current++ }
-  }, [sections])
+  }, [papers, settings])
   useEffect(() => {
     if (url) return () => URL.revokeObjectURL(url)
   }, [url])
@@ -131,11 +173,11 @@ function SavePracticePdf({ title, sections }: {
     setBusy(true)
     setError(false)
     try {
-      const { createPracticePdf } = await import('../../utils/english-practice-pdf')
-      const pdf = await createPracticePdf(title, sections)
+      const { createPracticePdf, createPracticeZip } = await import('../../utils/english-practice-pdf')
+      const file = await (zip ? createPracticeZip : createPracticePdf)(papers, settings)
       if (request.current !== id) return
-      const href = URL.createObjectURL(pdf)
-      setDownload({ url: href, sections })
+      const href = URL.createObjectURL(file)
+      setDownload({ url: href, papers, settings })
       // Keep a real download link available if the browser requires a fresh tap.
       const link = document.createElement('a')
       link.href = href
@@ -150,10 +192,10 @@ function SavePracticePdf({ title, sections }: {
     }
   }
 
-  if (url) return <LinkButton href={url} download={filename}>下载 PDF</LinkButton>
+  if (url) return <LinkButton href={url} download={filename}>{zip ? '下载 ZIP' : '下载 PDF'}</LinkButton>
   return (
     <Button type="button" size="1" variant="soft" loading={busy} disabled={busy} onClick={save}>
-      {error ? '生成失败，重试' : '保存 PDF'}
+      {error ? '重试' : zip ? '分卷 ZIP' : papers.length > 1 ? '合并 PDF' : '保存 PDF'}
     </Button>
   )
 }
@@ -165,14 +207,17 @@ function parseSeed(raw: string | null): number {
 }
 
 export default function EnglishPracticePrintPage() {
+  const { user } = useWordsContext()
+  const params = useSearchParams()
+  return <PracticePrint key={`${user?.id}-${params.toString()}`} />
+}
+
+function PracticePrint() {
   const { vocab, masteryMap, selStage, setSelStage, isVocabLoading } = useWordsContext()
   const searchParams = useSearchParams()
   const requestedSeed = useMemo(() => parseSeed(searchParams.get('seed')), [searchParams])
   const [printSeed, setPrintSeed] = useState(requestedSeed)
-
-  useEffect(() => {
-    setPrintSeed(requestedSeed)
-  }, [requestedSeed])
+  const [count, setCount] = useState(1)
 
   const stage = searchParams.get('stage') ?? '4A'
 
@@ -211,8 +256,8 @@ export default function EnglishPracticePrintPage() {
   }, [vocab, stage, selUnits, selLessons, selWords, vocabTypes, masteryFilter, masteryMap])
 
   const sections = useMemo(
-    () => buildPrintSections(filteredWords, types, vocab, printSeed),
-    [filteredWords, types, vocab, printSeed],
+    () => buildPrintSections(filteredWords, types, vocab, requestedSeed),
+    [filteredWords, types, vocab, requestedSeed],
   )
 
   const title = useMemo(
@@ -220,6 +265,13 @@ export default function EnglishPracticePrintPage() {
     [stage, selUnits, selLessons, filteredWords.length, types],
   )
 
+  const tools = usePrintHighlights(sections)
+  const papers = useMemo(() => {
+    // Keep the original choices (including marked B definitions) when changing order.
+    const ordered = printSeed === requestedSeed ? sections
+      : reorderPrintSections(sections, orderWordsForPrint(filteredWords, printSeed))
+    return buildPrintPapers(title, ordered, count, printSeed)
+  }, [title, sections, count, printSeed, requestedSeed, filteredWords])
   const questionCount = sections.reduce((n, s) => n + s.questions.length, 0)
   const hasPrintContent = questionCount > 0
 
@@ -231,17 +283,6 @@ export default function EnglishPracticePrintPage() {
       document.title = prev
     }
   }, [title, hasPrintContent])
-
-  const printRequested = useRef(false)
-  useEffect(() => {
-    function afterPrint() {
-      if (!printRequested.current) return
-      printRequested.current = false
-      setPrintSeed(seed => nextPrintSeed(filteredWords, types, vocab, seed))
-    }
-    window.addEventListener('afterprint', afterPrint)
-    return () => window.removeEventListener('afterprint', afterPrint)
-  }, [filteredWords, types, vocab])
 
   if (!stageReady) {
     return (
@@ -268,7 +309,7 @@ export default function EnglishPracticePrintPage() {
   return (
     <div className="en-print-root min-h-screen bg-stone-100">
       <div className="en-no-print border-kid-line sticky top-0 z-50 border-b bg-white">
-        <div className="mx-auto flex h-14 max-w-[900px] items-center gap-2 px-3 sm:px-4">
+        <div className="mx-auto flex min-h-14 max-w-[900px] flex-wrap py-2 items-center gap-2 px-3 sm:px-4">
           <Link
             href="/english/words/practice"
             className="shrink-0 text-sm text-stone-500 no-underline transition hover:text-stone-700"
@@ -276,17 +317,16 @@ export default function EnglishPracticePrintPage() {
             ← 返回
           </Link>
           <h1 className="min-w-0 flex-1 truncate text-center text-sm font-bold text-stone-800">
-            打印预览 · {questionCount} 题
+            {papers.length > 1 ? `每份 ${questionCount} 题` : `打印预览 · ${questionCount} 题`}
           </h1>
-          <SavePracticePdf key={`${searchParams.toString()}-${printSeed}-${questionCount}`} title={title} sections={sections} />
+          <SavePracticePdf title={title} papers={papers} settings={tools.settings} />
+          {papers.length > 1 && <SavePracticePdf title={title} papers={papers} settings={tools.settings} zip />}
           <Button
             type="button"
             onClick={() => {
-              printRequested.current = true
               try {
                 window.print()
               } catch {
-                printRequested.current = false
                 window.alert('当前浏览器无法打开打印面板，请点「保存 PDF」后从文件中打印。')
               }
             }}
@@ -295,33 +335,53 @@ export default function EnglishPracticePrintPage() {
             size="1"
             className="shrink-0"
           >
-            打印
+            {papers.length > 1 ? `打印 ${papers.length} 份` : '打印'}
           </Button>
         </div>
+        <PrintToolbar tools={tools} count={count} actual={papers.length} setCount={setCount}
+          shuffle={() => setPrintSeed(seed => nextPrintSeed(filteredWords, types, vocab, seed))} />
       </div>
 
       <div className="mx-auto max-w-[900px] px-4 py-6 print:max-w-none print:p-0">
-        <div className="en-print-sheet shadow-sticker-sm rounded-lg bg-white p-8 print:rounded-none print:p-0 print:shadow-none">
-          <header className="en-print-doc-header">
-            <h1 className="en-print-doc-title">{title}</h1>
-            <p className="en-print-doc-meta">姓名：____________　　日期：____________</p>
-          </header>
+        {papers.map(paper => (
+          <div key={paper.title} className="en-print-sheet shadow-sticker-sm rounded-lg bg-white p-8 print:rounded-none print:p-0 print:shadow-none">
+            <header className="en-print-doc-header">
+              <h1 className="en-print-doc-title">{paper.title}</h1>
+              <p className="en-print-doc-meta">姓名：____________　　日期：____________</p>
+            </header>
 
-          {sections.map((section) => (
-            <section key={section.type} className="en-print-section">
-              <h2 className="en-print-section-title">{section.title}</h2>
-              {section.questions.map((q) => (
-                <PrintQuestionBlock key={`${section.type}-${q.num}`} question={q} />
-              ))}
-            </section>
-          ))}
-        </div>
+            {paper.sections.map((section) => (
+              <section key={section.type} className="en-print-section">
+                <h2 className="en-print-section-title">{section.title}</h2>
+                {section.questions.map((q) => (
+                  <PrintQuestionBlock key={`${section.type}-${q.num}`} question={q} settings={tools.settings}
+                    edit={tools.edit} illustrations={tools.illustrations} />
+                ))}
+              </section>
+            ))}
+          </div>
+        ))}
       </div>
 
       <style>{`
         .en-print-sheet {
           color: #1c1917;
           font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+        }
+        .en-print-sheet + .en-print-sheet {
+          margin-top: 1.5rem;
+          break-before: page;
+        }
+        .en-print-definition {
+          display: block;
+          line-height: 1.65;
+          overflow-wrap: anywhere;
+        }
+        @media screen {
+          .en-print-definition:focus-visible {
+            outline: 2px solid var(--indigo-8);
+            outline-offset: 4px;
+          }
         }
         .en-print-doc-header {
           margin-bottom: 1.25rem;
@@ -435,6 +495,7 @@ export default function EnglishPracticePrintPage() {
           color: #57534e;
         }
         .en-print-option-text {
+          min-width: 0;
           word-break: break-word;
         }
         .en-print-spell-row {
@@ -506,6 +567,7 @@ export default function EnglishPracticePrintPage() {
             min-height: 0 !important;
             overflow: visible !important;
           }
+          .en-print-sheet + .en-print-sheet { margin-top: 0; }
           .en-print-sheet {
             box-shadow: none !important;
             padding: 0 !important;
@@ -533,13 +595,14 @@ export default function EnglishPracticePrintPage() {
           .en-print-vocab-type-extension { color: #5b21b6 !important; }
         }
 
-        @media (max-width: 640px) {
+        @media screen and (max-width: 640px) {
           .en-print-options { grid-template-columns: 1fr; }
           .en-print-spell-row {
             flex-direction: column;
             align-items: stretch;
           }
           .en-print-spell-grid {
+            min-width: 0;
             width: 100% !important;
           }
         }

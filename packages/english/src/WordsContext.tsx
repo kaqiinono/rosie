@@ -26,6 +26,7 @@ interface WordsContextValue {
   availableStages: string[]
   /** lesson key (`unit::lesson`) → stage; resolves cross-textbook entries. */
   lessonStage: Record<string, string>
+  saveWordKeywords: (changes: WordEntry[]) => Promise<void>
   upsertByStage: (words: WordEntry[]) => Promise<void>
   masteryMap: WordMasteryMap
   recordBatch: (results: WordPracticeResult[]) => void
@@ -119,7 +120,7 @@ export function WordsProvider({
       ? selStage
       : null
 
-  const { vocab, upsertByStage, isLoading: isVocabLoading, ready: vocabReady, error: vocabError } = useWordData(
+  const { vocab, upsertByStage, saveWordKeywords, isLoading: isVocabLoading, ready: vocabReady, error: vocabError } = useWordData(
     user,
     stageMode ? { stage: stageForFetch } : undefined,
   )
@@ -222,7 +223,7 @@ export function WordsProvider({
 
   return (
     <WordsContext.Provider value={{
-      user, vocab, isVocabLoading, availableStages, lessonStage, upsertByStage,
+      user, vocab, isVocabLoading, availableStages, lessonStage, upsertByStage, saveWordKeywords,
       entryScopeIndexReady: stageMode ? !stageIndex.isLoading : vocabReady,
       entryScopeReady: vocabReady && (!stageMode || !stageIndex.isLoading),
       entryScopeError: vocabError || (stageMode ? stageIndex.error : null),

@@ -242,16 +242,17 @@ definitions and pronunciation when AI lookup is unavailable.
 
 `SUPABASE_SERVICE_ROLE_KEY` is also required for `/api/ai/knowledge/ingest` and catalog sync CLI (`pnpm ai:sync-catalog`). Embeddings and STT retain their own credentials and billing. The Chinese textbook explanation path does not require an embedding.
 
-Optional (enables Pexels auto-fill for word images, `/api/word-image`, used by the word-library「自动配图」flow):
+Optional for admin vocabulary photo matching at `/api/word-image`:
 
 ```
 PEXELS_API_KEY=
+ZHIPU_API_KEY=
 SUPABASE_SERVICE_ROLE_KEY=
 ```
 
-`SUPABASE_SERVICE_ROLE_KEY` is also used by `/api/forgot-password`. Both keys are server-only —
-never expose them with a `NEXT_PUBLIC_` prefix. If `PEXELS_API_KEY` or `SUPABASE_SERVICE_ROLE_KEY`
-is unset, `/api/word-image` returns 503 (`no_pexels_key` / `no_service_role`).
+Keep all three keys server-only. Matching requires all three. Manual upload and clear
+work without the Pexels and Zhipu keys. `SUPABASE_SERVICE_ROLE_KEY` is also used by
+`/api/forgot-password`.
 
 API rate limiting uses `public.check_api_rate_limit` from migration `0006` with service-role-only
 execution. Middleware stores only a SHA-256 identity hash and falls back to an instance-local
@@ -336,7 +337,12 @@ successful server-side verification of the current user's parent PIN.
 `/setting/calc` manages named口算策略. A user may create multiple strategies, but at most one is
 enabled; that enabled row is the default used by normal口算 and direct entry from 今日计划.
 - `/admin/words` — word-library (vocabulary) CRUD: stage = 词库, per-row add/edit/delete, single add (with AI auto-fill), and batch add (xlsx upload + paste). Uses `useWordData`'s per-row mutations (`addWords`/`updateWord`/`deleteWord`/`deleteStage`/`renameStage`), NOT the destructive `upsertByStage`.
-- `/admin/word-images` — Pexels auto-match + match-score review / replace / upload for vocabulary illustrations (Baidu project folder `word-images`).
+- `/admin/word-images` — 管理员补齐缺图或逐词换图。服务端从 `vocabulary_positions` 读取中英文释义和例句，
+  用 `glm-4.7-flash` 生成搜索词，手动改词时首轮优先用指定词。每轮从 Pexels 取最多 8 张候选，
+  将候选预览和词义交给 `glm-4.6v-flash`，只保存通过儿童适宜性筛选且至少 80 分的最高分图片。
+  无合格项时换词重搜一次，仍无匹配则保留原图并在本次页面标记待人工处理。无付费后备。
+  配图沿用管理接口限流，不占用学习对话额度。人工上传的图片不参与自动替换，包括强制批量操作。
+  选图前读取版本号，写入时校验，图片存共享网盘 `word-images`。
 - `/admin/word-audit` — read-only data audit
 - `/admin/english/writing-coach` — manual assessment of the writing coach on fixed G1–G6
   samples. Only an explicit run uses the administrator's shared AI allowance.

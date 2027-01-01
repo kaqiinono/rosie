@@ -23,28 +23,6 @@ export function wordImageStoragePath(
   return `${stage}/${u}/${l}/${slugWord(word)}.jpg`
 }
 
-export function buildPexelsQuery(word: string, explanation: string): string {
-  const core = word.replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim()
-  const stop = new Set(['the','a','an','to','of','or','and','for','in','on','with','that','which','who','is','are','be','by','from','as','at','it','its'])
-  const extras = explanation
-    .toLowerCase()
-    .replace(/[^a-z\s]/g, ' ')
-    .split(/\s+/)
-    .filter((w) => w.length > 3 && !stop.has(w))
-    .slice(0, 3)
-  return [core, ...extras].filter(Boolean).join(' ').slice(0, 100)
-}
-
-export function scorePexelsCandidate(alt: string, query: string, rankIndex: number): number {
-  const base = Math.max(40, 90 - rankIndex * 8)
-  const tokens = query.toLowerCase().split(/\s+/).filter((t) => t.length > 2)
-  const altL = (alt || '').toLowerCase()
-  let hits = 0
-  for (const t of tokens) if (altL.includes(t)) hits++
-  const boost = tokens.length ? Math.round((hits / tokens.length) * 25) : 0
-  return Math.min(100, base + boost)
-}
-
 export function getWordImagePublicUrl(imagePath: string): string {
   return projectMediaUrl(WORD_IMAGES_BUCKET, imagePath)
 }

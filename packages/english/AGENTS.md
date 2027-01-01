@@ -348,6 +348,13 @@ primitive with a normalized initial region and inline preview. No direct exams/E
   `ImmersiveMode`. A–F can be selected together. `word-rounds/practice-questions.ts` skips
   unavailable formats per word and keeps the original D/F material for retries.
   Printing continues to use A/B/C/E only.
+  打印预览中，A、C 的题干和 B 的释义选项共用词条标记。底色、线型、线色可独立选择，
+  预览、浏览器打印和 PDF 共用这些设置。重新打乱与分卷保留原题、选项和标记，
+  在各词汇分组内打乱题序并去重。
+  仅管理员主动保存时才通过 `write_vocabulary_positions` 按 ID 和版本更新关键词及颜色。
+  词库按短语匹配，优先保存底色，无底色时保存线色。具体标记位置和线型只保留在当前打印页。
+  「配图」按词条在释义下粘贴、替换或移除一张图片。配图只保存在当前页面内存中，
+  打印、PDF 和分卷共用，粘贴不改变题序，保存关键词不上传配图。
 - At `/english/words/practice` the optional 按等级出题 switch defaults off. Enabling it
   defaults to Auto. `word-rounds/level-practice.ts` loads fresh shared levels on start and
   replay and issues one required exercise per verified identity. Hide individual Lv0

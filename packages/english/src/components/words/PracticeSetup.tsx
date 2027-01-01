@@ -96,7 +96,7 @@ export default function PracticeSetup({
 
       <div className="flex flex-col gap-4">
         {onStartByLevel && (
-          <SettingRow inline label={<label htmlFor={levelSwitchId}>按等级出题</label>}>
+          <SettingRow inline label={<label htmlFor={levelSwitchId}>等级</label>}>
             <Switch id={levelSwitchId} checked={byLevel} onCheckedChange={setByLevel} disabled={loading} color="red" size="3" />
             <span aria-hidden className="text-sm text-[var(--wm-text-dim)]">{byLevel ? '开' : '关'}</span>
           </SettingRow>
@@ -181,7 +181,7 @@ export default function PracticeSetup({
           </div>
         </SettingRow>
 
-        <SettingRow inline label={<label htmlFor={previewSwitchId}>预览卡片</label>}>
+        <SettingRow inline label={<label htmlFor={previewSwitchId}>预览</label>}>
           <Switch id={previewSwitchId} checked={preview} onCheckedChange={setPreview} color="red" size="3" />
           <span aria-hidden className="text-sm text-[var(--wm-text-dim)]">{preview ? '开' : '关'}</span>
         </SettingRow>

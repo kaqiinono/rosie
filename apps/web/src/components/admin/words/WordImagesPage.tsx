@@ -11,6 +11,28 @@ import { FormSelect, StickerCard } from '@rosie/ui'
 
 type SortMode = 'score-asc' | 'score-desc' | 'word'
 
+const imageErrors: Record<string, string> = {
+  no_match: '两轮搜索都没有合格图片，请改词重搜或手动上传',
+  upload_protected: '已保留手动上传的图片',
+  already_matched: '已有配图，已跳过',
+  image_changed: '图片已更改，请刷新后再操作',
+  no_zhipu_key: '未配置智谱 API 密钥',
+  no_pexels_key: '未配置 Pexels API 密钥',
+  no_service_role: '未配置配图保存权限',
+  glm_busy: '智谱请求受限，请稍后重试',
+  glm_unavailable: '智谱服务暂不可用，请稍后重试',
+  glm_invalid: '智谱返回的搜索词或评分无效，请重试',
+  pexels_busy: 'Pexels 搜索次数已达上限，请稍后重试',
+  pexels_unavailable: 'Pexels 搜索暂不可用',
+  too_many_requests: '请求过于频繁，请稍后重试',
+}
+
+class ImageRequestError extends Error {
+  constructor(readonly code: string, readonly status: number) {
+    super(imageErrors[code] ?? code)
+  }
+}
+
 async function authHeaders(): Promise<HeadersInit> {
   const { data } = await supabase.auth.getSession()
   const token = data.session?.access_token
@@ -26,14 +48,14 @@ async function postWordImage(body: Record<string, unknown>) {
     body: JSON.stringify(body),
   })
   const json = (await res.json()) as Record<string, unknown>
-  if (!res.ok) throw new Error(typeof json.error === 'string' ? json.error : `HTTP ${res.status}`)
+  if (!res.ok) throw new ImageRequestError(typeof json.error === 'string' ? json.error : `HTTP ${res.status}`, res.status)
   return json
 }
 
 function scoreColor(score: number | undefined): string {
   if (score == null) return 'bg-slate-200'
   if (score < 50) return 'bg-red-400'
-  if (score < 75) return 'bg-amber-400'
+  if (score < 80) return 'bg-amber-400'
   return 'bg-emerald-400'
 }
 
@@ -98,6 +120,7 @@ function WordImagesPageInner({ user }: { user: User }) {
   const [message, setMessage] = useState<string | null>(null)
   const [messageTone, setMessageTone] = useState<'ok' | 'err'>('ok')
   const [queryEdits, setQueryEdits] = useState<Record<string, string>>({})
+  const [needsReview, setNeedsReview] = useState<Record<string, boolean>>({})
   /** Bust browser/CDN cache when Storage path is reused (upsert). */
   const [imageBust, setImageBust] = useState<Record<string, number>>({})
   const [preview, setPreview] = useState<{ src: string; word: string } | null>(null)
@@ -150,14 +173,16 @@ function WordImagesPageInner({ user }: { user: User }) {
 
   /** API already wrote DB — only sync local store (avoid a second client update). */
   const patchStore = (original: WordEntry, patch: Partial<WordEntry>) => {
-    const updated = { ...original, ...patch }
+    const key = entryKey(original)
+    setNeedsReview((prev) => ({ ...prev, [key]: false }))
+    setQueryEdits((prev) => ({ ...prev, [key]: patch.imageMatchQuery ?? '' }))
     wordEntriesStore.patchSessionData(user.id, (prev) =>
       prev.map((x) =>
         x.unit === original.unit &&
         x.lesson === original.lesson &&
         x.word === original.word &&
         (x.stage ?? '') === (original.stage ?? '')
-          ? updated
+          ? { ...x, ...patch }
           : x,
       ),
     )
@@ -197,6 +222,8 @@ function WordImagesPageInner({ user }: { user: User }) {
 
     let ok = 0
     let fail = 0
+    let review = 0
+    let skipped = rows.length - targets.length
     try {
       for (let i = 0; i < targets.length; i++) {
         const w = targets[i]!
@@ -209,7 +236,7 @@ function WordImagesPageInner({ user }: { user: User }) {
             unit: w.unit,
             lesson: w.lesson,
             word: w.word,
-            explanation: w.explanation,
+            onlyMissing: true,
           })
           patchStore(w, {
             imagePath: json.imagePath as string,
@@ -220,18 +247,26 @@ function WordImagesPageInner({ user }: { user: User }) {
           })
           bustImage(w)
           ok++
-        } catch {
-          fail++
+        } catch (error) {
+          if (error instanceof ImageRequestError && error.code === 'no_match') {
+            setNeedsReview((prev) => ({ ...prev, [entryKey(w)]: true }))
+            review++
+          } else if (error instanceof ImageRequestError && ['already_matched', 'upload_protected'].includes(error.code)) {
+            skipped++
+          } else if (error instanceof ImageRequestError && (error.status === 429 || error.status === 503 ||
+            error.status === 401 || error.status === 403 || error.code === 'pexels_unavailable')) {
+            showErr(`批量中止于 ${w.word}，已成功 ${ok}，待人工处理 ${review}。${error.message}`)
+            return
+          } else {
+            fail++
+          }
         }
         setBatchProgress({ done: i + 1, total: targets.length, word: w.word })
         showOk(`配图中：${i + 1}/${targets.length} · ${w.word}`)
       }
-      const skipped = rows.length - targets.length
-      showOk(
-        `批量完成：成功 ${ok}，失败 ${fail}` +
-          (skipped > 0 ? `，跳过 ${skipped}` : '') +
-          `（共 ${targets.length} 需配图）`,
-      )
+      const summary = `批量完成，成功 ${ok}，待人工处理 ${review}，失败 ${fail}，跳过 ${skipped}`
+      if (fail) showErr(summary)
+      else showOk(summary)
     } catch (e) {
       showErr(`批量失败：${(e as Error).message}`)
     } finally {
@@ -240,7 +275,8 @@ function WordImagesPageInner({ user }: { user: User }) {
     }
   }
 
-  const rematch = async (w: WordEntry, opts?: { query?: string; next?: boolean }) => {
+  const rematch = async (w: WordEntry, query?: string) => {
+    if (w.imageSource === 'upload') return
     setBusy(true)
     setMessage(null)
     try {
@@ -250,9 +286,7 @@ function WordImagesPageInner({ user }: { user: User }) {
         unit: w.unit,
         lesson: w.lesson,
         word: w.word,
-        explanation: w.explanation,
-        query: opts?.query,
-        excludePexelsIds: opts?.next && w.imagePexelsId ? [w.imagePexelsId] : undefined,
+        query,
       })
       patchStore(w, {
         imagePath: json.imagePath as string,
@@ -264,6 +298,9 @@ function WordImagesPageInner({ user }: { user: User }) {
       bustImage(w)
       showOk(`已更新：${w.word}`)
     } catch (e) {
+      if (e instanceof ImageRequestError && e.code === 'no_match') {
+        setNeedsReview((prev) => ({ ...prev, [entryKey(w)]: true }))
+      }
       showErr(`${w.word} 失败：${(e as Error).message}`)
     } finally {
       setBusy(false)
@@ -406,7 +443,7 @@ function WordImagesPageInner({ user }: { user: User }) {
                 ? `配图中 ${batchProgress.done}/${batchProgress.total}`
                 : busy
                   ? '处理中…'
-                  : '为当前列表自动配图'}
+                  : 'AI 补齐缺图'}
             </Button>
           </div>
         </div>
@@ -426,6 +463,7 @@ function WordImagesPageInner({ user }: { user: User }) {
       <main className="mx-auto grid max-w-6xl grid-cols-1 gap-4 p-4 sm:grid-cols-2 lg:grid-cols-3">
         {rows.map((w) => {
           const k = entryKey(w)
+          const uploaded = w.imageSource === 'upload'
           const q = queryEdits[k] ?? w.imageMatchQuery ?? ''
           const bust = imageBust[k]
           const base = w.imagePath ? getWordImagePublicUrl(w.imagePath) : ''
@@ -496,9 +534,15 @@ function WordImagesPageInner({ user }: { user: User }) {
                 {w.chineseDef && (
                   <p className="line-clamp-1 text-[12px] text-slate-400">{w.chineseDef}</p>
                 )}
+                {uploaded ? (
+                  <p className="text-xs font-bold text-emerald-800">手动上传，AI 配图会跳过。清除后可重新配图。</p>
+                ) : needsReview[k] && (
+                  <p className="text-xs font-bold text-amber-800">待人工处理，未找到合格图片。请改词重搜或上传。</p>
+                )}
                 <label className="block text-[10px] font-bold tracking-wide text-slate-400 uppercase">
                   搜索词
                   <TextField.Root
+                    disabled={busy || uploaded}
                     value={q}
                     onChange={(e) => setQueryEdits((prev) => ({ ...prev, [k]: e.target.value }))}
                     placeholder="改词后点重搜"
@@ -509,18 +553,18 @@ function WordImagesPageInner({ user }: { user: User }) {
                 <div className="mt-auto grid grid-cols-2 gap-1.5 pt-1 @min-[17.5rem]:grid-cols-4">
                   <Button
                     type="button"
-                    disabled={busy}
-                    onClick={() => void rematch(w, { next: true })}
+                    disabled={busy || uploaded}
+                    onClick={() => void rematch(w)}
                     variant="outline"
                     color="gray"
                     size="1"
                   >
-                    换一张
+                    {w.imagePath ? '换一张' : 'AI 配图'}
                   </Button>
                   <Button
                     type="button"
-                    disabled={busy || !q.trim()}
-                    onClick={() => void rematch(w, { query: q.trim() })}
+                    disabled={busy || uploaded || !q.trim()}
+                    onClick={() => void rematch(w, q.trim())}
                     variant="soft"
                     color="indigo"
                     size="1"

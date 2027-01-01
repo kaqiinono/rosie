@@ -1,10 +1,12 @@
 import type { MasteryLevel, QuizType, WordEntry, WordVocabType } from '@rosie/core'
 import { buildQuizOptions, normalizeQuizTypes, shuffle } from './english-helpers'
+import { rng } from './seededShuffle'
 import { blankWordInSentence, findPassage, findSentenceForWord } from './reading-data'
 
 export type EnglishPrintOption = {
   label: string
   text: string
+  definition?: WordEntry
 }
 
 export type EnglishPrintQuestion = {
@@ -178,6 +180,7 @@ export function buildPrintSections(
           options: options.map((o, idx) => ({
             label: ['A', 'B', 'C', 'D'][idx] ?? String(idx + 1),
             text: o.explanation,
+            definition: o,
           })),
         }
       }
@@ -228,23 +231,60 @@ function printQuestionOrder(sections: EnglishPrintSection[]): string {
 export function nextPrintSeed(
   words: WordEntry[],
   types: QuizType[],
-  vocabPool: WordEntry[],
+  _vocabPool: WordEntry[],
   currentSeed: number,
 ): number {
-  const currentOrder = printQuestionOrder(
-    buildPrintSections(words, types, vocabPool, currentSeed),
-  )
+  // Other formats include every word. Only an E-only paper can omit positions.
+  const passageOnly = types.length === 1 && types[0] === 'E'
+  const eligible = passageOnly ? new Set(words.filter(isEligibleForPassage)) : null
+  const order = (seed: number) => orderWordsForPrint(words, seed).filter(word => !eligible || eligible.has(word))
+  const currentOrder = order(currentSeed)
   const seedStep = 0x9e3779b9
 
   for (let attempt = 1; attempt <= 64; attempt++) {
     const candidate = (currentSeed + seedStep * attempt) >>> 0
-    const candidateOrder = printQuestionOrder(
-      buildPrintSections(words, types, vocabPool, candidate),
-    )
-    if (candidateOrder !== currentOrder) return candidate
+    if (order(candidate).some((word, i) => word !== currentOrder[i])) return candidate
   }
 
   // A different order is impossible when every printable priority group has
-  // at most one word. Still advance the seed so option ordering may vary.
-  return (currentSeed + seedStep) >>> 0
+  // at most one word. Retain the preview and any existing download.
+  return currentSeed
+}
+
+export type PrintPaper = { title: string; sections: EnglishPrintSection[] }
+
+export function reorderPrintSections(sections: EnglishPrintSection[], order: WordEntry[]) {
+  const rank = new Map(order.map((word, i) => [word, i]))
+  let num = 0
+  return sections.map(section => ({
+    ...section,
+    questions: [...section.questions]
+      .sort((a, b) => rank.get(a.word)! - rank.get(b.word)!)
+      .map(q => ({ ...q, num: ++num })),
+  }))
+}
+
+/** Shuffle the same questions and choices, keeping each vocabulary group together.
+ * The longest section contains every printable word (E can be a subset). */
+export function buildPrintPapers(title: string, sections: EnglishPrintSection[], count: number, seed: number): PrintPaper[] {
+  if (!sections.length) return []
+  const base = sections.reduce((a, b) => a.questions.length >= b.questions.length ? a : b)
+  const groups = PRINT_VOCAB_TYPE_ORDER.map(type =>
+    base.questions.filter(q => q.word.vocabType === type).map(q => q.word),
+  )
+  const papers = [sections]
+  const seen = new Set([printQuestionOrder(sections)])
+  const random = rng(seed)
+  for (let attempt = 0; papers.length < count && attempt < 100; attempt++) {
+    const order = groups.flatMap(group => shuffle(group, random() * 0x100000000))
+    const candidate = reorderPrintSections(sections, order)
+    const key = printQuestionOrder(candidate)
+    if (seen.has(key)) continue
+    seen.add(key)
+    papers.push(candidate)
+  }
+  return papers.map((questions, i) => ({
+    title: papers.length > 1 ? `${title} · ${String.fromCharCode(65 + i)} 卷` : title,
+    sections: questions,
+  }))
 }

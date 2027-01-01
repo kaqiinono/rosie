@@ -3,14 +3,13 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { deleteProjectMedia, storeProjectMedia } from '@/lib/project-media'
 import { forbiddenResponse, requireAdminFromRequest } from '@/lib/api-auth'
+import { selectPhoto, WordImageError } from './select-photo'
 // Deliberately NOT importing from the `@rosie/english` barrel — that pulls in
 // `english.css` plus every client component in the package. Import the pure
 // helper module directly so this server route stays free of client bundles.
 import {
   WORD_IMAGES_BUCKET,
   wordImageStoragePath,
-  buildPexelsQuery,
-  scorePexelsCandidate,
 } from '../../../../../../packages/english/src/utils/word-image'
 
 export const runtime = 'nodejs'
@@ -47,22 +46,11 @@ async function removeProjectWordImage(path: string) {
   await deleteProjectMedia(WORD_IMAGES_BUCKET, path).catch(() => undefined)
 }
 
-interface PexelsPhoto {
-  id: number
-  alt?: string
-  src?: { large?: string; medium?: string; original?: string }
-}
-
-interface PexelsSearchResponse {
-  photos?: PexelsPhoto[]
-}
-
 interface WordRow {
   stage: string | null
   unit: string
   lesson: string
   word: string
-  explanation: string | null
   image_source: string | null
   image_path: string | null
 }
@@ -72,7 +60,8 @@ interface MatchParams {
   unit: string
   lesson: string
   word: string
-  explanation: string
+  onlyMissing?: boolean
+  signal: AbortSignal
   query?: string
   excludePexelsIds?: string[]
 }
@@ -84,54 +73,21 @@ interface MatchResult {
   imagePexelsId: string
 }
 
-class WordImageError extends Error {
-  status: number
-  constructor(message: string, status = 500) {
-    super(message)
-    this.status = status
-  }
-}
-
-async function searchPexels(
-  query: string,
-  excludeIds: Set<string>,
-): Promise<{ photo: PexelsPhoto; rankIndex: number } | null> {
-  const apiKey = process.env.PEXELS_API_KEY
-  if (!apiKey) throw new WordImageError('no_pexels_key', 503)
-
-  let resp: Response
-  try {
-    resp = await fetch(
-      `https://api.pexels.com/v1/search?query=${encodeURIComponent(query)}&per_page=8`,
-      {
-        headers: { Authorization: apiKey },
-      },
-    )
-  } catch {
-    throw new WordImageError('pexels_network_error', 502)
-  }
-  if (!resp.ok) throw new WordImageError(`pexels_error_${resp.status}`, 502)
-
-  const data = (await resp.json()) as PexelsSearchResponse
-  const photos = data.photos ?? []
-  for (let i = 0; i < photos.length; i++) {
-    const photo = photos[i]
-    if (excludeIds.has(String(photo.id))) continue
-    return { photo, rankIndex: i }
-  }
-  return null
-}
-
 async function activeImagePosition(
   admin: SupabaseClient, stage: string, unit: string, lesson: string, word: string,
 ) {
-  let query = admin.from('vocabulary_positions').select('id,catalog_revision,image_path')
+  let query = admin.from('vocabulary_positions')
+    .select('id,catalog_revision,image_path,image_source,image_pexels_id,display_explanation,display_chinese_def,example')
     .eq('unit', unit).eq('lesson', lesson).eq('word', word)
   query = stage ? query.eq('stage', stage) : query.is('stage', null)
   const { data, error } = await query.maybeSingle()
   if (error) throw new WordImageError(`db_query_failed: ${error.message}`, 500)
   if (!data) throw new WordImageError('not_found', 404)
-  return data as { id: string; catalog_revision: number; image_path: string | null }
+  return data as {
+    id: string; catalog_revision: number; image_path: string | null
+    image_source: string | null; image_pexels_id: string | null
+    display_explanation: string | null; display_chinese_def: string | null; example: string | null
+  }
 }
 
 async function saveImagePosition(
@@ -147,36 +103,40 @@ async function saveImagePosition(
     p_action: 'save',
     p_rows: [{ id: position.id, expected_revision: position.catalog_revision, ...fields }],
   })
-  if (error) throw new WordImageError(`db_update_failed: ${error.message}`, error.code === '40001' ? 409 : 500)
+  if (error?.code === '40001') throw new WordImageError('image_changed', 409)
+  if (error) throw new WordImageError(`db_update_failed: ${error.message}`, 500)
 }
 
 async function matchOne(admin: SupabaseClient, params: MatchParams): Promise<MatchResult> {
-  const { stage, unit, lesson, word, explanation, excludePexelsIds } = params
-  const query = params.query?.trim() || buildPexelsQuery(word, explanation)
-  const excludeSet = new Set((excludePexelsIds ?? []).map((id) => String(id)))
-
-  const found = await searchPexels(query, excludeSet)
-  if (!found) throw new WordImageError('no_match', 404)
-  const { photo, rankIndex } = found
-
-  const score = scorePexelsCandidate(photo.alt ?? '', query, rankIndex)
-  const imageUrl = photo.src?.large || photo.src?.medium || photo.src?.original
-  if (!imageUrl) throw new WordImageError('no_image_url', 502)
-
-  let imgResp: Response
-  try {
-    imgResp = await fetch(imageUrl)
-  } catch {
-    throw new WordImageError('download_network_error', 502)
-  }
-  if (!imgResp.ok) throw new WordImageError('download_failed', 502)
-  const bytes = await imgResp.arrayBuffer()
-
+  const { stage, unit, lesson, word, signal } = params
+  // Keep this revision through the entire search so a concurrent upload wins.
   const position = await activeImagePosition(admin, stage, unit, lesson, word)
+  if (position.image_source === 'upload') throw new WordImageError('upload_protected', 409)
+  if (params.onlyMissing && position.image_path) throw new WordImageError('already_matched', 409)
+  const seen = new Set(params.excludePexelsIds)
+  if (position.image_pexels_id) seen.add(String(position.image_pexels_id))
+  const { photo, score, query } = await selectPhoto({
+    word, explanation: position.display_explanation, chineseDef: position.display_chinese_def,
+    example: position.example,
+  }, seen, signal, params.query)
+
+  let bytes: ArrayBuffer
+  try {
+    const response = await fetch(photo.url, {
+      redirect: 'error', signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
+    })
+    if (!response.ok || !response.headers.get('content-type')?.startsWith('image/')) {
+      throw new WordImageError('download_failed', 502)
+    }
+    bytes = await response.arrayBuffer()
+  } catch {
+    throw new WordImageError('download_failed', 502)
+  }
+  if (!bytes.byteLength) throw new WordImageError('download_failed', 502)
   const path = newImagePath(stage, unit, lesson, word, 'jpg')
   await saveProjectWordImage(path, new Uint8Array(bytes))
 
-  const imagePexelsId = String(photo.id)
+  const imagePexelsId = photo.id
   try {
     await saveImagePosition(admin, position, {
       image_path: path, image_match_score: score, image_match_query: query,
@@ -204,10 +164,11 @@ async function handleBatch(
   stage: string,
   unit: string,
   force: boolean,
+  signal: AbortSignal,
 ): Promise<BatchResultItem[]> {
   let query = admin
     .from('vocabulary_positions')
-    .select('stage, unit, lesson, word, explanation, image_source, image_path')
+    .select('stage, unit, lesson, word, image_source, image_path')
     .eq('unit', unit)
   query = stage ? query.eq('stage', stage) : query.is('stage', null)
   const { data, error } = await query
@@ -217,7 +178,7 @@ async function handleBatch(
   const results: BatchResultItem[] = []
 
   for (const row of rows) {
-    if (!force && (row.image_source === 'upload' || row.image_path)) {
+    if (row.image_source === 'upload' || (!force && row.image_path)) {
       results.push({ word: row.word, ok: true, imagePath: row.image_path ?? undefined })
       continue
     }
@@ -227,7 +188,8 @@ async function handleBatch(
         unit: row.unit,
         lesson: row.lesson,
         word: row.word,
-        explanation: row.explanation ?? '',
+        onlyMissing: !force,
+        signal,
       })
       results.push({
         word: row.word,
@@ -236,6 +198,7 @@ async function handleBatch(
         imageMatchScore: result.imageMatchScore,
       })
     } catch (err) {
+      if (signal.aborted || (err instanceof WordImageError && err.status === 429)) throw err
       results.push({
         word: row.word,
         ok: false,
@@ -252,6 +215,7 @@ async function handleClear(
 ): Promise<void> {
   const { stage, unit, lesson, word } = params
   const position = await activeImagePosition(admin, stage, unit, lesson, word)
+  if (params.imagePath !== position.image_path) throw new WordImageError('image_changed', 409)
   await saveImagePosition(admin, position, {
     image_path: null, image_match_score: null, image_match_query: null,
     image_source: null, image_pexels_id: null,
@@ -329,8 +293,9 @@ export async function POST(req: NextRequest) {
 
   const action = body.action
 
-  if (!process.env.PEXELS_API_KEY && (action === 'match' || action === 'batch')) {
-    return NextResponse.json({ error: 'no_pexels_key' }, { status: 503 })
+  if (action === 'match' || action === 'batch') {
+    if (!process.env.PEXELS_API_KEY?.trim()) return NextResponse.json({ error: 'no_pexels_key' }, { status: 503 })
+    if (!process.env.ZHIPU_API_KEY?.trim()) return NextResponse.json({ error: 'no_zhipu_key' }, { status: 503 })
   }
   const admin = getAdminClient()
   if (!admin) {
@@ -368,7 +333,6 @@ export async function POST(req: NextRequest) {
       const unit = str(body.unit)
       const lesson = str(body.lesson)
       const word = str(body.word)
-      const explanation = str(body.explanation)
       if (!unit || !lesson || !word) {
         return NextResponse.json({ error: 'bad_request' }, { status: 400 })
       }
@@ -377,7 +341,8 @@ export async function POST(req: NextRequest) {
         unit,
         lesson,
         word,
-        explanation,
+        onlyMissing: body.onlyMissing === true,
+        signal: req.signal,
         query: typeof body.query === 'string' ? body.query : undefined,
         excludePexelsIds: strArray(body.excludePexelsIds),
       })
@@ -398,7 +363,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'bad_request' }, { status: 400 })
       }
       const force = body.force === true
-      const results = await handleBatch(admin, stage, unit, force)
+      const results = await handleBatch(admin, stage, unit, force, req.signal)
       return NextResponse.json({ ok: true, results })
     }
 
