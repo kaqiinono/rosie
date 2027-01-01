@@ -27,7 +27,7 @@ export type {
 export { useChineseBookLessons } from './hooks/useChineseBookLessons'
 export { useChineseSpecialPlans, chineseSpecialPlanProgressStore } from './special/plans'
 export { specialPracticeHref } from './special/selection'
-export { recognizeInk, matchesInkStrokeCount } from './special/recognizeInk'
+export { recognizeInk, matchesInkStrokeCount, verifyOrderedInk, inspectOrderedInk, type InkInspection } from './special/recognizeInk'
 export {
   useChineseRoadmapPlan,
   chineseRoadmapPlansStore,

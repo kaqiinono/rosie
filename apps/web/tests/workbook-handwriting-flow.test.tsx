@@ -7,9 +7,15 @@ import { assess, cells, fresh, visibleText, type Entry } from '@/components/work
 import type { Sheet } from '@/components/workbook-preview/sheets'
 
 const { read, rpc } = vi.hoisted(() => ({ read: vi.fn(), rpc: vi.fn() }))
-vi.mock('@rosie/chinese', () => ({
-  matchesInkStrokeCount: async (char: string, count: number) => count === (char === '非' ? 8 : char === '常' ? 11 : 4),
-}))
+vi.mock('@rosie/chinese', () => {
+  const countOf = (char: string) => char === '非' ? 8 : char === '常' ? 11 : 4
+  return {
+    matchesInkStrokeCount: async (char: string, count: number) => count === countOf(char),
+    inspectOrderedInk: async (char: string, strokes: readonly unknown[]) =>
+      strokes.length === countOf(char) ? { result: 'match' } :
+        { result: 'uncertain', reason: 'count', expectedCount: countOf(char) },
+  }
+})
 vi.mock('@/components/workbook-preview/recognition', () => ({
   recognizeField: async (_: unknown, kind: string, entries: (Entry | undefined)[]) =>
     entries.map(a => {

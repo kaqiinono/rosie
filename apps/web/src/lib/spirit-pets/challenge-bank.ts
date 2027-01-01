@@ -1,5 +1,4 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { hardWordKey } from '@rosie/english/utils/hard-words'
 import { conceptKeyOf } from '@rosie/calc/utils/spirit-questions'
 import type { Subject } from '../spirit-pets'
 import { chineseFavorites, type ChineseFavorites } from './challenge-chinese-favorites'
@@ -18,6 +17,11 @@ export type Bank = { db: SupabaseClient; owner: string; pool: Pool; rule: Rule; 
 export async function readSettings(db: SupabaseClient, owner: string): Promise<Settings> {
   const { data, error } = await db.from('spirit_challenge_settings').select('revision,rules').eq('user_id', owner).maybeSingle()
   if (error) throw error
+  // Old vocabulary filters are still present in saved family settings.
+  const filters = data?.rules.english.filters
+  if (filters?.wordKind?.some((id: string) => !['E','F'].includes(id))) {
+    filters.wordKind = filters.wordKind.every((id: string) => id === '例句填空') ? ['F'] : []
+  }
   return data ?? { rules: defaults(), revision: null }
 }
 
@@ -46,7 +50,7 @@ export async function catalogFor(db: SupabaseClient, owner: string, subject: Sub
   return catalog
 }
 
-async function candidates(bank: Bank, subject: Subject, chinese?: ChineseFavorites) {
+async function candidates(bank: Bank, subject: Subject, aliases: Map<string,string>, chinese?: ChineseFavorites) {
   const { pool, rule } = bank
   if (subject === 'calc') return (await import('./challenge-calc')).calcBank(bank)
   const custom = rule.sources.length > 0
@@ -65,11 +69,11 @@ async function candidates(bank: Bank, subject: Subject, chinese?: ChineseFavorit
         label: [p.finalQ,p.finalUnit].filter(Boolean).join(' · '), hint: '圈出已知条件，想想先求什么，再列式。' })
     }
   }
+  if (subject === 'english') return (await import('./challenge-english')).englishBank(bank,aliases)
   if (!custom && subject !== 'math') {
     return (await questions(pool, subject, false, chinese?.keys)).map(q => ({ ...q,
-      topic: subject === 'english' ? hardWordKey(q.kind === 'choice' ? q.prompt : q.answer) : q.key.split('::').slice(0,-1).join('::') }))
+      topic: q.key.split('::').slice(0,-1).join('::') }))
   }
-  if (subject === 'english') return (await import('./challenge-english')).englishBank(bank)
   if (subject === 'chinese') items.push(...await (await import('./challenge-chinese')).chineseBank(bank,chinese))
   if (rule.sources.includes('workbook')) items.push(...await (await import('./challenge-workbook')).workbookBank(bank, subject))
   return items
@@ -121,13 +125,13 @@ export async function challengeBank(db: SupabaseClient, owner: string, subject: 
   ])
   if (error) throw error
   const bank: Bank = { db, owner, pool, rule, evidence: data }
-  const items = await candidates(bank,subject,chinese)
+  const aliases = subject === 'chinese' && rule.sources.length
+    ? (await import('./challenge-workbook')).dictationAliases(bank.evidence) : new Map<string,string>()
+  const items = await candidates(bank,subject,aliases,chinese)
   chinese?.matchSounds(items)
   if (subject === 'english' && (!rule.sources.length || rule.sources.includes('words'))) {
     await (await import('./challenge-english')).addSavedWords(bank,items)
   }
-  const aliases = subject === 'chinese' && rule.sources.length
-    ? (await import('./challenge-workbook')).dictationAliases(bank.evidence) : new Map<string,string>()
   // Native Chinese favorites affect selection only. The challenge star has its own save/remove action.
   return { ...rank(bank,subject,items,aliases,chinese?.keys), favorites: bank.evidence.favorites }
 }

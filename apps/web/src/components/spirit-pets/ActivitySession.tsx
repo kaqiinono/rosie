@@ -12,11 +12,12 @@ import { RichText } from '@rosie/ui/RichText'
 import { Badge, Button, Progress, Spinner, TextField } from '@rosie/ui/themes'
 import { useSpiritPets } from '@/hooks/useSpiritPets'
 import { subjects, scopeLabel, type Settings } from '@/lib/spirit-pets/challenge-rules'
-import { isChallengeChoice, subjectNames, type Activity, type Prompt, type Subject } from '@/lib/spirit-pets'
+import { hasAnswerFeedback, isChallengeChoice, subjectNames, type Activity, type Prompt, type Subject } from '@/lib/spirit-pets'
 import { spiritRequest } from '@/lib/spirit-pets/request'
 import { profileFor } from './personal'
 
 const ChallengeCalc = dynamic(() => import('@rosie/calc/components/ChallengeStage'), { loading: () => <Spinner /> })
+const ChallengeEnglish = dynamic(() => import('./ChallengeEnglish'), { loading: () => <Spinner /> })
 const ChallengeMath = dynamic(() => import('./ChallengeMath'), { loading: () => <Spinner /> })
 
 type Props = { mode: 'challenge' | 'review'; id?: string; subject?: string; target?: string }
@@ -56,7 +57,7 @@ function Session({ owner, mode, id, subject, target }: Props & { owner: string }
   const instant = !!run && !!current && isChallengeChoice(run.mode, current)
   const feedback = run && choiceResult?.results[run.position]
   const correctChoice = run && choiceResult?.deck[run.position]?.answer
-  const awaitingChoice = instant && !!answer && !feedback
+  const awaitingChoice = (instant || !!current?.english) && !!answer && !feedback
   const roundGain = choiceResult?.gain ?? run?.gain ?? 0
 
   const advanceChoice = useCallback(() => {
@@ -114,7 +115,7 @@ function Session({ owner, mode, id, subject, target }: Props & { owner: string }
           lastSlot.current = key
           respond(outcome.ok, result.mode === 'review' || outcome.helped)
         }
-        if (outcome && result.position === request.slot + 1 && isChallengeChoice(result.mode, result.deck[request.slot])) {
+        if (outcome && result.position === request.slot + 1 && run && hasAnswerFeedback(result.mode, run.deck[request.slot])) {
           setChoiceResult(result)
           if (result.finished || result.position === 1 || outcome.gain) void refresh()
           return
@@ -170,8 +171,10 @@ function Session({ owner, mode, id, subject, target }: Props & { owner: string }
     setRun(undefined)
   }
   function submit(value: string) {
-    if (!run || !value.trim() || busy) return
-    void send({ verb: 'answer', id: run.id, slot: run.position, answer: value })
+    if (!run || !value.trim() || busy || pending.current || feedback) return
+    if (current?.english) setAnswer(value)
+    const checkVariant = current?.english?.hasVariants && !current.choices?.includes(value)
+    void send({ verb: 'answer', id: run.id, slot: run.position, answer: value, checkVariant })
   }
 
   if (!state) return <StickerCard>{error ? <Button onClick={() => void refresh()}>重新读取进度</Button> : <Spinner />}</StickerCard>
@@ -246,7 +249,11 @@ function Session({ owner, mode, id, subject, target }: Props & { owner: string }
         <strong>第 {run.position + 1} / {run.total} 题</strong>
       </div>
       <Progress color="teal" value={run.position} max={run.total} aria-label="已完成题数" />
-      {current.subject === 'math' && current.kind === 'number' ? (
+      {current.english ? (
+        <ChallengeEnglish key={slotKey} question={current} busy={busy} submitted={answer}
+          correct={feedback?.ok} solution={correctChoice} last={!!choiceResult?.finished}
+          onSubmit={submit} onNext={advanceChoice} />
+      ) : current.subject === 'math' && current.kind === 'number' ? (
         <ChallengeMath key={slotKey} run={run} question={current} answer={answer} onChange={setAnswer}
           onSubmit={submit} busy={busy} error={problem} hintButton={hintButton}
           switchButton={switchButton} submitLabel={submitLabel} />
@@ -318,7 +325,7 @@ function Session({ owner, mode, id, subject, target }: Props & { owner: string }
             </span>}
           </div>
           <QuestionText question={q} selection={q.answer} />
-          {(!result.ok || result.helped) && <p className="font-bold text-teal-800">参考答案　{q.answer}</p>}
+          {(!result.ok || result.helped || (q.subject === 'english' && q.kind === 'word')) && <p className="font-bold text-teal-800">参考答案　{q.answer}</p>}
         </div>
       })}
       <div className="flex flex-wrap gap-2">

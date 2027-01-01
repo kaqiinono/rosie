@@ -1,7 +1,8 @@
-import { pageByKey } from '@rosie/workbook'
+import { bookByPage, pageByKey } from '@rosie/workbook'
 import { writingStories } from '@rosie/chinese/picture-writing'
 import { readingItems, validPaper, type Evidence, type ReadingCell } from '@rosie/chinese/review-material'
-import { readingQuestions } from '@/components/workbook/reading'
+import { buildSheet } from '@/components/workbook/buildSheet'
+import { supportsParentReview } from '@/components/workbook-preview/practice'
 import { passages } from '@/components/workbook/reading-passages'
 import { createAdminSupabase, lookupUserFromRequest } from '@/lib/api-auth'
 import { isRecord, parseId, requireParent, SpecialError } from '@/lib/chinese-special-practice'
@@ -25,11 +26,23 @@ function material(source: unknown, key: unknown) {
     const item = readingItems.find(item => item.id === key && item.topic === 'reading' && !item.choices)
     return item && { title: item.group + ' · ' + item.title, passage: item.passage, prompt: item.prompt, reference: item.answer }
   }
-  if (source !== 'workbook' || !/^g2a-cn-reading-(?:[1-9]|10):[0-9]$/.test(key)) return
+  if (source !== 'workbook' || !/^[a-z0-9-]+:(?:0|[1-9]\d{0,3})$/.test(key)) return
   const [pageKey, index] = key.split(':')
   const page = pageByKey.get(pageKey)
-  const q = page && readingQuestions(page)?.[Number(index)]
-  if (!page || !q || q.readingControl || q.fields.some(field => field.kind === 'choice')) return
+  const book = bookByPage.get(pageKey)
+  if (!page || page.accumulation || book?.subject !== '语文' || book.stage !== 'g2a') return
+  const sheet = buildSheet(page,'')
+  const q = sheet.questions[Number(index)]
+  if (!q || !supportsParentReview(q,sheet.readingPage)) return
+  if (!sheet.readingPage) {
+    const printed = q.daily?.given.flatMap((char,i) => char ? [i + 1] : [])
+    return {
+      inkSlots: q.fields.reduce((sum,field) => sum + field.count,0),
+      title: page.group + ' · 第 ' + page.page + ' 页 · 第 ' + (Number(index) + 1) + ' 题',
+      prompt: q.title + (printed?.length ? '（第 ' + printed.join('、') + ' 格为题目给出的字）' : ''),
+      reference: (q.open ? '示例（其他合理答案也可以）　' : '') + q.reference,
+    }
+  }
   return {
     title: '阅读理解第 ' + page.page + ' 篇 · 第 ' + (Number(index) + 1) + ' 题',
     prompt: q.title, reference: q.reference, passage: passages[page.page - 1].map(p => p.join('')).join('\n'),
@@ -38,6 +51,7 @@ function material(source: unknown, key: unknown) {
 
 function validCell(cell: unknown): cell is ReadingCell {
   if (!isRecord(cell) || typeof cell.text !== 'string' || cell.text.length > 160 ||
+    (cell.hint !== undefined && (typeof cell.hint !== 'string' || cell.hint.length > 120)) ||
     typeof cell.width !== 'number' || cell.width < 1 || cell.width > 13000) return false
   return Array.isArray(cell.strokes) && cell.strokes.length <= 250 && cell.strokes.every(line =>
     Array.isArray(line) && line.length > 0 && line.length <= 2000 && line.every(p =>
@@ -98,7 +112,8 @@ export async function POST(request: Request) {
     const id = parseId(body.id)
     const row = await find(id)
     if (action === 'submit') {
-      if (!material(source, key) || typeof answer !== 'string' || answer.length > 1600 || !isRecord(body.evidence)) return invalid()
+      const question = material(source, key)
+      if (!question || typeof answer !== 'string' || answer.length > 1600 || !isRecord(body.evidence)) return invalid()
       const previous = body.previous_id ? parseId(body.previous_id) : null
       const workId = body.work_id ? parseId(body.work_id) : null
       if (row) return row.source === source && row.question_key === key && row.previous_id === previous &&
@@ -123,6 +138,8 @@ export async function POST(request: Request) {
         if (source !== 'workbook' || !Array.isArray(cells) || cells.length > 32 || !cells.every(validCell)) return invalid()
         evidence.cells = cells
       }
+      if (!previous && 'inkSlots' in question && (!evidence.paper?.some(m => m.ink?.length) &&
+        (evidence.cells?.length !== question.inkSlots || !evidence.cells?.some(c => c.strokes.length)))) return invalid()
       if (!workId && !answer.replace(/[□\s]/gu,'') && !evidence.paper?.some(m => m.ink?.length) &&
         !evidence.cells?.some(c => c.strokes.length)) return invalid()
       const { error } = await db.from(table).insert({

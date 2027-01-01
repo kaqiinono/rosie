@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { matchesInkStrokeCount } from '@rosie/chinese'
+import { checkHanziInk, uncheckedInk } from './inkCheck'
 import { advanceHanzi, assess, autoCheck, canAutoCheck, canAdvanceHanzi, cells, clearScratch, forCheck, fresh, nextAutoQuestion, nextReadingBlank, setScratch,
   type Cell, type Entry, type Practice, type SentencePaper } from './practice'
 import { recognizeField } from './recognition'
@@ -61,7 +61,7 @@ export function usePractice(page: number, owner: string, sheets: Sheet[], initia
     setBook(prev => prev.map((item,i) => i === page ? change(item) : item))
   }
   function save(cell: Cell, next?: Entry, addedStroke = false) {
-    if (cell.given) return
+    if (cell.given || book[page].reviews[cell.question]?.manualId) return
     cancelAdvance()
     const turn = interaction.current
     const question = sheets[page].questions[cell.question]
@@ -98,15 +98,8 @@ export function usePractice(page: number, owner: string, sheets: Sheet[], initia
     const timer = setTimeout(async () => {
       const result = await recognizeField(paddle,cell.field.kind,entries,job.signal)
       if (job.signal.aborted) return
-      const edits = Object.fromEntries(field.map((c,i) => [c.key,result[i]]))
-      if (automatic && !sheet.readingPage && cell.field.kind === 'hanzi') {
-        await Promise.all(field.map(async c => {
-          const a = edits[c.key]
-          if (a?.text && !a.confirmed && !await matchesInkStrokeCount(a.text,a.strokes.length)) {
-            edits[c.key] = { ...a, text: '' }
-          }
-        }))
-      }
+      const checked = await Promise.all(field.map((c,i) => checkHanziInk(sheet,c,result[i])))
+      const edits = Object.fromEntries(field.map((c,i) => [c.key,checked[i]]))
       if (job.signal.aborted) return
       localJobs.current.delete(key)
       update(prev => {
@@ -117,7 +110,7 @@ export function usePractice(page: number, owner: string, sheets: Sheet[], initia
       const recognized = edits[cell.key]
       if ((sheet.readingPage || automatic) && addedStroke && turn === interaction.current &&
           (cell.field.kind === 'hanzi' || cell.field.kind === 'digit') &&
-          recognized?.local && recognized.text === recognized.local) {
+          recognized?.text && (recognized.text === recognized.local || recognized.inkCheck === 'match')) {
         readingTimer.current = window.setTimeout(() => {
           if (turn !== interaction.current) return
           update(prev => {
@@ -152,7 +145,7 @@ export function usePractice(page: number, owner: string, sheets: Sheet[], initia
     if (jobs.current.size || Object.values(book[page].answers).some(a => a?.reading)) return
     const indexes = only === undefined ? sheet.questions.map((_,i) => i) : [only]
     const state = forCheck(sheet,book[page],indexes)
-    const queue = indexes.filter(i => needsReview(sheet,i,state,allowPageReview)).map(i => {
+    const queue = indexes.filter(i => needsReview(sheet,i,state,allowPageReview) || uncheckedInk(sheet,i,state).length).map(i => {
       const key = page + ':' + i
       const job = new AbortController()
       jobs.current.set(key,job)
@@ -168,8 +161,7 @@ export function usePractice(page: number, owner: string, sheets: Sheet[], initia
     let failure: string | undefined
     for (const { i,key,job } of queue) {
       if (job.signal.aborted) continue
-      const { edits,review } = failure ? { edits: {}, review: { error: failure } } :
-        await reviewQuestion(owner,sheet,i,state,allowPageReview,job.signal)
+      const { edits,review } = await reviewQuestion(owner,sheet,i,state,allowPageReview,job.signal,failure)
       if (job.signal.aborted) continue
       jobs.current.delete(key)
       if (review.error && review.error !== '内容不适合自动批改') failure = review.error

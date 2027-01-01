@@ -21,7 +21,7 @@ import AnswerEditor from './AnswerEditor'
 import SentenceBoard from './SentenceBoard'
 import { needsReview } from './cloudReview'
 import Paper from './Paper'
-import { cells, fresh, graded, nextStrokeQuestion, questionLabel, summarize, type Cell } from './practice'
+import { cells, fresh, graded, nextStrokeQuestion, questionLabel, summarize, supportsParentReview, type Cell } from './practice'
 import { sheets as samples, type Sheet } from './sheets'
 import { chineseAnswers, SaveIndicator, workbookRewardKind, type Target, type WorkbookSaveHandle } from '../workbook/SaveIndicator'
 import RestartSection from '../workbook/RestartSection'
@@ -59,6 +59,8 @@ export function Session({ owner, target, sheets = samples, onRevision, drill }: 
   const saveRef = useRef<WorkbookSaveHandle>(null)
   const sheet = sheets[page]
   const book = target && bookByPage.get(target.page.key)
+  const reviewPage = target?.page.key ?? drill?.page
+  const reviewBook = reviewPage && bookByPage.get(reviewPage)
   const manualNext = !!drill || book?.subject === '数学' || sheet.questions.some(item => !!item.solution)
   const { autoSkip,showMarks } = useWritingOptions()
   const { practice: stored,select,write,writeSentence,type,check,busy,reading,stop,ocr,retryOcr,
@@ -162,7 +164,7 @@ export function Session({ owner, target, sheets = samples, onRevision, drill }: 
   const failure = Object.values(practice.reviews).find(r => r?.error)?.error
   const needsCloud = (i: number) => needsReview(sheet,i,stored,allowPageReview)
   const pageHasWork = statuses.some(status => status !== '未做' && status !== '选写')
-  const canCheckPage = pageHasWork && !busy && !reading && !drawingSentence
+  const canCheckPage = pageHasWork && !sending && !busy && !reading && !drawingSentence
   const notice = '检查时仅将需要复核的笔迹或开放题作答发给智谱。'
 
   function showQuestion(i: number) {
@@ -276,8 +278,9 @@ export function Session({ owner, target, sheets = samples, onRevision, drill }: 
       givenVisible={givenVisible} onReveal={cell => setRevealed(prev => ({ ...prev, [page + ':' + cell.key]: true }))}
       onActivate={i => select(index,i)} onWrite={write} onText={type} onSentence={writeSentence}
       onMark={sheet.readingPage ? mark : undefined}
-      parent={(target || drill) && sheet.readingPage && !q.readingControl ? {
-        owner, questionKey: (target?.page.key ?? drill?.page) + ':' + index, busy, sending, setSending, markParent,
+      parent={reviewPage && reviewBook && reviewBook.subject === '语文' && reviewBook.stage === 'g2a' &&
+        supportsParentReview(q,sheet.readingPage) ? {
+        owner, questionKey: reviewPage + ':' + index, busy, sending, setSending, markParent,
         synced: !!drill || synced === stored, onRevision,
       } : undefined}
       navigation={navigation} disabled={busy || reading} onCheck={() => void check(index)} />}

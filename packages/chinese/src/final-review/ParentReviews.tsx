@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { AppDialog, InlineHandwritingPad, StickerCard } from '@rosie/ui'
 import { Badge, Button, TextArea } from '@rosie/ui/themes'
-import { gradeNames, type ParentGrade, type ParentRecord, type ReviewSummary, type Submission } from './parentReviewTypes'
+import { gradeNames, type ParentGrade, type ParentRecord, type ReadingCell, type ReviewSummary, type Submission } from './parentReviewTypes'
 import { writingStories, type PictureFeedback } from './picture-writing'
 import { parentRequest } from './pictureClient'
 import { StoryAnswer, StoryImage } from './PictureWriting'
@@ -26,6 +26,36 @@ type Props = {
 }
 type Page = { items: ReviewSummary[]; more: boolean }
 
+// Replay the submitted points in their original order, including the direction of each stroke.
+function SubmittedInk({ cell, position }: { cell: ReadingCell; position: number }) {
+  const { width, strokes, text } = cell
+  const [frame, setFrame] = useState<number>()
+  const playing = frame !== undefined
+  const steps = 12
+  const square = width === 1000
+  useEffect(() => {
+    if (!playing) return
+    const timer = window.setInterval(() => {
+      setFrame(current => current === undefined || current + 1 >= steps * strokes.length ? undefined : current + 1)
+    }, 45)
+    return () => window.clearInterval(timer)
+  }, [playing,strokes])
+  const index = Math.floor((frame ?? 0) / steps)
+  const line = strokes[index]
+  const shown = frame === undefined || !line ? strokes : [
+    ...strokes.slice(0,index), line.slice(0,Math.ceil(line.length * ((frame % steps) + 1) / (steps - 2))),
+  ]
+  return <div className={square ? 'w-28 space-y-1' : 'w-full space-y-1'}>
+    <p className="text-sm">第 {position} 格{square && !!strokes.length && ' · ' + (playing ? (index+1) + '/' : '') + strokes.length + ' 笔'}</p>
+    {strokes.length > 0 && <InlineHandwritingPad label={'原稿第' + position + '格'} fullWidth readOnly
+      canvasSize={{ width, height: 1000 }} strokes={shown} onDrawingChange={() => {}} onChange={() => {}} />}
+    <p>{text || (strokes.length ? '待辨认' : '空格')}</p>
+    {square && !!strokes.length && <Button size="2" color="teal" variant="soft"
+      aria-label={(playing ? '停止回放' : '回放笔顺') + '，第' + position + '格'}
+      onClick={() => setFrame(playing ? undefined : 0)}>{playing ? '停止回放' : '回放笔顺'}</Button>}
+  </div>
+}
+
 function Evidence({ owner, record, parent }: { owner: string; record: ParentRecord; parent: boolean }) {
   const { evidence, source, question_key, title, prompt, passage, reference } = record
   const story = source === 'picture' && writingStories.find(s => s.slug === question_key)
@@ -39,13 +69,11 @@ function Evidence({ owner, record, parent }: { owner: string; record: ParentReco
     {evidence.paper && <HandwritingPaper marks={evidence.paper} locked disabled
       onWriting={() => {}} onChange={() => {}} />}
     {evidence.cells && <div className="flex flex-wrap gap-2">
-      {evidence.cells.map(({ width, strokes, text }, i) => <div key={i} className={width > 1000 ? 'w-full' : 'w-24'}>
-        <p className="text-sm">第 {i + 1} 格</p>
-        {strokes.length > 0 && <InlineHandwritingPad label={'原稿第' + (i + 1) + '格'} fullWidth readOnly
-          canvasSize={{ width, height: 1000 }} strokes={strokes} onDrawingChange={() => {}} onChange={() => {}} />}
-        <p>{text || (strokes.length ? '待辨认' : '空格')}</p>
-      </div>)}
+      {evidence.cells.map((cell,i) => <SubmittedInk key={i} cell={cell} position={i+1} />)}
     </div>}
+    {evidence.cells?.map((cell,i) => cell.hint && <p key={i} className="text-sm text-orange-800">
+      <strong>第 {i+1} 格 · 核对提示　</strong>{cell.hint}
+    </p>)}
     {record.answer && <p className="whitespace-pre-wrap"><strong>提交文字　</strong>{record.answer}</p>}
     <details open={parent && source !== 'picture'}>
       <summary className="cursor-pointer font-bold text-teal-800">{story ? '对照双阶范文' : '对照参考答案'}</summary>
@@ -105,9 +133,9 @@ function Decision({ owner, pin, record, onSaved }: {
       <details>
         <summary className="cursor-pointer font-bold text-teal-800">请 AI 辅助批改</summary>
         <div className="space-y-2 py-2">
-          <p className="text-sm">只将{record.source === 'picture' ? '原题图' : '阅读原文、题目、参考答案'}和核对后的文字发给智谱。每次占 1 次 AI 额度，结果仅供参考。</p>
+          <p className="text-sm">只将{record.source === 'picture' ? '原题图' : record.passage ? '阅读原文、题目、参考答案' : '题目、参考答案'}和核对后的文字发给智谱。每次占 1 次 AI 额度，结果仅供参考。</p>
           {workbook && <Button color="gray" variant="soft" aria-pressed={allow} disabled={busy}
-            onClick={() => setAllow(!allow)}>{allow ? '取消本页授权' : '允许本页阅读评阅'}</Button>}
+            onClick={() => setAllow(!allow)}>{allow ? '取消本页授权' : '允许本页评阅'}</Button>}
           <Button variant="soft" disabled={busy || !canAssist} onClick={() => save(true)}>批改核对后的文字</Button>
           {hint && ('panels' in hint ? <Feedback value={hint} /> : <p>{hint.suggestion}</p>)}
         </div>

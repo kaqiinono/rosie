@@ -15,11 +15,10 @@ import { DEFAULT_SPELL_BUTTON_STYLE, type SpellButtonStyle } from './spellButton
 
 export type { SpellButtonStyle } from './spellButtonStyle'
 
-interface SpellTilesProps {
+type SpellTilesProps = {
   spellingLevel?: SpellingLevel
   hideSpellingLength?: boolean
   pairId?: string
-  word: string
   entry?: WordEntry
   onSubmit: (val: string) => void
   answered: boolean
@@ -38,7 +37,11 @@ interface SpellTilesProps {
   magicDemo?: { answer: string; count: number; fading: boolean; holding: boolean }
   externalFeedback?: boolean
   magicReset?: number
-}
+} & (
+  | { word: string; letterPool?: never }
+  // A challenge supplies only shuffled letters. Its answer and length stay on the server.
+  | { word?: never; letterPool: string[]; spellingLevel: 6; hideSpellingLength: true; letterGap?: never; entry?: never }
+)
 
 type CandyPresetKey = keyof typeof CANDY_PRESETS
 const CANDY_TILE_SIZE = 96
@@ -74,7 +77,8 @@ function closestSpelling(answers: string[], submitted: string, fallback: string)
 }
 
 export default function SpellTiles({
-  word,
+  word = '',
+  letterPool,
   entry,
   onSubmit,
   spellingLevel,
@@ -134,6 +138,9 @@ export default function SpellTiles({
   )
   const [groups, setGroups] = useState<Record<number, number>>({})
   const [poolState] = useState<PoolState>(() => {
+    if (letterPool) {
+      return { style: 'jelly', pool: letterPool, tilePresets: pickNonAdjacentJellyPresets(letterPool.length) }
+    }
     const poolLevel = letterGap ? 3 : spellingLevel
     if (poolLevel) {
       // A fresh pair varies the distractors even when the word stays at the same level.
@@ -274,7 +281,8 @@ export default function SpellTiles({
     : magicDemo ? Math.min(magicDemo.count + 1, magicDemo.answer.length)
     : placed.length + (answered ? 0 : 1)
 
-  const tileSizeSmall = 'w-14 h-14 text-[1.25rem] sm:w-16 sm:h-16 sm:text-[1.4rem] md:w-[4.5rem] md:h-[4.5rem] md:text-[1.6rem]'
+  const challengeTile = letterPool ? 'size-12 text-2xl sm:size-16' : undefined
+  const tileSizeSmall = letterPool ? 'size-10 text-lg sm:size-12' : 'w-14 h-14 text-[1.25rem] sm:w-16 sm:h-16 sm:text-[1.4rem] md:w-[4.5rem] md:h-[4.5rem] md:text-[1.6rem]'
 
   const placeholderSize = 'text-[.95rem]'
 
@@ -296,7 +304,7 @@ export default function SpellTiles({
   const handlePoolTap = (choice: string) => {
     if (magicDemo || answered || retryFeedback || isSpent(choice)) return
     if (freeSpelling) {
-      setPlaced(previous => choice === ' ' && (!previous.length || previous.at(-1) === ' ')
+      setPlaced(previous => (letterPool && previous.length >= 160) || (choice === ' ' && (!previous.length || previous.at(-1) === ' '))
         ? previous : [...previous, choice])
       return
     }
@@ -434,7 +442,7 @@ export default function SpellTiles({
 
   return (
     <div inert={!!magicDemo} className="flex w-full flex-col gap-2.5">
-      {!fillLetters && spellingLevel && <div className="text-center text-sm font-bold text-violet-200">
+      {!letterPool && !fillLetters && spellingLevel && <div className="text-center text-sm font-bold text-violet-200">
         {levels[spellingLevel].label}
         {pool.some(t => t.length > 1) && ' · 点组合可整组撤回'}
       </div>}
@@ -547,7 +555,7 @@ export default function SpellTiles({
               <JellyButton
                 key={i}
                 preset={poolState.tilePresets[i % poolState.tilePresets.length]}
-                sizeClassName={chunkLevel === 4 ? TEAM_TILE_SIZE : undefined}
+                sizeClassName={chunkLevel === 4 ? TEAM_TILE_SIZE : challengeTile}
                 onClick={() => handlePoolTap(letter)}
                 rotation={TILE_ROTATIONS[i % TILE_ROTATIONS.length]}
                 animationDelay={i * 35}
@@ -560,6 +568,7 @@ export default function SpellTiles({
             ) : (
               <JellyButton
                 preset="cyan"
+                sizeClassName={challengeTile}
                 onClick={() => handlePoolTap(' ')}
                 rotation={TILE_ROTATIONS[pool.length % TILE_ROTATIONS.length]}
                 animationDelay={pool.length * 35}

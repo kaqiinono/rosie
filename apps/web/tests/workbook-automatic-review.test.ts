@@ -8,7 +8,10 @@ import {
 import { recognizeField } from '../src/components/workbook-preview/recognition'
 import type { Question, Rect, Sheet } from '../src/components/workbook-preview/sheets'
 
-vi.mock('@rosie/chinese', () => ({ recognizeInk: async () => null }))
+vi.mock('@rosie/chinese', () => ({
+  recognizeInk: async () => null,
+  inspectOrderedInk: async () => ({ result: 'uncertain', reason: 'shape' }),
+}))
 vi.mock('@rosie/core', () => ({
   supabase: { auth: { getSession: async () => ({ data: { session: { user: { id: 'child' }, access_token: 'stub' } } }) } },
 }))

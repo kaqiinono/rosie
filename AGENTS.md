@@ -223,7 +223,7 @@ AI_CHAT_DAILY_LIMIT=100  # 实时对话、英语写作教练、练习册和看�
 写作反馈记录在个人作文本里，未创建对话，故不计入后台对话统计。
 `/dev-preview/workbook` 的三页样板在浏览器内暂存。首笔停顿后通过独立 Worker 加载
 `apps/web/public/workbook-ocr/v1/` 的 PP-OCRv6 Small 与 ONNX Runtime Web。仅缓存模型、
-字典和 WASM。单格、整词和轨迹识别只接收笔迹，判题规则不参与候选生成。资源更新见
+字典和 WASM。单格、整词和轨迹识别只接收笔迹，判题规则不参与候选生成。非阅读汉字格在本机另用参考字核对原笔迹的字形、笔次与方向。资源更新见
 [练习册 OCR 说明](apps/web/src/components/workbook-preview/OCR.md)。系统自动交叉核验。只有主动检查或批改时，
 需要补认的格子才通过鉴权的 `/api/ai/workbook` 分题发送编号笔迹图给 `glm-4.6v-flash`，
 不附题面、答案或本地转录。开放题另用 `glm-4.7-flash` 评阅作答文字。每次模型请求单独
@@ -370,7 +370,7 @@ See [story packaging and recovery](scripts/tools/stories/README.md).
 
 二上看图写话按双阶练习原卷收录 1 道示范和 14 道四幅图练习。默认作文格逐字本机识别，支持标点快捷栏、拍照和键盘输入。`/api/chinese/picture-writing` 按账号读写作品。照片存共享网盘私有目录，作品文字和批改记录存 Supabase。照片识别和看图批改由学生主动发起，分别计入共享 AI 额度。本地手写识别不占额度。
 
-二上看图写话、分项自测阅读简答和练习册阅读手写题可通过 `/api/chinese/parent-reviews` 提交原稿。专项练习的「家长批改」用家长 PIN 核对、评阅和按需调用 AI。孩子在「批改与订正」查看原稿、评语和订正记录。
+二上看图写话、分项自测阅读简答和语文练习册的分格手写、造句及阅读手写题可通过 `/api/chinese/parent-reviews` 提交原稿。专项练习的「家长批改」用家长 PIN 核对、评阅和按需调用 AI。孩子在「批改与订正」查看原稿、评语和订正记录。
 
 语文「单元总结」中的「整册审核」由管理员直接进入，无需家长 PIN。可跨单元批量通过或移出听写。审核版本、归档范围和学生端过滤见 `packages/chinese/AGENTS.md`。
 

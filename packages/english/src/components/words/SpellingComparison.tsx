@@ -35,7 +35,7 @@ function align(entered: string, expected: string, exact: boolean) {
 }
 
 export default function SpellingComparison({ word, submitted, gapAnswer }: {
-  word: WordEntry
+  word: WordEntry | string
   submitted: string
   /** D uses the exact spelling issued with the mask. */
   gapAnswer?: string
@@ -44,8 +44,8 @@ export default function SpellingComparison({ word, submitted, gapAnswer }: {
   const targets = gapAnswer === undefined
     ? acceptedSpellings(word).filter(value => !/[()]/.test(value)).map(value => normalizeSpelling(value, true))
     : [gapAnswer]
-  const exact = gapAnswer !== undefined || word.caseSensitiveSpelling === true
-  const { cells } = (targets.length ? targets : [word.word])
+  const exact = gapAnswer !== undefined || (typeof word !== 'string' && word.caseSensitiveSpelling === true)
+  const { cells } = (targets.length ? targets : [typeof word === 'string' ? word : word.word])
     .map(target => align(typed, target, exact))
     .reduce((best, next) => next.distance < best.distance ? next : best)
 
