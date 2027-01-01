@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import type { CharacterJson } from 'hanzi-writer'
-import { Check, RotateCw, StickerCard } from '@rosie/ui'
+import { Check, RotateCw, StickerCard, X } from '@rosie/ui'
 import { Button } from '@rosie/ui/themes'
 import { loadWritingCharacter, WritingGrid, WritingLayers } from '../components/chars/WritingLayers'
 import StrokeDemo from '../components/chars/StrokeDemo'
 import { strokeNames } from '../utils/strokeName'
 import type { CharacterChoice } from './characterChoices'
+import StrokeOption from './StrokeOption'
 
 function ChoiceCharacter({ char, choice, answered, reviewMs, onCompare, onSequenceEnd }: {
   char: string
@@ -63,6 +64,7 @@ type ChoiceProps = {
   saved?: string
   reviewMs?: number
   nextStrokeChar?: string
+  strokeRetryKey?: string
   disabled: boolean
   onSubmit: (selection: string) => void
   onCompare: () => void
@@ -75,10 +77,31 @@ export default function ChoiceBoard(props: ChoiceProps) {
   return <StickerCard className="mx-auto max-w-xl"><CharacterChoiceExercise {...props} /></StickerCard>
 }
 
-export function CharacterChoiceExercise({ char, choice, saved: selection, reviewMs, nextStrokeChar, disabled,
+export function CharacterChoiceExercise({ char, choice, saved: selection, reviewMs, nextStrokeChar, strokeRetryKey, disabled,
   onSubmit, onCompare, footer, renderOption, onSequenceEnd }: ChoiceProps) {
   const answered = selection !== undefined
   const { strokeNumber, correct, options } = choice
+  const [firstMiss, setFirstMiss] = useState(() => {
+    if (!strokeRetryKey || answered) return
+    try {
+      const value = sessionStorage.getItem(strokeRetryKey)
+      if (value && value !== correct && options.includes(value)) return value
+    } catch { /* 本页仍可重试。 */ }
+  })
+
+  function choose(value: string) {
+    // 首错只给提示，不揭示答案，也不进入提交和计分队列。
+    if (strokeRetryKey && !firstMiss && value !== correct) {
+      setFirstMiss(value)
+      try { sessionStorage.setItem(strokeRetryKey, value) } catch { /* 存储不可用时保留本页状态。 */ }
+      return
+    }
+    if (strokeRetryKey && firstMiss) {
+      try { sessionStorage.removeItem(strokeRetryKey) } catch { /* 不阻塞提交。 */ }
+    }
+    onSubmit(value)
+  }
+
   useEffect(() => {
     if (nextStrokeChar) void loadWritingCharacter(nextStrokeChar).catch(() => { /* Retry when displayed. */ })
   }, [nextStrokeChar])
@@ -92,18 +115,25 @@ export function CharacterChoiceExercise({ char, choice, saved: selection, review
     <div className="grid grid-cols-2 gap-3">
       {options.map(value => {
         const right = answered && value === correct
-        const wrong = selection === value && !right
+        const picked = (selection ?? firstMiss) === value
+        const wrong = picked && !right
+        const locked = answered || disabled || value === firstMiss
         return <Button key={value} type="button" size="4" radius="large"
           className="min-h-16 min-w-0 px-1 sm:px-4" variant={right || wrong ? 'solid' : 'soft'}
           color={right ? 'green' : wrong ? 'red' : answered ? 'gray' : 'orange'}
-          aria-pressed={selection === value} aria-disabled={answered || disabled}
-          onClick={() => { if (!answered && !disabled) onSubmit(value) }}>
+          aria-pressed={picked} aria-disabled={locked}
+          onClick={() => { if (!locked) choose(value) }}>
+          {wrong && !answered && <X size={18} aria-hidden="true" />}
           {right && !renderOption && <Check className="hidden sm:block" size={20} />}
           {renderOption ? renderOption(value)
-            : <span className={strokeNumber ? 'text-lg font-bold sm:text-xl' : 'text-3xl font-bold'}>{value}</span>}
+            : strokeNumber ? <StrokeOption name={value} />
+            : <span className="text-3xl font-bold">{value}</span>}
         </Button>
       })}
     </div>
+    {!answered && firstMiss && <p role="status" className="text-center font-bold text-rose-700">
+      这笔不对，换一个再试一次。
+    </p>}
     {answered && <p role="status" className="text-center text-lg font-bold">
       {selection === correct ? <span className="text-emerald-700">答对了！</span>
         : <span className="text-rose-700">你选了「{selection}」</span>}

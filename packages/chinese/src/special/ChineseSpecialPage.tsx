@@ -187,6 +187,9 @@ function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords, sh
   const leavingDisabled = busy || (choices.saving && !choices.failure)
   const reviewMs = 500
   const upcoming = attempt?.upcoming?.[0]?.question
+  const strokeRetryKey = attempt?.question.kind === 'stroke-order'
+    ? `rosie:chinese:stroke-retry:${owner}:${attempt.id}:${retryKey(attempt.question)}`
+    : undefined
 
   function goHome() {
     autoReview.current = undefined
@@ -570,7 +573,8 @@ function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords, sh
             onAction={action => void openWriting(writingBook, action)} />}
           <FavoriteButton question={specialFavorite(book, attempt)} />
         </div>
-        {attempt.question.choice ? <ChoiceBoard key={attempt.id} char={attempt.question.answer}
+        {attempt.question.choice ? <ChoiceBoard key={strokeRetryKey ?? `choice:${attempt.id}`} char={attempt.question.answer}
+          strokeRetryKey={strokeRetryKey}
           reviewMs={reviewDelay === 'reading' ? reviewMs : undefined}
           nextStrokeChar={upcoming?.kind === 'stroke-order' ? upcoming.answer : undefined}
           choice={attempt.question.choice} saved={attempt.cells?.[0]?.selection} disabled={busy || !!choices.failure}
@@ -591,7 +595,7 @@ function PracticePage({ owner, initialScope, autoStart, resumeId, dailyWords, sh
           onCompare={pauseReview}
           reviewFooter={reviewFooter}
         />}
-        {attempt.question.choice && writing && !choices.saving && <ChoiceProgress key={attempt.id}
+        {attempt.question.choice && writing && !choices.saving && <ChoiceProgress key={`progress:${attempt.id}`}
           question={attempt.question} target={{ owner, id: attempt.id, draft: attempt.draft }}
           disabled={busy || !!choices.failure} />}
       </section>
