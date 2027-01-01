@@ -26,6 +26,7 @@ export async function teachingDeck(pool: Pool, subject: Subject, count: number, 
 }
 
 export type Question = Prompt & { key: string; answer: string; hint: string; advanced?: boolean; sourceBlockId?: string; sourceMixedOpId?: string; topic?: string; scopeRevision?: string; identity?: string
+  englishVariants?: string[]
   coinBase?: number; rewardUnits?: number; streakUnits?: number[]
 }
 type MistakeRow = {

@@ -1,5 +1,6 @@
 import type { EnglishPlanExtraQuestion, WordEntry } from '@rosie/core'
-import { acceptedSpellings, normalizeSpelling, shuffle } from '../utils/english-helpers'
+import { acceptedSpellings, normalizeSpelling } from '../utils/spellingAnswers'
+import { shuffle } from '../utils/seededShuffle'
 import { getWordFormCandidates, type WordFormCandidate } from '../utils/word-forms'
 
 type Extension = Extract<EnglishPlanExtraQuestion, { type: 'F' }>

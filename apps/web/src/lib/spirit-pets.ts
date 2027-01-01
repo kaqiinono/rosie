@@ -30,6 +30,7 @@ export type Prompt = {
   kind: 'number' | 'choice' | 'word'
   image?: { page: string; crop: [number,number,number,number]; box?: [number,number,number,number] }
   favorite?: boolean
+  english?: { type: 'E' | 'F'; letters: string[]; clue?: string; hasVariants?: boolean }
   calc?: { signature: string; blockId?: string }
   math?: { title: string; finalQ: string; finalUnit: string }
   choices?: string[]
@@ -54,6 +55,11 @@ export type Activity = Omit<Daily, 'subject'> & {
 export function isChallengeChoice(mode: Activity['mode'], question: Prompt) {
   return mode !== 'review' && question.kind === 'choice' &&
     (question.subject === 'chinese' || question.subject === 'english')
+}
+
+// Spelling waits for a deliberate submission, then shares the same confirmation and correction flow.
+export function hasAnswerFeedback(mode: Activity['mode'], question: Prompt) {
+  return !!question.english || isChallengeChoice(mode, question)
 }
 
 export type SpiritAmounts = Record<ElementId, number>

@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server'
 import { challengeFormula } from '@rosie/calc/utils/spirit-questions'
 import { createAdminSupabase, lookupUserFromClaims, lookupUserFromRequest } from '@/lib/api-auth'
-import { isChallengeChoice, subjectNames, type Activity, type Subject } from '@/lib/spirit-pets'
+import { normalizeSpelling } from '@rosie/english/utils/spellingAnswers'
+import { hasAnswerFeedback, subjectNames, type Activity, type Subject } from '@/lib/spirit-pets'
 import { pricedQuestion } from '@/lib/spirit-pets/challenge-rewards'
 import { challengeBank, readSettings } from '@/lib/spirit-pets/challenge-bank'
 import { reviewDeck, shuffle, type Pool, type Question } from '@/lib/spirit-pets/questions'
@@ -12,12 +13,15 @@ function visible(row: SavedActivity, isFavorite?: (key: string) => boolean | und
   const { id, subject, mode, day, position, score, gain, finished, helped, results } = row
   return { id, subject, mode, day, position, score, gain, finished, helped, results,
     total: row.deck.length,
-    deck: row.deck.map(({ subject, prompt, kind, choices, label, hint, answer, math, image, key, sourceBlockId }, i) => ({
-      subject, prompt, kind, choices, label, math, image, favorite: isFavorite?.(key),
+    deck: row.deck.map(({ subject, prompt, kind, choices, label, hint, answer, math, image, key, sourceBlockId, english }, i) => ({
+      subject, prompt, kind, label, math, image,
+      choices: !english || i === position ? choices : undefined,
+      english: !finished && i === position ? english : undefined,
+      favorite: isFavorite?.(key),
       calc: subject === 'calc' && !finished && i === position
         ? challengeFormula(key, prompt, answer, sourceBlockId) : undefined,
       hint: helped && i === position ? hint : undefined,
-      answer: finished || (i === position - 1 && results[i]?.ok === false && isChallengeChoice(mode, row.deck[i]))
+      answer: finished || (i === position - 1 && results[i]?.ok === false && hasAnswerFeedback(mode, row.deck[i]))
         ? answer : undefined,
     })),
   }
@@ -144,13 +148,23 @@ export async function POST(req: Request) {
       const q = row.deck[slot]
       if (!q || row.mode === 'review' || typeof input.saved !== 'boolean') return invalid()
       // The server already advanced while the learner is reading the correction.
-      const correcting = slot === row.position - 1 && row.results[slot]?.ok === false && isChallengeChoice(row.mode, q)
+      const correcting = slot === row.position - 1 && row.results[slot]?.ok === false && hasAnswerFeedback(row.mode, q)
       if (slot !== row.position && !correcting) return invalid()
       const result = await timed('favorites', () => setFavorite(q,input.saved))
       if (result.error) throw result.error
       return reply(visible(row, key => key === q.key ? input.saved : undefined))
     }
-    const row: SavedActivity = await run({ verb, id, slot, answer: verb === 'answer' ? input.answer.trim() : undefined })
+    let answer = verb === 'answer' ? input.answer.trim() : undefined
+    // Only a possible variant needs an extra lookup. The client never supplies the matching
+    // spelling or the allowed aliases. The original RPC still checks the slot and grades it.
+    if (answer && input.checkVariant === true) {
+      const snapshot: SavedActivity = await run({ verb:'resume',id })
+      const q = snapshot.deck[slot]
+      if (q?.english && q.englishVariants?.some(w => normalizeSpelling(w) === normalizeSpelling(answer))) {
+        answer = q.answer
+      }
+    }
+    const row: SavedActivity = await run({ verb, id, slot, answer })
     if (verb === 'resume') return await openDeck(row)
     return reply(visible(row))
   } catch (cause) {

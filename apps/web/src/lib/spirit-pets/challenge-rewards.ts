@@ -15,6 +15,7 @@ export function pricedQuestion(q: Question, position: number): Question {
       return { ...q, identity:conceptKeyOf(q.key), coinBase, rewardUnits:coinBase, streakUnits }
     }
     case 'english': {
+      if (q.english) return { ...q, rewardUnits:questionStars(q.english.type) }
       // Grammar has no separate wallet tariff. Use the equivalent selection / contextual blank.
       const type = q.kind === 'choice' ? 'B' : q.key.startsWith('spelling:') && !q.prompt.includes('____') ? 'C' : 'E'
       return { ...q, rewardUnits:questionStars(type) }
